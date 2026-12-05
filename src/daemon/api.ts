@@ -2587,7 +2587,7 @@ export function buildApiMethods(
     // ---- approvazioni ----
     // fase 8 (punto 2): mode 'once' | 'always' (standing grant) | 'turn' (fino
     // a fine turno) | 'minutes10' (fase use-app U3: standing grant con scadenza)
-    'approvals:resolve': ([agentId, approvalId, decision, mode, via]) => {
+    'approvals:resolve': ([agentId, approvalId, decision, mode, via, scope]) => {
       // Q2 (fase squadra): 'mission' = «Consenti per questa missione» (un grant
       // di 8 ore per OGNI membro, solo sito-interattivo e squadra).
       // A2 (fase approvazioni-chiare): 'server-reads' = «Consenti sempre le
@@ -2597,6 +2597,10 @@ export function buildApiMethods(
       // A2: DA DOVE si decide (chat / center / notification) — finisce nel
       // meta e da lì nella riga del REGISTRO quando la card si chiude
       const v = via === 'center' ? 'center' : via === 'notification' ? 'notification' : 'chat'
+      // fase comandi-mac (CM-B): l'AMBITO di «Consenti sempre» — solo per il bot
+      // della card ('bot', anche quando non arriva o è sconosciuto) o per
+      // tutti i bot ('all'); gli altri modi non lo portano
+      const ambito: 'bot' | 'all' | undefined = m === 'always' ? (scope === 'all' ? 'all' : 'bot') : undefined
       // fase 16b (S6): la modalità finisce nel meta dell'entry — la riga dopo
       // la decisione dice «Consentito una volta / per il turno / sempre»
       const aid = String(agentId)
@@ -2613,7 +2617,7 @@ export function buildApiMethods(
       // subagents la rilegge: pendingApprovals cambia)
       const parentOf = store.getAgent(aid)?.parentId
       if (parentOf) emit({ type: 'subagents', parentId: parentOf })
-      loop.resolveApproval(aid, approvalId as string, decision as 'allow' | 'deny', m)
+      loop.resolveApproval(aid, approvalId as string, decision as 'allow' | 'deny', m, ambito)
       // Q2 (fase squadra): la coda della squadra si aggiorna appena la card si chiude
       if (entry?.meta?.squadId) emit({ type: 'groups' })
     },

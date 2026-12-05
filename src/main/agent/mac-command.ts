@@ -7,18 +7,24 @@
 //     cartella temporanea per comando, cancellata alla fine (le scritture di
 //     cortesia che la libreria aggiunge da sé sono chiuse);
 //   · rete: nessuna (allowedDomains: []); socket Unix: nessuno.
-// Due livelli di approvazione (il gate è permissions.ts, la decisione PURA è
-// macCommandVerdict qui):
+// Due livelli (il gate è permissions.ts, la decisione PURA è
+// macCommandVerdict qui; fase comandi-mac, CM-B: le concessioni valgono per
+// ENTRAMBI, per chiave di comando):
 //   1. comandi di SOLA LETTURA, in un elenco chiuso (ls, find, rg, grep, cat,
 //      head, tail, wc, file, stat, du, sort, uniq, cut; fase comandi-mac,
 //      CM-A: anche cd, pwd, echo, printf, basename, dirname, true — non
 //      toccano file: `cd` vale per la sola riga, `echo` e `printf` scrivono
 //      sullo standard output): niente redirezioni in scrittura, niente
-//      sostituzioni di comando, pipeline solo tra comandi dell'elenco. Dopo
-//      la prima concessione (tabella grants, come oggi) non chiedono più: il
-//      confine lo regge il profilo;
-//   2. tutto il resto (mdfind NON è nell'elenco): approvazione per comando,
-//      ogni volta.
+//      sostituzioni di comando, pipeline solo tra comandi dell'elenco;
+//   2. tutto il resto (scrive, redirezioni, comandi fuori dall'elenco,
+//      mdfind NON è nell'elenco).
+// Per tutti e due la card chiede la prima volta e offre «Consenti sempre»,
+// per questo bot o per tutti i bot: la concessione è PER CHIAVE di comando
+// (tabella grants, come run-command) e la riga passa quando OGNI sua chiave
+// ha una concessione. Mai «sempre» per le righe escluse (macAlwaysOf:
+// interpreti, sostituzioni, credenziali, ambiente, e i comandi di
+// MAC_NEVER_ALWAYS): quelle chiedono ogni volta. Al livello 1 restano due
+// cose in più: «Per questo turno» e l'auto-review (mai sul livello 2).
 // Uscita: tetto di 30.000 caratteri e 120 s, SEMPRE in <dato_esterno
 // origine="comando"> (l'output può riportare il contenuto dei file). Se la
 // sandbox non parte il comando NON gira fuori: errore in parole, e il bot usa
@@ -55,6 +61,58 @@ const NOT_READ_ONLY_FLAGS: ReadonlyArray<readonly [string, string[]]> = [
   ['file', ['-C', '--compile']], // file -C scrive magic.mgc
   ['printf', ['-v']] // printf -v VAR FMT assegna una variabile della shell (fase comandi-mac, CM-A)
 ]
+/** Le opzioni di NOT_READ_ONLY_FLAGS per cui il comando ESEGUE un altro comando (le altre scrivono un file). */
+const RUNS_COMMAND_FLAGS: ReadonlySet<string> = new Set(['--pre', '--hostname-bin'])
+
+/**
+ * fase comandi-mac (CM-B): MAI «Consenti sempre» — i comandi che parlano coi
+ * SERVIZI del sistema anziché coi file. Il profilo della sandbox chiude i
+ * file (zone segrete, cartelle in scrittura) e la rete, non i servizi che
+ * riapre: @anthropic-ai/sandbox-runtime 0.0.83,
+ * dist/sandbox/macos-sandbox-utils.js nega tutto di default (riga 756) e
+ * poi riapre — oltre a file e rete — i processi (process-exec e process-fork,
+ * 762–763; signal, process-info e mach-priv-task-port solo verso
+ * same-sandbox, 764–766), i
+ * servizi Mach di un elenco fisso (772–787: fra questi logd, launchservicesd,
+ * lsd.mapdb, securityd.xpc, il centro notifiche), i socket Unix solo su
+ * richiesta (959–977; qui nessuno), la memoria e i semafori POSIX (818, 821),
+ * tre classi IOKit (824–828), uno sysctl a nomi fissi (837–901), le
+ * notifiche distribuite (904) e com.apple.SecurityServer (907); gli Apple
+ * Events e lsopen sono chiusi (795–807: opt-in). Un comando la cui azione
+ * passa da un servizio che il profilo NON chiude sta qui: una concessione
+ * per sempre gli darebbe un canale che il confine dei file non governa.
+ * Nomi (basename) e chiavi «name sub».
+ */
+export const MAC_NEVER_ALWAYS: ReadonlySet<string> = new Set([
+  // della spec
+  'mdfind', // l'indice di Spotlight risponde anche con percorsi nelle zone segrete (CM6)
+  'open', // Launch Services (launchservicesd è aperto: 786)
+  'osascript', // già in NEVER_AUTO (interprete); gli Apple Events sono chiusi, il linguaggio no
+  'security', // il portachiavi: com.apple.securityd.xpc (785) e SecurityServer (907) sono aperti
+  'launchctl', 'defaults', 'kill', 'pkill', 'killall', 'shortcuts', 'automator', 'pbcopy', 'pbpaste', 'screencapture',
+  // aggiunti da quanto il profilo NON chiude
+  'mdls', // Spotlight, come mdfind: gli attributi di un file, anche in una zona segreta
+  'log', // il registro unificato si legge attraverso com.apple.logd (777): nessun denyRead lo governa
+  'lsappinfo', // Launch Services (launchservicesd 786, lsd.mapdb 778): elenca le app e le porta in primo piano
+  'codesign', 'productsign', // firmano con un'identità del portachiavi (SecurityServer 907, securityd.xpc 785)
+  'pmset' // l'energia: com.apple.PowerManagement.control (779) è aperto
+])
+/**
+ * Wrapper che lanciano un altro comando e non stanno (ancora) in NEVER_AUTO
+ * (`npx -c '<riga>'` è una shell, `caffeinate <cmd>`): sul Mac valgono come
+ * never-auto — la chiave non dice che cosa gira davvero.
+ */
+const MAC_WRAPPER_COMMANDS: ReadonlySet<string> = new Set(['npx', 'caffeinate'])
+
+/** La voce di MAC_NEVER_ALWAYS che copre il comando, o null (git credential*: le credenziali passano dagli helper, osxkeychain legge il portachiavi). */
+export function macNeverAlwaysKey(c: { name: string; sub?: string }): string | null {
+  const key = commandKey(c)
+  if (MAC_NEVER_ALWAYS.has(key)) return key
+  const name = basenameOf(c.name)
+  if (MAC_NEVER_ALWAYS.has(name)) return name
+  if (key === 'git credential' || key.startsWith('git credential-')) return key
+  return null
+}
 
 export const MAC_COMMAND_TIMEOUT_MS = 120_000
 export const MAC_COMMAND_MAX_OUTPUT = 30_000
@@ -137,27 +195,80 @@ export function macCommandClass(a: ShellAnalysis): MacCommandClass {
 export interface MacCommandDecision {
   kind: 'allow' | 'ask'
   via?: 'grant'
-  /** per il livello 1: le chiavi dei comandi (card e concessioni); per il livello 2: vuote (nessuna concessione) */
+  /** le chiavi dei comandi della riga (card e concessioni); vuote per le righe escluse (nessuna concessione possibile) */
   keys: string[]
   readOnly: boolean
   reasons: string[]
   uis: UiText[]
+  /** fase comandi-mac (CM-B): se la card offre «Consenti sempre» (con l'ambito) e perché no */
+  always: MacAlwaysDecision
+}
+
+/** Perché «Consenti sempre» è spento: codici stabili (il renderer compone il testo). */
+export type MacNeverAlwaysReason = 'unparsable' | 'noCommand' | 'substitution' | 'credentials' | 'neverAuto' | 'env' | 'service'
+
+/**
+ * fase comandi-mac (CM-B): il «Consenti sempre» della card di comando_mac
+ * (livello 1 E livello 2). `offered` false = la voce compare spenta col
+ * motivo: la riga non passa mai per concessione e grantStanding non salva.
+ * `reason` è un codice stabile; `ui` c'è quando il catalogo del main ha già
+ * il testo del motivo (per `service` lo compone il renderer: `{key}`).
+ */
+export interface MacAlwaysDecision {
+  offered: boolean
+  /** la riga è di sola lettura (livello 1): «Per questo turno» e auto-review, come oggi */
+  readOnly: boolean
+  reason?: MacNeverAlwaysReason
+  /** il comando del motivo */
+  key?: string
+  ui?: UiText
 }
 
 /**
- * Il verdetto del gate di comando_mac (PURO): una riga di sola lettura con
- * OGNI chiave coperta da una concessione passa; il resto chiede. Le regole
+ * PURO. Mai «sempre» quando la riga non si può concedere per nome: una
+ * sostituzione di comando, le credenziali, un comando che ne esegue altri
+ * (NEVER_AUTO, `rg --pre`, i wrapper) o che cambia l'ambiente, un comando di
+ * MAC_NEVER_ALWAYS (servizi di sistema), una riga non analizzabile.
+ */
+export function macAlwaysOf(a: ShellAnalysis): MacAlwaysDecision {
+  const cls = macCommandClass(a)
+  const off = (reason: MacNeverAlwaysReason, key?: string, u?: UiText): MacAlwaysDecision => ({ offered: false, readOnly: cls.readOnly, reason, ...(key ? { key } : {}), ...(u ? { ui: u } : {}) })
+  if (a.parseError) return off('unparsable', undefined, ui(UI.approvalRcUnparsable))
+  if (cls.keys.length === 0) return off('noCommand', undefined, ui(UI.approvalRcNoCommand))
+  if (a.hasSubstitution) return off('substitution', undefined, ui(UI.approvalRcSubstitution))
+  if (a.secretRefs.length) return off('credentials', undefined, ui(UI.approvalRcCredentials, { names: a.secretRefs.join(', ') }))
+  const envCmd = a.commands.find((c) => c.hasEnvPrefix)
+  if (envCmd) return off('env', commandKey(envCmd), ui(UI.approvalRcEnv, { key: commandKey(envCmd) }))
+  for (const c of a.commands) {
+    const key = commandKey(c)
+    const name = basenameOf(c.name)
+    const flag = notReadOnlyFlagOf(name, c.argv)
+    if (isNeverAuto(c) || MAC_WRAPPER_COMMANDS.has(name) || (flag !== null && RUNS_COMMAND_FLAGS.has(flag))) return off('neverAuto', key, ui(UI.approvalRcRunsCommands, { key }))
+    const service = macNeverAlwaysKey(c)
+    if (service) return off('service', service)
+  }
+  return { offered: true, readOnly: cls.readOnly }
+}
+
+/**
+ * Il verdetto del gate di comando_mac (PURO): una riga passa senza card solo
+ * se «sempre» è possibile (macAlwaysOf) e OGNI sua chiave ha una concessione
+ * valida; il resto chiede — con le chiavi quando si può concedere, senza
+ * quando no. Al livello 2 la card dice anche perché la riga non è di sola
+ * lettura (scrive, non è nell'elenco), poi le chiavi che chiedono. Le regole
  * «blocked» dell'utente per run-command valgono anche qui (le chiama il gate).
  */
 export function macCommandVerdict(a: ShellAnalysis, grants: readonly string[]): MacCommandDecision {
   const cls = macCommandClass(a)
-  if (!cls.readOnly) return { kind: 'ask', keys: [], readOnly: false, reasons: cls.reasons, uis: cls.uis }
+  const always = macAlwaysOf(a)
+  if (!always.offered) return { kind: 'ask', keys: [], readOnly: cls.readOnly, reasons: cls.reasons, uis: cls.uis, always }
   const missing = cls.keys.filter((k) => !grants.includes(k))
-  if (missing.length === 0) return { kind: 'allow', via: 'grant', keys: cls.keys, readOnly: true, reasons: [], uis: [] }
+  if (missing.length === 0) return { kind: 'allow', via: 'grant', keys: cls.keys, readOnly: cls.readOnly, reasons: [], uis: [], always }
   return {
-    kind: 'ask', keys: cls.keys, readOnly: true,
-    reasons: missing.map((k) => `${k} requires approval`),
-    uis: missing.map((k) => ui(UI.approvalRcRequires, { key: k }))
+    kind: 'ask', keys: cls.keys, readOnly: cls.readOnly,
+    reasons: [...cls.reasons, ...missing.map((k) => `${k} requires approval`)],
+    uis: [...cls.uis, ...missing.map((k) => ui(UI.approvalRcRequires, { key: k }))],
+    always
   }
 }
 

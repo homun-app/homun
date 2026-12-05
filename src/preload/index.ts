@@ -63,8 +63,9 @@ const api: SandbotApi = {
   draftUpdate: (agentId, entryId, body) => ipcRenderer.invoke('draft:update', agentId, entryId, body),
   // fase 8: mode 'once' | 'always' | 'turn' (fino a fine turno); fase use-app: anche 'minutes10';
   // A2 (fase approvazioni-chiare): via 'chat' | 'center' | 'notification' — finisce nel registro
-  resolveApproval: (agentId, approvalId, decision, mode, via) =>
-    ipcRenderer.invoke('approvals:resolve', agentId, approvalId, decision, mode, via),
+  // fase comandi-mac (CM-B): scope = l'ambito di «Consenti sempre» ('bot' | 'all'), solo con mode 'always'
+  resolveApproval: (agentId, approvalId, decision, mode, via, scope) =>
+    ipcRenderer.invoke('approvals:resolve', agentId, approvalId, decision, mode, via, scope),
   // A1 (fase centro-autorizzazioni): tutte le richieste pendenti, per il centro
   approvalsPendingAll: () => ipcRenderer.invoke('approvals:pending-all'),
   // A3 (fase approvazioni-chiare): il numero delle richieste sull'icona del Dock

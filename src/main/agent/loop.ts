@@ -922,7 +922,8 @@ async function turnGrantKey(tool: string, input: Record<string, unknown>): Promi
   }
   // fase cartelle-mac (CM6): comando_mac — la chiave di turno vale solo per
   // una riga di SOLA LETTURA (le sue chiavi, con il suo spazio: una concessione
-  // di turno di run-command non copre il Mac); il resto chiede ogni volta
+  // di turno di run-command non copre il Mac); il livello 2 non si concede per
+  // il turno (fase comandi-mac: la sua card porta neverAuto, la voce resta spenta)
   if (tool === 'comando_mac') {
     const { macCommandClass } = await import('./mac-command')
     const cls = macCommandClass(await analyzeCommand(String(input.command ?? '')))
@@ -5523,8 +5524,8 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
           // per la UI: i comandi never-auto non offrono "per questo turno"
           const neverAutoCmd = call.name === 'run-command'
             ? (await analyzeCommand(String(input.command ?? ''))).commands.some((c) => isNeverAuto(c))
-            // fase cartelle-mac (CM6): ciò che NON è sola lettura sul Mac non si concede né si fa approvare dal revisore (chiede ogni volta)
-            : verdict.macAlwaysAsk === true
+            // fase comandi-mac (CM-B): su comando_mac niente revisore e niente turno per ciò che non è sola lettura (come prima del CM-B) e per le righe senza «sempre» (macAlwaysOf)
+            : verdict.macAlways !== undefined && !(verdict.macAlways.offered && verdict.macAlways.readOnly)
           // Q1 (fase squadra): l'insieme FISSO chiede SEMPRE — niente
           // auto-review, niente grant di turno: solo «Consenti una volta»
           const squadFixedAsk = squad
@@ -5625,8 +5626,9 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
               // Fase 17c (C2): meta.ui (id+valori) per la lingua dell'interfaccia
               meta: {
                 approvalId: approval.id, tool: call.name, input, status: 'pending', keys: verdict.keys,
-                // fase cartelle-mac (CM6): la card di comando_mac di livello 2 offre solo «Consenti una volta»
-                ...(verdict.macAlwaysAsk ? { macCommandAlwaysAsk: true } : {}),
+                // fase comandi-mac (CM-B): la card di comando_mac — «Consenti sempre» offerto (con l'ambito: questo bot o tutti) o spento col motivo.
+                // Prende il posto di macCommandAlwaysAsk (CM6): le card di prima restano «solo una volta» (resolveApproval non salva per loro)
+                ...(verdict.macAlways ? { macCommandAlways: verdict.macAlways } : {}),
                 // Q1/Q2 (fase squadra): la card nata dall'insieme fisso in un
                 // turno di squadra offre solo «Consenti una volta»
                 ...(squadFixedAsk ? { squadAlwaysAsk: true } : {}),
@@ -6477,12 +6479,17 @@ export function supersedeIfPaused(agentId: string): boolean {
  * no (siteGrantCoversAsk decide cosa copre).
  * Per update_state e comandi never-auto 'turn' ricade su
  * 'once' (turnGrantKey → null): valgono gli stessi divieti di "Consenti sempre".
+ * Fase comandi-mac (CM-B): con 'always' arriva l'AMBITO di «Consenti sempre»
+ * ('bot' = il bot della card, il default; 'all' = tutti i bot): passa a
+ * grantStanding, che salva con agent_id NULL. È la via di oggi della risposta
+ * di una card (preload → approvals:resolve → qui), senza una seconda strada.
  */
 export function resolveApproval(
   agentId: string,
   approvalId: string,
   decision: 'allow' | 'deny',
-  mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link' = 'once'
+  mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link' = 'once',
+  scope?: 'bot' | 'all'
 ): void {
   const run = running.get(agentId)
   const cb = run?.approvals.get(approvalId)
@@ -6504,14 +6511,20 @@ export function resolveApproval(
       // fase 14 (7d-3): concessione (loginId, origin) — mai generica
       addGrant('fill_credential', `${fill.loginId}|${fill.origin}`)
     } else if (entry) {
-      // registra standing grant per il tool+target dell'approval in sospeso;
-      // fase use-app (U3): 'minutes10' la salva con la scadenza a 10 minuti
-      void permissions.grantStanding(
-        String(entry.meta?.tool),
-        entry.meta?.input as Record<string, unknown>,
-        // U7: si salva per il bot della card (per un aiutante: il padre)
-        mode === 'minutes10' ? { expiresAtMs: Date.now() + 10 * 60_000, agentId } : { agentId }
-      )
+      // fase comandi-mac (CM-B): una card nata PRIMA della fase (il meta
+      // macCommandAlwaysAsk di CM6) resta «solo una volta», qualunque cosa
+      // arrivi dal renderer: per lei «sempre» non salva niente (la card si
+      // chiude lo stesso, più sotto)
+      if (entry.meta?.macCommandAlwaysAsk !== true) {
+        // registra standing grant per il tool+target dell'approval in sospeso;
+        // fase use-app (U3): 'minutes10' la salva con la scadenza a 10 minuti;
+        // con 'always' l'ambito decide per CHI (grantStanding)
+        void permissions.grantStanding(
+          String(entry.meta?.tool),
+          entry.meta?.input as Record<string, unknown>,
+          mode === 'minutes10' ? { expiresAtMs: Date.now() + 10 * 60_000, agentId } : { agentId, ...(mode === 'always' ? { scope: scope === 'all' ? 'all' : 'bot' } : {}) }
+        )
+      }
     }
   }
   // Q2 (fase squadra): «Consenti per questa missione» — un grant di 8 ore per

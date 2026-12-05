@@ -512,20 +512,20 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect((await check('comando_mac', { command: 'grep -r segreto ~/Projects' }, BOT, {})).kind).toBe('deny')
   })
 
-  it('`echo x > file` chiede SEMPRE: niente chiavi (nessun «Consenti sempre»), macAlwaysAsk; grantStanding non salva niente', async () => {
+  it('`echo x > file` (livello 2) chiede la prima volta con la chiave e offre «Consenti sempre»; la concessione di `echo` lo fa passare (scrive solo dove il profilo permette)', async () => {
     const v = await check('comando_mac', { command: 'echo x > file' }, BOT, {})
-    expect(v).toMatchObject({ kind: 'ask', keys: [], macAlwaysAsk: true })
+    expect(v).toMatchObject({ kind: 'ask', keys: ['echo'], macAlways: { offered: true, readOnly: false } })
+    expect(v).not.toMatchObject({ macAlwaysAsk: true })
     expect(v.kind === 'ask' && v.uis?.map((u) => u.id)).toContain('approval.rcRedirect')
+    // «sempre» salva la concessione di `echo` (per la chiave, mai per la riga) e la riga passa
     await grantStanding('comando_mac', { command: 'echo x > file' }, { agentId: BOT })
-    expect(state.grants).toEqual([])
-    // nemmeno una concessione «echo» scritta a mano lo fa passare
-    state.grants = [{ tool: 'comando_mac', target: 'echo', agentId: BOT }]
-    expect(await check('comando_mac', { command: 'echo x > file' }, BOT, {})).toMatchObject({ kind: 'ask', macAlwaysAsk: true })
+    expect(state.grants.map((g) => [g.tool, g.target, g.agentId])).toEqual([['comando_mac', 'echo', BOT]])
+    expect(await check('comando_mac', { command: 'echo x > file' }, BOT, {})).toMatchObject({ kind: 'allow', via: 'grant' })
   })
 
-  it('mdfind chiede (non è nell’elenco): la card lo dice', async () => {
+  it('mdfind chiede (non è nell’elenco): la card lo dice, e «Consenti sempre» è SPENTO (parla con un servizio di sistema)', async () => {
     const v = await check('comando_mac', { command: 'mdfind -onlyin ~/Projects idra' }, BOT, {})
-    expect(v).toMatchObject({ kind: 'ask', keys: [], macAlwaysAsk: true })
+    expect(v).toMatchObject({ kind: 'ask', keys: [], macAlways: { offered: false, reason: 'service', key: 'mdfind' } })
     expect(v.kind === 'ask' && v.uis?.[0]).toMatchObject({ id: 'approval.macNotReadOnly', values: { key: 'mdfind' } })
   })
 
@@ -538,5 +538,113 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     state.grants = [{ tool: 'comando_mac', target: 'ls', agentId: BOT }]
     const v = await check('comando_mac', { command: 'ls ~/Projects' }, BOT, { squad: { id: 1, autonomy: 'box' } as never })
     expect(v).toMatchObject({ kind: 'ask' })
+  })
+})
+
+describe('fase comandi-mac (CM-B): il gate di comando_mac — «Consenti sempre» per chiave, per questo bot o per tutti i bot', () => {
+  const A = 'bot-a'
+  const B = 'bot-b'
+  beforeEach(() => {
+    state.agents = [{ id: A, parentId: null }, { id: B, parentId: null }]
+  })
+
+  it('una concessione «per tutti i bot» (agent_id NULL) fa passare la riga a due bot diversi; la chiave è il sottocomando (git push non è coperto)', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'git status', agentId: null }]
+    for (const bot of [A, B]) {
+      expect(await check('comando_mac', { command: 'git status' }, bot, {}), bot).toMatchObject({ kind: 'allow', via: 'grant' })
+    }
+    expect(await check('comando_mac', { command: 'git push' }, A, {})).toMatchObject({ kind: 'ask', keys: ['git push'], macAlways: { offered: true } })
+  })
+
+  it('la concessione solo del bot A non vale per il bot B: il bot B chiede; l’aiutante usa quella del suo bot (U7)', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'git status', agentId: A }]
+    expect(await check('comando_mac', { command: 'git status' }, A, {})).toMatchObject({ kind: 'allow', via: 'grant' })
+    expect(await check('comando_mac', { command: 'git status' }, B, {})).toMatchObject({ kind: 'ask' })
+    state.agents.push({ id: 'sub-1', parentId: A })
+    expect(await check('comando_mac', { command: 'git status' }, 'sub-1', {})).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+
+  it('una riga con un comando concesso e uno no chiede (servono TUTTE le chiavi): la card dice perché e quali', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'mkdir', agentId: null }]
+    const line = { command: 'mkdir -p out && cp a.txt out/' }
+    const v = await check('comando_mac', line, A, {})
+    expect(v).toMatchObject({ kind: 'ask', keys: ['mkdir', 'cp'], macAlways: { offered: true, readOnly: false } })
+    expect(v.kind === 'ask' && v.reason).toBe('mkdir is not in the read-only list for the Mac; cp requires approval')
+    expect(v.kind === 'ask' && v.uis?.map((u) => u.id)).toEqual(['approval.macNotReadOnly', 'approval.rcRequires'])
+    state.grants.push({ tool: 'comando_mac', target: 'cp', agentId: A })
+    expect(await check('comando_mac', line, A, {})).toMatchObject({ kind: 'allow', via: 'grant' })
+    // le concessioni di run-command (il box) non valgono sul Mac: restano fuori
+    state.grants = [{ tool: 'run-command', target: 'mkdir', agentId: null }, { tool: 'run-command', target: 'cp', agentId: null }]
+    expect((await check('comando_mac', line, A, {})).kind).toBe('ask')
+  })
+
+  it('`bash -c …`, `mdfind …`, `security …` chiedono SEMPRE: «Consenti sempre» spento, grantStanding non salva nulla, e una concessione scritta a mano non li fa passare', async () => {
+    const righe = ['bash -c "ls ~"', 'mdfind -onlyin ~/Projects idra', 'security find-generic-password -s x -w']
+    for (const command of righe) {
+      const v = await check('comando_mac', { command }, A, {})
+      expect(v.kind, command).toBe('ask')
+      expect(v, command).toMatchObject({ keys: [], macAlways: { offered: false } })
+      await grantStanding('comando_mac', { command }, { agentId: A })
+    }
+    expect(state.grants).toEqual([])
+    state.grants = [{ tool: 'comando_mac', target: 'mdfind', agentId: null }, { tool: 'comando_mac', target: 'bash', agentId: null }, { tool: 'comando_mac', target: 'security', agentId: A }]
+    for (const command of righe) expect((await check('comando_mac', { command }, A, {})).kind, command).toBe('ask')
+  })
+
+  it('`blocked` vince su una concessione', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'git status', agentId: null }]
+    state.rules = [...state.rules, { tool: 'run-command', pattern: 'git *', mode: 'blocked' }]
+    expect(await check('comando_mac', { command: 'git status' }, A, {})).toEqual({ kind: 'deny', reason: 'Command blocked by permissions configuration' })
+  })
+
+  it('le esclusioni di «sempre»: sostituzione di comando, credenziali, ambiente, interpreti — la voce è spenta col motivo e non resta nessuna concessione', async () => {
+    const casi: Array<[string, string, string | undefined]> = [
+      ['ls $(echo ~)', 'substitution', undefined],
+      ['cat {{secret:TOKEN}}', 'credentials', undefined],
+      ['FOO=1 ls ~', 'env', 'ls'],
+      ['python3 x.py', 'neverAuto', 'python3'],
+      ['rg --pre ./converti x ~', 'neverAuto', 'rg'],
+      ['git credential fill', 'service', 'git credential']
+    ]
+    for (const [command, reason, key] of casi) {
+      const v = await check('comando_mac', { command }, A, {})
+      expect(v, command).toMatchObject({ kind: 'ask', keys: [], macAlways: { offered: false, reason } })
+      expect(v.kind === 'ask' && v.macAlways?.key, command).toBe(key)
+      await grantStanding('comando_mac', { command }, { agentId: A })
+    }
+    expect(state.grants).toEqual([])
+  })
+
+  it('il turno contaminato (contenuti web non fidati): una riga che NON è di sola lettura non passa per concessione — torna all’utente (F8); una lettura sì, come oggi', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'mkdir', agentId: null }, { tool: 'comando_mac', target: 'ls', agentId: null }]
+    const tainted = { composioTrust: { tainted: true, trustedApps: [] } }
+    const v = await check('comando_mac', { command: 'mkdir -p out' }, A, tainted)
+    expect(v).toMatchObject({ kind: 'ask', keys: ['mkdir'], macAlways: { offered: true } })
+    expect(v.kind === 'ask' && v.ui?.id).toBe('approval.contaminated')
+    expect(await check('comando_mac', { command: 'ls ~' }, A, tainted)).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+
+  it('«Consenti sempre» salva UNA concessione per chiave, MAI per la riga intera: per il bot della card oppure con agent_id NULL («per tutti i bot»)', async () => {
+    await grantStanding('comando_mac', { command: 'cd x && ls | head -20' }, { agentId: A, scope: 'bot' })
+    expect(state.grants.map((g) => [g.target, g.agentId])).toEqual([['cd', A], ['ls', A], ['head', A]])
+    state.grants = []
+    // l'ambito di default è il bot (le card di oggi non lo mandano)
+    await grantStanding('comando_mac', { command: 'mkdir -p out' }, { agentId: A })
+    expect(state.grants.map((g) => [g.tool, g.target, g.agentId])).toEqual([['comando_mac', 'mkdir', A]])
+    state.grants = []
+    await grantStanding('comando_mac', { command: 'mkdir -p out' }, { agentId: A, scope: 'all' })
+    expect(state.grants.map((g) => [g.tool, g.target, g.agentId])).toEqual([['comando_mac', 'mkdir', null]])
+    // per un aiutante: la concessione è del bot che l'ha lanciato; con «tutti i bot» resta NULL
+    state.agents.push({ id: 'sub-1', parentId: A })
+    state.grants = []
+    await grantStanding('comando_mac', { command: 'pwd' }, { agentId: 'sub-1' })
+    await grantStanding('comando_mac', { command: 'basename x' }, { agentId: 'sub-1', scope: 'all' })
+    expect(state.grants.map((g) => [g.target, g.agentId])).toEqual([['pwd', A], ['basename', null]])
+  })
+
+  it('l’ambito «tutti i bot» vale SOLO per comando_mac: per gli altri strumenti resta il bot della card, anche se arriva «all»', async () => {
+    await grantStanding('run-command', { command: 'hostname' }, { agentId: A, scope: 'all' })
+    await grantStanding('use-app', { action: 'type', app: 'Safari', text: 'x' }, { agentId: A })
+    expect(state.grants.map((g) => [g.tool, g.target, g.agentId])).toEqual([['run-command', 'hostname', A], ['use-app', 'app:Safari', A]])
   })
 })

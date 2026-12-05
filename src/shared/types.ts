@@ -1099,7 +1099,8 @@ export interface SandbotApi {
   // approvazioni
   /** fase 8: mode 'once' (una volta), 'always' (standing grant), 'turn' (fino a fine turno, in memoria) */
   /** mode: 'link' = la card di permesso di una cartella (CM5): la cartella la collega la card con l'RPC di CM1, qui si ricorda il modo */
-  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link', via?: 'chat' | 'center' | 'notification'): Promise<void>
+  /** scope (fase comandi-mac, CM-B): l'ambito di «Consenti sempre» con mode 'always' — 'bot' (default) o 'all' (tutti i bot) */
+  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link', via?: 'chat' | 'center' | 'notification', scope?: 'bot' | 'all'): Promise<void>
   /** A2 (fase approvazioni-chiare): il registro — decisioni e chiamate passate da sole */
   approvalsLog(limit?: number): Promise<ApprovalLogRow[]>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate (riga di stato in chat) */

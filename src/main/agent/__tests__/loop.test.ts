@@ -10182,7 +10182,7 @@ describe('fase cartelle-mac (CM6): comando_mac nel loop — due livelli di appro
     h.db.grants.length = 0
     runMacCommand.mockReset().mockImplementation(async () => okRun())
     const real = await import('../mac-command')
-    vi.doMock('../mac-command', () => ({ runMacCommand, macCommandClass: real.macCommandClass, macCommandVerdict: real.macCommandVerdict }))
+    vi.doMock('../mac-command', () => ({ runMacCommand, macCommandClass: real.macCommandClass, macCommandVerdict: real.macCommandVerdict, macAlwaysOf: real.macAlwaysOf }))
   })
   afterEach(() => vi.doUnmock('../mac-command'))
 
@@ -10192,6 +10192,7 @@ describe('fase cartelle-mac (CM6): comando_mac nel loop — due livelli di appro
     await vi.waitFor(() => expect(cards().find((e) => e.meta?.status === 'pending')).toBeTruthy(), { timeout: 5000 })
     const card = cards().find((e) => e.meta?.status === 'pending')!
     expect(card.meta?.keys).toEqual(['ls'])
+    expect(card.meta).toMatchObject({ macCommandAlways: { offered: true, readOnly: true } })
     expect(card.meta).not.toMatchObject({ macCommandAlwaysAsk: true })
     expect(card.meta?.input).toEqual({ command: 'ls ~/Projects' })
     resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always')
@@ -10201,24 +10202,82 @@ describe('fase cartelle-mac (CM6): comando_mac nel loop — due livelli di appro
     expect(cards()).toHaveLength(1) // la terza chiamata è passata senza card
   })
 
-  it('`echo x > file` (livello 2): la card senza «Altre scelte» (macCommandAlwaysAsk), nessuna concessione, e chiede di nuovo', async () => {
+  it('`echo x > file` (livello 2): la card dice che «Consenti sempre» è OFFERTO e porta la chiave; «sempre» salva la concessione di `echo` e la volta dopo nessuna card', async () => {
     h.llm.queue = queue({ command: 'echo x > file' }, 3)
     const turn = runTurn(AGENT, 'scrivi', emit)
+    await vi.waitFor(() => expect(cards().find((e) => e.meta?.status === 'pending')).toBeTruthy(), { timeout: 5000 })
+    const card = cards().find((e) => e.meta?.status === 'pending')!
+    // niente più macCommandAlwaysAsk (il meta di CM6): il meta nuovo dice se «sempre» c'è; neverAuto resta: niente turno né revisore
+    expect(card.meta).toMatchObject({ macCommandAlways: { offered: true, readOnly: false }, keys: ['echo'], neverAuto: true })
+    expect(card.meta).not.toMatchObject({ macCommandAlwaysAsk: true })
+    resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always')
+    await turn
+    expect(h.db.grants).toContainEqual({ tool: 'comando_mac', target: 'echo' })
+    expect(runMacCommand).toHaveBeenCalledTimes(2)
+    expect(cards()).toHaveLength(1)
+  })
+
+  it('mdfind (un servizio di sistema): la card dice che «Consenti sempre» è SPENTO e perché; «sempre» non lascia niente e chiede di nuovo', async () => {
+    h.llm.queue = queue({ command: 'mdfind -onlyin ~/Projects idra' }, 3)
+    const turn = runTurn(AGENT, 'cerca', emit)
     await vi.waitFor(() => expect(cards().filter((e) => e.meta?.status === 'pending')).toHaveLength(1), { timeout: 5000 })
     const card = cards().find((e) => e.meta?.status === 'pending')!
-    expect(card.meta).toMatchObject({ macCommandAlwaysAsk: true, keys: [] })
-    expect(card.meta).not.toMatchObject({ neverAuto: false })
+    expect(card.meta).toMatchObject({ macCommandAlways: { offered: false, reason: 'service', key: 'mdfind' }, keys: [], neverAuto: true })
+    expect(card.meta).not.toMatchObject({ macCommandAlwaysAsk: true })
     resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always') // anche se il renderer lo offrisse: niente resta
     await vi.waitFor(() => expect(cards()[0]!.meta?.status).toBe('allowed'), { timeout: 5000 })
     await vi.waitFor(() => expect(cards().filter((e) => e.meta?.status === 'pending')).toHaveLength(1), { timeout: 5000 })
     const second = cards().find((e) => e.meta?.status === 'pending')!
     expect(second.meta?.approvalId).not.toBe(card.meta?.approvalId)
-    expect(second.meta).toMatchObject({ macCommandAlwaysAsk: true })
+    expect(second.meta).toMatchObject({ macCommandAlways: { offered: false, reason: 'service', key: 'mdfind' } })
     resolveApproval(AGENT, String(second.meta?.approvalId), 'deny', 'once')
     await turn
     expect(h.db.grants).toEqual([])
     expect(runMacCommand).toHaveBeenCalledTimes(1)
     expect(toolResults().some((c) => c.includes('Denied by user'))).toBe(true)
+  })
+
+  it('l’ambito di «Consenti sempre» (bot | tutti) passa da resolveApproval a grantStanding sulla via di oggi: il bot è il default', async () => {
+    const permissions = await import('../permissions')
+    // la concessione NON si salva davvero: così ogni chiamata torna a chiedere e si vede che cosa passa a grantStanding
+    const spy = vi.spyOn(permissions, 'grantStanding').mockImplementation(async () => undefined)
+    try {
+      h.llm.queue = queue({ command: 'git status' }, 5)
+      const turn = runTurn(AGENT, 'stato', emit)
+      const pending = async () => {
+        await vi.waitFor(() => expect(cards().filter((e) => e.meta?.status === 'pending')).toHaveLength(1), { timeout: 5000 })
+        return cards().find((e) => e.meta?.status === 'pending')!
+      }
+      let card = await pending()
+      resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always', 'all')
+      expect(spy).toHaveBeenLastCalledWith('comando_mac', { command: 'git status' }, { agentId: AGENT, scope: 'all' })
+      await vi.waitFor(() => expect(cards()[0]!.meta?.status).toBe('allowed'), { timeout: 5000 })
+      card = await pending()
+      resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always')
+      expect(spy).toHaveBeenLastCalledWith('comando_mac', { command: 'git status' }, { agentId: AGENT, scope: 'bot' })
+      await vi.waitFor(() => expect(cards()[1]!.meta?.status).toBe('allowed'), { timeout: 5000 })
+      card = await pending()
+      // gli altri modi non portano l’ambito
+      resolveApproval(AGENT, String(card.meta?.approvalId), 'deny', 'once')
+      expect(spy).toHaveBeenCalledTimes(2)
+      await turn
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('una card nata PRIMA di questa fase (meta macCommandAlwaysAsk, nel DB) resta «solo una volta»: «sempre» non salva niente', async () => {
+    h.llm.queue = queue({ command: 'mkdir -p out' }, 2) // la prima chiamata attiva il gruppo «mac»
+    const turn = runTurn(AGENT, 'crea', emit)
+    await vi.waitFor(() => expect(cards().filter((e) => e.meta?.status === 'pending')).toHaveLength(1), { timeout: 5000 })
+    // la card come la scriveva CM6: si aggiunge il meta vecchio a quella in attesa
+    h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')!.meta!.macCommandAlwaysAsk = true
+    const card = cards().find((e) => e.meta?.status === 'pending')!
+    resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always', 'all')
+    await turn
+    expect(h.db.grants).toEqual([])
+    expect(runMacCommand).toHaveBeenCalledTimes(1)
+    expect(cards()).toHaveLength(1)
   })
 
   it('il caso eBay: l’uscita contiene UNA cartella fuori da quelle collegate → la card di permesso di CM5 (askFolderAccess) la propone; «Solo questa volta» e il modello lo sa', async () => {

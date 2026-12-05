@@ -23,7 +23,8 @@ import {
 import { connectorReadRequiresApproval, composioTrustKeyOfToolName } from './composio-trust'
 import { analyzeCommand } from './shell-ast'
 // fase cartelle-mac (CM6): la decisione PURA del gate di comando_mac (due livelli)
-import { macCommandClass, macCommandVerdict } from './mac-command'
+// fase comandi-mac (CM-B): il «Consenti sempre» della card (offerto o spento, e perché)
+import { macAlwaysOf, macCommandClass, macCommandVerdict, type MacAlwaysDecision } from './mac-command'
 import { updateStateVerdict, memoryScopeVerdict, type UpdateStateArgs } from './update-state'
 // fase 17c (C2): l'UiText accanto a reason — la card mostra la lingua dell'utente
 import { ui } from '../ui-language'
@@ -100,11 +101,14 @@ export type Verdict =
       ui?: UiText
       uis?: UiText[]
       /**
-       * fase cartelle-mac (CM6): la card di comando_mac offre solo «Consenti
-       * una volta» (livello 2: tutto ciò che non è sola lettura chiede per
-       * comando, ogni volta; niente concessioni, niente turno, niente auto-review)
+       * fase comandi-mac (CM-B): la card di comando_mac offre «Consenti
+       * sempre» (per questo bot o per tutti) quando `offered`, altrimenti la
+       * voce è spenta col motivo (macAlwaysOf: interpreti, sostituzioni,
+       * credenziali, ambiente, i servizi di MAC_NEVER_ALWAYS — quelle righe
+       * chiedono ogni volta: niente concessioni, niente turno, niente
+       * auto-review). Prende il posto di macAlwaysAsk (fase cartelle-mac).
        */
-      macAlwaysAsk?: boolean
+      macAlways?: MacAlwaysDecision
   /**
    * M4 (fase 0.3.1001): la card di un tool MCP con readOnlyHint true (e
    * non destructive) di un server MANUALE può offrire «Consenti sempre le
@@ -272,13 +276,14 @@ export async function check(
 
   // fase cartelle-mac (CM6): comando_mac — i comandi veri sul Mac DENTRO la
   // sandbox (il profilo in mac-command.ts: le zone segrete di CM1, le
-  // cartelle in write del bot, rete nessuna). Due livelli: una riga di SOLA
-  // LETTURA (elenco chiuso) passa con le concessioni della tabella grants
-  // (come run-command: chiavi «name»); tutto il resto chiede per comando,
-  // OGNI VOLTA (macAlwaysAsk: la card offre solo «Consenti una volta»). Le
-  // concessioni e le regole always_allow di run-command (il box) NON valgono
-  // qui; una regola blocked di run-command nega anche sul Mac. Mai un
-  // ripiego senza sandbox: lo strumento rifiuta, non gira altro.
+  // cartelle in write del bot, rete nessuna). Fase comandi-mac (CM-B): la
+  // riga passa senza card solo se «sempre» è possibile (nessuna esclusione di
+  // macAlwaysOf) e OGNI suo comando ha una concessione per questo bot (sua o
+  // NULL, di tutti i bot) — di sola lettura o no: le concessioni sono per
+  // chiave «name»/«name sub». Le altre regole restano: le concessioni e le
+  // regole always_allow di run-command (il box) NON valgono qui; una regola
+  // blocked di run-command nega anche sul Mac. Mai un ripiego senza sandbox:
+  // lo strumento rifiuta, non gira altro.
   if (tool === 'comando_mac') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
     const keys = [...new Set(analysis.commands.map(commandKey))]
@@ -292,6 +297,16 @@ export async function check(
     const cmdGrants = listGrants().filter((g) => g.tool === tool && grantForAgent(g, owner))
     const d = macCommandVerdict(analysis, cmdGrants.map((g) => g.target))
     if (d.kind === 'allow') {
+      // F8 (come run-command): nel turno che ha letto contenuti web non
+      // fidati una riga che NON è di sola lettura non passa per concessione —
+      // l'azione con effetti torna all'utente. Le letture passano, come oggi.
+      if (!d.readOnly && turn.composioTrust?.tainted === true) {
+        return {
+          kind: 'ask',
+          reason: `${tool}: the turn has read untrusted web content — the action with effects goes back to the user`,
+          ui: ui(UI.approvalContaminated, { tool }), keys: d.keys, macAlways: d.always
+        }
+      }
       const grantId = cmdGrants.find((g) => d.keys.includes(g.target))?.id
       return { kind: 'allow', via: 'grant', ...(grantId !== undefined ? { grantId } : {}) }
     }
@@ -300,7 +315,7 @@ export async function check(
       reason: d.reasons.join('; '),
       ...(d.uis.length ? { uis: d.uis } : {}),
       keys: d.keys,
-      ...(!d.readOnly ? { macAlwaysAsk: true } : {})
+      macAlways: d.always
     }
   }
 
@@ -746,10 +761,16 @@ export async function check(
  * - per update_state (M1): una grant per routine coprirebbe anche i cambi
  *   futuri del prompt di una routine attiva — le sue card non offrono
  *   "Consenti sempre" e il gate non consulta più le grant già salvate.
+ * - per le righe di comando_mac senza «sempre» (fase comandi-mac, CM-B:
+ *   macAlwaysOf — interpreti, sostituzioni, credenziali, ambiente, servizi).
+ *
+ * U7: si salva per il BOT della card — per un aiutante, il bot che l'ha
+ * lanciato. Fase comandi-mac (CM-B): `scope: 'all'` («per tutti i bot»)
+ * salva con agent_id NULL; vale SOLO per comando_mac, l'unico che lo offre.
  */
-export async function grantStanding(tool: string, input: Record<string, unknown>, opts: { expiresAtMs?: number; agentId?: string } = {}): Promise<void> {
+export async function grantStanding(tool: string, input: Record<string, unknown>, opts: { expiresAtMs?: number; agentId?: string; scope?: 'bot' | 'all' } = {}): Promise<void> {
   // U7: si salva per il BOT della card — per un aiutante, il bot che l'ha lanciato
-  const owner = ownerAgentIdOf(opts.agentId)
+  const owner = opts.scope === 'all' && tool === 'comando_mac' ? null : ownerAgentIdOf(opts.agentId)
   if (tool === 'update_state') return
   if (tool === 'run-command') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
@@ -757,13 +778,13 @@ export async function grantStanding(tool: string, input: Record<string, unknown>
     for (const key of new Set(analysis.commands.filter((c) => !isNeverAuto(c)).map(commandKey))) addGrant(tool, key, undefined, undefined, owner)
     return
   }
-  // fase cartelle-mac (CM6): comando_mac salva una concessione PER CHIAVE solo
-  // per una riga di SOLA LETTURA (elenco chiuso); tutto il resto chiede ogni
-  // volta e non lascia niente nel DB
+  // fase cartelle-mac (CM6), fase comandi-mac (CM-B): comando_mac salva una
+  // concessione PER CHIAVE per OGNI comando della riga (di sola lettura o
+  // no), mai per la riga intera; le righe senza «sempre» non lasciano niente
   if (tool === 'comando_mac') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
+    if (!macAlwaysOf(analysis).offered) return
     const cls = macCommandClass(analysis)
-    if (!cls.readOnly) return
     for (const key of new Set(cls.keys)) addGrant(tool, key, undefined, undefined, owner)
     return
   }

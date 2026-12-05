@@ -124,12 +124,13 @@ describe('CM6: i due livelli di approvazione (macCommandClass e macCommandVerdic
     expect(mac.macCommandVerdict(a, ['ls', 'grep'])).toMatchObject({ kind: 'allow', via: 'grant' })
   })
 
-  it('`echo x > file` NON è di sola lettura (scrive): chiede, e senza chiavi (nessuna concessione possibile)', async () => {
+  it('`echo x > file` NON è di sola lettura (scrive): chiede, e la card dice che scrive e quale chiave concede (fase comandi-mac, CM-B: con la concessione di `echo` passa)', async () => {
     const a = await analyzeCommand('echo x > file')
     expect((await cls('echo x > file')).readOnly).toBe(false)
-    const d = mac.macCommandVerdict(a, ['echo', 'ls'])
-    expect(d).toMatchObject({ kind: 'ask', keys: [], readOnly: false })
-    expect(d.reasons.join(' ')).toMatch(/writes to a file|not in the read-only list/)
+    const d = mac.macCommandVerdict(a, [])
+    expect(d).toMatchObject({ kind: 'ask', keys: ['echo'], readOnly: false, always: { offered: true } })
+    expect(d.reasons.join(' ')).toMatch(/writes to a file/)
+    expect(mac.macCommandVerdict(a, ['echo'])).toMatchObject({ kind: 'allow', via: 'grant' })
   })
 
   it('`ls > elenco.txt` (redirezione in scrittura su un comando dell’elenco) chiede; `ls 2>/dev/null` è di sola lettura', async () => {
@@ -197,6 +198,85 @@ describe('fase comandi-mac (CM-A): cd, pwd, echo, printf, basename, dirname, tru
       expect(c.reasons[0], riga).toMatch(/printf -v writes a file or runs a command/)
     }
     expect((await cls("printf '%s\\n' a b")).readOnly).toBe(true)
+  })
+})
+
+describe('fase comandi-mac (CM-B): MAC_NEVER_ALWAYS e il «Consenti sempre» della card (PURO)', () => {
+  const always = async (command: string) => mac.macAlwaysOf(await analyzeCommand(command))
+
+  it('la lista CHIUSA dei comandi che parlano coi SERVIZI del sistema: quella della spec, più quelli che il profilo della sandbox NON chiude', () => {
+    expect([...mac.MAC_NEVER_ALWAYS]).toEqual([
+      'mdfind', 'open', 'osascript', 'security', 'launchctl', 'defaults', 'kill', 'pkill', 'killall', 'shortcuts', 'automator', 'pbcopy', 'pbpaste', 'screencapture',
+      'mdls', 'log', 'lsappinfo', 'codesign', 'productsign', 'pmset'
+    ])
+  })
+
+  it('offerto per una riga di sola lettura e per una di livello 2 (scrive, non è nell’elenco); spento col motivo per le esclusioni', async () => {
+    for (const riga of ['ls ~ | head -5', 'cd x && ls | head -20']) {
+      expect(await always(riga), riga).toEqual({ offered: true, readOnly: true })
+    }
+    for (const riga of ['echo x > file', 'git status', 'mkdir -p out', 'sort -o out.txt in.txt']) {
+      expect(await always(riga), riga).toEqual({ offered: true, readOnly: false })
+    }
+    const spento: Array<[string, string, string | undefined, string | undefined]> = [
+      // [riga, motivo, il comando del motivo, l'UiText del motivo (i servizi: lo compone il renderer)]
+      ['ls $(echo ~)', 'substitution', undefined, 'approval.rcSubstitution'],
+      ['cat {{secret:TOKEN}}', 'credentials', undefined, 'approval.rcCredentials'],
+      ['FOO=1 ls ~', 'env', 'ls', 'approval.rcEnv'],
+      ['bash -c "ls ~"', 'neverAuto', 'bash', 'approval.rcRunsCommands'],
+      ['find ~ -name x -delete', 'neverAuto', 'find', 'approval.rcRunsCommands'],
+      ['rg --pre ./converti x ~', 'neverAuto', 'rg', 'approval.rcRunsCommands'],
+      ['npx -c "ls ~"', 'neverAuto', 'npx', 'approval.rcRunsCommands'],
+      ['caffeinate -i npm test', 'neverAuto', 'caffeinate', 'approval.rcRunsCommands'],
+      ['mdfind -onlyin ~ idra', 'service', 'mdfind', undefined],
+      ['/usr/bin/security find-generic-password -w x', 'service', 'security', undefined],
+      ['osascript -e "beep"', 'neverAuto', 'osascript', 'approval.rcRunsCommands'],
+      ['git credential fill', 'service', 'git credential', undefined],
+      ['git credential-osxkeychain get', 'service', 'git credential-osxkeychain', undefined]
+    ]
+    for (const [riga, reason, key, ui] of spento) {
+      const v = await always(riga)
+      expect(v, riga).toMatchObject({ offered: false, reason, ...(key ? { key } : {}) })
+      expect(v.ui?.id, riga).toBe(ui)
+    }
+  })
+
+  it('il verdetto: una riga esclusa chiede anche con tutte le concessioni; una concessione vale per TUTTE le chiavi della riga, di sola lettura o no', async () => {
+    expect(mac.macCommandVerdict(await analyzeCommand('mdfind -onlyin ~ idra'), ['mdfind'])).toMatchObject({ kind: 'ask', keys: [], always: { offered: false, reason: 'service', key: 'mdfind' } })
+    const b = await analyzeCommand('cd x && ls | head -20')
+    expect(mac.macCommandVerdict(b, ['cd', 'ls'])).toMatchObject({ kind: 'ask', keys: ['cd', 'ls', 'head'], always: { offered: true } })
+    expect(mac.macCommandVerdict(b, ['cd', 'ls', 'head'])).toMatchObject({ kind: 'allow', via: 'grant' })
+    const c = await analyzeCommand('echo x > file')
+    expect(mac.macCommandVerdict(c, [])).toMatchObject({ kind: 'ask', keys: ['echo'], reasons: ['writes to a file (redirection)', 'echo requires approval'] })
+    expect(mac.macCommandVerdict(c, ['echo'])).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+})
+
+describe('fase comandi-mac (CM-D): le cartelle restano separate — una concessione «sempre» non apre nessuna cartella', () => {
+  it('il profilo della sandbox è lo stesso con o senza concessioni di mkdir e cp: la scrittura resta SOLO nelle cartelle in write del bot', async () => {
+    const { addGrant, listGrants, removeGrant } = await import('../../store/db')
+    addAgentFolder('bot-a', A, 'write')
+    addAgentFolder('bot-b', B, 'write')
+    // la temporanea del comando cambia a ogni corsa: nel confronto è «<tmp>»
+    const tmpRe = new RegExp(`${SCARTIRAPIDE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/sandbot-mac-[\\w]+`, 'g')
+    const normPath = (p: string): string => p.replace(tmpRe, '<tmp>')
+    const norm = (cfg: unknown): string => JSON.stringify(cfg).replace(tmpRe, '<tmp>')
+    const senza = fakeManager()
+    await mac.runMacCommand('bot-a', { command: 'mkdir -p sotto' }, deps(senza))
+    const profiloPrima = norm(senza.wraps[0]!.config)
+    expect((senza.wraps[0]!.config as { filesystem: { allowWrite: string[] } }).filesystem.allowWrite.map(normPath)).toEqual([A, '<tmp>'])
+    // le concessioni «sempre» di mkdir e cp: una del bot e una di tutti i bot
+    const idPrima = listGrants().length
+    try {
+      addGrant('comando_mac', 'mkdir', undefined, undefined, 'bot-a')
+      addGrant('comando_mac', 'cp', undefined, undefined, null)
+      expect(listGrants().slice(idPrima).map((g) => [g.tool, g.target, g.agentId])).toEqual([['comando_mac', 'mkdir', 'bot-a'], ['comando_mac', 'cp', null]])
+      const con = fakeManager()
+      await mac.runMacCommand('bot-a', { command: 'mkdir -p sotto && cp vecchio.txt copia.txt' }, deps(con))
+      expect(norm(con.wraps[0]!.config)).toBe(profiloPrima)
+    } finally {
+      for (const g of listGrants().slice(idPrima)) removeGrant(g.id)
+    }
   })
 })
 
