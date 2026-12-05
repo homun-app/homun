@@ -253,14 +253,15 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     expect(main).toBeTruthy()
   })
 
-  it('NESSUNA mascotte nelle righe dei bot e dei membri: solo il principale (20) e i robottini delle squadre (20)', () => {
+  it('NESSUNA mascotte nelle righe dei bot e dei membri: solo il principale (16) e i robottini delle squadre (16)', () => {
     const tree = renderSidebar(layoutFull)
     const bots = mascots(tree)
-    // il principale + il robottino dell\'unica squadra — R3 (b20-ritocchi):
-    // nella barra larga avatar e robottini a 20, l'altezza della riga è 36
+    // il principale + il robottino dell\'unica squadra — fase barra-ritocchi
+    // (BR1): UNA misura per tutti i segni davanti al nome, 16 come le icone
+    // (prima, R3 b20-ritocchi, erano 20); l'altezza della riga resta 36
     expect(bots.length).toBe(2)
     const sizes = bots.map((b) => b.attrs.width ?? b.attrs['data-size'])
-    expect(sizes).toEqual(['20', '20'])
+    expect(sizes).toEqual(['16', '16'])
   })
 
   it('niente anteprima sotto il nome: il testo della riga è SOLO il nome; l\'anteprima sta nel title', () => {

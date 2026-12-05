@@ -162,7 +162,13 @@ const writeLS = (key: string, value: string): void => {
 const ROW = 'flex h-row-nav w-full items-center gap-2 rounded-control px-2 text-left text-body transition'
 /** La riga di SOLO testo («Mostra tutti (N)», «Altri N»): 36 come le altre, grigia, e lo stesso andamento della riga con lo slot. */
 const ROW_TEXT = 'flex h-row-nav w-full items-center gap-2 rounded-control px-2 text-left text-body text-muted-foreground transition hover:bg-muted/60'
-/** Il posto del segno davanti al nome: 20 per 20, col segno centrato dentro. */
+/**
+ * Il posto del segno davanti al nome: 20 per 20, col segno centrato dentro.
+ * Fase barra-ritocchi (BR1): DENTRO lo slot le icone sono UNA misura sola,
+ * 16 (size-4) — quella dei bottoni in coda — per tutte le voci della barra
+ * aperta; la mascotte di «Bot» e il robottino dei team la stessa, non più
+ * grandi (in rotaia lo erano già: icone da 16 nei bottoni da 32).
+ */
 const SLOT = 'grid size-5 shrink-0 place-items-center'
 /**
  * Le righe che hanno ANCHE bottoni a destra (la squadra con la freccia e il
@@ -364,7 +370,7 @@ function NewRow({ onNewBot }: { onNewBot(): void }) {
       onClick={onNewBot}
     >
       <span className={SLOT}>
-        <Plus className="size-5" />
+        <Plus className="size-4" />
       </span>
       <span className="min-w-0 flex-1 truncate"><Trans>Nuovo</Trans></span>
     </button>
@@ -392,10 +398,11 @@ function ApprovalsRow() {
       onClick={() => setApprovalsOpen(!approvalsOpen)}
     >
       <span className={SLOT}>
-        {/* il pallino sta sull'angolo dell'ICONA (16), non dello slot (32):
-            per questo l'icona ha la sua casella, di 16, relativa */}
-        <span className="relative grid size-5 place-items-center">
-          <ShieldCheck className="size-5" />
+        {/* il pallino sta sull'angolo dell'ICONA, non dello slot (20): per
+            questo l'icona ha la sua casella, della sua misura, relativa.
+            Fase barra-ritocchi (BR1): l'icona è 16, come tutte quelle della barra */}
+        <span className="relative grid size-4 place-items-center">
+          <ShieldCheck className="size-4" />
           {count > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-waiting" aria-hidden="true" />}
         </span>
       </span>
@@ -413,16 +420,18 @@ function ApprovalsRow() {
  * lo stato AGGREGATO della squadra (R2): respira ~2 s e ha i tre puntini blu
  * se lavora; occhi più grandi e pallino arancio con l'onda se aspetta te (lo
  * stato waiting del Bot); un saltello solo se finito; respiro lento se fermo.
- * Tutto con i keyframes che la mascotte usa già. Nella barra LARGA è alto 20
- * come ogni avatar di riga (R3 b20-ritocchi); nella ROTAIa resta 16.
+ * Tutto con i keyframes che la mascotte usa già. Fase barra-ritocchi (BR1):
+ * UNA misura sola per tutti i segni davanti al nome — 16, come le icone,
+ * nello slot da 20 — nella barra LARGA come nella ROTAIa (prima, larga, era 20).
  */
-function TeamRobot({ team, size = 20 }: { team: SidebarTeam; size?: number }) {
+function TeamRobot({ team, size = 16 }: { team: SidebarTeam; size?: number }) {
   const { i18n } = useLingui()
   const coordInfo = useBotInfo(team.coordinator?.id ?? null)
   if (!coordInfo) {
     // senza il coordinatore non c'è mascotte: al suo posto un cerchio neutro
-    // con l'iniziale. 20, non meno: la lettera è text-caption (12 px), la
-    // misura più piccola che l'interfaccia concede, e in 14 non ci starebbe
+    // con l'iniziale, largo quanto lo slot (20): la lettera è text-caption
+    // (12 px), la misura più piccola che l'interfaccia concede, e in meno
+    // non ci starebbe
     return <span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-muted-foreground">{team.group.name.slice(0, 1)}</span>
   }
   const botState: BotState =
@@ -462,11 +471,11 @@ function ColorDot({ agent }: { agent: Agent }) {
 }
 
 /**
- * La riga del bot PRINCIPALE: l'unica con la mascotte (22 px, nello slot da
- * 32 come ogni altro segno) e «la tua chat» a destra. L'anteprima e lo stato
- * vivono nel suggerimento. Il nome pesa 500 — è il titolo di riga, come i
- * nomi delle squadre aperte: i 600 di prima sono dei titoli veri (dialoghi,
- * sezioni), non dei nomi in un elenco.
+ * La riga del bot PRINCIPALE: l'unica con la mascotte (16, nello slot da 20
+ * come ogni altro segno — fase barra-ritocchi, BR1) e «la tua chat» a
+ * destra. L'anteprima e lo stato vivono nel suggerimento. Il nome pesa 500
+ * solo quando la riga è ATTIVA (fondo bg-muted), come ogni riga attiva della
+ * barra (BR1): le righe non attive sono tutte regolari.
  */
 function MainRow({ agent, childWaiting, preview, state }: { agent: Agent; childWaiting: boolean; preview: string; state: BotState }) {
   const { i18n } = useLingui()
@@ -476,17 +485,18 @@ function MainRow({ agent, childWaiting, preview, state }: { agent: Agent; childW
   const openGroupId = useStore((s) => s.openGroupId)
   if (!info) return null
   const tip = [preview || i18n.t(info.statusText), i18n.t(rowStateName(rowStateOf(state, childWaiting)))].filter(Boolean).join(' · ')
+  const active = agent.id === activeId && openGroupId === null
   return (
     <button
       onClick={() => void select(agent.id)}
-      className={`${ROW} ${agent.id === activeId && openGroupId === null ? 'bg-muted' : 'hover:bg-muted/60'}`}
+      className={`${ROW} ${active ? 'bg-muted' : 'hover:bg-muted/60'}`}
       title={tip}
     >
       <span className={SLOT}>
-        <Bot family={info.avatar.family} color={info.avatar.color} state={state} size={20} track={false} dimmed={info.dimmed} label={agent.name} />
+        <Bot family={info.avatar.family} color={info.avatar.color} state={state} size={16} track={false} dimmed={info.dimmed} label={agent.name} />
       </span>
       <NameLine time={<span className={META}><Trans>la tua chat</Trans></span>}>
-        <Text as="span" size="inherit" weight="medium" truncate className="flex-1">{agent.name}</Text>
+        <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} truncate className="flex-1">{agent.name}</Text>
       </NameLine>
     </button>
   )
@@ -800,8 +810,12 @@ function TeamRows({ team, states, lastSendAt, now }: { team: SidebarTeam; states
               ? <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
               : (
                 <NameLine>
+                  {/* fase barra-ritocchi (BR1): il nome pesa 500 solo quando la
+                      riga è ATTIVA (il fondo bg-muted dell'involucro: la squadra
+                      aperta in chat) — non perché i membri sono aperti: un solo
+                      peso per tutte le righe non attive */}
                   <span
-                    className={cn('min-w-0 flex-1 truncate', (open || openGroupId === team.group.id) && 'font-medium')}
+                    className={cn('min-w-0 flex-1 truncate', openGroupId === team.group.id && 'font-medium')}
                     onDoubleClick={() => setRenaming(true)}
                   >{team.group.name}</span>
                   {/* il conteggio di chi aspetta sta col NOME, non col tempo:
@@ -1164,7 +1178,7 @@ function PluginRow() {
       onClick={() => openPlugin()}
     >
       <span className={SLOT}>
-        <Puzzle className="size-5" />
+        <Puzzle className="size-4" />
       </span>
       <span className="min-w-0 flex-1 truncate"><Trans>Plugin</Trans></span>
     </button>
@@ -1705,7 +1719,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               onClick={() => { setActivityOpen(!activityOpen); if (!activityOpen) openLibrary(null) }}
             >
               <span className={SLOT}>
-                <ActivityIcon className="size-5" />
+                <ActivityIcon className="size-4" />
               </span>
               <span className="min-w-0 flex-1 truncate"><Trans>Attività</Trans></span>
             </button>
@@ -1716,7 +1730,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               onClick={() => { openLibraryId === null ? openLibrary('') : openLibrary(null); if (openLibraryId === null) setActivityOpen(false) }}
             >
               <span className={SLOT}>
-                <LibraryIcon className="size-5" />
+                <LibraryIcon className="size-4" />
               </span>
               <span className="min-w-0 flex-1 truncate"><Trans>Libreria</Trans></span>
             </button>

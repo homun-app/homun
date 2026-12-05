@@ -475,3 +475,65 @@ describe('BR6 — il tempo e il «⋯» nello stesso posto, a destra', () => {
     }
   })
 })
+
+describe('BR1 — una misura, un peso', () => {
+  /** Le righe della barra aperta: le voci fisse (il bottone da 36) e gli involucri delle righe col menu (il `group` da 36). Il bottone del nome DENTRO un involucro non è una riga: è parte di lei. */
+  const rowsOf = (tree: ReturnType<typeof parseHtml>): HtmlNode[] =>
+    findAll(tree, (n) => has(n, 'h-row-nav') && !ancestorOf(n, (a) => has(a, 'h-row-nav')))
+  /** La misura di un'icona: la classe dei token (size-4 = 16, size-5 = 20); la mascotte porta i pixel sul suo svg. */
+  const measureOf = (svg: HtmlNode): string => {
+    const size = cls(svg).find((c) => /^size-\d+$/.test(c))
+    if (size) return size
+    const px = Number(svg.attrs.width)
+    return px === 16 ? 'size-4' : px === 20 ? 'size-5' : `${svg.attrs.width}px`
+  }
+  /** Le icone svg di una riga, mascotte e robottino compresi; fuori il segno di stato (è un segnale, non un'icona). */
+  const iconsOf = (row: HtmlNode): HtmlNode[] => findAll(row, (n) => n.tag === 'svg' && !ancestorOf(n, (a) => has(a, 'side-sign')))
+  /** Il nome di una riga: il primo testo che tronca — quello del bottone del nome. */
+  const nameOf = (row: HtmlNode): HtmlNode => findAll(row, (n) => has(n, 'truncate'))[0]!
+  const weights = (n: HtmlNode): string[] => cls(n).filter((c) => ['font-medium', 'font-semibold', 'font-bold'].includes(c))
+
+  it('UNA sola misura per le icone svg delle righe: 16 (size-4) — la mascotte di «Bot» e il robottino dei team compresi — nello slot di oggi o in un bottone da 32', () => {
+    const tree = renderSidebar()
+    const icone = rowsOf(tree).flatMap(iconsOf)
+    expect(icone.length).toBeGreaterThanOrEqual(12)
+    expect([...new Set(icone.map(measureOf))]).toEqual(['size-4'])
+    for (const svg of icone) {
+      const dove = ancestorOf(svg, (a) => has(a, 'size-5') || has(a, 'size-control-sm'))
+      expect(dove, `l'icona ${cls(svg).join(' ')} sta nello slot (20) o in un bottone da 32`).toBeTruthy()
+    }
+    // la mascotte del principale e il robottino della squadra ci sono, e sono loro a 16
+    expect(iconsOf(rowsOf(tree).find((r) => textOf(r).includes('la tua chat'))!).filter((s) => has(s, 'bot-svg')).length).toBe(1)
+    expect(iconsOf(rowsOf(tree).find((r) => textOf(nameOf(r)) === 'Weekend Torino')!).filter((s) => has(s, 'bot-svg')).length).toBe(1)
+  })
+
+  it('un solo peso per i nomi delle righe NON attive (regolare); la riga attiva: lo sfondo di oggi e medium, nessun altro grassetto', () => {
+    const tree = renderSidebar()
+    const righe = rowsOf(tree).map((row) => ({ row, nome: nameOf(row), attiva: has(row, 'bg-muted') }))
+    expect(righe.length).toBeGreaterThanOrEqual(10)
+    // una riga attiva sola («Bot»): il fondo di oggi e medium
+    expect(righe.filter((r) => r.attiva).map((r) => textOf(r.nome))).toEqual(['Bot'])
+    for (const r of righe.filter((x) => x.attiva)) expect(weights(r.nome), `${textOf(r.nome)}: la riga attiva`).toEqual(['font-medium'])
+    // tutte le altre — la squadra APERTA compresa: regolare
+    const altre = righe.filter((x) => !x.attiva)
+    expect(altre.length).toBeGreaterThanOrEqual(9)
+    expect(altre.map((r) => textOf(r.nome))).toContain('Weekend Torino')
+    for (const r of altre) expect(weights(r.nome), `${textOf(r.nome)}: peso`).toEqual([])
+  })
+
+  it('«la tua chat» resta text-caption grigio', () => {
+    const tree = renderSidebar()
+    const meta = findAll(tree, (n) => n.tag === 'span' && textOf(n) === 'la tua chat')[0]!
+    expect(has(meta, 'text-caption') && has(meta, 'text-muted-foreground')).toBe(true)
+  })
+
+  it('la rotaia: le stesse icone da 16 nei bottoni da 32', () => {
+    const aside = findAll(renderSidebar(layoutRail), (n) => n.tag === 'aside')[0]!
+    const svgs = findAll(aside, (n) => n.tag === 'svg')
+    expect(svgs.length).toBeGreaterThanOrEqual(6)
+    for (const svg of svgs) {
+      expect(measureOf(svg)).toBe('size-4')
+      expect(has(ancestorOf(svg, (a) => a.tag === 'button')!, 'size-control-sm'), 'l\'icona in un bottone da 32').toBe(true)
+    }
+  })
+})

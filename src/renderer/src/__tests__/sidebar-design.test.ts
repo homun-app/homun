@@ -147,7 +147,7 @@ const svgIn = (n: HtmlNode): HtmlNode => findAll(n, (s) => s.tag === 'svg')[0]!
 describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
   const FIXED = ['Nuovo', 'Da approvare', 'Plugin', 'Attività', 'Libreria']
 
-  it('le voci fisse: alte 36 e FISSE (nessun respiro verticale), lo slot da 20 con l’icona di 20, il nome a 8 dallo slot, text-body, raggio dei controlli', () => {
+  it('le voci fisse: alte 36 e FISSE (nessun respiro verticale), lo slot da 20 con l’icona di 16, il nome a 8 dallo slot, text-body, raggio dei controlli', () => {
     const tree = renderSidebar(layoutFull)
     for (const name of FIXED) {
       const rows = byText(tree, name)
@@ -157,11 +157,12 @@ describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
       // l'altezza è la riga, non padding + testo: niente py-, pt-, pb-, min-h-
       expect(cls(row).filter((c) => /^(min-h|py|pt|pb)-/.test(c)), `${name}: respiro verticale`).toEqual([])
       for (const c of ['rounded-control', 'px-2', 'gap-2', 'text-body']) expect(has(row, c), `${name}: ${c}`).toBe(true)
-      // lo slot: 20 per 20, che non si restringe; dentro l'icona di 20 (R3)
+      // lo slot: 20 per 20, che non si restringe; dentro l'icona di 16 —
+      // fase barra-ritocchi (BR1): UNA misura per tutte le icone della barra (prima, R3, era 20)
       const slot = row.children[0]!
       expect(has(slot, 'size-5'), `${name}: lo slot`).toBe(true)
       expect(has(slot, 'shrink-0'), `${name}: lo slot non si restringe`).toBe(true)
-      expect(has(svgIn(slot), 'size-5'), `${name}: l'icona`).toBe(true)
+      expect(has(svgIn(slot), 'size-4'), `${name}: l'icona`).toBe(true)
       // il nome: cede lui, e tronca
       const label = row.children[1]!
       expect(textOf(label)).toBe(name)
@@ -169,16 +170,21 @@ describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
     }
   })
 
-  it('il principale: la mascotte (20) sta nello slot da 20; il nome text-body 500; «la tua chat» è un metadato', () => {
+  it('il principale: la mascotte (16, fase barra-ritocchi BR1) sta nello slot da 20; il nome text-body 500 da attiva; «la tua chat» è un metadato', () => {
     const tree = renderSidebar(layoutFull)
     const row = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
     expect(has(row, 'h-row-nav')).toBe(true)
     const slot = row.children[0]!
     expect(has(slot, 'size-5')).toBe(true)
-    expect(findAll(slot, (n) => (n.attrs.class ?? '').includes('bot-svg'))[0]!.attrs.width).toBe('20')
+    expect(findAll(slot, (n) => (n.attrs.class ?? '').includes('bot-svg'))[0]!.attrs.width).toBe('16')
     const name = findAll(row, (n) => n.tag === 'span' && n.children.length === 0 && textOf(n) === 'Bot')[0]!
-    expect(has(name, 'font-medium'), 'il nome del principale pesa come un titolo di riga (500)').toBe(true)
+    // fase barra-ritocchi (BR1): il nome pesa 500 solo quando la riga è ATTIVA. Qui la squadra 2 è aperta (openGroupId: 2): il principale NON è attivo, e pesa come ogni altra riga
+    expect(has(name, 'font-medium'), 'il principale non attivo: regolare').toBe(false)
     expect(has(name, 'font-semibold')).toBe(false)
+    // attivo (nessuna squadra aperta): il fondo di oggi e 500
+    const attiva = findAll(renderSidebar(layoutFull, { openGroupId: null }), (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
+    expect(has(attiva, 'bg-muted'), 'la riga attiva: il fondo di oggi').toBe(true)
+    expect(has(findAll(attiva, (n) => n.tag === 'span' && n.children.length === 0 && textOf(n) === 'Bot')[0]!, 'font-medium'), 'la riga attiva: 500').toBe(true)
     const meta = findAll(row, (n) => n.tag === 'span' && n.children.length === 0 && textOf(n) === 'la tua chat')[0]!
     for (const c of ['text-caption', 'text-muted-foreground', 'shrink-0']) expect(has(meta, c), `«la tua chat»: ${c}`).toBe(true)
   })
