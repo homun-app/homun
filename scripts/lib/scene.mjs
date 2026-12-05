@@ -430,6 +430,74 @@ export const pulisciScriviFile = (s, ctx) => withDb(s, (db) => {
   db.prepare('DELETE FROM entries WHERE agent_id = ? AND (meta LIKE ? OR meta LIKE ?)').run(ctx.mainBot.id, '%"approvalId":"gall-scrivi-file"%', '%"id":"gall-scrivi-call"%')
 })
 
+/**
+ * fase comandi-mac (CM-B, tappa 2): le card di comando_mac com'è nel
+ * database dopo che il loop l'ha scritta (loop.ts: la entry kind «approval»
+ * in attesa, col meta.macCommandAlways di macAlwaysOf). Tre scene: il
+ * LIVELLO 2 che si può concedere («Consenti sempre» a questo bot o a tutti
+ * i bot), il livello 1 (sola lettura, primo uso) e mdfind (un servizio del
+ * Mac: «Consenti sempre» compare spento col motivo). I comandi non girano
+ * mai: la card li mostra e non li tocca. Il bot è quello principale
+ * (ctx.mainBot), l'entry è l'ULTIMA della chat (un'ora dopo l'istante
+ * fermo: si legge in fondo).
+ */
+export const COMANDO_MAC_GALLERIA = {
+  // ciò che non è sola lettura, ma si concede per chiave: sed
+  livello2: {
+    command: "ls ~/Documenti/Fatture | sed -n '1,20p'",
+    keys: ['ls', 'sed'], neverAuto: true, macCommandAlways: { offered: true, readOnly: false },
+    ui: [{ id: 'approval.macNotReadOnly', values: { key: 'sed' } }, { id: 'approval.rcRequires', values: { key: 'ls' } }, { id: 'approval.rcRequires', values: { key: 'sed' } }]
+  },
+  // sola lettura, primo uso: «per questo turno» e «sempre», come prima della fase
+  livello1: {
+    command: 'ls ~/Documenti/Fatture | head -50',
+    keys: ['ls', 'head'], macCommandAlways: { offered: true, readOnly: true },
+    ui: [{ id: 'approval.rcRequires', values: { key: 'ls' } }, { id: 'approval.rcRequires', values: { key: 'head' } }]
+  },
+  // l'indice di Spotlight parla con un servizio del Mac: mai «sempre»
+  servizio: {
+    command: 'mdfind -onlyin ~/Documenti klima',
+    keys: [], neverAuto: true, macCommandAlways: { offered: false, readOnly: false, reason: 'service', key: 'mdfind' },
+    ui: { id: 'approval.macNotReadOnly', values: { key: 'mdfind' } }
+  }
+}
+export const seminaComandoMac = (quale) => (s, ctx) => withDb(s, (db) => {
+  const c = COMANDO_MAC_GALLERIA[quale]
+  const id = `gall-comando-mac-${quale}`
+  const input = { command: c.command }
+  const e = db.prepare('INSERT INTO entries (agent_id, kind, role, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(ctx.mainBot.id, 'approval', 'system', `comando_mac: ${c.command}`, JSON.stringify({
+      approvalId: id, tool: 'comando_mac', input, status: 'pending', keys: c.keys,
+      macCommandAlways: c.macCommandAlways, ui: c.ui, ...(c.neverAuto ? { neverAuto: true } : {})
+    }), ISTANTE_FERMO + 3_600_000)
+  db.prepare('INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)')
+    .run(id, ctx.mainBot.id, 'comando_mac', JSON.stringify(input), 'pending', ISTANTE_FERMO + 3_600_000, Number(e.lastInsertRowid))
+})
+export const pulisciComandoMac = (s, ctx) => withDb(s, (db) => {
+  db.prepare("DELETE FROM approvals WHERE id LIKE 'gall-comando-mac-%'").run()
+  db.prepare('DELETE FROM entries WHERE agent_id = ? AND meta LIKE ?').run(ctx.mainBot.id, '%"approvalId":"gall-comando-mac-%')
+})
+
+/**
+ * fase comandi-mac (CM-C): i consensi salvati di Impostazioni › Approvazioni
+ * — una concessione di comando_mac del bot e una di TUTTI I BOT (agent_id
+ * NULL, il gruppo che viene per ultimo), accanto a una di run-command. Seminate
+ * nel DB col loro istante fisso, che è anche il modo di toglierle (ISTANTE_FERMO
+ * è dichiarato più sotto: si legge quando le funzioni girano, non al caricamento).
+ */
+const AT_CONCESSIONI_GALLERIA = () => ISTANTE_FERMO + 86_400_001
+export const CONCESSIONI_GALLERIA = [
+  { tool: 'comando_mac', target: 'ls', bot: true },
+  { tool: 'comando_mac', target: 'git', bot: false },
+  { tool: 'run-command', target: 'git status', bot: false }
+]
+export const seminaConcessioni = (s, ctx) => withDb(s, (db) => {
+  for (const g of CONCESSIONI_GALLERIA) {
+    db.prepare('INSERT INTO grants(tool, target, created_at, agent_id) VALUES (?, ?, ?, ?)').run(g.tool, g.target, AT_CONCESSIONI_GALLERIA(), g.bot ? ctx.mainBot.id : null)
+  }
+})
+export const pulisciConcessioni = (s) => withDb(s, (db) => { db.prepare('DELETE FROM grants WHERE created_at = ?').run(AT_CONCESSIONI_GALLERIA()) })
+
 export const GALLERIA_PAGES = [
   {
     id: 'chat-squadra-coda', label: 'Chat di una squadra · la coda «Da approvare»', group: 'Chat',
@@ -465,6 +533,31 @@ export const GALLERIA_PAGES = [
     id: 'card-scrivi-file', label: 'Chat › la card di scrivi_file (sostituisce un file esistente)', group: 'Chat',
     root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', prepare: 'chat-fondo',
     seed: seminaScriviFile, unseed: pulisciScriviFile, focus: `document.querySelector('[data-testid="file-write-path"]')`
+  },
+  // fase comandi-mac (CM-B): le tre card di comando_mac in fondo alla chat
+  // del bot principale (seminate nel DB: in attesa, col meta.macCommandAlways
+  // del loop), in chiaro e in scuro — il menu «Altre scelte» resta CHIUSO
+  {
+    id: 'card-comando-mac', label: 'Chat › la card di comando_mac di livello 2 («Consenti sempre»: questo bot o tutti)', group: 'Chat',
+    root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', prepare: 'chat-fondo',
+    seed: seminaComandoMac('livello2'), unseed: pulisciComandoMac, focus: `document.querySelector('[data-testid="approval-allow"]')`
+  },
+  {
+    id: 'card-comando-mac-livello1', label: 'Chat › la card di comando_mac di livello 1 (sola lettura, primo uso)', group: 'Chat',
+    root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', prepare: 'chat-fondo',
+    seed: seminaComandoMac('livello1'), unseed: pulisciComandoMac, focus: `document.querySelector('[data-testid="approval-allow"]')`
+  },
+  {
+    id: 'card-comando-mac-servizio', label: 'Chat › la card di comando_mac di mdfind (servizio del Mac: «Consenti sempre» spento)', group: 'Chat',
+    root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', prepare: 'chat-fondo',
+    seed: seminaComandoMac('servizio'), unseed: pulisciComandoMac, focus: `document.querySelector('[data-testid="approval-allow"]')`
+  },
+  // fase comandi-mac (CM-C): Impostazioni › Approvazioni coi consensi salvati
+  // — la concessione di tutti i bot di comando_mac sotto «Tutti i bot»
+  {
+    id: 'impostazioni-approvazioni-concessioni', label: 'Impostazioni › Approvazioni (con i consensi salvati)', group: 'Impostazioni',
+    root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Approvazioni'),
+    seed: seminaConcessioni, unseed: pulisciConcessioni, focus: null
   }
 ]
 

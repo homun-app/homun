@@ -7,8 +7,21 @@ sezioni H2 e un punto per riga.
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Per i comandi sul Mac puoi scegliere “Consenti sempre”, solo per un bot o
+  per tutti.** Nella card di un comando sul Mac, sotto «Altre scelte», puoi
+  concederlo per sempre al solo bot che lo chiede oppure a tutti i bot: da lì
+  in poi quel comando non chiede più. Per alcuni comandi, per esempio
+  `mdfind`, la voce resta spenta e la card spiega perché: si concedono una
+  volta per volta. I consensi dati si vedono e si tolgono in Impostazioni ›
+  Approvazioni.
+
 ### Correzioni
 
+- **Leggere una cartella del Mac non chiede più il permesso a ogni comando.**
+  `cd`, `pwd`, `echo`, `printf`, `basename`, `dirname` e `true` contano come
+  sola lettura: una riga come `cd … && ls | head` chiede solo la prima volta.
 - **I dati dimenticati spariscono dai file di lavoro del database.** Quando
   un bot eliminato viene dimenticato, i suoi messaggi spariscono subito anche
   dai file di lavoro del database. Lo stesso vale per le chiavi dei modelli
