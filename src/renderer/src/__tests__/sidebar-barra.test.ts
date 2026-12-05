@@ -13,7 +13,7 @@ import {
   timeAgoShort, rowStateOf, teamRowState, collapsedVoices, type SidebarTeam
 } from '../sidebar-utils'
 import type { BotState } from '../bot/bot-state'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, accessibleName } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, accessibleName, type HtmlNode } from './render-helper'
 import { itCatalogEntries } from './po-helper'
 import type { Agent, GroupInfo } from '../../../shared/types'
 
@@ -287,14 +287,18 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
       agent('b3', 'Newsletter', { section: 'Editoria' }),
       agent('b4', 'Analisi prezzi', { section: 'Editoria' })
     ] })
-    // squadra SENZA nessuno in attesa: nome + tempo, e NIENTE numero
-    const teamRow = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Fatture marzo'))[0]
-    expect(teamRow).toBeTruthy()
-    expect(textOf(teamRow!)).toBe('Fatture marzo4m')
-    // con un membro in pausa il numero arancio compare a destra, prima del tempo
-    const tree2 = renderSidebar(layoutFull)
-    const teamRow2 = findAll(tree2, (n) => n.tag === 'button' && textOf(n).includes('Fatture marzo'))[0]!
-    expect(textOf(teamRow2)).toBe('Fatture marzo14m')
+    // squadra SENZA nessuno in attesa: nome + tempo, e NIENTE numero.
+    // (Fase barra-ritocchi, BR6: il tempo sta nella coda, FUORI dal bottone del
+    // nome — con il «⋯», nella stessa cella. La riga è l'involucro da 36 che
+    // tiene bottone del nome e coda: il testo si legge lì.)
+    const testoDellaRiga = (t: ReturnType<typeof parseHtml>): string => {
+      let n: HtmlNode | null = findAll(t, (x) => x.tag === 'button' && textOf(x).includes('Fatture marzo'))[0]!
+      while (n && !(n.tag === 'div' && (n.attrs.class ?? '').split(/\s+/).includes('h-row-nav'))) n = n.parent
+      return textOf(n!)
+    }
+    expect(testoDellaRiga(tree)).toBe('Fatture marzo4m')
+    // con un membro in pausa il numero arancio compare a destra del nome, prima del tempo
+    expect(testoDellaRiga(renderSidebar(layoutFull))).toBe('Fatture marzo14m')
   })
 
   it('«Mostra tutti (N)» quando le righe della sezione superano 4', () => {

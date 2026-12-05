@@ -8,7 +8,7 @@ import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { i18n } from '@lingui/core'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, type HtmlNode } from './render-helper'
 import { itCatalogEntries } from './po-helper'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -94,9 +94,13 @@ describe('R2: il segno a destra delle righe dei bot — per ogni BotState quello
 
   it('fermo → NESSUN segno: solo il tempo a destra', () => {
     const tree = renderBar(layoutFull)
-    const row = rowOf(tree, 'Fermo')!
-    expect(findAll(row, (n) => (n.attrs.class ?? '').includes('side-sign')).length).toBe(0)
-    expect(textOf(row)).toMatch(/m$|h$|g$|adesso/)
+    // (Fase barra-ritocchi, BR6: il tempo sta nella coda, a destra del bottone
+    // del nome — la riga è l'involucro da 36 che tiene bottone e coda)
+    let row: HtmlNode | null | undefined = rowOf(tree, 'Fermo')
+    while (row && !(row.tag === 'div' && (row.attrs.class ?? '').split(/\s+/).includes('h-row-nav'))) row = row.parent
+    expect(row).toBeTruthy()
+    expect(findAll(row!, (n) => (n.attrs.class ?? '').includes('side-sign')).length).toBe(0)
+    expect(textOf(row!)).toMatch(/m$|h$|g$|adesso/)
   })
 
   it('il membro della squadra ha lo STESSO segno (e il pallino resta decorativo)', () => {

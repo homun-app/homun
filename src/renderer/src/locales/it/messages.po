@@ -284,6 +284,7 @@ msgstr "{0} selezionate"
 msgid "{0} selezionati"
 msgstr "{0} selezionati"
 
+#. placeholder {0}: props.waiting
 #. placeholder {0}: team.waitingCount
 #: src/renderer/src/components/Sidebar.tsx
 msgid "{0} ti aspettano"
@@ -725,6 +726,7 @@ msgstr "Accesso: con un token"
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
+#: src/renderer/src/components/Sidebar.tsx
 msgid "Account"
 msgstr "Account"
 
@@ -5664,7 +5666,6 @@ msgid "Nessun agente"
 msgstr "Nessun agente"
 
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/components/Sidebar.tsx
 msgid "nessun bot"
 msgstr "nessun bot"
 
@@ -5713,10 +5714,6 @@ msgstr "Nessun lavoro qui: i compiti dei bot e le loro routine finiscono in ques
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Nessun messaggio nel team."
 msgstr "Nessun messaggio nel team."
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "nessun modello"
-msgstr "nessun modello"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun modello"
@@ -6223,10 +6220,6 @@ msgstr "Nuova routine"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Nuovo"
 msgstr "Nuovo"
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Nuovo bot"
-msgstr "Nuovo bot"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Nuovo titolo"

@@ -13,15 +13,16 @@
 //   - i METADATI a destra: text-caption grigio. NELLE RIGHE IL NOME VINCE
 //     SUL TEMPO (dal vivo: «Weeken…» accanto a «adesso» intero): il tempo
 //     non si tronca mai, o c'è intero o sparisce — sta in una riga che va a
-//     capo e ne mostra una sola. I bottoni in riga («›», «⋯», il «+») restano
-//     da 32 come bersaglio ma occupano 16 di layout (-mx-2);
-//   - i TITOLI DI GRUPPO: text-caption grigio 500 su una riga da 32 (ci sta
-//     il «+», un bottone da 32), 16 sopra e 4 sotto, il testo sul filo delle
-//     icone delle righe;
+//     capo e ne mostra una sola. (Fase barra-ritocchi, BR6: il tempo è nella
+//     coda col «⋯», e i bottoni in riga («›», «⋯») occupano i loro 32 — niente
+//     più -mx-2; il «+» dei titoli non c'è più, BR2);
+//   - i TITOLI DI GRUPPO: text-caption grigio 500 su una riga da 32, 16
+//     sopra e 4 sotto, la freccia sul filo delle icone delle righe (BR3: sono
+//     bottoni che chiudono e riaprono la sezione);
 //   - la ROTAIA: le voci fisse in bottoni da 32, il cerchio del bot a 22
 //     dentro un bottone da 32, l'account sulla riga di 52 (h-col-head);
-//   - in fondo chi sei: riga da 52, nome text-body 500 e modello text-caption
-//     grigio, l'iniziale in un cerchio da 24 dentro lo slot da 32;
+//   - in fondo chi sei: riga da 52, il nome dell'UTENTE text-body 500 su una
+//     riga (BR4: niente modello), l'iniziale in un cerchio da 24 dentro lo slot;
 //   - nessuna misura libera: nel sorgente della barra non c'è una classe con
 //     le quadre (la guardia di DS6 non guarda h-[…], size-[…], bottom-[…]:
 //     qui sì);
@@ -127,6 +128,15 @@ function renderSidebar(layout: typeof layoutFull | typeof layoutRail, patch: Rec
 /** Le classi di un nodo, come token. */
 const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter(Boolean)
 const has = (n: HtmlNode, c: string): boolean => cls(n).includes(c)
+/** Il primo antenato che soddisfa la condizione. */
+const ancestorOf = (node: HtmlNode, pred: (a: HtmlNode) => boolean): HtmlNode | null => {
+  let cur = node.parent
+  while (cur) {
+    if (pred(cur)) return cur
+    cur = cur.parent
+  }
+  return null
+}
 const byText = (tree: ReturnType<typeof parseHtml>, text: string): HtmlNode[] =>
   findAll(tree, (n) => n.tag === 'button' && textOf(n) === text)
 /** Il primo bottone il cui testo comincia così. */
@@ -184,10 +194,15 @@ describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
       expect(has(slot, 'size-5')).toBe(true)
       const body = slot.parent!
       expect(body.tag, 'il corpo della riga è il bottone del nome').toBe('button')
-      for (const c of ['gap-2', 'text-body', 'min-w-0', 'flex-1']) expect(has(body, c), c).toBe(true)
+      // fase barra-ritocchi (BR6): flex-auto — la base del corpo è il nome INTERO
+      // (flex-1 sarebbe zero), e il corpo è alto quanto la riga
+      for (const c of ['gap-2', 'text-body', 'min-w-0', 'flex-auto', 'h-row-nav']) expect(has(body, c), c).toBe(true)
       const names = findAll(body, (n) => n.tag === 'span' && n.children.length === 0 && has(n, 'truncate'))
       expect(names.length, 'il nome tronca').toBeGreaterThan(0)
-      const shell = body.parent!
+      // il corpo e la coda stanno nella riga che va a capo, che sta nell'involucro (la riga da 36)
+      const wrap = body.parent!
+      expect(has(wrap, 'flex-wrap'), 'la riga che va a capo').toBe(true)
+      const shell = wrap.parent!
       expect(has(shell, 'h-row-nav'), 'la riga è alta 36').toBe(true)
       expect(has(shell, 'rounded-control'), 'il fondo della riga ha il raggio dei controlli').toBe(true)
       expect(cls(shell).filter((c) => /^(min-h|py|pt|pb)-/.test(c))).toEqual([])
@@ -197,7 +212,8 @@ describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
     for (const robot of findAll(tree, (n) => has(n, 'side-robot'))) {
       const slot = robot.parent!
       expect(has(slot, 'size-5')).toBe(true)
-      expect(has(slot.parent!.parent!, 'h-row-nav')).toBe(true)
+      expect(has(slot.parent!, 'h-row-nav'), 'il corpo della squadra è alto quanto la riga').toBe(true)
+      expect(hasAncestor(slot, (a) => has(a, 'h-row-nav') && has(a, 'rounded-control')), 'e sta nella riga da 36').toBe(true)
     }
   })
 
@@ -259,42 +275,49 @@ describe('DS4 barra: nelle righe il NOME vince sul tempo (visto dal vivo: «Week
    * se n'è già andato. Prima i due bottoni occupavano 72 px e il tempo era
    * fisso: al nome restavano 64, e usciva «Weeken…».
    */
-  it('il tempo non si tronca mai: o c’è intero o sparisce — sta in una riga che VA A CAPO e ne mostra una sola', () => {
+  it('il tempo non si tronca mai: o c’è intero o sparisce — sta nella coda, voce di una riga che VA A CAPO e ne mostra una sola', () => {
     const tree = renderSidebar(layoutFull)
     const times = timeLeaves(tree)
     expect(times.length).toBeGreaterThanOrEqual(3)
     for (const t of times) {
       expect(has(t, 'shrink-0'), `«${textOf(t)}» non si restringe`).toBe(true)
       expect(has(t, 'truncate'), `«${textOf(t)}» non si tronca: un tempo a metà («ad…») non si legge`).toBe(false)
-      const line = t.parent!
-      // ciò che non ci sta accanto al nome passa alla riga sotto…
-      expect(has(line, 'flex-wrap'), 'la riga del nome va a capo').toBe(true)
-      // …e la riga sotto non si vede: la riga è alta UNA riga di text-body (20) e taglia
-      expect(has(line, 'overflow-hidden'), 'la riga del nome taglia').toBe(true)
-      expect(has(line, 'h-5'), 'alta una riga di text-body').toBe(true)
-      for (const c of ['min-w-0', 'flex-1', 'items-center']) expect(has(line, c), `la riga del nome: ${c}`).toBe(true)
-      // sta nel bottone del nome, dentro la riga da 36: è parte del clic
-      expect(line.parent!.tag, 'la riga del nome sta nel bottone del nome').toBe('button')
-      expect(has(line.parent!.parent!, 'h-row-nav')).toBe(true)
+      // fase barra-ritocchi (BR6): il tempo sta nella CODA, fuori dal bottone del
+      // nome (nella coda c'è anche il «⋯», un bottone: non sta dentro un bottone).
+      // La coda è l'ultima voce della riga che va a capo: è lei a passare sotto…
+      const wrap = ancestorOf(t, (a) => has(a, 'flex-wrap'))!
+      // …e la riga sotto non si vede: la riga che va a capo TAGLIA (clip, non
+      // hidden: non è un contenitore che scorre) ed è alta una riga da 36 più il
+      // respiro dell'anello del fuoco
+      expect(has(wrap, 'overflow-clip'), 'la riga che va a capo taglia').toBe(true)
+      expect(has(wrap, 'overflow-hidden')).toBe(false)
+      expect(has(wrap, 'h-11')).toBe(true)
+      for (const c of ['min-w-0', 'flex-1', 'items-center', 'pt-1']) expect(has(wrap, c), `la riga che va a capo: ${c}`).toBe(true)
+      const tail = wrap.children[wrap.children.length - 1]!
+      expect(has(tail, 'shrink-0'), 'la coda non si restringe').toBe(true)
+      expect(hasAncestor(t, (a) => a === tail), 'il tempo sta nella coda').toBe(true)
+      expect(has(wrap.parent!, 'h-row-nav'), 'il tutto sta nella riga da 36').toBe(true)
     }
   })
 
   it('davanti al tempo c’è ciò che deve restare — il nome, e il conteggio che gli sta attaccato — misurato a larghezza PIENA quando si decide se il tempo ci sta', () => {
     const tree = renderSidebar(layoutFull)
     for (const t of timeLeaves(tree)) {
-      const line = t.parent!
-      expect(line.children.length, 'nella riga del nome: ciò che resta, poi il tempo').toBeGreaterThanOrEqual(2)
-      const head = line.children[0]!
+      const wrap = ancestorOf(t, (a) => has(a, 'flex-wrap'))!
+      expect(wrap.children.length, 'nella riga che va a capo: ciò che resta, poi la coda').toBeGreaterThanOrEqual(2)
+      const body = wrap.children[0]!
       // flex-auto, non flex-1: la base è il CONTENUTO, non zero. Con base zero
       // la riga crederebbe di avere tutto lo spazio libero, il tempo ci
       // «starebbe» sempre, e a cedere sarebbe il nome
-      expect(has(head, 'flex-auto'), 'la base di ciò che resta è la sua larghezza vera').toBe(true)
-      expect(has(head, 'min-w-0'), '…ma può stringersi: tronca').toBe(true)
-      const name = head.children[0]!
+      expect(body.tag, 'ciò che resta è il bottone del nome').toBe('button')
+      expect(has(body, 'flex-auto'), 'la base di ciò che resta è la larghezza vera del nome').toBe(true)
+      expect(has(body, 'min-w-0'), '…ma può stringersi: tronca').toBe(true)
+      const name = findAll(body, (n) => n.tag === 'span' && n.children.length === 0 && has(n, 'truncate'))[0]!
       expect(has(name, 'min-w-0') && has(name, 'flex-1') && has(name, 'truncate'), 'il nome è ciò che tronca').toBe(true)
       expect(/^(adesso|mai|\d+[mhg])$/.test(textOf(name)), 'prima viene il nome, non il tempo').toBe(false)
-      // il tempo è l'ULTIMO della riga: è lui a passare sotto
-      expect(line.children[line.children.length - 1] === t, 'il tempo è l’ultimo').toBe(true)
+      // il tempo è l'ULTIMO: la coda è l'ultima voce della riga — è lei a passare sotto
+      const last = wrap.children[wrap.children.length - 1]!
+      expect(hasAncestor(t, (a) => a === last), 'la coda è l’ultima voce della riga che va a capo').toBe(true)
     }
   })
 
@@ -303,89 +326,107 @@ describe('DS4 barra: nelle righe il NOME vince sul tempo (visto dal vivo: «Week
     const count = findAll(tree, (n) => n.tag === 'span' && n.children.length === 0 && textOf(n) === '1' && n.attrs['aria-label'] === '1 ti aspettano')[0]!
     const head = count.parent!
     expect(has(head, 'flex-auto'), 'il conteggio sta in ciò che resta').toBe(true)
-    const line = head.parent!
-    expect(timeLeaves(line).length, 'e il tempo è nella riga, dopo').toBe(1)
+    // nel bottone del nome, non nella coda che passa sotto
+    const body = ancestorOf(count, (a) => a.tag === 'button')!
+    expect(has(body, 'flex-auto'), 'il conteggio sta nel bottone del nome').toBe(true)
+    expect(hasAncestor(count, (a) => has(a, 'group/tail')), 'non sta nella coda').toBe(false)
+    const wrap = body.parent!
+    expect(timeLeaves(wrap).length, 'e il tempo è nella riga, nella coda dopo').toBe(1)
+    expect(timeLeaves(body).length, 'fuori dal bottone del nome').toBe(0)
   })
 
-  it('il segno di stato non sparisce mai: sta FUORI dalla riga che va a capo', () => {
+  it('il segno di stato non sparisce mai: sta nel bottone del nome, FUORI dalla coda che passa sotto', () => {
     const tree = renderSidebar(layoutFull)
     // Competitoor aspetta te: il suo segno è un segnale, non un metadato
     const row = rowOf(tree, 'Competitoor')
     const sign = findAll(row, (n) => has(n, 'side-sign'))[0]!
-    expect(hasAncestor(sign, (a) => has(a, 'flex-wrap'))).toBe(false)
+    expect(hasAncestor(sign, (a) => has(a, 'group/tail')), 'mai nella coda').toBe(false)
+    expect(has(ancestorOf(sign, (a) => a.tag === 'button')!, 'flex-auto'), 'sta nel bottone del nome, che resta in riga').toBe(true)
     expect(has(sign, 'shrink-0')).toBe(true)
   })
 
-  it('i bottoni dentro le righe («›», «⋯») e il «+» dei titoli: bersaglio da 32, 16 di layout (-mx-2: 8 in meno per lato)', () => {
+  it('i bottoni dentro le righe («›», «⋯»): bersaglio da 32, e OCCUPANO 32 — niente più margini negativi (fase barra-ritocchi, BR6)', () => {
     const tree = renderSidebar(layoutFull)
     const mores = findAll(tree, (n) => n.attrs['data-testid'] === 'row-more')
     const chevrons = chevronsOf(tree)
     expect(mores.length).toBeGreaterThan(2)
     expect(chevrons.length).toBe(2)
-    const teamTitle = findAll(tree, (n) => n.tag === 'p' && textOf(n) === 'Team')[0]!
-    const plus = findAll(teamTitle.parent!, (n) => n.tag === 'button')[0]!
-    for (const b of [...mores, ...chevrons, plus]) {
+    for (const b of [...mores, ...chevrons]) {
       expect(has(b, 'size-control-sm'), 'il bersaglio resta 32 per 32').toBe(true)
-      expect(has(b, '-mx-2'), 'ma nella riga occupa 16: 8 px in meno per lato').toBe(true)
+      // prima occupavano 16 e ne disegnavano 32: il cerchio sporgeva di 4 sul tempo
+      expect(cls(b).filter((c) => /^-m[xy]?-/.test(c)), 'nessun margine negativo').toEqual([])
       expect(has(svgIn(b), 'size-4')).toBe(true)
     }
+    // BR2: accanto a «Team» non c'è più il «+» (il suo bottone da 32 era l'unico a scomparire)
+    expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
     // la testata di DS3 non si tocca: le sue icone restano com'erano, senza margini
     const head = findAll(tree, (n) => n.attrs['data-col-head'] === 'barra')[0]!
-    for (const b of findAll(head, (n) => n.tag === 'button')) expect(has(b, '-mx-2'), 'le icone della testata').toBe(false)
+    for (const b of findAll(head, (n) => n.tag === 'button')) expect(cls(b).filter((c) => /^-m[xy]?-/.test(c)), 'le icone della testata').toEqual([])
   })
 
-  it('i due bottoni vicini della squadra («›» e «⋯») NON si sovrappongono: stanno in una casella con 16 px in mezzo — i cerchi tangenti, tutti e due cliccabili per interi', () => {
+  it('i due bottoni vicini della squadra («›» e «⋯») NON si sovrappongono: la freccia e la cella del «⋯» nella stessa coda, 4 px in mezzo', () => {
     const tree = renderSidebar(layoutFull)
-    // con -mx-2 su tutti e due e i 4 px fra un bottone e l'altro, due bersagli
-    // da 32 si coprirebbero per 12 px: la «›» resterebbe cliccabile per 20
-    const moresOf = (actions: HtmlNode): HtmlNode[] => findAll(actions, (n) => n.attrs['data-testid'] === 'row-more')
+    const moresOf = (tail: HtmlNode): HtmlNode[] => findAll(tail, (n) => n.attrs['data-testid'] === 'row-more')
     for (const chevron of chevronsOf(tree)) {
-      const actions = chevron.parent!
-      for (const c of ['flex', 'shrink-0', 'items-center', 'gap-4']) expect(has(actions, c), `la casella delle azioni: ${c}`).toBe(true)
-      expect(moresOf(actions).length, 'il «⋯» della stessa riga').toBe(1)
-      expect(has(actions.parent!, 'h-row-nav'), 'la casella sta nella riga da 36').toBe(true)
+      // la coda: l'antenato di «›» e «⋯» che tiene la cella (group/tail) e la freccia
+      const tail = ancestorOf(chevron, (a) => has(a, 'shrink-0') && has(a, 'items-center') && moresOf(a).length === 1)!
+      for (const c of ['flex', 'shrink-0', 'items-center', 'gap-1']) expect(has(tail, c), `la coda: ${c}`).toBe(true)
+      expect(has(chevron, 'size-control-sm'), 'la «›» occupa 32').toBe(true)
+      // due cerchi da 32 con 4 in mezzo: non si toccano, e restano cliccabili per interi
+      expect(moresOf(tail).length, 'il «⋯» della stessa riga').toBe(1)
+      expect(has(moresOf(tail)[0]!, 'size-control-sm')).toBe(true)
+      expect(hasAncestor(tail, (a) => has(a, 'h-row-nav')), 'la coda sta nella riga da 36').toBe(true)
     }
-    // le righe col solo «⋯» (bot e membri) hanno la stessa casella
+    // le righe col solo «⋯» (bot e membri) hanno la stessa coda
     for (const m of findAll(tree, (n) => n.attrs['data-testid'] === 'row-more')) {
-      expect(hasAncestor(m, (a) => has(a, 'gap-4') && has(a, 'shrink-0') && has(a, 'items-center')), 'il «⋯» sta nella casella delle azioni').toBe(true)
+      expect(hasAncestor(m, (a) => has(a, 'gap-1') && has(a, 'shrink-0') && has(a, 'items-center')), 'il «⋯» sta nella coda').toBe(true)
     }
   })
 
-  it('ciò che i bottoni disegnano fuori dalla loro casella non è tagliato: né l’elenco, né la riga, né la casella delle azioni nascondono il loro sfondo', () => {
+  it('nulla sporge dalla propria casella, e l’unica cosa che taglia è la riga che va a capo: l’elenco no, la riga no', () => {
     const tree = renderSidebar(layoutFull)
     const nav = findAll(tree, (n) => n.tag === 'nav')[0]!
     expect(has(nav, 'overflow-hidden'), 'l’elenco scorre in verticale e non taglia in orizzontale').toBe(false)
-    const clipped = findAll(tree, (n) => has(n, 'overflow-hidden') && !has(n, 'h-5'))
-    // l'unica cosa che taglia è la riga del nome (alta una riga): tutto il resto no
-    expect(clipped.map((n) => n.attrs.class ?? '')).toEqual([])
+    // con i bottoni che occupano i loro 32 non c'è più niente da lasciar sporgere
+    for (const b of findAll(tree, (n) => n.tag === 'button' && hasAncestor(n, (a) => has(a, 'h-row-nav')))) {
+      expect(cls(b).filter((c) => /^-m[xy]?-/.test(c)), 'nessun bottone della riga sporge').toEqual([])
+    }
+    const clipped = findAll(tree, (n) => (has(n, 'overflow-hidden') || has(n, 'overflow-clip')) && !has(n, 'h-5'))
+    // fuori dalla riga del nome del principale (alta una riga: h-5) taglia solo
+    // la riga che va a capo delle righe col menu (ciò che passa sotto non si vede)
+    expect(clipped.length).toBeGreaterThan(0)
+    for (const c of clipped) expect(has(c, 'flex-wrap'), 'taglia solo chi va a capo: ' + (c.attrs.class ?? '')).toBe(true)
   })
 })
 
 describe('DS4 barra: i titoli di gruppo', () => {
+  // fase barra-ritocchi (BR2, BR3): il titolo di gruppo è un BOTTONE del catalogo
+  // (ghost, sm) che chiude e riapre la sezione; accanto a «Team» non c'è più il «+»
+  const titleButton = (tree: ReturnType<typeof parseHtml>, testid: string): { button: HtmlNode; block: HtmlNode } => {
+    const button = findAll(tree, (n) => n.attrs['data-testid'] === testid)[0]!
+    return { button, block: button.parent! }
+  }
+
   it('«Team», «Bot» e le sezioni: text-caption grigio 500 su una riga da 32, 16 sopra e 4 sotto', () => {
     const tree = renderSidebar(layoutFull)
-    for (const title of ['Team', 'Bot', 'Editoria']) {
-      const p = findAll(tree, (n) => n.tag === 'p' && textOf(n) === title)[0]!
-      for (const c of ['text-caption', 'font-medium', 'text-muted-foreground']) expect(has(p, c), `${title}: ${c}`).toBe(true)
-      const head = p.parent!
-      // la riga è 32 anche senza l'azione: ci sta il «+» (un bottone da 32), e
-      // così ogni titolo sta alla stessa distanza dalle righe
-      expect(has(head, 'h-control-sm'), `${title}: la riga del titolo`).toBe(true)
-      expect(has(head, 'mt-block'), `${title}: 16 sopra`).toBe(true)
-      expect(has(head, 'mb-1'), `${title}: 4 sotto`).toBe(true)
-      // in orizzontale il testo comincia dove cominciano le ICONE delle righe (pl-4: 16 dentro l'elenco)
-      expect(has(head, 'pl-4'), `${title}: sul filo delle icone`).toBe(true)
+    for (const [testid, title] of [['sidebar-section-teams', 'Team'], ['sidebar-section-bots', 'Bot'], ['sidebar-section', 'Editoria']] as const) {
+      const { button, block } = titleButton(tree, testid)
+      expect(textOf(button), testid).toBe(title)
+      for (const c of ['text-caption', 'font-medium', 'text-muted-foreground', 'h-control-sm']) expect(has(button, c), `${title}: ${c}`).toBe(true)
+      // la riga è 32 anche senza l'azione, così ogni titolo sta alla stessa distanza dalle righe
+      expect(has(block, 'mt-block'), `${title}: 16 sopra`).toBe(true)
+      expect(has(block, 'mb-1'), `${title}: 4 sotto`).toBe(true)
+      // in orizzontale la FRECCIA comincia dove cominciano le ICONE delle righe (pl-4: 16 dentro l'elenco)
+      expect(has(button, 'pl-4'), `${title}: sul filo delle icone`).toBe(true)
+      expect(has(svgIn(button), 'size-4'), `${title}: la freccia di 16`).toBe(true)
     }
   })
 
-  it('l’azione della squadra (il «+») è un bottone tondo da 32 con l’icona di 16', () => {
+  it('accanto a «Team» non c’è più il «+» (BR2): il titolo è l’unico bottone della sua riga', () => {
     const tree = renderSidebar(layoutFull)
-    const p = findAll(tree, (n) => n.tag === 'p' && textOf(n) === 'Team')[0]!
-    const plus = findAll(p.parent!, (n) => n.tag === 'button')[0]!
-    // R2 (fase linguaggio-ritocchi): «Nuovo bot», non «Crea» come il + della riga di ricerca
-    expect(plus.attrs['aria-label']).toBe('Nuovo bot')
-    for (const c of ['size-control-sm', 'rounded-full', 'shrink-0']) expect(has(plus, c), c).toBe(true)
-    expect(has(svgIn(plus), 'size-4')).toBe(true)
+    const { block } = titleButton(tree, 'sidebar-section-teams')
+    expect(findAll(block, (n) => n.tag === 'button')).toHaveLength(1)
+    expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
   })
 
   it('«Archiviati» in fondo è un titolo di gruppo anche lui (caption grigio 500, riga da 32, con la freccia di 16)', () => {
@@ -491,27 +532,36 @@ describe('DS4 barra: in fondo chi sei', () => {
     return { button, row: button.parent!.parent! }
   }
 
-  it('larga: sulla riga di 52 della testata (h-col-head); nome text-body 500, modello text-caption grigio, l’iniziale in un cerchio da 24', () => {
+  /*
+   * Fase barra-ritocchi (BR4): in fondo CHI SEI — il cerchio con l'iniziale
+   * dell'utente e il suo nome, UNA riga; niente modello, niente nome del bot.
+   * Qui il nome non è ancora arrivato dal main (la lettura è in
+   * sidebar-barra-ritocchi.test.ts): il cerchio resta vuoto e il menu si
+   * chiama «Account».
+   */
+  it('larga: sulla riga di 52 della testata (h-col-head); l’iniziale in un cerchio da 24, il nome text-body 500 su UNA riga, niente modello', () => {
     const { button, row } = accountButton(renderSidebar(layoutFull))
     expect(has(row, 'h-col-head')).toBe(true)
     expect(has(button, 'rounded-control'), 'la riga si evidenzia col raggio dei controlli').toBe(true)
     expect(cls(button).filter((c) => /^(py|pt|pb)-/.test(c)), 'l’altezza è della riga, non del respiro').toEqual([])
-    // l'iniziale del cerchio, il nome, il modello: come oggi (l'iniziale è sempre stata dentro il bottone)
-    expect(textOf(button)).toBe('BBotnessun modello')
+    expect(textOf(button), 'il cerchio vuoto, e basta').toBe('·')
+    expect(button.attrs['aria-label']).toBe('Account')
     const avatar = findAll(button, (n) => has(n, 'rounded-full'))[0]!
     expect(has(avatar, 'size-6')).toBe(true)
     expect(has(avatar, 'text-caption')).toBe(true)
+    // UNA riga di nome (text-body 500, tronca), e nessuna seconda riga
     const lines = findAll(button, (n) => n.tag === 'span' && has(n, 'truncate'))
-    expect(lines.map((l) => textOf(l))).toEqual(['Bot', 'nessun modello'])
+    expect(lines.length, 'una riga sola').toBe(1)
     expect(has(lines[0]!, 'font-medium')).toBe(true)
-    for (const c of ['text-caption', 'text-muted-foreground']) expect(has(lines[1]!, c), `il modello: ${c}`).toBe(true)
+    expect(has(lines[0]!, 'text-caption'), 'il nome non è un metadato').toBe(false)
+    for (const vietato of ['ollama', 'nessun modello', 'nessun bot']) expect(textOf(button), vietato).not.toContain(vietato)
   })
 
   it('rotaia: la riga dell’account è alta 52 come la testata (prima 60), e il bottone è da 32', () => {
     const { button, row } = accountButton(renderSidebar(layoutRail))
     expect(has(row, 'h-col-head')).toBe(true)
     for (const c of ['size-control-sm', 'rounded-full']) expect(has(button, c), c).toBe(true)
-    expect(textOf(button)).toBe('B')
+    expect(textOf(button), 'il cerchio con la sola iniziale (vuota finché il nome non arriva)').toBe('·')
   })
 })
 
@@ -572,8 +622,9 @@ describe('DS4 barra: quel che il render statico non apre si legge nel sorgente',
 describe('DS4 barra: le classi scritte esistono', () => {
   it('nel CSS compilato da Tailwind ogni classe del render della barra (larga e rotaia) ha la sua regola', async () => {
     // non sono utility: le classi del CSS a mano (la mascotte, i segni di stato) e quelle che lucide mette sulle sue icone;
-    // `group` è un marcatore (non ha una regola sua)
-    const custom = /^(?:bot(?:$|-)|hm-|side-|rail-sign$|scroll-thin$|drag-region$|no-drag$|lucide(?:$|-)|group$|space-y-px$)/
+    // `group` è un marcatore (non ha una regola sua) — e `group/tail` pure (la
+    // cella della coda: fase barra-ritocchi, BR6)
+    const custom = /^(?:bot(?:$|-)|hm-|side-|rail-sign$|scroll-thin$|drag-region$|no-drag$|lucide(?:$|-)|group$|group\/tail$|space-y-px$)/
     const classes = new Set<string>()
     for (const layout of [layoutFull, layoutRail]) {
       for (const n of findAll(renderSidebar(layout, { removedUndo: { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }, sidebarArchivedOpen: true }), () => true)) {

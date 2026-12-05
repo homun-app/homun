@@ -7,7 +7,10 @@
 // anteprima sotto il nome: l'anteprima e lo stato vivono nel suggerimento
 // (title). Ogni sezione mostra le prime 4, poi «Mostra tutti (N)»; dentro le
 // squadre al massimo 2 membri più «Altri N» (stati salvati come teamOpen).
-// In fondo chi sei e il modello (AccountMenu). STRETTA (76 px): le voci
+// In fondo chi sei: il nome dell'account del Mac, senza il modello
+// (AccountMenu — fase barra-ritocchi, BR4). I titoli di gruppo («Team»,
+// «Bot», le sezioni) si chiudono e si riaprono (BR3); il tempo di una riga e
+// il suo «⋯» stanno nello stesso posto (BR6). STRETTA (76 px): le voci
 // fisse come icone, le squadre col robottino, i bot come cerchio 22 px col
 // colore e l'iniziale, suggerimenti col nome. Ridimensionare, rotaia e
 // bottone accanto ai semafori restano quelli di oggi (layoutFor/⌘\).
@@ -26,7 +29,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Plus, Search, Library as LibraryIcon, LayoutGrid, ChevronRight, Activity as ActivityIcon, PanelLeftClose, PanelLeftOpen, ShieldCheck, MoreHorizontal, Puzzle } from 'lucide-react'
-import { useStore, useResolvedModel, api } from '../store'
+import { useStore, api } from '../store'
 import { Input } from './ui/input'
 import {
   buildSidebarModel, collapsedVoices, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
@@ -94,9 +97,27 @@ export function SidebarToggleButton({ layout }: { layout: LayoutResult }) {
 }
 
 /** La larghezza sotto cui la barra diventa STRETTA (S2). */
+/**
+ * BR3, PURA: un gruppo si mostra APERTO se c'è una ricerca in corso (un
+ * risultato che non si vede non è un risultato), se l'utente l'ha appena
+ * aperto (`toggled`), o se non l'ha mai chiuso — assente significa aperto.
+ */
+export function groupIsShown({ searching, toggled, saved }: { searching: boolean; toggled: boolean | undefined; saved: string | null }): boolean {
+  if (searching) return true
+  return toggled ?? saved !== '0'
+}
+
 export const SIDEBAR_COLLAPSE_BELOW = 200
 const TEAM_OPEN_PREFIX = 'sandbot:sidebar.teamOpen.'
 const SECTION_OPEN_PREFIX = 'sandbot:sidebar.sectionOpen.'
+/**
+ * Fase barra-ritocchi (BR3): i GRUPPI della barra («Team», «Bot», le sezioni
+ * dei bot) aperti o chiusi. Stessa famiglia delle sezioni espanse («Mostra
+ * tutti», sectionOpen.<chiave> = '1'), ma quelle NASCONO chiuse e questi
+ * nascono APERTI: la chiave porta `group.` davanti e assente significa
+ * aperto ('1' aperto, '0' chiuso). Le due scelte non si confondono mai.
+ */
+const GROUP_OPEN_PREFIX = `${SECTION_OPEN_PREFIX}group.`
 
 const readLS = (key: string): string | null => {
   try {
@@ -148,27 +169,81 @@ const SLOT = 'grid size-5 shrink-0 place-items-center'
  * «⋯», i bot e i membri col «⋯») sono in TRE parti:
  *  - l'involucro (ROW_SHELL): l'altezza, il fondo, il raggio, il menu col
  *    tasto destro;
- *  - il corpo (ROW_BODY), cioè il bottone del nome: si STIRA sull'altezza
- *    dell'involucro (self-stretch) — il clic prende tutta la riga, non solo
- *    la striscia del testo;
- *  - la casella delle azioni (ROW_ACTIONS): i bottoni in coda.
+ *  - il corpo (ROW_BODY), cioè il bottone del nome: alto quanto la riga —
+ *    il clic prende tutta la riga, non solo la striscia del testo;
+ *  - la coda (ROW_TAIL): il tempo e il «⋯», nello stesso posto (fase
+ *    barra-ritocchi, BR6).
+ * Corpo, freccia e coda sono le voci della RIGA CHE VA A CAPO (ROW_WRAP),
+ * più sotto: l'involucro la contiene e basta.
  */
-const ROW_SHELL = 'group flex h-row-nav items-center gap-1 rounded-control px-2 transition'
-const ROW_BODY = 'flex min-w-0 flex-1 self-stretch items-center gap-2 text-left text-body'
+const ROW_SHELL = 'group flex h-row-nav items-center rounded-control px-2 transition'
+const ROW_BODY = 'pointer-events-auto flex h-row-nav min-w-0 flex-auto items-center gap-2 text-left text-body group-hover:basis-0 group-focus-within:basis-0'
 /**
- * La casella dei bottoni in coda a una riga. VISTO DAL VIVO (barra da 264):
- * «›» e «⋯» da 32 occupavano 72 px, e col tempo fisso al nome di «Weekend
- * Torino» ne restavano 64 — usciva «Weeken…» accanto a un tempo intero: la
- * gerarchia al contrario. Ora ogni bottone OCCUPA 16 e DISEGNA 32 (-mx-2:
- * otto px in meno per lato, presi dal respiro della riga e dallo spazio che
- * ha davanti), e qui fra un bottone e l'altro ci sono 16 px: due caselle da
- * 16 con 16 in mezzo mettono i cerchi TANGENTI, i centri a 32 px, e tutti e
- * due restano cliccabili per intero. (Con i 4 px dell'involucro si
- * coprirebbero per 12: la «›» resterebbe cliccabile per 20 px su 32.)
- * La coppia scende così a 52 px, il «⋯» da solo a 20.
+ * LA RIGA CHE VA A CAPO — fase design (DS4): nelle righe il NOME VINCE SUL
+ * TEMPO. Visto dal vivo (barra da 264): «Weekend Torino» usciva «Weeken…»
+ * col tempo intero accanto. È la gerarchia al contrario: il nome è la cosa
+ * principale, il tempo è secondario. Il corpo (il bottone del nome) è
+ * flex-auto, non flex-1: la sua BASE è la larghezza PIENA del nome (con
+ * flex-1 la base sarebbe zero, la riga crederebbe di avere tutto lo spazio
+ * e a cedere sarebbe sempre il nome). La coda non si restringe. Se i due
+ * non ci stanno insieme, la coda passa alla riga sotto — e non si vede.
+ * Così non esiste «ad…»: il tempo non si tronca mai, sparisce. Il nome
+ * tronca, ma SOLO quando la coda se n'è già andata.
+ *
+ * Fase barra-ritocchi (BR6): la riga che va a capo è il contenitore delle
+ * voci della riga — prima era la riga del nome, DENTRO il bottone, perché il
+ * tempo vi stava dentro; oggi nella coda c'è anche il «⋯», un bottone, e un
+ * bottone non sta dentro un bottone.
+ *
+ * LE MISURE. La casella è alta 44 (h-11) e sporge di 4 per lato
+ * dall'involucro: la riga da 36 più 4 sopra (pt-1) e 4 sotto. Due ragioni,
+ * e tutte e due sono l'anello del fuoco (B5: quello NATIVO, che Chromium
+ * disegna FUORI dall'elemento):
+ *  - la casella TAGLIA (overflow-clip, non hidden: non è un contenitore che
+ *    scorre — come la radice dell'app), e ciò che sporge non si vede: la
+ *    prima riga sta da 4 a 40, la riga sotto comincia a 44 (40 + gap-y-1),
+ *    già fuori — e in entrambi gli stati la riga del nome resta al suo
+ *    posto (4 + 36): non si sposta quando la coda passa sotto. Le righe
+ *    stanno DALL'INIZIO della casella (content-start): di serie una riga
+ *    sola si STIRA sull'altezza interna (40) e il suo contenuto scendeva
+ *    di 2 — misurato dal vivo: il nome saltava di 2 px tra riposo e coda
+ *    sotto;
+ *  - l'anello di un bottone da 32 sta in 40, quello del corpo (36) in 44:
+ *    dentro la casella non si taglia nessuno dei due.
+ * Chi passa sotto non si può nemmeno cliccare: fuori dal taglio non c'è
+ * bersaglio. La casella non prende il clic (pointer-events-none): dove
+ * sporge sull'altra riga il clic è di quell'altra; lo riprendono le voci.
+ * Sotto il puntatore o col fuoco dentro la riga il corpo torna a base zero
+ * (basis-0): la coda torna in riga e il nome tronca — il «⋯» dev'essere
+ * raggiungibile su OGNI riga.
  */
-const ROW_ACTIONS = 'flex shrink-0 items-center gap-4'
-/** I metadati a destra del nome. Non si restringono mai: o ci stanno o non ci sono (vedi NameLine). */
+const ROW_WRAP = 'pointer-events-none flex h-11 min-w-0 flex-1 flex-wrap content-start items-center gap-x-1 gap-y-1 overflow-clip pt-1'
+/**
+ * LA CODA della riga — fase barra-ritocchi (BR6): il tempo e il «⋯» nello
+ * STESSO POSTO. Prima il «⋯» occupava 16 e ne disegnava 32 (-mx-2): il suo
+ * cerchio sporgeva di 4 sul tempo («ades|so ···»). Oggi niente margini
+ * negativi: il tempo e il bottone sono due figli della STESSA CELLA di una
+ * griglia, e la cella è larga quanto il più largo dei due — il bottone (32)
+ * o il tempo intero («adesso» è più largo di 32) — con lo stesso centro.
+ * Al passaggio del mouse, col fuoco sulla coda e a menu aperto il tempo si
+ * NASCONDE (invisible: la cella non cambia, il nome non si sposta) e il
+ * «⋯» compare. Senza: il tempo, e niente «⋯». Il nome non tronca mai per
+ * colpa del passaggio del mouse.
+ */
+const ROW_TAIL = 'flex shrink-0 items-center gap-1'
+/** La cella: una griglia i cui due figli (il «⋯» e il tempo) stanno nella stessa casella. */
+const ROW_CELL = 'group/tail grid place-items-center'
+/** La casella della cella: qui sopra stanno sia il «⋯» sia il tempo. */
+const ROW_CELL_ITEM = 'col-start-1 row-start-1'
+/**
+ * I bottoni di coda (la «›» della squadra, il «⋯»): da 32, affiancati con 4
+ * px in mezzo (gap-x-1): i cerchi non si toccano e restano cliccabili per
+ * intero. VISTO DAL VIVO (barra da 264), fase design: «›» e «⋯» da 32
+ * occupavano 72 px, e col tempo fisso al nome di «Weekend Torino» ne
+ * restavano 64 — usciva «Weeken…» accanto a un tempo intero. Da allora il
+ * nome vince sul tempo (ROW_WRAP), e con lui la coda intera se ne va sotto.
+ */
+/** I metadati a destra del nome: il tempo nella coda delle righe col menu, «la tua chat» del principale. Non si restringono mai: o ci stanno o non ci sono. */
 const META = 'shrink-0 text-caption text-muted-foreground'
 /**
  * Un CONTEGGIO che avvisa («3 ti aspettano»): ambra come il pallino
@@ -177,12 +252,12 @@ const META = 'shrink-0 text-caption text-muted-foreground'
  */
 const COUNT = 'shrink-0 text-caption font-medium tabular-nums text-waiting'
 /**
- * Un bottone di SOLO icona dentro le righe: tondo, DISEGNA 32 (il bersaglio),
- * con l'icona di 16 — la stessa figura delle icone della testata (DS3).
- * Porta -mx-2: nella riga OCCUPA 16; gli altri 16 li disegna sopra lo
- * spazio che la riga ha attorno. Il perché sta su ROW_ACTIONS.
+ * Un bottone di SOLO icona dentro le righe: tondo, da 32 (il bersaglio), con
+ * l'icona di 16 — la stessa figura delle icone della testata (DS3). Fase
+ * barra-ritocchi (BR6): niente più margini negativi. Il bottone OCCUPA i
+ * suoi 32 e non sporge su niente: nella coda copre la cella del tempo.
  */
-const ROW_BUTTON = '-mx-2 grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
+const ROW_BUTTON = 'pointer-events-auto grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
 /**
  * Una voce della ROTAIa (la barra chiusa, 76 px): lo stesso bottone tondo da
  * 32, con l'icona di 16, il robottino o il cerchio del bot centrati dentro.
@@ -205,29 +280,71 @@ const BADGE = 'absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center roun
 
 /**
  * Fase design (DS4): IL TITOLO DI GRUPPO («Team», «Bot», le sezioni dei
- * bot): text-caption grigio, peso 500 — si legge come un'intestazione, non
- * come un titolo (i titoli sono più grandi e stanno altrove).
+ * bot, «Archiviati»): text-caption grigio, peso 500 — si legge come
+ * un'intestazione, non come un titolo (i titoli sono più grandi e stanno
+ * altrove).
  *
- * La riga è alta 32 (h-control-sm) FISSA, anche quando non ha l'azione: il
- * «+» della squadra è un bottone da 32, e se la riga crescesse solo quando
- * c'è lui, «Team» starebbe ad altre distanze dalle righe rispetto a «Bot».
- * Per lo stesso motivo i margini si leggono attorno alla RIGA, non al testo
- * (che sta nel mezzo di essa): 16 sopra (mt-block) e 4 sotto (mb-1), cioè 12
- * fra il testo del titolo e la prima riga — la distanza che DS1 dà fra un
- * titolo di sezione e il suo contenuto.
+ * Fase barra-ritocchi (BR3): il titolo è un BOTTONE che chiude e riapre la
+ * sezione — la freccia davanti al nome, ruotata di 90 quando è aperta: la
+ * forma che «Archiviati» aveva già in fondo alla barra, ora UNA per tutti i
+ * titoli. È il bottone del catalogo (ghost, sm): l'anello del fuoco è il
+ * suo. Invio e Spazio li porta il bottone vero; lo stato è aria-expanded.
+ * In coda può starci CHI ASPETTA TE dentro la sezione (`waiting`): si
+ * mostra solo a sezione chiusa, quando le righe che lo direbbero non si
+ * vedono — così una richiesta non si perde.
  *
- * In orizzontale il testo comincia dove cominciano le ICONE delle righe (24
- * dal bordo della barra: 8 dell'elenco, 8 del respiro, 8 fra lo slot e
- * l'icona che vi è centrata): è il filo che si vede. Il «+» a destra chiude
- * dove chiudono i bottoni in coda alle righe: anche lui occupa 16 e disegna
- * 32, e siccome il suo cerchio sporge di 8 sul lato del testo, dal testo lo
- * tengono 16 (gap-4) — ne restano 8 fra un titolo troncato e il cerchio.
- * Niente maiuscoletto: lo vietano le regole, e a 12 px non servirebbe.
+ * Fase barra-ritocchi (BR2): il «+» accanto a «Team» non c'è più — si
+ * leggeva come «nuovo team», e il team nasce in chat, da «Nuovo» in cima
+ * (B2, fase beta.4). `action` resta: un titolo può ancora avere un'azione.
+ *
+ * La riga è alta 32 (h-control-sm) FISSA, anche quando non ha l'azione: se
+ * crescesse solo quando c'è lei, «Team» starebbe ad altre distanze dalle
+ * righe rispetto a «Bot». Per lo stesso motivo i margini si leggono attorno
+ * alla RIGA, non al testo (che sta nel mezzo di essa): 16 sopra (mt-block) e
+ * 4 sotto (mb-1), cioè 12 fra il testo del titolo e la prima riga — la
+ * distanza che DS1 dà fra un titolo di sezione e il suo contenuto.
+ *
+ * In orizzontale la FRECCIA comincia dove cominciano le ICONE delle righe
+ * (24 dal bordo della barra: 8 dell'elenco, 8 del respiro, 8 che la separano
+ * dal bordo — pl-4), e il nome a 8 da lei: è il filo che si vede. Niente
+ * maiuscoletto: lo vietano le regole, e a 12 px non servirebbe.
  */
-function Title({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+function Title(props: {
+  children: React.ReactNode
+  /** la sezione è aperta? Lo dice aria-expanded, e la freccia sta ruotata. */
+  open: boolean
+  onToggle(): void
+  /** chi aspetta te DENTRO la sezione: sul titolo quando la sezione è chiusa. */
+  waiting?: number
+  /** un'azione accanto al titolo. */
+  action?: React.ReactNode
+  testid?: string
+}): React.ReactNode {
+  const { children, open, onToggle, action, testid } = props
+  const { i18n } = useLingui()
+  const gruppo = { waiting: props.waiting ?? 0 }
   return (
-    <div className="mb-1 mt-block flex h-control-sm items-center gap-4 pl-4 pr-2">
-      <Text size="caption" tone="muted" weight="medium" truncate className="flex-1">{children}</Text>
+    <div className="mb-1 mt-block flex items-center gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        data-testid={testid}
+        onClick={onToggle}
+        className="min-w-0 flex-1 justify-start gap-2 pl-4 pr-2 text-caption"
+      >
+        {/* la freccia gira nella sua casella: l'icona porta la misura scritta in lettere */}
+        <span className={cn('grid size-4 shrink-0 place-items-center transition-transform', open && 'rotate-90')}>
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left">{children}</span>
+        {/* lo stesso messaggio delle righe («{0} ti aspettano»): il segnaposto è
+            un membro, non un nome — l'id del catalogo resta quello, non se ne
+            fa uno nuovo */}
+        {!open && gruppo.waiting > 0 && (
+          <span className={COUNT} aria-label={i18n.t(msg`${gruppo.waiting} ti aspettano`)}>{gruppo.waiting}</span>
+        )}
+      </Button>
       {action}
     </div>
   )
@@ -376,11 +493,23 @@ function MainRow({ agent, childWaiting, preview, state }: { agent: Agent; childW
 }
 
 /**
- * Il tempo dell'ultima attività, a destra del nome. Non si restringe e non
- * si tronca: o c'è intero o non c'è (il come sta su NameLine).
+ * Il tempo dell'ultima attività. Non si restringe e non si tronca: o c'è
+ * intero o non c'è.
+ *
+ * Fase barra-ritocchi (BR6): sta nella CODA della riga, nella stessa cella
+ * del «⋯» (ROW_TAIL). Al passaggio del mouse e col fuoco sulla coda sparisce
+ * — invisibile, non rimosso: la cella non cambia e il nome non si sposta. A
+ * menu aperto lo nasconde la coda.
  */
 function RowTime({ at, now }: { at: number | null; now: number }): React.ReactNode {
-  return <span className={`${META} tabular-nums`}>{i18n.t(timeAgoShort(at, now))}</span>
+  return (
+    <span
+      data-testid="row-time"
+      className={cn(META, 'tabular-nums', 'group-hover:invisible group-focus-within/tail:invisible')}
+    >
+      {i18n.t(timeAgoShort(at, now))}
+    </span>
+  )
 }
 
 /**
@@ -407,6 +536,13 @@ function RowTime({ at, now }: { at: number | null; now: number }): React.ReactNo
  * Fuori da questa riga restano due cose: il SEGNO di stato (è un segnale,
  * non un metadato: non sparisce mai) e il campo della rinomina (è alto 32:
  * non sta in una riga che taglia a 20).
+ *
+ * Fase barra-ritocchi (BR6): nelle righe col menu il tempo non sta più
+ * qui — sta nella coda, nella cella del «⋯» — e la riga che va a capo è
+ * diventata ROW_WRAP, il contenitore del bottone del nome e della coda (un
+ * bottone non sta dentro un bottone). NameLine resta per ciò che deve
+ * restare (il nome e il conteggio che gli sta attaccato) e per «la tua
+ * chat» del principale, che non ha menu.
  */
 const ROW_LINE = 'flex h-5 min-w-0 flex-1 flex-wrap items-center gap-2 overflow-hidden'
 const ROW_HEAD = 'flex min-w-0 flex-auto items-center gap-2'
@@ -458,8 +594,13 @@ function InlineName({ name, testid, onCommit, onCancel }: { name: string; testid
  * comanda questo stato `open`). Voci: Rinomina · Archivia · Elimina; per i
  * team anche «Apri impostazioni del team» (autonomia e membri). Il bot
  * PRINCIPALE non lo riceve mai.
+ *
+ * Fase barra-ritocchi (BR6): il bottone sta nella CODA, nella cella del
+ * tempo (ROW_TAIL): occupa i suoi 32 per intero, senza sporgere. Compare al
+ * passaggio del mouse, da tastiera (focus-visible) e RESTA quando il menu è
+ * aperto — anche quello aperto col tasto destro.
  */
-function RowMenu(props: {
+type RowMenuProps = {
   open: boolean
   onOpenChange(v: boolean): void
   agentId?: string
@@ -469,7 +610,9 @@ function RowMenu(props: {
   onDelete(): void
   /** solo per i team: autonomia e membri */
   onSettings?: () => void
-}) {
+}
+
+function RowMenu(props: RowMenuProps) {
   const { t } = useLingui()
   return (
     <DropdownMenu open={props.open} onOpenChange={props.onOpenChange}>
@@ -478,7 +621,7 @@ function RowMenu(props: {
           data-testid="row-more"
           {...(props.agentId !== undefined ? { 'data-agent': props.agentId } : {})}
           {...(props.groupId !== undefined ? { 'data-group': String(props.groupId) } : {})}
-          className={cn(ROW_BUTTON, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+          className={cn(ROW_CELL_ITEM, ROW_BUTTON, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100', props.open && 'opacity-100')}
           aria-label={t`Altre azioni`}
           title={t`Altre azioni`}
           onClick={(e) => e.stopPropagation()}
@@ -503,6 +646,29 @@ function RowMenu(props: {
         <DropdownMenuItem variant="destructive" onClick={props.onDelete}><Trans>Elimina</Trans></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * LA CODA di una riga col menu (fase barra-ritocchi, BR6): il «⋯» e il
+ * tempo nella stessa cella. `leading` è ciò che le sta DAVANTI e non
+ * cambia mai stato — la freccia della squadra: un'azione, sempre lì.
+ * A menu APERTO (`open`, anche quello aperto col tasto destro) il tempo si
+ * nasconde QUI, una volta sola: invisibile, non rimosso — la cella non
+ * cambia e il nome non si sposta. Al passaggio del mouse e col fuoco sulla
+ * coda ci pensano le classi del tempo. Il tempo non c'è quando la riga
+ * mostra il segno di stato (è un segnale, non un metadato: sta nel corpo, e
+ * il «⋯» non lo copre mai).
+ */
+function RowTail({ time, leading, ...menu }: { time?: React.ReactNode; leading?: React.ReactNode } & RowMenuProps): React.ReactNode {
+  return (
+    <span className={ROW_TAIL}>
+      {leading}
+      <span className={ROW_CELL}>
+        <RowMenu {...menu} />
+        {time && <span className={cn(ROW_CELL_ITEM, menu.open && 'invisible')}>{time}</span>}
+      </span>
+    </span>
   )
 }
 
@@ -609,62 +775,62 @@ function TeamRows({ team, states, lastSendAt, now }: { team: SidebarTeam; states
         className={cn(ROW_SHELL, openGroupId === team.group.id ? 'bg-muted' : 'hover:bg-muted/60')}
         onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
       >
-        <button
-          className={ROW_BODY}
-          onClick={() => {
-            // K3 (fase team-bot): il clic sul nome apre la chat E i membri di
-            // un team non attivo; sul team GIÀ attivo apre/chiude i membri
-            // (la freccia resta la scorciatoia di sempre, lo stato si salva
-            // come oggi in sandbot:sidebar.teamOpen.<id>)
-            if (openGroupId !== team.group.id) {
-              openGroup(team.group.id)
-              setOpen(true)
-              writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, '1')
-            } else {
-              const next = !open
-              setOpen(next)
-              writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
-            }
-          }}
-          title={tip}
-        >
-          <span className={SLOT}><TeamRobot team={team} /></span>
-          {renaming
-            ? <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-            : (
-              <NameLine time={<RowTime at={team.lastAt} now={now} />}>
-                <span
-                  className={cn('min-w-0 flex-1 truncate', (open || openGroupId === team.group.id) && 'font-medium')}
-                  onDoubleClick={() => setRenaming(true)}
-                >{team.group.name}</span>
-                {/* il conteggio di chi aspetta sta col NOME, non col tempo:
-                    sparisce il tempo, mai lui (a 8 px dal nome, come prima) */}
-                {team.waitingCount > 0 && (
-                  <span className={COUNT} aria-label={i18n.t(msg`${team.waitingCount} ti aspettano`)}>{team.waitingCount}</span>
-                )}
-              </NameLine>
-            )}
-          {/* mentre si rinomina il campo prende il posto della riga del nome; il tempo gli resta accanto, com'era */}
-          {renaming && <RowTime at={team.lastAt} now={now} />}
-        </button>
-        <span className={ROW_ACTIONS}>
-          {team.members.length > 0 && (
-            // la freccia gira col BOTTONE (tondo: girato non si vede), così
-            // l'icona porta la sua misura scritta in lettere, come vuole la guardia
-            <button
-              className={cn(ROW_BUTTON, open && 'rotate-90')}
-              aria-expanded={open}
-              aria-label={open ? i18n.t(msg`Chiudi i membri di ${team.group.name}`) : i18n.t(msg`Apri i membri di ${team.group.name}`)}
-              onClick={() => {
+        <div className={ROW_WRAP}>
+          <button
+            className={ROW_BODY}
+            onClick={() => {
+              // K3 (fase team-bot): il clic sul nome apre la chat E i membri di
+              // un team non attivo; sul team GIÀ attivo apre/chiude i membri
+              // (la freccia resta la scorciatoia di sempre, lo stato si salva
+              // come oggi in sandbot:sidebar.teamOpen.<id>)
+              if (openGroupId !== team.group.id) {
+                openGroup(team.group.id)
+                setOpen(true)
+                writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, '1')
+              } else {
                 const next = !open
                 setOpen(next)
                 writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
-              }}
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          )}
-          <RowMenu
+              }
+            }}
+            title={tip}
+          >
+            <span className={SLOT}><TeamRobot team={team} /></span>
+            {renaming
+              ? <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
+              : (
+                <NameLine>
+                  <span
+                    className={cn('min-w-0 flex-1 truncate', (open || openGroupId === team.group.id) && 'font-medium')}
+                    onDoubleClick={() => setRenaming(true)}
+                  >{team.group.name}</span>
+                  {/* il conteggio di chi aspetta sta col NOME, non col tempo:
+                      sparisce il tempo, mai lui (a 8 px dal nome, come prima) */}
+                  {team.waitingCount > 0 && (
+                    <span className={COUNT} aria-label={i18n.t(msg`${team.waitingCount} ti aspettano`)}>{team.waitingCount}</span>
+                  )}
+                </NameLine>
+              )}
+          </button>
+          {/* il tempo resta nella coda anche mentre si rinomina: non sta più nella riga del nome */}
+          <RowTail
+            time={<RowTime at={team.lastAt} now={now} />}
+            leading={team.members.length > 0 && (
+              // la freccia gira col BOTTONE (tondo: girato non si vede), così
+              // l'icona porta la sua misura scritta in lettere, come vuole la guardia
+              <button
+                className={cn(ROW_BUTTON, open && 'rotate-90')}
+                aria-expanded={open}
+                aria-label={open ? i18n.t(msg`Chiudi i membri di ${team.group.name}`) : i18n.t(msg`Apri i membri di ${team.group.name}`)}
+                onClick={() => {
+                  const next = !open
+                  setOpen(next)
+                  writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
+                }}
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            )}
             open={menuOpen}
             onOpenChange={setMenuOpen}
             groupId={team.group.id}
@@ -673,7 +839,7 @@ function TeamRows({ team, states, lastSendAt, now }: { team: SidebarTeam; states
             onDelete={() => setDeleting(true)}
             onSettings={() => openGroup(team.group.id)}
           />
-        </span>
+        </div>
       </div>
       {deleting && <DeleteConfirmDialog target={{ kind: 'team', id: team.group.id, name: team.group.name }} onClose={() => setDeleting(false)} />}
       {open && (
@@ -725,26 +891,26 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
       className={cn(ROW_SHELL, 'hover:bg-muted/60')}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
-      <button
-        className={ROW_BODY}
-        onClick={() => { openGroup(null); void select(member.id) }}
-        title={tip || member.name}
-      >
-        <span className={SLOT}><ColorDot agent={member} /></span>
-        {renaming
-          ? <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-          : (
-            <NameLine time={rs === 'fermo' ? <RowTime at={lastAt} now={now} /> : undefined}>
-              <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{member.name}</span>
-            </NameLine>
-          )}
-        {/* mentre si rinomina il tempo resta accanto al campo, com'era */}
-        {renaming && rs === 'fermo' && <RowTime at={lastAt} now={now} />}
-        {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
-        {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
-      </button>
-      <span className={ROW_ACTIONS}>
-        <RowMenu
+      <div className={ROW_WRAP}>
+        <button
+          className={ROW_BODY}
+          onClick={() => { openGroup(null); void select(member.id) }}
+          title={tip || member.name}
+        >
+          <span className={SLOT}><ColorDot agent={member} /></span>
+          {renaming
+            ? <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
+            : (
+              <NameLine>
+                <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{member.name}</span>
+              </NameLine>
+            )}
+          {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
+          {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+        </button>
+        {/* il tempo c'è solo quando la riga è ferma (altrimenti c'è il segno); nella coda, col «⋯» */}
+        <RowTail
+          time={rs === 'fermo' ? <RowTime at={lastAt} now={now} /> : undefined}
           open={menuOpen}
           onOpenChange={setMenuOpen}
           agentId={member.id}
@@ -752,7 +918,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
           onArchive={() => void useStore.getState().archiveAgent(member.id)}
           onDelete={() => setDeleting(true)}
         />
-      </span>
+      </div>
       {deleting && <DeleteConfirmDialog target={{ kind: 'bot', id: member.id, name: member.name }} onClose={() => setDeleting(false)} />}
     </div>
   )
@@ -788,26 +954,26 @@ function BotRow({ bot, now }: { bot: SidebarBot; now: number }) {
       className={cn(ROW_SHELL, bot.agent.id === activeId && openGroupId === null ? 'bg-muted' : 'hover:bg-muted/60')}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
-      <button
-        onClick={() => void select(bot.agent.id)}
-        className={ROW_BODY}
-        title={tip}
-      >
-        <span className={SLOT}><ColorDot agent={bot.agent} /></span>
-        {renaming
-          ? <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-          : (
-            <NameLine time={rs === 'fermo' ? <RowTime at={bot.lastAt} now={now} /> : undefined}>
-              <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</span>
-            </NameLine>
-          )}
-        {/* mentre si rinomina il tempo resta accanto al campo, com'era */}
-        {renaming && rs === 'fermo' && <RowTime at={bot.lastAt} now={now} />}
-        {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
-        {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
-      </button>
-      <span className={ROW_ACTIONS}>
-        <RowMenu
+      <div className={ROW_WRAP}>
+        <button
+          onClick={() => void select(bot.agent.id)}
+          className={ROW_BODY}
+          title={tip}
+        >
+          <span className={SLOT}><ColorDot agent={bot.agent} /></span>
+          {renaming
+            ? <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
+            : (
+              <NameLine>
+                <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</span>
+              </NameLine>
+            )}
+          {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
+          {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+        </button>
+        {/* il tempo c'è solo quando la riga è ferma (altrimenti c'è il segno); nella coda, col «⋯» */}
+        <RowTail
+          time={rs === 'fermo' ? <RowTime at={bot.lastAt} now={now} /> : undefined}
           open={menuOpen}
           onOpenChange={setMenuOpen}
           agentId={bot.agent.id}
@@ -815,7 +981,7 @@ function BotRow({ bot, now }: { bot: SidebarBot; now: number }) {
           onArchive={() => void useStore.getState().archiveAgent(bot.agent.id)}
           onDelete={() => setDeleting(true)}
         />
-      </span>
+      </div>
       {deleting && <DeleteConfirmDialog target={{ kind: 'bot', id: bot.agent.id, name: bot.agent.name }} onClose={() => setDeleting(false)} />}
     </div>
   )
@@ -884,23 +1050,15 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
     </div>
   )
   return (
-    // «Archiviati» è un TITOLO DI GRUPPO in fondo alla barra (si apre e si
-    // chiude come un gruppo): la stessa riga da 32, lo stesso testo, le
-    // stesse distanze di «Team» e «Bot»
-    <div className="mb-1 mt-block">
-      <button
-        className="flex h-control-sm w-full items-center gap-2 rounded-control pl-4 pr-2 text-left text-caption font-medium text-muted-foreground transition hover:text-foreground"
-        aria-expanded={open}
-        data-testid="archived-section"
-        onClick={() => setOpen(!open)}
-      >
-        {/* la freccia gira nella sua casella: l'icona porta la misura scritta in lettere */}
-        <span className={cn('grid size-4 shrink-0 place-items-center transition-transform', open && 'rotate-90')}>
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </span>
-        <Trans>Archiviati</Trans>
-        <span className="tabular-nums">{total}</span>
-      </button>
+    // «Archiviati» è un TITOLO DI GRUPPO in fondo alla barra: è qui che dal
+    // vivo è nata la forma con la freccia (si apre e si chiude come un
+    // gruppo) — la stessa riga da 32, lo stesso testo, le stesse distanze di
+    // «Team» e «Bot». Fase barra-ritocchi (BR3): è IL titolo di gruppo, lo
+    // stesso pezzo di «Team», «Bot» e delle sezioni
+    <>
+      <Title open={open} onToggle={() => setOpen(!open)} testid="archived-section">
+        <Trans>Archiviati</Trans> <span className="tabular-nums">{total}</span>
+      </Title>
       {open && (
         <div className="flex flex-col pl-8">
           {r.archivedTeams.map((t) => restoreRow('group', t.id, t.name, false))}
@@ -912,7 +1070,7 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
           {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true))}
         </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -1013,19 +1171,52 @@ function PluginRow() {
   )
 }
 
-/** rail: il menu pende dal bottone in fondo della barra STRETTA (trigger ridotto all'iniziale, allineamento a destra). */
+/**
+ * CHI SEI (fase barra-ritocchi, BR4): il nome completo dell'account del Mac.
+ * Lo legge il MAIN, una volta all'avvio (`id -F`, senza shell, col ripiego
+ * nello username di sistema), e lo offre sulla via di oggi per i dati del
+ * main — api.accountName, una voce in più. Qui lo si chiede UNA volta per
+ * finestra e si tiene in memoria: niente di nuovo su disco.
+ *
+ * `readAccountName` è sincrona: al primo render, prima che il nome arrivi,
+ * è vuota (in pratica non si vede — la barra compare dopo l'avvio).
+ * `loadAccountName` è la lettura: chi la chiama mentre è in corso, o dopo,
+ * riceve lo stesso risultato.
+ */
+let accountNameValue: string | null = null
+let accountNameRequest: Promise<string> | null = null
+export function readAccountName(): string {
+  return accountNameValue ?? ''
+}
+export function loadAccountName(): Promise<string> {
+  if (!accountNameRequest) {
+    accountNameRequest = api
+      .accountName()
+      .then((r) => { accountNameValue = typeof r?.name === 'string' ? r.name : '' })
+      .catch(() => { accountNameValue = '' })
+      .then(() => accountNameValue ?? '')
+  }
+  return accountNameRequest
+}
+function useAccountName(): string {
+  const [name, setName] = useState(readAccountName)
+  useEffect(() => { void loadAccountName().then(setName) }, [])
+  return name
+}
+/** L'INIZIALE del nome: la prima LETTERA (non il primo byte — un nome che comincia con una accentata o con un'altra scrittura resta intero), maiuscola; vuota senza nome. */
+export function accountInitial(name: string): string {
+  const first = Array.from(name.trim())[0]
+  return first ? first.toUpperCase() : ''
+}
+
+/** rail: il menu pende dal bottone in fondo alla barra STRETTA (il cerchio con la sola iniziale, allineamento a destra). */
 function AccountMenu(props?: { rail?: boolean; triggerClassName?: string }) {
   const { t } = useLingui()
-  const agents = useStore((s) => s.agents)
-  const mainAgentId = useStore((s) => s.mainAgentId)
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
-  const effectiveMain = mainAgentId ?? agents[0]?.id ?? null
-  const main = agents.find((a) => a.id === effectiveMain)
-  // fase 16c correzioni (R4): il modello mostrato è quello RISOLTO, dal
-  // selettore UNICO («Come gli altri» compreso)
-  const resolved = useResolvedModel(main?.id ?? null)
+  const name = useAccountName()
+  const initial = accountInitial(name)
   // U3 (fase pulizia · ritocchi): una voce che APRE una finestra (App, Skill,
   // Impostazioni) lo segna qui, e alla chiusura il menu NON riprende il focus
   // sul suo trigger: il focus è della finestra (il campo di ricerca).
@@ -1038,38 +1229,34 @@ function AccountMenu(props?: { rail?: boolean; triggerClassName?: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         data-testid="account-menu-trigger"
+        // il nome accessibile è il nome dell'utente (il cerchio con l'iniziale
+        // non si rilegge); senza nome resta «Account», che è pur sempre il suo menu
+        aria-label={name || t`Account`}
         className={
           props?.triggerClassName ??
           'flex min-w-0 flex-1 self-stretch items-center gap-row-gap rounded-control px-2 text-left transition hover:bg-muted/60'
         }
       >
-        {/* fase design (DS4). In rotaia il bottone È il cerchio (da 32, con la
-            sola iniziale, text-body). Nel resto della barra è una riga come le
-            altre: il cerchio dell'iniziale (24, lettera text-caption) sta
-            nello slot da 32, così nome e modello cominciano dove cominciano i
-            nomi delle righe sopra; il bottone si stira sull'altezza della riga
-            di 52 in cui sta, e il clic prende tutto */}
+        {/* fase design (DS4): in rotaia il bottone È il cerchio (da 32, con la
+            sola iniziale, text-body); nel resto della barra è una riga come le
+            altre — il cerchio dell'iniziale (24, lettera text-caption) sta
+            nello slot, così il nome comincia dove cominciano i nomi delle righe
+            sopra; il bottone si stira sull'altezza della riga di 52 in cui sta,
+            e il clic prende tutto. Fase barra-ritocchi (BR4): l'iniziale e il
+            nome sono dell'UTENTE, su UNA riga; niente modello (è di ogni bot,
+            e sta nel suo pannello), niente nome del bot */}
         {props?.rail ? (
-          <span className="text-body font-medium text-foreground">
-            {main ? main.name.slice(0, 1).toUpperCase() : '·'}
-          </span>
+          <span className="text-body font-medium text-foreground">{initial || '·'}</span>
         ) : (
-          <span className={SLOT}>
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground">
-              {main ? main.name.slice(0, 1).toUpperCase() : '·'}
+          <>
+            <span className={SLOT}>
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground">{initial || '·'}</span>
             </span>
-          </span>
-        )}
-        {!props?.rail && (
-          <Text as="span">
-            <Text as="span" size="inherit" weight="medium" truncate shrink={false} className="block">{main ? main.name : t`nessun bot`}</Text>
-            <Text as="span" size="caption" tone="muted" truncate shrink={false} className="block">
-              {main ? (resolved ? `${resolved.providerId} · ${resolved.model}` : t`nessun modello`) : t`nessun bot`}
-            </Text>
-          </Text>
+            <Text as="span" size="inherit" weight="medium" truncate shrink={false} className="block">{name}</Text>
+          </>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
+<DropdownMenuContent
         side="top"
         align={props?.rail ? 'end' : 'start'}
         className="w-56"
@@ -1319,6 +1506,20 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     setSectionsOpen((s) => ({ ...s, [key]: next }))
     writeLS(`${SECTION_OPEN_PREFIX}${key}`, next ? '1' : '0')
   }
+  // fase barra-ritocchi (BR3): i GRUPPI («Team», «Bot», le sezioni dei bot)
+  // si chiudono e si riaprono dal titolo; lo stato si ricorda come le
+  // sezioni (GROUP_OPEN_PREFIX), e sono APERTI di base. Con una ricerca in
+  // corso un gruppo chiuso si MOSTRA aperto: un risultato che non si vede
+  // non è un risultato. Lo stato salvato non si tocca.
+  const [groupsOpen, setGroupsOpen] = useState<Record<string, boolean>>({})
+  const groupOpen = (key: string): boolean => groupsOpen[key] ?? readLS(`${GROUP_OPEN_PREFIX}${key}`) !== '0'
+  const toggleGroup = (key: string): void => {
+    const next = !groupOpen(key)
+    setGroupsOpen((s) => ({ ...s, [key]: next }))
+    writeLS(`${GROUP_OPEN_PREFIX}${key}`, next ? '1' : '0')
+  }
+  const groupShown = (key: string): boolean =>
+    groupIsShown({ searching: query.trim() !== '', toggled: groupsOpen[key], saved: readLS(`${GROUP_OPEN_PREFIX}${key}`) })
 
   // ⌘\ apre/chiude la barra stretta; la scelta si ricorda
   useEffect(() => {
@@ -1388,6 +1589,9 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const noSection = cutRows(orderRows(orderedBots.filter((b) => !b.section)), sectionOpen('bots'))
   const sections = [...new Set(model.bots.map((b) => b.section).filter((s): s is string => !!s))]
   const teamsCut = cutRows(model.teams, sectionOpen('teams'))
+  // BR3: chi aspetta te DENTRO un gruppo — lo dice il titolo quando il gruppo è chiuso
+  const teamsWaiting = model.teams.reduce((n, t) => n + t.waitingCount, 0)
+  const botsWaiting = model.bots.filter((b) => !b.section && b.waiting).length
   const mainPreview = model.main ? previews[model.main.id] : undefined
 
   return (
@@ -1518,48 +1722,65 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
             </button>
 
             {model.teams.length > 0 && (
-              <Title action={
-                /* B2 (fase beta.4): la squadra NASCE IN CHAT, non da un menu —
-                   il «+» della tavola 6 apre il dialogo «Nuovo» del BOT.
-                   R2 (fase linguaggio-ritocchi): il suo nome è «Nuovo bot»,
-                   non «Crea» come il + della riga di ricerca — due controlli
-                   visibili con lo stesso nome li prende il controllo dei
-                   duplicati della galleria */
-                <button
-                  className={ROW_BUTTON}
-                  aria-label={t`Nuovo bot`}
-                  title={t`Nuovo bot`}
-                  onClick={() => setNewBotOpen(true)}
-                >
-                  <Plus className="size-4" />
-                </button>
-              }><Trans>Team</Trans></Title>
-            )}
-            {teamsCut.visible.map((team) => (
-              <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} />
-            ))}
-            {model.teams.length > SIDEBAR_ROW_LIMIT && (
-              <ShowAllRow hidden={teamsCut.hidden} feminine expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
+              // BR2 (fase barra-ritocchi): niente «+» accanto a «Team» — si
+              // leggeva come «nuovo team», e ripeteva «Nuovo» in cima; la
+              // squadra NASCE IN CHAT, da «Nuovo» (B2, fase beta.4)
+              <div>
+                <Title
+                  open={groupShown('teams')}
+                  onToggle={() => toggleGroup('teams')}
+                  waiting={teamsWaiting}
+                  testid="sidebar-section-teams"
+                ><Trans>Team</Trans></Title>
+                {groupShown('teams') && (
+                  <>
+                    {teamsCut.visible.map((team) => (
+                      <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} />
+                    ))}
+                    {model.teams.length > SIDEBAR_ROW_LIMIT && (
+                      <ShowAllRow hidden={teamsCut.hidden} feminine expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
+                    )}
+                  </>
+                )}
+              </div>
             )}
 
-            {(orderedBots.length > 0 || sections.length > 0) && <Title><Trans>Bot</Trans></Title>}
-            {noSection.visible.map((b) => (
-              <BotRow key={b.agent.id} bot={b} now={now} />
-            ))}
-            {orderedBots.filter((b) => !b.section).length > SIDEBAR_ROW_LIMIT && (
-              <ShowAllRow hidden={noSection.hidden} feminine={false} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
+            {(orderedBots.length > 0 || sections.length > 0) && (
+              <div>
+                <Title
+                  open={groupShown('bots')}
+                  onToggle={() => toggleGroup('bots')}
+                  waiting={botsWaiting}
+                  testid="sidebar-section-bots"
+                ><Trans>Bot</Trans></Title>
+                {groupShown('bots') && (
+                  <>
+                    {noSection.visible.map((b) => (
+                      <BotRow key={b.agent.id} bot={b} now={now} />
+                    ))}
+                    {orderedBots.filter((b) => !b.section).length > SIDEBAR_ROW_LIMIT && (
+                      <ShowAllRow hidden={noSection.hidden} feminine={false} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
+                    )}
+                  </>
+                )}
+              </div>
             )}
             {sections.map((sec) => {
               const rows = orderRows(model.bots.filter((b) => b.section === sec))
               const cut = cutRows(rows, sectionOpen(`section.${sec}`))
+              const key = `section.${sec}`
               return (
                 <div key={sec}>
-                  <Title>{sec}</Title>
-                  {cut.visible.map((b) => (
-                    <BotRow key={b.agent.id} bot={b} now={now} />
-                  ))}
-                  {rows.length > SIDEBAR_ROW_LIMIT && (
-                    <ShowAllRow hidden={cut.hidden} feminine={false} expanded={sectionOpen(`section.${sec}`)} onToggle={() => toggleSection(`section.${sec}`)} />
+                  <Title open={groupShown(key)} onToggle={() => toggleGroup(key)} waiting={rows.filter((b) => b.waiting).length} testid="sidebar-section">{sec}</Title>
+                  {groupShown(key) && (
+                    <>
+                      {cut.visible.map((b) => (
+                        <BotRow key={b.agent.id} bot={b} now={now} />
+                      ))}
+                      {rows.length > SIDEBAR_ROW_LIMIT && (
+                        <ShowAllRow hidden={cut.hidden} feminine={false} expanded={sectionOpen(key)} onToggle={() => toggleSection(key)} />
+                      )}
+                    </>
                   )}
                 </div>
               )
