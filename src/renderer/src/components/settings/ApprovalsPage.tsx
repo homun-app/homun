@@ -234,8 +234,8 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
                 title={grantDisplayName(g, i18n.locale === 'en' ? 'en' : 'it')}
                 description={
                   <span>
-                    {/* U7: la parola in monospazio e il tipo in chiaro */}
-                    {g.tool === 'run-command' ? <code className="font-mono text-caption">{g.target}</code> : <code className="font-mono text-caption">{g.tool}{g.target !== '*' ? ` · ${g.target}` : ''}</code>}
+                    {/* U7: la parola in monospazio e il tipo in chiaro; fase comandi-mac (CM-C): anche per comando_mac la parola è il SOLO comando (il nome tecnico non si mostra: il titolo dice «Comando sul Mac: git») */}
+                    {g.tool === 'run-command' || g.tool === 'comando_mac' ? <code className="font-mono text-caption">{g.target}</code> : <code className="font-mono text-caption">{g.tool}{g.target !== '*' ? ` · ${g.target}` : ''}</code>}
                     <Text as="span" size="caption" tone="muted" shrink={false} className="ml-2">{grantKindLabelOf(g.tool, i18n.locale === 'en' ? 'en' : 'it')}</Text>
                     {g.expiresAt != null && (
                       <Text as="span" size="caption" tone="muted" shrink={false} className="ml-2">

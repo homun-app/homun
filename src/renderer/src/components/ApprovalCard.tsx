@@ -42,7 +42,7 @@ import { uiTextOfMetaTools, toolCtxOfMeta } from '../lib/ui-text'
 import { i18n } from '../lib/i18n'
 // R3 (fase app — ritocchi): il modello puro della card per Composio e MCP
 // fase Composio OAuth (C7): anche il modello del blocco
-import { approvalAppOf, approvalTitleOf, approvalReasonPhrase, approvalTechnicalLine, approvalBatchArgumentLines, approvalAskTitle, approvalOptionFlags, approvalChoicesOf, useAppCardModel, useAppDecidedSummary, siteGrantOptionOf, type ComposioBatchActionMeta, type ApprovalChoice } from '../lib/approval-app'
+import { approvalAppOf, approvalTitleOf, approvalReasonPhrase, approvalTechnicalLine, approvalBatchArgumentLines, approvalAskTitle, approvalOptionFlags, approvalChoicesOf, approvalChoiceId, approvalChoiceReason, approvalRuleOffered, useAppCardModel, useAppDecidedSummary, siteGrantOptionOf, type ComposioBatchActionMeta, type ApprovalChoice } from '../lib/approval-app'
 import { accountLabelOf } from '../lib/apps-view'
 import { toolDisplayName } from '../../../shared/tool-names'
 import type { TranscriptEntry } from '../../../shared/types'
@@ -211,6 +211,8 @@ export function ApprovalRequestContent({
       case 'turn': return t`Per questo turno`
       case 'minutes10': return t`Consenti per 10 minuti a ${c.app ?? ''}`
       case 'always':
+        // fase comandi-mac (CM-B): «Consenti sempre a tutti i bot» — l'ambito della concessione
+        if (c.scope === 'all') return t`Consenti sempre a tutti i bot`
         // U7 (fase prima-release): la concessione vale per il BOT — il nome
         // lo dice (per un aiutante: il bot che l'ha lanciato)
         return useApp?.kind === 'app' && useApp.app && !useAppSend
@@ -222,15 +224,17 @@ export function ApprovalRequestContent({
     }
   }
   const choiceTitleOf = (c: ApprovalChoice): string | undefined => {
+    // fase comandi-mac (CM-B): la voce spenta di comando_mac porta il suo motivo (dal catalogo)
+    const reason = approvalChoiceReason(c)
     switch (c.kind) {
       case 'turn': return noTurn ? t`Questa azione chiede sempre l'approvazione` : t`Vale per lo stesso tool fino alla fine di questo turno`
       case 'minutes10': return t`Le azioni su ${c.app ?? ''} non chiederanno per 10 minuti`
       case 'always':
-        return noAlways
+        return reason ?? (noAlways
           ? (useAppSend || entry.meta?.composioDestructive === true
               ? t`Questa azione chiede sempre l'approvazione`
               : t`Le modifiche di automazione chiedono ogni volta`)
-          : undefined
+          : undefined)
       case 'server-reads': return t`Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)`
       case 'site':
         return t`Navigare, aprire link e cliccare controlli non di conferma su ${c.domain ?? ''} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni.`
@@ -245,7 +249,8 @@ export function ApprovalRequestContent({
       refreshSquadData({ forceBadges: true })
       return
     }
-    resolve(entry.agentId, approvalId!, 'allow', c.kind, 'chat')
+    // fase comandi-mac (CM-B): con «Consenti sempre» passa l'ambito ('bot' | 'all'), fino al preload
+    resolve(entry.agentId, approvalId!, 'allow', c.kind, 'chat', c.scope)
     refreshSquadData({ forceBadges: true })
   }
 
@@ -290,7 +295,7 @@ export function ApprovalRequestContent({
                   >
                     <Trans>Rifiuta</Trans>
                   </Button>
-                  {/* fase cartelle-mac (CM4): scrivi_file non offre «Altre scelte» (niente turno, sempre né regola); (CM6) nemmeno comando_mac di livello 2 */}
+                  {/* fase cartelle-mac (CM4): scrivi_file non offre «Altre scelte» (niente turno, sempre né regola); (CM6) nemmeno la card di comando_mac di livello 2 col meta vecchio */}
                   {!fileWrite && entry.meta?.macCommandAlwaysAsk !== true && (
                   <DropdownMenu>
                     <DropdownMenuTrigger data-testid="approval-altre-scelte" className={buttonVariants({ variant: 'ghost' })}>
@@ -299,23 +304,36 @@ export function ApprovalRequestContent({
                     <DropdownMenuContent align="start">
                       {/* A1 (fase approvazioni-chiare): le scelte vengono dal modello
                           UNICO approvalChoicesOf — le stesse del centro «Da approvare» */}
-                      {choices.map((c) => (
-                        <DropdownMenuItem
-                          key={c.kind}
-                          data-testid={`approval-choice-${c.kind}`}
-                          disabled={c.disabled === true}
-                          title={choiceTitleOf(c)}
-                          onClick={() => decideChoice(c)}
-                        >
-                          {choiceLabelOf(c)}
-                        </DropdownMenuItem>
-                      ))}
+                      {choices.map((c) => {
+                        // fase comandi-mac (CM-B): la voce spenta dice PERCHÉ anche qui, sotto
+                        // il nome — il title di una voce spenta non si vede al passaggio
+                        const reason = c.disabled === true ? approvalChoiceReason(c) : null
+                        return (
+                          <DropdownMenuItem
+                            key={approvalChoiceId(c)}
+                            data-testid={`approval-choice-${approvalChoiceId(c)}`}
+                            disabled={c.disabled === true}
+                            title={choiceTitleOf(c)}
+                            onClick={() => decideChoice(c)}
+                          >
+                            {reason ? (
+                              <span className="flex flex-col">
+                                <span>{choiceLabelOf(c)}</span>
+                                <Text as="span" size="caption" tone="muted" shrink={false}>{reason}</Text>
+                              </span>
+                            ) : choiceLabelOf(c)}
+                          </DropdownMenuItem>
+                        )
+                      })}
+                      {/* fase comandi-mac (CM-B): sulla card di comando_mac di livello 2 non c'è (come prima della fase) */}
+                      {approvalRuleOffered(tool, entry.meta) && (
                       <DropdownMenuItem
                         title={t`Apri Impostazioni → Approvazione automatica con una regola precompilata`}
                         onClick={() => proposeRule(suggestedRule(tool, input))}
                       >
                         <Trans>Crea una regola</Trans>
                       </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                   )}

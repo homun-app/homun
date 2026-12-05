@@ -412,6 +412,10 @@ msgstr "{key} is not in the list of read-only commands on the Mac"
 msgid "approval.rcRequires"
 msgstr "{key} requires approval"
 
+#: src/renderer/src/lib/approval-app.ts
+msgid "{key} usa un servizio del Mac: si concede una volta per volta."
+msgstr "{key} uses a service of the Mac: it is allowed one time at a time."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.draftViaRejected"
@@ -1603,6 +1607,7 @@ msgstr "Upload here"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotFolders.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
+#: src/renderer/src/components/plugin/server-setup-account.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -2081,6 +2086,11 @@ msgstr "command with an unresolved variable"
 msgid "approval.rcUnparsable"
 msgstr "command cannot be parsed reliably"
 
+#. placeholder {0}: g.target
+#: src/renderer/src/lib/approval-app.ts
+msgid "Comando sul Mac: {0}"
+msgstr "Command on the Mac: {0}"
+
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Come gli altri"
@@ -2411,6 +2421,11 @@ msgstr "Always allow {0} (for {agentName})"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Consenti sempre a {agentName}"
 msgstr "Always allow for {agentName}"
+
+#: src/renderer/src/components/ApprovalCard.tsx
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Consenti sempre a tutti i bot"
+msgstr "Always allow for all bots"
 
 #. placeholder {0}: c.name ?? c.slug ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx

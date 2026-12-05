@@ -405,7 +405,7 @@ interface Store {
    * (entry.agentId — il figlio quando la card sta nel suo pannello o nella
    * chat del padre), MAI all'agente attivo.
    */
-  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads', via?: 'chat' | 'center' | 'notification'): void
+  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads', via?: 'chat' | 'center' | 'notification', scope?: 'bot' | 'all'): void
   /** fase 8: decisione sulla regola di auto-review proposta dal bot */
   autoreviewRuleDecision(entryId: number, action: 'add' | 'dismiss'): void
   /** fase 8: "Crea regola da questa azione" — apre l'editor precompilato */
@@ -1063,7 +1063,7 @@ export const useStore = create<Store>((set, get) => ({
     void api.draftUpdate(id, entryId, body)
   },
 
-  resolveApproval(agentId, approvalId, decision, mode, via) {
+  resolveApproval(agentId, approvalId, decision, mode, via, scope) {
     const s = get()
     // AH1 (fase aiutanti): l'ottimistico tocca la lista dove sta la card —
     // entries per l'agente aperto in chat, subEntries per il figlio aperto
@@ -1074,8 +1074,12 @@ export const useStore = create<Store>((set, get) => ({
         : en
     if (agentId === s.activeId) set({ entries: s.entries.map(decided) })
     if (agentId === s.openSubagentId) set({ subEntries: s.subEntries.map(decided) })
-    // A2: il «da dove» finisce nel registro — chi non lo dice decide in chat
-    void api.resolveApproval(agentId, approvalId, decision, mode, via ?? 'chat')
+    // A2: il «da dove» finisce nel registro — chi non lo dice decide in chat.
+    // fase comandi-mac (CM-B): l'ambito di «Consenti sempre» ('bot' | 'all', solo con mode 'always')
+    // arriva al preload come sesto argomento — le altre decisioni chiamano come prima
+    const args = [agentId, approvalId, decision, mode, via ?? 'chat'] as const
+    if (scope === undefined) void api.resolveApproval(...args)
+    else void api.resolveApproval(...args, scope)
   },
 
   // fase 8: la regola proposta si aggiunge SOLO al click (la RPC scrive nei

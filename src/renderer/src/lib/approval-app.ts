@@ -11,8 +11,10 @@
 //
 // I test usano questo modello come snapshot (come opening-rows): ciò che la
 // card mostra FUORI dai dettagli non contiene mai i prefissi tecnici.
+import { i18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
+import type { UiText } from '../../../shared/types'
 import type { UiLanguage } from '../../../shared/ui-language'
 import { localizedActionName } from '../../../shared/composio-names'
 import { toolDisplayName, toolActionPhrase } from '../../../shared/tool-names'
@@ -269,6 +271,10 @@ export interface ApprovalChoice {
   kind: 'turn' | 'minutes10' | 'always' | 'server-reads' | 'site' | 'mission'
   /** offerta ma spenta (il titolo del posto che la rende spiega perché) */
   disabled?: boolean
+  /** fase comandi-mac (CM-B): l'ambito di «Consenti sempre» (solo kind 'always') — 'bot' la concessione del bot della card, 'all' tutti i bot */
+  scope?: 'bot' | 'all'
+  /** fase comandi-mac (CM-B): il motivo di una voce spenta, un testo del catalogo (il posto lo mostra: sotto la voce e nel title) */
+  reason?: MessageDescriptor
   /** minutes10: l'app dei 10 minuti */
   app?: string
   /** server-reads: slug e nome del server MCP */
@@ -299,7 +305,14 @@ export interface ApprovalChoiceContext {
  * - update_state e i tasti di invio di use-app spendono turno e sempre
  *   (come approvalOptionFlags); i comandi never-auto spendono il turno;
  * - la missione dove Q2 la permette GIÀ: squadra o sito interattivo, con
- *   squadra, mai insieme fisso né bozze né create_agent/create_group.
+ *   squadra, mai insieme fisso né bozze né create_agent/create_group;
+ * - fase comandi-mac (CM-B): la card di comando_mac col meta NUOVO
+ *   (macCommandAlways) offre «Consenti sempre» con l'ambito — questo bot o
+ *   tutti i bot — al livello 1 E al livello 2; di livello 2 (ciò che non è
+ *   sola lettura) non c'è «Per questo turno», come prima della fase. Senza
+ *   «sempre» (mdfind, un comando che ne esegue altri, …) la voce compare
+ *   spenta col motivo. Le card vecchie (meta.macCommandAlwaysAsk di CM6)
+ *   restano senza menu.
  */
 export function approvalChoicesOf(
   tool: string,
@@ -312,20 +325,31 @@ export function approvalChoicesOf(
   // fase cartelle-mac (CM4): la card di scrivi_file — solo Consenti e Rifiuta,
   // niente «per questo turno», «sempre» né regola (come l'insieme fisso)
   if (m.fileWrite !== undefined) return []
-  // fase cartelle-mac (CM6): la card di comando_mac di livello 2 (ciò che non
-  // è sola lettura: scrive, mdfind, …) — solo Consenti e Rifiuta, ogni volta
+  // fase cartelle-mac (CM6): le card di comando_mac di LIVELLO 2 scritte prima
+  // di comandi-mac (il meta vecchio) — solo Consenti e Rifiuta, ogni volta.
+  // Dalla fase comandi-mac (CM-B) il loop scrive macCommandAlways (sotto)
   if (m.macCommandAlwaysAsk === true) return []
   // le bozze: Invia/Modifica/Rifiuta, niente menu
   if (ctx.isDraft === true || (m.message as { type?: string } | undefined)?.type === 'draft') return []
   const { noAlways, noTurn } = approvalOptionFlags(tool, m)
-  const out: ApprovalChoice[] = [{ kind: 'turn', ...(noTurn ? { disabled: true } : {}) }]
+  // fase comandi-mac (CM-B): le voci «Consenti sempre» di comando_mac col meta nuovo
+  const mac = macAlwaysChoicesOf(tool, m)
+  // … e sulla card di livello 2 (ciò che non è sola lettura) non c'è «Per
+  // questo turno»: il menu ha le sole voci «Consenti sempre»
+  const out: ApprovalChoice[] = mac && !mac.meta.readOnly
+    ? []
+    : [{ kind: 'turn', ...(noTurn ? { disabled: true } : {}) }]
   // i 10 minuti di use-app: SOLO per un'app vera, mai sui tasti di invio
   const useApp = tool === 'use-app' ? useAppCardModel(m.input as Record<string, unknown> | undefined) : null
   const useAppSend = (m.ui as { id?: string } | undefined)?.id === 'approval.useAppSend'
   if (useApp?.kind === 'app' && useApp.app && !useAppSend) {
     out.push({ kind: 'minutes10', app: useApp.app })
   }
-  out.push({ kind: 'always', ...(noAlways ? { disabled: true } : {}) })
+  if (mac) {
+    out.push(...mac.choices)
+  } else {
+    out.push({ kind: 'always', ...(noAlways ? { disabled: true } : {}) })
+  }
   const read = (m.mcpServerRead as { slug?: unknown; name?: unknown } | undefined)
   if (typeof read?.slug === 'string' && read.slug) {
     out.push({ kind: 'server-reads', slug: read.slug, name: typeof read.name === 'string' ? read.name : read.slug })
@@ -351,6 +375,90 @@ export function approvalChoicesOf(
 function missionShapeOf(tool: string): boolean {
   if (tool.startsWith('browser_')) return true
   return tool === 'send_to_agent' || tool === 'update_group' || tool === 'update_agent' || tool === 'delete_agent'
+}
+
+// ---- fase comandi-mac (CM-B): le voci «Consenti sempre» della card di comando_mac ----
+
+/** Il meta.macCommandAlways che il loop scrive nella card (macAlwaysOf, src/main/agent/mac-command.ts). */
+export interface MacCommandAlwaysMeta {
+  offered: boolean
+  /** la riga è di sola lettura (livello 1): «Per questo turno» e la regola, come oggi */
+  readOnly: boolean
+  /** perché «sempre» è spento: un codice stabile, il testo lo decide il posto */
+  reason?: 'unparsable' | 'noCommand' | 'substitution' | 'credentials' | 'neverAuto' | 'env' | 'service'
+  /** il comando del motivo */
+  key?: string
+  /** il testo del motivo nel catalogo (manca solo per `service`: lo compone il renderer) */
+  ui?: UiText
+}
+
+// i comandi che parlano coi SERVIZI del Mac (MAC_NEVER_ALWAYS: mdfind, open,
+// …) non hanno un testo nel catalogo: una frase per l'utente
+const msgMacServiceReason = (key: string) => msg`${key} usa un servizio del Mac: si concede una volta per volta.`
+
+/** Il meta.macCommandAlways di UNA card di comando_mac, normato; null per gli altri strumenti e per le card senza (quelle di prima di comandi-mac). */
+function macCommandAlwaysOf(tool: string, m: Record<string, unknown>): MacCommandAlwaysMeta | null {
+  if (tool !== 'comando_mac') return null
+  const raw = m.macCommandAlways
+  if (!raw || typeof raw !== 'object') return null
+  const mac = raw as Partial<MacCommandAlwaysMeta>
+  return {
+    offered: mac.offered === true,
+    readOnly: mac.readOnly === true,
+    ...(mac.reason ? { reason: mac.reason } : {}),
+    ...(typeof mac.key === 'string' ? { key: mac.key } : {}),
+    ...(mac.ui && typeof mac.ui === 'object' && typeof mac.ui.id === 'string' ? { ui: mac.ui } : {})
+  }
+}
+
+/** Un testo del catalogo ({ id, values }) come messaggio di Lingui. */
+function catalogMessageOf(ui: UiText | undefined): MessageDescriptor | null {
+  return ui ? { id: ui.id, ...(ui.values ? { values: ui.values } : {}) } : null
+}
+
+/**
+ * fase comandi-mac (CM-B): le voci «Consenti sempre» della card di
+ * comando_mac. Con `offered` DUE voci, ed è l'ambito a decidere la
+ * concessione: questo bot (la voce di sempre, «Consenti sempre a <bot>») o
+ * tutti i bot. Senza `offered` la voce c'è lo stesso, SPENTA col motivo: il
+ * testo dal catalogo (meta.ui) oppure, per i comandi che parlano coi SERVIZI
+ * del Mac (reason 'service'), la frase composta qui.
+ */
+function macAlwaysChoicesOf(tool: string, m: Record<string, unknown>): { meta: MacCommandAlwaysMeta; choices: ApprovalChoice[] } | null {
+  const meta = macCommandAlwaysOf(tool, m)
+  if (!meta) return null
+  if (meta.offered) {
+    return { meta, choices: [{ kind: 'always', scope: 'bot' }, { kind: 'always', scope: 'all' }] }
+  }
+  const reason = meta.reason === 'service' && meta.key ? msgMacServiceReason(meta.key) : catalogMessageOf(meta.ui)
+  return { meta, choices: [{ kind: 'always', scope: 'bot', disabled: true, ...(reason ? { reason } : {}) }] }
+}
+
+/**
+ * A1: l'id della voce nel DOM (key e data-testid «approval-choice-…») —
+ * quello di sempre per le scelte note; «Consenti sempre a tutti i bot» ha il
+ * suffisso dell'ambito, così le due voci di «sempre» non si sovrascrivono.
+ */
+export function approvalChoiceId(c: ApprovalChoice): string {
+  return c.kind === 'always' && c.scope === 'all' ? 'always-all' : c.kind
+}
+
+/** Il testo del motivo di una voce spenta (dal catalogo), nella lingua attiva; null se la voce non ce l'ha. */
+export function approvalChoiceReason(c: ApprovalChoice): string | null {
+  return c.reason ? i18n._(c.reason) : null
+}
+
+/**
+ * fase comandi-mac (CM-B): «Crea una regola» (la card in chat) solo dove la
+ * card la offre oggi — mai sulla card di comando_mac di livello 2 (ciò che
+ * non è sola lettura), che prima della fase non aveva menu; le card vecchie
+ * (macCommandAlwaysAsk) nemmeno. Per gli altri strumenti sempre vera.
+ */
+export function approvalRuleOffered(tool: string, meta: Record<string, unknown> | null | undefined): boolean {
+  const m = (meta ?? {}) as Record<string, unknown>
+  if (m.macCommandAlwaysAsk === true) return false
+  const mac = macCommandAlwaysOf(tool, m)
+  return !(mac && !mac.readOnly)
 }
 
 // ---- fase use-app (U3): la card parla di APP o di HOST, mai di chiavi tecniche ----
@@ -415,6 +523,9 @@ export function grantDisplayName(
     const server = g.tool.slice(5, -3)
     return lang === 'en' ? `Reads of ${server}` : `Letture di ${server}`
   }
+  // fase comandi-mac (CM-C): la concessione di comando_mac è PER CHIAVE di
+  // comando — il nome lo dice («Comando sul Mac: git»), mai «comando_mac · git»
+  if (g.tool === 'comando_mac') return i18n.t(msg`Comando sul Mac: ${g.target}`)
   // P3 (fase uso-permessi): il dominio del grant di sito, in parole
   if (g.tool === 'browser-site' && g.target.startsWith('site:')) {
     const domain = g.target.slice(5)

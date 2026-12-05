@@ -32,7 +32,7 @@ import { api, useStore } from '../store'
 import type { ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
 import { visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, registroModel, groupRegistroByDay, REGISTRO_FILTERS, type ApprovalsGroup, type RegistroRow } from '../lib/approvals-center'
 // A1 (fase approvazioni-chiare): il modello UNICO delle scelte, come la card
-import { approvalChoicesOf, type ApprovalChoice } from '../lib/approval-app'
+import { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, type ApprovalChoice } from '../lib/approval-app'
 // A2: i nomi dei consensi e il raggruppamento per bot (come Impostazioni › Approvazioni)
 import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../lib/approval-app'
 import { Button, buttonVariants } from './ui/button'
@@ -102,7 +102,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
     switch (c.kind) {
       case 'turn': return t`Per questo turno`
       case 'minutes10': return t`Consenti per 10 minuti a ${c.app ?? ''}`
-      case 'always': return t`Consenti sempre a ${r.botName}`
+      case 'always': return c.scope === 'all' ? t`Consenti sempre a tutti i bot` : t`Consenti sempre a ${r.botName}` // fase comandi-mac (CM-B): l'ambito «tutti i bot»
       case 'server-reads': return t`Consenti sempre le letture di ${c.name ?? c.slug ?? ''}`
       case 'site': return t`Consenti sempre su ${c.domain ?? ''}`
       case 'mission': return t`Consenti per questa missione`
@@ -112,7 +112,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
     switch (c.kind) {
       case 'turn': return c.disabled ? t`Questa azione chiede sempre l'approvazione` : t`Vale per lo stesso tool fino alla fine di questo turno`
       case 'minutes10': return t`Le azioni su ${c.app ?? ''} non chiederanno per 10 minuti`
-      case 'always': return c.disabled ? t`Questa azione chiede sempre l'approvazione` : undefined
+      case 'always': return approvalChoiceReason(c) ?? (c.disabled ? t`Questa azione chiede sempre l'approvazione` : undefined) // fase comandi-mac (CM-B): la voce spenta dice il suo motivo
       case 'server-reads': return t`Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)`
       case 'site':
         return t`Navigare, aprire link e cliccare controlli non di conferma su ${c.domain ?? ''} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni.`
@@ -121,15 +121,15 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
   }
   // la decisione passa dai percorsi di oggi: resolveApproval per le card,
   // i bottoni della bozza per gli invii (con l'agente DELLA card); per le
-  // letture del server la grant dedicata + once, come la card in chat
+  // letture del server la grant dedicata + once, come la card in chat (fase comandi-mac, CM-B: con «Consenti sempre» anche l'ambito 'bot' | 'all', fino al preload)
   const notificationFocus = useStore((s) => s.approvalsNotificationFocus)
   const clearNotificationFocus = useStore((s) => s.clearApprovalsNotificationFocus)
-  const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads'): void => {
+  const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: 'bot' | 'all'): void => {
     // A2: la richiesta su cui ha portato il clic della notifica, decisa qui,
     // si registra con via 'notification'; le altre del centro con 'center'
     const via = notificationFocus === r.approvalId ? 'notification' : 'center'
     if (notificationFocus === r.approvalId) clearNotificationFocus()
-    resolveApproval(r.agentId, r.approvalId, decision, mode, via)
+    resolveApproval(r.agentId, r.approvalId, decision, mode, via, scope)
     refreshSquadData({ forceBadges: true })
   }
   const decideChoice = (c: ApprovalChoice): void => {
@@ -139,7 +139,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
       resolve('allow', 'server-reads')
       return
     }
-    resolve('allow', c.kind)
+    resolve('allow', c.kind, c.scope)
   }
   return (
     // la scheda delle superfici (rounded-surface), col bordo e senza ombra: si stacca dal fondo come le altre schede del sistema
@@ -240,13 +240,13 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
                   <DropdownMenuContent align="start">
                     {choices.map((c) => (
                       <DropdownMenuItem
-                        key={c.kind}
-                        data-testid={`approval-choice-${c.kind}`}
+                        key={approvalChoiceId(c)}
+                        data-testid={`approval-choice-${approvalChoiceId(c)}`}
                         disabled={c.disabled === true}
                         title={choiceTitleOf(c)}
                         onClick={() => decideChoice(c)}
                       >
-                        {choiceLabelOf(c)}
+                        {voceDiMenu(c, choiceLabelOf(c))}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -553,5 +553,24 @@ function RegistroView({ log, grants, filter, reload }: {
         ))}
       </Section>
     </div>
+  )
+}
+
+/**
+ * fase comandi-mac (CM-B): ciò che una voce del menu mostra — il nome e,
+ * SOTTO, il motivo quando la voce è spenta e il modello lo porta (una riga
+ * di comando_mac che parla con un servizio del Mac, un comando che ne
+ * esegue altri): il title di una voce spenta non si vede al passaggio, così
+ * la voce stessa dice perché. Sta in fondo al file perché docs/migrazione
+ * (mappa.json, ruoli.json) pinna i numeri di riga delle voci del centro.
+ */
+function voceDiMenu(c: ApprovalChoice, nome: string): ReactNode {
+  const motivo = c.disabled === true ? approvalChoiceReason(c) : null
+  if (!motivo) return nome
+  return (
+    <span className="flex flex-col">
+      <span>{nome}</span>
+      <Text as="span" size="caption" tone="muted" shrink={false}>{motivo}</Text>
+    </span>
   )
 }
