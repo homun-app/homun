@@ -355,6 +355,9 @@ const api: SandbotApi = {
   // P1 (fase primo-avvio): il primo paint di React — il main lo scrive nel
   // registro del ciclo di vita (renderer-ready)
   firstPaint: (framed) => ipcRenderer.invoke('app:first-paint', framed),
+  // BR4 (fase barra-ritocchi): il nome completo dell'account dell'utente —
+  // in fondo alla barra CHI SEI. Il main l'ha letto una volta all'avvio
+  accountName: () => ipcRenderer.invoke('app:account-name'),
   /**
    * W3 (fase avvio-finestra): gancio delle SONDE — emette l'activate vero
    * (il clic sul Dock non si può simulare altrimenti). Rifiuta fuori dalle

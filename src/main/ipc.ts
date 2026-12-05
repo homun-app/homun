@@ -31,6 +31,8 @@ import type { ImportSource } from './mcp/import-sources'
 import { appNeedsMove, proposeMoveToApplications, updateCheckResultWhenMoveNeeded } from './app-location'
 import { UPDATE_CHANNEL_SETTING, parseUpdateChannel } from '../shared/update-channel'
 import { assertDroppedMacPath } from './dropped-file'
+// BR4 (fase barra-ritocchi): il nome completo dell'account del Mac (letto una volta all'avvio)
+import { readAccountName } from './account-name'
 
 /** Canali inoltrati 1:1 al daemon (nomi = metodi RPC). */
 export const DAEMON_RPC_CHANNELS = [
@@ -214,6 +216,12 @@ export function registerIpc(
     if (win) lifecycle?.firstPaint(win, framed !== false)
     return { ok: true }
   })
+  // BR4 (fase barra-ritocchi): in fondo alla barra CHI SEI — il nome completo
+  // dell'account del Mac. Si legge UNA volta, QUI, all'avvio (id -F senza
+  // shell, col ripiego nello username di sistema: account-name.ts), e il
+  // canale risponde sempre con quello. Niente su disco.
+  const accountName = readAccountName()
+  ipcMain.handle('app:account-name', () => accountName.then((name) => ({ name })))
   // W3 (fase avvio-finestra): il gancio di prova delle sonde — il clic sul
   // Dock non si può simulare altrimenti. SOLO con SANDBOT_TEST_USER_DATA
   // (fuori dalle prove l'handler rifiuta), emette l'activate VERO

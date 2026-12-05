@@ -1607,6 +1607,12 @@ export interface SandbotApi {
    * nascosta (finestra coperta o mai mostrata) e il segnale è partito lo stesso.
    */
   firstPaint(framed: boolean): Promise<{ ok: true }>
+  /**
+   * BR4 (fase barra-ritocchi): il nome completo dell'account dell'utente
+   * (quello che il Mac mostra), letto dal main una volta all'avvio. Stringa
+   * vuota quando non si è potuto leggere: la barra mostra solo il cerchio.
+   */
+  accountName(): Promise<{ name: string }>
   /** W3: SOLO sonde (SANDBOT_TEST_USER_DATA) — emette l'activate vero, come il clic sul Dock. */
   testEmitActivate(): Promise<{ ok: boolean }>
   /** U6 (fase mcp-ui): il ⌘Q di prova delle sonde (app.quit() VERA) */
