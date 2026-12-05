@@ -581,25 +581,39 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
           G3 (fase 0.3.1001 grafica): la pillola è un BOTTONE che apre/chiude
           il pannello destro (no-drag; lo spazio attorno resta fascia di
           trascinamento). G2: a pannello APERTO il bottone PanelRight sparisce
-          — resta la ✕ del pannello — ma il posto w-9 resta occupato, così la
-          pillola al centro non salta di posizione */}
+          — resta la ✕ del pannello — ma il posto resta occupato, così la
+          pillola al centro non salta di posizione.
+          Fase barra-ritocchi (BR5): la pillola torna al CENTRO della colonna.
+          Il commit acfa06559 del 30/11 («testata lineare») l'aveva messa a
+          sinistra (justify-between: pillola, poi il bottone in fondo), senza
+          una spec che lo decidesse — e a barra chiusa il bottone di riapertura
+          (U2, fisso accanto ai semafori, sopra le colonne) le finiva sopra.
+          Oggi la forma è quella che TeamChat non ha mai perso: a sinistra uno
+          spazio largo quanto il bottone di destra, in mezzo un contenitore
+          centrato (flex-1, justify-center) con la pillola, a destra il
+          bottone o il suo posto. La pillola non può mai arrivare sotto il
+          bottone di riapertura: sta tutta a destra dello spazio di sinistra. */}
       {/* R2 (b20-ritocchi): la fascia porta il VELO (styles.css: .col-head-velo)
           — sfondo della colonna velato, sfocatura e sfumatura sul bordo basso.
           Il transcript le scorre SOTTO, come le barre di macOS; il primo
           messaggio, a scorrimento zero, resta sotto la fascia (pt-16 più giù) */}
       <div data-col-head="chat" className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head border-b border-border/70">
-        <div className="flex h-full w-full min-w-0 items-center justify-between gap-3 px-4">
-          <button
-            type="button"
-            className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-control px-2 text-left transition hover:bg-muted"
-            aria-expanded={rightPanel}
-            onClick={() => setRightPanel(!rightPanel)}
-          >
-            <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={24} track={false} dimmed={info.dimmed} />
-            <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
-          </button>
+        <div className="flex h-full w-full min-w-0 items-center gap-3 px-4">
+          {/* lo spazio a sinistra: largo quanto il bottone del pannello */}
+          <span className="w-control-sm shrink-0" aria-hidden="true" />
+          <span className="flex min-w-0 flex-1 justify-center">
+            <button
+              type="button"
+              className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-control px-2 text-left transition hover:bg-muted"
+              aria-expanded={rightPanel}
+              onClick={() => setRightPanel(!rightPanel)}
+            >
+              <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={24} track={false} dimmed={info.dimmed} />
+              <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
+            </button>
+          </span>
           {rightPanel ? (
-            <span className="w-8 shrink-0" aria-hidden="true" />
+            <span className="w-control-sm shrink-0" aria-hidden="true" />
           ) : (
             <Button
               ref={panelBtnRef}
