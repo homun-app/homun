@@ -10,10 +10,13 @@
 // Due livelli di approvazione (il gate è permissions.ts, la decisione PURA è
 // macCommandVerdict qui):
 //   1. comandi di SOLA LETTURA, in un elenco chiuso (ls, find, rg, grep, cat,
-//      head, tail, wc, file, stat, du, sort, uniq, cut): niente redirezioni in
-//      scrittura, niente sostituzioni di comando, pipeline solo tra comandi
-//      dell'elenco. Dopo la prima concessione (tabella grants, come oggi) non
-//      chiedono più: il confine lo regge il profilo;
+//      head, tail, wc, file, stat, du, sort, uniq, cut; fase comandi-mac,
+//      CM-A: anche cd, pwd, echo, printf, basename, dirname, true — non
+//      toccano file: `cd` vale per la sola riga, `echo` e `printf` scrivono
+//      sullo standard output): niente redirezioni in scrittura, niente
+//      sostituzioni di comando, pipeline solo tra comandi dell'elenco. Dopo
+//      la prima concessione (tabella grants, come oggi) non chiedono più: il
+//      confine lo regge il profilo;
 //   2. tutto il resto (mdfind NON è nell'elenco): approvazione per comando,
 //      ogni volta.
 // Uscita: tetto di 30.000 caratteri e 120 s, SEMPRE in <dato_esterno
@@ -40,15 +43,17 @@ import { hostSandboxEngine, hostSearchEngine, type HostSandboxEngine, type MacSa
 
 export type { MacSandboxProfileInput }
 
-/** L'elenco CHIUSO dei comandi di sola lettura (livello 1). mdfind NON c'è: l'indice di Spotlight risponde con percorsi che stanno anche nelle zone segrete. */
+/** L'elenco CHIUSO dei comandi di sola lettura (livello 1). mdfind NON c'è: l'indice di Spotlight risponde con percorsi che stanno anche nelle zone segrete. Fase comandi-mac (CM-A): cd, pwd, echo, printf, basename, dirname, true non toccano file. */
 export const READ_ONLY_MAC_COMMANDS: ReadonlySet<string> = new Set([
-  'ls', 'find', 'rg', 'grep', 'cat', 'head', 'tail', 'wc', 'file', 'stat', 'du', 'sort', 'uniq', 'cut'
+  'ls', 'find', 'rg', 'grep', 'cat', 'head', 'tail', 'wc', 'file', 'stat', 'du', 'sort', 'uniq', 'cut',
+  'cd', 'pwd', 'echo', 'printf', 'basename', 'dirname', 'true'
 ])
 /** I comandi dell'elenco che con un'opzione scrivono un file o eseguono altro: con una di queste NON è sola lettura. */
 const NOT_READ_ONLY_FLAGS: ReadonlyArray<readonly [string, string[]]> = [
   ['sort', ['-o', '--output']], // sort -o FILE / --output=FILE scrive un file
   ['rg', ['--pre', '--hostname-bin']], // rg esegue un comando (preprocessore, hostname)
-  ['file', ['-C', '--compile']] // file -C scrive magic.mgc
+  ['file', ['-C', '--compile']], // file -C scrive magic.mgc
+  ['printf', ['-v']] // printf -v VAR FMT assegna una variabile della shell (fase comandi-mac, CM-A)
 ]
 
 export const MAC_COMMAND_TIMEOUT_MS = 120_000

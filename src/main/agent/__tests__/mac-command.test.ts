@@ -152,6 +152,54 @@ describe('CM6: i due livelli di approvazione (macCommandClass e macCommandVerdic
   })
 })
 
+describe('fase comandi-mac (CM-A): cd, pwd, echo, printf, basename, dirname, true sono di sola lettura', () => {
+  const cls = async (command: string) => mac.macCommandClass(await analyzeCommand(command))
+  const IDRA = '~/Projects/competitoor/idra'
+
+  it('le righe del 5/12 (il bot legge la cartella locale delle idra) sono di sola lettura: niente card per cd ed echo', async () => {
+    const righe = [
+      `ls ${IDRA} | head -50; echo ---; ls ${IDRA} | wc -l`,
+      `cd ${IDRA} && ls ${IDRA} | head -20`
+    ]
+    for (const riga of righe) {
+      const c = await cls(riga)
+      expect(c.readOnly, riga).toBe(true)
+      expect(c.reasons, riga).toEqual([])
+    }
+    expect((await cls(righe[0]!)).keys).toEqual(['ls', 'head', 'echo', 'wc'])
+    expect((await cls(righe[1]!)).keys).toEqual(['cd', 'ls', 'head'])
+    // col verdetto: dopo le concessioni delle chiavi la riga passa
+    expect(mac.macCommandVerdict(await analyzeCommand(righe[1]!), ['cd', 'ls', 'head'])).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+
+  it('nell’elenco CHIUSO entrano SOLO cd, pwd, echo, printf, basename, dirname, true (nessun altro)', async () => {
+    expect([...mac.READ_ONLY_MAC_COMMANDS]).toEqual([
+      'ls', 'find', 'rg', 'grep', 'cat', 'head', 'tail', 'wc', 'file', 'stat', 'du', 'sort', 'uniq', 'cut',
+      'cd', 'pwd', 'echo', 'printf', 'basename', 'dirname', 'true'
+    ])
+    for (const riga of ['cd ~/Projects', 'pwd', 'echo ---', "printf '%s\\n' a b", 'basename ~/x/y.txt', 'dirname ~/x/y.txt', 'true']) {
+      expect((await cls(riga)).readOnly, riga).toBe(true)
+    }
+  })
+
+  it('le redirezioni in scrittura restano bloccate dal controllo che c’è: `echo x > /tmp/f` NON è sola lettura', async () => {
+    for (const riga of ['echo x > /tmp/f', 'cd /tmp && echo ok >> log.txt', 'printf ok > out.txt']) {
+      const c = await cls(riga)
+      expect(c.readOnly, riga).toBe(false)
+      expect(c.reasons[0], riga).toMatch(/writes to a file/)
+    }
+  })
+
+  it('`printf -v x y` assegna una variabile: NON è sola lettura (NOT_READ_ONLY_FLAGS)', async () => {
+    for (const riga of ['printf -v x y', 'printf -v x']) {
+      const c = await cls(riga)
+      expect(c.readOnly, riga).toBe(false)
+      expect(c.reasons[0], riga).toMatch(/printf -v writes a file or runs a command/)
+    }
+    expect((await cls("printf '%s\\n' a b")).readOnly).toBe(true)
+  })
+})
+
 describe('CM6: l’esecuzione — dentro la sandbox, con il profilo del bot', () => {
   it('il comando parte con l’argv della libreria, dalla home, con la temporanea del comando come TMPDIR (in scrittura nel profilo) e rg nel PATH; la temporanea si cancella', async () => {
     const m = fakeManager()
