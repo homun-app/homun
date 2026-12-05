@@ -479,17 +479,18 @@ export const pulisciComandoMac = (s, ctx) => withDb(s, (db) => {
 })
 
 /**
- * fase comandi-mac (CM-C): i consensi salvati di Impostazioni › Approvazioni
- * — una concessione di comando_mac del bot e una di TUTTI I BOT (agent_id
- * NULL, il gruppo che viene per ultimo), accanto a una di run-command. Seminate
- * nel DB col loro istante fisso, che è anche il modo di toglierle (ISTANTE_FERMO
- * è dichiarato più sotto: si legge quando le funzioni girano, non al caricamento).
+ * fase comandi-mac (CM-C): un consenso salvato in Impostazioni › Approvazioni
+ * — la concessione di TUTTI I BOT di comando_mac (agent_id NULL, il gruppo
+ * che viene per ultimo). UNO solo, e non tre accanto a quello di run-command
+ * come si voleva all'inizio: ogni riga ha il suo bottone «Revoca» e la pagina
+ * non marca le righe, quindi con due consensi la galleria la dà ROSSA (il
+ * controllo dei controlli duplicati, R2). Seminata nel DB col suo istante
+ * fisso, che è anche il modo di toglierla (ISTANTE_FERMO è dichiarato più
+ * sotto: si legge quando le funzioni girano, non al caricamento).
  */
 const AT_CONCESSIONI_GALLERIA = () => ISTANTE_FERMO + 86_400_001
 export const CONCESSIONI_GALLERIA = [
-  { tool: 'comando_mac', target: 'ls', bot: true },
-  { tool: 'comando_mac', target: 'git', bot: false },
-  { tool: 'run-command', target: 'git status', bot: false }
+  { tool: 'comando_mac', target: 'git', bot: false }
 ]
 export const seminaConcessioni = (s, ctx) => withDb(s, (db) => {
   for (const g of CONCESSIONI_GALLERIA) {
