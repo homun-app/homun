@@ -467,9 +467,23 @@ try {
     const svgs = [...document.querySelectorAll('aside nav svg.bot-svg')].filter((s) => s.getBoundingClientRect().width > 0)
     return svgs.map((s) => s.getAttribute('width'))
   `)
-  check('mascotte solo sul principale (22) e robottini delle squadre (16)',
-    mascots.filter((w) => w === '22').length === 1 && mascots.filter((w) => w === '16').length === 3 && mascots.length === 4,
+  // fase barra-ritocchi (BR1): UNA misura per tutti i segni davanti al nome,
+  // 16, come le icone. (Il controllo chiedeva 22 e 16 da fase barra-sobria;
+  // R3 b20-ritocchi li aveva messi a 20 e 20 senza aggiornarlo: da lì la
+  // sonda era rossa su questo controllo.)
+  check('mascotte solo sul principale e robottini delle squadre: UNA misura, 16 (fase barra-ritocchi BR1)',
+    mascots.filter((w) => w === '16').length === 4 && mascots.length === 4,
     JSON.stringify(mascots))
+  // fase barra-ritocchi (BR1): una misura per le icone, un peso per i nomi
+  const br1 = await pageEval(`
+    const vis = (el) => el.getBoundingClientRect().width > 0
+    const misure = [...new Set([...document.querySelectorAll('aside nav svg.lucide')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
+    const righe = [...document.querySelectorAll('aside nav .h-row-nav')].filter((el) => !el.parentElement.closest('.h-row-nav'))
+    const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-muted'), peso: getComputedStyle(r.querySelector('span.truncate') ?? r).fontWeight }))
+    return { misure, nonRegolari: nomi.filter((n) => !n.attiva && n.peso !== '400').length, attive: nomi.filter((n) => n.attiva).length, attiveMedie: nomi.filter((n) => n.attiva && n.peso === '500').length, righe: nomi.length }
+  `)
+  check('BR1 (fase barra-ritocchi): UNA misura per le icone della barra aperta — 16', br1.misure.length === 1 && br1.misure[0] === 16, JSON.stringify(br1))
+  check('BR1 (fase barra-ritocchi): un solo peso per i nomi delle righe non attive; quella attiva pesa 500', br1.righe >= 8 && br1.nonRegolari === 0 && br1.attive >= 1 && br1.attiveMedie === br1.attive, JSON.stringify(br1))
 
   // =========== 3. l'anteprima nel SUGGERIMENTO, non sotto il nome ===========
   const preview = await pageEval(`

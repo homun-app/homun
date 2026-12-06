@@ -638,12 +638,42 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     // allora non è più il fondo — e l'ancora dev'essere l'ULTIMO scrittore
     // prima dello screenshot
     if (page.prepare === 'chat-md') await riAncora()
+    // fase barra-ritocchi (BR6): la scena della riga al passaggio del mouse.
+    // Il puntatore STA sulla riga — è la scena — così lo scatto qui non
+    // passa da s.cattura, che lo rimanda al punto neutro: si assesta, si
+    // mette il puntatore sul NOME della riga del bot (come le catture della
+    // fase) e si scatta; il neutro torna subito dopo, per le scene dopo.
+    // Tutto PRIMA della lettura del fuoco, che resta l'ULTIMA cosa prima
+    // dello scatto (lo spostare il puntatore non tocca il fuoco)
+    let hover = null
+    if (page.prepare === 'hover-riga') {
+      hover = await s.eval(`
+        const m = [...document.querySelectorAll('aside [data-testid="row-more"][data-agent]')].find((b) => ((b.closest('.group')?.querySelector('span.truncate')?.textContent) ?? '').trim() === ${JSON.stringify(ctx.botName)})
+        if (!m) return null
+        const n = m.closest('.group').querySelector('span.truncate')
+        const q = n.getBoundingClientRect()
+        return { x: Math.round(q.x + Math.min(q.width / 2, 24)), y: Math.round(q.y + q.height / 2) }`)
+      if (!hover) errori.push(`la scena della riga in hover: nessuna riga del bot «${ctx.botName}» nella barra`)
+    }
+    if (hover) {
+      await s.eval('await document.fonts.ready; return true')
+      await s.assesta()
+      await s.mouse({ type: 'mouseMoved', x: hover.x, y: hover.y, button: 'none', buttons: 0 })
+      await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
+      const stato = await s.eval(`
+        const g = document.elementFromPoint(${hover.x}, ${hover.y})?.closest('.group')
+        const tempo = g?.querySelector('[data-testid="row-time"]')
+        return { hover: !!g && g.matches(':hover'), tempoVisibile: !!tempo && getComputedStyle(tempo).visibility !== 'hidden', menu: g?.querySelector('[data-testid="row-more"]') ? getComputedStyle(g.querySelector('[data-testid="row-more"]')).opacity : null }`)
+      // BR6: al passaggio il tempo si nasconde e il «⋯» compare
+      if (!stato.hover || stato.tempoVisibile || stato.menu !== '1') errori.push(`la riga in hover non è come BR6 vuole: ${JSON.stringify(stato)}`)
+    }
     // fase prove-rilascio (tappa 1d): l'elemento a fuoco si legge per ULTIMO
     // prima dello scatto e per PRIMO dopo — per OGNI scena (le scene che
     // leggono lo hanno già nella firma dell'attesa). Un focus arrivato nel
     // frattempo fa ripetere lo scatto, poi la scena è ROSSA col suo nome
     const fuocoPrima = lettura ? null : await leggiFuoco(s)
-    await s.cattura(percorso)
+    if (hover) writeFileSync(percorso, await s.screenshotRaw())
+    else await s.cattura(percorso)
     const esito = ferma ? esitoScatto({ ferma, dopo: await leggiFirma(s, page), scatto }) : esitoFuoco({ prima: fuocoPrima, dopo: await leggiFuoco(s), scatto })
     if (esito.esito === 'riprova') {
       attese.riprese++
@@ -654,6 +684,8 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     if (esito.esito === 'rossa') errori.push(esito.motivo)
     break
   }
+  // BR6: la scena dell'hover finita, il puntatore torna al neutro (per le scene dopo)
+  if (page.prepare === 'hover-riga') await s.puntatoreNeutro().catch(() => undefined)
   // PNG senza metadati: strip subito dopo la cattura
   const r = spawnSync(MAGICK, [percorso, '-strip', percorso])
   if (r.status !== 0) throw new Error('magick -strip è fallito su ' + percorso)

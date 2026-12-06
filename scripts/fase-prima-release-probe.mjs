@@ -611,6 +611,26 @@ try {
     check('U2: un clic STRINGE la barra', await clickTestid('sidebar-toggle') && await waitDom(`(document.querySelector('aside')?.getBoundingClientRect().width ?? 0) < 100`, 5000))
     const rail = await widthOf()
     check('U2: il bottone resta LÌ anche da stretta (stessa posizione)', await waitDom(`document.querySelector('[data-testid="sidebar-toggle"]')`, 3000), `rotaia ${rail}`)
+    // fase barra-ritocchi (BR5): a barra CHIUSA il bottone di riapertura non
+    // copre MAI la pillola del bot — che torna al centro della colonna (Q3) —
+    // nemmeno alla finestra stretta (900×640: la pillola tronca, Q4)
+    const misuraPillola = () => pageEval(`
+      const q = (e) => { if (!e) return null; const c = e.getBoundingClientRect(); return { x: c.x, y: c.y, right: c.right, bottom: c.bottom, w: c.width, testo: (e.textContent ?? '').trim().slice(0, 40) } }
+      const pillola = [...document.querySelectorAll('main button[aria-expanded]')].find((b) => b.querySelector('span.truncate'))
+      const aside = document.querySelector('aside')
+      return { finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : null, pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')) }`)
+    const siToccano = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0
+    const alCentro = (m) => !!m.pillola && Math.abs(m.pillola.x + m.pillola.w / 2 - (m.aside + (m.finestra - m.aside) / 2)) <= 1
+    const larga = await misuraPillola()
+    const vp = await pageEval(`return { w: window.innerWidth, h: window.innerHeight }`)
+    await setViewport(900, 640)
+    await waitDom(`window.innerWidth === 900`, 5000)
+    await sleep(900)
+    const stretta = await misuraPillola()
+    await setViewport(vp.w, vp.h)
+    await waitDom(`window.innerWidth === ${vp.w} && document.querySelector('[data-testid="sidebar-toggle"]')?.disabled === false`, 8000)
+    check('BR5 (fase barra-ritocchi): a barra chiusa il bottone di riapertura NON copre la pillola del bot, che sta al centro', !!larga.pillola && !siToccano(larga.pillola, larga.toggle) && alCentro(larga), JSON.stringify(larga))
+    check('BR5 (fase barra-ritocchi): nemmeno alla finestra stretta 900×640', !!stretta.pillola && !siToccano(stretta.pillola, stretta.toggle) && alCentro(stretta), JSON.stringify(stretta))
     check('U2: un clic ALLARGA la barra', await clickTestid('sidebar-toggle') && await waitDom(`(document.querySelector('aside')?.getBoundingClientRect().width ?? 0) > 200`, 5000))
   }
 

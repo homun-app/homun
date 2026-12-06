@@ -252,8 +252,13 @@ describe('la galleria: il focus si toglie DOPO la chiusura della scena passata e
   it('ogni scatta legge l\'elemento a fuoco prima e dopo lo scatto: le scene che non leggono con esitoFuoco, le altre nella firma', () => {
     expect(GALLERIA).toMatch(/esitoFuoco\(\{ prima: fuocoPrima, dopo: await leggiFuoco\(s\), scatto \}\)/)
     // la lettura del focus è l'ULTIMA cosa prima dello scatto e la PRIMA dopo
-    const i = GALLERIA.indexOf('const fuocoPrima = lettura ? null : await leggiFuoco(s)\n    await s.cattura(percorso)\n')
+    // (tappa 3 di barra-ritocchi, BR6: la scena della riga in hover prepara il puntatore PRIMA della
+    // lettura e si scatta senza passare da s.cattura, che lo rimanda al punto neutro)
+    const i = GALLERIA.indexOf('const fuocoPrima = lettura ? null : await leggiFuoco(s)\n    if (hover) writeFileSync(percorso, await s.screenshotRaw())\n    else await s.cattura(percorso)\n')
     expect(i).toBeGreaterThan(0)
+    const preparaHover = GALLERIA.indexOf("if (page.prepare === 'hover-riga') {")
+    expect(preparaHover).toBeGreaterThan(0)
+    expect(preparaHover).toBeLessThan(i)
   })
 })
 

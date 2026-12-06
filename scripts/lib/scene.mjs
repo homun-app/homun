@@ -262,6 +262,10 @@ export const PAGES = [
   { id: 'pannello-attivita', label: 'Pannello del bot › Attività', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-attivita', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
   { id: 'pannello-libreria', label: 'Pannello del bot › Libreria', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-libreria', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
   { id: 'popover-chiedi', label: 'Chiedi al volo (⌘K)', group: 'Chat', root: `document.querySelector('input[placeholder^="Chiedi qualcosa"]')?.closest('div.absolute') ?? null`, sizes: 'all', withSidebar: true, overlay: 'chiedi', focus: `document.querySelector('input[placeholder^="Chiedi qualcosa"]')` },
+  // fase barra-ritocchi (BR6): la riga della barra al PASSAGGIO DEL MOUSE —
+  // il tempo lascia il posto al «⋯» nello stesso punto. È l'unica scena col
+  // puntatore FERMO sulla riga (prepare: 'hover-riga', in galleria.mjs)
+  { id: 'barra-hover', label: 'Barra di sinistra · una riga al passaggio del mouse', group: 'Barra', root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, open: 'team', prepare: 'hover-riga', focus: null },
   { id: 'barra', label: 'Barra di sinistra', group: 'Barra', root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, focus: `document.querySelector('aside button[title]')` },
   { id: 'menu-account', label: 'Menu dell’account', group: 'Menu', root: `[...document.querySelectorAll('[role="menu"]')].find((m) => m.getClientRects().length > 0) ?? null`, sizes: 'all', overlay: 'menu-account', focus: null },
   { id: 'dialogo-nuovo', label: 'Dialogo «Nuovo bot»', group: 'Dialoghi', root: `[...document.querySelectorAll('[role="dialog"]')].find((d) => d.getClientRects().length > 0) ?? null`, sizes: 'all', overlay: 'dialogo-nuovo', focus: `[...document.querySelectorAll('[role="dialog"] input')].find((i) => i.getClientRects().length > 0) ?? null` },

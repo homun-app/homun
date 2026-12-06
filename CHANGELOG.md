@@ -19,6 +19,9 @@ sezioni H2 e un punto per riga.
 
 ### Correzioni
 
+- **La barra laterale è più ordinata: icone e testi della stessa misura, sezioni che si chiudono, il menu di una riga non copre più l'ora, in fondo il tuo nome.**
+- **Con la barra chiusa il nome del bot torna al centro e non finisce sotto il bottone.**
+
 - **Leggere una cartella del Mac non chiede più il permesso a ogni comando.**
   `cd`, `pwd`, `echo`, `printf`, `basename`, `dirname` e `true` contano come
   sola lettura: una riga come `cd … && ls | head` chiede solo la prima volta.

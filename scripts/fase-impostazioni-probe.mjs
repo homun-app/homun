@@ -263,11 +263,32 @@ const pointerClick = (pageEval, selectorExpr) => pageEval(`
  *  larghezza la chiusura del dialogo arriva RITARDATA (il windowWidth dell'app
  *  è debounced), quindi si riapre, si attende e si verifica che la colonna
  *  sia ancora lì; altrimenti si riprova (max 3). */
+/**
+ * fase barra-ritocchi (tappa 2): la GUIDA iniziale si salta PRIMA di cercare
+ * la barra — lo stesso che fa fase-prima-release-probe.mjs (passi skippati).
+ * La sonda era ROSSA da prima della fase: l'app parte sulla guida
+ * («Come mi chiami?»), non c'è nessun `aside`, e il clic sul menu della barra
+ * non trovava niente. DUE passate: la prima può arrivare prima che lo stato
+ * dell'onboarding sia pronto.
+ */
+const saltaGuida = async (r) => {
+  for (let round = 0; round < 5; round++) {
+    if (await r.waitDom(`!!document.querySelector('[data-testid="account-menu-trigger"]')`, 1_000)) return true
+    for (const step of ['welcome', 'model', 'computer', 'approvals']) {
+      await r.rpc(`onboardingAdvance(${JSON.stringify(step)}, 'skipped')`).catch(() => undefined)
+      await sleep(600)
+    }
+  }
+  return r.waitDom(`!!document.querySelector('[data-testid="account-menu-trigger"]')`, 2_000)
+}
 /** Apre le Impostazioni DAL MENU della barra (via «mouse»: pointerdown sugli
  *  elementi, nessun tasto della tastiera) — così il :focus-visible non scatta
- *  e le catture della matrice restano pulite come per un utente col mouse. */
+ *  e le catture della matrice restano pulite come per un utente col mouse.
+ *  fase barra-ritocchi: il trigger si ASPETTA nel DOM (il suo testid) e si
+ *  clicca LUI, non «l'ultimo bottone con aria-haspopup» alla cieca. */
 const openSettingsViaMenu = async (r) => {
-  await pointerClick(r.pageEval, `[...document.querySelectorAll('aside button[aria-haspopup="menu"]')].pop()`)
+  if (!(await saltaGuida(r))) return false
+  await pointerClick(r.pageEval, `document.querySelector('[data-testid="account-menu-trigger"]')`)
   if (!(await r.waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, 5000))) return false
   await clickText(r.pageEval, 'Impostazioni', '[role="menuitem"]', true)
   return r.waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 6000)
@@ -430,7 +451,9 @@ try {
 
     // ============================ I5 · apertura e matrice ============================
     // all'apertura col MOUSE (menu della barra in basso): NESSUN anello su «Generali»
-    await pointerClick(r.pageEval, `[...document.querySelectorAll('aside button[aria-haspopup="menu"]')].pop()`)
+    // fase barra-ritocchi: prima la guida si salta, poi il trigger si aspetta nel DOM (il suo testid)
+    if (!(await saltaGuida(r))) throw new Error('il menu della barra non è nel DOM dopo aver saltato la guida (nessun [data-testid="account-menu-trigger"])')
+    await pointerClick(r.pageEval, `document.querySelector('[data-testid="account-menu-trigger"]')`)
     check('I5 il menu della barra si apre', await r.waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, 6000))
     await clickText(r.pageEval, 'Impostazioni', '[role="menuitem"]')
     check('I5 le Impostazioni si aprono (dialogo)', await r.waitDom(`!!document.querySelector('[role="dialog"]')`, 10_000))
