@@ -1,0 +1,65 @@
+name: 💥 Crash report
+description: The Homun desktop app closed or its local engine stopped unexpectedly
+labels: ["bug", "crash", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a crash. Do not include credentials or private data in public attachments.
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What were you doing immediately before the crash?
+      description: Describe the last visible action and what closed or stopped.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Can you reproduce it?
+      options:
+        - It happened once
+        - It happens occasionally
+        - It happens frequently
+        - It happens every time with these steps
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Homun version
+      description: Find it in Settings → About & version.
+      placeholder: Copy the exact version shown in Settings
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic archive (optional)
+      description: |
+        Restart Homun if possible, open Settings → Report a problem, and create the archive. Review it before attaching it: technical logs may contain file paths or message fragments. Redact anything you do not want to publish, then drag the archive here.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add reproduction steps, screenshots, or related errors.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find the same crash.
+          required: true
+        - label: I reviewed attachments and removed credentials and private data.
+          required: true
