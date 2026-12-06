@@ -614,13 +614,17 @@ try {
     // fase barra-ritocchi (BR5): a barra CHIUSA il bottone di riapertura non
     // copre MAI la pillola del bot — che torna al centro della colonna (Q3) —
     // nemmeno alla finestra stretta (900×640: la pillola tronca, Q4)
+    // tappa 3: il CENTRO è quello della COLONNA della chat — la testata
+    // [data-col-head="chat"] — non «finestra meno barra»: a pannello del bot
+    // aperto la colonna è più stretta (1280 − 76 − 340: centro 508, non 678)
     const misuraPillola = () => pageEval(`
       const q = (e) => { if (!e) return null; const c = e.getBoundingClientRect(); return { x: c.x, y: c.y, right: c.right, bottom: c.bottom, w: c.width, testo: (e.textContent ?? '').trim().slice(0, 40) } }
       const pillola = [...document.querySelectorAll('main button[aria-expanded]')].find((b) => b.querySelector('span.truncate'))
       const aside = document.querySelector('aside')
-      return { finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : null, pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')) }`)
+      const testata = document.querySelector('[data-col-head="chat"]')
+      return { finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : null, testata: testata ? q(testata) : null, pannello: q(document.querySelector('[data-testid="bot-panel"]')), pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')) }`)
     const siToccano = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0
-    const alCentro = (m) => !!m.pillola && Math.abs(m.pillola.x + m.pillola.w / 2 - (m.aside + (m.finestra - m.aside) / 2)) <= 1
+    const alCentro = (m) => !!m.pillola && !!m.testata && m.testata.w > 0 && Math.abs(m.pillola.x + m.pillola.w / 2 - (m.testata.x + m.testata.w / 2)) <= 1
     const larga = await misuraPillola()
     const vp = await pageEval(`return { w: window.innerWidth, h: window.innerHeight }`)
     await setViewport(900, 640)
