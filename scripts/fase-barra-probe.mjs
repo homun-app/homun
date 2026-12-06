@@ -552,11 +552,18 @@ try {
   check('la squadra ha finito: il segno «finito» è comparso (catturato dall\'osservatore)', finito, String(finito))
 
   // =========== 9. il tempo per i fermi, a destra ===========
+  // fase barra-ritocchi (BR6): il tempo non sta più DENTRO il bottone del nome —
+  // è nella CODA della riga, nello stesso posto del «⋯» (un bottone non sta
+  // dentro un bottone). Si legge la RIGA (l'involucro del bottone): il suo
+  // testo finisce col tempo, e il tempo SI VEDE — a riposo; si nasconde solo
+  // al passaggio del mouse, col fuoco sulla coda e a menu aperto
   const tempo = await pageEval(`
-    const row = [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith('Report'))
-    return row ? row.textContent.trim() : null
+    const bottone = [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith('Report'))
+    const riga = bottone?.closest('.group') ?? bottone
+    const t = riga?.querySelector('[data-testid="row-time"]') ?? null
+    return riga ? { testo: riga.textContent.trim(), nelBottone: bottone.textContent.trim(), tempoVisibile: !!t && getComputedStyle(t).visibility !== 'hidden' && t.getBoundingClientRect().width > 0 } : null
   `)
-  check('il bot fermo mostra il tempo a destra (m/h/g/adesso)', !!tempo && /m$|h$|g$|adesso$/.test(tempo), String(tempo))
+  check('il bot fermo mostra il tempo a destra (m/h/g/adesso)', !!tempo && /m$|h$|g$|adesso$/.test(tempo.testo) && tempo.tempoVisibile, JSON.stringify(tempo))
 
   // =========== 10. il numero arancio SOLO per chi aspetta te ===========
   const conteggi = await pageEval(`
