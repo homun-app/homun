@@ -150,13 +150,13 @@ describe('M4a — ruoli.json sul repo vero', () => {
   })
 
   it('i 14 casi di controllo letti dal revisore', () => {
-    // Sidebar.tsx:1364 e :455 (erano 1177 e 338: fase barra-ritocchi, tappa 1 — BR2, BR3, BR4 e BR6 hanno cambiato le righe della barra, le due voci sono le stesse)
+    // Sidebar.tsx:1392 e :476 (erano 1364 e 455, prima 1177 e 338: fase barra-ritocchi, tappe 1 e 2 — BR1, BR2, BR3, BR4 e BR6 hanno cambiato le righe della barra; le due voci sono le stesse)
     const casi: Array<[string, string]> = [
-      ['components/Sidebar.tsx:1364', 'icona'], ['App.tsx:81', 'icona'], ['components/RightPanel.tsx:1137', 'area'],
+      ['components/Sidebar.tsx:1392', 'icona'], ['App.tsx:81', 'icona'], ['components/RightPanel.tsx:1137', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
-      // Chat.tsx:750 (era 749: l'import di FolderAskCard, fase cartelle-mac CM5, ha spostato di una riga la stessa voce)
-      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:750', 'sospesa'],
-      ['DocumentMarkdown.tsx:100', 'codice'], ['components/Sidebar.tsx:455', 'indicatore'], ['components/RightPanel.tsx:438', 'interruttore'],
+      // Chat.tsx:764 (era 750, prima 749: l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
+      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:764', 'sospesa'],
+      ['DocumentMarkdown.tsx:100', 'codice'], ['components/Sidebar.tsx:476', 'indicatore'], ['components/RightPanel.tsx:438', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
     ]
     for (const [dove, ruolo] of casi) {

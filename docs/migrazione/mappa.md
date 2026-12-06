@@ -1,6 +1,6 @@
 # La mappa del tetto (fase migrazione-catalogo, M0)
 
-Generata da `scripts/migrazione/mappa.mjs --scrivi` il 2026-12-05 da HEAD `d7848943a`: non si edita a mano, si rigenera. I dati completi — ogni voce con file, riga, tag, classi e forma del className — sono in `mappa.json`, accanto.
+Generata da `scripts/migrazione/mappa.mjs --scrivi` il 2026-12-06 da HEAD `4bdeef3b0`: non si edita a mano, si rigenera. I dati completi — ogni voce con file, riga, tag, classi e forma del className — sono in `mappa.json`, accanto.
 
 Conta con le **stesse regole della guardia** (`src/__tests__/guardie/tetto-regole.ts`, importate): la somma per file coincide con `tetto-ui.json`, e lo script esce con 1 se non coincide.
 
@@ -38,13 +38,13 @@ Conta con le **stesse regole della guardia** (`src/__tests__/guardie/tetto-regol
 | 2 | `bg-muted` | 14 | 21 | 6 | <button> 5 · <span> 5 · <div> 2 | components/BotDialogs.tsx:215 · <button> | «manca» |
 | 3 | `font-mono` | 14 | 14 | 5 | <span> 10 · <Input> 4 | components/ComputerActivity.tsx:194 · <span> | «manca» |
 | 4 | `font-display font-semibold text-page` | 12 | 36 | 5 | <h1> 11 · <h2> 1 | components/GuideComputerStep.tsx:53 · <h1> | «manca» |
-| 5 | `font-mono text-muted-foreground text-small` | 10 | 30 | 7 | <p> 6 · <span> 2 · <code> 1 | components/Chat.tsx:1538 · <p> | «manca» |
+| 5 | `font-mono text-muted-foreground text-small` | 10 | 30 | 7 | <p> 6 · <span> 2 · <code> 1 | components/Chat.tsx:1552 · <p> | «manca» |
 | 6 | `pt-1` | 9 | 9 | 8 | <div> 9 | App.tsx:344 · <div> | «manca» |
 | 7 | `text-destructive` | 9 | 9 | 5 | <Button> 8 · <XCircle> 1 | components/ComputerActivity.tsx:157 · <XCircle> | «manca» |
 | 8 | `bg-card` | 8 | 14 | 3 | <input> 6 · <span> 1 · <Button> 1 | components/LibraryCards.tsx:239 · <input> | «manca» |
 | 9 | `bg-muted p-4 rounded-surface` | 7 | 21 | 4 | <div> 7 | components/PluginPanel.tsx:448 · <div> | «manca» |
 | 10 | `text-body` | 7 | 8 | 6 | <RowLogo> 2 · <span> 2 · <nav> 1 | components/ComputerFiles.tsx:285 · <nav> | **Text as="span" shrink={false}** (2/7) |
-| 11 | `[scrollbar-gutter:stable_both-edges]` | 7 | 7 | 5 | <div> 7 | components/Chat.tsx:685 · <div> | «manca» |
+| 11 | `[scrollbar-gutter:stable_both-edges]` | 7 | 7 | 5 | <div> 7 | components/Chat.tsx:699 · <div> | «manca» |
 | 12 | `bg-destructive/10 px-3 py-2 rounded-control` | 6 | 24 | 5 | <div> 4 · <WarnRow> 1 · <Notice> 1 | components/LibraryCards.tsx:231 · <WarnRow> | «manca» |
 | 13 | `bg-muted/60 p-4 rounded-surface` | 6 | 18 | 4 | <div> 5 · <nav> 1 | components/PageView.tsx:269 · <nav> | «manca» |
 | 14 | `font-medium text-body text-foreground` | 6 | 18 | 4 | <p> 3 · <h2> 1 · <h3> 1 | components/BriefCard.tsx:43 · <p> | «manca» |
@@ -53,22 +53,22 @@ Conta con le **stesse regole della guardia** (`src/__tests__/guardie/tetto-regol
 | 17 | `px-4 py-row-pad` | 6 | 12 | 2 | <div> 6 | components/settings/ApprovalsPage.tsx:155 · <div> | «manca» |
 | 18 | `text-foreground` | 6 | 6 | 5 | <Button> 2 · <Check> 1 · <div> 1 | components/BotDialogs.tsx:246 · <Check> | «manca» |
 | 19 | `px-4 text-body text-muted-foreground` | 5 | 15 | 3 | <div> 5 | components/Settings.tsx:549 · <div> | «manca» |
-| 20 | `bg-muted text-foreground` | 5 | 14 | 1 | <button> 4 · <Button> 1 | components/Sidebar.tsx:1137 · <button> | «manca» |
+| 20 | `bg-muted text-foreground` | 5 | 14 | 1 | <button> 4 · <Button> 1 | components/Sidebar.tsx:1165 · <button> | «manca» |
 | 21 | `bg-foreground/20 p-4` | 5 | 10 | 4 | <div> 5 | components/PluginPanel.tsx:893 · <div> | «manca» |
 | 22 | `border-border/50 px-1.5` | 5 | 10 | 3 | <div> 5 | components/ComputerActivity.tsx:164 · <div> | «manca» |
 | 23 | `px-4 py-3` | 5 | 10 | 3 | <div> 5 | components/ServerSetup.tsx:285 · <div> | «manca» |
 | 24 | `rounded-full` | 5 | 7 | 5 | <button> 2 · <span> 2 · <Select> 1 | App.tsx:81 · <button> | **BotDot** (1/5) |
-| 25 | `px-1.5` | 5 | 5 | 5 | <div> 5 | components/Chat.tsx:741 · <div> | «manca» |
+| 25 | `px-1.5` | 5 | 5 | 5 | <div> 5 | components/Chat.tsx:755 · <div> | «manca» |
 | 26 | `bg-background font-medium outline-none px-4 py-3 rounded-surface text-foreground text-reading` | 4 | 36 | 1 | <input> 4 | components/GuideModelStep.tsx:323 · <input> | «manca» |
 | 27 | `font-semibold min-h-[44px] px-1.5 py-2 rounded-control text-body text-muted-foreground` | 4 | 32 | 1 | <button> 4 | components/GuideModelStep.tsx:309 · <button> | «manca» |
-| 28 | `bg-muted text-foreground text-muted-foreground` | 4 | 16 | 1 | <button> 4 | components/Sidebar.tsx:386 · <button> | «manca» |
+| 28 | `bg-muted text-foreground text-muted-foreground` | 4 | 16 | 1 | <button> 4 | components/Sidebar.tsx:404 · <button> | «manca» |
 | 29 | `border-border/50 px-1.5 py-1` | 4 | 12 | 2 | <div> 4 | components/ComputerFiles.tsx:347 · <div> | «manca» |
 | 30 | `font-normal text-caption text-muted-foreground` | 4 | 12 | 3 | <span> 4 | components/GuideModelStep.tsx:341 · <span> | «manca» |
 | 31 | `font-mono text-caption` | 4 | 8 | 2 | <code> 3 · <pre> 1 | components/ComputerActivity.tsx:218 · <pre> | «manca» |
 | 32 | `text-body text-foreground` | 4 | 8 | 2 | <p> 4 | components/ImageGalleryCard.tsx:28 · <p> | «manca» |
 | 33 | `py-row-pad` | 4 | 5 | 4 | <label> 2 · <button> 1 · <div> 1 | components/ActivityPanel.tsx:98 · <button> | «manca» |
 | 34 | `font-semibold` | 4 | 4 | 1 | <h4> 1 · <h5> 1 · <h6> 1 | components/DocumentMarkdown.tsx:72 · <h4> | **Text as="strong" size="inherit" weight="semibold" shrink={false}** (1/4) |
-| 35 | `px-4` | 4 | 4 | 4 | <div> 3 · <FlatRow> 1 | components/Chat.tsx:591 · <div> | «manca» |
+| 35 | `px-4` | 4 | 4 | 4 | <div> 3 · <FlatRow> 1 | components/Chat.tsx:601 · <div> | «manca» |
 | 36 | `text-primary` | 4 | 4 | 2 | <a> 4 | components/Settings.tsx:650 · <a> | «manca» |
 | 37 | `bg-destructive/10 px-3 py-2 rounded-control text-destructive text-small` | 3 | 24 | 3 | <p> 3 | components/LibraryPanel.tsx:492 · <p> | «manca» |
 | 38 | `bg-muted px-2 py-0.5 rounded-full text-caption text-muted-foreground` | 3 | 18 | 2 | <span> 3 | components/plugin/manual-servers.tsx:191 · <span> | «manca» |
@@ -96,10 +96,10 @@ Raggruppati come le combinazioni, per tag e classi visive (le prime 40). Senza c
 | 7 | `button` | `bg-muted` | 5 | 4 | components/BotDialogs.tsx:215 · <button> | «manca» |
 | 8 | `button` | `rounded-full text-muted-foreground` | 5 | 1 | components/Sidebar.tsx:85 · <button> | «manca» |
 | 9 | `input` | `bg-background font-medium outline-none px-4 py-3 rounded-surface text-foreground text-reading` | 4 | 1 | components/GuideModelStep.tsx:323 · <input> | «manca» |
-| 10 | `button` | `bg-muted text-foreground` | 4 | 1 | components/Sidebar.tsx:1137 · <button> | «manca» |
-| 11 | `button` | `bg-muted text-foreground text-muted-foreground` | 4 | 1 | components/Sidebar.tsx:386 · <button> | «manca» |
+| 10 | `button` | `bg-muted text-foreground` | 4 | 1 | components/Sidebar.tsx:1165 · <button> | «manca» |
+| 11 | `button` | `bg-muted text-foreground text-muted-foreground` | 4 | 1 | components/Sidebar.tsx:404 · <button> | «manca» |
 | 12 | `button` | `font-semibold min-h-[44px] px-1.5 py-2 rounded-control text-body text-muted-foreground` | 4 | 1 | components/GuideModelStep.tsx:309 · <button> | «manca» |
-| 13 | `button` | `text-body` | 4 | 2 | components/Sidebar.tsx:779 · <button> | «manca» |
+| 13 | `button` | `text-body` | 4 | 2 | components/Sidebar.tsx:801 · <button> | «manca» |
 | 14 | `button` | `px-1.5 py-1 rounded-control text-muted-foreground text-small` | 3 | 2 | components/settings/AddProviderSheet.tsx:253 · <button> | «manca» |
 | 15 | `button` | `text-muted-foreground` | 3 | 2 | components/ComputerFiles.tsx:286 · <button> | «manca» |
 | 16 | `textarea` | — | 2 | 1 | components/RightPanel.tsx:455 · <textarea> | «manca» — il nudo <textarea>: ogni oggetto ci mette le sue classi |
@@ -108,9 +108,9 @@ Raggruppati come le combinazioni, per tag e classi visive (le prime 40). Senza c
 | 19 | `input` | `bg-muted` | 2 | 1 | components/plugin/manual-servers.tsx:271 · <input> | «manca» |
 | 20 | `input` | `bg-muted outline-none px-3 rounded-control text-body` | 2 | 2 | components/BotScreen.tsx:291 · <input> | «manca» |
 | 21 | `button` | `bg-primary font-semibold min-h-[44px] px-4 py-2 rounded-surface text-body text-primary-foreground` | 2 | 1 | components/GuideModelStep.tsx:505 · <button> | «manca» |
-| 22 | `textarea` | `bg-transparent outline-none pl-3 pr-5 py-2 text-body` | 2 | 2 | components/Chat.tsx:805 · <textarea> | «manca» |
+| 22 | `textarea` | `bg-transparent outline-none pl-3 pr-5 py-2 text-body` | 2 | 2 | components/Chat.tsx:819 · <textarea> | «manca» |
 | 23 | `button` | `px-1.5 py-1 rounded-control text-body text-primary` | 2 | 2 | components/Settings.tsx:1029 · <button> | «manca» |
-| 24 | `button` | `px-2 rounded-control text-body text-muted-foreground` | 2 | 1 | components/Sidebar.tsx:851 · <button> | «manca» |
+| 24 | `button` | `px-2 rounded-control text-body text-muted-foreground` | 2 | 1 | components/Sidebar.tsx:877 · <button> | «manca» |
 | 25 | `button` | `ring-foreground ring-offset-2 ring-offset-background rounded-full` | 2 | 1 | components/BotDialogs.tsx:74 · <button> | «manca» |
 | 26 | `button` | `rounded-control` | 2 | 1 | components/LibraryPanel.tsx:524 · <button> | «manca» |
 | 27 | `button` | `rounded-full` | 2 | 2 | App.tsx:81 · <button> | «manca» |
@@ -124,7 +124,7 @@ Raggruppati come le combinazioni, per tag e classi visive (le prime 40). Senza c
 | 35 | `button` | `bg-background min-h-[44px] px-4 py-2 rounded-surface shadow-[inset_0_0_0_2px_var(--foreground)]` | 1 | 1 | components/GuideModelStep.tsx:453 · <button> | «manca» |
 | 36 | `textarea` | `bg-background outline-none px-3 py-2 rounded-control text-body` | 1 | 1 | components/plugin/skill-editor.tsx:165 · <textarea> | «manca» |
 | 37 | `input` | `bg-background outline-none px-3 rounded-control text-body` | 1 | 1 | components/plugin/skill-editor.tsx:156 · <input> | «manca» |
-| 38 | `button` | `bg-background/15 font-medium px-3 rounded-full text-body` | 1 | 1 | components/Sidebar.tsx:1104 · <button> | «manca» |
+| 38 | `button` | `bg-background/15 font-medium px-3 rounded-full text-body` | 1 | 1 | components/Sidebar.tsx:1132 · <button> | «manca» |
 | 39 | `button` | `bg-black/50 rounded-full text-white` | 1 | 1 | components/ScreenThumb.tsx:155 · <button> | «manca» |
 | 40 | `button` | `bg-card bg-card/55 min-h-[44px] px-6 py-5 rounded-surface shadow-[0_0_0_2px_var(--foreground)]` | 1 | 1 | components/GuideView.tsx:302 · <button> | «manca» |
 
