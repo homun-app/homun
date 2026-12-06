@@ -284,7 +284,7 @@ msgstr "{0} selezionate"
 msgid "{0} selezionati"
 msgstr "{0} selezionati"
 
-#. placeholder {0}: props.waiting
+#. placeholder {0}: gruppo.waiting
 #. placeholder {0}: team.waitingCount
 #: src/renderer/src/components/Sidebar.tsx
 msgid "{0} ti aspettano"
@@ -8051,6 +8051,11 @@ msgstr "settimana"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Sezione"
 msgstr "Sezione"
+
+#. placeholder {0}: props.label
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Sezione {0}"
+msgstr "Sezione {0}"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Sfoglia"

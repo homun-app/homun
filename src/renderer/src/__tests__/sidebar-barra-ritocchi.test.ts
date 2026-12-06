@@ -172,7 +172,7 @@ describe('BR2 — niente «+» accanto a «Team»', () => {
 describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () => {
   it('i titoli di gruppo sono BOTTONI con la freccia e aria-expanded, aperti di base (invio e spazio li porta il bottone vero)', () => {
     const tree = renderSidebar()
-    for (const testid of ['sidebar-section-teams', 'sidebar-section-bots', 'sidebar-section']) {
+    for (const [testid, nome] of [['sidebar-section-teams', 'Team'], ['sidebar-section-bots', 'Bot'], ['sidebar-section', 'Editoria']] as const) {
       const [title] = byTestid(tree, testid)
       expect(title, testid).toBeTruthy()
       expect(title!.tag, `${testid}: un bottone`).toBe('button')
@@ -182,7 +182,9 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
       const svg = findAll(title!, (n) => n.tag === 'svg')[0]
       expect(svg, `${testid}: la freccia`).toBeTruthy()
       expect(has(svg!, 'size-4')).toBe(true)
-      expect(title!.attrs['aria-label'], `${testid}: il nome accessibile è il testo, non un’etichetta`).toBeUndefined()
+      // tappa 3 (R2 della fase linguaggio-ritocchi): il nome accessibile dice che è una
+      // SEZIONE («Sezione Bot»), così non si confonde con la riga del bot «Bot»
+      expect(title!.attrs['aria-label'], `${testid}: il nome accessibile dice che è una sezione`).toBe(`Sezione ${nome}`)
     }
     expect(textOf(byTestid(tree, 'sidebar-section-teams')[0])).toBe('Team')
     expect(textOf(byTestid(tree, 'sidebar-section-bots')[0])).toBe('Bot')
@@ -280,6 +282,29 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(groupIsShown({ searching: false, toggled: undefined, saved: '1' })).toBe(true)
     expect(groupIsShown({ searching: false, toggled: undefined, saved: null })).toBe(true)
     expect(groupIsShown({ searching: false, toggled: true, saved: '0' })).toBe(true)
+  })
+
+  it('il bottone del titolo dice di essere una SEZIONE («Sezione Bot», «Sezione Team»): il testo resta «Bot», e nella barra nessun bottone si chiama come un altro', () => {
+    // tappa 3 (R2 della fase linguaggio-ritocchi): il controllo dei duplicati della galleria
+    // vedeva «Bot» ×2 — il titolo della sezione e la riga del bot principale
+    const tree = renderSidebar()
+    expect(textOf(byTestid(tree, 'sidebar-section-bots')[0]!)).toBe('Bot')
+    expect(byTestid(tree, 'sidebar-section-bots')[0]!.attrs['aria-label']).toBe('Sezione Bot')
+    expect(byTestid(tree, 'sidebar-section-teams')[0]!.attrs['aria-label']).toBe('Sezione Team')
+    expect(byTestid(tree, 'sidebar-section')[0]!.attrs['aria-label']).toBe('Sezione Editoria')
+    const aside = findAll(tree, (n) => n.tag === 'aside')[0]!
+    // il nome come lo calcola il controllo dei duplicati della galleria (CONTROLLO_DOPPIONI): aria-label, altrimenti title, altrimenti il testo
+    const nomeAccessibile = (b: HtmlNode): string => String(b.attrs['aria-label'] ?? b.attrs.title ?? textOf(b)).trim()
+    const nomi = findAll(aside, (n) => n.tag === 'button').map(nomeAccessibile)
+    expect(nomi.length).toBeGreaterThanOrEqual(10)
+    // i tre titoli si chiamano «Sezione …» e NESSUN altro bottone della barra porta il loro nome
+    for (const titolo of ['Sezione Team', 'Sezione Bot', 'Sezione Editoria']) expect(nomi.filter((n) => n === titolo), titolo).toHaveLength(1)
+    expect(nomi.filter((n) => n.startsWith('Sezione ')).length).toBe(3)
+    // (i «⋯» delle righe qui contano tutti, nascosti come sono: a duplicati = 0 pensa la galleria, che non vede l'invisibile)
+    // a sezione CHIUSA con chi aspetta te il nome accessibile non perde il conteggio
+    lsStore.set(GROUP_BOTS, '0')
+    expect(byTestid(renderSidebar(), 'sidebar-section-bots')[0]!.attrs['aria-label']).toBe('Sezione Bot, 1 ti aspettano')
+    lsStore.delete(GROUP_BOTS)
   })
 
   it('la rotaia non cambia: niente titoli di gruppo, le voci e l’account ci sono', () => {
@@ -519,6 +544,27 @@ describe('BR1 — una misura, un peso', () => {
     expect(altre.length).toBeGreaterThanOrEqual(9)
     expect(altre.map((r) => textOf(r.nome))).toContain('Weekend Torino')
     for (const r of altre) expect(weights(r.nome), `${textOf(r.nome)}: peso`).toEqual([])
+  })
+
+  it('ogni riga ATTIVA ha il nome medium, le voci fisse comprese («Da approvare», «Plugin», «Attività», «Libreria») e la riga di un bot NON principale', () => {
+    // tappa 3 (BR1: «la riga attiva si distingue per lo sfondo e il peso medium»): lo sfondo c'era, il peso no
+    const casi: [string, Record<string, unknown>, string][] = [
+      ['«Da approvare»', { approvalsOpen: true }, 'Da approvare'],
+      ['«Plugin»', { pluginOpen: true }, 'Plugin'],
+      ['«Attività»', { activityOpen: true }, 'Attività'],
+      ['«Libreria»', { openLibraryId: '' }, 'Libreria'],
+      ['la riga di un bot non principale', { activeId: 'b1' }, 'Ricerche'],
+    ]
+    for (const [dove, patch, voce] of casi) {
+      const attive = rowsOf(renderSidebar(layoutFull, patch)).filter((row) => has(row, 'bg-muted'))
+      expect(attive.map((row) => textOf(nameOf(row))), `${dove}: righe attive`).toContain(voce)
+      for (const row of attive) expect(weights(nameOf(row)), `${dove}: ${textOf(nameOf(row))} ha lo sfondo, quindi medium`).toEqual(['font-medium'])
+    }
+    // e da spenta ognuna resta regolare
+    const spente = rowsOf(renderSidebar())
+    for (const voce of ['Da approvare', 'Plugin', 'Attività', 'Libreria', 'Ricerche']) {
+      expect(weights(nameOf(spente.find((r) => textOf(nameOf(r)) === voce)!)), `${voce}: da spenta`).toEqual([])
+    }
   })
 
   it('«la tua chat» resta text-caption grigio', () => {

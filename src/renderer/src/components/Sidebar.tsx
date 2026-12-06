@@ -314,9 +314,18 @@ const BADGE = 'absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center roun
  * (24 dal bordo della barra: 8 dell'elenco, 8 del respiro, 8 che la separano
  * dal bordo — pl-4), e il nome a 8 da lei: è il filo che si vede. Niente
  * maiuscoletto: lo vietano le regole, e a 12 px non servirebbe.
+ *
+ * Tappa 3 (R2 della fase linguaggio-ritocchi): con `label` il NOME ACCESSIBILE
+ * del bottone è «Sezione Bot», non «Bot» — così per uno screen reader (e per
+ * il controllo dei duplicati della galleria) il titolo non è omonimo della riga
+ * del bot principale. Il testo visibile resta il nome, ed è contenuto nel nome
+ * accessibile (WCAG 2.5.3). A sezione chiusa con chi aspetta te, il conteggio
+ * resta nel nome accessibile: l'etichetta sostituisce il contenuto.
  */
 function Title(props: {
   children: React.ReactNode
+  /** il NOME della sezione, già tradotto: dà il nome accessibile «Sezione …». Senza, il nome è il contenuto. */
+  label?: string
   /** la sezione è aperta? Lo dice aria-expanded, e la freccia sta ruotata. */
   open: boolean
   onToggle(): void
@@ -329,12 +338,15 @@ function Title(props: {
   const { children, open, onToggle, action, testid } = props
   const { i18n } = useLingui()
   const gruppo = { waiting: props.waiting ?? 0 }
+  const sezione = props.label ? i18n.t(msg`Sezione ${props.label}`) : undefined
+  const attesa = sezione && !open && gruppo.waiting > 0 ? i18n.t(msg`${gruppo.waiting} ti aspettano`) : ''
   return (
     <div className="mb-1 mt-block flex items-center gap-2">
       <Button
         variant="ghost"
         size="sm"
         aria-expanded={open}
+        aria-label={sezione ? (attesa ? `${sezione}, ${attesa}` : sezione) : undefined}
         data-testid={testid}
         onClick={onToggle}
         className="min-w-0 flex-1 justify-start gap-2 pl-4 pr-2 text-caption"
@@ -406,7 +418,7 @@ function ApprovalsRow() {
           {count > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-waiting" aria-hidden="true" />}
         </span>
       </span>
-      <span className="min-w-0 flex-1 truncate"><Trans>Da approvare</Trans></span>
+      <Text as="span" size="inherit" weight={approvalsOpen ? 'medium' : 'normal'} truncate className="flex-1"><Trans>Da approvare</Trans></Text>
       {/* il conteggio resta AMBRA: non è un metadato qualunque, è il segnale
           «c'è chi aspetta te» — lo stesso del pallino sull'icona. Perde il
           corpo grosso (600): a 12 px conta il colore, non il peso */}
@@ -945,6 +957,8 @@ function BotRow({ bot, now }: { bot: SidebarBot; now: number }) {
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
   const previews = useStore((s) => s.previews)
+  // tappa 3 (BR1): la riga attiva si distingue per lo sfondo E per il nome medium — anche per un bot che non è il principale
+  const active = bot.agent.id === activeId && openGroupId === null
   // K2 (fase team-bot): menu della riga, rinomina in linea, conferma
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -965,7 +979,7 @@ function BotRow({ bot, now }: { bot: SidebarBot; now: number }) {
   }
   return (
     <div
-      className={cn(ROW_SHELL, bot.agent.id === activeId && openGroupId === null ? 'bg-muted' : 'hover:bg-muted/60')}
+      className={cn(ROW_SHELL, active ? 'bg-muted' : 'hover:bg-muted/60')}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       <div className={ROW_WRAP}>
@@ -979,7 +993,7 @@ function BotRow({ bot, now }: { bot: SidebarBot; now: number }) {
             ? <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
             : (
               <NameLine>
-                <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</span>
+                <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} truncate className="flex-1" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</Text>
               </NameLine>
             )}
           {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
@@ -1180,7 +1194,7 @@ function PluginRow() {
       <span className={SLOT}>
         <Puzzle className="size-4" />
       </span>
-      <span className="min-w-0 flex-1 truncate"><Trans>Plugin</Trans></span>
+      <Text as="span" size="inherit" weight={pluginOpen ? 'medium' : 'normal'} truncate className="flex-1"><Trans>Plugin</Trans></Text>
     </button>
   )
 }
@@ -1721,7 +1735,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               <span className={SLOT}>
                 <ActivityIcon className="size-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate"><Trans>Attività</Trans></span>
+              <Text as="span" size="inherit" weight={activityOpen ? 'medium' : 'normal'} truncate className="flex-1"><Trans>Attività</Trans></Text>
             </button>
             <button
               className={`${ROW} ${
@@ -1732,7 +1746,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               <span className={SLOT}>
                 <LibraryIcon className="size-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate"><Trans>Libreria</Trans></span>
+              <Text as="span" size="inherit" weight={openLibraryId !== null ? 'medium' : 'normal'} truncate className="flex-1"><Trans>Libreria</Trans></Text>
             </button>
 
             {model.teams.length > 0 && (
@@ -1744,6 +1758,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                   open={groupShown('teams')}
                   onToggle={() => toggleGroup('teams')}
                   waiting={teamsWaiting}
+                  label={t(msg`Team`)}
                   testid="sidebar-section-teams"
                 ><Trans>Team</Trans></Title>
                 {groupShown('teams') && (
@@ -1765,6 +1780,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                   open={groupShown('bots')}
                   onToggle={() => toggleGroup('bots')}
                   waiting={botsWaiting}
+                  label={t(msg`Bot`)}
                   testid="sidebar-section-bots"
                 ><Trans>Bot</Trans></Title>
                 {groupShown('bots') && (
@@ -1785,7 +1801,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               const key = `section.${sec}`
               return (
                 <div key={sec}>
-                  <Title open={groupShown(key)} onToggle={() => toggleGroup(key)} waiting={rows.filter((b) => b.waiting).length} testid="sidebar-section">{sec}</Title>
+                  <Title open={groupShown(key)} onToggle={() => toggleGroup(key)} waiting={rows.filter((b) => b.waiting).length} label={sec} testid="sidebar-section">{sec}</Title>
                   {groupShown(key) && (
                     <>
                       {cut.visible.map((b) => (
