@@ -362,6 +362,30 @@ const scrollIntoView = (pageEval, selectorExpr) => pageEval(`
   return el ? 'scrolled' : 'null'
 `)
 
+/** Le righe cliccabili dei dialoghi, per RUOLO — fase barra-ritocchi (chiusura): le righe
+ *  del catalogo ui/ sono FlatRow, cioè div con role="button" (flat-list.tsx, dal 23/11 con
+ *  29ee13fc2), non <button>: cercando il tag la riga del provider non si trovava. Il
+ *  combobox di una riserva (anche lui porta il nome del provider) resta fuori. Mai per tag
+ *  né per classe di stile. */
+const RIGHE_CLICCABILI = `[...document.querySelectorAll('[role="dialog"] [role="button"], [role="dialog"] button')].filter((b) => b.getAttribute('role') !== 'combobox')`
+
+/** La TONALITÀ (gradi 0–360; −1 se non si legge) del colore CALCOLATO di un elemento, in
+ *  oklch (come lo dà Tailwind 4), in rgb o in color(srgb …). Serve a dire se un testo è
+ *  ambra (20°–100°) senza guardare le sue classi di stile — fase barra-ritocchi (chiusura). */
+const TONALITA = String.raw`((el) => {
+  const c = getComputedStyle(el).color
+  let m = c.match(/^oklch\([\d.]+ ([\d.]+) ([\d.]+)/)
+  if (m) return Number(m[1]) < 0.05 ? -1 : ((Number(m[2]) % 360) + 360) % 360
+  m = c.match(/^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/)
+  let r = m ? Number(m[1]) : 0, g = m ? Number(m[2]) : 0, b = m ? Number(m[3]) : 0
+  if (!m) { m = c.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) { r = Number(m[1]) * 255; g = Number(m[2]) * 255; b = Number(m[3]) * 255 } }
+  if (!m) return -1
+  const max = Math.max(r, g, b), min = Math.min(r, g, b)
+  if (max === min) return -1
+  const d = max - min
+  return max === r ? (60 * (g - b)) / d : max === g ? (60 * (b - r)) / d + 120 : (60 * (r - g)) / d + 240
+})`
+
 /** Il tema scuro si accende solo per la cattura (come la sonda grafica). */
 const setDark = async (pageEval, dark) => {
   await pageEval(`document.documentElement.classList.${dark ? 'add' : 'remove'}('dark')`)
@@ -520,13 +544,20 @@ try {
     await r.pageEval(`document.querySelector('[role="dialog"] button[role="combobox"]')?.click()`)
     check('I1b il popover si apre con la ricerca (fuoco automatico)',
       await r.waitDom(`!![...document.querySelectorAll('[role="dialog"] input')].find((i) => i.placeholder.includes('Cerca un modello'))`, 6000))
+    // Il popover si trova per RUOLO, mai per classe di stile — fase barra-ritocchi
+    // (chiusura): la sonda cercava il contenitore con «div[class*="rounded-2xl"]», ma
+    // «rounded-2xl» è uscita dal catalogo ui/ il 23/11 (a221e8d7f, DS4: i raggi dai token;
+    // oggi il popover ha il token rounded-surface) e I1c/I1d andavano KO. Oggi: la ricerca
+    // (input[role="combobox"]) comanda con aria-controls la lista [role="listbox"], e il
+    // popover è l'elemento che tiene entrambe. Le misure sono quelle di sempre.
     const popover = await r.pageEval(`return (() => {
       const input = [...document.querySelectorAll('input')].find((i) => i.placeholder.includes('Cerca un modello'))
-      const list = input?.closest('div[class*="rounded-2xl"]')
-      if (!list) return null
+      const listbox = input?.getAttribute('aria-controls') ? document.getElementById(input.getAttribute('aria-controls')) : null
+      const list = listbox && input && listbox.parentElement?.contains(input) ? listbox.parentElement : null
+      if (!list || listbox.getAttribute('role') !== 'listbox') return null
       return {
         focus: document.activeElement === input,
-        gruppi: [...list.querySelectorAll('p')].map((p) => p.textContent.trim()).filter(Boolean),
+        gruppi: [...list.querySelectorAll('[role="listbox"] p')].map((p) => p.textContent.trim()).filter(Boolean),
         voci: [...list.querySelectorAll('[role="option"]')].length,
         collega: [...list.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Collega').length
       }
@@ -587,9 +618,10 @@ try {
     await r.shot('i2-riserve.png')
 
     // il provider si apre SUL POSTO (riga → dettaglio con nome, chiave, prova, modelli).
-    // la riga è un bottone che NON è il combobox di una riserva (anche lei porta il nome)
+    // la riga è un bottone che NON è il combobox di una riserva (anche lei porta il nome).
+    // Fase barra-ritocchi (chiusura): la si cerca per RUOLO (RIGHE_CLICCABILI), non per tag
     await r.pageEval(`
-      const row = [...document.querySelectorAll('[role="dialog"] button:not([role="combobox"])')]
+      const row = ${RIGHE_CLICCABILI}
         .find((b) => b.textContent.includes('OpenAI (finto)') && b.offsetParent !== null)
       if (!row) throw new Error('riga del provider non trovata')
       row.click()
@@ -607,8 +639,10 @@ try {
 
     // «+ Aggiungi provider»: elenco con ricerca, poi collegamento RIUSCITO
     await clickText(r.pageEval, 'Aggiungi provider', 'button', true)
+    // i tipi sono righe del catalogo ui/ (role="button"): per RUOLO, non per tag —
+    // fase barra-ritocchi (chiusura)
     check('I2e il foglio di collegamento apre l\'elenco dei tipi (con ricerca)',
-      await r.waitDom(`!!document.querySelector('input[placeholder*="Cerca (Ollama"]') && [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Anthropic'))`, 8000))
+      await r.waitDom(`!!document.querySelector('input[placeholder*="Cerca (Ollama"]') && ${RIGHE_CLICCABILI}.some((b) => b.textContent.includes('Anthropic'))`, 8000))
     await r.shot('i2-aggiungi-provider.png')
     // la cattura di fondo prova che l'elenco arriva fino a «Un altro server»
     await r.pageEval(`
@@ -618,7 +652,8 @@ try {
     `)
     await sleep(300)
     await r.shot('i2-aggiungi-provider-fondo.png')
-    await clickText(r.pageEval, 'Mistral', 'div button')
+    // la riga del tipo è un FlatRow del catalogo ui/ (role="button"): per RUOLO, non per tag
+    await clickText(r.pageEval, 'Mistral', '[role="dialog"] [role="button"]')
     await sleep(400)
     // Avanzate → baseUrl del server finto; chiave finta; la prova parte da sola
     await clickText(r.pageEval, 'Avanzate', 'button')
@@ -635,7 +670,7 @@ try {
     check('I2g Mistral (finto) collegato: il conteggio dei provider cresce di uno',
       Array.isArray(providersNow) && providersNow.length === 4 && providersNow.some((p) => p.kind === 'mistral'),
       `provider: ${providersNow?.map((p) => p.kind).join(', ')}`)
-    await scrollIntoView(r.pageEval, `[...document.querySelectorAll('[role="dialog"] button:not([role="combobox"])')].find((b) => b.textContent.includes('Mistral'))`)
+    await scrollIntoView(r.pageEval, `${RIGHE_CLICCABILI}.find((b) => b.textContent.includes('Mistral'))`)
     await sleep(400)
     await r.shot('i2-collegato.png')
 
@@ -657,11 +692,13 @@ try {
         [...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Continua da solo quando'))`, 8000))
     await r.shot('i4-modalita-automatico.png')
     // I2.2: su Automatico senza revisore, la riga del revisore in Modelli lo
-    // dice in ARANCIONE (con il link alle Approvazioni)
+    // dice in ARANCIONE (con il link alle Approvazioni). Il colore è quello
+    // CALCOLATO dell'avviso (tonalità ambra), mai la sua classe di stile —
+    // fase barra-ritocchi (chiusura): con Tailwind 4 l'ambra si legge in oklch
     await gotoSection(r, 'Modelli')
     await sleep(500)
     check('I2h su Automatico senza revisore, Modelli mostra l\'avviso arancione',
-      await r.waitDom(`[...document.querySelectorAll('[role="dialog"] p')].some((p) => getComputedStyle(p).color.includes('rgb(180, 83, 9') || getComputedStyle(p).color.includes('rgb(217, 119, 6') || p.className.includes('amber'))`, 6000))
+      await r.waitDom(`[...document.querySelectorAll('[role="dialog"] p')].some((p) => p.textContent.includes('Scegli un modello: senza, Automatico chiede sempre.') && (${TONALITA})(p) >= 20 && (${TONALITA})(p) <= 100)`, 6000))
     await r.shot('i2-revisore-mancante.png')
     await gotoSection(r, 'Approvazioni')
     await sleep(500)
@@ -691,16 +728,24 @@ try {
     await r.setWindowWidth(1440)
     await sleep(2500)
     // l'Esc della sonda può aver chiuso anche il pannello (a 900 era overlay):
-    // se serve si RIAPRE col bottone PanelRight, come nella sonda grafica
-    const panelRight = await r.pageEval(`return [...document.querySelectorAll('button')].filter((b) => b.querySelector('svg.lucide-panel-right')).length`)
+    // se serve si RIAPRE col bottone del pannello, come nella sonda grafica.
+    // Fase barra-ritocchi (chiusura): il bottone si cerca dall'aria-label (BR5:
+    // sta nella testata della chat), non dalla classe dell'icona
+    const BOTTONE_PANNELLO = `[...document.querySelectorAll('button[aria-label="Mostra il pannello del bot"]')].filter((b) => b.offsetParent !== null)`
+    const panelRight = await r.pageEval(`return ${BOTTONE_PANNELLO}.length`)
     if (panelRight > 0) {
-      await pointerClick(r.pageEval, `[...document.querySelectorAll('button')].find((b) => b.querySelector('svg.lucide-panel-right'))`)
+      await pointerClick(r.pageEval, `${BOTTONE_PANNELLO}[0]`)
       await sleep(700)
     }
-    // il pannello del bot: scheda Avanzate → ModelSelect con «Come gli altri»
-    await clickText(r.pageEval, 'Avanzate', 'button')
+    // il pannello del bot → il suo ModelSelect con «Come gli altri». Fase barra-ritocchi
+    // (chiusura): le schede del pannello non ci sono più (fase pagine, G3) — il selettore sta
+    // nella sezione Avanzate del foglio «Impostazioni del bot», che si apre dal nome o dalla
+    // mascotte (UN bottone, data-testid="bot-settings-trigger"); la sonda cercava una scheda
+    // «Avanzate» da cliccare e si fermava qui («non trovato: Avanzate»)
+    await pointerClick(r.pageEval, `document.querySelector('[data-testid="bot-settings-trigger"]')`)
     check('I6a il pannello del bot ha un solo ModelSelect con «Come gli altri»',
-      await r.waitDom(`[...document.querySelectorAll('button[role="combobox"]')].some((b) => b.textContent.includes('Come gli altri'))`, 8000))
+      await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Impostazioni del bot') && d.textContent.includes('Avanzate')) &&
+        [...document.querySelectorAll('[role="dialog"] button[role="combobox"]')].some((b) => b.textContent.includes('Come gli altri'))`, 8000))
     await r.shot('i6-pannello-come-altri.png')
     // un modello di un ALTRO provider
     await r.pageEval(`[...document.querySelectorAll('button[role="combobox"]')].find((b) => b.textContent.includes('Come gli altri'))?.click()`)
