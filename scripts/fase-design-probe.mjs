@@ -544,6 +544,13 @@ const measurePage = async (page, ctx) => {
         // la riapertura ha le sue transizioni: la radice STABILE prima di misurare
         await s.attendiStabileEspr(page.root, { entro: 1_500 }).catch(() => undefined)
       }
+      // tappa 3 di barra-ritocchi: le transizioni di apertura finite DAVVERO —
+      // non solo la radice ferma per 120 ms. Ciò che gira DENTRO la pagina può
+      // essere ancora in corsa: la freccia della squadra (150 ms) misurata a
+      // ~86° faceva «icona 17×17» in «Barra · una riga al passaggio del mouse»,
+      // scena che apre la squadra (open: 'team'). Le animazioni infinite (il
+      // respiro dei robottini) non si aspettano — come in fase-onboarding-a
+      await s.attendi(`document.getAnimations({ subtree: true }).filter((a) => { const t = a.effect?.getTiming?.(); return t && t.iterations !== Infinity && a.playState !== 'finished' }).length === 0`, { entro: 1_500, motivo: 'le transizioni finite siano finite' }).catch(() => undefined)
       const raw = await s.eval(`return ${MEASURE_JS(page.root, { withSidebar: page.withSidebar === true })}`)
 
       if (raw?.missing) {
