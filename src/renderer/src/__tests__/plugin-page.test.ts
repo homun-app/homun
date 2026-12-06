@@ -64,7 +64,8 @@ describe('PL1: la voce «Plugin» nella barra', () => {
     // la voce: testid per le sonde, icona lucide Puzzle, apre con openPlugin
     const row = sidebarBlock('PluginRow')
     expect(row).toContain('data-testid="sidebar-plugin"')
-    expect(row).toContain('<Puzzle className="size-5" />')
+    // fase barra-ritocchi (BR1): UNA misura per le icone della barra aperta, 16 (size-4); tappa 3: il test era rimasto a size-5
+    expect(row).toContain('<Puzzle className="size-4" />')
     expect(row).toMatch(/openPlugin\(\)/)
     expect(sidebarSrc()).toMatch(/import \{[^}]*Puzzle[^}]*\} from 'lucide-react'/)
   })
