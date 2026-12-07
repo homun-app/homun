@@ -3,13 +3,14 @@
 Release notes for every Homun version live here, in English. The section of a
 published version becomes the body of its GitHub Release (which the app shows
 as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
-sections and one bullet per change.
+sections named `What's new`, `Improvements` or `Fixes` (the website reads
+these names) and one bullet per change.
 
 ## [0.3.1001-beta.27] — 2026-12-07
 
 More trust in Mac commands and a tidier sidebar.
 
-### New
+### What's new
 
 - **Mac commands can be allowed for good, for one bot or for all of them.**
   On a Mac command card, under "More choices", you can allow it forever for
