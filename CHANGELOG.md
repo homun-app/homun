@@ -1,42 +1,42 @@
 # Changelog
 
-Le note di ogni versione di Homun stanno qui: la sezione della versione
-pubblicata finisce nel corpo della GitHub Release (da cui l'app mostra il
-«cosa cambia» quando propone un aggiornamento). Formato: `## [x.y.z] — data`,
-sezioni H2 e un punto per riga.
+Release notes for every Homun version live here, in English. The section of a
+published version becomes the body of its GitHub Release (which the app shows
+as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
+sections and one bullet per change.
 
 ## [0.3.1001-beta.27] — 2026-12-07
 
-Più fiducia nei comandi sul Mac e una barra laterale più ordinata.
+More trust in Mac commands and a tidier sidebar.
 
-### Novità
+### New
 
-- **Per i comandi sul Mac puoi scegliere “Consenti sempre”, solo per un bot o
-  per tutti.** Nella card di un comando sul Mac, sotto «Altre scelte», puoi
-  concederlo per sempre al solo bot che lo chiede oppure a tutti i bot: da lì
-  in poi quel comando non chiede più. Per alcuni comandi, per esempio
-  `mdfind`, la voce resta spenta e la card spiega perché: si concedono una
-  volta per volta. I consensi dati si vedono e si tolgono in Impostazioni ›
-  Approvazioni.
+- **Mac commands can be allowed for good, for one bot or for all of them.**
+  On a Mac command card, under "More choices", you can allow it forever for
+  the bot that asked or for every bot: from then on that command no longer
+  asks. For some commands, such as `mdfind`, the option stays off and the
+  card explains why: they are allowed one time at a time. Permissions you
+  have granted can be reviewed and removed in Settings › Approvals.
 
-### Correzioni
+### Fixes
 
-- **La barra laterale è più ordinata.** Icone e testi hanno la stessa
-  misura, le sezioni si chiudono, il menu di una riga non copre più l'ora e
-  in fondo c'è il tuo nome.
-- **Con la barra chiusa il nome del bot torna al centro** e non finisce più
-  sotto il bottone.
-- **Leggere una cartella del Mac non chiede più il permesso a ogni comando.**
-  `cd`, `pwd`, `echo`, `printf`, `basename`, `dirname` e `true` contano come
-  sola lettura: una riga come `cd … && ls | head` chiede solo la prima volta.
-- **I dati dimenticati spariscono dai file di lavoro del database.** Quando
-  un bot eliminato viene dimenticato, i suoi messaggi spariscono subito anche
-  dai file di lavoro del database. Lo stesso vale per le chiavi dei modelli
-  dopo la cifratura: se in quel momento il database era occupato, la pulizia
-  si ripete al prossimo avvio finché non riesce.
-- **Un server MCP da completare ora si completa anche dalla pagina Plugin.**
-  «Completa» apre la scheda del server col modulo per inserire indirizzo e
-  accesso, lo stesso della chat: prima quella scheda non aveva campi.
+- **The sidebar is tidier.** Icons and text share the same size, sections
+  can be collapsed, a row's menu no longer covers the time, and your name is
+  at the bottom.
+- **With the sidebar closed, the bot's name is centred again** and no longer
+  slides under the button.
+- **Reading a Mac folder no longer asks for permission on every command.**
+  `cd`, `pwd`, `echo`, `printf`, `basename`, `dirname` and `true` count as
+  read-only: a line like `cd … && ls | head` asks only the first time.
+- **Forgotten data disappears from the database's working files.** When a
+  deleted bot is forgotten, its messages disappear at once from the
+  database's working files too. The same goes for model keys after
+  encryption: if the database was busy at that moment, the clean-up is
+  retried at the next launch until it succeeds.
+- **An MCP server that needs setting up can now be set up from the Plugin
+  page.** "Set up" opens the server's card with the form for its
+  address and access, the same as in the chat: before, that card had no
+  fields.
 
 ## [0.3.1001-beta.26] — 2026-12-04
 
