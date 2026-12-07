@@ -5,7 +5,9 @@ pubblicata finisce nel corpo della GitHub Release (da cui l'app mostra il
 «cosa cambia» quando propone un aggiornamento). Formato: `## [x.y.z] — data`,
 sezioni H2 e un punto per riga.
 
-## [Non rilasciato]
+## [0.3.1001-beta.27] — 2026-12-07
+
+Più fiducia nei comandi sul Mac e una barra laterale più ordinata.
 
 ### Novità
 
@@ -19,9 +21,11 @@ sezioni H2 e un punto per riga.
 
 ### Correzioni
 
-- **La barra laterale è più ordinata: icone e testi della stessa misura, sezioni che si chiudono, il menu di una riga non copre più l'ora, in fondo il tuo nome.**
-- **Con la barra chiusa il nome del bot torna al centro e non finisce sotto il bottone.**
-
+- **La barra laterale è più ordinata.** Icone e testi hanno la stessa
+  misura, le sezioni si chiudono, il menu di una riga non copre più l'ora e
+  in fondo c'è il tuo nome.
+- **Con la barra chiusa il nome del bot torna al centro** e non finisce più
+  sotto il bottone.
 - **Leggere una cartella del Mac non chiede più il permesso a ogni comando.**
   `cd`, `pwd`, `echo`, `printf`, `basename`, `dirname` e `true` contano come
   sola lettura: una riga come `cd … && ls | head` chiede solo la prima volta.
