@@ -1,0 +1,90 @@
+name: 🐛 Bug report
+description: Something in the Homun desktop app is not working as expected
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Search existing issues first and do not include credentials or private data.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Briefly describe the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Choose...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Homun version
+      description: Find it in Settings → About & version.
+      placeholder: Copy the exact version shown in Settings
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: installer
+    attributes:
+      label: Installation package
+      options:
+        - macOS .dmg
+        - Windows .exe
+        - Linux .AppImage
+        - Linux .deb
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic archive (optional)
+      description: |
+        In Homun, open Settings → Report a problem and create the archive. Review it before attaching it: technical logs may contain file paths or message fragments. Redact anything you do not want to publish, then drag the archive here.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add screenshots or other details that help reproduce the problem.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find the same problem.
+          required: true
+        - label: I am using the latest released version, or I identified the exact older version above.
+          required: true
+        - label: I reviewed attachments and removed credentials and private data.
+          required: true

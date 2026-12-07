@@ -81,8 +81,8 @@ Homun si aggiorna da solo; il canale stabile o beta si sceglie nelle Impostazion
 Servono Node.js 24 e macOS su Apple Silicon.
 
 ```bash
-git clone https://github.com/homun-app/homun-core.git
-cd homun-core
+git clone https://github.com/homun-app/homun.git
+cd homun
 npm install
 npm run dev
 ```
@@ -97,11 +97,16 @@ I controlli: `npm run typecheck` e `npm test`.
 - **Homun per l'ufficio** — un Homun su ogni computer, che condividono memoria e compiti da pari a pari, senza un server centrale con i tuoi dati.
 - **Engramma come prodotto a sé**, usabile dalle altre app AI via MCP.
 
+## Community
+
+- **Un'idea per Homun?** Usa il [modulo delle idee](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Le idee accettate entrano nella [roadmap pubblica](https://homun.app/roadmap/), dove si vota.
+- **Un difetto o un crash?** [Apri una issue](https://github.com/homun-app/homun/issues/new/choose) con la versione che vedi nelle Impostazioni.
+- **Una domanda?** Apri una [discussione](https://github.com/homun-app/homun/discussions).
+- **Un problema di sicurezza?** Non aprire una issue pubblica: leggi [SECURITY.md](SECURITY.md).
+
 ## Contribuire
 
-Issue e pull request sono benvenute. Per modifiche grandi apri prima una issue, così concordiamo la direzione, e prima di inviare esegui `npm run typecheck` e `npm test`.
-
-Hai trovato un problema di sicurezza? Non aprire una issue pubblica: usa la [segnalazione privata delle vulnerabilità](https://github.com/homun-app/homun-core/security/advisories/new).
+Le pull request sono benvenute. Per modifiche grandi apri prima una issue, così concordiamo la direzione, e prima di inviare esegui `npm run typecheck` e `npm test`. Vedi [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licenza
 

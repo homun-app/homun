@@ -11,7 +11,7 @@ and nothing important happens without your OK.
 [![Release](https://img.shields.io/github/v/release/homun-app/homun-releases?include_prereleases&label=beta&color=157A6E)](https://github.com/homun-app/homun-releases/releases)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon-black?logo=apple)](https://github.com/homun-app/homun-releases/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/homun-app/homun-core?style=social)](https://github.com/homun-app/homun-core)
+[![Stars](https://img.shields.io/github/stars/homun-app/homun?style=social)](https://github.com/homun-app/homun)
 
 [**Download**](https://github.com/homun-app/homun-releases/releases) · [Features](#what-you-can-do) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Italiano](README.it.md)
 
@@ -84,8 +84,8 @@ Homun updates itself; choose the stable or the beta channel in Settings.
 Requires Node.js 24 and macOS on Apple Silicon.
 
 ```bash
-git clone https://github.com/homun-app/homun-core.git
-cd homun-core
+git clone https://github.com/homun-app/homun.git
+cd homun
 npm install
 npm run dev
 ```
@@ -100,11 +100,16 @@ Run the checks with `npm run typecheck` and `npm test`.
 - **Homun for the office** — a Homun on every computer, sharing memory and tasks peer-to-peer, with no central server holding your data.
 - **Engramma as a standalone product**, usable from other AI apps over MCP.
 
+## Community
+
+- **An idea for Homun?** Use the [idea form](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Accepted ideas appear on the [public roadmap](https://homun.app/roadmap/), where you can vote.
+- **A bug or a crash?** [Open an issue](https://github.com/homun-app/homun/issues/new/choose) with the version shown in Settings.
+- **A question?** Start a [discussion](https://github.com/homun-app/homun/discussions).
+- **A security issue?** Don't open a public issue: see [SECURITY.md](SECURITY.md).
+
 ## Contributing
 
-Issues and pull requests are welcome. For larger changes, please open an issue first so we can agree on the direction, and run `npm run typecheck` and `npm test` before submitting.
-
-Found a security issue? Please don't open a public issue — use [private vulnerability reporting](https://github.com/homun-app/homun-core/security/advisories/new).
+Pull requests are welcome. For larger changes, please open an issue first so we can agree on the direction, and run `npm run typecheck` and `npm test` before submitting. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
