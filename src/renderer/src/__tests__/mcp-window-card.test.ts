@@ -7,7 +7,7 @@
 // (capture del runtime JSX) e apre davvero lo store.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll } from './render-helper'
@@ -81,7 +81,13 @@ describe('M3: la card è nel catalogo UI del daemon (titolo della entry)', () =>
     const loop = readFileSync(fileURLToPath(new URL('../../../main/agent/turn/shared.ts', import.meta.url)), 'utf8')
     expect(loop).toMatch(/message\.type === 'mcp-window' \? ui\(UI\.cardOpenMcpWindow/)
     // il tipo del payload esiste
-    const types = readFileSync(fileURLToPath(new URL('../../../shared/types.ts', import.meta.url)), 'utf8')
+    // i tipi condivisi sono un barrel più i moduli di dominio: la guardia legge tutto
+    const types = [
+      readFileSync(fileURLToPath(new URL('../../../shared/types.ts', import.meta.url)), 'utf8'),
+      ...readdirSync(fileURLToPath(new URL('../../../shared/types', import.meta.url)))
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => readFileSync(fileURLToPath(new URL('../../../shared/types/' + f, import.meta.url)), 'utf8'))
+    ].join('\n')
     expect(types).toMatch(/type: 'mcp-window'/)
   })
 })

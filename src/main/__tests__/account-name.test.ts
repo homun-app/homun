@@ -7,7 +7,7 @@
 //   - la via di oggi verso il renderer: preload, IPC e tipi condivisi, una
 //     voce in più (guardie sul cablaggio, come primo-avvio-wiring).
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   ACCOUNT_NAME_TIMEOUT_MS, ENV_TEST_ACCOUNT_NAME, ID_ARGS, ID_PATH,
@@ -130,7 +130,12 @@ describe('BR4: la via di oggi verso il renderer — preload, IPC e tipi condivis
 
   it('il preload espone accountName sul canale; i tipi condivisi (SandbotApi) ce l’hanno', () => {
     expect(read('../../preload/index.ts')).toMatch(/accountName: \(\) => ipcRenderer\.invoke\('app:account-name'\),/)
-    const types = read('../../shared/types.ts')
+    const types = [
+      read('../../shared/types.ts'),
+      ...readdirSync(fileURLToPath(new URL('../../shared/types', import.meta.url)))
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => read('../../shared/types/' + f))
+    ].join('\n')
     expect(types).toMatch(/accountName\(\): Promise<\{ name: string \}>/)
     expect(types.match(/accountName\(\): Promise/g)).toHaveLength(1)
   })

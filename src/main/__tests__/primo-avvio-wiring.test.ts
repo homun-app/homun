@@ -6,14 +6,19 @@
 // primo paint che arriva dal renderer fino al registro, il client che scrive
 // le connessioni, gli orari nel daemon.log PRIMA della prima riga del daemon.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
 const INDEX = read('../index.ts')
 const IPC = read('../ipc.ts')
 const PRELOAD = read('../../preload/index.ts')
-const TYPES = read('../../shared/types.ts')
+const TYPES = [
+  read('../../shared/types.ts'),
+  ...readdirSync(fileURLToPath(new URL('../../shared/types', import.meta.url)))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => read('../../shared/types/' + f))
+].join('\n')
 const DAEMON_ENTRY = read('../../daemon/index.ts')
 
 describe('P1: la finestra principale è osservata dal registro (createWindow)', () => {

@@ -10,11 +10,14 @@
 // preload dall'oggetto File del drop — nessun metodo accetta (o rivela) una
 // stringa col path del Mac scelta dal renderer.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const ipc = readFileSync('src/main/ipc.ts', 'utf8')
 const preload = readFileSync('src/preload/index.ts', 'utf8')
-const types = readFileSync('src/shared/types.ts', 'utf8')
+const types = [
+  readFileSync('src/shared/types.ts', 'utf8'),
+  ...readdirSync('src/shared/types').filter((f) => f.endsWith('.ts')).map((f) => readFileSync('src/shared/types/' + f, 'utf8'))
+].join('\n')
 
 /** Il blocco DAEMON_RPC_CHANNELS di ipc.ts (i canali inoltrati 1:1 alla UI). */
 function daemonRpcChannels(src: string): string[] {

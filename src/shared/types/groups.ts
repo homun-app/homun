@@ -1,0 +1,142 @@
+// Tipi condivisi — groups. Riesportati da src/shared/types.ts.
+
+// ---- gruppi (fase 10, T7) ----
+
+/**
+ * Chi ha scritto un messaggio di gruppo: l'utente, un bot o una riga di
+ * sistema. Q4 (fase squadra): 'relay' è lo scambio 1-a-1 tra bot mostrato
+ * nella timeline (SOLA visualizzazione), 'artifact' le card che si aprono
+ * (documenti e file della cartella condivisa) — non svegliano mai nessuno.
+ */
+export type GroupAuthorKind = 'user' | 'agent' | 'system' | 'relay' | 'artifact'
+
+/**
+ * Q1 (fase squadra): l'autonomia della squadra — 'ask' chiede tutto, 'box'
+ * libera nel computer isolato (default), 'box_review' aggiunge il revisore
+ * per le azioni del browser. I turni SENZA squadra seguono le impostazioni
+ * globali come oggi.
+ */
+export type GroupAutonomy = 'ask' | 'box' | 'box_review'
+
+/**
+ * Un gruppo di bot con l'utente (fase 10): stanza di chat con fino a 6 bot;
+ * l'utente ne è sempre membro. Il coordinatore (obbligatorio dalla 16b, S1.1)
+ * è uno dei bot.
+ */
+export interface GroupInfo {
+  id: number
+  name: string
+  /** scopo e regole del gruppo (la "description" della room di Grok) */
+  description: string
+  createdBy: string
+  coordinatorId: string | null
+  /** i membri BOT (l'utente è sempre membro e non compare qui) */
+  members: Array<{ agentId: string; name: string; coordinator: boolean }>
+  createdAt: number
+  /** fase 16b (S2): l'attività recente per l'ordinamento della barra (null se vuota) */
+  lastMessageAt: number | null
+  /** Q1 (fase squadra): l'autonomia della squadra */
+  autonomy: GroupAutonomy
+  /** K2 (fase team-bot): quando il team è stato archiviato (null = attivo) */
+  archivedAt?: number | null
+  /** K2 (fase team-bot): quando il team è stato eliminato (null = non eliminato; recuperabile 30 giorni) */
+  deletedAt?: number | null
+}
+
+/**
+ * Q2 (fase squadra): una card pendente della coda «Da approvare» della
+ * squadra — la frase è quella della card di oggi, il perché dice perché
+ * chiede (contaminato, revisore in dubbio, insieme fisso).
+ */
+export interface SquadPendingApprovalInfo {
+  agentId: string
+  agentName: string
+  approvalId: string
+  tool: string
+  phrase: string
+  category: 'dati-tuoi' | 'pagamento' | 'invio' | 'sito-interattivo' | 'mac' | 'squadra' | 'altro'
+  why: 'contaminato' | 'revisore' | 'fisso' | null
+  when: number
+  fromSubagent: boolean
+}
+
+/**
+ * A1 (fase centro-autorizzazioni): una richiesta pendente del centro «Da
+ * approvare» — chi chiede (il padre, se è un sottoagente), la squadra quando
+ * c'è, la categoria e il perché della card di oggi. Il centro è una VISTA:
+ * decidere passa da approvals:resolve come in chat.
+ */
+export interface ApprovalsCenterRow {
+  /** chi ha fatto nascere la richiesta (il FIGLIO se è un sottoagente) */
+  agentId: string
+  agentName: string
+  /** il sottoagente: il bot mostrato è il padre, «tramite un sottoagente» */
+  parentId: string | null
+  parentName: string | null
+  fromSubagent: boolean
+  /** il bot del gruppo: il padre per i sottoagenti, l'agente stesso altrimenti */
+  botId: string
+  botName: string
+  /** la squadra: dal marcatore della card se c'è, altrimenti dalla squadra
+   *  del padre se è unica; altrimenti null (bot singolo) */
+  squad: { id: number; name: string } | null
+  approvalId: string
+  /** l'entry della card (per le bozze: Invia/Modifica/Rifiuta con l'agente giusto) */
+  entryId: number
+  tool: string
+  /** la frase leggibile della card di oggi (il content dell'entry) */
+  phrase: string
+  category: SquadPendingApprovalInfo['category']
+  why: SquadPendingApprovalInfo['why']
+  when: number
+  /** bozza d'invio esterno in attesa (i bottoni sono quelli della bozza) */
+  isDraft: boolean
+  /** l'anteprima GIÀ presente nella card — destinatario e oggetto per gli
+   *  invii, URL e campi per i moduli — solo se c'è nel meta */
+  preview: { to?: string; subject?: string; url?: string; origin?: string } | null
+  /** A1 (fase approvazioni-chiare): il meta della card (già letto
+   *  dall'indice), per le STESSE scelte della chat (approvalChoicesOf) */
+  meta?: Record<string, unknown> | null
+}
+
+/**
+ * A2 (fase approvazioni-chiare): una riga del REGISTRO delle approvazioni —
+ * una decisione presa dall'utente (kind 'decision') o una chiamata passata
+ * da sola per una grant o una regola (kind 'auto', con allowedBy).
+ */
+export interface ApprovalLogRow {
+  kind: 'decision' | 'auto'
+  /** univoco per la riga (l'id della richiesta, o auto-<entry>) */
+  key: string
+  approvalId: string | null
+  agentId: string
+  botName: string
+  /** la frase della richiesta (il content dell'entry); le auto: lo strumento */
+  phrase: string
+  tool: string
+  /** allow | deny | expired per le decisioni; 'auto' per le passate da sole; null = riga vecchia */
+  decision: 'allow' | 'deny' | 'expired' | 'auto' | null
+  mode: 'once' | 'turn' | 'always' | 'site' | 'server-reads' | 'mission' | 'minutes10' | null
+  /** chat | center | notification | expired; null per le righe vecchie */
+  via: string | null
+  /** grant <id> | rule <tool> — solo le passate da sole */
+  allowedBy: string | null
+  at: number
+  /** riga di PRIMA del registro: la UI dice «decisione precedente al registro» */
+  legacy: boolean
+}
+
+/** Un messaggio di gruppo come lo vede la UI. */
+export interface GroupMessageInfo {
+  id: number
+  groupId: number
+  /** 'relay'/'artifact' sono righe di sola visualizzazione: il testo è un payload JSON */
+  authorKind: GroupAuthorKind
+  authorId: string | null
+  authorName: string
+  text: string
+  replyTo: number | null
+  createdAt: number
+  /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore */
+  summary: boolean
+}
