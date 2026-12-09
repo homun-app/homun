@@ -17,7 +17,7 @@ import { CONNECTOR_PROPOSAL_TOOLS, connectorProposalOffered, PLUGIN_ENABLED_RESU
 import { connectionsNowSection, CONNECTIONS_NOW_TOKEN_BUDGET } from '../connected-apps'
 import { sanitizePluginReason, PLUGIN_REASON_CLIP } from '../../mcp/error-category'
 
-const LOOP = fileURLToPath(new URL('../loop.ts', import.meta.url))
+const STEPS = fileURLToPath(new URL('../turn/steps.ts', import.meta.url))
 
 const defOf = (name: string) => toolDefs.find((t) => t.name === name)!
 
@@ -36,10 +36,10 @@ describe('V6: il tool offer_enable_plugin e la regola del prompt', () => {
     expect(CONNECTOR_PROPOSAL_TOOLS.has('offer_enable_plugin')).toBe(true)
   })
 
-  it('nel loop la card nasce dal tool (appendSend type enable-plugin) e il permesso è allow come i fratelli', () => {
-    const loop = readFileSync(LOOP, 'utf8')
-    expect(loop).toMatch(/call\.name === 'offer_enable_plugin'/)
-    expect(loop).toMatch(/type: 'enable-plugin'/)
+  it('nei passi del turno la card nasce dal tool (appendSend type enable-plugin) e il permesso è allow come i fratelli', () => {
+    const steps = readFileSync(STEPS, 'utf8')
+    expect(steps).toMatch(/call\.name === 'offer_enable_plugin'/)
+    expect(steps).toMatch(/type: 'enable-plugin'/)
     const perms = readFileSync(fileURLToPath(new URL('../permissions.ts', import.meta.url)), 'utf8')
     expect(perms).toMatch(/offer_enable_plugin/)
   })

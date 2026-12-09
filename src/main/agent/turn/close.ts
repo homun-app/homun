@@ -1,0 +1,215 @@
+// La CHIUSURA del turno: la chiusura robusta del figlio, l'esito del turno
+// (in attesa, interrotto, fermato dal fusibile, finito) e il rientro del bot
+// a idle. Era la coda del corpo di runTurn.
+import type { TurnCtx, TurnState, Prepared } from './types'
+import { RECOVERY_NO_TOOLS_RESULT, STEPS_LIMIT_NUDGE, toolStuckNudge } from './turn-helpers'
+import { updateAgent, db, recordModelUsage } from '../../store/db'
+import { llmStream, type ToolCall } from '../llm'
+import { visibleReplyEntries } from '../history'
+import { withSentStamp } from '../current-time'
+import { nextWithDeadline } from '../stream-deadline'
+import { wakeParentToolDef } from '../tools'
+import { subagentClosure, autoCloseSummary, SUBAGENT_RECOVERY_NUDGE, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
+import { closeSubagent } from '../../store/subagents'
+import { onSubagentTerminal } from '../../../daemon/subagent-ops'
+import { ui } from '../../../shared/ui-text'
+import { UI } from '../../../shared/ui-messages'
+import { uiSystemEntry, setStatus, emitLastEntry, endTurn } from './shared'
+
+export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
+  const { agentId, emit, opts, source, sessionId, traceTurnId } = ctx
+  // ---- fase 12 (punto 3): la chiusura robusta del FIGLIO ----
+  // Il turno del figlio è finito senza wake_parent (anche per MAX_STEPS o
+  // risposta vuota): UNA chiamata di recupero col sollecito (solo wake_parent),
+  // poi chiusura automatica — done col testo libero se c'è, failed se è vuoto.
+  // Turno abortito (stop/scadenza): la riga è già terminale, qui non si tocca
+  if (opts.subagent && !st.wakeDone && !ctx.controller.signal.aborted && !st.streakStop) {
+    const decision = subagentClosure({ wakeCalled: false, nudged: st.subagentNudged, freeText: st.lastFreeText, modelError: false })
+    if (decision.kind === 'nudge') {
+      st.subagentNudged = true
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.wakeNudge)) })
+      emitLastEntry(agentId, emit)
+      turnPrep.messages.push({ role: 'user', content: withSentStamp(SUBAGENT_RECOVERY_NUDGE, Date.now(), turnPrep.sentZone) })
+      setStatus(agentId, 'thinking', emit)
+      try {
+        const rstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [wakeParentToolDef], ctx.controller.signal, {
+          thinking: turnPrep.turnThinking,
+          modelPrices: turnPrep.modelPrices,
+          sessionId,
+          trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
+        })
+        let racc = ''
+        let recoveryCalls: ToolCall[] = []
+        let rusage: import('../llm').LlmChunk['usage'] | undefined
+        const rit = rstream[Symbol.asyncIterator]()
+        let rfirst = false
+        for (;;) {
+          const r = await nextWithDeadline(rit, rfirst, turnPrep.deadlines)
+          if (r.done) break
+          const ch = r.value
+          rfirst = true
+          if (ch.textDelta) racc += ch.textDelta
+          if (ch.toolCalls) recoveryCalls = ch.toolCalls
+          if (ch.usage) rusage = ch.usage
+        }
+        // fase 18a (E4): uso registrato del sollecito di chiusura del figlio
+        if (rusage) {
+          recordModelUsage({
+            agentId,
+            providerId: turnPrep.activeProvider.id,
+            providerKind: turnPrep.activeProvider.kind,
+            model: turnPrep.activeRoute.model,
+            source: 'wake',
+            input: rusage.input,
+            output: rusage.output,
+            cacheRead: rusage.cacheRead ?? 0,
+            cacheWrite: rusage.cacheWrite ?? 0,
+            costUsd: rusage.costUsd ?? null
+          })
+        }
+        if (racc.trim()) st.lastFreeText = racc
+        const wake = recoveryCalls.find((c) => c.name === 'wake_parent')
+        if (wake) {
+          let winput: Record<string, unknown>
+          try { winput = JSON.parse(wake.arguments || '{}') } catch { winput = {} }
+          const closed = closeSubagent(db(), opts.subagent.id, {
+            status: winput.status === 'failed' ? 'failed' : 'done',
+            summary: String(winput.summary ?? '').slice(0, WAKE_SUMMARY_MAX_CHARS) || autoCloseSummary(st.lastFreeText),
+            finishedAt: Date.now()
+          })
+          if (closed) onSubagentTerminal(db(), opts.subagent.id, emit)
+          st.wakeDone = true
+        }
+      } catch {
+        // la chiamata di recupero stessa fallisce: chiusura automatica sotto
+      }
+    }
+    if (!st.wakeDone) {
+      const final2 = subagentClosure({ wakeCalled: false, nudged: st.subagentNudged, freeText: st.lastFreeText, modelError: false })
+      if (final2.kind === 'auto-done' || final2.kind === 'auto-failed') {
+        const closed = closeSubagent(db(), opts.subagent.id, {
+          status: final2.kind === 'auto-done' ? 'done' : 'failed',
+          summary: autoCloseSummary(st.lastFreeText),
+          finishedAt: Date.now()
+        })
+        if (closed) onSubagentTerminal(db(), opts.subagent.id, emit)
+      }
+    }
+  }
+
+  // ---- fase 3: chiusura del turno con esito ----
+  if (turnPrep.awaitingUser) {
+    endTurn(agentId, 'AWAITING_USER', emit, opts.taskId)
+  } else if (ctx.controller.signal.aborted) {
+    endTurn(agentId, ctx.run.superseded ? 'SUPERSEDED' : 'STOPPED', emit, opts.taskId, 'interrupt')
+  } else if (!turnPrep.finished) {
+    // ---- SV7 (fase schermo-vivo): il turno si ferma (fusibile o protezione
+    // della serie) ma NON in silenzio. In chat privata UNA chiamata finale
+    // SENZA strumenti sul percorso del recupero R5: il suo testo è la
+    // risposta del turno, sotto resta la notice. Nei figli e nei gruppi la
+    // chiusura resta quella di oggi (CL5 per le protezioni, chiusura robusta
+    // per il fusibile) ----
+    if (opts.subagent) {
+      // la chiusura robusta del figlio ha già girato sopra (fusibile);
+      // per una PROTEZIONE il figlio chiude stopped-loop col CASO nel summary
+      if (st.streakStop && !ctx.controller.signal.aborted) {
+          const closed = closeSubagent(db(), opts.subagent.id, {
+            status: 'stopped-loop',
+          summary: `stopped by the loop guard (${st.streakStop}${st.lastStuckTool ? ` on ${st.lastStuckTool}` : ''})`,
+          finishedAt: Date.now()
+        })
+        if (closed) onSubagentTerminal(db(), opts.subagent.id, emit)
+      }
+    } else if (opts.groupTurn !== undefined) {
+      // i gruppi chiudono come oggi: notice (la protezione col testo di
+      // sempre, il fusibile col suo) e STOPPED, nessuna chiamata finale
+      const closingNotice = st.streakStop ? ui(UI.toolLoop) : ui(UI.stepsLimit)
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', closingNotice) })
+      emitLastEntry(agentId, emit)
+    } else if (ctx.privateHumanTurn) {
+      // MAI in silenzio: la chiamata finale senza strumenti
+      const nudge = st.streakStop
+        ? toolStuckNudge(st.lastStuckTool ?? 'the same tool')
+        : STEPS_LIMIT_NUDGE
+      turnPrep.messages.push({ role: 'user', content: withSentStamp(nudge, Date.now(), turnPrep.sentZone) })
+      setStatus(agentId, 'thinking', emit)
+      let finaleText = ''
+      try {
+        const fstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [], ctx.controller.signal, {
+          thinking: turnPrep.turnThinking,
+          modelPrices: turnPrep.modelPrices,
+          sessionId,
+          trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
+        })
+        let fUsage: import('../llm').LlmChunk['usage'] | undefined
+        let fToolCalls: ToolCall[] = []
+        const fit = fstream[Symbol.asyncIterator]()
+        for (;;) {
+          const r = await nextWithDeadline(fit, false, turnPrep.deadlines)
+          if (r.done) break
+          const ch = r.value
+          if (ch.textDelta) finaleText += ch.textDelta
+          if (ch.toolCalls) fToolCalls = ch.toolCalls
+          if (ch.usage) fUsage = ch.usage
+        }
+        if (fUsage) {
+          recordModelUsage({
+            agentId,
+            providerId: turnPrep.activeProvider.id,
+            providerKind: turnPrep.activeProvider.kind,
+            model: turnPrep.activeRoute.model,
+            source: 'wake',
+            input: fUsage.input,
+            output: fUsage.output,
+            cacheRead: fUsage.cacheRead ?? 0,
+            cacheWrite: fUsage.cacheWrite ?? 0,
+            costUsd: fUsage.costUsd ?? null
+          })
+        }
+        // le chiamate di strumento inventate nella chiamata finale NON si
+        // eseguono: valgono il result del recupero (percorso R5)
+        if (fToolCalls.length) {
+          turnPrep.messages.push({ role: 'assistant', content: '', toolCalls: fToolCalls })
+          for (const c of fToolCalls) {
+            turnPrep.messages.push({ role: 'tool', toolCallId: c.id, content: RECOVERY_NO_TOOLS_RESULT })
+          }
+        }
+      } catch {
+        // la chiamata finale stessa fallisce: resta la notice (mai il silenzio)
+      }
+      if (finaleText.trim()) {
+        const answer = finaleText.trim()
+        ctx.add({
+          agentId, kind: 'send-message', role: 'assistant', content: answer,
+          meta: { message: { type: 'text', text: answer }, finalNudge: st.streakStop ?? 'steps-limit' }
+        })
+        emitLastEntry(agentId, emit)
+      }
+      const closingNotice = st.streakStop ? ui(UI.toolStuck) : ui(UI.stepsLimitContinue)
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', closingNotice) })
+      emitLastEntry(agentId, emit)
+    } else {
+      // turni non di chat (task, routine…): la chiusura di oggi (notice + STOPPED)
+      const closingNotice = st.streakStop ? ui(UI.toolLoop) : ui(UI.stepsLimit)
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', closingNotice) })
+      emitLastEntry(agentId, emit)
+    }
+    endTurn(agentId, 'STOPPED', emit, opts.taskId, 'loop')
+  } else {
+    // fase risposta (R1/R5): il recupero di un turno privato senza risposta
+    // vive DENTRO il loop (una sola chiamata, senza strumenti, con lo stesso
+    // percorso della risposta finale) — qui la chiusura FINISHED è pulita
+    endTurn(agentId, 'FINISHED', emit, opts.taskId)
+    // fase 6 (§3bis L9): agent-done = turno finito con almeno un messaggio
+    // visibile (quelli trattenuti in outbox non contano: l'utente non lo
+    // ha ancora visto, la notifica arriverà alla consegna... o mai)
+    const visible = visibleReplyEntries(turnPrep.scopedEntries(), st.turnEntryId).filter((e) => !e.meta?.held)
+    if (visible.length) {
+      const last = visible[visible.length - 1]!
+      emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: last.createdAt })
+    }
+  }
+  setStatus(agentId, 'idle', emit)
+  updateAgent(agentId, { unread: 0 })
+  emit({ type: 'agents' })
+}

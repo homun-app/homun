@@ -77,7 +77,8 @@ describe('M3: la card è nel catalogo UI del daemon (titolo della entry)', () =>
   it('ui-messages ha cardOpenMcpWindow e appendSend la usa per type mcp-window', () => {
     const ui = readFileSync(fileURLToPath(new URL('../../../shared/ui-messages.ts', import.meta.url)), 'utf8')
     expect(ui).toMatch(/cardOpenMcpWindow/)
-    const loop = readFileSync(fileURLToPath(new URL('../../../main/agent/loop.ts', import.meta.url)), 'utf8')
+    // il titolo della card lo scrive appendSend, che vive in turn/shared.ts
+    const loop = readFileSync(fileURLToPath(new URL('../../../main/agent/turn/shared.ts', import.meta.url)), 'utf8')
     expect(loop).toMatch(/message\.type === 'mcp-window' \? ui\(UI\.cardOpenMcpWindow/)
     // il tipo del payload esiste
     const types = readFileSync(fileURLToPath(new URL('../../../shared/types.ts', import.meta.url)), 'utf8')

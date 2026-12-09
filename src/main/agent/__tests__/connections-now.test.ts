@@ -7,7 +7,7 @@
 // (caratteri/4): la misura sta nella costante, il test la presidia — MAI
 // alzarla per far passare un test.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { connectionsNowSection, CONNECTIONS_NOW_TOKEN_BUDGET } from '../connected-apps'
 
@@ -87,9 +87,16 @@ describe("V1: connectionsNowSection — il blocco «Collegamenti ora» del promp
     expect(s).toMatch(/isolated computer/)
   })
 
-  it('il loop la usa (sezione VARIABILE del system prompt, mai nel prefisso in cache)', () => {
-    const LOOP = readFileSync(fileURLToPath(new URL('../loop.ts', import.meta.url)), 'utf8')
-    expect(LOOP).toMatch(/connectionsNowSection\(/)
-    expect(LOOP).not.toMatch(/connectedAppsLine|connectedMcpServersSection/)
+  it('il turno la usa (sezione VARIABILE del system prompt, mai nel prefisso in cache)', () => {
+    // la regola vale per TUTTO il codice del turno (loop.ts e i moduli di fase):
+    // la sezione variabile si calcola a ogni turno, le vecchie righe fisse no
+    const turnDir = fileURLToPath(new URL('../turn', import.meta.url))
+    const TURN = [
+      readFileSync(fileURLToPath(new URL('../loop.ts', import.meta.url)), 'utf8'),
+      ...readdirSync(turnDir).filter((f) => f.endsWith('.ts'))
+        .map((f) => readFileSync(fileURLToPath(new URL('../turn/' + f, import.meta.url)), 'utf8'))
+    ].join('\n')
+    expect(TURN).toMatch(/connectionsNowSection\(/)
+    expect(TURN).not.toMatch(/connectedAppsLine|connectedMcpServersSection/)
   })
 })

@@ -14,7 +14,7 @@ import { TOOL_GROUPS } from '../core-tools'
 import { CONNECTOR_PROPOSAL_TOOLS } from '../connectors-policy'
 
 const TOOLS = fileURLToPath(new URL('../tools.ts', import.meta.url))
-const LOOP = fileURLToPath(new URL('../loop.ts', import.meta.url))
+const STEPS = fileURLToPath(new URL('../turn/steps.ts', import.meta.url))
 
 const defOf = (name: string) => toolDefs.find((t) => t.name === name)!
 
@@ -63,10 +63,10 @@ describe('M3: offer_mcp_window nel gruppo connettori e nella policy', () => {
     expect(CONNECTOR_PROPOSAL_TOOLS.has('offer_mcp_window')).toBe(true)
   })
 
-  it('nel loop la card nasce dal tool (appendSend type mcp-window) e il permesso è allow come i fratelli', () => {
-    const loop = readFileSync(LOOP, 'utf8')
-    expect(loop).toMatch(/call\.name === 'offer_mcp_window'/)
-    expect(loop).toMatch(/type: 'mcp-window'/)
+  it('nei passi del turno la card nasce dal tool (appendSend type mcp-window) e il permesso è allow come i fratelli', () => {
+    const steps = readFileSync(STEPS, 'utf8')
+    expect(steps).toMatch(/call\.name === 'offer_mcp_window'/)
+    expect(steps).toMatch(/type: 'mcp-window'/)
     const perms = readFileSync(fileURLToPath(new URL('../permissions.ts', import.meta.url)), 'utf8')
     expect(perms).toMatch(/offer_mcp_window/)
   })

@@ -15,7 +15,8 @@ import { toolDefs } from '../tools'
 
 const toolDefByName = (name: string): string => toolDefs.find((t) => t.name === name)!.description
 
-const LOOP_SRC = readFileSync(fileURLToPath(new URL('../loop.ts', import.meta.url)), 'utf8')
+// il testo della card vive nella fase dei passi (turn/steps.ts)
+const STEPS_SRC = readFileSync(fileURLToPath(new URL('../turn/steps.ts', import.meta.url)), 'utf8')
 const API_SRC = readFileSync(fileURLToPath(new URL('../../../daemon/api.ts', import.meta.url)), 'utf8')
 
 describe('E3: le regole del prompt dei connettori', () => {
@@ -40,7 +41,7 @@ describe('E3: le regole del prompt dei connettori', () => {
 
 describe('E3: la frase della card e le descrizioni dei tool', () => {
   it('offer_mcp_window: il result dice Cursor, Claude o ZCode e l\'IMPORT', () => {
-    expect(LOOP_SRC).toMatch(/card shown to the user[\s\S]*?Cursor, Claude or ZCode[\s\S]*?import/)
+    expect(STEPS_SRC).toMatch(/card shown to the user[\s\S]*?Cursor, Claude or ZCode[\s\S]*?import/)
   })
 
   it('la descrizione di offer_mcp_window cita Cursor, Claude o ZCode (e resta ≤ 200 caratteri)', () => {

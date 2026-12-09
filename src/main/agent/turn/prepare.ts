@@ -1,0 +1,831 @@
+// La PREPARAZIONE del turno: contesto del task, ripresa, compattazione, gli
+// strumenti del turno, la catena delle rotte, il prompt di sistema e i
+// messaggi. Era la prima metà del corpo di runTurn.
+// Torna 'exit' quando il turno si è già chiuso qui dentro (task annullato,
+// ripresa già completa).
+import type { TurnCtx, TurnState } from './types'
+import { boxRunCommandIsolated } from './turn-helpers'
+import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, updateTask } from '../../store/db'
+import { recordToolUse } from '../../store/tool-use'
+import { type ChatMessage } from '../llm'
+import { systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE_SILENT_REPLY_GUIDANCE, macFoldersBlock, subagentSystemPrompt } from '../prompts'
+import * as permissions from '../permissions'
+import { listProviders } from '../providers'
+import { buildMessages, visibleReplyEntries } from '../history'
+import { planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
+import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
+import { estimateTokensOf } from '../memory'
+import { buildMemorySection } from '../../memory/memory-store'
+import { queueStoryIndex } from '../../memory/history-store'
+import { buildSkillsSection, skillInvocationExpansion, invocableSkillsOf, mayInvokeSkill } from '../skills'
+import { systemTimeZone, withSentStamp } from '../current-time'
+import { maybeCompactHistory, summarizeWithLlm } from '../compaction'
+import { mainAgentOf } from '../../../daemon/presence'
+import { neverAskDecision, approvalsMode, type AutoReviewAction } from '../auto-review'
+import { DEFAULT_STREAM_DEADLINES } from '../stream-deadline'
+import { routeChain, routeIncompatibility, type Route } from '../model-fallback'
+import { isCooled, cooledUntil } from '../route-health'
+import { modelCapabilities, routeModelCaps } from '../llm-pi'
+import { readOllamaCapabilities } from '../live-models'
+import { type ThinkingSetting, type AgentFolderInfo, type ProviderConfig } from '../../../shared/types'
+import { toolsForTurnSource, isBotIntroTurn } from '../connectors-policy'
+import { connectionsNowSection } from '../connected-apps'
+import { toolsDeferred, connectorsActiveSection, DEFAULT_MAX_INLINE_TOOLS } from '../../mcp/find-tools'
+import { assembleTurnTools, offeredMcpOf, toolDefsOfGroups, activeGroupsFromTranscript, applyBoxNoInternet, mcpGroupOf, type ToolGroupPresent } from '../turn-tools'
+import { FACADE_ACTIONS } from '../facades'
+import { hasExternalEvento } from '../arg-guard'
+import { subagentToolDenyReason } from '../subagents'
+import { getSubagent, openSubagentsOf } from '../../store/subagents'
+import { currentUserLanguage } from '../user-language'
+import { ui } from '../../../shared/ui-text'
+import { UI } from '../../../shared/ui-messages'
+import { cooledNotices, uiSystemEntry, setApprovalStatus, hhmmOf, setStatus, emitLastEntry, endTurn } from './shared'
+
+export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
+  const { agent, agentId, emit, images, opts, source, userText } = ctx
+  // lo stato MUTABILE della preparazione: le chiusure create qui (activateInTurn)
+  // devono vedere ciò che i passi riassegnano, quindi vive in un oggetto
+  const turnPrep = {
+    activeProvider: ctx.provider,
+    activeRoute: null as unknown as Route,
+    chainIdx: 0,
+    routeSwitches: 0,
+    turnTools: [] as import('../llm').ToolDef[],
+    awaitingUser: false,
+    finished: false,
+    lastScreenHash: null as string | null
+  }
+  // fase 8 (§3bis L7): il turno di un task rimosso o annullato dall'utente
+  // mentre era in coda non parte; ogni avvio di job del task lo riporta working
+  if (opts.taskId !== undefined) {
+    const t = getTask(opts.taskId)
+    if (!t || t.status === 'cancelled') {
+      appendEntry(uiSystemEntry(agentId, 'notice', ui(UI.taskCancelled, { id: opts.taskId })))
+      emitLastEntry(agentId, emit)
+      return 'exit'
+    }
+    updateTask(opts.taskId, { status: 'working' })
+    emit({ type: 'tasks' })
+  }
+  // fase 8 (§3bis L7): contesto SEPARATO — il task vede solo il brief (il
+  // messaggio che lo apre) e le proprie entry; la chat principale non vede
+  // le entry dei task (e viceversa)
+  const scopedEntries = () =>
+    opts.taskId === undefined
+      ? getEntries(agentId).filter((e) => e.meta?.taskId === undefined)
+      : getEntries(agentId).filter((e) => e.meta?.taskId === opts.taskId)
+
+  /**
+   * Fase risposta (R5): l'utente ha VISTO qualcosa nel turno? Una risposta
+   * finale, un message_user / send_to_user, una domanda ask_user, una
+   * card (bozza, fill, modulo sicuro, offerta, controllo dello schermo) o
+   * un'approval: le entry visibili di oggi più le card di approvazione.
+   */
+  const userSawSomething = (): boolean =>
+    visibleReplyEntries(scopedEntries(), st.turnEntryId).length > 0 ||
+    scopedEntries().some((e) => e.id > st.turnEntryId && e.kind === 'approval')
+
+  if (opts.resume) {
+    // R1: ripresa dal transcript — il messaggio utente NON viene riscritto;
+    // il turno interrotto viene riparato PRIMA di chiamare il modello
+    st.turnEntryId = opts.resume.entryId
+    const plan = planResume(scopedEntries(), opts.resume.entryId)
+    if (plan.alreadyComplete) {
+      // il turno era già concluso: completa senza chiamare il modello
+      // (l'evento di fine c'è già, a meno che il crash non precedesse la fase 3)
+      const alreadyEnded = scopedEntries().some(
+        (e) => e.id > opts.resume!.entryId && e.kind === 'event' && e.meta?.turnEnd
+      )
+      if (!alreadyEnded) endTurn(agentId, 'FINISHED', emit, opts.taskId)
+      setStatus(agentId, 'idle', emit)
+      updateAgent(agentId, { unread: 0 })
+      emit({ type: 'agents' })
+      return 'exit'
+    }
+    for (const appr of plan.pendingApprovals) {
+      setApprovalStatus(agentId, appr.id, 'expired', emit)
+    }
+    for (const call of plan.interruptedToolCalls) {
+      const res = ctx.add({
+        agentId, kind: 'tool-result', role: 'system', content: INTERRUPTED_TOOL_RESULT,
+        meta: { callId: String(call.meta?.id ?? call.id) }
+      })
+      emit({ type: 'entries', agentId, entries: [res] })
+    }
+    // OA5: la ripresa di un messaggio trattenuto per il modello è QUIET
+    if (!opts.resume.quiet) {
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.resume)) })
+      emitLastEntry(agentId, emit)
+    }
+  } else {
+    const entry = ctx.add({
+      agentId, kind: 'message', role: 'user', content: userText,
+      meta: {
+        ...(opts.respondedTo !== undefined ? { respondedTo: opts.respondedTo } : {}),
+        ...(opts.initiator ? { initiator: opts.initiator } : {}),
+        // fase 7: provenienza del messaggio di un altro bot (rate per coppia);
+        // D1 (fase deleghe): userRequested dice che il messaggio è nato in un
+        // turno dell'utente — non consuma il limite orario della coppia;
+        // D3: messageType dice se è una richiesta o un risultato
+        ...(opts.agentMessage ? {
+          fromAgentId: opts.agentMessage.fromAgentId, fromAgentName: opts.agentMessage.fromAgentName,
+          toAgentId: agentId, hop: opts.agentMessage.hop,
+          ...(opts.agentMessage.userRequested ? { userRequested: true } : {}),
+          ...(opts.agentMessage.messageType ? { messageType: opts.agentMessage.messageType } : {})
+        } : {}),
+        ...(opts.extraMeta ?? {}),
+        ...(opts.readingPage ? { readingPage: opts.readingPage } : {}),
+        ...(images?.length ? { images: images.length } : {})
+      }
+    })
+    emitLastEntry(agentId, emit)
+    st.turnEntryId = entry.id
+    // R1: l'id dell'entry che apre il turno finisce nel payload del job,
+    // PRIMA di chiamare il modello, per poter riprendere dopo un crash
+    opts.onTurnEntry?.(entry.id)
+    // fase memoria-engramma (M5): il messaggio DELL'UTENTE va nella storia
+    // (in coda nel demone, dopo il turno) — non i risvegli di sistema, non
+    // i messaggi di altri bot, non i task, i gruppi o i figli. Correzioni
+    // C1: solo il riferimento; il testo lo rilegge il job dal DB
+    if (ctx.privateHumanTurn && opts.taskId === undefined && opts.groupTurn === undefined && opts.subagent === undefined) {
+      queueStoryIndex(agentId, { id: entry.id })
+    }
+  }
+
+  // fase 4: compaction della history PRIMA di costruire i messaggi — se la
+  // storia stimata supera il 70% del budget di contesto, i turni più vecchi
+  // diventano un'entry summary (se la chiamata LLM fallisce si prosegue col
+  // taglio a confine di turno già fatto da buildMessages).
+  // Fase 8: i task hanno un contesto separato (brief + entry del task): la
+  // compaction della chat principale non li tocca
+  if (opts.taskId === undefined) {
+    await maybeCompactHistory(
+      agentId, ctx.provider.id, ctx.resolved.model,
+      (digest) => summarizeWithLlm(ctx.provider, ctx.resolved.model, digest, secondaryPrompts.compaction, agentId),
+      emit
+    )
+  }
+
+  // fase token (T8a): un blocco <evento> esterno nel messaggio che apre il
+  // turno contamina il turno, come una pagina web letta (le regole allow
+  // delle azioni con effetti tornano a chiedere all'utente)
+  if (!st.contaminated && hasExternalEvento(userText)) {
+    st.contaminated = true
+    // RW: il grant «Per questo turno» delle letture grezze PROXY
+    // sopravvive: copre solo GET/HEAD dello stesso toolkit fino a fine turno
+    for (const tk of [...ctx.run.turnAllows]) {
+      if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
+    }
+    ctx.run.turnGrantEpoch++
+  }
+
+  // fase token · scoperta (R7.1): i tool del turno, la rotta e l'assemblaggio
+  // vengono PRIMA del system prompt — il prompt porta le righe «quando» dei
+  // gruppi PRESENTI nel turno (turnCatalog). Blocchi spostati invariati:
+  // nessuna entry cambia ordine (le notice di rotta non entrano nei messaggi).
+  // tool statici + tool MCP attivi (server esterni → mcp__<server>__<tool>)
+  // fase 13 (punto 5): i tool MCP sono PER BOT (enabledFor via
+  // serversForAgent; un figlio eredita dal padre); sopra
+  // connectors.maxInlineTools si DEFERISCONO: niente schemi MCP nel prompt,
+  // la sezione "Connettori attivi" e il tool find_tools al loro posto.
+  // fase velocità (S3): anche gli integrati si dividono — un elenco CORE
+  // fisso nel prompt, i differiti dietro la RICERCA UNICA find_tools e
+  // l'esecutore use_tool; l'elenco del turno non cambia durante il turno e
+  // ha un ordine stabile (core in ordine di toolDefs, poi find_tools/use_tool,
+  // poi browser/computer, poi gli MCP inline: cache del prefisso)
+  // difetto della tappa 1 (fase box-motore-auto): in modalità box il motore
+  // si RISOLVE prima che il turno tocchi il box (server MCP nel box,
+  // browser, schermo, terminale: leggono il motore in modo sincrono). Se
+  // la sonda del boot non ha ancora risposto la si aspetta — prima il
+  // turno cadeva su «nessun motore» anche su un Mac dove Apple è pronto.
+  // Senza motore l'errore resta quello chiaro, LO DICONO gli strumenti
+  const { sandboxMode: sandboxModeOf } = await import('../../sandbox')
+  if (sandboxModeOf() === 'box') {
+    const { resolveBoxEngine } = await import('../../sandbox/engine')
+    await resolveBoxEngine().catch(() => undefined)
+  }
+  const { toolDefs, computerToolDefs } = await import('../tools')
+  // fase 11b (punto 2): i tool del browser compaiono SOLO quando il browser
+  // è disponibile (docker + rete bridge): in host il modello non li vede.
+  // fase 19a (V7): anche i tre dello SCHERMO (request_takeover,
+  // computer_observe, computer_act) esistono solo dove esiste il browser
+  let browserDefs: import('../llm').ToolDef[] = []
+  let browserOn = false
+  // B4 (fase box-motore-auto): i NOMI di TUTTI gli strumenti del BOT, anche
+  // quelli che QUESTO turno non offre (differiti, esclusi dalla whitelist
+  // del figlio, riservati ai turni dell'utente): per loro i rifiuti
+  // dedicati restano dove sono — il controllo «nome che non esiste» (B4,
+  // più giù) vale per i nomi che non sono strumenti del bot né MCP noti
+  const botToolNames = new Set<string>([...toolDefs, ...computerToolDefs].map((t) => t.name))
+  try {
+    const { browserToolDefs, browserAvailable } = await import('../browser')
+    for (const t of browserToolDefs) botToolNames.add(t.name)
+    if (browserAvailable()) {
+      browserDefs = [...browserToolDefs, ...computerToolDefs]
+      browserOn = true
+    }
+  } catch {
+    // browser non disponibile: prosegue senza
+  }
+  // fase velocità (S3.7): le regole del turno PRIMA della divisione
+  // core/differiti — un figlio non trova con find_tools ciò che la sua
+  // lista bianca esclude, e i tool di proposta restano nei soli turni
+  // dell'utente
+  let builtins: import('../llm').ToolDef[] = toolDefs
+  if (opts.subagent) {
+    // fase 12 (punto 3): nel FIGLIO solo i tool della whitelist (run-command,
+    // file, web, browser, memoria/skill in LETTURA, connettori via gate) più
+    // wake_parent; i tool del padre non compaiono proprio
+    builtins = builtins.filter((t) => subagentToolDenyReason(t.name) === null)
+    browserDefs = browserDefs.filter((t) => subagentToolDenyReason(t.name) === null)
+  }
+  builtins = toolsForTurnSource(builtins, {
+    source,
+    groupTurn: opts.groupTurn,
+    subagent: opts.subagent,
+    taskId: opts.taskId,
+    automatic: ctx.automatic,
+    agentMessage: opts.agentMessage,
+    initiator: opts.initiator
+  })
+  browserDefs = toolsForTurnSource(browserDefs, {
+    source,
+    groupTurn: opts.groupTurn,
+    subagent: opts.subagent,
+    taskId: opts.taskId,
+    automatic: ctx.automatic,
+    agentMessage: opts.agentMessage,
+    initiator: opts.initiator
+  })
+  // AH6 (fase aiutanti): nel box SENZA uscita di rete, la descrizione di
+  // run-command porta la riga che lo dice (per il web: web_fetch o il browser)
+  if (await boxRunCommandIsolated()) {
+    builtins = applyBoxNoInternet(builtins, true)
+  }
+  // fase token (T0/T1/T2): i tool MCP del bot e la soglia differita si
+  // calcolano qui (la sezione "Connettori attivi" del prompt li serve);
+  // l'elenco del turno lo costruisce l'UNICA fonte pura assembleTurnTools
+  // (turn-tools.ts) PIÙ AVANTI, dopo la risoluzione della rotta — il
+  // filtro dei tool che restituiscono immagini (H4) agisce sul CATALOGO,
+  // prima dell'assemblaggio, così un gruppo non si attiva senza i suoi tool.
+  let mcpToolDefs: import('../llm').ToolDef[] = []
+  let mcpGroupApps: Record<string, string[]> = {}
+  // U5 (fase mcp-ui): il NOME di ogni server collegato per gruppo — entra
+  // nel testo cercabile del gruppo (find_tools per nome del server/servizio)
+  let mcpGroupServers: Record<string, string> = {}
+  // U5: i server ATTIVI del bot (nome + strumenti) per la sezione del prompt
+  let activeMcpServers: Array<{ name: string; tools: Array<{ name: string }> }> = []
+  try {
+    const { activeTools } = await import('../../mcp')
+    mcpToolDefs = await activeTools(agentId)
+  } catch {
+    // MCP non disponibile: prosegue coi tool base
+  }
+  try {
+    // fase chat-limiti (CL6): le app collegate per gruppo mcp — find_tools
+    // col NOME dell'app trova i suoi strumenti (import a parte: un modulo
+    // che non la esporta non deve togliere i tool del turno)
+    const { mcpGroupAppsForAgent } = await import('../../mcp')
+    mcpGroupApps = await mcpGroupAppsForAgent(mcpToolDefs)
+  } catch {
+    // niente app collegate note: l'indice di find_tools resta com'era
+  }
+  try {
+    const { activeServersForAgent } = await import('../../mcp')
+    activeMcpServers = (await activeServersForAgent(agentId)) as Array<{ name: string; tools: Array<{ name: string }> }>
+    for (const s of activeMcpServers) {
+      const g = s.tools[0] ? mcpGroupOf(s.tools[0].name) : null
+      if (g && !mcpGroupServers[g]) mcpGroupServers[g] = s.name
+    }
+  } catch {
+    // elenco non disponibile: l'indice resta con gli slug
+  }
+  // B2 (fase beta.4): il turno di presentazione usa SOLO la domanda e il
+  // proprio profilo (come il trigger «created» di Rakazo): niente MCP
+  if (isBotIntroTurn(opts.initiator)) mcpToolDefs = []
+  const maxInlineTools = getSetting<number>('connectors.maxInlineTools', DEFAULT_MAX_INLINE_TOOLS)
+  const deferredMcp = toolsDeferred(mcpToolDefs.length, maxInlineTools)
+
+  // fase 3 (§3bis L5): quali tool MCP sono invii verso l'esterno.
+  // Fase 0.3.1001 (M1): classificazione per annotazioni e NOME (funzione
+  // pura external-send.ts), l'elenco resta come sovrascrittura esplicita
+  // dell'utente — anche i server aggiunti a mano (es. "ufficio" con
+  // send_email) diventano bozze, mai invii diretti del modello
+  const externalCfg = getSetting<ExternalSendConfig>('externalSendTools', DEFAULT_EXTERNAL_SEND_TOOLS)
+  const extSend = (tool: string): boolean => isExternalSend(tool, permissions.mcpAnnotationsOf(tool), externalCfg)
+
+  // fase 8 (§3bis L11): scadenze dello stream — 150 s per il primo token,
+  // 90 s di inattività tra due chunk (configurabili): scaduto si abortisce
+  // il SOLO stream e il turno chiude STOPPED (ripresa normale al messaggio
+  // successivo)
+  const deadlines = {
+    firstTokenMs: getSetting<number>('llm.firstTokenMs', DEFAULT_STREAM_DEADLINES.firstTokenMs),
+    idleMs: getSetting<number>('llm.streamIdleMs', DEFAULT_STREAM_DEADLINES.idleMs)
+  }
+
+  // fase 9 (punto 1) → fase 18b (H2): la CATENA delle riserve —
+  // [primario, ...models.fallbackChain]. Il primario è quello della ROUTINE
+  // quando c'è (H7); chi non configura niente ha esattamente il
+  // comportamento di oggi (un anello in più al massimo, sullo stesso
+  // provider). Fase impostazioni (I3): la catena è SOLO quella visibile —
+  // la riserva implicita del provider non si inserisce più in silenzio (la
+  // migrazione una tantum l'ha scritta in models.fallbackChain).
+  const fallbackChain = getSetting<Route[]>('models.fallbackChain', [])
+  // fase impostazioni (I4.1): il modo delle approvazioni del turno —
+  // 'never' trasforma gli ask del gate in allow (tranne le esclusioni
+  // fisse, neverAskDecision); 'auto' è l'auto-review di sempre
+  const mode = approvalsMode({ getSetting })
+  // I4.3: nel modo «Non chiedere» restituisce il motivo dell'allow
+  // sintetico (niente tetto per turno), altrimenti null e si segue la via
+  // di sempre (auto-review o card)
+  const neverAllow = (action: AutoReviewAction): string | null => {
+    if (mode !== 'never') return null
+    const d = neverAskDecision(action)
+    return d.allow ? d.reason : null
+  }
+  const allProviders = listProviders()
+  const providerById = (id: string): ProviderConfig | undefined =>
+    allProviders.find((x) => x.id === id) ?? (ctx.provider.id === id ? ctx.provider : undefined)
+  // fase 18b (H2.4): la ROTTA attiva del turno — provider + modello, cambia
+  // quando si passa d'anello. Tutte le chiamate del turno la usano.
+  turnPrep.activeProvider = ctx.provider
+  let primary: Route = { providerId: ctx.provider.id, model: ctx.resolved.model }
+  // fase 18b (H3): il livello di ragionamento del turno (la routine può
+  // avere il suo, H7); l'adattatore clamps sul modello di OGNI chiamata.
+  // 'default' o assente NON passa proprio: il comportamento della 18a ESATTO
+  // fase 16c (C3.3): il thinking è quello RISOLTO (del bot se l'ha scelto,
+  // altrimenti quello del principale)
+  let turnThinking: ThinkingSetting | undefined =
+    ctx.resolved.thinking && ctx.resolved.thinking !== 'default' ? ctx.resolved.thinking : undefined
+  if (opts.route) {
+    const rp = providerById(opts.route.providerId)
+    if (rp?.enabled && opts.route.model) {
+      primary = { providerId: rp.id, model: opts.route.model }
+      if (opts.route.thinking && opts.route.thinking !== 'default') turnThinking = opts.route.thinking
+      else if (opts.route.thinking === 'default') turnThinking = undefined
+      turnPrep.activeProvider = rp
+    } else {
+      // H7: il provider della routine non c'è più (o è disabilitato): si usa
+      // il modello del bot, con una notice — la routine NON si perde
+      ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.routineModelUnavailable, { provider: opts.route.providerId, model: ctx.resolved.model })) })
+      emitLastEntry(agentId, emit)
+    }
+  }
+  const chain = routeChain(primary, {
+    // il provider del bot entra sempre (è quello di primary: EnabledByConstruction)
+    providers: [...allProviders.filter((x) => x.id !== ctx.provider.id), ctx.provider],
+    chain: fallbackChain
+  })
+  // H2.3: il turno parte dal primo anello NON raffreddato; se lo sono
+  // tutti, parte da primary (meglio un tentativo che un turno muto)
+  const now0 = Date.now()
+  turnPrep.chainIdx = chain.findIndex((r) => !isCooled(r, now0))
+  if (turnPrep.chainIdx < 0) turnPrep.chainIdx = 0
+  turnPrep.activeRoute = chain[turnPrep.chainIdx]!
+  if (turnPrep.activeProvider.id !== turnPrep.activeRoute.providerId) turnPrep.activeProvider = providerById(turnPrep.activeRoute.providerId) ?? turnPrep.activeProvider
+  turnPrep.routeSwitches = 0
+  // la notice di raffreddamento: una SOLA volta per periodo di pausa e per
+  // bot (H2.3), per ogni anello in pausa prima di quello attivo
+  if (turnPrep.chainIdx > 0) {
+    const now = Date.now()
+    for (let i = 0; i < turnPrep.chainIdx; i++) {
+        const r = chain[i]!
+        const until = cooledUntil(r, now)
+      if (until === null) continue
+      const key = `${agentId}|${r.providerId}|${r.model}`
+      if (cooledNotices.get(key) === until) continue
+      cooledNotices.set(key, until)
+      const inUse = providerById(turnPrep.activeRoute.providerId)
+      ctx.add({
+        ...uiSystemEntry(agentId, 'notice', ui(UI.modelRouteCooled, {
+          model: r.model,
+          provider: providerById(r.providerId)?.name ?? r.providerId,
+          until: hhmmOf(until),
+          fallback: turnPrep.activeRoute.model,
+          fallbackProvider: inUse?.name ?? turnPrep.activeRoute.providerId
+        }))
+      })
+      emitLastEntry(agentId, emit)
+    }
+  }
+  // fase 18b (H1.3): i prezzi personalizzati passano allo stream dal
+  // CHIAMANTE (l'adattatore non legge lo store: nessun ciclo di import)
+  const modelPrices = getSetting<import('../../../shared/types').ModelPriceMap>('providers.modelPrices', {})
+
+  // fase 18b (K3): dopo un riavvio la cache delle capability Ollama è vuota
+  // finché qualcuno non apre le Impostazioni; senza questa lettura un
+  // modello senza visione avrebbe vision null e H4 non scattarebbe mai. UNA
+  // sola /api/show per modello per vita del daemon (stesso helper e stessa
+  // cache dell'elenco e del check dei tool), 1500 ms al massimo, errori
+  // ignorati: la visione resta sconosciuta, come prima
+  if (turnPrep.activeProvider.kind === 'ollama') await readOllamaCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model)
+
+  // fase 18b (H4): visione conosciuta FALSA del modello del turno → i tool
+  // che restituiscono immagini non si OFFRONO. Con vision sconosciuta (null)
+  // tutto resta come prima. fase token (T2): il filtro agisce sul CATALOGO
+  // (prima dell'assemblaggio), così il gruppo apps non esiste affatto e il
+  // gruppo browser perde computer_observe/computer_act — un find_tools non
+  // può attivare schemi che il modello non può usare.
+  // fase 19a (V7): computer_observe e computer_act restituiscono IMMAGINI
+  // dello schermo del bot → stessa regola di use-app; request_takeover è
+  // testuale e resta per TUTTI i modelli
+  if (modelCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model).vision === false) {
+    builtins = builtins.filter((t) => t.name !== 'use-app')
+    browserDefs = browserDefs.filter((t) => t.name !== 'computer_observe' && t.name !== 'computer_act')
+  }
+  // fase cartelle-mac (CM7): le cartelle collegate al bot. Con almeno una
+  // il gruppo «mac» si attiva DA SOLO (gli strumenti dei file stanno
+  // nell'elenco del turno, senza find_tools) e il prompt porta la sezione
+  // «I file del Mac»; l'ELENCO con il permesso viaggia in fondo, nel blocco
+  // variabile (il prompt fisso non cambia a ogni collegamento). Solo nei
+  // bot normali: il figlio non ha gli strumenti del Mac. Se lo store non
+  // risponde, il prompt resta quello di base
+  let macFolders: AgentFolderInfo[] = []
+  if (opts.subagent === undefined) {
+    try {
+      macFolders = (await import('../linked-folders')).linkedFolders(agentId)
+    } catch {
+      macFolders = []
+    }
+  }
+  // fase token (T0/T1/T2): l'elenco del turno lo costruisce l'UNICA fonte
+  // pura assembleTurnTools (turn-tools.ts) — la stessa che chiama l'eval
+  // (T7) e che misura scripts/turn-tokens.ts: nucleo T1, find_tools con
+  // l'indice dei gruppi, i gruppi attivati in conversazione in coda, MCP
+  // inline o per server, wake_parent nel figlio.
+  const {
+    tools: assembledTools,
+    deferredIndex: turnCatalog,
+    activeGroups: assembledActiveGroups
+  } = (
+    // B2 (fase beta.4): nel turno di presentazione l'elenco è GIUSTO i due
+    // tool che toolsForTurnSource ha lasciato (ask_user e update_self):
+    // niente nucleo, niente find_tools, niente gruppi — la domanda e il
+    // proprio profilo, come il trigger «created» di Rakazo
+    isBotIntroTurn(opts.initiator)
+      ? { tools: builtins, deferredIndex: [], activeGroups: [] }
+      : assembleTurnTools({
+          builtins,
+          browserAvailable: browserOn,
+          browserDefs,
+          mcpToolDefs,
+          mcpGroupApps,
+          // U5 (fase mcp-ui): find_tools trova gli strumenti anche col NOME
+          // del server (e del servizio), non solo col gruppo
+          mcpGroupServers,
+          maxInlineTools,
+          // fase token · nucleo (R8.2): il gruppo subagents (check/message/stop)
+          // si attiva DA SOLO nei turni in cui il bot ha almeno un figlio APERTO o
+          // il turno è il risveglio SUBAGENTS_DONE: quei tool servono subito,
+          // senza find_tools. Mai nel figlio (lì il gruppo non è nemmeno presente)
+          activatedGroups: (() => {
+            const groups = activeGroupsFromTranscript(scopedEntries())
+            if (opts.subagent === undefined && !groups.includes('subagents') &&
+                (opts.initiator === 'SUBAGENTS_DONE' || openSubagentsOf(db(), agentId) > 0)) {
+              groups.push('subagents')
+            }
+            // fase cartelle-mac (CM7): con le cartelle collegate gli strumenti dei file servono subito
+            if (opts.subagent === undefined && macFolders.length > 0 && !groups.includes('mac')) groups.push('mac')
+            return groups
+          })(),
+          ...(opts.subagent !== undefined ? { subagent: true } : {}),
+          ...(opts.groupTurn !== undefined ? { groupTurn: true } : {})
+        })
+  )
+
+      // §5.3: il messaggio corrente è l'ultimo entry del transcript → compare una volta sola.
+  // Fase 4: il system prompt include memoria (§3bis L6) e skill disponibili.
+  // Fase 5: include le istruzioni personalizzate dei connettori connessi.
+  // Fase 7: se questo è il bot principale, la sezione di coordinamento con
+  // l'elenco degli altri bot (nome, descrizione, routine attive)
+  let mainSection = ''
+  let connectorsSection = ''
+  // V1 (fase stato-vivo): il blocco «Collegamenti ora» — server MCP
+  // funzionanti, server accesi che non partono (categoria X2) e app
+  // Composio attive, ricalcolato a OGNI turno; vale più dei riassunti
+  let connectionsNow = ''
+  // fase velocità (S5): le sezioni VARIABILI vanno in FONDO al sistema,
+  // dopo la parte fissa e in ordine di frequenza (memoria per ultima: è
+  // quella che cambia più spesso, a ogni update_memory); la sezione
+  // Language resta l'ULTIMA (fase 17b A3)
+  let systemText: string
+  // fase 17b (A3): la lingua del turno si legge QUI, all'inizio della
+  // composizione: se il turno nasce da un messaggio umano, noteHumanText è
+  // già stato chiamato all'ingresso (enqueue), quindi vale la lingua nuova
+  const userLang = currentUserLanguage()
+  if (opts.subagent) {
+    // fase 12 (punto 3): il FIGLIO ha un prompt SEPARATO (costruttore proprio,
+    // ~450 token): identità da sottoagente, come lavorare, chiusura col
+    // wake_parent. Memoria e skill sono quelle del PADRE (sola lettura:
+    // update_memory/update_skill non sono nella whitelist del figlio)
+    const subRow = getSubagent(db(), opts.subagent.id)
+    const parent = getAgent(opts.subagent.parentId)
+    // correzione J1: anche il ripiego porta l'id — il path del report nel
+    // prompt è sempre quello VERO del figlio; R7.1: le righe «quando» dei
+    // gruppi che la whitelist lascia presenti nel turno del figlio
+    systemText = subagentSystemPrompt(parent ?? agent, subRow ?? { id: opts.subagent.id, title: '' }, turnCatalog.map((g) => g.id)) +
+      buildSkillsSection(opts.subagent.parentId) + await buildMemorySection(opts.subagent.parentId)
+  } else {
+    // BC2 (fase beta.4 — correzioni): il bot PRINCIPALE tiene la riga di
+    // identità di oggi; gli altri, senza descrizione, portano la regola
+    // update_self in OGNI turno (identitySection)
+    let isMain = false
+    try {
+      const agents = listAgents()
+      if (mainAgentOf(agents, getSetting<string | null>('mainAgentId', null))?.id === agentId) {
+        isMain = true
+        mainSection = mainAgentSection(
+          agents
+            .filter((a) => a.id !== agentId)
+            .map((a) => ({
+              name: a.name,
+              description: a.description,
+              routines: listRoutines(a.id).filter((r) => r.enabled).map((r) => r.title)
+            }))
+        )
+      }
+    } catch {
+      // elenco non disponibile: il prompt resta quello di base
+    }
+    try {
+      const { connectorInstructionsFromSettings } = await import('../../connectors')
+      const { listServers } = await import('../../mcp')
+      connectorsSection = connectorInstructionsFromSettings(
+        listServers(),
+        getSetting<Record<string, import('../../connectors').ConnectorState>>('connectors.state', {})
+      )
+    } catch {
+      // connettori non disponibili: il system prompt resta quello di base
+    }
+    // B4 (fase beta.4): il bot sa quali app ha collegate. CA3 (fase
+    // composio-account): ogni app porta i SUOI account attivi — l'email con
+    // un account solo, l'elenco «alias (email)» e la regola `account` con
+    // più di uno
+    let composioAppFacts: import('../connected-apps').ConnectedAppFacts[] = []
+    try {
+      const { composioGateway } = await import('../../connectors/composio-gateway')
+      composioAppFacts = (composioGateway()?.status().connected ?? [])
+        .filter((a) => a.status === 'ACTIVE')
+        .map((a) => ({
+          name: a.name,
+          accounts: (a.accounts ?? [])
+            .filter((acc) => acc.status === 'ACTIVE')
+            // BR4 (fase box-rete): l'accountId VIAGGIA — un account senza
+            // alias si mostra col suo id, che Composio accetta in `account`
+            .map((acc) => ({ ...(acc.accountId ? { accountId: acc.accountId } : {}), ...(acc.alias ? { alias: acc.alias } : {}), ...(acc.email ? { email: acc.email } : {}) }))
+        }))
+    } catch {
+      // niente app note: il blocco resta coi soli server
+    }
+    // V1 (fase stato-vivo): l'UNICO blocco «Collegamenti ora» (ex riga B4 +
+    // ex sezione U5), ricalcolato a OGNI turno: i server funzionanti sono
+    // quelli già calcolati per il turno (activeMcpServers), i non parti
+    // arrivano da failingServersForAgent (categoria X2 dell'ultima prova) e
+    // le app Composio dal gateway. Con la regola che vale più dei riassunti
+    // («questo blocco è la verità corrente; se un riassunto dice altro,
+    // vince il blocco»), sotto il tetto misurato
+    // CONNECTIONS_NOW_TOKEN_BUDGET — parte VARIABILE del prompt, mai nel
+    // prefisso in cache
+    try {
+      const { failingServersForAgent, offServersForAgent } = await import('../../mcp')
+      connectionsNow = connectionsNowSection({
+        working: activeMcpServers.map((s) => ({ name: s.name, toolCount: s.tools.length })),
+        failing: failingServersForAgent(agentId),
+        // V4: anche i server SPENTI — il bot sa che lo strumento esiste
+        off: offServersForAgent(agentId),
+        composioApps: composioAppFacts
+      })
+    } catch {
+      // elenco non disponibile: il prompt resta quello di base
+    }
+    // fase 12 (punto 6): la sezione Sottoagenti solo nei bot NORMALI, mai
+    // nei turni di gruppo (lì si coordina col gruppo)
+    // fase 14 (punto 8): le righe delle credenziali solo nei turni NON di gruppo
+    // fase token · scoperta (R7.1): una riga «quando» per ogni gruppo
+    // PRESENTE nel turno (stesso ordine dell'indice di find_tools)
+    // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
+    // del bot NORMALE (spawn_subagent sta nel suo nucleo)
+    // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
+    systemText = systemPrompt(agent, { main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+        // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
+      (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
+      mainSection + buildSkillsSection(agentId) + connectorsSection +
+      (connectionsNow ? `\n${connectionsNow}` : '') +
+      await buildMemorySection(agentId)
+  }
+
+  // fase 13 (punto 5): in modalità differita il prompt porta la sezione
+  // "Connettori attivi" al posto degli schemi MCP (una riga per server)
+  if (deferredMcp && !opts.subagent) {
+    try {
+      const { activeServersForAgent } = await import('../../mcp')
+      const servers = await activeServersForAgent(agentId)
+      systemText +=
+        '\n' + connectorsActiveSection(servers.map((x) => ({
+          name: x.name,
+          toolCount: x.tools.length,
+          description: (x.tools[0]?.description ?? '').replace(/^\[MCP:[^\]]*\]\s*/, '')
+        })))
+    } catch {
+      // MCP non disponibile: nessuna sezione
+    }
+  }
+  // fase risposta (R4.1): nei turni dove il silenzio esplicito è ammesso
+  // (automatici e risvegli di sistema, mai gruppi e figli) la frase del
+  // NO_RESPONSE va in coda al sistema, prima della sezione Language
+  if (ctx.sentinelAllowed && opts.groupTurn === undefined && opts.subagent === undefined) {
+    systemText += '\n\n' + ROUTINE_SILENT_REPLY_GUIDANCE
+  }
+  // fase 17b (A3): la sezione Language è l'ULTIMA cosa del systemText, in
+  // tutte e tre le varianti (bot normale, turno di gruppo, figlio) e DOPO
+  // memoria, skill, bot principale, connettori e sezione connettori attivi
+  systemText = withLanguage(systemText, userLang)
+  // U4: il fuso dei timbri [Sent: …] del turno — lo stesso per i messaggi
+  // ricostruiti dalle entry e per quelli che il loop costruisce
+  const sentZone = systemTimeZone()
+  const messages: ChatMessage[] = buildMessages(systemText, scopedEntries(), images, { timeZone: sentZone })
+
+  // fase skill (S7.3): il `/nome` all'inizio del messaggio dell'utente (o
+  // del prompt di una routine) porta le istruzioni DENTRO il turno. Il
+  // testo nel transcript resta quello dell'utente; qui si trasforma SOLO
+  // il contenuto per il modello (l'ultimo messaggio utente è quello che
+  // apre il turno). Una skill importata contamina il turno (decisione 3).
+  // Nei gruppi niente `/` per ora (fuori da questa fase). Su ripresa dopo
+  // un crash vale il testo dell'entry che ha aperto il turno.
+  if (opts.groupTurn === undefined && opts.subagent === undefined) {
+    const openingText = opts.resume
+      ? String(scopedEntries().find((e) => e.id === opts.resume!.entryId)?.content ?? '')
+      : userText
+    if (mayInvokeSkill(openingText)) {
+      try {
+        const inv = skillInvocationExpansion(openingText, invocableSkillsOf(agentId))
+        if (inv) {
+          // PL3 (fase plugin): l'uso della skill (/nome) si registra
+          // nell'INDICE dell'uso (skill:<nome>) — la riga della tabella
+          // «Collegati» dice l'ultimo uso senza leggere i transcript
+          try {
+            recordToolUse(db(), { entryId: st.turnEntryId, tool: `skill:${inv.name}`, agentId, at: Date.now() })
+          } catch { /* l'indice non deve rompere il turno */ }
+          // U4: il timbro dell'entry che apre il turno resta PRIMA di tutto
+          // (lo stesso che buildMessages ha calcolato dal suo createdAt)
+          const openedAt = scopedEntries().find((e) => e.id === st.turnEntryId)?.createdAt ?? Date.now()
+          for (let i = messages.length - 1; i >= 0; i--) {
+            if (messages[i]!.role === 'user') {
+              messages[i] = { ...messages[i]!, content: withSentStamp(inv.content, openedAt, sentZone) }
+              break
+            }
+          }
+          if (inv.imported && !st.contaminated) {
+            // RW: il grant «Per questo turno» delle letture grezze PROXY
+            // sopravvive: copre solo GET/HEAD dello stesso toolkit fino a fine turno
+            for (const tk of [...ctx.run.turnAllows]) {
+              if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
+            }
+            ctx.run.turnGrantEpoch++
+            st.contaminated = true
+          }
+        }
+      } catch {
+        // le skill non devono mai rompere il turno
+      }
+    }
+  }
+
+  // fase memoria-engramma (M4): le memorie PERTINENTI al messaggio stanno
+  // NEL TURNO, accodate all'ultimo messaggio utente (dopo l'eventuale
+  // espansione della skill) — il system prompt resta uguale e la sua cache
+  // non si rompe. Le core sono già nel system: qui arrivono le log attinent
+  // (k 5, ≤600 token, sopra la soglia di support); la quarantena non esce.
+  // Nel transcript non cambia nulla: il testo resta quello dell'utente.
+  {
+    const openingForSearch = opts.resume
+      ? String(scopedEntries().find((e) => e.id === opts.resume!.entryId)?.content ?? '')
+      : userText
+    if (openingForSearch.trim() && opts.groupTurn === undefined && opts.subagent === undefined) {
+      try {
+        const { relevantMemoriesBlock } = await import('../../memory/memory-store')
+        const block = await relevantMemoriesBlock(agentId, openingForSearch)
+        if (block) {
+          for (let i = messages.length - 1; i >= 0; i--) {
+            if (messages[i]!.role === 'user') {
+              messages[i] = { ...messages[i]!, content: messages[i]!.content + '\n\n' + block }
+              break
+            }
+          }
+        }
+      } catch {
+        // la memoria non deve mai rompere il turno
+      }
+    }
+  }
+
+  let allTools: import('../llm').ToolDef[] = assembledTools
+  // gli MCP offerti in QUESTO turno (inline, o attivati in conversazione):
+  // derivati dall'elenco — servono ai sendCandidates qui sotto
+  const offeredMcpDefs = offeredMcpOf(allTools)
+  // M1: i tool MCP offerti in QUESTO turno, con annotazioni e schema —
+  // servono a compilare la via di un draft_external senza via quando per
+  // il canale c'è esattamente un invio esterno
+  const sendCandidates: SendCandidate[] = offeredMcpDefs.map((t) => ({
+    name: t.name,
+    ...(permissions.mcpAnnotationsOf(t.name) ? { annotations: permissions.mcpAnnotationsOf(t.name)! } : {}),
+    parameters: t.parameters
+  }))
+  // fase 18b (H4): il turno parte con IMMAGINI e il modello del turno ha
+  // visione conosciuta FALSA → notice per l'utente. Il segnaposto di pi-ai
+  // al modello resta: non si toglie (con vision sconosciuta, niente notice)
+  if (images?.length && modelCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model).vision === false) {
+    ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.imagesNotSeen, { model: turnPrep.activeRoute.model })) })
+    emitLastEntry(agentId, emit)
+  }
+
+  // correzione E2: i tool del passo corrente — la chiamata di recupero di un
+  // turno di gruppo li restringe a quelli del sollecito (DOPO il filtro
+  // use-app della visione, così anche il recupero non lo offre)
+  turnPrep.turnTools = allTools
+  // fase token (T2): il CATALOGO del turno (nomi interni di tutto ciò che
+  // esiste: nucleo, gruppi, MCP) per lo srotolamento delle facciate e
+  // use_tool; e l'attivazione IN CODA di un gruppo (ordine di TOOL_GROUPS).
+  // La persistenza delle attivazioni sta nel transcript: i tool-result che
+  // attivano portano meta.activatedGroups (activeGroupsFromTranscript).
+  const catalogDefs: import('../llm').ToolDef[] = [...builtins, ...browserDefs, ...mcpToolDefs]
+  const catalogSchemaOf = (name: string): import('../llm').ToolDef | null =>
+    catalogDefs.find((t) => t.name === name) ?? null
+  // fase locale (L1.1): il catalogo intero del turno per il recupero dal
+  // testo — nomi interni di nucleo (find_tools/use_tool compresi: li
+  // costruisce l'assemblaggio), gruppi (anche NON ancora attivi: la
+  // chiamata passa dall'attivazione per nome come oggi) e MCP, più le
+  // FACCIATE (browser/document/task/memory), che il percorso di sempre
+  // srotola come le chiamate native
+  const knownCatalogNames: Set<string> = new Set([
+    ...catalogDefs.map((t) => t.name),
+    ...allTools.map((t) => t.name),
+    ...turnCatalog.flatMap((g) => [...g.internalNames, ...g.tools.map((t) => t.name)]),
+    ...FACADE_ACTIONS.keys()
+  ])
+  // i gruppi attivi in QUESTO turno (dall'assemblaggio + le attivazioni
+  // di metà turno): un nome INTERNO di gruppo attivo resta eseguibile
+  // anche se verso il modello l'elenco porta la facciata (storie vecchie)
+  const activeGroupIds = new Set<string>(assembledActiveGroups)
+  const activateInTurn = (ids: string[]): void => {
+    for (const id of ids) activeGroupIds.add(id)
+    const defs = toolDefsOfGroups(turnCatalog, ids).filter((d) => !turnPrep.turnTools.some((x) => x.name === d.name))
+    if (defs.length) turnPrep.turnTools = [...turnPrep.turnTools, ...defs]
+  }
+  /** il gruppo (presente nel turno) che contiene un nome interno o una facciata */
+  const groupOfToolName = (name: string): ToolGroupPresent | null => {
+    for (const g of turnCatalog) {
+      if (g.internalNames.includes(name)) return g
+      if (g.tools.some((t) => t.name === name)) return g
+    }
+    return null
+  }
+  /** la firma compatta (T2): nome e parametri richiesti con il loro tipo */
+  const compactSignatureOf = (name: string, def: import('../llm').ToolDef | null): string => {
+    if (!def) return name
+    const schema = def.parameters as { properties?: Record<string, Record<string, unknown>>; required?: unknown } | null
+    const props = schema?.properties ?? {}
+    const required = Array.isArray(schema?.required) ? schema.required.map(String) : []
+      const params = required.map((p) => `${p}: ${String(props[p]?.type ?? 'string')}`)
+    return params.length ? `${name}(${params.join(', ')})` : name
+  }
+
+  // fase 18b (K7): la regola pura sugli anelli CANDIDATI (i > chainIdx, li
+  // valuta nextRoute quando l'anello attivo fallisce). Il bisogno del turno
+  // si legge AL MOMENTO del passaggio: i messaggi crescono a ogni passo. Il
+  // motivo dello scarto finisce nel log del daemon (inglese, SOLO numeri:
+  // mai testo dei messaggi); l'anello scartato NON si raffredda — al turno
+  // dopo, o con una conversazione più corta, resta utilizzabile.
+  const routeIncompatible = (r: Route): string | null => {
+    const rp = providerById(r.providerId)
+    if (!rp) return null
+    // K8: il bisogno di immagini viene SOLO dalle immagini già nei messaggi
+    // (allegati dell'utente e screenshot di use-app, che entrano come
+    // messaggi user con images). NON da use-app tra i tool offerti: è nei
+    // tool base di OGNI turno, e una riserva senza visione verrebbe saltata
+    // sempre. Se la riserva chiama use-app, il gate a metà turno la rifiuta.
+    const need = {
+      inputTokens: messages.reduce((n, m) => n + estimateTokensOf(m.content), 0),
+      needsImages: messages.some((m) => m.role === 'user' && (m.images?.length ?? 0) > 0)
+    }
+    const reason = routeIncompatibility(routeModelCaps(rp, r.model), need)
+      if (reason) console.log(`[sandbot] fallback skipped (incompatible): ${r.providerId}/${r.model}: ${reason}`)
+    return reason
+  }
+
+  setStatus(agentId, 'thinking', emit)
+
+  turnPrep.awaitingUser = false
+  turnPrep.finished = false
+  // fase 8 (§3bis L11): le tool call eseguite nel turno, per la loop detection
+  const executedCalls: Array<{ name: string; args: string }> = []
+  // fase 19a (V6): l'hash dell'ultimo screenshot dello schermo del bot mandato
+  // in QUESTO turno — identico → niente immagine, il result lo dice
+  turnPrep.lastScreenHash = null
+  return Object.assign(turnPrep, {
+    activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
+    compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
+    knownCatalogNames, messages, modelPrices, neverAllow, providerById, routeIncompatible,
+    scopedEntries, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
+  })
+}

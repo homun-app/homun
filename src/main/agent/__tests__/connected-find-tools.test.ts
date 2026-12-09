@@ -145,8 +145,8 @@ describe('U5: find_tools col NOME del server trova i suoi strumenti', () => {
     expect(act.activated).not.toContain('mcp:mm42')
   })
 
-  it('il loop passa i nomi dei server (mcpGroupServers costruito da activeServersForAgent)', () => {
-    const LOOP = readFileSync(fileURLToPath(new URL('../loop.ts', import.meta.url)), 'utf8')
-    expect(LOOP).toMatch(/mcpGroupServers/)
+  it('la preparazione del turno passa i nomi dei server (mcpGroupServers costruito da activeServersForAgent)', () => {
+    const PREPARE = readFileSync(fileURLToPath(new URL('../turn/prepare.ts', import.meta.url)), 'utf8')
+    expect(PREPARE).toMatch(/mcpGroupServers/)
   })
 })
