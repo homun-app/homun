@@ -4,11 +4,16 @@
 // segno di U1 (RowTestStatus). Guardie sul sorgente del renderer e del
 // daemon; il DOM vero lo prova la sonda.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const MCPW = readFileSync(fileURLToPath(new URL('../components/plugin/manual-servers.tsx', import.meta.url)), 'utf8')
-const API = readFileSync(fileURLToPath(new URL('../../../daemon/api.ts', import.meta.url)), 'utf8')
+const API = [
+  readFileSync(fileURLToPath(new URL('../../../daemon/api.ts', import.meta.url)), 'utf8'),
+  ...readdirSync(fileURLToPath(new URL('../../../daemon/api', import.meta.url)))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => readFileSync(fileURLToPath(new URL('../../../daemon/api/' + f, import.meta.url)), 'utf8'))
+].join('\n')
 
 describe('U5: il test di connessione parte DA SOLO dopo import/aggiunta/modifica', () => {
   it('dopo «Importa»: ogni server CREATO riceve subito runTest (il pallino nella riga)', () => {

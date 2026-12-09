@@ -7,7 +7,7 @@
 // — e il bot che NON legge ~/.cursor/mcp.json da solo (quello è il clic
 // dell'utente, E2).
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { connectorsSection } from '../prompts'
 import { MCP_WINDOW_IMPORT_GUIDANCE } from '../connectors-policy'
@@ -17,7 +17,12 @@ const toolDefByName = (name: string): string => toolDefs.find((t) => t.name === 
 
 // il testo della card vive nella fase dei passi (turn/steps.ts)
 const STEPS_SRC = readFileSync(fileURLToPath(new URL('../turn/steps.ts', import.meta.url)), 'utf8')
-const API_SRC = readFileSync(fileURLToPath(new URL('../../../daemon/api.ts', import.meta.url)), 'utf8')
+const API_SRC = [
+  readFileSync(fileURLToPath(new URL('../../../daemon/api.ts', import.meta.url)), 'utf8'),
+  ...readdirSync(fileURLToPath(new URL('../../../daemon/api', import.meta.url)))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => readFileSync(fileURLToPath(new URL('../../../daemon/api/' + f, import.meta.url)), 'utf8'))
+].join('\n')
 
 describe('E3: le regole del prompt dei connettori', () => {
   it('un URL di WEB APP non è un server MCP: mai proporlo con add_mcp_server url:', () => {

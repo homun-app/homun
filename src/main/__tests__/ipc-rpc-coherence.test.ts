@@ -6,11 +6,12 @@
 // (AST di @babel/parser, come la guardia D4 — niente import da 'electron')
 // e si verifica la catena intera:
 //   preload invoke ⊆ (canali inoltrati di ipc.ts ∪ canali gestiti dal main)
-//   canali inoltrati ⊆ handler della mappa RPC di src/daemon/api.ts
+//   canali inoltrati ⊆ handler della mappa RPC del daemon (src/daemon/api.ts
+//   e i moduli per namespace di src/daemon/api/)
 // Niente elenchi di eccezioni a mano: i canali locali sono quelli che ipc.ts
 // registra davvero con ipcMain.handle (dialoghi, notifiche, LaunchAgent…).
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
@@ -86,24 +87,63 @@ export function ipcRegisteredChannels(code: string): { forwarded: string[]; loca
   return { forwarded, local }
 }
 
-/** Le chiavi dell'oggetto RESTITUITO da buildApiMethods (la mappa delle RPC). */
-export function daemonRpcChannels(code: string): string[] {
+/**
+ * Le chiavi della mappa delle RPC. I metodi sono divisi per namespace nei
+ * moduli di src/daemon/api: ognuno li restituisce con una funzione che finisce
+ * per «Methods» (agentsMethods, mcpMethods…). Si legge il return DIRETTO di
+ * quelle funzioni: i return annidati dentro gli handler sono risposte, non
+ * canali.
+ */
+export function daemonRpcChannels(sources: readonly string[]): string[] {
+  const out: string[] = []
+  for (const code of sources) {
+    visit(parseTs(code), (n) => {
+      if (n.type !== 'FunctionDeclaration') return
+      const name = (n.id as { name?: string })?.name
+      if (!name || !name.endsWith('Methods')) return
+      const body = (n.body as { body?: Node[] }).body ?? []
+      for (const stmt of body) {
+        if (stmt.type !== 'ReturnStatement') continue
+        const arg = (stmt.argument as Node | undefined)
+        if (arg?.type !== 'ObjectExpression') continue
+        for (const prop of (arg.properties ?? []) as Node[]) {
+          if (prop.type !== 'ObjectProperty') continue
+          const key = prop.key as Node | undefined
+          if (key?.type === 'StringLiteral') out.push((key as unknown as { value: string }).value)
+          else if (key?.type === 'Identifier') out.push((key as unknown as { name: string }).name)
+        }
+      }
+    })
+  }
+  return out
+}
+
+/** Le fabbriche «…Methods» di un modulo: le funzioni che restituiscono RPC. */
+function factoriesOf(code: string): string[] {
   const out: string[] = []
   visit(parseTs(code), (n) => {
-    // solo il return DIRETTO nel corpo di buildApiMethods: i return annidati
-    // dentro gli handler sono risposte, non canali
+    if (n.type !== 'FunctionDeclaration') return
+    const name = (n.id as { name?: string })?.name
+    if (name && name.endsWith('Methods')) out.push(name)
+  })
+  return out
+}
+
+/** Le fabbriche unite da buildApiMethods: i nomi sparsi nel suo return. */
+function spreadFactories(code: string): string[] {
+  const out: string[] = []
+  visit(parseTs(code), (n) => {
     if (n.type !== 'FunctionDeclaration') return
     if ((n.id as { name?: string })?.name !== 'buildApiMethods') return
     const body = (n.body as { body?: Node[] }).body ?? []
     for (const stmt of body) {
       if (stmt.type !== 'ReturnStatement') continue
-      const arg = (stmt.argument as Node | undefined)
+      const arg = stmt.argument as Node | undefined
       if (arg?.type !== 'ObjectExpression') continue
       for (const prop of (arg.properties ?? []) as Node[]) {
-        if (prop.type !== 'ObjectProperty') continue
-        const key = prop.key as Node | undefined
-        if (key?.type === 'StringLiteral') out.push((key as unknown as { value: string }).value)
-        else if (key?.type === 'Identifier') out.push((key as unknown as { name: string }).name)
+        if (prop.type !== 'SpreadElement') continue
+        const callee = (prop.argument as { callee?: { name?: string } } | undefined)?.callee
+        if (callee?.name) out.push(callee.name)
       }
     }
   })
@@ -113,7 +153,13 @@ export function daemonRpcChannels(code: string): string[] {
 describe('fase 16c correzioni (R1): coerenza preload → ipc.ts → daemon', () => {
   const preload = preloadInvokeChannels(read('src/preload/index.ts'))
   const { forwarded, local } = ipcRegisteredChannels(read('src/main/ipc.ts'))
-  const daemon = daemonRpcChannels(read('src/daemon/api.ts'))
+  // i metodi RPC sono divisi per namespace nei moduli di src/daemon/api
+  const api = read('src/daemon/api.ts')
+  const moduli = readdirSync(join(ROOT, 'src/daemon/api'))
+    .filter((f) => f.endsWith('.ts'))
+    .sort()
+    .map((f) => read(join('src/daemon/api', f)))
+  const daemon = daemonRpcChannels([api, ...moduli])
 
   it('la sanità della lettura: i tre elenchi non sono vuoti e non hanno doppioni', () => {
     // la lettura del codice vede davvero i canali (altrimenti il test passerebbe
@@ -160,5 +206,12 @@ describe('fase 16c correzioni (R1): coerenza preload → ipc.ts → daemon', () 
     expect(preload).toContain('library:archive')
     expect(forwarded).toContain('library:archive')
     expect(daemon).toContain('library:archive')
+  })
+
+  it('ogni modulo dei metodi è unito nella mappa di buildApiMethods (nessuna RPC persa per strada)', () => {
+    const fabbriche = moduli.flatMap(factoriesOf).sort()
+    const sparse = spreadFactories(api).sort()
+    expect(fabbriche.length).toBeGreaterThan(10) // la lettura vede davvero i moduli
+    expect(sparse).toEqual(fabbriche)
   })
 })

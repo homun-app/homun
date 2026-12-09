@@ -1,0 +1,226 @@
+// Le RPC dei team (gruppi): elenco, messaggi, creazione, membri, approvazioni.
+import { cancelAgentJobs } from '../../main/store/jobs'
+import * as store from '../../main/store/db'
+import { db } from '../../main/store/db'
+import * as loop from '../../main/agent/loop'
+import { MAX_GROUP_MEMBERS } from '../../main/agent/group-turns'
+import { noteHumanText } from '../../main/agent/user-language'
+// fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
+// dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
+// resta inglese) e sulle notice
+import { uiError } from '../../main/ui-language'
+import { UI } from '../../shared/ui-messages'
+import type { ApiContext } from './context'
+
+export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
+  const { emit, worker } = ctx
+  return {
+    // ---- fase 10: gruppi di bot (sidebar "Gruppi", vista gruppo) ----
+    'groups:list': async () => {
+      const { listGroups, groupWithMembers } = await import('../../main/store/groups')
+      return listGroups().map(groupWithMembers)
+    },
+    'groups:messages': async ([groupId]) => {
+      const { groupMessages } = await import('../../main/store/groups')
+      return groupMessages(Number(groupId)).map((m) => ({
+        id: m.id, groupId: m.group_id, authorKind: m.author_kind, authorId: m.author_id,
+        authorName: m.author_name, text: m.text, replyTo: m.reply_to, createdAt: m.created_at,
+        // fase 16b (S1.2): il riepilogo di chiusura del coordinatore
+        summary: m.summary === 1
+      }))
+    },
+    'groups:send-user': async ([groupId, text]) => {
+      // l'utente scrive nel gruppo: messaggio depth 0 (apre la catena) e
+      // pianificazione dei turni per i membri
+      const groups = await import('../../main/store/groups')
+      const g = groups.getGroup(Number(groupId))
+      if (!g) throw uiError(UI.rpcGroupNotFound)
+      const t = String(text ?? '').trim()
+      if (!t) throw uiError(UI.rpcTextMissing)
+      // fase 17b (A2): il post dell'utente nel gruppo è testo di una persona
+      noteHumanText(t)
+      const msg = groups.addGroupMessage({
+        // fase 17c correzioni (D2): authorName inglese — il MODELLO lo legge
+        // come "[user] user: …"; la UI non mostra il nome dell'utente (bolla a destra)
+        groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: t, depth: 0
+      })
+      groups.scheduleTurnsForMessage(msg, emit)
+      emit({ type: 'groups' })
+      worker.poke()
+      return { ok: true, id: msg.id }
+    },
+
+    // ---- fase 16b (S1.3): squadre create e modificate dalla UI ----
+
+    'groups:create': async ([name, memberIds, coordinatorId, description]) => {
+      const groups = await import('../../main/store/groups')
+      const n = String(name ?? '').trim()
+      if (!n) throw uiError(UI.rpcGroupNameMissing)
+      const members = [...new Set((Array.isArray(memberIds) ? memberIds : []).map((m) => String(m)))]
+      const agents = store.listAgents()
+      // fase 12 (punto 1): un id di figlio non è un bot
+      for (const id of members) {
+        const refusal = store.subagentRefusal(id)
+        if (refusal) throw new Error(refusal)
+      }
+      const missing = members.filter((id) => !agents.some((a) => a.id === id))
+      if (missing.length) throw uiError(UI.rpcGroupMemberUnknown, { ids: missing.join(', ') })
+      const coord = String(coordinatorId ?? '')
+      if (!coord) throw uiError(UI.rpcGroupCoordinatorRequired)
+      if (!members.includes(coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
+      if (members.length < 1 || members.length > MAX_GROUP_MEMBERS) throw uiError(UI.rpcGroupMembersRange)
+      // created_by 'user': la crea l'utente — niente card di approvazione
+      const group = groups.createGroup(n, String(description ?? '').trim(), 'user', members, coord)
+      emit({ type: 'groups' })
+      return groups.groupWithMembers(group)
+    },
+
+    'groups:update': async ([groupId, patch]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      const g = groups.getGroup(gid)
+      if (!g) throw uiError(UI.rpcGroupNotFound)
+      const p = (patch ?? {}) as { name?: string; description?: string; addMemberIds?: string[]; removeMemberIds?: string[]; coordinatorId?: string; autonomy?: 'ask' | 'box' | 'box_review' }
+      const add = [...new Set(Array.isArray(p.addMemberIds) ? p.addMemberIds.map((m) => String(m)) : [])]
+      const remove = [...new Set(Array.isArray(p.removeMemberIds) ? p.removeMemberIds.map((m) => String(m)) : [])]
+      // fase 16b correzioni (P4): l'ESITO si valida PRIMA di modificare —
+      // membri finali = (attuali + aggiunte − rimozioni), 1 ≤ n ≤ 6: una
+      // squadra non può restare senza bot né scavalcare il tetto. Rifiuto
+      // senza toccare nulla (nome e descrizione compresi).
+      const finalMembers = new Set([...groups.groupMemberIds(gid), ...add].filter((id) => !remove.includes(id)))
+      if (finalMembers.size < 1 || finalMembers.size > MAX_GROUP_MEMBERS) throw uiError(UI.rpcGroupMembersRange)
+      // seconda regola: se la patch porta un coordinatorId, il nuovo
+      // coordinatore deve stare fra i membri FINALI
+      if (p.coordinatorId !== undefined) {
+        const coord = String(p.coordinatorId ?? '')
+        if (!coord || !finalMembers.has(coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
+      }
+      if (p.name !== undefined && String(p.name).trim()) groups.updateGroup(gid, { name: String(p.name).trim() })
+      if (p.description !== undefined) groups.updateGroup(gid, { description: String(p.description ?? '').trim() })
+      // Q1 (fase squadra): l'autonomia della squadra (updateGroup normalizza)
+      if (p.autonomy !== undefined) groups.updateGroup(gid, { autonomy: p.autonomy })
+      const agents = store.listAgents()
+      for (const id of add) {
+        const refusal = store.subagentRefusal(id)
+        if (refusal) throw new Error(refusal)
+      }
+      const missing = add.filter((id) => !agents.some((a) => a.id === id))
+      if (missing.length) throw uiError(UI.rpcGroupMemberUnknown, { ids: missing.join(', ') })
+      for (const id of add) groups.addGroupMember(gid, id)
+      let coordinatorChanged = false
+      for (const id of remove) {
+        // S1.1: se il coordinatore lascia, il primo membro rimasto prende il
+        // posto (removeGroupMember elegge da sé) e la riga di sistema lo dice
+        const r = groups.removeGroupMember(gid, id)
+        groups.cancelMemberGroupJobs(db(), gid, id)
+        if (r.coordinatorChanged) coordinatorChanged = true
+      }
+      if (p.coordinatorId !== undefined) {
+        const coord = String(p.coordinatorId ?? '')
+        if (!coord || !groups.isGroupMember(gid, coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
+        if (coord !== groups.getGroup(gid)?.coordinator_id) {
+          groups.updateGroup(gid, { coordinator_id: coord })
+          coordinatorChanged = true
+        }
+      }
+      const updated = groups.getGroup(gid)
+      if (!updated) throw uiError(UI.rpcGroupNotFound)
+      if (coordinatorChanged && updated.coordinator_id) {
+        const name = store.getAgent(updated.coordinator_id)?.name ?? updated.coordinator_id
+        const { coordinatorNowText } = await import('../../main/agent/group-turns')
+        groups.addGroupMessage({
+          groupId: gid, authorKind: 'system', authorId: null, authorName: 'sistema',
+          text: coordinatorNowText(name)
+        })
+      }
+      emit({ type: 'groups' })
+      return groups.groupWithMembers(updated)
+    },
+
+    // Q2 (fase squadra): la coda delle approvazioni della squadra — le card
+    // pendenti di tutti i membri e dei loro sottoagenti
+    'groups:pending-approvals': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      // Q2: la coda completa della tavola 2 — pendenti, «Fatto da soli» e
+      // «Lasciato passare dal revisore»
+      return {
+        pending: groups.pendingApprovalsForGroup(gid),
+        activity: groups.squadActivityForGroup(gid),
+        reviewerPassed: groups.reviewerPassedForGroup(gid)
+      }
+    },
+
+    // Q5 (fase squadra): la vista del team per il pannello destro — stati,
+    // contatori, ruoli e «Prodotto dalla squadra»
+    'groups:overview': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      return groups.squadOverviewForGroup(Number(groupId))
+    },
+
+    // Q4 (fase squadra): le card di approvazione nate nei turni della squadra,
+    // da fondere nella timeline nel punto in cui sono nate
+    'groups:approval-cards': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      return groups.squadApprovalCardsForGroup(Number(groupId))
+    },
+
+    // K2 (fase team-bot): eliminazione MORBIA del team — i job in coda si
+    // chiudono, il flag deleted_at lo toglie dalla barra e da ogni percorso
+    // del daemon (niente risvegli, niente deleghe); timeline e impostazioni
+    // restano per 30 giorni, poi purgeRemoved chiama deleteGroup (quella
+    // dura). I BOT RESTANO — con la casella anche (e solo) quelli CREATI
+    // per questo team: createdBy di un membro del team.
+    'groups:delete': async ([groupId, alsoDeleteMembers]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
+      groups.cancelGroupJobs(db(), gid)
+      groups.setGroupDeleted(gid, Date.now())
+      if (alsoDeleteMembers === true) {
+        const memberIds = groups.groupMemberIds(gid)
+        const memberSet = new Set(memberIds)
+        for (const mid of memberIds) {
+          const a = store.getAgent(mid)
+          if (a && !a.parentId && a.createdBy && memberSet.has(a.createdBy)) {
+            loop.interrupt(mid)
+            cancelAgentJobs(db(), mid)
+            store.pauseRoutinesOfAgent(mid)
+            store.setAgentDeleted(mid, Date.now())
+          }
+        }
+        emit({ type: 'agents' })
+      }
+      emit({ type: 'groups' })
+      return { ok: true }
+    },
+    // K2: il team archiviato non sveglia i membri e non riceve deleghe
+    // (groupsOfMember e scheduleTurnsForMessage lo saltano); il Ripristina
+    // lo riporta com'era
+    'groups:archive': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
+      groups.cancelGroupJobs(db(), gid)
+      groups.setGroupArchived(gid, Date.now())
+      emit({ type: 'groups' })
+      return { ok: true }
+    },
+    'groups:unarchive': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
+      groups.setGroupArchived(gid, null)
+      emit({ type: 'groups' })
+      return { ok: true }
+    },
+    'groups:restore': async ([groupId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId)
+      if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
+      groups.setGroupDeleted(gid, null)
+      emit({ type: 'groups' })
+      return { ok: true }
+    }
+  }
+}

@@ -141,7 +141,12 @@ describe('K3 (a): il motivo dell\'errore in italiano; il testo tecnico solo nei 
   })
 
   it('il daemon salva il codice accanto al testo (meta.errorCode) in tutte e due le risoluzioni, e le RPC lo riportano al click (code)', () => {
-    const api = readFileSync(join(RADICE, 'src/daemon/api.ts'), 'utf8')
+    const api = [
+      readFileSync(join(RADICE, 'src/daemon/api.ts'), 'utf8'),
+      ...readdirSync(join(RADICE, 'src/daemon/api'))
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => readFileSync(join(RADICE, 'src/daemon/api', f), 'utf8'))
+    ].join('\n')
     expect(api.match(/errorCode: /g)?.length).toBe(2)
     const tipi = [
       readFileSync(join(RADICE, 'src/shared/types.ts'), 'utf8'),

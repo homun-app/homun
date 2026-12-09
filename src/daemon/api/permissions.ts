@@ -1,0 +1,105 @@
+// Le RPC dei permessi, delle concessioni, delle deleghe, del rinvio del turno
+// e delle impostazioni.
+import * as store from '../../main/store/db'
+import { db } from '../../main/store/db'
+import { releaseJobsHeldForModel } from '../../main/store/jobs'
+// fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
+// dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
+// resta inglese) e sulle notice
+import { uiError } from '../../main/ui-language'
+import { UI } from '../../shared/ui-messages'
+// A4 (fase approvazioni-chiare): l'insieme fisso (invii, pagamenti) — puro condiviso
+import { fixedAskOf } from '../../shared/tool-classify'
+import type { ApiContext } from './context'
+
+export function permissionsMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
+  const { emit, worker, opts } = ctx
+  return {
+    // ---- permessi & impostazioni ----
+    'permissions:get': () => store.getPermissions(),
+    'permissions:set': ([cfg]) => {
+      const next = cfg as Parameters<typeof store.setPermissions>[0]
+      // A4 (fase approvazioni-chiare): difesa in profondità — la regola
+      // «Consenti sempre» NON si può sugli strumenti dell'insieme fisso
+      // (invii, pagamenti): chiedono sempre, il gate li fa chiedere anche con
+      // la regola (vedi permissions.ts). Errore leggibile, niente scritture.
+      for (const r of next?.rules ?? []) {
+        if (r.mode !== 'always_allow') continue
+        if ((r.tool.startsWith('mcp__') || r.tool.startsWith('composio__')) && fixedAskOf(r.tool)) {
+          throw uiError(UI.rpcFixedSetNoAlways, { tool: r.tool })
+        }
+      }
+      store.setPermissions(next)
+      return { ok: true }
+    },
+    // M4 (fase 0.3.1001): le standing grant («Consenti sempre» delle card) si
+    // vedono e si revocano da Impostazioni → Approvazioni
+    'grants:list': () => store.listGrants(),
+    'grants:revoke': ([id]) => {
+      store.removeGrant(Number(id))
+      return { ok: true }
+    },
+    // D2 (fase deleghe): lo stato dei job delle deleghe accodate (per la riga
+    // di stato in chat: «in coda» finché il job è queued, «consegnato» quando
+    // parte, via quando il job non c'è più — annullato o mai nato)
+    'delegations:status': async ([jobIds]) => {
+      const { getJobById } = await import('../../main/store/jobs')
+      const ids = Array.isArray(jobIds) ? jobIds.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x > 0) : []
+      const out: Record<string, 'queued' | 'delivered' | 'gone'> = {}
+      for (const id of ids.slice(0, 100)) {
+        const j = getJobById(db(), id)
+        out[String(id)] = !j || j.status === 'failed' ? 'gone' : j.status === 'queued' ? 'queued' : 'delivered'
+      }
+      return out
+    },
+    // D2: l'Annulla della riga «in coda» — il job esce dalla coda e il
+    // messaggio non parte
+    'delegations:cancel': async ([jobId]) => {
+      const { cancelJob } = await import('../../main/store/jobs')
+      cancelJob(db(), Number(jobId))
+      return { ok: true }
+    },
+    // B2 (fase b20-bug): il «Riprova» dell'avviso di risposta vuota — lo
+    // stesso turno, un'altra volta (turn-retry.ts); poi il worker lo prende
+    'turn:retry': async ([agentId, entryId]) => {
+      const aid = String(agentId ?? '')
+      const entry = store.getEntries(aid).find((e) => e.id === Number(entryId))
+      const { retryTurn } = await import('../turn-retry')
+      const r = retryTurn(db(), aid, entry)
+      if (r.ok) worker.poke()
+      return r
+    },
+    /**
+     * M4: «Consenti sempre le letture di <server>» dalla card di un tool MCP
+     * con readOnlyHint true — grant `mcp__<server>__*` scope 'readOnly',
+     * ricontrollata sulle annotazioni a OGNI chiamata dal gate.
+     */
+    'permissions:grant-server-reads': ([slug]) => {
+      const serverSlug = String(slug ?? '')
+      if (!/^[a-z0-9-]+$/.test(serverSlug)) throw uiError(UI.rpcInvalidServerSlug)
+      if (!store.listGrants().some((g) => g.tool === `mcp__${serverSlug}__*` && g.scope === 'readOnly')) {
+        store.addGrant(`mcp__${serverSlug}__*`, '*', 'readOnly')
+      }
+      return { ok: true }
+    },
+    'settings:get': ([key, fallback]) => store.getSetting(key as string, fallback),
+    'settings:set': ([key, value]) => {
+      store.setSetting(key as string, value)
+      // OA3/OA5 (fase onboarding-a): il modello principale scelto (la UI lo
+      // scrive da qui) chiude il passo model della guida e fa ripartire, una
+      // volta sola, i messaggi rimasti in attesa
+      if (key === 'models.main' && value) {
+        opts.onboarding?.modelBecameReady()
+        const released = releaseJobsHeldForModel(db(), Date.now())
+        if (released > 0) {
+          console.log(`[sandbotd] ${released} messaggi in attesa ripartono col modello scelto`)
+          worker.poke()
+        }
+      }
+      // GC6.1 (fase guida-correzioni): il modello principale è cambiato (la
+      // guida, le Impostazioni, o tolto del tutto) → lo store del renderer
+      // si ricarica, la finestra non resta su «Nessun modello»
+      if (key === 'models.main') emit({ type: 'models' })
+    }
+  }
+}

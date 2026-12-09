@@ -28,7 +28,8 @@ import type { JobWorker } from '../worker'
 import { TEST_TMP_BASE } from '../../test-tmp'
 
 type Handler = (params: unknown[]) => Promise<unknown>
-const API = readFileSync(fileURLToPath(new URL('../api.ts', import.meta.url)), 'utf8')
+// i due gestori vivono nel modulo dei metodi mcp (src/daemon/api/mcp.ts), non nel barrel
+const API = readFileSync(fileURLToPath(new URL('../api/mcp.ts', import.meta.url)), 'utf8')
 
 let dir: string
 let http: Server
@@ -378,7 +379,7 @@ describe('PP2 — mcp:secret-names: i NOMI dei segreti, mai i valori', () => {
 })
 
 describe('PP2 — la funzione condivisa da mcp:save e mcp:replace-secret', () => {
-  it('i due gestori passano da planServerSecret e applyServerSecretPlan: nel codice di api.ts nessuna scritture a mano nello store', () => {
+  it('i due gestori passano da planServerSecret e applyServerSecretPlan: nel modulo dei metodi mcp nessuna scritture a mano nello store', () => {
     const save = API.slice(API.indexOf("'mcp:save'"), API.indexOf("'mcp:delete'"))
     const replaceBlock = API.slice(API.indexOf("'mcp:replace-secret'"), API.indexOf("'mcp:tools'"))
     expect(replaceBlock).not.toBe('')

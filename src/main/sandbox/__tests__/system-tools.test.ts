@@ -6,7 +6,7 @@
 // test le blocca), la configurazione di produzione usa SOLO quelle, e una
 // guardia sui sorgenti vieta le chiamate per nome nei punti di produzione.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { SYSTEM_PKGUTIL, SYSTEM_SPCTL, SYSTEM_OPEN, SYSTEM_OSASCRIPT } from '../system-tools'
 import { boxSetupRunConfig } from '../../../daemon/box-setup'
@@ -54,7 +54,13 @@ describe('OBR1: la configurazione di produzione ha i percorsi assoluti', () => {
 describe('OBR1: nessuna chiamata per nome nei punti di produzione (guardia sui sorgenti)', () => {
   const BOX_SETUP = src('../../../daemon/box-setup.ts')
   const RUNTIME = src('../../../daemon/runtime.ts')
-  const API = src('../../../daemon/api.ts')
+  // i metodi RPC sono divisi per namespace in src/daemon/api: la guardia legge tutto
+  const API = [
+    src('../../../daemon/api.ts'),
+    ...readdirSync(fileURLToPath(new URL('../../../daemon/api', import.meta.url)))
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => src('../../../daemon/api/' + f))
+  ].join('\n')
 
   it('box-setup.ts: i comandi della configurazione vengono dalle costanti', () => {
     for (const name of ['open', 'pkgutil', 'spctl']) {
