@@ -43,7 +43,10 @@ describe('B6: i testi non parlano di finestre che non ci sono più', () => {
   })
 
   it('i due testi dell’installazione dicono DOVE l’utente completa la configurazione: la scheda nella pagina Plugin', () => {
-    const install = readFileSync(join(SRC, 'install.ts'), 'utf8')
+    // i testi vivono nei moduli di install/ (lo split per famiglia): si leggono il barrel e tutti i moduli
+    const install = [join(SRC, 'install.ts'), ...readdirSync(join(SRC, 'install')).filter((f) => f.endsWith('.ts')).map((f) => join(SRC, 'install', f))]
+      .map((p) => readFileSync(p, 'utf8'))
+      .join('\n')
     const setup = install.match(/completes the setup[^`]*/g) ?? []
     expect(setup.length).toBeGreaterThanOrEqual(3)
     for (const s of setup) expect(s).toContain('in ')
