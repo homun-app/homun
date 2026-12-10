@@ -78,7 +78,7 @@
     "@lingui/conf": "6.6.0",
     "@lingui/format-po": "6.6.0",
     "@lingui/vite-plugin": "6.6.0",
-    "@rolldown/plugin-babel": "0.2.4",
+    "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.5",
     "@types/node-cron": "^3.0.11",
