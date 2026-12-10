@@ -193,19 +193,28 @@ describe('scheduler: routine dovute → job routine-run', () => {
   })
 
   it('tickScheduler accoda il job e registra last_run; al secondo tick non ridoppia', () => {
-    const r = createRoutine(AGENT, 'Backup', 'fai il backup', '0 9 * * *')
-    // forza la routine come scaduta: created_at è adesso, il prossimo 9:00 è
-    // nel futuro → la si simula già girata ieri
-    db().prepare('UPDATE routines SET created_at = ? WHERE id = ?').run(Date.now() - 48 * 3600_000, r.id)
+    // orologio finto a mezzogiorno: touchRoutineRun scrive last_run con
+    // Date.now() e, con l'ora reale, un 9:00:00 che cade tra il primo e il
+    // secondo tick renderebbe di nuovo dovuta la routine
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 0, 15, 12, 0, 0))
+    try {
+      const r = createRoutine(AGENT, 'Backup', 'fai il backup', '0 9 * * *')
+      // forza la routine come scaduta: created_at è adesso, il prossimo 9:00 è
+      // nel futuro → la si simula già girata ieri
+      db().prepare('UPDATE routines SET created_at = ? WHERE id = ?').run(Date.now() - 48 * 3600_000, r.id)
 
-    const enqueued = tickScheduler(db(), emit, Date.now())
-    expect(enqueued).toHaveLength(1)
-    expect(enqueued[0]!.kind).toBe('routine-run')
-    expect(enqueued[0]!.payload).toMatchObject({ routineId: r.id, title: 'Backup', prompt: 'fai il backup' })
-    expect(listRoutines(AGENT)[0]!.last_run).not.toBeNull()
+      const enqueued = tickScheduler(db(), emit, Date.now())
+      expect(enqueued).toHaveLength(1)
+      expect(enqueued[0]!.kind).toBe('routine-run')
+      expect(enqueued[0]!.payload).toMatchObject({ routineId: r.id, title: 'Backup', prompt: 'fai il backup' })
+      expect(listRoutines(AGENT)[0]!.last_run).not.toBeNull()
 
-    // un tick subito dopo non ri-accoda: last_run è fresco
-    expect(tickScheduler(db(), emit, Date.now())).toHaveLength(0)
+      // un tick subito dopo non ri-accoda: last_run è fresco
+      expect(tickScheduler(db(), emit, Date.now())).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('routine su agente occupato: scartata con notice, nessun job', () => {
