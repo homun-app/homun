@@ -1,44 +1,20 @@
-# FATTO — la definizione di «fatto», uguale per ogni fase
+# DONE — the definition of “done”, the same for every phase
 
-Le spec delle fasi citano questo documento invece di riscriverlo: «una fase è finita quando
-`scripts/fatto.mjs` è verde» — e quando è verde per davvero, non a memoria: i numeri del REPORT
-vengono dalla corsa fatta **DOPO l'ultimo commit di codice** (nessun numero dichiarato a banco,
-nessuna corsa prima dell'ultimo commit).
+The phase specs cite this document instead of rewriting it: “a phase is finished when `scripts/fatto.mjs` is green” — and when it is really green, not from memory: the numbers in the REPORT come from the run made **AFTER the last code commit** (no number declared by hand, no run before the last commit).
 
-`scripts/fatto.mjs [--sonde fase-x,fase-y]` esegue i punti 1–7 **uno alla volta** (mai due insieme),
-salva l'uscita completa di ogni passo in un file e scrive esito, durata e percorso in
-`fatto-esito.md` (in `.gitignore`, alla radice del repo).
+`scripts/fatto.mjs [--sonde phase-x,phase-y]` runs steps 1–7 **one at a time** (never two together), saves the full output of every step in a file and writes outcome, duration and path in `fatto-esito.md` (in `.gitignore`, at the repo root).
 
-1. **typecheck** — `tsc --noEmit` senza errori.
-2. **suite** — `npm test` e `npm run test:ci-sim` verdi, **anche con il Docker Desktop dell'utente
-   che non risponde** (la guardia dei sandbox lo rende irraggiungibile per costruzione, non è un
-   motivo per saltare o per ritoccare a mano i test).
-3. **build** — `electron-vite build` diretto (senza hook che scrivono in `vendor/`) senza errori.
-4. **galleria** — `node scripts/galleria.mjs` senza differenze, oppure differenze approvate in un
-   commit con l'elenco delle scene e il motivo.
-5. **sonde** — le sonde di comportamento della fase (quelle in `--sonde`), **una alla volta**, con
-   l'uscita su file. Le sonde girano **una volta** a verifica. La stabilità di una sonda si prova
-   una volta sola, quando la sonda nasce o si converte al motore (`scripts/lib/sonda.mjs`): **tre
-   corse di fila verdi**, e quella prova sta nel REPORT della fase che la tocca. Le sonde di
-   comportamento delle fasi vecchie **non si rifanno** a ogni fase: la galleria e la suite coprono
-   la regressione; si rifanno solo quelle dell'area toccata dalla fase.
-6. **processi a 0** — processi Electron e `--homun-daemon` DEL REPO, contati per eseguibile
-   (`ps -axo pid=,comm=`): 0 e 0.
-7. **temporanei a 0** — la corsa ha una radice sua (una `fatto-*` con mkdtemp nella base dei vincoli,
-   passata come `TMPDIR` a tutti i passi): a fine corsa dev'essere **vuota**, e poi si cancella. Nella
-   `T/` comune conta solo ciò che porta un prefisso del repo (`sandbot-*`, `fatto-*`: tutto ciò che il
-   codice crea, letto dal codice): ogni cartella NUOVA di quei prefissi, rispetto alla fotografia
-   presa prima del passo 1, è un errore. Il resto — le cartelle delle altre app — non conta: un
-   controllo che fallisce per colpa altrui insegna a ignorarlo.
+1. **typecheck** — `tsc --noEmit` without errors.
+2. **suite** — `npm test` and `npm run test:ci-sim` green, **even with the user's Docker Desktop not answering** (the sandbox guard makes it unreachable by construction, it is not a reason to skip or to tweak tests by hand).
+3. **build** — `electron-vite build` run directly (without hooks that write into `vendor/`) without errors.
+4. **gallery** — `node scripts/galleria.mjs` without differences, or differences approved in a commit with the list of scenes and the reason.
+5. **probes** — the behavior probes of the phase (the ones in `--sonde`), **one at a time**, with the output on file. Probes run **once** as verification. The stability of a probe is proven only once, when the probe is born or is converted to the engine (`scripts/lib/sonda.mjs`): **three green runs in a row**, and that proof is in the REPORT of the phase that touches it. The behavior probes of old phases are **not redone** at every phase: the gallery and the suite cover regressions; only the ones of the area touched by the phase are redone.
+6. **processes at 0** — Electron and `--homun-daemon` processes OF THE REPO, counted by executable (`ps -axo pid=,comm=`): 0 and 0.
+7. **temp dirs at 0** — the run has its own root (a `fatto-*` with mkdtemp in the constraints base, passed as `TMPDIR` to every step): at the end it must be **empty**, and then it is deleted. In the shared `T/` only what carries a repo prefix counts (`sandbot-*`, `fatto-*`: everything the code creates, read by the code): every NEW folder with those prefixes, compared with the snapshot taken before step 1, is an error. The rest — other apps' folders — does not count: a check that fails because of someone else teaches to ignore it.
 
-Non coperti da `fatto.mjs` (la spec della fase li porta, e la chiusura li controlla):
+Not covered by `fatto.mjs` (the phase spec carries them, and the closing checks them):
 
-8. le catture e le misure delle altre fasi riportate a HEAD (`git status` pulito su `docs/`);
-9. il REPORT con la sezione della fase **in cima** e la **coda byte-identica**, il CHANGELOG
-   invariato, il tag annotato della fase, nessun push, nessun tag `v*`.
+8. the captures and measures of the other phases brought back to HEAD (`git status` clean on `docs/`);
+9. the REPORT with the phase section **on top** and the **byte-identical tail**, the CHANGELOG unchanged, the annotated tag of the phase, no push, no `v*` tag.
 
-Regola per i componenti: **un componente nuovo in `src/renderer/src/components/ui/` entra nella
-pagina dei componenti (F2) con tutti i suoi stati**, in chiaro e in scuro; la guardia
-(`src/__tests__/guardie/componenti.test.ts`) fallisce se un file di `components/ui/` non è
-importato dalla pagina. Le scene nuove della galleria hanno la loro immagine approvata prima di
-entrare in una fase che la tocca.
+Rule for components: **a new component in `src/renderer/src/components/ui/` enters the components page (F2) with all its states**, in light and dark; the guard (`src/__tests__/guardie/componenti.test.ts`) fails if a file of `components/ui/` is not imported by the page. New gallery scenes have their approved image before entering a phase that touches them.

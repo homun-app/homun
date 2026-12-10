@@ -1,53 +1,53 @@
-# Architettura — la mappa
+# Architecture — the map
 
-Uno stesso eseguibile Electron, due modalità (src/main/mode.ts: `--homun-daemon`); la UI è un client sottile del daemon.
+One Electron executable, two modes (src/main/mode.ts: `--homun-daemon`); the UI is a thin client of the daemon.
 
-## I processi
+## The processes
 
-- **main (Electron, senza flag)** — finestra, tray, deep link, updater; gira nel processo `src/main/index.ts`. Serva la UI col protocollo `homun://app/` e fa da client del daemon.
-- **daemon (`--homun-daemon`)** — stesso eseguibile, niente finestre (activation accessory): loop degli agenti, coda durevole, scheduler/routine, sandbox, MCP, memoria, modello locale (`src/daemon/runtime.ts`). Vive anche a finestra chiusa; il main lo spawna e lo sorveglia (`src/main/daemon-client.ts`).
-- **renderer** — React (src/renderer), pagina in `homun://app/`, sandbox: true, nessuna rete del bot.
+- **main (Electron, no flag)** — window, tray, deep links, updater; runs in the `src/main/index.ts` process. It serves the UI over the `homun://app/` protocol and acts as a client of the daemon.
+- **daemon (`--homun-daemon`)** — same executable, no windows (accessory activation): agent loop, durable queue, scheduler/routines, sandbox, MCP, memory, local model (`src/daemon/runtime.ts`). It keeps running with the window closed; main spawns it and supervises it (`src/main/daemon-client.ts`).
+- **renderer** — React (src/renderer), page in `homun://app/`, sandbox: true, no bot network access.
 
-Canali (chi → chi, come):
+Channels (who → whom, how):
 
-- **renderer → main**: IPC Electron (`ipcRenderer.invoke` via preload; canali `agents:*`, `chat:send`…). Le RPC sono inoltrate 1:1 al daemon (`src/main/ipc.ts`); restano locali solo finestre/dialoghi. Eventi push dal main sul canale `sandbot:event`.
-- **main ↔ daemon**: WebSocket su **127.0.0.1, porta casuale**; token in file 0600 nella dir dati, hello obbligatorio entro 5 s (`src/daemon/ws-server.ts`, `src/main/ws-client.ts`). RPC in **entrambe** le direzioni: il daemon chiama la UI per le API host (notifiche, safeStorage, screen — `src/daemon/host-bridge.ts`; senza UI degrada: osascript, vault bloccato).
-- **stessa porta HTTP del WS**: `GET /screen/<capability>` e `/term/<capability>` (vista dal vivo e terminale del box, noVNC/xterm) con capability base64url a 32 byte; `POST /hooks/<routineId>` per i webhook delle routine.
-- **daemon → box**: spawn della CLI del motore scelto (`src/main/sandbox/engine.ts`): `docker` (docker-engine.ts) o Apple `container` (apple-container-engine.ts, macOS ≥ 26); argv costruiti da funzioni pure (docker-argv.ts, apple-container-argv.ts).
-- **daemon → llama-server**: processo figlio affiancato di proprietà del daemon (bundle in `vendor/llama`, scaricato da `scripts/fetch-llama.mjs`); HTTP OpenAI-compatible su 127.0.0.1 porta libera, chiave casuale nell'env `LLAMA_API_KEY` (mai in argv); spegnimento dopo 10 min di inattività (`src/daemon/local-model-server.ts`).
-- **Engramma (memoria)**: non è un processo — modulo nativo N-API `.node` (vendor/engramma, preparato da `scripts/prepare-engramma.mjs`, verificato via SHA256 da engramma.lock.json) caricato **in-process** dal daemon: `Engine.open` su `<data>/memory`, celle `bot-<id>` (`src/main/memory/engine.ts`).
-- **daemon → internet**: solo i canali deliberati — provider LLM configurati, ricerca web (limiti in `src/shared/web-limits.ts`), Composio e registro npm per i connettori.
+- **renderer → main**: Electron IPC (`ipcRenderer.invoke` through preload; channels `agents:*`, `chat:send`…). RPCs are forwarded 1:1 to the daemon (`src/main/ipc.ts`); only windows/dialogs stay local. Push events from main on the `sandbot:event` channel.
+- **main ↔ daemon**: WebSocket on **127.0.0.1, random port**; token in a 0600 file in the data dir, hello required within 5 s (`src/daemon/ws-server.ts`, `src/main/ws-client.ts`). RPC in **both** directions: the daemon calls the UI for the host APIs (notifications, safeStorage, screen — `src/daemon/host-bridge.ts`; without the UI it degrades: osascript, vault locked).
+- **same HTTP port as the WS**: `GET /screen/<capability>` and `/term/<capability>` (live view and terminal of the box, noVNC/xterm) with a 32-byte base64url capability; `POST /hooks/<routineId>` for routine webhooks.
+- **daemon → box**: spawn of the chosen engine's CLI (`src/main/sandbox/engine.ts`): `docker` (docker-engine.ts) or Apple `container` (apple-container-engine.ts, macOS ≥ 26); argv built by pure functions (docker-argv.ts, apple-container-argv.ts).
+- **daemon → llama-server**: a side child process owned by the daemon (bundle in `vendor/llama`, downloaded by `scripts/fetch-llama.mjs`); OpenAI-compatible HTTP on 127.0.0.1 free port, random key in the `LLAMA_API_KEY` env (never in argv); shutdown after 10 min of inactivity (`src/daemon/local-model-server.ts`).
+- **Engramma (memory)**: not a process — a native N-API `.node` module (vendor/engramma, prepared by `scripts/prepare-engramma.mjs`, verified via SHA256 against engramma.lock.json) loaded **in-process** by the daemon: `Engine.open` on `<data>/memory`, cells `bot-<id>` (`src/main/memory/engine.ts`).
+- **daemon → internet**: only the deliberate channels — the configured LLM providers, web search (limits in `src/shared/web-limits.ts`), Composio and the npm registry for connectors.
 
-## Dove sta cosa
+## Where things live
 
-- `src/main/` — il main Electron: IPC, finestre/tray, `store/` (SQLite + migrazioni), `sandbox/` (box), `agent/` (loop e tool del bot), `connectors/` (app/MCP/marketplace), `mcp/`, `memory/` (Engramma), `vault.ts`, `permissions.ts`.
-- `src/daemon/` — il runtime del daemon: ws-server, scheduler, run-job/worker, keychain, master-keys, local-model, presence, outbox.
-- `src/renderer/` — la UI React (bot, chat, impostazioni); `src/preload/` — il bridge contextBridge (unica superficie API del renderer); `src/shared/` — tipi e moduli puri condivisi; `src/types/` — ambient d.ts.
-- **DB**: SQLite via `node:sqlite` in `<dataDir>/sandbot.db` (WAL, secure_delete). `dataDir` = `<userData>/data`, dove userData è **`~/Library/Application Support/sandbot`** (minuscolo, storico — `src/main/paths.ts`); override con `--data`, `SANDBOT_DATA_DIR`, `SANDBOT_TEST_USER_DATA`.
-- **Tabelle principali** (`src/main/store/db.ts` + DDL importate): `agents` (i bot, con archiviazione morbida), `entries` (transcript event-sourced), `settings` (chiave/valore), `grants` (permessi concessi, per bot e con scadenza), `approvals` (indice delle richieste pendenti + registro delle decisioni), `routines` (scheduler/trigger), `outbox`, `tasks`, `model_usage` (token/costi), `jobs`, `routine_runs`, `groups` + `group_members/group_messages/group_cursors/group_turns`, `shell_jobs`, `subagents`, `library_items`, `computer_actions`, `tool_use`.
-- **File dell'utente** in Application Support/sandbot: `data/sandbot.db` (+ WAL), `data/keys.json` (0600 — chiavi master cifrate con safeStorage), `data/models/` (GGUF), `data/memory/` (Engramma: le celle, la copia che Homun fa prima che un motore nuovo le aggiorni e come tornare indietro — `docs/MEMORIA.md`), `logs/` (daemon, lifecycle, llama-server a rotazione). **Cassaforte**: voci cifrate AES-256-GCM nel setting `vault.secrets`, chiave master in `data/keys.json` avvolta da safeStorage/Keychain (`src/main/vault.ts`, `src/daemon/master-keys.ts`).
+- `src/main/` — the Electron main: IPC, windows/tray, `store/` (SQLite + migrations), `sandbox/` (box), `agent/` (bot loop and tools), `connectors/` (apps/MCP/marketplace), `mcp/`, `memory/` (Engramma), `vault.ts`, `permissions.ts`.
+- `src/daemon/` — the daemon runtime: ws-server, scheduler, run-job/worker, keychain, master-keys, local-model, presence, outbox.
+- `src/renderer/` — the React UI (bots, chat, settings); `src/preload/` — the contextBridge bridge (the renderer's only API surface); `src/shared/` — shared types and pure modules; `src/types/` — ambient d.ts.
+- **DB**: SQLite via `node:sqlite` in `<dataDir>/sandbot.db` (WAL, secure_delete). `dataDir` = `<userData>/data`, where userData is **`~/Library/Application Support/sandbot`** (lowercase, historical — `src/main/paths.ts`); override with `--data`, `SANDBOT_DATA_DIR`, `SANDBOT_TEST_USER_DATA`.
+- **Main tables** (`src/main/store/db.ts` + imported DDL): `agents` (the bots, with soft archiving), `entries` (event-sourced transcript), `settings` (key/value), `grants` (granted permissions, per bot and with expiry), `approvals` (index of pending requests + log of decisions), `routines` (scheduler/triggers), `outbox`, `tasks`, `model_usage` (tokens/costs), `jobs`, `routine_runs`, `groups` + `group_members/group_messages/group_cursors/group_turns`, `shell_jobs`, `subagents`, `library_items`, `computer_actions`, `tool_use`.
+- **User files** in Application Support/sandbot: `data/sandbot.db` (+ WAL), `data/keys.json` (0600 — master keys encrypted with safeStorage), `data/models/` (GGUF), `data/memory/` (Engramma: the cells, the copy Homun makes before a newer engine updates them and how to roll back — `docs/MEMORIA.md`), `logs/` (daemon, lifecycle, rotating llama-server). **Vault**: AES-256-GCM encrypted entries in the `vault.secrets` setting, master key in `data/keys.json` wrapped by safeStorage/Keychain (`src/main/vault.ts`, `src/daemon/master-keys.ts`).
 
-## Gli invarianti
+## The invariants
 
-- **Migrazioni DB solo additive**: `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE … ADD COLUMN` solo se la colonna manca (guardia su `pragma_table_info`), mai DROP/RENAME — si legge in `src/main/store/db.ts` e nei moduli mirati (`mcp-migrations.ts`, `settings-migrations.ts`, `skills-migrations.ts`); i test delle migrazioni creano DB vecchi e verificano che sopravvivano.
-- **Chiavi**: mai in chiaro su disco, mai nell'argv di un processo (`LLAMA_API_KEY` in env; comandi `security -i` da stdin). Una chiave master **non si rigenera mai** sopra dati sigillati o voci illeggibili (K1 in `master-keys.ts`). SAFEStorage è il backend iniettabile: nei test `SANDBOT_TEST_FAKE_KEYCHAIN`/`FAKE_SAFESTORAGE`, mai il vero.
-- **Cosa non esce dalla macchina**: dati e chiavi non lasciano l'host se non verso i provider/configurazioni scelti dall'utente; i valori dei segreti non finiscono mai in transcript/entry/log; i comandi del box Apple non escono in rete (rete `--internal`), Docker bridge sì via NAT (`box-egress.ts`); i tool dei connettori sono proposti solo nei turni nati da un messaggio diretto dell'utente (`connectors-policy.ts`).
-- **Nessun Docker/container vero nei test**: gli argv sono funzioni pure confrontate senza spawn (`docker-argv.test.ts`); `src/test-setup.ts` punta `HOMUN_CONTAINER_PATH` su un percorso inesistente (la CLI reale risponde ENOENT); `SANDBOT_DATA_DIR` sempre su una temporanea; `test-tmp-guard.ts` (globalSetup) fallisce la corsa se resta una cartella `sandbot-*`.
+- **DB migrations are additive only**: `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE … ADD COLUMN` only if the column is missing (guard on `pragma_table_info`), never DROP/RENAME — you can read it in `src/main/store/db.ts` and in the targeted modules (`mcp-migrations.ts`, `settings-migrations.ts`, `skills-migrations.ts`); the migration tests create old DBs and verify they survive.
+- **Keys**: never in clear on disk, never in a process's argv (`LLAMA_API_KEY` in env; `security -i` commands from stdin). A master key is **never regenerated** over sealed data or unreadable entries (K1 in `master-keys.ts`). safeStorage is the injectable backend: in tests `SANDBOT_TEST_FAKE_KEYCHAIN`/`FAKE_SAFESTORAGE`, never the real one.
+- **What does not leave the machine**: data and keys do not leave the host except towards the providers and configurations the user chose; secret values never end up in transcripts/entries/logs; the Apple box's commands do not go to the network (`--internal` network), the Docker bridge does via NAT (`box-egress.ts`); connector tools are offered only in turns born from a direct user message (`connectors-policy.ts`).
+- **No real Docker/container in tests**: argv are pure functions compared without spawning (`docker-argv.test.ts`); `src/test-setup.ts` points `HOMUN_CONTAINER_PATH` at a non-existent path (the real CLI answers ENOENT); `SANDBOT_DATA_DIR` always on a temp dir; `test-tmp-guard.ts` (globalSetup) fails the run if a `sandbot-*` folder is left behind.
 
-## I comandi
+## The commands
 
-- **Sviluppo**: `npm run dev` (electron-vite; predev prepara wasm + Engramma) · `npm test` (vitest) · `npm run test:ci-sim` (come la CI: macOS 15 finto, modelli locali assenti) · `npm run typecheck` · `npm run build` · `node scripts/fatto.mjs [--sonde <nomi>]` (chiude una fase: passi uno alla volta, esito in `fatto-esito.md`, controllo di temporanee e processi residui).
-- **Sonde**: `node scripts/fase-<nome>-probe.mjs` — l'app vera (`out/`) su dati temporanei, con modello finto OpenAI-compatible su 127.0.0.1 e flussi UI via CDP; rete solo su 127.0.0.1. Variabili dell'ambiente finto (`SANDBOT_TEST_*`, le più usate):
+- **Development**: `npm run dev` (electron-vite; predev prepares wasm + Engramma) · `npm test` (vitest) · `npm run test:ci-sim` (like CI: fake macOS 15, no local models) · `npm run typecheck` · `npm run build` · `node scripts/fatto.mjs [--sonde <names>]` (closes a phase: one step at a time, outcome in `fatto-esito.md`, check of leftover temp dirs and processes).
+- **Probes**: `node scripts/fase-<name>-probe.mjs` — the real app (`out/`) on temporary data, with a fake OpenAI-compatible model on 127.0.0.1 and UI flows via CDP; network only on 127.0.0.1. Fake environment variables (`SANDBOT_TEST_*`, the most used):
 
-  - `SANDBOT_TEST_USER_DATA` — sposta l'intera cartella dati dell'app (override di userData): le prove non toccano mai i dati veri.
-  - `SANDBOT_TEST_FAKE_KEYCHAIN` — file che sostituisce il Keychain (runner `security` finto).
-  - `SANDBOT_TEST_FAKE_SAFESTORAGE` — backend safeStorage finto per le chiavi master.
-  - `SANDBOT_TEST_TMP_BASE` — base delle mkdtemp dei test (deve esistere; la usano ci-sim e il guard).
-  - `SANDBOT_TEST_NO_LOCAL_MODELS` — toglie i modelli locali dal catalogo (condizione della CI).
-  - `SANDBOT_TEST_FAKE_MACOS_MAJOR` — versione di macOS finta (decide il motore del box).
-  - `SANDBOT_TEST_FAKE_BROWSER_MCP` / `SANDBOT_TEST_FAKE_BROWSER` — server MCP del browser finto / browser del bot finto.
-  - `SANDBOT_TEST_COMPOSIO_MCP_URL` — punta il gateway Composio su un MCP di prova.
-  - `SANDBOT_TEST_MCP_URLS` — mappa JSON id→url che sposta voci del catalogo connettori.
-  - `SANDBOT_TEST_CONTAINER_LOG` / `SANDBOT_TEST_CONTAINER_MODE` — log e comportamento della CLI `container` finta (scripts/fake-container.mjs).
-  - `SANDBOT_TEST_APP_CONNECT_TIMEOUT_MS` — accorcia il timeout del «Connetti» app.
-  - `SANDBOT_TEST_ENGRAMMA_V043_DIR` — la cartella con il `.node` di Engramma v0.4.3 (`index.js` accanto), che non sta nel repo: i test che aprono le celle col motore vecchio (il ripristino di `docs/MEMORIA.md`) senza di essa saltano.
+  - `SANDBOT_TEST_USER_DATA` — moves the app's whole data folder (userData override): the probes never touch real data.
+  - `SANDBOT_TEST_FAKE_KEYCHAIN` — file that replaces the Keychain (fake `security` runner).
+  - `SANDBOT_TEST_FAKE_SAFESTORAGE` — fake safeStorage backend for the master keys.
+  - `SANDBOT_TEST_TMP_BASE` — base of the tests' mkdtemp (must exist; ci-sim and the guard use it).
+  - `SANDBOT_TEST_NO_LOCAL_MODELS` — removes local models from the catalog (the CI condition).
+  - `SANDBOT_TEST_FAKE_MACOS_MAJOR` — fake macOS version (decides the box engine).
+  - `SANDBOT_TEST_FAKE_BROWSER_MCP` / `SANDBOT_TEST_FAKE_BROWSER` — fake browser MCP server / fake bot browser.
+  - `SANDBOT_TEST_COMPOSIO_MCP_URL` — points the Composio gateway at a test MCP.
+  - `SANDBOT_TEST_MCP_URLS` — JSON map id→url that moves connector catalog entries.
+  - `SANDBOT_TEST_CONTAINER_LOG` / `SANDBOT_TEST_CONTAINER_MODE` — log and behavior of the fake `container` CLI (scripts/fake-container.mjs).
+  - `SANDBOT_TEST_APP_CONNECT_TIMEOUT_MS` — shortens the app “Connect” timeout.
+  - `SANDBOT_TEST_ENGRAMMA_V043_DIR` — the folder with the Engramma v0.4.3 `.node` (`index.js` next to it), which is not in the repo: tests that open cells with the old engine (the rollback of `docs/MEMORIA.md`) skip without it.

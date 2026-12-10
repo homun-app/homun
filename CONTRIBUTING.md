@@ -26,7 +26,8 @@ contain file paths or message fragments.
 
 ## Source contributions
 
-For larger changes, open an issue first so we can agree on the direction.
+For larger changes, open an issue first so we can agree on the direction. The internal
+documentation in `docs/` is in English; code comments and test names are still in Italian.
 
 ### Requirements
 
@@ -57,13 +58,13 @@ npm test               # the full suite
 npm run test:ci-sim    # the same suite the way CI runs it
 ```
 
-`docs/FATTO.md` (Italian) is the repository's full definition of done;
+`docs/FATTO.md` is the repository's full definition of done;
 `scripts/fatto.mjs` runs it end to end.
 
 ### Rules that make the suite fail
 
 Every rule below is enforced by a test that fails on its own when the rule is broken.
-`docs/REGOLE.md` (Italian) lists all of them with the guard that enforces each one
+`docs/REGOLE.md` lists all of them with the guard that enforces each one
 and its exceptions. The ones a first pull request usually hits:
 
 - No hand-written colors (`#…`, `rgb(`, `oklch()`) and no raw measures

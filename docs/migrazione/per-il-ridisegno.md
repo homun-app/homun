@@ -1,22 +1,22 @@
-# Per il ridisegno: gli elementi che restano come sono
+# For the redesign: the elements that stay as they are
 
-Fase migrazione-catalogo (M3). Le voci che il codemod avrebbe sostituito —
-stesso DOM, prova per costruzione verde — e che invece restano scritte a mano,
-con il loro punto di tetto. Ogni voce dice **perché**: il ridisegno le riprende
-da lì. Non si approva niente e non si cambia nessun test.
+Catalog-migration phase (M3). The entries the codemod would have replaced —
+same DOM, green proof by construction — and that instead stay hand-written,
+with their ceiling point. Every entry says **why**: the redesign picks them up
+from there. Nothing is approved and no test is changed.
 
-Dopo una voce rimessa a mano `--applica` non si lancia più su quel file: la
-regola la sostituirebbe di nuovo. Il tetto si ricalcola con
+After an entry is put back by hand, `--applica` is never run again on that file:
+the rule would replace it again. The ceiling is recomputed with
 `node scripts/migrazione/mappa.mjs --tetto`.
 
-**Conteggio: 2 voci** (4 punti di tetto).
+**Count: 2 entries** (4 ceiling points).
 
-## Lotto 1 · impostazioni
+## Batch 1 · settings
 
-| file:riga | l'elemento | motivo |
+| file:line | the element | reason |
 |---|---|---|
-| `src/renderer/src/components/plugin/plugin-detail.tsx:25` | `<span className="block truncate text-title font-semibold">{humanizeSkillName(name)}</span>` | Un test cerca le classi scritte nel sorgente: `src/renderer/src/__tests__/skills-window-ritocchi.test.ts:125` (fase design, DS4) fa `toContain('text-title font-semibold">{humanizeSkillName(name)}')`. Sarebbe `<Text as="span" size="title" weight="semibold" truncate shrink={false} className="block">` (2 punti). |
-| `src/renderer/src/components/plugin/catalog-preview.tsx:81` | `<span className="block truncate text-title font-semibold" data-testid="skills-catalog-preview-title">{humanizeSkillName(entry.id)}</span>` | Lo stesso test, riga 126: `toContain('text-title font-semibold" data-testid="skills-catalog-preview-title">{humanizeSkillName(entry.id)}')`. Sarebbe `<Text as="span" size="title" weight="semibold" truncate shrink={false} className="block" data-testid="skills-catalog-preview-title">` (2 punti). |
+| `src/renderer/src/components/plugin/plugin-detail.tsx:25` | `<span className="block truncate text-title font-semibold">{humanizeSkillName(name)}</span>` | A test looks for the classes written in the source: `src/renderer/src/__tests__/skills-window-ritocchi.test.ts:125` (design phase, DS4) does `toContain('text-title font-semibold">{humanizeSkillName(name)}')`. It would be `<Text as="span" size="title" weight="semibold" truncate shrink={false} className="block">` (2 points). |
+| `src/renderer/src/components/plugin/catalog-preview.tsx:81` | `<span className="block truncate text-title font-semibold" data-testid="skills-catalog-preview-title">{humanizeSkillName(entry.id)}</span>` | The same test, line 126: `toContain('text-title font-semibold" data-testid="skills-catalog-preview-title">{humanizeSkillName(entry.id)}')`. It would be `<Text as="span" size="title" weight="semibold" truncate shrink={false} className="block" data-testid="skills-catalog-preview-title">` (2 points). |
 
-La guardia controlla un fatto di disegno (il nome della skill è il titolo del
-foglio) leggendo il testo del sorgente: al ridisegno si sposta sul DOM reso.
+The guard checks a design fact (the skill name is the title of the sheet) by
+reading the source text: at the redesign it moves to the rendered DOM.

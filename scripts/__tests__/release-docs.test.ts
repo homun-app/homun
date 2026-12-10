@@ -17,8 +17,8 @@ describe('fase rilascio di prova (RP4): docs/RILASCIO.md', () => {
     expect(doc).toContain('git tag v0.3.1001-beta.1')
     expect(doc).toContain('git push origin v0.3.1001-beta.1')
     // la stabile resta bozza da pubblicare a mano
-    expect(doc).toMatch(/stabile/i)
-    expect(doc).toMatch(/bozza|draft/i)
+    expect(doc).toMatch(/stable/i)
+    expect(doc).toMatch(/draft/i)
   })
 
   it('ha IL COMANDO esatto del caricamento degli asset di Engramma (lo esegue l\'utente)', () => {
@@ -34,7 +34,7 @@ describe('fase rilascio di prova (RP4): docs/RILASCIO.md', () => {
   it('dice cosa controllare in CI (prerelease non bozza per i -beta.N, dmg graffato, checksum)', () => {
     const doc = read('docs/RILASCIO.md')
     expect(doc).toMatch(/prerelease/i)
-    expect(doc).toMatch(/graffat|staple/i)
+    expect(doc).toMatch(/staple/i)
     expect(doc).toMatch(/SHA256SUMS/i)
   })
 })
@@ -42,19 +42,19 @@ describe('fase rilascio di prova (RP4): docs/RILASCIO.md', () => {
 describe('fase rilascio di prova (RP4): la sezione «Canale di prova» della prova d\'installazione', () => {
   it('PROVA-INSTALLAZIONE.md ha la sezione coi passi del canale di prova', () => {
     const doc = read('docs/PROVA-INSTALLAZIONE.md')
-    expect(doc).toMatch(/## 9\. Canale di prova/)
+    expect(doc).toMatch(/## 9\. Beta channel/)
     // i punti della spec: l'interruttore, il giro 0.3.1001-beta.1 → beta.2,
     // un solo daemon dopo l'aggiornamento, modello/Engramma, Homun 2 escluso
     expect(doc).toContain('Ricevi le versioni di prova')
     expect(doc).toContain('0.3.1001-beta.1')
     expect(doc).toContain('0.3.1001-beta.2')
-    expect(doc).toMatch(/un solo daemon|UN solo daemon/i)
+    expect(doc).toMatch(/a single daemon/i)
     expect(doc).toMatch(/Homun 2.*prerelease|prerelease.*Homun 2/s)
   })
 
   it('la tabella degli esiti ha la riga del canale di prova', () => {
     const doc = read('docs/PROVA-INSTALLAZIONE.md')
-    expect(doc).toMatch(/9 Canale di prova/)
+    expect(doc).toMatch(/9 Beta channel/)
   })
 })
 

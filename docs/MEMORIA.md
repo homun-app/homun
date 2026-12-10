@@ -1,83 +1,84 @@
-# La memoria: dove sta, la copia prima di un aggiornamento, come tornare indietro
+# Memory: where it lives, the backup before an update, how to roll back
 
-La memoria dei bot — ciò che ricordano fra i turni e la cronologia indicizzata
-delle conversazioni — vive in un motore chiamato Engramma, dentro il demone
-di Homun (`ARCHITETTURA.md` dice dove sta ogni cosa). Questa guida serve
-quando cambia il formato delle celle, cioè quando una versione di Homun porta
-un motore più nuovo, e si vuole poter tornare indietro.
+The bots' memory — what they remember between turns and the indexed history of
+conversations — lives in an engine called Engramma, inside the Homun daemon
+(`ARCHITETTURA.md` says where everything lives). This guide is for when the cell
+format changes, that is when a Homun version ships a newer engine, and you want
+to be able to go back.
 
-## Dove stanno le celle
+## Where the cells live
 
-Tutto sta nella cartella dei dati, `~/Library/Application Support/sandbot/data/`:
+Everything is in the data folder, `~/Library/Application Support/sandbot/data/`:
 
-| Cartella | Che cos'è |
+| Folder | What it is |
 |---|---|
-| `memory/` | la memoria del motore. Dentro, `cells/` con le celle: `bot-<id>.sqlite` (le memorie di un bot), `storia-<id>.sqlite` (le sue conversazioni indicizzate), `utente.sqlite` (le memorie condivise da tutti i bot). Accanto a un `.sqlite` possono esserci `-wal` e `-shm`: fanno parte della cella, non si toccano né si cancellano a mano. |
-| `memory-backup-schema<Numero>-<data>` | la copia di `memory/` fatta da Homun prima che un motore nuovo aggiornasse le celle (qui sotto). Ha gli stessi file di `memory/`. |
-| `memory-migrata-<data>` | la memoria aggiornata, messa da parte da un ripristino (qui sotto). |
-| `memory-legacy-<data>` | i vecchi file della memoria (fase 4), spostati qui quando sono diventati note del motore: una copia di sicurezza. |
+| `memory/` | the engine's memory. Inside, `cells/` with the cells: `bot-<id>.sqlite` (a bot's memories), `storia-<id>.sqlite` (its indexed conversations), `utente.sqlite` (the memories shared by all bots). Next to a `.sqlite` there may be `-wal` and `-shm`: they are part of the cell, do not touch or delete them by hand. |
+| `memory-backup-schema<Number>-<date>` | the copy of `memory/` Homun made before a newer engine updated the cells (below). It has the same files as `memory/`. |
+| `memory-migrata-<date>` | the updated memory, set aside by a rollback (below). |
+| `memory-legacy-<date>` | the old memory files (phase 4), moved here when they became engine notes: a safety copy. |
 
-## La copia prima che il motore aggiorni le celle
+## The copy before the engine updates the cells
 
-Quando una versione di Homun porta un motore che cambia il formato delle celle
-(per esempio dalla v0.4.3 alla v0.6.20 di Engramma: dallo schema 12 al 24),
-succede questo:
+When a Homun version ships an engine that changes the cell format (for example
+from Engramma v0.4.3 to v0.6.20: from schema 12 to 24), this happens:
 
-1. la prima volta che apre la memoria, Homun **prima** copia l'intera cartella
-   `memory/` in `memory-backup-schema<Numero>-<data>` accanto a lei (per
-   esempio `memory-backup-schema12-2026-11-27`): `<Numero>` è lo schema delle
-   celle in quel momento, `<data>` il giorno della copia;
-2. **poi** apre il motore, che aggiorna le celle una alla volta, quando le usa.
+1. the first time it opens the memory, Homun **first** copies the whole
+   `memory/` folder into `memory-backup-schema<Number>-<date>` next to it (for
+   example `memory-backup-schema12-2026-11-27`): `<Number>` is the schema of
+   the cells at that moment, `<date>` the day of the copy;
+2. **then** it opens the engine, which updates the cells one at a time, when it
+   uses them.
 
-L'aggiornamento **non torna indietro**: la copia è l'unico modo per ritrovare
-le celle com'erano.
+The update **does not go back**: the copy is the only way to find the cells as
+they were.
 
-- **Si fa una volta sola.** Ai boot seguenti Homun non la rifà, finché le
-  celle restano com'erano nella copia. Se una cella cambia prima di essere
-  aggiornata, ne fa un'altra accanto (con `-2` nel nome) e non tocca quella
-  fatta.
-- **Senza spazio non aggiorna nulla.** Per copiare e aggiornare le celle
-  servono liberi il doppio della dimensione di `memory/` più 256 MB (per
-  esempio 276 MB per una memoria di 10 MB): una volta per la copia, una per
-  lo spazio che l'aggiornamento stesso usa. Se non ci sono, la memoria risulta
-  non disponibile («Serve spazio sul disco per aggiornare la memoria in
-  sicurezza: liberane N GB») e il resto di Homun funziona. Liberato lo
-  spazio, al boot dopo la copia si fa da sé e la memoria torna.
-- **Una memoria più nuova di Homun non si apre.** Se un Engramma più recente
-  del motore di Homun ha già aggiornato le celle (per esempio la CLI o l'MCP
-  di Engramma), Homun **non le tocca**: la memoria risulta non disponibile
-  («Questa memoria è stata aggiornata da una versione più recente di
-  Engramma: aggiorna Homun») e il resto di Homun funziona. Non c'è nulla da
-  ripristinare: con una versione di Homun che porta quel motore la memoria
-  torna da sé.
-- **Non si cancella da sola.** La copia si può cancellare a mano solo quando
-  si è sicuri di non dover tornare indietro.
+- **It happens only once.** At later boots Homun does not redo it, as long as
+  the cells stay as they were in the copy. If a cell changes before being
+  updated, it makes another one next to it (with `-2` in the name) and does
+  not touch the one already made.
+- **Without space nothing is updated.** To copy and update the cells you need
+  free space of twice the size of `memory/` plus 256 MB (for example 276 MB
+  for a 10 MB memory): once for the copy, once for the space the update itself
+  uses. If there is none, the memory is unavailable («Serve spazio sul disco
+  per aggiornare la memoria in sicurezza: liberane N GB» — “You need disk space
+  to update the memory safely: free N GB”) and the rest of Homun works. Once
+  the space is freed, at the next boot the copy happens by itself and the
+  memory comes back.
+- **A memory newer than Homun does not open.** If an Engramma more recent than
+  Homun's engine has already updated the cells (for example the Engramma CLI or
+  MCP), Homun **does not touch them**: the memory is unavailable («Questa
+  memoria è stata aggiornata da una versione più recente di Engramma:
+  aggiorna Homun» — “This memory was updated by a newer version of Engramma:
+  update Homun”) and the rest of Homun works. There is nothing to restore:
+  with a Homun version that ships that engine the memory comes back by itself.
+- **It does not delete itself.** The copy can be deleted by hand only when you
+  are sure you will not have to go back.
 
-## Tornare indietro: il ripristino
+## Going back: the rollback
 
-Serve quando si torna a una versione precedente di Homun dopo che le celle
-sono state aggiornate. **Non aprirla prima sulle celle aggiornate**: un Homun
-precedente non conosce il formato nuovo e le rovina. Prima si rimette la
-copia.
+You need it when you go back to a previous Homun version after the cells have
+been updated. **Do not open it on the updated cells first**: an older Homun
+does not know the new format and would corrupt them. Put the copy back first.
 
-Le note scritte dopo l'aggiornamento non sono nella copia: restano nella
-cartella `memory-migrata-<data>`, che per questo non si cancella.
+The notes written after the update are not in the copy: they stay in the
+`memory-migrata-<date>` folder, which for this reason must not be deleted.
 
-Tutto **con Homun chiuso**, in questo ordine:
+Everything **with Homun closed**, in this order:
 
-1. **Esci da Homun**: dall'icona nella barra dei menu, voce «Esci». Chiude
-   anche il demone: in Attività non deve restare nessun processo di Homun. Se
-   serve, installa di nuovo la versione precedente, senza aprirla.
-2. Apri la cartella dei dati: in Finder, Vai › Vai alla cartella… (⇧⌘G) e
-   scrivi `~/Library/Application Support/sandbot/data`.
-3. Sposta da parte la memoria aggiornata: rinomina la cartella `memory` in
-   `memory-migrata-<data di oggi>` (per esempio `memory-migrata-2026-11-28`).
-4. Rimetti la copia: duplica la cartella `memory-backup-schema<Numero>-<data>`
-   (Comando D) e nomina la copia `memory`. La copia di sicurezza resta dov'è.
-5. Apri la versione precedente di Homun: ritrova le memorie com'erano al
-   momento dell'aggiornamento.
+1. **Quit Homun**: from the menu bar icon, “Quit”. It also closes the daemon:
+   no Homun process must be left in Activity Monitor. If needed, install the
+   previous version again, without opening it.
+2. Open the data folder: in Finder, Go › Go to Folder… (⇧⌘G) and type
+   `~/Library/Application Support/sandbot/data`.
+3. Set the updated memory aside: rename the `memory` folder to
+   `memory-migrata-<today's date>` (for example `memory-migrata-2026-11-28`).
+4. Put the copy back: duplicate the `memory-backup-schema<Number>-<date>`
+   folder (Command D) and name the copy `memory`. The safety copy stays where
+   it is.
+5. Open the previous Homun version: the memories are back as they were at the
+   moment of the update.
 
-Per tornare avanti di nuovo, alla versione nuova: esci da Homun, rinomina
-`memory` in `memory-ripristinata-<data>` e `memory-migrata-<data>` di nuovo in
-`memory`. Le note scritte con la versione precedente dopo il ripristino restano
-in `memory-ripristinata-<data>`.
+To go forward again, to the new version: quit Homun, rename `memory` to
+`memory-ripristinata-<date>` and `memory-migrata-<date>` back to `memory`.
+The notes written with the previous version after the rollback stay in
+`memory-ripristinata-<date>`.

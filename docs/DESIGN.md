@@ -1,436 +1,436 @@
-# DESIGN — la fonte unica del design
+# DESIGN — the single source of design
 
-Le regole visive di Homun stanno in un posto solo: i token in `src/renderer/src/styles.css`, i pezzi in `src/renderer/src/components/ui/`, la guardia in `src/renderer/src/__tests__/design-scan.ts` (le eccezioni in `src/renderer/src/lib/design-exceptions.ts`). Il resto del renderer li usa e non li riscrive. Le misure di fabbrica di Tailwind (taglie di testo, raggi, pesi, interlinee) sono fuori dal tema: restano solo quelle di questa pagina.
+Homun's visual rules live in one place: the tokens in `src/renderer/src/styles.css`, the pieces in `src/renderer/src/components/ui/`, the guard in `src/renderer/src/__tests__/design-scan.ts` (the exceptions in `src/renderer/src/lib/design-exceptions.ts`). The rest of the renderer uses them and does not rewrite them. Tailwind's factory measures (text sizes, radii, weights, line heights) are outside the theme: only the ones on this page remain.
 
-## Token
+## Tokens
 
-I valori sono i letterali di `styles.css`: quelli dei colori del tema chiaro stanno in `:root`, gli stessi nomi sono ridefiniti nel blocco `.dark` (tabella in fondo); la mappa `--color-*` in `@theme inline` li porta alle utility Tailwind.
+The values are the literals of `styles.css`: the light-theme colors live in `:root`, the same names are redefined in the `.dark` block (table at the end); the `--color-*` map in `@theme inline` carries them to the Tailwind utilities.
 
-**Testo** — sei dimensioni, ognuna con la sua interlinea. Figtree per tutto; Bricolage Grotesque (`font-display`) solo per il titolo di pagina e i titoli dei documenti. La radice resta a 16 px.
+**Text** — six sizes, each with its own line height. Figtree for everything; Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--text-caption` | 12px | metadati, orari, badge, intestazioni di tabella, contatori |
-| `--text-caption--line-height` | 16px | l'interlinea che accompagna text-caption |
-| `--text-small` | 13px | seconde righe grigie, descrizioni, celle secondarie, aiuti sotto i campi |
-| `--text-small--line-height` | 18px | l'interlinea che accompagna text-small |
-| `--text-body` | 14px | il default dell'interfaccia (sta sul body): righe, bottoni, campi, menu, celle |
-| `--text-body--line-height` | 20px | l'interlinea che accompagna text-body |
-| `--text-reading` | 16px | i messaggi della chat e il testo dei documenti |
-| `--text-reading--line-height` | 26px | l'interlinea che accompagna text-reading |
-| `--text-title` | 20px | titoli di dialoghi, schede, pannelli; titoli di sezione grandi |
-| `--text-title--line-height` | 28px | l'interlinea che accompagna text-title |
-| `--text-page` | 28px | il titolo di pagina (con font-display) |
-| `--text-page--line-height` | 34px | l'interlinea che accompagna text-page |
+| `--text-caption` | 12px | metadata, times, badges, table headers, counters |
+| `--text-caption--line-height` | 16px | the line height that goes with text-caption |
+| `--text-small` | 13px | grey second lines, descriptions, secondary cells, helper text under fields |
+| `--text-small--line-height` | 18px | the line height that goes with text-small |
+| `--text-body` | 14px | the interface default (set on body): rows, buttons, fields, menus, cells |
+| `--text-body--line-height` | 20px | the line height that goes with text-body |
+| `--text-reading` | 16px | chat messages and document text |
+| `--text-reading--line-height` | 26px | the line height that goes with text-reading |
+| `--text-title` | 20px | dialog, card and panel titles; large section titles |
+| `--text-title--line-height` | 28px | the line height that goes with text-title |
+| `--text-page` | 28px | the page title (with font-display) |
+| `--text-page--line-height` | 34px | the line height that goes with text-page |
 
-**Pesi e caratteri**
+**Weights and fonts**
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--font-weight-normal` | 400 | il testo |
-| `--font-weight-medium` | 500 | etichette e titoli di riga |
-| `--font-weight-semibold` | 600 | titoli |
-| `--font-display` | "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif | solo il titolo di pagina e i titoli dei documenti |
-| `--font-sans` | "Figtree Variable", "Figtree", system-ui, sans-serif | tutto il resto dell'interfaccia (sta sul body) |
+| `--font-weight-normal` | 400 | body text |
+| `--font-weight-medium` | 500 | labels and row titles |
+| `--font-weight-semibold` | 600 | titles |
+| `--font-display` | "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif | only the page title and document titles |
+| `--font-sans` | "Figtree Variable", "Figtree", system-ui, sans-serif | everything else in the interface (set on body) |
 
-**Spaziature** — la scala di Tailwind per il resto: 0.5 1 1.5 2 3 4 5 6 8 10 12 16.
+**Spacing** — Tailwind's scale for the rest: 0.5 1 1.5 2 3 4 5 6 8 10 12 16.
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--spacing-page-margin` | 32px | il margine laterale della pagina |
-| `--spacing-page-margin-narrow` | 24px | lo stesso margine sotto i 900 px di area |
-| `--spacing-section` | 32px | fra le sezioni |
-| `--spacing-section-head` | 12px | dal titolo di sezione al contenuto |
-| `--spacing-block` | 16px | fra i blocchi |
-| `--spacing-row` | 52px | la riga delle liste nelle pagine (con logo) |
-| `--spacing-row-text` | 40px | la riga di lista di solo testo |
-| `--spacing-row-nav` | 36px | la voce della barra di navigazione (R3: i 52 valgono per le liste, non per una barra) |
-| `--spacing-row-pad` | 12px | il respiro verticale della riga di elenco |
-| `--spacing-row-gap` | 12px | icona→testo nella riga di elenco |
-| `--spacing-control` | 36px | controlli: default (bottoni, campi, ricerca) |
-| `--spacing-control-sm` | 32px | controlli piccoli (toolbar, menu, icone delle testate) |
-| `--spacing-col-head` | 52px | la riga in cima a ogni colonna: la fascia di trascinamento |
+| `--spacing-page-margin` | 32px | the page side margin |
+| `--spacing-page-margin-narrow` | 24px | the same margin below 900 px of area |
+| `--spacing-section` | 32px | between sections |
+| `--spacing-section-head` | 12px | from the section title to the content |
+| `--spacing-block` | 16px | between blocks |
+| `--spacing-row` | 52px | the list row in pages (with a logo) |
+| `--spacing-row-text` | 40px | the text-only list row |
+| `--spacing-row-nav` | 36px | the navigation bar item (R3: 52 is for lists, not for a bar) |
+| `--spacing-row-pad` | 12px | the vertical padding of the list row |
+| `--spacing-row-gap` | 12px | icon → text in the list row |
+| `--spacing-control` | 36px | controls: default (buttons, fields, search) |
+| `--spacing-control-sm` | 32px | small controls (toolbars, menus, header icons) |
+| `--spacing-col-head` | 52px | the row at the top of every column: the drag strip |
 
-**Raggi**
+**Radii**
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--radius-control` | 8px | bottoni rettangolari, campi, menu, celle selezionate |
-| `--radius-surface` | 14px | schede, bolle della chat, popover, dialoghi |
+| `--radius-control` | 8px | rectangular buttons, fields, menus, selected cells |
+| `--radius-surface` | 14px | cards, chat bubbles, popovers, dialogs |
 
-**Larghezze del contenuto** — due, non di più (C2, fase linguaggio): sotto quella larghezza il contenuto occupa l'area meno i margini.
+**Content widths** — two, no more (C2, language phase): below that width the content takes the area minus the margins.
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--w-reading` | 720px | chat, documenti |
-| `--w-wide` | 1120px | OGNI elenco, scheda e impostazione: una larghezza sola, che non cambia con la scheda |
-| `--container-reading` | var(--w-reading) | la stessa misura come contenitore (max-w-reading) |
-| `--container-wide` | var(--w-wide) | la stessa misura come contenitore (max-w-wide) |
+| `--w-reading` | 720px | chat, documents |
+| `--w-wide` | 1120px | EVERY list, card and setting: one width, which does not change with the tab |
+| `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
+| `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 
-**Ombra**
+**Shadow**
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--shadow-soft` | 0 2px 8px -2px oklch(0 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.04) | l'ombra morbida degli elenchi sospesi (per esempio l'elenco del ModelPicker) |
+| `--shadow-soft` | 0 2px 8px -2px oklch(0 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.04) | the soft shadow of floating lists (for example the ModelPicker list) |
 
-**Colori — la mappa delle utility (`@theme inline`)** — ogni riga porta la variabile del tema all'utility Tailwind (`bg-primary`, `text-muted-foreground`, `border-border`…).
+**Colors — the utility map (`@theme inline`)** — each row carries the theme variable to the Tailwind utility (`bg-primary`, `text-muted-foreground`, `border-border`…).
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--color-background` | var(--background) | il fondo dell'interfaccia |
-| `--color-foreground` | var(--foreground) | il testo in primo piano |
-| `--color-card` | var(--card) | il fondo delle schede e del pannello destro |
-| `--color-card-foreground` | var(--card-foreground) | il testo sulle schede |
-| `--color-popover` | var(--popover) | il fondo dei menu e dei popover |
-| `--color-popover-foreground` | var(--popover-foreground) | il testo dei menu |
-| `--color-primary` | var(--primary) | il colore primario (il bottone primary) |
-| `--color-primary-foreground` | var(--primary-foreground) | il testo sul primario |
-| `--color-secondary` | var(--secondary) | il fondo secondario |
-| `--color-secondary-foreground` | var(--secondary-foreground) | il testo sul secondario |
-| `--color-muted` | var(--muted) | il fondo tenue (hover, secondario) |
-| `--color-muted-foreground` | var(--muted-foreground) | il grigio delle seconde righe |
-| `--color-accent` | var(--accent) | la voce di menu evidenziata (focus) |
-| `--color-accent-foreground` | var(--accent-foreground) | il testo sulla voce evidenziata |
-| `--color-destructive` | var(--destructive) | le azioni distruttive (Rifiuta) |
-| `--color-destructive-foreground` | var(--destructive-foreground) | il testo sulle azioni distruttive |
-| `--color-border` | var(--border) | i filetti |
-| `--color-waiting` | var(--waiting) | l'ambra dei «ti aspetta» e delle card di rischio |
-| `--color-input` | var(--input) | il bordo dei campi |
-| `--color-ring` | var(--ring) | l'anello del fuoco da tastiera |
-| `--color-ring-offset-background` | var(--background) | lo sfondo sotto l'anello del fuoco |
-| `--color-chart-1` | var(--chart-1) | il primo colore dei grafici e dei pallini di stato |
-| `--color-chart-2` | var(--chart-2) | il secondo colore dei grafici |
-| `--color-guide-good` | var(--guide-good) | il verde dei testi della guida (G7) |
-| `--color-chart-3` | var(--chart-3) | il terzo colore dei grafici |
-| `--color-chart-4` | var(--chart-4) | il quarto colore dei grafici |
-| `--color-chart-5` | var(--chart-5) | il quinto colore dei grafici |
-| `--color-sidebar` | var(--sidebar) | il fondo della barra di sinistra |
-| `--color-sidebar-foreground` | var(--sidebar-foreground) | il testo della barra |
-| `--color-sidebar-primary` | var(--sidebar-primary) | il primario dentro la barra |
-| `--color-sidebar-primary-foreground` | var(--sidebar-primary-foreground) | il testo sul primario della barra |
-| `--color-sidebar-accent` | var(--sidebar-accent) | la voce evidenziata della barra |
-| `--color-sidebar-accent-foreground` | var(--sidebar-accent-foreground) | il testo sulla voce evidenziata della barra |
-| `--color-sidebar-border` | var(--sidebar-border) | i filetti della barra |
-| `--color-sidebar-ring` | var(--sidebar-ring) | l'anello del fuoco nella barra |
-| `--shadow-soft` | var(--shadow-soft) | l'utility Tailwind `shadow-soft` |
+| `--color-background` | var(--background) | the interface background |
+| `--color-foreground` | var(--foreground) | the foreground text |
+| `--color-card` | var(--card) | the background of cards and of the right panel |
+| `--color-card-foreground` | var(--card-foreground) | the text on cards |
+| `--color-popover` | var(--popover) | the background of menus and popovers |
+| `--color-popover-foreground` | var(--popover-foreground) | the text of menus |
+| `--color-primary` | var(--primary) | the primary color (the primary button) |
+| `--color-primary-foreground` | var(--primary-foreground) | the text on the primary color |
+| `--color-secondary` | var(--secondary) | the secondary background |
+| `--color-secondary-foreground` | var(--secondary-foreground) | the text on the secondary background |
+| `--color-muted` | var(--muted) | the muted background (hover, secondary) |
+| `--color-muted-foreground` | var(--muted-foreground) | the grey of second lines |
+| `--color-accent` | var(--accent) | the highlighted menu item (focus) |
+| `--color-accent-foreground` | var(--accent-foreground) | the text on the highlighted item |
+| `--color-destructive` | var(--destructive) | destructive actions (Reject) |
+| `--color-destructive-foreground` | var(--destructive-foreground) | the text on destructive actions |
+| `--color-border` | var(--border) | the hairlines |
+| `--color-waiting` | var(--waiting) | the amber of “waiting for you” and risk cards |
+| `--color-input` | var(--input) | the border of fields |
+| `--color-ring` | var(--ring) | the keyboard focus ring |
+| `--color-ring-offset-background` | var(--background) | the background under the focus ring |
+| `--color-chart-1` | var(--chart-1) | the first color of charts and status dots |
+| `--color-chart-2` | var(--chart-2) | the second chart color |
+| `--color-guide-good` | var(--guide-good) | the green of guide texts (G7) |
+| `--color-chart-3` | var(--chart-3) | the third chart color |
+| `--color-chart-4` | var(--chart-4) | the fourth chart color |
+| `--color-chart-5` | var(--chart-5) | the fifth chart color |
+| `--color-sidebar` | var(--sidebar) | the background of the left sidebar |
+| `--color-sidebar-foreground` | var(--sidebar-foreground) | the text of the sidebar |
+| `--color-sidebar-primary` | var(--sidebar-primary) | the primary color inside the sidebar |
+| `--color-sidebar-primary-foreground` | var(--sidebar-primary-foreground) | the text on the sidebar primary |
+| `--color-sidebar-accent` | var(--sidebar-accent) | the highlighted sidebar item |
+| `--color-sidebar-accent-foreground` | var(--sidebar-accent-foreground) | the text on the highlighted sidebar item |
+| `--color-sidebar-border` | var(--sidebar-border) | the sidebar hairlines |
+| `--color-sidebar-ring` | var(--sidebar-ring) | the focus ring in the sidebar |
+| `--shadow-soft` | var(--shadow-soft) | the Tailwind utility `shadow-soft` |
 
-**Colori — tema chiaro (`:root`)**
+**Colors — light theme (`:root`)**
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--background` | oklch(1 0 0) | il fondo dell'app (e del velo della testata) |
-| `--card` | oklch(0.992 0.001 240) | il fondo delle schede e del pannello destro |
-| `--muted` | oklch(0.955 0.003 240) | il fondo tenue |
-| `--muted-foreground` | oklch(0.46 0.008 240) | il grigio delle seconde righe |
-| `--foreground` | oklch(0.16 0.008 250) | il testo in primo piano |
-| `--border` | oklch(0.905 0.004 240) | i filetti |
-| `--card-foreground` | oklch(0.16 0.008 250) | il testo sulle schede |
-| `--popover` | oklch(1 0 0) | il fondo dei menu |
-| `--popover-foreground` | oklch(0.16 0.008 250) | il testo dei menu |
-| `--primary` | oklch(0.42 0.11 155) | il primario |
-| `--primary-foreground` | oklch(0.99 0 0) | il testo sul primario |
-| `--secondary` | oklch(0.955 0.003 240) | il fondo secondario |
-| `--secondary-foreground` | oklch(0.18 0.008 250) | il testo sul secondario |
-| `--accent` | oklch(0.94 0.004 240) | la voce di menu evidenziata |
-| `--accent-foreground` | oklch(0.16 0.008 250) | il testo sulla voce evidenziata |
-| `--destructive` | oklch(0.55 0.22 26) | le azioni distruttive |
-| `--destructive-foreground` | oklch(0.99 0 0) | il testo sulle azioni distruttive |
-| `--input` | oklch(0.885 0.005 240) | il bordo dei campi |
-| `--ring` | oklch(0.42 0.11 155) | l'anello del fuoco |
-| `--chart-1` | oklch(0.646 0.222 41.116) | grafici e pallini di stato |
-| `--chart-2` | oklch(0.6 0.118 184.704) | grafici |
-| `--guide-good` | oklch(0.48 0.11 175) | il verde dei testi della guida |
-| `--chart-3` | oklch(0.398 0.07 227.392) | grafici |
-| `--chart-4` | oklch(0.828 0.189 84.429) | grafici |
-| `--chart-5` | oklch(0.769 0.188 70.08) | grafici |
-| `--sidebar` | oklch(0.968 0.002 240) | la barra di sinistra |
-| `--sidebar-foreground` | oklch(0.16 0.008 250) | il testo della barra |
-| `--sidebar-primary` | oklch(0.42 0.11 155) | il primario della barra |
-| `--sidebar-primary-foreground` | oklch(0.99 0 0) | il testo sul primario della barra |
-| `--sidebar-accent` | oklch(0.925 0.004 240) | la voce evidenziata della barra |
-| `--sidebar-accent-foreground` | oklch(0.16 0.008 250) | il testo sulla voce evidenziata |
-| `--sidebar-border` | oklch(0.905 0.004 240) | i filetti della barra |
-| `--sidebar-ring` | oklch(0.42 0.11 155) | l'anello del fuoco nella barra |
-| `--waiting` | oklch(0.55 0.12 80) | l'ambra dei «ti aspetta» e delle card di rischio |
-| `--bubble-user` | oklch(0.21 0.012 250) | la bolla dei messaggi dell'utente |
-| `--bubble-user-foreground` | oklch(0.99 0 0) | il testo nella bolla dell'utente |
-| `--bot-ink` | oklch(0.16 0.01 80) | la mascotte: l'inchiostro |
-| `--bot-screen` | oklch(0.2 0.01 80) | la mascotte: lo schermo |
-| `--bot-blush` | oklch(0.75 0.15 15) | la mascotte: il blush |
-| `--bot-c1` | oklch(0.68 0.2 45) | la palette della mascotte (forme grandi) |
-| `--bot-c2` | oklch(0.65 0.24 355) | la palette della mascotte |
-| `--bot-c3` | oklch(0.72 0.17 155) | la palette della mascotte |
-| `--bot-c4` | oklch(0.62 0.19 255) | la palette della mascotte |
-| `--bot-c5` | oklch(0.82 0.16 90) | la palette della mascotte |
-| `--bot-c6` | oklch(0.7 0.12 195) | la palette della mascotte |
-| `--bot-c7` | oklch(0.25 0.01 80) | la palette della mascotte |
-| `--bot-dot-c1` | oklch(0.51 0.2 45) | i puntini di stato dei bot (R5: tinta del bot, contrasto ≥ 3:1) |
-| `--bot-dot-c2` | oklch(0.59 0.24 355) | i puntini di stato dei bot |
-| `--bot-dot-c3` | oklch(0.39 0.17 155) | i puntini di stato dei bot |
-| `--bot-dot-c4` | oklch(0.44 0.19 255) | i puntini di stato dei bot |
-| `--bot-dot-c5` | oklch(0.4 0.16 90) | i puntini di stato dei bot |
-| `--bot-dot-c6` | oklch(0.39 0.12 195) | i puntini di stato dei bot |
-| `--bot-dot-c7` | oklch(0.25 0.01 80) | i puntini di stato dei bot |
-| `--shadow-soft` | 0 2px 8px -2px oklch(0 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.04) | l'ombra morbida |
+| `--background` | oklch(1 0 0) | the app background (and of the header veil) |
+| `--card` | oklch(0.992 0.001 240) | the background of cards and of the right panel |
+| `--muted` | oklch(0.955 0.003 240) | the muted background |
+| `--muted-foreground` | oklch(0.46 0.008 240) | the grey of second lines |
+| `--foreground` | oklch(0.16 0.008 250) | the foreground text |
+| `--border` | oklch(0.905 0.004 240) | the hairlines |
+| `--card-foreground` | oklch(0.16 0.008 250) | the text on cards |
+| `--popover` | oklch(1 0 0) | the background of menus |
+| `--popover-foreground` | oklch(0.16 0.008 250) | the text of menus |
+| `--primary` | oklch(0.42 0.11 155) | the primary color |
+| `--primary-foreground` | oklch(0.99 0 0) | the text on the primary color |
+| `--secondary` | oklch(0.955 0.003 240) | the secondary background |
+| `--secondary-foreground` | oklch(0.18 0.008 250) | the text on the secondary background |
+| `--accent` | oklch(0.94 0.004 240) | the highlighted menu item |
+| `--accent-foreground` | oklch(0.16 0.008 250) | the text on the highlighted item |
+| `--destructive` | oklch(0.55 0.22 26) | destructive actions |
+| `--destructive-foreground` | oklch(0.99 0 0) | the text on destructive actions |
+| `--input` | oklch(0.885 0.005 240) | the border of fields |
+| `--ring` | oklch(0.42 0.11 155) | the focus ring |
+| `--chart-1` | oklch(0.646 0.222 41.116) | charts and status dots |
+| `--chart-2` | oklch(0.6 0.118 184.704) | charts |
+| `--guide-good` | oklch(0.48 0.11 175) | the green of guide texts |
+| `--chart-3` | oklch(0.398 0.07 227.392) | charts |
+| `--chart-4` | oklch(0.828 0.189 84.429) | charts |
+| `--chart-5` | oklch(0.769 0.188 70.08) | charts |
+| `--sidebar` | oklch(0.968 0.002 240) | the left sidebar |
+| `--sidebar-foreground` | oklch(0.16 0.008 250) | the text of the sidebar |
+| `--sidebar-primary` | oklch(0.42 0.11 155) | the sidebar primary |
+| `--sidebar-primary-foreground` | oklch(0.99 0 0) | the text on the sidebar primary |
+| `--sidebar-accent` | oklch(0.925 0.004 240) | the highlighted sidebar item |
+| `--sidebar-accent-foreground` | oklch(0.16 0.008 250) | the text on the highlighted item |
+| `--sidebar-border` | oklch(0.905 0.004 240) | the sidebar hairlines |
+| `--sidebar-ring` | oklch(0.42 0.11 155) | the focus ring in the sidebar |
+| `--waiting` | oklch(0.55 0.12 80) | the amber of “waiting for you” and risk cards |
+| `--bubble-user` | oklch(0.21 0.012 250) | the bubble of the user's messages |
+| `--bubble-user-foreground` | oklch(0.99 0 0) | the text in the user's bubble |
+| `--bot-ink` | oklch(0.16 0.01 80) | the mascot: ink |
+| `--bot-screen` | oklch(0.2 0.01 80) | the mascot: screen |
+| `--bot-blush` | oklch(0.75 0.15 15) | the mascot: blush |
+| `--bot-c1` | oklch(0.68 0.2 45) | the mascot palette (large shapes) |
+| `--bot-c2` | oklch(0.65 0.24 355) | the mascot palette |
+| `--bot-c3` | oklch(0.72 0.17 155) | the mascot palette |
+| `--bot-c4` | oklch(0.62 0.19 255) | the mascot palette |
+| `--bot-c5` | oklch(0.82 0.16 90) | the mascot palette |
+| `--bot-c6` | oklch(0.7 0.12 195) | the mascot palette |
+| `--bot-c7` | oklch(0.25 0.01 80) | the mascot palette |
+| `--bot-dot-c1` | oklch(0.51 0.2 45) | bot status dots (R5: the bot's hue, contrast ≥ 3:1) |
+| `--bot-dot-c2` | oklch(0.59 0.24 355) | bot status dots |
+| `--bot-dot-c3` | oklch(0.39 0.17 155) | bot status dots |
+| `--bot-dot-c4` | oklch(0.44 0.19 255) | bot status dots |
+| `--bot-dot-c5` | oklch(0.4 0.16 90) | bot status dots |
+| `--bot-dot-c6` | oklch(0.39 0.12 195) | bot status dots |
+| `--bot-dot-c7` | oklch(0.25 0.01 80) | bot status dots |
+| `--shadow-soft` | 0 2px 8px -2px oklch(0 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.04) | the soft shadow |
 
-**Colori — tema scuro (`.dark`)** — gli stessi nomi del tema chiaro, con i valori che il blocco `.dark` ridefinisce.
+**Colors — dark theme (`.dark`)** — the same names as the light theme, with the values the `.dark` block redefines.
 
-| Token | Valore | Quando si usa |
+| Token | Value | When to use |
 |---|---|---|
-| `--background` | oklch(0.145 0.004 260) | il fondo dell'app in scuro |
-| `--foreground` | oklch(0.96 0.003 250) | il testo in scuro |
-| `--card` | oklch(0.20 0.005 260) | le schede in scuro |
-| `--card-foreground` | oklch(0.96 0.003 250) | il testo sulle schede |
-| `--popover` | oklch(0.195 0.005 260) | i menu in scuro |
-| `--popover-foreground` | oklch(0.96 0.003 250) | il testo dei menu |
-| `--primary` | oklch(0.54 0.13 155) | il primario in scuro |
-| `--primary-foreground` | oklch(0.99 0 0) | il testo sul primario |
-| `--secondary` | oklch(0.235 0.005 260) | il fondo secondario |
-| `--secondary-foreground` | oklch(0.96 0.003 250) | il testo sul secondario |
-| `--muted` | oklch(0.225 0.005 260) | il fondo tenue |
-| `--muted-foreground` | oklch(0.67 0.008 250) | il grigio delle seconde righe |
-| `--accent` | oklch(0.255 0.006 260) | la voce di menu evidenziata |
-| `--accent-foreground` | oklch(0.96 0.003 250) | il testo sulla voce evidenziata |
-| `--destructive` | oklch(0.68 0.19 24) | le azioni distruttive |
-| `--destructive-foreground` | oklch(0.99 0 0) | il testo sulle azioni distruttive |
-| `--border` | oklch(1 0 0 / 10%) | i filetti in scuro |
-| `--input` | oklch(1 0 0 / 15%) | il bordo dei campi |
-| `--ring` | oklch(0.54 0.13 155) | l'anello del fuoco |
-| `--waiting` | oklch(0.78 0.11 80) | l'ambra dei «ti aspetta» |
-| `--bubble-user` | oklch(0.26 0.006 260) | la bolla dell'utente |
-| `--bubble-user-foreground` | oklch(0.96 0.003 250) | il testo nella bolla |
-| `--chart-1` | oklch(0.488 0.243 264.376) | grafici e pallini di stato |
-| `--chart-2` | oklch(0.696 0.17 162.48) | grafici |
-| `--guide-good` | oklch(0.696 0.17 162.48) | il verde dei testi della guida |
-| `--chart-3` | oklch(0.769 0.188 70.08) | grafici |
-| `--chart-4` | oklch(0.627 0.265 303.9) | grafici |
-| `--chart-5` | oklch(0.645 0.246 16.439) | grafici |
-| `--sidebar` | oklch(0.118 0.004 260) | la barra di sinistra |
-| `--sidebar-foreground` | oklch(0.96 0.003 250) | il testo della barra |
-| `--sidebar-primary` | oklch(0.54 0.13 155) | il primario della barra |
-| `--sidebar-primary-foreground` | oklch(0.99 0 0) | il testo sul primario della barra |
-| `--sidebar-accent` | oklch(0.21 0.005 260) | la voce evidenziata della barra |
-| `--sidebar-accent-foreground` | oklch(0.96 0.003 250) | il testo sulla voce evidenziata |
-| `--sidebar-border` | oklch(1 0 0 / 9%) | i filetti della barra |
-| `--sidebar-ring` | oklch(0.54 0.13 155) | l'anello del fuoco nella barra |
-| `--bot-dot-c1` | oklch(0.76 0.2 45) | i puntini in scuro: luminosità che si vede (≥ 3:1) |
-| `--bot-dot-c2` | oklch(0.81 0.24 355) | i puntini in scuro |
-| `--bot-dot-c3` | oklch(0.72 0.17 155) | i puntini in scuro |
-| `--bot-dot-c4` | oklch(0.71 0.19 255) | i puntini in scuro |
-| `--bot-dot-c5` | oklch(0.82 0.16 90) | i puntini in scuro |
-| `--bot-dot-c6` | oklch(0.71 0.12 195) | i puntini in scuro |
-| `--bot-dot-c7` | oklch(0.67 0.01 80) | i puntini in scuro (il c7 era nero su nero) |
+| `--background` | oklch(0.145 0.004 260) | the app background in dark |
+| `--foreground` | oklch(0.96 0.003 250) | the text in dark |
+| `--card` | oklch(0.20 0.005 260) | cards in dark |
+| `--card-foreground` | oklch(0.96 0.003 250) | the text on cards |
+| `--popover` | oklch(0.195 0.005 260) | menus in dark |
+| `--popover-foreground` | oklch(0.96 0.003 250) | the text of menus |
+| `--primary` | oklch(0.54 0.13 155) | the primary color in dark |
+| `--primary-foreground` | oklch(0.99 0 0) | the text on the primary color |
+| `--secondary` | oklch(0.235 0.005 260) | the secondary background |
+| `--secondary-foreground` | oklch(0.96 0.003 250) | the text on the secondary background |
+| `--muted` | oklch(0.225 0.005 260) | the muted background |
+| `--muted-foreground` | oklch(0.67 0.008 250) | the grey of second lines |
+| `--accent` | oklch(0.255 0.006 260) | the highlighted menu item |
+| `--accent-foreground` | oklch(0.96 0.003 250) | the text on the highlighted item |
+| `--destructive` | oklch(0.68 0.19 24) | destructive actions |
+| `--destructive-foreground` | oklch(0.99 0 0) | the text on destructive actions |
+| `--border` | oklch(1 0 0 / 10%) | hairlines in dark |
+| `--input` | oklch(1 0 0 / 15%) | the border of fields |
+| `--ring` | oklch(0.54 0.13 155) | the focus ring |
+| `--waiting` | oklch(0.78 0.11 80) | the amber of “waiting for you” |
+| `--bubble-user` | oklch(0.26 0.006 260) | the user's bubble |
+| `--bubble-user-foreground` | oklch(0.96 0.003 250) | the text in the bubble |
+| `--chart-1` | oklch(0.488 0.243 264.376) | charts and status dots |
+| `--chart-2` | oklch(0.696 0.17 162.48) | charts |
+| `--guide-good` | oklch(0.696 0.17 162.48) | the green of guide texts |
+| `--chart-3` | oklch(0.769 0.188 70.08) | charts |
+| `--chart-4` | oklch(0.627 0.265 303.9) | charts |
+| `--chart-5` | oklch(0.645 0.246 16.439) | charts |
+| `--sidebar` | oklch(0.118 0.004 260) | the left sidebar |
+| `--sidebar-foreground` | oklch(0.96 0.003 250) | the text of the sidebar |
+| `--sidebar-primary` | oklch(0.54 0.13 155) | the sidebar primary |
+| `--sidebar-primary-foreground` | oklch(0.99 0 0) | the text on the sidebar primary |
+| `--sidebar-accent` | oklch(0.21 0.005 260) | the highlighted sidebar item |
+| `--sidebar-accent-foreground` | oklch(0.96 0.003 250) | the text on the highlighted item |
+| `--sidebar-border` | oklch(1 0 0 / 9%) | the sidebar hairlines |
+| `--sidebar-ring` | oklch(0.54 0.13 155) | the focus ring in the sidebar |
+| `--bot-dot-c1` | oklch(0.76 0.2 45) | dots in dark: a brightness you can see (≥ 3:1) |
+| `--bot-dot-c2` | oklch(0.81 0.24 355) | dots in dark |
+| `--bot-dot-c3` | oklch(0.72 0.17 155) | dots in dark |
+| `--bot-dot-c4` | oklch(0.71 0.19 255) | dots in dark |
+| `--bot-dot-c5` | oklch(0.82 0.16 90) | dots in dark |
+| `--bot-dot-c6` | oklch(0.71 0.12 195) | dots in dark |
+| `--bot-dot-c7` | oklch(0.67 0.01 80) | dots in dark (c7 used to be black on black) |
 
-## Componenti
+## Components
 
 ### stack
-La colonna dell'impaginazione: i figli uno sotto l'altro alla distanza di una variante chiusa delle token — `gap` tight 8 · block 16 (default, fra i blocchi) · section 32 · none. È il pezzo che toglie i `className` di disposizione dalle pagine: fuori da `components/ui/` non si decide più la distanza fra i blocchi. Non usarlo per righe (quella è Row) né per contenere ciò che deve scorrere (lo decide il guscio della pagina).
-Galleria: impaginazione.
+The layout column: children one under the other at the distance of a closed variant of the tokens — `gap` tight 8 · block 16 (default, between blocks) · section 32 · none. This is the piece that removes layout `className`s from pages: outside `components/ui/` the distance between blocks is no longer decided. Do not use it for rows (that is Row) or to contain what must scroll (the page shell decides that).
+Gallery: impaginazione.
 
 ### row
-La riga dell'impaginazione (NON la riga di elenco: quella è ListRow): figli uno accanto all'altro, allineati una volta per tutti (`align` start · center · baseline · stretch) e alla distanza di una variante chiusa — `gap` tight 8 · item 12 (default) · block 16 · section 32 · none; `wrap` per mandare a capo. Chi scrive «flex items-center gap-3» fuori da ui/ sta riscrivendo questo pezzo.
-Galleria: impaginazione.
+The layout row (NOT the list row: that is ListRow): children side by side, aligned once for all (`align` start · center · baseline · stretch) and at the distance of a closed variant — `gap` tight 8 · item 12 (default) · block 16 · section 32 · none; `wrap` to wrap. Whoever writes “flex items-center gap-3” outside ui/ is rewriting this piece.
+Gallery: impaginazione.
 
 ### text
-Il testo del catalogo: le sei taglie dei token (page 28 · title 20 · body 14, il default · small 13 · caption 12 · reading 16), ognuna con la sua interlinea; `tone` normale · grigio (le seconde righe) · errore · riuscito · attesa · l'inchiostro dell'app (`primary`: chi lavora — «al lavoro» nella card dell'aiutante, K4a); `weight` i tre pesi del tema (400 · 500 etichette e titoli di riga · 600 titoli); `truncate` per la riga che si taglia. Fuori da ui/ non si sceglie più la taglia di un testo col className. Il tag è quello che il testo è davvero — `as`: p (il default) · span · div · label (con `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` quando la taglia viene dal padre; `shrink={false}` quando non deve stringersi (niente `min-w-0`): con le prop di prima le classi sono quelle di prima.
-Galleria: testo.
+The catalog text: the six token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `tone` normal · grey (second lines) · error · success · waiting · the app ink (`primary`: who is working — “at work” in the helper card, K4a); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+Gallery: testo.
 
 ### app-logo
-Il logo di un'app del catalogo: il file del repo (o un data: URL), e quando manca l'iniziale su una piastrella tenue — mai un'emoji. La misura la dà chi lo rende con `className` (size-8 nelle righe, size-10 nelle testate di scheda); il raggio e il fondo del tema scuro stanno in lib/app-logos, in un posto solo.
-Galleria: identita.
+The logo of a catalog app: the repo file (or a data: URL), and when it is missing the initial on a muted tile — never an emoji. The size is given by whoever renders it with `className` (size-8 in rows, size-10 in card headers); the radius and the dark-theme background live in lib/app-logos, in one place.
+Gallery: identita.
 
 ### avatar
-La mascotte del bot: il disegno VERO di bot/Bot (le cinque famiglie h-creature · h-robo · h-device · jelly · pixel, la palette della mascotte --bot-c*), alle misure chiuse `size` sm 20 · md 32 (default, le righe) · lg 40 (le testate) · xl 64; `state` cambia occhi e antenne, `label` la rende un'immagine col nome accessibile. Non ridisegnare la mascotte fuori da qui e non confondere la palette: il PUNTINO di stato è BotDot.
-Galleria: identita.
+The bot mascot: the REAL drawing of bot/Bot (the five families h-creature · h-robo · h-device · jelly · pixel, the mascot palette --bot-c*), at the closed sizes `size` sm 20 · md 32 (default, rows) · lg 40 (headers) · xl 64; `state` changes eyes and antennas, `label` makes it an image with an accessible name. Do not redraw the mascot outside here and do not confuse the palettes: the status DOT is BotDot.
+Gallery: identita.
 
 ### bot-dot
-Il puntino del colore di un bot: 8 px, tinta dalla palette `--bot-dot-c1…c7` (R5: contrasto ≥ 3:1 sul fondo della riga, in chiaro e in scuro) — NON dalla palette della mascotte. Il nome del bot resta nel colore del testo: il colore del bot sta qui.
-Galleria: identita.
+The dot of a bot's color: 8 px, tinted from the `--bot-dot-c1…c7` palette (R5: contrast ≥ 3:1 on the row background, in light and dark) — NOT from the mascot palette. The bot's name stays in the text color: the bot's color lives here.
+Gallery: identita.
 
 ### icon
-L'icona del catalogo: SOLO Lucide, con la misura scritta dal pezzo — `size` sm 16 (default: il testo e i bottoni) · lg 20 (le testate). Senza misura lucide disegna 24, e la regola del tema è che la misura si scrive sempre: fuori da ui/ non si scrive più, la scrive questa. aria-hidden di default: l'etichetta accessibile sta nel controllo che la porta.
-Galleria: testo.
+The catalog icon: Lucide ONLY, with the size written by the piece — `size` sm 16 (default: text and buttons) · lg 20 (headers). Without a size lucide draws 24, and the theme rule is that the size is always written: outside ui/ it is no longer written, this piece writes it. aria-hidden by default: the accessible label lives in the control that carries it.
+Gallery: testo.
 
 ### grid
-La griglia dell'impaginazione: figli in colonne uguali (2 di default, oppure 3 · 4 · 6) alla distanza dei token (`gap` tight 8 · item 12 · block 16 default · section 32). Le card della Libreria e i riquadri a colonne si compongono con questa, non con una griglia scritta in pagina.
-Galleria: impaginazione.
+The layout grid: children in equal columns (2 by default, or 3 · 4 · 6) at the token distance (`gap` tight 8 · item 12 · block 16 default · section 32). Library cards and column tiles are composed with this, not with a grid written in the page.
+Gallery: impaginazione.
 
 ### ModelPicker
-Il combobox con ricerca per scegliere un modello a mano: ogni riga mostra id, finestra di contesto, le etichette visione/ragionamento/niente tool e il prezzo $/M; si può scrivere un id libero e confermare con Invio; `pillTrigger` lo riduce a una pillola che apre l'elenco. Non usarlo dove i modelli arrivano da provider da collegare (quello è ModelSelect, che offre «Collega»), né come campo di testo qualunque.
-Galleria: impostazioni-routine.
+The combobox with search for picking a model by hand: each row shows id, context window, the vision/reasoning/no-tools labels and the $/M price; you can type a free id and confirm with Enter; `pillTrigger` reduces it to a pill that opens the list. Do not use it where models come from providers still to connect (that is ModelSelect, which offers “Connect”), nor as a generic text field.
+Gallery: impostazioni-routine.
 
 ### ModelSelect
-Il selettore del modello per provider: riga chiusa col nome e il provider grigio, popover con ricerca in cima, modelli raggruppati per provider con le capacità come icone e sotto i provider da collegare; il livello di ragionamento sta nel «⋯» della riga chiusa. Non usarlo per elenchi fuori dai provider collegati (lì ModelPicker), né come select generica (ui/select).
-Galleria: impostazioni-modelli, chat-pannello.
+The model selector per provider: a closed row with the name and the grey provider, a popover with search on top, models grouped by provider with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
+Gallery: impostazioni-modelli, chat-pannello.
 
 ### button
-Il bottone unico dell'interfaccia: primary/secondary/ghost/destructive, altezze md 36 e sm 32, forma pill per le azioni principali e per il ghost solo-icona (tondo), control per il resto; `icon` per i bottoni con la sola icona (con aria-label); `asChild` per vestire un link. `link` è il bottone di PAROLE: un'azione dentro una frase («— chiudi», «· Vedi perché») o un link nel testo («repository») — niente riquadro, altezza e respiro; la taglia e il peso sono quelli del testo in cui sta, il colore quello dei link, la sottolineatura al passaggio (con `asChild` veste un `<a>`). `destructive` è per le azioni che rifiutano o tolgono (Rifiuta, Elimina): in un'approvazione è SEMPRE rosso pieno, nella card in chat come nel centro e nella coda della squadra (K3: una regola sola). `surface="card"` (K4a) è la variante chiusa del secondario DENTRO una card in chat: sulla pagina il secondary è un passo più scuro del fondo, sulla card tenue (già `bg-muted`) ci sparirebbe dentro, così si fa un passo più chiaro (fondo card); si aggiunge a `variant="secondary"` e non tocca le altre varianti. Le classi da sole si chiamavano `SU_CARD` (K3) e si aggiungevano a mano: sono via. Non usarlo per le righe cliccabili di un elenco (FlatRow), le voci di menu (dropdown-menu) o per scrivere pillole a mano.
-Galleria: da-approvare (Consenti pillola, Rifiuta destructive), dialogo-nuovo, card-in-chat (link), scelta (il secondario sulla card: surface="card").
+The single button of the interface: primary/secondary/ghost/destructive, heights md 36 and sm 32, pill shape for main actions and for the icon-only ghost (round), control for the rest; `icon` for icon-only buttons (with aria-label); `asChild` to dress a link. `link` is the WORDS button: an action inside a sentence (“— close”, “· See why”) or a link in text (“repository”) — no box, no height, no padding; the size and weight are those of the text it sits in, the color that of links, underlined on hover (with `asChild` it dresses an `<a>`). `destructive` is for actions that reject or remove (Reject, Delete): in an approval it is ALWAYS solid red, in the chat card as in the center and in the team queue (K3: one rule). `surface="card"` (K4a) is the closed variant of secondary INSIDE a chat card: on the page secondary is one step darker than the background, on the muted card (already `bg-muted`) it would disappear, so it goes one step lighter (card background); it is added to `variant="secondary"` and does not touch the other variants. The standalone classes used to be called `SU_CARD` (K3) and were added by hand: they are gone. Do not use it for clickable rows of a list (FlatRow), menu items (dropdown-menu) or to write pills by hand.
+Gallery: da-approvare (Allow pill, destructive Reject), dialogo-nuovo, card-in-chat (link), scelta (the secondary on the card: surface="card").
 
 ### column-head
-La riga di 52 px in cima a OGNI colonna (barra, chat, squadra, pannello destro, pagine): è la fascia di trascinamento della finestra, marcata `data-col-head` perché la sonda la riconosca. Non usarlo per righe di contenuto né fuori dalla cima di una colonna; ogni controllo dentro porta `no-drag`, e il contenuto va in una PageColumn perché titolo e azioni stiano alla larghezza del contenuto.
-Galleria: chat, barra.
+The 52 px row at the top of EVERY column (sidebar, chat, team, right panel, pages): it is the window drag strip, marked `data-col-head` so the probe recognizes it. Do not use it for content rows or outside the top of a column; every control inside carries `no-drag`, and the content goes in a PageColumn so title and actions stay at the content width.
+Gallery: chat, barra.
 
 ### data-table
-La tabella unica («Collegati», «Uso e costi», «Attività», Registro): intestazioni `text-caption` grigie, celle `text-body`, seconde righe `text-small`, righe da 52, filetti, niente a capo (`table-fixed` con la `<col>` per colonna e `truncate` col titolo intero al passaggio), scorrimento orizzontale DENTRO la tabella. `Cell` per la cella a una riga, `CellStack` per le due righe volute. Non usarlo per elenchi senza colonne (FlatList) né per contenuti che devono andare a capo.
-Galleria: plugin-collegati, impostazioni-uso.
+The single table (“Connected”, “Usage and costs”, “Activity”, Log): grey `text-caption` headers, `text-body` cells, `text-small` second lines, 52 px rows, hairlines, no wrapping (`table-fixed` with a `<col>` per column and `truncate` with the full title on hover), horizontal scrolling INSIDE the table. `Cell` for the one-line cell, `CellStack` for the two intended lines. Do not use it for lists without columns (FlatList) or for content that must wrap.
+Gallery: plugin-collegati, impostazioni-uso.
 
 ### dialog
-Il dialogo modale (Radix): titolo `text-title`, descrizione `text-small`, mai più alto della finestra (scorre dentro), ✕ in alto a destra; il default di larghezza min(32rem, 100%-2rem) si sostituisce davvero con il max-w del chiamante. Non usarlo per pagine a tutta area (PageShell) né per menu agganciati a un bottone (dropdown-menu); il dialogo, il suo velo e i menu bucano le fasce di trascinamento.
-Galleria: dialogo-nuovo, impostazioni-generali.
+The modal dialog (Radix): `text-title` title, `text-small` description, never taller than the window (scrolls inside), ✕ at the top right; the default width min(32rem, 100%-2rem) is really replaced by the caller's max-w. Do not use it for full-area pages (PageShell) or for menus anchored to a button (dropdown-menu); the dialog, its veil and menus pierce the drag strips.
+Gallery: dialogo-nuovo, impostazioni-generali.
 
 ### dropdown-menu
-Il menu a comparsa (Radix): voci `text-body` con icone a 16, variante destructive, checkbox e radio col segno disegnato, etichette `text-caption`, scorciatoie; resta dentro la finestra (collisionPadding 12). Non usarlo per scegliere un modello (ModelSelect), per azioni sempre visibili (button) o per schede (UnderlineTabs).
-Galleria: menu-account, chat (menu «Ragiona»).
+The popup menu (Radix): `text-body` items with 16 px icons, destructive variant, checkbox and radio with a drawn mark, `text-caption` labels, shortcuts; it stays inside the window (collisionPadding 12). Do not use it to pick a model (ModelSelect), for always-visible actions (button) or for tabs (UnderlineTabs).
+Gallery: menu-account, chat (the «Ragiona» menu — “Reason”).
 
 ### card
-La superficie del catalogo: UNA forma sola — rounded-surface, bordo del tema, fondo card, NESSUNA ombra — per le card in chat e le schede della griglia. Il respiro interno è una variante chiusa (`padding` block 16 di default · none per chi lo decide da sé); il ritmo del contenuto lo decide chi la riempie (Stack). Non usarla per gli elenchi (righe a filo: ListGroup) né per i menu (popover).
-Galleria: superfici.
+The catalog surface: ONE shape only — rounded-surface, theme border, card background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block 16 by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
+Gallery: superfici.
 
 ### filter-chips
-Le pillole di filtro della barra, in TRE varianti chiuse: `Scelta` (la scelta singola col conteggio, accesa piena) · `Menu` (la pillola-menu «Bot: tutti ▾», che prende il posto dei `<select>` di filtro di Libreria) · `Interruttore` (la pillola che accende un filtro, «Archiviati»). Prendono il posto di FilterPill e dei Button shape="pill" usati come filtro. Sono FILTRI: la scelta di un'impostazione è Segmented; i conteggi li porta chi le usa.
-Galleria: ricerca.
+The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
+Gallery: ricerca.
 
 ### chat-card
-IL GUSCIO DI OGNI CARD IN CHAT. La superficie è una sola: raggio di superficie, respiro di 16, nessun bordo, larga al massimo l'85% della colonna, il testo lungo va a capo DENTRO; `tone` decide il fondo (tenue, il default · attesa · errore). Dentro il ritmo è chiuso: avviso in cima · testata (il segno da 32 — `logo` (il file), `nome` (l'iniziale) o `icona` (un'icona lucide), in quest'ordine di precedenza — · `titolo` in peso medio · `sottotitolo` grigio che si tronca · `nota` contro il bordo destro) · il corpo, i blocchi a 8 px (Text, Stack) · `azioni` in fondo, a 16, i bottoni in fila. Le card portano solo il corpo e i clic: chi scrive margini, testate o righe di bottoni fuori da ui/ sta riscrivendo questo pezzo. Le proposte stanno sopra di lui (ProposalCard). K3: `titoloGrande` fa del titolo la FRASE che si legge prima di decidere (le card di approvazione: text-title, peso 600, che va a capo da sé); `CardBlock` è l'incavo dentro la card (fondo card, raggio di controllo, respiro 12: gli argomenti di un'azione, i dettagli di una routine — le righe con Text; K4a: `tone="waiting"` lo fa FASCIA D'ATTESA, lo stesso ambra del tono della card al posto del fondo card — la richiesta di chi aspetta te); `ChatSurface` è la superficie da sola, e la usano solo i gusci di prima non ancora convertiti (K4, K5). Non usarla per le superfici con bordo delle pagine (quella è card).
-Galleria: card-in-chat, card-corpo, scelta (l'incavo d'attesa).
+THE SHELL OF EVERY CHAT CARD. The surface is one: surface radius, 16 padding, no border, at most 85% of the column wide, long text wraps INSIDE; `tone` decides the background (muted, the default · waiting · error). Inside, the rhythm is closed: notice on top · header (the 32 mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in medium weight · grey `sottotitolo` that truncates · `nota` against the right edge) · the body, blocks at 8 px (Text, Stack) · `azioni` at the bottom, at 16, buttons in a row. Cards carry only the body and the clicks: whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). K3: `titoloGrande` makes the title the SENTENCE you read before deciding (approval cards: text-title, weight 600, which wraps by itself); `CardBlock` is the recess inside the card (card background, control radius, 12 padding: the arguments of an action, the details of a routine — rows with Text; K4a: `tone="waiting"` turns it into a WAITING STRIP, the same amber as the card tone instead of the card background — the request of whoever is waiting for you); `ChatSurface` is the surface alone, and only the shells above not yet converted use it (K4, K5). Do not use it for the bordered surfaces of pages (that is card).
+Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
 
 ### proposal-card
-LA card di proposta in chat — un oggetto solo per «il bot propone, tu clicchi», nelle varianti app Composio · server MCP · plugin da accendere · plugin da installare. Sta sopra ChatCard (il guscio: superficie, testata con `logo`/`nome`/`icona`, `titolo`, `sottotitolo`, `nota`, `avviso`, `azioni`) e ne prende il `tone`. Gli slot della proposta sono delimitati: `righe` (la COSA: fiducia, dove gira, accesso — testo small grigio, a 4 px l'una dall'altra) · `perché` (la frase del bot, in corpo) · `configurazione` (il modulo quando manca qualcosa, a 12) · `stato` (gli esiti finali: Collegata, Non riuscito — a 12). Le righe si scrivono con Text; gli esiti con i toni `ok`, `waiting` e `destructive` di Text; le azioni dentro una frase con il bottone `link`. ConnectorCard.tsx e ConnectorCards13.tsx restano LOGICA — i dati e i clic — sopra questa card.
-Galleria: proposta.
+THE proposal card in chat — a single object for “the bot proposes, you click”, in the variants Composio app · MCP server · plugin to enable · plugin to install. It sits on top of ChatCard (the shell: surface, header with `logo`/`nome`/`icona`, `titolo`, `sottotitolo`, `nota`, `avviso`, `azioni`) and takes its `tone`. The proposal slots are bounded: `righe` (the THING: trust, where it runs, access — small grey text, 4 px apart) · `perché` (the bot's sentence, in body) · `configurazione` (the form when something is missing, at 12) · `stato` (the final outcomes: Connected, Failed — at 12). Rows are written with Text; outcomes with the `ok`, `waiting` and `destructive` tones of Text; actions inside a sentence with the `link` button. ConnectorCard.tsx and ConnectorCards13.tsx stay LOGIC — data and clicks — on top of this card.
+Gallery: proposta.
 
 ### tag
-L'etichetta piccola di stato, accanto a un titolo («token scaduto», «in attesa di conferma»): testo didascalia su un fondo tenue del suo tono (`tone`: neutro, il default · attesa · errore · riuscito), col raggio dei controlli. Si legge e basta: non è un bottone (Button), non è un filtro (FilterChips).
-Galleria: tag.
+The small status label, next to a title (“token expired”, “waiting for confirmation”): caption text on a muted background of its tone (`tone`: neutral, the default · waiting · error · success), with the control radius. It is only read: it is not a button (Button), not a filter (FilterChips).
+Gallery: tag.
 
 ### disclosure
-LA RIGA DI SISTEMA CHE SI APRE della chat: compatta (text-small, peso normale — si legge come una riga, non come un'etichetta), larga quanto la colonna, con il segno da 16 · il testo che si tronca · il metadato ai didascalie (l'ora) · la freccia quando c'è qualcosa da aprire. `Disclosure` è il bottone (ghost, 32) di chi gestisce lo stato: `aperto` va in aria-expanded, `apribile` mostra la freccia, `tone` colora il segno (normale · riuscito · grigio); senza metadato né freccia è la riga che porta il fuoco altrove. `DisclosureSummary` è la riga `<summary>` di un `<details>` nativo: dentro Notice (icona · testo grigio · freccia), senza il triangolo del browser. È la riga che resta dopo una decisione («Consentito una volta · … · 10:44»), quella che apre il testo per il modello. Non usarla per i messaggi (quello è il testo reso) né per le righe di elenco (ListRow).
-Galleria: card-corpo.
+THE SYSTEM ROW THAT OPENS in chat: compact (text-small, normal weight — it reads as a row, not as a label), as wide as the column, with the 16 mark · the text that truncates · the caption metadata (the time) · the arrow when there is something to open. `Disclosure` is the button (ghost, 32) of whoever manages the state: `aperto` goes into aria-expanded, `apribile` shows the arrow, `tone` colors the mark (normal · success · grey); without metadata or arrow it is the row that moves focus elsewhere. `DisclosureSummary` is the `<summary>` row of a native `<details>`: inside Notice (icon · grey text · arrow), without the browser triangle. It is the row that remains after a decision (“Allowed once · … · 10:44”), the one that opens the text for the model. Do not use it for messages (that is the rendered text) or for list rows (ListRow).
+Gallery: card-corpo.
 
 ### code
-IL CODICE della chat, in monospacio alla taglia delle seconde righe: la riga che non va a capo e scorre in orizzontale (un `<code>` a blocco: il comando da approvare, il file da scrivere), il blocco che va a capo e scorre dentro se stesso (`aCapo`, un `<pre>`: il testo per il modello, i dettagli tecnici), il pezzo dentro una frase (`inline`: la schedule tra parentesi). `tone` decide il fondo: su fondo card dentro una card (la cosa da approvare si distingue dal fondo ambra) · su fondo tenue, col testo grigio. Raggio di controllo e respiro di 12; i margini e quanto è alto al più li decide chi lo mette (ChatCard, Stack, `className`). Non usarlo per le celle di una tabella (DataTable) né per i campi in monospazio (Input).
-Galleria: card-corpo.
+THE CODE of chat, in monospace at the second-line size: the line that does not wrap and scrolls horizontally (a block `<code>`: the command to approve, the file to write), the block that wraps and scrolls inside itself (`aCapo`, a `<pre>`: the text for the model, the technical details), the piece inside a sentence (`inline`: the schedule in parentheses). `tone` decides the background: on card background inside a card (the thing to approve stands out from the amber background) · on muted background, with grey text. Control radius and 12 padding; margins and maximum height are decided by whoever places it (ChatCard, Stack, `className`). Do not use it for table cells (DataTable) or for monospace fields (Input).
+Gallery: card-corpo.
 
 ### tech-details
-I DETTAGLI TECNICI, chiusi: la card parla in parole, il nome tecnico (lo strumento, l'azione, il MOTIVO dell'errore com'è arrivato dal daemon) sta qui — una riga che si apre («Dettagli tecnici», grigio in didascalia) e sotto il blocco di codice (Code). Il testo è sempre com'è, mai tradotto; all'utente la frase del catalogo. `etichetta` cambia la riga che si apre, `aperto` mostra i dettagli senza clic. È l'unico posto dove l'interfaccia mostra un testo tecnico grezzo.
-Galleria: card-corpo.
+THE TECHNICAL DETAILS, closed: the card speaks in words, the technical name (the tool, the action, the REASON for the error as it arrived from the daemon) lives here — a row that opens (“Technical details”, grey in caption) and, below, the code block (Code). The text is always as it is, never translated; the user gets the catalog sentence. `etichetta` changes the row that opens, `aperto` shows the details without a click. It is the only place where the interface shows raw technical text.
+Gallery: card-corpo.
 
 ### choice-row
-LA RIGA-SCELTA di una domanda in chat (la card della domanda): una risposta possibile, alta 36 (h-control), col raggio di controllo, su fondo card, la LETTERA (o il segno) nel quadratino da 20 davanti. Tre stati chiusi: normale (al passaggio un filetto leggero) · `scelta` (le domande a più risposte: il filetto fermo, e `aria-pressed` lo dice alla tastiera) · `primaria` (la risposta che il bot raccomanda: piena, foreground — solo nelle domande a risposta sola). È un `<button>`: l'anello del fuoco solo da tastiera, quello del sistema. Non è ListRow (la riga che si apre), Segmented (la scelta in una pillola) né Button (un'azione). La risposta LIBERA sotto le scelte è Input `dashed` con accanto Button secondary `surface="card"`, e le righe stanno nella colonna di ChatCard a 8 px l'una dall'altra.
-Galleria: scelta.
+THE CHOICE ROW of a question in chat (the question card): one possible answer, 36 high (h-control), with the control radius, on card background, the LETTER (or the mark) in the 20 square in front. Three closed states: normal (a light hairline on hover) · `scelta` (multiple-answer questions: the hairline stays, and `aria-pressed` says so to the keyboard) · `primaria` (the answer the bot recommends: solid, foreground — only in single-answer questions). It is a `<button>`: the focus ring only from the keyboard, the system one. It is not ListRow (the row that opens), Segmented (the choice in a pill) or Button (an action). The FREE answer below the choices is Input `dashed` with a Button secondary `surface="card"` next to it, and the rows sit in the ChatCard column 8 px apart.
+Gallery: scelta.
 
 ### page-toolbar
-La barra degli strumenti della pagina, FERMA sopra il corpo: `ricerca` (SearchField) a sinistra · `pillole` (FilterChips) accanto · `vista` a destra (le schede, il cambio di rappresentazione — ml-auto). Riga alta almeno 40 (min-h-10). La pagina la riempie, non la disegna: l'involupcro col margine lo dà PageShell, la barra la dà questo.
-Galleria: ricerca.
+The page toolbar, FIXED above the body: `ricerca` (SearchField) on the left · `pillole` (FilterChips) next to it · `vista` on the right (the tabs, the representation switch — ml-auto). The row is at least 40 high (min-h-10). The page fills it, it does not draw it: the wrapper with the margin comes from PageShell, the toolbar comes from this.
+Gallery: ricerca.
 
 ### search-field
-L'UNICA ricerca dell'app: la lente e il campo in una casa da 36 (h-control), fondo tenue, raggio dei controlli, larghezza 72 di default (chi la usa la allarga con className). Il valore è controllato; il testid va sul CAMPO (lo cercano le sonde); il segnaposto e il nome accessibile li porta chi la usa. Vietato scrivere un campo di ricerca fuori da qui (guardia di C4).
-Galleria: ricerca.
+THE ONLY search of the app: the lens and the field in a 36 house (h-control), muted background, control radius, width 72 by default (whoever uses it widens it with className). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
+Gallery: ricerca.
 
 ### segmented
-La scelta ESCLUSIVA in una pillola, alta 36 (h-control): la scelta di un'impostazione («Sistema · Chiaro · Scuro»), NON un filtro (quelli sono FilterChips). Radiogroup col nome accessibile, la voce attiva piena, le altre grigie, ognuna raggiungibile col Tab; `fill` divide la larghezza. Porta al catalogo il pezzo che le Impostazioni chiamavano SettingsSegments.
-Galleria: campi.
+The EXCLUSIVE choice in a pill, 36 high (h-control): choosing a setting (“System · Light · Dark”), NOT a filter (those are FilterChips). Radiogroup with the accessible name, the active item solid, the others grey, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
+Gallery: campi.
 
 ### switch
-L'interruttore, SOLO per acceso/spento (le scelte esclusive sono Segmented): role switch col nome accessibile, bersaglio alto 32 (h-control-sm), pista 24 dentro e pallina 20 — le misure dell'interruttore che le Impostazioni già disegnavano (Toggle), passate al catalogo. In una riga è l'azione di destra insieme a Button secondary sm.
-Galleria: campi.
+The switch, ONLY for on/off (exclusive choices are Segmented): role switch with the accessible name, target 32 high (h-control-sm), 24 track inside and 20 knob — the switch measures Settings already drew (Toggle), moved to the catalog. In a row it is the right-hand action together with Button secondary sm.
+Gallery: campi.
 
 ### textarea
-L'area di testo, gemella dell'Input: le stesse classi del campo (FIELD_CLASS), e l'altezza NON è fissa — cresce col testo. L'altezza minima è una variante chiusa: `min` sm 64 (default, la descrizione) · md 96 (il messaggio da confermare) · lg 160 (le istruzioni lunghe). resize-y, mai in orizzontale. `surface="card"` (K4a) dice che sta DENTRO una card in chat (la bozza in modifica di DraftCard): l'incavo del catalogo (fondo card, nessun bordo visibile — lo stesso blocco di CardBlock) che si fa modificabile, con l'anello del fuoco del sistema; senza, sulla pagina il campo ha il suo bordo d'ingresso.
-Galleria: campi, scelta (dentro la card), card-in-corso (la bozza in modifica).
+The text area, twin of Input: the same field classes (FIELD_CLASS), and the height is NOT fixed — it grows with the text. The minimum height is a closed variant: `min` sm 64 (default, the description) · md 96 (the message to confirm) · lg 160 (long instructions). resize-y, never horizontally. `surface="card"` (K4a) says it sits INSIDE a chat card (the draft being edited of DraftCard): the catalog recess (card background, no visible border — the same block as CardBlock) that becomes editable, with the system focus ring; without it, on the page the field has its input border.
+Gallery: campi, scelta (inside the card), card-in-corso (the draft being edited).
 
 ### field
-L'etichetta col suo campo: `label` (text-small grigia, collegata con htmlFor) · il controllo nei `children` (Input, Select, Textarea…) · `aiuto` (la frase che spiega, sotto, grigia) · `errore` (in parole sotto, nel colore del distruttivo con role alert — e quando c'è lui, l'aiuto si fa da parte). Le pagine non scrivono più la coppia etichetta-campo a mano.
-Galleria: campi.
+The label with its field: `label` (grey text-small, linked with htmlFor) · the control in `children` (Input, Select, Textarea…) · `aiuto` (the sentence that explains, below, grey) · `errore` (in words below, in the destructive color with role alert — and when it is there, the help steps aside). Pages no longer write the label-field pair by hand.
+Gallery: campi.
 
 ### empty-state
-Lo stato vuoto: l'icona grande grigia, il titolo, la FRASE che dice cosa fare (la descrizione che non sta più sotto il titolo di pagina va qui, o nell'aiuto del campo) e l'azione facoltativa che risolve. Centrato e arioso (py-10), la frase larga al più quanto un documento.
-Galleria: superfici.
+The empty state: the big grey icon, the title, the SENTENCE that says what to do (the description that no longer sits under the page title goes here, or in the field help) and the optional action that solves it. Centered and airy (py-10), the sentence at most as wide as a document.
+Gallery: superfici.
 
 ### list-group
-Il gruppo di righe a filo: il titolo di sezione (text-caption grigio, peso 500) con l'azione a destra, e sotto le righe divise da un filetto (divide-border/50) — NESSUN riquadro grigio attorno alle righe, né nelle pagine né nelle Impostazioni. La distanza dal titolo alle righe è gap-section-head (12); fra un gruppo e l'altro la decide chi li elenca (Stack gap-section). Prende il posto di SettingsGroup e FlatList.
-Galleria: elenchi.
+The group of flush rows: the section title (grey text-caption, weight 500) with the action on the right, and below the rows divided by a hairline (divide-border/50) — NO grey box around the rows, neither in pages nor in Settings. The distance from the title to the rows is gap-section-head (12); between one group and the next it is decided by whoever lists them (Stack gap-section). It replaces SettingsGroup and FlatList.
+Gallery: elenchi.
 
 ### list-row
-LA riga di elenco dell'app, un solo oggetto per ogni elenco: `segno` (icona, logo, puntino o mascotte nella casa da 32) · `titolo` (text-body 500, si tronca) · `sottotitolo` (la riga grigia) · `metadato` (il dato grigio ai caption, a destra) · `azione` (a destra: in una riga è sempre Button secondary sm; Switch solo per acceso/spento; i link di testo spariscono) · `below` (ciò che sta sotto, all'ascissa del titolo). Misure fisse: min-h-row 52 col segno, 40 senza; respiro py-row-pad. `clickable` fa della riga un bottone con hover tenue solo dove si clicca. Prende il posto di SettingsRow, AppRow, YourRow e delle righe scritte a mano.
-Galleria: elenchi.
+THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot in the 32 house) · `titolo` (text-body 500, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in caption, on the right) · `azione` (on the right: in a row it is always Button secondary sm; Switch only for on/off; text links disappear) · `below` (what sits below, at the title's abscissa). Fixed measures: min-h-row 52 with the mark, 40 without; padding py-row-pad. `clickable` makes the row a button with a muted hover only where you click. It replaces SettingsRow, AppRow, YourRow and hand-written rows.
+Gallery: elenchi.
 
 ### flat-list
-Le righe a filo: `FlatList` è l'elenco col filetto tra le righe, `FlatRow` la riga (leading nello slot da 32, title `text-body` peso 500, subtitle grigia `text-small`, trailing a destra; min-h-row 52 con leading, 40 senza). Nessun fondo, nessun riquadro: l'hover solo dove si clicca. Non usarlo dove servono colonne (DataTable) o vere card (`rounded-surface bg-card`).
-Galleria: impostazioni-cassaforte-plugin, plugin-server.
+The flush rows: `FlatList` is the list with the hairline between rows, `FlatRow` the row (leading in the 32 slot, title `text-body` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`).
+Gallery: impostazioni-cassaforte-plugin, plugin-server.
 
 ### input
-Il campo di testo dell'interfaccia: 36 px (`h-control`), raggio dei controlli, testo body, anello del fuoco solo da tastiera; FIELD_CLASS è condivisa con Select così su una riga hanno la stessa altezza. Non usarlo per scegliere modelli (ModelPicker/ModelSelect) né per scrivere stile locale di campo: al più la misura (`h-control-sm`) e la larghezza. `dashed` (K4a) è il bordo tratteggiato: la risposta LIBERA sotto le scelte di una domanda in chat («Scrivi tu…»), un campo che non è una delle scelte — stesso campo, stesso anello del fuoco.
-Galleria: impostazioni-approvazioni, impostazioni-modelli (foglio di collegamento), scelta (la risposta libera).
+The text field of the interface: 36 px (`h-control`), control radius, body text, focus ring only from the keyboard; FIELD_CLASS is shared with Select so on a row they have the same height. Do not use it to pick models (ModelPicker/ModelSelect) or to write local field style: at most the measure (`h-control-sm`) and the width. `dashed` (K4a) is the dashed border: the FREE answer below the choices of a chat question (“Write your own…”), a field that is not one of the choices — same field, same focus ring.
+Gallery: impostazioni-approvazioni, impostazioni-modelli (connection sheet), scelta (the free answer).
 
 ### notice
-La riga di sistema compatta della chat: icona · testo grigio `text-small` (va a capo, non tronca) · «· N volte» · azione a destra; tono neutral, warning o destructive; `fill` è la stessa riga RIEMPITA del suo tono (la fascia d'avviso in cima a una card); K3: `size` small (il default) · body e `weight` 400 · 500 · 600 — il riquadro in cima alle chat è in corpo e in peso 600, perché è un invito a decidere. È solo la vista: raggruppare e contare gli avvisi sta in lib/notice-rows.ts. Non usarlo per i messaggi di bot o le bolle (quello è il testo reso), né per blocchi: è una riga.
-Galleria: chat-avvisi, card-in-chat (fill).
+The compact system row of chat: icon · grey `text-small` text (wraps, does not truncate) · “· N times” · action on the right; tone neutral, warning or destructive; `fill` is the same row FILLED with its tone (the notice strip at the top of a card); K3: `size` small (the default) · body and `weight` 400 · 500 · 600 — the box at the top of chats is in body and weight 600, because it is an invitation to decide. It is only the view: grouping and counting notices lives in lib/notice-rows.ts. Do not use it for bot messages or bubbles (that is the rendered text), nor for blocks: it is a row.
+Gallery: chat-avvisi, card-in-chat (fill).
 
 ### page-header
-La testata di una pagina a tutta area: indietro · icona (20, grigia) o logo (40) · titolo `text-page` in font-display · azioni a destra; la descrizione sta sotto, in una riga sua, mai dentro la riga dei 52. Le misure le decide la testata, non chi la usa. Non usarlo per le testate di colonna di chat, barra e pannelli (lì ColumnHead senza PageHeader); i controlli nelle azioni portano `no-drag`.
-Galleria: plugin-lista, documento.
+The header of a full-area page: back · icon (20, grey) or logo (40) · `text-page` title in font-display · actions on the right; the description sits below, on its own line, never inside the 52 row. The header decides the measures, not whoever uses it. Do not use it for the column headers of chat, sidebar and panels (ColumnHead without PageHeader there); controls in the actions carry `no-drag`.
+Gallery: plugin-lista, documento.
 
 ### document-page
-Il MODELLO del documento della Libreria: guscio a larghezza `reading` (720 — il documento si LEGGE), titolo `text-page` in font-display, «indietro» tondo e logo da 40, livello 30 sopra la lista. L'indice può stare nella barra ferma; il corpo è il documento reso.
-Galleria: gusci.
+The TEMPLATE of the Library document: shell at `reading` width (720 — the document is READ), `text-page` title in font-display, round “back” and 40 logo, level 30 above the list. The index can live in the fixed toolbar; the body is the rendered document.
+Gallery: gusci.
 
 ### detail-page
-Il MODELLO della scheda di una cosa (plugin, server): la testata della pagina di elenco con «indietro» tondo, icona o logo, titolo e azioni; la STESSA larghezza wide (la scheda non è più stretta dell'elenco che l'ha aperta); le schede sue nella barra; il corpo con le sezioni ListGroup. Sta a livello 30 sopra la pagina (20).
-Galleria: gusci.
+The TEMPLATE of the detail page of a thing (plugin, server): the list page header with round “back”, icon or logo, title and actions; the SAME wide width (the detail page is no narrower than the list that opened it); its tabs in the toolbar; the body with ListGroup sections. It sits at level 30 above the page (20).
+Gallery: gusci.
 
 ### list-page
-Il MODELLO della pagina di elenco (Plugin, Attività, Libreria, Da approvare, Registro): testata col titolo e l'azione principale → UNA barra di 40 con le schede (UnderlineTabs, UN livello) a sinistra — o la ricerca quando le schede non ci sono — più pillole e vista a destra → il corpo che scorre con ListGroup/ListRow o DataTable. Larghezza UNA, wide. Niente descrizione sotto il titolo (la frase va nell'EmptyState o nell'aiuto), mai due file di barra. La pagina si riempie, non si ridisegna.
-Galleria: gusci.
+The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action → ONE 40 toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, wide. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
+Gallery: gusci.
 
 ### page-shell
-Il guscio di ogni pagina a tutta area: `PageShell` (radice inchiodata all'area, testata/descrizione/toolbar ferme, corpo che scorre figlio diretto della radice, barra di scorrimento sul bordo) e `PageColumn` (gutter col margine della pagina, contenuto centrato a reading/page/wide; margine 32, 24 sotto i 900 px di area — container query, non media query; K3: `sottoTestata` fa cominciare la colonna sotto la testata sospesa della chat, 64 px — la testata 52 più il respiro di 12 — per il primo del flusso). Non usarlo per la chat a colonne e i pannelli laterali, né centrare il corpo a mano: la larghezza la dà il guscio.
-Galleria: plugin-lista, libreria-griglia.
+The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at reading/page/wide; margin 32, 24 below 900 px of area — container query, not media query; K3: `sottoTestata` makes the column start below the floating chat header, 64 px — the 52 header plus 12 padding — for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
+Gallery: plugin-lista, libreria-griglia.
 
 ### section
-La sezione: titolo · azione a destra · blocchi a 16 px (`gap-block`); dal titolo al contenuto 12 px (`gap-section-head`); titolo in tre misure — caption (default, l'etichetta di gruppo), body, title. Nessun margine esterno: la distanza fra le sezioni la decide chi le elenca (`gap-section`). Non usarlo come card (il `className` serve a quello: `rounded-surface bg-card p-4`) né per elenchi di righe a filo.
-Galleria: plugin-scheda, da-approvare.
+The section: title · action on the right · blocks at 16 px (`gap-block`); from the title to the content 12 px (`gap-section-head`); title in three sizes — caption (default, the group label), body, title. No outer margin: the distance between sections is decided by whoever lists them (`gap-section`). Do not use it as a card (the `className` is for that: `rounded-surface bg-card p-4`) or for lists of flush rows.
+Gallery: plugin-scheda, da-approvare.
 
 ### select
-La `<select>` nativa comune, gemella dell'Input: stessa altezza (36), stesso padding e corpo del testo, così su una riga coincidono. Non usarla per scegliere un modello (ModelSelect), dove serve ricerca o righe ricche, e non scrivere select con stile locale.
-Galleria: impostazioni-approvazioni, impostazioni-generali.
+The common native `<select>`, twin of Input: same height (36), same padding and text body, so on a row they coincide. Do not use it to pick a model (ModelSelect), where search or rich rows are needed, and do not write locally styled selects.
+Gallery: impostazioni-approvazioni, impostazioni-generali.
 
 ### underline-tabs
-Le schede come TESTO: l'attiva in primo piano con la sottolineatura di 2 px, le altre grigie; UNA riga sola, mai a capo — se non ci sta, scorre in orizzontale senza barra e le sfumature ai lati dicono che c'è altro; tastiera a frecce con tablist a scacchi. Non usarlo per navigazione di pagina (quella è la barra) né dove servono segmenti in pillola; il filetto di base sta sull'involucro, non sulla tablist.
-Galleria: plugin-connettori, impostazioni-cassaforte.
+Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist.
+Gallery: plugin-connettori, impostazioni-cassaforte.
 
-## Modelli di pagina
+## Page templates
 
-Ogni pagina è un MODELLO: un componente di `components/ui/` che si riempie, non si ridisegna. Fuori dal catalogo non si disegna una pagina: si scelge il modello e gli si passano i pezzi (righe, sezioni, toolbar). Le larghezze sono DUE — `wide` per ogni elenco e impostazione, `reading` per i documenti — e non cambiano con la scheda.
+Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw. Outside the catalog a page is not drawn: you choose the template and pass it the pieces (rows, sections, toolbar). There are TWO widths — `wide` for every list and setting, `reading` for documents — and they do not change with the tab.
 
 ```
 ┌───────────────────────────── wide 1120 ─────────────────────────────┐
-│ testata  (PageHeader sulla riga data-col-head di 52, FERMA)         │
-│ schede   (UnderlineTabs, UN livello — opzionali)                    │
-│ barra    (PageToolbar: ricerca · pillole · vista, FERMA da 40)      │
+│ header   (PageHeader on the 52 data-col-head row, FIXED)           │
+│ tabs     (UnderlineTabs, ONE level — optional)                     │
+│ toolbar  (PageToolbar: search · pills · view, FIXED at 40)         │
 │ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│ corpo che scorre: ListGroup/ListRow, oppure DataTable               │
+│ scrolling body: ListGroup/ListRow, or DataTable                    │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-- **ListPage** (pagina elenco: Plugin in ogni scheda, Attività, Libreria › lista, Da approvare, Registro): testata (titolo + azione principale) → schede opzionali (UN livello) → `PageToolbar` → corpo con `ListGroup`/`DataTable`. Larghezza **una sola**, `wide`, che non cambia con la scheda. Niente descrizione sotto il titolo: la frase va nello stato vuoto (EmptyState) o nell'aiuto del campo. Nella barra, **oltre tre scelte, la pillola-menu**: i filtri che hanno più di tre valori possibili (le strade, le categorie) stanno in UNA `FilterChipsMenu` che mostra il valore scelto («Strada: tutte ▾»), non in una fila di pillole — la barra è una riga sola con le schede a sinistra, la ricerca e poche pillole; il filtro che non è una scelta ma un modo di vedere («Da sistemare», «Archiviati») è la pillola-interruttore col conteggio.
-- **DetailPage** (la scheda di un plugin, di un server): stessa testata (con «indietro»), stessa larghezza `wide`, schede, sezioni `ListGroup`. Sta a livello 30 sopra la pagina (20).
-- **DocumentPage** (il documento della Libreria): `PageShell` a larghezza `reading` (720), titolo `text-page` in font-display, «indietro» tondo da 32 e logo da 40.
-- **SettingsDialog**: navigazione a sinistra, titolo di sezione, corpo con `ListGroup` — le stesse righe e le stesse azioni delle pagine, niente riquadri grigi. Un dialogo che non scorre per intero: la navigazione è ferma, sotto la colonna scorre col margine dentro; contenuto a larghezza `wide`; Cassaforte a `UnderlineTabs`, «Uso e costi» in `DataTable`.
-- **ChatColumn** e le card in chat: le misure di oggi — barra di sinistra (voci `row-nav` 36) · colonna di lettura `reading` 720 centrata (messaggi `text-reading`, bolla utente `--bubble-user`, card all'85%) · squadra · pannello destro. Ogni colonna ha la sua riga `data-col-head` a 52, ferma col velo `.col-head-velo` (R2): il transcript scorre SOTTO. La conversione della chat è una fase successiva.
+**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`. **One** width only, `wide`, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
+**DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `wide` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
+**DocumentPage** (the Library document): `PageShell` at `reading` width (720), `text-page` title in font-display, round 32 “back” and 40 logo.
+**SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `wide` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
+**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 36 items) · `reading` 720 centered reading column (`text-reading` messages, user bubble `--bubble-user`, cards at 85%) · team · right panel. Every column has its own `data-col-head` row at 52, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
 
-`PageShell` accetta solo `width="wide" | "reading"`.
+`PageShell` accepts only `width="wide" | "reading"`.
 
-## Regole
+## Rules
 
-- Icone: solo lucide, 16 px (`size-4`) nel testo e nei bottoni, 20 px (`size-5`) nelle testate; loghi 32 (`size-8`) nelle righe, 40 (`size-10`) nelle testate di scheda — la misura si scrive sempre: senza, lucide fa 24.
-- Nessuna emoji nell'interfaccia — le figure sono le icone lucide: coerenti col resto, vettoriali, misurabili dalla guardia.
-- L'anello del fuoco solo su `:focus-visible` — dopo un clic del mouse non deve comparire (`data-focus-from: pointer` in styles.css); una classe `focus:` scatterebbe su ogni fuoco.
-- Contrasti: testo ≥ 4,5:1; i puntini di stato dei bot ≥ 3:1 sul fondo della riga, in chiaro e in scuro (palette `--bot-dot-*`, R5).
-- Errori permanenti con «Come si risolve» (apre la scheda dell'app, dove stanno configurazione e alternative); «Riprova» resta per i temporanei — riprovare una causa permanente non serve (R6).
-- Nessun px arbitrario nelle classi: vietati `text-[…]`, `p-[…] gap-[…]`, `rounded-[…]`, `w-[…px]`, le taglie e i raggi di fabbrica — le misure le decidono i token (guardia design-guard; le eccezioni, una sola, in design-exceptions.ts).
-- I colori stanno in styles.css — nel tema chiaro e scuro, con la mappa `--color-*`: nessun colore nuovo scritto nel renderer.
-- L'interlinea è legata alla dimensione del testo: ogni taglia ha la sua (12/16 … 28/34), `leading-` non si scrive.
-- Pesi 400/500/600 — testo, etichette e titoli di riga, titoli; bold e light sono fuori dal tema.
-- La scala di spaziatura è quella di Tailwind (0.5 1 1.5 2 3 4 5 6 8 10 12 16) più le distanze con un nome (`--spacing-*`) — multipli di 4 px, con la radice a 16.
-- Nessun maiuscoletto, nessuna spaziatura delle lettere scritta a mano (`uppercase`, `tracking-` vietati) — le etichette si leggono per misura e peso, non per maiuscole.
+Icons: lucide only, 16 px (`size-4`) in text and buttons, 20 px (`size-5`) in headers; logos 32 (`size-8`) in rows, 40 (`size-10`) in card headers — the size is always written: without it, lucide draws 24.
+No emoji in the interface — figures are lucide icons: consistent with the rest, vector, measurable by the guard.
+The focus ring only on `:focus-visible` — it must not appear after a mouse click (`data-focus-from: pointer` in styles.css); a `focus:` class would fire on every focus.
+Contrast: text ≥ 4.5:1; bot status dots ≥ 3:1 on the row background, in light and dark (`--bot-dot-*` palette, R5).
+Permanent errors with “How to fix” (opens the app's detail page, where configuration and alternatives live); “Retry” stays for temporary ones — retrying a permanent cause is useless (R6).
+No arbitrary px in classes: `text-[…]`, `p-[…] gap-[…]`, `rounded-[…]`, `w-[…px]`, factory sizes and radii are forbidden — the tokens decide the measures (design-guard; the exceptions, just one, in design-exceptions.ts).
+Colors live in styles.css — in the light and dark theme, with the `--color-*` map: no new color written in the renderer.
+Line height is tied to the text size: every size has its own (12/16 … 28/34), `leading-` is not written.
+Weights 400/500/600 — text, labels and row titles, titles; bold and light are outside the theme.
+The spacing scale is Tailwind's (0.5 1 1.5 2 3 4 5 6 8 10 12 16) plus the named distances (`--spacing-*`) — multiples of 4 px, with the root at 16.
+No small caps, no hand-written letter spacing (`uppercase`, `tracking-` forbidden) — labels are read by size and weight, not by capitals.

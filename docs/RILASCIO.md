@@ -1,55 +1,54 @@
-# Rilascio — Homun 0.3 (macOS arm64)
+# Release — Homun 0.3 (macOS arm64)
 
-Come si esce, in breve. Tutto passa dalla CI di `homun-app/homun-core` (il
-workflow `.github/workflows/build.yml`): firma, notarizzazione, feed di
-aggiornamento e checksum nascono lì, mai dal Mac di chi sviluppa.
+How a release goes out, in short. Everything goes through the CI of `homun-app/homun` (the
+workflow `.github/workflows/build.yml`): signing, notarization, update feed and
+checksums are born there, never on the developer's Mac.
 
-## Tagliare una versione di prova (il canale di prova)
+## Cutting a test version (the beta channel)
 
 ```
 git tag v0.3.1001-beta.1
 git push origin v0.3.1001-beta.1
 ```
 
-- La CI stampa la versione DAL TAG (`npm version` sul tag), costruisce, firma
-  e notarizza, e pubblica su `homun-app/homun-releases` come **bozza**
-  (`EP_DRAFT`). **La prova nasce bozza e diventa prerelease pubblica solo
-  quando tutti i controlli sono verdi**: l'ULTIMO step della CI — dopo
-  notarizzazione e graffaggio del dmg, `verify-release`, note dal CHANGELOG e
-  `SHA256SUMS-mac.txt` — esegue `gh release edit … --draft=false --prerelease`
-  e VERIFICA che la release risulti `isDraft=false` e `isPrerelease=true`
-  (altrimenti la CI è rossa). Così una prova non verificata non sta mai nel
-  feed, e non c'è mai una finestra con il file canale caricato ma lo zip no.
-- Con `0.3.1001-beta.N` electron-builder NON pubblica `beta-mac.yml`: la CI
-  pubblica con `EP_DRAFT` (bozza, prerelease solo all'ultimo step), così
-  resta sul canale `latest` e nella release c'è solo `latest-mac.yml`.
-  Chi ha `allowPrerelease` acceso (l'interruttore «Ricevi le versioni di
-  prova») la legge lo stesso: il `GitHubProvider` di electron-updater chiede
-  prima `beta-mac.yml` e, se non la trova (404), ripiega su `latest-mac.yml`
-  della stessa release.
-- Chi ha il canale stabile — e Homun 2, che non imposta `allowPrerelease` —
-  non la vede proprio: le prerelease restano fuori da `releases/latest`.
-- Serve una sezione `## [0.3.1001-beta.N] — data` nel CHANGELOG: senza, la CI
-  si ferma (mai una release senza note).
+- CI prints the version FROM THE TAG (`npm version` on the tag), builds, signs
+  and notarizes, and publishes on `homun-app/homun-releases` as a **draft**
+  (`EP_DRAFT`). **A test version is born as a draft and becomes a public prerelease only
+  when every check is green**: the LAST step of CI — after notarization and stapling of the
+  dmg, `verify-release`, notes from the CHANGELOG and `SHA256SUMS-mac.txt` — runs
+  `gh release edit … --draft=false --prerelease` and VERIFIES that the release is
+  `isDraft=false` and `isPrerelease=true` (otherwise CI is red). So an unverified test
+  version is never in the feed, and there is never a window with the channel file uploaded
+  but the zip missing.
+- With `0.3.1001-beta.N` electron-builder does NOT publish `beta-mac.yml`: CI publishes with
+  `EP_DRAFT` (draft, prerelease only at the last step), so it stays on the `latest` channel
+  and the release only contains `latest-mac.yml`. Whoever has `allowPrerelease` on (the
+  “Receive test versions” switch) reads it anyway: electron-updater's `GitHubProvider` asks
+  for `beta-mac.yml` first and, if it does not find it (404), falls back to `latest-mac.yml`
+  of the same release.
+- Whoever is on the stable channel — and Homun 2, which does not set `allowPrerelease` —
+  does not see it at all: prereleases stay out of `releases/latest`.
+- A `## [0.3.1001-beta.N] — date` section is required in the CHANGELOG: without it, CI
+  stops (never a release without notes).
 
-## Tagliare una versione stabile
+## Cutting a stable version
 
 ```
 git tag v0.3.1002
 git push origin v0.3.1002
 ```
 
-Un tag senza `-beta.` esce come **bozza**, come sempre: si rivede la release
-su `homun-app/homun-releases` (dmg graffato, `SHA256SUMS-mac.txt`, note dal
-CHANGELOG) e si pubblica A MANO. Solo allora entra nel feed di tutti.
+A tag without `-beta.` comes out as a **draft**, as always: you review the release on
+`homun-app/homun-releases` (stapled dmg, `SHA256SUMS-mac.txt`, notes from the CHANGELOG)
+and publish it BY HAND. Only then does it enter everyone's feed.
 
-## Caricare gli asset di Engramma (una volta per versione del motore)
+## Uploading the Engramma assets (once per engine version)
 
-La CI prende `engramma.darwin-arm64.node` (51 MB), `index.js` e `index.d.ts`
-dagli asset della release fissata in `vendor/engramma/engramma.lock.json`
-(`release: { repo, tag }` + hash e dimensioni: mai un file non verificato).
-Gli asset vanno caricati DA SOLI, con `gh`, dai file di `vendor/engramma`
-(che il lock ha già verificato):
+CI takes `engramma.darwin-arm64.node` (51 MB), `index.js` and `index.d.ts`
+from the release assets pinned in `vendor/engramma/engramma.lock.json`
+(`release: { repo, tag }` + hashes and sizes: never an unverified file).
+The assets are uploaded BY HAND, with `gh`, from the files in `vendor/engramma`
+(which the lock has already verified):
 
 ```
 gh release create engramma-fase-v0.6.20 \
@@ -61,41 +60,40 @@ gh release create engramma-fase-v0.6.20 \
   vendor/engramma/index.d.ts
 ```
 
-Prima di pubblicare, riscontro contro il lock (gli hash devono essere GIÀ
-uguali: `prepare-engramma` esce senza toccare nulla):
+Before publishing, check against the lock (the hashes must ALREADY be equal:
+`prepare-engramma` exits without touching anything):
 
 ```
 shasum -a 256 vendor/engramma/engramma.darwin-arm64.node vendor/engramma/index.js vendor/engramma/index.d.ts
 node -p "JSON.stringify(require('./vendor/engramma/engramma.lock.json').files, null, 2)"
 ```
 
-Se il motore cambia versione: si aggiorna il crate, si ricompila, poi
-`node scripts/prepare-engramma.mjs --update-lock` (riscrive hash E dimensioni
-dalla sorgente) e si aggiornano `tag`, `version` e `release.tag` nel lock.
-Attenzione: `--update-lock` legge dalla SORGENTE locale — se là si sta
-lavorando a una versione nuova, il lock aggancia quella: fallo solo a
-versione decisa.
+If the engine changes version: update the crate, rebuild it, then
+`node scripts/prepare-engramma.mjs --update-lock` (rewrites hashes AND sizes from the
+source) and update `tag`, `version` and `release.tag` in the lock.
+Careful: `--update-lock` reads from the local SOURCE — if you are working on a new version
+there, the lock pins that one: do it only when the version is decided.
 
-## Cosa controllare in CI
+## What to check in CI
 
-- **Verde** su typecheck + test (mai una release da codice rosso).
-- Lo step *Prepare native vendor assets* ha scaricato Engramma e llama-server
-  dagli asset pubblici (nessun segreto) e verificato hash e dimensione.
-- Lo step *Verify packaged app* stampa il JSON di `verify-release`: in
-  `vendor.machO` ogni binario (llama-server, le dylib, il .node di Engramma)
-  con `arch: arm64`, il Team ID dell'app e `runtime: true`; `notarized: true`.
-- Lo step *Notarize and staple DMG* ha notarizzato e graffato il dmg e
-  ricaricato quello buono sulla release (`--clobber`).
-- Nella release ci sono: il dmg, lo zip, `SHA256SUMS-mac.txt` e `latest-mac.yml`
-  — anche nelle prove, dove `beta-mac.yml` non c'è (vedi sopra: `EP_DRAFT`
-  tiene electron-builder sul canale `latest`).
-- La release: **prerelease pubblica** per i `v*-beta.*` (la pubblica l'ultimo
-  step *Publish prerelease*, col suo controllo `isDraft`/`isPrerelease`
-  verde), **bozza** per le stabili; le note vengono dal CHANGELOG.
-- Fuori da CI, sul Mac: `spctl -a -t open --context context:primary-signature -v <Homun.app>`.
+- **Green** on typecheck + tests (never a release from red code).
+- The step *Prepare native vendor assets* downloaded Engramma and llama-server
+  from the public assets (no secrets) and verified hash and size.
+- The step *Verify packaged app* prints the JSON of `verify-release`: in
+  `vendor.machO` every binary (llama-server, the dylibs, Engramma's .node) with
+  `arch: arm64`, the app's Team ID and `runtime: true`; `notarized: true`.
+- The step *Notarize and staple DMG* notarized and stapled the dmg and re-uploaded
+  the good one on the release (`--clobber`).
+- The release contains: the dmg, the zip, `SHA256SUMS-mac.txt` and `latest-mac.yml`
+  — in test versions too, where `beta-mac.yml` is not there (see above: `EP_DRAFT`
+  keeps electron-builder on the `latest` channel).
+- The release: **public prerelease** for `v*-beta.*` (the last step *Publish prerelease*
+  publishes it, with its green `isDraft`/`isPrerelease` check), **draft** for stable ones;
+  the notes come from the CHANGELOG.
+- Outside CI, on the Mac: `spctl -a -t open --context context:primary-signature -v <Homun.app>`.
 
-## La prova a mano
+## The manual test
 
-Prima di pubblicare una stabile (o dopo ogni prova), la lista sta in
-[PROVA-INSTALLAZIONE.md](PROVA-INSTALLAZIONE.md) — sezione 9 compresa
-(canale di prova: 0.3.1001-beta.1 → beta.2 con l'interruttore acceso).
+Before publishing a stable (or after every test version), the list is in
+[PROVA-INSTALLAZIONE.md](PROVA-INSTALLAZIONE.md) — section 9 included
+(beta channel: 0.3.1001-beta.1 → beta.2 with the switch on).

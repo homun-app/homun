@@ -28,8 +28,11 @@
   },
   "keywords": [],
   "author": "Fabio Cantone",
-  "homepage": "https://github.com/homun-app/homun-core",
+  "homepage": "https://github.com/homun-app/homun",
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.83",

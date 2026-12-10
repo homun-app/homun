@@ -184,8 +184,8 @@ describe('E3: SCHEMA_TOO_NEW — una cella più nuova del motore', () => {
   it('la guida della memoria lo dice all’utente: una memoria più nuova di Homun non si apre e si aggiorna Homun', async () => {
     const { readFileSync } = await import('node:fs')
     const doc = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'docs', 'MEMORIA.md'), 'utf8')
-    expect(doc).toContain('Una memoria più nuova di Homun non si apre')
-    expect(doc).toContain('aggiorna Homun')
-    expect(doc).toContain('non le tocca')
+    expect(doc).toContain('A memory newer than Homun does not open')
+    expect(doc).toContain('update Homun')
+    expect(doc).toContain('does not touch them')
   })
 })
