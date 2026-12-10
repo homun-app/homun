@@ -178,7 +178,10 @@ describe('fase 3: risposta ai widget ask_user (§3bis L10)', () => {
 
 describe('scheduler: routine dovute → job routine-run', () => {
   it('dueRoutines (puro): una routine è dovuta quando il prossimo run è passato', () => {
-    const now = Date.now()
+    // ora fissa a mezzogiorno locale: con '0 9 * * *' le 9 di oggi sono passate
+    // e quelle di domani no. Con Date.now() il test falliva tra le 09:00 e le
+    // 09:01, quando il prossimo run delle 9 cade nel minuto appena trascorso.
+    const now = new Date(2026, 0, 15, 12, 0, 0).getTime()
     const mk = (over: Partial<Routine>): Routine => ({
       id: 1, agent_id: AGENT, title: 't', prompt: 'p', schedule: '0 9 * * *', enabled: 1,
       last_run: null, created_at: now - 48 * 3600_000, ...over
