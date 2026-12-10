@@ -2771,7 +2771,7 @@ msgstr "from external content"
 msgid "onboarding.focusAskAny"
 msgstr "Where do you want to start?"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Da installare: serve macOS 26 o successivo"
 msgstr "To install: macOS 26 or later is required"
 
@@ -2969,11 +2969,12 @@ msgstr "I take a look around to see if there is anything I can do for you. I’l
 msgid "Docker"
 msgstr "Docker"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Docker non risponde: aprilo e riprova"
 msgstr "Docker is not responding: open it and try again"
 
 #: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/lib/computer-notice.ts
 msgid "docker.com"
 msgstr "docker.com"
 
@@ -5245,7 +5246,7 @@ msgstr "macOS does not approve the package: I deleted it."
 msgid "mai"
 msgstr "never"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Manca il kernel di Linux"
 msgstr "The Linux kernel is missing"
 
@@ -6478,6 +6479,7 @@ msgid "Per gli aggiornamenti sposta Homun in Applicazioni"
 msgstr "To get updates, move Homun to Applications"
 
 #: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/lib/computer-notice.ts
 msgid "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."
 msgstr "The bots' computer needs Docker Desktop: install it and open it, then press Retry."
 
@@ -6724,11 +6726,11 @@ msgstr "ready"
 msgid "Pronto"
 msgstr "Ready"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Pronto (Apple container)"
 msgstr "Ready (Apple container)"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Pronto (Docker)"
 msgstr "Ready (Docker)"
 
@@ -7916,7 +7918,7 @@ msgstr "the Homun window is needed to authorize"
 msgid "Serve la tua password"
 msgstr "Your password is needed"
 
-#: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/lib/engine-status.ts
 msgid "Serve macOS 26 o successivo, con chip Apple"
 msgstr "macOS 26 or later with an Apple chip is required"
 
@@ -8278,9 +8280,9 @@ msgstr "Disk space"
 msgid "Spazio su disco insufficiente."
 msgstr "Not enough disk space."
 
-#: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/ui/ModelPicker.tsx
 #: src/renderer/src/lib/computer-card.ts
+#: src/renderer/src/lib/engine-status.ts
 msgid "Spento"
 msgstr "Off"
 

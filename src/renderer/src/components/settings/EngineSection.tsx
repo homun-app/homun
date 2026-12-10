@@ -20,6 +20,10 @@
 // aria-pressed). Testid e testi non cambiano: è ciò che leggono le sonde di
 // box-container e di modalita-box. `initial` è lo stato di partenza, per i
 // test senza effect (nel prodotto si carica dall'api, come prima).
+// Fase avviso-motore (AM1): le parole dello stato del motore (engineStatusText)
+// e l'azione che la riga mostra (engineRowAction) vivono in
+// lib/engine-status.ts — le stesse parole, scese in lib/ perché le legge
+// anche l'avviso del pannello del bot (lib/computer-notice.ts).
 import { useEffect, useState } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -28,43 +32,13 @@ import { api, useStore } from '../../store'
 import type { EngineStatusInfo } from '../../../../shared/types'
 import { BoxSetupProgress } from '../BoxSetupProgress'
 import { boxSetupActive } from '../../lib/box-setup-rows'
+import { engineRowAction, engineStatusText } from '../../lib/engine-status'
 import { Button } from '../ui/button'
 import { SettingsGroup } from './SettingsGroup'
 import { CARD_ROW_CLS, CARD_NOTE_CLS as NOTE_CLS, ROSSA_QUIETA, SettingsNote, SettingsSegments } from './SettingsRow'
 import { Text } from '../ui/text'
 
 export const APPLE_CONTAINER_RELEASES_URL = 'https://github.com/apple/container/releases'
-
-/**
- * Lo stato in PAROLE della riga (pura): prima il motore SCELTO (docker può
- * essere la scelta anche su un Mac che regge Apple), poi gli stati del
- * motore Apple con la loro azione. OB3: not-installed ora ha l'azione
- * «Installa» — la preparazione di OB1 (download, verifica, finestra di
- * Apple, servizio, kernel, immagine).
- */
-export function engineStatusText(st: EngineStatusInfo): { text: MessageDescriptor; action: 'start' | 'kernel' | 'install' | 'install-link' | null } {
-  // il motore DI DUTY è docker: le sue parole, e non si tocca apple
-  if (st.chosen === 'docker') {
-    return st.dockerRunning
-      ? { text: msg`Pronto (Docker)`, action: null }
-      : { text: msg`Docker non risponde: aprilo e riprova`, action: null }
-  }
-  // apple-container (scelto dall'auto PRONTO, o scelto esplicito), o NESSUN
-  // motore (auto senza docker): le parole le dice lo STATO del motore Apple,
-  // mai «pronto» se il servizio è spento o il kernel manca
-  switch (st.appleState) {
-    case 'ready':
-      return { text: msg`Pronto (Apple container)`, action: null }
-    case 'stopped':
-      return { text: msg`Spento`, action: 'start' }
-    case 'kernel-missing':
-      return { text: msg`Manca il kernel di Linux`, action: 'kernel' }
-    case 'not-installed':
-      return { text: msg`Da installare: serve macOS 26 o successivo`, action: 'install' }
-    default:
-      return { text: msg`Serve macOS 26 o successivo, con chip Apple`, action: null }
-  }
-}
 
 /** L'etichetta del selettore (pura). */
 export function engineChoiceLabel(id: 'auto' | 'apple-container' | 'docker'): MessageDescriptor {
@@ -95,21 +69,6 @@ export function modeChoiceHint(mode: 'box' | 'host'): MessageDescriptor {
   return mode === 'box'
     ? msg`Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac.`
     : msg`I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot.`
-}
-
-/**
- * OBR4: l'azione che la riga del motore MOSTRA (pura). Con la preparazione
- * in ERRORE il bottone «Installa» sparisce: fa la stessa cosa di «Riprova»
- * (riparte la stessa preparazione) e il riquadro dell'errore deve restare
- * l'UNICO bottone. «Accendi» e «Installa il kernel» (BX4) non sono la
- * preparazione: restano.
- */
-export function engineRowAction(
-  action: 'start' | 'kernel' | 'install' | 'install-link' | null,
-  setupPhase: import('../../../../shared/types').BoxSetupPhase | null
-): 'start' | 'kernel' | 'install' | 'install-link' | null {
-  if (action === 'install' && setupPhase === 'error') return null
-  return action
 }
 
 export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }) {

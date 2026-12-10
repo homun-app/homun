@@ -13,7 +13,9 @@ import { renderHtml, setStoreStateForRender, parseHtml, findAll } from './render
 import { useStore } from '../store'
 import type { BoxSetupState, EngineStatusInfo } from '../../../shared/types'
 
-const { EngineSection, engineStatusText, engineRowAction } = await import('../components/settings/EngineSection')
+// AM1 (fase avviso-motore): le due funzioni pure vivono in lib/engine-status.ts
+const { EngineSection } = await import('../components/settings/EngineSection')
+const { engineStatusText, engineRowAction } = await import('../lib/engine-status')
 const { stubApiMethod } = await import('./render-helper-install')
 
 const notInstalled = (): EngineStatusInfo => ({
