@@ -82,18 +82,26 @@ export function DecidedRow({
   const [open, setOpen] = useState(false)
   return (
     <div>
-      {/* il bottone del sistema (ghost, 32) con il testo di una riga di sistema:
-          text-small grigia, in peso normale — si legge come una riga, non come
-          un'etichetta. Sulla riga intera, allineato a sinistra */}
-      <Disclosure
-        tone={ok ? 'ok' : 'muted'}
-        segno={ok ? <Check className="size-4" /> : <X className="size-4" />}
-        testo={<>{label}{summary ? ` · ${summary}` : ''}</>}
-        metadato={at !== undefined ? formatTime(at) : undefined}
-        aperto={open}
-        apribile={children !== undefined}
-        onClick={() => children && setOpen((v) => !v)}
-      />
+      {/* RC4 (fase chat-leggera): la riga SBORDA di 12 px per lato (il respiro
+          del suo bottone), così la spunta sta sul bordo sinistro della colonna —
+          dove stanno l'icona delle altre righe di sistema e il testo dei
+          messaggi — e l'ora sul bordo destro. Prima la spunta partiva 12 px
+          dentro la colonna, staccata da tutto il resto. La card riaperta sotto
+          resta nella colonna */}
+      <div className="-mx-3">
+        {/* il bottone del sistema (ghost, 32) con il testo di una riga di sistema:
+            text-small grigia, in peso normale — si legge come una riga, non come
+            un'etichetta. Sulla riga intera, allineato a sinistra */}
+        <Disclosure
+          tone={ok ? 'ok' : 'muted'}
+          segno={ok ? <Check className="size-4" /> : <X className="size-4" />}
+          testo={<>{label}{summary ? ` · ${summary}` : ''}</>}
+          metadato={at !== undefined ? formatTime(at) : undefined}
+          aperto={open}
+          apribile={children !== undefined}
+          onClick={() => children && setOpen((v) => !v)}
+        />
+      </div>
       {open && <div className="mt-2">{children}</div>}
       {!open && <span className="sr-only">{t`riapri in sola lettura`}</span>}
     </div>

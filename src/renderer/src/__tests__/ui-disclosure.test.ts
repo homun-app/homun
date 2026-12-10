@@ -23,7 +23,8 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     expect(n.tag).toBe('button')
     expect(n.attrs['data-slot']).toBe('button')
     expect(n.attrs['aria-expanded']).toBe('false')
-    for (const k of ['w-full', 'justify-start', 'font-normal', 'text-small', 'h-control-sm']) expect(has(n, k), k).toBe(true)
+    // RC4 (fase chat-leggera): il testo a sinistra (il bottone di fabbrica lo centra) e il segno al testo come icona e testo di una riga di sistema
+    for (const k of ['w-full', 'justify-start', 'gap-row-gap', 'text-left', 'font-normal', 'text-small', 'h-control-sm']) expect(has(n, k), k).toBe(true)
     expect(has(n, 'font-medium')).toBe(false)
     expect(has(n, 'text-body')).toBe(false)
     const [segno, testo, meta, freccia] = n.children as [HtmlNode, HtmlNode, HtmlNode, HtmlNode]
@@ -32,7 +33,9 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     for (const k of ['min-w-0', 'flex-1', 'truncate']) expect(has(testo, k), k).toBe(true)
     expect(textOf(testo)).toBe('Consentito una volta · rm -rf vecchi')
     expect(has(meta, 'shrink-0')).toBe(true)
-    expect(has(meta, 'text-caption')).toBe(true)
+    // l'ora: piccola e attenuata come il testo della riga (prima caption)
+    expect(has(meta, 'text-small')).toBe(true)
+    expect(has(meta, 'text-caption')).toBe(false)
     expect(textOf(meta)).toBe('10:44')
     expect(freccia.attrs['aria-hidden']).toBe('true')
     // chiusa: la freccia verso destra

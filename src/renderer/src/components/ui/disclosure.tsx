@@ -24,6 +24,10 @@ const TONO = { normal: '', ok: 'text-chart-2', muted: 'text-muted-foreground' } 
  * La riga che apre: il segno · il testo (si tronca) · il metadato a destra
  * (l'ora) · la freccia quando c'è qualcosa da aprire. `aperto` va in
  * aria-expanded; `apribile` mostra la freccia (giù quando è aperta).
+ * RC4 (fase chat-leggera): il testo sta a SINISTRA — è la riga di un bottone,
+ * e il bottone di fabbrica centra il testo: fra il segno e l'ora la frase
+ * fluttuava nel mezzo. Segno e testo distano come icona e testo di una riga
+ * di sistema (gap-row-gap), l'ora è piccola e attenuata come il resto.
  */
 export function Disclosure({ segno, testo, metadato, aperto, apribile = false, tone = 'normal', onClick, testId, className }: {
   /** il segno davanti al testo: un'icona lucide da 16 */
@@ -46,14 +50,14 @@ export function Disclosure({ segno, testo, metadato, aperto, apribile = false, t
     <Button
       variant="ghost"
       size="sm"
-      className={cn('w-full justify-start font-normal text-small', className)}
+      className={cn('w-full justify-start gap-row-gap text-left font-normal text-small', className)}
       onClick={onClick}
       aria-expanded={aperto}
       {...(testId ? { 'data-testid': testId } : {})}
     >
       {segno !== undefined && <span className={TONO[tone]}>{segno}</span>}
       <span className="min-w-0 flex-1 truncate">{testo}</span>
-      {metadato !== undefined && <span className="shrink-0 text-caption">{metadato}</span>}
+      {metadato !== undefined && <span className="shrink-0 text-small">{metadato}</span>}
       {apribile && (
         <span aria-hidden="true" className="shrink-0">
           {aperto ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
