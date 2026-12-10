@@ -26,6 +26,32 @@ function dockerToolStatus(): { installed: boolean; running: boolean; path: strin
   return { ...dockerToolStatusInfo(), testPrefixInvalid: INVALID_TEST_BOX_PREFIX !== null }
 }
 
+/**
+ * Fase avviso-motore (AM2): lo stato del MOTORE per la UI (BX4) — quale è
+ * in uso, come sta il motore Apple in parole (BX1.4) e cosa risponde Docker.
+ * La sonda aggiorna la memoria dell'auto. È l'UNICA lettura del pannello del
+ * bot, che prima guardava Docker da solo (box:docker-status e il suo
+ * «Riprova», box:docker-retry). Per questo:
+ *   · la lettura è FRESCA — la cache dei percorsi si azzera ad ogni lettura
+ *     (prima lo faceva solo box:docker-retry): un Docker Desktop installato
+ *     dopo la prima sonda si vede anche dal «Riprova» del pannello;
+ *   · M10: porta il prefisso di prova non valido (testPrefixInvalid), così il
+ *     pannello legge con UNA chiamata sola.
+ */
+async function engineStatus() {
+  const e = await import('../../main/sandbox/engine')
+  invalidateToolCache()
+  const { facts, chosen } = await e.refreshAutoEngine()
+  return {
+    setting: e.sandboxEngineSetting(),
+    chosen,
+    appleState: e.appleContainerState(facts),
+    dockerRunning: dockerToolStatusInfo().running,
+    facts,
+    testPrefixInvalid: INVALID_TEST_BOX_PREFIX !== null
+  }
+}
+
 export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { opts } = ctx
   return {
@@ -167,37 +193,16 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       return { ok: true, freedBytes }
     },
     // ---- fase box-container (BX4): il motore nelle Impostazioni ----
-    /**
-     * Lo stato del MOTORE: quale è in uso, come sta il motore Apple in parole
-     * (BX1.4) e cosa risponde Docker. La sonda aggiorna la memoria dell'auto.
-     */
-    'box:engine-status': async () => {
-      const e = await import('../../main/sandbox/engine')
-      const { facts, chosen } = await e.refreshAutoEngine()
-      return {
-        setting: e.sandboxEngineSetting(),
-        chosen,
-        appleState: e.appleContainerState(facts),
-        dockerRunning: dockerToolStatusInfo().running,
-        facts
-      }
-    },
+    // (e, da fase avviso-motore, l'avviso del pannello del bot: engineStatus)
+    'box:engine-status': () => engineStatus(),
     /** Il selettore Automatico / Apple container / Docker. */
     'box:engine-set': async ([v]) => {
-      const e = await import('../../main/sandbox/engine')
       const value = String(v ?? '')
       if (value !== 'auto' && value !== 'apple-container' && value !== 'docker') {
         throw new Error(`invalid sandbox.engine "${value}": auto | apple-container | docker`)
       }
       store.setSetting('sandbox.engine', value)
-      const { facts, chosen } = await e.refreshAutoEngine()
-      return {
-        setting: e.sandboxEngineSetting(),
-        chosen,
-        appleState: e.appleContainerState(facts),
-        dockerRunning: dockerToolStatusInfo().running,
-        facts
-      }
+      return engineStatus()
     },
     /**
      * «Accendi» il servizio del motore Apple: `container system start

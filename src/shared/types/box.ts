@@ -112,12 +112,18 @@ export interface DiskSpaceRow {
   destructive: boolean
 }
 
-/** Lo stato del motore del box (BX4), per la riga «Computer dei bot». */
+/**
+ * Lo stato del motore del box (BX4), per la riga «Computer dei bot» — e,
+ * da fase avviso-motore (AM2), per l'avviso del pannello del bot, che legge
+ * solo questa RPC (prima guardava Docker da solo: box:docker-status).
+ */
 export interface EngineStatusInfo {
   setting: 'auto' | 'apple-container' | 'docker'
   chosen: string | null
   appleState: 'unsupported' | 'not-installed' | 'stopped' | 'kernel-missing' | 'ready'
   dockerRunning: boolean
+  /** M10 (fase 0.3.1001): il prefisso dei nomi del box di prova è PRESENTE e non valido (riga nel pannello del bot: la sandbox non parte). */
+  testPrefixInvalid: boolean
 }
 
 // ---- La preparazione del computer del bot (OB1, fase onboarding-b) ----

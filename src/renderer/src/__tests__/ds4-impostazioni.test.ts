@@ -525,7 +525,7 @@ describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Genera
 
   it('«Computer dei bot»: lo stato in parole, l\u2019azione un Button da 32 (col testid engine-install), le due scelte sono segmenti con i testid di sempre', () => {
     const root = htmlOf(createElement(EngineSection, {
-      initial: { setting: 'auto', chosen: 'apple', appleState: 'not-installed', dockerRunning: false }
+      initial: { setting: 'auto', chosen: 'apple', appleState: 'not-installed', dockerRunning: false, testPrefixInvalid: false }
     }))
     const gruppo = byTestId(root, 'engine-section')[0]!.children[0]!
     expect(gruppo.tag).toBe('section')
@@ -564,7 +564,7 @@ describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Genera
 
   it('«Computer dei bot» installato e acceso: nessuna azione sulla riga, «Disinstalla lo strumento di Apple» è un\u2019azione distruttiva quieta', () => {
     const root = htmlOf(createElement(EngineSection, {
-      initial: { setting: 'docker', chosen: 'docker', appleState: 'ready', dockerRunning: true }
+      initial: { setting: 'docker', chosen: 'docker', appleState: 'ready', dockerRunning: true, testPrefixInvalid: false }
     }))
     expect(textOf(byTag(byTestId(root, 'engine-status-text')[0]!, 'p')[0]!)).toBe('Pronto (Docker)')
     expect(byTestId(root, 'engine-install')).toHaveLength(0)

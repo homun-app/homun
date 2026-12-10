@@ -690,6 +690,7 @@ msgstr "Sign in with {0}"
 msgid "Accedi tu sul suo schermo, poi premi «Ho finito». La password non passa dal bot."
 msgstr "Sign in on their screen yourself, then press “I'm done”. The password never goes through the bot."
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Accendi"
 msgstr "Turn on"
@@ -2973,7 +2974,6 @@ msgstr "Docker"
 msgid "Docker non risponde: aprilo e riprova"
 msgstr "Docker is not responding: open it and try again"
 
-#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/lib/computer-notice.ts
 msgid "docker.com"
 msgstr "docker.com"
@@ -4612,12 +4612,14 @@ msgstr "input $/M"
 msgid "Inserisci un valore"
 msgstr "Enter a value"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Installa"
 msgstr "Install"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Installa il kernel"
 msgstr "Install the kernel"
@@ -4644,6 +4646,7 @@ msgstr "Install plugin: {name}"
 msgid "Installare {0} ({1} GB) da {2}, licenza {3}?"
 msgstr "Install {0} ({1} GB) from {2}, license {3}?"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB)."
 msgstr "Install the recommended Linux kernel? It will be downloaded from Apple (about 1 GB)."
@@ -6478,7 +6481,6 @@ msgstr "by bot"
 msgid "Per gli aggiornamenti sposta Homun in Applicazioni"
 msgstr "To get updates, move Homun to Applications"
 
-#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/lib/computer-notice.ts
 msgid "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."
 msgstr "The bots' computer needs Docker Desktop: install it and open it, then press Retry."

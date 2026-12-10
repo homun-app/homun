@@ -690,6 +690,7 @@ msgstr "Accedi con {0}"
 msgid "Accedi tu sul suo schermo, poi premi «Ho finito». La password non passa dal bot."
 msgstr "Accedi tu sul suo schermo, poi premi «Ho finito». La password non passa dal bot."
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Accendi"
 msgstr "Accendi"
@@ -2973,7 +2974,6 @@ msgstr "Docker"
 msgid "Docker non risponde: aprilo e riprova"
 msgstr "Docker non risponde: aprilo e riprova"
 
-#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/lib/computer-notice.ts
 msgid "docker.com"
 msgstr "docker.com"
@@ -4612,12 +4612,14 @@ msgstr "ingresso $/M"
 msgid "Inserisci un valore"
 msgstr "Inserisci un valore"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Installa"
 msgstr "Installa"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Installa il kernel"
 msgstr "Installa il kernel"
@@ -4644,6 +4646,7 @@ msgstr "Installa plugin: {name}"
 msgid "Installare {0} ({1} GB) da {2}, licenza {3}?"
 msgstr "Installare {0} ({1} GB) da {2}, licenza {3}?"
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB)."
 msgstr "Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB)."
@@ -6478,7 +6481,6 @@ msgstr "per bot"
 msgid "Per gli aggiornamenti sposta Homun in Applicazioni"
 msgstr "Per gli aggiornamenti sposta Homun in Applicazioni"
 
-#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/lib/computer-notice.ts
 msgid "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."
 msgstr "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."

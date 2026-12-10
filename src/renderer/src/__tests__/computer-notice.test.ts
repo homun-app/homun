@@ -5,6 +5,8 @@
 // pannello diceva «Per il computer dei bot serve Docker Desktop» con il box
 // che girava col motore di Apple.
 import { describe, expect, it, beforeAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { i18n } from '@lingui/core'
 import { itCatalogEntries } from './po-helper'
 import { computerNotice, DOCKER_DESKTOP_URL } from '../lib/computer-notice'
@@ -13,11 +15,11 @@ import type { BoxSetupPhase, EngineStatusInfo } from '../../../shared/types'
 
 /** Il motore Apple in uso (scelto dall'auto, o esplicito), pronto. */
 const apple = (patch: Partial<EngineStatusInfo> = {}): EngineStatusInfo => ({
-  setting: 'auto', chosen: 'apple-container', appleState: 'ready', dockerRunning: false, ...patch
+  setting: 'auto', chosen: 'apple-container', appleState: 'ready', dockerRunning: false, testPrefixInvalid: false, ...patch
 })
 /** Il motore scelto è Docker. */
 const docker = (patch: Partial<EngineStatusInfo> = {}): EngineStatusInfo => ({
-  setting: 'docker', chosen: 'docker', appleState: 'ready', dockerRunning: true, ...patch
+  setting: 'docker', chosen: 'docker', appleState: 'ready', dockerRunning: true, testPrefixInvalid: false, ...patch
 })
 /** L'avviso del MOTORE (fallisce se non è quello: niente, o il testo di Docker). */
 const motore = (st: EngineStatusInfo, fase: BoxSetupPhase | null = null) => {
@@ -92,6 +94,11 @@ describe('AM1: computerNotice — l’avviso del pannello dallo stato VERO del m
   it('Docker scelto e PRONTO → nessun avviso', () => {
     expect(computerNotice(docker(), null)).toEqual({ kind: 'none' })
   })
+
+  it('stato non ancora letto (null) → nessun avviso: mai un lampo di quello sbagliato all’apertura', () => {
+    expect(computerNotice(null, null)).toEqual({ kind: 'none' })
+    expect(computerNotice(null, 'error')).toEqual({ kind: 'none' })
+  })
 })
 
 describe('AM1: l’avviso dice le STESSE parole della riga delle Impostazioni (nessuna parola duplicata)', () => {
@@ -113,5 +120,32 @@ describe('AM1: l’avviso dice le STESSE parole della riga delle Impostazioni (n
     expect(computerNotice(apple({ dockerRunning: true }), null)).toEqual({ kind: 'none' })
     // e con Apple spento Docker acceso non lo tiene buono: l'auto sceglie Apple (BX1)
     expect(azione(apple({ appleState: 'stopped', dockerRunning: true }), null)).toBe('start')
+  })
+})
+
+describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo carica un effect, che nel render statico non gira)', () => {
+  const SRC = readFileSync(fileURLToPath(new URL('../components/ComputerPanel.tsx', import.meta.url)), 'utf8')
+
+  it('l’avviso viene da computerNotice, con la fase della preparazione dello store; in modalità host non c’è', () => {
+    expect(SRC).toContain('computerNotice(engine, boxSetup?.phase ?? null)')
+    expect(SRC).toContain("boxMode ? computerNotice(")
+    expect(SRC).toContain("api.settingsGet<string>('sandbox.mode', 'host')")
+  })
+
+  it('i bottoni sono quelli delle Impostazioni: «Accendi», «Installa il kernel» (con la conferma), «Installa» (la preparazione dello store)', () => {
+    expect(SRC).toContain("what === 'start' ? api.boxEngineStart() : api.boxEngineKernelInstall()")
+    expect(SRC).toContain('window.confirm(')
+    expect(SRC).toContain('void boxSetupStart()')
+    expect(SRC).toContain('data-testid="computer-engine-start"')
+    expect(SRC).toContain('data-testid="computer-engine-kernel"')
+    expect(SRC).toContain('data-testid="computer-engine-install"')
+  })
+
+  it('«Riprova» c’è sempre e rilegge lo stato; mentre un’azione corre i bottoni sono disattivati, alla fine lo stato si rilegge', () => {
+    expect(SRC).toContain('data-testid="computer-engine-retry"')
+    expect(SRC).toContain('onClick={readEngineStatus}')
+    expect(SRC).toContain('disabled={busy || reading}')
+    // le due azioni rileggono lo stato alla fine (setBusy(false) e readEngineStatus nello stesso finally)
+    expect(SRC.match(/setBusy\(false\)\s+readEngineStatus\(\)/g)?.length).toBe(2)
   })
 })

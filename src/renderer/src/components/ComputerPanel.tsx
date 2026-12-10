@@ -22,12 +22,22 @@
 // «secondary», le altre «ghost») e NON UnderlineTabs: hanno sopra, a due
 // passi, le schede a sottolineatura del pannello, e due righe uguali si
 // leggerebbero come una sola. Le righe di Docker sono Notice del sistema.
+//
+// Fase avviso-motore (AM2): in modalità box l'avviso in cima dice lo stato
+// del MOTORE VERO (box:engine-status: Apple container o Docker, quello in
+// uso davvero) — lo decide lib/computer-notice.ts (pura). Fino al 10/12 il
+// pannello guardava Docker da solo (fase rilascio A7, quand'era l'unico
+// motore): con il box sul motore di Apple e Docker Desktop chiuso diceva
+// «serve Docker Desktop», che è falso. Le azioni sono quelle della riga
+// «Computer dei bot» delle Impostazioni: «Accendi», «Installa il kernel»,
+// «Installa», e sempre «Riprova», che rilegge lo stato.
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { msg } from '@lingui/core/macro'
 import { TriangleAlert, X } from 'lucide-react'
 import { api, useStore, type ComputerTab } from '../store'
-// fase rilascio (A7): docker trovato e avviato?
-export const DOCKER_DESKTOP_URL = 'https://www.docker.com/products/docker-desktop/'
+import type { EngineStatusInfo } from '../../../shared/types'
+import { computerNotice } from '../lib/computer-notice'
 import { BotScreen } from './BotScreen'
 import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
@@ -39,7 +49,7 @@ import { cn } from '../lib/utils'
 import { Text } from './ui/text'
 
 export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId: string; onClose: () => void; embedded?: boolean }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const panel = useStore((s) => s.computerPanel)
   const setPanel = useStore((s) => s.setComputerPanel)
   // quali schede esistono in questa modalità (Schermo: docker+rete; Terminale:
@@ -65,30 +75,76 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
       })
   }, [])
 
-  // fase rilascio (A7): docker mancante o fermo → una riga in parole, non un
-  // errore tecnico (vale solo in modalità docker: in host non serve)
-  const [dockerMode, setDockerMode] = useState(false)
-  const [dockerOk, setDockerOk] = useState(true)
-  const [dockerBusy, setDockerBusy] = useState(false)
-  // M10 (fase 0.3.1001): prefisso dei nomi del box di prova non valido
+  // fase avviso-motore (AM2): lo stato del MOTORE, letto in modalità box
+  // (lo storico 'docker' vale box; in host non serve e non c'è avviso).
+  // engine resta null finché la lettura non arriva: nessun avviso — mai uno
+  // inventato. Se la lettura riesce dice il motore in uso davvero; se
+  // rifiuta, resta lo stato di prima (all'apertura: niente).
+  const [boxMode, setBoxMode] = useState(false)
+  const [engine, setEngine] = useState<EngineStatusInfo | null>(null)
+  const [reading, setReading] = useState(false)
+  // M10 (fase 0.3.1001): prefisso dei nomi del box di prova non valido —
+  // AM2: arriva dallo stato del motore (una lettura sola)
   const [prefixInvalid, setPrefixInvalid] = useState(false)
-  const readDockerStatus = (retry: boolean): void => {
-    setDockerBusy(true)
-    void (retry ? api.boxDockerRetry() : api.boxDockerStatus())
-      .then((r: { installed: boolean; running: boolean; path: string; testPrefixInvalid?: boolean }) => {
-        setDockerMode(true)
-        setDockerOk(r.installed && r.running)
-        setPrefixInvalid(r.testPrefixInvalid === true)
+  const readEngineStatus = (): void => {
+    setReading(true)
+    void api.boxEngineStatus()
+      .then((st) => {
+        setEngine(st)
+        setPrefixInvalid(st.testPrefixInvalid)
       })
       .catch(() => undefined)
-      .finally(() => setDockerBusy(false))
+      .finally(() => setReading(false))
   }
   useEffect(() => {
     void api.settingsGet<string>('sandbox.mode', 'host').then((mode) => {
-      if (mode === 'box' || mode === 'docker') readDockerStatus(false)
-      else setDockerMode(false)
-    }).catch(() => setDockerMode(false))
+      if (mode !== 'box' && mode !== 'docker') {
+        setBoxMode(false)
+        return
+      }
+      setBoxMode(true)
+      readEngineStatus()
+    }).catch(() => setBoxMode(false))
   }, [])
+
+  // le AZIONI dell'avviso sono quelle della riga «Computer dei bot» delle
+  // Impostazioni (EngineSection): «Accendi» e «Installa il kernel» (BX4: il
+  // kernel SOLO col SÌ esplicito), «Installa» (OB3: la STESSA preparazione
+  // dello store). Mentre un'azione corre i bottoni sono disattivati; alla
+  // fine lo stato si rilegge (dopo «Accendi» il motore è acceso, o non lo è).
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const boxSetup = useStore((s) => s.boxSetup)
+  const boxSetupStart = useStore((s) => s.boxSetupStart)
+  const runEngine = (what: 'start' | 'kernel'): void => {
+    setBusy(true)
+    setActionError(null)
+    // il kernel si installa SOLO dopo il SÌ esplicito (la stessa conferma della riga)
+    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB).`))) {
+      setBusy(false)
+      return
+    }
+    void (what === 'start' ? api.boxEngineStart() : api.boxEngineKernelInstall())
+      .then((r) => { if (!r.ok) setActionError(r.error ?? 'error') })
+      .catch(() => undefined)
+      .finally(() => {
+        setBusy(false)
+        readEngineStatus()
+      })
+  }
+  const install = (): void => {
+    setBusy(true)
+    setActionError(null)
+    void boxSetupStart()
+      .catch(() => undefined)
+      .finally(() => {
+        setBusy(false)
+        readEngineStatus()
+      })
+  }
+  // l'avviso lo decide la funzione pura: dallo stato del motore (null = non
+  // ancora letto) e dalla fase della preparazione (con l'errore niente «Installa»)
+  const notice = boxMode ? computerNotice(engine, boxSetup?.phase ?? null) : null
 
   const available = (tab: ComputerTab): boolean =>
     tab === 'files' || tab === 'activity' || (tab === 'screen' ? hasScreen : hasTerminal)
@@ -108,7 +164,10 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
   ]
 
   return (
+    // fase avviso-motore (AM3): il pannello ha un testid suo — le sonde
+    // leggono l'avviso del motore DENTRO il pannello del bot
     <section
+      data-testid="computer-panel"
       className={
         embedded
           ? // fase 16b (S4): dentro il pannello del bot la scheda si allarga a
@@ -150,30 +209,65 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
         )}
       </header>
 
-      {/* fase rilascio (A7): Docker Desktop serve per schermo e terminale */}
-      {dockerMode && !dockerOk && (
-        <div className="shrink-0 border-b border-border/50 px-1.5 py-1">
+      {/* fase avviso-motore (AM2): lo stato del MOTORE del computer del bot —
+          niente se è pronto (Apple container o Docker); le parole di Docker
+          solo se il motore scelto è docker e non risponde; altrimenti le
+          parole e l'azione della riga delle Impostazioni. «Riprova» c'è
+          sempre: rilegge lo stato */}
+      {notice && notice.kind !== 'none' && (
+        <div className="shrink-0 border-b border-border/50 px-1.5 py-1" data-testid="computer-engine-notice">
           <PageColumn>
             <Notice
               icon={<TriangleAlert className="size-4" aria-hidden="true" />}
               action={(
-                <Button size="sm" disabled={dockerBusy} onClick={() => readDockerStatus(true)}>
-                  <Trans>Riprova</Trans>
-                </Button>
+                // due bottoni al massimo (l'azione e «Riprova»): ferma sulla destra, cede il testo
+                <span className="flex items-center gap-1">
+                  {notice.kind === 'engine' && notice.action === 'start' && (
+                    <Button size="sm" disabled={busy} data-testid="computer-engine-start" onClick={() => runEngine('start')}>
+                      <Trans>Accendi</Trans>
+                    </Button>
+                  )}
+                  {notice.kind === 'engine' && notice.action === 'kernel' && (
+                    <Button size="sm" disabled={busy} data-testid="computer-engine-kernel" onClick={() => runEngine('kernel')}>
+                      <Trans>Installa il kernel</Trans>
+                    </Button>
+                  )}
+                  {notice.kind === 'engine' && notice.action === 'install' && (
+                    <Button size="sm" disabled={busy} data-testid="computer-engine-install" onClick={install}>
+                      <Trans>Installa</Trans>
+                    </Button>
+                  )}
+                  <Button size="sm" disabled={busy || reading} data-testid="computer-engine-retry" onClick={readEngineStatus}>
+                    <Trans>Riprova</Trans>
+                  </Button>
+                </span>
               )}
             >
-              <Trans>Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova.</Trans>{' '}
-              <a className="underline" href={DOCKER_DESKTOP_URL} target="_blank" rel="noreferrer">
-                <Trans>docker.com</Trans>
-              </a>
+              {notice.kind === 'docker'
+                ? (
+                  <>
+                    {i18n._(notice.text)}{' '}
+                    <a className="underline" href={notice.url} target="_blank" rel="noreferrer">
+                      {i18n._(notice.linkLabel)}
+                    </a>
+                  </>
+                )
+                : i18n._(notice.text)}
             </Notice>
+            {/* l'azione non è riuscita (per esempio «Accendi»): il motivo sotto
+                l'avviso, come la riga delle Impostazioni — mai un clic senza esito */}
+            {actionError && (
+              <Notice tone="destructive" testId="computer-engine-error" icon={<TriangleAlert className="size-4" aria-hidden="true" />}>
+                {actionError.slice(0, 320)}
+              </Notice>
+            )}
           </PageColumn>
         </div>
       )}
 
       {/* M10 (fase 0.3.1001): prefisso dei nomi del box di prova non valido —
-          la riga Docker lo dice; la sandbox non parte mai coi nomi dell'utente */}
-      {dockerMode && prefixInvalid && (
+          la riga lo dice; la sandbox non parte mai coi nomi dell'utente */}
+      {boxMode && prefixInvalid && (
         <div className="shrink-0 border-b border-border/50 px-1.5 py-1">
           <PageColumn>
             <Notice tone="destructive" icon={<TriangleAlert className="size-4" aria-hidden="true" />}>

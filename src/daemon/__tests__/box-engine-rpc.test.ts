@@ -52,6 +52,8 @@ interface EngineStatus {
   setting: string
   chosen: string | null
   appleState: string
+  /** AM2 (fase avviso-motore): la riga M10 del pannello del bot arriva da qui */
+  testPrefixInvalid: boolean
 }
 
 describe('BX4: la RPC del motore (box:engine-status / engine-set / start / kernel)', () => {
@@ -73,6 +75,10 @@ describe('BX4: la RPC del motore (box:engine-status / engine-set / start / kerne
     // il Mac di CI/test può non avere docker: chosen dipende da lui, ma con
     // apple READY in auto la scelta è apple-container
     expect(r.chosen).toBe('apple-container')
+    // AM2 (fase avviso-motore): la riga M10 del pannello arriva da qui — in
+    // ambiente di test il prefisso di prova non c'è (il caso «true» sta in
+    // box-engine-status-avviso.test.ts)
+    expect(r.testPrefixInvalid).toBe(false)
   })
 
   it('box:engine-set: il selettore cambia il setting (e un valore assurdo si rifiuta)', async () => {

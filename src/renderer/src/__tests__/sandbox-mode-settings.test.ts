@@ -22,7 +22,8 @@ const notInstalled = (): EngineStatusInfo => ({
   setting: 'apple-container',
   chosen: null,
   appleState: 'not-installed',
-  dockerRunning: false
+  dockerRunning: false,
+  testPrefixInvalid: false
 })
 
 const setupState = (patch: Partial<BoxSetupState>): BoxSetupState => ({

@@ -31,11 +31,14 @@ export type ComputerNotice =
   | { kind: 'engine'; text: MessageDescriptor; action: EngineRowAction }
 
 /**
- * L'avviso del pannello del bot (pura). `setupPhase` è la fase della
- * preparazione del computer del bot (null: mai partita) — serve solo a
- * OBR4: con l'errore l'azione «Installa» sparisce.
+ * L'avviso del pannello del bot (pura). `st` è lo stato del motore, o null
+ * finché la lettura non è arrivata: nessun avviso (mai uno inventato
+ * all'apertura). `setupPhase` è la fase della preparazione del computer del
+ * bot (null: mai partita) — serve solo a OBR4: con l'errore l'azione
+ * «Installa» sparisce.
  */
-export function computerNotice(st: EngineStatusInfo, setupPhase: BoxSetupPhase | null): ComputerNotice {
+export function computerNotice(st: EngineStatusInfo | null, setupPhase: BoxSetupPhase | null): ComputerNotice {
+  if (st === null) return { kind: 'none' }
   const kind = engineStateKind(st)
   if (kind === 'ready-apple' || kind === 'ready-docker') return { kind: 'none' }
   if (kind === 'docker-down') {
