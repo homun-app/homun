@@ -154,6 +154,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--waiting` | oklch(0.55 0.12 80) | the amber of “waiting for you” and risk cards |
 | `--bubble-user` | oklch(0.21 0.012 250) | the bubble of the user's messages |
 | `--bubble-user-foreground` | oklch(0.99 0 0) | the text in the user's bubble |
+| `--scrollbar-thumb` | color-mix(in oklch, var(--muted-foreground) 30%, transparent) | the scrollbar thumb, in every scrolling container: the muted text color at 30%, on a transparent track (it follows the theme) |
+| `--scrollbar-thumb-hover` | color-mix(in oklch, var(--muted-foreground) 55%, transparent) | the same thumb under the pointer: over the scrolling container, over the thumb, or while dragging it |
 | `--bot-ink` | oklch(0.16 0.01 80) | the mascot: ink |
 | `--bot-screen` | oklch(0.2 0.01 80) | the mascot: screen |
 | `--bot-blush` | oklch(0.75 0.15 15) | the mascot: blush |
@@ -433,4 +435,5 @@ Colors live in styles.css — in the light and dark theme, with the `--color-*` 
 Line height is tied to the text size: every size has its own (12/16 … 28/34), `leading-` is not written.
 Weights 400/500/600 — text, labels and row titles, titles; bold and light are outside the theme.
 The spacing scale is Tailwind's (0.5 1 1.5 2 3 4 5 6 8 10 12 16) plus the named distances (`--spacing-*`) — multiples of 4 px, with the root at 16.
+Scrollbars are 6 px wide in the whole app, drawn by the global `::-webkit-scrollbar` rule of styles.css — translucent thumb (`--scrollbar-thumb`), transparent track, a little more visible under the pointer. Never write `scrollbar-width` or `scrollbar-color`: in Chromium they switch the `::-webkit-scrollbar` rules off, and the standard `thin` reserves 11 px instead of the 6 that the fixed columns (`px-1.5`) share with the scrolling body.
 No small caps, no hand-written letter spacing (`uppercase`, `tracking-` forbidden) — labels are read by size and weight, not by capitals.

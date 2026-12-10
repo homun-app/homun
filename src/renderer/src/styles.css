@@ -302,6 +302,12 @@
   /* bolla utente */
   --bubble-user: oklch(0.21 0.012 250);
   --bubble-user-foreground: oklch(0.99 0 0);
+  /* RC3 (fase chat-leggera): il cursore della barra di scorrimento — il colore del
+     testo attenuato, semitrasparente; si vede un po' di più sotto il puntatore.
+     Derivato: vale in entrambi i temi (il tema cambia --muted-foreground sullo
+     stesso elemento) */
+  --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
   /* mascotte e ombra */
   --bot-ink: oklch(0.16 0.01 80);
   --bot-screen: oklch(0.2 0.01 80);
@@ -424,13 +430,47 @@
   }
 }
 
-.scroll-thin::-webkit-scrollbar {
+/*
+ * RC3 (fase chat-leggera): LA BARRA DI SCORRIMENTO, in tutta l'app — una
+ * regola globale, non più il contenitore per contenitore (prima: .scroll-thin
+ * disegnava la sua, 6 px e scura, e i contenitori senza la classe avevano la
+ * barra di fabbrica, 15 px).
+ * · 6 PX, lo spessore che l'app disegnava già: è quello che i tre involucri
+ *   (PageShell, pannello del bot, chat) riservano per lato ANCHE alle colonne
+ *   ferme (px-1.5), così testata e contenuto si allineano a qualunque larghezza.
+ *   Lo standard `scrollbar-width: thin` qui riserva 11 px (misurato su
+ *   Electron 45: auto 15, thin 11, none 0; i valori in px non sono accettati e
+ *   valgono auto): il corpo che scorre partirebbe 5 px più a destra e largo
+ *   10 px meno della sua testata, in OGNI pagina a 1280.
+ * · In Chromium, se un elemento ha `scrollbar-width` o `scrollbar-color`, le
+ *   regole ::-webkit-scrollbar vengono ignorate (e scrollbar-color si
+ *   eredita: basta scriverlo una volta perché spenga le regole in tutta la
+ *   pagina). L'app gira solo su Electron: restano le pseudo-elementi, e i due
+ *   standard non si scrivono da nessuna parte — altrimenti la barra torna
+ *   quella di fabbrica e le colonne si spostano.
+ * · Il cursore è semitrasparente sul binario trasparente: appena accennata.
+ *   Sopra il contenitore (o sopra il cursore stesso, o mentre lo si trascina)
+ *   si vede un po' di più.
+ * `.scroll-thin` non ha più regole sue: la classe resta nei sorgenti e nelle
+ * sonde come il marcatore del contenitore che scorre.
+ */
+::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
-.scroll-thin::-webkit-scrollbar-thumb {
-  background: var(--color-muted-foreground);
-  opacity: 0.4;
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
+}
+/* :hover vale per l'elemento sotto il puntatore e per chi lo contiene: il cursore si accende quando il puntatore è sull'area che scorre */
+:hover::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* ---------- Bot animations (da Lovable) ---------- */

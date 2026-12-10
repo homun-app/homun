@@ -806,7 +806,11 @@ try {
   // textarea dai cols, 15 px con le classiche e 16 con le altre (181 → 182).
   // L'interruttore è in lib/galleria-interruttori.mjs; qui si VERIFICA che
   // abbia fatto effetto (la lista può restare giusta mentre un Electron nuovo
-  // smette di onorarla): con le barre sbagliate non si cattura niente
+  // smette di onorarla): con le barre sbagliate non si cattura niente.
+  // fase chat-leggera (RC3): la barra la disegna l'app per tutti i contenitori
+  // (6 px, la regola globale di styles.css) — il numero atteso è quello, e
+  // 15 dice che il foglio dell'app non è arrivato (o che uno standard,
+  // scrollbar-width/scrollbar-color, ha spento le regole ::-webkit-scrollbar)
   {
     const barre = controlloBarreClassiche(await leggiSpessoreBarra(s))
     if (barre) throw new Error(barre)

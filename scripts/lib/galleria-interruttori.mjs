@@ -33,6 +33,15 @@
 // prima della prima scena (controlloBarreClassiche), perché la lista può
 // restare giusta mentre un Electron nuovo smette di onorarla.
 //
+// fase chat-leggera (RC3, 10/12): la barra la disegna l'app, per TUTTI i
+// contenitori, con la regola globale ::-webkit-scrollbar di styles.css (6 px:
+// lo spessore che le colonne ferme condividono col corpo che scorre). Prima
+// era 15 — la barra classica di fabbrica — e 6 solo dove c'era .scroll-thin.
+// La premessa verificata cambia numero, non senso: una barra vera deve
+// occupare 6 px; 15 o 16 dicono che il foglio dell'app non è arrivato alla
+// pagina (o che un elemento ha scrollbar-width/scrollbar-color, che in
+// Chromium spengono le regole ::-webkit-scrollbar), 0 che è a sovrapposizione.
+//
 // Perché qui e non in galleria.mjs: la galleria è uno script che parte
 // all'import (legge argv e avvia l'app: niente export); la regola sta in un
 // modulo e si prova da sola, senza app né cattura
@@ -51,19 +60,21 @@ export const INTERRUTTORI_GALLERIA = Object.freeze([
   // la scala del dispositivo è 1 SEMPRE, qualunque schermo sia collegato
   '--force-device-scale-factor=1',
   // le barre di scorrimento CLASSICHE, SEMPRE, qualunque mouse o trackpad sia
-  // collegato: le approvate hanno la riserva delle barre classiche (15 px) e
-  // una textarea senza larghezza riserva alla barra 15 px con le classiche, 16
-  // con quelle a sovrapposizione — la causa qui sopra
+  // collegato: le approvate hanno la riserva delle barre classiche e una
+  // textarea senza larghezza riserva alla barra 1 px in più con quelle a
+  // sovrapposizione — la causa qui sopra. La barra disegnata dall'app (fase
+  // chat-leggera) non è a sovrapposizione per sua natura: l'interruttore resta
+  // perché la premessa verificata lo nomina, e copre ciò che l'app non disegna
   '--disable-features=OverlayScrollbar'
 ])
 
-/** Quanto una barra di scorrimento VERA occupa nel layout con le barre classiche (px, alla scala 1): misurato il 4/12 su Electron 45. */
-export const SPESSORE_BARRA_CLASSICA = 15
+/** Quanto una barra di scorrimento VERA occupa nel layout (px, alla scala 1): 6, la regola globale dell'app (fase chat-leggera; prima 15, la barra classica di fabbrica). Misurato su Electron 45. */
+export const SPESSORE_BARRA_CLASSICA = 6
 
 /**
  * La lettura, NELLA PAGINA della galleria: quanto occupa nel layout una barra
- * VERA (un elemento con overflow-y: scroll che trabocca). 15 con le barre
- * classiche, 0 con quelle a sovrapposizione. L'elemento si toglie subito.
+ * VERA (un elemento con overflow-y: scroll che trabocca). 6, la barra dell'app;
+ * 0 con quelle a sovrapposizione. L'elemento si toglie subito.
  */
 export const leggiSpessoreBarra = (s) => s.eval(`
   const d = document.createElement('div')
@@ -77,11 +88,12 @@ export const leggiSpessoreBarra = (s) => s.eval(`
   return spessore`)
 
 /**
- * La premessa delle catture, verificata: null se le barre sono le classiche
- * (l'interruttore ha fatto effetto); altrimenti il motivo, e la galleria si
- * ferma PRIMA di catturare — con le barre sbagliate ogni textarea senza
- * larghezza è 1 px più larga, e lo si scoprirebbe da N scene «diverse».
+ * La premessa delle catture, verificata: null se una barra vera occupa i 6 px
+ * della regola globale dell'app (le barre classiche, disegnate dall'app);
+ * altrimenti il motivo, e la galleria si ferma PRIMA di catturare — con le
+ * barre sbagliate ogni colonna e ogni textarea senza larghezza cambiano di
+ * larghezza, e lo si scoprirebbe da N scene «diverse» senza il perché.
  */
 export const controlloBarreClassiche = (spessore) => spessore === SPESSORE_BARRA_CLASSICA
   ? null
-  : `le barre di scorrimento non sono quelle classiche: una barra vera occupa ${spessore} px nel layout, attesi ${SPESSORE_BARRA_CLASSICA} px (una textarea senza larghezza riserva alla barra 15 px con le classiche, 16 con quelle a sovrapposizione: le approvate hanno la riserva delle classiche) — l'interruttore --disable-features=OverlayScrollbar di INTERRUTTORI_GALLERIA non ha fatto effetto in questo Electron, o un altro --disable-features/--enable-features lo scavalca (Chromium tiene l'ultimo)`
+  : `le barre di scorrimento non sono quelle dell'app: una barra vera occupa ${spessore} px nel layout, attesi ${SPESSORE_BARRA_CLASSICA} px (la regola globale ::-webkit-scrollbar di styles.css) — 15 o 16: il foglio dell'app non è arrivato alla pagina, o un elemento ha scrollbar-width/scrollbar-color (in Chromium spengono le regole ::-webkit-scrollbar); 0: la barra è a sovrapposizione, e l'interruttore --disable-features=OverlayScrollbar di INTERRUTTORI_GALLERIA non ha fatto effetto in questo Electron, o un altro --disable-features/--enable-features lo scavalca (Chromium tiene l'ultimo)`

@@ -47,13 +47,14 @@ describe('galleria: le barre di scorrimento sono CLASSICHE sempre (non dipendono
     expect(INTERRUTTORI_GALLERIA.filter((x) => x.startsWith('--disable-features=') || x.startsWith('--enable-features='))).toHaveLength(1)
   })
 
-  it('la premessa verificata nella pagina: 15 px è la barra classica; un altro numero è il motivo per fermarsi', () => {
-    expect(SPESSORE_BARRA_CLASSICA).toBe(15)
+  it('la premessa verificata nella pagina: 6 px è la barra dell\'app (la regola globale, fase chat-leggera); un altro numero è il motivo per fermarsi', () => {
+    expect(SPESSORE_BARRA_CLASSICA).toBe(6)
     expect(controlloBarreClassiche(SPESSORE_BARRA_CLASSICA)).toBeNull()
-    for (const spessore of [0, 14, 16]) {
+    // 0: a sovrapposizione · 11: scrollbar-width: thin (gli standard spengono ::-webkit-scrollbar) · 15: la barra di fabbrica, 16: a sovrapposizione
+    for (const spessore of [0, 11, 15, 16]) {
       const rosso = controlloBarreClassiche(spessore)
       expect(rosso).toContain(`${spessore} px`)
-      expect(rosso).toContain('15 px')
+      expect(rosso).toContain('6 px')
       expect(rosso).toContain('--disable-features=OverlayScrollbar')
     }
   })
