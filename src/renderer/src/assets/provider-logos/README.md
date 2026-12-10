@@ -1,27 +1,30 @@
-# Loghi dei provider
+# Provider logos
 
-I loghi SVG dei provider di modelli, uno per **kind**: `ollama.svg`,
+The SVG logos of the model providers, one per **kind**: `ollama.svg`,
 `lmstudio.svg`, `anthropic.svg`, `openai.svg`, `mistral.svg`, `zai.svg`,
 `openrouter.svg`, `xai.svg`, `deepseek.svg`, `groq.svg`.
 
-Si scaricano con `node scripts/aggiorna-loghi-provider.mjs` (li prende da
-`logos.composio.dev/api/<slug>`, li ripulisce con la stessa `sanitizeSvg` dei
-loghi delle app). Lo script lo lanciamo noi a mano: **l'app non scarica mai
-niente da sola**, e finché un file manca la riga del provider usa l'iniziale.
+They are downloaded with `node scripts/aggiorna-loghi-provider.mjs` (it takes
+them from `logos.composio.dev/api/<slug>`, and cleans them with the same
+`sanitizeSvg` used for the app logos). We run that script by hand: **the app
+never downloads anything on its own**, and as long as a file is missing the
+provider's row uses the initial.
 
-Nel tema scuro il marchio sta su una piastrella chiara (`dark:bg-white`), come
-i loghi delle app nella pagina Plugin.
+In the dark theme the brand sits on a light tile (`dark:bg-white`), like the
+app logos on the Plugin page.
 
-## U5 (fase prima-release): Anthropic e OpenAI sono curati a mano
+## U5 (prima-release phase): Anthropic and OpenAI are curated by hand
 
-`anthropic.svg` (la «A») e `openai.svg` (il fiore) vengono da **Simple Icons
-15.0.0**, licenza **CC0**: sono i marchi veri, non i logo generici del CDN.
-Entrambi monocromi con `fill="currentColor"` su fondo trasparente.
+`anthropic.svg` (the «A») and `openai.svg` (the flower) come from **Simple Icons
+15.0.0**, **CC0** license: they are the real marks, not the generic logos of
+the CDN. Both monochrome, with `fill="currentColor"` on a transparent
+background.
 
-Regola dei monocromi: **nessuna piastrella** — il logo segue il colore del
-testo nei due temi (per questo si rendono INLINE in `ProviderMark`: dentro un
-`<img>` un SVG non eredita `currentColor`). Gli altri loghi restano come
-sono, sulla piastrella del tema scuro.
+Rule for the monochrome ones: **no tile** — the logo follows the colour of the
+text in both themes (that is why they are rendered INLINE in `ProviderMark`:
+inside an `<img>` an SVG does not inherit `currentColor`). The other logos stay
+as they are, on the tile of the dark theme.
 
-Lo script `aggiorna-loghi-provider.mjs` **non li sovrascrive**: sono nella
-lista di esclusione `LOGHI_ESCLUSI` (voci curate a mano, non dal CDN).
+The script `aggiorna-loghi-provider.mjs` **does not overwrite them**: they are
+in the exclusion list `LOGHI_ESCLUSI` (entries curated by hand, not from the
+CDN).

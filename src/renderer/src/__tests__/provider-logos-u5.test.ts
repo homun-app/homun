@@ -77,6 +77,6 @@ describe('U5: il README della cartella dice fonte, licenza e regola', () => {
     expect(readme).toContain('Simple Icons')
     expect(readme).toContain('CC0')
     expect(readme).toContain('currentColor')
-    expect(readme).toContain('nessuna piastrella')
+    expect(readme).toContain('no tile')
   })
 })

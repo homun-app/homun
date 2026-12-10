@@ -1,14 +1,14 @@
-# Avvisi di terze parti
+# Third-party notices
 
-Homun contiene codice adattato da **Rakazo** (https://github.com/elie222/rakazo, commit 29cd6da), distribuito con licenza Apache 2.0. I file adattati portano un commento in testa che indica l'origine:
+Homun contains code adapted from **Rakazo** (https://github.com/elie222/rakazo, commit 29cd6da), distributed under the Apache 2.0 license. The adapted files carry a header comment that states their origin:
 
-- `src/shared/network-host.ts` — predicati sugli host (loopback, rete privata, metadata cloud), da `packages/contracts/src/network-host.ts`;
-- `src/shared/agent-model.ts` — la regola di risoluzione del modello di un bot, ispirata a `resolveRunModel`/`selectConfiguredModel`;
-- `src/shared/terminal-frames.ts` — da `src/contracts/terminal.ts`;
-- `src/main/sandbox/docker-argv.ts` — il programma del server del terminale, da `src/terminal/server.ts`;
-- `src/main/agent/current-time.ts` — l'ora locale nel fuso IANA con ripiego su UTC (`formatSentStamp`, `systemTimeZone`), dalla resa di data e ora di `packages/adapters/src/current-time.ts` (la frase `formatCurrentTimeInstruction` di P10 non c'è più: la sostituisce il timbro di U4).
+- `src/shared/network-host.ts` — predicates on hosts (loopback, private network, cloud metadata), from `packages/contracts/src/network-host.ts`;
+- `src/shared/agent-model.ts` — the rule that resolves a bot's model, inspired by `resolveRunModel`/`selectConfiguredModel`;
+- `src/shared/terminal-frames.ts` — from `src/contracts/terminal.ts`;
+- `src/main/sandbox/docker-argv.ts` — the terminal server program, from `src/terminal/server.ts`;
+- `src/main/agent/current-time.ts` — the local time in the IANA zone with a fallback to UTC (`formatSentStamp`, `systemTimeZone`), from the date and time rendering of `packages/adapters/src/current-time.ts` (the `formatCurrentTimeInstruction` sentence of P10 is no longer there: the U4 stamp replaces it).
 
-Le modifiche sono di Homun. Testo della licenza:
+The modifications are Homun's. License text:
 
 ```
 Apache License
@@ -191,15 +191,15 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-## Skill del catalogo
+## Skill catalog
 
-La finestra «Skill» › Sfoglia mostra un catalogo di skill di terze parti curato
-da noi (`src/shared/skill-catalog/skill-catalog.json`): 38 voci da questi
-repository GitHub, ciascuna con il commit fissato e la licenza dichiarata
-dalla voce (le licenze indicate sono quelle del repository di origine alla
-data della revisione):
+The «Skill» › «Sfoglia» (Browse) window shows a catalog of third-party skills
+curated by us (`src/shared/skill-catalog/skill-catalog.json`): 38 entries from
+these GitHub repositories, each with the commit pinned and the license declared
+by the entry (the licenses listed are those of the source repository at the
+date of the review):
 
-| Repository | Voci | Licenza |
+| Repository | Entries | License |
 | --- | --- | --- |
 | `coreyhaines31/marketingskills` | 8 | MIT |
 | `phuryn/pm-skills` | 8 | MIT |
@@ -210,16 +210,16 @@ data della revisione):
 | `blader/humanizer` | 1 | MIT |
 | `anthropics/skills` | 1 | Apache-2.0 |
 
-I file di queste skill **non sono ridistribuiti in questo repository**: vengono
-scaricati dalla fonte al commit indicato nel catalogo solo quando l'utente
-installa una voce, e la copia finisce nella libreria skill dell'utente
-(`LICENSE*` viene copiato insieme alla skill). I marchi e i repository citati
-appartengono ai rispettivi proprietari.
+The files of these skills **are not redistributed in this repository**: they
+are downloaded from the source at the commit recorded in the catalog only when
+the user installs an entry, and the copy ends up in the user's skill library
+(`LICENSE*` is copied together with the skill). The brands and repositories
+mentioned belong to their respective owners.
 
 ## llama.cpp (b12061)
 
-Il server del modello integrato è ``llama-server`` della release b12061 di
-<https://github.com/ggml-org/llama.cpp>, licenza MIT:
+The bundled model server is ``llama-server`` from the b12061 release of
+<https://github.com/ggml-org/llama.cpp>, MIT license:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

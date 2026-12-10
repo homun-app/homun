@@ -1,9 +1,9 @@
-# Glossario italiano → inglese (fase 17a; esteso dalla 17c)
+# Italian → English glossary (phase 17a; extended by 17c)
 
-Le scelte fisse usate in TUTTO il catalogo `en`. Se serve una nuova parola
-ricorrente, la si aggiunge qui prima di tradurla. Homun resta Homun.
+The fixed choices used THROUGHOUT the `en` catalog. When a new recurring word
+is needed, it is added here before translating it. Homun stays Homun.
 
-| Italiano | Inglese |
+| Italian | English |
 |---|---|
 | bot | bot |
 | Bot principale / Principale | Main bot / Main |
@@ -16,9 +16,9 @@ ricorrente, la si aggiunge qui prima di tradurla. Homun resta Homun.
 | Revisione automatica | Auto-review |
 | Modulo sicuro | Secure form |
 
-Scelte aggiunte durante la traduzione del catalogo (usate ovunque):
+Choices added while translating the catalog (used everywhere):
 
-| Italiano | Inglese |
+| Italian | English |
 |---|---|
 | agente | agent |
 | Sottoagente | Subagent |
@@ -45,16 +45,18 @@ Scelte aggiunte durante la traduzione del catalogo (usate ovunque):
 | Archivia / Archiviati / Ripristina (libreria) | Archive / Archived / Restore |
 | Elimina / Annulla | Delete / Cancel |
 | voce / voci (della Libreria); selezione | item / items; selection |
-| merce: tutte le date e le ore | formato `en-GB` (giorno prima del mese, 24 h) |
+| merce: tutte le date e le ore | `en-GB` format (day before month, 24 h) |
 
-Note di traduzione:
+Translation notes:
 
-- I nomi delle lingue nel selettore (Italiano, English) NON si traducono.
-- I nomi propri e i marchi non si traducono: Homun, Ollama, LM Studio, Docker,
+- The names of the languages in the selector (Italiano, English) are NOT
+  translated.
+- Proper names and brands are not translated: Homun, Ollama, LM Studio, Docker,
   GitHub, Keychain, LaunchAgent, You.com, Exa, Tavily, Slack, ASPI, Vega-Lite,
   Mermaid, MCP, OAuth, CIMD/DCR.
-- Gli identificativi tecnici restano: `mcp__<server>__<tool>`, `list-credentials`,
-  `fill_credential`, `{{secret:NOME}}`, `idField`, `args`, i nomi dei tool.
-- Il testo che arriva dal daemon (messaggi dei bot, descrizioni dei trigger in
-  `cron-human`, riepiloghi delle card, regole auto-review proposte) NON è in
-  questo catalogo: è la fase 17b.
+- Technical identifiers stay: `mcp__<server>__<tool>`, `list-credentials`,
+  `fill_credential`, `{{secret:NOME}}`, `idField`, `args`, the names of the
+  tools.
+- The text that comes from the daemon (bot messages, trigger descriptions in
+  `cron-human`, card summaries, proposed auto-review rules) is NOT in this
+  catalog: that is phase 17b.

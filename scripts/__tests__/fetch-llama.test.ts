@@ -350,6 +350,17 @@ describe('fase locale (L2.1): la nota MIT in THIRD_PARTY_NOTICES.md', () => {
     expect(ensureLlamaNotice(notices)).toBe(false)
     expect(readFileSync(notices, 'utf8')).toBe(first)
   })
+
+  it('la sezione che scrive coincide, parola per parola, con quella di THIRD_PARTY_NOTICES.md del repo', () => {
+    const notices = join(ROOT, 'THIRD_PARTY_NOTICES.md')
+    const prima = '# Third-party notices\n\n## engramma-node\nMIT\n'
+    writeFileSync(notices, prima)
+    expect(ensureLlamaNotice(notices)).toBe(true)
+    const sezione = readFileSync(notices, 'utf8').slice(prima.length)
+    expect(sezione.startsWith('\n## llama.cpp (b12061)\n\nThe bundled model server is')).toBe(true)
+    // il documento del repo è tradotto a mano (DI2): la sua sezione llama.cpp è QUELLA del generatore
+    expect(readFileSync(join(import.meta.dirname, '..', '..', 'THIRD_PARTY_NOTICES.md'), 'utf8')).toContain(sezione)
+  })
 })
 
 describe('fase locale (L2.1): il pin del repo è quello della spec', () => {
