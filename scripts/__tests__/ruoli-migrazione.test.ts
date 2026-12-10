@@ -154,8 +154,8 @@ describe('M4a — ruoli.json sul repo vero', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:1392', 'icona'], ['App.tsx:81', 'icona'], ['components/RightPanel.tsx:1137', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
-      // Chat.tsx:764 (era 750, prima 749: l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
-      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:764', 'sospesa'],
+      // Chat.tsx:767 (era 764: RC2 in Chat.tsx, fase chat-leggera, ha messo tre righe di commento sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
+      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:767', 'sospesa'],
       ['DocumentMarkdown.tsx:100', 'codice'], ['components/Sidebar.tsx:476', 'indicatore'], ['components/RightPanel.tsx:438', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
     ]
