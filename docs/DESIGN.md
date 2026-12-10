@@ -154,7 +154,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--waiting` | oklch(0.55 0.12 80) | the amber of “waiting for you” and risk cards |
 | `--bubble-user` | oklch(0.955 0.003 240) | the bubble of the user's messages: the muted surface, with the normal text color on it (light in both themes — RC1) |
 | `--bubble-user-foreground` | oklch(0.16 0.008 250) | the text in the user's bubble: the normal text color (contrast ≥ 4.5:1, measured by user-bubble.test.ts) |
-| `--scrollbar-thumb` | color-mix(in oklch, var(--muted-foreground) 30%, transparent) | the scrollbar thumb, in every scrolling container: the muted text color at 30%, on a transparent track (it follows the theme) |
+| `--scrollbar-thumb-rest` | color-mix(in oklch, var(--muted-foreground) 30%, transparent) | the scrollbar thumb at rest, in every scrolling container: the muted text color at 30%, on a transparent track (it follows the theme) |
+| `--scrollbar-thumb` | var(--scrollbar-thumb-rest) | the thumb the scrollbar reads: at rest the value above; the three `:hover` rules of styles.css switch it to the next one under the pointer |
 | `--scrollbar-thumb-hover` | color-mix(in oklch, var(--muted-foreground) 55%, transparent) | the same thumb under the pointer: over the scrolling container, over the thumb, or while dragging it |
 | `--bot-ink` | oklch(0.16 0.01 80) | the mascot: ink |
 | `--bot-screen` | oklch(0.2 0.01 80) | the mascot: screen |

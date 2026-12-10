@@ -308,9 +308,11 @@
   /* RC3 (fase chat-leggera): il cursore della barra di scorrimento — il colore del
      testo attenuato, semitrasparente; si vede un po' di più sotto il puntatore.
      Derivato: vale in entrambi i temi (il tema cambia --muted-foreground sullo
-     stesso elemento) */
-  --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+     stesso elemento). --scrollbar-thumb è quella che la barra legge: qui vale
+     quella ferma, e la cambiano le tre regole dell'hover (giù, alla barra) */
+  --scrollbar-thumb-rest: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
   --scrollbar-thumb-hover: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+  --scrollbar-thumb: var(--scrollbar-thumb-rest);
   /* mascotte e ombra */
   --bot-ink: oklch(0.16 0.01 80);
   --bot-screen: oklch(0.2 0.01 80);
@@ -478,8 +480,33 @@
   background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
-/* :hover vale per l'elemento sotto il puntatore e per chi lo contiene: il cursore si accende quando il puntatore è sull'area che scorre */
-:hover::-webkit-scrollbar-thumb,
+/*
+ * Sotto il puntatore il cursore si vede un po' di più. Cambia la VARIABILE che
+ * la barra legge (--scrollbar-thumb), non il selettore del cursore
+ * (:hover::-webkit-scrollbar-thumb): in Chromium la barra è un pezzo a parte, e
+ * una regola che cambia solo per l'hover del contenitore la ridisegna quando
+ * vuole (letto nella pagina: stile nuovo, pixel vecchi). Una variabile
+ * ereditata che cambia la ridisegna subito. Tre regole, in questo ordine:
+ *   · :hover          l'elemento sotto il puntatore e chi lo contiene (la
+ *                     catena dell'hover) legge quella accesa;
+ *   · :hover *        i discendenti che NON sono sotto il puntatore tornano
+ *                     a quella ferma (erediterebbero l'accesa dal padre);
+ *   · :hover :hover   …tranne quelli che sotto il puntatore ci stanno: la
+ *                     loro catena, dentro la catena, si accende di nuovo.
+ * Così si accende la barra di CHI contiene il puntatore (la chat, la barra
+ * laterale, un codice che scorre quando il puntatore è lì sopra) e non quella
+ * di ciò che gli sta accanto. Sul cursore stesso, o mentre lo si trascina,
+ * basta la regola diretta.
+ */
+:hover {
+  --scrollbar-thumb: var(--scrollbar-thumb-hover);
+}
+:hover * {
+  --scrollbar-thumb: var(--scrollbar-thumb-rest);
+}
+:hover :hover {
+  --scrollbar-thumb: var(--scrollbar-thumb-hover);
+}
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   background: var(--scrollbar-thumb-hover);
