@@ -1,4 +1,18 @@
 #!/usr/bin/env node
+// FASE SONDE-FERME (10/12/2026) — aggiornata all'app di oggi, stessi controlli.
+// Fermava a «setup compositore pronto» (poi «compositore non trovato») per
+// due motivi, provati entrambi con il DOM, le RPC e le entry:
+//   1. la guida del primo avvio (OA2, 12/11, commit 060c89ccb: «Prepariamo
+//      Homun») COPRE l'app: sotto la guida non c'è compositore, e la sonda
+//      (del 4/11) preparava tutto via RPC e ricaricava la pagina senza
+//      chiuderla. Ora la salta via RPC con saltaGuida (lib/primo-avvio.mjs),
+//      come le sonde recenti, finché la chat non si apre;
+//   2. le bolle del bot si prendevano con la classe di stile max-w-[75%],
+//      che dal 24/11 (DS4, commit 8d13663e2) non esiste più: ora per ruolo
+//      (dentro <main>) e per testo, mai per classe.
+// Il copione del modello finto non cambia: recall_memory è il nome interno
+// della facciata memory del nucleo e il turno lo esegue (visto nelle entry).
+//
 // Sonda Electron della fase «risposta» (R1–R9). L'app VERA (build di
 // sviluppo in out/) su cartella dati TEMPORANEA, con l'isolamento di sempre:
 // NESSUNA RETE VERA, tutto su 127.0.0.1 — il «modello» è un server
@@ -30,6 +44,7 @@ import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { saltaGuida } from './lib/primo-avvio.mjs'
 
 // SANDBOT_PROBE_ROOT = la RADICE dell'app da lanciare (default: questa repo;
 // per la misura «prima» il worktree del commit base fase-velocita)
@@ -238,11 +253,21 @@ const callsPerTurn = () => {
   }
   return counts
 }
-/** il testo compattato delle bolle del bot in chat (class max-w-[75%]) */
+/**
+ * I testi compattati delle BOLLE del bot (fase sonde-ferme: per RUOLO e per
+ * TESTO, mai per classe di stile — la classe max-w-[75%] non c'è più). La
+ * bolla in diretta (R6) e quella della entry finale non hanno né testid né
+ * aria-label: dentro <main> (la colonna della chat) tiene una bolla l'elemento
+ * che ha un testo e NESSUN figlio che ripeta lo stesso testo — chi avvolge la
+ * bolla non conta, se no una bolla sola ne sembrerebbe due.
+ */
 const botBubbleTexts = () => pageEval(`
-  return [...document.querySelectorAll('div')]
-    .filter((d) => (d.getAttribute('class') ?? '').includes('max-w-[75%]'))
-    .map((d) => d.textContent.trim().replace(/\\s+/g, ' '))
+  const compact = (el) => el.textContent.trim().replace(/\\s+/g, ' ')
+  const root = document.querySelector('main') ?? document.body
+  return [...root.querySelectorAll('div,p,span')]
+    .filter((el) => compact(el) !== '')
+    .filter((el) => ![...el.querySelectorAll('div,p,span')].some((c) => compact(c) === compact(el)))
+    .map(compact)
 `)
 
 try {
@@ -258,7 +283,10 @@ try {
   if (!bot) throw new Error('nessun bot (onboarding?)')
   await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
   await page.send('Page.reload')
-  check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
+  // fase sonde-ferme: dopo il ricaricamento torna la guida del primo avvio
+  // (guide-step-welcome, nessun <form>): la si salta come le sonde recenti
+  // e il controllo resta «il compositore è pronto» (form textarea a schermo)
+  check('setup compositore pronto', await saltaGuida(page))
   await setWindowWidth(1440)
 
   // ============ T1: il turno normale — DUE chiamate, UNA risposta final ============
