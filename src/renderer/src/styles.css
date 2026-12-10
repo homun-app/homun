@@ -456,10 +456,17 @@
  * · Il cursore è semitrasparente sul binario trasparente: appena accennata.
  *   Sopra il contenitore (o sopra il cursore stesso, o mentre lo si trascina)
  *   si vede un po' di più.
- * `.scroll-thin` non ha più regole sue: la classe resta nei sorgenti e nelle
- * sonde come il marcatore del contenitore che scorre.
+ * `.scroll-thin` è un ALIAS della regola globale: le stesse dichiarazioni valgono
+ * già per ogni elemento, e la classe resta nei sorgenti e nelle sonde come il
+ * marcatore del contenitore che scorre (qui dice la stessa cosa — così non è
+ * una classe morta per chi legge il CSS compilato).
  */
 ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+/* l'alias, con una regola sua (identica: la globale vale già per ogni elemento) */
+.scroll-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
