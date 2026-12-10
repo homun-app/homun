@@ -7,6 +7,9 @@
 //   - Impostazioni › «Computer dei bot» nei QUATTRO stati della CLI finta
 //     (not-installed, stopped, kernel-missing, ready): il testo in parole e
 //     i bottoni/link giusti per ciascuno;
+//   - fase avviso-motore (AM3): il PANNELLO DEL BOT in modalità box (scheda
+//     Attività) nei due stati «Apple pronto» (nessun avviso) e «Apple
+//     spento» (l'avviso con «Accendi»), con le sue catture;
 //   - «Spazio su disco» con le dimensioni FINTE del df della CLI finta;
 //   - «Libera spazio» → la CLI finta riceve SOLO comandi di pulizia sicura;
 //   - «Rimuovi» l'immagine → riceve lo STOP e la DELETE DELL'IMMAGINE,
@@ -321,6 +324,126 @@ const GIRI = [
   { mode: 'ready', expect: (f) => f.status.includes('Pronto') && f.status.includes('Apple container') }
 ]
 
+/**
+ * AM3 (fase avviso-motore): il pannello del bot in modalità box, sulla
+ * scheda Attività, dice lo stato del MOTORE VERO (Apple container o
+ * Docker) — non più quello di Docker da solo. Nessuna delle due sonde di
+ * questa fase apriva quel pannello: lo apre qui, nei due giri che servono
+ * (CLI finta «stopped» e «ready»), con la scelta registrata dall'APP
+ * (box:mode-set, la RPC del selettore delle Impostazioni) e un clic sulla
+ * card «Computer»:
+ *   - «stopped» → l'avviso «Spento» con «Accendi» e «Riprova», senza
+ *     nominare Docker; «Accendi» arriva alla CLI finta come `system start
+ *     --disable-kernel-install` (MAI un kernel set: il kernel non si
+ *     scarica di nascosto) e «Riprova» rilegge lo stato (un'altra lettura
+ *     di system status);
+ *   - «ready» → NESSUN avviso (il difetto del 10/12: il pannello diceva
+ *     «serve Docker Desktop» col motore di Apple pronto). Lo si controlla
+ *     DOPO la lettura dello stato — la CLI finta ha ricevuto system status
+ *     per conto del pannello — perché prima della lettura l'avviso non c'è
+ *     per nessuno.
+ * Le catture: pannello-apple-<stato>-1440-chiaro.png. Un errore imprevisto
+ * diventa un controllo ROSSO col motivo: non ferma il giro.
+ */
+const avvisoDelPannello = async (page, app, mode) => {
+  const tag = `AM ${mode}`
+  /** quante volte la CLI finta ha letto lo status (una per box:engine-status) */
+  const letture = () => readCliLog(app.cliLogFile).filter((a) => a[0] === 'system' && a[1] === 'status').length
+  /** aspetta che lo status sia stato letto più volte di `quante` */
+  const aspettaLettura = async (quante, timeoutMs = 15_000) => {
+    for (let i = 0; i < timeoutMs / 200; i++) {
+      if (letture() > quante) return true
+      await sleep(200)
+    }
+    return false
+  }
+  /** l'avviso del motore nel pannello e i suoi bottoni (null: il pannello non c'è) */
+  const fatti = () => pageEval(page, `return (() => {
+    const pannello = document.querySelector('[data-testid="computer-panel"]')
+    if (!pannello) return null
+    const avviso = pannello.querySelector('[data-testid="computer-engine-notice"]')
+    return {
+      avviso: avviso ? avviso.textContent.trim() : null,
+      bottoni: avviso ? [...avviso.querySelectorAll('button')].map((b) => ({ testo: b.textContent.trim(), spento: b.disabled })) : [],
+      dockerDesktop: /Docker Desktop/.test(pannello.textContent),
+      sottoSchede: [...pannello.querySelectorAll('header button')].map((b) => b.textContent.trim())
+    }
+  })()`)
+  const clickBottone = (testid) => pageEval(page, `
+    const b = document.querySelector('[data-testid="computer-panel"] [data-testid="${testid}"]')
+    if (!b) throw new Error('bottone non trovato: ${testid}')
+    if (b.disabled) throw new Error('bottone disattivato: ${testid}')
+    b.click()
+    return 'cliccato'
+  `)
+  /** aspetta che l'avviso abbia i suoi due bottoni, attivi */
+  const aspettaBottoni = async (timeoutMs = 15_000) => {
+    for (let i = 0; i < timeoutMs / 200; i++) {
+      const x = await fatti().catch(() => null)
+      if (x && x.bottoni.length === 2 && x.bottoni.every((b) => !b.spento)) return x
+      await sleep(200)
+    }
+    return null
+  }
+  try {
+    // 1. la scelta dell'utente, registrata dall'APP (la RPC del selettore)
+    const scelta = await pageEval(page, `return await window.sandbot.boxModeSet('box')`)
+    check(`${tag}: la scelta «Sul computer del bot» è registrata (box:mode-set)`, scelta?.mode === 'box' && scelta?.modeSet === true, JSON.stringify(scelta))
+    // 2. le Impostazioni si chiudono (Escape trusted): torna il pannello del bot con la sua card
+    await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+    check(`${tag}: le Impostazioni si chiudono`, await waitDom(page, `!document.querySelector('[role="dialog"] nav')`, 8_000))
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, mobile: false, deviceScaleFactor: 2 })
+    check(`${tag}: la card «Computer» è nel pannello del bot`, await waitDom(page, `!!document.querySelector('[data-testid="bot-computer-card"]')`, 15_000))
+    // 3. il clic sulla card apre il pannello del computer del bot: la scheda Attività
+    const prima = letture()
+    await pageEval(page, `document.querySelector('[data-testid="bot-computer-card"]').click(); return true`)
+    check(`${tag}: il pannello del computer del bot si apre`, await waitDom(page, `!!document.querySelector('[data-testid="computer-panel"]')`, 15_000))
+    await pageEval(page, `
+      const attivita = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((b) => b.textContent.trim() === 'Attività')
+      if (!attivita) throw new Error('la sotto-scheda Attività non c\\'è')
+      attivita.click()
+      return true
+    `)
+    // 4. il pannello legge lo stato del motore (box:engine-status → system status alla CLI finta)
+    check(`${tag}: il pannello ha letto lo stato del motore (box:engine-status → system status alla CLI finta)`, await aspettaLettura(prima), `letture di system status: ${prima} → ${letture()}`)
+    await sleep(700)
+    let f = await fatti()
+    check(`${tag}: la scheda Attività del pannello del computer del bot`, !!f && f.sottoSchede.includes('Attività'), JSON.stringify(f))
+    if (mode === 'stopped') {
+      // l'avviso con i suoi due bottoni, attivi (la lettura è finita)
+      f = (await aspettaBottoni()) ?? f
+      check(`${tag}: l'avviso dice «Spento» con «Accendi» e «Riprova», senza nominare Docker`,
+        !!f && (f.avviso ?? '').includes('Spento') && !/Docker/.test(f.avviso ?? '')
+        && f.bottoni.map((b) => b.testo).join('|') === 'Accendi|Riprova' && f.bottoni.every((b) => !b.spento),
+        JSON.stringify(f))
+      await shot(page, 'pannello-apple-spento-1440-chiaro.png')
+      // 5. «Accendi»: system start --disable-kernel-install alla CLI finta, MAI un kernel set.
+      //    Il conteggio si prende PRIMA del clic: con la CLI finta l'azione è
+      //    rapida e la rilettura di dopo è già successa quando «start» compare nel log
+      const primaDellAvvio = letture()
+      await clickBottone('computer-engine-start')
+      const avviato = await waitForArgv(app.cliLogFile, (a) => a[0] === 'system' && a[1] === 'start' && a.includes('--disable-kernel-install'), 15_000)
+      check(`${tag}: «Accendi» chiama system start --disable-kernel-install`, avviato, JSON.stringify(readCliLog(app.cliLogFile).filter((a) => a[0] === 'system').slice(-3)))
+      check(`${tag}: «Accendi» NON scarica il kernel (nessun system kernel set)`, !readCliLog(app.cliLogFile).some((a) => a[0] === 'system' && a[1] === 'kernel'), '')
+      // l'azione finisce: lo stato si rilegge (una lettura) e i bottoni tornano attivi
+      const riletto = await aspettaLettura(primaDellAvvio)
+      const dopo = await aspettaBottoni()
+      check(`${tag}: dopo «Accendi» lo stato si rilegge e i bottoni tornano attivi`, riletto && dopo !== null, `letture di system status: ${primaDellAvvio} → ${letture()}; ${JSON.stringify(dopo ?? (await fatti().catch(() => null)))}`)
+      // 6. «Riprova»: rilegge lo stato (un'altra lettura)
+      const primaDelRiprova = letture()
+      await clickBottone('computer-engine-retry')
+      check(`${tag}: «Riprova» rilegge lo stato del motore (box:engine-status)`, await aspettaLettura(primaDelRiprova), `letture di system status: ${primaDelRiprova} → ${letture()}`)
+    } else {
+      check(`${tag}: Apple pronto → NESSUN avviso nel pannello (il difetto del 10/12: «serve Docker Desktop» col motore di Apple pronto)`,
+        !!f && f.avviso === null && !f.dockerDesktop, JSON.stringify(f))
+      await shot(page, 'pannello-apple-pronto-1440-chiaro.png')
+    }
+  } catch (e) {
+    check(`${tag}: il giro dell'avviso del pannello del bot`, false, String(e?.message ?? e).slice(0, 400))
+  }
+}
+
 let app = null
 try {
   // nessuna app né daemon di prove precedenti in giro (porte e carico): si
@@ -357,6 +480,8 @@ try {
       check(`BX5 ${mode}: il selettore mostra Automatico/Apple container/Docker`, f?.autoActive === true, `bottoni: ${JSON.stringify(f?.buttons)}`)
     }
     await shot(page, `engine-${mode}.png`)
+    // AM3 (fase avviso-motore): il pannello del bot in modalità box, nei due stati che servono
+    if (mode === 'stopped' || mode === 'ready') await avvisoDelPannello(page, app, mode)
     page.close()
     await app.stop()
     await sleep(1200)
