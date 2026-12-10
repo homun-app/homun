@@ -1,0 +1,15 @@
+# Aggiornamenti settimanali delle dipendenze npm e delle action di GitHub.
+# Il tetto di 5 PR aperte per ecosistema tiene il rumore basso: le PR di
+# Dependabot non si mergiano da sole, le rivede chi mantiene il repo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
