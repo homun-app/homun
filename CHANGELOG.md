@@ -6,6 +6,18 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1001-beta.28] — 2026-12-10
+
+A maintenance release: the inside of Homun is reorganised, nothing changes on
+the outside.
+
+### Improvements
+
+- **A sturdier core.** The code that runs every bot turn, the app's internal
+  API, the bot's tools and the sandbox commands are split into smaller,
+  separate pieces. Homun works exactly as before; the next fixes become
+  safer and quicker to make.
+
 ## [0.3.1001-beta.27] — 2026-12-07
 
 More trust in Mac commands and a tidier sidebar.
