@@ -1,11 +1,26 @@
 #!/usr/bin/env node
+// FASE SONDE-FERME (10/12/2026) — aggiornata all'app di oggi, stessi controlli.
+// Restava rossa da CL1/CL2 in poi (nessuna galleria) per una causa sola,
+// provata con le entry della chat lette via rpc: il copione del modello finto
+// (del 16/11) chiamava web_fetch su un indirizzo PROFONDO mai visto, e dal
+// 20/11 (T5 fase web-strategia, commit 08c64355a) la provenienza degli URL è
+// una regola del CODICE — «cercare prima, aprire dopo». Il turno rispondeva
+// «This address does not come from anything you have seen: search it with
+// web_search, or open the site home and use its search» (meta.unseenUrl), e
+// poi rifiutava show_images perché le immagini non erano in una pagina letta
+// nel turno. Ora il copione cerca prima, come farebbe un modello vero:
+// web_search → web_fetch → show_images. La ricerca è quella FINTA dell'app
+// (SANDBOT_TEST_FAKE_WEB_SEARCH=1: un risultato deterministico che punta a
+// SANDBOT_TEST_FAKE_WEB_URL, niente chiave e niente rete vera) — senza quel
+// flag una web_search dal vivo cercherebbe davvero.
+//
 // Sonda Electron della fase «chat-limiti» (CL3, con CL1/CL2 dal vivo).
 // L'app VERA (build di sviluppo in out/) su cartella dati TEMPORANEA,
 // isolamento di sempre: NESSUNA RETE VERA, tutto su 127.0.0.1. Il «modello»
 // è un server OpenAI-compatible FINTO che risponde da copione; la pagina di
 // annunci e le sue immagini PNG (VERE e piccole, generate a runtime con
 // zlib: nessun download) le serve un server http di prova su 127.0.0.1.
-// Copione: web_fetch della pagina → show_images di 2 url visti nel result.
+// Copione: web_search → web_fetch della pagina → show_images di 2 url visti nel result.
 // Copre:
 //   CL1/CL2 (dal vivo): il result di web_fetch contiene TUTTI e 5 gli
 //     annunci del listing (titolo+prezzo) e le 5 immagini con l'INDIRIZZO;
@@ -162,7 +177,12 @@ const app = spawn(ELECTRON, ['.', `--remote-debugging-port=${DEBUG_PORT}`], {
     SANDBOT_TEST_FAKE_SAFESTORAGE: join(DATA, 'safestorage-finta.json'),
     // il loopback dei test: web_fetch e show_images possono leggere il server
     // di prova su 127.0.0.1 (flag che non esiste in produzione)
-    SANDBOT_WEB_FETCH_ALLOW_LOOPBACK: '1'
+    SANDBOT_WEB_FETCH_ALLOW_LOOPBACK: '1',
+    // fase sonde-ferme: la ricerca FINTA dell'app (flag che non esiste in
+    // produzione): un risultato deterministico che punta alla pagina di
+    // prova, così l'indirizzo è «visto» nel turno prima di leggerlo (T5)
+    SANDBOT_TEST_FAKE_WEB_SEARCH: '1',
+    SANDBOT_TEST_FAKE_WEB_URL: LISTA
   },
   stdio: ['ignore', 'pipe', 'pipe']
 })
@@ -313,10 +333,14 @@ try {
   mkdirSync(SHOTS, { recursive: true })
   for (const f of readdirSync(SHOTS)) rmSync(join(SHOTS, f))
 
-  // ============ il copione: web_fetch → show_images di 2 url ============
+  // ============ il copione: web_search → web_fetch → show_images di 2 url ============
+  // fase sonde-ferme (T5, regola del codice): un indirizzo profondo si legge
+  // solo se il turno l'ha già visto — qui in un risultato di ricerca. Il
+  // modello finto cerca prima, come farebbe uno vero.
   const IMG1 = `http://127.0.0.1:${webPort}/img/1.png`
   const IMG2 = `http://127.0.0.1:${webPort}/img/2.png`
   const FINALE = 'Ecco due foto degli annunci V7, direttamente dalla pagina che ho letto.'
+  pushTool('web_search', { query: 'Moto Guzzi V7 usate annunci con foto' })
   pushTool('web_fetch', { url: LISTA })
   pushTool('show_images', { urls: [IMG1, IMG2], caption: 'Due annunci dalla pagina' })
   pushText(FINALE)
