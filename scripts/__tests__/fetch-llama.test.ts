@@ -342,6 +342,10 @@ describe('fase locale (L2.1): la nota MIT in THIRD_PARTY_NOTICES.md', () => {
     const first = readFileSync(notices, 'utf8')
     expect(first).toContain('llama.cpp')
     expect(first.toLowerCase()).toContain('mit')
+    // fase docs-inglese (DI1): la sezione è in inglese, come ogni documento del repo (docs/REGOLE.md)
+    expect(first).toContain('The bundled model server is ``llama-server`` from the b12061 release of\n<https://github.com/ggml-org/llama.cpp>, MIT license:')
+    expect(first).not.toContain('Il server del modello integrato')
+    expect(first).not.toContain('licenza MIT')
     // idempotente
     expect(ensureLlamaNotice(notices)).toBe(false)
     expect(readFileSync(notices, 'utf8')).toBe(first)

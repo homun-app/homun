@@ -208,8 +208,8 @@ export function ensureLlamaNotice(noticesPath) {
   const section = `
 ## llama.cpp (b12061)
 
-Il server del modello integrato è \`\`llama-server\`\` della release b12061 di
-<https://github.com/ggml-org/llama.cpp>, licenza MIT:
+The bundled model server is \`\`llama-server\`\` from the b12061 release of
+<https://github.com/ggml-org/llama.cpp>, MIT license:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
