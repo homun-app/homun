@@ -156,9 +156,12 @@ export function proseWithText(fn: (text: string) => ReactNode): Components {
  * fase b20-bug: titoli, grassetto, elenchi, codice e tabelle si vedono
  * uguali ovunque), con le regole di DS1. `components` aggiunge o sostituisce
  * un elemento (il documento: i suoi link, gli id dei titoli).
- * La radice è una colonna flex con gap-3: i blocchi stanno a 12 px l'uno
- * dall'altro. I margini dei paragrafi li azzera il reset di Tailwind: senza
- * questo, due paragrafi consecutivi si leggevano come righe consecutive.
+ * La radice è una colonna flex con gap-4: i blocchi di un MESSAGGIO stanno a
+ * 16 px l'uno dall'altro (RC2, fase chat-leggera: più aria nella lettura;
+ * prima gap-3, 12 px). I margini dei paragrafi li azzera il reset di Tailwind:
+ * senza questo, due paragrafi consecutivi si leggevano come righe consecutive.
+ * I DOCUMENTI restano a 12 px (MarkdownPart lo chiede con className): l'aria
+ * in più è dei messaggi, non delle pagine della Libreria.
  * min-w-0: dentro una bolla (una riga flex) il contenuto lungo non ne impone
  * la larghezza — cedono la tabella e il blocco di codice, che scorrono dentro.
  */
@@ -168,7 +171,7 @@ export function BotMarkdown({ text, components, className }: {
   className?: string
 }): React.ReactNode {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3 text-reading', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-4 text-reading', className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={proseWith(components)}>{text}</ReactMarkdown>
     </div>
   )
@@ -352,7 +355,8 @@ function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [onOpenDoc, docExists])
-  return <BotMarkdown text={text} components={components} />
+  // i blocchi di un documento restano a 12 px: il 16 dei messaggi (RC2) è l'aria della lettura in chat
+  return <BotMarkdown text={text} components={components} className="gap-3" />
 }
 
 /**

@@ -71,10 +71,18 @@ describe('DS4: un solo markdown — chi lo usa', () => {
 describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
   const root = render(TUTTO)
 
-  it('la radice è testo di lettura (16/26) e distribuisce i blocchi a 12 px: i paragrafi non portano una taglia loro', () => {
-    for (const cls of ['flex', 'flex-col', 'gap-3', 'text-reading', 'min-w-0']) expect(has(root.children[0]!, cls), cls).toBe(true)
+  it('la radice è testo di lettura (16/26) e distribuisce i blocchi a 16 px: i paragrafi non portano una taglia loro', () => {
+    // RC2 (fase chat-leggera): gap-4, prima gap-3 — più aria fra i blocchi di un messaggio
+    for (const cls of ['flex', 'flex-col', 'gap-4', 'text-reading', 'min-w-0']) expect(has(root.children[0]!, cls), cls).toBe(true)
     const p = first(root, (n) => n.tag === 'p')
     expect(classes(p).some((c) => isDimensione(c))).toBe(false)
+  })
+
+  it('i DOCUMENTI restano a 12 px fra i blocchi (DocumentBody chiede gap-3: l\'aria in più è dei messaggi)', () => {
+    const doc = parseHtml(renderHtml(createElement(DocumentBody, { markdown: 'Primo paragrafo.\n\nSecondo paragrafo.' })))
+    const radice = first(doc, (n) => has(n, 'text-reading'))
+    expect(has(radice, 'gap-3')).toBe(true)
+    expect(has(radice, 'gap-4')).toBe(false)
   })
 
   it('titoli: h1 e h2 text-title in semibold, h3 della misura del testo in semibold (nessuna interlinea scritta a mano)', () => {

@@ -419,7 +419,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `wide` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (720), `text-page` title in font-display, round 32 “back” and 40 logo.
 **SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `wide` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
-**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 36 items) · `reading` 720 centered reading column (`text-reading` messages, user bubble `--bubble-user`, cards at 85%) · team · right panel. Every column has its own `data-col-head` row at 52, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
+**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 36 items) · `reading` 720 centered reading column (`text-reading` messages, user bubble `--bubble-user` — the muted surface with the normal text color, light in both themes, cards at 85%), rows 24 px apart (`gap-6`) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 52, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
 
 `PageShell` accepts only `width="wide" | "reading"`.
 

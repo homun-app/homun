@@ -701,8 +701,11 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
           >
             {/* pt-16 = 64: la testata sospesa (52, col-head) + il respiro di 12
-                (row-pad) fra lei e la prima riga; pb-4: 16 prima del campo */}
-            <PageColumn width="reading" className="flex flex-col gap-3 pb-4 pt-16">
+                (row-pad) fra lei e la prima riga; pb-4: 16 prima del campo.
+                gap-6 (RC2, fase chat-leggera): 24 px fra le righe, prima 12 —
+                più aria nella lettura; i blocchi di una risposta li separa
+                BotMarkdown (16 px) */}
+            <PageColumn width="reading" className="flex flex-col gap-6 pb-4 pt-16">
               {entries.length === 0 && (
                 <p className="mt-16 text-center text-small text-muted-foreground">
                   <Trans>Manda un messaggio a {agent.name} per iniziare.</Trans>
@@ -1414,7 +1417,8 @@ function PanelFrame({ label, title, actions, scrollRef, foot, children }: {
       </header>
       <div className="@container flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
-          <PageColumn width="reading" className="flex flex-col gap-3 py-4">{children}</PageColumn>
+          {/* gap-6 come la colonna della chat (RC2, fase chat-leggera): le stesse righe, lo stesso ritmo */}
+          <PageColumn width="reading" className="flex flex-col gap-6 py-4">{children}</PageColumn>
         </div>
       </div>
       {foot !== undefined && <div className="shrink-0 py-2">{foot}</div>}
