@@ -32,7 +32,9 @@ const fake = (nome: string) => async (argv: string[], opts: { timeoutMs: number 
   const cartella = nome === 'mdfind' ? argv[argv.indexOf('-onlyin') + 1]! : argv[argv.length - 1]!
   const r = RISPOSTE.get(`${nome}|${cartella}`) ?? { stdout: '', exitCode: nome === 'rg' ? 1 : 0 }
   if (r.error) throw r.error
-  if (r.hang) return new Promise((_ok, ko) => { setTimeout(() => ko(new Error('tempo scaduto')), opts.timeoutMs) })
+  // il motore che non risponde cede DOPO la scadenza: a scadenza esatta questo timer e quello di
+  // searchFiles scattano insieme e il risultato dipenderebbe dalla macchina (gara tra i due timer)
+  if (r.hang) return new Promise((_ok, ko) => { setTimeout(() => ko(new Error('tempo scaduto')), opts.timeoutMs + 50) })
   return { stdout: r.stdout, exitCode: r.exitCode }
 }
 const deps = (extra: Record<string, unknown> = {}) => ({
