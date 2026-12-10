@@ -299,9 +299,12 @@
   --sidebar-ring: oklch(0.42 0.11 155);
   /* fase 16b (S2/S6): ambra dei "ti aspetta" e delle card di rischio */
   --waiting: oklch(0.55 0.12 80);
-  /* bolla utente */
-  --bubble-user: oklch(0.21 0.012 250);
-  --bubble-user-foreground: oklch(0.99 0 0);
+  /* bolla utente — RC1 (fase chat-leggera): un grigio chiaro neutro, come le
+     superfici attenuate dell'interfaccia (lo stesso valore di --muted), e il
+     colore del testo normale dentro: prima era quasi nera (oklch 0.21) e pesava
+     sulla lettura. Il contrasto lo misura user-bubble.test.ts (≥ 4,5:1) */
+  --bubble-user: oklch(0.955 0.003 240);
+  --bubble-user-foreground: oklch(0.16 0.008 250);
   /* RC3 (fase chat-leggera): il cursore della barra di scorrimento — il colore del
      testo attenuato, semitrasparente; si vede un po' di più sotto il puntatore.
      Derivato: vale in entrambi i temi (il tema cambia --muted-foreground sullo
@@ -355,7 +358,9 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.54 0.13 155);
   --waiting: oklch(0.78 0.11 80);
-  --bubble-user: oklch(0.26 0.006 260);
+  /* RC1 (fase chat-leggera): in scuro un grigio appena più chiaro del fondo, come
+     le superfici (era oklch 0.26: un blocco che spiccava), col testo chiaro */
+  --bubble-user: oklch(0.21 0.005 260);
   --bubble-user-foreground: oklch(0.96 0.003 250);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);

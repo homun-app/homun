@@ -152,8 +152,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--sidebar-border` | oklch(0.905 0.004 240) | the sidebar hairlines |
 | `--sidebar-ring` | oklch(0.42 0.11 155) | the focus ring in the sidebar |
 | `--waiting` | oklch(0.55 0.12 80) | the amber of “waiting for you” and risk cards |
-| `--bubble-user` | oklch(0.21 0.012 250) | the bubble of the user's messages |
-| `--bubble-user-foreground` | oklch(0.99 0 0) | the text in the user's bubble |
+| `--bubble-user` | oklch(0.955 0.003 240) | the bubble of the user's messages: the muted surface, with the normal text color on it (light in both themes — RC1) |
+| `--bubble-user-foreground` | oklch(0.16 0.008 250) | the text in the user's bubble: the normal text color (contrast ≥ 4.5:1, measured by user-bubble.test.ts) |
 | `--scrollbar-thumb` | color-mix(in oklch, var(--muted-foreground) 30%, transparent) | the scrollbar thumb, in every scrolling container: the muted text color at 30%, on a transparent track (it follows the theme) |
 | `--scrollbar-thumb-hover` | color-mix(in oklch, var(--muted-foreground) 55%, transparent) | the same thumb under the pointer: over the scrolling container, over the thumb, or while dragging it |
 | `--bot-ink` | oklch(0.16 0.01 80) | the mascot: ink |
@@ -199,7 +199,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--input` | oklch(1 0 0 / 15%) | the border of fields |
 | `--ring` | oklch(0.54 0.13 155) | the focus ring |
 | `--waiting` | oklch(0.78 0.11 80) | the amber of “waiting for you” |
-| `--bubble-user` | oklch(0.26 0.006 260) | the user's bubble |
+| `--bubble-user` | oklch(0.21 0.005 260) | the user's bubble: a grey just lighter than the background, like the surfaces |
 | `--bubble-user-foreground` | oklch(0.96 0.003 250) | the text in the bubble |
 | `--chart-1` | oklch(0.488 0.243 264.376) | charts and status dots |
 | `--chart-2` | oklch(0.696 0.17 162.48) | charts |
