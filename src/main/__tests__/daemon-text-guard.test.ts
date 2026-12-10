@@ -102,8 +102,8 @@ const ALLOWED_LITERALS: ReadonlyArray<{ file: string; text: string }> = [
   // nome app localizzato → bundle (parser di open_app, C7)
   { file: 'src/main/computeruse/index.ts', text: 'impostazioni di sistema' },
   // fase 18a (E0): codici del piano box (chiavi del piano sandbox, non testo)
-  { file: 'src/main/sandbox/docker-argv.ts', text: 'mount-plugin-mancante' },
-  { file: 'src/main/sandbox/docker-argv.ts', text: 'mount-browser-mancante' },
+  { file: 'src/main/sandbox/docker-argv/ensure.ts', text: 'mount-plugin-mancante' },
+  { file: 'src/main/sandbox/docker-argv/ensure.ts', text: 'mount-browser-mancante' },
   // fase box-rete (BR1/BR2): i due messaggi IN PAROLE della spec — l'errore
   // che il bot vede quando l'isolamento della modalità none non riesce e
   // quando il secondo ascolto del proxy non si apre sul gateway
