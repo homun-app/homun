@@ -237,7 +237,16 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
                       <Trans>Installa</Trans>
                     </Button>
                   )}
-                  <Button size="sm" disabled={busy || reading} data-testid="computer-engine-retry" onClick={readEngineStatus}>
+                  {/* un solo bottone PRIMARIO per avviso: l'azione del motore. Accanto a lei
+                      «Riprova» passa in secondo piano; da solo (Docker, macOS non supportato,
+                      preparazione in errore) resta quello di oggi */}
+                  <Button
+                    size="sm"
+                    variant={notice.kind === 'engine' && notice.action !== null ? 'secondary' : 'primary'}
+                    disabled={busy || reading}
+                    data-testid="computer-engine-retry"
+                    onClick={readEngineStatus}
+                  >
                     <Trans>Riprova</Trans>
                   </Button>
                 </span>
