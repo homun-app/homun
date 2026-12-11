@@ -36,7 +36,7 @@ if (QUANDO !== 'prima' && QUANDO !== 'dopo') {
   process.exit(2)
 }
 const DEST = join(ROOT, 'docs', 'catture', 'barra-ordine')
-const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,barra-stretta'
+const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,chiusa,chiusa-attenzione,chiusa-piu,chiusa-900,cassetto-900'
 const SCENE = new Set((argValue('--scene') ?? (QUANDO === 'prima' ? 'barra' : ALL_DOPO)).split(',').map((x) => x.trim()).filter(Boolean))
 const TEMI = (argValue('--temi') ?? 'chiaro,scuro').split(',').map((x) => x.trim()).filter(Boolean)
 mkdirSync(DEST, { recursive: true })
@@ -156,7 +156,7 @@ try {
   }
 
   // Passata 2 (solo DOPO): 3 fissati (principale, squadra, bot), ordine sezioni scelto a mano, menu, nuova sezione, trascinamento, barra stretta
-  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'barra-stretta'].some((x) => SCENE.has(x))
+  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'chiusa', 'chiusa-attenzione', 'chiusa-piu', 'chiusa-900', 'cassetto-900'].some((x) => SCENE.has(x))
   if (QUANDO === 'dopo' && needDopo) {
     const pins = [`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_bollette']
     const order = ['s:Lavoro', 'teams', 'bots', 's:Casa']
@@ -266,17 +266,100 @@ try {
         await s.attendi(`!document.querySelector('[role="menu"]')`, { entro: 4_000, motivo: 'menu sezione chiuso' })
       }
 
-      if (SCENE.has('barra-stretta')) {
-        await s.scena(`barra-stretta 1280/${tema}`)
+      if (SCENE.has('chiusa')) {
+        await s.scena(`chiusa 1280/${tema}`)
         await azzeraFuoco(s)
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-        await s.attendi(`document.querySelectorAll('aside button[data-voice]').length >= 3`, { entro: 5_000, motivo: 'barra stretta aperta' })
+        await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="top-search"]')`, { entro: 5_000, motivo: 'barra chiusa 1280' })
         await azzeraFuoco(s)
-        await s.attendiStabile('aside', { entro: 4_000 }).catch(() => undefined)
-        await scatto(`barra-stretta-1280x800-${tema}`)
-        // Ripristina la barra larga per il tema successivo
+        await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+        await scatto(`chiusa-1280x800-${tema}`)
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-        await s.attendi(`!!document.querySelector('[data-testid="sidebar-section-pins"]')`, { entro: 5_000, motivo: 'barra larga ripristinata' })
+        await s.attendi(`!!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'barra larga ripristinata' })
+      }
+
+      if (SCENE.has('chiusa-attenzione')) {
+        await s.scena(`chiusa-attenzione 1280/${tema}`)
+        withDb(s, (db) => {
+          db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
+          db.prepare(`UPDATE agents SET status = 'running' WHERE id = 'agent_bo_spesa'`).run()
+          const insE = db.prepare(`INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)`)
+          const insA = db.prepare(`INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)`)
+          const e1 = insE.run('agent_bo_bollette', 'approval', 'system', 'Conferma pagamento bolletta', JSON.stringify({ approvalId: 'bo-cap-appr-1', tool: 'scrivi_file', input: {}, status: 'pending' }), ISTANTE_FERMO - 60_000)
+          insA.run('bo-cap-appr-1', 'agent_bo_bollette', 'scrivi_file', '{}', 'pending', ISTANTE_FERMO - 60_000, Number(e1.lastInsertRowid))
+          const e2 = insE.run('agent_bo_spesa', 'approval', 'system', 'Conferma ordine spesa', JSON.stringify({ approvalId: 'bo-cap-appr-2', tool: 'comando_mac', input: {}, status: 'pending' }), ISTANTE_FERMO - 30_000)
+          insA.run('bo-cap-appr-2', 'agent_bo_spesa', 'comando_mac', '{}', 'pending', ISTANTE_FERMO - 30_000, Number(e2.lastInsertRowid))
+        })
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 15_000, motivo: 'barra ricaricata' })
+        await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 8_000, motivo: 'centro approvazioni aperto per caricare approvalsAll' })
+        await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro approvazioni chiuso' })
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-approvals"]') && document.querySelectorAll('[data-testid="attention-item"]').length === 2`, { entro: 10_000, motivo: 'chiusa-attenzione pronta' })
+        await azzeraFuoco(s)
+        await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+        await scatto(`chiusa-attenzione-1280x800-${tema}`)
+        withDb(s, (db) => {
+          db.prepare(`UPDATE agents SET status = 'idle' WHERE id IN ('agent_bo_bollette','agent_bo_spesa')`).run()
+          db.prepare(`DELETE FROM approvals WHERE id LIKE 'bo-cap-appr-%'`).run()
+          db.prepare(`DELETE FROM entries WHERE kind = 'approval' AND meta LIKE '%bo-cap-appr-%'`).run()
+        })
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`!!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'barra larga ripristinata' })
+      }
+
+      if (SCENE.has('chiusa-piu')) {
+        await s.scena(`chiusa-piu 1280/${tema}`)
+        withDb(s, (db) => {
+          for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
+            db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
+          }
+        })
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'barra chiusa prima reload piu' })
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && !!document.querySelector('[data-testid="attention-more"]')`, { entro: 15_000, motivo: 'chiusa-piu pronta' })
+        await azzeraFuoco(s)
+        await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+        await scatto(`chiusa-piu-1280x800-${tema}`)
+        withDb(s, (db) => {
+          db.prepare(`UPDATE agents SET status = 'idle' WHERE status = 'paused-for-approval'`).run()
+        })
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`!!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'barra larga ripristinata' })
+      }
+
+      if (SCENE.has('chiusa-900') || SCENE.has('cassetto-900')) {
+        withDb(s, (db) => {
+          db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
+        })
+        await s.viewport(900, 640)
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`window.innerWidth === 900 && !document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 15_000, motivo: 'chiusa-900 pronta' })
+        if (SCENE.has('chiusa-900')) {
+          await s.scena(`chiusa 900/${tema}`)
+          await azzeraFuoco(s)
+          await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+          await scatto(`chiusa-900x640-${tema}`)
+        }
+        if (SCENE.has('cassetto-900')) {
+          await s.scena(`cassetto 900/${tema}`)
+          await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+          await s.attendi(`!!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 5_000, motivo: 'cassetto-900 aperto' })
+          await azzeraFuoco(s)
+          await s.attendiStabile('[data-testid="sidebar-drawer"]', { entro: 4_000 }).catch(() => undefined)
+          await scatto(`cassetto-900x640-${tema}`)
+        }
+        withDb(s, (db) => {
+          db.prepare(`UPDATE agents SET status = 'idle' WHERE id = 'agent_bo_bollette'`).run()
+        })
+        await s.viewport(1280, 800)
+        await s.eval(`location.reload(); return true`)
+        await s.attendi(`window.innerWidth === 1280 && !!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'viewport 1280 ripristinato' })
       }
     }
   }
