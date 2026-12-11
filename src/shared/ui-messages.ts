@@ -90,7 +90,7 @@ export const UI = {
   memoryQuarantined: msg({ id: 'notice.memoryQuarantined', message: 'Una cosa da ricordare aspetta la tua conferma.' }),
   taskCancelled: msg({ id: 'notice.taskCancelled', message: 'Task {id} annullato: esecuzione saltata.' }),
   approvalExpired: msg({ id: 'notice.approvalExpired', message: 'Approvazione scaduta.' }),
-  wakeNudge: msg({ id: 'notice.wakeNudge', message: 'Sollecito di consegna al bot padre.' }),
+  wakeNudge: msg({ id: 'notice.wakeNudge', message: 'L’aiutante non ha ancora consegnato al bot che gli ha affidato il compito: glielo ricordo.' }),
   stepsLimit: msg({ id: 'notice.stepsLimit', message: 'Turno interrotto: limite di passi raggiunto.' }),
   resume: msg({ id: 'notice.resume', message: 'Turno ripreso dopo un’interruzione.' }),
   deniedByPermissions: msg({ id: 'notice.deniedByPermissions', message: 'Bloccato dai permessi: {tool}' }),

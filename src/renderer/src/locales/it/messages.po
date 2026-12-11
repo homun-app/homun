@@ -4827,6 +4827,11 @@ msgstr "L’aiutante «{0}» chiede:"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.wakeNudge"
+msgstr "L’aiutante non ha ancora consegnato al bot che gli ha affidato il compito: glielo ricordo."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "rpc.screenPeekControl"
 msgstr "L’anteprima è in sola lettura: non può controllare lo schermo."
 
@@ -8208,11 +8213,6 @@ msgstr "Sola lettura — il bot non vede il tuo cursore"
 #: src/renderer/src/components/GuideView.tsx
 msgid "soldi, messaggi a persone nuove, cancellazioni, cose fuori richiesta"
 msgstr "soldi, messaggi a persone nuove, cancellazioni, cose fuori richiesta"
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.wakeNudge"
-msgstr "Sollecito di consegna al bot padre."
 
 #. placeholder {0}: row.bots.names.join(', ')
 #: src/renderer/src/components/PluginPanel.tsx

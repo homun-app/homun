@@ -4827,6 +4827,11 @@ msgstr "The helper “{0}” is asking:"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.wakeNudge"
+msgstr "The helper has not delivered to the bot that gave it the task yet: reminding it."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "rpc.screenPeekControl"
 msgstr "The preview is read-only: it cannot control the screen."
 
@@ -8208,11 +8213,6 @@ msgstr "Read-only — the bot cannot see your cursor"
 #: src/renderer/src/components/GuideView.tsx
 msgid "soldi, messaggi a persone nuove, cancellazioni, cose fuori richiesta"
 msgstr "money, messages to new people, deletions, things outside your request"
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.wakeNudge"
-msgstr "Delivery reminder sent to the parent bot."
 
 #. placeholder {0}: row.bots.names.join(', ')
 #: src/renderer/src/components/PluginPanel.tsx
