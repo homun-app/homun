@@ -1,18 +1,18 @@
-// Fase 16b — correzioni 2 (Q1): il layout a tre colonne come FUNZIONE PURA.
+// Fase 16b — correzioni 2 (Q1) + fase barra-ordine (BC1): il layout a tre
+// colonne come FUNZIONE PURA.
 // (Lo spazio dei semafori di macOS — K4, fase rilascio — da fase design (DS3)
 // sta in shared/window-frame.ts: SIDEBAR_HEAD_PAD, la stessa costante del main.)
-// Lo schema delle app desktop (Slack, Linear, Claude desktop): la colonna
-// centrale non scende mai sotto CHAT_MIN; prima cede il pannello (si stringe
-// sulla scheda Computer fino a PANEL_WIDE_MIN, poi galleggia in overlay sopra
-// la chat), poi la barra (sotto AUTO_RAIL_BELOW diventa rotaia da sola, senza
-// sovrascrivere la preferenza dell'utente). App, Sidebar e RightPanel leggono
-// il risultato di layoutFor: nessuno si calcola la propria larghezza.
+// Lo schema delle app desktop (ChatGPT, Claude desktop, Linear): la colonna
+// centrale non scende mai sotto CHAT_MIN; da chiusa la barra occupa 0 px
+// ('hidden'), sotto AUTO_HIDE_BELOW diventa cassetto sovrapposto ('drawer',
+// 0 px) senza sovrascrivere la preferenza dell'utente. Prima cede il pannello
+// (stretto su Computer fino a PANEL_WIDE_MIN), poi la barra cede in 'hidden'
+// temporanea, infine il pannello galleggia in overlay sopra la chat.
 export const CHAT_MIN = 520
-export const RAIL = 76
 export const PANEL = 340
 export const PANEL_WIDE = 560
 export const PANEL_WIDE_MIN = 420
-export const AUTO_RAIL_BELOW = 1000
+export const AUTO_HIDE_BELOW = 1000
 /** Limiti del trascinamento della barra (come oggi: 220–420). */
 export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 420
@@ -35,30 +35,28 @@ export interface LayoutInput {
 }
 
 export interface LayoutResult {
-  sidebar: 'full' | 'rail'
+  sidebar: 'full' | 'hidden' | 'drawer'
   sidebarWidth: number
   panel: 'docked' | 'overlay' | 'hidden'
   panelWidth: number
 }
 
 /**
- * Le regole, in ordine (M6, fase 0.3.1001 — mai più testo leggibile coperto a
- * metà dal pannello). 1) Barra: rotaia se l'utente l'ha chiusa o se la
- * finestra scende sotto AUTO_RAIL_BELOW (la preferenza NON si tocca). 2)
- * Pannello DOCKED, in questo ordine: alla sua larghezza con la barra com'è;
- * sulla scheda Computer stretto fino a PANEL_WIDE_MIN; con la barra a ROTAIA
- * TEMPORANEA (preferenza intatta: ri-allargando la finestra la barra torna
- * com'era), di nuovo alla sua larghezza e poi stretto. 3) Solo allora
- * OVERLAY: un vero foglio sovrapposto (velo sulla chat, Esc e clic sul velo
- * lo chiudono, aria-modal) — non un pannello che copre il testo di lato.
- * Per costruzione barra + pannello docked + CHAT_MIN non superano mai la
- * finestra.
+ * Le regole, in ordine (BC1, fase barra-ordine):
+ * 1) Finestra sotto AUTO_HIDE_BELOW: 'drawer' (0 px; il cassetto si apre sopra
+ *    la chat finché l'utente non lo chiude; la preferenza NON si tocca).
+ * 2) Altrimenti, se l'utente ha chiuso la barra: 'hidden' (0 px).
+ * 3) Altrimenti: 'full' (larghezza tra SIDEBAR_MIN e SIDEBAR_MAX).
+ * Con pannello aperto, per tenerlo docked senza scendere sotto CHAT_MIN:
+ * prima con la barra com'è (alla sua larghezza o stretto su Computer fino a
+ * PANEL_WIDE_MIN), poi con la barra in 'hidden' TEMPORANEA (0 px, preferenza
+ * intatta), infine in overlay sopra la chat.
  */
 export function layoutFor({ windowWidth, sidebarCollapsedByUser, sidebarWidthPref, panelOpen, panelTab }: LayoutInput): LayoutResult {
-  const railByPref = sidebarCollapsedByUser || windowWidth < AUTO_RAIL_BELOW
-  const fullSidebarWidth = railByPref ? RAIL : Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, sidebarWidthPref))
-  const sidebarByPref: LayoutResult['sidebar'] = railByPref ? 'rail' : 'full'
-  if (!panelOpen) return { sidebar: sidebarByPref, sidebarWidth: fullSidebarWidth, panel: 'hidden', panelWidth: 0 }
+  const sidebarByPref: LayoutResult['sidebar'] =
+    windowWidth < AUTO_HIDE_BELOW ? 'drawer' : sidebarCollapsedByUser ? 'hidden' : 'full'
+  const baseSidebarWidth = sidebarByPref === 'full' ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, sidebarWidthPref)) : 0
+  if (!panelOpen) return { sidebar: sidebarByPref, sidebarWidth: baseSidebarWidth, panel: 'hidden', panelWidth: 0 }
   const wanted = panelTab === 'computer' ? PANEL_WIDE : PANEL
   /** Il pannello docked con QUESTA larghezza di barra: la sua larghezza, o null. */
   const dockedWidth = (sidebarWidth: number): number | null => {
@@ -68,15 +66,15 @@ export function layoutFor({ windowWidth, sidebarCollapsedByUser, sidebarWidthPre
     }
     return null
   }
-  const withFull = dockedWidth(fullSidebarWidth)
-  if (withFull !== null) return { sidebar: sidebarByPref, sidebarWidth: fullSidebarWidth, panel: 'docked', panelWidth: withFull }
-  // barra a rotaia TEMPORARIA (solo se la preferenza la voleva piena): il
+  const withBase = dockedWidth(baseSidebarWidth)
+  if (withBase !== null) return { sidebar: sidebarByPref, sidebarWidth: baseSidebarWidth, panel: 'docked', panelWidth: withBase }
+  // barra in 'hidden' TEMPORANEA (solo se la preferenza la voleva piena): il
   // pannello resta accanto alla chat invece di coprirla
-  if (!railByPref) {
-    const withRail = dockedWidth(RAIL)
-    if (withRail !== null) return { sidebar: 'rail', sidebarWidth: RAIL, panel: 'docked', panelWidth: withRail }
+  if (sidebarByPref === 'full') {
+    const withHidden = dockedWidth(0)
+    if (withHidden !== null) return { sidebar: 'hidden', sidebarWidth: 0, panel: 'docked', panelWidth: withHidden }
   }
-  return { sidebar: sidebarByPref, sidebarWidth: fullSidebarWidth, panel: 'overlay', panelWidth: Math.max(0, Math.min(wanted, windowWidth - fullSidebarWidth - 24)) }
+  return { sidebar: sidebarByPref, sidebarWidth: baseSidebarWidth, panel: 'overlay', panelWidth: Math.max(0, Math.min(wanted, windowWidth - baseSidebarWidth - 24)) }
 }
 
 /**
