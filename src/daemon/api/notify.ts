@@ -3,7 +3,7 @@
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
 import { enqueueUserMessage } from '../enqueue'
-import { recordNotifiedServerState } from '../mcp-state-sync'
+import { recordNotifiedServerState, markMcpServerStateSeen, FAIL_STREAKS_SETTING } from '../mcp-state-sync'
 import { PLUGIN_ENABLED_RESUME } from '../../main/agent/connectors-policy'
 import type { JobWorker } from '../worker'
 import type { SendMessagePayload } from '../../shared/types'
@@ -13,9 +13,7 @@ import type { SendMessagePayload } from '../../shared/types'
 import { ui, uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 // X2 (fase sicurezza-beta16): la categoria chiusa degli errori dei server MCP
-import {
-  mcpErrorCategoryText, sanitizeServerNoteName, clipErrorText, type McpErrorCategory
-} from '../../main/mcp/error-category'
+import type { McpErrorCategory } from '../../main/mcp/error-category'
 import type { Emitter } from './support'
 
 /**
@@ -96,49 +94,30 @@ export async function notifyConnectorConnected(
 }
 
 /**
- * U5 (fase mcp-ui): l'esito del test di connessione automatico che segue ogni
- * import/aggiunta/modifica/riaccensione di un server (mcp:save). Ogni bot per
- * cui il server è abilitato (enabledFor, ['*'] = tutti) riceve la nota di
- * sistema delle card dei connettori (initiator CONNECTOR_INSTALLED): «Server
- * MCP collegato: <nome> (N strumenti)» con la strada di find_tools, oppure
- * «<nome> non parte: <errore>». Il testo per il modello resta inglese; meta.ui
- * porta la lingua dell'interfaccia. PURA rispetto ai suoi input.
- * V3 (fase stato-vivo): con l'id, la nota si RICORDA in
- * mcp.serverNotifiedState — così il sync dell'avvio non ri-notifica quello
- * che la nota di oggi ha già detto.
+ * SC1 (fase sveglie-connettori): lo stato dell'infrastruttura (sync periodico,
+ * mcp:save, mcp:replace-secret) NON accoda più turni né sveglia i bot.
+ * Aggiorna lo stato del server per la UI (`connectors.state`), ricorda
+ * l'ultimo stato notificato (`mcp.serverNotifiedState`) e notifica la pagina
+ * Plugin (`{ type: 'connectors' }`). Ogni bot abilitato riceverà UNA riga di
+ * contesto al suo prossimo turno (senza bolla in chat) da `mcp.serverSeenByAgent`.
  */
 export async function notifyMcpServerState(
-  cfg: { id?: string; name: string; toolSlug?: string; enabledFor?: string[] },
+  cfg: { id?: string; catalogId?: string; name: string; toolSlug?: string; enabledFor?: string[] },
   test: { ok: boolean; tools?: string[]; error?: string; category?: McpErrorCategory },
   emit: Emitter,
-  worker: JobWorker
+  _worker: JobWorker
 ): Promise<void> {
-  const { serverToolsPrefix } = await import('../../main/mcp')
-  const ids = cfg.enabledFor ?? ['*']
-  const prefix = serverToolsPrefix(cfg)
-  const n = test.tools?.length ?? 0
-  // X2 (fase sicurezza-beta16): al bot va SOLO una categoria fissa
-  // dell'elenco chiuso — il testo completo dell'errore (che può aver scelto
-  // il server) resta alla UI, tagliato a 300. Il nome nella nota è ripulito:
-  // niente a capo, niente < >, ≤ 60 caratteri (entra anche nella query di
-  // find_tools).
-  const name = sanitizeServerNoteName(cfg.name)
-  const category = test.ok ? null : (test.category ?? 'unknown-error')
-  for (const agent of store.listAgents()) {
-    if (!ids.includes('*') && !ids.includes(agent.id)) continue
-    const text = test.ok
-      ? `[sistema] Server MCP "${name}" connected: ${n} tools available (${prefix}__* — find them with find_tools({query: "${name}"})).`
-      : `[sistema] Server MCP "${name}" does not start: ${mcpErrorCategoryText(category!)}.`
-    enqueueUserMessage(db(), agent.id, text, undefined, emit, undefined, 'CONNECTOR_INSTALLED', {
-      ui: test.ok
-        ? ui(UI.sistemaMcpServerOk, { name: cfg.name, count: n })
-        : ui(UI.sistemaMcpServerFail, { name: cfg.name, error: clipErrorText(test.error ?? '') })
-    })
-    worker.poke()
+  const stateKey = cfg.catalogId ?? cfg.id
+  if (stateKey !== undefined) {
+    const all = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
+    const cur = (all[stateKey] ?? {}) as Record<string, unknown>
+    const next = test.ok
+      ? { ...cur, status: 'connected', toolsCount: test.tools?.length ?? 0, error: undefined, category: undefined }
+      : { ...cur, status: 'error', error: test.error ?? cur.error, category: test.category ?? 'unknown-error', toolsCount: undefined }
+    store.setSetting('connectors.state', { ...all, [stateKey]: next })
   }
-  // V3 (fase stato-vivo): l'ultimo stato notificato si ricorda (senza id non
-  // c'è niente da ricordare: le chiamate storiche passano solo il nome)
   if (cfg.id !== undefined) recordNotifiedServerState(cfg.id, test.ok ? 'ok' : 'fail')
+  emit({ type: 'connectors' })
 }
 
 /**
@@ -193,8 +172,20 @@ export async function resolveEnablePluginCard(
   } catch (e) {
     test = { ok: false, error: e instanceof Error ? e.message : String(e), category: 'unknown-error' }
   }
-  // V3: anche questa è una notifica — lo stato si ricorda, il sync non ri-notifica
+  // V3 / SC1: ricorda lo stato (e toolsCount per gli altri bot abilitati) e
+  // segna visto per il bot della card (riceve già la ripresa PLUGIN_ENABLED_RESUME)
+  const stateKey = cfg.catalogId ?? cfg.id
+  const connStates = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
+  const curConn = (connStates[stateKey] ?? {}) as Record<string, unknown>
+  if (test.ok) {
+    store.setSetting('connectors.state', {
+      ...connStates,
+      [stateKey]: { ...curConn, status: 'connected', toolsCount: test.tools?.length ?? 0, error: undefined, category: undefined }
+    })
+  }
   recordNotifiedServerState(cfg.id, test.ok ? 'ok' : 'fail')
+  markMcpServerStateSeen(agentId, cfg.id, test.ok ? 'ok' : 'fail')
+  emit({ type: 'connectors' })
   if (!test.ok) {
     closeCard({ status: 'failed', category: test.category ?? 'unknown-error' })
     return { ok: true, status: 'failed' }
@@ -228,10 +219,31 @@ export async function syncDaemonMcpServerStates(emit: Emitter, worker: JobWorker
   return syncMcpServerStates(
     {
       listServers: () => mcpMod.listServers(),
-      testServer: (id) => mcpMod.testServer(id),
+      testServer: async (id) => {
+        // SC2: durante la prova del giro periodico preserva connectors.state
+        // finché le regole dell'altalena e della rete giù non confermano un
+        // vero cambio di stato (applicato poi da notifyMcpServerState).
+        const cfg = mcpMod.listServers().find((s) => s.id === id)
+        const stateKey = cfg ? (cfg.catalogId ?? cfg.id) : id
+        const beforeAll = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
+        const hadBefore = Object.prototype.hasOwnProperty.call(beforeAll, stateKey)
+        const prevEntry = hadBefore ? beforeAll[stateKey] : undefined
+        const result = await mcpMod.testServer(id)
+        const afterAll = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
+        if (hadBefore) {
+          store.setSetting('connectors.state', { ...afterAll, [stateKey]: prevEntry })
+        } else if (Object.prototype.hasOwnProperty.call(afterAll, stateKey)) {
+          const rest = { ...afterAll }
+          delete rest[stateKey]
+          store.setSetting('connectors.state', rest)
+        }
+        return result
+      },
       notify: (cfg, test, e, w) => notifyMcpServerState(cfg, test, e as Emitter, w as JobWorker),
       getNotified: () => store.getSetting<Record<string, 'ok' | 'fail'>>(NOTIFIED_STATE_SETTING, {}),
-      setNotified: (states) => store.setSetting(NOTIFIED_STATE_SETTING, states)
+      setNotified: (states) => store.setSetting(NOTIFIED_STATE_SETTING, states),
+      getFailStreaks: () => store.getSetting<Record<string, number>>(FAIL_STREAKS_SETTING, {}),
+      setFailStreaks: (streaks) => store.setSetting(FAIL_STREAKS_SETTING, streaks)
     },
     emit,
     worker

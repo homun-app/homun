@@ -11,14 +11,14 @@ import { type ChatMessage } from '../llm'
 import { systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE_SILENT_REPLY_GUIDANCE, macFoldersBlock, subagentSystemPrompt } from '../prompts'
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
-import { buildMessages, visibleReplyEntries } from '../history'
+import { buildMessages, stampedUserContent, visibleReplyEntries } from '../history'
 import { planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
 import { buildMemorySection } from '../../memory/memory-store'
 import { queueStoryIndex } from '../../memory/history-store'
 import { buildSkillsSection, skillInvocationExpansion, invocableSkillsOf, mayInvokeSkill } from '../skills'
-import { systemTimeZone, withSentStamp } from '../current-time'
+import { systemTimeZone } from '../current-time'
 import { maybeCompactHistory, summarizeWithLlm } from '../compaction'
 import { mainAgentOf } from '../../../daemon/presence'
 import { neverAskDecision, approvalsMode, type AutoReviewAction } from '../auto-review'
@@ -118,6 +118,19 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       emitLastEntry(agentId, emit)
     }
   } else {
+    // SC1 (fase sveglie-connettori): eventuali cambi di stato dei server MCP
+    // abilitati per questo bot entrano come riga di contesto nel meta dell'entry
+    // (stesso meccanismo di readingPage G2/G6: visibili al modello, mai in chat).
+    let mcpStateNotes: string[] = []
+    if (opts.subagent === undefined) {
+      try {
+        const { listServers, serverToolsPrefix } = await import('../../mcp')
+        const { consumeMcpServerStateNotes } = await import('../../../daemon/mcp-state-sync')
+        mcpStateNotes = consumeMcpServerStateNotes(agentId, listServers(), serverToolsPrefix)
+      } catch {
+        // lo stato MCP non deve mai rompere il turno
+      }
+    }
     const entry = ctx.add({
       agentId, kind: 'message', role: 'user', content: userText,
       meta: {
@@ -135,6 +148,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
         } : {}),
         ...(opts.extraMeta ?? {}),
         ...(opts.readingPage ? { readingPage: opts.readingPage } : {}),
+        ...(mcpStateNotes.length ? { mcpStateNotes } : {}),
         ...(images?.length ? { images: images.length } : {})
       }
     })
@@ -666,12 +680,16 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
           try {
             recordToolUse(db(), { entryId: st.turnEntryId, tool: `skill:${inv.name}`, agentId, at: Date.now() })
           } catch { /* l'indice non deve rompere il turno */ }
-          // U4: il timbro dell'entry che apre il turno resta PRIMA di tutto
-          // (lo stesso che buildMessages ha calcolato dal suo createdAt)
-          const openedAt = scopedEntries().find((e) => e.id === st.turnEntryId)?.createdAt ?? Date.now()
+          // U4 + G2/G6 + SC1: il timbro e le eventuali righe di contesto
+          // dell'entry che apre il turno restano PRIMA di tutto
+          const openingEntry = scopedEntries().find((e) => e.id === st.turnEntryId)
+          const openedAt = openingEntry?.createdAt ?? Date.now()
+          const openingMcpNotes = Array.isArray(openingEntry?.meta?.mcpStateNotes)
+            ? (openingEntry!.meta!.mcpStateNotes as unknown[]).filter((l): l is string => typeof l === 'string' && l.length > 0)
+            : []
           for (let i = messages.length - 1; i >= 0; i--) {
             if (messages[i]!.role === 'user') {
-              messages[i] = { ...messages[i]!, content: withSentStamp(inv.content, openedAt, sentZone) }
+              messages[i] = { ...messages[i]!, content: stampedUserContent(inv.content, openedAt, sentZone, opts.readingPage ?? null, openingMcpNotes) }
               break
             }
           }

@@ -6,7 +6,7 @@
 // server (i server importati con la beta.15, prima di U5, funzionavano ma la
 // nota non è mai arrivata: partiva solo su import/aggiunta/modifica).
 import type { McpServerConfig } from '../main/mcp'
-import type { McpErrorCategory } from '../main/mcp/error-category'
+import { mcpErrorCategoryText, sanitizeServerNoteName, type McpErrorCategory } from '../main/mcp/error-category'
 import { getSetting, setSetting } from '../main/store/db'
 
 /** Il setting che ricorda l'ultimo stato notificato di ogni server (id → 'ok' | 'fail'). */
@@ -14,6 +14,9 @@ export const NOTIFIED_STATE_SETTING = 'mcp.serverNotifiedState'
 
 /** SC2 (fase sveglie-connettori): quanti fail consecutivi ha fatto un server nei giri periodici. */
 export const FAIL_STREAKS_SETTING = 'mcp.serverFailStreaks'
+
+/** SC1 (fase sveglie-connettori): l'ultimo stato di ogni server già visto da ciascun bot (agentId → serverId → 'ok' | 'fail'). */
+export const SERVER_SEEN_BY_AGENT_SETTING = 'mcp.serverSeenByAgent'
 
 /** Lo stato notificato di un server: funziona ('ok') o non parte ('fail'). */
 export type NotifiedServerState = 'ok' | 'fail'
@@ -146,4 +149,100 @@ export async function syncMcpServerStates(deps: McpStateSyncDeps, emit: unknown,
   if (deps.setFailStreaks) deps.setFailStreaks(streaks)
   else fallbackStreaks.set(deps, streaks)
   return { checked: results.length, notes }
+}
+
+/**
+ * SC1 (fase sveglie-connettori): la riga di contesto per il modello sul cambio
+ * di stato di un server MCP — stesso testo inglese di oggi, nome ripulito e
+ * categoria fissa X2 (mai testo libero dell'errore).
+ */
+export function formatMcpServerStateLine(
+  cfg: Pick<McpServerConfig, 'name' | 'toolSlug'>,
+  state: NotifiedServerState,
+  details: { toolsCount?: number; category?: McpErrorCategory; prefix: string }
+): string {
+  const name = sanitizeServerNoteName(cfg.name)
+  if (state === 'ok') {
+    const n = details.toolsCount ?? 0
+    return `Server MCP "${name}" connected: ${n} tools available (${details.prefix}__* — find them with find_tools({query: "${name}"})).`
+  }
+  const category = details.category ?? 'unknown-error'
+  return `Server MCP "${name}" does not start: ${mcpErrorCategoryText(category)}.`
+}
+
+/**
+ * SC1 (pura): calcola le righe di cambio stato MCP che `agentId` non ha ancora
+ * visto (solo server accesi, non needsAuth e abilitati per quel bot), e il
+ * nuovo dizionario `seenByAgent`. Se un server è andato giù e poi su prima del
+ * turno, il bot riceve SOLO lo stato più recente, una volta.
+ */
+export function pendingMcpServerStateNotes(input: {
+  agentId: string
+  servers: McpServerConfig[]
+  notified: Record<string, NotifiedServerState>
+  seenByAgent: Record<string, Record<string, NotifiedServerState>>
+  connectorStates: Record<string, { status?: string; toolsCount?: number; category?: McpErrorCategory }>
+  prefixOf: (cfg: Pick<McpServerConfig, 'toolSlug' | 'name'>) => string
+}): { lines: string[]; nextSeenByAgent: Record<string, Record<string, NotifiedServerState>>; changed: boolean } {
+  const lines: string[] = []
+  const agentSeen: Record<string, NotifiedServerState> = { ...(input.seenByAgent[input.agentId] ?? {}) }
+  let changed = false
+  for (const cfg of input.servers) {
+    if (!cfg.enabled || cfg.needsAuth) continue
+    const ids = cfg.enabledFor ?? ['*']
+    if (!ids.includes('*') && !ids.includes(input.agentId)) continue
+    const cur = input.notified[cfg.id]
+    if (!cur) continue
+    if (agentSeen[cfg.id] === cur) continue
+    const connKey = cfg.catalogId ?? cfg.id
+    const connState = input.connectorStates[connKey] ?? {}
+    lines.push(
+      formatMcpServerStateLine(cfg, cur, {
+        toolsCount: connState.toolsCount,
+        category: connState.category,
+        prefix: input.prefixOf(cfg)
+      })
+    )
+    agentSeen[cfg.id] = cur
+    changed = true
+  }
+  return {
+    lines,
+    nextSeenByAgent: changed ? { ...input.seenByAgent, [input.agentId]: agentSeen } : input.seenByAgent,
+    changed
+  }
+}
+
+/**
+ * SC1: consuma (e ricorda come visti in `mcp.serverSeenByAgent`) gli eventuali
+ * cambi di stato dei server MCP abilitati per `agentId` all'inizio del suo
+ * prossimo turno.
+ */
+export function consumeMcpServerStateNotes(
+  agentId: string,
+  servers: McpServerConfig[],
+  prefixOf: (cfg: Pick<McpServerConfig, 'toolSlug' | 'name'>) => string
+): string[] {
+  const notified = getSetting<Record<string, NotifiedServerState>>(NOTIFIED_STATE_SETTING, {})
+  if (Object.keys(notified).length === 0) return []
+  const seenByAgent = getSetting<Record<string, Record<string, NotifiedServerState>>>(SERVER_SEEN_BY_AGENT_SETTING, {})
+  const connectorStates = getSetting<Record<string, { status?: string; toolsCount?: number; category?: McpErrorCategory }>>('connectors.state', {})
+  const { lines, nextSeenByAgent, changed } = pendingMcpServerStateNotes({
+    agentId,
+    servers,
+    notified,
+    seenByAgent,
+    connectorStates,
+    prefixOf
+  })
+  if (changed) setSetting(SERVER_SEEN_BY_AGENT_SETTING, nextSeenByAgent)
+  return lines
+}
+
+/** SC1: segna uno stato server come già visto da un bot (es. dopo la ripresa da card). */
+export function markMcpServerStateSeen(agentId: string, serverId: string, state: NotifiedServerState): void {
+  const seenByAgent = getSetting<Record<string, Record<string, NotifiedServerState>>>(SERVER_SEEN_BY_AGENT_SETTING, {})
+  const cur = seenByAgent[agentId] ?? {}
+  if (cur[serverId] === state) return
+  setSetting(SERVER_SEEN_BY_AGENT_SETTING, { ...seenByAgent, [agentId]: { ...cur, [serverId]: state } })
 }

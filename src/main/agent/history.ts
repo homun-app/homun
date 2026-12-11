@@ -54,18 +54,38 @@ export function readingPageLine(page: ReadingPageMeta): string {
 }
 
 /**
- * Fase pagine (G2/G6): il contenuto di un messaggio utente per il modello —
- * la riga della pagina letta (se c'è), poi il timbro [Sent: …] di U4 e il
- * testo. Usata da toMessages e dalla consegna a metà turno (M5): i due posti
- * dove un messaggio utente entra nella storia del modello.
+ * SC1 (fase sveglie-connettori): righe di stato dei server MCP cambiate prima
+ * di questo turno, dal meta dell'entry (mai nel testo visibile in chat).
+ * Un meta malformato è ignorato (come readingPageOf).
  */
-export function stampedUserContent(text: string, createdAt: number, timeZone: string, page: ReadingPageMeta | null): string {
+function mcpStateNotesOf(e: TranscriptEntry): string[] {
+  const raw = (e.meta as { mcpStateNotes?: unknown } | null)?.mcpStateNotes
+  if (!Array.isArray(raw)) return []
+  return raw.filter((line): line is string => typeof line === 'string' && line.length > 0)
+}
+
+/**
+ * Fase pagine (G2/G6) + SC1 (fase sveglie-connettori): il contenuto di un
+ * messaggio utente per il modello — la riga della pagina letta (se c'è), le
+ * eventuali righe di cambio stato MCP (se ci sono), poi il timbro [Sent: …]
+ * di U4 e il testo. Usata da toMessages e dalla consegna a metà turno (M5).
+ */
+export function stampedUserContent(
+  text: string,
+  createdAt: number,
+  timeZone: string,
+  page: ReadingPageMeta | null,
+  contextLines?: readonly string[]
+): string {
   const stamped = withSentStamp(text, createdAt, timeZone)
-  return page ? `${readingPageLine(page)}\n${stamped}` : stamped
+  const prefix: string[] = []
+  if (page) prefix.push(readingPageLine(page))
+  if (contextLines?.length) prefix.push(...contextLines)
+  return prefix.length ? `${prefix.join('\n')}\n${stamped}` : stamped
 }
 
 function userContentForModel(e: TranscriptEntry, timeZone: string): string {
-  return stampedUserContent(e.content, e.createdAt, timeZone, readingPageOf(e))
+  return stampedUserContent(e.content, e.createdAt, timeZone, readingPageOf(e), mcpStateNotesOf(e))
 }
 
 const DEFAULT_MAX_MESSAGES = 40

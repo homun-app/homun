@@ -192,19 +192,19 @@ describe('X1: il roster — listAgents esclude, listAgentsIncludingRemoved vede'
   })
 })
 
-describe('X1: la nota MCP non va ai rimossi', () => {
-  it('notifyMcpServerState con enabledFor ["*"]: l\'archiviato NON riceve la nota', async () => {
+describe('X1 / SC1: notifyMcpServerState non sveglia nessun bot (né vivi né rimossi)', () => {
+  it('notifyMcpServerState con enabledFor ["*"]: né il vivo né l\'archiviato ricevono job user-message', async () => {
     const vivo = createAgent('Vivo nota', '')
     const archiviato = createAgent('Archiviato nota', '')
     setAgentArchived(archiviato.id, Date.now())
     db().prepare('DELETE FROM jobs').run()
     await notifyMcpServerState(
-      { name: 'orion-moon', enabledFor: ['*'] },
+      { id: 'srv-orion', name: 'orion-moon', enabledFor: ['*'] },
       { ok: true, tools: ['mcp__orion_moon__a'] },
       emit,
       { poke: () => undefined } as never
     )
-    expect(userMessageJobsOf(vivo.id)).toHaveLength(1)
+    expect(userMessageJobsOf(vivo.id)).toHaveLength(0)
     expect(userMessageJobsOf(archiviato.id)).toHaveLength(0)
   })
 })
