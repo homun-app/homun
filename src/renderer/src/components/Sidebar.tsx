@@ -34,8 +34,9 @@ import { Input } from './ui/input'
 import {
   buildSidebarModel, collapsedVoices, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
   timeAgoShort, rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
-  agentKey, groupKey, sectionOfKey, visibleSectionOrder,
-  type SidebarModel, type SidebarTeam, type SidebarBot, type CollapsedVoice, type RowState
+  agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
+  type SidebarModel, type SidebarTeam, type SidebarBot, type CollapsedVoice, type RowState,
+  type SidebarDropItem, type SidebarDropTarget, type SidebarDropEffect, type SidebarDropVisual
 } from '../sidebar-utils'
 // P6 (fase uso-permessi): il segno di stato condiviso con le card della chat
 import { StateSign, rowStateName } from './StateSign'
@@ -183,8 +184,11 @@ const SLOT = 'grid size-5 shrink-0 place-items-center'
  * Corpo, freccia e coda sono le voci della RIGA CHE VA A CAPO (ROW_WRAP),
  * più sotto: l'involucro la contiene e basta.
  */
-const ROW_SHELL = 'group flex h-row-nav items-center rounded-control px-2 transition'
+const ROW_SHELL = 'group relative flex h-row-nav items-center rounded-control px-2 transition'
 const ROW_BODY = 'pointer-events-auto flex h-row-nav min-w-0 flex-auto items-center gap-2 text-left text-body group-hover:basis-0 group-focus-within:basis-0'
+/** Fase barra-ordine (BO3): la linea di inserimento (2 px, bg-primary) e lo sfondo attenuato sull'intestazione bersaglio. */
+const DROP_LINE = 'pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-primary'
+const DROP_HEAD = 'rounded-control bg-muted/60'
 /**
  * LA RIGA CHE VA A CAPO — fase design (DS4): nelle righe il NOME VINCE SUL
  * TEMPO. Visto dal vivo (barra da 264): «Weekend Torino» usciva «Weeken…»
@@ -323,6 +327,39 @@ const BADGE = 'absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center roun
  * accessibile (WCAG 2.5.3). A sezione chiusa con chi aspetta te, il conteggio
  * resta nel nome accessibile: l'etichetta sostituisce il contenuto.
  */
+/** Attributi e handler HTML5 di una riga o di un'intestazione trascinabile (BO3). */
+interface SidebarDragItem {
+  draggable: boolean
+  dragging: boolean
+  visual: SidebarDropVisual
+  onDragStart(e: React.DragEvent): void
+  onDragOver(e: React.DragEvent): void
+  onDrop(e: React.DragEvent): void
+  onDragEnd(): void
+}
+
+/** Stato condiviso del trascinamento nella barra (BO3). */
+interface SidebarDrag {
+  item(item: SidebarDropItem, editing?: boolean): SidebarDragItem
+  target(target: SidebarDropTarget): {
+    visual: SidebarDropVisual
+    onDragOver(e: React.DragEvent): void
+    onDrop(e: React.DragEvent): void
+  }
+}
+
+/** Linea di inserimento (2 px, bg-primary) prima o dopo la riga/intestazione bersaglio (BO3). */
+function DropLine({ side }: { side: 'before' | 'after' }): React.ReactNode {
+  return (
+    <span
+      data-testid="sidebar-drop-line"
+      data-drop-side={side}
+      aria-hidden="true"
+      className={cn(DROP_LINE, side === 'before' ? 'top-0' : 'bottom-0')}
+    />
+  )
+}
+
 function Title(props: {
   children: React.ReactNode
   /** il NOME della sezione, già tradotto: dà il nome accessibile «Sezione …». Senza, il nome è il contenuto. */
@@ -337,15 +374,30 @@ function Title(props: {
   testid?: string
   /** fase barra-ordine (BO2): il tasto destro sull'intestazione apre il suo menu, come sulle righe */
   onContextMenu?(e: React.MouseEvent): void
+  /** fase barra-ordine (BO3): chiave della sezione e handler del trascinamento HTML5 */
+  section?: string
+  drag?: SidebarDragItem
 }): React.ReactNode {
-  const { children, open, onToggle, action, testid } = props
+  const { children, open, onToggle, action, testid, drag: d } = props
   const { i18n } = useLingui()
   const gruppo = { waiting: props.waiting ?? 0 }
   const sezione = props.label ? i18n.t(msg`Sezione ${props.label}`) : undefined
   const attesa = sezione && !open && gruppo.waiting > 0 ? i18n.t(msg`${gruppo.waiting} ti aspettano`) : ''
   return (
     // `group`: l'azione (il «…» del menu, fase barra-ordine) compare al passaggio del mouse sull'intestazione
-    <div className="group mb-1 mt-block flex items-center gap-2" onContextMenu={props.onContextMenu}>
+    <div
+      data-section-head={props.section}
+      draggable={d ? d.draggable : undefined}
+      onDragStart={d?.onDragStart}
+      onDragOver={d?.onDragOver}
+      onDrop={d?.onDrop}
+      onDragEnd={d?.onDragEnd}
+      data-drop-head={d?.visual.head || undefined}
+      data-drop-denied={d?.visual.denied || undefined}
+      className={cn('group relative mb-1 mt-block flex items-center gap-2', d?.dragging && 'opacity-50', d?.visual.head && DROP_HEAD, d?.visual.denied && 'cursor-not-allowed')}
+      onContextMenu={props.onContextMenu}
+    >
+      {d?.visual.line && <DropLine side={d.visual.line} />}
       <Button
         variant="ghost"
         size="sm"
@@ -528,7 +580,7 @@ function rowMoveTo(agent: Agent, sections: string[], onNewSection: () => void): 
  * passaggio prende il posto di «la tua chat» (che si nasconde — invisibile,
  * non rimossa, BR6). A riposo la riga è com'è sempre stata, byte per byte.
  */
-function MainRow({ bot, preview, pin, sections }: { bot: SidebarBot; preview: string; pin: Pin | null; sections: string[] }) {
+function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; preview: string; pin: Pin | null; sections: string[]; drag?: SidebarDrag }) {
   const { t, i18n } = useLingui()
   const agent = bot.agent
   const info = useBotInfo(agent.id)
@@ -543,14 +595,22 @@ function MainRow({ bot, preview, pin, sections }: { bot: SidebarBot; preview: st
   const childWaiting = bot.childWaiting
   const tip = [preview || i18n.t(info.statusText), i18n.t(rowStateName(rowStateOf(state, childWaiting)))].filter(Boolean).join(' · ')
   const active = agent.id === activeId && openGroupId === null
+  const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null }, creating)
   return (
     // l'involucro non è la riga: la riga è il bottone del nome, com'è sempre stata (lo sfondo attivo è suo, BR1); qui sopra ci sta il «⋯»
     <div
       data-agent={agent.id}
       data-pinned={pin !== null}
-      className="group relative"
+      draggable={d?.draggable ?? false}
+      onDragStart={d?.onDragStart}
+      onDragOver={d?.onDragOver}
+      onDrop={d?.onDrop}
+      onDragEnd={d?.onDragEnd}
+      data-drop-denied={d?.visual.denied || undefined}
+      className={cn('group relative', d?.dragging && 'opacity-50', d?.visual.denied && 'cursor-not-allowed')}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
+      {d?.visual.line && <DropLine side={d.visual.line} />}
       {creating
         ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v) }} onCancel={() => setCreating(false)} />
         : (
@@ -721,6 +781,8 @@ function SectionHead(props: {
   /** il NOME della sezione, già tradotto (come in Title) */
   label?: string
   testid?: string
+  /** fase barra-ordine (BO3): trascinamento HTML5 nativo sull'intestazione */
+  drag?: SidebarDrag
   children: React.ReactNode
 }): React.ReactNode {
   const { t } = useLingui()
@@ -759,6 +821,8 @@ function SectionHead(props: {
       waiting={props.waiting}
       label={props.label}
       testid={props.testid}
+      section={section}
+      drag={props.drag?.item({ kind: 'section', key: section })}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
       action={(
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -996,7 +1060,7 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
 }
 
 /** La riga UNA della squadra + i membri aperti, rientrati (tavola 6). `pin` (fase barra-ordine, BO1): il suo posto fra i Fissati. */
-function TeamRows({ team, states, lastSendAt, now, pin = null }: { team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; now: number; pin?: Pin | null }) {
+function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; now: number; pin?: Pin | null; drag?: SidebarDrag }) {
   const { i18n } = useLingui()
   const openGroupId = useStore((s) => s.openGroupId)
   const openGroup = useStore((s) => s.openGroup)
@@ -1032,14 +1096,22 @@ function TeamRows({ team, states, lastSendAt, now, pin = null }: { team: Sidebar
   const tip = team.group.description
     ? `${team.group.name} · ${team.group.description}`
     : team.group.name
+  const d = drag?.item({ kind: 'group', id: team.group.id, pinned: pin !== null }, renaming)
   return (
     <div>
       <div
         data-group={team.group.id}
         data-pinned={pin !== null}
-        className={cn(ROW_SHELL, openGroupId === team.group.id ? 'bg-muted' : 'hover:bg-muted/60')}
+        draggable={d?.draggable ?? false}
+        onDragStart={d?.onDragStart}
+        onDragOver={d?.onDragOver}
+        onDrop={d?.onDrop}
+        onDragEnd={d?.onDragEnd}
+        data-drop-denied={d?.visual.denied || undefined}
+        className={cn(ROW_SHELL, openGroupId === team.group.id ? 'bg-muted' : 'hover:bg-muted/60', d?.dragging && 'opacity-50', d?.visual.denied && 'cursor-not-allowed')}
         onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
       >
+        {d?.visual.line && <DropLine side={d.visual.line} />}
         <div className={ROW_WRAP}>
           <button
             className={ROW_BODY}
@@ -1201,7 +1273,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
  * Fase barra-ordine: `pin` è il suo posto fra i Fissati (BO1); `sections`
  * le sezioni con nome, per «Sposta in ›» e «Nuova sezione…» (BO2).
  */
-function BotRow({ bot, now, pin = null, sections = [] }: { bot: SidebarBot; now: number; pin?: Pin | null; sections?: string[] }) {
+function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot; now: number; pin?: Pin | null; sections?: string[]; drag?: SidebarDrag }) {
   const info = useBotInfo(bot.agent.id)
   const select = useStore((s) => s.select)
   const activeId = useStore((s) => s.activeId)
@@ -1229,13 +1301,21 @@ function BotRow({ bot, now, pin = null, sections = [] }: { bot: SidebarBot; now:
       useStore.setState({ agents: useStore.getState().agents.map((a) => (a.id === bot.agent.id ? { ...a, name: v } : a)) })
     }
   }
+  const d = drag?.item({ kind: 'agent', id: bot.agent.id, pinned: pin !== null, section: bot.agent.section ?? null }, renaming || creating)
   return (
     <div
       data-agent={bot.agent.id}
       data-pinned={pin !== null}
-      className={cn(ROW_SHELL, active ? 'bg-muted' : 'hover:bg-muted/60')}
+      draggable={d?.draggable ?? false}
+      onDragStart={d?.onDragStart}
+      onDragOver={d?.onDragOver}
+      onDrop={d?.onDrop}
+      onDragEnd={d?.onDragEnd}
+      data-drop-denied={d?.visual.denied || undefined}
+      className={cn(ROW_SHELL, active ? 'bg-muted' : 'hover:bg-muted/60', d?.dragging && 'opacity-50', d?.visual.denied && 'cursor-not-allowed')}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
+      {d?.visual.line && <DropLine side={d.visual.line} />}
       <div className={ROW_WRAP}>
         <button
           onClick={() => void select(bot.agent.id)}
@@ -1822,6 +1902,36 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const groupShown = (key: string): boolean =>
     groupIsShown({ searching: query.trim() !== '', toggled: groupsOpen[key], saved: readLS(`${GROUP_OPEN_PREFIX}${key}`) })
 
+  // fase barra-ordine (BO3): trascinamento HTML5 nativo su righe e intestazioni —
+  // `draggedRef` resta sincrono anche per eventi sintetici nello stesso tick;
+  // Esc annulla, la ricerca lo spegne (`draggable=false`).
+  const searching = query.trim() !== ''
+  const [dragged, setDragged] = useState<SidebarDropItem | null>(null)
+  const [over, setOver] = useState<{ target: SidebarDropTarget; side: 'before' | 'after'; effect: SidebarDropEffect | null } | null>(null)
+  const draggedRef = useRef<SidebarDropItem | null>(null)
+  const overRef = useRef<{ target: SidebarDropTarget; side: 'before' | 'after'; effect: SidebarDropEffect | null } | null>(null)
+  const clearDrag = (): void => {
+    draggedRef.current = null
+    overRef.current = null
+    setDragged(null)
+    setOver(null)
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && draggedRef.current) {
+        e.preventDefault()
+        clearDrag()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    if (searching && draggedRef.current) clearDrag()
+  }, [searching])
+
   // ⌘\ apre/chiude la barra stretta; la scelta si ricorda
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -1905,11 +2015,93 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   // l'intestazione «Fissati» si vede solo se serve: c'è più d'uno, oppure l'unico non è il principale
   const firstPin = model.pins[0]
   const pinsHead = model.pins.length > 1 || (firstPin !== undefined && !(firstPin.kind === 'agent' && firstPin.bot.agent.id === model.main?.id))
+  // fase barra-ordine (BO3): il controllore del trascinamento HTML5 — usa resolveSidebarDrop sullo stato risolto di adesso
+  const currentPins = model.pins.map((p) => p.key)
+  const dragEnabled = !searching
+  const activeDrag = dragged && over ? { dragged, target: over.target, side: over.side, effect: over.effect } : null
+  const sideOf = (e: React.DragEvent, target: SidebarDropTarget): 'before' | 'after' => {
+    if (e.type === 'drop' && e.clientY === 0 && overRef.current && dropTargetId(overRef.current.target) === dropTargetId(target)) {
+      return overRef.current.side
+    }
+    const rect = e.currentTarget.getBoundingClientRect()
+    return e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+  }
+  const onTargetOver = (target: SidebarDropTarget) => (e: React.DragEvent): void => {
+    const d = draggedRef.current
+    if (!d) return
+    e.stopPropagation()
+    const side = sideOf(e, target)
+    const effect = resolveSidebarDrop({ dragged: d, target, side }, { pins: currentPins, sectionOrder: sectionsOrder })
+    if (effect !== null) {
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+    } else if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'none'
+    }
+    const prev = overRef.current
+    const same = prev !== null
+      && dropTargetId(prev.target) === dropTargetId(target)
+      && prev.side === side
+      && (prev.effect !== null) === (effect !== null)
+    if (!same) {
+      const next = { target, side, effect }
+      overRef.current = next
+      setOver(next)
+    }
+  }
+  const onTargetDrop = (target: SidebarDropTarget) => (e: React.DragEvent): void => {
+    let d = draggedRef.current
+    if (!d && e.dataTransfer) {
+      try {
+        const raw = e.dataTransfer.getData('application/x-homun-sidebar')
+        if (raw) d = JSON.parse(raw) as SidebarDropItem
+      } catch { /* non è un trascinamento della barra */ }
+    }
+    if (!d) return
+    e.stopPropagation()
+    const side = sideOf(e, target)
+    const effect = resolveSidebarDrop({ dragged: d, target, side }, { pins: currentPins, sectionOrder: sectionsOrder })
+    clearDrag()
+    if (effect === null) return
+    e.preventDefault()
+    void useStore.getState().applySidebarDrop(effect)
+  }
+  const drag: SidebarDrag = {
+    item: (item, editing = false) => ({
+      draggable: dragEnabled && !editing,
+      dragging: dragged !== null && dropTargetId(dragged) === dropTargetId(item),
+      visual: sidebarDropVisual(item, activeDrag),
+      onDragStart: (e) => {
+        if (!dragEnabled || editing) { e.preventDefault(); return }
+        e.stopPropagation()
+        draggedRef.current = item
+        overRef.current = null
+        setDragged(item)
+        setOver(null)
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move'
+          try {
+            e.dataTransfer.setData('application/x-homun-sidebar', JSON.stringify(item))
+            e.dataTransfer.setData('text/plain', dropTargetId(item))
+          } catch { /* DataTransfer in ambienti di test */ }
+        }
+      },
+      onDragOver: onTargetOver(item),
+      onDrop: onTargetDrop(item),
+      onDragEnd: clearDrag
+    }),
+    target: (target) => ({
+      visual: sidebarDropVisual(target, activeDrag),
+      onDragOver: onTargetOver(target),
+      onDrop: onTargetDrop(target)
+    })
+  }
+  const pinsDrop = drag.target({ kind: 'pins' })
   /** La riga di un bot: del principale (mascotte e «la tua chat») o di un bot. */
   const botRow = (b: SidebarBot): React.ReactNode =>
     b.agent.id === model.main?.id
-      ? <MainRow key={b.agent.id} bot={b} preview={mainPreviewText} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} />
-      : <BotRow key={b.agent.id} bot={b} now={now} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} />
+      ? <MainRow key={b.agent.id} bot={b} preview={mainPreviewText} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
+      : <BotRow key={b.agent.id} bot={b} now={now} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
 
   return (
     <aside
@@ -2001,24 +2193,39 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               tua chat), Da approvare, Plugin, Attività, Libreria. pt-1: 4 px
               di respiro fra la testata e la prima riga. Il respiro laterale è
               px-2 qui e px-2 su ogni riga: 8 + 8 */}
-          <nav className="flex-1 space-y-px overflow-y-auto scroll-thin px-2 pb-2 pt-1">
+          <nav
+            className="flex-1 space-y-px overflow-y-auto scroll-thin px-2 pb-2 pt-1"
+            onDragLeave={(e) => {
+              if (overRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                overRef.current = null
+                setOver(null)
+              }
+            }}
+          >
             <NewRow onNewBot={() => setNewBotOpen(true)} />
             {/* fase barra-ordine (BO1): i FISSATI, dov'è sempre stata la riga del
                 principale — subito sotto «Nuovo». Senza sidebar.pins c'è il solo
                 principale e la barra è quella di oggi; l'intestazione compare
                 solo se serve. Non si taglia mai con «Mostra tutti» e non si chiude */}
             {pinsHead && (
-              <div data-testid="sidebar-section-pins" className="mb-1 mt-block flex h-control-sm items-center">
+              <div
+                data-testid="sidebar-section-pins"
+                data-drop-head={pinsDrop.visual.head || undefined}
+                data-drop-denied={pinsDrop.visual.denied || undefined}
+                onDragOver={pinsDrop.onDragOver}
+                onDrop={pinsDrop.onDrop}
+                className={cn('relative mb-1 mt-block flex h-control-sm items-center', pinsDrop.visual.head && DROP_HEAD, pinsDrop.visual.denied && 'cursor-not-allowed')}
+              >
                 {/* ml-10: 16 del rientro dei titoli + 16 della freccia + 8 che la separa dal nome — il nome sta sul filo di «Team» e «Bot» */}
                 <Text as="span" size="caption" weight="medium" tone="muted" className="ml-10"><Trans>Fissati</Trans></Text>
               </div>
             )}
             {model.pins.map((pin) => {
               const key = pin.key
-              if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} />
+              if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
               return pin.bot.agent.id === model.main?.id
-                ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} />
-                : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} />
+                ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
+                : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
             })}
             <ApprovalsRow />
             {/* PL1 (fase plugin): la voce «Plugin» tra «Da approvare» e
@@ -2067,11 +2274,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                       waiting={teamsWaiting}
                       label={t(msg`Team`)}
                       testid="sidebar-section-teams"
+                      drag={drag}
                     ><Trans>Team</Trans></SectionHead>
                     {groupShown('teams') && (
                       <>
                         {teamsCut.visible.map((team) => (
-                          <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(groupKey(team.group.id))} />
+                          <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(groupKey(team.group.id))} drag={drag} />
                         ))}
                         {model.teams.length > SIDEBAR_ROW_LIMIT && (
                           <ShowAllRow hidden={teamsCut.hidden} feminine expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
@@ -2093,6 +2301,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                       waiting={botsWaiting}
                       label={t(msg`Bot`)}
                       testid="sidebar-section-bots"
+                      drag={drag}
                     ><Trans>Bot</Trans></SectionHead>
                     {groupShown('bots') && (
                       <>
@@ -2121,6 +2330,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     waiting={rows.filter((b) => b.waiting).length}
                     label={sec}
                     testid="sidebar-section"
+                    drag={drag}
                   >{sec}</SectionHead>
                   {groupShown(skey) && (
                     <>

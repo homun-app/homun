@@ -9,7 +9,7 @@ import type { UpdateChannel } from '../../shared/update-channel'
 // fase 16c correzioni (R4): la regola del modello risolto, condivisa col daemon
 import { resolveAgentModel, type ResolvedAgentModel } from '../../shared/agent-model'
 // fase barra-ordine (BO0): le funzioni pure della barra — i Fissati e l'ordine delle sezioni si risolvono qui come nella vista
-import { buildSidebarModel, visibleSectionOrder, moveKey, renameSectionKey, sectionKey } from './sidebar-utils'
+import { buildSidebarModel, visibleSectionOrder, moveKey, renameSectionKey, sectionKey, type SidebarDropEffect } from './sidebar-utils'
 
 /** Fase 19b (T1): le schede del pannello «Computer» del bot. */
 export type ComputerTab = 'screen' | 'terminal' | 'files' | 'activity'
@@ -497,6 +497,8 @@ interface Store {
   renameSection(from: string, to: string): Promise<void>
   /** BO2: elimina una sezione — i bot tornano in «Bot», e la sua chiave esce dall'ordine */
   dissolveSection(name: string): Promise<void>
+  /** BO3: applica l'esito di un rilascio (resolveSidebarDrop) con aggiornamento ottimista e ripristino se il salvataggio fallisce */
+  applySidebarDrop(effect: SidebarDropEffect): Promise<void>
   refreshProviders(): Promise<void>
   refreshPermissions(): Promise<void>
   refreshConnectors(): Promise<void>
@@ -1291,6 +1293,26 @@ export const useStore = create<Store>((set, get) => ({
       const agents = (await api.listAgents().catch(() => null)) ?? null
       if (agents) set({ agents })
     }
+  },
+
+  async applySidebarDrop(effect) {
+    if (effect.type === 'sections') {
+      const cur = visibleSectionOrder(sidebarModelNow(), get().sidebarSectionOrder)
+      if (effect.order.length !== cur.length || effect.order.some((k, i) => k !== cur[i])) {
+        await get().setSidebarSectionOrder(effect.order)
+      }
+      return
+    }
+    if (effect.type === 'section') {
+      await get().moveAgentToSection(effect.agentId, effect.section)
+      return
+    }
+    const curPins = sidebarModelNow().pins.map((p) => p.key)
+    const pinsChanged = effect.pins.length !== curPins.length || effect.pins.some((k, i) => k !== curPins[i])
+    await Promise.all([
+      ...(pinsChanged ? [get().setSidebarPins(effect.pins)] : []),
+      ...(effect.section ? [get().moveAgentToSection(effect.section.agentId, effect.section.section)] : [])
+    ])
   },
 
   async refreshProviders() {

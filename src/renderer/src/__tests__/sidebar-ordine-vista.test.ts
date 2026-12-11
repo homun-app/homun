@@ -357,3 +357,90 @@ describe('BO2 vista: «Sposta in ›» nel menu della riga del bot', () => {
   })
 })
 
+describe('BO3 vista: trascinamento HTML5 nativo (draggable, rilascio, rifiuti, Esc, ricerca)', () => {
+  const dragEl = (attr: string, value: string): El | undefined =>
+    capture.els.find((e) => e.type === 'div' && String(e.props[attr]) === value)
+  const fakeEvent = (clientY: number, bag: Map<string, string>, type = 'dragover') => {
+    let prevented = false
+    const dt = {
+      effectAllowed: 'none',
+      dropEffect: 'none',
+      setData: (k: string, v: string) => { bag.set(k, v) },
+      getData: (k: string) => bag.get(k) ?? ''
+    }
+    return {
+      type,
+      clientY,
+      dataTransfer: dt,
+      currentTarget: { getBoundingClientRect: () => ({ top: 100, height: 36, bottom: 136 }) },
+      preventDefault: () => { prevented = true },
+      stopPropagation: () => undefined,
+      get prevented() { return prevented }
+    }
+  }
+  const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+
+  it('righe (principale, bot, squadra) e intestazioni di sezione hanno draggable=true; l\'intestazione Fissati no', () => {
+    const tree = renderSidebar(layoutFull, { sidebarPins: ['a:main', 'a:b3'] })
+    const rows = findAll(tree, (n) => n.tag === 'div' && (n.attrs['data-agent'] !== undefined || n.attrs['data-group'] !== undefined))
+    expect(rows.length).toBeGreaterThanOrEqual(4)
+    for (const r of rows) expect(r.attrs.draggable).toBe('true')
+    const heads = findAll(tree, (n) => n.tag === 'div' && typeof n.attrs['data-section-head'] === 'string')
+    expect(heads.map((h) => h.attrs['data-section-head'])).toEqual(['teams', 'bots', 's:Editoria'])
+    for (const h of heads) expect(h.attrs.draggable).toBe('true')
+    const pinsHead = byTestid(tree, 'sidebar-section-pins')[0]!
+    expect(pinsHead.attrs.draggable).toBeUndefined()
+  })
+
+  it('rilascio di un bot su un\'altra intestazione: dragover accetta (dropEffect=move), drop sposta il bot', async () => {
+    renderSidebar()
+    const bag = new Map<string, string>()
+    const b1 = dragEl('data-agent', 'b1')!
+    const hLav = dragEl('data-section-head', 's:Lavoro')!
+    ;(b1.props.onDragStart as (e: unknown) => void)(fakeEvent(110, bag, 'dragstart'))
+    const overEv = fakeEvent(110, bag, 'dragover')
+    ;(hLav.props.onDragOver as (e: unknown) => void)(overEv)
+    expect(overEv.prevented).toBe(true)
+    expect(overEv.dataTransfer.dropEffect).toBe('move')
+    const dropEv = fakeEvent(110, bag, 'drop')
+    ;(hLav.props.onDrop as (e: unknown) => void)(dropEv)
+    await flush()
+    expect(callsOf('updateAgent').map((c) => c.args)).toEqual([['b1', { section: 'Lavoro' }]])
+  })
+
+  it('rilascio di un\'intestazione sopra un\'altra: riordina sidebar.sectionOrder', async () => {
+    renderSidebar()
+    const bag = new Map<string, string>()
+    const hLav = dragEl('data-section-head', 's:Lavoro')!
+    const hTeams = dragEl('data-section-head', 'teams')!
+    ;(hLav.props.onDragStart as (e: unknown) => void)(fakeEvent(110, bag, 'dragstart'))
+    ;(hTeams.props.onDrop as (e: unknown) => void)(fakeEvent(105, bag, 'drop'))
+    await flush()
+    expect(callsOf('settingsSet').map((c) => c.args)).toEqual([['sidebar.sectionOrder', ['s:Lavoro', 'teams', 'bots', 's:Editoria']]])
+  })
+
+  it('rilascio RIFIUTATO (squadra su sezione dei bot): dragover non fa preventDefault, dropEffect=none, drop non scrive niente', async () => {
+    renderSidebar()
+    const bag = new Map<string, string>()
+    const g1 = dragEl('data-group', '1')!
+    const hLav = dragEl('data-section-head', 's:Lavoro')!
+    ;(g1.props.onDragStart as (e: unknown) => void)(fakeEvent(110, bag, 'dragstart'))
+    const overEv = fakeEvent(110, bag, 'dragover')
+    ;(hLav.props.onDragOver as (e: unknown) => void)(overEv)
+    expect(overEv.prevented).toBe(false)
+    expect(overEv.dataTransfer.dropEffect).toBe('none')
+    ;(hLav.props.onDrop as (e: unknown) => void)(fakeEvent(110, bag, 'drop'))
+    await flush()
+    expect(callsOf('settingsSet')).toEqual([])
+    expect(callsOf('updateAgent')).toEqual([])
+  })
+
+  it('sorgente: linea 2 px bg-primary, sfondo attenuato sull\'intestazione, cursore not-allowed, Esc annulla, ricerca spegne il trascinamento', () => {
+    expect(SRC_SIDEBAR).toContain('h-0.5')
+    expect(SRC_SIDEBAR).toContain('bg-primary')
+    expect(SRC_SIDEBAR).toContain('cursor-not-allowed')
+    expect(SRC_SIDEBAR).toContain("e.key === 'Escape'")
+    expect(SRC_SIDEBAR).toContain('dragEnabled = !searching')
+  })
+})
+

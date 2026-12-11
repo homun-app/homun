@@ -13,7 +13,7 @@ import { setStoreStateForRender } from './render-helper'
 import { stubApiMethod, callsOf, fakeApiCalls } from './render-helper-install'
 import {
   agentKey, groupKey, sectionKey, sectionOfKey, resolvePins, resolveSectionOrder, moveKey, renameSectionKey,
-  resolveSidebarDrop, buildSidebarModel, collapsedVoices, visibleSectionOrder, orderRows
+  resolveSidebarDrop, sidebarDropVisual, dropTargetId, buildSidebarModel, collapsedVoices, visibleSectionOrder, orderRows
 } from '../sidebar-utils'
 import type { Agent, GroupInfo } from '../../../shared/types'
 
@@ -451,5 +451,82 @@ describe('lo store: i bot fra le sezioni (stato ottimista)', () => {
     expect(callsOf('updateAgent').map((c) => c.args)).toEqual([['b2', { section: '' }], ['b3', { section: '' }]])
     expect(callsOf('settingsSet').map((c) => c.args)).toEqual([['sidebar.sectionOrder', ['bots']]])
     expect(callsOf('deleteAgent')).toEqual([])
+  })
+
+  it('applySidebarDrop (BO3): riordina Fissati, sezioni, sposta bot, toglie+sposta insieme, e ripristina se il salvataggio fallisce', async () => {
+    stato({ sidebarPins: ['a:main', 'a:b2'], sidebarSectionOrder: ['bots', 's:Lavoro'] })
+    // riordino Fissati (ottimista)
+    const p1 = useStore.getState().applySidebarDrop({ type: 'pins', pins: ['a:b2', 'a:main'] })
+    expect(useStore.getState().sidebarPins).toEqual(['a:b2', 'a:main'])
+    await p1
+    expect(callsOf('settingsSet').at(-1)!.args).toEqual(['sidebar.pins', ['a:b2', 'a:main']])
+    // riordino invariato: nessuna scrittura inutile
+    fakeApiCalls.length = 0
+    await useStore.getState().applySidebarDrop({ type: 'pins', pins: ['a:b2', 'a:main'] })
+    expect(callsOf('settingsSet')).toEqual([])
+    // riordino sezioni
+    await useStore.getState().applySidebarDrop({ type: 'sections', order: ['s:Lavoro', 'bots'] })
+    expect(callsOf('settingsSet').at(-1)!.args).toEqual(['sidebar.sectionOrder', ['s:Lavoro', 'bots']])
+    // bot su sezione
+    await useStore.getState().applySidebarDrop({ type: 'section', agentId: 'b1', section: 'Lavoro' })
+    expect(sezioni().b1).toBe('Lavoro')
+    expect(callsOf('updateAgent').at(-1)!.args).toEqual(['b1', { section: 'Lavoro' }])
+    // fissato su sezione diversa: toglie dai fissati e cambia section insieme
+    await useStore.getState().applySidebarDrop({ type: 'pins', pins: ['a:main'], section: { agentId: 'b2', section: '' } })
+    expect(useStore.getState().sidebarPins).toEqual(['a:main'])
+    expect(sezioni().b2).toBe('')
+    // errore del daemon: la vista torna allo stato salvato
+    stubApiMethod('settingsSet', () => Promise.reject(new Error('daemon giù')))
+    await useStore.getState().applySidebarDrop({ type: 'pins', pins: ['a:main', 'a:b1'] })
+    expect(useStore.getState().sidebarPins).toEqual(['a:main'])
+  })
+})
+
+describe('BO3: sidebarDropVisual — linea 2 px, sfondo sull\'intestazione, cursore rifiuto', () => {
+  const main = { kind: 'agent' as const, id: 'main', pinned: true, section: '' }
+  const pinB = { kind: 'agent' as const, id: 'b2', pinned: true, section: 'Lavoro' }
+  const botA = { kind: 'agent' as const, id: 'b1', pinned: false, section: '' }
+  const botL = { kind: 'agent' as const, id: 'b3', pinned: false, section: 'Lavoro' }
+  const team = { kind: 'group' as const, id: 1, pinned: false }
+  const hTeams = { kind: 'section' as const, key: 'teams' }
+  const hBots = { kind: 'section' as const, key: 'bots' }
+  const hLav = { kind: 'section' as const, key: 's:Lavoro' }
+  const hPins = { kind: 'pins' as const }
+  const state = { pins: ['a:main', 'a:b2'], sectionOrder: ['teams', 'bots', 's:Lavoro'] }
+  const vis = (elem: Parameters<typeof sidebarDropVisual>[0], dragged: Parameters<typeof resolveSidebarDrop>[0]['dragged'], target: Parameters<typeof resolveSidebarDrop>[0]['target'], side: 'before' | 'after' = 'before') =>
+    sidebarDropVisual(elem, { dragged, target, side, effect: resolveSidebarDrop({ dragged, target, side }, state) })
+
+  it('fissato su fissato e non fissato su fissato: linea 2 px prima/dopo la riga bersaglio', () => {
+    expect(vis(main, pinB, main, 'before')).toEqual({ line: 'before', head: false, denied: false })
+    expect(vis(pinB, pinB, main, 'before')).toEqual({ line: null, head: false, denied: false })
+    expect(vis(pinB, botA, pinB, 'after')).toEqual({ line: 'after', head: false, denied: false })
+  })
+
+  it('non fissato sull\'intestazione Fissati: sfondo attenuato sui Fissati; fissato su Fissati: rifiuto', () => {
+    expect(vis(hPins, botA, hPins)).toEqual({ line: null, head: true, denied: false })
+    expect(vis(hPins, pinB, hPins)).toEqual({ line: null, head: false, denied: true })
+  })
+
+  it('intestazione su intestazione: linea 2 px prima/dopo l\'intestazione bersaglio', () => {
+    expect(vis(hTeams, hLav, hTeams, 'before')).toEqual({ line: 'before', head: false, denied: false })
+    expect(vis(hLav, hLav, hTeams, 'before')).toEqual({ line: null, head: false, denied: false })
+  })
+
+  it('bot su un\'altra sezione (intestazione o sua riga): sfondo attenuato sull\'intestazione bersaglio', () => {
+    expect(vis(hLav, botA, hLav)).toEqual({ line: null, head: true, denied: false })
+    expect(vis(hLav, botA, botL)).toEqual({ line: null, head: true, denied: false })
+    expect(vis(botL, botA, botL)).toEqual({ line: null, head: false, denied: false })
+    // fissato trascinato su «Bot»: sfondo su «Bot»
+    expect(vis(hBots, pinB, hBots)).toEqual({ line: null, head: true, denied: false })
+  })
+
+  it('rifiuti (squadra su sezione bot, bot sulla sua sezione, intestazione su riga): niente linea né sfondo, denied = true', () => {
+    expect(vis(hLav, team, hLav)).toEqual({ line: null, head: false, denied: true })
+    expect(vis(botL, team, botL)).toEqual({ line: null, head: false, denied: true })
+    expect(vis(hLav, botL, hLav)).toEqual({ line: null, head: false, denied: true })
+    expect(vis(botA, hLav, botA)).toEqual({ line: null, head: false, denied: true })
+    // su se stesso: niente denied
+    expect(vis(botA, botA, botA)).toEqual({ line: null, head: false, denied: false })
+    expect(dropTargetId(hLav)).toBe('sec:s:Lavoro')
   })
 })

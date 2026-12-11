@@ -605,6 +605,68 @@ export function resolveSidebarDrop(
   return { type: 'section', agentId: d.id, section }
 }
 
+/** Chiave unica di un bersaglio del trascinamento nella barra (BO3). */
+export function dropTargetId(target: SidebarDropTarget): string {
+  if (target.kind === 'pins') return 'pins'
+  if (target.kind === 'section') return `sec:${target.key}`
+  return target.kind === 'agent' ? agentKey(target.id) : groupKey(target.id)
+}
+
+/** Lo stato visivo del bersaglio durante un trascinamento (BO3). */
+export interface SidebarDropVisual {
+  /** 'before' | 'after' = linea di inserimento (2 px, bg-primary) prima o dopo l'elemento */
+  line: 'before' | 'after' | null
+  /** sfondo attenuato sull'intestazione bersaglio (sezione o Fissati) */
+  head: boolean
+  /** bersaglio rifiutato: niente linea né sfondo, cursore not-allowed */
+  denied: boolean
+}
+
+const NO_DROP_VISUAL: SidebarDropVisual = { line: null, head: false, denied: false }
+
+/**
+ * Cosa disegna la barra su un elemento (riga, intestazione di sezione o
+ * intestazione Fissati) mentre un altro è trascinato (BO3). PURA:
+ * - riordino sezioni o posizione fra i Fissati → linea 2 px prima/dopo;
+ * - spostamento in una sezione (anche passando su una sua riga) o sui Fissati
+ *   senza posizione → sfondo attenuato sull'intestazione bersaglio;
+ * - rilascio rifiutato su un elemento diverso da quello trascinato →
+ *   niente linea né sfondo, `denied: true` (cursore not-allowed).
+ */
+export function sidebarDropVisual(
+  elem: SidebarDropTarget,
+  drag: { dragged: SidebarDropItem; target: SidebarDropTarget; side: 'before' | 'after'; effect: SidebarDropEffect | null } | null
+): SidebarDropVisual {
+  if (!drag) return NO_DROP_VISUAL
+  const elemId = dropTargetId(elem)
+  const targetId = dropTargetId(drag.target)
+  const draggedId = dropTargetId(drag.dragged)
+  if (drag.effect === null) {
+    return elemId === targetId && elemId !== draggedId
+      ? { line: null, head: false, denied: true }
+      : NO_DROP_VISUAL
+  }
+  const hasLine =
+    drag.effect.type === 'sections' ||
+    (drag.effect.type === 'pins' && drag.target.kind !== 'pins' && drag.target.kind !== 'section' && drag.target.pinned)
+  if (hasLine) {
+    return elemId === targetId
+      ? { line: drag.side, head: false, denied: false }
+      : NO_DROP_VISUAL
+  }
+  if (drag.target.kind === 'pins') {
+    return elem.kind === 'pins' ? { line: null, head: true, denied: false } : NO_DROP_VISUAL
+  }
+  const headKey = drag.target.kind === 'section'
+    ? drag.target.key
+    : drag.target.kind === 'group'
+    ? 'teams'
+    : sectionKey(drag.target.section ?? '')
+  return elem.kind === 'section' && elem.key === headKey
+    ? { line: null, head: true, denied: false }
+    : NO_DROP_VISUAL
+}
+
 /**
  * Fase barra-sobria (R1): una squadra della barra è CHIUSA di default — si
  * apre da sola SOLO la squadra attiva o quella che aspetta te (auto, da
