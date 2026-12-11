@@ -656,8 +656,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       if (!hover) errori.push(`la scena della riga in hover: nessuna riga del bot «${ctx.botName}» nella barra`)
     }
     // fase barra-ordine: la scena del menu della riga aperto su «Sposta in ›»
-    // col sottomenu — il puntatore resta sul sub-trigger (come hover-riga)
-    let menuSposta = false
+    // col sottomenu — il puntatore resta sul sub-trigger (come hover-riga, usa lo stesso `hover`)
     if (page.prepare === 'menu-sposta') {
       await s.eval('await document.fonts.ready; return true')
       await s.assesta()
@@ -687,11 +686,11 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
           await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
           const aperto = await s.eval(`return [...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Nuova sezione…')`)
           if (!aperto) errori.push('barra-menu-sposta: sottomenu «Sposta in ›» non aperto')
-          else menuSposta = true
+          else hover = subPt
         }
       }
     }
-    if (hover) {
+    if (hover && page.prepare === 'hover-riga') {
       await s.eval('await document.fonts.ready; return true')
       await s.assesta()
       await s.mouse({ type: 'mouseMoved', x: hover.x, y: hover.y, button: 'none', buttons: 0 })
@@ -708,7 +707,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     // leggono lo hanno già nella firma dell'attesa). Un focus arrivato nel
     // frattempo fa ripetere lo scatto, poi la scena è ROSSA col suo nome
     const fuocoPrima = lettura ? null : await leggiFuoco(s)
-    if (hover || menuSposta) writeFileSync(percorso, await s.screenshotRaw())
+    if (hover) writeFileSync(percorso, await s.screenshotRaw())
     else await s.cattura(percorso)
     const esito = ferma ? esitoScatto({ ferma, dopo: await leggiFirma(s, page), scatto }) : esitoFuoco({ prima: fuocoPrima, dopo: await leggiFuoco(s), scatto })
     if (esito.esito === 'riprova') {
