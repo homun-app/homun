@@ -1,5 +1,51 @@
 # fase barra-ordine
 
+**Tappa 2 (trascinamento BO3, sonda, catture DOPO, galleria e chiusura)** — 11/12, sessione nuova, da `b244d94b0`: **VERDE.** `fatto.mjs` VERDE sull'HEAD finale `37ef4bc7a` con `--sonde fase-barra-ordine,fase-barra,fase-impostazioni`.
+
+**Il trascinamento HTML5 nativo (BO3).** Implementato in `src/renderer/src/components/Sidebar.tsx` con le funzioni pure `dropTargetId` e `sidebarDropVisual` in `src/renderer/src/sidebar-utils.ts` (che affiancano `resolveSidebarDrop` della tappa 1) e l'azione ottimista `applySidebarDrop` in `src/renderer/src/store.ts` (aggiorna subito la vista, salta le scritture inutili quando l'ordine non cambia e ripristina l'ultimo valore salvato se il daemon rifiuta). `draggable` su tutte le righe (`MainRow`, `BotRow`, `TeamRows`) e sulle intestazioni di sezione (`SectionHead`/`Title`), spento durante la rinomina/nuova sezione e quando la ricerca è attiva (`draggable="false"`); l'intestazione «Fissati» è solo bersaglio. Indicatori visivi con soli token di DS1 (nessuna classe visiva nuova nei `className`/`cn` — tetto UI invariato: `Sidebar.tsx` 135, totale 2226 = `tetto-ui.json`): linea di inserimento `2 px` `bg-primary` (`data-testid="sidebar-drop-line"`) prima o dopo la riga/intestazione bersaglio per riordinare Fissati e sezioni; sfondo attenuato (`bg-muted/60`, `data-drop-head`) sull'intestazione bersaglio quando si sposta un bot in una sezione (anche passando su una sua riga) o una riga sui Fissati; niente linea né sfondo e cursore `not-allowed` (`data-drop-denied`, `dropEffect='none'`, senza `preventDefault`) sui rifiuti. `Escape` annulla il trascinamento in corso e azzera `draggedRef` così un `drop` successivo non ha effetto. Riallineata la migrazione-catalogo (`docs/migrazione/mappa.{json,md}`, `docs/migrazione/ruoli.json`, e i due riferimenti in `scripts/__tests__/ruoli-migrazione.test.ts`: `Sidebar.tsx:480 → 532`, `:1696 → 1776`).
+
+**Come si guida il trascinamento nella sonda (e in `dopo-trascina`).** In Electron su macOS il trascinamento HTML5 nativo entra nel loop modale di AppKit e non si guida con eventi mouse sintetici: la sonda `scripts/fase-barra-ordine-probe.mjs` (e la cattura `dopo-trascina`, senza alcun gancio di prova nel codice dell'app) guida il trascinamento con `dispatchEvent` di `DragEvent` (`dragstart`, `dragenter`, `dragover`, `drop`, `dragend`) su un `DataTransfer` condiviso, passando per i veri handler React della vista e controllando nel DOM gli indicatori tra `dragover` e `drop`. Clic, doppio clic e tasto destro (controllo 11 e menu) usano invece eventi mouse CDP veri (`Input.dispatchMouseEvent`).
+
+**I 13 controlli di `scripts/fase-barra-ordine-probe.mjs` (tutti OK, 13/13 in 6,5 s dentro `fatto.mjs`):**
+1. **OK** — senza `sidebar.pins` (`null`): principale in cima (`data-pinned="true"`), nessuna intestazione «Fissati»;
+2. **OK** — «Fissa in alto» su `Bollette`: compare «Fissati», `Bollette` entra nei Fissati ed esce da `Casa`, `sidebar.pins = [a:<main>, a:agent_bo_bollette]`;
+3. **OK** — trascina `Bollette` sopra il principale: linea `before` visibile, ordine nel DOM e in `sidebar.pins = [a:agent_bo_bollette, a:<main>]`;
+4. **OK** — «Togli dai fissati» sul principale: scende in `Bot`, `sidebar.pins = [a:agent_bo_bollette]`, `mainAgentId` invariato;
+5. **OK** — trascina intestazione `Lavoro` sopra «Team» (`['s:Lavoro','teams','bots','s:Casa']`), poi turno vivo su `Spesa` (ultima sezione `Casa`, risposta dal modello finto su 127.0.0.1): l'ordine delle sezioni nel DOM e in `sidebar.sectionOrder` NON cambia;
+6. **OK** — «Sposta in › Nuova sezione…» («Clienti») su `Contabile`: compare la sezione `Clienti` nel DOM e `sqlite3 -readonly` legge `agents.section = 'Clienti'`;
+7. **OK** — trascina `Appunti` sull'intestazione `Lavoro`: sfondo attenuato sull'intestazione (`data-drop-head="true"`), si sposta nel DOM e nel DB (`Lavoro`);
+8. **OK** — trascina squadra `Weekend Torino` su intestazione `Lavoro`: rifiutato (`overPrevented=false`, `data-drop-denied="true"`, nessuna linea né sfondo), squadre e impostazioni invariate;
+9. **OK** — «Rinomina» `Casa` in `Clienti`: compare l'avviso «Si unirà alla sezione Clienti» prima di confermare, poi le due sezioni si uniscono nel DOM e nel DB;
+10. **OK** — «Elimina sezione (i bot restano)» su `Lavoro`: i 3 bot tornano in `Bot` (`section = ''` nel DB) e il conteggio dei bot nel DB resta `9 → 9`;
+11. **OK** — su riga trascinabile (`draggable="true"`): clic vero apre la chat, doppio clic vero apre `bot-rename`, tasto destro vero apre il menu, ricerca attiva porta `draggable="false"`, `Esc` annulla un trascinamento in corso;
+12. **OK** — **riavvio vero** di Electron e daemon sulla stessa `SANDBOT_TEST_USER_DATA`: fissati (`[a:agent_bo_bollette, g:1]`), ordine delle sezioni (`['s:Clienti','teams','bots']`) e bot in `Clienti` identici a prima;
+13. **OK** — barra stretta: i fissati in cima nell'ordine (`agent_bo_bollette`, `g1`), seguiti dalle voci non fissate.
+
+**Catture DOPO (`docs/catture/barra-ordine/`, 1280×800, chiaro e scuro, `scripts/fase-barra-ordine-catture.mjs --quando dopo`):**
+- `dopo-barra-default-1280x800-{chiaro,scuro}.png` — **differenza di pixel con `prima-barra-1280x800-{chiaro,scuro}.png`: 0 pixel in chiaro (`AE=0`, byte-identico), 0 pixel in scuro (`AE=0`, byte-identico)**;
+- `dopo-barra-fissati-1280x800-{chiaro,scuro}.png` (3 fissati: principale, squadra «Weekend Torino», bot «Bollette»; sezioni `Lavoro → Team → Bot → Casa`);
+- `dopo-menu-sposta-1280x800-{chiaro,scuro}.png` (menu di «Appunti» aperto su «Sposta in ›» col sottomenu);
+- `dopo-nuova-sezione-1280x800-{chiaro,scuro}.png` (campo in linea «Nome della sezione» aperto nella riga);
+- `dopo-trascina-1280x800-{chiaro,scuro}.png` (trascinamento in corso via `DragEvent` + `DataTransfer`, linea `2 px` `bg-primary` sopra «Weekend Torino»);
+- `dopo-menu-sezione-1280x800-{chiaro,scuro}.png` (menu dell'intestazione di «Lavoro»);
+- `dopo-barra-stretta-1280x800-{chiaro,scuro}.png` (barra stretta con i 3 fissati in cima).
+
+**Galleria: 186 scene, 186 uguali, 0 diverse, 0 rosse, 0 errori, 0 px antialiasing (14,2 MB / 15 MB).** Aggiunte in `scripts/lib/scene.mjs` (`GALLERIA_PAGES`, con seed/unseed deterministici) e `scripts/galleria.mjs` (`prepare: 'menu-sposta'`, riusando `hover` così `galleria-focus.test.ts` resta invariato e verde) e approvate **solo** le due scene nuove: `galleria/approvate/barra-fissati-{chiaro,scuro}.png` e `galleria/approvate/barra-menu-sposta-{chiaro,scuro}.png`. Nessuna delle 182 scene esistenti è cambiata né stata toccata (nella corsa autonoma delle 19:08 una sola differenza transitoria su `da-approvare-scuro.png` per un `:hover` del cursore su «Weekend Torino», confermata 0 px con `--solo da-approvare`; 186/186 uguali nella corsa di `fatto.mjs`).
+
+**Le corse della tappa 2 (11/12, ore locali CET, ognuna da sola dopo `uptime` < 7):**
+- test mirati BO3 + guardie + migrazione (10 file, 171 test): exit 0; `npm run typecheck` 18:45 exit 0; build 18:46 exit 0;
+- sonda `fase-barra-ordine` da sola: 18:46:49 → 18:46:56 (12/13: attesa caricamento gruppi dopo il riavvio al controllo 12), 18:47:52 → 18:47:58 (12/13: tolto fallback `DataTransfer` in `onTargetDrop` che aggirava `Esc`), **18:48:58 → 18:49:04 exit 0 (13/13 verdi, 6,4 s)**;
+- catture DOPO (`--quando dopo`): **18:54:05 → 18:54:16 exit 0** (14 PNG, 0 turni dal vivo, `AE=0` su `dopo-barra-default`);
+- `npm run typecheck`: 18:56:05 → 18:56:07 e **18:58:52 → 18:58:54 exit 0**;
+- `npm test`: 18:56:29 → 18:57:28 exit 1 (solo `plugin-page.test.ts` per `<nav>` su più righe, rimesso su una riga in `fca820ca7`), poi **18:59:38 → 19:00:42 exit 0 (642 file, 7835 test verdi, 1 file / 14 test saltati)**;
+- `npx electron-vite build`: **19:00:55 → 19:00:59 exit 0** (built in 1.30s, `vendor/` intatto);
+- galleria `--solo barra-fissati,barra-menu-sposta --approva …`: **19:07:33 → 19:07:46 exit 0** (4/4 uguali); galleria intera da sola 19:08:45 → 19:15:29 (185/186, transitorio `da-approvare-scuro` verificato 2/2 0 px alle 19:17:56 → 19:18:12); `galleria-approvate.test.ts` 19:19:23 exit 0;
+- `node scripts/fatto.mjs --sonde fase-barra-ordine,fase-barra,fase-impostazioni`: corsa 1 `19:20:47 → 19:32:41` (solo `galleria-focus.test.ts` su `if (hover)`, corretto in `37ef4bc7a`; galleria 186/186 e tutte e tre le sonde verdi); corsa 2 su `37ef4bc7a`: **`19:36:05 → 19:47:50`, VERDE in 11 min 46 s** (typecheck 1,3 s · npm test 642/643, 7835 test · ci-sim 640/643, 7831 test · build 2,8 s · galleria 186/186 uguali in 6 min 41 s · `fase-barra-ordine` 13/13 in 6,5 s · `fase-barra` 24/24 in 22,8 s · `fase-impostazioni` 36/36 in 2 min 28 s · processi del repo 0 · temporanee nuove 0). Catture delle altre fasi (`fase-barra`, `impostazioni`) riportate a HEAD.
+
+**I commit della tappa 2.** BO3 + test + migrazione `76225fedd` · sonda `fase-barra-ordine` + fix `Esc` `f30b8d5e7` · catture DOPO `a214304b3` · `<nav>` su una riga `fca820ca7` · galleria `barra-fissati` e `barra-menu-sposta` `fd7a1bf13` · fix `galleria-focus.test.ts` `37ef4bc7a` · REPORT (questo commit). CHANGELOG invariato, nessun tag, nessun push. **Temporanee (non cancellate):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/barra-ordine-t2-asA4s3/` (log delle corse, `riallinea-ruoli.mjs`, `aggiorna-report.mjs`, ritagli di verifica).
+
+**Coda REPORT della tappa 2.** Hash SHA-256 di tutto ciò che segue questo blocco (da `**Tappa 1` in giù, 2815271 byte) prima = dopo = `4aaa63a9c068d48b1dd497864f12852356e056249fda48a14dbd070a4d0a1624`; hash da `# fase chat-eventi` in giù (2807719 byte) invariato = `9b5529e2d857f6e1be7539906a4d5483e3ebef380d01cb51c157b9652771fb1b`.
+
 **Tappa 1 (modello, Fissati, sezioni e menu — niente trascinamento)** — 11/12, sessione nuova, da `aa79945a4` (`fase-chat-eventi`): **VERDE.** Il trascinamento HTML5 nativo, le catture `dopo-*`, la sonda e le due scene nuove della galleria restano alla tappa 2.
 
 **Le impostazioni e le regole (BO0).** Niente migrazione del database e niente toccato nel daemon (`settings:get`/`settings:set` in `src/daemon/api/permissions.ts` passano già array JSON dal renderer, come `notifications.disabledAgents` e `models.fallbackChain`). Due impostazioni lette e scritte da `src/renderer/src/store.ts` (in `init()` e con scrittura ottimista che torna all'ultimo valore salvato se il daemon rifiuta):
