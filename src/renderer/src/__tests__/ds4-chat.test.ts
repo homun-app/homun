@@ -87,3 +87,21 @@ describe('DS3 (correzione): la riga interna della testata riempie la testata', (
     expect(css).toMatch(/\.w-full\s*\{\s*width:\s*100%;/)
   })
 })
+
+describe('fase chat-carattere (CC3): la colonna della squadra ha il ritmo della chat uno-a-uno', () => {
+  // chat-leggera (RC2) portò la chat uno-a-uno da 12 a 24 px fra le righe; la squadra era rimasta a 12
+  // (la domanda aperta n. 3 di quella fase, approvata): stessa colonna di lettura, stesso ritmo
+  const colonna = (root: HtmlNode): HtmlNode => first(root, (n) => has(n, 'pt-16') && has(n, 'pb-4'))
+  it('24 px fra le righe (gap-6) in entrambe le chat, e più 12 (gap-3)', () => {
+    for (const [nome, root] of [['Chat', renderChat()], ['TeamChat', renderTeamChat()]] as const) {
+      expect(has(colonna(root), 'gap-6'), nome).toBe(true)
+      expect(has(colonna(root), 'gap-3'), nome).toBe(false)
+    }
+  })
+
+  it('compilate: gap-6 sono 24 px (non una classe morta)', async () => {
+    const css = await compileRenderer(['gap-6'])
+    expect(deadClasses(css, ['gap-6'])).toEqual([])
+    expect(css).toMatch(/\.gap-6\s*\{[^}]*gap:\s*calc\(var\(--spacing\)\s*\*\s*6\)/)
+  })
+})

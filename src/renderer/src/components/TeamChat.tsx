@@ -404,8 +404,10 @@ export function TeamChat() {
           ref={scrollRef}
           className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
         >
-          {/* pt-16 = 64: la testata sospesa (52) + il respiro di 12; pb-4: 16 prima del campo */}
-          <PageColumn width="reading" className="flex flex-col gap-3 pb-4 pt-16">
+          {/* pt-16 = 64: la testata sospesa (52) + il respiro di 12; pb-4: 16 prima del campo.
+              gap-6 (CC3, fase chat-carattere): 24 px fra le righe, come la chat uno-a-uno
+              (RC2 di chat-leggera; prima 12 qui come lì) — la stessa colonna di lettura, lo stesso ritmo */}
+          <PageColumn width="reading" className="flex flex-col gap-6 pb-4 pt-16">
             {/* Q2 (fase squadra): la barra in cima — quante azioni aspettano te e
                 chi le chiede, con «Rivedi tutte» (tavola 1) */}
             {groupPending.length > 0 && (
@@ -460,7 +462,7 @@ export function TeamChat() {
               // contenitore, che non dispone nulla: contents) e la card di approvazione è
               // una sua voce (role="listitem"): per il controllo dei doppioni della
               // galleria (R2) è una riga — due approvazioni con gli stessi bottoni non
-              // sono un difetto. `contents`: il ritmo resta quello della colonna (gap-3)
+              // sono un difetto. `contents`: il ritmo resta quello della colonna (gap-6)
               const lista = rows.map((r) => <div key={r.key}>{r.node}</div>)
               return rows.length > 0 ? <div role="list" className="contents">{lista}</div> : null
             })()}
