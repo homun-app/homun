@@ -232,7 +232,7 @@ describe('DS4 · il pannello del bot: i pezzi del sistema', () => {
     expect(byTestid(fresh, 'bot-tab-library')).toHaveLength(1)
   })
 
-  it('il nome del bot è il titolo del pannello (text-title, 600, in Figtree) e la riga del modello è il bottone del sistema, tondo', () => {
+  it('il nome del bot è il titolo del pannello (text-title, 600, nel carattere del sistema) e la riga del modello è il bottone del sistema, tondo', () => {
     const root = panel()
     const name = first(root, (n) => n.tag === 'h2' && textOf(n) === 'Trello')
     for (const cls of ['text-title', 'font-semibold']) expect(has(name, cls), cls).toBe(true)

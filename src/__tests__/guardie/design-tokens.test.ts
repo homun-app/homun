@@ -4,7 +4,7 @@
 // generi davvero la sua utility con il valore deciso. Valori decisi in DS1:
 //   tipografia  — sei dimensioni, ognuna con la sua interlinea:
 //                 caption 12/16 · small 13/18 · body 14/20 · reading 16/26 · title 20/28 · page 28/34;
-//                 Figtree per tutto, Bricolage Grotesque (font-display) per i titoli;
+//                 il carattere del sistema per tutto (fase chat-carattere: prima Figtree), Bricolage Grotesque (font-display) per i titoli;
 //   spaziatura  — la scala di Tailwind; con un NOME: margine della pagina (32, 24 stretta),
 //                 tra sezioni 32, titolo→contenuto 12, tra blocchi 16, riga 52 (40 solo testo),
 //                 respiro della riga 12, icona→testo 12, controlli 36 e 32,
@@ -79,9 +79,12 @@ describe('DS1: i token di tipografia', () => {
     expect(CSS).not.toMatch(/(:root|html)\s*\{[^}]*font-size:/)
   })
 
-  it('Figtree per tutto, Bricolage Grotesque come font-display', () => {
-    expect(CSS).toMatch(/--font-sans:\s*"Figtree Variable"/)
+  it('il carattere del sistema per tutto (la pila di ChatGPT: ui-sans-serif prima, nessun font impacchettato), Bricolage Grotesque come font-display', () => {
+    expect(CSS).toMatch(/--font-sans:\s*ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;/)
     expect(CSS).toMatch(/--font-display:\s*"Bricolage Grotesque Variable"/)
+    // il testo dell'interfaccia non ha più un font impacchettato: resta il solo import di Bricolage (titoli di pagina)
+    expect(CSS).toMatch(/@import "@fontsource-variable\/bricolage-grotesque";/)
+    expect(CSS).not.toMatch(/@import\s+"@fontsource-variable\/figtree"/)
   })
 
   it('le taglie di Tailwind NON sono nel tema (text-xs, text-sm… non hanno più una dimensione propria)', () => {

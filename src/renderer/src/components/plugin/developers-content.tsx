@@ -227,7 +227,7 @@ function ComposioActivationSheet({ onClose, onDone }: { onClose(): void; onDone(
   return (
     <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4" onClick={onClose}>
       <div className="max-h-[85vh] w-full max-w-reading overflow-y-auto scroll-thin rounded-surface bg-card p-6 shadow-soft" onClick={(e) => e.stopPropagation()} data-testid="composio-activation">
-        {/* il titolo del dialogo: text-title, in Figtree — il Bricolage (font-display) è solo del titolo di pagina */}
+        {/* il titolo del dialogo: text-title, nel carattere del sistema — il Bricolage (font-display) è solo del titolo di pagina */}
         <Text as="strong" size="title" weight="semibold" shrink={false} className="block"><Trans>Più di mille app con Composio</Trans></Text>
 
         {/* passo 1: cos'è */}

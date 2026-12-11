@@ -1,9 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* font impacchettati (@fontsource-variable): l'app funziona offline e la CSP
-   (default-src 'self') resta invariata */
+/* Il font impacchettato (@fontsource-variable): l'app funziona offline e la
+   CSP (default-src 'self') resta invariata. Resta il SOLO Bricolage Grotesque,
+   dei titoli di pagina (font-display). Il testo dell'interfaccia è il
+   CARATTERE DEL SISTEMA (fase chat-carattere: --font-sans), che non si
+   impacchetta: lo porta il sistema. Il pacchetto @fontsource-variable/figtree
+   è ancora in package.json — lo si toglie in un passo suo, a parte. */
 @import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/figtree";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -65,8 +68,11 @@
  *   text-reading   16/26  i messaggi della chat e il testo dei documenti
  *   text-title     20/28  titoli di dialoghi, schede, pannelli; titoli di sezione grandi
  *   text-page      28/34  il titolo di pagina (con font-display)
- * Figtree per tutto; Bricolage Grotesque (font-display) SOLO per il titolo di
- * pagina e i titoli dei documenti. Pesi: 400 testo, 500 etichette e titoli di
+ * Il CARATTERE DEL SISTEMA per tutto (font-sans, la pila che usa ChatGPT: sul
+ * Mac SF Pro, su Windows Segoe UI, su Linux il carattere del sistema — fase
+ * chat-carattere, al posto di Figtree, che a pari misura essendo tondo e
+ * largo «sembrava» più grosso); Bricolage Grotesque (font-display) SOLO per il
+ * titolo di pagina e i titoli dei documenti. Pesi: 400 testo, 500 etichette e titoli di
  * riga, 600 titoli. Nessun maiuscoletto. La radice (html) resta a 16 px: la
  * scala delle spaziature di Tailwind è in rem (multipli di 4 px).
  *
@@ -213,7 +219,14 @@
 
 @theme inline {
   --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
-  --font-sans: "Figtree Variable", "Figtree", system-ui, sans-serif;
+  /*
+   * Il carattere del sistema, la pila di ChatGPT (fase chat-carattere): le
+   * famiglie generiche ui-sans-serif e system-ui, e i nomi con cui macOS
+   * (-apple-system, BlinkMacSystemFont), Windows («Segoe UI») e gli altri
+   * sistemi (Roboto, «Helvetica Neue», Arial) lo chiamano. La pila non nomina
+   * SF Pro: la sceglie il sistema, e cambia da solo con le sue versioni.
+   */
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --shadow-soft: var(--shadow-soft);
   --color-background: var(--background);
   --color-foreground: var(--foreground);

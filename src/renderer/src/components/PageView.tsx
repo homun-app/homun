@@ -177,8 +177,8 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
           // il titolo del documento nella testata, COMPATTO (lo cerca una sonda, deleghe, da questo
           // testid): il titolo vero è quello del documento, in cima al corpo (text-page in font-display).
           // Due titoli grandi a 60 px di distanza — la testata di pagina e l'h1 del documento — si
-          // facevano concorrenza: qui resta la riga d'orientamento, text-body grigia, in Figtree
-          // (font-display resta ai titoli). font-sans: dentro l'h1 della testata la famiglia sarebbe Bricolage
+          // facevano concorrenza: qui resta la riga d'orientamento, text-body grigia, nel carattere del
+          // sistema (font-display resta ai titoli). font-sans: dentro l'h1 della testata la famiglia sarebbe Bricolage
           title={<span data-testid="page-title-pill" className="font-sans text-body font-medium text-muted-foreground">{title}</span>}
           actions={
             <>

@@ -6,7 +6,7 @@ Homun's visual rules live in one place: the tokens in `src/renderer/src/styles.c
 
 The values are the literals of `styles.css`: the light-theme colors live in `:root`, the same names are redefined in the `.dark` block (table at the end); the `--color-*` map in `@theme inline` carries them to the Tailwind utilities.
 
-**Text** — six sizes, each with its own line height. Figtree for everything; Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
+**Text** — six sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
 
 | Token | Value | When to use |
 |---|---|---|
@@ -31,7 +31,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--font-weight-medium` | 500 | labels and row titles |
 | `--font-weight-semibold` | 600 | titles |
 | `--font-display` | "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif | only the page title and document titles |
-| `--font-sans` | "Figtree Variable", "Figtree", system-ui, sans-serif | everything else in the interface (set on body) |
+| `--font-sans` | ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif | everything else in the interface (set on body): the system font — SF Pro on macOS, Segoe UI on Windows, the system font on Linux. Nothing is bundled for it |
 
 **Spacing** — Tailwind's scale for the rest: 0.5 1 1.5 2 3 4 5 6 8 10 12 16.
 
