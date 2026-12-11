@@ -7,6 +7,7 @@
 // restano identici: lì il bot sta aspettando e il turno parte.
 import { describe, expect, it, beforeAll, afterAll, beforeEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import type { TranscriptEntry } from '../../shared/types'
@@ -21,7 +22,7 @@ const {
   FAIL_STREAKS_SETTING,
   consumeMcpServerStateNotes
 } = await import('../mcp-state-sync')
-const { notifyMcpServerState, resolveEnablePluginCard } = await import('../api/notify')
+const { notifyMcpServerState, resolveEnablePluginCard, syncDaemonMcpServerStates } = await import('../api/notify')
 const { buildApiMethods } = await import('../api')
 const { buildMessages } = await import('../../main/agent/history')
 const mcpMod = await import('../../main/mcp')
@@ -251,5 +252,158 @@ describe('SC1: eventi di infrastruttura → 0 job, UI aggiornata, riga al turno 
     expect(jobs.filter((j) => j.agent_id === bot.id)).toHaveLength(1)
     expect(jobs.filter((j) => j.agent_id === other.id)).toHaveLength(0)
     expect(pokes).toBeGreaterThanOrEqual(1)
+  })
+})
+
+const closedLoopbackPort = async (): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const srv = createServer()
+    srv.once('error', reject)
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address()
+      const port = typeof addr === 'object' && addr ? addr.port : 0
+      srv.close((err) => (err ? reject(err) : resolve(port)))
+    })
+  })
+
+describe('SC4: syncDaemonMcpServerStates tiene i dati freschi su ok e ripristina solo su fail', () => {
+  it('ok → ok con toolsCount cambiato (3 → 5) aggiorna connectors.state.toolsCount a 5 e pulisce un vecchio error, con 0 job e 0 cambi in mcp.serverNotifiedState', async () => {
+    createAgent('Bot SC4')
+    const fakeScript = join(process.cwd(), 'scripts', 'fake-plugin-mcp.mjs')
+    const srv: McpServerConfig = {
+      id: 'srv-sc4-ok',
+      name: 'plugin-demo',
+      toolSlug: 'plugin_demo',
+      transport: 'stdio',
+      command: process.execPath,
+      args: [fakeScript],
+      enabled: true,
+      enabledFor: ['*']
+    }
+    mcpMod.saveServers([srv])
+    setSetting(NOTIFIED_STATE_SETTING, { 'srv-sc4-ok': 'ok' })
+    setSetting('connectors.state', { 'srv-sc4-ok': { status: 'connected', toolsCount: 3 } })
+
+    const events: Array<{ type: string }> = []
+    let pokes = 0
+    const emit = (e: { type: string }) => { events.push(e) }
+    const worker = { poke: () => { pokes++ } } as never
+
+    try {
+      const r1 = await syncDaemonMcpServerStates(emit as never, worker)
+      expect(r1).toEqual({ checked: 1, notes: 0 })
+      expect(getSetting<Record<string, { status?: string; toolsCount?: number; error?: string; category?: string }>>('connectors.state', {})['srv-sc4-ok']).toEqual({
+        status: 'connected',
+        toolsCount: 5
+      })
+      expect(getSetting<Record<string, string>>(NOTIFIED_STATE_SETTING, {})).toEqual({ 'srv-sc4-ok': 'ok' })
+      expect(userMessageJobs()).toHaveLength(0)
+      expect(pokes).toBe(0)
+      expect(events.some((e) => e.type === 'connectors')).toBe(true)
+
+      // anche un vecchio error residuo su un server ok → ok viene ripulito
+      setSetting('connectors.state', {
+        'srv-sc4-ok': { status: 'error', error: 'vecchio errore', category: 'unreachable', toolsCount: 3 }
+      })
+      const r2 = await syncDaemonMcpServerStates(emit as never, worker)
+      expect(r2).toEqual({ checked: 1, notes: 0 })
+      expect(getSetting<Record<string, { status?: string; toolsCount?: number; error?: string; category?: string }>>('connectors.state', {})['srv-sc4-ok']).toEqual({
+        status: 'connected',
+        toolsCount: 5
+      })
+      expect(getSetting<Record<string, string>>(NOTIFIED_STATE_SETTING, {})).toEqual({ 'srv-sc4-ok': 'ok' })
+      expect(userMessageJobs()).toHaveLength(0)
+      expect(pokes).toBe(0)
+    } finally {
+      mcpMod.disconnectServer('srv-sc4-ok')
+    }
+  })
+
+  it('1° fail dopo ok lascia connectors.state com\'era (2° fail consecutivo lo porta a error)', async () => {
+    const srv: McpServerConfig = {
+      id: 'srv-sc4-fail',
+      name: 'rotto-sc4',
+      transport: 'stdio',
+      command: '/non/esiste/sc4-prog',
+      args: [],
+      enabled: true,
+      enabledFor: ['*']
+    }
+    mcpMod.saveServers([srv])
+    setSetting(NOTIFIED_STATE_SETTING, { 'srv-sc4-fail': 'ok' })
+    setSetting('connectors.state', { 'srv-sc4-fail': { status: 'connected', toolsCount: 3 } })
+
+    const events: Array<{ type: string }> = []
+    let pokes = 0
+    const emit = (e: { type: string }) => { events.push(e) }
+    const worker = { poke: () => { pokes++ } } as never
+
+    // 1° fail: connectors.state non si sporca
+    const r1 = await syncDaemonMcpServerStates(emit as never, worker)
+    expect(r1).toEqual({ checked: 1, notes: 0 })
+    expect(getSetting<Record<string, { status?: string; toolsCount?: number; error?: string }>>('connectors.state', {})['srv-sc4-fail']).toEqual({
+      status: 'connected',
+      toolsCount: 3
+    })
+    expect(getSetting<Record<string, string>>(NOTIFIED_STATE_SETTING, {})['srv-sc4-fail']).toBe('ok')
+    expect(getSetting<Record<string, number>>(FAIL_STREAKS_SETTING, {})['srv-sc4-fail']).toBe(1)
+    expect(userMessageJobs()).toHaveLength(0)
+    expect(pokes).toBe(0)
+
+    // 2° fail consecutivo: ora il cambio è confermato e connectors.state passa a error
+    const r2 = await syncDaemonMcpServerStates(emit as never, worker)
+    expect(r2).toEqual({ checked: 1, notes: 1 })
+    expect(getSetting<Record<string, { status?: string; category?: string }>>('connectors.state', {})['srv-sc4-fail']).toMatchObject({
+      status: 'error',
+      category: 'command-not-found'
+    })
+    expect(getSetting<Record<string, string>>(NOTIFIED_STATE_SETTING, {})['srv-sc4-fail']).toBe('fail')
+    expect(userMessageJobs()).toHaveLength(0)
+    expect(pokes).toBe(0)
+  })
+
+  it('giro «rete giù» (>= 2 remoti unreachable) lascia connectors.state com\'era', async () => {
+    const port = await closedLoopbackPort()
+    const srv1: McpServerConfig = {
+      id: 'srv-sc4-net1',
+      name: 'remoto-1',
+      transport: 'http',
+      url: `http://127.0.0.1:${port}/mcp`,
+      enabled: true,
+      enabledFor: ['*']
+    }
+    const srv2: McpServerConfig = {
+      id: 'srv-sc4-net2',
+      name: 'remoto-2',
+      transport: 'http',
+      url: `http://127.0.0.1:${port}/mcp`,
+      enabled: true,
+      enabledFor: ['*']
+    }
+    mcpMod.saveServers([srv1, srv2])
+    setSetting(NOTIFIED_STATE_SETTING, { 'srv-sc4-net1': 'ok', 'srv-sc4-net2': 'ok' })
+    setSetting('connectors.state', {
+      'srv-sc4-net1': { status: 'connected', toolsCount: 4 },
+      'srv-sc4-net2': { status: 'connected', toolsCount: 7 }
+    })
+
+    let pokes = 0
+    const r = await syncDaemonMcpServerStates((() => undefined) as never, { poke: () => { pokes++ } } as never)
+    expect(r).toEqual({ checked: 2, notes: 0 })
+    expect(getSetting<Record<string, { status?: string; toolsCount?: number }>>('connectors.state', {})['srv-sc4-net1']).toEqual({
+      status: 'connected',
+      toolsCount: 4
+    })
+    expect(getSetting<Record<string, { status?: string; toolsCount?: number }>>('connectors.state', {})['srv-sc4-net2']).toEqual({
+      status: 'connected',
+      toolsCount: 7
+    })
+    expect(getSetting<Record<string, string>>(NOTIFIED_STATE_SETTING, {})).toEqual({
+      'srv-sc4-net1': 'ok',
+      'srv-sc4-net2': 'ok'
+    })
+    expect(getSetting<Record<string, number>>(FAIL_STREAKS_SETTING, {})).toEqual({})
+    expect(userMessageJobs()).toHaveLength(0)
+    expect(pokes).toBe(0)
   })
 })

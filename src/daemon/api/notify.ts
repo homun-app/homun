@@ -220,22 +220,55 @@ export async function syncDaemonMcpServerStates(emit: Emitter, worker: JobWorker
     {
       listServers: () => mcpMod.listServers(),
       testServer: async (id) => {
-        // SC2: durante la prova del giro periodico preserva connectors.state
-        // finché le regole dell'altalena e della rete giù non confermano un
-        // vero cambio di stato (applicato poi da notifyMcpServerState).
+        // SC2 / SC4: durante la prova del giro periodico ripristina
+        // connectors.state SOLO se la prova fallisce (il 1° fail non deve
+        // vedersi finché la seconda prova non lo conferma; la rete giù non
+        // deve sporcare nulla). Con prova `ok` si tiene lo stato fresco
+        // scritto da testServer e si aggiorna `toolsCount` (pulendo eventuali
+        // `error`/`category` vecchi) anche su `ok → ok`.
         const cfg = mcpMod.listServers().find((s) => s.id === id)
         const stateKey = cfg ? (cfg.catalogId ?? cfg.id) : id
         const beforeAll = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
         const hadBefore = Object.prototype.hasOwnProperty.call(beforeAll, stateKey)
         const prevEntry = hadBefore ? beforeAll[stateKey] : undefined
-        const result = await mcpMod.testServer(id)
+        const restore = (): void => {
+          const afterAll = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
+          if (hadBefore) {
+            store.setSetting('connectors.state', { ...afterAll, [stateKey]: prevEntry })
+          } else if (Object.prototype.hasOwnProperty.call(afterAll, stateKey)) {
+            const rest = { ...afterAll }
+            delete rest[stateKey]
+            store.setSetting('connectors.state', rest)
+          }
+        }
+        let result: Awaited<ReturnType<typeof mcpMod.testServer>>
+        try {
+          result = await mcpMod.testServer(id)
+        } catch (err) {
+          restore()
+          throw err
+        }
+        if (!result.ok) {
+          restore()
+          return result
+        }
         const afterAll = store.getSetting<Record<string, Record<string, unknown>>>('connectors.state', {})
-        if (hadBefore) {
-          store.setSetting('connectors.state', { ...afterAll, [stateKey]: prevEntry })
-        } else if (Object.prototype.hasOwnProperty.call(afterAll, stateKey)) {
-          const rest = { ...afterAll }
-          delete rest[stateKey]
-          store.setSetting('connectors.state', rest)
+        const cur = (afterAll[stateKey] ?? {}) as Record<string, unknown>
+        const toolsCount = result.tools?.length ?? 0
+        if (cur.status !== 'connected' || cur.toolsCount !== toolsCount || cur.error !== undefined || cur.category !== undefined) {
+          store.setSetting('connectors.state', {
+            ...afterAll,
+            [stateKey]: { ...cur, status: 'connected', toolsCount, error: undefined, category: undefined }
+          })
+        }
+        const stateChanged =
+          !hadBefore ||
+          prevEntry?.status !== 'connected' ||
+          prevEntry?.toolsCount !== toolsCount ||
+          prevEntry?.error !== undefined ||
+          prevEntry?.category !== undefined
+        if (stateChanged && store.getSetting<Record<string, 'ok' | 'fail'>>(NOTIFIED_STATE_SETTING, {})[id] === 'ok') {
+          emit({ type: 'connectors' })
         }
         return result
       },
