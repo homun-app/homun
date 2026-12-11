@@ -410,6 +410,105 @@ export function collapsedVoices(model: SidebarModel): CollapsedVoice[] {
   return out
 }
 
+// ---- fase barra-ordine (BC3): il gruppo di attenzione nella fascia in alto ----
+
+/** Quante voci di attenzione si mostrano prima del «+N». */
+export const ATTENTION_LIMIT = 3
+
+/** Solo gli stati che chiedono attenzione: mai 'finito', mai 'fermo'. */
+export type AttentionState = 'aspetta-te' | 'lavora'
+
+/** Una voce del gruppo di attenzione nella fascia in alto (BC3). */
+export interface AttentionVoice {
+  kind: 'main' | 'team' | 'bot'
+  /** Chiave univoca (`a:<agentId>` o `g:<groupId>`), confrontata con `openId`. */
+  key: string
+  name: string
+  status: AttentionState
+  /** Bot (per main/bot) o squadra (per team), per avatar e click. */
+  agent?: Agent
+  team?: SidebarTeam
+}
+
+export interface AttentionGroup {
+  visible: AttentionVoice[]
+  /** Quante voci restano oltre ATTENTION_LIMIT (per «+N»). */
+  more: number
+  /** Totale delle voci che chiedono attenzione (esclusa la chat aperta). */
+  total: number
+}
+
+/**
+ * BC3 (fase barra-ordine): le voci (bot, squadre, anche fissati) che chiedono
+ * attenzione ADESSO — prima `'aspetta-te'` e poi `'lavora'`, nell'ordine di
+ * `orderRows` dentro ciascun gruppo, esclusa la chat aperta (`openId`, chiave
+ * `a:<id>` o `g:<id>`). Niente `'finito'`, niente non letti. Al massimo
+ * `ATTENTION_LIMIT` (3) voci visibili; il resto conta in `more`.
+ */
+export function attentionVoices(model: SidebarModel, openId: string | null = null): AttentionGroup {
+  const mainId = model.main?.id ?? null
+  const seen = new Set<string>()
+  const rows: Array<OrderRow & { voice: AttentionVoice }> = []
+
+  const pushBot = (b: SidebarBot): void => {
+    const key = agentKey(b.agent.id)
+    if (key === openId || seen.has(key)) return
+    const status = rowStateOf(b.state, b.childWaiting)
+    if (status !== 'aspetta-te' && status !== 'lavora') return
+    seen.add(key)
+    rows.push({
+      id: key,
+      name: b.name,
+      waiting: status === 'aspetta-te',
+      works: status === 'lavora',
+      lastAt: b.lastAt,
+      voice: {
+        kind: b.agent.id === mainId ? 'main' : 'bot',
+        key,
+        name: b.agent.name,
+        status,
+        agent: b.agent
+      }
+    })
+  }
+
+  const pushTeam = (t: SidebarTeam): void => {
+    const key = groupKey(t.group.id)
+    if (key === openId || seen.has(key)) return
+    const status = t.state
+    if (status !== 'aspetta-te' && status !== 'lavora') return
+    seen.add(key)
+    rows.push({
+      id: key,
+      name: t.group.name,
+      waiting: status === 'aspetta-te',
+      works: status === 'lavora',
+      lastAt: t.lastAt,
+      voice: {
+        kind: 'team',
+        key,
+        name: t.group.name,
+        status,
+        team: t
+      }
+    })
+  }
+
+  for (const p of model.pins ?? []) {
+    if (p.kind === 'agent') pushBot(p.bot)
+    else pushTeam(p.team)
+  }
+  for (const t of model.teams) pushTeam(t)
+  for (const b of model.bots) pushBot(b)
+
+  const ordered = orderRows(rows).map((r) => r.voice)
+  return {
+    visible: ordered.slice(0, ATTENTION_LIMIT),
+    more: Math.max(0, ordered.length - ATTENTION_LIMIT),
+    total: ordered.length
+  }
+}
+
 // ---- fase barra-ordine (BO0): i Fissati e l'ordine delle sezioni ----
 //
 // Niente migrazione del database: l'ordine vive in due impostazioni del
