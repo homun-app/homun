@@ -152,6 +152,59 @@ const seminaConversazione = (s, mainBot, idRoutine) => withDb(s, (db) => {
 })
 
 /**
+ * fase chat-eventi: la conversazione di prova sul modello della segnalazione
+ * di Fabio (beta.29) — un messaggio del bot, poi 10 righe di sistema mescolate
+ * (4 aperture automatiche, 2 di coda, 2 errori del modello con azione, uno
+ * «scartato» e un «non risponde»), un messaggio del bot che chiude il problema,
+ * e in fondo un errore del modello SENZA risposta dopo (CE2).
+ */
+const seminaConversazioneEventi = (s, mainBot) => withDb(s, (db) => {
+  db.prepare('DELETE FROM entries WHERE agent_id = ?').run(mainBot.id)
+  db.prepare('UPDATE agents SET status = ? WHERE id = ?').run('idle', mainBot.id)
+  const ins = db.prepare('INSERT INTO entries (agent_id, kind, role, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+  let i = 0
+  const riga = (kind, role, content, meta) => ins.run(mainBot.id, kind, role, content, JSON.stringify(meta), ISTANTE_FERMO + (++i) * 60_000)
+  const wake = (n) => riga('message', 'user', `<comando_finito id="sh${n}">\n$ curl -s feed\nok\n</comando_finito>`, { initiator: 'SHELL_DONE', untrusted: true })
+  riga('message', 'assistant', 'Ho controllato i feed della mattina e preparato il riepilogo. Ti scrivo appena arrivano i prossimi aggiornamenti.', {})
+  wake(1)
+  riga('notice', 'system', 'Agente occupato: messaggio in coda (posizione 1).', { ui: { id: 'notice.agentBusyQueued', values: { position: 1 } } })
+  riga('notice', 'system', 'Errore dal modello: Request timed out.', { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } })
+  wake(2)
+  riga('notice', 'system', 'Agente occupato: messaggio in coda (posizione 2).', { ui: { id: 'notice.agentBusyQueued', values: { position: 2 } } })
+  riga('notice', 'system', 'Errore dal modello: Request timed out.', { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } })
+  wake(3)
+  riga('notice', 'system', 'Il modello non risponde (no token within 150 s): turno interrotto.', { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } })
+  wake(4)
+  riga('notice', 'system', 'Agente occupato: messaggio scartato (la coda vive nella tabella jobs del daemon).', { ui: { id: 'notice.agentBusyDiscard' } })
+  riga('message', 'assistant', 'Rieccomi: i collegamenti hanno ripreso a rispondere e ho controllato gli ultimi aggiornamenti. Nessuna urgenza da segnalare.', {})
+  riga('notice', 'system', 'Errore dal modello: Request timed out.', { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } })
+})
+
+/**
+ * fase chat-eventi: la chat MENTRE IL BOT LAVORA (gruppo vivo in fondo con
+ * più di 6 righe → aperto di default, mostra «+2 prima» e le ultime 6 righe).
+ * `status = 'running'` nel DB di prova: nessun turno dal vivo sul modello.
+ */
+const seminaConversazioneEventiVivo = (s, mainBot) => withDb(s, (db) => {
+  db.prepare('DELETE FROM entries WHERE agent_id = ?').run(mainBot.id)
+  db.prepare('UPDATE agents SET status = ? WHERE id = ?').run('running', mainBot.id)
+  const ins = db.prepare('INSERT INTO entries (agent_id, kind, role, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+  let i = 0
+  const riga = (kind, role, content, meta) => ins.run(mainBot.id, kind, role, content, JSON.stringify(meta), ISTANTE_FERMO + (++i) * 60_000)
+  const wake = (n) => riga('message', 'user', `<comando_finito id="live${n}">\n$ curl -s feed\nok\n</comando_finito>`, { initiator: 'SHELL_DONE', untrusted: true })
+  riga('message', 'user', 'Controlla le novità di oggi sui tre feed.', {})
+  riga('message', 'assistant', 'Parto subito con il controllo dei feed.', {})
+  wake(1)
+  riga('notice', 'system', 'Agente occupato: messaggio in coda (posizione 1).', { ui: { id: 'notice.agentBusyQueued', values: { position: 1 } } })
+  riga('notice', 'system', 'Il modello principale gpt-5 non risponde (503 Service Unavailable): uso la riserva gpt-5-mini.', { ui: { id: 'notice.modelFallback', values: { model: 'gpt-5', why: '503 Service Unavailable', fallback: 'gpt-5-mini' } } })
+  wake(2)
+  riga('notice', 'system', 'Agente occupato: messaggio in coda (posizione 2).', { ui: { id: 'notice.agentBusyQueued', values: { position: 2 } } })
+  riga('notice', 'system', 'Il modello non risponde (no token within 150 s): turno interrotto.', { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } })
+  wake(3)
+  riga('notice', 'system', 'Agente occupato: messaggio scartato (la coda vive nella tabella jobs del daemon).', { ui: { id: 'notice.agentBusyDiscard' } })
+})
+
+/**
  * Le routine di prova del bot principale: in pausa (lo si scrive SUBITO, con l'RPC
  * dell'app: una routine attiva partirebbe da sola) e col created_at nel futuro fisso,
  * come quelle della galleria (scene.mjs). Torna l'id della prima.
@@ -407,7 +460,8 @@ try {
   const idRoutine = await seminaRoutine(s, ctx.mainBot)
   log('routine di prova nel pannello del bot; la prima ha id', idRoutine)
   log('pagine di prova nella Libreria del bot:', seminaPagine(s, ctx.mainBot))
-  seminaConversazione(s, ctx.mainBot, idRoutine)
+  if (SCENE.has('eventi') && !SCENE.has('chat')) seminaConversazioneEventi(s, ctx.mainBot)
+  else seminaConversazione(s, ctx.mainBot, idRoutine)
   if (SCENE.has('squadra')) { seminaSquadra(s, ctx); log('la domanda dell\'utente in cima alla chat di prova della squadra') }
   await s.eval(`location.reload(); return true`)
   await s.attendi(`!!document.querySelector('form textarea')`, { entro: 30_000, motivo: 'la pagina sia tornata dopo il reload (conversazione seminata)' })
@@ -560,6 +614,34 @@ try {
       await scatto(`impostazioni-1280x800-${tema}`)
       await closeOverlays(s)
     }
+    if (SCENE.has('eventi')) {
+      await s.scena(`eventi 1280/${tema}`)
+      await inFondo(s)
+      const statoEventi = await s.eval(`const sc = document.querySelector('main .overflow-y-auto'); return sc ? {
+        notices: sc.querySelectorAll('[data-notice]').length,
+        gruppi: sc.querySelectorAll('[data-testid="system-events-group"]').length,
+        intestazione: sc.querySelector('[data-testid="system-events-toggle"]')?.textContent?.trim() ?? null,
+        azioniModello: sc.querySelectorAll('[data-testid="notice-choose-model"]').length,
+        dettagliTecnici: sc.querySelectorAll('[data-testid="notice-tech-details"]').length,
+        toni: [...sc.querySelectorAll('[data-notice]')].map((n) => ({ cls: String(n.className).match(/text-(?:muted-foreground|waiting|destructive)/)?.[0] ?? 'altro', testo: (n.textContent ?? '').trim().slice(0, 48) }))
+      } : null`)
+      log('eventi:', JSON.stringify(statoEventi))
+      await scatto(`eventi-1280x800-${tema}`)
+      if (QUANDO === 'dopo') {
+        const aperto = await s.eval(`const b = document.querySelector('[data-testid="system-events-toggle"]'); if (!b) return false; b.click(); return true`)
+        if (aperto) {
+          await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
+          await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+          const apertoStato = await s.eval(`const list = document.querySelector('[data-testid="system-events-list"]'); return list ? { righe: list.children.length, notices: list.querySelectorAll('[data-notice]').length, dettagli: list.querySelectorAll('[data-testid="notice-tech-details"]').length } : null`)
+          log('eventi aperto:', JSON.stringify(apertoStato))
+          await scatto(`eventi-aperto-1280x800-${tema}`)
+          await s.eval(`document.querySelector('[data-testid="system-events-toggle"]')?.click(); return true`)
+          await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+        } else {
+          log('ATTENZIONE: nessun gruppo di eventi da aprire in dopo')
+        }
+      }
+    }
     if (SCENE.has('pannello') && pannello) {
       await openOverlay(s, { ...pannello, overlay: 'pannello-libreria' })
       await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined)
@@ -571,6 +653,32 @@ try {
       await scatto(`pannello-1280x800-${tema}`)
       await closeOverlays(s)
     }
+  }
+  if (SCENE.has('eventi-vivo')) {
+    await s.scena('semina eventi vivo')
+    seminaConversazioneEventiVivo(s, ctx.mainBot)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('form textarea')`, { entro: 30_000, motivo: 'la pagina sia tornata dopo il reload (eventi vivo)' })
+    await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
+    await s.attendiStabile('main', { entro: 8_000 }).catch(() => undefined)
+    for (const tema of TEMI) {
+      await s.scena(`eventi-vivo 1280/${tema}`)
+      await s.viewport(1280, 800)
+      await s.tema(tema)
+      await closeOverlays(s)
+      await azzeraFuoco(s)
+      await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
+      await inFondo(s)
+      const vivoStato = await s.eval(`const g = document.querySelector('[data-testid="system-events-group"][data-live="true"]'); const list = g?.querySelector('[data-testid="system-events-list"]'); return {
+        vivo: !!g,
+        intestazione: g?.querySelector('[data-testid="system-events-toggle"]')?.textContent?.trim() ?? null,
+        prima: g?.querySelector('[data-testid="system-group-more"]')?.textContent?.trim() ?? null,
+        righe: list ? list.children.length : 0
+      }`)
+      log('eventi vivo:', JSON.stringify(vivoStato))
+      await scatto(`eventi-vivo-1280x800-${tema}`)
+    }
+    withDb(s, (db) => db.prepare('UPDATE agents SET status = ? WHERE id = ?').run('idle', ctx.mainBot.id))
   }
   // G0, come la galleria: NESSUN TURNO DAL VIVO. Il modello finto registra ogni chiamata: i dati seminati non devono averne fatto partire nessuno
   if (modello.requests.length) { log('ATTENZIONE: turni dal vivo —', modello.requests.length); process.exitCode = 1 }
