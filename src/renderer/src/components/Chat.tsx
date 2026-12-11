@@ -1017,7 +1017,7 @@ function AgentSendDelegationRow({ entry }: { entry: TranscriptEntry }) {
  * è un'apertura per il modello (il brief, un messaggio del padre) e non è
  * mai una bolla dell'utente.
  */
-function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings = false }: { entry: TranscriptEntry; repeat?: number; showReasoning: boolean; debugSteps: boolean; modelOpenings?: boolean }) {
+function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings = false, inGroup = false }: { entry: TranscriptEntry; repeat?: number; showReasoning: boolean; debugSteps: boolean; modelOpenings?: boolean; inGroup?: boolean }) {
   const { t } = useLingui()
   const reasoning = useStore((s) => s.reasoning[entry.id])
   // B2: ciò che la chat non mostra affatto (la lista è in chat-rows.ts, condivisa col raggruppamento)
@@ -1192,8 +1192,8 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       return <ApprovalCard entry={entry} />
     case 'notice':
       // fase 16b (S6): gli errori del modello con una via d'uscita portano il
-      // bottone che li risolve; le notice informative restano righe
-      return <NoticeRow entry={entry} repeat={repeat} />
+      // bottone che li risolve; le notice informative restano righe (CE6: dentro il gruppo niente bottoni)
+      return <NoticeRow entry={entry} repeat={repeat} inGroup={inGroup} />
     case 'event': {
       // la riga discreta del riepilogo pubblicato nella squadra (S1.2)
       if (entry.meta?.summaryMessageId !== undefined && typeof entry.meta?.groupId === 'number') {
@@ -1303,6 +1303,7 @@ function SystemEventsGroupBody({ group, showReasoning, debugSteps }: {
               repeat={r.repeat}
               showReasoning={showReasoning}
               debugSteps={debugSteps}
+              inGroup
             />
           ))}
         </div>
@@ -1332,7 +1333,7 @@ function SystemEventsGroupBody({ group, showReasoning, debugSteps }: {
  * riga è testo). Le condizioni sono quelle di sempre, testid e handler
  * compresi: cambia solo come si vede.
  */
-function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: number }) {
+function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEntry; repeat?: number; inGroup?: boolean }) {
   const { t } = useLingui()
   // OA5 (fase onboarding-a): la riga sotto un messaggio rimasto in attesa —
   // neutra, col bottone che apre il passo model della guida
@@ -1371,11 +1372,11 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
       <Notice
         icon={<Brain className="size-4" />}
         repeat={volte}
-        action={
+        action={inGroup ? undefined : (
           <Button variant="ghost" size="sm" data-testid="memory-quarantined-open" onClick={() => openMemoryNote(memoryId)}>
             <Trans>Apri Memoria</Trans>
           </Button>
-        }
+        )}
       >
         {uiTextOf(entry)}
       </Notice>
@@ -1386,7 +1387,7 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
       <Notice
         icon={<Cpu className="size-4" />}
         repeat={volte}
-        action={
+        action={inGroup ? undefined : (
           <Button
             variant="ghost"
             size="sm"
@@ -1401,7 +1402,7 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
           >
             <Trans>Scegli un modello</Trans>
           </Button>
-        }
+        )}
       >
         {uiTextOf(entry)}
       </Notice>
@@ -1425,7 +1426,7 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
       repeat={volte}
       action={
         <>
-          {withAction && (accessibility ? (
+          {withAction && !inGroup && (accessibility ? (
             <Button variant="ghost" size="sm" onClick={() => { void api.openAccessibilitySettings().catch(() => undefined) }}>
               <Trans>Apri Accessibilità</Trans>
             </Button>

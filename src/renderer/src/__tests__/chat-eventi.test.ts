@@ -162,3 +162,67 @@ describe('CE5: parole chiare e motivo tecnico nei «Dettagli tecnici» chiusi (a
     expect(textOf(details[1]!)).toContain('Request timed out.')
   })
 })
+
+describe('CE6: dentro il gruppo aperto nessuna notice mostra bottoni d’azione; restano testo, icona, «· N volte» e «Dettagli tecnici»', () => {
+  const retryMeta = { kind: 'user-message', payload: { text: 'ciao', initiator: 'SHELL_DONE' } }
+
+  it('dentro il gruppo aperto: 0 bottoni d’azione per tutte le notice (restano testo, icone, «· 2 volte» e «Dettagli tecnici»)', () => {
+    const root = parseHtml(renderChat([
+      botMsg(1, 'Prima'),
+      entry(2, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } }),
+      entry(3, { content: 'Il modello non risponde (no token within 150 s): turno interrotto.', meta: { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } } }),
+      entry(4, { content: 'Risposta vuota: il modello ha restituito solo ragionamento', meta: { ui: { id: 'notice.modelEmpty', values: { why: 'reasoning' } }, retry: retryMeta } }),
+      entry(5, { content: 'Risposta vuota: il modello ha restituito solo ragionamento', meta: { ui: { id: 'notice.modelEmpty', values: { why: 'reasoning' } }, retry: retryMeta } }),
+      entry(6, { content: 'Manca il permesso Accessibilità.', meta: { ui: { id: 'notice.computerAccessibility' } } }),
+      entry(7, { content: 'Una memoria è in quarantena.', meta: { ui: { id: 'notice.memoryQuarantined' }, memoryId: 'm1' } }),
+      entry(8, { content: 'Scegli un modello per continuare.', meta: { ui: { id: 'notice.needModel' } } })
+    ], 'running'))
+
+    const group = findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')[0]!
+    expect(group).toBeDefined()
+    const list = findAll(group, (n) => n.attrs['data-testid'] === 'system-events-list')[0]!
+    expect(list).toBeDefined()
+    expect(list.children).toHaveLength(6)
+
+    // 0 bottoni d'azione dentro il gruppo aperto
+    expect(findAll(list, (n) => n.tag === 'button')).toHaveLength(0)
+
+    // restano: le notice con icona, il testo, «· 2 volte» e i «Dettagli tecnici»
+    const notices = findAll(list, (n) => 'data-notice' in n.attrs)
+    expect(notices).toHaveLength(6)
+    for (const n of notices) {
+      expect(findAll(n, (c) => c.tag === 'svg').length).toBeGreaterThanOrEqual(1)
+    }
+    const listText = textOf(list)
+    expect(listText).toContain('Il modello ha restituito un errore.')
+    expect(listText).toContain('Il modello non ha risposto in tempo e il bot si è fermato.')
+    expect(listText).toContain('Risposta vuota: il modello ha restituito solo ragionamento · 2 volte')
+    const details = findAll(list, (n) => n.attrs['data-testid'] === 'notice-tech-details')
+    expect(details).toHaveLength(2)
+    expect(textOf(details[0]!)).toContain('Request timed out.')
+    expect(textOf(details[1]!)).toContain('no token within 150 s')
+  })
+
+  it('fuori dal gruppo (errore aperto CE2 e notice isolate fra contenuti) i bottoni d’azione restano', () => {
+    const root = parseHtml(renderChat([
+      botMsg(1, 'Uno'),
+      // notice isolate fra contenuti (gruppo di 1 riga → non entra nel gruppo)
+      entry(2, { content: 'Risposta vuota: il modello ha restituito solo ragionamento', meta: { ui: { id: 'notice.modelEmpty', values: { why: 'reasoning' } }, retry: retryMeta } }),
+      botMsg(3, 'Due'),
+      entry(4, { content: 'Una memoria è in quarantena.', meta: { ui: { id: 'notice.memoryQuarantined' }, memoryId: 'm1' } }),
+      botMsg(5, 'Tre'),
+      entry(6, { content: 'Scegli un modello per continuare.', meta: { ui: { id: 'notice.needModel' } } }),
+      botMsg(7, 'Quattro'),
+      // gruppo in fondo con errore aperto tirato fuori (CE2)
+      wake(8),
+      entry(9, { content: 'Il modello non risponde (no token within 150 s): turno interrotto.', meta: { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } } }),
+      entry(10, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } })
+    ]))
+
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')).toHaveLength(1)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(1)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'memory-quarantined-open')).toHaveLength(1)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'need-model-choose')).toHaveLength(1)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-choose-model')).toHaveLength(1)
+  })
+})
