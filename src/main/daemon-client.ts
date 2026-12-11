@@ -145,6 +145,22 @@ export function setDaemonRestartListener(cb: ((reason: DaemonRestartReason) => v
 }
 
 /**
+ * AD1 (fase aggiorna-daemon): unico interruttore di stato «sto installando un
+ * aggiornamento». Finché è attivo, né DaemonClient riconnette né
+ * ensureDaemonRunning fa spawn di un daemon nuovo — altrimenti ShipIt aspetta
+ * all'infinito che il bundle resti senza processi.
+ */
+let installingUpdate = false
+
+export function isInstallingUpdate(): boolean {
+  return installingUpdate
+}
+
+export function setInstallingUpdate(value: boolean): void {
+  installingUpdate = value
+}
+
+/**
  * Avvia il daemon se non è già attivo e ne aspetta il daemon.json fresco.
  * Un daemon.json con pid morto o con pid appartenente ad altro processo è
  * stantio: viene rimosso (col lock) e il daemon riparte. Un daemon VIVO ma
@@ -152,6 +168,7 @@ export function setDaemonRestartListener(cb: ((reason: DaemonRestartReason) => v
  * e viene rilanciato.
  */
 export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDaemonDeps = {}): Promise<DaemonInfo> {
+  if (installingUpdate) throw new Error('daemon spawn bloccato: aggiornamento in corso')
   const execPath = deps.execPath ?? process.execPath
   const spawnIt = deps.spawnFn ?? spawn
   const commandOf = deps.commandOf ?? processCommand
@@ -191,6 +208,9 @@ export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDa
     releaseDaemonLock(dir)
   }
 
+  // AD1: ricontrolla prima dello spawn (lo stato può accendersi mentre askRestart/commandOf aspetta)
+  if (installingUpdate) throw new Error('daemon spawn bloccato: aggiornamento in corso')
+
   const startedAt = Date.now()
   const out = openSync(logPath, 'a')
   try {
@@ -209,6 +229,7 @@ export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDa
   const deadline = Date.now() + SPAWN_TIMEOUT_MS
   for (;;) {
     await doSleep(200)
+    if (installingUpdate) throw new Error('daemon spawn bloccato: aggiornamento in corso')
     const info = readDaemonInfo(dir)
     if (info && info.startedAt >= startedAt) {
       if (expected && !daemonMatchesBuild(info, expected)) {
@@ -267,6 +288,7 @@ export class DaemonClient {
   private readonly listeners = new Set<(e: SandbotEvent) => void>()
   private readonly hostHandlers = new Map<string, HostHandler>()
   private connecting: Promise<void> | null = null
+  private reconnectTimer: NodeJS.Timeout | null = null
   private stopped = false
   private helloDone: (() => void) | null = null
   private helloFail: ((e: Error) => void) | null = null
@@ -301,7 +323,18 @@ export class DaemonClient {
 
   stop(): void {
     this.stopped = true
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
     this.ws?.close()
+  }
+
+  /** AD1: riprende la connessione dopo uno stop (rollback se quitAndInstall non chiude l'app). */
+  resume(): Promise<void> {
+    if (installingUpdate) return Promise.reject(new Error('aggiornamento in corso'))
+    this.stopped = false
+    return this.ensureConnected()
   }
 
   get connected(): boolean {
@@ -309,13 +342,17 @@ export class DaemonClient {
   }
 
   /** Aspetta che il processo del daemon esca (A8: prima di installare un aggiornamento). */
-  async waitDaemonExit(timeoutMs = 15_000): Promise<void> {
+  async waitDaemonExit(timeoutMs = 15_000): Promise<boolean> {
     const dir = dataDir()
     const info = readDaemonInfo(dir)
-    if (info) await waitDaemonPidGone(dir, info.pid, timeoutMs)
+    if (!info) return true
+    return waitDaemonPidGone(dir, info.pid, timeoutMs)
   }
 
   private ensureConnected(): Promise<void> {
+    if (this.stopped || installingUpdate) {
+      return Promise.reject(new Error(installingUpdate ? 'aggiornamento in corso' : 'client fermato'))
+    }
     if (this.connected) return Promise.resolve()
     if (!this.connecting) {
       this.connecting = this.connectWithRetry().finally(() => {
@@ -326,13 +363,14 @@ export class DaemonClient {
   }
 
   private async connectWithRetry(): Promise<void> {
-    while (!this.stopped) {
+    while (!this.stopped && !installingUpdate) {
       // P1: ogni tentativo nel registro — quando parte, quando è collegato (e
       // in quanto) o perché è fallito
       const attemptAt = Date.now()
       this.log?.line('daemon-connect-start', { ms: this.log.sinceBoot() })
       try {
         const info = await this.ensure(this.expectedBuild)
+        if (this.stopped || installingUpdate) break
         await this.connectOnce(info)
         this.log?.line('daemon-connected', { ms: this.log.sinceBoot(), took: Date.now() - attemptAt })
         return
@@ -343,10 +381,11 @@ export class DaemonClient {
           reason: e instanceof Error ? e.message : String(e)
         })
         console.error('[sandbot] connessione al daemon fallita:', e instanceof Error ? e.message : e)
+        if (this.stopped || installingUpdate) break
         await sleep(RECONNECT_DELAY_MS)
       }
     }
-    throw new Error('client fermato')
+    throw new Error(installingUpdate ? 'aggiornamento in corso' : 'client fermato')
   }
 
   private async connectOnce(info: DaemonInfo): Promise<void> {
@@ -434,14 +473,21 @@ export class DaemonClient {
       p.reject(new Error('connessione al daemon persa'))
     }
     this.pending.clear()
-    if (!this.stopped) {
+    if (!this.stopped && !installingUpdate) {
       // riconnessione (il daemon potrebbe essere morto: ensure lo riavvia)
-      setTimeout(() => void this.ensureConnected().catch(() => undefined), RECONNECT_DELAY_MS)
+      if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null
+        if (this.stopped || installingUpdate) return
+        void this.ensureConnected().catch(() => undefined)
+      }, RECONNECT_DELAY_MS)
     }
   }
 
   call(method: string, params: unknown[] = []): Promise<unknown> {
-    if (this.stopped) return Promise.reject(new Error('client fermato'))
+    if (this.stopped || installingUpdate) {
+      return Promise.reject(new Error(installingUpdate ? 'aggiornamento in corso' : 'client fermato'))
+    }
     return this.ensureConnected().then(
       () =>
         new Promise((resolve, reject) => {

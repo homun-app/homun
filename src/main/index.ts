@@ -33,7 +33,7 @@ import { canOpenExternally, isSpaNavigationBlocked } from './external-url'
 import { permissionAllowed } from './permissions'
 import { cleanupLegacyLaunchAgent } from './launchagent'
 import { findLegacyHomun2Dir, legacyNoticeMarkerPath } from './legacy-homun2'
-import { initUpdater, setUpdaterDaemonStopper, shouldAutoCheckUpdates, hasUpdateConfig, openTestUpdateWindowIfRequested } from './updater'
+import { initUpdater, setUpdaterDaemonStopper, setUpdaterLifecycleLog, shouldAutoCheckUpdates, hasUpdateConfig, openTestUpdateWindowIfRequested } from './updater'
 // RV1 (fase beta.2): l'app fuori da Applicazioni o translocata (sola lettura)
 import { appLocationAction, proposeMoveToApplications, setAppNeedsMove, appNeedsMove } from './app-location'
 import { stopRunningDaemon, setDaemonRestartListener } from './daemon-client'
@@ -570,16 +570,16 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
         firstPaint: firstPaintOf
       })
       // A8: prima di installare un aggiornamento il daemon si ferma BENE.
-      // RV1 (fase beta.2): lo STESSO meccanismo dello spostamento in
-      // Applicazioni (stopRunningDaemon: la RPC daemon:restart di A2 senza
-      // passare dal client, che assicura la connessione e spawnerebbe) e poi
-      // l'attesa dell'uscita come sempre
-      setUpdaterDaemonStopper(async () => {
-        try {
-          await stopRunningDaemon()
-        } finally {
-          await client.waitDaemonExit(15_000).catch(() => undefined)
-        }
+      // AD1 (fase aggiorna-daemon): l'ordine in installAfterDaemonStopped è
+      // stato «installo» → stop del client (niente riconnessione automatica) →
+      // stopRunningDaemon → attesa dell'uscita del pid → quitAndInstall; in
+      // caso di rollback il client riprende la connessione.
+      setUpdaterLifecycleLog(lifecycle)
+      setUpdaterDaemonStopper({
+        stopClient: () => client.stop(),
+        stopDaemon: () => stopRunningDaemon(),
+        waitDaemonExit: () => client.waitDaemonExit(15_000).catch(() => false),
+        resumeClient: () => void client.resume().catch((e) => console.error('[sandbot] riconnessione al daemon fallita:', e))
       })
       void client.start()
         .then(() => {

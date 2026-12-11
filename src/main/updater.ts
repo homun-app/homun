@@ -30,6 +30,9 @@ import { allowPrereleaseFor, type UpdateChannel } from '../shared/update-channel
 import { mainStrings } from './i18n'
 // RW (fase revisore sulla richiesta): le note delle release come testo semplice
 import { releaseNotesText } from './release-notes-text'
+// AD1 (fase aggiorna-daemon): stato «installo» unico condiviso con DaemonClient ed ensureDaemonRunning
+import { isInstallingUpdate, setInstallingUpdate } from './daemon-client'
+import type { LifecycleLine } from './lifecycle-log'
 
 // l'istanza si COSTRUISCE al primo accesso (getter del pacchetto) e serve
 // l'app Electron: mai toccarla a import time, o vitest/node puro esplode.
@@ -171,19 +174,58 @@ export function injectUpdaterForTests(make?: () => AppUpdater): void {
   makeAu = make ?? (() => electronUpdater.autoUpdater)
   auInstance = null
   updaterActive = false
+  if (installRollbackTimer) {
+    clearTimeout(installRollbackTimer)
+    installRollbackTimer = null
+  }
+  setInstallingUpdate(false)
 }
 
-/** Prima di installare: ferma bene il daemon (A2) e aspetta che esca. */
-export type StopDaemonForUpdate = () => Promise<void>
+/**
+ * AD1 (fase aggiorna-daemon): i passi sul daemon intorno a quitAndInstall
+ * (cablati dal main in index.ts). Ordine fisso: stato «installo» →
+ * stopClient → stopDaemon (stopRunningDaemon) → waitDaemonExit → quitAndInstall.
+ * Se quitAndInstall non chiude l'app entro INSTALL_QUIT_TIMEOUT_MS, rollback con
+ * resumeClient.
+ */
+export interface UpdateInstallHooks {
+  stopClient: () => void
+  stopDaemon: () => Promise<boolean | void>
+  waitDaemonExit: () => Promise<boolean | void>
+  resumeClient: () => Promise<void> | void
+}
+
+/**
+ * AD1: tempo massimo (ms) concesso a quitAndInstall per avviare l'uscita
+ * dell'app prima di tornare indietro (riconnettere il client e mostrare
+ * l'errore). 30 s lascia margine a Squirrel.Mac per trasferire e verificare lo
+ * zip sul proxy locale 127.0.0.1 anche su macchina carica, senza lasciare la UI
+ * morta se Squirrel fallisce.
+ */
+export const INSTALL_QUIT_TIMEOUT_MS = 30_000
+
+const NOOP_INSTALL_HOOKS: UpdateInstallHooks = {
+  stopClient: () => undefined,
+  stopDaemon: async () => true,
+  waitDaemonExit: async () => true,
+  resumeClient: () => undefined
+}
 
 let progressWindow: { update(i: { transferred: number; total: number; percent: number }): void; close(): void } | null = null
 let downloading = false
-let stopDaemon: StopDaemonForUpdate = async () => undefined
+let installHooks: UpdateInstallHooks = NOOP_INSTALL_HOOKS
+let updaterLog: LifecycleLine | null = null
+let installRollbackTimer: NodeJS.Timeout | null = null
 let checkTimer: NodeJS.Timeout | null = null
 
-/** Il daemon si ferma con questa callback prima di installare (cablata dal main). */
-export function setUpdaterDaemonStopper(stop: StopDaemonForUpdate): void {
-  stopDaemon = stop
+/** I passi sul daemon prima (e in caso di rollback) dell'installazione (cablati dal main). */
+export function setUpdaterDaemonStopper(hooks: UpdateInstallHooks): void {
+  installHooks = hooks
+}
+
+/** AD1: il registro del ciclo di vita dove scrivere update-install-start / update-daemon-stopped / update-quit. */
+export function setUpdaterLifecycleLog(log: LifecycleLine | null): void {
+  updaterLog = log
 }
 
 function dockProgress(ratio: number): void {
@@ -530,13 +572,102 @@ function startDownload(version: string): void {
   })
 }
 
-async function installAfterDaemonStopped(): Promise<void> {
+function showInstallErrorDialog(detail: string): void {
+  dialog.showMessageBoxSync({
+    type: 'error',
+    message: mainStrings().updater.downloadFailed,
+    detail
+  })
+}
+
+export interface InstallUpdateOptions {
+  /** Override del timeout di rollback (solo per i test con orologio finto). */
+  quitTimeoutMs?: number
+  /** Override del dialogo d'errore (solo per i test senza Electron). */
+  onErrorDialog?: (detail: string) => void
+}
+
+/**
+ * AD1 (fase aggiorna-daemon): sequenza sicura per installare un aggiornamento
+ * senza che DaemonClient o ensureDaemonRunning riaccendano un daemon nuovo
+ * prima dell'uscita (ShipIt resterebbe in attesa all'infinito).
+ * Ordine: stato «installo» → stopClient → stopDaemon → waitDaemonExit → quitAndInstall.
+ * Se quitAndInstall fallisce o non chiude l'app entro INSTALL_QUIT_TIMEOUT_MS,
+ * esce dallo stato «installo», riconnette il client e mostra l'errore.
+ */
+export async function installAfterDaemonStopped(opts: InstallUpdateOptions = {}): Promise<void> {
+  if (isInstallingUpdate()) return
+  updaterLog?.line('update-install-start', { ms: updaterLog.sinceBoot() })
+  setInstallingUpdate(true)
+  installHooks.stopClient()
+
+  const stopAt = Date.now()
+  let stopOk = true
+  let stopReason: string | undefined
   try {
-    await stopDaemon()
-  } catch {
-    // il daemon giù o irreraggiungibile: si installa comunque
+    const stopped = await installHooks.stopDaemon()
+    if (stopped === false) stopOk = false
+  } catch (error) {
+    // il daemon giù o irraggiungibile: si aspetta comunque l'uscita del pid
+    stopOk = false
+    stopReason = error instanceof Error ? error.message : String(error)
   }
-  au().quitAndInstall(false, true)
+  try {
+    const gone = await installHooks.waitDaemonExit()
+    if (gone === false) stopOk = false
+  } catch (error) {
+    stopOk = false
+    stopReason ??= error instanceof Error ? error.message : String(error)
+  }
+  updaterLog?.line('update-daemon-stopped', {
+    ok: stopOk,
+    ms: Date.now() - stopAt,
+    reason: stopReason
+  })
+
+  const timeoutMs = opts.quitTimeoutMs ?? INSTALL_QUIT_TIMEOUT_MS
+  const showError = opts.onErrorDialog ?? showInstallErrorDialog
+  const updater = au()
+  let settled = false
+  const clearWatchers = (): void => {
+    if (installRollbackTimer) {
+      clearTimeout(installRollbackTimer)
+      installRollbackTimer = null
+    }
+    updater.removeListener?.('error', onUpdaterError)
+    app?.removeListener?.('before-quit', onBeforeQuit)
+  }
+  const rollback = (detail: string): void => {
+    if (settled) return
+    settled = true
+    clearWatchers()
+    setInstallingUpdate(false)
+    updaterLog?.line('update-install-rollback', { reason: detail, ms: updaterLog.sinceBoot() })
+    void Promise.resolve(installHooks.resumeClient()).catch(() => undefined)
+    showError(detail)
+  }
+  const onUpdaterError = (error: unknown): void => {
+    rollback(error instanceof Error ? error.message : String(error))
+  }
+  const onBeforeQuit = (): void => {
+    if (settled) return
+    settled = true
+    clearWatchers()
+  }
+
+  updater.once?.('error', onUpdaterError)
+  app?.once?.('before-quit', onBeforeQuit)
+  installRollbackTimer = setTimeout(() => {
+    rollback(`quitAndInstall did not quit the app within ${timeoutMs} ms`)
+  }, timeoutMs)
+  installRollbackTimer.unref?.()
+
+  updaterLog?.line('update-quit', { ms: updaterLog.sinceBoot() })
+  try {
+    au().quitAndInstall(false, true)
+  } catch (error) {
+    rollback(error instanceof Error ? error.message : String(error))
+  }
 }
 
 export function initUpdater(getChannel: () => Promise<UpdateChannel> = async () => 'stable'): void {
