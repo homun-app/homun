@@ -8,6 +8,7 @@
 // lingue diverse resta LA STESSA — e per le entry vecchie senza meta.ui
 // vale il content.
 import type { TranscriptEntry } from '../../../shared/types'
+import { filterServedQueueNotices } from './chat-rows'
 import { isAutomaticOpening } from './opening-rows'
 
 /** Una riga da mostrare: l'entry e quante volte si è ripetuta di fila. */
@@ -126,6 +127,8 @@ export type ChatTimelineItem<T extends TranscriptEntry = TranscriptEntry> =
 export interface GroupChatRowsOpts {
   /** True mentre il bot sta lavorando e non ha ancora iniziato la risposta in diretta. */
   working?: boolean
+  /** True quando «passaggi di debug» è attivo (Impostazioni › Generali): rimette visibili gli avvisi di coda serviti (CE4). */
+  debugSteps?: boolean
 }
 
 /** L'id del catalogo UI (meta.ui.id) di una entry, se presente. */
@@ -285,19 +288,21 @@ export function groupChatRows<T extends TranscriptEntry>(
   opts: GroupChatRowsOpts = {}
 ): ChatTimelineItem<T>[] {
   const working = opts.working === true
+  // CE4: gli avvisi della coda seguiti da una risposta del bot spariscono (salvo debugSteps)
+  const visible = filterServedQueueNotices(entries, { debugSteps: opts.debugSteps === true })
   const out: ChatTimelineItem<T>[] = []
   let i = 0
-  while (i < entries.length) {
-    const e = entries[i]!
+  while (i < visible.length) {
+    const e = visible[i]!
     if (!isSystemChatRow(e)) {
       out.push({ kind: 'row', entry: e, repeat: 1 })
       i++
       continue
     }
     let j = i
-    while (j < entries.length && isSystemChatRow(entries[j]!)) j++
-    const rawRun = entries.slice(i, j)
-    const isTrailing = j === entries.length
+    while (j < visible.length && isSystemChatRow(visible[j]!)) j++
+    const rawRun = visible.slice(i, j)
+    const isTrailing = j === visible.length
     i = j
 
     const units = collapseSystemRun(rawRun)

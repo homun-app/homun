@@ -727,7 +727,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                   resta fuori sotto, da solo */}
               {groupChatRows(
                 entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
-                { working }
+                { working, debugSteps }
               ).map((item) =>
                 item.kind === 'system-group' ? (
                   <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />

@@ -354,4 +354,44 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
     const out = groupChatRows([wake(1), discard(2), routineCreated(3), wake(4), approval(5), wake(6), discard(7)])
     expect(out.map((x) => x.kind)).toEqual(['system-group', 'row', 'row', 'row', 'system-group'])
   })
+
+  // ---- CE4 (fase chat-eventi): la coda servita sparisce ----
+  const queued = (id: number, position: number) =>
+    e(id, { content: `Agente occupato: messaggio in coda (posizione ${position}).`, meta: { ui: { id: 'notice.agentBusyQueued', values: { position } } } })
+
+  it('CE4: la coda servita (seguita da una risposta del bot) sparisce del tutto, anche da dentro il gruppo', () => {
+    const out = groupChatRows([
+      botMsg(1),
+      wake(2),
+      queued(3, 1),
+      modelErr(4),
+      queued(5, 2),
+      botMsg(6)
+    ])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'system-group', 'row'])
+    const grp = out[1]!
+    if (grp.kind !== 'system-group') throw new Error('expected system-group')
+    expect(grp.rows.map((r) => r.entry.id)).toEqual([2, 4])
+    expect(grp.summary.some((c) => c.kind === 'queued')).toBe(false)
+    // se fra due messaggi c'era SOLO una notice di coda servita, sparisce e non lascia alcun gruppo
+    const onlyQueued = groupChatRows([userMsg(1), queued(2, 1), botMsg(3)])
+    expect(onlyQueued.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 3])
+  })
+
+  it('CE4: la coda ancora in attesa (nessuna risposta del bot dopo) resta visibile', () => {
+    const out = groupChatRows([botMsg(1), userMsg(2), queued(3, 1)])
+    expect(out.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 2, 3])
+    // anche un messaggio del bot trattenuto nell'outbox (held: true) NON conta come risposta
+    const withHeld = groupChatRows([
+      userMsg(1),
+      queued(2, 1),
+      e(3, { kind: 'send-message', role: 'assistant', content: 'bozza', meta: { held: true } })
+    ])
+    expect(withHeld.some((x) => x.kind === 'row' && x.entry.id === 2)).toBe(true)
+  })
+
+  it('CE4: la voce di debug (debugSteps: true) rimette visibili gli avvisi di coda serviti', () => {
+    const out = groupChatRows([userMsg(1), queued(2, 1), botMsg(3)], { debugSteps: true })
+    expect(out.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 2, 3])
+  })
 })

@@ -43,3 +43,39 @@ export function chatRowHidden(entry: TranscriptEntry, view: ChatRowView): boolea
       return false
   }
 }
+
+/** True se l'entry è una risposta visibile del bot (send-message non trattenuta o messaggio assistant). */
+export function isBotReplyEntry(entry: Pick<TranscriptEntry, 'kind' | 'role' | 'meta'>): boolean {
+  if (entry.kind === 'message' && entry.role === 'assistant') return true
+  if (entry.kind === 'send-message') {
+    return (entry.meta as { held?: unknown } | null)?.held !== true
+  }
+  return false
+}
+
+/**
+ * CE4 (fase chat-eventi): le notice «messaggio in coda» (`notice.agentBusyQueued`)
+ * servono solo finché il messaggio aspetta. Quando dopo quella riga il bot ha
+ * risposto, spariscono del tutto (nemmeno dentro il gruppo). La voce di debug
+ * (`debugSteps: true`, Impostazioni › Generali) le rimette visibili.
+ */
+export function filterServedQueueNotices<T extends TranscriptEntry>(
+  entries: readonly T[],
+  view: Pick<ChatRowView, 'debugSteps'>
+): T[] {
+  if (view.debugSteps) return [...entries]
+  let lastReply = -1
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (isBotReplyEntry(entries[i]!)) {
+      lastReply = i
+      break
+    }
+  }
+  if (lastReply < 0) return [...entries]
+  return entries.filter((entry, idx) => {
+    if (idx >= lastReply) return true
+    if (entry.kind !== 'notice') return true
+    const uiId = (entry.meta as { ui?: { id?: unknown } } | null)?.ui?.id
+    return uiId !== 'notice.agentBusyQueued'
+  })
+}
