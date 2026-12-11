@@ -7,7 +7,9 @@
 //   B2 quattro risvegli automatici in fila col modello muto: UN tentativo per
 //      turno, un avviso col motivo, in chat una riga sola «· 4 volte» con
 //      «Riprova» (che rifà lo stesso turno); le righe di apertura hanno
-//      l'icona lucide;
+//      l'icona lucide; CE7 (fase chat-eventi): le righe di sistema consecutive
+//      stanno in un gruppo richiudibile CHIUSO — la sonda lo apre e legge
+//      nella sua lista; dentro il gruppo una notice non ha bottoni (CE6);
 //   B3 «Connetti» di un'app via Composio col Composio FINTO che fallisce e
 //      che non risponde: la riga non resta mai bloccata;
 //   B4 la Libreria: il menu ⋯ di ogni documento, archivia e ripristino,
@@ -334,6 +336,43 @@ const sendMessage = async (text) => {
 }
 /** Il testo della colonna della chat (compattato). */
 const chatText = () => sonda.eval(`return (document.querySelector('main')?.textContent ?? '').replace(/\\s+/g, ' ').trim()`)
+/**
+ * CE7 (fase chat-eventi): le righe di sistema consecutive (aperture, avvisi)
+ * stanno in un gruppo richiudibile CHIUSO (data-testid="system-events-group"):
+ * per leggerle la sonda apre ogni gruppo dalla sua riga d'intestazione e
+ * cerca nella lista (data-testid="system-events-list"). True quando ogni
+ * gruppo è aperto con la sua lista (non ci sono gruppi: vero lo stesso).
+ */
+const apriGruppiEventi = async () => {
+  const aperti = await sonda.eval(`const chiusi = [...document.querySelectorAll('[data-testid="system-events-toggle"][aria-expanded="false"]')]; chiusi.forEach((b) => b.click()); return chiusi.length`).catch(() => -1)
+  if (aperti < 0) return false
+  return sonda.attendi(`[...document.querySelectorAll('[data-testid="system-events-group"]')].every((g) => g.querySelector('[data-testid="system-events-toggle"]')?.getAttribute('aria-expanded') === 'true' && !!g.querySelector('[data-testid="system-events-list"]'))`, { entro: 5_000, motivo: 'i gruppi di righe di sistema aperti, con la loro lista' }).then(() => true).catch(() => false)
+}
+/** Richiude i gruppi che la sonda ha aperto: la cattura di dopo mostra la chat com'è. */
+const chiudiGruppiEventi = async () => {
+  await sonda.eval(`[...document.querySelectorAll('[data-testid="system-events-toggle"][aria-expanded="true"]')].forEach((b) => b.click()); return true`).catch(() => false)
+  return sonda.attendi(`!document.querySelector('[data-testid="system-events-toggle"][aria-expanded="true"]')`, { entro: 5_000, motivo: 'i gruppi di righe di sistema richiusi' }).then(() => true).catch(() => false)
+}
+/**
+ * CE7: nella colonna della chat le notice di risposta vuota, in ordine di
+ * pagina — se sta in un gruppo o fuori, se è quella «· 4 volte», quanti
+ * «Riprova» ha e se precede la bolla dell'utente — e i «Riprova» in tutto.
+ * Dentro un gruppo una notice non ha bottoni d'azione (CE6).
+ */
+const avvisiRispostaVuota = `(() => {
+  const main = document.querySelector('main')
+  const bolla = main ? main.querySelector('[class*="--bubble-user"]') : null
+  const primaDellaBolla = (n) => !!(n && bolla) && (n.compareDocumentPosition(bolla) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  const avvisi = [...(main ? main.querySelectorAll('[data-notice]') : [])]
+    .filter((n) => (n.textContent ?? '').includes('Risposta vuota'))
+    .map((n) => ({
+      inGruppo: n.closest('[data-testid="system-events-list"]') !== null,
+      quattroVolte: (n.textContent ?? '').includes('· 4 volte'),
+      riprova: n.querySelectorAll('[data-testid="notice-retry"]').length,
+      primaDellaBolla: primaDellaBolla(n)
+    }))
+  return { avvisi, bottoniRiprova: main ? main.querySelectorAll('[data-testid="notice-retry"]').length : 0 }
+})()`
 const entriesOf = (agentId) => sonda.rpc(`getEntries(${JSON.stringify(agentId)})`)
 /** Le ultime entry del transcript, per il log (kind · role · content · meta): la catena esatta la si legge qui. */
 const logTranscript = async (agentId, last = 14, tag = 'transcript') => {
@@ -553,15 +592,25 @@ try {
     const userCalls = requests.slice(beforeUser)
     check('B2: la domanda dell’utente col modello muto → UN avviso col motivo (dopo l’unico tentativo)', userNotice !== null && userCalls.length === 2 && userCalls[1]?.lastUser.includes(NUDGE_RECOVERY) && userCalls[1]?.tools.length === 0,
       `${userCalls.length} chiamate · ${JSON.stringify(userNotice?.meta?.ui ?? null)}`)
-    // l’avviso della domanda sta in pagina col suo «Riprova» accanto alla bolla: la condizione vera al posto del tempo fisso
-    await sonda.attendi(`document.querySelectorAll('[data-testid="notice-retry"]').length === 2`, { entro: 15_000, motivo: 'l’avviso della domanda stia a parte col suo «Riprova»' }).catch(() => undefined)
+    // l’avviso della domanda sta in pagina, dopo la bolla, fuori dal gruppo col suo «Riprova»: la condizione vera al posto del tempo fisso
+    // (CE7: l’avviso «· 4 volte» di prima, se sta nel gruppo, non ha bottone — due «Riprova» non ci saranno più)
+    await sonda.attendi(`(() => { const s = ${avvisiRispostaVuota}; const ultimo = s.avvisi.at(-1); return !!ultimo && !ultimo.primaDellaBolla && !ultimo.inGruppo && ultimo.riprova === 1 })()`, { entro: 15_000, motivo: 'l’avviso della domanda stia a parte col suo «Riprova»' }).catch(() => undefined)
     await logTranscript(bot.id, 13, 'dopo la domanda dell’utente:')
     log('chiamate della domanda:', JSON.stringify(userCalls.map((r) => [r.tools.length, r.lastUser.slice(0, 60)])))
     const bubbles = await sonda.eval(`return [...document.querySelectorAll('main [class*="--bubble-user"]')].length`)
     check('B2: la bolla dell’utente è una sola', bubbles === 1, `${bubbles} bolle`)
-    const twoRows = await sonda.eval(`return { rows: document.querySelectorAll('[data-testid="notice-retry"]').length, text: (document.querySelector('main')?.textContent ?? '').replace(/\\s+/g, ' ') }`)
-    check('B2: l’avviso della domanda sta a parte (dopo la bolla dell’utente), con il suo «Riprova»', twoRows.rows === 2 && /· 4 volteRiprovaerrore del modelloE le novità di ieri\?Risposta vuota: il modello ha restituito solo ragionamentoRiprova/.test(twoRows.text),
-      twoRows.text.slice(twoRows.text.indexOf('4 volte') - 20, twoRows.text.indexOf('4 volte') + 120))
+    // CE7 (fase chat-eventi): prima della bolla, l’apertura e l’avviso «· 4 volte» sono righe di sistema consecutive e stanno nel gruppo CHIUSO:
+    // si apre il gruppo e si legge nella sua lista. Il «Riprova» di quell’avviso c’è solo se è fuori dal gruppo (CE6); «· 4 volte» c’è in ogni caso
+    const gruppiAperti = await apriGruppiEventi()
+    const dueRighe = await sonda.eval(`return ${avvisiRispostaVuota}`)
+    log('avvisi di risposta vuota in chat (gruppi aperti):', JSON.stringify({ gruppiAperti, ...dueRighe }))
+    const [quattroVolte, dellaDomanda] = dueRighe.avvisi
+    check('B2: l’avviso della domanda sta a parte (dopo la bolla dell’utente), con il suo «Riprova»',
+      gruppiAperti && dueRighe.avvisi.length === 2 && quattroVolte?.quattroVolte === true && quattroVolte?.primaDellaBolla === true &&
+        (quattroVolte?.inGruppo === true ? quattroVolte.riprova === 0 : quattroVolte?.inGruppo === false && quattroVolte.riprova === 1) &&
+        dellaDomanda?.inGruppo === false && dellaDomanda?.primaDellaBolla === false && dellaDomanda?.riprova === 1 && dellaDomanda?.quattroVolte === false &&
+        dueRighe.bottoniRiprova === (quattroVolte?.inGruppo === true ? 1 : 2),
+      JSON.stringify({ gruppiAperti, ...dueRighe }))
 
     // ---- «Riprova»: lo stesso turno, un'altra volta; ora il modello risponde ----
     mode = 'md'
@@ -571,7 +620,14 @@ try {
     // il turno rifatto parte dal worker del daemon (il poke arriva con l'RPC): si aspetta la SUA apertura (l'entry con retryOf), non un tempo fisso
     await sonda.attendi(`(await window.sandbot.getEntries(${JSON.stringify(bot.id)})).some((e) => e.kind === 'message' && e.role === 'user' && e.meta?.retryOf === ${JSON.stringify(userNotice?.id)})`, { entro: 20_000, motivo: 'l’apertura del turno rifatto (retryOf)' }).catch(() => undefined)
     const answer = await sonda.attendi(`[...document.querySelectorAll('main h2')].some((h) => h.textContent?.trim() === 'Le novità')`, { entro: 40_000, motivo: 'la risposta rifatta in markdown' }).catch(() => false)
-    check('B2: il turno rifatto arriva al modello: la riga «Riprovo» e la risposta in markdown', answer && (await chatText()).includes('Riprovo'), 'risposta in markdown dopo «Riprova»')
+    // CE7 (fase chat-eventi): dopo la risposta rifatta, l’avviso della domanda e la riga «Riprovo» sono righe di sistema seguite da un contenuto:
+    // stanno nel gruppo CHIUSO — si apre e si cerca anche lì dentro (la riga «Riprovo» sta nella lista del gruppo)
+    const gruppiApertiDopo = await apriGruppiEventi()
+    const testoDopo = await chatText()
+    const riprovoNelGruppo = await sonda.eval(`return [...document.querySelectorAll('[data-testid="system-events-list"]')].some((l) => (l.textContent ?? '').includes('Riprovo'))`).catch(() => false)
+    log('dopo «Riprova» (gruppi aperti):', JSON.stringify({ gruppiApertiDopo, riprovoNelGruppo, '«Riprovo» in chat': testoDopo.includes('Riprovo') }))
+    check('B2: il turno rifatto arriva al modello: la riga «Riprovo» e la risposta in markdown', answer && gruppiApertiDopo && testoDopo.includes('Riprovo'),
+      `risposta in markdown: ${answer} · gruppi aperti: ${gruppiApertiDopo} · «Riprovo» ${riprovoNelGruppo ? 'nella lista del gruppo' : 'non nella lista del gruppo'}`)
     const after = await entriesOf(bot.id)
     const retried = after.find((e) => e.kind === 'message' && e.role === 'user' && e.meta?.retryOf === userNotice?.id)
     check('B2: l’apertura del turno rifatto porta retryOf (l’id dell’avviso) e lo stesso testo della domanda', retried !== undefined && retried.content === 'E le novità di ieri?', JSON.stringify(retried ? { retryOf: retried.meta.retryOf, content: retried.content } : null))
@@ -579,6 +635,8 @@ try {
     check('B2: dopo «Riprova» la bolla dell’utente è ancora una sola', bubblesAfter === 1, `${bubblesAfter} bolle`)
     const retryCalls = requests.slice(beforeRetry)
     check('B2: il turno rifatto riparte dalla DOMANDA (una chiamata, l’ultima richiesta comincia col suo testo)', retryCalls.length === 1 && retryCalls[0]?.lastUser.includes('E le novità di ieri?'), `${retryCalls.length} chiamate · ${retryCalls[0]?.lastUser.slice(-60) ?? ''}`)
+    // i gruppi aperti per leggere si richiudono: la cattura mostra la chat com'è
+    await chiudiGruppiEventi()
     await shot('3-b2-riprova-1280x800-chiaro')
   })
 
