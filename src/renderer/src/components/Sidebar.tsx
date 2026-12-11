@@ -2187,15 +2187,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               tua chat), Da approvare, Plugin, Attività, Libreria. pt-1: 4 px
               di respiro fra la testata e la prima riga. Il respiro laterale è
               px-2 qui e px-2 su ogni riga: 8 + 8 */}
-          <nav
-            className="flex-1 space-y-px overflow-y-auto scroll-thin px-2 pb-2 pt-1"
-            onDragLeave={(e) => {
-              if (overRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                overRef.current = null
-                setOver(null)
-              }
-            }}
-          >
+          <nav className="flex-1 space-y-px overflow-y-auto scroll-thin px-2 pb-2 pt-1" onDragLeave={(e) => {
+            if (overRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              overRef.current = null
+              setOver(null)
+            }
+          }}>
             <NewRow onNewBot={() => setNewBotOpen(true)} />
             {/* fase barra-ordine (BO1): i FISSATI, dov'è sempre stata la riga del
                 principale — subito sotto «Nuovo». Senza sidebar.pins c'è il solo
