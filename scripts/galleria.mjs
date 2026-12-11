@@ -690,6 +690,14 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
         }
       }
     }
+    if (page.prepare === 'barra-chiusa-attenzione') {
+      await s.eval(`if (document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+      await s.attendi(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length >= 1`, { entro: 5_000, motivo: 'barra chiusa con gruppo di attenzione' }).catch(() => undefined)
+    }
+    if (page.prepare === 'barra-cassetto') {
+      await s.eval(`if (!document.querySelector('[data-testid="sidebar-drawer"]')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+      await s.attendi(`!!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 5_000, motivo: 'cassetto barra aperto' }).catch(() => undefined)
+    }
     if (hover && page.prepare === 'hover-riga') {
       await s.eval('await document.fonts.ready; return true')
       await s.assesta()
@@ -724,6 +732,15 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
     await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
     await s.puntatoreNeutro().catch(() => undefined)
+  }
+  if (page.prepare === 'barra-chiusa-attenzione') {
+    await s.eval(`if (!document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`).catch(() => undefined)
+    await s.attendi(`!!document.querySelector('aside nav')`, { entro: 4_000, motivo: 'barra riaperta dopo barra-chiusa-attenzione' }).catch(() => undefined)
+  }
+  if (page.prepare === 'barra-cassetto') {
+    await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.attendi(`!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 4_000, motivo: 'cassetto chiuso dopo barra-cassetto' }).catch(() => undefined)
   }
   if (page.prepare === 'hover-riga') await s.puntatoreNeutro().catch(() => undefined)
   // PNG senza metadati: strip subito dopo la cattura

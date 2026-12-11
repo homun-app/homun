@@ -540,6 +540,15 @@ const seminaBarraOrdine = (s, ctx) => withDb(s, (db) => {
   set.run('sidebar.pins', JSON.stringify([`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_gall_bollette']))
   set.run('sidebar.sectionOrder', JSON.stringify(['s:Lavoro', 'bots', 's:Casa']))
 })
+const seminaBarraChiusaAttenzione = (s, ctx) => withDb(s, (db) => {
+  if (ctx.bot?.id) db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(ctx.bot.id)
+  const other = db.prepare(`SELECT id FROM agents WHERE id != ? AND id != ? LIMIT 1`).get(ctx.mainBot.id, ctx.bot?.id ?? '')
+  if (other?.id) db.prepare(`UPDATE agents SET status = 'running' WHERE id = ?`).run(other.id)
+})
+const pulisciBarraChiusaAttenzione = (s) => withDb(s, (db) => {
+  db.prepare(`UPDATE agents SET status = 'idle' WHERE status IN ('paused-for-approval', 'running')`).run()
+})
+
 const pulisciBarraOrdine = (s) => withDb(s, (db) => {
   db.prepare(`DELETE FROM entries WHERE agent_id LIKE 'agent_bo_gall_%'`).run()
   db.prepare(`DELETE FROM agents WHERE id LIKE 'agent_bo_gall_%'`).run()
@@ -617,6 +626,17 @@ export const GALLERIA_PAGES = [
     id: 'barra-menu-sposta', label: 'Barra di sinistra · menu della riga «Sposta in ›»', group: 'Barra',
     root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, prepare: 'menu-sposta',
     seed: seminaBarraOrdine, unseed: pulisciBarraOrdine, focus: null
+  },
+  // fase barra-ordine (tappa 4): barra chiusa a 1280 col gruppo di attenzione, e cassetto a 900
+  {
+    id: 'barra-chiusa-attenzione', label: 'Barra chiusa · gruppo di attenzione nella fascia in alto', group: 'Barra',
+    root: `document.querySelector('main')`, sizes: '1280', prepare: 'barra-chiusa-attenzione',
+    seed: seminaBarraChiusaAttenzione, unseed: pulisciBarraChiusaAttenzione, focus: null
+  },
+  {
+    id: 'barra-cassetto', label: 'Barra in cassetto · finestra stretta 900×640 con velo', group: 'Barra',
+    root: `document.querySelector('[data-testid="sidebar-drawer"]')`, sizes: '900', prepare: 'barra-cassetto',
+    focus: null
   }
 ]
 
