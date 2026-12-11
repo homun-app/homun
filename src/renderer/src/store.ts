@@ -8,6 +8,8 @@ import type { BoxSetupRowId } from '../../shared/box-setup-plan'
 import type { UpdateChannel } from '../../shared/update-channel'
 // fase 16c correzioni (R4): la regola del modello risolto, condivisa col daemon
 import { resolveAgentModel, type ResolvedAgentModel } from '../../shared/agent-model'
+// fase barra-ordine (BO0): le funzioni pure della barra — i Fissati e l'ordine delle sezioni si risolvono qui come nella vista
+import { buildSidebarModel, visibleSectionOrder, moveKey, renameSectionKey, sectionKey } from './sidebar-utils'
 
 /** Fase 19b (T1): le schede del pannello «Computer» del bot. */
 export type ComputerTab = 'screen' | 'terminal' | 'files' | 'activity'
@@ -61,6 +63,62 @@ const writeLS = (key: string, value: string): void => {
     localStorage.setItem(key, value)
   } catch {
     // localStorage non disponibile: la scelta dura finché la finestra vive
+  }
+}
+const removeLS = (key: string): void => {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // come sopra
+  }
+}
+
+/**
+ * fase barra-ordine (BO0): le due impostazioni della barra. I Fissati sono un
+ * ARRAY ordinato di chiavi (`a:<agentId>` un bot, `g:<groupId>` una squadra),
+ * l'ordine delle sezioni un array di chiavi (`teams`, `bots`, `s:<nome>`):
+ * passano da settings:get/set come ogni altro valore, in JSON. La vista
+ * cambia SUBITO e poi si salva; se il daemon non conferma, torna all'ULTIMO
+ * valore salvato — non a quello di prima: nel frattempo può esserne arrivato
+ * uno più nuovo.
+ */
+const SIDEBAR_PINS_SETTING = 'sidebar.pins'
+const SIDEBAR_ORDER_SETTING = 'sidebar.sectionOrder'
+let savedSidebarPins: string[] | null = null
+let savedSidebarOrder: string[] | null = null
+async function saveSidebarSetting(
+  set: (partial: Partial<Store>) => void,
+  key: typeof SIDEBAR_PINS_SETTING | typeof SIDEBAR_ORDER_SETTING,
+  value: string[],
+  field: 'sidebarPins' | 'sidebarSectionOrder'
+): Promise<void> {
+  const pins = field === 'sidebarPins'
+  set({ [field]: value } as Partial<Store>)
+  try {
+    await api.settingsSet(key, value)
+    if (pins) savedSidebarPins = value
+    else savedSidebarOrder = value
+  } catch {
+    set({ [field]: pins ? savedSidebarPins : savedSidebarOrder } as Partial<Store>)
+  }
+}
+/** Il modello della barra sullo stato di ADESSA, con le impostazioni salvate: è da qui che le azioni leggono i Fissati e le sezioni come li vede la vista. */
+function sidebarModelNow(): ReturnType<typeof buildSidebarModel> {
+  const s = useStore.getState()
+  return buildSidebarModel(s.agents, s.groups, s.mainAgentId, '', new Set(), { pins: s.sidebarPins })
+}
+
+/** fase barra-ordine (BO2): l'apertura di una sezione con nome si salva nella barra con queste due chiavi (il gruppo, e i suoi «Mostra tutti»). */
+const SECTION_OPEN_PREFIX = 'sandbot:sidebar.sectionOpen.'
+const sectionOpenKeys = (name: string): [string, string] => [`${SECTION_OPEN_PREFIX}section.${name}`, `${SECTION_OPEN_PREFIX}group.section.${name}`]
+/** La rinomina porta con sé l'apertura: la scelta del vecchio nome passa al nuovo (se il nuovo non ne aveva una). */
+function moveSectionOpenState(from: string, to: string): void {
+  const vecchie = sectionOpenKeys(from)
+  const nuove = sectionOpenKeys(to)
+  for (const [i, key] of vecchie.entries()) {
+    const value = readLS(key)
+    if (value !== null && readLS(nuove[i]!) === null) writeLS(nuove[i]!, value)
+    removeLS(key)
   }
 }
 
@@ -413,6 +471,32 @@ interface Store {
   createAgent(name: string, avatar?: AgentAvatar): Promise<void>
   /** fase 7: "Rendi principale" nelle impostazioni dell'agente */
   setMainAgent(id: string): Promise<void>
+  /**
+   * fase barra-ordine (BO0): i Fissati della barra, in ordine — `a:<id>` un
+   * bot, `g:<id>` una squadra (setting `sidebar.pins`); null = mai scritto,
+   * vale il solo principale. `sidebarSectionOrder` è l'ordine delle sezioni
+   * (`teams`, `bots`, `s:<nome>`); null = mai scritto, vale l'ordine di oggi.
+   */
+  sidebarPins: string[] | null
+  sidebarSectionOrder: string[] | null
+  /** BO0: scrive i Fissati — la vista cambia subito, e torna allo stato salvato se il daemon non conferma */
+  setSidebarPins(pins: string[]): Promise<void>
+  /** BO0: scrive l'ordine delle sezioni (stato ottimista, come i Fissati) */
+  setSidebarSectionOrder(order: string[]): Promise<void>
+  /** BO1: fissa una riga (in fondo ai Fissati) o la toglie */
+  toggleSidebarPin(key: string): Promise<void>
+  /** BO1: «Sposta su» / «Sposta giù» fra i Fissati (ai bordi non scrive niente) */
+  moveSidebarPin(key: string, side: 'up' | 'down'): Promise<void>
+  /** BO2: porta un bot in una sezione ('' = «Bot») — la riga cambia subito, e torna dov'era se il daemon rifiuta */
+  moveAgentToSection(agentId: string, section: string): Promise<void>
+  /** BO2: «Nuova sezione…» — la sezione nasce dal primo bot che ci entra; un nome vuoto non si salva */
+  createSectionAndMove(agentId: string, name: string): Promise<void>
+  /** BO2: «Sposta su» / «Sposta giù» a un'intestazione (ai bordi non scrive niente) */
+  moveSidebarSection(key: string, side: 'up' | 'down'): Promise<void>
+  /** BO2: rinomina una sezione — cambia `section` ai suoi bot, la chiave dell'ordine e l'apertura; verso un nome che esiste le due si uniscono */
+  renameSection(from: string, to: string): Promise<void>
+  /** BO2: elimina una sezione — i bot tornano in «Bot», e la sua chiave esce dall'ordine */
+  dissolveSection(name: string): Promise<void>
   refreshProviders(): Promise<void>
   refreshPermissions(): Promise<void>
   refreshConnectors(): Promise<void>
@@ -580,6 +664,9 @@ export const useStore = create<Store>((set, get) => ({
   composio: null,
   composioGateway: null,
   mainAgentId: null,
+  // fase barra-ordine (BO0): nessuna delle due impostazioni è mai stata scritta — la barra è quella di oggi
+  sidebarPins: null,
+  sidebarSectionOrder: null,
   settingsOpen: false,
   // RV1 (fase beta.2): finché App non legge lo stato reale, i valori neutri
   updaterStatus: { current: '', canUpdate: true, needsMove: false, channel: 'stable' },
@@ -699,7 +786,12 @@ export const useStore = create<Store>((set, get) => ({
     const mainAgentId = await api.settingsGet<string | null>('mainAgentId', null).catch(() => null)
     // fase 16c (C3.3): il modello principale («Come gli altri»)
     const mainModel = await api.settingsGet<MainModel | null>('models.main', null).catch(() => null)
-    set({ agents, providers, permissions, activeId, mainAgentId, mainModel })
+    // fase barra-ordine (BO0): i Fissati e l'ordine delle sezioni — due array JSON, la stessa strada di mainAgentId
+    const sidebarPins = await api.settingsGet<string[] | null>(SIDEBAR_PINS_SETTING, null).catch(() => null)
+    const sidebarSectionOrder = await api.settingsGet<string[] | null>(SIDEBAR_ORDER_SETTING, null).catch(() => null)
+    savedSidebarPins = sidebarPins
+    savedSidebarOrder = sidebarSectionOrder
+    set({ agents, providers, permissions, activeId, mainAgentId, mainModel, sidebarPins, sidebarSectionOrder })
     // fase 16 (U0): tema e pannello destro; con 'system' si segue il sistema
     const theme = await api.settingsGet<UiTheme>('ui.theme', 'system').catch(() => 'system' as UiTheme)
     const rightPanel = await api.settingsGet<boolean>('ui.rightPanel', true).catch(() => true)
@@ -1111,6 +1203,94 @@ export const useStore = create<Store>((set, get) => ({
   async setMainAgent(id) {
     await api.setMainAgent(id)
     set({ mainAgentId: id })
+  },
+
+  // ---- fase barra-ordine (BO0/BO1/BO2): i Fissati, l'ordine delle sezioni, i bot fra le sezioni ----
+
+  async setSidebarPins(pins) {
+    await saveSidebarSetting(set, SIDEBAR_PINS_SETTING, pins, 'sidebarPins')
+  },
+
+  async setSidebarSectionOrder(order) {
+    await saveSidebarSetting(set, SIDEBAR_ORDER_SETTING, order, 'sidebarSectionOrder')
+  },
+
+  async toggleSidebarPin(key) {
+    // si parte dall'ordine RISOLTO: le chiavi che non esistono più cadono qui (la prossima scrittura le toglie)
+    const pins = sidebarModelNow().pins.map((p) => p.key)
+    await get().setSidebarPins(pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key])
+  },
+
+  async moveSidebarPin(key, side) {
+    const pins = sidebarModelNow().pins.map((p) => p.key)
+    const i = pins.indexOf(key)
+    if (i < 0) return
+    const next = moveKey(pins, key, side === 'up' ? 'before' : 'after', pins[side === 'up' ? i - 1 : i + 1]!)
+    if (next.some((k, j) => k !== pins[j])) await get().setSidebarPins(next)
+  },
+
+  async moveSidebarSection(key, side) {
+    const s = get()
+    const order = visibleSectionOrder(sidebarModelNow(), s.sidebarSectionOrder)
+    const i = order.indexOf(key)
+    if (i < 0) return
+    const next = moveKey(order, key, side === 'up' ? 'before' : 'after', order[side === 'up' ? i - 1 : i + 1]!)
+    if (next.some((k, j) => k !== order[j])) await get().setSidebarSectionOrder(next)
+  },
+
+  async moveAgentToSection(agentId, section) {
+    const before = get().agents.find((a) => a.id === agentId)?.section ?? ''
+    if (before === section) return
+    set({ agents: get().agents.map((a) => (a.id === agentId ? { ...a, section } : a)) })
+    try {
+      await api.updateAgent(agentId, { section })
+    } catch {
+      // il daemon non ha preso la mossa: la riga torna dov'era
+      set({ agents: get().agents.map((a) => (a.id === agentId && a.section === section ? { ...a, section: before } : a)) })
+    }
+  },
+
+  async createSectionAndMove(agentId, name) {
+    const clean = name.trim()
+    if (clean) await get().moveAgentToSection(agentId, clean)
+  },
+
+  /**
+   * Le mosse che toccano PIÙ bot (rinomina, eliminazione): la vista cambia
+   * subito; se il daemon ne rifiuta qualcuna si rileggono i bot da lui, che
+   * è l'unica verità di ciò che è davvero cambiato.
+   */
+  async renameSection(from, to) {
+    const clean = to.trim()
+    // nome vuoto (o di soli spazi) non si salva; il suo stesso nome non è una mossa
+    if (!clean || from === clean) return
+    const s = get()
+    const ids = s.agents.filter((a) => a.section === from).map((a) => a.id)
+    if (ids.length === 0) return
+    set({ agents: s.agents.map((a) => (a.section === from ? { ...a, section: clean } : a)) })
+    moveSectionOpenState(from, clean)
+    // la chiave dell'ordine cambia nome SOLO se c'era: senza un ordine scritto vale ancora quello di oggi
+    const saved = get().sidebarSectionOrder
+    if (saved !== null && saved.includes(sectionKey(from))) await get().setSidebarSectionOrder(renameSectionKey(saved, sectionKey(from), sectionKey(clean)))
+    const esiti = await Promise.allSettled(ids.map((id) => api.updateAgent(id, { section: clean })))
+    if (esiti.some((e) => e.status === 'rejected')) {
+      const agents = (await api.listAgents().catch(() => null)) ?? null
+      if (agents) set({ agents })
+    }
+  },
+
+  async dissolveSection(name) {
+    const s = get()
+    const ids = s.agents.filter((a) => a.section === name).map((a) => a.id)
+    if (ids.length === 0) return
+    set({ agents: s.agents.map((a) => (a.section === name ? { ...a, section: '' } : a)) })
+    const saved = get().sidebarSectionOrder
+    if (saved !== null && saved.includes(sectionKey(name))) await get().setSidebarSectionOrder(saved.filter((k) => k !== sectionKey(name)))
+    const esiti = await Promise.allSettled(ids.map((id) => api.updateAgent(id, { section: '' })))
+    if (esiti.some((e) => e.status === 'rejected')) {
+      const agents = (await api.listAgents().catch(() => null)) ?? null
+      if (agents) set({ agents })
+    }
   },
 
   async refreshProviders() {

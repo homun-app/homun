@@ -79,11 +79,21 @@ export interface SidebarBot {
   lastAt: number | null
 }
 
-/** Il modello completo: principale, squadre (ordinate), bot singoli. */
+/** fase barra-ordine (BO1): una riga dei Fissati — un bot o una squadra, con la sua chiave in `sidebar.pins`. */
+export type SidebarPinnedItem =
+  | { kind: 'agent'; key: string; bot: SidebarBot }
+  | { kind: 'group'; key: string; team: SidebarTeam }
+
+/** Il modello completo: i Fissati, le squadre (ordinate), i bot singoli. */
 export interface SidebarModel {
   main: Agent | null
   /** AH2 (fase aiutanti): anche il principale può avere un figlio che aspetta */
   mainWaiting: boolean
+  /**
+   * fase barra-ordine (BO1): i Fissati, nell'ordine di `sidebar.pins` —
+   * bot e squadre insieme. Senza l'impostazione è il solo principale.
+   */
+  pins: SidebarPinnedItem[]
   teams: SidebarTeam[]
   bots: SidebarBot[]
   /**
@@ -123,7 +133,7 @@ export function buildSidebarModel(
    * attività, già risolti da chi chiama (botStateFor/lastSendAt dello store).
    * Senza opzioni si torna alla sola lettura dello status, come prima.
    */
-  opts: { states?: Readonly<Record<string, BotState>>; lastSendAt?: Readonly<Record<string, number>> } = {}
+  opts: { states?: Readonly<Record<string, BotState>>; lastSendAt?: Readonly<Record<string, number>>; pins?: unknown } = {}
 ): SidebarModel {
   // i FIGLI (sottoagenti) non compaiono MAI nella barra; K2 (fase team-bot):
   // nemmeno gli archiviati e gli eliminati — stanno in «Archiviati»
@@ -163,8 +173,11 @@ export function buildSidebarModel(
   // prima le squadre con qualcuno che ti aspetta, poi per attività recente
   teams.sort((a, b) => Number(b.waiting) - Number(a.waiting) || b.lastAt - a.lastAt)
 
-  const free = bots.filter((a) => a.id !== main?.id && !inTeams.has(a.id) && live(a))
-  const botsOut: SidebarBot[] = free.map((agent) => {
+  // fase barra-ordine (BO1): il principale SCESO dai fissati è una riga come
+  // le altre — sta fra i bot anche se fa parte di una squadra (sotto la
+  // squadra resta il suo rigo di membro, come oggi); fissato, non ci sta
+  const free = bots.filter((a) => (!inTeams.has(a.id) || a.id === main?.id) && live(a))
+  const allBots: SidebarBot[] = free.map((agent) => {
     const state = stateOfAgent(agent, opts.states)
     return {
       id: agent.id,
@@ -180,19 +193,39 @@ export function buildSidebarModel(
     }
   })
 
+  // fase barra-ordine (BO0/BO1): i FISSATI, nell'ordine di sidebar.pins. Si
+  // possono fissare le righe che stanno da sole nella barra: il principale,
+  // i bot fuori squadra, le squadre. Un fissato NON compare anche nella sua
+  // sezione; senza sidebar.pins vale il solo principale (la barra di oggi)
+  const pinKeys = resolvePins(
+    opts.pins,
+    [...liveGroups.map((g) => groupKey(g.id)), ...allBots.map((b) => agentKey(b.agent.id))],
+    main !== null ? agentKey(main.id) : null
+  )
+  const pinned = new Set(pinKeys)
+  const pins: SidebarPinnedItem[] = pinKeys.flatMap((key): SidebarPinnedItem[] => {
+    const team = teams.find((t) => groupKey(t.group.id) === key)
+    if (team) return [{ kind: 'group' as const, key, team }]
+    const bot = allBots.find((b) => agentKey(b.agent.id) === key)
+    return bot ? [{ kind: 'agent' as const, key, bot }] : []
+  })
+  const shownTeams = teams.filter((t) => !pinned.has(groupKey(t.group.id)))
+  const shownBots = allBots.filter((b) => !pinned.has(agentKey(b.agent.id)))
+
   const q = query.trim()
   const mainWaiting = main !== null && waitingOnChildren.has(main.id)
-  if (!q) return { main, mainWaiting, teams, bots: botsOut, removed }
+  const matchTeam = (t: SidebarTeam): boolean =>
+    matchesQuery(t.group.name, q) ||
+    (t.coordinator !== null && matchesQuery(t.coordinator.name, q)) ||
+    t.members.some((m) => matchesQuery(m.name, q))
+  if (!q) return { main, mainWaiting, pins, teams: shownTeams, bots: shownBots, removed }
   return {
     main,
     mainWaiting,
-    teams: teams.filter(
-      (t) =>
-        matchesQuery(t.group.name, q) ||
-        (t.coordinator !== null && matchesQuery(t.coordinator.name, q)) ||
-        t.members.some((m) => matchesQuery(m.name, q))
-    ),
-    bots: botsOut.filter((b) => matchesQuery(b.agent.name, q)),
+    // la ricerca filtra anche i Fissati; il principale resta (è il punto d'ingresso)
+    pins: pins.filter((p) => (p.kind === 'agent' ? p.bot.agent.id === main?.id || matchesQuery(p.bot.agent.name, q) : matchTeam(p.team))),
+    teams: shownTeams.filter(matchTeam),
+    bots: shownBots.filter((b) => matchesQuery(b.agent.name, q)),
     removed
   }
 }
@@ -316,24 +349,40 @@ export interface CollapsedVoice {
   status: RowState
   /** il contatore nero: i non letti del bot, i membri che aspettano per la squadra */
   counter: number
+  /** fase barra-ordine (BO1): sta nei Fissati — nella barra stretta viene prima del separatore */
+  pinned: boolean
 }
 
 /**
  * Le voci della barra stretta, nello stesso ordine della barra larga:
  * principale, squadre, bot singoli. Pura — è ciò che il rendering mostra
  * (mascotte + tooltip + contatore), testata senza DOM.
+ * Fase barra-ordine (BO1): PRIMA i Fissati nell'ordine di `sidebar.pins`
+ * (il principale, quando è fissato, è il primo di oggi), poi il resto com'era.
  */
 export function collapsedVoices(model: SidebarModel): CollapsedVoice[] {
   const out: CollapsedVoice[] = []
-  if (model.main) {
-    // AH2: un figlio che aspetta segna «ti aspetta» anche il principale
-    out.push({
-      kind: 'main',
-      key: model.main.id,
-      name: model.main.name,
-      status: rowStateOf(stateOfAgent(model.main), model.mainWaiting),
-      counter: model.main.unread
-    })
+  const mainId = model.main?.id ?? null
+  for (const p of model.pins ?? []) {
+    if (p.kind === 'agent') {
+      out.push({
+        kind: p.bot.agent.id === mainId ? 'main' : 'bot',
+        key: p.bot.agent.id,
+        name: p.bot.agent.name,
+        status: rowStateOf(p.bot.state, p.bot.childWaiting),
+        counter: p.bot.agent.unread,
+        pinned: true
+      })
+    } else {
+      out.push({
+        kind: 'team',
+        key: `g${p.team.group.id}`,
+        name: p.team.group.name,
+        status: p.team.state,
+        counter: p.team.waitingCount,
+        pinned: true
+      })
+    }
   }
   for (const t of model.teams) {
     out.push({
@@ -341,21 +390,219 @@ export function collapsedVoices(model: SidebarModel): CollapsedVoice[] {
       key: `g${t.group.id}`,
       name: t.group.name,
       status: t.state,
-      counter: t.waitingCount
+      counter: t.waitingCount,
+      pinned: false
     })
   }
   // M4 (fase beta12-correzioni): i bot della rotaia nello STESSO ordine della
   // barra larga — chi aspetta te, poi chi lavora adesso, poi ultima attività
   for (const b of orderRows(model.bots)) {
     out.push({
-      kind: 'bot',
+      // il principale sceso fra i bot resta «la tua chat»
+      kind: b.agent.id === mainId ? 'main' : 'bot',
       key: b.agent.id,
       name: b.agent.name,
       status: rowStateOf(b.state, b.childWaiting),
-      counter: b.agent.unread
+      counter: b.agent.unread,
+      pinned: false
     })
   }
   return out
+}
+
+// ---- fase barra-ordine (BO0): i Fissati e l'ordine delle sezioni ----
+//
+// Niente migrazione del database: l'ordine vive in due impostazioni del
+// daemon (settings:get/set, come mainAgentId), lette dallo store del
+// renderer. Qui tutto è PURO: ciò che si vede si calcola da ciò che è
+// salvato, e i test lo provano senza DOM.
+
+/** La chiave di un bot nelle impostazioni della barra: `a:<agentId>`. */
+export function agentKey(id: string): string {
+  return `a:${id}`
+}
+
+/** La chiave di una squadra: `g:<groupId>`. */
+export function groupKey(id: number): string {
+  return `g:${id}`
+}
+
+/** La chiave di una sezione dei bot: `bots` per i bot senza sezione, `s:<nome>` per quelle con nome. */
+export function sectionKey(section: string): string {
+  return section ? `s:${section}` : 'bots'
+}
+
+/** La sezione di una chiave: '' per «Bot», il nome per `s:<nome>`; null per tutto il resto («Team» compreso). */
+export function sectionOfKey(key: string): string | null {
+  if (key === 'bots') return ''
+  return key.startsWith('s:') ? key.slice(2) : null
+}
+
+/**
+ * I Fissati, nell'ordine in cui mostrarli (BO0/BO1).
+ * - `saved` è `sidebar.pins` così com'è: ASSENTE (null, o un valore che non
+ *   è un array) vale `[a:<principale>]` — la barra di tutti gli utenti di
+ *   oggi; un array VUOTO scritto resta vuoto (il principale l'ha tolto
+ *   l'utente);
+ * - le chiavi di bot e squadre che non esistono più (archiviati, eliminati,
+ *   o che non sono più righe loro) si IGNORANO in lettura: chi chiama
+ *   riscrive l'array risolto, e così alla prossima scrittura cadono;
+ * - un doppione conta una volta sola, la prima.
+ */
+export function resolvePins(saved: unknown, live: Iterable<string>, mainKey: string | null): string[] {
+  if (!Array.isArray(saved)) return mainKey ? [mainKey] : []
+  const valid = new Set(live)
+  const out: string[] = []
+  for (const k of saved) {
+    if (typeof k === 'string' && valid.has(k) && !out.includes(k)) out.push(k)
+  }
+  return out
+}
+
+/**
+ * L'ordine delle sezioni (BO0/BO2). `saved` è `sidebar.sectionOrder`;
+ * `existing` le chiavi delle sezioni che ADESSO hanno un contenuto
+ * (`teams`, `bots`, `s:<nome>`).
+ * - l'ordine salvato vince, per le sezioni che ci sono;
+ * - `teams` e `bots` assenti dall'ordine valgono come oggi: prima `teams`,
+ *   poi `bots`;
+ * - una sezione con nome che non sta nell'ordine va in FONDO, in ordine
+ *   alfabetico — stabile, MAI per attività: qui l'attività non entra.
+ * L'alfabeto è quello del codice Unicode (come orderRows): lo stesso su
+ * ogni Mac, qualunque sia la lingua di sistema.
+ */
+export function resolveSectionOrder(saved: unknown, existing: Iterable<string>): string[] {
+  const present = new Set(existing)
+  const list = Array.isArray(saved) ? saved.filter((k): k is string => typeof k === 'string') : []
+  const out: string[] = []
+  for (const k of ['teams', 'bots']) if (present.has(k) && !list.includes(k)) out.push(k)
+  for (const k of list) if (present.has(k) && !out.includes(k)) out.push(k)
+  const nuove = [...present].filter((k) => k !== 'teams' && k !== 'bots' && !list.includes(k))
+  nuove.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  return [...out, ...nuove]
+}
+
+/**
+ * Lo spostamento in una lista, con «prima/dopo» (BO0): `key` esce dal suo
+ * posto ed entra prima o dopo `target`. Ai bordi non cambia niente (il
+ * primo non sale, l'ultimo non scende), e nemmeno se `key` o `target` non
+ * ci sono o sono la stessa chiave. Non muta mai la lista ricevuta.
+ */
+export function moveKey<T>(list: readonly T[], key: T, side: 'before' | 'after', target: T): T[] {
+  const from = list.indexOf(key)
+  const to = list.indexOf(target)
+  if (from < 0 || to < 0 || key === target) return [...list]
+  const rest = list.filter((_, i) => i !== from)
+  const at = rest.indexOf(target)
+  rest.splice(side === 'before' ? at : at + 1, 0, key)
+  return rest
+}
+
+/**
+ * La chiave di una sezione che cambia nome (BO2): prende il posto della
+ * vecchia. Se il nome nuovo ESISTEVA già le due sezioni si uniscono, e
+ * nell'ordine vince il posto di quella che resta. Se la vecchia chiave non
+ * stava nell'ordine non si scrive niente.
+ */
+export function renameSectionKey(order: readonly string[], from: string, to: string): string[] {
+  const i = order.indexOf(from)
+  if (i < 0 || from === to) return [...order]
+  const at = order.indexOf(to) >= 0 ? order.indexOf(to) : i
+  const out = order.filter((k) => k !== from && k !== to)
+  const prima = order.slice(0, at).filter((k) => k === from || k === to).length
+  out.splice(at - prima, 0, to)
+  return out
+}
+
+/**
+ * Le sezioni che la barra MOSTRA adesso, nell'ordine risolto (BO2): `teams`
+ * e `bots` ci sono solo con il loro contenuto (come i loro titoli), le
+ * sezioni con nome vengono dai bot. È ciò che la vista rende e ciò che lo
+ * store riscrive quando l'utente sposta un'intestazione.
+ */
+export function visibleSectionOrder(model: SidebarModel, saved: unknown): string[] {
+  const named = [...new Set(model.bots.map((b) => b.section).filter((s): s is string => !!s))]
+  const existing: string[] = []
+  if (model.teams.length > 0) existing.push('teams')
+  if (model.bots.length > 0 || named.length > 0) existing.push('bots')
+  for (const s of named) existing.push(sectionKey(s))
+  return resolveSectionOrder(saved, existing)
+}
+
+/** Una riga che si trascina o su cui si rilascia: un bot (fissato o no) o una squadra. */
+export type SidebarRowItem =
+  | { kind: 'agent'; id: string; pinned: boolean; section: string | null }
+  | { kind: 'group'; id: number; pinned: boolean }
+/** Un'intestazione di sezione: `teams`, `bots` o `s:<nome>`. */
+export type SidebarSectionItem = { kind: 'section'; key: string }
+export type SidebarDropItem = SidebarRowItem | SidebarSectionItem
+/** Il bersaglio di un rilascio: una riga, un'intestazione, o l'intestazione/l'area dei Fissati. */
+export type SidebarDropTarget = SidebarDropItem | { kind: 'pins' }
+
+/**
+ * Ciò che un rilascio fa (BO3). `pins` è il NUOVO array di `sidebar.pins`;
+ * `section` è la sezione (`''` = «Bot») a cui va il bot, oltre ai Fissati o
+ * da solo; `order` il NUOVO `sidebar.sectionOrder`.
+ */
+export type SidebarDropEffect =
+  | { type: 'pins'; pins: string[]; section?: { agentId: string; section: string } }
+  | { type: 'section'; agentId: string; section: string }
+  | { type: 'sections'; order: string[] }
+
+/**
+ * Decide cosa fa un rilascio nella barra (BO3) — PURA, sul modello di
+ * resolveRosterDrop di Rakazo; `null` = il rilascio è RIFIUTATO (la vista
+ * non mostra niente e il cursore è `not-allowed`). `state` porta gli array
+ * RISOLTI di adesso (resolvePins, visibleSectionOrder).
+ *
+ *   riga FISSATA su riga fissata            → riordina i Fissati
+ *   riga NON fissata sui Fissati             → la fissa in quella posizione
+ *   riga FISSATA su una sezione o sua riga   → la toglie dai fissati; se è un
+ *                                               bot lo porta in quella sezione
+ *   BOT su un'altra sezione (o sua riga)     → la sua section
+ *   bot sulla SUA sezione, squadra su una    → null (dentro una sezione
+ *   sezione dei bot, tutto il resto             l'ordine resta automatico)
+ *   INTESTAZIONE su intestazione             → riordina le sezioni
+ */
+export function resolveSidebarDrop(
+  drop: { dragged: SidebarDropItem; target: SidebarDropTarget; side: 'before' | 'after' },
+  state: { pins: readonly string[]; sectionOrder: readonly string[] }
+): SidebarDropEffect | null {
+  const { dragged: d, target: t, side } = drop
+  const rowKey = (r: SidebarRowItem): string => (r.kind === 'agent' ? agentKey(r.id) : groupKey(r.id))
+  if (d.kind === 'section') {
+    if (t.kind !== 'section' || t.key === d.key) return null
+    return { type: 'sections', order: moveKey(state.sectionOrder, d.key, side, t.key) }
+  }
+  const dKey = rowKey(d)
+  if (t.kind === 'pins') {
+    // l'area dei Fissati, senza una posizione: si fissa in fondo (chi è già fissato non si muove)
+    return d.pinned ? null : { type: 'pins', pins: [...state.pins, dKey] }
+  }
+  // il bersaglio è una riga o un'intestazione: una riga su se stessa non fa niente
+  if (t.kind !== 'section' && rowKey(t) === dKey) return null
+  // ...e una riga FISSATA è un bersaglio dei Fissati
+  if (t.kind !== 'section' && t.pinned) {
+    if (d.pinned) return { type: 'pins', pins: moveKey(state.pins, dKey, side, rowKey(t)) }
+    return { type: 'pins', pins: moveKey([...state.pins, dKey], dKey, side, rowKey(t)) }
+  }
+  // qui il bersaglio è una sezione (la sua intestazione) o una riga non fissata di una sezione
+  // il bersaglio è una sezione (la sua intestazione) o una riga non fissata di una sezione
+  const tSection = t.kind === 'section' ? t.key : t.kind === 'group' ? 'teams' : sectionKey(t.section ?? '')
+  if (d.pinned) {
+    const pins = state.pins.filter((k) => k !== dKey)
+    if (d.kind === 'group') return tSection === 'teams' ? { type: 'pins', pins } : null
+    if (tSection === 'teams') return null
+    const section = sectionOfKey(tSection)
+    if (section === null) return null
+    // la sezione si scrive solo se cambia (sulla SUA sezione: toglie soltanto)
+    return { type: 'pins', pins, ...((d.section ?? '') !== section ? { section: { agentId: d.id, section } } : {}) }
+  }
+  if (d.kind === 'group') return null
+  if (tSection === 'teams') return null
+  const section = sectionOfKey(tSection)
+  if (section === null || (d.section ?? '') === section) return null
+  return { type: 'section', agentId: d.id, section }
 }
 
 /**
