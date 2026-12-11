@@ -1,3 +1,42 @@
+# fase aggiorna-daemon
+
+**Chiusura (11/12, sessione nuova, tappa 1 = tutta la fase, da `9a7641eed`): VERDE.** HEAD verificato `9a7641eed` all'inizio; `git status` pulito a parte `out-review/` e `scripts/vetrina/`. Difetto bloccante dell'aggiornamento beta.28 → beta.29 risolto (AD1–AD3); `fatto.mjs` VERDE con `fase-impostazioni,fase-aggiorna-daemon`.
+
+**La causa (confermata dal test visto ROSSO prima della correzione).** In `src/main/index.ts` `setUpdaterDaemonStopper` fermava il daemon con `stopRunningDaemon()` + `client.waitDaemonExit(15_000)` senza fermare `DaemonClient` né bloccare `ensureDaemonRunning`. Quando il daemon chiudeva la connessione WebSocket dopo `daemon:restart`, `DaemonClient.handleClose` pianificava la riconnessione automatica dopo `RECONNECT_DELAY_MS` (2000 ms) → `connectWithRetry` → `ensureDaemonRunning` → spawn di un daemon nuovo detached prima che la UI chiamasse `quitAndInstall`, lasciando ShipIt (Squirrel.Mac) in attesa infinita sul bundle occupato (registri 11/12: `main.log` 11:27:19.565 `daemon-connect-start`, 11:27:20 `boot mode=daemon` pid 39917, 11:27:22 `before-quit`/`quit`; `ShipIt_stderr.log` 12:27:22 «Detected this as an install request» fermo fino al `pkill --homun-daemon` manuale alle 12:30:15). Il test `src/main/__tests__/updater-daemon-stop.test.ts` lanciato sul codice base ha fallito con: `AssertionError: nessuna riconnessione/spawn mentre il daemon si ferma per l'aggiornamento: expected "vi.fn()" to be called 1 times, but got 2 times`.
+
+**AD1 — interruttore unico, ordine nuovo, ritorno indietro, registro.** In `src/main/daemon-client.ts` un solo interruttore (`isInstallingUpdate` / `setInstallingUpdate`) è rispettato sia da `DaemonClient` (`handleClose`, timer pendenti, `ensureConnected`, `connectWithRetry`, `call`) sia da `ensureDaemonRunning` (controllo in ingresso, prima dello `spawn` e nel loop di polling). L'ordine in `installAfterDaemonStopped` (`src/main/updater.ts`, cablato da `src/main/index.ts`) è fisso: **stato «installo» → `client.stop()` → `stopRunningDaemon()` → `client.waitDaemonExit(15_000)` → `au().quitAndInstall(false, true)`**. La riconnessione automatica normale resta invariata fuori dallo stato «installo». **Tempo del ritorno indietro:** `INSTALL_QUIT_TIMEOUT_MS = 30_000` ms (30 s: lascia margine a Squirrel.Mac per il trasferimento e la verifica dello zip sul proxy locale `127.0.0.1` anche sotto carico, senza lasciare la UI morta se Squirrel fallisce); il rollback scatta anche subito su lancio sincrono di `quitAndInstall` o su evento `error` dell'updater, azzera lo stato, chiama `client.resume()` (riavvio e riconnessione del daemon), registra `update-install-rollback` e mostra il dialogo d'errore come `downloadFailed`; se arriva `before-quit` il timer viene annullato. Nel registro `lifecycle` compaiono `update-install-start`, `update-daemon-stopped` (con `ok` e `ms`) e `update-quit`.
+
+**AD2 — scelta (b): `autoInstallOnAppQuit = false`.** Dalla lettura di `node_modules/electron-updater/out/MacUpdater.js` (righe 209–256): su macOS `MacUpdater` (che estende `AppUpdater`, non `BaseUpdater`) con `autoInstallOnAppQuit = true` chiama `nativeUpdater.checkForUpdates()` subito al termine del download, armando Squirrel.Mac/ShipIt sulla chiusura normale dell'app. Poiché in Homun il daemon resta vivo per scelta quando l'utente esce dalla UI (e U6, `quit-wiring.test.ts`, impone `before-quit` veloce senza stop/attesa del daemon), con `true` ShipIt resterebbe bloccato all'infinito; anche la strada (a) bloccherebbe ⌘Q fino a 15 s e spegnerebbe i bot senza riavviarli (Squirrel all'uscita normale non riapre l'app). Con la scelta **(b)** (`autoInstallOnAppQuit = false` e bottone «Più tardi» al posto di «Alla chiusura» nel dialogo), Squirrel non viene mai armato sull'uscita normale: l'installazione parte solo dal bottone «Riavvia ora» passando da `installAfterDaemonStopped`, dove `MacUpdater.quitAndInstall()` avvia `nativeUpdater.checkForUpdates()` sul proxy locale a daemon già fermo; rifiutando, la finestra d'offerta si ripropone al prossimo avvio.
+
+**AD3 — test, guardia, sonda sull'app impacchettata e `docs/PROVA-INSTALLAZIONE.md` §7.** Test unitari e guardia sul sorgente in `src/main/__tests__/updater-daemon-stop.test.ts` (blocco riconnessione/spawn nello stato «installo» anche con timer già pianificati, riconnessione normale intatta, ordine delle chiamate e righe del registro, rollback su timeout/throw/error, `autoInstallOnAppQuit = false`, ogni `.quitAndInstall(` in `updater.ts` solo dentro `installAfterDaemonStopped` dopo `setInstallingUpdate(true)`). Gancio solo-prova `SANDBOT_TEST_UPDATE_INSTALL=1` dentro `openTestUpdateWindowIfRequested` (valido solo con `SANDBOT_TEST_USER_DATA`, spento nell'app vera, inietta `quitAndInstall` finto via `injectUpdaterForTests` che chiama `app.quit()`). Aggiornato `docs/PROVA-INSTALLAZIONE.md` §7 in inglese con verifica riapertura entro 30 s + `Installation completed successfully` in `ShipIt_stderr.log` e nota `pkill -f "Homun.app/Contents/MacOS/Homun --homun-daemon"` per beta ≤ 29.
+
+**La sonda vera sull'app impacchettata (`scripts/fase-aggiorna-daemon-probe.mjs`, su `dist-installers/mac-arm64/Homun.app` da `release:local`).** 11/11 controlli OK, 0 processi `--homun-daemon` rimasti dopo 3 s dall'uscita della UI (`ps eww` = 0, `pgrep` = 0, `pidPrimaVivo=false`). Righe della corsa in `fatto.mjs` (`fatto-uscite/sonda-fase-aggiorna-daemon.log`):
+- `OK  UI connessa al daemon della cartella di prova — pid=13511`
+- `OK  finestra offerta di prova raggiungibile via CDP — È disponibile Homun 0.3.1001-beta.4`
+- `OK  bottone di installazione pronto nella finestra di prova`
+- `OK  UI uscita dopo quitAndInstall finto — {"code":0,"signal":null}`
+- `OK  nessun --homun-daemon della cartella di prova vivo (ps eww) — 0 trovati`
+- `OK  nessun --homun-daemon dell'app impacchettata di prova vivo (pgrep) — pgrep=0, pidPrimaVivo=false`
+- `OK  main.log contiene update-install-start — 2026-12-11T12:12:51.359Z update-install-start ms=1107`
+- `OK  main.log contiene update-daemon-stopped (ok=true, ms) — 2026-12-11T12:12:51.840Z update-daemon-stopped ok=true ms=481`
+- `OK  main.log contiene update-quit — 2026-12-11T12:12:51.841Z update-quit ms=1589`
+- `OK  main.log contiene before-quit — 2026-12-11T12:12:51.841Z before-quit windows=1`
+- `OK  nessun daemon-connect-start né boot mode=daemon dopo update-install-start — 0 righe`
+- `RIEPILOGO {"checks":11,"failures":0}`
+
+**Le corse (11/12, ore locali CET, ognuna da sola dopo controllo `uptime` < 7).**
+- `npm run release:local`: 12:40:39 → 12:41:40 (exit 0);
+- sonda `scripts/fase-aggiorna-daemon-probe.mjs` da sola: 12:41:59 → 12:42:08 (exit 0, 11/11 OK, pid daemon prima = 54958, 0 rimasti; `update-daemon-stopped ok=true ms=1077`);
+- `npm run typecheck`: 12:42:43 → 12:42:45 (exit 0);
+- `npm test`: 12:42:59 → 12:44:07 (exit 0, 639 passed / 1 skipped, 7735 passed / 14 skipped);
+- `node_modules/.bin/electron-vite build`: 12:48:14 → 12:48:17 (exit 0, built in 1.30 s);
+- `node scripts/fatto.mjs --sonde fase-impostazioni,fase-aggiorna-daemon` (corsa 1): 12:48:39 → 12:59:52 (ROSSO solo su `galleria` per `ENOSPC: no space left on device` temporaneo su disco; tutte le altre voci e entrambe le sonde verdi);
+- `node scripts/fatto.mjs --sonde fase-impostazioni,fase-aggiorna-daemon` (corsa 2, 11 GiB liberi): **13:00:47 → 13:12:55 (VERDE, 12 min 7 s, exit 0)** — typecheck OK, npm test OK, ci-sim OK, build OK, galleria OK, `fase-impostazioni` OK, `fase-aggiorna-daemon` OK, processi del repo 0, temporanee nuove 0 e radice vuota.
+
+**I commit.** AD1 `9c315ffdf` · AD2 `9d7cd59af` · AD3 `aba53e71f`.
+
+**Coda REPORT.** Hash SHA-256 prima = dopo = `eecdd18f1fff260cfc76d19920aeabfd8c4da76a5fcfd4dbae51f3607e26e078` (byte-identica).
+
 # fase chat-carattere
 
 **Chiusura (11/12, sessione nuova, tappa 1 = tutta la fase, da `f2a979480`): VERDE.** HEAD verificato `f2a979480` all'inizio; `git status` pulito a parte `out-review/` e `scripts/vetrina/`. Il carattere del sistema al posto di Figtree (CC1), la chat a 15/24 (CC2), la chat di squadra allineata (CC3). `fatto.mjs` VERDE con le quattro sonde.
