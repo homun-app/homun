@@ -6,6 +6,32 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1001-beta.29] — 2026-12-11
+
+A lighter, calmer chat and the right warning in the bot's computer panel.
+
+### Improvements
+
+- **A lighter chat.** Your messages sit on a light grey bubble instead of a
+  black one, there is more space between messages and between the parts of
+  an answer, and the lines that record a decision ("You wrote: …",
+  "Always allowed · …") are aligned to the left with the time on the right.
+- **The system font.** Homun now uses your system's own font (San Francisco
+  on the Mac). Chat messages are 15 px with more comfortable line spacing;
+  documents in the Library and the guide stay at 16 px.
+- **Thin scroll bars everywhere.** Scroll bars are narrow and translucent and
+  become more visible only when you hover over them.
+- **Team chats breathe like one-to-one chats,** with the same spacing
+  between messages.
+
+### Fixes
+
+- **No more false "Docker Desktop is needed" warning.** The bot's computer
+  panel now checks the engine Homun really uses: with Apple's container
+  engine running, no warning appears. When the engine is off, the panel
+  says so and offers the right button (Start, Install the kernel or
+  Install), with Retry beside it.
+
 ## [0.3.1001-beta.28] — 2026-12-10
 
 A maintenance release: the inside of Homun is reorganised, nothing changes on
