@@ -44,10 +44,10 @@ describe('PL7: la finestra «Server MCP» non c\'è più', () => {
     expect(src).toMatch(/\{pluginOpen && <PluginPanel \/>}/)
   })
 
-  it('il menu dell\'account è UNO solo: la rotaia usa lo stesso AccountMenu', () => {
+  it('il menu dell\'account è UNO solo (AccountMenu)', () => {
     const src = readFileSync(SIDEBAR, 'utf8')
     expect((src.match(/function AccountMenu\(/g) ?? []).length).toBe(1)
-    expect(src).toMatch(/<AccountMenu\s+rail\b/)
+    expect(src).toContain('<AccountMenu />')
   })
 })
 
