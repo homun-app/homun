@@ -94,21 +94,24 @@ describe('B2: l’avviso della risposta vuota in chat — una riga sola col cont
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(1)
   })
 
-  it('il motivo cambia → sono due avvisi (due righe), ciascuno con il suo «Riprova»', () => {
+  it('il motivo cambia → l’ultimo avviso aperto resta fuori col suo «Riprova», le righe prima si raccolgono nel gruppo chiuso (CE1/CE2)', () => {
     const root = parseHtml(renderChat([wake(1), empty(2, 'reasoning'), wake(3), empty(4, 'noOutput')]))
-    expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(2)
-    // ciascuno con la SUA riga di apertura: sono due avvisi diversi
-    expect(summaries(root)).toEqual(['Avvio automatico', 'Avvio automatico'])
-    expect(textOf(root)).toContain('Risposta vuota: il modello ha restituito solo ragionamento')
+    // CE2: l'ultimo avviso aperto (noOutput) resta fuori col suo bottone; i tre eventi prima sono nel gruppo chiuso
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(1)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')).toHaveLength(1)
     expect(textOf(root)).toContain('Risposta vuota: 0 token in uscita')
+    expect(textOf(root)).toContain('2 avvii automatici')
+    expect(textOf(root)).toContain('1 errore del modello')
   })
 
   it('l’avviso SENZA il payload di «Riprova» (entry vecchia, salvata prima della fase) non ha il bottone: un clic non farebbe nulla', () => {
     const root = parseHtml(renderChat([wake(1), entry(2, { content: 'Il modello non ha prodotto risposta (vuota).', meta: { ui: { id: 'notice.modelEmpty' } } })]))
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(0)
-    // e NON si raccoglie con l'avviso nuovo (motivo diverso: quello vecchio non lo ha)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')).toHaveLength(1)
+    // con un avviso nuovo dopo: quello vecchio (senza azione) entra nel gruppo, quello nuovo resta fuori con «Riprova»
     const mixed = parseHtml(renderChat([wake(1), entry(2, { content: 'Il modello non ha prodotto risposta (vuota).', meta: { ui: { id: 'notice.modelEmpty' } } }), wake(3), empty(4)]))
-    expect(summaries(mixed)).toEqual(['Avvio automatico', 'Avvio automatico'])
+    expect(findAll(mixed, (n) => n.attrs['data-testid'] === 'notice-retry')).toHaveLength(1)
+    expect(findAll(mixed, (n) => n.attrs['data-testid'] === 'system-events-group')).toHaveLength(1)
   })
 
   it('COME NEL TRANSCRIPT VERO: fra l’avviso e l’apertura dopo ci sono le entry INVISIBILI del loop (il ragionamento, l’evento di fine turno) — non spezzano il gruppo', () => {
@@ -141,7 +144,9 @@ describe('B2: l’avviso della risposta vuota in chat — una riga sola col cont
       entry(3, { kind: 'message', role: 'user', content: 'le novità di oggi?', meta: { retryOf: 2 } })
     ])
     const root = parseHtml(html)
-    expect(summaries(root)).toContain('Riprovo')
+    // CE1: l'avviso e la riga «Riprovo» sono due righe di sistema consecutive → raccolte nel gruppo (mai una seconda bolla utente)
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')).toHaveLength(1)
+    expect(textOf(root)).toContain('1 avvio automatico')
     // una bolla dell'utente sola (il messaggio di partenza), non due
     expect(findAll(root, (n) => (n.attrs.class ?? '').includes('--bubble-user'))).toHaveLength(1)
   })

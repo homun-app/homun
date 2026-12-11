@@ -38,9 +38,10 @@ import { chatRowHidden, type ChatRowView } from '../lib/chat-rows'
 import { openingRowFor } from '../lib/opening-rows'
 // R1 (fase app — ritocchi): le notice in chat non sono tutte errori
 import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
-// RV4 (fase beta.2): la stessa notice consecutiva si mostra una volta; il
-// bottone della notice apre il selettore del bot quando c'è un provider
-import { groupRepeatedNotices } from '../lib/notice-rows'
+// RV4 (fase beta.2) + CE1/CE2 (fase chat-eventi): le righe di sistema
+// consecutive raccolte in una riga sola; il bottone della notice apre il
+// selettore del bot quando c'è un provider
+import { groupChatRows, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
 import { cn } from '../lib/utils'
@@ -99,6 +100,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { BotMarkdown } from './DocumentMarkdown'
 import { PageColumn } from './ui/page-shell'
 import { Notice } from './ui/notice'
+import { Disclosure } from './ui/disclosure'
 import { Button, buttonVariants } from './ui/button'
 // le righe che si apriscono (SystemRow, SystemText) e la card dell'esito di un figlio
 import { CardShell, SystemRow, SystemText } from './DecidedRow'
@@ -388,6 +390,8 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
     (!agent?.providerId && mainModel?.providerId === 'homun-local')
   const info = useBotInfo(activeId)
   const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
+  const liveReplyActive = Boolean(useStore((s) => (activeId ? s.liveReply?.[activeId]?.text : '')))
+  const working = busy && !liveReplyActive
   const [text, setText] = useState('')
   const [images, setImages] = useState<string[]>([])
   // M1 (fase beta12-correzioni): da due righe in su la pillola del composer
@@ -718,19 +722,20 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                 fase 16b (S3.3): le tool-call/tool-result NON compaiono (le racconta
                 la mascotte); la voce di debug le rimette
               */}
-              {/* RV4: la stessa notice consecutiva senza altro in mezzo si mostra
-                  UNA volta, col contatore discreto — le altre entry passano tali */}
-              {/* B2 (fase b20-bug): l'avviso che torna uguale dopo ogni apertura
-                  automatica si raccoglie in una riga sola col conteggio, con UNA
-                  riga di apertura davanti (lead) */}
-              {groupRepeatedNotices(
-                entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView))
-              ).map((g) => (
-                <Fragment key={g.entry.id}>
-                  {g.lead && <EntryRow entry={g.lead} showReasoning={showReasoning} debugSteps={debugSteps} />}
-                  <EntryRow entry={g.entry} repeat={g.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
-                </Fragment>
-              ))}
+              {/* CE1 + CE2 (fase chat-eventi): le righe di sistema consecutive
+                  fra due contenuti si raccolgono in una riga sola richiudibile;
+                  l'eventuale errore con azione in fondo (senza risposta dopo)
+                  resta fuori sotto, da solo */}
+              {groupChatRows(
+                entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
+                { working }
+              ).map((item) =>
+                item.kind === 'system-group' ? (
+                  <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
+                ) : (
+                  <EntryRow key={item.entry.id} entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
+                )
+              )}
               {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
               <LiveReplyBubble agentId={agent.id} />
               {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
@@ -1205,6 +1210,105 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
     default:
       return null
   }
+}
+
+/**
+ * CE1 (fase chat-eventi): le parole di ogni tipo nell'intestazione del gruppo
+ * (catalogo IT/EN con Plural).
+ */
+function SystemEventCategoryLabel({ kind, count }: { kind: SystemEventCategory; count: number }) {
+  switch (kind) {
+    case 'automaticOpening':
+      return <Plural value={count} one="1 avvio automatico" other="# avvii automatici" />
+    case 'modelError':
+      return <Plural value={count} one="1 errore del modello" other="# errori del modello" />
+    case 'modelFallback':
+      return <Plural value={count} one="1 cambio di modello" other="# cambi di modello" />
+    case 'queued':
+      return <Plural value={count} one="1 messaggio in coda" other="# messaggi in coda" />
+    case 'discarded':
+      return <Plural value={count} one="1 messaggio scartato" other="# messaggi scartati" />
+    case 'event':
+      return <Plural value={count} one="1 evento" other="# eventi" />
+    case 'notice':
+      return <Plural value={count} one="1 avviso" other="# avvisi" />
+  }
+}
+
+type SystemGroupItem = Extract<ChatTimelineItem, { kind: 'system-group' }>
+
+/**
+ * CE1 (fase chat-eventi): le righe di sistema consecutive raccolte in una riga
+ * sola (Disclosure attenuato) con la linea a sinistra quando è aperta. Mentre
+ * il bot lavora (`live`) il gruppo nasce aperto con al massimo le ultime 6 righe
+ * («+N prima» sopra); finito il turno si chiude (`key` cambia fase, così una
+ * scelta a mano dell'utente resta finché la fase non cambia).
+ */
+function SystemEventsGroup({ group, showReasoning, debugSteps }: {
+  group: SystemGroupItem
+  showReasoning: boolean
+  debugSteps: boolean
+}) {
+  return (
+    <SystemEventsGroupBody
+      key={group.live ? 'working' : 'done'}
+      group={group}
+      showReasoning={showReasoning}
+      debugSteps={debugSteps}
+    />
+  )
+}
+
+function SystemEventsGroupBody({ group, showReasoning, debugSteps }: {
+  group: SystemGroupItem
+  showReasoning: boolean
+  debugSteps: boolean
+}) {
+  const [open, setOpen] = useState(group.live)
+  const shownRows = group.live ? group.visibleRows : group.rows
+  const header = (
+    <>
+      {group.headerCounts.map((c, idx) => (
+        <Fragment key={c.kind}>
+          {idx > 0 ? ' · ' : null}
+          <SystemEventCategoryLabel kind={c.kind} count={c.count} />
+        </Fragment>
+      ))}
+      {group.hasMoreTypes ? ' · …' : null}
+    </>
+  )
+  return (
+    <div data-testid="system-events-group" data-live={group.live ? 'true' : undefined}>
+      <div className="-mx-3">
+        <Disclosure
+          tone="muted"
+          testo={header}
+          aperto={open}
+          apribile
+          onClick={() => setOpen((v) => !v)}
+          testId="system-events-toggle"
+        />
+      </div>
+      {open && (
+        <div className="mt-2 ml-1 flex flex-col gap-2 border-l ps-3" data-testid="system-events-list">
+          {group.live && group.hiddenBefore > 0 && (
+            <Text size="small" tone="muted" shrink={false} data-testid="system-group-more">
+              <Plural value={group.hiddenBefore} one="+1 prima" other="+# prima" />
+            </Text>
+          )}
+          {shownRows.map((r) => (
+            <EntryRow
+              key={r.entry.id}
+              entry={r.entry}
+              repeat={r.repeat}
+              showReasoning={showReasoning}
+              debugSteps={debugSteps}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 /**

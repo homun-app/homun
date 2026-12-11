@@ -5,7 +5,7 @@
 // due lingue diverse restano LA STESSA notice — e per le entry vecchie senza
 // meta.ui vale il content.
 import { describe, expect, it } from 'vitest'
-import { groupRepeatedNotices } from '../lib/notice-rows'
+import { groupChatRows, groupRepeatedNotices, isSystemChatRow, LIVE_SYSTEM_GROUP_LIMIT, noticeHasAction } from '../lib/notice-rows'
 import { chatRowHidden } from '../lib/chat-rows'
 import type { TranscriptEntry } from '../../../shared/types'
 
@@ -196,5 +196,162 @@ describe('B2: le entry che la chat non mostra non spezzano il raggruppamento', (
     expect(chatRowHidden(shown, { showReasoning: false, debugSteps: false })).toBe(false)
     const out = groupRepeatedNotices([wake(1), empty(2), shown, wake(4), empty(5)])
     expect(out.map((g) => [g.entry.id, g.repeat])).toEqual([[1, 1], [2, 1], [9, 1], [4, 1], [5, 1]])
+  })
+})
+
+// ---- CE1 + CE2 (fase chat-eventi): righe di sistema consecutive raccolte in un gruppo ----
+describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori', () => {
+  const wake = (id: number) =>
+    e(id, { kind: 'message', role: 'user', content: '<comando_finito>…', meta: { initiator: 'SHELL_DONE' } })
+  const botMsg = (id: number, content = 'Ecco fatto.') =>
+    e(id, { kind: 'send-message', role: 'assistant', content, meta: { message: { type: 'text' } } })
+  const userMsg = (id: number, content = 'ciao') =>
+    e(id, { kind: 'message', role: 'user', content, meta: null })
+  const modelErr = (id: number, message = 'Request timed out.') =>
+    e(id, { content: `Errore dal modello: ${message}`, meta: { ui: { id: 'notice.modelError', values: { message } } } })
+  const notResponding = (id: number, why = 'no token within 150 s') =>
+    e(id, { content: `Il modello non risponde (${why}): turno interrotto.`, meta: { ui: { id: 'notice.modelNotResponding', values: { why } } } })
+  const discard = (id: number) =>
+    e(id, { content: 'Agente occupato: messaggio scartato.', meta: { ui: { id: 'notice.agentBusyDiscard' } } })
+  const plainEvent = (id: number) =>
+    e(id, { kind: 'event', role: 'system', content: 'Routine aggiornata: Meteo', meta: { automation: { action: 'update', id: 1, name: 'Meteo' }, ui: { id: 'event.routineUpdate', values: { name: 'Meteo' } } } })
+  const routineCreated = (id: number) =>
+    e(id, { kind: 'event', role: 'system', content: 'Routine creata (in pausa): Meteo', meta: { automation: { action: 'create', id: 1, name: 'Meteo' }, ui: { id: 'event.routineCreate', values: { name: 'Meteo' } } } })
+  const approval = (id: number) =>
+    e(id, { kind: 'approval', role: 'system', content: 'Eseguo comando', meta: { status: 'allowed', tool: 'run-command' } })
+
+  it('classificazione: notice, aperture automatiche ed eventi senza azione sono sistema; messaggi, card, Routine creata e approvazioni sono contenuti', () => {
+    expect(isSystemChatRow(wake(1))).toBe(true)
+    expect(isSystemChatRow(modelErr(2))).toBe(true)
+    expect(isSystemChatRow(discard(3))).toBe(true)
+    expect(isSystemChatRow(plainEvent(4))).toBe(true)
+    expect(isSystemChatRow(userMsg(5))).toBe(false)
+    expect(isSystemChatRow(botMsg(6))).toBe(false)
+    expect(isSystemChatRow(routineCreated(7))).toBe(false)
+    expect(isSystemChatRow(approval(8))).toBe(false)
+    expect(isSystemChatRow(e(9, { kind: 'event', role: 'system', content: 'Riepilogo', meta: { summaryMessageId: 1, groupId: 2 } }))).toBe(false)
+  })
+
+  it('noticeHasAction riconosce gli avvisi con bottone (modello, Accessibilità, quarantena, Riprova) e non gli altri', () => {
+    expect(noticeHasAction(modelErr(1))).toBe(true)
+    expect(noticeHasAction(notResponding(2))).toBe(true)
+    expect(noticeHasAction(e(3, { meta: { ui: { id: 'notice.computerAccessibility' } } }))).toBe(true)
+    expect(noticeHasAction(e(4, { meta: { ui: { id: 'notice.memoryQuarantined' }, memoryId: 'm1' } }))).toBe(true)
+    expect(noticeHasAction(e(5, { meta: { ui: { id: 'notice.configureProviderFirst' } } }))).toBe(true)
+    expect(noticeHasAction(e(6, { meta: { ui: { id: 'notice.needModel' } } }))).toBe(true)
+    expect(noticeHasAction(e(7, { meta: { ui: { id: 'notice.modelEmpty', values: { why: 'reasoning' } }, retry: { kind: 'user-message' } } }))).toBe(true)
+    expect(noticeHasAction(e(8, { meta: { ui: { id: 'notice.modelEmpty', values: { why: 'reasoning' } } } }))).toBe(false)
+    expect(noticeHasAction(discard(9))).toBe(false)
+  })
+
+  it('un gruppo di UNA sola riga resta com’è, senza intestazione', () => {
+    const out = groupChatRows([botMsg(1), wake(2), botMsg(3)])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'row', 'row'])
+    expect(out[1]).toEqual({ kind: 'row', entry: expect.objectContaining({ id: 2 }), repeat: 1 })
+    // anche 4 notice identiche consecutive collassate in una sola riga (repeat 4) restano senza intestazione
+    const same = groupChatRows([botMsg(1), discard(2), discard(3), discard(4), discard(5), botMsg(6)])
+    expect(same.map((x) => x.kind)).toEqual(['row', 'row', 'row'])
+    expect(same[1]).toMatchObject({ kind: 'row', entry: { id: 2 }, repeat: 4 })
+  })
+
+  it('errore superato (seguito da risposta del bot) → sta DENTRO il gruppo; intestazione con al massimo 2 tipi + «…»', () => {
+    const out = groupChatRows([
+      botMsg(1),
+      wake(2),
+      modelErr(3, 'Request timed out.'),
+      wake(4),
+      modelErr(5, 'Request timed out.'),
+      wake(6),
+      notResponding(7),
+      wake(8),
+      discard(9),
+      botMsg(10)
+    ])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'system-group', 'row'])
+    const grp = out[1]!
+    if (grp.kind !== 'system-group') throw new Error('expected system-group')
+    expect(grp.live).toBe(false)
+    expect(grp.hiddenBefore).toBe(0)
+    // 4 avvii automatici, 3 errori del modello, 1 messaggio scartato → primi 2 tipi + hasMoreTypes
+    expect(grp.headerCounts).toEqual([
+      { kind: 'automaticOpening', count: 4 },
+      { kind: 'modelError', count: 3 }
+    ])
+    expect(grp.hasMoreTypes).toBe(true)
+    // dentro il gruppo le due modelError identiche dopo wake si contano repeat: 2
+    expect(grp.rows.some((r) => r.entry.id === 3 && r.repeat === 2)).toBe(true)
+  })
+
+  it('CE2: errore aperto in fondo (senza contenuto dopo) → resta FUORI dal gruppo, sotto, da solo', () => {
+    const out = groupChatRows([
+      botMsg(1),
+      wake(2),
+      discard(3),
+      modelErr(4, 'Request timed out.')
+    ])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'system-group', 'row'])
+    const grp = out[1]!
+    if (grp.kind !== 'system-group') throw new Error('expected system-group')
+    expect(grp.rows.map((r) => r.entry.id)).toEqual([2, 3])
+    expect(out[2]).toMatchObject({ kind: 'row', entry: { id: 4 }, repeat: 1 })
+  })
+
+  it('CE2: se tirando fuori l’errore aperto resta UNA sola riga prima, anche quella resta senza intestazione', () => {
+    const out = groupChatRows([botMsg(1), wake(2), modelErr(3)])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'row', 'row'])
+    expect(out.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 2, 3])
+  })
+
+  it('CE2: un avviso SENZA azione in fondo (es. scartato) va DENTRO il gruppo', () => {
+    const out = groupChatRows([botMsg(1), wake(2), discard(3)])
+    expect(out.map((x) => x.kind)).toEqual(['row', 'system-group'])
+    const grp = out[1]!
+    if (grp.kind !== 'system-group') throw new Error('expected system-group')
+    expect(grp.rows.map((r) => r.entry.id)).toEqual([2, 3])
+  })
+
+  it('CE2: memoria in quarantena o Accessibilità in fondo restano fuori; superate da un contenuto entrano nel gruppo', () => {
+    const quar = e(3, { content: 'Una cosa da ricordare aspetta la tua conferma.', meta: { ui: { id: 'notice.memoryQuarantined' }, memoryId: 'm1' } })
+    const open = groupChatRows([wake(1), discard(2), quar])
+    expect(open.map((x) => x.kind)).toEqual(['system-group', 'row'])
+    expect(open[1]).toMatchObject({ kind: 'row', entry: { id: 3 } })
+    const closed = groupChatRows([wake(1), discard(2), quar, botMsg(4)])
+    expect(closed.map((x) => x.kind)).toEqual(['system-group', 'row'])
+    if (closed[0]!.kind !== 'system-group') throw new Error('expected system-group')
+    expect(closed[0]!.rows.map((r) => r.entry.id)).toEqual([1, 2, 3])
+  })
+
+  it('CE1: gruppo vivo mentre il bot lavora con più di 6 righe → live=true, visibili le ultime 6, hiddenBefore=+N', () => {
+    expect(LIVE_SYSTEM_GROUP_LIMIT).toBe(6)
+    const rows = [
+      botMsg(1),
+      wake(2),
+      discard(3),
+      wake(4),
+      plainEvent(5),
+      wake(6),
+      notResponding(7),
+      wake(8),
+      modelErr(9, '502 Bad Gateway')
+    ]
+    const liveOut = groupChatRows(rows, { working: true })
+    expect(liveOut.map((x) => x.kind)).toEqual(['row', 'system-group'])
+    const grp = liveOut[1]!
+    if (grp.kind !== 'system-group') throw new Error('expected system-group')
+    expect(grp.live).toBe(true)
+    expect(grp.rows).toHaveLength(8)
+    expect(grp.visibleRows).toHaveLength(6)
+    expect(grp.visibleRows.map((r) => r.entry.id)).toEqual([4, 5, 6, 7, 8, 9])
+    expect(grp.hiddenBefore).toBe(2)
+
+    // un gruppo precedente nella stessa chat NON è vivo anche se il bot sta lavorando ora
+    const earlier = groupChatRows([wake(1), discard(2), botMsg(3), userMsg(4)], { working: true })
+    expect(earlier[0]!.kind).toBe('system-group')
+    if (earlier[0]!.kind === 'system-group') expect(earlier[0]!.live).toBe(false)
+  })
+
+  it('Routine creata e approvazioni spezzano il gruppo (sono contenuti, non righe di sistema)', () => {
+    const out = groupChatRows([wake(1), discard(2), routineCreated(3), wake(4), approval(5), wake(6), discard(7)])
+    expect(out.map((x) => x.kind)).toEqual(['system-group', 'row', 'row', 'row', 'system-group'])
   })
 })
