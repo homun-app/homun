@@ -120,12 +120,11 @@ const BOLLA_BOT = 'min-w-0 bg-transparent px-0 py-2 text-chat'
 const BOLLA_BOT_LARGA = 'max-w-[85%]'
 
 /**
- * Un avviso (notice) parla con la sua SEVERITÀ (lib/notice-severity): info
- * grigia, warning ambra, errore rossa. Il tono è quello di Notice, il segno
- * un'icona lucide: le due tabelle hanno la stessa chiave, così una severità
- * nuova non può restare senza tono o senza segno (lo dice il compilatore).
+ * CE3 (fase chat-eventi): in chat tutte le notice stanno nel tono neutro
+ * (grigio attenuato — mai rosso né ambra, per non allarmare). La severità di
+ * lib/notice-severity resta e sceglie il SEGNO (Info / TriangleAlert /
+ * CircleAlert): la forma distingue, il colore no.
  */
-const TONO: Record<NoticeSeverity, 'neutral' | 'warning' | 'destructive'> = { info: 'neutral', warning: 'warning', error: 'destructive' }
 const SEGNO: Record<NoticeSeverity, LucideIcon> = { info: Info, warning: TriangleAlert, error: CircleAlert }
 
 /** Il popover dei passaggi: «N passaggi · Xs» e l'elenco fatto-da-fare (S3.3).
@@ -1410,8 +1409,9 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
   if (!withAction && !fallback) {
     // P2 (fase pulizia): il valore {tool} della notice in parole (Bloccato dai
     // permessi: Creare un bot), mai il nome tecnico
+    // CE3 (fase chat-eventi): tono neutro per tutte le severità; l'icona distingue
     return (
-      <Notice icon={<Icon className="size-4" />} tone={TONO[severity]} repeat={volte}>
+      <Notice icon={<Icon className="size-4" />} tone="neutral" repeat={volte}>
         {uiTextOfTools(entry)}
       </Notice>
     )
@@ -1419,7 +1419,7 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
   return (
     <Notice
       icon={<Icon className="size-4" />}
-      tone={TONO[severity]}
+      tone="neutral"
       repeat={volte}
       action={
         <>

@@ -1,0 +1,135 @@
+// fase chat-eventi (CE1–CE3): la vista in Chat — gruppo richiudibile con
+// intestazione a conteggi, gruppo vivo con al massimo 6 righe («+N prima»),
+// ultimo errore aperto fuori dal gruppo, tutte le notice in grigio attenuato
+// con icone distinte per severità (Info, TriangleAlert, CircleAlert).
+import './render-helper-install'
+import { describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import { renderHtml, setStoreStateForRender, dialogPassThroughMock, parseHtml, textOf, findAll } from './render-helper'
+import type { TranscriptEntry } from '../../../shared/types'
+
+vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
+vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
+vi.mock('../components/PageView', () => ({ PageView: () => null }))
+vi.mock('../components/MemoryPanel', () => ({ MemoryPanel: () => null }))
+
+const { Chat } = await import('../components/Chat')
+const { useStore } = await import('../store')
+
+const makeAgent = (status: 'idle' | 'running' | 'thinking' = 'idle') => ({
+  id: 'bot-1',
+  name: 'Bot',
+  description: '',
+  providerId: null,
+  model: null,
+  status,
+  unread: 0,
+  createdAt: 1
+})
+
+const entry = (id: number, over: Partial<TranscriptEntry>): TranscriptEntry => ({
+  id,
+  agentId: 'bot-1',
+  kind: 'notice',
+  role: 'system',
+  content: '',
+  meta: null,
+  createdAt: id,
+  ...over
+})
+
+const wake = (id: number) =>
+  entry(id, { kind: 'message', role: 'user', content: '<comando_finito>ok</comando_finito>', meta: { initiator: 'SHELL_DONE' } })
+const botMsg = (id: number, content = 'Ecco fatto.') =>
+  entry(id, { kind: 'send-message', role: 'assistant', content, meta: { message: { type: 'text' } } })
+
+function renderChat(entries: TranscriptEntry[], status: 'idle' | 'running' | 'thinking' = 'idle'): string {
+  setStoreStateForRender(useStore, {
+    rightPanel: false,
+    openGroupId: null,
+    activeId: 'bot-1',
+    agents: [makeAgent(status)],
+    providers: [],
+    mainModel: null,
+    tasks: [],
+    openTaskId: null,
+    subagents: [],
+    openSubagentId: null,
+    subEntries: [],
+    botModelOpen: false,
+    settingsOpen: false,
+    settingsTab: null,
+    liveReply: {},
+    entries
+  } as never)
+  return renderHtml(createElement(Chat, {}))
+}
+
+describe('CE3: in chat tutte le notice sono grigie (text-muted-foreground), con icone diverse per severità', () => {
+  it('info, warning ed error si rendono tutte in tono neutro (mai text-waiting né text-destructive) con icone Info, TriangleAlert, CircleAlert', () => {
+    const infoEntry = entry(1, { content: 'Turno ripreso dopo un’interruzione.', meta: { ui: { id: 'notice.resume' } } })
+    const warnEntry = entry(3, { content: 'Coda piena: messaggio scartato.', meta: { ui: { id: 'notice.queueFull' } } })
+    const errEntry = entry(5, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } })
+    // separate da messaggi del bot così restano righe singole visibili
+    const root = parseHtml(renderChat([infoEntry, botMsg(2), warnEntry, botMsg(4), errEntry]))
+    const notices = findAll(root, (n) => 'data-notice' in n.attrs)
+    expect(notices).toHaveLength(3)
+    for (const n of notices) {
+      const cls = (n.attrs.class ?? '').split(/\s+/)
+      expect(cls).toContain('text-muted-foreground')
+      expect(cls).not.toContain('text-waiting')
+      expect(cls).not.toContain('text-destructive')
+    }
+    const svgs = notices.map((n) => findAll(n, (c) => c.tag === 'svg')[0]?.attrs.class ?? '')
+    expect(svgs[0]).toContain('lucide-info')
+    expect(svgs[1]).toContain('lucide-triangle-alert')
+    expect(svgs[2]).toContain('lucide-circle-alert')
+  })
+})
+
+describe('CE1 + CE2: gruppo di eventi in Chat (chiuso, vivo con +N prima, errore aperto fuori)', () => {
+  it('errore superato dentro il gruppo chiuso, errore aperto in fondo fuori dal gruppo col bottone', () => {
+    const root = parseHtml(renderChat([
+      botMsg(1, 'Prima'),
+      wake(2),
+      entry(3, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } }),
+      wake(4),
+      entry(5, { content: 'Il modello non risponde (no token within 150 s): turno interrotto.', meta: { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } } }),
+      entry(6, { content: 'Coda piena: messaggio scartato.', meta: { ui: { id: 'notice.queueFull' } } }),
+      botMsg(7, 'Dopo'),
+      entry(8, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } })
+    ]))
+    const groups = findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')
+    expect(groups).toHaveLength(1)
+    const toggle = findAll(groups[0]!, (n) => n.attrs['data-testid'] === 'system-events-toggle')[0]!
+    expect(toggle.attrs['aria-expanded']).toBe('false')
+    expect(textOf(toggle)).toContain('2 avvii automatici · 2 errori del modello · …')
+    // chiuso: le righe interne non sono montate
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'system-events-list')).toHaveLength(0)
+    // l'errore aperto in fondo resta fuori dal gruppo col bottone Scegli un modello
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-choose-model')).toHaveLength(1)
+  })
+
+  it('mentre il bot lavora: il gruppo in fondo è aperto, con «+2 prima» e al massimo 6 righe visibili', () => {
+    const root = parseHtml(renderChat([
+      botMsg(1, 'Parto'),
+      wake(2),
+      entry(3, { content: 'Coda piena: messaggio scartato.', meta: { ui: { id: 'notice.queueFull' } } }),
+      wake(4),
+      entry(5, { content: 'Turno ripreso dopo un’interruzione.', meta: { ui: { id: 'notice.resume' } } }),
+      wake(6),
+      entry(7, { content: 'Approvazione scaduta.', meta: { ui: { id: 'notice.approvalExpired' } } }),
+      wake(8),
+      entry(9, { content: 'Limite di passi raggiunto.', meta: { ui: { id: 'notice.stepsLimit' } } })
+    ], 'running'))
+    const group = findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')[0]!
+    expect(group.attrs['data-live']).toBe('true')
+    const toggle = findAll(group, (n) => n.attrs['data-testid'] === 'system-events-toggle')[0]!
+    expect(toggle.attrs['aria-expanded']).toBe('true')
+    const more = findAll(group, (n) => n.attrs['data-testid'] === 'system-group-more')[0]!
+    expect(textOf(more)).toBe('+2 prima')
+    const list = findAll(group, (n) => n.attrs['data-testid'] === 'system-events-list')[0]!
+    // 1 nodo "+2 prima" + 6 righe visibili
+    expect(list.children).toHaveLength(7)
+  })
+})
