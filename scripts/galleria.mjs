@@ -655,6 +655,42 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
         return { x: Math.round(q.x + Math.min(q.width / 2, 24)), y: Math.round(q.y + q.height / 2) }`)
       if (!hover) errori.push(`la scena della riga in hover: nessuna riga del bot «${ctx.botName}» nella barra`)
     }
+    // fase barra-ordine: la scena del menu della riga aperto su «Sposta in ›»
+    // col sottomenu — il puntatore resta sul sub-trigger (come hover-riga)
+    let menuSposta = false
+    if (page.prepare === 'menu-sposta') {
+      await s.eval('await document.fonts.ready; return true')
+      await s.assesta()
+      const rowPt = await s.eval(`
+        const el = document.querySelector(${JSON.stringify(`aside [data-agent="${ctx.others[0].id}"]`)})
+        if (!el) return null
+        el.scrollIntoView({ block: 'nearest' })
+        const r = el.getBoundingClientRect()
+        return { x: Math.round(r.left + Math.min(80, r.width / 2)), y: Math.round(r.top + r.height / 2) }`)
+      if (!rowPt) {
+        errori.push(`barra-menu-sposta: riga del bot «${ctx.botName}» non trovata`)
+      } else {
+        await s.mouse({ type: 'mouseMoved', x: rowPt.x, y: rowPt.y })
+        await s.mouse({ type: 'mousePressed', x: rowPt.x, y: rowPt.y, button: 'right', buttons: 2, clickCount: 1 })
+        await s.mouse({ type: 'mouseReleased', x: rowPt.x, y: rowPt.y, button: 'right', buttons: 0, clickCount: 1 })
+        await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: 'menu della riga aperto' }).catch(() => undefined)
+        const subPt = await s.eval(`
+          const el = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith('Sposta in'))
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }`)
+        if (!subPt) {
+          errori.push('barra-menu-sposta: voce «Sposta in» non trovata nel menu')
+        } else {
+          await s.mouse({ type: 'mouseMoved', x: subPt.x, y: subPt.y })
+          await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Nuova sezione…')`, { entro: 5_000, motivo: 'sottomenu Sposta in aperto' }).catch(() => undefined)
+          await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
+          const aperto = await s.eval(`return [...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Nuova sezione…')`)
+          if (!aperto) errori.push('barra-menu-sposta: sottomenu «Sposta in ›» non aperto')
+          else menuSposta = true
+        }
+      }
+    }
     if (hover) {
       await s.eval('await document.fonts.ready; return true')
       await s.assesta()
@@ -672,7 +708,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     // leggono lo hanno già nella firma dell'attesa). Un focus arrivato nel
     // frattempo fa ripetere lo scatto, poi la scena è ROSSA col suo nome
     const fuocoPrima = lettura ? null : await leggiFuoco(s)
-    if (hover) writeFileSync(percorso, await s.screenshotRaw())
+    if (hover || menuSposta) writeFileSync(percorso, await s.screenshotRaw())
     else await s.cattura(percorso)
     const esito = ferma ? esitoScatto({ ferma, dopo: await leggiFirma(s, page), scatto }) : esitoFuoco({ prima: fuocoPrima, dopo: await leggiFuoco(s), scatto })
     if (esito.esito === 'riprova') {
@@ -684,7 +720,12 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     if (esito.esito === 'rossa') errori.push(esito.motivo)
     break
   }
-  // BR6: la scena dell'hover finita, il puntatore torna al neutro (per le scene dopo)
+  // BR6 / fase barra-ordine: la scena con puntatore/menu finita, si chiude e si torna al neutro
+  if (page.prepare === 'menu-sposta') {
+    await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.puntatoreNeutro().catch(() => undefined)
+  }
   if (page.prepare === 'hover-riga') await s.puntatoreNeutro().catch(() => undefined)
   // PNG senza metadati: strip subito dopo la cattura
   const r = spawnSync(MAGICK, [percorso, '-strip', percorso])

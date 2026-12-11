@@ -503,6 +503,38 @@ export const seminaConcessioni = (s, ctx) => withDb(s, (db) => {
 })
 export const pulisciConcessioni = (s) => withDb(s, (db) => { db.prepare('DELETE FROM grants WHERE created_at = ?').run(AT_CONCESSIONI_GALLERIA()) })
 
+// fase barra-ordine: due scene nuove della galleria — Fissati + sezioni in
+// ordine scelto a mano (`barra-fissati`) e il menu della riga aperto su
+// «Sposta in ›» col suo sottomenu (`barra-menu-sposta`). Dati deterministici
+// all'ISTANTE FERMO e pulizia totale su `unseed`.
+const seminaBarraOrdine = (s, ctx) => withDb(s, (db) => {
+  const MIN = 60_000
+  const ins = db.prepare(
+    'INSERT OR REPLACE INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
+  )
+  const bots = [
+    ['agent_bo_gall_bollette', 'Bollette', 'Casa', 'c4', ISTANTE_FERMO - 42 * MIN, 'Controlla la bolletta luce di novembre.'],
+    ['agent_bo_gall_spesa', 'Spesa', 'Casa', 'c5', ISTANTE_FERMO - 55 * MIN, 'Prepara la lista della spesa di sabato.'],
+    ['agent_bo_gall_clienti', 'Clienti', 'Lavoro', 'c6', ISTANTE_FERMO - 25 * MIN, 'Riepiloga i preventivi dei clienti.']
+  ]
+  const insEntry = db.prepare(
+    'INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)'
+  )
+  for (const [id, name, section, color, at, text] of bots) {
+    ins.run(id, name, 'bot della galleria', 'finto', 'finto', 'idle', 0, at, section, JSON.stringify({ family: 'h-creature', color }))
+    db.prepare('DELETE FROM entries WHERE agent_id = ?').run(id)
+    insEntry.run(id, 'message', 'user', text, '{}', at)
+  }
+  const set = db.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+  set.run('sidebar.pins', JSON.stringify([`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_gall_bollette']))
+  set.run('sidebar.sectionOrder', JSON.stringify(['s:Lavoro', 'bots', 's:Casa']))
+})
+const pulisciBarraOrdine = (s) => withDb(s, (db) => {
+  db.prepare(`DELETE FROM entries WHERE agent_id LIKE 'agent_bo_gall_%'`).run()
+  db.prepare(`DELETE FROM agents WHERE id LIKE 'agent_bo_gall_%'`).run()
+  db.prepare(`DELETE FROM settings WHERE key IN ('sidebar.pins', 'sidebar.sectionOrder')`).run()
+})
+
 export const GALLERIA_PAGES = [
   {
     id: 'chat-squadra-coda', label: 'Chat di una squadra · la coda «Da approvare»', group: 'Chat',
@@ -563,6 +595,17 @@ export const GALLERIA_PAGES = [
     id: 'impostazioni-approvazioni-concessioni', label: 'Impostazioni › Approvazioni (con i consensi salvati)', group: 'Impostazioni',
     root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Approvazioni'),
     seed: seminaConcessioni, unseed: pulisciConcessioni, focus: null
+  },
+  // fase barra-ordine: i Fissati (principale, squadra, bot) con sezioni in ordine manuale, e il menu «Sposta in ›»
+  {
+    id: 'barra-fissati', label: 'Barra di sinistra · Fissati e sezioni in ordine', group: 'Barra',
+    root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true,
+    seed: seminaBarraOrdine, unseed: pulisciBarraOrdine, focus: `document.querySelector('aside button[title]')`
+  },
+  {
+    id: 'barra-menu-sposta', label: 'Barra di sinistra · menu della riga «Sposta in ›»', group: 'Barra',
+    root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, prepare: 'menu-sposta',
+    seed: seminaBarraOrdine, unseed: pulisciBarraOrdine, focus: null
   }
 ]
 
