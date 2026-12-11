@@ -206,6 +206,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
   const { t } = useLingui()
   const lang = uiLang()
   const connectors = useStore((s) => s.connectors)
+  const connectorsTick = useStore((s) => s.connectorsTick)
   const refreshConnectors = useStore((s) => s.refreshConnectors)
   const composio = useStore((s) => s.composio)
   const refreshComposio = useStore((s) => s.refreshComposio)
@@ -278,6 +279,12 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
     // PL5: il catalogo curato (nessuna rete, arriva dal repo)
     void api.skillsCatalog().then(setCatalog).catch(() => setCatalog([]))
   }, [refreshConnectors, refreshComposioGateway])
+  // SC3 (fase sveglie-connettori): quando il daemon aggiorna lo stato di un
+  // server (es. test periodico) emette { type: 'connectors' } — la pagina
+  // aperta ricarica la lista e aggiorna il pallino senza doverla riaprire
+  useEffect(() => {
+    if (connectorsTick > 0) void refreshInstalled()
+  }, [connectorsTick])
 
   // il modello del catalogo: le stesse righe, gli stessi filtri di oggi
   const staticReady = useMemo(

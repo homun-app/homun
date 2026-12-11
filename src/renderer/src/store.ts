@@ -246,6 +246,8 @@ interface Store {
   permissions: PermissionsConfig | null
   /** fase 5: catalogo "Connetti app" con lo stato di ogni connettore */
   connectors: ConnectorInfo[]
+  /** SC3 (fase sveglie-connettori): cresce a ogni evento { type: 'connectors' } così PluginPanel ricarica gli installati senza riaprirsi */
+  connectorsTick: number
   /** fase app: lo stato di Composio (chiave, collegamenti in corso, app collegate) */
   composio: ComposioStatusInfo | null
   /** fase Composio OAuth (C5): le app dentro il server Composio collegato col login */
@@ -663,6 +665,7 @@ export const useStore = create<Store>((set, get) => ({
   mainModel: null,
   permissions: null,
   connectors: [],
+  connectorsTick: 0,
   composio: null,
   composioGateway: null,
   mainAgentId: null,
@@ -843,6 +846,8 @@ export const useStore = create<Store>((set, get) => ({
       const s = get()
       switch (e.type) {
         case 'connectors': {
+          // SC3 (fase sveglie-connettori): segnala ai pannelli aperti (PluginPanel) di ricaricare gli stati dei server
+          set((st) => ({ connectorsTick: st.connectorsTick + 1 }))
           // fase 5: lo stato di un connettore è cambiato (OAuth completato, …)
           api.connectorsList().then((connectors) => set({ connectors })).catch(() => undefined)
           // fase app: anche lo stato Composio (collegamento, ricollegamento, …)
