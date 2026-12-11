@@ -1528,6 +1528,10 @@ msgstr "Bots"
 msgid "bot · {0}"
 msgstr "bot · {0}"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Bot (senza sezione)"
+msgstr "Bots (no section)"
+
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Bot che la usano"
@@ -3149,6 +3153,10 @@ msgstr "Delete the server"
 msgid "Elimina il team {0}?"
 msgstr "Delete the team {0}?"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Elimina sezione (i bot restano)"
+msgstr "Delete section (bots stay)"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Elimina team"
 msgstr "Delete team"
@@ -3480,6 +3488,14 @@ msgstr "done"
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Fissa"
 msgstr "Pin"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Fissa in alto"
+msgstr "Pin to top"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Fissati"
+msgstr "Pinned"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5967,6 +5983,10 @@ msgstr "Folder name"
 msgid "rpc.invalidServerSlug"
 msgstr "Invalid server name"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Nome della sezione"
+msgstr "Section name"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.nameInvalid"
@@ -6257,6 +6277,10 @@ msgstr "New API key"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nuova routine"
 msgstr "New routine"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Nuova sezione…"
+msgstr "New section…"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -8153,6 +8177,10 @@ msgstr "Only skipped steps can be resumed. Starting over touches neither bots no
 msgid "Si salvano cifrate sul tuo Mac quando premi Collega."
 msgstr "They are saved encrypted on your Mac when you press Connect."
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Si unirà alla sezione {name}"
+msgstr "It will merge with section {name}"
+
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Sicurezza"
 msgstr "Security"
@@ -8322,6 +8350,7 @@ msgid "Spento"
 msgstr "Off"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta giù"
 msgstr "Move down"
 
@@ -8329,6 +8358,10 @@ msgstr "Move down"
 #: src/shared/ui-messages.ts
 msgid "dialog.moveToApplications.title"
 msgstr "Move Homun to Applications"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Sposta in"
+msgstr "Move to"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8340,6 +8373,7 @@ msgid "Sposta in Applicazioni"
 msgstr "Move to Applications"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta su"
 msgstr "Move up"
 
@@ -8563,6 +8597,10 @@ msgstr "Remove"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Togli {0}"
 msgstr "Remove {0}"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Togli dai fissati"
+msgstr "Unpin"
 
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 msgid "Togli davvero"

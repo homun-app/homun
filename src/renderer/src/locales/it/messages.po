@@ -1528,6 +1528,10 @@ msgstr "Bot"
 msgid "bot · {0}"
 msgstr "bot · {0}"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Bot (senza sezione)"
+msgstr "Bot (senza sezione)"
+
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Bot che la usano"
@@ -3149,6 +3153,10 @@ msgstr "Elimina il server"
 msgid "Elimina il team {0}?"
 msgstr "Elimina il team {0}?"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Elimina sezione (i bot restano)"
+msgstr "Elimina sezione (i bot restano)"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Elimina team"
 msgstr "Elimina team"
@@ -3480,6 +3488,14 @@ msgstr "finito"
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Fissa"
 msgstr "Fissa"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Fissa in alto"
+msgstr "Fissa in alto"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Fissati"
+msgstr "Fissati"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5967,6 +5983,10 @@ msgstr "Nome cartella"
 msgid "rpc.invalidServerSlug"
 msgstr "Nome del server non valido"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Nome della sezione"
+msgstr "Nome della sezione"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.nameInvalid"
@@ -6257,6 +6277,10 @@ msgstr "Nuova chiave API"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nuova routine"
 msgstr "Nuova routine"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Nuova sezione…"
+msgstr "Nuova sezione…"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -8153,6 +8177,10 @@ msgstr "Si riprendono solo i passi saltati. Rifarla da capo non tocca bot né da
 msgid "Si salvano cifrate sul tuo Mac quando premi Collega."
 msgstr "Si salvano cifrate sul tuo Mac quando premi Collega."
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Si unirà alla sezione {name}"
+msgstr "Si unirà alla sezione {name}"
+
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Sicurezza"
 msgstr "Sicurezza"
@@ -8322,6 +8350,7 @@ msgid "Spento"
 msgstr "Spento"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta giù"
 msgstr "Sposta giù"
 
@@ -8329,6 +8358,10 @@ msgstr "Sposta giù"
 #: src/shared/ui-messages.ts
 msgid "dialog.moveToApplications.title"
 msgstr "Sposta Homun in Applicazioni"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Sposta in"
+msgstr "Sposta in"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8340,6 +8373,7 @@ msgid "Sposta in Applicazioni"
 msgstr "Sposta in Applicazioni"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta su"
 msgstr "Sposta su"
 
@@ -8563,6 +8597,10 @@ msgstr "Togli"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Togli {0}"
 msgstr "Togli {0}"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Togli dai fissati"
+msgstr "Togli dai fissati"
 
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 msgid "Togli davvero"
