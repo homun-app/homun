@@ -2050,13 +2050,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     }
   }
   const onTargetDrop = (target: SidebarDropTarget) => (e: React.DragEvent): void => {
-    let d = draggedRef.current
-    if (!d && e.dataTransfer) {
-      try {
-        const raw = e.dataTransfer.getData('application/x-homun-sidebar')
-        if (raw) d = JSON.parse(raw) as SidebarDropItem
-      } catch { /* non è un trascinamento della barra */ }
-    }
+    const d = draggedRef.current
     if (!d) return
     e.stopPropagation()
     const side = sideOf(e, target)

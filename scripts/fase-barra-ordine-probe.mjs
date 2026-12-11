@@ -1,0 +1,676 @@
+#!/usr/bin/env node
+// Sonda della fase barra-ordine — i 13 controlli della spec, sull'app VERA
+// da out/ con SANDBOT_TEST_USER_DATA, modello finto e Ollama finto su 127.0.0.1.
+// Ogni controllo legge il DOM e le impostazioni salvate (o il DB di prova con
+// sqlite3 -readonly). Il trascinamento HTML5 nativo si guida con dispatchEvent
+// di DragEvent e un DataTransfer condiviso; clic, doppio clic e tasto destro
+// (controllo 11) usano eventi mouse CDP veri.
+//
+//   node scripts/fase-barra-ordine-probe.mjs
+import { spawn, execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  ROOT, TMP_BASE, portaLibera, argvDellApp, apriCdp,
+  leggiTentativiLocali, messaggioTentativiLocali,
+  fotografaLlamaServerDellaCorsa, llamaServerDellaCorsa, messaggioLlamaServer
+} from './lib/sonda.mjs'
+import { withDb, ISTANTE_FERMO } from './lib/scene.mjs'
+import { modelloFinto } from './lib/modello-finto.mjs'
+import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
+import { stopProbeDaemons } from './lib/probe-daemons.mjs'
+import { cleanupProbeRun } from './lib/probe-rm.mjs'
+
+const PREFIX = 'sandbot-barra-ordine-probe'
+const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
+const T0 = Date.now()
+const log = (...a) => console.log('[fase-barra-ordine]', `+${((Date.now() - T0) / 1000).toFixed(1)}s`, ...a)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const pidAlive = (pid) => { if (!Number.isInteger(pid) || pid <= 1) return false; try { process.kill(pid, 0); return true } catch { return false } }
+const waitPidGone = async (pid, capMs = 10_000) => {
+  const end = Date.now() + capMs
+  while (pidAlive(pid)) {
+    if (Date.now() > end) return false
+    await sleep(150)
+  }
+  return true
+}
+
+let failed = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  log(`${ok ? 'OK ' : 'KO '} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const tmp = mkdtempSync(`${TMP_BASE}/${PREFIX}-`)
+const data = join(tmp, 'data')
+const home = join(tmp, 'home')
+const dbPath = join(data, 'data', 'sandbot.db')
+const fileScena = join(tmp, 'scena-corrente.txt')
+mkdirSync(data, { recursive: true })
+mkdirSync(home, { recursive: true })
+
+const modello = modelloFinto()
+modello.mode = 'md'
+modello.mdText = 'Aggiornamento ricevuto.'
+const servizio = ollamaFinto()
+
+let app = null
+let cdp = null
+let appLog = ''
+let env = null
+
+const httpJson = async (port, path) => (await fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json()))
+
+const sqliteRead = (sql) =>
+  execFileSync('sqlite3', ['-readonly', dbPath, sql], { encoding: 'utf8' }).trim()
+
+/** Avvia Electron su SANDBOT_TEST_USER_DATA e restituisce un handle CDP compatibile con scene.mjs. */
+const avviaApp = async () => {
+  const debugPort = await portaLibera()
+  log('avvio app (CDP', debugPort + ')')
+  app = spawn(ELECTRON, argvDellApp(debugPort), { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  app.stdout.on('data', (d) => { appLog += d.toString() })
+  app.stderr.on('data', (d) => { appLog += d.toString() })
+  const deadline = Date.now() + 30_000
+  for (;;) {
+    try {
+      const list = await httpJson(debugPort, '/json/list')
+      const target = list.find((t) => t.type === 'page' && !(t.url ?? '').includes('/pip/'))
+      if (target) {
+        cdp = await apriCdp(target.webSocketDebuggerUrl)
+        await cdp.send('Page.enable').catch(() => undefined)
+        break
+      }
+    } catch { /* CDP non ancora pronto */ }
+    if (Date.now() > deadline) throw new Error('timeout CDP; log:\n' + appLog.slice(-1500))
+    await sleep(200)
+  }
+  const s = {
+    tmp, data, home, db: dbPath, log,
+    scena: (nome) => { writeFileSync(fileScena, String(nome)); return String(nome) },
+    eval: async (expr, capMs = 25_000) => {
+      const r = await cdp.send('Runtime.evaluate', {
+        expression: `((async () => { ${expr} })())`,
+        awaitPromise: true,
+        returnByValue: true
+      }, capMs)
+      if (r.exceptionDetails) {
+        const msg = r.exceptionDetails.exception?.description ?? r.exceptionDetails.text ?? 'eccezione nel renderer'
+        throw new Error(`eval: ${msg}`)
+      }
+      return r.result?.value
+    },
+    rpc: async (callExpr) => s.eval(`return await window.sandbot.${callExpr}`),
+    attendi: async (espr, { entro = 10_000, motivo = 'condizione', passo = 60 } = {}) => {
+      const fine = Date.now() + entro
+      let ultimo = null
+      while (Date.now() < fine) {
+        try {
+          ultimo = await s.eval(`return (${espr})`)
+          if (ultimo) return ultimo
+        } catch { /* transitorio */ }
+        await sleep(passo)
+      }
+      throw new Error(`timeout (${entro} ms): ${motivo} — ultimo=${JSON.stringify(ultimo)}`)
+    },
+    viewport: async (w, h) => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+    },
+    mouse: async (desc) => cdp.send('Input.dispatchMouseEvent', desc),
+    tasto: async (desc) => cdp.send('Input.dispatchKeyEvent', desc),
+    scriviTesto: async (text) => cdp.send('Input.insertText', { text })
+  }
+  await s.viewport(1280, 800)
+  return s
+}
+
+/** Spegne Electron e il daemon della sonda, lasciando intatta la cartella data per il riavvio (controllo 12). */
+const fermaAppEDaemon = async () => {
+  try { cdp?.close?.() } catch { /* già chiuso */ }
+  cdp = null
+  const pid = app?.pid
+  try { app?.kill('SIGTERM') } catch { /* già via */ }
+  if (Number.isInteger(pid)) await waitPidGone(pid, 8_000)
+  app = null
+  await stopProbeDaemons(PREFIX, { log: () => undefined }).catch(() => undefined)
+}
+
+/** Stato strutturato della barra letto dal DOM (righe fissate, ordine sezioni, bot per sezione). */
+const leggiBarra = (s) => s.eval(`return (() => {
+  const nav = document.querySelector('aside nav')
+  if (!nav) return null
+  const pinsHead = nav.querySelector('[data-testid="sidebar-section-pins"]')
+  const allRows = [...nav.querySelectorAll('div[data-agent], div[data-group]')].map((el) => ({
+    kind: el.hasAttribute('data-agent') ? 'agent' : 'group',
+    id: el.getAttribute('data-agent') ?? el.getAttribute('data-group'),
+    pinned: el.getAttribute('data-pinned') === 'true',
+    draggable: el.getAttribute('draggable'),
+    section: el.closest('[data-section]')?.getAttribute('data-section') ?? null,
+    name: (el.querySelector('button')?.textContent ?? '').trim()
+  }))
+  const sections = [...nav.querySelectorAll('div[data-section]')].map((sec) => ({
+    key: sec.getAttribute('data-section'),
+    headDraggable: sec.querySelector('[data-section-head]')?.getAttribute('draggable') ?? null,
+    agents: [...sec.querySelectorAll('div[data-agent]')].map((r) => r.getAttribute('data-agent')),
+    groups: [...sec.querySelectorAll('div[data-group]')].map((r) => r.getAttribute('data-group'))
+  }))
+  return {
+    pinsHeadText: pinsHead ? pinsHead.textContent.trim() : null,
+    pinned: allRows.filter((r) => r.pinned),
+    allRows,
+    sections
+  }
+})()`)
+
+/**
+ * Guida il trascinamento HTML5 nativo con dispatchEvent di DragEvent + DataTransfer:
+ * 1) dragstart sulla sorgente; 2) dragenter + dragover sul bersaglio (a `side` = 'before'|'after');
+ * 3) legge gli indicatori visivi dopo un frame React; 4) drop sul bersaglio + dragend sulla sorgente.
+ */
+const trascina = (s, srcSel, dstSel, side = 'before') => s.eval(`return await (async () => {
+  const src = document.querySelector(${JSON.stringify(srcSel)})
+  const dst = document.querySelector(${JSON.stringify(dstSel)})
+  if (!src || !dst) return { ok: false, why: 'elemento mancante', hasSrc: !!src, hasDst: !!dst }
+  dst.scrollIntoView({ block: 'nearest' })
+  const rect = dst.getBoundingClientRect()
+  const clientX = rect.left + rect.width / 2
+  const clientY = ${JSON.stringify(side)} === 'before' ? rect.top + Math.max(2, rect.height * 0.2) : rect.bottom - Math.max(2, rect.height * 0.2)
+  const dt = new DataTransfer()
+  src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY }))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  dst.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY }))
+  const overEv = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY })
+  dst.dispatchEvent(overEv)
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const dropLine = document.querySelector('[data-testid="sidebar-drop-line"]')
+  const visual = {
+    overPrevented: overEv.defaultPrevented,
+    dropLineSide: dropLine?.getAttribute('data-drop-side') ?? null,
+    dropHead: dst.getAttribute('data-drop-head') === 'true',
+    dropDenied: dst.getAttribute('data-drop-denied') === 'true'
+  }
+  dst.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY }))
+  src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY }))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return { ok: true, visual }
+})()`)
+
+/** Apre il menu contestuale di un selettore col tasto destro (evento MouseEvent/CDP vero) e clicca una voce. */
+const apriMenuSu = async (s, sel) => {
+  const pt = await s.eval(`return (() => {
+    const el = document.querySelector(${JSON.stringify(sel)})
+    if (!el) return null
+    el.scrollIntoView({ block: 'nearest' })
+    const r = el.getBoundingClientRect()
+    return { x: Math.round(r.left + Math.min(80, r.width / 2)), y: Math.round(r.top + r.height / 2) }
+  })()`)
+  if (!pt) throw new Error(`selettore non trovato: ${sel}`)
+  await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y })
+  await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'right', buttons: 2, clickCount: 1 })
+  await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'right', buttons: 0, clickCount: 1 })
+  await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: `si apra il menu su ${sel}` })
+}
+
+const clicVoceMenu = async (s, testo) => {
+  const clicked = await s.eval(`return (() => {
+    const it = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === ${JSON.stringify(testo)})
+    if (!it) return false
+    it.click()
+    return true
+  })()`)
+  if (!clicked) throw new Error(`voce di menu non trovata: ${testo}`)
+}
+
+const premiInvio = async (s) => {
+  await s.tasto({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  await s.tasto({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+}
+
+const premiEsc = async (s) => {
+  await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+}
+
+let fotografiaLlama = new Map()
+try {
+  const porta = await modello.avvia()
+  const urlOllama = await servizio.avvia()
+  env = {
+    HOME: home,
+    PATH: process.env.PATH,
+    SQLITE_TMPDIR: tmp,
+    SANDBOT_TEST_USER_DATA: data,
+    SANDBOT_TEST_FAKE_KEYCHAIN: join(data, 'keychain-finta.json'),
+    SANDBOT_TEST_FAKE_SAFESTORAGE: join(data, 'safestorage-finta.json'),
+    SANDBOT_TEST_LOCAL_LLM_URLS: `ollama=${urlOllama}`,
+    SANDBOT_TEST_LOCAL_LLM_SCENE: fileScena
+  }
+  log('modello finto su 127.0.0.1:' + porta, '· Ollama finto su', urlOllama)
+
+  let s = await avviaApp()
+  s.scena('setup')
+  // Setup minimo deterministico (niente server MCP superflui): bot membri, provider finto su 127.0.0.1, onboarding saltato, 6 bot e 2 squadre
+  const ricerche = await s.rpc(`createAgent('Ricerche', 'membro di prova')`)
+  const scrittura = await s.rpc(`createAgent('Scrittura', 'membro di prova')`)
+  await s.rpc(`saveProvider(${JSON.stringify({ id: 'finto', name: 'Finto locale', kind: 'openai-compatible', baseUrl: `http://127.0.0.1:${porta}/v1`, apiKey: 'chiave-finta', enabled: true })})`)
+  await s.rpc(`settingsSet('models.main', ${JSON.stringify({ providerId: 'finto', model: 'finto', thinking: null })})`)
+  await s.rpc(`settingsSet('sandbox.mode', 'host')`).catch(() => undefined)
+  for (let round = 0; round < 5; round++) {
+    for (const step of ['welcome', 'model', 'computer', 'approvals']) {
+      await s.rpc(`onboardingAdvance(${JSON.stringify(step)}, 'skipped')`).catch(() => undefined)
+      await sleep(120)
+    }
+    if (await s.eval(`return !!document.querySelector('aside')`).catch(() => false)) break
+  }
+  await s.attendi(`!!document.querySelector('form textarea')`, { entro: 15_000, motivo: 'chat pronta dopo onboarding' })
+  const initialBots = await s.rpc(`listAgents()`)
+  const mainId = initialBots[0].id
+  await s.rpc(`updateAgent(${JSON.stringify(mainId)}, ${JSON.stringify({ name: 'Bot', providerId: 'finto', model: 'finto' })})`)
+  for (const m of [ricerche, scrittura]) {
+    await s.rpc(`updateAgent(${JSON.stringify(m.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
+  }
+  const team1 = await s.rpc(`groupCreate('Weekend Torino', ${JSON.stringify([mainId, ricerche.id, scrittura.id])}, ${JSON.stringify(mainId)}, 'Piano del weekend')`)
+  const team1Id = team1.id
+
+  // Semina i 6 bot singoli: 2 senza sezione, 2 in «Casa», 2 in «Lavoro» + seconda squadra
+  const MIN = 60_000
+  const extraBots = [
+    { id: 'agent_bo_contabile', name: 'Contabile', section: '', color: 'c8', at: ISTANTE_FERMO - 30 * MIN },
+    { id: 'agent_bo_appunti', name: 'Appunti', section: '', color: 'c3', at: ISTANTE_FERMO - 18 * MIN },
+    { id: 'agent_bo_bollette', name: 'Bollette', section: 'Casa', color: 'c4', at: ISTANTE_FERMO - 42 * MIN },
+    { id: 'agent_bo_spesa', name: 'Spesa', section: 'Casa', color: 'c5', at: ISTANTE_FERMO - 55 * MIN },
+    { id: 'agent_bo_ordini', name: 'Ordini', section: 'Lavoro', color: 'c6', at: ISTANTE_FERMO - 25 * MIN },
+    { id: 'agent_bo_newsletter', name: 'Newsletter', section: 'Lavoro', color: 'c1', at: ISTANTE_FERMO - 12 * MIN }
+  ]
+  withDb(s, (db) => {
+    db.prepare('UPDATE agents SET created_at = ? WHERE id = ?').run(ISTANTE_FERMO - 3 * 86_400_000, mainId)
+    const ins = db.prepare(
+      'INSERT INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
+    )
+    for (const b of extraBots) {
+      ins.run(b.id, b.name, 'bot di prova', 'finto', 'finto', 'idle', 0, b.at, b.section, JSON.stringify({ family: 'h-creature', color: b.color }))
+    }
+  })
+  await s.rpc(`groupCreate(${JSON.stringify('Fatture marzo')}, ${JSON.stringify([mainId, ricerche.id])}, ${JSON.stringify(mainId)}, ${JSON.stringify('Fatture del mese')})`)
+  await s.eval(`location.reload(); return true`)
+  await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_bollette"]')`, { entro: 20_000, motivo: 'barra seminata visibile dopo il reload' })
+
+  // ---- 1. senza sidebar.pins: il principale in cima, nessuna intestazione «Fissati» ----
+  s.scena('1-default')
+  {
+    const dom = await leggiBarra(s)
+    const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const ok = saved === null
+      && dom.pinsHeadText === null
+      && dom.allRows[0]?.id === mainId
+      && dom.allRows[0]?.pinned === true
+    check('1. senza sidebar.pins: il principale in cima, nessuna intestazione «Fissati»', ok, JSON.stringify({ saved, pinsHeadText: dom.pinsHeadText, first: dom.allRows[0]?.id, pinned: dom.allRows[0]?.pinned }))
+  }
+
+  // ---- 2. «Fissa in alto» su un bot: compare l'intestazione, il bot sta nei Fissati e non più nella sua sezione; sidebar.pins = [a:main, a:bot] ----
+  s.scena('2-fissa')
+  {
+    await apriMenuSu(s, '[data-agent="agent_bo_bollette"]')
+    await clicVoceMenu(s, 'Fissa in alto')
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-section-pins"]') && document.querySelector('[data-agent="agent_bo_bollette"]')?.getAttribute('data-pinned') === 'true'`, { entro: 6_000, motivo: 'Bollette fissato' })
+    const dom = await leggiBarra(s)
+    const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const casa = dom.sections.find((sec) => sec.key === 's:Casa')
+    const ok = dom.pinsHeadText === 'Fissati'
+      && JSON.stringify(dom.pinned.map((r) => r.id)) === JSON.stringify([mainId, 'agent_bo_bollette'])
+      && casa !== undefined && !casa.agents.includes('agent_bo_bollette')
+      && JSON.stringify(saved) === JSON.stringify([`a:${mainId}`, 'a:agent_bo_bollette'])
+    check('2. «Fissa in alto» su un bot: intestazione, nei Fissati e fuori dalla sua sezione, sidebar.pins', ok, JSON.stringify({ head: dom.pinsHeadText, pinned: dom.pinned.map((r) => r.id), casa: casa?.agents, saved }))
+  }
+
+  // ---- 3. trascina un fissato sopra un altro: l'ordine cambia nel DOM e in sidebar.pins ----
+  s.scena('3-trascina-fissato')
+  {
+    const dragRes = await trascina(s, '[data-agent="agent_bo_bollette"][data-pinned="true"]', `[data-agent="${mainId}"][data-pinned="true"]`, 'before')
+    await s.attendi(`[...document.querySelectorAll('aside nav div[data-pinned="true"]')].map((e) => e.getAttribute('data-agent'))[0] === 'agent_bo_bollette'`, { entro: 6_000, motivo: 'ordine fissati aggiornato' })
+    const dom = await leggiBarra(s)
+    const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const ok = dragRes.ok
+      && dragRes.visual.dropLineSide === 'before'
+      && JSON.stringify(dom.pinned.map((r) => r.id)) === JSON.stringify(['agent_bo_bollette', mainId])
+      && JSON.stringify(saved) === JSON.stringify(['a:agent_bo_bollette', `a:${mainId}`])
+    check('3. trascina un fissato sopra un altro: ordine nel DOM e in sidebar.pins', ok, JSON.stringify({ visual: dragRes.visual, pinned: dom.pinned.map((r) => r.id), saved }))
+  }
+
+  // ---- 4. «Togli dai fissati» sul principale: scende fra i bot; mainAgentId non cambia ----
+  s.scena('4-togli-principale')
+  {
+    const mainBefore = await s.rpc(`settingsGet('mainAgentId', null)`)
+    await apriMenuSu(s, `[data-agent="${mainId}"]`)
+    await clicVoceMenu(s, 'Togli dai fissati')
+    await s.attendi(`document.querySelector('[data-agent="${mainId}"]')?.getAttribute('data-pinned') === 'false'`, { entro: 6_000, motivo: 'principale tolto dai fissati' })
+    // espande «Mostra tutti» in Bot se il principale è oltre la soglia di 4 righe (è il più vecchio)
+    await s.eval(`(() => { const b = [...document.querySelectorAll('[data-section="bots"] button')].find((x) => x.textContent.includes('Mostra tutti')); b?.click(); return !!b })()`)
+    await s.attendi(`!!document.querySelector('[data-section="bots"] [data-agent="${mainId}"]')`, { entro: 6_000, motivo: 'principale visibile in Bot' })
+    const dom = await leggiBarra(s)
+    const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const mainAfter = await s.rpc(`settingsGet('mainAgentId', null)`)
+    const botsSec = dom.sections.find((sec) => sec.key === 'bots')
+    const ok = botsSec?.agents.includes(mainId)
+      && JSON.stringify(saved) === JSON.stringify(['a:agent_bo_bollette'])
+      && mainAfter === mainBefore
+      && dom.pinsHeadText === 'Fissati'
+    check('4. «Togli dai fissati» sul principale: scende fra i bot, mainAgentId invariato', ok, JSON.stringify({ inBots: botsSec?.agents.includes(mainId), saved, mainBefore, mainAfter }))
+  }
+
+  // ---- 5. trascina l'intestazione di una sezione sopra «Team»: l'ordine cambia; poi un bot scrive un messaggio e l'ordine NON cambia ----
+  s.scena('5-trascina-sezione-e-attivita')
+  {
+    const dragRes = await trascina(s, '[data-section-head="s:Lavoro"]', '[data-section-head="teams"]', 'before')
+    await s.attendi(`[...document.querySelectorAll('aside nav > div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Lavoro'`, { entro: 6_000, motivo: 'sezione Lavoro sopra Team' })
+    const orderBefore = (await leggiBarra(s)).sections.map((x) => x.key)
+    const savedBefore = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+    // Attività nuova su un bot dell'ultima sezione («Spesa» in «Casa»): messaggio vero al modello finto
+    await s.eval(`document.querySelector('[data-agent="agent_bo_spesa"] button')?.click(); return true`)
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_spesa"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'chat di Spesa aperta' })
+    const reqPrima = modello.requests.length
+    await s.eval(`(() => {
+      const ta = document.querySelector('form textarea')
+      if (!ta) return false
+      ta.focus()
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
+      set.call(ta, 'Nuova attività in Casa')
+      ta.dispatchEvent(new Event('input', { bubbles: true }))
+      return true
+    })()`)
+    await premiInvio(s)
+    await s.attendi(`document.querySelector('main')?.textContent.includes('Aggiornamento ricevuto.')`, { entro: 15_000, motivo: 'risposta del bot Spesa' })
+    const orderAfter = (await leggiBarra(s)).sections.map((x) => x.key)
+    const savedAfter = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+    const ok = dragRes.ok
+      && dragRes.visual.dropLineSide === 'before'
+      && JSON.stringify(orderBefore) === JSON.stringify(['s:Lavoro', 'teams', 'bots', 's:Casa'])
+      && JSON.stringify(orderAfter) === JSON.stringify(orderBefore)
+      && JSON.stringify(savedBefore) === JSON.stringify(orderBefore)
+      && JSON.stringify(savedAfter) === JSON.stringify(orderBefore)
+      && modello.requests.length > reqPrima
+    check('5. trascina intestazione sopra «Team» e nuova attività: l\'ordine delle sezioni NON cambia', ok, JSON.stringify({ visual: dragRes.visual, orderBefore, orderAfter, requests: modello.requests.length }))
+  }
+
+  // ---- 6. «Sposta in › Nuova sezione…», nome «Clienti»: compare la sezione e agents.section = 'Clienti' nel DB (sqlite3 -readonly) ----
+  s.scena('6-nuova-sezione')
+  {
+    await apriMenuSu(s, '[data-agent="agent_bo_contabile"]')
+    // Apri il sottomenu «Sposta in» passando il puntatore sopra il sub-trigger
+    const subPt = await s.eval(`return (() => {
+      const el = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith('Sposta in'))
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+    })()`)
+    if (!subPt) throw new Error('voce «Sposta in» non trovata')
+    await s.mouse({ type: 'mouseMoved', x: subPt.x, y: subPt.y })
+    await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Nuova sezione…')`, { entro: 5_000, motivo: 'sottomenu «Sposta in» aperto' })
+    await clicVoceMenu(s, 'Nuova sezione…')
+    await s.attendi(`!!document.querySelector('input[data-testid="bot-new-section"]')`, { entro: 5_000, motivo: 'campo «Nuova sezione…» aperto' })
+    await s.scriviTesto('Clienti')
+    await premiInvio(s)
+    await s.attendi(`!!document.querySelector('[data-section="s:Clienti"] [data-agent="agent_bo_contabile"]')`, { entro: 6_000, motivo: 'sezione Clienti con Contabile' })
+    // Attende che il daemon abbia committato sul DB prima di leggere con sqlite3 -readonly
+    let dbVal = ''
+    for (let i = 0; i < 40; i++) {
+      dbVal = sqliteRead(`SELECT section FROM agents WHERE id = 'agent_bo_contabile';`)
+      if (dbVal === 'Clienti') break
+      await sleep(100)
+    }
+    const dom = await leggiBarra(s)
+    const secClienti = dom.sections.find((sec) => sec.key === 's:Clienti')
+    const ok = secClienti?.agents.includes('agent_bo_contabile') === true && dbVal === 'Clienti'
+    check('6. «Sposta in › Nuova sezione…» («Clienti»): DOM e sqlite3 -readonly', ok, JSON.stringify({ domClienti: secClienti?.agents, dbVal }))
+  }
+
+  // ---- 7. trascina un bot sull'intestazione di un'altra sezione: si sposta ----
+  s.scena('7-trascina-bot-sezione')
+  {
+    const dragRes = await trascina(s, '[data-agent="agent_bo_appunti"]', '[data-section-head="s:Lavoro"]', 'before')
+    await s.attendi(`!!document.querySelector('[data-section="s:Lavoro"] [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'Appunti spostato in Lavoro' })
+    let dbVal = ''
+    for (let i = 0; i < 40; i++) {
+      dbVal = sqliteRead(`SELECT section FROM agents WHERE id = 'agent_bo_appunti';`)
+      if (dbVal === 'Lavoro') break
+      await sleep(100)
+    }
+    const ok = dragRes.ok && dragRes.visual.dropHead === true && dbVal === 'Lavoro'
+    check('7. trascina un bot sull\'intestazione di un\'altra sezione: si sposta', ok, JSON.stringify({ visual: dragRes.visual, dbVal }))
+  }
+
+  // ---- 8. trascina una squadra su una sezione dei bot: niente cambia ----
+  s.scena('8-rifiuto-squadra-su-sezione')
+  {
+    const beforeDom = await leggiBarra(s)
+    const beforePins = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const beforeOrder = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+    const dragRes = await trascina(s, `[data-group="${team1Id}"]`, '[data-section-head="s:Lavoro"]', 'before')
+    const afterDom = await leggiBarra(s)
+    const afterPins = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const afterOrder = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+    const teamsBefore = beforeDom.sections.find((x) => x.key === 'teams')?.groups
+    const teamsAfter = afterDom.sections.find((x) => x.key === 'teams')?.groups
+    const ok = dragRes.ok
+      && dragRes.visual.overPrevented === false
+      && dragRes.visual.dropDenied === true
+      && dragRes.visual.dropHead === false
+      && dragRes.visual.dropLineSide === null
+      && JSON.stringify(teamsAfter) === JSON.stringify(teamsBefore)
+      && JSON.stringify(afterPins) === JSON.stringify(beforePins)
+      && JSON.stringify(afterOrder) === JSON.stringify(beforeOrder)
+    check('8. trascina una squadra su una sezione dei bot: rifiutato, niente cambia', ok, JSON.stringify({ visual: dragRes.visual, teamsAfter }))
+  }
+
+  // ---- 9. «Rinomina» su una sezione verso un nome esistente: le due si uniscono ----
+  s.scena('9-rinomina-unione')
+  {
+    await apriMenuSu(s, '[data-section-head="s:Casa"]')
+    await clicVoceMenu(s, 'Rinomina')
+    await s.attendi(`!!document.querySelector('input[data-testid="section-rename"]')`, { entro: 5_000, motivo: 'campo rinomina sezione aperto' })
+    // Seleziona tutto e scrive «Clienti» (sezione già esistente)
+    await s.eval(`(() => {
+      const i = document.querySelector('input[data-testid="section-rename"]')
+      i.focus()
+      i.select()
+      return true
+    })()`)
+    await s.scriviTesto('Clienti')
+    const hintText = await s.attendi(`(() => {
+      const i = document.querySelector('input[data-testid="section-rename"]')
+      const t = i?.parentElement?.textContent ?? ''
+      return t.includes('Si unirà alla sezione Clienti') ? t : null
+    })()`, { entro: 4_000, motivo: 'avviso di unione visibile prima di confermare' })
+    await premiInvio(s)
+    await s.attendi(`!document.querySelector('[data-section="s:Casa"]') && !!document.querySelector('[data-section="s:Clienti"] [data-agent="agent_bo_spesa"]') && !!document.querySelector('[data-section="s:Clienti"] [data-agent="agent_bo_contabile"]')`, { entro: 6_000, motivo: 'Casa e Clienti unite' })
+    let dbSpesa = ''
+    for (let i = 0; i < 40; i++) {
+      dbSpesa = sqliteRead(`SELECT section FROM agents WHERE id = 'agent_bo_spesa';`)
+      if (dbSpesa === 'Clienti') break
+      await sleep(100)
+    }
+    const dom = await leggiBarra(s)
+    const clienti = dom.sections.find((sec) => sec.key === 's:Clienti')
+    const ok = !!hintText
+      && !dom.sections.some((sec) => sec.key === 's:Casa')
+      && clienti?.agents.includes('agent_bo_spesa')
+      && clienti?.agents.includes('agent_bo_contabile')
+      && dbSpesa === 'Clienti'
+    check('9. «Rinomina» sezione verso nome esistente: avviso e unione', ok, JSON.stringify({ hint: !!hintText, clienti: clienti?.agents, dbSpesa }))
+  }
+
+  // ---- 10. «Elimina sezione»: i bot sono in «Bot» e nessun bot è stato eliminato (contali) ----
+  s.scena('10-elimina-sezione')
+  {
+    const countBefore = Number(sqliteRead(`SELECT COUNT(*) FROM agents;`))
+    await apriMenuSu(s, '[data-section-head="s:Lavoro"]')
+    await clicVoceMenu(s, 'Elimina sezione (i bot restano)')
+    await s.attendi(`!document.querySelector('[data-section="s:Lavoro"]')`, { entro: 6_000, motivo: 'sezione Lavoro eliminata' })
+    // Espande «Bot» se troncato con «Mostra tutti»
+    await s.eval(`(() => { const b = [...document.querySelectorAll('[data-section="bots"] button')].find((x) => x.textContent.includes('Mostra tutti')); b?.click(); return !!b })()`)
+    await s.attendi(`!!document.querySelector('[data-section="bots"] [data-agent="agent_bo_ordini"]') && !!document.querySelector('[data-section="bots"] [data-agent="agent_bo_newsletter"]') && !!document.querySelector('[data-section="bots"] [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'i 3 bot di Lavoro sono in Bot' })
+    let dbSections = ''
+    for (let i = 0; i < 40; i++) {
+      dbSections = sqliteRead(`SELECT section FROM agents WHERE id IN ('agent_bo_ordini','agent_bo_newsletter','agent_bo_appunti') ORDER BY id;`)
+      if (dbSections === '') break
+      await sleep(100)
+    }
+    const countAfter = Number(sqliteRead(`SELECT COUNT(*) FROM agents;`))
+    const ok = countAfter === countBefore && dbSections === ''
+    check('10. «Elimina sezione»: i bot tornano in «Bot» e nessun bot è eliminato', ok, JSON.stringify({ countBefore, countAfter, dbSections }))
+  }
+
+  // ---- 11. clic su una riga trascinabile: apre la chat. Doppio clic: rinomina. Tasto destro: menu. Ricerca spegne draggable. ----
+  s.scena('11-interazioni-non-rotte')
+  {
+    const targetSel = '[data-agent="agent_bo_ordini"]'
+    const isDraggableBefore = await s.eval(`return document.querySelector(${JSON.stringify(targetSel)})?.getAttribute('draggable')`)
+    // a) Clic singolo CDP vero sulla riga → apre la chat di Ordini
+    const rowPt = await s.eval(`return (() => {
+      const el = document.querySelector(${JSON.stringify(targetSel)} + ' button')
+      el.scrollIntoView({ block: 'nearest' })
+      const r = el.getBoundingClientRect()
+      return { x: Math.round(r.left + 60), y: Math.round(r.top + r.height / 2) }
+    })()`)
+    await s.mouse({ type: 'mouseMoved', x: rowPt.x, y: rowPt.y })
+    await s.mouse({ type: 'mousePressed', x: rowPt.x, y: rowPt.y, button: 'left', buttons: 1, clickCount: 1 })
+    await s.mouse({ type: 'mouseReleased', x: rowPt.x, y: rowPt.y, button: 'left', buttons: 0, clickCount: 1 })
+    const chatOpened = await s.attendi(`document.querySelector(${JSON.stringify(targetSel)})?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'clic apre chat di Ordini' }).catch(() => false)
+
+    // b) Doppio clic CDP vero sul nome → apre input rinomina in linea
+    const namePt = await s.eval(`return (() => {
+      const el = document.querySelector(${JSON.stringify(targetSel)} + ' button span.flex-1')
+      const r = el.getBoundingClientRect()
+      return { x: Math.round(r.left + 20), y: Math.round(r.top + r.height / 2) }
+    })()`)
+    await s.mouse({ type: 'mousePressed', x: namePt.x, y: namePt.y, button: 'left', buttons: 1, clickCount: 1 })
+    await s.mouse({ type: 'mouseReleased', x: namePt.x, y: namePt.y, button: 'left', buttons: 0, clickCount: 1 })
+    await s.mouse({ type: 'mousePressed', x: namePt.x, y: namePt.y, button: 'left', buttons: 1, clickCount: 2 })
+    await s.mouse({ type: 'mouseReleased', x: namePt.x, y: namePt.y, button: 'left', buttons: 0, clickCount: 2 })
+    const renameOpened = await s.attendi(`!!document.querySelector('input[data-testid="bot-rename"]')`, { entro: 5_000, motivo: 'doppio clic apre rinomina' }).catch(() => false)
+    await premiEsc(s)
+    await s.attendi(`!document.querySelector('input[data-testid="bot-rename"]')`, { entro: 4_000, motivo: 'rinomina chiusa con Esc' }).catch(() => undefined)
+
+    // c) Tasto destro CDP vero → apre il menu
+    await apriMenuSu(s, targetSel)
+    const menuOpened = await s.eval(`return [...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Fissa in alto')`)
+    await premiEsc(s)
+    await s.attendi(`!document.querySelector('[role="menu"]')`, { entro: 4_000, motivo: 'menu chiuso con Esc' }).catch(() => undefined)
+
+    // d) Ricerca attiva → draggable="false"
+    await s.eval(`document.querySelector('button[aria-label="Cerca"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('input[aria-label="Cerca bot e team"]')`, { entro: 4_000, motivo: 'campo ricerca aperto' })
+    await s.scriviTesto('Ord')
+    const draggableInSearch = await s.attendi(`document.querySelector(${JSON.stringify(targetSel)})?.getAttribute('draggable') === 'false' ? 'false' : null`, { entro: 4_000, motivo: 'draggable spento in ricerca' }).catch(() => 'still-true')
+    await premiEsc(s)
+    await s.attendi(`!document.querySelector('input[aria-label="Cerca bot e team"]')`, { entro: 4_000, motivo: 'ricerca chiusa' }).catch(() => undefined)
+
+    // e) Esc annulla un trascinamento in corso (linea sparisce e drop successivo non fa nulla)
+    const escCancel = await s.eval(`return await (async () => {
+      const src = document.querySelector('[data-agent="agent_bo_ordini"]')
+      const dst = document.querySelector('[data-section-head="s:Clienti"]')
+      if (!src || !dst) return { ok: false }
+      const rect = dst.getBoundingClientRect()
+      const dt = new DataTransfer()
+      src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }))
+      dst.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: rect.top + 8 }))
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const headBeforeEsc = dst.getAttribute('data-drop-head') === 'true'
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const headAfterEsc = dst.getAttribute('data-drop-head') === 'true'
+      dst.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: rect.top + 8 }))
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const stillInBots = !!document.querySelector('[data-section="bots"] [data-agent="agent_bo_ordini"]')
+      return { ok: headBeforeEsc && !headAfterEsc && stillInBots, headBeforeEsc, headAfterEsc, stillInBots }
+    })()`)
+
+    const ok = isDraggableBefore === 'true' && !!chatOpened && !!renameOpened && !!menuOpened && draggableInSearch === 'false' && escCancel.ok
+    check('11. clic apre chat, doppio clic rinomina, tasto destro menu, ricerca spegne draggable, Esc annulla', ok, JSON.stringify({ isDraggableBefore, chatOpened: !!chatOpened, renameOpened: !!renameOpened, menuOpened, draggableInSearch, escCancel }))
+  }
+
+  // Prima del riavvio (12): fissa anche la squadra Weekend Torino e metti «Clienti» in cima alle sezioni così 12 e 13 provano fissati (bot+squadra), ordine sezioni non di default e sezioni dei bot
+  await apriMenuSu(s, `[data-group="${team1Id}"]`)
+  await clicVoceMenu(s, 'Fissa in alto')
+  await s.attendi(`document.querySelector('[data-group="${team1Id}"]')?.getAttribute('data-pinned') === 'true'`, { entro: 5_000, motivo: 'squadra fissata prima del riavvio' })
+  await trascina(s, '[data-section-head="s:Clienti"]', '[data-section-head="teams"]', 'before')
+  await s.attendi(`[...document.querySelectorAll('aside nav > div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Clienti'`, { entro: 5_000, motivo: 'Clienti spostata prima di Team' })
+  // Attende persistenza delle impostazioni prima di spegnere
+  await s.attendi(`(async () => { const p = await window.sandbot.settingsGet('sidebar.pins', null); const o = await window.sandbot.settingsGet('sidebar.sectionOrder', null); return Array.isArray(p) && p.length === 2 && Array.isArray(o) && o[0] === 's:Clienti' })()`, { entro: 5_000, motivo: 'impostazioni salvate prima del riavvio' })
+
+  const beforeRestart = {
+    dom: await leggiBarra(s),
+    pins: await s.rpc(`settingsGet('sidebar.pins', null)`),
+    order: await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+  }
+
+  // ---- 12. riavvio dell'app: fissati, ordine delle sezioni e sezioni dei bot sono come prima ----
+  s.scena('12-riavvio')
+  log('spengo app e daemon per il riavvio (controllo 12)…')
+  await fermaAppEDaemon()
+  s = await avviaApp()
+  s.scena('12-dopo-riavvio')
+  await s.attendi(`!!document.querySelector('aside nav [data-testid="sidebar-section-pins"]') && !!document.querySelector('[data-group="${team1Id}"][data-pinned="true"]') && !!document.querySelector('[data-section="teams"]') && !!document.querySelector('[data-section="s:Clienti"] [data-agent="agent_bo_spesa"]')`, { entro: 25_000, motivo: 'barra (bot e squadre) carica dopo il riavvio' })
+  {
+    const afterDom = await leggiBarra(s)
+    const afterPins = await s.rpc(`settingsGet('sidebar.pins', null)`)
+    const afterOrder = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
+    const pinsMatch = JSON.stringify(afterDom.pinned.map((r) => `${r.kind}:${r.id}`)) === JSON.stringify(beforeRestart.dom.pinned.map((r) => `${r.kind}:${r.id}`))
+      && JSON.stringify(afterPins) === JSON.stringify(beforeRestart.pins)
+    const orderMatch = JSON.stringify(afterDom.sections.map((x) => x.key)) === JSON.stringify(beforeRestart.dom.sections.map((x) => x.key))
+      && JSON.stringify(afterOrder) === JSON.stringify(beforeRestart.order)
+    const clientiBefore = beforeRestart.dom.sections.find((x) => x.key === 's:Clienti')?.agents.slice().sort()
+    const clientiAfter = afterDom.sections.find((x) => x.key === 's:Clienti')?.agents.slice().sort()
+    const ok = pinsMatch && orderMatch && JSON.stringify(clientiAfter) === JSON.stringify(clientiBefore)
+    check('12. riavvio dell\'app: fissati, ordine delle sezioni e sezioni dei bot invariati', ok, JSON.stringify({
+      pins: afterPins,
+      sections: afterDom.sections.map((x) => x.key),
+      clienti: clientiAfter
+    }))
+  }
+
+  // ---- 13. barra stretta: i fissati in cima, nell'ordine ----
+  s.scena('13-barra-stretta')
+  {
+    await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+    await s.attendi(`document.querySelectorAll('aside button[data-voice]').length >= 3`, { entro: 6_000, motivo: 'barra stretta resa' })
+    const voices = await s.eval(`return [...document.querySelectorAll('aside button[data-voice]')].map((b) => ({
+      voice: b.getAttribute('data-voice'),
+      pinned: b.getAttribute('data-pinned') === 'true'
+    }))`)
+    const ok = voices.length >= 3
+      && voices[0].voice === 'agent_bo_bollette' && voices[0].pinned === true
+      && voices[1].voice === `g${team1Id}` && voices[1].pinned === true
+      && voices.slice(2).every((v) => v.pinned === false)
+    check('13. barra stretta: i fissati in cima, nell\'ordine', ok, JSON.stringify(voices.slice(0, 5)))
+  }
+
+  fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
+  log(`riepilogo: ${13 - failed}/13 verdi, ${failed} rossi`)
+} catch (e) {
+  console.error('[fase-barra-ordine] FATAL:', e?.stack ?? e)
+  failed++
+} finally {
+  modello.chiudi()
+  await servizio.chiudi().catch(() => undefined)
+  await fermaAppEDaemon()
+  const tentativi = leggiTentativiLocali(data)
+  if (tentativi.length > 0) {
+    console.error('[fase-barra-ordine] ✗ I1: servizi locali veri toccati —', messaggioTentativiLocali(tentativi))
+    failed++
+  }
+  const clean = await cleanupProbeRun({ pids: [], prefix: PREFIX, dirs: [tmp], log: () => undefined, capMs: 20_000 }).catch(() => ({ left: ['?'] }))
+  if (clean.left.length > 0) {
+    console.error('[fase-barra-ordine] ERRORE DI PULIZIA:', clean.left.join(', '))
+    failed++
+  }
+  const llama = llamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, fotografia: fotografiaLlama })
+  if (llama.length > 0) {
+    console.error('[fase-barra-ordine] ✗ I2: llama-server rimasti vivi —', messaggioLlamaServer(llama))
+    failed++
+  }
+  log('pulizia:', clean.left.length === 0 ? 'nessuna cartella rimasta' : clean.left.join(', '))
+}
+
+process.exit(failed === 0 ? 0 : 1)
