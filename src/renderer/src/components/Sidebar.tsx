@@ -138,16 +138,17 @@ export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
  * abilitato: PanelLeftClose da aperta/cassetto aperto, PanelLeftOpen da
  * chiusa/cassetto chiuso, ⌘\ fa lo stesso.
  */
+let lastHandledFocusRestore = 0
+
 export function SidebarToggleButton({ layout }: { layout: LayoutResult }) {
   const { t } = useLingui()
   const drawerOpen = useStore((s) => s.sidebarDrawerOpen)
   const focusRestore = useStore((s) => s.sidebarFocusRestore)
   const btnRef = useRef<HTMLButtonElement>(null)
-  const prevRestore = useRef(focusRestore)
   const open = layout.sidebar === 'full' || drawerOpen
   useEffect(() => {
-    if (focusRestore !== prevRestore.current) {
-      prevRestore.current = focusRestore
+    if (focusRestore > lastHandledFocusRestore) {
+      lastHandledFocusRestore = focusRestore
       if (!open) btnRef.current?.focus()
     }
   }, [focusRestore, open])

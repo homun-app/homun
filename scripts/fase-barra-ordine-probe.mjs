@@ -8,6 +8,7 @@
 //
 //   node scripts/fase-barra-ordine-probe.mjs
 import { spawn, execFileSync } from 'node:child_process'
+import { createServer, request as httpRequest } from 'node:http'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -232,9 +233,42 @@ const premiEsc = async (s) => {
   await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
 
+const premiCmdBackslash = async (s) => {
+  await s.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\\\', code: 'Backslash', metaKey: true, bubbles: true, cancelable: true })); return true`)
+}
+
+let holdWaiters = []
+let holdEnabled = false
+let proxyServer = null
+const startModelProxy = async (targetPort) => {
+  proxyServer = createServer((req, res) => {
+    const chunks = []
+    req.on('data', (c) => chunks.push(c))
+    req.on('end', async () => {
+      if (holdEnabled && req.method === 'POST' && (req.url ?? '').includes('/chat/completions')) {
+        await new Promise((r) => holdWaiters.push(r))
+      }
+      const upstream = httpRequest({ hostname: '127.0.0.1', port: targetPort, path: req.url, method: req.method, headers: req.headers }, (upRes) => {
+        res.writeHead(upRes.statusCode ?? 200, upRes.headers)
+        upRes.pipe(res)
+      })
+      upstream.on('error', () => { try { res.end() } catch { /* ignore */ } })
+      upstream.end(Buffer.concat(chunks))
+    })
+  })
+  await new Promise((r) => proxyServer.listen(0, '127.0.0.1', r))
+  return proxyServer.address().port
+}
+const releaseModelHold = () => {
+  holdEnabled = false
+  const ws = holdWaiters.splice(0)
+  for (const r of ws) r()
+}
+
 let fotografiaLlama = new Map()
 try {
-  const porta = await modello.avvia()
+  const portaModello = await modello.avvia()
+  const porta = await startModelProxy(portaModello)
   const urlOllama = await servizio.avvia()
   env = {
     HOME: home,
@@ -630,28 +664,208 @@ try {
     }))
   }
 
-  // ---- 13. barra stretta: i fissati in cima, nell'ordine ----
-  s.scena('13-barra-stretta')
+  // ---- 13. (sostituito) ⌘\ a 1280: nessun aside visibile, nessun rail-*, chat a x = 0, fascia in alto ----
+  const NO_VISIBLE_ASIDE = `![...document.querySelectorAll('aside')].some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.x < 100 })`
+  const HAS_VISIBLE_SIDEBAR = `(() => { const el = document.querySelector('aside nav')?.closest('aside'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })()`
+  s.scena('13-chiusa-1280')
+  await s.viewport(1280, 800)
+  await premiCmdBackslash(s)
+  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-new"]') && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa con ⌘\\' })
+  const chatRect13 = await s.eval(`const main = document.querySelector('main'); const r = main?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
   {
-    await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-    await s.attendi(`document.querySelectorAll('aside button[data-voice]').length >= 3`, { entro: 6_000, motivo: 'barra stretta resa' })
-    const voices = await s.eval(`return [...document.querySelectorAll('aside button[data-voice]')].map((b) => ({
-      voice: b.getAttribute('data-voice'),
-      pinned: b.getAttribute('data-pinned') === 'true'
+    const st = await s.eval(`
+      const visibleAside = [...document.querySelectorAll('aside')].some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.x < 100 })
+      const rails = document.querySelectorAll('[data-testid^="rail-"]').length
+      const vis = (sel) => {
+        const el = document.querySelector(sel)
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 ? { x: Math.round(r.x), y: Math.round(r.y) } : null
+      }
+      return {
+        visibleAside,
+        rails,
+        toggle: vis('[data-testid="sidebar-toggle"]'),
+        topNew: vis('[data-testid="top-new"]'),
+        topSearch: vis('[data-testid="top-search"]')
+      }
+    `)
+    const ok = !st.visibleAside && st.rails === 0 && chatRect13?.x === 0
+      && !!st.toggle && !!st.topNew && !!st.topSearch
+      && st.toggle.y < 50 && st.topNew.y < 50 && st.topSearch.y < 50
+    check('13. ⌘\\ a 1280: nessun aside visibile/rail-*, chat a x=0, toggle/top-new/top-search visibili', ok, JSON.stringify({ ...st, chatRect13 }))
+  }
+
+  // ---- 14. Nessuno lavora e nessuna richiesta: nessun attention-* nel DOM ----
+  s.scena('14-nessuna-attenzione')
+  const chatRect14 = await s.eval(`const main = document.querySelector('main'); const r = main?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
+  {
+    const attCount = await s.eval(`return document.querySelectorAll('[data-testid^="attention-"]').length`)
+    check('14. nessuno lavora e nessuna richiesta: nessun attention-* nel DOM', attCount === 0, JSON.stringify({ attCount, chatRect14 }))
+  }
+
+  // ---- 15. Un bot in attesa (DB paused-for-approval) + turno vivo (modello finto): 2 attention-item, chat ferma ----
+  s.scena('15-attenzione-due')
+  // Apriamo la chat di Appunti così né Bollette (aspetta-te) né Spesa (lavora) sono la chat aperta
+  await premiCmdBackslash(s)
+  await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra riaperta per scegliere Appunti' })
+  await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
+  await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'chat Appunti aperta' })
+  // Semina paused-for-approval su Bollette nel DB e ricarica
+  withDb(s, (db) => {
+    db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
+  })
+  // Chiudi la barra, poi avvia un turno vivo su Spesa tenendo fermo il modello finto
+  await premiCmdBackslash(s)
+  await s.attendi(NO_VISIBLE_ASIDE, { entro: 5_000, motivo: 'barra richiusa' })
+  await s.eval(`location.reload(); return true`)
+  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]') && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 20_000, motivo: 'reload con Bollette in attesa' })
+  holdEnabled = true
+  await s.rpc(`sendMessage('agent_bo_spesa', 'Controlla le bollette in sospeso.')`)
+  await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 2`, { entro: 10_000, motivo: 'due attention-item (aspetta-te + lavora)' })
+  const chatRect15 = await s.eval(`const main = document.querySelector('main'); const r = main?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
+  {
+    const items = await s.eval(`return [...document.querySelectorAll('[data-testid="attention-item"]')].map((el) => ({
+      label: el.getAttribute('aria-label') ?? '',
+      sign: el.querySelector('[data-testid="attention-sign"]')?.getAttribute('aria-label') ?? ''
     }))`)
-    const ok = voices.length >= 3
-      && voices[0].voice === 'agent_bo_bollette' && voices[0].pinned === true
-      && voices[1].voice === `g${team1Id}` && voices[1].pinned === true
-      && voices.slice(2).every((v) => v.pinned === false)
-    check('13. barra stretta: i fissati in cima, nell\'ordine', ok, JSON.stringify(voices.slice(0, 5)))
+    const sameChat = chatRect15?.x === chatRect14?.x && chatRect15?.w === chatRect14?.w
+    const ok = items.length === 2 && items[0].sign === 'aspetta te' && items[1].sign === 'lavora' && sameChat
+    check('15. un bot in attesa + turno vivo: due attention-item (aspetta te, lavora) e chat ferma', ok, JSON.stringify({ items, chatRect14, chatRect15 }))
+  }
+
+  // ---- 16. Clic su una voce di attenzione apre quella chat e la toglie dal gruppo ----
+  s.scena('16-clic-attenzione')
+  {
+    await s.eval(`document.querySelectorAll('[data-testid="attention-item"]')[0]?.click(); return true`)
+    await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 6_000, motivo: 'voce aperta sparita dal gruppo' })
+    const afterItems = await s.eval(`return [...document.querySelectorAll('[data-testid="attention-item"]')].map((el) => el.getAttribute('aria-label') ?? '')`)
+    const chatTitle = await s.eval(`return (document.querySelector('main')?.textContent ?? '').includes('Bollette')`)
+    const ok = afterItems.length === 1 && afterItems[0].includes('Spesa') && chatTitle
+    check('16. clic su voce di attenzione apre la chat e la toglie dal gruppo', ok, JSON.stringify({ afterItems, chatTitle }))
+  }
+  releaseModelHold()
+  await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 0`, { entro: 12_000, motivo: 'turno Spesa concluso' })
+
+  // ---- 17. 5 voci: 3 attention-item + attention-more «+2»; clic su «+2» riapre la barra ----
+  s.scena('17-cinque-voci')
+  withDb(s, (db) => {
+    for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
+      db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
+    }
+  })
+  await s.eval(`location.reload(); return true`)
+  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="attention-more"]')`, { entro: 20_000, motivo: 'reload con 5 voci in attesa' })
+  {
+    await premiCmdBackslash(s)
+    await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra aperta per Appunti' })
+    await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti aperto' })
+    await premiCmdBackslash(s)
+    await s.attendi(`${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim() === '+2'`, { entro: 6_000, motivo: '3 voci + +2' })
+    const countItems = await s.eval(`return document.querySelectorAll('[data-testid="attention-item"]').length`)
+    const moreText = await s.eval(`return (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim()`)
+    await s.eval(`document.querySelector('[data-testid="attention-more"]')?.click(); return true`)
+    await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra riaperta da +2' })
+    const sidebarReopened = await s.eval(`return ${HAS_VISIBLE_SIDEBAR}`)
+    check('17. 5 voci: 3 attention-item + attention-more «+2»; clic riapre la barra', countItems === 3 && moreText === '+2' && sidebarReopened, JSON.stringify({ countItems, moreText, sidebarReopened }))
+  }
+  withDb(s, (db) => {
+    db.prepare(`UPDATE agents SET status = 'idle' WHERE status = 'paused-for-approval'`).run()
+  })
+
+  // ---- 18. top-search apre la barra col campo di ricerca a fuoco; top-new apre «Nuovo» ----
+  s.scena('18-top-search-new')
+  {
+    await premiCmdBackslash(s)
+    await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa per top-search' })
+    await s.eval(`document.querySelector('[data-testid="top-search"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('aside input[type="search"], aside input[placeholder]') && document.activeElement?.tagName === 'INPUT'`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
+    const searchFocused = await s.eval(`const ae = document.activeElement; return !!document.querySelector('aside nav') && ae?.tagName === 'INPUT' && !!ae.closest('aside')`)
+    await premiEsc(s)
+    await premiCmdBackslash(s)
+    await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa per top-new' })
+    await s.eval(`document.querySelector('[data-testid="top-new"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[role="dialog"]')`, { entro: 6_000, motivo: 'dialogo Nuovo aperto da top-new' })
+    const newOpened = await s.eval(`return !!document.querySelector('[role="dialog"]')`)
+    await premiEsc(s)
+    await s.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'dialogo Nuovo chiuso' })
+    check('18. top-search apre barra con ricerca a fuoco; top-new apre «Nuovo»', searchFocused && newOpened, JSON.stringify({ searchFocused, newOpened }))
+  }
+
+  // ---- 19. Finestra 900x640: toggle abilitato, cassetto aria-modal con velo, chat invariata, Esc + focus, clic bot chiude ----
+  s.scena('19-cassetto-900')
+  {
+    await s.viewport(900, 640)
+    await s.eval(`window.dispatchEvent(new Event('resize')); return true`)
+    await sleep(150)
+    await s.attendi(`window.innerWidth === 900 && ${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 6_000, motivo: 'finestra 900 in modo cassetto' })
+    const toggleEnabled = await s.eval(`const b = document.querySelector('[data-testid="sidebar-toggle"]'); return !!b && !b.disabled`)
+    const chatBefore = await s.eval(`const r = document.querySelector('main')?.getBoundingClientRect(); return r ? Math.round(r.width) : 0`)
+    await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-drawer"]') && !!document.querySelector('[data-testid="sidebar-drawer-backdrop"]')`, { entro: 6_000, motivo: 'cassetto aperto' })
+    const drawerInfo = await s.eval(`
+      const d = document.querySelector('[data-testid="sidebar-drawer"]')
+      const b = document.querySelector('[data-testid="sidebar-drawer-backdrop"]')
+      const m = document.querySelector('main')?.getBoundingClientRect()
+      return { modal: d?.getAttribute('aria-modal') === 'true', role: d?.getAttribute('role'), hasBackdrop: !!b, chatW: m ? Math.round(m.width) : 0 }
+    `)
+    await premiEsc(s)
+    await s.attendi(`!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 5_000, motivo: 'cassetto chiuso con Esc' })
+    const focusBack = await s.attendi(`document.activeElement?.getAttribute('data-testid') === 'sidebar-toggle'`, { entro: 2_000, motivo: 'fuoco tornato a sidebar-toggle' }).then(() => true).catch(() => false)
+    await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-drawer"] [data-agent="agent_bo_ordini"]')`, { entro: 6_000, motivo: 'cassetto riaperto' })
+    await s.eval(`document.querySelector('[data-testid="sidebar-drawer"] [data-agent="agent_bo_ordini"] button')?.click(); return true`)
+    await s.attendi(`!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 6_000, motivo: 'cassetto chiuso dopo scelta bot' })
+    const ordiniOpened = await s.eval(`return (document.querySelector('main')?.textContent ?? '').includes('Ordini')`)
+    const ok = toggleEnabled && drawerInfo.modal && drawerInfo.hasBackdrop && drawerInfo.chatW === chatBefore && focusBack && ordiniOpened
+    check('19. 900x640: cassetto aria-modal con velo, chat invariata, Esc+focus, clic bot chiude', ok, JSON.stringify({ toggleEnabled, chatBefore, drawerInfo, focusBack, ordiniOpened }))
+  }
+
+  // ---- 20. Bordo trascinato sotto i 200 px → hidden; ⌘\ la riapre alla larghezza di prima ----
+  s.scena('20-trascina-bordo')
+  {
+    await s.viewport(1280, 800)
+    await s.eval(`window.dispatchEvent(new Event('resize')); return true`)
+    await sleep(150)
+    await s.attendi(`window.innerWidth === 1280`, { entro: 6_000, motivo: 'finestra tornata a 1280' })
+    await premiCmdBackslash(s)
+    await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra riaperta a 1280' })
+    const widthBefore = await s.eval(`return Math.round(document.querySelector('aside nav').closest('aside').getBoundingClientRect().width)`)
+    const handle = await s.eval(`const h = document.querySelector('aside .cursor-col-resize'); const r = h?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null`)
+    await s.mouse({ type: 'mousePressed', x: handle.x, y: handle.y, button: 'left', clickCount: 1 })
+    await s.mouse({ type: 'mouseMoved', x: 120, y: handle.y, button: 'left' })
+    await s.mouse({ type: 'mouseReleased', x: 120, y: handle.y, button: 'left', clickCount: 1 })
+    await s.attendi(NO_VISIBLE_ASIDE, { entro: 6_000, motivo: 'barra chiusa trascinando sotto 200px' })
+    const hiddenAfterDrag = await s.eval(`return ${NO_VISIBLE_ASIDE}`)
+    await premiCmdBackslash(s)
+    await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra riaperta con ⌘\\' })
+    const widthAfter = await s.eval(`return Math.round(document.querySelector('aside nav').closest('aside').getBoundingClientRect().width)`)
+    check('20. bordo trascinato sotto 200px → hidden; ⌘\\ riapre alla larghezza di prima', hiddenAfterDrag && widthAfter === widthBefore, JSON.stringify({ widthBefore, hiddenAfterDrag, widthAfter }))
+  }
+
+  // ---- 21. Riavvio vero: la barra chiusa resta chiusa ----
+  s.scena('21-riavvio-chiusa')
+  {
+    await premiCmdBackslash(s)
+    await s.attendi(NO_VISIBLE_ASIDE, { entro: 5_000, motivo: 'barra chiusa prima del riavvio' })
+    log('spengo app e daemon per il riavvio con barra chiusa (controllo 21)…')
+    await fermaAppEDaemon()
+    s = await avviaApp()
+    s.scena('21-dopo-riavvio-chiusa')
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]') && !!document.querySelector('[data-testid="top-search"]')`, { entro: 25_000, motivo: 'app riavviata con barra chiusa' })
+    const stillClosed = await s.eval(`return (${NO_VISIBLE_ASIDE}) && !!document.querySelector('[data-testid="top-new"]')`)
+    check('21. riavvio vero: la barra chiusa resta chiusa', stillClosed, JSON.stringify({ stillClosed }))
   }
 
   fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
-  log(`riepilogo: ${13 - failed}/13 verdi, ${failed} rossi`)
+  log(`riepilogo: ${21 - failed}/21 verdi, ${failed} rossi`)
 } catch (e) {
   console.error('[fase-barra-ordine] FATAL:', e?.stack ?? e)
   failed++
 } finally {
+  releaseModelHold()
+  try { proxyServer?.close() } catch { /* già chiuso */ }
   modello.chiudi()
   await servizio.chiudi().catch(() => undefined)
   await fermaAppEDaemon()
