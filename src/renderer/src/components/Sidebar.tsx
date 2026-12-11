@@ -139,7 +139,6 @@ export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
  * chiusa/cassetto chiuso, ⌘\ fa lo stesso.
  */
 let lastHandledFocusRestore = 0
-
 export function SidebarToggleButton({ layout }: { layout: LayoutResult }) {
   const { t } = useLingui()
   const drawerOpen = useStore((s) => s.sidebarDrawerOpen)
