@@ -60,8 +60,17 @@ export const closeOverlays = async (s) => {
   }
 }
 
+/** BC4 (fase barra-ordine): sotto 1000 px (o a barra chiusa) le voci stanno nel cassetto; lo apre se serve. */
+const ensureSidebarNav = async (s) => {
+  const hasNav = await s.eval(`return !!document.querySelector('aside nav')`).catch(() => false)
+  if (hasNav) return
+  const opened = await s.eval(`const b = document.querySelector('[data-testid="sidebar-toggle"]'); if (!b) return false; b.click(); return true`).catch(() => false)
+  if (opened) await s.attendi(`!!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'cassetto barra aperto per navigare' }).catch(() => undefined)
+}
+
 /** Apre le Impostazioni su una sezione (e una scheda interna): si CHIUDONO al cambio di larghezza, quindi si riaprono a ogni misura. */
 export const impostazioni = (sezione, scheda) => async (s) => {
+  await ensureSidebarNav(s)
   await s.clic('account-menu-trigger')
   await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, { entro: 5_000, motivo: 'il menu dell\'account si apra con «Impostazioni»' })
   await s.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Impostazioni')?.click(); return true`)
@@ -76,10 +85,10 @@ export const impostazioni = (sezione, scheda) => async (s) => {
 
 /** Quel che si apre a OGNI combinazione, dopo il cambio di misura (si chiude da solo al cambio di larghezza o al tocco fuori). */
 export const OVERLAYS = {
-  'menu-account': async (s) => { await s.clic('account-menu-trigger'); await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: 'il menu dell\'account si apra' }) },
+  'menu-account': async (s) => { await ensureSidebarNav(s); await s.clic('account-menu-trigger'); await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: 'il menu dell\'account si apra' }) },
   'dialogo-nuovo': async (s) => {
-    // barra larga: la voce «Nuovo»; rotaia: il «+» (Crea)
-    await s.eval(`const b = [...document.querySelectorAll('aside button')].find((x) => (x.textContent ?? '').trim() === 'Nuovo' || ['Nuovo', 'Crea'].includes(x.getAttribute('aria-label') ?? '')); b?.click(); return !!b`)
+    // barra larga: la voce «Nuovo»; barra chiusa/cassetto: top-new nella fascia in alto
+    await s.eval(`const b = document.querySelector('[data-testid="top-new"]') ?? [...document.querySelectorAll('aside button')].find((x) => (x.textContent ?? '').trim() === 'Nuovo' || ['Nuovo', 'Crea'].includes(x.getAttribute('aria-label') ?? '')); b?.click(); return !!b`)
     await s.attendi(`!!document.querySelector('[role="dialog"]')`, { entro: 6_000, motivo: 'il dialogo «Nuovo bot» si apra' })
   },
   'chiedi': async (s) => {
@@ -152,9 +161,11 @@ export const openPage = async (s, page, ctx) => {
   // la chat del bot principale, a meno che la pagina non voglia un'altra chat
   // la chat del bot principale, a meno che la pagina non voglia un'altra chat
   // (tollerata come nell'originale: la GUIDA, prima del setup, NON ha la barra)
+  if (page.open !== undefined) await ensureSidebarNav(s)
   if (page.open !== 'bot' && page.open !== 'team') {
     await s.clicRigaBarra(ctx.mainName).catch(() => undefined)
     await s.attendiRete({ quieta: 250, entro: 4_000 }).catch(() => undefined)
+    if (page.open !== undefined) await ensureSidebarNav(s)
   }
   const ok = async (cond, what) => {
     try {
@@ -182,7 +193,7 @@ export const openPage = async (s, page, ctx) => {
       break
     case 'plugin': case 'plugin-connettori': case 'plugin-skill': case 'plugin-collegati':
     case 'plugin-scheda': case 'plugin-autorizzazioni': case 'plugin-account': case 'plugin-server': case 'plugin-importa': case 'plugin-crea':
-      await s.clic(['sidebar-plugin', 'rail-plugin'])
+      await s.clic('sidebar-plugin')
       await ok(`!!document.querySelector('[data-testid="plugin-page"]')`, 'la pagina Plugin')
       if (page.open === 'plugin-connettori' || page.open === 'plugin-skill' || page.open === 'plugin-collegati') {
         const segment = { 'plugin-connettori': 'Connettori', 'plugin-skill': 'Skill', 'plugin-collegati': 'Collegati' }[page.open]
@@ -219,11 +230,11 @@ export const openPage = async (s, page, ctx) => {
       }
       break
     case 'approvazioni':
-      await s.clic(['sidebar-approvals', 'rail-approvals'])
+      await s.clic(['sidebar-approvals', 'attention-approvals'])
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
       break
     case 'registro':
-      await s.clic(['sidebar-approvals', 'rail-approvals'])
+      await s.clic(['sidebar-approvals', 'attention-approvals'])
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
       await s.clic('approvals-open-registro')
       await ok(`!!document.querySelector('[data-testid="approvals-registro"]')`, 'il Registro')

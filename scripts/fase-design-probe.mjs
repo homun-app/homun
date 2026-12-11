@@ -418,7 +418,7 @@ const MEASURE_JS = (rootExpr, { withSidebar }) => `(() => {
       }
     }
   }
-  return { root: rootInfo, rail: sideRect ? sideRect.width < 160 : false, texts, bySize, textSamples, emojis, emojiSamples, iconSizes, iconSamples, pageScrollX, wide: wide.slice(0, 12), wideCount: wide.length, scroll, tabs: tabs.filter((t) => inScope(t) && vis(t)).length, wrappedTabs, wrappedLists, wrappedHeads, wrappedCells, heads, overlappedCount: overlapped.length, overlapped: overlapped.slice(0, 6), brokenListLines: brokenListLines.slice(0, 6), brokenListCount: brokenListLines.length, squashed: squashed.slice(0, 6), squashedCount: squashed.length, dotIssues: dotIssues.slice(0, 6), dotIssueCount: dotIssues.length, navRowBad: navRowBad.slice(0, 6), navRowBadCount: navRowBad.length }
+  return { root: rootInfo, sidebarHidden: !sideRect || sideRect.width < 160, texts, bySize, textSamples, emojis, emojiSamples, iconSizes, iconSamples, pageScrollX, wide: wide.slice(0, 12), wideCount: wide.length, scroll, tabs: tabs.filter((t) => inScope(t) && vis(t)).length, wrappedTabs, wrappedLists, wrappedHeads, wrappedCells, heads, overlappedCount: overlapped.length, overlapped: overlapped.slice(0, 6), brokenListLines: brokenListLines.slice(0, 6), brokenListCount: brokenListLines.length, squashed: squashed.slice(0, 6), squashedCount: squashed.length, dotIssues: dotIssues.slice(0, 6), dotIssueCount: dotIssues.length, navRowBad: navRowBad.slice(0, 6), navRowBadCount: navRowBad.length }
 })()`
 
 const RING_JS = `
@@ -479,8 +479,8 @@ export const violationsOf = (m, { width = null, heads = true, edges = true } = {
     if (!m.heads?.length) { out.testate += 1; out.dettaglio.push('nessuna testata misurata') }
     for (const h of m.heads ?? []) {
       if (Math.abs(h.height - HEAD_HEIGHT) > 1) { out.testate += 1; out.dettaglio.push(`testata ${h.name} alta ${h.height} (attesi ${HEAD_HEIGHT})`) }
-      // in rotaia (finestra stretta) la barra ha solo la fascia dei semafori: le sue icone stanno in fila sotto, fuori misura
-      if (h.name === 'barra' && m.rail) continue
+      // con barra nascosta/cassetto chiuso la barra non ha colonna propria
+      if (h.name === 'barra' && m.sidebarHidden) continue
       // la guida iniziale non ha colonne: la sua fascia è solo lo spazio dei semafori (altezza sì, icone no)
       if (h.name === 'guida') continue
       // tutte le colonne hanno la testata in CIMA alla finestra
@@ -501,7 +501,7 @@ const lightsRowOf = (m, lights) => {
   const out = []
   const row = lights.y + TRAFFIC_LIGHT_BUTTON / 2 // il centro dei bottoni dei semafori
   const head = m.heads?.find((h) => h.name === 'barra')
-  if (!head || m.rail) return out // rotaia: le icone stanno in fila sotto i semafori, non sulla loro riga
+  if (!head || m.sidebarHidden) return out // barra nascosta/cassetto chiuso: nessuna colonna barra
   const first = [...head.icons].sort((a, b) => a.left - b.left)[0]
   for (const b of head.icons) if (Math.abs(b.cy - row) > 1) out.push(`icona «${b.label}» centrata a ${b.cy} (riga dei semafori ${row})`)
   if (first && Math.abs(first.left - (lights.x + TRAFFIC_LIGHTS_WIDTH + HEAD_FIRST_ICON_GAP)) > 1) out.push(`la prima icona («${first.label}») comincia a ${first.left} (atteso ${lights.x + TRAFFIC_LIGHTS_WIDTH + HEAD_FIRST_ICON_GAP}: ${HEAD_FIRST_ICON_GAP} px dai semafori)`)

@@ -435,10 +435,10 @@ try {
     `testo: «${String(waitingText).trim().slice(0, 120)}»`)
   const decidiThere = await waitDom(`!!document.querySelector('[data-testid="aiutante-decidi"]')`, 5_000)
   check('P4: il bottone «Decidi» è nella card', decidiThere)
-  // il segno della barra: la riga del bot PRINCIPALE porta lo stato nel
-  // suggerimento della riga (il segno disegnato sta nella rotaia stretta)
-  const railWaiting = await waitDom(`[...document.querySelectorAll('aside button[title]')].some((b) => (b.getAttribute('title') ?? '').includes('aspetta te'))`, 5_000)
-  check('P4: il segno della barra segna «aspetta te» sulla riga del bot', railWaiting)
+  // il segno della barra: la riga del bot PRINCIPALE porta lo stato «aspetta te»
+  // (e a barra chiusa compare nel gruppo di attenzione con attention-approvals)
+  const sideWaiting = await waitDom(`[...document.querySelectorAll('aside [aria-label], aside button[title]')].some((b) => (b.getAttribute('aria-label') ?? b.getAttribute('title') ?? '').includes('aspetta te'))`, 5_000)
+  check('P4: il segno della barra segna «aspetta te» sulla riga del bot', sideWaiting)
   await shot('p4-card-aiutante-aspetta-te.png')
 
   // «Decidi» apre il centro «Da approvare» SU quella richiesta

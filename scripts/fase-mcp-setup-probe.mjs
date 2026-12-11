@@ -549,7 +549,7 @@ const rowSel = (serverId) => `[data-testid="plugin-row-server:${serverId}"]`
 const openPluginPage = async (r) => {
   for (let attempt = 0; attempt < 6; attempt++) {
     const clicked = await r.pageEval(`
-      const el = [...document.querySelectorAll('[data-testid="sidebar-plugin"], [data-testid="rail-plugin"]')].find((b) => b.offsetParent !== null)
+      const el = [...document.querySelectorAll('[data-testid="sidebar-plugin"]')].find((b) => b.offsetParent !== null)
       if (!el) return false
       el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 }))
       el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 }))

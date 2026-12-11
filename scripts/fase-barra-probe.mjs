@@ -580,24 +580,29 @@ try {
   // =========== 11. cattura della barra larga ===========
   await shot('1-barra-larga.png')
 
-  // =========== 12. la rotaia ===========
-  const railOn = await clickTestid('sidebar-toggle')
-  const rail = railOn ? await pageEval(`
-    const cerchi = [...document.querySelectorAll('aside [data-testid="rail-bot-circle"]')]
-    const iniziali = cerchi.map((c) => c.textContent.trim())
-    const labels = [...document.querySelectorAll('aside button')].map((b) => b.getAttribute('aria-label') ?? '').filter(Boolean)
-    const segni = [...document.querySelectorAll('aside [data-testid="rail-state-sign"]')].map((s) => s.getAttribute('aria-label'))
-    return { iniziali, nomi: labels.some((l) => l.startsWith('Ricerche,')), segni }
+  // =========== 12. la barra chiusa e il gruppo di attenzione ===========
+  // Apriamo un bot fermo (Newsletter) così né chi aspetta te né Ricerche (lavora)
+  // è la chat aperta (BC3 esclude la chat aperta dal gruppo di attenzione).
+  await pageEval(`[...document.querySelectorAll('aside nav button')].find((b) => (b.textContent ?? '').includes('Newsletter'))?.click(); return true`)
+  await sleep(200)
+  const closedOn = await clickTestid('sidebar-toggle')
+  await waitDom(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length >= 2`, 5_000)
+  const att = closedOn ? await pageEval(`
+    const items = [...document.querySelectorAll('[data-testid="attention-item"]')]
+    const iniziali = items.map((c) => (c.textContent ?? '').trim().slice(0, 1))
+    const labels = items.map((b) => b.getAttribute('aria-label') ?? '').filter(Boolean)
+    const segni = [...document.querySelectorAll('[data-testid="attention-sign"]')].map((s) => s.getAttribute('aria-label'))
+    return { iniziali, labels, nomi: labels.some((l) => /Ricerche|Competitoor/.test(l)), segni, hasAsideNav: !!document.querySelector('aside nav') }
   `) : null
-  check('la rotaia: i bot come cerchio 22 col colore e l\'iniziale (R di Ricerche)',
-    !!rail && rail.iniziali.includes('R') && rail.iniziali.length >= 14, JSON.stringify(rail?.iniziali)?.slice(0, 120))
-  check('i suggerimenti della rotaia col nome (aria-label «Ricerche, …»)', !!rail && rail.nomi === true)
-  check('la rotaia porta i mini-segni con aria-label', !!rail && rail.segni.includes('aspetta te') && rail.segni.includes('lavora'), JSON.stringify(rail?.segni))
+  check('barra chiusa: i bot attivi nel gruppo di attenzione con cerchio e iniziale',
+    !!att && !att.hasAsideNav && att.iniziali.length >= 2 && att.iniziali.some((i) => i === 'R' || i === 'C'), JSON.stringify(att))
+  check('i suggerimenti del gruppo di attenzione col nome (aria-label «Nome — stato»)', !!att && att.nomi === true, JSON.stringify(att?.labels))
+  check('il gruppo di attenzione porta i mini-segni con aria-label', !!att && att.segni.includes('aspetta te') && att.segni.includes('lavora'), JSON.stringify(att?.segni))
   await shot('2-rotaia.png')
   // si torna alla barra larga per la misura (e si ASPETTA che ci sia)
   const backFull = await clickTestid('sidebar-toggle')
   const wideBack = backFull !== false && await waitDom(`document.querySelector('aside nav') !== null`, 5_000)
-  check('dalla rotaia si torna alla barra larga (il bottone accanto ai semafori)', wideBack === true)
+  check('dalla barra chiusa si torna alla barra larga (il bottone accanto ai semafori)', wideBack === true)
   await sleep(500)
 
   // =========== 13. la misura dei long task con 30 righe animate ===========

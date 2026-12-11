@@ -541,7 +541,7 @@ export async function avviaSonda({
     clicAria: async (label, { entro = 10_000, esatto = true } = {}) => {
       const espr = `
         const t = ${JSON.stringify(label)}
-        // due bottoni con la stessa etichetta (barra larga e barra stretta): si prende quello VISIBILE
+        // se esistono più bottoni con la stessa etichetta, si prende quello VISIBILE
         const all = [...document.querySelectorAll('aside button, aside [role="button"], button, [role="button"]')].filter((x) => { const a = x.getAttribute('aria-label') ?? x.title ?? ''; return ${esatto ? 'a === t' : 'a.includes(t)'} || (x.textContent ?? '').trim() === t })
         const b = all.find((x) => x.getClientRects().length > 0) ?? all[0]
         if (!b) return false
