@@ -118,7 +118,8 @@ const rowsOf = (tree: ReturnType<typeof parseHtml>): string[] =>
 const blocksOf = (tree: ReturnType<typeof parseHtml>): string[] =>
   findAll(tree, (n) => n.tag === 'div' && typeof n.attrs['data-section'] === 'string').map((n) => String(n.attrs['data-section']))
 
-const isMenuTrigger = (e: El): boolean => e.type === 'button' && (e.props['data-testid'] === 'row-more' || e.props['data-testid'] === 'section-more')
+// il «⋯» delle righe è un bottone scritto a mano (com'era), il «…» delle intestazioni è il Button del catalogo (fase barra-ordine)
+const isMenuTrigger = (e: El): boolean => e.props['data-testid'] === 'row-more' || e.props['data-testid'] === 'section-more'
 /** Le voci del menu di UNA riga o di UN'intestazione: gli elementi catturati fra il suo «⋯» e il «⋯» che segue. */
 const menuOf = (attr: string, value: string): El[] => {
   const from = capture.els.findIndex((e) => isMenuTrigger(e) && String(e.props[attr]) === value)
@@ -330,8 +331,8 @@ describe('BO2 vista: il menu dell\'intestazione', () => {
     expect(callsOf('archiveAgent')).toEqual([])
   })
   it('la rinomina e «Nuova sezione…» sono campi in linea (guardia sul sorgente): Invio salva, Esc annulla', () => {
-    expect(SRC_SIDEBAR).toMatch(/data-testid="section-rename"/)
-    expect(SRC_SIDEBAR).toMatch(/data-testid="bot-new-section"/)
+    expect(SRC_SIDEBAR).toMatch(/testid="section-rename"/)
+    expect(SRC_SIDEBAR).toMatch(/testid="bot-new-section"/)
     expect(SRC_SIDEBAR).toContain('Si unirà alla sezione')
   })
 })

@@ -529,7 +529,7 @@ function rowMoveTo(agent: Agent, sections: string[], onNewSection: () => void): 
  * non rimossa, BR6). A riposo la riga è com'è sempre stata, byte per byte.
  */
 function MainRow({ bot, preview, pin, sections }: { bot: SidebarBot; preview: string; pin: Pin | null; sections: string[] }) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const agent = bot.agent
   const info = useBotInfo(agent.id)
   const select = useStore((s) => s.select)
@@ -552,7 +552,7 @@ function MainRow({ bot, preview, pin, sections }: { bot: SidebarBot; preview: st
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       {creating
-        ? <InlineNewSection onCommit={(name) => void useStore.getState().createSectionAndMove(agent.id, name)} onCancel={() => setCreating(false)} />
+        ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v) }} onCancel={() => setCreating(false)} />
         : (
           <button onClick={() => void select(agent.id)} className={`${ROW} ${active ? 'bg-muted' : 'hover:bg-muted/60'}`} title={tip}>
             <span className={SLOT}>
@@ -580,38 +580,6 @@ function MainRow({ bot, preview, pin, sections }: { bot: SidebarBot; preview: st
   )
 }
 
-/**
- * «Nuova sezione…» (fase barra-ordine, BO2): il campo si apre AL POSTO del
- * nome nella riga del bot, come la rinomina di oggi. Invio crea la sezione e
- * ci porta il bot; Esc (e la sfocatura) annullano. Un nome vuoto o di soli
- * spazi non si salva.
- */
-function InlineNewSection({ onCommit, onCancel }: { onCommit(name: string): void; onCancel(): void }) {
-  const { t } = useLingui()
-  const [v, setV] = useState('')
-  return (
-    <input
-      data-testid="bot-new-section"
-      autoFocus
-      aria-label={t`Nome della sezione`}
-      value={v}
-      onChange={(e) => setV(e.target.value)}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation()
-        if (e.key === 'Enter') {
-          if (v.trim()) onCommit(v.trim())
-          onCancel()
-        } else if (e.key === 'Escape') onCancel()
-      }}
-      onBlur={() => onCancel()}
-      placeholder={t`Nome della sezione`}
-      // fase design (DS4): un campo da 32 (h-control-sm), come la rinomina in linea
-      className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"
-    />
-  )
-}
 
 /**
  * Il tempo dell'ultima attività. Non si restringe e non si tronca: o c'è
@@ -682,13 +650,29 @@ function NameLine({ children, time }: { children: React.ReactNode; time?: React.
  * K2 (fase team-bot): la rinomina IN LINEA — il nome della riga diventa un
  * campo; Invio salva, Esc (e la sfocatura) annullano. Ci arriva dal
  * «Rinomina» del menu della riga e dal doppio clic sul nome (K3).
+ *
+ * Fase barra-ordine (BO2): lo stesso campo, con `name` vuoto, è quello di
+ * «Nuova sezione…» (Invio consegna il nome scritto, o vuoto se non c'è:
+ * non si salva); con `hint` c'è una riga SOTTO il campo che cambia col
+ * testo — l'avviso «si unirà alla sezione…» della rinomina di una sezione.
  */
-function InlineName({ name, testid, onCommit, onCancel }: { name: string; testid: string; onCommit(v: string): void; onCancel(): void }) {
+function InlineName({ name, testid, onCommit, onCancel, placeholder, ariaLabel, hint }: {
+  name: string
+  testid: string
+  onCommit(v: string): void
+  onCancel(): void
+  placeholder?: string
+  ariaLabel?: string
+  /** una riga sotto il campo, che cambia col testo (null/false: niente) */
+  hint?(value: string): React.ReactNode
+}) {
   const [v, setV] = useState(name)
-  return (
+  const campo = (
     <input
       data-testid={testid}
       autoFocus
+      aria-label={ariaLabel}
+      placeholder={placeholder}
       value={v}
       onChange={(e) => setV(e.target.value)}
       onClick={(e) => e.stopPropagation()}
@@ -706,43 +690,13 @@ function InlineName({ name, testid, onCommit, onCancel }: { name: string; testid
       className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"
     />
   )
-}
-
-/**
- * «Rinomina» di una sezione (fase barra-ordine, BO2), IN LINEA: il titolo
- * diventa un campo, come la rinomina delle righe. Invio salva, Esc (e la
- * sfocatura) annullano; un nome vuoto o di soli spazi non si salva. Se il
- * nome che si sta scrivendo è quello di un'altra sezione, le due si
- * uniranno: lo dice la riga sotto il campo, PRIMA di confermare.
- */
-function InlineSectionName({ name, sections, onCommit, onCancel }: { name: string; sections: string[]; onCommit(name: string): void; onCancel(): void }): React.ReactNode {
-  const { t } = useLingui()
-  const [v, setV] = useState(name)
-  const merge = sections.find((s) => s === v.trim())
+  // col suggerimento sotto: campo e riga stanno in una colonna (il campo resta alto 32)
+  if (!hint) return campo
   return (
-    <div className="mb-1 mt-block">
-      <input
-        data-testid="section-rename"
-        autoFocus
-        aria-label={t`Rinomina`}
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          e.stopPropagation()
-          if (e.key === 'Enter') {
-            if (v.trim()) onCommit(v.trim())
-            onCancel()
-          } else if (e.key === 'Escape') onCancel()
-        }}
-        onBlur={() => onCancel()}
-        // fase design (DS4): un campo da 32 (h-control-sm), come la rinomina in linea
-        className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"
-      />
-      {merge !== undefined && (
-        <Text as="span" size="caption" tone="muted" className="mt-1 block px-2">{t`Si unirà alla sezione ${merge}`}</Text>
-      )}
-    </div>
+    <span className="flex min-w-0 flex-1 flex-col">
+      {campo}
+      {hint(v)}
+    </span>
   )
 }
 
@@ -772,19 +726,30 @@ function SectionHead(props: {
   const { t } = useLingui()
   const { section, order } = props
   // «Team» e «Bot» non hanno un nome che si cambia: non si rinominano e non si eliminano
-  const name = sectionOfKey(section) || null
+  const nome = sectionOfKey(section) || null
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const index = order.indexOf(section)
   const move = (side: 'up' | 'down'): void => { void useStore.getState().moveSidebarSection(section, side) }
-  if (renaming && name !== null) {
+  if (renaming && nome !== null) {
     return (
-      <InlineSectionName
-        name={name}
-        sections={props.sections}
-        onCommit={(v) => { setRenaming(false); void useStore.getState().renameSection(name, v) }}
-        onCancel={() => setRenaming(false)}
-      />
+      <div className="mb-1 mt-block">
+        <InlineName
+          name={nome}
+          testid="section-rename"
+          ariaLabel={t`Rinomina`}
+          // nome vuoto (o di soli spazi): InlineName consegna il vecchio, e non si salva
+          onCommit={(v) => { setRenaming(false); if (v && v !== nome) void useStore.getState().renameSection(nome, v) }}
+          onCancel={() => setRenaming(false)}
+          hint={(v) => {
+            // il nome che si sta scrivendo è quello di un'altra sezione: le due si uniranno — lo si dice PRIMA di confermare
+            const name = props.sections.find((x) => x === v.trim())
+            return name !== undefined && (
+              <Text as="span" size="caption" tone="muted" className="ml-2">{t`Si unirà alla sezione ${name}`}</Text>
+            )
+          }}
+        />
+      </div>
     )
   }
   return (
@@ -798,26 +763,30 @@ function SectionHead(props: {
       action={(
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
-            <button
+            {/* il Bottone del catalogo (ghost, sm, sola icona: tondo, 32): invisibile a riposo, compare al passaggio e da tastiera, come il «⋯» delle righe */}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon
               data-testid="section-more"
               data-section={section}
-              className={cn(ROW_BUTTON, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100', menuOpen && 'opacity-100')}
+              className={cn('opacity-0 group-hover:opacity-100 focus-visible:opacity-100', menuOpen && 'opacity-100')}
               aria-label={t`Altre azioni`}
               title={t`Altre azioni`}
               onClick={(e) => e.stopPropagation()}
             >
               <MoreHorizontal className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
             <DropdownMenuItem disabled={index <= 0} onClick={() => move('up')}><Trans>Sposta su</Trans></DropdownMenuItem>
             <DropdownMenuItem disabled={index < 0 || index >= order.length - 1} onClick={() => move('down')}><Trans>Sposta giù</Trans></DropdownMenuItem>
-            {name !== null && (
+            {nome !== null && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setRenaming(true)}><Trans>Rinomina</Trans></DropdownMenuItem>
                 {/* niente conferma: non si perde niente — lo dice la voce stessa */}
-                <DropdownMenuItem onClick={() => void useStore.getState().dissolveSection(name)}><Trans>Elimina sezione (i bot restano)</Trans></DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void useStore.getState().dissolveSection(nome)}><Trans>Elimina sezione (i bot restano)</Trans></DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
@@ -1275,7 +1244,7 @@ function BotRow({ bot, now, pin = null, sections = [] }: { bot: SidebarBot; now:
         >
           <span className={SLOT}><ColorDot agent={bot.agent} /></span>
           {creating
-            ? <InlineNewSection onCommit={(name) => void useStore.getState().createSectionAndMove(bot.agent.id, name)} onCancel={() => setCreating(false)} />
+            ? <InlineName name="" testid="bot-new-section" placeholder={i18n.t(msg`Nome della sezione`)} ariaLabel={i18n.t(msg`Nome della sezione`)} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(bot.agent.id, v) }} onCancel={() => setCreating(false)} />
             : renaming
             ? <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
             : (
@@ -1320,7 +1289,7 @@ function TextRowSlot(): React.ReactNode {
 /** «Mostra tutti (N)» / «Mostra tutte (N)» — l'espansione della sezione
  *  (espansa, il bottone diventa «Meno» e la richiude). */
 function ShowAllRow({ hidden, feminine, expanded, onToggle }: { hidden: number; feminine: boolean; expanded: boolean; onToggle(): void }) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const total = hidden + SIDEBAR_ROW_LIMIT
   return (
     <button
@@ -2039,8 +2008,9 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 principale e la barra è quella di oggi; l'intestazione compare
                 solo se serve. Non si taglia mai con «Mostra tutti» e non si chiude */}
             {pinsHead && (
-              <div data-testid="sidebar-section-pins" className="mb-1 mt-block flex h-control-sm items-center pl-10">
-                <Text as="span" size="caption" weight="medium" tone="muted"><Trans>Fissati</Trans></Text>
+              <div data-testid="sidebar-section-pins" className="mb-1 mt-block flex h-control-sm items-center">
+                {/* ml-10: 16 del rientro dei titoli + 16 della freccia + 8 che la separa dal nome — il nome sta sul filo di «Team» e «Bot» */}
+                <Text as="span" size="caption" weight="medium" tone="muted" className="ml-10"><Trans>Fissati</Trans></Text>
               </div>
             )}
             {model.pins.map((pin) => {
