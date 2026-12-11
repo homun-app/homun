@@ -1,3 +1,67 @@
+# fase sveglie-connettori
+
+**Tappa 1 (unica, tutta la fase)** — 11/12, da `6e1aabac0`: **SC1, SC2, SC3 implementati e verificati** (`ae0afcee0` SC2, `f526e1438` SC1, `559fd14d0` SC3, `27823a6b1` tipi test, `b73022168` riallineamento migrazione-catalogo). Typecheck, `npm test` (644 passed / 7846 tests), build e galleria (186/186 uguali, 0 diverse) tutti **VERDI**. In `fatto.mjs --sonde fase-plugin,fase-plugin-pulita,fase-mcp-setup`: `fase-plugin-pulita` **114/114 OK**, `fase-mcp-setup` **66/66 OK**, `fase-plugin` **48/49 OK** con 1 KO pre-esistente e non toccato (dettaglio sotto).
+
+**Meccanismo della riga di contesto al turno dopo (3 righe):**
+- Riusato il meccanismo esistente di `readingPage` (G2/G6) tra `src/main/agent/turn/prepare.ts` e `src/main/agent/history.ts`: nessuna nuova bolla utente in chat e nessuno spostamento del system prompt.
+- All'apertura di ogni turno non-resume (utente o routine, non subagent), `prepareTurn` chiama `consumeMcpServerStateNotes(agentId, listServers(), serverToolsPrefix)` e salva le eventuali righe in `entry.meta.mcpStateNotes`.
+- `history.ts` (`userContentForModel` → `stampedUserContent`) antepone le righe di `meta.mcpStateNotes` (validate come `readingPageOf`) sopra `[Sent: …]` nel solo contenuto per il modello, deterministico tra i turni così la prompt cache regge.
+
+**Percorsi toccati e percorsi lasciati invariati (SC1):**
+- **Toccati (0 sveglie / 0 `enqueueUserMessage` / 0 `worker.poke()`):**
+  - `src/daemon/api/notify.ts` (`notifyMcpServerState` e `syncDaemonMcpServerStates`): non accodano più `user-message`; aggiornano `connectors.state` (`status`, `toolsCount` se `ok`, `error` + `category` se `fail`), aggiornano `mcp.serverNotifiedState` (azzerando lo streak) ed emettono `{ type: 'connectors' }`. Durante il giro periodico (`syncDaemonMcpServerStates`), `connectors.state` è snapshottato e ripristinato subito dopo `testServer` così né il 1° `fail` né la rete giù sporcano la UI o `skippedByConnectorState` finché la transizione non è confermata.
+  - `src/daemon/api/mcp.ts` (`mcp:save` e `mcp:replace-secret`): continuano a chiamare `testServer` + `notifyMcpServerState`, producendo **0 job** anche con 13 bot abilitati e aggiornando la UI via `{ type: 'connectors' }`.
+  - `src/daemon/mcp-state-sync.ts`: aggiunte le impostazioni `mcp.serverFailStreaks` (`FAIL_STREAKS_SETTING`) e `mcp.serverSeenByAgent` (`SERVER_SEEN_BY_AGENT_SETTING`, `agentId → serverId → 'ok' | 'fail'`), più `formatMcpServerStateLine`, `pendingMcpServerStateNotes` (pura), `consumeMcpServerStateNotes`, `markMcpServerStateSeen`. Il testo resta quello inglese di oggi con nome ripulito (`sanitizeServerNoteName`) e sola categoria chiusa X2 (`mcpErrorCategoryText`). Se un server va giù e torna su prima del turno, il bot vede solo l'ultimo stato (`ok`), una volta; al turno ancora dopo non la riceve più; i bot non abilitati non la ricevono.
+  - `src/main/agent/turn/prepare.ts` e `src/main/agent/history.ts`: aggancio in apertura turno (preservato anche su espansione `/skill`).
+- **Lasciati identici (il bot aspetta il connettore):**
+  - `src/daemon/api/connectors.ts:~183` (`connectors:resolve-mcp-server`): accoda 1 job `CONNECTOR_INSTALLED` per quel bot.
+  - `src/daemon/api/notify.ts` (`resolveEnablePluginCard` / `offer_enable_plugin`): accoda 1 job `PLUGIN_ENABLED_RESUME` per quel bot (in più segna `markMcpServerStateSeen` per quel bot per evitare doppioni nello stesso turno di ripresa, salva `toolsCount` in `connectors.state` ed emette `{ type: 'connectors' }`).
+  - `src/daemon/api/notify.ts` (`notifyMcpServerConnected`): invariato.
+
+**Regole dell'altalena e della rete giù (SC2):**
+- Funzioni pure esportate e testate in `src/daemon/mcp-state-sync.ts`:
+  - `isRemoteMcpServer(cfg)`: `cfg.transport !== 'stdio'` (copre `http`/sse/streamable).
+  - `isNetworkErrorCategory(category)`: `category === 'unreachable'` (categoria chiusa di `src/main/mcp/error-category.ts`, usata in sola lettura).
+  - `isNetworkOutageRound(results)`: `true` se esistono almeno **2** server remoti nel giro e **tutti** i remoti falliscono con `unreachable`. In quel caso `syncMcpServerStates` esce subito senza cambiare né `mcp.serverNotifiedState`, né `mcp.serverFailStreaks`, né `connectors.state`. Con 1 solo server remoto vale la regola dei due giri.
+  - `nextMcpServerState(prevState, prevFailStreak, testOk)`: passaggio a `fail` solo al **2° `fail` consecutivo**; un `fail` isolato tra due `ok` non cambia stato; il ritorno a `ok` vale subito e azzera lo streak.
+
+**Aggiornamento live pagina Plugin (SC3):**
+- Verifica: `PluginPanel.tsx` caricava `api.connectorsInstalled()` solo al mount (`useEffect` con `[refreshConnectors, refreshComposioGateway]`), ignorando gli eventi `{ type: 'connectors' }` successivi.
+- Correzione minima senza UI nuova: `connectorsTick: number` in `src/renderer/src/store.ts` incrementato su `case 'connectors':` e `useEffect` in `src/renderer/src/components/PluginPanel.tsx` che chiama `refreshInstalled()` quando `connectorsTick > 0`. Riallineati i numeri di riga in `docs/migrazione/mappa.{json,md}` e `docs/migrazione/ruoli.json` (shift +7 su `PluginPanel.tsx` oltre riga 280).
+
+**Test nuovi e test cambiati (visti ROSSI prima):**
+- **Nuovi:**
+  - `src/daemon/__tests__/fase-sveglie-connettori.test.ts`: SC1 end-to-end (`syncMcpServerStates` `ok → fail → fail → ok` con 0 job e `connectors.state` aggiornato; `mcp:save` con 13 bot abilitati → 0 job; riga al turno dopo una volta sola / coalescenza `fail→ok` / bot non abilitato / `history.ts` con `meta.mcpStateNotes`; percorsi card `offer_enable_plugin` e `connectors:resolve-mcp-server` intatti).
+  - `src/renderer/src/__tests__/plugin-live-state.test.ts`: SC3 (`connectorsTick` in `store.ts` + `refreshInstalled()` in `PluginPanel.tsx`).
+- **Cambiati (nessuno tolto, solo atteso riallineato a SC1/SC2):**
+  - `src/daemon/__tests__/mcp-state-sync.test.ts`: prima il test «server che SI ROMPE» si aspettava `notes: 1` e `store = 'fail'` al 1° `fail`; ora verifica 0 transizioni al 1° `fail`, `fail` al 2° consecutivo, nessuna raffica al 3° e ritorno immediato a `ok`; aggiunti test SC2 su `fail` isolato, rete giù (`>= 2` remoti `unreachable`), 1 solo remoto, e funzioni pure.
+  - `src/daemon/__tests__/mcp-server-note.test.ts`: prima si aspettava job `user-message` `CONNECTOR_INSTALLED` e `worker.poke()` da `notifyMcpServerState`; ora verifica 0 job, 0 poke, `connectors.state` + `{ type: 'connectors' }` e consegna della riga inglese una volta sola ai soli bot abilitati tramite `consumeMcpServerStateNotes`.
+  - `src/daemon/__tests__/mcp-error-note.test.ts`: prima leggeva la categoria X2 dal payload del job `user-message`; ora verifica 0 job, errore UI in `connectors.state` e sola categoria chiusa + nome ripulito nella riga di `consumeMcpServerStateNotes`.
+  - `src/daemon/__tests__/removed-guard.test.ts`: prima si aspettava 1 job `user-message` per il bot vivo e 0 per l'archiviato da `notifyMcpServerState`; ora verifica 0 job sia per il vivo che per l'archiviato.
+
+**Corse e verifiche (11/12):**
+- `npm run typecheck`: **EXIT 0** (`tsc --noEmit`).
+- `npm test` (carico `1.78` prima corsa con solo `ruoli-migrazione` rosso per righe spostate → riallineato; seconda corsa carico `5.42`, `20:12:48 → 20:13:55`): **EXIT 0** — **644 passed | 1 skipped (645)**, **7846 passed | 14 skipped (7860)**.
+- `npx electron-vite build` (`20:14:07 → 20:14:11`): **EXIT 0**.
+- `node scripts/galleria.mjs` (carico `4.89`, `20:17:15 → 20:23:56`): **EXIT 0** — **186 scene · uguali 186 · diverse 0 · ROSSE 0 · errori 0**.
+- `node scripts/fatto.mjs --sonde fase-plugin,fase-plugin-pulita,fase-mcp-setup` (nessuna sonda separata `fase-stato-vivo`: V5/V6 vivono in `fase-plugin`; carico `2.53`, `20:24:29 → 20:34:56`):
+  - `typecheck`: ✓ `1.4 s`
+  - `suite: npm test`: ✓ `1 min 5 s`
+  - `suite: ci-sim`: ✓ `1 min 2 s`
+  - `build`: ✓ `3 s`
+  - `galleria`: ✓ `6 min 37 s`
+  - `sonda fase-plugin-pulita`: ✓ `18.2 s` (**114/114 controlli OK**)
+  - `sonda fase-mcp-setup`: ✓ `1 min 10 s` (**66/66 controlli OK**)
+  - `sonda fase-plugin`: ✗ `10.3 s` (**48/49 controlli OK**, inclusi tutti i controlli V5/V6 stato-vivo verdi). **Non toccata né allentata** perché il KO è pre-esistente su `6e1aabac0` ed estraneo a `mcp:save`/questa fase:
+    - **Controllo**: `PL3: la riga del rotto dice «non parte» con il suo comando` (`scripts/fase-plugin-probe.mjs:435`: `rowRotto.includes('non parte') && rowRotto.includes('/non/esiste/prog')`)
+    - **Valore visto**: `Rrottoprogsul Mac—non parte—Tutti i botmai`
+    - **Riga di log**: `[fase-plugin] KO  PL3: la riga del rotto dice «non parte» con il suo comando — Rrottoprogsul Mac—non parte—Tutti i botmai`
+    - **Causa**: commit `57ef72512` (24/11, R4 `b20-ritocchi`) mostra nel testo della colonna `Collegamento` il solo basename del comando (`prog`) spostando `/non/esiste/prog` nell'attributo `title` (`secondaryTitle`), ma `fase-plugin-probe.mjs:435` controlla ancora `textContent.includes('/non/esiste/prog')`.
+  - `processi del repo a 0`: ✓ (`0 Electron, 0 daemon`)
+  - `nessuna temporanea nuova (del repo) e radice vuota`: ✓
+
+**Integrità coda `REPORT.md`:** hash SHA-256 della coda (`2825017` byte da `# fase barra-ordine` a EOF) prima e dopo = `e61c7e4894d3513e9effff1bf02f8b33b6aa2767a2894268ac0dbadf39fced87` (verificato `cmp` byte-identico).
+
 # fase barra-ordine
 
 **Tappa 2 (trascinamento BO3, sonda, catture DOPO, galleria e chiusura)** — 11/12, sessione nuova, da `b244d94b0`: **VERDE.** `fatto.mjs` VERDE sull'HEAD finale `37ef4bc7a` con `--sonde fase-barra-ordine,fase-barra,fase-impostazioni`.
