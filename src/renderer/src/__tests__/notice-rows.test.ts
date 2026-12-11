@@ -5,7 +5,7 @@
 // due lingue diverse restano LA STESSA notice — e per le entry vecchie senza
 // meta.ui vale il content.
 import { describe, expect, it } from 'vitest'
-import { groupChatRows, groupRepeatedNotices, isSystemChatRow, LIVE_SYSTEM_GROUP_LIMIT, noticeHasAction } from '../lib/notice-rows'
+import { groupChatRows, groupRepeatedNotices, isSystemChatRow, LIVE_SYSTEM_GROUP_LIMIT, noticeHasAction, noticeTechDetailOf } from '../lib/notice-rows'
 import { chatRowHidden } from '../lib/chat-rows'
 import type { TranscriptEntry } from '../../../shared/types'
 
@@ -393,5 +393,13 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
   it('CE4: la voce di debug (debugSteps: true) rimette visibili gli avvisi di coda serviti', () => {
     const out = groupChatRows([userMsg(1), queued(2, 1), botMsg(3)], { debugSteps: true })
     expect(out.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 2, 3])
+  })
+
+  it('CE5: noticeTechDetailOf legge il motivo grezzo dai valori salvati in meta.ui', () => {
+    expect(noticeTechDetailOf(modelErr(1, 'Request timed out.'))).toBe('Request timed out.')
+    expect(noticeTechDetailOf(notResponding(2, 'no token within 150 s'))).toBe('no token within 150 s')
+    expect(noticeTechDetailOf(e(3, { meta: { ui: { id: 'notice.modelFallback', values: { model: 'a', why: '503', fallback: 'b' } } } }))).toBe('503')
+    expect(noticeTechDetailOf(e(4, { meta: { ui: { id: 'notice.modelError', values: { message: '   ' } } } }))).toBeNull()
+    expect(noticeTechDetailOf(discard(5))).toBeNull()
   })
 })

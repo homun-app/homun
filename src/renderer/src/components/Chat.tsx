@@ -41,7 +41,7 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // RV4 (fase beta.2) + CE1/CE2 (fase chat-eventi): le righe di sistema
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
-import { groupChatRows, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
+import { groupChatRows, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
 import { cn } from '../lib/utils'
@@ -101,6 +101,7 @@ import { BotMarkdown } from './DocumentMarkdown'
 import { PageColumn } from './ui/page-shell'
 import { Notice } from './ui/notice'
 import { Disclosure } from './ui/disclosure'
+import { TechDetails } from './ui/tech-details'
 import { Button, buttonVariants } from './ui/button'
 // le righe che si apriscono (SystemRow, SystemText) e la card dell'esito di un figlio
 import { CardShell, SystemRow, SystemText } from './DecidedRow'
@@ -1416,7 +1417,8 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
       </Notice>
     )
   }
-  return (
+  const techDetail = noticeTechDetailOf(entry)
+  const noticeRow = (
     <Notice
       icon={<Icon className="size-4" />}
       tone="neutral"
@@ -1463,6 +1465,15 @@ function NoticeRow({ entry, repeat = 1 }: { entry: TranscriptEntry; repeat?: num
       {uiTextOf(entry)}
     </Notice>
   )
+  if (techDetail !== null) {
+    return (
+      <div className="flex flex-col gap-1">
+        {noticeRow}
+        <TechDetails testo={techDetail} className="ms-6" testId="notice-tech-details" />
+      </div>
+    )
+  }
+  return noticeRow
 }
 
 /** «Ho pubblicato il riepilogo nella squadra «X»» — cliccabile verso la squadra. */

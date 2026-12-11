@@ -20,7 +20,7 @@ export const UI = {
   agentBusyQueued: msg({ id: 'notice.agentBusyQueued', message: 'Agente occupato: messaggio in coda (posizione {position}).' }),
   agentBusyDiscard: msg({
     id: 'notice.agentBusyDiscard',
-    message: 'Agente occupato: messaggio scartato (la coda vive nella tabella jobs del daemon).'
+    message: 'Il bot era occupato e questo messaggio non è entrato in coda. Rimandalo quando ha finito.'
   }),
   routineSkipped: msg({ id: 'notice.routineSkipped', message: 'Routine "{title}" saltata: l’agente è occupato.' }),
   turnEndFinished: msg({ id: 'notice.turnEndFinished', message: 'Turno completato' }),
@@ -33,12 +33,12 @@ export const UI = {
   }),
   modelFallback: msg({
     id: 'notice.modelFallback',
-    message: 'Il modello principale {model} non risponde ({why}): uso la riserva {fallback}.'
+    message: 'Il modello principale {model} non risponde: uso la riserva {fallback}.'
   }),
   // ---- fase 18b (H2/H4/H7): catena delle riserve, visione, routine ----
   modelFallbackRoute: msg({
     id: 'notice.modelFallbackRoute',
-    message: 'Il modello {model} del provider {provider} non risponde ({why}): passo alla riserva {fallback} su {fallbackProvider}.'
+    message: 'Il modello {model} del provider {provider} non risponde: passo alla riserva {fallback} su {fallbackProvider}.'
   }),
   modelRouteCooled: msg({
     id: 'notice.modelRouteCooled',
@@ -70,8 +70,8 @@ export const UI = {
     id: 'rpc.routineModelEmpty',
     message: 'serve anche il modello quando scegli un provider per la routine'
   }),
-  modelNotResponding: msg({ id: 'notice.modelNotResponding', message: 'Il modello non risponde ({why}): turno interrotto.' }),
-  modelError: msg({ id: 'notice.modelError', message: 'Errore dal modello: {message}' }),
+  modelNotResponding: msg({ id: 'notice.modelNotResponding', message: 'Il modello non ha risposto in tempo e il bot si è fermato.' }),
+  modelError: msg({ id: 'notice.modelError', message: 'Il modello ha restituito un errore.' }),
   // B2 (fase b20-bug): la riga è corta («Risposta vuota») e porta il MOTIVO
   // quando lo si conosce (select sul codice scritto dal loop: reasoning =
   // solo ragionamento, noOutput = 0 token in uscita); il conteggio delle
@@ -82,14 +82,14 @@ export const UI = {
     id: 'notice.modelEmpty',
     message: 'Risposta vuota{why, select, reasoning {: il modello ha restituito solo ragionamento} noOutput {: 0 token in uscita} other {}}'
   }),
-  toolLoop: msg({ id: 'notice.toolLoop', message: 'Turno interrotto: la stessa identica chiamata si ripete (loop).' }),
+  toolLoop: msg({ id: 'notice.toolLoop', message: 'Turno interrotto: il bot stava ripetendo sempre la stessa azione.' }),
   // fase chat-limiti (CL7): la memoria nata da contenuto esterno aspetta la
   // conferma dell'utente — lo dice l'APP sotto il turno, col bottone che
   // apre la sezione Memoria su quella voce
   memoryQuarantined: msg({ id: 'notice.memoryQuarantined', message: 'Una cosa da ricordare aspetta la tua conferma.' }),
   taskCancelled: msg({ id: 'notice.taskCancelled', message: 'Task {id} annullato: esecuzione saltata.' }),
   approvalExpired: msg({ id: 'notice.approvalExpired', message: 'Approvazione scaduta.' }),
-  wakeNudge: msg({ id: 'notice.wakeNudge', message: 'Sollecito di consegna al padre (wake_parent).' }),
+  wakeNudge: msg({ id: 'notice.wakeNudge', message: 'Sollecito di consegna al bot padre.' }),
   stepsLimit: msg({ id: 'notice.stepsLimit', message: 'Turno interrotto: limite di passi raggiunto.' }),
   resume: msg({ id: 'notice.resume', message: 'Turno ripreso dopo un’interruzione.' }),
   deniedByPermissions: msg({ id: 'notice.deniedByPermissions', message: 'Bloccato dai permessi: {tool}' }),

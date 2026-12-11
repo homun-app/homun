@@ -133,3 +133,32 @@ describe('CE1 + CE2: gruppo di eventi in Chat (chiuso, vivo con +N prima, errore
     expect(list.children).toHaveLength(7)
   })
 })
+
+describe('CE5: parole chiare e motivo tecnico nei «Dettagli tecnici» chiusi (anche per entry vecchie nel DB)', () => {
+  it('notice.agentBusyDiscard, notice.modelNotResponding e notice.modelError usano i testi nuovi dal catalogo e spostano il testo tecnico nei Dettagli tecnici', () => {
+    const root = parseHtml(renderChat([
+      // entry vecchie col vecchio content salvato nel DB: il catalogo le rende col testo nuovo
+      entry(1, { content: 'Agente occupato: messaggio scartato (la coda vive nella tabella jobs del daemon).', meta: { ui: { id: 'notice.agentBusyDiscard' } } }),
+      botMsg(2, 'Ok'),
+      entry(3, { content: 'Il modello non risponde (no token within 150 s): turno interrotto.', meta: { ui: { id: 'notice.modelNotResponding', values: { why: 'no token within 150 s' } } } }),
+      botMsg(4, 'Ok'),
+      entry(5, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } })
+    ]))
+    const notices = findAll(root, (n) => 'data-notice' in n.attrs)
+    expect(notices).toHaveLength(3)
+    const noticeTexts = notices.map(textOf)
+    expect(noticeTexts[0]).toBe('Il bot era occupato e questo messaggio non è entrato in coda. Rimandalo quando ha finito.')
+    expect(noticeTexts[0]).not.toMatch(/jobs|daemon|tabella/i)
+    expect(noticeTexts[1]).toContain('Il modello non ha risposto in tempo e il bot si è fermato.')
+    expect(noticeTexts[1]).not.toContain('no token within 150 s')
+    expect(noticeTexts[2]).toContain('Il modello ha restituito un errore.')
+    expect(noticeTexts[2]).not.toContain('Request timed out.')
+    const details = findAll(root, (n) => n.attrs['data-testid'] === 'notice-tech-details')
+    expect(details).toHaveLength(2)
+    expect(details.every((d) => !('open' in d.attrs))).toBe(true)
+    expect(textOf(details[0]!)).toContain('Dettagli tecnici')
+    expect(textOf(details[0]!)).toContain('no token within 150 s')
+    expect(textOf(details[1]!)).toContain('Dettagli tecnici')
+    expect(textOf(details[1]!)).toContain('Request timed out.')
+  })
+})

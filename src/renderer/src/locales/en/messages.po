@@ -175,6 +175,11 @@ msgstr "{0, plural, one {# step} other {# steps}}"
 msgid "{0, plural, one {# segreto} other {# segreti}}"
 msgstr "{0, plural, one {# secret} other {# secrets}}"
 
+#. placeholder {0}: group.hiddenBefore
+#: src/renderer/src/components/Chat.tsx
+msgid "{0, plural, one {+1 prima} other {+# prima}}"
+msgstr "{0, plural, one {+1 earlier} other {+# earlier}}"
+
 #. placeholder {0}: skillCategoryLabel(c)
 #. placeholder {0}: tk.status
 #: src/renderer/src/components/PluginPanel.tsx
@@ -354,6 +359,34 @@ msgstr "{count, plural, one {# message between the team’s bots} other {# messa
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# pagina web letta} other {# pagine web lette}}"
 msgstr "{count, plural, one {# web page read} other {# web pages read}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 avvio automatico} other {# avvii automatici}}"
+msgstr "{count, plural, one {1 automatic start} other {# automatic starts}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 avviso} other {# avvisi}}"
+msgstr "{count, plural, one {1 notice} other {# notices}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 cambio di modello} other {# cambi di modello}}"
+msgstr "{count, plural, one {1 model switch} other {# model switches}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 errore del modello} other {# errori del modello}}"
+msgstr "{count, plural, one {1 model error} other {# model errors}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 evento} other {# eventi}}"
+msgstr "{count, plural, one {1 event} other {# events}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 messaggio in coda} other {# messaggi in coda}}"
+msgstr "{count, plural, one {1 queued message} other {# queued messages}}"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "{count, plural, one {1 messaggio scartato} other {# messaggi scartati}}"
+msgstr "{count, plural, one {1 discarded message} other {# discarded messages}}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -761,11 +794,6 @@ msgstr "Agent not found"
 #: src/shared/ui-messages.ts
 msgid "notice.agentBusyQueued"
 msgstr "Agent busy: message queued (position {position})."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.agentBusyDiscard"
-msgstr "Agent busy: message discarded (the queue lives in the daemon jobs table)."
 
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
@@ -3194,11 +3222,6 @@ msgstr "Already present"
 msgid "errore"
 msgstr "error"
 
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.modelError"
-msgstr "Error from the model: {message}"
-
 #: src/renderer/src/components/Chat.tsx
 msgid "errore del modello"
 msgstr "model error"
@@ -3967,6 +3990,11 @@ msgstr "The bot asks before any action that changes something: sending, writing,
 msgid "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
 msgstr "The bot is waiting: close with “I’m done” when you are finished."
 
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.agentBusyDiscard"
+msgstr "The bot was busy and this message was not queued. Send it again when it finishes."
+
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "Il bot ha provato a usare questa app ma la sessione è scaduta."
 msgstr "The bot tried to use this app but the session has expired."
@@ -4166,12 +4194,17 @@ msgstr "model \"{model}\" does not support tools (capability \"tools\" missing):
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelFallbackRoute"
-msgstr "Model {model} on provider {provider} is not responding ({why}): switching to backup {fallback} on {fallbackProvider}."
+msgstr "Model {model} on provider {provider} is not responding: switching to backup {fallback} on {fallbackProvider}."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.imagesNotSeen"
 msgstr "The model {model} cannot see images: the attachments of this message will not be looked at."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.modelError"
+msgstr "The model returned an error."
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud."
@@ -4195,12 +4228,12 @@ msgstr "The model is unavailable (provider rate limit): the round is suspended. 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelNotResponding"
-msgstr "The model is not responding ({why}): turn interrupted."
+msgstr "The model did not respond in time and the bot stopped."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelFallback"
-msgstr "The main model {model} is not responding ({why}): switching to the fallback {fallback}."
+msgstr "The main model {model} is not responding: switching to the fallback {fallback}."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8179,7 +8212,7 @@ msgstr "money, messages to new people, deletions, things outside your request"
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.wakeNudge"
-msgstr "Delivery reminder to the parent (wake_parent)."
+msgstr "Delivery reminder sent to the parent bot."
 
 #. placeholder {0}: row.bots.names.join(', ')
 #: src/renderer/src/components/PluginPanel.tsx
@@ -8718,7 +8751,7 @@ msgstr "Turn stopped"
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.toolLoop"
-msgstr "Turn interrupted: the same identical call repeats (loop)."
+msgstr "Turn stopped: the bot kept repeating the same action."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

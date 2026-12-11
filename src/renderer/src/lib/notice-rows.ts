@@ -137,6 +137,31 @@ export function noticeUiId(entry: Pick<TranscriptEntry, 'meta'>): string | undef
   return typeof id === 'string' ? id : undefined
 }
 
+/**
+ * CE5 (fase chat-eventi): il motivo tecnico grezzo di una notice del modello
+ * (l'errore del provider o la scadenza in inglese di stream-deadline), letto
+ * dai valori già salvati in `meta.ui.values` così vale anche per le entry
+ * vecchie nel DB. Va solo nei «Dettagli tecnici» chiusi, mai nella frase.
+ */
+export function noticeTechDetailOf(entry: Pick<TranscriptEntry, 'meta'>): string | null {
+  const ui = (entry.meta as { ui?: { id?: unknown; values?: Record<string, unknown> } } | null)?.ui
+  if (!ui || typeof ui.id !== 'string' || !ui.values || typeof ui.values !== 'object') return null
+  let raw: unknown
+  if (ui.id === 'notice.modelError') raw = ui.values.message
+  else if (
+    ui.id === 'notice.modelNotResponding' ||
+    ui.id === 'notice.modelFallback' ||
+    ui.id === 'notice.modelFallbackRoute'
+  ) {
+    raw = ui.values.why
+  } else {
+    return null
+  }
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
 const ACTIONABLE_NOTICE_IDS = new Set([
   'notice.memoryQuarantined',
   'notice.needModel',

@@ -1001,8 +1001,9 @@ describe('§5.7 concorrenza: un turno per agente (fase 2: la coda vive nella tab
     await runTurn(AGENT, 'secondo', emit)
     expect(isRunning(AGENT)).toBe(true)
     expect(h.llm.calls).toHaveLength(1) // il secondo NON è partito
-    const notice = h.db.entries.find((e) => e.kind === 'notice' && e.content.includes('Agente occupato'))
+    const notice = h.db.entries.find((e) => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.agentBusyDiscard')
     expect(notice).toBeTruthy()
+    expect(notice!.content).toContain('Il bot era occupato')
 
     g.resolve()
     await first
@@ -3223,7 +3224,7 @@ describe('fase 8 (§3bis L11): scadenze dello stream', () => {
     h.db.settings.set('llm.firstTokenMs', 30)
     h.llm.queue = [{ hang: true }]
     await runTurn(AGENT, 'rispondi', emit)
-    expect(h.db.entries.some((e) => e.kind === 'notice' && e.content.includes('Il modello non risponde'))).toBe(true)
+    expect(h.db.entries.some((e) => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.modelNotResponding')).toBe(true)
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'STOPPED')).toBe(true)
     // la ripresa è normale: il messaggio successivo gira senza tracce della scadenza
     h.llm.queue = [
@@ -3240,7 +3241,7 @@ describe('fase 8 (§3bis L11): scadenze dello stream', () => {
     h.db.settings.set('llm.streamIdleMs', 30)
     h.llm.queue = [{ text: 'inizio a scrivere e poi tac', hang: true }]
     await runTurn(AGENT, 'rispondi', emit)
-    expect(h.db.entries.some((e) => e.kind === 'notice' && e.content.includes('Il modello non risponde'))).toBe(true)
+    expect(h.db.entries.some((e) => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.modelNotResponding')).toBe(true)
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'STOPPED')).toBe(true)
     // il primo token era arrivato: il testo parziale resta nel thinking
     const thinking = h.db.entries.findLast((e) => e.kind === 'thinking')
@@ -3534,7 +3535,7 @@ describe('fase 9 (punto 1): riserva del modello', () => {
     await runTurn(AGENT, 'ciao', emit)
     expect(h.llm.models).toEqual(['m1', 'm-riserva'])
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'STOPPED')).toBe(true)
-    expect(h.db.entries.some((e) => e.kind === 'notice' && e.content.startsWith('Errore dal modello'))).toBe(true)
+    expect(h.db.entries.some((e) => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.modelError')).toBe(true)
   })
 
   it('4xx: MAI riserva (richiesta sbagliata), turno STOPPED subito', async () => {
