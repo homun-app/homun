@@ -357,7 +357,7 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
 
   // ---- CE4 (fase chat-eventi): la coda servita sparisce ----
   const queued = (id: number, position: number) =>
-    e(id, { content: `Agente occupato: messaggio in coda (posizione ${position}).`, meta: { ui: { id: 'notice.agentBusyQueued', values: { position } } } })
+    e(id, { content: `Il bot è occupato: messaggio in coda (posizione ${position}).`, meta: { ui: { id: 'notice.agentBusyQueued', values: { position } } } })
 
   it('CE4: la coda servita (seguita da una risposta del bot) sparisce del tutto, anche da dentro il gruppo', () => {
     const out = groupChatRows([

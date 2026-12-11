@@ -790,11 +790,6 @@ msgstr "agent"
 msgid "rpc.agentNotFound"
 msgstr "Agent not found"
 
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.agentBusyQueued"
-msgstr "Agent busy: message queued (position {position})."
-
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -2335,7 +2330,7 @@ msgstr "Configure a provider and a model first."
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.configureProviderFirst"
-msgstr "Configure a provider and a model in the agent settings first."
+msgstr "Configure a provider and a model in the bot settings first."
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Configurazione"
@@ -3989,6 +3984,11 @@ msgstr "The bot asks before any action that changes something: sending, writing,
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
 msgstr "The bot is waiting: close with “I’m done” when you are finished."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.agentBusyQueued"
+msgstr "The bot is busy: message queued (position {position})."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7490,7 +7490,7 @@ msgstr "Routine \"{title}\" started: {kind, select, newEmail {new email} newItem
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.routineSkipped"
-msgstr "Routine \"{title}\" skipped: the agent is busy."
+msgstr "Routine \"{title}\" skipped: the bot is busy."
 
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Routine «{title}»"

@@ -55,8 +55,8 @@ describe('fase 17c (C1): formatUi e il catalogo UI', () => {
   it('formatUi: it/en con valori, plurali e select', () => {
     expect(formatUi(ui(UI.queueFull), 'it')).toBe('Coda piena: messaggio scartato.')
     expect(formatUi(ui(UI.queueFull), 'en')).toBe('Queue full: message discarded.')
-    expect(formatUi(ui(UI.agentBusyQueued, { position: 2 }), 'it')).toBe('Agente occupato: messaggio in coda (posizione 2).')
-    expect(formatUi(ui(UI.agentBusyQueued, { position: 2 }), 'en')).toBe('Agent busy: message queued (position 2).')
+    expect(formatUi(ui(UI.agentBusyQueued, { position: 2 }), 'it')).toBe('Il bot è occupato: messaggio in coda (posizione 2).')
+    expect(formatUi(ui(UI.agentBusyQueued, { position: 2 }), 'en')).toBe('The bot is busy: message queued (position 2).')
     // plurali ICU
     expect(formatUi(ui(UI.routinesResumed, { count: 1 }), 'it')).toBe('Routine riattivata: 1.')
     expect(formatUi(ui(UI.routinesResumed, { count: 3 }), 'it')).toBe('Routine riattivate: 3.')

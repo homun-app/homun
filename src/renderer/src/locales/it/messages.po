@@ -790,11 +790,6 @@ msgstr "agente"
 msgid "rpc.agentNotFound"
 msgstr "Agente non trovato"
 
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.agentBusyQueued"
-msgstr "Agente occupato: messaggio in coda (posizione {position})."
-
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -2335,7 +2330,7 @@ msgstr "Configura prima provider e modello."
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.configureProviderFirst"
-msgstr "Configura prima un provider e un modello nelle impostazioni dell’agente."
+msgstr "Configura prima un provider e un modello nelle impostazioni del bot."
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Configurazione"
@@ -3989,6 +3984,11 @@ msgstr "Il bot chiede prima di ogni azione che cambia qualcosa: inviare, scriver
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
 msgstr "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.agentBusyQueued"
+msgstr "Il bot è occupato: messaggio in coda (posizione {position})."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7490,7 +7490,7 @@ msgstr "Routine \"{title}\" avviata: {kind, select, newEmail {nuova email} newIt
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.routineSkipped"
-msgstr "Routine \"{title}\" saltata: l’agente è occupato."
+msgstr "Routine \"{title}\" saltata: il bot è occupato."
 
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Routine «{title}»"

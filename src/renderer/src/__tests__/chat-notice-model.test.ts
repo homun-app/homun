@@ -38,7 +38,7 @@ const notice = (id: number): Record<string, unknown> => ({
   agentId: 'bot-1',
   kind: 'notice',
   role: 'system',
-  content: 'Configura prima un provider e un modello nelle impostazioni dell’agente.',
+  content: 'Configura prima un provider e un modello nelle impostazioni del bot.',
   meta: { ui: { id: 'notice.configureProviderFirst' } },
   createdAt: id
 })

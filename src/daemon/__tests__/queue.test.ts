@@ -47,7 +47,7 @@ describe('fase 17c (C2): le notice portano meta.ui e il content nella lingua del
     expect(first).toBeTruthy()
     enqueueUserMessage(db(), a.id, 'secondo', undefined, () => undefined)
     const notice = getEntries(a.id).findLast((e) => e.kind === 'notice')!
-    expect(notice.content).toBe('Agente occupato: messaggio in coda (posizione 1).')
+    expect(notice.content).toBe('Il bot è occupato: messaggio in coda (posizione 1).')
     expect(notice.meta?.ui).toEqual({ id: 'notice.agentBusyQueued', values: { position: 1 } })
   })
 
@@ -59,7 +59,7 @@ describe('fase 17c (C2): le notice portano meta.ui e il content nella lingua del
       claimDueJobs(db(), Date.now(), 120_000)
       enqueueUserMessage(db(), a.id, 'secondo', undefined, () => undefined)
       const notice = getEntries(a.id).findLast((e) => e.kind === 'notice')!
-      expect(notice.content).toBe('Agent busy: message queued (position 1).')
+      expect(notice.content).toBe('The bot is busy: message queued (position 1).')
       expect(notice.meta?.ui).toEqual({ id: 'notice.agentBusyQueued', values: { position: 1 } })
     } finally {
       setSetting('ui.activeLanguage', 'it')
@@ -86,7 +86,7 @@ describe('enqueueUserMessage: stessa semantica della coda della fase 1', () => {
     const second = enqueueUserMessage(db(), AGENT, 'secondo', undefined, emit)!
     expect(second.status).toBe('queued')
     const notices = getEntries(AGENT).filter((e) => e.kind === 'notice').map((e) => e.content)
-    expect(notices).toEqual(['Agente occupato: messaggio in coda (posizione 1).'])
+    expect(notices).toEqual(['Il bot è occupato: messaggio in coda (posizione 1).'])
     expect(events.some((e) => e.type === 'entries')).toBe(true)
   })
 
@@ -104,7 +104,7 @@ describe('enqueueUserMessage: stessa semantica della coda della fase 1', () => {
     const notices = getEntries(AGENT).filter((e) => e.kind === 'notice').map((e) => e.content)
     // posizioni 1..10 + il messaggio 11 scartato
     expect(notices).toHaveLength(11)
-    expect(notices[9]).toBe('Agente occupato: messaggio in coda (posizione 10).')
+    expect(notices[9]).toBe('Il bot è occupato: messaggio in coda (posizione 10).')
     expect(notices[10]).toBe('Coda piena: messaggio scartato.')
   })
 

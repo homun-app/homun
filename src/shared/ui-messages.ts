@@ -16,20 +16,21 @@ import { msg } from '@lingui/core/macro'
 
 export const UI = {
   // ---- notice di sistema (entry kind 'notice', C2) ----
+  // fase chat-eventi (CE5): in chat si dice «bot», mai «agente» (nome interno)
   queueFull: msg({ id: 'notice.queueFull', message: 'Coda piena: messaggio scartato.' }),
-  agentBusyQueued: msg({ id: 'notice.agentBusyQueued', message: 'Agente occupato: messaggio in coda (posizione {position}).' }),
+  agentBusyQueued: msg({ id: 'notice.agentBusyQueued', message: 'Il bot è occupato: messaggio in coda (posizione {position}).' }),
   agentBusyDiscard: msg({
     id: 'notice.agentBusyDiscard',
     message: 'Il bot era occupato e questo messaggio non è entrato in coda. Rimandalo quando ha finito.'
   }),
-  routineSkipped: msg({ id: 'notice.routineSkipped', message: 'Routine "{title}" saltata: l’agente è occupato.' }),
+  routineSkipped: msg({ id: 'notice.routineSkipped', message: 'Routine "{title}" saltata: il bot è occupato.' }),
   turnEndFinished: msg({ id: 'notice.turnEndFinished', message: 'Turno completato' }),
   turnEndStopped: msg({ id: 'notice.turnEndStopped', message: 'Turno interrotto' }),
   turnEndSuperseded: msg({ id: 'notice.turnEndSuperseded', message: 'Turno sostituito da un nuovo messaggio' }),
   turnEndAwaitingUser: msg({ id: 'notice.turnEndAwaitingUser', message: 'In attesa della risposta dell’utente' }),
   configureProviderFirst: msg({
     id: 'notice.configureProviderFirst',
-    message: 'Configura prima un provider e un modello nelle impostazioni dell’agente.'
+    message: 'Configura prima un provider e un modello nelle impostazioni del bot.'
   }),
   modelFallback: msg({
     id: 'notice.modelFallback',
