@@ -36,7 +36,8 @@ if (QUANDO !== 'prima' && QUANDO !== 'dopo') {
   process.exit(2)
 }
 const DEST = join(ROOT, 'docs', 'catture', 'barra-ordine')
-const SCENE = new Set((argValue('--scene') ?? (QUANDO === 'prima' ? 'barra' : 'barra-default')).split(',').map((x) => x.trim()).filter(Boolean))
+const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,barra-stretta'
+const SCENE = new Set((argValue('--scene') ?? (QUANDO === 'prima' ? 'barra' : ALL_DOPO)).split(',').map((x) => x.trim()).filter(Boolean))
 const TEMI = (argValue('--temi') ?? 'chiaro,scuro').split(',').map((x) => x.trim()).filter(Boolean)
 mkdirSync(DEST, { recursive: true })
 
@@ -114,25 +115,33 @@ try {
   await s.clicRigaBarra(ctx.mainName).catch(() => undefined)
   await s.attendiRete({ quieta: 250, entro: 4_000 }).catch(() => undefined)
 
-  const scatto = async (nome) => {
+  const scatto = async (nome, { neutro = true } = {}) => {
     const percorso = join(DEST, `${QUANDO}-${nome}.png`)
-    await s.cattura(percorso)
+    if (neutro) {
+      await s.cattura(percorso)
+    } else {
+      await s.eval(`await document.fonts.ready; return true`)
+      await s.assesta()
+      const buf = await s.screenshotRaw()
+      const { writeFileSync } = await import('node:fs')
+      writeFileSync(percorso, buf)
+    }
     const r = spawnSync(MAGICK, [percorso, '-strip', percorso])
     if (r.status !== 0) throw new Error('magick -strip è fallito su ' + percorso)
     log('cattura', `${QUANDO}-${nome}.png`)
     return percorso
   }
 
-  for (const tema of TEMI) {
-    await s.scena(`barra 1280/${tema}`)
-    await s.viewport(1280, 800)
-    await s.tema(tema)
-    await closeOverlays(s)
-    await azzeraFuoco(s)
-    await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
-    await s.attendiStabile('aside', { entro: 6_000 }).catch(() => undefined)
-
-    if (SCENE.has('barra') || SCENE.has('barra-default')) {
+  // Passata 1: default (senza sidebar.pins né sidebar.sectionOrder — deve essere identica a prima-barra)
+  if (SCENE.has('barra') || SCENE.has('barra-default')) {
+    for (const tema of TEMI) {
+      await s.scena(`barra 1280/${tema}`)
+      await s.viewport(1280, 800)
+      await s.tema(tema)
+      await closeOverlays(s)
+      await azzeraFuoco(s)
+      await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
+      await s.attendiStabile('aside', { entro: 6_000 }).catch(() => undefined)
       const riepilogo = await s.eval(`return (() => {
         const aside = document.querySelector('aside nav')
         if (!aside) return null
@@ -143,6 +152,132 @@ try {
       log(`stato barra (${tema}):`, JSON.stringify(riepilogo))
       const nome = SCENE.has('barra-default') && QUANDO === 'dopo' ? `barra-default-1280x800-${tema}` : `barra-1280x800-${tema}`
       await scatto(nome)
+    }
+  }
+
+  // Passata 2 (solo DOPO): 3 fissati (principale, squadra, bot), ordine sezioni scelto a mano, menu, nuova sezione, trascinamento, barra stretta
+  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'barra-stretta'].some((x) => SCENE.has(x))
+  if (QUANDO === 'dopo' && needDopo) {
+    const pins = [`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_bollette']
+    const order = ['s:Lavoro', 'teams', 'bots', 's:Casa']
+    await s.rpc(`settingsSet('sidebar.pins', ${JSON.stringify(pins)})`)
+    await s.rpc(`settingsSet('sidebar.sectionOrder', ${JSON.stringify(order)})`)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-section-pins"]') && !!document.querySelector('[data-section="teams"]')`, { entro: 20_000, motivo: 'barra con fissati e sezioni riordinate dopo reload' })
+    await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
+    await s.clicRigaBarra(ctx.mainName).catch(() => undefined)
+    await s.attendiStabile('aside', { entro: 6_000 }).catch(() => undefined)
+
+    const apriMenu = async (sel) => {
+      const pt = await s.eval(`return (() => {
+        const el = document.querySelector(${JSON.stringify(sel)})
+        if (!el) return null
+        el.scrollIntoView({ block: 'nearest' })
+        const r = el.getBoundingClientRect()
+        return { x: Math.round(r.left + Math.min(80, r.width / 2)), y: Math.round(r.top + r.height / 2) }
+      })()`)
+      if (!pt) throw new Error(`elemento non trovato per menu: ${sel}`)
+      await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y })
+      await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'right', buttons: 2, clickCount: 1 })
+      await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'right', buttons: 0, clickCount: 1 })
+      await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: `menu aperto su ${sel}` })
+    }
+
+    const premiEsc = async () => {
+      await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    }
+
+    for (const tema of TEMI) {
+      await s.viewport(1280, 800)
+      await s.tema(tema)
+      await closeOverlays(s)
+      await azzeraFuoco(s)
+      await s.attendiStabile('aside', { entro: 6_000 }).catch(() => undefined)
+
+      if (SCENE.has('barra-fissati')) {
+        await s.scena(`barra-fissati 1280/${tema}`)
+        await scatto(`barra-fissati-1280x800-${tema}`)
+      }
+
+      if (SCENE.has('trascina')) {
+        await s.scena(`trascina 1280/${tema}`)
+        // Trascinamento HTML5 simulato via DragEvent + DataTransfer (senza blocco del drag nativo macOS): linea 2 px bg-primary visibile prima di «Weekend Torino»
+        const okLine = await s.eval(`return await (async () => {
+          const src = document.querySelector('[data-agent="agent_bo_bollette"][data-pinned="true"]')
+          const dst = document.querySelector('[data-group="${ctx.group.id}"][data-pinned="true"]')
+          if (!src || !dst) return null
+          const rect = dst.getBoundingClientRect()
+          const dt = new DataTransfer()
+          src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: rect.left + 40, clientY: rect.top + 8 }))
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+          dst.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: rect.left + 40, clientY: rect.top + 6 }))
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+          const line = document.querySelector('[data-testid="sidebar-drop-line"]')
+          if (!line) return null
+          const lr = line.getBoundingClientRect()
+          return { side: line.getAttribute('data-drop-side'), h: Math.round(lr.height), w: Math.round(lr.width) }
+        })()`)
+        log(`stato trascina (${tema}):`, JSON.stringify(okLine))
+        if (!okLine || okLine.h < 1 || okLine.w < 20) throw new Error('linea di inserimento non visibile per dopo-trascina')
+        await scatto(`trascina-1280x800-${tema}`)
+        await s.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
+        await s.attendi(`!document.querySelector('[data-testid="sidebar-drop-line"]')`, { entro: 3_000, motivo: 'linea rimossa con Esc' })
+      }
+
+      if (SCENE.has('menu-sposta') || SCENE.has('nuova-sezione')) {
+        await apriMenu('[data-agent="agent_bo_appunti"]')
+        const subPt = await s.eval(`return (() => {
+          const el = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith('Sposta in'))
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+        })()`)
+        if (!subPt) throw new Error('voce «Sposta in» non trovata')
+        await s.mouse({ type: 'mouseMoved', x: subPt.x, y: subPt.y })
+        await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Nuova sezione…')`, { entro: 5_000, motivo: 'sottomenu Sposta in aperto' })
+        await s.attendiStabile('[role="menu"]', { entro: 3_000 }).catch(() => undefined)
+        if (SCENE.has('menu-sposta')) {
+          await s.scena(`menu-sposta 1280/${tema}`)
+          // il puntatore resta su «Sposta in ›»: spostarlo al punto neutro chiuderebbe il sottomenu di Radix
+          await scatto(`menu-sposta-1280x800-${tema}`, { neutro: false })
+        }
+        if (SCENE.has('nuova-sezione')) {
+          await s.scena(`nuova-sezione 1280/${tema}`)
+          await s.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Nuova sezione…')?.click(); return true`)
+          await s.attendi(`!!document.querySelector('input[data-testid="bot-new-section"]')`, { entro: 5_000, motivo: 'campo Nuova sezione aperto' })
+          await s.attendiStabile('aside', { entro: 3_000 }).catch(() => undefined)
+          await scatto(`nuova-sezione-1280x800-${tema}`)
+          await premiEsc()
+          await s.attendi(`!document.querySelector('input[data-testid="bot-new-section"]')`, { entro: 4_000, motivo: 'campo Nuova sezione chiuso' })
+        } else {
+          await premiEsc()
+          await s.attendi(`!document.querySelector('[role="menu"]')`, { entro: 4_000, motivo: 'menu Sposta in chiuso' })
+        }
+      }
+
+      if (SCENE.has('menu-sezione')) {
+        await s.scena(`menu-sezione 1280/${tema}`)
+        await apriMenu('[data-section-head="s:Lavoro"]')
+        await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim().startsWith('Elimina sezione'))`, { entro: 4_000, motivo: 'menu sezione Lavoro aperto' })
+        await s.attendiStabile('[role="menu"]', { entro: 3_000 }).catch(() => undefined)
+        await scatto(`menu-sezione-1280x800-${tema}`)
+        await premiEsc()
+        await s.attendi(`!document.querySelector('[role="menu"]')`, { entro: 4_000, motivo: 'menu sezione chiuso' })
+      }
+
+      if (SCENE.has('barra-stretta')) {
+        await s.scena(`barra-stretta 1280/${tema}`)
+        await azzeraFuoco(s)
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`document.querySelectorAll('aside button[data-voice]').length >= 3`, { entro: 5_000, motivo: 'barra stretta aperta' })
+        await azzeraFuoco(s)
+        await s.attendiStabile('aside', { entro: 4_000 }).catch(() => undefined)
+        await scatto(`barra-stretta-1280x800-${tema}`)
+        // Ripristina la barra larga per il tema successivo
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="sidebar-section-pins"]')`, { entro: 5_000, motivo: 'barra larga ripristinata' })
+      }
     }
   }
 
