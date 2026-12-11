@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { useStore } from './store'
-import { Sidebar, SidebarToggleButton } from './components/Sidebar'
+import { Sidebar, SidebarToggleButton, SidebarAttentionGroup, openSidebarFor } from './components/Sidebar'
 import { Chat } from './components/Chat'
 // fase 16b (S5): la squadra è una vista di prima classe, al posto della chat
 import { TeamChat } from './components/TeamChat'
@@ -25,7 +25,8 @@ import { api } from './store'
 import { layoutFor } from './layout'
 // fase design (DS3): la cornice della finestra — dove stanno i semafori (SIDEBAR_HEAD_PAD) e quanto è alta la riga in cima alle colonne
 import { SIDEBAR_HEAD_PAD } from '../../shared/window-frame'
-import { X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
+import { Button } from './components/ui/button'
 // OAC1 (fase guida): la finestra mostra la guida quando è APERTA (guideOpen),
 // non quando «serve» — e col needed senza stato resta in caricamento
 import { guideWindowState } from './lib/guide-window'
@@ -95,6 +96,7 @@ function LegacyHomun2Notice() {
 }
 
 export function App() {
+  const { t } = useLingui()
   const init = useStore((s) => s.init)
   const settingsOpen = useStore((s) => s.settingsOpen)
   // OA1 (fase onboarding-a): finché il daemon non dice lo stato del primo
@@ -220,6 +222,8 @@ export function App() {
   const openGroupId = useStore((s) => s.openGroupId)
   const windowWidth = useStore((s) => s.windowWidth)
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed)
+  const sidebarDrawerOpen = useStore((s) => s.sidebarDrawerOpen)
+  const setNewBotDialogOpen = useStore((s) => s.setNewBotDialogOpen)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
   const rightPanel = useStore((s) => s.rightPanel)
   // «members» quando la squadra è aperta: il pannello non è mai wide
@@ -237,15 +241,38 @@ export function App() {
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-clip bg-background text-foreground">
       <div className="relative flex min-h-0 flex-1">
-      {/* U2 (fase prima-release): il bottone della barra, FISSO accanto ai
-          semafori nella STESSA posizione da larga e da stretta. Fase design
-          (DS3): a barra aperta sta DENTRO la sua testata (è la prima icona,
-          quella che la sonda misura sulla riga dei semafori); da rotaia la
-          barra è 76 px e non ci starebbe: resta qui, sopra le colonne, alle
-          stesse coordinate */}
-      {layout.sidebar === 'rail' && (
-        <div className="absolute left-0 top-0 z-30 flex h-col-head items-center" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
+      {/* U2 (fase prima-release) + BC2/BC3 (fase barra-ordine): quando la
+          barra non occupa colonna ('hidden' o 'drawer' chiuso), nella fascia
+          dei semafori (SIDEBAR_HEAD_PAD, h-col-head) stanno in fila il bottone
+          della barra, Nuovo, Cerca e il gruppo di attenzione */}
+      {(layout.sidebar !== 'full' && !sidebarDrawerOpen) && (
+        <div className="absolute left-0 top-0 z-30 flex h-col-head items-center gap-1" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
           <SidebarToggleButton layout={layout} />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon
+            data-testid="top-new"
+            className="no-drag"
+            aria-label={t`Nuovo`}
+            title={t`Nuovo`}
+            onClick={() => setNewBotDialogOpen(true)}
+          >
+            <Plus className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon
+            data-testid="top-search"
+            className="no-drag"
+            aria-label={t`Cerca bot e team`}
+            title={t`Cerca bot e team`}
+            onClick={() => openSidebarFor(layout, true)}
+          >
+            <Search className="size-4" />
+          </Button>
+          <SidebarAttentionGroup layout={layout} />
         </div>
       )}
       <Sidebar layout={layout} />

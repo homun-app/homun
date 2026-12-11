@@ -634,13 +634,13 @@
 .side-robot-dots { position: absolute; top: -4px; right: -6px; display: inline-flex; gap: 2px; }
 .side-robot-dot { width: 3px; height: 3px; border-radius: 9999px; background: var(--bot-c4); animation: bot-dot 1s ease-in-out infinite; }
 
-/* il segno PICCOLO sull'angolo dei cerchi della rotaia */
-.rail-sign .side-dot { width: 3px; height: 3px; }
-.rail-sign .side-dots { gap: 2px; height: 8px; }
-.rail-sign .side-wait { width: 10px; height: 10px; }
-.rail-sign .side-wait-dot { width: 5px; height: 5px; }
-.rail-sign .side-wait-wave { inset: 2.5px; }
-.rail-sign svg.side-done { width: 10px; height: 7px; }
+/* il segno PICCOLO sull'angolo delle voci di attenzione (BC3) */
+.attention-sign .side-dot { width: 3px; height: 3px; }
+.attention-sign .side-dots { gap: 2px; height: 8px; }
+.attention-sign .side-wait { width: 10px; height: 10px; }
+.attention-sign .side-wait-dot { width: 5px; height: 5px; }
+.attention-sign .side-wait-wave { inset: 2.5px; }
+.attention-sign svg.side-done { width: 10px; height: 7px; }
 
 /* finestra nascosta (minimizzata o in altro spazio): le animazioni CSS si
    fermano (lo SMIL lo ferma il componente con svg.pauseAnimations()) —

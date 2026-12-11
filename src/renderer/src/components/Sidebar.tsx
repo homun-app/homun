@@ -32,16 +32,16 @@ import { Plus, Search, Library as LibraryIcon, LayoutGrid, ChevronRight, Activit
 import { useStore, api } from '../store'
 import { Input } from './ui/input'
 import {
-  buildSidebarModel, collapsedVoices, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
+  buildSidebarModel, attentionVoices, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
   timeAgoShort, rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
   agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
-  type SidebarModel, type SidebarTeam, type SidebarBot, type CollapsedVoice, type RowState,
+  type SidebarModel, type SidebarTeam, type SidebarBot, type AttentionState,
   type SidebarDropItem, type SidebarDropTarget, type SidebarDropEffect, type SidebarDropVisual
 } from '../sidebar-utils'
 // P6 (fase uso-permessi): il segno di stato condiviso con le card della chat
 import { StateSign, rowStateName } from './StateSign'
-// fase 16b correzioni 2 (Q1): il massimo del trascinamento e i limiti della barra
-import { sidebarMaxFor, SIDEBAR_MIN, AUTO_RAIL_BELOW, type LayoutResult } from '../layout'
+// fase 16b correzioni 2 (Q1) + fase barra-ordine (BC1): layout, limiti e cassetto
+import { sidebarMaxFor, SIDEBAR_MIN, layoutFor, type LayoutResult } from '../layout'
 // fase design (DS3): la cornice — lo spazio dei semafori (SIDEBAR_HEAD_PAD) e l'altezza della riga in cima alla colonna (h-col-head)
 import { SIDEBAR_HEAD_PAD } from '../../../shared/window-frame'
 import { avatarOf } from '../../../shared/avatar'
@@ -65,33 +65,103 @@ import {
 import { Text } from './ui/text'
 
 /**
- * U2 (fase prima-release): il bottone della barra laterale, SEMPRE nello
- * stesso punto nella fascia dei semafori (App lo rende sopra le colonne):
- * PanelLeftClose da larga, PanelLeftOpen da stretta, ⌘\ fa lo stesso. In
- * rotaia FORZATA (finestra sotto AUTO_RAIL_BELOW) resta visibile ma
- * disabilitato, col perché nel tooltip.
+ * BC1/BC2/BC4 (fase barra-ordine): apre/chiude la barra (bottone e ⌘\).
+ * - In 'drawer' apre/chiude il cassetto senza toccare sidebarCollapsed.
+ * - In 'full' chiude la barra (sidebarCollapsed = true → 'hidden').
+ * - In 'hidden' la riapre; se il pannello destro docked la tiene in 'hidden'
+ *   temporaneo, apre/chiude il cassetto senza perdere il pannello.
+ */
+export function toggleSidebarFor(layout: LayoutResult): void {
+  const s = useStore.getState()
+  if (layout.sidebar === 'drawer') {
+    const next = !s.sidebarDrawerOpen
+    s.setSidebarDrawerOpen(next)
+    if (!next) s.requestSidebarFocusRestore()
+    return
+  }
+  if (layout.sidebar === 'full') {
+    s.setSidebarDrawerOpen(false)
+    s.setSidebarCollapsed(true)
+    return
+  }
+  if (s.sidebarDrawerOpen) {
+    s.setSidebarDrawerOpen(false)
+    s.requestSidebarFocusRestore()
+    return
+  }
+  if (s.sidebarCollapsed) {
+    s.setSidebarCollapsed(false)
+    const next = layoutFor({
+      windowWidth: s.windowWidth,
+      sidebarCollapsedByUser: false,
+      sidebarWidthPref: s.sidebarWidth,
+      panelOpen: s.rightPanel,
+      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+    })
+    if (next.sidebar !== 'full') s.setSidebarDrawerOpen(true)
+    return
+  }
+  s.setSidebarDrawerOpen(true)
+}
+
+/**
+ * BC2/BC3 (fase barra-ordine): apre la barra (o il cassetto) da `top-search`
+ * o da `attention-more` (+N). Se `withSearch` è vero, attiva la ricerca.
+ */
+export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
+  const s = useStore.getState()
+  if (withSearch) s.setSidebarSearchOpen(true)
+  if (layout.sidebar === 'drawer') {
+    s.setSidebarDrawerOpen(true)
+    return
+  }
+  if (layout.sidebar === 'hidden') {
+    if (s.sidebarCollapsed) {
+      s.setSidebarCollapsed(false)
+      const next = layoutFor({
+        windowWidth: s.windowWidth,
+        sidebarCollapsedByUser: false,
+        sidebarWidthPref: s.sidebarWidth,
+        panelOpen: s.rightPanel,
+        panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+      })
+      if (next.sidebar !== 'full') s.setSidebarDrawerOpen(true)
+    } else {
+      s.setSidebarDrawerOpen(true)
+    }
+  }
+}
+
+/**
+ * U2 (fase prima-release) + BC2 (fase barra-ordine): il bottone della barra
+ * laterale, SEMPRE nello stesso punto nella fascia dei semafori e SEMPRE
+ * abilitato: PanelLeftClose da aperta/cassetto aperto, PanelLeftOpen da
+ * chiusa/cassetto chiuso, ⌘\ fa lo stesso.
  */
 export function SidebarToggleButton({ layout }: { layout: LayoutResult }) {
   const { t } = useLingui()
-  const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed)
-  const windowWidth = useStore((s) => s.windowWidth)
-  const collapsed = layout.sidebar === 'rail'
-  const forced = collapsed && windowWidth < AUTO_RAIL_BELOW
-  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose
-  const label = collapsed
-    ? forced
-      ? t`Allarga la finestra per aprire la barra`
-      : t`Apri la barra (⌘\\)`
-    : t`Chiudi la barra (⌘\\)`
+  const drawerOpen = useStore((s) => s.sidebarDrawerOpen)
+  const focusRestore = useStore((s) => s.sidebarFocusRestore)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const prevRestore = useRef(focusRestore)
+  const open = layout.sidebar === 'full' || drawerOpen
+  useEffect(() => {
+    if (focusRestore !== prevRestore.current) {
+      prevRestore.current = focusRestore
+      if (!open) btnRef.current?.focus()
+    }
+  }, [focusRestore, open])
+  const Icon = open ? PanelLeftClose : PanelLeftOpen
+  const label = open ? t`Chiudi la barra (⌘\\)` : t`Apri la barra (⌘\\)`
   return (
     <button
+      ref={btnRef}
       data-testid="sidebar-toggle"
-      className="no-drag grid size-control-sm place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+      className="no-drag grid size-control-sm place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
       aria-label={label}
-      aria-expanded={!collapsed}
+      aria-expanded={open}
       title={label}
-      disabled={forced}
-      onClick={() => setSidebarCollapsed(!collapsed)}
+      onClick={() => toggleSidebarFor(layout)}
     >
       <Icon className="size-4" />
     </button>
@@ -270,22 +340,8 @@ const COUNT = 'shrink-0 text-caption font-medium tabular-nums text-waiting'
  */
 const ROW_BUTTON = 'pointer-events-auto grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
 /**
- * Una voce della ROTAIa (la barra chiusa, 76 px): lo stesso bottone tondo da
- * 32, con l'icona di 16, il robottino o il cerchio del bot centrati dentro.
- * `relative` perché sul suo angolo può stare un conteggio (BADGE).
- */
-const RAIL_BUTTON = 'relative grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
-/**
- * Il CONTEGGIO sull'angolo di una voce della rotaia (le richieste da
- * approvare in ambra, i non letti in primo piano). Una pallina da 20: la
- * cifra è text-caption — 12 px, la misura più piccola che l'interfaccia
- * concede — e in 20 ci sta, in meno no. Mai più stretta della cifra: un
- * numero spezzato non si legge.
- *
- * Sta sullo spigolo del bottone (8 px fuori: il suo centro è lo spigolo
- * stesso), non addentato su di lui. Col bottone a 32 e l'icona a 16 lo
- * spigolo dell'icona è a 8 px da quello del bottone: la pallina copre
- * dell'icona solo il suo angolo, 4 per 4 — com'era con il bottone da 36.
+ * Il CONTEGGIO sull'angolo dello scudo «Da approvare» nella fascia alta (BC3).
+ * Una pallina da 20: la cifra è text-caption (12 px) e non si spezza mai.
  */
 const BADGE = 'absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 text-caption font-semibold tabular-nums text-background'
 
@@ -1460,13 +1516,13 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
  * 58: usciva già di qualche pixel). Largo quanto la ricerca sospesa (240),
  * sopra l'area accanto: si legge per intero e sparisce dopo 10 secondi.
  */
-function RemovedUndoPill({ narrow = false }: { narrow?: boolean }) {
+function RemovedUndoPill() {
   const undo = useStore((s) => s.removedUndo)
   if (!undo) return null
   return (
     <div
       data-testid="removed-undo"
-      className={cn('absolute bottom-16 left-2 z-40 mb-4 flex h-control items-center gap-2 rounded-surface bg-foreground pl-3 pr-1 text-background shadow-soft', narrow ? 'w-60' : 'right-2')}
+      className="absolute bottom-16 left-2 right-2 z-40 mb-4 flex h-control items-center gap-2 rounded-surface bg-foreground pl-3 pr-1 text-background shadow-soft"
     >
       <Text as="span" truncate className="flex-1"><Trans>Eliminato</Trans> · {undo.name}</Text>
       <button
@@ -1476,45 +1532,6 @@ function RemovedUndoPill({ narrow = false }: { narrow?: boolean }) {
         <Trans>Annulla</Trans>
       </button>
     </div>
-  )
-}
-
-/** La mascotte di una voce della barra stretta (hook nel componente, non in map). */
-function VoiceMascot({ agentId, size }: { agentId: string; size: number }) {
-  const info = useBotInfo(agentId)
-  if (!info) return <span className="block rounded-full bg-muted" style={{ width: size, height: size }} />
-  return <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={size} track={false} dimmed={info.dimmed} />
-}
-
-/**
- * Il menu account di oggi, adattato: te + Collega app/Skill/Impostazioni/Tema
- * (fase skill · sfoglia, B1: «Skill» vive QUI, sotto «Collega app»).
- * Fase 16c correzioni (R7): in ROTAI lo stesso menu pende dal bottone in
- * fondo. U2 (fase prima-release): la voce che allargava la barra è uscita
- * dal menu — allargare ha il suo bottone fisso accanto ai semafori.
- * Fase barra-sobria (R1): nel fondo della barra larga c'è SOLO questo —
- * «Collega app» resta nel menu (il bottone App dedicato resta in rotaia).
- */
-/** A2: la voce «Da approvare» della barra stretta, col numero delle richieste. */
-function RailApprovals() {
-  const { i18n } = useLingui()
-  const count = useStore((s) => s.approvalsAll.length)
-  const approvalsOpen = useStore((s) => s.approvalsOpen)
-  const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
-  return (
-    <button
-      className={cn(RAIL_BUTTON, approvalsOpen && 'bg-muted text-foreground')}
-      data-testid="rail-approvals"
-      aria-label={count > 0 ? i18n.t(msg`Da approvare, ${count} richieste`) : i18n.t(msg`Da approvare`)}
-      onClick={() => setApprovalsOpen(!approvalsOpen)}
-    >
-      <ShieldCheck className="size-4" />
-      {count > 0 && (
-        <span className={`${BADGE} bg-waiting`}>
-          {count}
-        </span>
-      )}
-    </button>
   )
 }
 
@@ -1577,62 +1594,32 @@ export function accountInitial(name: string): string {
   return first ? first.toUpperCase() : ''
 }
 
-/** rail: il menu pende dal bottone in fondo alla barra STRETTA (il cerchio con la sola iniziale, allineamento a destra). */
-function AccountMenu(props?: { rail?: boolean; triggerClassName?: string }) {
+function AccountMenu() {
   const { t } = useLingui()
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   const name = useAccountName()
   const initial = accountInitial(name)
-  // U3 (fase pulizia · ritocchi): una voce che APRE una finestra (App, Skill,
-  // Impostazioni) lo segna qui, e alla chiusura il menu NON riprende il focus
-  // sul suo trigger: il focus è della finestra (il campo di ricerca).
-  // B5 (fase b20-bug): sul trigger non c'è più la variante `focus:` davanti a
-  // `outline-none` — toglieva l'anello anche alla TASTIERA. Ci pensa la regola
-  // unica di styles.css: al clic nessun anello, con Tab quello nativo, come le
-  // righe qui accanto.
   const openedWindow = useRef(false)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         data-testid="account-menu-trigger"
-        // il nome accessibile è il nome dell'utente (il cerchio con l'iniziale
-        // non si rilegge); senza nome resta «Account», che è pur sempre il suo menu
         aria-label={name || t`Account`}
-        className={
-          props?.triggerClassName ??
-          'flex min-w-0 flex-1 self-stretch items-center gap-row-gap rounded-control px-2 text-left transition hover:bg-muted/60'
-        }
+        className="flex min-w-0 flex-1 self-stretch items-center gap-row-gap rounded-control px-2 text-left transition hover:bg-muted/60"
       >
-        {/* fase design (DS4): in rotaia il bottone È il cerchio (da 32, con la
-            sola iniziale, text-body); nel resto della barra è una riga come le
-            altre — il cerchio dell'iniziale (24, lettera text-caption) sta
-            nello slot, così il nome comincia dove cominciano i nomi delle righe
-            sopra; il bottone si stira sull'altezza della riga di 52 in cui sta,
-            e il clic prende tutto. Fase barra-ritocchi (BR4): l'iniziale e il
-            nome sono dell'UTENTE, su UNA riga; niente modello (è di ogni bot,
-            e sta nel suo pannello), niente nome del bot */}
-        {props?.rail ? (
-          <span className="text-body font-medium text-foreground">{initial || '·'}</span>
-        ) : (
-          <>
-            <span className={SLOT}>
-              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground">{initial || '·'}</span>
-            </span>
-            <Text as="span" size="inherit" weight="medium" truncate shrink={false} className="block">{name}</Text>
-          </>
-        )}
+        <span className={SLOT}>
+          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground">{initial || '·'}</span>
+        </span>
+        <Text as="span" size="inherit" weight="medium" truncate shrink={false} className="block">{name}</Text>
       </DropdownMenuTrigger>
-<DropdownMenuContent
+      <DropdownMenuContent
         side="top"
-        align={props?.rail ? 'end' : 'start'}
+        align="start"
         className="w-56"
         onCloseAutoFocus={(e) => { if (openedWindow.current) { openedWindow.current = false; e.preventDefault() } }}
       >
-        {/* PL1 (fase plugin): «Collega app», «Skill» e «Server MCP» non ci
-            sono più — la casa è la pagina «Plugin» della barra; dal menu
-            restano Impostazioni e il resto */}
         <DropdownMenuItem onClick={() => { openedWindow.current = true; setSettingsOpen(true) }}><Trans>Impostazioni</Trans></DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuSub>
@@ -1651,24 +1638,16 @@ function AccountMenu(props?: { rail?: boolean; triggerClassName?: string }) {
 }
 
 /**
- * Il cerchio 22 px del bot nella ROTAIa: colore del bot + iniziale.
- *
- * Fase design (DS4): il diametro resta 22 — è «il cerchio del bot», non una
- * misura della barra — ma 22 non è sulla scala, quindi non si scrive in una
- * classe libera: sta nello stile in linea, come la larghezza della barra e
- * la misura della mascotte (che sono numeri, non classi). La lettera è
- * text-caption (12 px): la misura più piccola che l'interfaccia concede, e
- * in 22 ci sta. `data-size` resta: lo leggono le sonde.
+ * BC3 (fase barra-ordine): il cerchio 22 px del bot nel gruppo di attenzione
+ * in alto — colore del bot + iniziale + mini-segno di stato (`attention-sign`).
  */
-function RailBotCircle({ agent, state }: { agent: Agent; state: BotState }) {
+function AttentionBotCircle({ agent, status }: { agent: Agent; status: AttentionState }) {
   const agents = useStore((s) => s.agents)
   const mainAgentId = useStore((s) => s.mainAgentId)
   const av = avatarOf(agent, agents, mainAgentId ?? agents[0]?.id ?? null)
-  const { i18n } = useLingui()
   return (
     <span className="relative grid shrink-0 place-items-center">
       <span
-        data-testid="rail-bot-circle"
         data-size="22"
         className="grid shrink-0 place-items-center rounded-full text-caption font-semibold text-background"
         style={{ width: 22, height: 22, background: `var(--bot-dot-${av.color})` }}
@@ -1676,169 +1655,126 @@ function RailBotCircle({ agent, state }: { agent: Agent; state: BotState }) {
       >
         {agent.name.slice(0, 1).toUpperCase()}
       </span>
-      {rowStateOf(state) !== 'fermo' && (
-        <StateSign state={rowStateOf(state)} testid="rail-state-sign" className="rail-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
-      )}
+      <StateSign state={status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
     </span>
   )
 }
 
 /**
- * La barra STRETTA (fase barra-sobria): le voci fisse come ICONE (Nuovo, il
- * bot principale, Da approvare, Attività, Libreria), le squadre col
- * robottino a 16 px, i bot come cerchio 22 px nel loro colore con
- * l'iniziale; il segno di stato in piccolo sull'angolo, i suggerimenti col
- * nome. In fondo Cerca, App e il menu account (come oggi).
+ * BC3 (fase barra-ordine): il gruppo di attenzione nella fascia dei semafori
+ * quando la barra è chiusa ('hidden' o 'drawer' chiuso). Mostra solo lo scudo
+ * «Da approvare» (se > 0) e al massimo 3 voci che aspettano te o lavorano
+ * (esclusa la chat aperta), più «+N». Se vuoto non disegna niente.
  */
-function CollapsedColumn({
-  model,
-  states,
-  onSearch,
-  searchOpen,
-  onNewBot
-}: {
-  model: SidebarModel
-  states: Record<string, BotState>
-  onSearch(): void
-  searchOpen: boolean
-  onNewBot(): void
-}) {
-  const { i18n } = useLingui()
+export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
+  const { t, i18n } = useLingui()
+  const agents = useStore((s) => s.agents)
+  const groups = useStore((s) => s.groups)
+  const mainAgentId = useStore((s) => s.mainAgentId)
+  const activeId = useStore((s) => s.activeId)
+  const openGroupId = useStore((s) => s.openGroupId)
+  const subagents = useStore((s) => s.subagents)
+  const turnEnds = useStore((s) => s.turnEnds)
+  const lastDeltaAt = useStore((s) => s.lastDeltaAt)
+  const typingAgentId = useStore((s) => s.typingAgentId)
+  const nowTick = useStore((s) => s.nowTick)
+  const lastSendAt = useStore((s) => s.lastSendAt)
+  const sidebarPins = useStore((s) => s.sidebarPins)
+  const approvalsCount = useStore((s) => s.approvalsAll.length)
+  const approvalsOpen = useStore((s) => s.approvalsOpen)
+  const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
+  const pluginOpen = useStore((s) => s.pluginOpen)
+  const activityOpen = useStore((s) => s.activityOpen)
+  const openLibraryId = useStore((s) => s.openLibraryId)
   const select = useStore((s) => s.select)
   const openGroup = useStore((s) => s.openGroup)
-  const setActivityOpen = useStore((s) => s.setActivityOpen)
-  const activityOpen = useStore((s) => s.activityOpen)
-  // PL1 (fase plugin): la voce della rotaia — anche nella barra stretta
-  const pluginOpen = useStore((s) => s.pluginOpen)
-  const openPlugin = useStore((s) => s.openPlugin)
-  const voices = collapsedVoices(model)
-  const stateName = (st: RowState): string => i18n.t(rowStateName(st))
-  // fase barra-ordine (BO1): una voce può stare nei Fissati — lì il suo bot
-  // o la sua squadra non sono fra model.bots/model.teams (un fissato non
-  // compare anche nella sua sezione)
-  const agentOfVoice = (key: string): Agent | null => {
-    const free = model.bots.find((b) => b.agent.id === key)?.agent
-    if (free) return free
-    for (const p of model.pins) if (p.kind === 'agent' && p.bot.agent.id === key) return p.bot.agent
-    return null
+
+  const waitingOnChildren = new Set<string>(
+    activeId && subagents.some((s) => (s.pendingApprovals?.length ?? 0) > 0) ? [activeId] : []
+  )
+  const now = nowTick || Date.now()
+  const states: Record<string, BotState> = {}
+  for (const a of agents) {
+    states[a.id] = botStateFor({
+      status: a.status,
+      streaming: isStreaming(lastDeltaAt[a.id], now),
+      userTyping: typingAgentId === a.id,
+      turnEnd: turnEnds[a.id] ?? null,
+      now
+    })
   }
-  const teamOfVoice = (key: string): SidebarTeam | null => {
-    const libera = model.teams.find((t) => `g${t.group.id}` === key)
-    if (libera) return libera
-    for (const p of model.pins) if (p.kind === 'group' && `g${p.team.group.id}` === key) return p.team
-    return null
-  }
-  /** Una voce della rotaia: il cerchio del bot («la tua chat» per il principale) o il robottino della squadra. */
-  const voice = (v: CollapsedVoice): React.ReactNode => {
-    const isMain = v.kind === 'main'
-    const agent = isMain ? model.main : agentOfVoice(v.key)
-    const team = v.kind === 'team' ? teamOfVoice(v.key) : null
-    return (
-      <button
-        key={v.key}
-        data-voice={v.key}
-        data-pinned={v.pinned}
-        className={RAIL_BUTTON}
-        aria-label={isMain ? `${v.name}, ${i18n.t(msg`la tua chat`)}` : `${v.name}, ${stateName(v.status)}`}
-        title={v.name}
-        onClick={() => {
-          if (team) openGroup(team.group.id)
-          else if (agent) { openGroup(null); void select(agent.id) }
-        }}
-      >
-        {team
-          ? <TeamRobot team={team} size={16} />
-          : agent && <RailBotCircle agent={agent} state={states[agent.id] ?? 'idle'} />}
-        {v.counter > 0 && (
-          <span className={`${BADGE} bg-foreground`}>
-            {v.counter}
-          </span>
-        )}
-      </button>
-    )
-  }
+  const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt, pins: sidebarPins })
+  const pageOpen = approvalsOpen || pluginOpen || activityOpen || openLibraryId !== null
+  const openId = pageOpen ? null : openGroupId !== null ? groupKey(openGroupId) : activeId !== null ? agentKey(activeId) : null
+  const attention = attentionVoices(model, openId)
+
+  if (approvalsCount === 0 && attention.visible.length === 0) return null
+
+  const n = attention.more
   return (
-    <>
-      {/* fase 16b correzioni 2 (Q3): in rotaia i semafori occupano la cima —
-          la fascia di trascinamento finisce dove inizia la prima voce. Fase
-          design (DS3): è la riga di 52 di OGNI colonna; qui dentro non ci
-          stanno icone (il bottone della barra resta sopra le colonne, da
-          fuori: la rotaia è 76 px) */}
-      <div data-col-head="barra" className="drag-region h-col-head shrink-0" aria-hidden="true" />
-      {/* fase design (DS4): ogni voce della rotaia è un bottone tondo da 32
-          (RAIL_BUTTON) — l'icona di 16, il robottino, o il cerchio del bot
-          (22) CENTRATI dentro. Prima le icone stavano in 36 e i cerchi in
-          niente: ora ogni voce ha la stessa zona di clic e lo stesso passo
-          (32 più 6 di gap-1.5) */}
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto scroll-thin px-2 pt-2">
-        {/* le voci fisse come icone, nell'ordine della barra larga — il «+»
-            apre SUBITO il dialogo «Nuovo» (B2 fase beta.4) */}
-        <button
-          className={RAIL_BUTTON}
-          aria-label={i18n.t(msg`Crea`)}
-          title={i18n.t(msg`Crea`)}
-          onClick={onNewBot}
+    <div data-testid="attention-group" className="flex items-center gap-1">
+      {approvalsCount > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon
+          data-testid="attention-approvals"
+          className={approvalsOpen ? 'no-drag relative bg-muted text-foreground' : 'no-drag relative'}
+          aria-label={i18n.t(msg`Da approvare, ${approvalsCount} richieste`)}
+          title={i18n.t(msg`Da approvare, ${approvalsCount} richieste`)}
+          onClick={() => setApprovalsOpen(!approvalsOpen)}
         >
-          <Plus className="size-4" />
-        </button>
-        {/* fase barra-ordine (BO1): PRIMA i Fissati, nell'ordine di sidebar.pins (il principale, fissato, è la «la tua chat» di oggi); il separatore sta fra loro e il resto */}
-        {voices.filter((v) => v.pinned).map(voice)}
-        <RailApprovals />
-        {/* PL1 (fase plugin): anche nella barra stretta, tra «Da approvare»
-            e «Attività» — al posto del vecchio bottone «App» in fondo */}
-        <button
-          className={cn(RAIL_BUTTON, pluginOpen && 'bg-muted text-foreground')}
-          data-testid="rail-plugin"
-          aria-label={i18n.t(msg`Plugin`)}
-          title={i18n.t(msg`Plugin`)}
-          onClick={() => openPlugin()}
+          <span className="relative grid size-control-sm place-items-center">
+            <ShieldCheck className="size-4" />
+            <span className={`${BADGE} bg-waiting`}>{approvalsCount}</span>
+          </span>
+        </Button>
+      )}
+      {attention.visible.map((v) => {
+        const nome = v.name
+        const label = v.status === 'aspetta-te' ? t`${nome} — aspetta te` : t`${nome} — lavora`
+        return (
+          <Button
+            key={v.key}
+            variant="ghost"
+            size="sm"
+            icon
+            data-testid="attention-item"
+            data-voice={v.key}
+            data-state={v.status}
+            className="no-drag relative"
+            aria-label={label}
+            title={label}
+            onClick={() => {
+              if (v.team) openGroup(v.team.group.id)
+              else if (v.agent) { openGroup(null); void select(v.agent.id) }
+            }}
+          >
+            {v.team ? (
+              <span className="relative grid shrink-0 place-items-center">
+                <TeamRobot team={v.team} size={16} />
+                <StateSign state={v.status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
+              </span>
+            ) : (
+              <AttentionBotCircle agent={v.agent!} status={v.status} />
+            )}
+          </Button>
+        )
+      })}
+      {n > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="attention-more"
+          className="no-drag"
+          aria-label={t`+${n}`}
+          title={t`Apri la barra (⌘\\)`}
+          onClick={() => openSidebarFor(layout, false)}
         >
-          <Puzzle className="size-4" />
-        </button>
-        <button
-          className={cn(RAIL_BUTTON, activityOpen && 'bg-muted text-foreground')}
-          aria-label={i18n.t(msg`Attività`)}
-          title={i18n.t(msg`Attività`)}
-          onClick={() => setActivityOpen(!activityOpen)}
-        >
-          <ActivityIcon className="size-4" />
-        </button>
-        <button
-          className={RAIL_BUTTON}
-          aria-label={i18n.t(msg`Libreria`)}
-          title={i18n.t(msg`Libreria`)}
-          onClick={() => { const s = useStore.getState(); s.openLibraryId === null ? s.openLibrary('') : s.openLibrary(null) }}
-        >
-          <LibraryIcon className="size-4" />
-        </button>
-        <span className="my-1 h-px w-6 shrink-0 bg-border/60" aria-hidden="true" />
-        {voices.filter((v) => !v.pinned).map(voice)}
-        <span className="my-1 h-px w-6 shrink-0 bg-border/60" aria-hidden="true" />
-        {/* R7: la lente di Cerca — apre la ricerca sospesa in alto a sinistra */}
-        <button
-          className={cn(RAIL_BUTTON, searchOpen && 'bg-muted text-foreground')}
-          aria-label={i18n.t(msg`Cerca`)}
-          title={i18n.t(msg`Cerca`)}
-          onClick={onSearch}
-        >
-          <Search className="size-4" />
-        </button>
-        <div className="flex-1" />
-        {/* PL1 (fase plugin): il vecchio bottone «App» della rotaia non c'è
-            più — la pagina «Plugin» sta tra le voci fisse qui sopra */}
-        {/* fase 16b correzioni 2 (Q3): la riga dell'utente, con 16 di margine
-            sotto — lo stesso centro verticale della pillola della chat. Fase
-            design (DS4): alta 52 come la testata (h-col-head: prima 60), così
-            in cima e in fondo alla rotaia c'è la stessa riga, e il bottone
-            dell'account è da 32 come ogni voce */}
-        <div className="mb-4 flex h-col-head shrink-0 items-center justify-center">
-          <AccountMenu
-            rail
-            triggerClassName="grid size-control-sm shrink-0 place-items-center rounded-full bg-muted text-body font-medium text-foreground transition hover:bg-muted/70"
-          />
-        </div>
-      </div>
-    </>
+          <Text as="span" size="caption" weight="medium">{t`+${n}`}</Text>
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -1864,21 +1800,22 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   // fase barra-ordine (BO0): le due impostazioni della barra — i Fissati e l'ordine delle sezioni
   const sidebarPins = useStore((s) => s.sidebarPins)
   const sidebarSectionOrder = useStore((s) => s.sidebarSectionOrder)
-  // fase 16b correzioni 2 (Q1): le preferenze vivono nello store (localStorage
-  // lì); la barra resa è quella di layoutFor — la rotaia automatica sotto
-  // AUTO_RAIL_BELOW non tocca la preferenza dell'utente
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed)
   const setSidebarWidth = useStore((s) => s.setSidebarWidth)
+  const searchOpen = useStore((s) => s.sidebarSearchOpen)
+  const setSearchOpen = useStore((s) => s.setSidebarSearchOpen)
+  const newBotOpen = useStore((s) => s.newBotDialogOpen)
+  const setNewBotOpen = useStore((s) => s.setNewBotDialogOpen)
   const [query, setQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [newBotOpen, setNewBotOpen] = useState(false)
-  const collapsed = layout.sidebar === 'rail'
-  // fase 16c correzioni (R7): la rotaia è FORZATA quando la finestra scende
-  // sotto AUTO_RAIL_BELOW — da forzata non si allarga (bottone disabilitato,
-  // bordo senza trascinamento)
-  const windowWidth = useStore((s) => s.windowWidth)
-  const railForced = windowWidth < AUTO_RAIL_BELOW
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const layoutRef = useRef(layout)
+  layoutRef.current = layout
   const dragging = useRef(false)
+  const visible = layout.sidebar === 'full'
+
+  useEffect(() => {
+    if (searchOpen && visible) searchInputRef.current?.focus()
+  }, [searchOpen, visible])
   // R1: le sezioni espanse («Mostra tutti») si ricordano come teamOpen
   const [sectionsOpen, setSectionsOpen] = useState<Record<string, boolean>>({})
   const sectionOpen = (key: string): boolean => sectionsOpen[key] ?? readLS(`${SECTION_OPEN_PREFIX}${key}`) === '1'
@@ -1932,29 +1869,26 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     if (searching && draggedRef.current) clearDrag()
   }, [searching])
 
-  // ⌘\ apre/chiude la barra stretta; la scelta si ricorda
+  // ⌘\ apre/chiude la barra (o il cassetto sotto AUTO_HIDE_BELOW)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.metaKey && (e.key === '\\' || e.code === 'Backslash')) {
         e.preventDefault()
-        const s = useStore.getState()
-        s.setSidebarCollapsed(!s.sidebarCollapsed)
+        toggleSidebarFor(layoutRef.current)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // trascinamento del bordo destro: sotto i 200 px la barra diventa stretta;
+  // trascinamento del bordo destro: sotto i 200 px la barra si chiude ('hidden');
   // il massimo è sidebarMaxFor (Q1 regola 3) — barra + pannello docked +
   // CHAT_MIN non superano mai la finestra
   const startDrag = (e: React.MouseEvent): void => {
     e.preventDefault()
     dragging.current = true
     const startX = e.clientX
-    // U2: il bordo si trascina anche in rotaia — l'ancora è la larghezza RESA
-    // (la rotaia è 76 px), così «oltre la soglia» è dove sta il puntatore
-    const startWidth = collapsed ? layout.sidebarWidth : useStore.getState().sidebarWidth
+    const startWidth = useStore.getState().sidebarWidth
     const onMove = (ev: MouseEvent): void => {
       if (!dragging.current) return
       const next = startWidth + (ev.clientX - startX)
@@ -2097,91 +2031,83 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
       ? <MainRow key={b.agent.id} bot={b} preview={mainPreviewText} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
       : <BotRow key={b.agent.id} bot={b} now={now} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
 
+  if (!visible) {
+    return newBotOpen ? <NewBotDialog onClose={() => setNewBotOpen(false)} /> : null
+  }
+
   return (
     <aside
       className="relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar"
       style={{ width: layout.sidebarWidth }}
     >
-      {/* U2: il bordo trascinabile c'è SEMPRE, tranne in rotaia FORZATA
-          (sotto AUTO_RAIL_BELOW allargare non si può): da stretta,
-          trascinarlo oltre la soglia allarga la barra */}
-      {!(collapsed && railForced) && <div className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize" onMouseDown={startDrag} aria-hidden="true" />}
+      <div className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize" onMouseDown={startDrag} aria-hidden="true" />
 
-      {collapsed ? (
-        <CollapsedColumn
-          model={model}
-          states={states}
-          searchOpen={searchOpen}
-          onSearch={() => {
-            setSearchOpen((v) => !v)
-            if (searchOpen) setQuery('')
-          }}
-          onNewBot={() => setNewBotOpen(true)}
-        />
-      ) : (
-        <>
-          {/* fase 16b correzioni 2 (Q3): Cerca e Crea sulla riga in cima; fase
-              design (DS3): la testata è la riga di 52 di OGNI colonna, la
-              fascia di trascinamento, e sul suo centro stanno i semafori di
-              macOS: il bottone della barra è la PRIMA icona, a 12 px dai
-              semafori (SIDEBAR_HEAD_PAD: la stessa costante che legge il
-              main); Cerca e Crea restano allineati a destra. Le icone stanno
-              in bottoni da 32 (size-control-sm) */}
-          <div data-col-head="barra" className="drag-region flex h-col-head shrink-0 items-center gap-2 px-3" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
-            <SidebarToggleButton layout={layout} />
-            <span className="flex-1" aria-hidden="true" />
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon
-                className={searchOpen ? 'no-drag bg-muted text-foreground' : 'no-drag'}
-                aria-label={t`Cerca`}
-                title={t`Cerca`}
-                onClick={() => {
-                  setSearchOpen((v) => !v)
-                  if (searchOpen) setQuery('')
-                }}
-              >
-                <Search className="size-4" />
-              </Button>
-              {/* B2 (fase beta.4): il «+» apre SUBITO il dialogo «Nuovo» (come
-                  la voce Nuovo della barra, che la tavola 6 mette in cima) */}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon
-                className="no-drag"
-                aria-label={t`Crea`}
-                title={t`Crea`}
-                onClick={() => setNewBotOpen(true)}
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
-          </div>
-          {searchOpen && (
-            // fase design (DS4): il campo è un controllo — 36 di altezza, il
-            // raggio dei controlli, text-body — e sta tra gli STESSI bordi del
-            // fondo delle righe (8 px dai lembi della barra): campo e riga
-            // attiva sono due superfici uguali, e si vede
-            <div className="px-2 pb-2">
-              <Input
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    setQuery('')
-                    setSearchOpen(false)
-                  }
-                }}
-                placeholder={t`Cerca bot e team`}
-                aria-label={t`Cerca bot e team`}
-                className="no-drag"
-              />
-            </div>
-          )}
+      {/* fase 16b correzioni 2 (Q3): Cerca e Crea sulla riga in cima; fase
+          design (DS3): la testata è la riga di 52 di OGNI colonna, la
+          fascia di trascinamento, e sul suo centro stanno i semafori di
+          macOS: il bottone della barra è la PRIMA icona, a 12 px dai
+          semafori (SIDEBAR_HEAD_PAD: la stessa costante che legge il
+          main); Cerca e Crea restano allineati a destra. Le icone stanno
+          in bottoni da 32 (size-control-sm) */}
+      <div data-col-head="barra" className="drag-region flex h-col-head shrink-0 items-center gap-2 px-3" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
+        <SidebarToggleButton layout={layout} />
+        <span className="flex-1" aria-hidden="true" />
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon
+            className={searchOpen ? 'no-drag bg-muted text-foreground' : 'no-drag'}
+            aria-label={t`Cerca`}
+            title={t`Cerca`}
+            onClick={() => {
+              const next = !searchOpen
+              setSearchOpen(next)
+              if (!next) setQuery('')
+            }}
+          >
+            <Search className="size-4" />
+          </Button>
+          {/* B2 (fase beta.4): il «+» apre SUBITO il dialogo «Nuovo» (come
+              la voce Nuovo della barra, che la tavola 6 mette in cima) */}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon
+            className="no-drag"
+            aria-label={t`Crea`}
+            title={t`Crea`}
+            onClick={() => setNewBotOpen(true)}
+          >
+            <Plus className="size-4" />
+          </Button>
+        </div>
+      </div>
+      {searchOpen && (
+        // fase design (DS4): il campo è un controllo — 36 di altezza, il
+        // raggio dei controlli, text-body — e sta tra gli STESSI bordi del
+        // fondo delle righe (8 px dai lembi della barra): campo e riga
+        // attiva sono due superfici uguali, e si vede
+        <div className="px-2 pb-2">
+          <Input
+            ref={searchInputRef}
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                setQuery('')
+                setSearchOpen(false)
+              }
+            }}
+            placeholder={t`Cerca bot e team`}
+            aria-label={t`Cerca bot e team`}
+            className="no-drag"
+          />
+        </div>
+      )}
 
           {/* Le voci fisse in cima, nell'ordine della tavola 6: Nuovo, Bot (la
               tua chat), Da approvare, Plugin, Attività, Libreria. pt-1: 4 px
@@ -2343,38 +2269,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               l'ingranaggio — tutto nell'AccountMenu (tavola 6). Fase design
               (DS4): alta come la testata (h-col-head), l'ultima riga della
               griglia dei 52 */}
-          <div className="flex h-col-head shrink-0 items-center border-t border-sidebar-border px-2 py-2">
-            <AccountMenu />
-          </div>
-        </>
-      )}
+      <div className="flex h-col-head shrink-0 items-center border-t border-sidebar-border px-2 py-2">
+        <AccountMenu />
+      </div>
 
-      {/* K2 (fase team-bot): l'avviso «Eliminato · Annulla» (10 secondi); in
-          rotaia è largo come la ricerca sospesa: nella barra non ci starebbe */}
-      <RemovedUndoPill narrow={collapsed} />
-
-      {/* fase 16c correzioni (R7): la ricerca della rotaia, sospesa in alto a
-          sinistra (sopra le voci); filtra le voci come nella barra larga. Fase
-          design (DS4): il campo è lo stesso controllo della barra larga (36,
-          raggio dei controlli, text-body); sta 12 px sotto la riga dei 52 */}
-      {collapsed && searchOpen && (
-        <div className="absolute left-2 top-16 z-30 w-60">
-          <Input
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setQuery('')
-                setSearchOpen(false)
-              }
-            }}
-            placeholder={t`Cerca bot e team`}
-            aria-label={t`Cerca bot e team`}
-            className="no-drag bg-card shadow-soft"
-          />
-        </div>
-      )}
+      {/* K2 (fase team-bot): l'avviso «Eliminato · Annulla» (10 secondi) */}
+      <RemovedUndoPill />
 
       {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
     </aside>

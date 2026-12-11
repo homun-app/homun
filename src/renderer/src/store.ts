@@ -40,7 +40,7 @@ import { collectDelegationJobs } from './lib/delegation-status'
 import { activateUiLanguage } from './lib/i18n'
 import { resolveUiLanguage, type UiLanguageSetting, type UiLanguage } from '../../shared/ui-language'
 // fase 16b correzioni 2 (Q1): lo store tiene ciò che layoutFor legge
-import { SIDEBAR_MIN, SIDEBAR_MAX, type PanelTabId } from './layout'
+import { SIDEBAR_MIN, SIDEBAR_MAX, layoutFor, type PanelTabId } from './layout'
 
 const api = (window as unknown as { sandbot: import('../../shared/types').SandbotApi }).sandbot
 
@@ -621,10 +621,10 @@ interface Store {
   /** fase chat-limiti (CL7): apre la sezione Memoria su UNA nota (quella in quarantena) */
   openMemoryNote(id: string): void
   /**
-   * Fase 16b correzioni 2 (Q1): la larghezza della finestra (listener resize
-   * con debounce leggero in App) e le preferenze della barra — larghezza
-   * scelta trascinando (220–420) e rotaia chiesta con ⌘\ o trascinamento.
-   * La rotaia AUTOMATICA sotto AUTO_RAIL_BELOW non tocca sidebarCollapsed.
+   * Fase 16b correzioni 2 (Q1) + fase barra-ordine (BC1/BC2/BC4): la larghezza
+   * della finestra (listener resize con debounce leggero in App) e le preferenze
+   * della barra — larghezza scelta trascinando (220–420) e chiusura chiesta con
+   * ⌘\ o trascinamento. Il cassetto sotto AUTO_HIDE_BELOW non tocca sidebarCollapsed.
    */
   windowWidth: number
   /** G6 (fase guida): startedAt della guida quando ha raggiunto il passo Pronto (solo UI) */
@@ -632,6 +632,14 @@ interface Store {
   /** G6: segna il passo Pronto raggiunto per la guida corrente (startedAt) */
   setGuideReadyAt: (startedAt: number | null) => void
   sidebarCollapsed: boolean
+  /** BC4 (fase barra-ordine): il cassetto sovrapposto aperto (solo UI, non salvato) */
+  sidebarDrawerOpen: boolean
+  /** BC2 (fase barra-ordine): campo di ricerca della barra aperto (condiviso con top-search) */
+  sidebarSearchOpen: boolean
+  /** BC2 (fase barra-ordine): dialogo «Nuovo» aperto (condiviso tra barra e top-new) */
+  newBotDialogOpen: boolean
+  /** BC4 (fase barra-ordine): contatore per riportare il fuoco su sidebar-toggle alla chiusura del cassetto */
+  sidebarFocusRestore: number
   /**
    * K2 (fase team-bot): la sezione «Archiviati» della barra aperta o chiusa
    * (chiusa di default; la scelta vive finché la finestra vive).
@@ -648,6 +656,10 @@ interface Store {
   setWindowWidth(w: number): void
   setSidebarWidth(w: number): void
   setSidebarCollapsed(v: boolean): void
+  setSidebarDrawerOpen(v: boolean): void
+  setSidebarSearchOpen(v: boolean): void
+  setNewBotDialogOpen(v: boolean): void
+  requestSidebarFocusRestore(): void
   setPanelTab(t: PanelTabId): void
 }
 
@@ -754,6 +766,10 @@ export const useStore = create<Store>((set, get) => ({
   windowWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
   guideReadyAt: null,
   sidebarCollapsed: readLS(SIDEBAR_COLLAPSED_KEY) === '1',
+  sidebarDrawerOpen: false,
+  sidebarSearchOpen: false,
+  newBotDialogOpen: false,
+  sidebarFocusRestore: 0,
   // K2 (fase team-bot): «Archiviati» chiusa di default; nessun avviso attivo
   sidebarArchivedOpen: false,
   removedUndo: null,
@@ -763,8 +779,18 @@ export const useStore = create<Store>((set, get) => ({
   })(),
   panelTab: 'activity',
 
-  // ---- fase 16b correzioni 2 (Q1) ----
-  setWindowWidth: (w) => set({ windowWidth: w }),
+  // ---- fase 16b correzioni 2 (Q1) + fase barra-ordine (BC1/BC2/BC4) ----
+  setWindowWidth: (w) => {
+    const s = get()
+    const lay = layoutFor({
+      windowWidth: w,
+      sidebarCollapsedByUser: s.sidebarCollapsed,
+      sidebarWidthPref: s.sidebarWidth,
+      panelOpen: s.rightPanel,
+      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+    })
+    set({ windowWidth: w, ...(lay.sidebar === 'full' ? { sidebarDrawerOpen: false } : {}) })
+  },
   setGuideReadyAt: (startedAt) => set({ guideReadyAt: startedAt }),
   setSidebarWidth: (w) => {
     const clamped = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w))
@@ -775,6 +801,30 @@ export const useStore = create<Store>((set, get) => ({
     writeLS(SIDEBAR_COLLAPSED_KEY, v ? '1' : '0')
     set({ sidebarCollapsed: v })
   },
+  setSidebarDrawerOpen: (v) => {
+    if (!v) {
+      set({ sidebarDrawerOpen: false })
+      return
+    }
+    const s = get()
+    // BC4: se il pannello destro è in overlay e si apre il cassetto, il pannello si chiude (mai due fogli insieme)
+    const lay = layoutFor({
+      windowWidth: s.windowWidth,
+      sidebarCollapsedByUser: s.sidebarCollapsed,
+      sidebarWidthPref: s.sidebarWidth,
+      panelOpen: s.rightPanel,
+      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+    })
+    if (s.rightPanel && lay.panel === 'overlay') {
+      set({ sidebarDrawerOpen: true, rightPanel: false })
+      void api.settingsSet('ui.rightPanel', false).catch(() => undefined)
+      return
+    }
+    set({ sidebarDrawerOpen: true })
+  },
+  setSidebarSearchOpen: (v) => set({ sidebarSearchOpen: v }),
+  setNewBotDialogOpen: (v) => set({ newBotDialogOpen: v }),
+  requestSidebarFocusRestore: () => set({ sidebarFocusRestore: get().sidebarFocusRestore + 1 }),
   setPanelTab: (t) => set({ panelTab: t }),
 
   async init() {
@@ -1090,7 +1140,7 @@ export const useStore = create<Store>((set, get) => ({
     // fase 16b (S5): la squadra aperta lascia il posto alla chat del bot
     // verifica impostazioni (navigazione): scegliere un bot riporta alla sua
     // chat — Attività e Libreria si chiudono (prima restavano sopra la chat)
-    set({ activeId: agentId, entries: [], openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false })
+    set({ activeId: agentId, entries: [], openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
     set({ entries: await api.getEntries(agentId) })
     // fase 12: i sottoagenti dell'agente scelto
     api.listSubagents(agentId).then((subagents) => set({ subagents })).catch(() => undefined)
@@ -1363,7 +1413,7 @@ export const useStore = create<Store>((set, get) => ({
   openGroup(id) {
     // verifica impostazioni (navigazione): aprire una squadra riporta alla
     // chat; chiuderla (null) non tocca Attività né Libreria
-    set(id !== null ? { openGroupId: id, groupMessages: [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
+    set(id !== null ? { openGroupId: id, groupMessages: [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
     if (id !== null) {
       void api.groupMessages(id).then((groupMessages) => set({ groupMessages })).catch(() => undefined)
       void api.groupApprovalCards(id).then((groupCards) => set({ groupCards })).catch(() => undefined)
@@ -1394,7 +1444,7 @@ export const useStore = create<Store>((set, get) => ({
   openLibrary(id) {
     // A2: aprire la Libreria chiude il centro «Da approvare» (come Attività);
     // PL1 (fase plugin): chiude anche la pagina Plugin — una vista centrale
-    set(id !== null ? { openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false } : { openLibraryId: id })
+    set(id !== null ? { openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id })
   },
 
   // PL1 (fase plugin): la pagina Plugin — apre CHIUDENDO le altre viste
@@ -1408,7 +1458,8 @@ export const useStore = create<Store>((set, get) => ({
       openLibraryId: null,
       approvalsOpen: false,
       approvalsFocusId: null,
-      approvalsQueueOpen: false
+      approvalsQueueOpen: false,
+      sidebarDrawerOpen: false
     })
   },
 
@@ -1420,7 +1471,7 @@ export const useStore = create<Store>((set, get) => ({
   // centro «Da approvare» e la Libreria (una vista centrale alla volta);
   // PL1 (fase plugin): chiude anche la pagina Plugin
   setActivityOpen(v) {
-    set(v ? { activityOpen: true, approvalsOpen: false, approvalsFocusId: null, openLibraryId: null, pluginOpen: false } : { activityOpen: false })
+    set(v ? { activityOpen: true, approvalsOpen: false, approvalsFocusId: null, openLibraryId: null, pluginOpen: false, sidebarDrawerOpen: false } : { activityOpen: false })
   },
 
   // fase 16c (C3.2): il modello principale cambia → lo ricordano i bot che lo
@@ -1507,7 +1558,7 @@ export const useStore = create<Store>((set, get) => ({
     if (r) set({ boxSetup: r })
   },
   setSettingsOpen(v) {
-    set({ settingsOpen: v })
+    set(v ? { settingsOpen: true, sidebarDrawerOpen: false } : { settingsOpen: false })
   },
 
   setSettingsTab(v) {
@@ -1541,7 +1592,15 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setRightPanel(v) {
-    set({ rightPanel: v })
+    const s = get()
+    const closeDrawer = v && s.sidebarDrawerOpen && layoutFor({
+      windowWidth: s.windowWidth,
+      sidebarCollapsedByUser: s.sidebarCollapsed,
+      sidebarWidthPref: s.sidebarWidth,
+      panelOpen: true,
+      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+    }).panel === 'overlay'
+    set(closeDrawer ? { rightPanel: v, sidebarDrawerOpen: false } : { rightPanel: v })
     void api.settingsSet('ui.rightPanel', v).catch(() => undefined)
   },
 
@@ -1776,7 +1835,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setApprovalsOpen(open, focusId = null) {
-    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste' })
+    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false, sidebarDrawerOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste' })
     if (open) get().refreshSquadData({ forceBadges: true })
   },
 
