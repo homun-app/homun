@@ -9,7 +9,9 @@ import { describe, expect, it, beforeAll, afterAll, beforeEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
-import type { McpServerConfig, TranscriptEntry } from '../../shared/types'
+import type { TranscriptEntry } from '../../shared/types'
+import type { McpServerConfig } from '../../main/mcp'
+import type { McpStateTestResult } from '../mcp-state-sync'
 
 const { setDataDir, dataDir, getSetting, setSetting, createAgent, appendEntry, db } = await import('../../main/store/db')
 const {
@@ -54,14 +56,14 @@ describe('SC1: eventi di infrastruttura → 0 job, UI aggiornata, riga al turno 
     let pokes = 0
     const emit = (e: { type: string }) => { events.push(e) }
     const worker = { poke: () => { pokes++ } } as never
-    let outcome: { ok: boolean; tools?: string[]; error?: string; category?: 'unreachable' | 'startup-error' } = {
+    let outcome: McpStateTestResult = {
       ok: true,
       tools: ['mcp__orion_moon__a', 'mcp__orion_moon__b']
     }
     const deps = {
       listServers: () => mcpMod.listServers(),
       testServer: async () => outcome,
-      notify: (cfg: McpServerConfig, test: { ok: boolean; tools?: string[]; error?: string; category?: 'unreachable' | 'startup-error' }, e: unknown, w: unknown) =>
+      notify: (cfg: McpServerConfig, test: McpStateTestResult, e: unknown, w: unknown) =>
         notifyMcpServerState(cfg, test, e as typeof emit, w as typeof worker),
       getNotified: () => getSetting<Record<string, 'ok' | 'fail'>>(NOTIFIED_STATE_SETTING, {}),
       setNotified: (s: Record<string, 'ok' | 'fail'>) => setSetting(NOTIFIED_STATE_SETTING, s),
@@ -244,7 +246,7 @@ describe('SC1: eventi di infrastruttura → 0 job, UI aggiornata, riga al turno 
     })
     let pokes = 0
     const methods = buildApiMethods(() => undefined, { poke: () => { pokes++ } } as never)
-    await methods['connectors:resolve-mcp-server']!([bot.id, card.id, 'add']).catch(() => undefined)
+    await (methods['connectors:resolve-mcp-server']!([bot.id, card.id, 'add']) as Promise<unknown>).catch(() => undefined)
     const jobs = userMessageJobs()
     expect(jobs.filter((j) => j.agent_id === bot.id)).toHaveLength(1)
     expect(jobs.filter((j) => j.agent_id === other.id)).toHaveLength(0)
