@@ -532,9 +532,20 @@ export function testUpdateOfferFromEnv(env: NodeJS.ProcessEnv): { version: strin
 }
 
 /**
+ * AD3 (fase aggiorna-daemon): il gancio per provare installAfterDaemonStopped
+ * sull'app impacchettata senza feed né Squirrel vero. Valido SOLO insieme a
+ * SANDBOT_TEST_USER_DATA: nell'app vera non esiste.
+ */
+export function testUpdateInstallFromEnv(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.SANDBOT_TEST_USER_DATA && env.SANDBOT_TEST_UPDATE_INSTALL === '1')
+}
+
+/**
  * All'avvio (chiamato da index.ts): apre la finestra dell'offerta col gancio
  * di prova, SENZA controllare GitHub. I bottoni non fanno nulla qui: nelle
- * prove niente download e niente browser. True se la finestra è partita.
+ * prove niente download e niente browser. Con SANDBOT_TEST_UPDATE_INSTALL=1
+ * (solo insieme a SANDBOT_TEST_USER_DATA) il clic avvia installAfterDaemonStopped
+ * con un quitAndInstall finto iniettato via injectUpdaterForTests (app.quit()).
  */
 export function openTestUpdateWindowIfRequested(): boolean {
   const t = testUpdateOfferFromEnv(process.env)
@@ -547,9 +558,19 @@ export function openTestUpdateWindowIfRequested(): boolean {
     return false
   }
   const s = mainStrings().updater
+  const fakeInstall = testUpdateInstallFromEnv(process.env)
   createUpdateOfferWindow(t.version, releaseNotesText(raw, s.notesMore), {
     // prove: nessuna azione vera (niente download, niente browser)
-    onDownload: () => undefined,
+    onDownload: fakeInstall
+      ? () => {
+          injectUpdaterForTests(() => ({
+            once: () => undefined,
+            removeListener: () => undefined,
+            quitAndInstall: () => { app.quit() }
+          }) as unknown as AppUpdater)
+          void installAfterDaemonStopped()
+        }
+      : () => undefined,
     onOpenNotes: () => undefined
   })
   return true

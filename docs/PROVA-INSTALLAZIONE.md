@@ -135,14 +135,25 @@
       aggiornamenti” in Settings › General). 0.3.1002 is expected to be OFFERED:
       “È disponibile Homun 0.3.1002” (“Homun 0.3.1002 is available”) with the notes →
       “Scarica e installa” (“Download and install”) → progress (window + Dock) →
-      “Riavvia ora” (“Restart now”). After reopening the app, Settings › General
-      reads `0.3.1002`.
+      “Riavvia ora” (“Restart now”). After clicking “Riavvia ora” (“Restart now”),
+      the app must reopen by itself on `0.3.1002` within 30 seconds, Settings ›
+      General reads `0.3.1002`, and `~/Library/Caches/app.homun.desktop.ShipIt/ShipIt_stderr.log`
+      must contain `Installation completed successfully`.
 - [ ] **Round 2 — “Ricevi le versioni di prova” ON**. Open the app and in
       Settings › General turn the switch on: it applies immediately, without a
       restart (if the proposal already appeared, close it with “Più tardi”, “Later”),
       then “Controlla aggiornamenti”. 0.3.1002 is expected to be OFFERED as in round 1 →
-      “Scarica e installa” → progress → “Alla chiusura” (“On quit”):
-      close the app, REOPEN it: the version in Settings is 0.3.1002.
+      “Scarica e installa” → progress → “Più tardi” (“Later”): quit Homun normally
+      (⌘Q, ShipIt does NOT run on normal quit so the daemon stays alive without
+      blocking), reopen Homun and confirm the update is offered again → install via
+      “Riavvia ora” (“Restart now”) and verify it reopens on `0.3.1002` within 30 s
+      with `Installation completed successfully` in `ShipIt_stderr.log`.
+- [ ] **Note for upgrading from beta ≤ 29**: versions up to `0.3.1001-beta.29`
+      could respawn the daemon during “Riavvia ora”, leaving ShipIt waiting until
+      the old daemon exits. If the app closes and does not reopen within 30 s when
+      upgrading from a beta ≤ 29, stop the leftover daemon manually with
+      `pkill -f "Homun.app/Contents/MacOS/Homun --homun-daemon"`; ShipIt then
+      finishes installing and relaunches the new version within seconds.
 - [ ] After every round the data is in place: bots, chats, routines and keys as
       before; `ps aux | grep -i homun` shows a single daemon, the one of 0.3.1002
       (no beta process lingers). The switch stays as you left it: from round 2 on
