@@ -13,7 +13,7 @@ import { setStoreStateForRender } from './render-helper'
 import { stubApiMethod, callsOf, fakeApiCalls } from './render-helper-install'
 import {
   agentKey, groupKey, sectionKey, sectionOfKey, resolvePins, resolveSectionOrder, moveKey, renameSectionKey,
-  resolveSidebarDrop, sidebarDropVisual, dropTargetId, buildSidebarModel, collapsedVoices, visibleSectionOrder, orderRows
+  resolveSidebarDrop, sidebarDropVisual, dropTargetId, buildSidebarModel, visibleSectionOrder, orderRows
 } from '../sidebar-utils'
 import type { Agent, GroupInfo } from '../../../shared/types'
 
@@ -264,28 +264,6 @@ describe('BO1: buildSidebarModel con sidebar.pins', () => {
     const cerca = buildSidebarModel(agents(), groups(), 'm', 'lavori', new Set(), { pins: ['a:n', 'a:l', 'a:m'] })
     expect(keysOf(cerca.pins)).toEqual(['a:l', 'a:m'])
     expect(cerca.bots).toEqual([])
-  })
-})
-
-describe('BO1: collapsedVoices — prima i Fissati nell\'ordine di sidebar.pins, poi il resto come oggi', () => {
-  const agents = (): Agent[] => [agent('m', 'Bot'), agent('n', 'Novità'), agent('l', 'Lavori', { section: 'Lavoro' })]
-  const groups = (): GroupInfo[] => [group(1, 'Weekend', [{ agentId: 'n', name: 'Novità', coordinator: true }], 'n', 10)]
-  const firma = (model: ReturnType<typeof buildSidebarModel>): string[] =>
-    collapsedVoices(model).map((v) => `${v.pinned ? '+' : ''}${v.kind}:${v.name}`)
-
-  it('senza sidebar.pins le voci sono quelle di oggi', () => {
-    const m = buildSidebarModel(agents(), groups(), 'm')
-    expect(firma(m)).toEqual(['+main:Bot', 'team:Weekend', 'bot:Lavori'])
-    expect(collapsedVoices(m)[0]!.key).toBe('m')
-  })
-  it('i fissati in cima nell\'ordine dell\'array; il separatore (la voce `pinned`) sta fra i fissati e il resto', () => {
-    const m = buildSidebarModel(agents(), groups(), 'm', '', new Set(), { pins: ['g:1', 'a:m', 'a:l'] })
-    expect(firma(m)).toEqual(['+team:Weekend', '+main:Bot', '+bot:Lavori'])
-    const misto = buildSidebarModel(agents(), groups(), 'm', '', new Set(), { pins: ['a:l', 'a:m'] })
-    expect(firma(misto)).toEqual(['+bot:Lavori', '+main:Bot', 'team:Weekend'])
-    // il principale sceso fra i bot resta «la tua chat»
-    const sceso = buildSidebarModel(agents(), groups(), 'm', '', new Set(), { pins: ['a:l'] })
-    expect(firma(sceso)).toEqual(['+bot:Lavori', 'team:Weekend', 'main:Bot'])
   })
 })
 

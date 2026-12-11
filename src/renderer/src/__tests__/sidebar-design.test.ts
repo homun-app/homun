@@ -83,14 +83,14 @@ const group = (id: number, name: string, members: GroupInfo['members'], coordina
 })
 
 const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
-const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
+const layoutDrawer = { sidebar: 'drawer' as const, sidebarWidth: 0, panel: 'hidden' as const, panelWidth: 0 }
 
 /**
  * La barra con una squadra che aspetta te (si apre da sola), la squadra
  * attiva con tre membri («Altri 1»), abbastanza bot da far comparire «Mostra
  * tutti (N)», una sezione e un archiviato: c'è ogni tipo di riga.
  */
-function renderSidebar(layout: typeof layoutFull | typeof layoutRail, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
+function renderSidebar(layout: typeof layoutFull | typeof layoutDrawer, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
   setStoreStateForRender(useStore, {
     onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: false, guideOpen: false },
     agents: [
@@ -506,30 +506,18 @@ describe('DS4 barra: le righe di solo testo e le azioni in riga', () => {
     }
   })
 
-  it('l’avviso «Eliminato · Annulla»: una riga da 36 col bottone da 32, a 80 px dal fondo (64 del blocco dell’account in larga + 16: non lo copre, in larga e in rotaia)', () => {
+  it('l’avviso «Eliminato · Annulla»: una riga da 36 col bottone da 32, a 80 px dal fondo (64 del blocco dell’account + 16: non lo copre) e da un margine all’altro', () => {
     const undo = { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }
-    for (const layout of [layoutFull, layoutRail]) {
-      const tree = renderSidebar(layout, { removedUndo: undo })
-      const pill = findAll(tree, (n) => n.attrs['data-testid'] === 'removed-undo')[0]!
-      expect(has(pill, 'h-control'), 'l’avviso').toBe(true)
-      // 80 = 64 + 16: la scala delle spaziature finisce a 16, e 20 non c'è
-      expect(has(pill, 'bottom-16') && has(pill, 'mb-4'), 'sopra il blocco in fondo: 64 + 16').toBe(true)
-      expect(cls(pill).filter((c) => /^bottom-\d/.test(c)), 'nessun altro offset dal fondo').toEqual(['bottom-16'])
-      const annulla = findAll(pill, (n) => n.tag === 'button')[0]!
-      expect(textOf(annulla)).toBe('Annulla')
-      expect(has(annulla, 'h-control-sm')).toBe(true)
-    }
-  })
-
-  it('in rotaia l’avviso non sta nella barra (76 px: non ci starebbe il solo «Annulla»): è largo come la ricerca sospesa; in larga va da un margine all’altro', () => {
-    const undo = { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }
-    const pillOf = (layout: typeof layoutFull | typeof layoutRail) => findAll(renderSidebar(layout, { removedUndo: undo }), (n) => n.attrs['data-testid'] === 'removed-undo')[0]!
-    expect(has(pillOf(layoutFull), 'right-2'), 'in larga: da un margine all’altro').toBe(true)
-    const rail = pillOf(layoutRail)
-    expect(has(rail, 'w-60'), 'in rotaia: 240, come la ricerca sospesa').toBe(true)
-    expect(has(rail, 'right-2'), 'in rotaia non si chiude sul margine destro').toBe(false)
-    // la ricerca sospesa della rotaia: la stessa larghezza
-    expect(SRC).toContain('<div className="absolute left-2 top-16 z-30 w-60">')
+    const tree = renderSidebar(layoutFull, { removedUndo: undo })
+    const pill = findAll(tree, (n) => n.attrs['data-testid'] === 'removed-undo')[0]!
+    expect(has(pill, 'h-control'), 'l’avviso').toBe(true)
+    // 80 = 64 + 16: la scala delle spaziature finisce a 16, e 20 non c'è
+    expect(has(pill, 'bottom-16') && has(pill, 'mb-4'), 'sopra il blocco in fondo: 64 + 16').toBe(true)
+    expect(cls(pill).filter((c) => /^bottom-\d/.test(c)), 'nessun altro offset dal fondo').toEqual(['bottom-16'])
+    expect(has(pill, 'right-2'), 'in larga: da un margine all’altro').toBe(true)
+    const annulla = findAll(pill, (n) => n.tag === 'button')[0]!
+    expect(textOf(annulla)).toBe('Annulla')
+    expect(has(annulla, 'h-control-sm')).toBe(true)
   })
 })
 
@@ -569,48 +557,12 @@ describe('DS4 barra: in fondo chi sei', () => {
     expect(has(lines[0]!, 'text-caption'), 'il nome non è un metadato').toBe(false)
     for (const vietato of ['ollama', 'nessun modello', 'nessun bot']) expect(textOf(button), vietato).not.toContain(vietato)
   })
-
-  it('rotaia: la riga dell’account è alta 52 come la testata (prima 60), e il bottone è da 32', () => {
-    const { button, row } = accountButton(renderSidebar(layoutRail))
-    expect(has(row, 'h-col-head')).toBe(true)
-    for (const c of ['size-control-sm', 'rounded-full']) expect(has(button, c), c).toBe(true)
-    expect(textOf(button), 'il cerchio con la sola iniziale (vuota finché il nome non arriva)').toBe('·')
-  })
-})
-
-describe('DS4 barra: la rotaia', () => {
-  it('le voci fisse sono icone di 16 in bottoni da 32', () => {
-    const tree = renderSidebar(layoutRail)
-    const labels = ['Crea', 'Plugin', 'Attività', 'Libreria', 'Cerca']
-    const voices = findAll(tree, (n) => n.tag === 'button' && (labels.includes(n.attrs['aria-label'] ?? '') || n.attrs['data-testid'] === 'rail-approvals'))
-    expect(voices.map((v) => v.attrs['aria-label'])).toEqual(['Crea', 'Da approvare', 'Plugin', 'Attività', 'Libreria', 'Cerca'])
-    for (const v of voices) {
-      for (const c of ['size-control-sm', 'rounded-full', 'shrink-0']) expect(has(v, c), `${v.attrs['aria-label']}: ${c}`).toBe(true)
-      expect(has(svgIn(v), 'size-4'), `${v.attrs['aria-label']}: l'icona`).toBe(true)
-    }
-  })
-
-  it('il cerchio del bot resta di 22 (con la lettera a text-caption) dentro un bottone da 32: stessa zona di clic per ogni voce', () => {
-    const tree = renderSidebar(layoutRail)
-    const circles = findAll(tree, (n) => n.attrs['data-testid'] === 'rail-bot-circle')
-    // il principale, Competitoor (in squadra), Anna, Bruno, Carlo, Extra 0…3, Newsletter
-    expect(circles.length).toBeGreaterThanOrEqual(9)
-    for (const circle of circles) {
-      expect(circle.attrs['data-size'], 'il diametro, per le sonde').toBe('22')
-      expect(has(circle, 'text-caption')).toBe(true)
-      expect((circle.attrs.style ?? '').includes('22'), 'il diametro è scritto nello stile, non in una classe libera').toBe(true)
-      expect(has(circle, 'font-semibold')).toBe(true)
-      const button = circle.parent!.parent!
-      expect(button.tag).toBe('button')
-      for (const c of ['size-control-sm', 'rounded-full']) expect(has(button, c), c).toBe(true)
-    }
-  })
 })
 
 describe('DS4 barra: quel che il render statico non apre si legge nel sorgente', () => {
-  it('il campo di ricerca (larga e sospesa in rotaia): usa Input del catalogo (h-control, rounded-control, text-body, px-3)', () => {
+  it('il campo di ricerca: usa Input del catalogo (h-control, rounded-control, text-body, px-3) — uno solo (niente ricerca sospesa della rotaia)', () => {
     const fields = [...SRC.matchAll(/<Input\b[\s\S]{0,500}?placeholder=\{t`Cerca bot e team`\}/g)]
-    expect(fields.length, 'due campi: la barra larga e quello sospeso della rotaia').toBe(2)
+    expect(fields.length, 'un solo campo: nella barra larga (e nel cassetto)').toBe(1)
   })
 
   it('la rinomina in linea è un campo da 32 che si vede anche sulla riga attiva (fondo card e bordo, non fondo muted come la riga)', () => {
@@ -625,7 +577,6 @@ describe('DS4 barra: quel che il render statico non apre si legge nel sorgente',
 
   it('le testate di DS3 non sono state toccate: la riga dei 52 resta com’era, col bottone della barra a 12 px dai semafori', () => {
     expect(SRC).toContain('data-col-head="barra" className="drag-region flex h-col-head shrink-0 items-center gap-2 px-3" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}')
-    expect(SRC).toContain('data-col-head="barra" className="drag-region h-col-head shrink-0" aria-hidden="true"')
     expect(SRC).toContain('data-testid="sidebar-toggle"')
     // l’anello del fuoco solo da tastiera: mai la variante focus: (focus-visible: no)
     expect(STRINGS.filter((s) => /(^|\s)focus:/.test(s)), 'mai focus:').toEqual([])
@@ -633,14 +584,17 @@ describe('DS4 barra: quel che il render statico non apre si legge nel sorgente',
 })
 
 describe('DS4 barra: le classi scritte esistono', () => {
-  it('nel CSS compilato da Tailwind ogni classe del render della barra (larga e rotaia) ha la sua regola', async () => {
+  it('nel CSS compilato da Tailwind ogni classe del render della barra (larga e cassetto) ha la sua regola', async () => {
     // non sono utility: le classi del CSS a mano (la mascotte, i segni di stato) e quelle che lucide mette sulle sue icone;
     // `group` è un marcatore (non ha una regola sua) — e `group/tail` pure (la
     // cella della coda: fase barra-ritocchi, BR6)
-    const custom = /^(?:bot(?:$|-)|hm-|side-|rail-sign$|scroll-thin$|drag-region$|no-drag$|lucide(?:$|-)|group$|group\/tail$|space-y-px$)/
+    const custom = /^(?:bot(?:$|-)|hm-|side-|attention-sign$|scroll-thin$|drag-region$|no-drag$|lucide(?:$|-)|group$|group\/tail$|space-y-px$)/
     const classes = new Set<string>()
-    for (const layout of [layoutFull, layoutRail]) {
-      for (const n of findAll(renderSidebar(layout, { removedUndo: { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }, sidebarArchivedOpen: true }), () => true)) {
+    for (const [layout, extra] of [
+      [layoutFull, { sidebarDrawerOpen: false }],
+      [layoutDrawer, { sidebarDrawerOpen: true, windowWidth: 900 }]
+    ] as const) {
+      for (const n of findAll(renderSidebar(layout, { removedUndo: { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }, sidebarArchivedOpen: true, ...extra }), () => true)) {
         for (const c of cls(n)) if (!custom.test(c)) classes.add(c)
       }
     }

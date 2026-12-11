@@ -1,60 +1,46 @@
-// Fase 16c correzioni (R7): sotto i 1000 px la rotaia deve restare USABILE —
-// Crea (stesso menu), Cerca e il menu ACCOUNT (Impostazioni e tema) non
-// spariscono. I test di vitest girano in node (niente DOM): il percorso
-// interattivo si verifica con una GUARDA SUL CODICE (come daemon-text-guard)
-// più la parte PURA (layoutFor: a 900 px la rotaia è FORZATA). La verifica
-// dal vivo con la sonda Electron resta quella del REPORT.
+// Fase 16c correzioni (R7) + fase barra-ordine (BC1/BC2/BC4): sotto
+// AUTO_HIDE_BELOW la barra è un cassetto sovrapposto ('drawer', 0 px), e da
+// chiusa nella fascia alta ci sono il bottone sempre abilitato, Nuovo, Cerca
+// e il gruppo di attenzione; ⌘, apre le Impostazioni.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { layoutFor, AUTO_RAIL_BELOW } from '../layout'
+import { layoutFor, AUTO_HIDE_BELOW } from '../layout'
 
 const SIDEBAR = readFileSync(fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.url)), 'utf8')
 const APP = readFileSync(fileURLToPath(new URL('../App.tsx', import.meta.url)), 'utf8')
 
-describe('R7 — sotto AUTO_RAIL_BELOW la rotaia è forzata (parte pura)', () => {
-  it('a 900 px la barra è rotaia anche con la preferenza APERTA', () => {
+describe('BC1/BC4 — sotto AUTO_HIDE_BELOW la barra è un cassetto (parte pura)', () => {
+  it('a 900 px la barra è drawer (0 px) anche con la preferenza APERTA', () => {
     const r = layoutFor({ windowWidth: 900, sidebarCollapsedByUser: false, sidebarWidthPref: 300, panelOpen: false, panelTab: null })
-    expect(r.sidebar).toBe('rail')
-    expect(AUTO_RAIL_BELOW).toBe(1000)
+    expect(r.sidebar).toBe('drawer')
+    expect(r.sidebarWidth).toBe(0)
+    expect(AUTO_HIDE_BELOW).toBe(1000)
   })
 })
 
-describe('R7 — la rotaia ha Crea, Cerca e menu account (guarda sul codice)', () => {
-  it('B2 (fase beta.4): il bottone «+» della rotaia apre SUBITO il dialogo «Nuovo» (niente menu bot/squadra)', () => {
-    // dentro CollapsedColumn: il + apre il dialogo direttamente, come la barra larga
-    const collapsed = SIDEBAR.slice(
-      SIDEBAR.indexOf('function CollapsedColumn'),
-      SIDEBAR.indexOf('export function Sidebar({ layout')
-    )
-    expect(collapsed).toContain('aria-label={i18n.t(msg`Crea`)}')
-    expect(collapsed).toContain('onClick={onNewBot}')
-    expect(collapsed).not.toContain('DropdownMenuItem')
-    expect(collapsed).not.toContain('Nuova squadra')
+describe('BC2/BC4 — fascia in alto e cassetto al posto della rotaia (guardia sul codice)', () => {
+  it('la rotaia (CollapsedColumn, rail-*) è sparita; la fascia in alto ha bottone, Nuovo, Cerca e gruppo di attenzione', () => {
+    expect(SIDEBAR).not.toContain('function CollapsedColumn')
+    expect(SIDEBAR).not.toContain('data-testid="rail-')
+    expect(APP).toContain('<SidebarToggleButton layout={layout} />')
+    expect(APP).toContain('data-testid="top-new"')
+    expect(APP).toContain('data-testid="top-search"')
+    expect(APP).toContain('<SidebarAttentionGroup layout={layout} />')
   })
 
-  it('la lente di Cerca c\'è, e la ricerca sospesa vive nella Sidebar (fuori dalla rotaia)', () => {
-    const collapsed = SIDEBAR.slice(
-      SIDEBAR.indexOf('function CollapsedColumn'),
-      SIDEBAR.indexOf('export function Sidebar({ layout')
-    )
-    expect(collapsed).toContain('aria-label={i18n.t(msg`Cerca`)}')
-    // l'input sospeso è nel render della Sidebar, non dentro la colonna
-    expect(SIDEBAR).toContain("{collapsed && searchOpen && (")
+  it('niente più ricerca sospesa a parte: Cerca apre la barra (o il cassetto) con il suo Input', () => {
+    expect(APP).toContain('openSidebarFor(layout, true)')
     expect(SIDEBAR).toContain('placeholder={t`Cerca bot e team`}')
   })
 
-  it('il bottone in fondo apre il menu ACCOUNT; U2: la voce che allargava la barra è USCITA dal menu', () => {
+  it('il menu account resta nella barra (aperta e cassetto); la vecchia voce «Allarga la barra» è sparita', () => {
     expect(SIDEBAR).toContain('<AccountMenu')
-    // allargare ha il suo bottone fisso accanto ai semafori (SidebarToggleButton),
-    // la voce del menu non esiste più in nessuno stato
     expect(SIDEBAR).not.toContain('Allarga la barra')
     expect(SIDEBAR).toContain('export function SidebarToggleButton')
-    expect(APP).toContain('<SidebarToggleButton layout={layout} />')
   })
 
-  it('la finestra «Nuovo» si apre ANCHE in rotaia (render fuori dal ramo); la squadra non nasce più da un dialogo', () => {
-    // il dialogo è nel render della Sidebar, dopo il ternary collapsed
+  it('la finestra «Nuovo» si apre anche a barra chiusa (render fuori da <aside>); la squadra non nasce da un dialogo', () => {
     const tail = SIDEBAR.slice(SIDEBAR.indexOf('export function Sidebar({ layout'))
     expect(tail).toContain('{newBotOpen && <NewBotDialog')
     expect(tail).not.toContain('NewTeamDialog')

@@ -85,7 +85,6 @@ const group = (id: number, name: string, members: GroupInfo['members'], coordina
 
 const NOW = 3_600_000
 const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
-const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
 
 /**
  * Una barra con un po' di tutto: il principale «Bot» (col modello OLLAMA
@@ -93,7 +92,7 @@ const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden'
  * bot che aspetta te («Ricerche»), un bot fermo col tempo («Scrittura»),
  * una squadra con due membri, un bot in una sezione («Editoria»).
  */
-function renderSidebar(layout: typeof layoutFull | typeof layoutRail = layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
+function renderSidebar(layout: typeof layoutFull = layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: true, guideOpen: false },
@@ -306,15 +305,6 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(byTestid(renderSidebar(), 'sidebar-section-bots')[0]!.attrs['aria-label']).toBe('Sezione Bot, 1 ti aspettano')
     lsStore.delete(GROUP_BOTS)
   })
-
-  it('la rotaia non cambia: niente titoli di gruppo, le voci e l’account ci sono', () => {
-    const tree = renderSidebar(layoutRail)
-    expect(byTestid(tree, 'sidebar-section-teams')).toEqual([])
-    expect(byTestid(tree, 'sidebar-section-bots')).toEqual([])
-    expect(byTestid(tree, 'sidebar-section')).toEqual([])
-    expect(byTestid(tree, 'account-menu-trigger')).toHaveLength(1)
-    expect(byTestid(tree, 'rail-bot-circle').length).toBeGreaterThan(0)
-  })
 })
 
 describe('BR4 — in fondo l’UTENTE, senza il modello', () => {
@@ -370,13 +360,6 @@ describe('BR4 — in fondo l’UTENTE, senza il modello', () => {
     expect(accountInitial('三浦 太郎')).toBe('三')
     expect(accountInitial('')).toBe('')
     expect(accountInitial('   ')).toBe('')
-  })
-
-  it('in rotaia: il cerchio con l’iniziale dell’utente (il trigger tiene il suo testid: le sonde e la galleria lo aprono da lì)', () => {
-    const tree = renderSidebar(layoutRail)
-    const [trigger] = byTestid(tree, 'account-menu-trigger')
-    expect(trigger).toBeTruthy()
-    expect(textOf(trigger!)).toBe('F')
   })
 })
 
@@ -571,15 +554,5 @@ describe('BR1 — una misura, un peso', () => {
     const tree = renderSidebar()
     const meta = findAll(tree, (n) => n.tag === 'span' && textOf(n) === 'la tua chat')[0]!
     expect(has(meta, 'text-caption') && has(meta, 'text-muted-foreground')).toBe(true)
-  })
-
-  it('la rotaia: le stesse icone da 16 nei bottoni da 32', () => {
-    const aside = findAll(renderSidebar(layoutRail), (n) => n.tag === 'aside')[0]!
-    const svgs = findAll(aside, (n) => n.tag === 'svg')
-    expect(svgs.length).toBeGreaterThanOrEqual(6)
-    for (const svg of svgs) {
-      expect(measureOf(svg)).toBe('size-4')
-      expect(has(ancestorOf(svg, (a) => a.tag === 'button')!, 'size-control-sm'), 'l\'icona in un bottone da 32').toBe(true)
-    }
   })
 })

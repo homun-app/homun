@@ -70,17 +70,10 @@ describe('PL1: la voce «Plugin» nella barra', () => {
     expect(sidebarSrc()).toMatch(/import \{[^}]*Puzzle[^}]*\} from 'lucide-react'/)
   })
 
-  it('c\'è anche nella barra stretta (rotaia), tra Da approvare e Attività; il bottone App in fondo non c\'è più', () => {
+  it('niente vecchio bottone App né rail-plugin nella barra', () => {
     const src = sidebarSrc()
-    const rail = sidebarBlock('CollapsedColumn')
-    const approvals = rail.indexOf('<RailApprovals />')
-    const plugin = rail.indexOf('data-testid="rail-plugin"')
-    const activity = rail.indexOf("i18n.t(msg`Attività`)")
-    expect(approvals).toBeGreaterThanOrEqual(0)
-    expect(plugin).toBeGreaterThan(approvals)
-    expect(activity).toBeGreaterThan(plugin)
-    // il vecchio bottone «App» che apriva la finestra è via
-    expect(rail).not.toContain('setAppsOpen(true)')
+    expect(src).not.toContain('setAppsOpen(true)')
+    expect(src).not.toContain('rail-plugin')
   })
 
   it('la voce apre la pagina e chiude le altre viste centrali (regola B1: un punto solo)', () => {

@@ -14,7 +14,7 @@ vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 
 const { SubagentCard } = await import('../components/SubagentCard')
 const { useStore } = await import('../store')
-const { buildSidebarModel, collapsedVoices } = await import('../sidebar-utils')
+const { buildSidebarModel, attentionVoices, agentKey } = await import('../sidebar-utils')
 const { notifyOpenAgentOf } = await import('../../../daemon/notifications')
 
 const childApproval: TranscriptEntry = {
@@ -93,20 +93,15 @@ describe('AH2: la sidebar segna il bot «ti aspetta» finché c’è una card de
     { id: 'bot-2', name: 'Altro', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 2 }
   ]
 
-  it('un bot con figli in attesa → la barra stretta dice aspetta te («ti aspetta»)', () => {
+  it('un bot con figli in attesa → il gruppo di attenzione dice aspetta te («ti aspetta»)', () => {
     const model = buildSidebarModel(agents, [], 'bot-padre', '', new Set(['bot-padre']))
-    const padre = collapsedVoices(model).find((v) => v.key === 'bot-padre')
-    // fase barra-sobria (R2): gli stati della rotaia sono quelli della mascotte
+    const padre = attentionVoices(model, null).visible.find((v) => v.key === agentKey('bot-padre'))
     expect(padre?.status).toBe('aspetta-te')
   })
 
-  it('GUARDIA: senza figli in attesa lo stato resta quello dell’agente (idle)', () => {
+  it('GUARDIA: senza figli in attesa lo stato resta quello dell’agente (idle → fuori dal gruppo di attenzione)', () => {
     const model = buildSidebarModel(agents, [], 'bot-padre', '', new Set())
-    const padre = collapsedVoices(model).find((v) => v.key === 'bot-padre')
-    expect(padre?.status).toBe('fermo')
-    // e il proprio stato dell'agente vince comunque per gli altri bot
-    const altro = collapsedVoices(model).find((v) => v.key === 'bot-2')
-    expect(altro?.status).toBe('fermo')
+    expect(attentionVoices(model, null).visible).toEqual([])
   })
 })
 

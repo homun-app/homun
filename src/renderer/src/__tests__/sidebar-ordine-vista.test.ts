@@ -74,7 +74,6 @@ const SRC_SIDEBAR = readFileSync(fileURLToPath(new URL('../components/Sidebar.ts
 
 const NOW = 3_600_000
 const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
-const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
 
 /**
  * La barra di prova: il principale «Bot», «Ricerche» senza sezione,
@@ -82,7 +81,7 @@ const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden'
  * «Editoria». (Editoria è scritta DOPO Lavoro nella lista: per ordine d'arrivo
  * verrebbe seconda — così si vede che non è più quello che comanda.)
  */
-function renderSidebar(layout: typeof layoutFull | typeof layoutRail = layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
+function renderSidebar(layout: typeof layoutFull = layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: true, guideOpen: false },
@@ -145,10 +144,6 @@ const click = async (el: El | undefined): Promise<void> => {
   ;(el!.props.onClick as (e?: unknown) => void)({ preventDefault: () => undefined, stopPropagation: () => undefined })
   await new Promise((r) => setTimeout(r, 0))
 }
-/** Le voci della rotaia (le voci dei bot e delle squadre), in ordine: nome e se è fissata. */
-const voicesOf = (tree: ReturnType<typeof parseHtml>): string[] =>
-  findAll(tree, (n) => n.tag === 'button' && typeof n.attrs['data-voice'] === 'string')
-    .map((n) => `${n.attrs['data-pinned'] === 'true' ? '+' : ''}${String(n.attrs['data-voice'])}`)
 
 beforeEach(() => {
   lsStore.clear()
@@ -204,16 +199,6 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     // la ricerca vive in uno stato locale: qui si prova il MODELLO (è lui che la vista rende)
     const m = buildSidebarModel([agent('m', 'Bot'), agent('n', 'Novità')], [], 'm', 'nzz', new Set(), { pins: ['a:m', 'a:n'] })
     expect(m.pins.map((p) => p.key)).toEqual(['a:m'])
-  })
-})
-
-describe('BO1 vista: la barra stretta — i fissati in cima, nell\'ordine, poi il resto', () => {
-  it('senza sidebar.pins la rotaia è quella di oggi', () => {
-    expect(voicesOf(renderSidebar(layoutRail))).toEqual(['+main', 'g1', 'b4', 'b3', 'b1'])
-  })
-  it('i fissati in cima nell\'ordine di sidebar.pins, poi squadre e bot come oggi', () => {
-    expect(voicesOf(renderSidebar(layoutRail, { sidebarPins: ['g:1', 'a:main', 'a:b3'] }))).toEqual(['+g1', '+main', '+b3', 'b4', 'b1'])
-    expect(voicesOf(renderSidebar(layoutRail, { sidebarPins: [] }))).toEqual(['g1', 'b4', 'b3', 'b1', 'main'])
   })
 })
 

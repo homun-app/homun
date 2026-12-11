@@ -10,7 +10,7 @@ import { createElement } from 'react'
 import { i18n } from '@lingui/core'
 import {
   buildSidebarModel, orderRows, cutRows, memberCut, teamAutoOpens, teamOpenState,
-  timeAgoShort, rowStateOf, teamRowState, collapsedVoices, type SidebarTeam
+  timeAgoShort, rowStateOf, teamRowState, type SidebarTeam
 } from '../sidebar-utils'
 import type { BotState } from '../bot/bot-state'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, accessibleName, type HtmlNode } from './render-helper'
@@ -135,16 +135,6 @@ describe('M4: chi lavora adesso sta subito dopo chi aspetta te', () => {
     // e la riga dichiara works per la barra
     expect(mdl.bots.find((b) => b.agent.id === 'ricerche')!.works).toBe(true)
   })
-
-  it('la ROTAIA segue lo stesso ordine per i bot (il robottino che lavora prima di quello fermo recente)', () => {
-    const agents = [agent('m', 'Main'), agent('ricerche', 'Ricerche'), agent('chiacchiere', 'Chiacchiere')]
-    const mdl = buildSidebarModel(agents, [], 'm', '', new Set(), {
-      states: { m: 'idle', ricerche: 'thinking', chiacchiere: 'idle' },
-      lastSendAt: { ricerche: 5, chiacchiere: 900 }
-    })
-    const botVoices = collapsedVoices(mdl).filter((v) => v.kind === 'bot')
-    expect(botVoices.map((v) => v.name)).toEqual(['Ricerche', 'Chiacchiere'])
-  })
 })
 
 describe('R1: il taglio a 4 con «Mostra tutti (N)»', () => {
@@ -206,9 +196,8 @@ describe('R1: timeAgoShort — «4m», «1g», come nella tavola', () => {
 // ---- R1: il render della barra LARGA ----
 
 const layoutFull = { sidebar: 'full' as const, sidebarWidth: 260, panel: 'hidden' as const, panelWidth: 0 }
-const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
 
-function renderSidebar(layout: typeof layoutFull | typeof layoutRail, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
+function renderSidebar(layout: typeof layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
   const fourMinAgo = Date.now() - 4 * 60_000
   setStoreStateForRender(useStore, {
     onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: false, guideOpen: false },
@@ -339,25 +328,6 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     // b1 sta pensando (thinking): a destra il SEGNO, non il tempo — il tempo
     // arriva con R2; qui chiediamo che NON ci sia l\'anteprima di prima
     expect(textOf(row)).not.toContain('Sta')
-  })
-})
-
-describe('R1 render: la rotaia — icone fisse, robottini e cerchi con l\'iniziale', () => {
-  it('le voci fisse come icone; i bot come cerchio 22 px col colore e l\'iniziale; squadre col robottino 16', () => {
-    const tree = renderSidebar(layoutRail)
-    // il cerchio con l'iniziale del bot (Ricerche → R)
-    const circle = findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'rail-bot-circle' && textOf(n) === 'R')[0]
-    expect(circle).toBeTruthy()
-    expect(String(circle.attrs['data-size'] ?? circle.attrs.style ?? '')).toContain('22')
-    // il robottino della squadra a 16 px
-    const robots = mascots(tree)
-    expect(robots.some((r) => r.attrs.width === '16' || r.attrs['data-size'] === '16')).toBe(true)
-  })
-
-  it('i suggerimenti col nome (aria-label «Nome, …» sulle voci della rotaia)', () => {
-    const tree = renderSidebar(layoutRail)
-    const ricerche = findAll(tree, (n) => (accessibleName(n) ?? '').includes('Ricerche'))
-    expect(ricerche.length).toBeGreaterThan(0)
   })
 })
 

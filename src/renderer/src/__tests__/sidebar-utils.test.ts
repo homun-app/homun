@@ -3,7 +3,7 @@
 // E dell'anteprima dell'ultimo messaggio visibile.
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@lingui/core'
-import { matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, collapsedVoices, teamOpenState, type SidebarPreview } from '../sidebar-utils'
+import { matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, teamOpenState, type SidebarPreview } from '../sidebar-utils'
 import type { Agent, GroupInfo, TranscriptEntry } from '../../../shared/types'
 import { itCatalogEntries } from './po-helper'
 
@@ -196,35 +196,6 @@ describe('fase 16b (S2): il modello della barra', () => {
     expect(m.teams[0]!.waiting).toBe(true)
     expect(m.teams[0]!.waitingCount).toBe(1)
     expect(m.teams[1]!.waiting).toBe(false)
-  })
-})
-
-describe('fase 16b (S2): la barra stretta (collapsedVoices)', () => {
-  it('stesso ordine della barra larga: principale, squadre, bot — col contatore di chi aspetta', () => {
-    const agents = [
-      { ...agent('n', 'Nina') },
-      agent2('w', 'Aspetta', { status: 'paused-for-approval' }),
-      { ...agent('k', 'Contabile') },
-      { ...agent('z', 'Zio') }
-    ] as Agent[]
-    const teams = [
-      group(1, 'Weekend', [
-        { agentId: 'n', name: 'Nina', coordinator: true },
-        { agentId: 'w', name: 'Aspetta', coordinator: false }
-      ], 'n', 10)
-    ]
-    const model = buildSidebarModel(agents, teams, 'n')
-    const voices = collapsedVoices(model)
-    expect(voices.map((v) => v.kind)).toEqual(['main', 'team', 'bot', 'bot'])
-    expect(voices.map((v) => v.name)).toEqual(['Nina', 'Weekend', 'Contabile', 'Zio'])
-    // la squadra con un membro in attesa porta il contatore, lo stato aspetta-te
-    // (fase barra-sobria R2: gli stati della rotaia sono quelli della mascotte)
-    expect(voices[1]!.counter).toBe(1)
-    expect(voices[1]!.status).toBe('aspetta-te')
-    // un bot con non letti porta il contatore
-    const withUnread = [{ ...agents[2]!, unread: 3 }] as Agent[]
-    const m2 = buildSidebarModel([agents[0]!, withUnread[0]!], [], 'n')
-    expect(collapsedVoices(m2)[1]!.counter).toBe(3)
   })
 })
 

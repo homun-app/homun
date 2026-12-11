@@ -1,9 +1,10 @@
-// U2 (fase prima-release): la barra di sinistra si apre e si chiude da un
-// bottone SEMPRE visibile accanto ai semafori — PanelLeftClose da larga,
-// PanelLeftOpen da stretta, tooltip con ⌘\, disabilitato (con il perché nel
-// tooltip) quando la rotaia è forzata dalla finestra. Il bordo trascinabile
-// c'è anche in rotaia non forzata, e «Allarga la barra» esce dal menu
-// account: ora il bottone ha un posto suo.
+// U2 (fase prima-release) + BC2/BC4/BC5 (fase barra-ordine): il bottone della
+// barra di sinistra è SEMPRE abilitato accanto ai semafori — PanelLeftClose da
+// aperta (o cassetto aperto), PanelLeftOpen da chiusa (o cassetto chiuso),
+// tooltip con ⌘\. Sotto AUTO_HIDE_BELOW apre il cassetto (senza toccare
+// sidebarCollapsed) e non c'è più «Allarga la finestra per aprire la barra».
+// Il bordo trascinabile c'è solo nella barra larga ('full'), mai da chiusa né
+// nel cassetto.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -36,7 +37,6 @@ const agent = { id: 'bot-1', name: 'Trello', description: '', providerId: null, 
 const layoutOf = (over: Partial<Parameters<typeof layoutFor>[0]> = {}) =>
   layoutFor({ windowWidth: 1280, sidebarCollapsedByUser: false, sidebarWidthPref: 264, panelOpen: false, panelTab: null, ...over })
 
-/** il bottone del toggle catturato dall'ultimo render, per pezzo di tooltip */
 function toggleButton(label: string): El {
   const btn = capture.els.find(
     (e) => e.type === 'button' && e.props['data-testid'] === 'sidebar-toggle' && String(e.props['aria-label'] ?? '').startsWith(label)
@@ -45,50 +45,59 @@ function toggleButton(label: string): El {
   return btn
 }
 
-describe('U2: il bottone della barra, sempre visibile accanto ai semafori', () => {
-  it('da LARGA: PanelLeftClose, «Chiudi la barra (⌘\)», aria-expanded vero — il clic stringe', () => {
-    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: false, sidebarWidth: 264, agents: [agent] })
+describe('U2 + BC2: il bottone della barra, sempre visibile e sempre abilitato', () => {
+  it('da APERTA (full): PanelLeftClose, «Chiudi la barra (⌘\\)», aria-expanded vero — il clic chiude', () => {
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: false, sidebarDrawerOpen: false, sidebarWidth: 264, agents: [agent] })
     const html = renderHtml(createElement(SidebarToggleButton, { layout: layoutOf() }))
     expect(html).toContain('Chiudi la barra (⌘\\)')
     expect(html).toContain('aria-expanded="true"')
-    // il clic cambia la preferenza: la barra diventa stretta
     ;(toggleButton('Chiudi la barra').props.onClick as () => void)()
     expect(useStore.getState().sidebarCollapsed).toBe(true)
   })
 
-  it('da STRETTA (non forzata): PanelLeftOpen, «Apri la barra (⌘\)» — il clic allarga', () => {
-    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: true, sidebarWidth: 264, agents: [agent] })
+  it('da CHIUSA (hidden): PanelLeftOpen, «Apri la barra (⌘\\)» — il clic riapre', () => {
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: true, sidebarDrawerOpen: false, sidebarWidth: 264, agents: [agent] })
     renderHtml(createElement(SidebarToggleButton, { layout: layoutOf({ sidebarCollapsedByUser: true }) }))
     const btn = toggleButton('Apri la barra')
     expect(btn.props['aria-expanded']).toBe(false)
+    expect(btn.props.disabled).toBeUndefined()
     ;(btn.props.onClick as () => void)()
     expect(useStore.getState().sidebarCollapsed).toBe(false)
   })
 
-  it('rotaia FORZATA (finestra sotto AUTO_RAIL_BELOW): visibile ma disabilitato, col perché nel tooltip', () => {
-    setStoreStateForRender(useStore, { windowWidth: 900, sidebarCollapsed: false, sidebarWidth: 264, agents: [agent] })
+  it('sotto AUTO_HIDE_BELOW (drawer): sempre abilitato, apre il cassetto senza toccare sidebarCollapsed', () => {
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { windowWidth: 900, sidebarCollapsed: false, sidebarDrawerOpen: false, sidebarWidth: 264, agents: [agent] })
     const html = renderHtml(createElement(SidebarToggleButton, { layout: layoutOf({ windowWidth: 900 }) }))
-    expect(html).toContain('Allarga la finestra per aprire la barra')
-    const btn = toggleButton('Allarga la finestra')
-    expect(btn.props.disabled).toBe(true)
+    expect(html).toContain('Apri la barra (⌘\\)')
+    expect(html).not.toContain('Allarga la finestra')
+    const btn = toggleButton('Apri la barra')
+    expect(btn.props.disabled).toBeUndefined()
+    ;(btn.props.onClick as () => void)()
+    expect(useStore.getState().sidebarDrawerOpen).toBe(true)
+    expect(useStore.getState().sidebarCollapsed).toBe(false)
   })
 
-  it('il bordo trascinabile c\'è ANCHE in rotaia non forzata, e NON in rotaia forzata', () => {
-    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: true, sidebarWidth: 264, agents: [agent], groups: [] })
-    const rail = renderHtml(createElement(Sidebar, { layout: layoutOf({ sidebarCollapsedByUser: true }) }))
-    expect(rail).toContain('cursor-col-resize')
-    setStoreStateForRender(useStore, { windowWidth: 900, sidebarCollapsed: false, sidebarWidth: 264, agents: [agent], groups: [] })
-    const forced = renderHtml(createElement(Sidebar, { layout: layoutOf({ windowWidth: 900 }) }))
-    expect(forced).not.toContain('cursor-col-resize')
+  it('il bordo trascinabile c\'è in full, NON da chiusa (hidden) e NON nel cassetto (drawer)', () => {
+    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: false, sidebarDrawerOpen: false, sidebarWidth: 264, agents: [agent], groups: [] })
+    expect(renderHtml(createElement(Sidebar, { layout: layoutOf() }))).toContain('cursor-col-resize')
+    setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: true, sidebarDrawerOpen: false, sidebarWidth: 264, agents: [agent], groups: [] })
+    expect(renderHtml(createElement(Sidebar, { layout: layoutOf({ sidebarCollapsedByUser: true }) }))).not.toContain('cursor-col-resize')
+    setStoreStateForRender(useStore, { windowWidth: 900, sidebarCollapsed: false, sidebarDrawerOpen: true, sidebarWidth: 264, agents: [agent], groups: [] })
+    expect(renderHtml(createElement(Sidebar, { layout: layoutOf({ windowWidth: 900 }) }))).not.toContain('cursor-col-resize')
   })
 })
 
-describe('U2: «Allarga la barra» esce dal menu account (ha il suo bottone)', () => {
-  it('la voce non c\'è più nel sorgente né nei cataloghi it/en', () => {
+describe('U2 + BC5: «Allarga la barra» e «Allarga la finestra per aprire la barra» sono sparite', () => {
+  it('nessuna delle due voci resta nel sorgente né nei cataloghi it/en', () => {
     const src = readFileSync(SIDEBAR, 'utf8')
-    expect(src).not.toContain('Allarga la barra')
-    for (const locale of ['it', 'en'] as const) {
-      expect(parsePo(locale).has('Allarga la barra'), `${locale}`).toBe(false)
+    for (const old of ['Allarga la barra', 'Allarga la finestra per aprire la barra']) {
+      expect(src).not.toContain(old)
+      for (const locale of ['it', 'en'] as const) {
+        expect(parsePo(locale).has(old), `${locale}: ${old}`).toBe(false)
+      }
     }
   })
 })

@@ -101,15 +101,15 @@ describe('R5 (b20-ritocchi): i puntini dei bot si vedono — contrasto ≥ 3:1 s
 // ---- chi li usa: il pallino della barra, il cerchio della rotaia, il disco del nome in squadra ----
 
 const agentC7 = {
-  id: 'b7', name: 'Scrittura', description: '', providerId: null, model: null, status: 'idle', unread: 0,
+  id: 'b7', name: 'Scrittura', description: '', providerId: null, model: null, status: 'thinking', unread: 0,
   createdAt: 1, createdBy: null, section: null, parentId: null,
   // il colore che non si vedeva: quasi nero su fondo scuro
   avatar: { family: 'h-creature', color: 'c7' }
 } as never
 
 describe('R5: i componenti usano la palette dei puntini', () => {
-  it('il pallino della barra e il cerchio della rotaia: var(--bot-dot-…), mai la palette della mascotte', async () => {
-    const { Sidebar } = await import('../components/Sidebar')
+  it('il pallino della barra e il cerchio del gruppo di attenzione: var(--bot-dot-…), mai la palette della mascotte', async () => {
+    const { Sidebar, SidebarAttentionGroup } = await import('../components/Sidebar')
     const { useStore } = await import('../store')
     const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
     setStoreStateForRender(useStore, {
@@ -125,10 +125,9 @@ describe('R5: i componenti usano la palette dei puntini', () => {
     const dot = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-dot-color')[0]!
     expect((dot.attrs.style ?? '').trim()).toBe('background:var(--bot-dot-c7)')
 
-    const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
-    const rail = parseHtml(renderHtml(createElement(Sidebar, { layout: layoutRail })))
-    const circle = findAll(rail, (n) => n.attrs['data-testid'] === 'rail-bot-circle')
-      .find((n) => textOf(n) === 'S')!
+    const layoutHidden = { sidebar: 'hidden' as const, sidebarWidth: 0, panel: 'hidden' as const, panelWidth: 0 }
+    const attn = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: layoutHidden })))
+    const circle = findAll(attn, (n) => n.attrs['data-size'] === '22' && textOf(n) === 'S')[0]!
     expect(circle.attrs.style).toContain('background:var(--bot-dot-c7)')
   })
 

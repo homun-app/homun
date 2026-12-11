@@ -20,7 +20,7 @@ vi.mock('../components/ui/dropdown-menu', () => ({ DropdownMenu: () => null, Dro
 i18n.load('it', itCatalogEntries())
 i18n.activate('it')
 
-const { Sidebar } = await import('../components/Sidebar')
+const { Sidebar, SidebarAttentionGroup } = await import('../components/Sidebar')
 const { useStore } = await import('../store')
 
 const agent = (id: string, name: string, over: Partial<Agent> = {}): Agent => ({
@@ -32,11 +32,11 @@ const group = (id: number, name: string, members: GroupInfo['members'], coordina
 })
 
 const layoutFull = { sidebar: 'full' as const, sidebarWidth: 260, panel: 'hidden' as const, panelWidth: 0 }
-const layoutRail = { sidebar: 'rail' as const, sidebarWidth: 76, panel: 'hidden' as const, panelWidth: 0 }
+const layoutHidden = { sidebar: 'hidden' as const, sidebarWidth: 0, panel: 'hidden' as const, panelWidth: 0 }
 
 /** rende la barra con un bot per ogni stato: lavora (thinking), aspetta te
  *  (paused-for-approval), finito (turnEnd FINISHED appena scorso), fermo */
-function renderBar(layout: typeof layoutFull | typeof layoutRail, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
+function renderBar(layout: typeof layoutFull, patch: Record<string, unknown> = {}): ReturnType<typeof parseHtml> {
   setStoreStateForRender(useStore, {
     onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: false, guideOpen: false },
     agents: [
@@ -174,14 +174,29 @@ describe('R2: il robottino della squadra — gli stati della mascotte, scalati',
   })
 })
 
-describe('R2: la rotaia — il segno di stato in piccolo sull\'angolo', () => {
-  it('le voci della rotaia portano il mini-segno con aria-label', () => {
-    const tree = renderBar(layoutRail, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
-    const signs = findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'rail-state-sign')
+describe('R2 + BC3: il gruppo di attenzione — il mini-segno di stato sull\'angolo', () => {
+  it('le voci di attenzione portano il mini-segno (attention-sign) con aria-label per aspetta te e lavora, mai finito', () => {
+    setStoreStateForRender(useStore, {
+      onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: false, guideOpen: false },
+      agents: [
+        agent('main', 'Bot'),
+        agent('l', 'Lavora', { status: 'thinking' }),
+        agent('w', 'Aspetta', { status: 'paused-for-approval' }),
+        agent('f', 'Fermo'),
+        agent('d', 'Finito')
+      ],
+      groups: [],
+      mainAgentId: 'main', activeId: 'main', openGroupId: null,
+      previews: {}, turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } },
+      lastSendAt: {}, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
+      approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
+      activityOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false,
+      subagents: [], activity: {}, windowWidth: 1400
+    })
+    const tree = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: layoutHidden })))
+    const signs = findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'attention-sign')
     const labels = signs.map((s) => String(s.attrs['aria-label'] ?? ''))
-    expect(labels).toContain('lavora')
-    expect(labels).toContain('aspetta te')
-    expect(labels).toContain('finito')
+    expect(labels).toEqual(['aspetta te', 'lavora'])
   })
 })
 
