@@ -428,10 +428,16 @@ describe('DS4 barra: i titoli di gruppo', () => {
     }
   })
 
-  it('accanto a «Team» non c’è più il «+» (BR2): il titolo è l’unico bottone della sua riga', () => {
+  it('accanto a «Team» non c’è più il «+» (BR2): accanto al titolo c’è solo il «…» del menu della sezione', () => {
     const tree = renderSidebar(layoutFull)
-    const { block } = titleButton(tree, 'sidebar-section-teams')
-    expect(findAll(block, (n) => n.tag === 'button')).toHaveLength(1)
+    const { button, block } = titleButton(tree, 'sidebar-section-teams')
+    const bottoni = findAll(block, (n) => n.tag === 'button')
+    // fase barra-ordine (BO2): accanto al titolo c'è SOLO il «…» del menu della
+    // sezione — invisibile a riposo (compare al passaggio, come il «⋯» delle righe)
+    expect(bottoni).toHaveLength(2)
+    expect(bottoni[0]).toBe(button)
+    expect(bottoni[1]!.attrs['data-testid']).toBe('section-more')
+    for (const c of ['opacity-0', 'group-hover:opacity-100', 'size-control-sm']) expect(has(bottoni[1]!, c), `il «…»: ${c}`).toBe(true)
     expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
   })
 

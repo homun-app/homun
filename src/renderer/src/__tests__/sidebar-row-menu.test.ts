@@ -1,7 +1,8 @@
 // K2 (fase team-bot): il menu della riga per bot e team — «⋯» al passaggio
 // del mouse e lo STESSO menu col tasto destro; voci Rinomina · Archivia ·
 // Elimina (per i team anche «Apri impostazioni del team»); il bot PRINCIPALE
-// non ha il menu. E la sezione «Archiviati» in fondo, chiusa di default col
+// dalla fase barra-ordine (BO1) ha il «⋯» per toglierlo dai Fissati, ma senza
+// le tre voci che non ha mai avuto. E la sezione «Archiviati» in fondo, chiusa di default col
 // conteggio, con «Eliminati» dentro e i Ripristina; l'avviso «Eliminato ·
 // Annulla» dura 10 s. Render statico della barra + guardie sul wiring del
 // tasto destro (il contesto non si vede nell'HTML statico).
@@ -84,15 +85,14 @@ function renderSidebar(patch: Record<string, unknown> = {}): ReturnType<typeof p
 const SRC_SIDEBAR = readFileSync(fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.url)), 'utf8')
 
 describe('K2 render: il bottone «⋯» e le voci del menu', () => {
-  it('ogni riga di BOT e di TEAM ha il «⋯» con aria-label «Altre azioni»; il PRINCIPALE no', () => {
+  it('ogni riga di BOT e di TEAM ha il «⋯» con aria-label «Altre azioni»; il PRINCIPALE lo ha dalla fase barra-ordine (BO1), per poterlo togliere dai Fissati', () => {
     const tree = renderSidebar()
     const mores = findAll(tree, (n) => n.attrs['data-testid'] === 'row-more')
-    // team 1 + bot singolo b1 (i membri rendono il menu quando il team è
+    // il principale, il team 1 + il bot singolo b1 (i membri rendono il menu quando il team è
     // aperto: la sonda lo prova sul vivo; a1 e d1 stanno in Archiviati, senza menu)
-    expect(mores.map((m) => m.attrs['data-agent'] ?? m.attrs['data-group'])).toEqual(['1', 'b1'])
+    expect(mores.map((m) => m.attrs['data-agent'] ?? m.attrs['data-group'])).toEqual(['main', '1', 'b1'])
     for (const m of mores) expect(m.attrs['aria-label']).toBe('Altre azioni')
-    // il principale non ha il menu (niente row-more con data-agent="main")
-    expect(mores.some((m) => m.attrs['data-agent'] === 'main')).toBe(false)
+    // il menu del PRINCIPALE non ha mai avuto Rinomina, Archivia ed Elimina: lo prova sidebar-ordine-vista.test.ts
   })
 
   it('le voci: Rinomina · Archivia · Elimina; il team anche «Apri impostazioni del team»', () => {
