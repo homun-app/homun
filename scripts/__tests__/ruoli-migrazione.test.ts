@@ -154,8 +154,8 @@ describe('M4a — ruoli.json sul repo vero', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:1392', 'icona'], ['App.tsx:81', 'icona'], ['components/RightPanel.tsx:1137', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
-      // Chat.tsx:769 (era 767, prima 764: CC2 della fase chat-carattere ha messo due righe di commento in testa a Chat.tsx; RC2 in Chat.tsx, fase chat-leggera, ne aveva messe tre sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
-      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:769', 'sospesa'],
+      // Chat.tsx:774 (era 769, prima 767, 764: la fase chat-eventi ha messo in Chat.tsx il gruppo degli eventi di sistema e i «Dettagli tecnici» delle notice; CC2 della fase chat-carattere ha messo due righe di commento in testa a Chat.tsx; RC2 in Chat.tsx, fase chat-leggera, ne aveva messe tre sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
+      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:774', 'sospesa'],
       // DocumentMarkdown.tsx:101 (era 100: CC2 della fase chat-carattere, una riga di commento in più nelle regole del testo reso)
       ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:476', 'indicatore'], ['components/RightPanel.tsx:438', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
