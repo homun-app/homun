@@ -10,9 +10,12 @@
 //
 // Dati di prova (spec): 2 squadre («Weekend Torino», «Fatture marzo»), 6 bot
 // singoli (2 senza sezione, 2 in «Casa», 2 in «Lavoro») e 2 sezioni con nome.
-// Le due sezioni nascono già in ordine alfabetico («Casa» prima di «Lavoro»)
-// così `prima-barra` e `dopo-barra-default` (senza `sidebar.pins` né
-// `sidebar.sectionOrder`) sono identiche al pixel.
+// OGGI le sezioni seguono l'ordine della lista dei bot (created_at crescente:
+// la prima sezione che s'incontra è la prima). I bot di «Casa» nascono PRIMA
+// di quelli di «Lavoro», così l'ordine di oggi È QUELLO ALFABETICO che la fase
+// dà a una sezione che non sta in `sidebar.sectionOrder`: `prima-barra` e
+// `dopo-barra-default` (senza impostazioni) sono identiche al pixel.
+// Il principale è il bot più VECCHIO: all'avvio la chat aperta è la sua.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -52,12 +55,13 @@ const seminaBarra = async (s, ctx) => {
   const extraBots = [
     { id: 'agent_bo_contabile', name: 'Contabile', section: '', color: 'c8', at: ISTANTE_FERMO - 30 * MIN },
     { id: 'agent_bo_appunti', name: 'Appunti', section: '', color: 'c3', at: ISTANTE_FERMO - 18 * MIN },
-    { id: 'agent_bo_bollette', name: 'Bollette', section: 'Casa', color: 'c4', at: ISTANTE_FERMO - 8 * MIN },
-    { id: 'agent_bo_spesa', name: 'Spesa', section: 'Casa', color: 'c5', at: ISTANTE_FERMO - 45 * MIN },
+    { id: 'agent_bo_bollette', name: 'Bollette', section: 'Casa', color: 'c4', at: ISTANTE_FERMO - 42 * MIN },
+    { id: 'agent_bo_spesa', name: 'Spesa', section: 'Casa', color: 'c5', at: ISTANTE_FERMO - 55 * MIN },
     { id: 'agent_bo_clienti', name: 'Clienti', section: 'Lavoro', color: 'c6', at: ISTANTE_FERMO - 25 * MIN },
-    { id: 'agent_bo_newsletter', name: 'Newsletter', section: 'Lavoro', color: 'c1', at: ISTANTE_FERMO - 90 * MIN }
+    { id: 'agent_bo_newsletter', name: 'Newsletter', section: 'Lavoro', color: 'c1', at: ISTANTE_FERMO - 12 * MIN }
   ]
   withDb(s, (db) => {
+    db.prepare('UPDATE agents SET created_at = ? WHERE id = ?').run(ISTANTE_FERMO - 3 * 86_400_000, ctx.mainBot.id)
     db.prepare('UPDATE agents SET created_at = ? WHERE id = ?').run(ISTANTE_FERMO - 5 * MIN, ctx.others[0].id)
     const ins = db.prepare(
       'INSERT INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
@@ -106,6 +110,9 @@ try {
   await s.attendi(`!!document.querySelector('form textarea')`, { entro: 30_000, motivo: 'la pagina sia tornata dopo il reload (barra seminata)' })
   await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
   await s.attendiStabile('aside', { entro: 8_000 }).catch(() => undefined)
+  // la chat aperta è quella del principale, come nelle scene della galleria
+  await s.clicRigaBarra(ctx.mainName).catch(() => undefined)
+  await s.attendiRete({ quieta: 250, entro: 4_000 }).catch(() => undefined)
 
   const scatto = async (nome) => {
     const percorso = join(DEST, `${QUANDO}-${nome}.png`)
@@ -126,7 +133,7 @@ try {
     await s.attendiStabile('aside', { entro: 6_000 }).catch(() => undefined)
 
     if (SCENE.has('barra') || SCENE.has('barra-default')) {
-      const riepilogo = await s.eval(`(() => {
+      const riepilogo = await s.eval(`return (() => {
         const aside = document.querySelector('aside nav')
         if (!aside) return null
         const sezioni = [...aside.querySelectorAll('[data-testid^="sidebar-section"]')].map((e) => e.textContent.trim())
