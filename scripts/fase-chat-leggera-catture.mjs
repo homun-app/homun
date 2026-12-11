@@ -10,6 +10,29 @@
 //
 //   node scripts/fase-chat-leggera-catture.mjs --quando prima|dopo [--fonte-ab] [--scene chat,pannello] [--temi chiaro,scuro]
 //
+// fase chat-carattere (11/12): LO STESSO ambiente, un'altra cartella e tre
+// scene in più — il carattere di sistema al posto di Figtree e la chat a 15/24.
+//
+//   node scripts/fase-chat-leggera-catture.mjs --quando prima|dopo --dest chat-carattere --senza-hover --misure docs/misure/chat-carattere/<quando>.json --scene chat,squadra,documento,impostazioni
+//
+//   --dest <cartella>   sotto docs/catture/ (default: chat-leggera)
+//   --senza-hover      niente cattura del puntatore (chat-carattere non la chiede)
+//   --misure <file>    le misure lette nella pagina, anche in un file JSON
+// Le scene in più, per tema:
+//   <quando>-squadra-1280x800-<tema>.png       la chat di squadra (la squadra di prova della galleria): la domanda dell'utente, il piano del
+//                                              coordinatore (con un titolo ##), la risposta di «Ricerche», il riepilogo
+//   <quando>-documento-1280x800-<tema>.png     una pagina della Libreria aperta: «Ricette della settimana» (paragrafo, tabella, elenco, codice)
+//   <quando>-impostazioni-1280x800-<tema>.png  le Impostazioni › Generali
+// Le MISURE DEL CARATTERE, per scena (misure <tema> <scena> {json}): la famiglia
+// CALCOLATA (la pila che dichiara --font-sans), taglia e interlinea — su body,
+// un messaggio del bot, la bolla dell'utente, i titoli del markdown, un
+// paragrafo e il titolo di un documento, l'interfaccia delle Impostazioni — e
+// il carattere DISEGNATO davvero, che la pila non dice (con -apple-system e
+// ui-sans-serif sceglie il sistema): lo si legge col protocollo del debugger
+// (CSS.getPlatformFontsForNode, da una SECONDA connessione CDP alla stessa
+// pagina: quella della sonda non si tocca) — i caratteri di piattaforma e
+// quanti glifi per ciascuno.
+//
 // Le scene, per tema (docs/catture/chat-leggera/):
 //   <quando>-chat-1280x800-<tema>.png         la chat com'è all'apertura: in FONDO (vi ci porta l'app), con la barra di scorrimento
 //   <quando>-chat-1280x800-<tema>-cima.png    la stessa scorrevole in CIMA: la bolla lunga dell'utente e l'inizio della risposta
@@ -31,24 +54,29 @@
 // di sistema. Finiscono nel REPORT.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { avviaSonda, ROOT } from './lib/sonda.mjs'
+import { dirname, join } from 'node:path'
+import { apriCdp, avviaSonda, ROOT } from './lib/sonda.mjs'
 import { INTERRUTTORI_GALLERIA, leggiSpessoreBarra } from './lib/galleria-interruttori.mjs'
 import { azzeraFuoco } from './lib/galleria-ferma.mjs'
-import { PAGES, preparaDeterministica, closeOverlays, openOverlay, withDb, ISTANTE_FERMO } from './lib/scene.mjs'
+import { PAGES, preparaDeterministica, closeOverlays, openOverlay, openPage, withDb, ISTANTE_FERMO } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
 const MAGICK = '/opt/homebrew/bin/magick'
-const DEST = join(ROOT, 'docs', 'catture', 'chat-leggera')
 
 const argv = process.argv.slice(2)
 const argValue = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined)
 const QUANDO = argValue('--quando')
 if (QUANDO !== 'prima' && QUANDO !== 'dopo') {
-  console.error('uso: node scripts/fase-chat-leggera-catture.mjs --quando prima|dopo [--fonte-ab] [--scene chat,pannello] [--temi chiaro,scuro]')
+  console.error('uso: node scripts/fase-chat-leggera-catture.mjs --quando prima|dopo [--dest cartella] [--fonte-ab] [--scene chat,pannello,squadra,documento,impostazioni] [--temi chiaro,scuro] [--senza-hover] [--misure file]')
   process.exit(2)
 }
+/** La cartella sotto docs/catture/: chat-leggera, o quella di una fase dopo (chat-carattere). */
+const DEST = join(ROOT, 'docs', 'catture', argValue('--dest') ?? 'chat-leggera')
+/** Le misure in un file JSON, oltre che nelle righe «misure …» dell'uscita. */
+const MISURE_FILE = argValue('--misure') ? join(ROOT, argValue('--misure')) : null
+/** Niente cattura del puntatore (RC3 è di chat-leggera: le scene di una fase dopo non la chiedono). */
+const SENZA_HOVER = argv.includes('--senza-hover')
 /** RC5: le due catture del carattere (A Figtree · B il carattere di sistema). */
 const AB = argv.includes('--fonte-ab')
 const SCENE = new Set((argValue('--scene') ?? 'chat,pannello').split(',').map((x) => x.trim()).filter(Boolean))
@@ -169,6 +197,93 @@ const seminaPagine = (s, mainBot) => {
   return k
 }
 
+/**
+ * fase chat-carattere: la domanda dell'utente in CIMA alla chat di squadra,
+ * prima dei tre messaggi che semina preparaDeterministica (scene.mjs: il
+ * piano del coordinatore, la risposta di «Ricerche», il riepilogo). Scritta
+ * dritta nel DB dell'app di prova, a tempo FERMO: i turni li scheda l'INVIO,
+ * non la lettura, e una conversazione già chiusa non ne apre — il modello
+ * finto lo dice a fine corsa (le sue richieste devono essere 0).
+ */
+const DOMANDA_SQUADRA = 'Facciamo il weekend a Torino, sabato e domenica: che cosa visitiamo, e in che ordine?'
+const seminaSquadra = (s, ctx) => withDb(s, (db) => {
+  const r = db.prepare('INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at) VALUES(?,?,?,?,?,NULL,NULL,0,0,0,?)')
+    .run(ctx.group.id, 'user', null, 'utente di prova', DOMANDA_SQUADRA, ISTANTE_FERMO + 5)
+  db.prepare('UPDATE group_messages SET root_id = ? WHERE id = ?').run(Number(r.lastInsertRowid), Number(r.lastInsertRowid))
+})
+
+/*
+ * Le MISURE DEL CARATTERE (fase chat-carattere), per scena: nome → selettore.
+ * I selettori non guardano la TAGLIA (text-reading prima, text-chat dopo):
+ * la struttura, così la stessa misura si legge prima e dopo.
+ */
+const SELETTORI_CARATTERE = {
+  chat: {
+    interfaccia: 'aside',
+    colonna: 'main .overflow-y-auto .pt-16',
+    messaggioBot: 'main .overflow-y-auto .flex.min-w-0.flex-col.gap-4',
+    paragrafoBot: 'main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 p',
+    titoloH3: 'main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 h3',
+    bollaUtente: 'main .overflow-y-auto .justify-end > div'
+  },
+  squadra: {
+    interfaccia: 'aside',
+    colonna: 'main .overflow-y-auto .pt-16',
+    messaggioBot: 'main .overflow-y-auto .rounded-surface.bg-muted',
+    paragrafoBot: 'main .overflow-y-auto .rounded-surface.bg-muted p',
+    titoloH2: 'main .overflow-y-auto .rounded-surface.bg-muted h2',
+    riepilogo: 'main .overflow-y-auto [style*="color-mix"] p.mt-1',
+    bollaUtente: 'main .overflow-y-auto .justify-end > div'
+  },
+  documento: {
+    interfaccia: 'aside',
+    titoloPagina: '[data-testid="page-title"]',
+    corpoDocumento: '.page-prose',
+    titoloH2: '.page-prose h2',
+    paragrafoDocumento: '.page-prose p'
+  },
+  impostazioni: {
+    interfaccia: '[role="dialog"] nav',
+    titoloSezione: '[role="dialog"] h2.font-display',
+    rigaNavigazione: '[role="dialog"] nav button'
+  }
+}
+/**
+ * Nella pagina: per ogni voce la famiglia calcolata, taglia, interlinea e
+ * peso; la pila di body (vale per tutto l'interfaccia); i FontFace che la
+ * pagina ha caricato. E la FOGLIA di testo di ogni elemento (il primo testo
+ * dentro l'elemento) marcata con data-carattere: è lì che il debugger legge
+ * il carattere disegnato — le marcature spariscono subito dopo.
+ */
+const MISURA_CARATTERE = (mappa) => `return (() => {
+  const mappa = ${JSON.stringify(mappa)}
+  const round = (n) => Math.round(n * 100) / 100
+  const misure = {}
+  const foglie = {}
+  for (const [nome, selettore] of Object.entries(mappa)) {
+    const el = document.querySelector(selettore)
+    if (!el) continue
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let n, foglia = null
+    while ((n = w.nextNode())) { if (n.textContent.trim()) { foglia = n.parentElement; break } }
+    if (foglia) { foglia.setAttribute('data-carattere', nome); foglie[nome] = (foglia.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 40) }
+    const cs = getComputedStyle(el)
+    const r = el.getBoundingClientRect()
+    misure[nome] = {
+      selettore, tag: el.tagName.toLowerCase(), classe: String(el.className?.baseVal ?? el.className ?? '').slice(0, 80),
+      testo: (el.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 48),
+      famiglia: cs.fontFamily, taglia: cs.fontSize, interlinea: cs.lineHeight, peso: cs.fontWeight, gap: cs.rowGap,
+      w: round(r.width), h: round(r.height)
+    }
+  }
+  const csBody = getComputedStyle(document.body)
+  return {
+    pila: csBody.fontFamily, tagliaBody: csBody.fontSize, interlineaBody: csBody.lineHeight,
+    fontFace: [...document.fonts].map((f) => f.family + ':' + f.status),
+    foglie, misure
+  }
+})()`
+
 /** Le MISURE lette nella pagina: la bolla, le distanze, la barra, le righe di sistema. */
 const MISURA = `return (() => {
   const round = (n) => Math.round(n * 100) / 100
@@ -236,6 +351,8 @@ const inFondo = async (s) => {
 const modello = modelloFinto()
 const servizio = ollamaFinto()
 let s = null
+/** La seconda connessione CDP (il carattere disegnato): si chiude in ogni caso a fine corsa. */
+let debugger_ = null
 try {
   const porta = await modello.avvia()
   const urlServizio = await servizio.avvia()
@@ -248,7 +365,36 @@ try {
     foglioGalleria: true,
     log
   })
-  await s.avvia()
+  const pagina = await s.avvia()
+  /**
+   * Il carattere DISEGNATO (fase chat-carattere): una SECONDA connessione CDP
+   * alla stessa pagina — la sonda tiene la sua, non si tocca — per
+   * CSS.getPlatformFontsForNode. Se non si apre, le misure restano senza il
+   * carattere disegnato e lo dice il log: la corsa non muore.
+   */
+  debugger_ = await (async () => {
+    try {
+      const lista = await (await fetch(`http://127.0.0.1:${pagina.porta}/json/list`)).json()
+      const target = lista.find((t) => t.type === 'page' && t.url === pagina.url) ?? lista.find((t) => t.type === 'page')
+      if (!target) throw new Error('nessuna pagina nella lista del debugger')
+      const cdp = await apriCdp(target.webSocketDebuggerUrl)
+      await cdp.send('DOM.enable')
+      await cdp.send('CSS.enable')
+      return {
+        chiudi: () => { try { cdp.sock.close() } catch { /* già chiusa */ } },
+        di: async (selettore) => {
+          const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+          const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: selettore })
+          if (!nodeId) return null
+          const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+          return fonts.map((f) => `${f.familyName}${f.isCustomFont ? ' (web)' : ''} ×${f.glyphCount}`)
+        }
+      }
+    } catch (e) {
+      log('il carattere disegnato non si legge (seconda connessione CDP):', e?.message ?? e)
+      return null
+    }
+  })()
   // la premessa della galleria: le barre CLASSICHE. Quanto occupa nel layout lo dice l'app (scrollbar-width): si STAMPA, non si pretende un numero
   const spessore = await leggiSpessoreBarra(s)
   log('barre di scorrimento classiche: una barra vera occupa', spessore, 'px nel layout')
@@ -262,12 +408,36 @@ try {
   log('routine di prova nel pannello del bot; la prima ha id', idRoutine)
   log('pagine di prova nella Libreria del bot:', seminaPagine(s, ctx.mainBot))
   seminaConversazione(s, ctx.mainBot, idRoutine)
+  if (SCENE.has('squadra')) { seminaSquadra(s, ctx); log('la domanda dell\'utente in cima alla chat di prova della squadra') }
   await s.eval(`location.reload(); return true`)
   await s.attendi(`!!document.querySelector('form textarea')`, { entro: 30_000, motivo: 'la pagina sia tornata dopo il reload (conversazione seminata)' })
   await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
   await s.attendiStabile('main', { entro: 8_000 }).catch(() => undefined)
 
-  const pannello = PAGES.find((p) => p.id === 'chat-pannello')
+  const paginaDi = (id) => PAGES.find((p) => p.id === id)
+  const pannello = paginaDi('chat-pannello')
+  const squadra = paginaDi('chat-team')
+  const documento = paginaDi('documento')
+  const impostazioni = paginaDi('impostazioni-generali')
+  /** La chat del bot principale, nuda: si riparte da qui dopo ogni scena di una fase dopo (chiude ciò che la scena aveva aperto). */
+  const allaChat = () => openPage(s, paginaDi('chat'), ctx)
+  /**
+   * Le misure del carattere di una scena: nella pagina, poi il carattere disegnato (dal debugger); le marcature
+   * spariscono prima dello scatto.
+   */
+  const misuraCarattere = async (scena, tema) => {
+    const letto = await s.eval(MISURA_CARATTERE(SELETTORI_CARATTERE[scena]))
+    letto.disegnato = {}
+    if (debugger_) {
+      for (const nome of Object.keys(letto.foglie)) {
+        letto.disegnato[nome] = await debugger_.di(`[data-carattere="${nome}"]`).catch((e) => 'errore: ' + (e?.message ?? e))
+      }
+    }
+    await s.eval(`document.querySelectorAll('[data-carattere]').forEach((e) => e.removeAttribute('data-carattere')); return true`)
+    misure[tema] ??= {}
+    misure[tema][`carattere ${scena}`] = letto
+    console.log(`misure ${tema} carattere ${scena} ${JSON.stringify(letto)}`)
+  }
   const scatto = async (nome) => {
     const percorso = join(DEST, `${QUANDO}-${nome}.png`)
     await s.cattura(percorso)
@@ -300,6 +470,7 @@ try {
     await closeOverlays(s)
     await azzeraFuoco(s)
     await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
+    misure[tema] ??= {}
     if (SCENE.has('chat')) {
       await inFondo(s)
       // la conversazione deve esserci TUTTA: se manca un pezzo la cattura non è una prova
@@ -313,8 +484,9 @@ try {
       }`)
       if (quante.bolle < 2 || quante.righeSistema < 3 || quante.puntato < 1 || quante.numerato < 1 || quante.codice < 1 || !quante.sborda) log('ATTENZIONE: la chat non ha ciò che serve —', JSON.stringify(quante))
       log('la chat:', JSON.stringify(quante))
-      misure[tema] = await s.eval(MISURA)
-      console.log(`misure ${tema} ${JSON.stringify(misure[tema])}`)
+      misure[tema].chat = await s.eval(MISURA)
+      console.log(`misure ${tema} chat ${JSON.stringify(misure[tema].chat)}`)
+      await misuraCarattere('chat', tema)
       await scatto(`chat-1280x800-${tema}`)
       // in CIMA: la bolla lunga e l'inizio della risposta
       await s.eval(`const sc = document.querySelector('main .overflow-y-auto'); if (sc) sc.scrollTop = 0; return true`)
@@ -323,7 +495,7 @@ try {
       await scatto(`chat-1280x800-${tema}-cima`)
       await inFondo(s)
       // RC3, solo DOPO: il puntatore SUL corpo che scorre (nel respiro a sinistra della colonna: sopra niente d'interattivo)
-      if (QUANDO === 'dopo') {
+      if (QUANDO === 'dopo' && !SENZA_HOVER) {
         const punto = await s.eval(`const r = document.querySelector('main .overflow-y-auto').getBoundingClientRect(); return { x: Math.round(r.left + 6), y: Math.round(r.top + r.height / 2) }`)
         await scattoPuntatore(`chat-1280x800-${tema}-hover`, punto)
       }
@@ -339,6 +511,55 @@ try {
         await s.eval(`await document.fonts.ready; return true`)
       }
     }
+    // ---- fase chat-carattere: le tre scene in più ----
+    if (SCENE.has('squadra') && squadra) {
+      await s.scena(`squadra 1280/${tema}`)
+      await openPage(s, squadra, ctx)
+      await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
+      await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+      // la squadra deve avere i suoi messaggi: se mancano la cattura non è una prova
+      const quante = await s.eval(`const col = document.querySelector('main .overflow-y-auto'); if (!col) return null; return {
+        messaggiBot: col.querySelectorAll('.rounded-surface.bg-muted').length,
+        riepiloghi: col.querySelectorAll('[style*="color-mix"]').length,
+        bolleUtente: col.querySelectorAll('.justify-end > div').length,
+        gap: col.querySelector('.pt-16') ? getComputedStyle(col.querySelector('.pt-16')).rowGap : null
+      }`)
+      if (!quante || quante.messaggiBot + quante.riepiloghi + quante.bolleUtente < 3) log('ATTENZIONE: la chat di squadra non ha tre messaggi —', JSON.stringify(quante))
+      log('la squadra:', JSON.stringify(quante))
+      await misuraCarattere('squadra', tema)
+      await scatto(`squadra-1280x800-${tema}`)
+      await allaChat()
+    }
+    if (SCENE.has('documento') && documento) {
+      await s.scena(`documento 1280/${tema}`)
+      // «Ricette della settimana» (lib_gall_01, il primo dei quattro documenti di prova della galleria): titolo, paragrafo, tabella, titolo ##, elenco, codice
+      await openPage(s, documento, { ...ctx, docId: 'lib_gall_01' })
+      await s.attendiRete({ quieta: 300, entro: 8_000 }).catch(() => undefined)
+      await s.attendiStabile('[data-testid="page-view"]', { entro: 4_000 }).catch(() => undefined)
+      const quante = await s.eval(`const p = document.querySelector('.page-prose'); return p ? { titolo: document.querySelectorAll('[data-testid="page-title"]').length, paragrafi: p.querySelectorAll('p').length, h2: p.querySelectorAll('h2').length, tabelle: p.querySelectorAll('table').length } : null`)
+      if (!quante || quante.titolo < 1 || quante.paragrafi < 1) log('ATTENZIONE: il documento aperto non ha titolo e paragrafi —', JSON.stringify(quante))
+      log('il documento:', JSON.stringify(quante))
+      await misuraCarattere('documento', tema)
+      await scatto(`documento-1280x800-${tema}`)
+      await allaChat()
+    }
+    if (SCENE.has('impostazioni') && impostazioni) {
+      await s.scena(`impostazioni 1280/${tema}`)
+      await openOverlay(s, impostazioni)
+      // le sezioni ASINCRONE (Spazio su disco, il motore del computer dei bot) si riempiono da una RPC che non passa per la rete del renderer:
+      // si aspetta la CONDIZIONE, come la galleria
+      await s.attendi(`(() => {
+        const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
+        if (!d) return false
+        const t = d.textContent ?? ''
+        if (t.includes('Sto guardando')) return false
+        return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
+      })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali (spazio su disco, motore) siano caricate' }).catch(() => log('ATTENZIONE: le sezioni asincrone delle Impostazioni non sono arrivate — la cattura le mostra com\'erano'))
+      await s.attendiStabile('[role="dialog"]', { entro: 4_000 }).catch(() => undefined)
+      await misuraCarattere('impostazioni', tema)
+      await scatto(`impostazioni-1280x800-${tema}`)
+      await closeOverlays(s)
+    }
     if (SCENE.has('pannello') && pannello) {
       await openOverlay(s, { ...pannello, overlay: 'pannello-libreria' })
       await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined)
@@ -351,11 +572,25 @@ try {
       await closeOverlays(s)
     }
   }
+  // G0, come la galleria: NESSUN TURNO DAL VIVO. Il modello finto registra ogni chiamata: i dati seminati non devono averne fatto partire nessuno
+  if (modello.requests.length) { log('ATTENZIONE: turni dal vivo —', modello.requests.length); process.exitCode = 1 }
+  if (MISURE_FILE) {
+    // con quale CODICE si è letto: il commit, e se il lavoro dell'app era pulito (le «prima» si leggono col codice intatto)
+    const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
+    mkdirSync(dirname(MISURE_FILE), { recursive: true })
+    writeFileSync(MISURE_FILE, JSON.stringify({
+      fase: 'chat-carattere', quando: QUANDO, finestra: '1280x800', istanteFermo: ISTANTE_FERMO,
+      head: git('rev-parse', 'HEAD'), "codice dell'app modificato": git('status', '--porcelain', '--', 'src', 'package.json') || '(no)',
+      misure
+    }, null, 2) + '\n')
+    log('misure scritte in', MISURE_FILE)
+  }
   log('fine delle catture —', QUANDO)
 } catch (e) {
   console.error('[chat-leggera] FATAL:', e?.stack ?? e)
   process.exitCode = 1
 } finally {
+  debugger_?.chiudi()
   modello.chiudi()
   await servizio.chiudi().catch(() => undefined)
   if (s) {
