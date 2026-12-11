@@ -571,6 +571,14 @@ msgstr "{name} is typing"
 msgid "{name}? Mi piace. E che faccia ho?"
 msgstr "{name}? I like it. And what do I look like?"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{nome} — aspetta te"
+msgstr "{nome} — waiting for you"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{nome} — lavora"
+msgstr "{nome} — working"
+
 #: src/renderer/src/components/ui/notice.tsx
 msgid "{repeat, plural, one {· 1 volta} other {· # volte}}"
 msgstr "{repeat, plural, one {· 1 time} other {· # times}}"
@@ -656,6 +664,10 @@ msgstr "+ New routine"
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "+ Variabile"
 msgstr "+ Variable"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "+{n}"
+msgstr "+{n}"
 
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -921,10 +933,6 @@ msgstr "On save you get the URL with the token to copy: any system can trigger t
 #: src/shared/ui-messages.ts
 msgid "kick.10"
 msgstr "At the end send a short message saying you are ready, followed by the questions from the askUserFor field, one per line, in plain text."
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Allarga la finestra per aprire la barra"
-msgstr "Widen the window to open the sidebar"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -1480,6 +1488,10 @@ msgstr "Actions on the selected items"
 msgid "Azzera"
 msgstr "Clear"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Barra laterale"
+msgstr "Sidebar"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Base URL"
 msgstr "Base URL"
@@ -1693,6 +1705,7 @@ msgstr "Search"
 msgid "Cerca (Ollama, Anthropic…)"
 msgstr "Search (Ollama, Anthropic…)"
 
+#: src/renderer/src/App.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Cerca bot e team"
 msgstr "Search bots and teams"
@@ -6282,6 +6295,7 @@ msgstr "New routine"
 msgid "Nuova sezione…"
 msgstr "New section…"
 
+#: src/renderer/src/App.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Nuovo"

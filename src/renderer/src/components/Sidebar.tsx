@@ -1680,7 +1680,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const nowTick = useStore((s) => s.nowTick)
   const lastSendAt = useStore((s) => s.lastSendAt)
   const sidebarPins = useStore((s) => s.sidebarPins)
-  const approvalsCount = useStore((s) => s.approvalsAll.length)
+  const count = useStore((s) => s.approvalsAll.length)
   const approvalsOpen = useStore((s) => s.approvalsOpen)
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const pluginOpen = useStore((s) => s.pluginOpen)
@@ -1708,25 +1708,25 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const openId = pageOpen ? null : openGroupId !== null ? groupKey(openGroupId) : activeId !== null ? agentKey(activeId) : null
   const attention = attentionVoices(model, openId)
 
-  if (approvalsCount === 0 && attention.visible.length === 0) return null
+  if (count === 0 && attention.visible.length === 0) return null
 
   const n = attention.more
   return (
     <div data-testid="attention-group" className="flex items-center gap-1">
-      {approvalsCount > 0 && (
+      {count > 0 && (
         <Button
           variant="ghost"
           size="sm"
           icon
           data-testid="attention-approvals"
           className={approvalsOpen ? 'no-drag relative bg-muted text-foreground' : 'no-drag relative'}
-          aria-label={i18n.t(msg`Da approvare, ${approvalsCount} richieste`)}
-          title={i18n.t(msg`Da approvare, ${approvalsCount} richieste`)}
+          aria-label={i18n.t(msg`Da approvare, ${count} richieste`)}
+          title={i18n.t(msg`Da approvare, ${count} richieste`)}
           onClick={() => setApprovalsOpen(!approvalsOpen)}
         >
           <span className="relative grid size-control-sm place-items-center">
             <ShieldCheck className="size-4" />
-            <span className={`${BADGE} bg-waiting`}>{approvalsCount}</span>
+            <span className={`${BADGE} bg-waiting`}>{count}</span>
           </span>
         </Button>
       )}
