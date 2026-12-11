@@ -431,8 +431,23 @@ try {
   `)
   check('PL3: la TABELLA Collegati con le sue colonne', await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-table"]')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-table"] thead')?.textContent?.includes('Ultimo uso')`))
   check('PL3: «Da sistemare · 1» (il server rotto)', await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-filters"]')?.textContent?.includes('Da sistemare · 1')`, 5_000))
-  const rowRotto = await pageEval(cdp, `return document.querySelector('[data-testid="plugin-connected-row-server:srv-rotto"]')?.textContent ?? ''`)
-  check('PL3: la riga del rotto dice «non parte» con il suo comando', rowRotto.includes('non parte') && rowRotto.includes('/non/esiste/prog'), rowRotto.slice(0, 120))
+  // SC5 (fase sveglie-connettori): dal commit 57ef72512 (R4, b20-ritocchi) la colonna
+  // «Collegamento» mostra il solo nome del comando (`prog`) e il percorso intero sta nel `title`.
+  const rowRotto = await pageEval(cdp, `
+    const tr = document.querySelector('[data-testid="plugin-connected-row-server:srv-rotto"]')
+    if (!tr) return { text: '', titles: [] }
+    return {
+      text: tr.textContent ?? '',
+      titles: [...tr.querySelectorAll('[title]')].map((el) => el.getAttribute('title') ?? '')
+    }
+  `)
+  const rowRottoText = rowRotto?.text ?? ''
+  const rowRottoTitles = Array.isArray(rowRotto?.titles) ? rowRotto.titles : []
+  check(
+    'PL3: la riga del rotto dice «non parte» con il suo comando',
+    rowRottoText.includes('non parte') && rowRottoText.includes('prog') && rowRottoTitles.some((t) => t.includes('/non/esiste/prog')),
+    `${rowRottoText.slice(0, 120)} | titles=${JSON.stringify(rowRottoTitles)}`
+  )
   // il filtro «Da sistemare» lascia SOLO il rotto
   await pageEval(cdp, `
     const btn = [...document.querySelectorAll('[data-testid="plugin-connected-filters"] button')].find((b) => b.textContent.includes('Da sistemare'))
