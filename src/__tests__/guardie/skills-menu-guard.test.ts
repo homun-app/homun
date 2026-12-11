@@ -44,10 +44,9 @@ describe("B1 → PL1: «Skill» non sta più nel menu: la casa è la pagina Plug
     expect(src).not.toMatch(/<Sparkles\b/)
   })
 
-  it('il menu in fondo è UNO solo: la rotaia usa lo stesso AccountMenu (la voce vale per entrambe)', () => {
+  it('il menu in fondo è UNO solo (AccountMenu)', () => {
     const src = readFileSync(SIDEBAR, 'utf8')
     expect((src.match(/function AccountMenu\(/g) ?? []).length).toBe(1)
-    // la rotaia pende dal bottone in fondo, che è l'AccountMenu con props rail
-    expect(src).toMatch(/<AccountMenu\s+rail\b/)
+    expect(src).toContain('<AccountMenu />')
   })
 })
