@@ -1,0 +1,1216 @@
+{
+  "fase": "chat-carattere",
+  "quando": "prima",
+  "finestra": "1280x800",
+  "istanteFermo": 1795168800000,
+  "head": "f2a9794801fc632ec98577d7bffde701927b19e5",
+  "codice dell'app modificato": "(no)",
+  "misure": {
+    "chiaro": {
+      "chat": {
+        "dark": false,
+        "barra": {
+          "spessoreTotale": 12,
+          "gutter": "stable both-edges",
+          "scrollbarWidth": "auto",
+          "scrollbarColor": "auto",
+          "sborda": true,
+          "altezzaContenuto": 1146,
+          "altezzaVisibile": 730
+        },
+        "colonna": {
+          "gap": "normal",
+          "w": 1004
+        },
+        "bolla": {
+          "sfondo": "oklch(0.955 0.003 240)",
+          "sfondoSrgb": [
+            238,
+            240,
+            242,
+            255
+          ],
+          "testo": "oklch(0.16 0.008 250)",
+          "testoSrgb": [
+            11,
+            14,
+            17,
+            255
+          ],
+          "contrasto": 16.94,
+          "raggio": "14px",
+          "padding": "8px 16px",
+          "interlinea": "26px",
+          "taglia": "16px",
+          "carattere": "\"Figtree Variable\", Figtree, system-ui, ",
+          "w": 612,
+          "h": 172
+        },
+        "markdown": {
+          "gap": "16px",
+          "li": {
+            "mt": "2px",
+            "mb": "2px"
+          },
+          "interlinea": "26px"
+        },
+        "blocchi": [
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "H3",
+            "h": 26,
+            "mt": "4px",
+            "mb": "0px"
+          },
+          {
+            "tag": "UL",
+            "h": 114,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "H3",
+            "h": 26,
+            "mt": "4px",
+            "mb": "0px"
+          },
+          {
+            "tag": "OL",
+            "h": 86,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "PRE",
+            "h": 78,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          }
+        ],
+        "righeSistema": [
+          {
+            "testo": "Hai scritto: Sì, tutti e due11:03",
+            "classe": "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap transition disabled:poi",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 12,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              },
+              {
+                "sx": 40,
+                "w": 622.56,
+                "taglia": "13px",
+                "testo": "Hai scritto: Sì, tut"
+              },
+              {
+                "sx": 674.56,
+                "w": 29.44,
+                "taglia": "13px",
+                "testo": "11:03"
+              },
+              {
+                "sx": 716,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              }
+            ]
+          },
+          {
+            "testo": "Consentito sempre · Creare un bot11:04",
+            "classe": "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap transition disabled:poi",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 12,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              },
+              {
+                "sx": 40,
+                "w": 621.56,
+                "taglia": "13px",
+                "testo": "Consentito sempre · "
+              },
+              {
+                "sx": 673.56,
+                "w": 30.44,
+                "taglia": "13px",
+                "testo": "11:04"
+              },
+              {
+                "sx": 716,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              }
+            ]
+          },
+          {
+            "testo": "Routine creata (in pausa): Prenotare i biglietti",
+            "classe": "flex min-h-6 w-full items-center gap-row-gap text-small text-muted-foreground",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 0,
+                "w": 645.78,
+                "taglia": "13px",
+                "testo": "Routine creata (in p"
+              },
+              {
+                "sx": 657.78,
+                "w": 62.22,
+                "taglia": "13px",
+                "testo": "Attiva"
+              }
+            ]
+          }
+        ]
+      },
+      "carattere chat": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "colonna": "Ciao! Sto organizzando un fine settimana",
+          "messaggioBot": "Ecco un piano per due giorni, con l'esse",
+          "paragrafoBot": "Ecco un piano per due giorni, con l'esse",
+          "titoloH3": "Sabato",
+          "bollaUtente": "Ciao! Sto organizzando un fine settimana"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "colonna": {
+            "selettore": "main .overflow-y-auto .pt-16",
+            "tag": "div",
+            "classe": "mx-auto w-full flex flex-col gap-6 pb-4 pt-16",
+            "testo": "Ciao! Sto organizzando un fine settimana a Torin",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "24px",
+            "w": 720,
+            "h": 1146
+          },
+          "messaggioBot": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4",
+            "tag": "div",
+            "classe": "flex min-w-0 flex-col gap-4 text-reading",
+            "testo": "Ecco un piano per due giorni, con l'essenziale e",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "16px",
+            "w": 612,
+            "h": 528
+          },
+          "paragrafoBot": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Ecco un piano per due giorni, con l'essenziale e",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 26
+          },
+          "titoloH3": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 h3",
+            "tag": "h3",
+            "classe": "mt-1 font-semibold first:mt-0",
+            "testo": "Sabato",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 612,
+            "h": 26
+          },
+          "bollaUtente": {
+            "selettore": "main .overflow-y-auto .justify-end > div",
+            "tag": "div",
+            "classe": "min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-2 text-readi",
+            "testo": "Ciao! Sto organizzando un fine settimana a Torin",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 172
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "colonna": null,
+          "messaggioBot": null,
+          "paragrafoBot": [
+            "Figtree Light (web) ×79"
+          ],
+          "titoloH3": [
+            "Figtree Light (web) ×6"
+          ],
+          "bollaUtente": [
+            "Figtree Light (web) ×422"
+          ]
+        }
+      },
+      "carattere squadra": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "colonna": "Facciamo il weekend a Torino, sabato e d",
+          "messaggioBot": "Il piano per Torino",
+          "paragrafoBot": "Due giorni, quattro tappe:",
+          "titoloH2": "Il piano per Torino",
+          "riepilogo": "Sabato: Museo Egizio la mattina, il bice",
+          "bollaUtente": "Facciamo il weekend a Torino, sabato e d"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "colonna": {
+            "selettore": "main .overflow-y-auto .pt-16",
+            "tag": "div",
+            "classe": "mx-auto w-full flex flex-col gap-3 pb-4 pt-16",
+            "testo": "Facciamo il weekend a Torino, sabato e domenica:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "12px",
+            "w": 720,
+            "h": 617
+          },
+          "messaggioBot": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted",
+            "tag": "div",
+            "classe": "min-w-0 rounded-surface bg-muted px-4 py-2 text-reading",
+            "testo": "Il piano per Torino Due giorni, quattro tappe: G",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 394.03,
+            "h": 251
+          },
+          "paragrafoBot": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Due giorni, quattro tappe:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 362.03,
+            "h": 26
+          },
+          "titoloH2": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted h2",
+            "tag": "h2",
+            "classe": "mt-2 text-title font-semibold first:mt-0",
+            "testo": "Il piano per Torino",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "20px",
+            "interlinea": "28px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 362.03,
+            "h": 28
+          },
+          "riepilogo": {
+            "selettore": "main .overflow-y-auto [style*=\"color-mix\"] p.mt-1",
+            "tag": "p",
+            "classe": "text-reading mt-1 whitespace-pre-wrap",
+            "testo": "Sabato: Museo Egizio la mattina, il bicerin nel ",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 534,
+            "h": 52
+          },
+          "bollaUtente": {
+            "selettore": "main .overflow-y-auto .justify-end > div",
+            "tag": "div",
+            "classe": "min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 p",
+            "testo": "Facciamo il weekend a Torino, sabato e domenica:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 68
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "colonna": null,
+          "messaggioBot": null,
+          "paragrafoBot": [
+            "Figtree Light (web) ×26"
+          ],
+          "titoloH2": [
+            "Figtree Light (web) ×19"
+          ],
+          "riepilogo": [
+            "Figtree Light (web) ×9",
+            "Figtree Light (web) ×110"
+          ],
+          "bollaUtente": [
+            "Figtree Light (web) ×85"
+          ]
+        }
+      },
+      "carattere documento": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "titoloPagina": "Ricette della settimana",
+          "corpoDocumento": "Le ricette provate questa settimana, con",
+          "titoloH2": "Note",
+          "paragrafoDocumento": "Le ricette provate questa settimana, con"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "titoloPagina": {
+            "selettore": "[data-testid=\"page-title\"]",
+            "tag": "h1",
+            "classe": "font-display text-page font-semibold break-words",
+            "testo": "Ricette della settimana",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "28px",
+            "interlinea": "34px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 720,
+            "h": 34
+          },
+          "corpoDocumento": {
+            "selettore": ".page-prose",
+            "tag": "div",
+            "classe": "page-prose",
+            "testo": "Le ricette provate questa settimana, con la data",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "12px",
+            "w": 720,
+            "h": 354
+          },
+          "titoloH2": {
+            "selettore": ".page-prose h2",
+            "tag": "h2",
+            "classe": "mt-2 text-title font-semibold first:mt-0",
+            "testo": "Note",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "20px",
+            "interlinea": "28px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 720,
+            "h": 28
+          },
+          "paragrafoDocumento": {
+            "selettore": ".page-prose p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Le ricette provate questa settimana, con la data",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 720,
+            "h": 26
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "titoloPagina": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×23"
+          ],
+          "corpoDocumento": null,
+          "titoloH2": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×4"
+          ],
+          "paragrafoDocumento": [
+            "Figtree Light (web) ×63"
+          ]
+        }
+      },
+      "carattere impostazioni": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Impostazioni",
+          "titoloSezione": "Generali",
+          "rigaNavigazione": "Generali"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "[role=\"dialog\"] nav",
+            "tag": "nav",
+            "classe": "w-52 shrink-0 space-y-0.5 overflow-y-auto scroll-thin border-r border-sidebar-bo",
+            "testo": "ImpostazioniGeneraliModelliApprovazioniCassafort",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 208,
+            "h": 750
+          },
+          "titoloSezione": {
+            "selettore": "[role=\"dialog\"] h2.font-display",
+            "tag": "h2",
+            "classe": "min-w-0 truncate font-display font-semibold text-page",
+            "testo": "Generali",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "28px",
+            "interlinea": "34px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 112.27,
+            "h": 34
+          },
+          "rigaNavigazione": {
+            "selettore": "[role=\"dialog\"] nav button",
+            "tag": "button",
+            "classe": "flex h-row-text w-full items-center gap-row-gap rounded-control px-3 text-left t",
+            "testo": "Generali",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "500",
+            "gap": "12px",
+            "w": 183,
+            "h": 40
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×12"
+          ],
+          "titoloSezione": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×8"
+          ],
+          "rigaNavigazione": [
+            "Figtree Light (web) ×8"
+          ]
+        }
+      }
+    },
+    "scuro": {
+      "chat": {
+        "dark": true,
+        "barra": {
+          "spessoreTotale": 12,
+          "gutter": "stable both-edges",
+          "scrollbarWidth": "auto",
+          "scrollbarColor": "auto",
+          "sborda": true,
+          "altezzaContenuto": 1146,
+          "altezzaVisibile": 730
+        },
+        "colonna": {
+          "gap": "normal",
+          "w": 1004
+        },
+        "bolla": {
+          "sfondo": "oklch(0.21 0.005 260)",
+          "sfondoSrgb": [
+            23,
+            24,
+            27,
+            255
+          ],
+          "testo": "oklch(0.96 0.003 250)",
+          "testoSrgb": [
+            240,
+            242,
+            244,
+            255
+          ],
+          "contrasto": 15.82,
+          "raggio": "14px",
+          "padding": "8px 16px",
+          "interlinea": "26px",
+          "taglia": "16px",
+          "carattere": "\"Figtree Variable\", Figtree, system-ui, ",
+          "w": 612,
+          "h": 172
+        },
+        "markdown": {
+          "gap": "16px",
+          "li": {
+            "mt": "2px",
+            "mb": "2px"
+          },
+          "interlinea": "26px"
+        },
+        "blocchi": [
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "H3",
+            "h": 26,
+            "mt": "4px",
+            "mb": "0px"
+          },
+          {
+            "tag": "UL",
+            "h": 114,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "H3",
+            "h": 26,
+            "mt": "4px",
+            "mb": "0px"
+          },
+          {
+            "tag": "OL",
+            "h": 86,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "PRE",
+            "h": 78,
+            "mt": "0px",
+            "mb": "0px"
+          },
+          {
+            "tag": "P",
+            "h": 26,
+            "mt": "0px",
+            "mb": "0px"
+          }
+        ],
+        "righeSistema": [
+          {
+            "testo": "Hai scritto: Sì, tutti e due11:03",
+            "classe": "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap transition disabled:poi",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 12,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              },
+              {
+                "sx": 40,
+                "w": 622.56,
+                "taglia": "13px",
+                "testo": "Hai scritto: Sì, tut"
+              },
+              {
+                "sx": 674.56,
+                "w": 29.44,
+                "taglia": "13px",
+                "testo": "11:03"
+              },
+              {
+                "sx": 716,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              }
+            ]
+          },
+          {
+            "testo": "Consentito sempre · Creare un bot11:04",
+            "classe": "inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap transition disabled:poi",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 12,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              },
+              {
+                "sx": 40,
+                "w": 621.56,
+                "taglia": "13px",
+                "testo": "Consentito sempre · "
+              },
+              {
+                "sx": 673.56,
+                "w": 30.44,
+                "taglia": "13px",
+                "testo": "11:04"
+              },
+              {
+                "sx": 716,
+                "w": 16,
+                "taglia": "13px",
+                "testo": ""
+              }
+            ]
+          },
+          {
+            "testo": "Routine creata (in pausa): Prenotare i biglietti",
+            "classe": "flex min-h-6 w-full items-center gap-row-gap text-small text-muted-foreground",
+            "h": 32,
+            "pezzi": [
+              {
+                "sx": 0,
+                "w": 645.78,
+                "taglia": "13px",
+                "testo": "Routine creata (in p"
+              },
+              {
+                "sx": 657.78,
+                "w": 62.22,
+                "taglia": "13px",
+                "testo": "Attiva"
+              }
+            ]
+          }
+        ]
+      },
+      "carattere chat": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "colonna": "Ciao! Sto organizzando un fine settimana",
+          "messaggioBot": "Ecco un piano per due giorni, con l'esse",
+          "paragrafoBot": "Ecco un piano per due giorni, con l'esse",
+          "titoloH3": "Sabato",
+          "bollaUtente": "Ciao! Sto organizzando un fine settimana"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "colonna": {
+            "selettore": "main .overflow-y-auto .pt-16",
+            "tag": "div",
+            "classe": "mx-auto w-full flex flex-col gap-6 pb-4 pt-16",
+            "testo": "Ciao! Sto organizzando un fine settimana a Torin",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "24px",
+            "w": 720,
+            "h": 1146
+          },
+          "messaggioBot": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4",
+            "tag": "div",
+            "classe": "flex min-w-0 flex-col gap-4 text-reading",
+            "testo": "Ecco un piano per due giorni, con l'essenziale e",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "16px",
+            "w": 612,
+            "h": 528
+          },
+          "paragrafoBot": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Ecco un piano per due giorni, con l'essenziale e",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 26
+          },
+          "titoloH3": {
+            "selettore": "main .overflow-y-auto .flex.min-w-0.flex-col.gap-4 h3",
+            "tag": "h3",
+            "classe": "mt-1 font-semibold first:mt-0",
+            "testo": "Sabato",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 612,
+            "h": 26
+          },
+          "bollaUtente": {
+            "selettore": "main .overflow-y-auto .justify-end > div",
+            "tag": "div",
+            "classe": "min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-2 text-readi",
+            "testo": "Ciao! Sto organizzando un fine settimana a Torin",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 172
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "colonna": null,
+          "messaggioBot": null,
+          "paragrafoBot": [
+            "Figtree Light (web) ×79"
+          ],
+          "titoloH3": [
+            "Figtree Light (web) ×6"
+          ],
+          "bollaUtente": [
+            "Figtree Light (web) ×422"
+          ]
+        }
+      },
+      "carattere squadra": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "colonna": "Facciamo il weekend a Torino, sabato e d",
+          "messaggioBot": "Il piano per Torino",
+          "paragrafoBot": "Due giorni, quattro tappe:",
+          "titoloH2": "Il piano per Torino",
+          "riepilogo": "Sabato: Museo Egizio la mattina, il bice",
+          "bollaUtente": "Facciamo il weekend a Torino, sabato e d"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "colonna": {
+            "selettore": "main .overflow-y-auto .pt-16",
+            "tag": "div",
+            "classe": "mx-auto w-full flex flex-col gap-3 pb-4 pt-16",
+            "testo": "Facciamo il weekend a Torino, sabato e domenica:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "12px",
+            "w": 720,
+            "h": 617
+          },
+          "messaggioBot": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted",
+            "tag": "div",
+            "classe": "min-w-0 rounded-surface bg-muted px-4 py-2 text-reading",
+            "testo": "Il piano per Torino Due giorni, quattro tappe: G",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 394.03,
+            "h": 251
+          },
+          "paragrafoBot": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Due giorni, quattro tappe:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 362.03,
+            "h": 26
+          },
+          "titoloH2": {
+            "selettore": "main .overflow-y-auto .rounded-surface.bg-muted h2",
+            "tag": "h2",
+            "classe": "mt-2 text-title font-semibold first:mt-0",
+            "testo": "Il piano per Torino",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "20px",
+            "interlinea": "28px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 362.03,
+            "h": 28
+          },
+          "riepilogo": {
+            "selettore": "main .overflow-y-auto [style*=\"color-mix\"] p.mt-1",
+            "tag": "p",
+            "classe": "text-reading mt-1 whitespace-pre-wrap",
+            "testo": "Sabato: Museo Egizio la mattina, il bicerin nel ",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 534,
+            "h": 52
+          },
+          "bollaUtente": {
+            "selettore": "main .overflow-y-auto .justify-end > div",
+            "tag": "div",
+            "classe": "min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 p",
+            "testo": "Facciamo il weekend a Torino, sabato e domenica:",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 612,
+            "h": 68
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "colonna": null,
+          "messaggioBot": null,
+          "paragrafoBot": [
+            "Figtree Light (web) ×26"
+          ],
+          "titoloH2": [
+            "Figtree Light (web) ×19"
+          ],
+          "riepilogo": [
+            "Figtree Light (web) ×9",
+            "Figtree Light (web) ×110"
+          ],
+          "bollaUtente": [
+            "Figtree Light (web) ×85"
+          ]
+        }
+      },
+      "carattere documento": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Nuovo",
+          "titoloPagina": "Ricette della settimana",
+          "corpoDocumento": "Le ricette provate questa settimana, con",
+          "titoloH2": "Note",
+          "paragrafoDocumento": "Le ricette provate questa settimana, con"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "aside",
+            "tag": "aside",
+            "classe": "relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-si",
+            "testo": "NuovoBotla tua chatDa approvarePluginAttivitàLib",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 264,
+            "h": 800
+          },
+          "titoloPagina": {
+            "selettore": "[data-testid=\"page-title\"]",
+            "tag": "h1",
+            "classe": "font-display text-page font-semibold break-words",
+            "testo": "Ricette della settimana",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "28px",
+            "interlinea": "34px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 720,
+            "h": 34
+          },
+          "corpoDocumento": {
+            "selettore": ".page-prose",
+            "tag": "div",
+            "classe": "page-prose",
+            "testo": "Le ricette provate questa settimana, con la data",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "12px",
+            "w": 720,
+            "h": 354
+          },
+          "titoloH2": {
+            "selettore": ".page-prose h2",
+            "tag": "h2",
+            "classe": "mt-2 text-title font-semibold first:mt-0",
+            "testo": "Note",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "20px",
+            "interlinea": "28px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 720,
+            "h": 28
+          },
+          "paragrafoDocumento": {
+            "selettore": ".page-prose p",
+            "tag": "p",
+            "classe": "",
+            "testo": "Le ricette provate questa settimana, con la data",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "16px",
+            "interlinea": "26px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 720,
+            "h": 26
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×5"
+          ],
+          "titoloPagina": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×23"
+          ],
+          "corpoDocumento": null,
+          "titoloH2": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×4"
+          ],
+          "paragrafoDocumento": [
+            "Figtree Light (web) ×63"
+          ]
+        }
+      },
+      "carattere impostazioni": {
+        "pila": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+        "tagliaBody": "14px",
+        "interlineaBody": "20px",
+        "fontFace": [
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:unloaded",
+          "Bricolage Grotesque Variable:loaded",
+          "Figtree Variable:unloaded",
+          "Figtree Variable:loaded"
+        ],
+        "foglie": {
+          "interfaccia": "Impostazioni",
+          "titoloSezione": "Generali",
+          "rigaNavigazione": "Generali"
+        },
+        "misure": {
+          "interfaccia": {
+            "selettore": "[role=\"dialog\"] nav",
+            "tag": "nav",
+            "classe": "w-52 shrink-0 space-y-0.5 overflow-y-auto scroll-thin border-r border-sidebar-bo",
+            "testo": "ImpostazioniGeneraliModelliApprovazioniCassafort",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "400",
+            "gap": "normal",
+            "w": 208,
+            "h": 750
+          },
+          "titoloSezione": {
+            "selettore": "[role=\"dialog\"] h2.font-display",
+            "tag": "h2",
+            "classe": "min-w-0 truncate font-display font-semibold text-page",
+            "testo": "Generali",
+            "famiglia": "\"Bricolage Grotesque Variable\", \"Bricolage Grotesque\", system-ui, sans-serif",
+            "taglia": "28px",
+            "interlinea": "34px",
+            "peso": "600",
+            "gap": "normal",
+            "w": 112.27,
+            "h": 34
+          },
+          "rigaNavigazione": {
+            "selettore": "[role=\"dialog\"] nav button",
+            "tag": "button",
+            "classe": "flex h-row-text w-full items-center gap-row-gap rounded-control px-3 text-left t",
+            "testo": "Generali",
+            "famiglia": "\"Figtree Variable\", Figtree, system-ui, sans-serif",
+            "taglia": "14px",
+            "interlinea": "20px",
+            "peso": "500",
+            "gap": "12px",
+            "w": 183,
+            "h": 40
+          }
+        },
+        "disegnato": {
+          "interfaccia": [
+            "Figtree Light (web) ×12"
+          ],
+          "titoloSezione": [
+            "Bricolage Grotesque 96pt ExtraBold (web) ×8"
+          ],
+          "rigaNavigazione": [
+            "Figtree Light (web) ×8"
+          ]
+        }
+      }
+    }
+  }
+}
