@@ -2,8 +2,8 @@
 // regole piccolo, scritto in un posto solo»: questo test guarda il POSTO
 // (il blocco @theme) e, con il CSS compilato da Tailwind, che ogni token
 // generi davvero la sua utility con il valore deciso. Valori decisi in DS1:
-//   tipografia  — sei dimensioni, ognuna con la sua interlinea:
-//                 caption 12/16 · small 13/18 · body 14/20 · reading 16/26 · title 20/28 · page 28/34;
+//   tipografia  — sette dimensioni, ognuna con la sua interlinea:
+//                 caption 12/16 · small 13/18 · body 14/20 · chat 15/24 · reading 16/26 · title 20/28 · page 28/34;
 //                 il carattere del sistema per tutto (fase chat-carattere: prima Figtree), Bricolage Grotesque (font-display) per i titoli;
 //   spaziatura  — la scala di Tailwind; con un NOME: margine della pagina (32, 24 stretta),
 //                 tra sezioni 32, titolo→contenuto 12, tra blocchi 16, riga 52 (40 solo testo),
@@ -17,11 +17,12 @@ import { compileRenderer, CSS_PATH, deadClasses } from '../../renderer/src/__tes
 
 const CSS = readFileSync(CSS_PATH, 'utf8')
 
-/** Le sei dimensioni di testo: nome → [dimensione, interlinea]. */
+/** Le sette dimensioni di testo: nome → [dimensione, interlinea]. `chat` (15/24) è dei messaggi della chat, dalla fase chat-carattere. */
 export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
   caption: [12, 16],
   small: [13, 18],
   body: [14, 20],
+  chat: [15, 24],
   reading: [16, 26],
   title: [20, 28],
   page: [28, 34]
@@ -53,12 +54,12 @@ const themeValue = (css: string, name: string): string | null => {
 }
 
 describe('DS1: i token di tipografia', () => {
-  it('sei dimensioni con la loro interlinea, nel @theme di styles.css', () => {
+  it('sette dimensioni con la loro interlinea, nel @theme di styles.css', () => {
     for (const [name, [size, line]] of Object.entries(TEXT_SIZES)) {
       expect(CSS, `--text-${name}`).toMatch(new RegExp(`--text-${name}:\\s*${size}px;`))
       expect(CSS, `--text-${name}--line-height`).toMatch(new RegExp(`--text-${name}--line-height:\\s*${line}px;`))
     }
-    // nessuna SETTIMA dimensione di testo nel tema
+    // nessuna OTTAVA dimensione di testo nel tema
     const declared = [...CSS.matchAll(/--text-([a-z]+):/g)].map((m) => m[1])
     expect([...new Set(declared)].sort()).toEqual(Object.keys(TEXT_SIZES).sort())
   })
@@ -158,7 +159,7 @@ describe('DS6: le misure di fabbrica sono fuori dal tema', () => {
     // e il CSS compilato non ha nessuna regola per loro
     expect(deadClasses(css, FACTORY_CLASSES).sort()).toEqual([...FACTORY_CLASSES].sort())
   })
-  it('restano le sei dimensioni, i tre raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
+  it('restano le sette dimensioni, i tre raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
     const vive = [...Object.keys(TEXT_SIZES).map((n) => `text-${n}`), 'rounded-control', 'rounded-surface', 'rounded-full', 'font-normal', 'font-medium', 'font-semibold', 'font-display', 'font-sans', 'font-mono']
     const css = await compileRenderer(vive)
     expect(deadClasses(css, vive)).toEqual([])

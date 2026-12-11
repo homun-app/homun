@@ -21,8 +21,8 @@ import { extendTailwindMerge } from 'tailwind-merge'
 const merge = extendTailwindMerge({
   extend: {
     theme: {
-      // le sei dimensioni di testo
-      text: ['caption', 'small', 'body', 'reading', 'title', 'page'],
+      // le sette dimensioni di testo
+      text: ['caption', 'small', 'body', 'chat', 'reading', 'title', 'page'],
       // i due raggi con nome (il terzo, rounded-full, è di fabbrica)
       radius: ['control', 'surface'],
       // le distanze con nome, e le tre larghezze del contenuto (le legge max-w-)

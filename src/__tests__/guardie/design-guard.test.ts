@@ -39,7 +39,7 @@ describe('DS6: la guardia sul sorgente del renderer', () => {
   it('nessuna dimensione di testo libera (text-[…]) fuori dalle eccezioni', () => {
     expect(byRule('text-arbitrary').map((x) => `${x.file}: «${x.text}»`)).toEqual([])
   })
-  it('nessuna taglia di Tailwind (text-xs … text-9xl): solo le sei dimensioni di DS1', () => {
+  it('nessuna taglia di Tailwind (text-xs … text-9xl): solo le dimensioni di DS1', () => {
     expect(byRule('text-tailwind').map((x) => `${x.file}: ${x.token} in «${x.text}»`).slice(0, 40)).toEqual([])
   })
   it('nessuna spaziatura con valore libero (p-[…], m-[…], gap-[…], space-[…])', () => {

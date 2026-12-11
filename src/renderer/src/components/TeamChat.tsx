@@ -7,7 +7,8 @@
 //
 // Fase design (DS4): la timeline della squadra parla come la chat — la stessa
 // colonna di lettura (PageColumn reading: 720 px, l'area meno i margini se è
-// più stretta), i messaggi in text-reading, LO STESSO MARKDOWN di ogni
+// più stretta), i messaggi in text-chat (15/24: fase chat-carattere), LO
+// STESSO MARKDOWN di ogni
 // messaggio di bot (BotMarkdown: prima qui il testo era nudo), le righe di
 // sistema con Notice, il campo di scrittura alla larghezza della colonna, i
 // controlli di Button. Le @menzioni restano pillole nel colore del bot
@@ -83,10 +84,14 @@ function MentionPill({ text, members, agents, effectiveMain }: {
   )
 }
 
-/** La bolla di ogni messaggio di bot: la stessa della chat (superficie, testo di lettura). */
-const BOLLA_BOT = 'min-w-0 rounded-surface bg-muted px-4 py-2 text-reading'
-/** La riga di un messaggio: mascotte e testo, larga quanto il testo fino all'85% della colonna. */
-const RIGA_BOT = 'flex w-fit max-w-[85%] gap-3'
+/** La bolla di ogni messaggio di bot: la stessa della chat (superficie, testo della chat). */
+const BOLLA_BOT = 'min-w-0 rounded-surface bg-muted px-4 py-2 text-chat'
+/**
+ * La riga di un messaggio: mascotte e testo, larga quanto il testo fino all'85% della colonna.
+ * Porta la taglia della chat (text-chat): il riepilogo del coordinatore la chiede al padre (Text
+ * size="inherit"), perché è un testo piano, non markdown — e non c'è una bolla a dichiararla.
+ */
+const RIGA_BOT = 'flex w-fit max-w-[85%] gap-3 text-chat'
 
 /** Il messaggio di un bot: mascotte, nome nel suo colore, il testo come markdown (con le menzioni). */
 function TeamBotMessage({ m, group }: { m: GroupMessageInfo; group: GroupInfo }) {
@@ -115,7 +120,7 @@ function TeamBotMessage({ m, group }: { m: GroupMessageInfo; group: GroupInfo })
         {info && <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={34} track={false} />}
         <div className="min-w-0 rounded-surface px-4 py-3" style={{ background: `color-mix(in oklab, ${color} 12%, var(--muted))` }}>
           <Text size="caption" weight="medium" shrink={false} style={{ color }}>{m.authorName} · <Trans>riepilogo per te</Trans></Text>
-          <Text size="reading" shrink={false} className="mt-1 whitespace-pre-wrap">{mapText(m.text, pill)}</Text>
+          <Text size="inherit" shrink={false} className="mt-1 whitespace-pre-wrap">{mapText(m.text, pill)}</Text>
         </div>
       </div>
     )
@@ -432,9 +437,9 @@ export function TeamChat() {
                     <div className="flex justify-end">
                       {/* G1 (fase 0.3.1001 grafica): bolla utente NEUTRA, gli stessi
                           token --bubble-user della chat uno-a-uno. Fase design
-                          (DS4): text-reading, al massimo l'85% della colonna,
+                          (DS4): la taglia della chat (text-chat, come i messaggi del bot), al massimo l'85% della colonna,
                           il raggio delle superfici (prima 75% e l'angolo stretto) */}
-                      <div className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-2 text-reading whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
+                      <div className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-2 text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
                         {m.text}
                       </div>
                     </div>

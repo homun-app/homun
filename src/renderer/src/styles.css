@@ -61,11 +61,12 @@
  * guardia __tests__/design-guard.test.ts). Il test design-tokens verifica il
  * CSS compilato da Tailwind.
  *
- * TIPOGRAFIA — sei dimensioni, ognuna con la sua interlinea:
+ * TIPOGRAFIA — sette dimensioni, ognuna con la sua interlinea:
  *   text-caption   12/16  metadati, orari, badge, intestazioni di tabella, contatori
  *   text-small     13/18  seconde righe grigie, descrizioni, celle secondarie, aiuti sotto i campi
  *   text-body      14/20  IL DEFAULT dell'interfaccia (sta sul body): righe, bottoni, campi, menu, celle
- *   text-reading   16/26  i messaggi della chat e il testo dei documenti
+ *   text-chat      15/24  i messaggi della chat (uno-a-uno e di squadra): si leggono in tanti pezzi brevi, uno sotto l'altro
+ *   text-reading   16/26  il testo dei documenti, la Guida e i suoi campi: si legge in testi lunghi
  *   text-title     20/28  titoli di dialoghi, schede, pannelli; titoli di sezione grandi
  *   text-page      28/34  il titolo di pagina (con font-display)
  * Il CARATTERE DEL SISTEMA per tutto (font-sans, la pila che usa ChatGPT: sul
@@ -109,7 +110,7 @@
  * rounded-xl…), gli altri pesi (bold, light…), le interlinee e le spaziature
  * delle lettere con nome. Chi le scrivesse non otterrebbe nulla — e la
  * guardia (__tests__/design-guard.test.ts) lo segnala prima ancora. Restano
- * solo le sei dimensioni, i tre raggi, i tre pesi.
+ * solo le sette dimensioni, i tre raggi, i tre pesi.
  */
 @theme {
   --text-*: initial;
@@ -127,6 +128,9 @@
   --text-small--line-height: 18px;
   --text-body: 14px;
   --text-body--line-height: 20px;
+  /* fase chat-carattere: la chat si legge in tanti messaggi brevi, i documenti in testi lunghi — un px in meno, e due di interlinea */
+  --text-chat: 15px;
+  --text-chat--line-height: 24px;
   --text-reading: 16px;
   --text-reading--line-height: 26px;
   --text-title: 20px;

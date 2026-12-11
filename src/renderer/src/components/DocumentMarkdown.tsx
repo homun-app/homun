@@ -35,11 +35,12 @@ import { Text } from './ui/text'
 
 /*
  * LE REGOLE DEL TESTO RESO (DS1). La taglia la decide il contenitore — la
- * radice è text-reading (16/26: i messaggi della chat e il testo dei
- * documenti) — e la ereditano paragrafi, elenchi e citazioni. Una taglia
- * diversa si dichiara dove serve: i titoli (text-title, 20/28), il codice
- * (text-small), le celle di una tabella (text-body) e le sue intestazioni
- * (text-caption, grigie, in tono normale: nessun maiuscoletto).
+ * radice, che è text-chat in chat (15/24: i messaggi) e text-reading nei
+ * documenti (16/26) — e la ereditano paragrafi, elenchi e citazioni. Una
+ * taglia diversa si dichiara dove serve: i titoli (text-title, 20/28; l'h3
+ * resta della misura del testo), il codice (text-small), le celle di una
+ * tabella (text-body) e le sue intestazioni (text-caption, grigie, in tono
+ * normale: nessun maiuscoletto).
  * A ogni elemento react-markdown passa anche `node` (il suo nodo dell'albero
  * del markdown): NON va sul DOM, si toglie prima di spargere le altre prop.
  */
@@ -152,10 +153,20 @@ export function proseWithText(fn: (text: string) => ReactNode): Components {
 }
 
 /**
+ * La taglia della radice del markdown reso (fase chat-carattere): la CHAT a
+ * 15/24 (text-chat) — si legge in tanti messaggi brevi, uno sotto l'altro —
+ * e i DOCUMENTI a 16/26 (text-reading): testi lunghi. Le regole di ogni
+ * elemento restano le stesse (PROSE): cambia la taglia da cui partono.
+ */
+const TAGLIA_RADICE = { chat: 'text-chat', reading: 'text-reading' } as const
+
+/**
  * Il markdown di un testo di bot — UN componente per tutte le risposte (B1,
  * fase b20-bug: titoli, grassetto, elenchi, codice e tabelle si vedono
  * uguali ovunque), con le regole di DS1. `components` aggiunge o sostituisce
  * un elemento (il documento: i suoi link, gli id dei titoli).
+ * `size` è la taglia della radice: `chat` per un messaggio (il default),
+ * `reading` per il corpo di un documento (lo chiede MarkdownPart).
  * La radice è una colonna flex con gap-4: i blocchi di un MESSAGGIO stanno a
  * 16 px l'uno dall'altro (RC2, fase chat-leggera: più aria nella lettura;
  * prima gap-3, 12 px). I margini dei paragrafi li azzera il reset di Tailwind:
@@ -165,13 +176,15 @@ export function proseWithText(fn: (text: string) => ReactNode): Components {
  * min-w-0: dentro una bolla (una riga flex) il contenuto lungo non ne impone
  * la larghezza — cedono la tabella e il blocco di codice, che scorrono dentro.
  */
-export function BotMarkdown({ text, components, className }: {
+export function BotMarkdown({ text, components, className, size = 'chat' }: {
   text: string
   components?: Components
   className?: string
+  /** `chat` (il default): un messaggio, text-chat 15/24 · `reading`: il corpo di un documento, text-reading 16/26 */
+  size?: keyof typeof TAGLIA_RADICE
 }): React.ReactNode {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-4 text-reading', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-4', TAGLIA_RADICE[size], className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={proseWith(components)}>{text}</ReactMarkdown>
     </div>
   )
@@ -355,8 +368,9 @@ function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [onOpenDoc, docExists])
-  // i blocchi di un documento restano a 12 px: il 16 dei messaggi (RC2) è l'aria della lettura in chat
-  return <BotMarkdown text={text} components={components} className="gap-3" />
+  // i blocchi di un documento restano a 12 px (il 16 dei messaggi, RC2, è l'aria della lettura in chat) e alla
+  // taglia di lettura dei documenti: la chat, da fase chat-carattere, legge a 15/24
+  return <BotMarkdown text={text} components={components} className="gap-3" size="reading" />
 }
 
 /**
@@ -365,8 +379,9 @@ function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
  * così il clic sull'indice scorre alla sezione. D6: `onOpenDoc`/`docExists`
  * cablano i link lib_… all'apertura del documento (chi renderizza li passa
  * dallo store; senza, i link doc restano bottoni che non aprono nulla).
- * Fase design (DS4): è testo di lettura come i messaggi della chat, con le
- * stesse regole (PROSE). I blocchi — le parti Markdown e i grafici — stanno a
+ * Fase design (DS4): è testo di lettura, con le stesse regole dei messaggi
+ * della chat (PROSE) — che dalla fase chat-carattere leggono a 15/24, mentre
+ * i documenti restano a text-reading (16/26). I blocchi — le parti Markdown e i grafici — stanno a
  * 12 px l'uno dall'altro; a pagina lo fa .page-prose (styles.css).
  */
 export function DocumentBody({ markdown, headingIds, typography = 'compact', onOpenDoc, docExists }: {

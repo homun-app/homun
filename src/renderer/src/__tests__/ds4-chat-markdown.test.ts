@@ -50,9 +50,9 @@ const TUTTO = [
   ''
 ].join('\n')
 
-/** Le sei dimensioni di DS1: l'unica cosa che una classe text-* può essere qui, oltre a un colore. */
-const SEI = ['text-caption', 'text-small', 'text-body', 'text-reading', 'text-title', 'text-page']
-const isDimensione = (cls: string): boolean => SEI.includes(cls)
+/** Le dimensioni di DS1: l'unica cosa che una classe text-* può essere qui, oltre a un colore. */
+const TAGLIE = ['text-caption', 'text-small', 'text-body', 'text-chat', 'text-reading', 'text-title', 'text-page']
+const isDimensione = (cls: string): boolean => TAGLIE.includes(cls)
 const isColore = (cls: string): boolean => /^text-(?:muted-foreground|foreground|primary|destructive|waiting|chart-\d)(?:\/\d+)?$/.test(cls) || /^text-\[var\(--/.test(cls)
 
 describe('DS4: un solo markdown — chi lo usa', () => {
@@ -71,18 +71,20 @@ describe('DS4: un solo markdown — chi lo usa', () => {
 describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
   const root = render(TUTTO)
 
-  it('la radice è testo di lettura (16/26) e distribuisce i blocchi a 16 px: i paragrafi non portano una taglia loro', () => {
+  it('la radice è nella taglia della CHAT (text-chat, 15/24: fase chat-carattere) e distribuisce i blocchi a 16 px: i paragrafi non portano una taglia loro', () => {
     // RC2 (fase chat-leggera): gap-4, prima gap-3 — più aria fra i blocchi di un messaggio
-    for (const cls of ['flex', 'flex-col', 'gap-4', 'text-reading', 'min-w-0']) expect(has(root.children[0]!, cls), cls).toBe(true)
+    for (const cls of ['flex', 'flex-col', 'gap-4', 'text-chat', 'min-w-0']) expect(has(root.children[0]!, cls), cls).toBe(true)
+    expect(has(root.children[0]!, 'text-reading')).toBe(false)
     const p = first(root, (n) => n.tag === 'p')
     expect(classes(p).some((c) => isDimensione(c))).toBe(false)
   })
 
-  it('i DOCUMENTI restano a 12 px fra i blocchi (DocumentBody chiede gap-3: l\'aria in più è dei messaggi)', () => {
+  it('i DOCUMENTI restano a 12 px fra i blocchi e a text-reading 16/26 (DocumentBody lo chiede: l\'aria e i 15 px sono dei messaggi)', () => {
     const doc = parseHtml(renderHtml(createElement(DocumentBody, { markdown: 'Primo paragrafo.\n\nSecondo paragrafo.' })))
     const radice = first(doc, (n) => has(n, 'text-reading'))
     expect(has(radice, 'gap-3')).toBe(true)
     expect(has(radice, 'gap-4')).toBe(false)
+    expect(has(radice, 'text-chat')).toBe(false)
   })
 
   it('titoli: h1 e h2 text-title in semibold, h3 della misura del testo in semibold (nessuna interlinea scritta a mano)', () => {
@@ -92,7 +94,7 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
       expect(cls(tag), tag).toContain('font-semibold')
     }
     expect(cls('h3')).toContain('font-semibold')
-    // h3 NON cambia misura: resta quella del testo (text-reading), ereditata
+    // h3 NON cambia misura: resta quella del testo (ereditata dalla radice: text-chat in chat), così non è mai più piccolo del testo intorno
     expect(cls('h3').some(isDimensione)).toBe(false)
     for (const tag of ['h1', 'h2', 'h3']) expect(cls(tag).some((c) => c.startsWith('leading-')), tag).toBe(false)
     // nessun maiuscoletto
@@ -214,19 +216,19 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
     })
   })
 
-  it('ogni taglia che compare è una delle sei (la sonda misura ogni testo: tabelle e codice compresi)', () => {
-    // una taglia: una delle sei, una libera (text-[…]) o una di Tailwind (text-xs, text-sm…). text-left è un allineamento, i colori no
+  it('ogni taglia che compare è una delle dimensioni di DS1 (la sonda misura ogni testo: tabelle e codice compresi)', () => {
+    // una taglia: una delle dimensioni di DS1, una libera (text-[…]) o una di Tailwind (text-xs, text-sm…). text-left è un allineamento, i colori no
     const sospetta = (cls: string): boolean => /^text-(?:\[.*\]|xs|sm|base|lg|\d?xl)$/.test(cls) && !isColore(cls)
     const viste = new Set<string>()
     for (const n of findAll(root, () => true)) {
       for (const cls of classes(n)) {
         if (!isDimensione(cls) && !sospetta(cls)) continue
         viste.add(cls)
-        expect(isDimensione(cls), `classe fuori dalle sei: ${cls} su <${n.tag}>`).toBe(true)
+        expect(isDimensione(cls), `classe fuori dalle dimensioni di DS1: ${cls} su <${n.tag}>`).toBe(true)
       }
     }
-    // il controllo non è vuoto: nel documento le taglie dichiarate sono queste quattro
-    expect([...viste].sort()).toEqual(['text-body', 'text-caption', 'text-reading', 'text-small', 'text-title'])
+    // il controllo non è vuoto: in un messaggio le taglie dichiarate sono queste cinque (la radice è text-chat)
+    expect([...viste].sort()).toEqual(['text-body', 'text-caption', 'text-chat', 'text-small', 'text-title'])
   })
 
   it('il testo non cambia: stesso contenuto di sempre, ogni blocco col suo testo (nessuno spurio dentro i blocchi)', () => {

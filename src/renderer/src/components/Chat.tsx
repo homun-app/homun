@@ -14,7 +14,9 @@
 //    alla larghezza di lettura (PageColumn reading: 720 px, l'area meno i
 //    margini se è più stretta). Il campo di scrittura sta in una PageColumn
 //    reading sua: stessa larghezza, stesso centro.
-//  - I MESSAGGI in text-reading; la bolla dell'utente al massimo all'85%.
+//  - I MESSAGGI in text-chat (15/24: fase chat-carattere, prima text-reading
+//    16/26 — la chat si legge in tanti messaggi brevi); la bolla dell'utente
+//    al massimo all'85%.
 //  - LO STESSO MARKDOWN per ogni testo di bot: BotMarkdown (DocumentMarkdown).
 //  - LE RIGHE DI SISTEMA con Notice (components/ui/notice): prima erano
 //    scritte a mano, una per tipo, ognuna con le sue misure.
@@ -111,7 +113,7 @@ import { Text } from './ui/text'
  * min-w-0: in una riga flex il contenuto lungo non impone la sua larghezza
  * (una tabella o un blocco di codice larghi scorrono dentro, non allargano).
  */
-const BOLLA_BOT = 'min-w-0 bg-transparent px-0 py-2 text-reading'
+const BOLLA_BOT = 'min-w-0 bg-transparent px-0 py-2 text-chat'
 /** La bolla in una riga flex: quanto il testo, fino all'85% della colonna. */
 const BOLLA_BOT_LARGA = 'max-w-[85%]'
 
@@ -1073,15 +1075,16 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       // B3 (fase beta.4): la risposta a una domanda NON si ripete come bolla
       // utente separata — resta la riga della card, riapribile (chatRowHidden)
       return entry.role === 'user' ? (
-        // Fase design (DS4): testo text-reading come i messaggi del bot, al
-        // massimo l'85% della colonna (prima 75%), raggio di superficie.
+        // Fase design (DS4): testo nella taglia della chat come i messaggi
+        // del bot (text-chat, fase chat-carattere), al massimo l'85% della
+        // colonna (prima 75%), raggio di superficie.
         // min-w-0 + wrap-anywhere: in una riga flex una parola lunghissima (un
         // indirizzo) non impone la sua larghezza — va a capo DENTRO la bolla
         // bolla utente a destra — NEUTRA (G1, fase 0.3.1001 grafica): colore
         // fisso della chat, mai il colore del bot (che resta a mascotte,
         // pillola e avatar); si ritocca dai token --bubble-user in styles.css
         <div className="flex justify-end">
-          <div className="min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-2 text-reading wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap">
+          <div className="min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-2 text-chat wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap">
             {/* fase skill (S7.2): un messaggio che comincia con /nome mostra
                 l'etichetta compatta della skill, poi il resto del testo */}
             <UserBubbleBody entry={entry} />

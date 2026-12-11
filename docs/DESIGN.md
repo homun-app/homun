@@ -6,7 +6,7 @@ Homun's visual rules live in one place: the tokens in `src/renderer/src/styles.c
 
 The values are the literals of `styles.css`: the light-theme colors live in `:root`, the same names are redefined in the `.dark` block (table at the end); the `--color-*` map in `@theme inline` carries them to the Tailwind utilities.
 
-**Text** — six sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
+**Text** — seven sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
 
 | Token | Value | When to use |
 |---|---|---|
@@ -16,7 +16,9 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-small--line-height` | 18px | the line height that goes with text-small |
 | `--text-body` | 14px | the interface default (set on body): rows, buttons, fields, menus, cells |
 | `--text-body--line-height` | 20px | the line height that goes with text-body |
-| `--text-reading` | 16px | chat messages and document text |
+| `--text-chat` | 15px | chat messages (one-to-one and team), bot and user: the chat is read as many short pieces, one under the other |
+| `--text-chat--line-height` | 24px | the line height that goes with text-chat |
+| `--text-reading` | 16px | document text, the Guide and its fields: read as long texts |
 | `--text-reading--line-height` | 26px | the line height that goes with text-reading |
 | `--text-title` | 20px | dialog, card and panel titles; large section titles |
 | `--text-title--line-height` | 28px | the line height that goes with text-title |
@@ -235,7 +237,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: the six token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `tone` normal · grey (second lines) · error · success · waiting · the app ink (`primary`: who is working — “at work” in the helper card, K4a); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: six of the seven token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · the app ink (`primary`: who is working — “at work” in the helper card, K4a); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo
@@ -420,7 +422,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `wide` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (720), `text-page` title in font-display, round 32 “back” and 40 logo.
 **SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `wide` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
-**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 36 items) · `reading` 720 centered reading column (`text-reading` messages, user bubble `--bubble-user` — the muted surface with the normal text color, light in both themes, cards at 85%), rows 24 px apart (`gap-6`) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 52, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
+**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 36 items) · `reading` 720 centered reading column (`text-chat` messages, 15/24 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — the muted surface with the normal text color, light in both themes, cards at 85%), rows 24 px apart (`gap-6`) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 52, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
 
 `PageShell` accepts only `width="wide" | "reading"`.
 

@@ -2,7 +2,7 @@
 // CONOSCERE i token con un nome di DS1. tailwind-merge di fabbrica non li
 // conosce, e il danno non si vede finché non si guarda l'HTML reso:
 //     cn('text-small text-muted-foreground')  →  «text-muted-foreground»
-// Per lui ogni text-<nome> che non è una taglia (xs…9xl) è un COLORE: le sei
+// Per lui ogni text-<nome> che non è una taglia (xs…9xl) è un COLORE: le
 // dimensioni di DS1 vengono prese per colori, e il secondo cancella il primo.
 // La riga di sistema sarebbe uscita a 14 px invece di 13, il bottone dentro un
 // testo text-small avrebbe ereditato 13 px. Stessa malattia per i raggi
@@ -62,7 +62,7 @@ const FABBRICA = [
 ]
 
 describe('DS2: cn conosce i token di DS1', () => {
-  it('le sei dimensioni di testo sono TAGLIE, non colori: davanti a un colore restano, in qualunque ordine', () => {
+  it('le dimensioni di testo sono TAGLIE, non colori: davanti a un colore restano, in qualunque ordine', () => {
     expect(TESTO.length).toBeGreaterThan(0)
     for (const nome of TESTO) {
       expect(cn(`text-${nome} text-muted-foreground`), nome).toBe(`text-${nome} text-muted-foreground`)

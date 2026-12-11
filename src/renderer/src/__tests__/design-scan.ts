@@ -8,7 +8,7 @@
 // Cosa non deve comparire nei sorgenti del renderer (stringhe di classi,
 // template literal, testo JSX — NON i commenti, che si leggono con l'AST):
 //   text-[…]                  — dimensioni di testo libere (eccezione: i colori con var)
-//   text-xs … text-9xl        — le taglie di Tailwind: si usano le sei di DS1
+//   text-xs … text-9xl        — le taglie di Tailwind: si usano quelle di DS1
 //   p-[…] m-[…] gap-[…] …     — spaziature con valore libero: la scala di Tailwind (multipli di 4) o le distanze con un nome
 //   rounded-[…]               — raggi liberi
 //   rounded, rounded-lg…      — i raggi di fabbrica: restano rounded-control, rounded-surface, rounded-full
