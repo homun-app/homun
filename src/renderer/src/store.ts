@@ -823,7 +823,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ sidebarDrawerOpen: true })
   },
   setSidebarSearchOpen: (v) => set({ sidebarSearchOpen: v }),
-  setNewBotDialogOpen: (v) => set({ newBotDialogOpen: v }),
+  setNewBotDialogOpen: (v) => set(v ? { newBotDialogOpen: true, sidebarDrawerOpen: false } : { newBotDialogOpen: false }),
   requestSidebarFocusRestore: () => set({ sidebarFocusRestore: get().sidebarFocusRestore + 1 }),
   setPanelTab: (t) => set({ panelTab: t }),
 
@@ -1444,7 +1444,7 @@ export const useStore = create<Store>((set, get) => ({
   openLibrary(id) {
     // A2: aprire la Libreria chiude il centro «Da approvare» (come Attività);
     // PL1 (fase plugin): chiude anche la pagina Plugin — una vista centrale
-    set(id !== null ? { openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id })
+    set(id !== null ? { openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id, sidebarDrawerOpen: false })
   },
 
   // PL1 (fase plugin): la pagina Plugin — apre CHIUDENDO le altre viste
@@ -1471,7 +1471,7 @@ export const useStore = create<Store>((set, get) => ({
   // centro «Da approvare» e la Libreria (una vista centrale alla volta);
   // PL1 (fase plugin): chiude anche la pagina Plugin
   setActivityOpen(v) {
-    set(v ? { activityOpen: true, approvalsOpen: false, approvalsFocusId: null, openLibraryId: null, pluginOpen: false, sidebarDrawerOpen: false } : { activityOpen: false })
+    set(v ? { activityOpen: true, approvalsOpen: false, approvalsFocusId: null, openLibraryId: null, pluginOpen: false, sidebarDrawerOpen: false } : { activityOpen: false, sidebarDrawerOpen: false })
   },
 
   // fase 16c (C3.2): il modello principale cambia → lo ricordano i bot che lo
@@ -1835,7 +1835,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setApprovalsOpen(open, focusId = null) {
-    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false, sidebarDrawerOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste' })
+    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false, sidebarDrawerOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste', sidebarDrawerOpen: false })
     if (open) get().refreshSquadData({ forceBadges: true })
   },
 

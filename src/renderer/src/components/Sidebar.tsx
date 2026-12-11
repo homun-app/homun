@@ -1778,6 +1778,80 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   )
 }
 
+/**
+ * BC4 (fase barra-ordine): il cassetto sovrapposto della barra sotto
+ * AUTO_HIDE_BELOW (o in 'hidden' temporaneo), con lo stesso schema di
+ * OverlaySheet del pannello destro: velo sulla chat, dialogo aria-modal,
+ * focus intrappolato (Tab/Shift+Tab), Esc e clic sul velo chiudono e
+ * riportano il fuoco al bottone della barra.
+ */
+function SidebarDrawerSheet({
+  onClose,
+  autoFocusSearch,
+  children
+}: {
+  onClose(): void
+  autoFocusSearch: boolean
+  children: React.ReactNode
+}) {
+  const { t } = useLingui()
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (autoFocusSearch) {
+      const input = rootRef.current?.querySelector<HTMLElement>('input')
+      if (input) { input.focus(); return }
+    }
+    const first = rootRef.current?.querySelector<HTMLElement>('button')
+    first?.focus()
+  }, [autoFocusSearch])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key !== 'Tab' || !rootRef.current) return
+    const focusables = Array.from(
+      rootRef.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null)
+    if (focusables.length === 0) return
+    const first = focusables[0]!
+    const last = focusables[focusables.length - 1]!
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+  return (
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t`Barra laterale`}
+      data-testid="sidebar-drawer"
+      className="absolute inset-0 z-40"
+      onKeyDown={onKeyDown}
+    >
+      <div
+        data-testid="sidebar-drawer-backdrop"
+        className="absolute inset-0 bg-foreground/25"
+        style={{ backdropFilter: 'blur(2px)' }}
+        aria-hidden="true"
+        onClick={onClose}
+      />
+      {children}
+    </div>
+  )
+}
+
 export function Sidebar({ layout }: { layout: LayoutResult }) {
   const { t, i18n } = useLingui()
   const agents = useStore((s) => s.agents)
@@ -1802,6 +1876,11 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const sidebarSectionOrder = useStore((s) => s.sidebarSectionOrder)
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed)
   const setSidebarWidth = useStore((s) => s.setSidebarWidth)
+  const sidebarWidthPref = useStore((s) => s.sidebarWidth)
+  const windowWidth = useStore((s) => s.windowWidth)
+  const drawerOpen = useStore((s) => s.sidebarDrawerOpen)
+  const setDrawerOpen = useStore((s) => s.setSidebarDrawerOpen)
+  const requestSidebarFocusRestore = useStore((s) => s.requestSidebarFocusRestore)
   const searchOpen = useStore((s) => s.sidebarSearchOpen)
   const setSearchOpen = useStore((s) => s.setSidebarSearchOpen)
   const newBotOpen = useStore((s) => s.newBotDialogOpen)
@@ -1811,7 +1890,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   const dragging = useRef(false)
-  const visible = layout.sidebar === 'full'
+  const isDrawer = layout.sidebar !== 'full' && drawerOpen
+  const visible = layout.sidebar === 'full' || isDrawer
+  const closeDrawer = (): void => {
+    setDrawerOpen(false)
+    requestSidebarFocusRestore()
+  }
 
   useEffect(() => {
     if (searchOpen && visible) searchInputRef.current?.focus()
@@ -2035,12 +2119,17 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     return newBotOpen ? <NewBotDialog onClose={() => setNewBotOpen(false)} /> : null
   }
 
-  return (
+  const asideWidth = isDrawer ? Math.max(0, Math.min(sidebarWidthPref, windowWidth - 48)) : layout.sidebarWidth
+  const aside = (
     <aside
-      className="relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar"
-      style={{ width: layout.sidebarWidth }}
+      className={
+        isDrawer
+          ? 'absolute inset-y-0 left-0 z-10 flex select-none flex-col border-r border-sidebar-border bg-sidebar shadow-soft'
+          : 'relative flex shrink-0 select-none flex-col border-r border-sidebar-border bg-sidebar'
+      }
+      style={{ width: asideWidth }}
     >
-      <div className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize" onMouseDown={startDrag} aria-hidden="true" />
+      {!isDrawer && <div className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize" onMouseDown={startDrag} aria-hidden="true" />}
 
       {/* fase 16b correzioni 2 (Q3): Cerca e Crea sulla riga in cima; fase
           design (DS3): la testata è la riga di 52 di OGNI colonna, la
@@ -2275,8 +2364,24 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
 
       {/* K2 (fase team-bot): l'avviso «Eliminato · Annulla» (10 secondi) */}
       <RemovedUndoPill />
-
-      {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
     </aside>
+  )
+
+  if (isDrawer) {
+    return (
+      <>
+        <SidebarDrawerSheet onClose={closeDrawer} autoFocusSearch={searchOpen}>
+          {aside}
+        </SidebarDrawerSheet>
+        {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
+      </>
+    )
+  }
+
+  return (
+    <>
+      {aside}
+      {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
+    </>
   )
 }

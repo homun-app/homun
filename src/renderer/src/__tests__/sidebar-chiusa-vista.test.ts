@@ -197,3 +197,92 @@ describe('BC3 nella vista: SidebarAttentionGroup', () => {
     expect(html).toContain('+2')
   })
 })
+
+describe('BC4: il cassetto (finestra sotto 1000 px)', () => {
+  it('cassetto chiuso: nessun <aside> né aria-modal', () => {
+    const m = mkAgent('m', 'Homun')
+    setStoreStateForRender(useStore, {
+      windowWidth: 900,
+      sidebarCollapsed: false,
+      sidebarDrawerOpen: false,
+      sidebarWidth: 264,
+      agents: [m],
+      groups: [],
+      mainAgentId: 'm'
+    })
+    const html = renderHtml(createElement(Sidebar, { layout: lay({ windowWidth: 900 }) }))
+    expect(html).toBe('')
+    expect(html).not.toContain('aria-modal')
+  })
+
+  it('cassetto aperto: role="dialog", aria-modal="true", velo, larghezza min(pref, windowWidth - 48), niente bordo trascinabile', () => {
+    const m = mkAgent('m', 'Homun')
+    setStoreStateForRender(useStore, {
+      windowWidth: 900,
+      sidebarCollapsed: false,
+      sidebarDrawerOpen: true,
+      sidebarWidth: 264,
+      agents: [m],
+      groups: [],
+      mainAgentId: 'm'
+    })
+    const html = renderHtml(createElement(Sidebar, { layout: lay({ windowWidth: 900 }) }))
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('data-testid="sidebar-drawer"')
+    expect(html).toContain('data-testid="sidebar-drawer-backdrop"')
+    expect(html).toContain('width:264px')
+    expect(html).not.toContain('cursor-col-resize')
+
+    // larghezza limitata a windowWidth - 48 quando la preferita è più larga
+    setStoreStateForRender(useStore, {
+      windowWidth: 320,
+      sidebarCollapsed: false,
+      sidebarDrawerOpen: true,
+      sidebarWidth: 420,
+      agents: [m],
+      groups: [],
+      mainAgentId: 'm'
+    })
+    const narrowHtml = renderHtml(createElement(Sidebar, { layout: lay({ windowWidth: 320, sidebarWidthPref: 420 }) }))
+    expect(narrowHtml).toContain(`width:${320 - 48}px`)
+  })
+
+  it('si chiude da solo quando scegli conversazione, squadra, Plugin, Da approvare, Attività, Libreria o Impostazioni', () => {
+    const actions: Array<[string, () => void]> = [
+      ['select', () => { void useStore.getState().select('b1').catch(() => undefined) }],
+      ['openGroup', () => useStore.getState().openGroup(1)],
+      ['openPlugin', () => useStore.getState().openPlugin()],
+      ['setApprovalsOpen', () => useStore.getState().setApprovalsOpen(true)],
+      ['setActivityOpen', () => useStore.getState().setActivityOpen(true)],
+      ['openLibrary', () => useStore.getState().openLibrary('')],
+      ['setSettingsOpen', () => useStore.getState().setSettingsOpen(true)]
+    ]
+    for (const [name, run] of actions) {
+      setStoreStateForRender(useStore, { windowWidth: 900, sidebarDrawerOpen: true })
+      run()
+      expect(useStore.getState().sidebarDrawerOpen, name).toBe(false)
+    }
+  })
+
+  it('se il pannello destro è in overlay e si apre il cassetto, il pannello si chiude (mai due fogli insieme)', () => {
+    // 820 px + activity → panel === 'overlay'
+    setStoreStateForRender(useStore, {
+      windowWidth: 820,
+      sidebarCollapsed: false,
+      sidebarDrawerOpen: false,
+      rightPanel: true,
+      panelTab: 'activity',
+      openGroupId: null
+    })
+    useStore.getState().setSidebarDrawerOpen(true)
+    expect(useStore.getState().sidebarDrawerOpen).toBe(true)
+    expect(useStore.getState().rightPanel).toBe(false)
+
+    // e viceversa: se il cassetto è aperto e si apre il pannello in overlay, il cassetto si chiude
+    useStore.getState().setRightPanel(true)
+    expect(useStore.getState().rightPanel).toBe(true)
+    expect(useStore.getState().sidebarDrawerOpen).toBe(false)
+  })
+})
+
