@@ -460,7 +460,33 @@ async function run(debugPort) {
   }
   const setWindowWidth = async (width, height = 900) => {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor: 2 })
-    await sleep(700)
+    // BC12: su finestra occlusa (visibilityState === 'hidden') Chromium non
+    // emette 'resize' finché non gira un BeginMainFrame, e il debounce di
+    // App.tsx è throttled in background. Mandiamo 'resize' e aspettiamo su
+    // condizione (tetto 5 s), mai su un tempo fisso.
+    await pageEval(`window.dispatchEvent(new Event('resize')); return true`)
+    const deadline = Date.now() + 5000
+    let ok = false
+    let lastState = null
+    while (Date.now() <= deadline) {
+      lastState = await pageEval(`
+        const w = window.innerWidth
+        const drawer = !!document.querySelector('[data-testid="sidebar-drawer"]')
+        const nav = document.querySelector('aside nav')
+        const navVis = !!nav && nav.offsetParent !== null && nav.getBoundingClientRect().width > 0
+        const collapsed = localStorage.getItem('sandbot:sidebar.collapsed') === '1'
+        const toggleVis = !![...document.querySelectorAll('[data-testid="sidebar-toggle"]')].find((b) => b.offsetParent !== null)
+        return { w, drawer, navVis, collapsed, toggleVis }
+      `)
+      ok = width >= 1000
+        ? lastState.w === width && !lastState.drawer && (lastState.collapsed || lastState.navVis)
+        : lastState.w === width && (lastState.drawer || (lastState.toggleVis && !lastState.navVis))
+      if (ok) break
+      await sleep(100)
+    }
+    if (!ok) {
+      check(`setWindowWidth(${width}): il layout ha preso la larghezza entro 5 s`, false, JSON.stringify(lastState))
+    }
   }
   const shot = (name) => page.send('Page.captureScreenshot', { format: 'png' }).then((r) => {
     writeFileSync(join(SHOTS, name), Buffer.from(r.data, 'base64'))
@@ -548,6 +574,25 @@ const rowSel = (serverId) => `[data-testid="plugin-row-server:${serverId}"]`
  */
 const openPluginPage = async (r) => {
   for (let attempt = 0; attempt < 6; attempt++) {
+    // BC12: se sidebar-plugin non è visibile (finestra stretta / cassetto
+    // chiuso), apre il cassetto tramite sidebar-toggle — il percorso vero di un
+    // utente a 900 px — e poi clicca sidebar-plugin dentro il cassetto.
+    const visible = await r.pageEval(`
+      return !![...document.querySelectorAll('[data-testid="sidebar-plugin"]')].find((b) => b.offsetParent !== null)
+    `)
+    if (!visible) {
+      const openedDrawer = await r.pageEval(`
+        const toggle = [...document.querySelectorAll('[data-testid="sidebar-toggle"]')].find((b) => b.offsetParent !== null)
+        if (!toggle) return false
+        toggle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 }))
+        toggle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 }))
+        toggle.click()
+        return true
+      `)
+      if (openedDrawer) {
+        await r.waitDom(`[...document.querySelectorAll('[data-testid="sidebar-plugin"]')].some((b) => b.offsetParent !== null)`, 2500)
+      }
+    }
     const clicked = await r.pageEval(`
       const el = [...document.querySelectorAll('[data-testid="sidebar-plugin"]')].find((b) => b.offsetParent !== null)
       if (!el) return false
