@@ -27,7 +27,7 @@ export function Switch({ checked, onChange, disabled, label, testId, className }
       onClick={() => onChange(!checked)}
     >
       <span className={`absolute inset-x-0 inset-y-1 rounded-full transition ${checked ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-      <span className={`absolute top-1 size-5 rounded-full bg-card transition-all ${checked ? 'right-0.5' : 'left-0.5'}`} />
+      <span className={`absolute top-1.5 size-5 rounded-full bg-card transition-all ${checked ? 'right-0.5' : 'left-0.5'}`} />
     </button>
   )
 }

@@ -34,4 +34,13 @@ describe('C1: Switch — acceso/spento, nient\'altro', () => {
     expect(off.attrs.class).toContain('bg-muted-foreground/30')
     expect(on.attrs.class).toContain('bg-primary')
   })
+
+  it('R1: la pallina (20 px) è centrata verticalmente nella pista (24 px → top-1.5, margine 2 px) con margini laterali simmetrici (left-0.5 / right-0.5)', () => {
+    const offThumb = findAll(swOf({ checked: false, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('size-5'))[0]!
+    const onThumb = findAll(swOf({ checked: true, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('size-5'))[0]!
+    expect((offThumb.attrs.class ?? '').split(/\s+/)).toContain('top-1.5')
+    expect((offThumb.attrs.class ?? '').split(/\s+/)).toContain('left-0.5')
+    expect((onThumb.attrs.class ?? '').split(/\s+/)).toContain('top-1.5')
+    expect((onThumb.attrs.class ?? '').split(/\s+/)).toContain('right-0.5')
+  })
 })
