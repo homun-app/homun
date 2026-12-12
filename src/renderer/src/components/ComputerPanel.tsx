@@ -160,7 +160,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
     { id: 'screen', label: t`Schermo`, on: hasScreen },
     { id: 'terminal', label: t`Terminale`, on: hasTerminal },
     { id: 'files', label: t`File`, on: true },
-    { id: 'activity', label: t`Attività`, on: true }
+    { id: 'activity', label: t`Comandi`, on: true }
   ]
 
   return (
@@ -197,7 +197,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           {tabs.filter((x) => x.on).map((x) => (
             // sotto-schede: un bottone ciascuna, col solo testo (le sonde le
             // cercano per testo esatto fra i «button» del pannello)
-            <Button key={x.id} variant={tab === x.id ? 'secondary' : 'ghost'} size="sm" onClick={() => setPanel(true, x.id)}>
+            <Button key={x.id} variant={tab === x.id ? 'secondary' : 'ghost'} size="sm" data-active={tab === x.id ? 'true' : undefined} onClick={() => setPanel(true, x.id)}>
               {x.label}
             </Button>
           ))}

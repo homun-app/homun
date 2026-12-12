@@ -34,7 +34,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { formatDate, phraseIn } from '../lib/i18n'
-import { X, Plus, Link2, Repeat, PencilLine, Monitor } from 'lucide-react'
+import { X, Plus, Link2, Repeat, PencilLine, Monitor, MoreHorizontal, ChevronDown } from 'lucide-react'
 import { api, useStore, useResolvedModel } from '../store'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
@@ -88,7 +88,8 @@ function PanelClose({ onClose }: { onClose(): void }) {
       variant="ghost"
       size="sm"
       icon
-      className="no-drag"
+      className="no-drag shrink-0"
+      data-testid="bot-panel-close"
       aria-label={i18n.t(msg`Chiudi il pannello`)}
       title={i18n.t(msg`Chiudi il pannello`)}
       onClick={onClose}
@@ -98,22 +99,18 @@ function PanelClose({ onClose }: { onClose(): void }) {
   )
 }
 
-/** La fascia alta del pannello: trascinamento della finestra + la ✕ (Q3). Fase design (DS3): alta 52 come la testata di OGNI colonna (h-col-head), la ✕ in un bottone da 32.
- * R2 (b20-ritocchi): il velo — nel pannello dei MEMBRI il corpo scorre dalla
- * cima e passa sotto la fascia; il fondo del pannello è CARD, non la colonna
- * principale: lo dichiara a .col-head-velo con la sua variabile. */
-function PanelTopBand({ onClose }: { onClose(): void }) {
+/** La fascia alta del pannello: trascinamento della finestra + controlli sulla riga unica (CD1/CD4).
+ * Fase design (DS3): alta 52 come la testata di OGNI colonna (h-col-head).
+ * R2 (b20-ritocchi): il velo dichiara --col-head-velo-bg: var(--card). */
+function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClose(): void }) {
   return (
     <div
       data-col-head="pannello"
       className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head"
       style={{ '--col-head-velo-bg': 'var(--card)' } as React.CSSProperties}
     >
-      {/* w-full: la fascia è un flex in RIGA e una figlia è larga quanto il suo
-          contenuto — senza, justify-end non ha spazio e la ✕ resta a SINISTRA
-          invece che sul bordo destro del pannello (lo guarda
-          __tests__/right-panel-design.test.ts) */}
-      <div className="flex h-full w-full items-center justify-end px-4">
+      <div className={cn('flex h-full w-full items-center gap-1.5 px-3', !children && 'justify-end')}>
+        {children}
         <PanelClose onClose={onClose} />
       </div>
     </div>
@@ -128,11 +125,14 @@ const TASK_LABEL: Record<string, MessageDescriptor> = {
   cancelled: msg`annullato`
 }
 
-/** Le due schede del pannello (G3); Computer si apre dalla card di Attività. */
-type PanelTab = 'activity' | 'library' | 'computer'
+/** CD2 (fase colonna-destra): una sola fila di schede — Riepilogo · Computer · Libreria. */
+type PanelTab = 'activity' | 'computer' | 'library'
 
-const TAB_LABEL: Record<'activity' | 'library', MessageDescriptor> = {
-  activity: msg`Attività`,
+const TAB_ORDER: ReadonlyArray<PanelTab> = ['activity', 'computer', 'library']
+
+const TAB_LABEL: Record<PanelTab, MessageDescriptor> = {
+  activity: msg`Riepilogo`,
+  computer: msg`Computer`,
   library: msg`Libreria`
 }
 
@@ -349,14 +349,18 @@ function BotModelSelect({ agentId, defaultOpen }: { agentId: string; defaultOpen
   )
 }
 
+/** CD1: nome corto del modello senza prefisso provider né suffissi :cloud/:latest. */
+export function shortModelName(model: string): string {
+  const withoutProvider = model.includes('/') ? model.slice(model.lastIndexOf('/') + 1) : model
+  return withoutProvider.replace(/:(cloud|latest)$/i, '')
+}
+
 /**
- * RV4 (fase beta.2): la riga compatta del modello nel pannello destro, sotto
- * il nome e sopra le schede — il modello è una proprietà del bot e il
- * pannello è il suo profilo. Usa il modello RISOLTO (useResolvedModel):
- * «Modello: <provider> · <modello> ›», «Come gli altri · <principale> ›» o
- * «Nessun modello» in colore d'avviso.
+ * CD1 (fase colonna-destra): la pillola compatta del modello sulla testata di
+ * una riga — nome corto senza prefisso provider e freccia verso il basso.
+ * «Come gli altri» sta nel title e nel selettore, non nella pillola.
  */
-function BotModelRow({ agentId }: { agentId: string }) {
+function BotModelPill({ agentId }: { agentId: string }) {
   const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const providers = useStore((s) => s.providers)
@@ -366,26 +370,25 @@ function BotModelRow({ agentId }: { agentId: string }) {
   const resolved = useResolvedModel(agentId)
   if (!agent) return null
   const providerName = resolved ? (providers.find((p) => p.id === resolved.providerId)?.name ?? resolved.providerId) : null
-  const label = resolved
+  const rawModel = resolved ? (resolved.followsMain ? (mainModel?.model ?? resolved.model) : resolved.model) : null
+  const pillLabel = rawModel ? shortModelName(rawModel) : t`Nessun modello`
+  const tooltip = resolved
     ? resolved.followsMain
       ? (mainModel?.model ? t`Come gli altri · ${mainModel.model}` : t`Come gli altri`)
       : `${providerName} · ${resolved.model}`
     : t`Nessun modello`
-  // fase design (DS4): il bottone del sistema, «testo» (ghost) e tondo — è
-  // un'azione del profilo, non un'azione principale; il colore d'avviso del
-  // caso «Nessun modello» è l'ultima classe e vince sul grigio del ghost
   return (
     <Button
-      variant="ghost"
+      variant="secondary"
       size="sm"
       shape="pill"
-      className={cn('mt-2 max-w-full', !resolved && 'text-waiting')}
-      data-testid="bot-model-row"
-      title={t`Cambia il modello di questo bot`}
+      className={cn('no-drag shrink-0 gap-1', !resolved && 'text-waiting')}
+      data-testid="bot-model-pill"
+      title={tooltip}
       onClick={() => openBotModel()}
     >
-      <span className="shrink-0">{t`Modello:`}</span>
-      <span className="truncate">{label} ›</span>
+      <Text as="span" size="caption" tone={resolved ? 'muted' : undefined} truncate className="max-w-28">{pillLabel}</Text>
+      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Button>
   )
 }
@@ -1057,7 +1060,7 @@ function BotModelSheet({ agentId, onClose }: { agentId: string; onClose(): void 
   const { i18n } = useLingui()
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" data-testid="bot-model-sheet">
         <DialogTitle>{i18n.t(msg`Modello del bot`)}</DialogTitle>
         <div className="min-h-[24rem]">
           <BotModelSelect agentId={agentId} defaultOpen />
@@ -1067,12 +1070,13 @@ function BotModelSheet({ agentId, onClose }: { agentId: string; onClose(): void 
   )
 }
 
-/** Il pannello del bot: mascotte sospesa (clic = Impostazioni), schede, contenuto. */
+/** Il pannello del bot (CD1/CD2): testata di una riga, una sola fila di schede, contenuto. */
 function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }) {
   const { i18n } = useLingui()
   const activeId = useStore((s) => s.activeId)
   const info = useBotInfo(activeId)
   const computerPanel = useStore((s) => s.computerPanel)
+  const setComputerPanel = useStore((s) => s.setComputerPanel)
   // fase 16b correzioni 2 (Q1): la scheda aperta vive nello store — è lei che
   // dice a layoutFor quanto dev'essere largo il pannello (Computer = wide)
   const setPanelTab = useStore((s) => s.setPanelTab)
@@ -1085,12 +1089,13 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
   const botSheetOpen = useStore((s) => s.botSheetOpen)
   const openBotSheet = useStore((s) => s.openBotSheet)
   const closeBotSheet = useStore((s) => s.closeBotSheet)
-  // RV4 (fase beta.2): il foglio piccolo del modello (riga qui sotto + notice in chat)
+  // RV4 (fase beta.2): il foglio piccolo del modello
   const botModelOpen = useStore((s) => s.botModelOpen)
+  const openBotModel = useStore((s) => s.openBotModel)
   const closeBotModel = useStore((s) => s.closeBotModel)
+  const [avatarOpen, setAvatarOpen] = useState(false)
   const asideRef = useRef<HTMLElement>(null)
-  // G2 (fase 0.3.1001 grafica): aprendo, il focus va al primo controllo del
-  // pannello (la ✕) — come già faceva l'overlay, anche quando è docked
+  // G2 (fase 0.3.1001 grafica): aprendo, il focus va al primo controllo del pannello
   useEffect(() => {
     asideRef.current?.querySelector<HTMLElement>('button')?.focus()
   }, [])
@@ -1110,6 +1115,10 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
   }, [tab, setPanelTab])
   if (!info) return null
   const overlay = layout.panel === 'overlay'
+  const changeTab = (next: PanelTab) => {
+    setTab(next)
+    if (next !== 'computer' && computerPanel.open) setComputerPanel(false)
+  }
   return (
     <aside
       ref={asideRef}
@@ -1125,55 +1134,66 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
       )}
       style={{ width: layout.panelWidth }}
     >
-      <PanelTopBand onClose={onClose} />
-      {/* la testa FERMA: px-1.5 (i 6 px del gutter che lo scorrimento riserva
-          per lato) e dentro la colonna col margine — la stessa ascissa del
-          contenuto che scorre sotto */}
-      <div className="shrink-0 px-1.5">
-        <PageColumn className="flex flex-col items-center pt-col-head">
-          {/* la mascotte grande sospesa e il nome: UN bottone, apre le
-              Impostazioni del bot (G3). L'anello è quello del sistema, solo da
-              tastiera; il nome è il titolo del pannello (text-title) */}
-          <button
-            className="flex flex-col items-center rounded-surface outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            data-testid="bot-settings-trigger"
-            aria-label={i18n.t(msg`Impostazioni del bot`)}
-            title={i18n.t(msg`Impostazioni del bot`)}
-            onClick={() => openBotSheet()}
-          >
-            <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={110} dimmed={info.dimmed} label={info.agent.name} />
-            <span aria-hidden="true" className="mt-1 h-2 w-16 rounded-full bg-foreground/10" />
-            <Text as="h2" size="title" weight="semibold" shrink={false} className="mt-3">{info.agent.name}</Text>
-          </button>
-          {/* RV4 (fase beta.2): la riga del modello — sotto il nome, sopra le
-              schede: il modello è una proprietà del bot e questo è il suo profilo */}
-          <BotModelRow agentId={info.agent.id} />
-          {/* fase pagine (G3): le due schede — Attività · Libreria. Fase design
-              (DS4): il pezzo del sistema, testo con la sottolineatura su una
-              riga sola. w-full: in una colonna items-center l'involucro sarebbe
-              largo quanto le due etichette — così il suo filetto di base
-              attraversa la colonna e divide la testa dal corpo che scorre — e
-              justify-center-safe mette le schede al centro come la testa (se
-              non ci stanno, dalla riga che scorre si raggiungono lo stesso).
-              Il testid di ogni scheda sta sulla sua ETICHETTA, dentro il
-              bottone: il pezzo non ha un testid per scheda, e il clic
-              sull'etichetta arriva al bottone. Sulla scheda Computer nessuna
-              delle due è scelta, come prima */}
+      <PanelTopBand onClose={onClose}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="no-drag min-w-0 flex-1 justify-start gap-2"
+          data-testid="bot-settings-trigger"
+          aria-label={i18n.t(msg`Impostazioni del bot`)}
+          title={i18n.t(msg`Impostazioni del bot`)}
+          onClick={() => openBotSheet()}
+        >
+          <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={22} dimmed={info.dimmed} label={info.agent.name} />
+          <Text as="span" weight="medium" truncate data-testid="bot-panel-name">{info.agent.name}</Text>
+        </Button>
+        <BotModelPill agentId={info.agent.id} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon
+              className="no-drag shrink-0"
+              data-testid="bot-panel-menu"
+              aria-label={i18n.t(msg`Altre azioni`)}
+              title={i18n.t(msg`Altre azioni`)}
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => openBotSheet()}>
+              <Trans>Impostazioni del bot</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
+              <Trans>Cambia aspetto</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openBotModel()}>
+              <Trans>Cambia modello</Trans>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PanelTopBand>
+      {/* CD2: una sola fila di schede compatte sotto la testata — Riepilogo · Computer · Libreria */}
+      <div className="shrink-0 px-1.5 pt-col-head">
+        <PageColumn>
           <UnderlineTabs<PanelTab>
-            className="mt-3 w-full [&>[role=tablist]]:justify-center-safe"
-            tabs={(Object.keys(TAB_LABEL) as Array<'activity' | 'library'>).map((id) => ({ id, label: <span data-testid={`bot-tab-${id}`}>{i18n.t(TAB_LABEL[id])}</span> }))}
+            size="compact"
+            className="w-full"
+            tabs={TAB_ORDER.map((id) => ({ id, label: <span data-testid={`bot-tab-${id}`}>{i18n.t(TAB_LABEL[id])}</span> }))}
             value={tab}
-            onChange={setTab}
+            onChange={changeTab}
           />
         </PageColumn>
       </div>
       {tab === 'computer' && activeId ? (
         // la scheda Computer non ha lo scorrimento di colonna: il suo pannello
         // è un figlio diretto della radice e riempie lo spazio che resta
-        <ComputerPanel agentId={activeId} onClose={() => setTab('activity')} embedded />
+        <ComputerPanel agentId={activeId} onClose={() => changeTab('activity')} embedded />
       ) : (
         <div className={PANEL_SCROLL} data-testid="bot-panel-scroll">
-          <PageColumn width="reading" className="flex flex-col gap-4 pt-4 pb-6">
+          <PageColumn width="reading" className="flex flex-col gap-3 pt-2 pb-6">
             {tab === 'activity' && activeId && <ActivityTab agentId={activeId} />}
             {tab === 'library' && activeId && <BotLibraryTab agentId={activeId} />}
           </PageColumn>
@@ -1181,6 +1201,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
       )}
       {botSheetOpen && activeId && <BotSettingsSheet agentId={activeId} avatar={info.avatar} onClose={closeBotSheet} />}
       {botModelOpen && activeId && <BotModelSheet agentId={activeId} onClose={closeBotModel} />}
+      {avatarOpen && activeId && <ChangeAvatarDialog agentId={activeId} current={info.avatar} onClose={() => setAvatarOpen(false)} />}
     </aside>
   )
 }

@@ -189,6 +189,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                   onClick={() => void toggle(item)}
                 >
                   <FlatRow
+                    size="compact"
                     leading={kindIcon(item)}
                     title={item.source === 'shell' ? (
                       <span className="font-mono">{item.text || '(comando)'}</span>
