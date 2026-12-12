@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Sonda della fase ritocchi-beta31 — i controlli R1–R7 della spec, sull'app VERA
-// da out/ con SANDBOT_TEST_USER_DATA e servizi finti su 127.0.0.1 (nessuna rete
-// esterna, mai le porte 11434 e 1234).
+// Sonda della fase ritocchi-beta31 — i controlli R1–R7 (tappa 1) e R8, R10, R12
+// (tappa 2) della spec, sull'app VERA da out/ con SANDBOT_TEST_USER_DATA e
+// servizi finti su 127.0.0.1 (nessuna rete esterna, mai le porte 11434 e 1234).
 //
 //   node scripts/fase-ritocchi-beta31-probe.mjs
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { createServer as createNetServer } from 'node:net'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   ROOT, TMP_BASE, portaLibera, argvDellApp, apriCdp,
@@ -16,6 +17,174 @@ import {
 import { withDb, ISTANTE_FERMO, SETTINGS_ROOT } from './lib/scene.mjs'
 import { stopProbeDaemons } from './lib/probe-daemons.mjs'
 import { cleanupProbeRun } from './lib/probe-rm.mjs'
+
+// ---- server RFB FINTO in processo figlio (come fase-schermo-vivo-probe) ----
+// Gestisce handshake RFB 003.008 (None), ServerInit 1280x800, un fotogramma
+// RAW BGRA e conta i PointerEvent (tipo 5) ricevuti dal client noVNC.
+function rfbChildMain(sockPath) {
+  const W = 1280
+  const H = 800
+  const stats = { connections: 0, totalConnections: 0, pointerEvents: 0, pointerClicks: 0, lastPointer: null }
+  const send = (o) => process.stdout.write(JSON.stringify(o) + '\n')
+  const makeFrame = () => {
+    const px = Buffer.alloc(W * H * 4)
+    for (let i = 0; i < W * H; i++) {
+      px[i * 4] = 28
+      px[i * 4 + 1] = 160
+      px[i * 4 + 2] = 90
+    }
+    const head = Buffer.alloc(16)
+    head[0] = 0
+    head[1] = 0
+    head.writeUInt16BE(1, 2)
+    head.writeUInt16BE(0, 4)
+    head.writeUInt16BE(0, 6)
+    head.writeUInt16BE(W, 8)
+    head.writeUInt16BE(H, 10)
+    head.writeInt32BE(0, 12)
+    return Buffer.concat([head, px])
+  }
+  const frame = makeFrame()
+  const server = createNetServer((sock) => {
+    stats.connections++
+    stats.totalConnections++
+    sock.write(Buffer.from('RFB 003.008\n'))
+    sock.on('close', () => { stats.connections-- })
+    sock.on('error', () => { /* chiusura forzata attesa */ })
+    let buf = Buffer.alloc(0)
+    let stage = 'version'
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d])
+      for (;;) {
+        if (stage === 'version') {
+          const i = buf.indexOf(0x0a)
+          if (i === -1) return
+          buf = buf.subarray(i + 1)
+          stage = 'types'
+          sock.write(Buffer.from([1, 1]))
+          continue
+        }
+        if (stage === 'types') {
+          if (buf.length < 1) return
+          buf = buf.subarray(1)
+          stage = 'client-init'
+          sock.write(Buffer.from([0, 0, 0, 0]))
+          continue
+        }
+        if (stage === 'client-init') {
+          if (buf.length < 1) return
+          buf = buf.subarray(1)
+          stage = 'ready'
+          const init = Buffer.alloc(24 + 5)
+          init.writeUInt16BE(W, 0)
+          init.writeUInt16BE(H, 2)
+          init[4] = 32
+          init[5] = 24
+          init[6] = 0
+          init[7] = 1
+          init.writeUInt16BE(255, 8)
+          init.writeUInt16BE(255, 10)
+          init.writeUInt16BE(255, 12)
+          init[14] = 16
+          init[15] = 8
+          init[16] = 0
+          init.writeUInt32BE(5, 20)
+          init.write('sonda', 24, 'latin1')
+          sock.write(init)
+          sock.write(frame)
+          continue
+        }
+        if (buf.length < 1) return
+        const type = buf[0]
+        if (type === 2) {
+          if (buf.length < 4) return
+          const n = buf.readUInt16BE(2)
+          if (buf.length < 4 + n * 4) return
+          buf = buf.subarray(4 + n * 4)
+          continue
+        }
+        if (type === 6) {
+          if (buf.length < 8) return
+          const n = Math.max(0, buf.readInt32BE(4))
+          if (buf.length < 8 + n) return
+          buf = buf.subarray(8 + n)
+          continue
+        }
+        if (type === 5) {
+          if (buf.length < 6) return
+          const mask = buf[1]
+          const x = buf.readUInt16BE(2)
+          const y = buf.readUInt16BE(4)
+          stats.pointerEvents++
+          if (mask !== 0) stats.pointerClicks++
+          stats.lastPointer = { mask, x, y }
+          buf = buf.subarray(6)
+          continue
+        }
+        const len = { 0: 20, 3: 10, 4: 8 }[type]
+        if (len === undefined) { buf = buf.subarray(1); continue }
+        if (buf.length < len) return
+        if (type === 3) sock.write(frame)
+        buf = buf.subarray(len)
+      }
+    })
+  })
+  let line = ''
+  process.stdin.on('data', (d) => {
+    line += d.toString()
+    let i
+    while ((i = line.indexOf('\n')) !== -1) {
+      const cmd = JSON.parse(line.slice(0, i))
+      line = line.slice(i + 1)
+      if (cmd.c === 'stats') send({ t: 'stats', ...stats })
+    }
+  })
+  rmSync(sockPath, { force: true })
+  server.listen(sockPath, () => send({ t: 'listening', path: sockPath }))
+}
+
+if (process.argv.includes('--rfb-server')) {
+  rfbChildMain(process.argv[process.argv.indexOf('--rfb-server') + 1])
+  await new Promise(() => {})
+}
+
+const spawnFakeRfb = (sockPath) => {
+  const child = spawn(process.execPath, [new URL(import.meta.url).pathname, '--rfb-server', sockPath], {
+    stdio: ['pipe', 'pipe', 'pipe']
+  })
+  let sawListening = false
+  let errOut = ''
+  child.stderr.on('data', (d) => { errOut += d.toString() })
+  const pending = new Map()
+  let buf = ''
+  child.stdout.on('data', (d) => {
+    buf += d.toString()
+    let i
+    while ((i = buf.indexOf('\n')) !== -1) {
+      let ev
+      try { ev = JSON.parse(buf.slice(0, i)) } catch { buf = buf.slice(i + 1); continue }
+      buf = buf.slice(i + 1)
+      if (ev.t === 'listening') sawListening = true
+      if (ev.t === 'stats') {
+        const w = pending.get('stats')
+        if (w) { pending.delete('stats'); w(ev) }
+      }
+    }
+  })
+  return {
+    pid: child.pid,
+    ready: () => new Promise((resolve, reject) => {
+      const t = setInterval(() => { if (sawListening) { clearInterval(t); resolve() } }, 40)
+      setTimeout(() => { clearInterval(t); reject(new Error('rfb-server non parte su ' + sockPath + (errOut ? ': ' + errOut.trim().slice(0, 200) : ''))) }, 10_000).unref?.()
+    }),
+    stats: () => new Promise((resolve, reject) => {
+      const tId = setTimeout(() => { pending.delete('stats'); reject(new Error('rfb-server muto')) }, 5_000)
+      pending.set('stats', (v) => { clearTimeout(tId); resolve(v) })
+      child.stdin.write(JSON.stringify({ c: 'stats' }) + '\n')
+    }),
+    close: () => { try { child.kill('SIGTERM') } catch { /* ignore */ } }
+  }
+}
 
 const PREFIX = 'sandbot-ritocchi-beta31-probe'
 const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
@@ -41,14 +210,16 @@ const check = (name, ok, detail = '') => {
 const tmp = mkdtempSync(`${TMP_BASE}/${PREFIX}-`)
 const data = join(tmp, 'data')
 const home = join(tmp, 'home')
+// macOS sun_path max 104 byte: cartella corta per vnc-view.sock / vnc-control.sock
+const fakeScreenDir = mkdtempSync(`${TMP_BASE}/rb31s-`)
 const dbPath = join(data, 'data', 'sandbot.db')
 const fileScena = join(tmp, 'scena-corrente.txt')
 mkdirSync(data, { recursive: true })
 mkdirSync(home, { recursive: true })
 
 // Server Ollama finto su 127.0.0.1:0 — serve /api/tags, /api/show e /v1/chat/completions
-const startFakeOllama = async () => {
-  const models = [
+const startFakeOllama = async (customModels) => {
+  const models = customModels ?? [
     { name: 'prova:cloud', model: 'prova:cloud', size: 0, digest: 'rb-cloud-1', details: { family: 'prova', parameter_size: 'cloud' } },
     { name: 'prova:7b', model: 'prova:7b', size: 4_000_000_000, digest: 'rb-local-7b', details: { family: 'prova', parameter_size: '7B' } }
   ]
@@ -148,6 +319,7 @@ const avviaApp = async () => {
   const s = {
     db: dbPath,
     tmp,
+    debugPort,
     scena: (nome) => { writeFileSync(fileScena, String(nome)); return String(nome) },
     eval: async (expr) => {
       const r = await cdp.send('Runtime.evaluate', { expression: `((async () => { ${expr} })())`, awaitPromise: true, returnByValue: true })
@@ -277,13 +449,24 @@ const inviaMessaggioSuBot = async (s, agentId, testo, reqPrima, ollama) => {
 
 let fotografiaLlama = new Map()
 let fakeOllama = null
+let fakeOllamaLocal = null
 let fakeDeepseek = null
 let fakeZai = null
+let rfbView = null
+let rfbControl = null
+let pipCdp = null
 
 try {
   fakeOllama = await startFakeOllama()
+  fakeOllamaLocal = await startFakeOllama([
+    { name: 'prova:7b', model: 'prova:7b', size: 4_000_000_000, digest: 'rb-local-only-7b', details: { family: 'prova', parameter_size: '7B' } }
+  ])
   fakeDeepseek = await startFakeCompat(['deepseek-chat', 'deepseek-reasoner'])
   fakeZai = await startFakeCompat(['glm-5.3', 'glm-5.3-flash'])
+  rfbView = spawnFakeRfb(join(fakeScreenDir, 'vnc-view.sock'))
+  rfbControl = spawnFakeRfb(join(fakeScreenDir, 'vnc-control.sock'))
+  await rfbView.ready()
+  await rfbControl.ready()
   env = {
     HOME: home,
     PATH: process.env.PATH,
@@ -292,9 +475,11 @@ try {
     SANDBOT_TEST_FAKE_KEYCHAIN: join(data, 'keychain-finta.json'),
     SANDBOT_TEST_FAKE_SAFESTORAGE: join(data, 'safestorage-finta.json'),
     SANDBOT_TEST_LOCAL_LLM_URLS: `ollama=${fakeOllama.url}`,
-    SANDBOT_TEST_LOCAL_LLM_SCENE: fileScena
+    SANDBOT_TEST_LOCAL_LLM_SCENE: fileScena,
+    SANDBOT_TEST_FAKE_SCREEN_SOCKET: fakeScreenDir,
+    SANDBOT_TEST_FAKE_BROWSER_MCP: join(ROOT, 'scripts', 'fake-browser-mcp.mjs')
   }
-  log('Ollama finto:', fakeOllama.url, '· DeepSeek finto:', fakeDeepseek.url, '· Z.ai finto:', fakeZai.url)
+  log('Ollama finto:', fakeOllama.url, '· Ollama locale:', fakeOllamaLocal.url, '· DeepSeek finto:', fakeDeepseek.url, '· Z.ai finto:', fakeZai.url)
 
   const s = await avviaApp()
   s.scena('setup')
@@ -859,20 +1044,426 @@ try {
     check('R7 Ollama :cloud non locale', false, e.message)
   }
 
+  // =========================================================================
+  // R12 — Ollama con modelli cloud non è «gratis e privato» (Impostazioni › Modelli)
+  // =========================================================================
+  s.scena('R12-ollama-place-line')
+  try {
+    await s.rpc(`saveProvider(${JSON.stringify({ id: 'ollama_local_only', name: 'Ollama Locale', kind: 'ollama', baseUrl: fakeOllamaLocal.url, apiKey: '', enabled: true })})`)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'reload dopo aggiunta Ollama Locale' })
+    await vaiSchedaImpostazioni(s, 'Modelli')
+    await s.attendi(`(() => {
+      const dlg = ${SETTINGS_ROOT}
+      if (!dlg) return false
+      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
+      const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
+      return !!rCloud && !!rLocal && (rCloud.textContent ?? '').includes('Collegato') && (rLocal.textContent ?? '').includes('Collegato')
+    })()`, { entro: 15_000, motivo: 'righe Ollama e Ollama Locale collegate in Modelli' })
+
+    const lines = await s.eval(`
+      const dlg = ${SETTINGS_ROOT}
+      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
+      const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
+      return {
+        cloudRow: (rCloud?.textContent ?? '').replace(/\\s+/g, ' ').trim(),
+        localRow: (rLocal?.textContent ?? '').replace(/\\s+/g, ' ').trim()
+      }
+    `)
+    const okR12 = lines.cloudRow.includes('Sul tuo Mac · 2 modelli · alcuni nel cloud di Ollama, a consumo')
+      && !lines.cloudRow.includes('gratis e privato')
+      && lines.localRow.includes('Sul tuo Mac · 1 modello · gratis e privato')
+      && !lines.localRow.includes('alcuni nel cloud di Ollama')
+    check('R12 ModelsPage: Ollama con :cloud mostra riga cloud a consumo, solo :7b resta gratis e privato', okR12, JSON.stringify(lines))
+    await chiudiImpostazioni(s)
+    await s.rpc(`deleteProvider('ollama_local_only')`).catch(() => undefined)
+  } catch (e) {
+    check('R12 ModelsPage: Ollama con :cloud non è «gratis e privato»', false, e.message)
+    await chiudiImpostazioni(s).catch(() => undefined)
+  }
+
+  // =========================================================================
+  // R8 — Il titolo non passa sotto la fila dei bottoni a barra chiusa
+  //      (1280 e 900; chat, squadra, documento 80 caratteri, Plugin, Da approvare;
+  //       normale e con pillola larga da 20 voci)
+  // =========================================================================
+  s.scena('R8-riserva-sinistra')
+  try {
+    const LONG_DOC_TITLE = 'Relazione trimestrale consolidata di analisi operativa e piano investimenti 2026'
+    const r8Group = await s.rpc(`groupCreate(${JSON.stringify('Squadra operativa trimestrale R8')}, ${JSON.stringify([mainId, 'agent_rb_cloud', 'agent_rb_local'])}, ${JSON.stringify(mainId)}, ${JSON.stringify('Verifica testata')})`)
+    const r8DocId = 'lib_r8_long'
+    const r8DocDir = join(data, 'data', 'library', r8DocId)
+    mkdirSync(r8DocDir, { recursive: true })
+    writeFileSync(join(r8DocDir, 'v1.md'), `# ${LONG_DOC_TITLE}\n\nContenuto di verifica per R8.\n`)
+    withDb(s, (db) => {
+      db.prepare('INSERT OR REPLACE INTO library_items (id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(r8DocId, 'document', LONG_DOC_TITLE, mainId, ISTANTE_FERMO + 9000, ISTANTE_FERMO + 9000, 0, 0, 1, null, null, null, null, null, 0)
+    })
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('aside nav [data-group="${r8Group.id}"]')`, { entro: 20_000, motivo: 'squadra R8 caricata nella barra' })
+
+    const apriBarraOCassetto = async () => {
+      const hasOpen = await s.eval(`return !!document.querySelector('[data-testid="sidebar-approvals"]')`)
+      if (!hasOpen) {
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 5_000, motivo: 'barra o cassetto aperto' })
+        await sleep(120)
+      }
+    }
+    const chiudiBarraOCassetto = async () => {
+      const hasDrawer = await s.eval(`return !!document.querySelector('[data-testid="sidebar-drawer"]')`)
+      if (hasDrawer) {
+        await s.eval(`document.querySelector('[data-testid="sidebar-drawer-backdrop"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 5_000, motivo: 'cassetto chiuso' })
+      }
+      const hasTop = await s.eval(`return !!document.querySelector('[data-testid="top-new"]')`)
+      if (!hasTop) {
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="top-new"]')`, { entro: 5_000, motivo: 'fila sospesa visibile' })
+      }
+      await sleep(220)
+    }
+    const chiudiSovraPagine = async () => {
+      await s.eval(`
+        document.querySelector('[data-testid="page-close"]')?.click()
+        document.querySelector('[data-testid="approvals-center-close"]')?.click()
+        document.querySelector('[data-testid="plugin-page"] button[aria-label*="Torna"]')?.click()
+        document.querySelector('[data-testid="library-panel"] button[aria-label*="Torna"]')?.click()
+        return true
+      `)
+      await sleep(150)
+    }
+    const misuraTestata = async (label) => s.eval(`
+      const floatEl = document.querySelector('[data-testid="top-new"]')?.parentElement
+      if (!floatEl) return { label: ${JSON.stringify(label)}, error: 'fila sospesa non trovata' }
+      const fr = floatEl.getBoundingClientRect()
+      const heads = [...document.querySelectorAll('[data-col-head]')].filter((el) => {
+        const r = el.getBoundingClientRect()
+        if (r.width <= 0 || r.height <= 0 || getComputedStyle(el).visibility === 'hidden') return false
+        const top = document.elementFromPoint(Math.round(r.right - 20), Math.round(r.top + r.height / 2))
+        return !!top && (el.contains(top) || top.contains(el))
+      })
+      const hits = []
+      let textCount = 0
+      for (const h of heads) {
+        const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT)
+        let node
+        while ((node = w.nextNode())) {
+          const txt = (node.nodeValue ?? '').trim()
+          if (!txt) continue
+          const parent = node.parentElement
+          if (!parent || parent.getClientRects().length === 0) continue
+          const cs = getComputedStyle(parent)
+          if (cs.visibility === 'hidden' || cs.opacity === '0') continue
+          let clipL = -Infinity, clipR = Infinity, clipT = -Infinity, clipB = Infinity
+          for (let p = parent; p && p !== document.body; p = p.parentElement) {
+            const pcs = getComputedStyle(p)
+            if (pcs.overflowX !== 'visible' || pcs.overflowY !== 'visible') {
+              const pr = p.getBoundingClientRect()
+              if (pcs.overflowX !== 'visible') { clipL = Math.max(clipL, pr.left); clipR = Math.min(clipR, pr.right) }
+              if (pcs.overflowY !== 'visible') { clipT = Math.max(clipT, pr.top); clipB = Math.min(clipB, pr.bottom) }
+            }
+          }
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5)
+          for (const raw of rects) {
+            const r = {
+              left: Math.max(raw.left, clipL),
+              right: Math.min(raw.right, clipR),
+              top: Math.max(raw.top, clipT),
+              bottom: Math.min(raw.bottom, clipB)
+            }
+            if (r.right - r.left <= 0.5 || r.bottom - r.top <= 0.5) continue
+            textCount++
+            if (r.left < fr.right + 4 && r.right > fr.left - 4 && r.top < fr.bottom && r.bottom > fr.top) {
+              hits.push({
+                head: h.getAttribute('data-col-head'),
+                text: txt.slice(0, 36),
+                tL: Number(r.left.toFixed(1)),
+                fR: Number(fr.right.toFixed(1))
+              })
+            }
+          }
+        }
+      }
+      return { label: ${JSON.stringify(label)}, textCount, floatR: Math.round(fr.right), hits }
+    `)
+
+    const passaTutteLeVisteR8 = async (tag) => {
+      const violations = []
+      let checked = 0
+      for (const [w, h] of [[1280, 800], [900, 640]]) {
+        await s.viewport(w, h)
+        // 1) Chat
+        await chiudiSovraPagine()
+        await apriBarraOCassetto()
+        await s.eval(`document.querySelector('[data-agent="${mainId}"] button')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-col-head="chat"]') && !document.querySelector('[data-testid="page-view"]')`, { entro: 6_000, motivo: 'chat aperta' })
+        await chiudiBarraOCassetto()
+        const mChat = await misuraTestata(`${tag}/${w}/chat`)
+        checked++
+        if (mChat.error || mChat.textCount === 0 || mChat.hits.length > 0) violations.push(mChat)
+
+        // 2) Squadra
+        await apriBarraOCassetto()
+        await s.eval(`document.querySelector('[data-group="${r8Group.id}"] button')?.click(); return true`)
+        await s.attendi(`(document.querySelector('[data-col-head="chat"]')?.textContent ?? '').includes('Squadra operativa')`, { entro: 6_000, motivo: 'squadra R8 aperta' })
+        await chiudiBarraOCassetto()
+        const mTeam = await misuraTestata(`${tag}/${w}/squadra`)
+        checked++
+        if (mTeam.error || mTeam.textCount === 0 || mTeam.hits.length > 0) violations.push(mTeam)
+
+        // 3) Documento della Libreria con titolo lungo (80 caratteri)
+        await apriBarraOCassetto()
+        const libClicked = await s.eval(`
+          const root = document.querySelector('[data-testid="sidebar-approvals"]')?.closest('nav')
+          const btn = root ? [...root.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim().startsWith('Libreria')) : null
+          btn?.click()
+          return { found: !!btn, hasPanel: !!document.querySelector('[data-testid="library-panel"]') }
+        `)
+        await s.attendi(`!!document.querySelector('[data-testid="library-panel"]')`, { entro: 8_000, motivo: 'pannello Libreria aperto ' + JSON.stringify(libClicked) })
+        await s.attendi(`!!document.querySelector('[data-testid="library-open-${r8DocId}"]')`, { entro: 8_000, motivo: 'documento lungo in Libreria' })
+        await s.eval(`document.querySelector('[data-testid="library-open-${r8DocId}"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 8_000, motivo: 'documento lungo aperto' })
+        await chiudiBarraOCassetto()
+        const mDoc = await misuraTestata(`${tag}/${w}/documento`)
+        checked++
+        if (mDoc.error || mDoc.textCount === 0 || mDoc.hits.length > 0) violations.push(mDoc)
+        await s.eval(`document.querySelector('[data-testid="page-close"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('[data-testid="page-view"]')`, { entro: 5_000, motivo: 'documento chiuso' }).catch(() => undefined)
+
+        // 4) Plugin
+        await apriBarraOCassetto()
+        await s.eval(`
+          const root = document.querySelector('[data-testid="sidebar-approvals"]')?.closest('nav')
+          const btn = root ? [...root.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim().startsWith('Plugin')) : null
+          btn?.click()
+          return !!btn
+        `)
+        await s.attendi(`!!document.querySelector('[data-testid="plugin-page"] [data-col-head="pagina"]')`, { entro: 8_000, motivo: 'Plugin aperto' })
+        await chiudiBarraOCassetto()
+        const mPlugin = await misuraTestata(`${tag}/${w}/plugin`)
+        checked++
+        if (mPlugin.error || mPlugin.textCount === 0 || mPlugin.hits.length > 0) violations.push(mPlugin)
+
+        // 5) Da approvare
+        await apriBarraOCassetto()
+        await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="approvals-center"] [data-col-head="pagina"]')`, { entro: 8_000, motivo: 'Da approvare aperto' })
+        await chiudiBarraOCassetto()
+        const mAppr = await misuraTestata(`${tag}/${w}/da-approvare`)
+        checked++
+        if (mAppr.error || mAppr.textCount === 0 || mAppr.hits.length > 0) violations.push(mAppr)
+        await chiudiSovraPagine()
+      }
+      return { checked, violations }
+    }
+
+    const r8Base = await passaTutteLeVisteR8('base')
+    check('R8a barra chiusa (1280 e 900, 5 viste): nessun testo in testata sotto la fila sospesa (+4 px)', r8Base.checked === 10 && r8Base.violations.length === 0, JSON.stringify({ checked: r8Base.checked, violations: r8Base.violations.slice(0, 6) }))
+
+    // Passata con pillola larga (20 voci in attesa + 10 bot al lavoro)
+    withDb(s, (db) => {
+      const ins = db.prepare(
+        'INSERT OR REPLACE INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
+      )
+      for (let i = 1; i <= 20; i++) {
+        ins.run(`r8_pill_w_${String(i).padStart(2, '0')}`, `Attesa ${i}`, 'bot attesa', 'ollama', 'prova:7b', 'paused-for-approval', 0, ISTANTE_FERMO - i * 1000, '', JSON.stringify({ family: 'h-creature', color: 'c4' }))
+      }
+      for (let i = 1; i <= 10; i++) {
+        ins.run(`r8_pill_r_${String(i).padStart(2, '0')}`, `Lavoro ${i}`, 'bot lavoro', 'ollama', 'prova:7b', 'running', 0, ISTANTE_FERMO - (30 + i) * 1000, '', JSON.stringify({ family: 'h-creature', color: 'c5' }))
+      }
+    })
+    await s.viewport(1280, 800)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 15_000, motivo: 'reload per pillola larga' })
+    await chiudiBarraOCassetto()
+    await s.attendi(`!!document.querySelector('[data-testid="attention-pill"]') && (document.querySelector('[data-testid="attention-pill"]')?.textContent ?? '').includes('20')`, { entro: 10_000, motivo: 'pillola larga con 20 voci visibile' })
+
+    const r8Pill = await passaTutteLeVisteR8('pillola20')
+    check('R8b barra chiusa con pillola larga (20 voci, 1280 e 900, 5 viste): nessuna intersezione (+4 px)', r8Pill.checked === 10 && r8Pill.violations.length === 0, JSON.stringify({ checked: r8Pill.checked, violations: r8Pill.violations.slice(0, 6) }))
+
+    // Pulizia R8 e ripristino viewport 1280x800 + barra aperta
+    withDb(s, (db) => {
+      db.prepare(`DELETE FROM agents WHERE id LIKE 'r8_pill_%'`).run()
+    })
+    await s.viewport(1280, 800)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 15_000, motivo: 'reload post-R8' })
+    await apriBarraOCassetto()
+  } catch (e) {
+    check('R8 riserva sinistra a barra chiusa', false, e.message)
+  }
+
+  // =========================================================================
+  // R10 — Prendere il controllo nello schermo staccato (PiP + VNC finto)
+  // =========================================================================
+  s.scena('R10-pip-controllo')
+  try {
+    // Avvia il browser finto del bot principale così la PiP si collega allo schermo
+    await s.rpc(`screenOpen(${JSON.stringify(mainId)}, 'view')`)
+    await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.browser === 'running'`, { entro: 12_000, motivo: 'browser finto attivo' })
+    await s.rpc(`pipOpen(${JSON.stringify(mainId)})`)
+
+    // Trova il target CDP della finestra PiP
+    let pipTarget = null
+    const pipDeadline = Date.now() + 12_000
+    while (!pipTarget && Date.now() < pipDeadline) {
+      const list = await httpJson(s.debugPort, '/json/list')
+      pipTarget = list.find((t) => t.type === 'page' && (t.url ?? '').includes('/pip/')) ?? null
+      if (!pipTarget) await sleep(150)
+    }
+    if (!pipTarget) throw new Error('target CDP della finestra PiP non trovato')
+    pipCdp = await apriCdp(pipTarget.webSocketDebuggerUrl)
+    await pipCdp.send('Page.enable').catch(() => undefined)
+    const pipEval = async (expr) => {
+      const r = await pipCdp.send('Runtime.evaluate', { expression: `((async () => { ${expr} })())`, awaitPromise: true, returnByValue: true })
+      if (r.exceptionDetails) throw new Error('pip renderer: ' + JSON.stringify(r.exceptionDetails.exception?.description ?? r.exceptionDetails).slice(0, 300))
+      return r?.result?.value
+    }
+    const pipAttendi = async (expr, entro = 10_000, motivo = 'pip') => {
+      const end = Date.now() + entro
+      let last = null
+      for (;;) {
+        try {
+          last = await pipEval(`return (${expr})`)
+          if (last) return last
+        } catch (e) { last = String(e.message) }
+        if (Date.now() > end) throw new Error(`attesa PiP scaduta (${entro}ms): ${motivo} — ${JSON.stringify(last)}`)
+        await sleep(80)
+      }
+    }
+    const pipClick = async (x, y) => {
+      await pipCdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 })
+      await sleep(40)
+      await pipCdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+      await sleep(40)
+      await pipCdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 })
+    }
+
+    // Attendi che il canvas VNC della PiP sia collegato
+    await pipAttendi(`(() => { const c = document.querySelector('[data-testid="pip-view"] canvas'); return !!c && c.width > 0 && c.height > 0 })()`, 12_000, 'canvas noVNC nella PiP')
+
+    // 1) La finestra staccata offre «Prendi il controllo»
+    const takeBtnInfo = await pipEval(`
+      const bar = document.querySelector('[data-testid="pip-bar"]')
+      const btn = bar ? [...bar.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Prendi il controllo')) : null
+      return { hasTakeBtn: !!btn, barText: (bar?.textContent ?? '').replace(/\\s+/g, ' ').trim() }
+    `)
+    check('R10a PiP offre «Prendi il controllo» nella barra in alto', takeBtnInfo.hasTakeBtn === true, JSON.stringify(takeBtnInfo))
+
+    let clickArrived = false
+    let viewOnlyFalse = false
+    let doneRestoredReadOnly = false
+    let closeReleasedControl = false
+    let r10Diag = {}
+
+    if (takeBtnInfo.hasTakeBtn) {
+      // 2) Clic su «Prendi il controllo» → viewOnly=false e un clic CDP sullo schermo arriva a vnc-control.sock
+      await pipEval(`
+        const bar = document.querySelector('[data-testid="pip-bar"]')
+        const btn = [...bar.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Prendi il controllo'))
+        btn.click()
+        return true
+      `)
+      await pipAttendi(`(() => {
+        const bar = document.querySelector('[data-testid="pip-bar"]')
+        const view = document.querySelector('[data-testid="pip-view"]')
+        const hasDone = bar && [...bar.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('Ho finito'))
+        const canvas = view?.querySelector('canvas')
+        return !!hasDone && !!canvas && canvas.width > 0
+      })()`, 10_000, 'PiP passata in controllo con «Ho finito»')
+      await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.control === true`, { entro: 8_000, motivo: 'screenStatus.control === true' })
+      await sleep(250)
+
+      const ctrlState = await pipEval(`
+        const view = document.querySelector('[data-testid="pip-view"]')
+        const canvas = view?.querySelector('canvas')
+        const holder = canvas?.parentElement?.parentElement
+        const pe = holder ? getComputedStyle(holder).pointerEvents : null
+        const r = canvas?.getBoundingClientRect()
+        return {
+          viewOnlyAttr: view?.getAttribute('data-view-only') ?? null,
+          pointerEvents: pe,
+          cx: r ? Math.round(r.left + r.width / 2) : 0,
+          cy: r ? Math.round(r.top + r.height / 2) : 0
+        }
+      `)
+      const statsBefore = await rfbControl.stats()
+      await pipClick(ctrlState.cx, ctrlState.cy)
+      await sleep(250)
+      const statsAfter = await rfbControl.stats()
+      viewOnlyFalse = ctrlState.viewOnlyAttr === 'false' && ctrlState.pointerEvents !== 'none'
+      clickArrived = statsAfter.pointerClicks > statsBefore.pointerClicks
+      r10Diag.control = { ctrlState, before: statsBefore.pointerClicks, after: statsAfter.pointerClicks, lastPointer: statsAfter.lastPointer }
+
+      // 3) «Ho finito» rimette in sola lettura
+      await pipEval(`
+        const bar = document.querySelector('[data-testid="pip-bar"]')
+        const btn = [...bar.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Ho finito'))
+        btn.click()
+        return true
+      `)
+      await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.control === false`, { entro: 8_000, motivo: 'screenStatus.control tornato false dopo Ho finito' })
+      await pipAttendi(`(() => {
+        const bar = document.querySelector('[data-testid="pip-bar"]')
+        return bar && [...bar.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('Prendi il controllo'))
+      })()`, 10_000, 'PiP tornata in sola lettura con Prendi il controllo')
+      const roState = await pipEval(`
+        const view = document.querySelector('[data-testid="pip-view"]')
+        return { viewOnlyAttr: view?.getAttribute('data-view-only') ?? null }
+      `)
+      const beforeRoClick = await rfbControl.stats()
+      await pipClick(ctrlState.cx, ctrlState.cy)
+      await sleep(200)
+      const afterRoClick = await rfbControl.stats()
+      doneRestoredReadOnly = roState.viewOnlyAttr === 'true' && afterRoClick.pointerClicks === beforeRoClick.pointerClicks
+      r10Diag.afterDone = { roState, before: beforeRoClick.pointerClicks, after: afterRoClick.pointerClicks }
+
+      // 4) Riprende il controllo e chiude la finestra → controllo rilasciato
+      await pipEval(`
+        const bar = document.querySelector('[data-testid="pip-bar"]')
+        const btn = [...bar.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Prendi il controllo'))
+        btn.click()
+        return true
+      `)
+      await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.control === true`, { entro: 8_000, motivo: 'controllo ripreso prima della chiusura' })
+      await pipEval(`document.querySelector('[data-testid="pip-close"]')?.click(); return true`)
+      await s.attendi(`(await window.sandbot.pipState())?.open === false && (await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.control === false`, { entro: 10_000, motivo: 'PiP chiusa e controllo rilasciato' })
+      closeReleasedControl = true
+    } else {
+      await s.rpc(`pipClose()`).catch(() => undefined)
+    }
+
+    check('R10b dopo «Prendi il controllo», viewOnly=false e un clic mouse CDP arriva a vnc-control.sock', viewOnlyFalse && clickArrived, JSON.stringify(r10Diag.control ?? null))
+    check('R10c «Ho finito» nella PiP rimette in sola lettura e rilascia il controllo', doneRestoredReadOnly, JSON.stringify(r10Diag.afterDone ?? null))
+    check('R10d chiudere la finestra PiP in controllo rilascia il controllo', closeReleasedControl, JSON.stringify({ closeReleasedControl }))
+  } catch (e) {
+    check('R10 controllo nello schermo staccato (PiP)', false, e.message)
+    await s.rpc(`pipClose()`).catch(() => undefined)
+  }
+
   fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
 } finally {
+  try { pipCdp?.sock?.close() } catch { /* ignore */ }
   try { cdp?.sock?.close() } catch { /* ignore */ }
   try { app?.kill('SIGTERM') } catch { /* ignore */ }
   if (Number.isInteger(app?.pid)) await waitPidGone(app.pid, 8_000).catch(() => undefined)
+  rfbView?.close()
+  rfbControl?.close()
   await stopProbeDaemons(PREFIX, { log: () => undefined }).catch(() => undefined)
   await fakeOllama?.close().catch(() => undefined)
+  await fakeOllamaLocal?.close().catch(() => undefined)
   await fakeDeepseek?.close().catch(() => undefined)
   await fakeZai?.close().catch(() => undefined)
   const tentativi = leggiTentativiLocali(data)
   if (tentativi.length > 0) {
     check('I1 nessun contatto ai servizi locali veri', false, messaggioTentativiLocali(tentativi))
   }
-  await cleanupProbeRun({ pids: [], prefix: PREFIX, dirs: [tmp], log: () => undefined, capMs: 15_000 }).catch(() => undefined)
+  await cleanupProbeRun({ pids: [rfbView?.pid, rfbControl?.pid].filter(Boolean), prefix: PREFIX, dirs: [tmp, fakeScreenDir], log: () => undefined, capMs: 15_000 }).catch(() => undefined)
   const llama = llamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, fotografia: fotografiaLlama })
   if (llama.length > 0) {
     check('I2 nessun llama-server rimasto vivo', false, messaggioLlamaServer(llama))
