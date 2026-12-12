@@ -242,6 +242,54 @@ export function browserControlPidFile(owner: string): string {
  * di gruppo di oggi (chiusura dopo inattività, orfani) li chiude insieme al
  * browser.
  */
+/**
+ * R9 (fase ritocchi-beta31): ripulisce il file Chromium `Preferences` del
+ * profilo persistente (PURA), segnando `profile.exit_type = "Normal"` e
+ * `profile.exited_cleanly = true` così Chromium non mostra «Restore pages?».
+ * Restituisce il JSON aggiornato, oppure `null` se già pulito o non valido.
+ */
+export function cleanChromiumPreferencesJson(raw: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  const doc = parsed as Record<string, unknown>
+  const curProfile = doc.profile
+  const profile: Record<string, unknown> =
+    curProfile && typeof curProfile === 'object' && !Array.isArray(curProfile)
+      ? (curProfile as Record<string, unknown>)
+      : {}
+  if (profile.exit_type === 'Normal' && profile.exited_cleanly === true) return null
+  profile.exit_type = 'Normal'
+  profile.exited_cleanly = true
+  doc.profile = profile
+  return JSON.stringify(doc)
+}
+
+/**
+ * R9 (fase ritocchi-beta31): programma Node COSTANTE eseguito come utente 1001
+ * in `/browser/<owner>` subito prima di `exec playwright-mcp` (solo browser
+ * principale, profilo persistente). Aggiorna atomicamente
+ * `./profile/Default/Preferences` senza toccare il Dockerfile né ricostruire
+ * l'immagine (vale uguale per Docker e per Apple container). Ignora file
+ * assenti, corrotti o symlink (regola P2).
+ */
+export const DOCKER_BROWSER_CLEAN_PREFS_NODE_JS =
+  'const fs=require("fs"),p="./profile/Default/Preferences";' +
+  'try{' +
+  'if(!fs.lstatSync(p).isFile())process.exit(0);' +
+  'const d=JSON.parse(fs.readFileSync(p,"utf8"));' +
+  'if(!d||typeof d!=="object"||Array.isArray(d))process.exit(0);' +
+  'const pr=(d.profile&&typeof d.profile==="object"&&!Array.isArray(d.profile))?d.profile:(d.profile={});' +
+  'if(pr.exit_type==="Normal"&&pr.exited_cleanly===true)process.exit(0);' +
+  'pr.exit_type="Normal";pr.exited_cleanly=true;' +
+  'const t=p+".tmp."+process.pid;' +
+  'fs.writeFileSync(t,JSON.stringify(d));fs.renameSync(t,p);' +
+  '}catch{}'
+
 export const DOCKER_BROWSER_DESKTOP_WRAPPER_SH = [
   'mkdir -p "$(dirname "$1")" && cd "$(dirname "$1")" || exit 1',
   // BRB1: il pid col BOOT_ID del kernel (il volume sopravvive al riavvio del box)
@@ -270,6 +318,9 @@ export const DOCKER_BROWSER_DESKTOP_WRAPPER_SH = [
   'shift',
   'export DISPLAY=":$n"',
   'export XAUTHORITY="$PWD/Xauthority"',
+  // R9: prima di lanciare Chromium col profilo persistente, ripulisce
+  // exit_type/exited_cleanly in Preferences così non appare «Restore pages?»
+  `node -e '${DOCKER_BROWSER_CLEAN_PREFS_NODE_JS}' || true`,
   'exec playwright-mcp "$@"'
 ].join('\n')
 
