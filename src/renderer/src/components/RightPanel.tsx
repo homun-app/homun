@@ -1389,15 +1389,13 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
   )
 }
 
-/** Q5 (fase squadra): la riga di un membro nella vista del team (hook a posto:
- * nome nel colore del bot, stato, ruolo, attività o contatori). */
+/** Q5/CD4: la riga compatta di un membro nella vista del team (28 px, FlatRow compact). */
 function TeamMemberRow({ m, activity }: {
   m: { agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'; role: string; pagesRead: number; filesWritten: number; subagents: number }
   activity: MessageDescriptor | null
 }) {
   const { i18n } = useLingui()
   const info = useBotInfo(m.agentId)
-  const av = info ? `var(--bot-${info.avatar.color})` : undefined
   const stateLabel =
     m.state === 'lavora' ? <Trans>lavora</Trans>
     : m.state === 'aspetta-te' ? <Trans>aspetta te</Trans>
@@ -1409,21 +1407,28 @@ function TeamMemberRow({ m, activity }: {
     ...(m.filesWritten ? [`${m.filesWritten} ${i18n.t(msg`file`)}`] : []),
     ...(m.subagents ? [`${m.subagents} ${i18n.t(msg`sottoagenti`)}`] : [])
   ].join(' · ')
+  const detail = [m.role, activity ? i18n.t(activity) : counters].filter(Boolean).join(' · ')
   return (
-    <div className="rounded-surface bg-muted/50 px-3 py-2">
-      <Text shrink={false} className="flex items-baseline gap-2">
-        <Text as="span" size="inherit" weight="medium" shrink={false} style={av ? { color: av } : undefined}>{m.name}</Text>
-        <span className={m.state === 'aspetta-te' ? 'text-caption font-medium text-waiting' : 'text-caption text-muted-foreground'}>{stateLabel}</span>
-      </Text>
-      {m.role && <Text size="small" tone="muted" shrink={false} className="mt-0.5">{m.role}</Text>}
-      <Text size="caption" tone="muted" shrink={false} className="mt-0.5">
-        {activity ? i18n.t(activity) : counters}
-      </Text>
-    </div>
+    <FlatRow
+      size="compact"
+      leading={<BotDot color={info?.avatar.color ?? 'c1'} />}
+      title={<span title={detail}>{m.name}</span>}
+      trailing={(
+        <Text
+          as="span"
+          size="caption"
+          tone={m.state === 'aspetta-te' ? undefined : 'muted'}
+          shrink={false}
+          className={m.state === 'aspetta-te' ? 'font-medium text-waiting' : undefined}
+        >
+          {stateLabel}
+        </Text>
+      )}
+    />
   )
 }
 
-/** Il pannello della SQUADRA: Membri (S4). */
+/** Il pannello della SQUADRA: Membri (S4 / CD4). */
 function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group: GroupInfo; onClose(): void }) {
   const { i18n } = useLingui()
   const agents = useStore((s) => s.agents)
@@ -1451,7 +1456,6 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
     asideRef.current?.querySelector<HTMLElement>('button')?.focus()
   }, [])
   useEffect(() => setDescription(group.description), [group.id, group.description])
-  const memberAgent = (id: string): Agent | undefined => agents.find((a) => a.id === id)
   // K2 (fase team-bot): si aggiunge alla squadra solo un bot VIVO (gli
   // archiviati e gli eliminati non sono candidati)
   const notIn = agents.filter((a) => !a.parentId && !a.archivedAt && !a.deletedAt && !group.members.some((m) => m.agentId === a.id))
@@ -1459,6 +1463,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
   return (
     <aside
       ref={asideRef}
+      data-testid="members-panel"
       // @container: come nel pannello del bot — il margine delle colonne
       // dipende dalla larghezza del pannello
       className={cn(
@@ -1469,20 +1474,46 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
       )}
       style={{ width: layout.panelWidth }}
     >
-      <PanelTopBand onClose={onClose} />
-      {/* lo stesso corpo del pannello del bot (PANEL_SCROLL: largo quanto il
-          pannello, margine dentro); il titolo scorre col contenuto, com'era */}
+      <PanelTopBand onClose={onClose}>
+        <Text as="h2" weight="medium" truncate className="no-drag min-w-0 flex-1 pl-1" data-testid="team-panel-name">
+          {group.name}
+        </Text>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon
+              className="no-drag shrink-0"
+              data-testid="team-panel-menu"
+              aria-label={i18n.t(msg`Altre azioni`)}
+              title={i18n.t(msg`Altre azioni`)}
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setAutonomyOpen(true)}>
+              <Trans>Autonomia della squadra</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void groupArchive(group.id)}>
+              <Trans>Archivia la squadra</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+              <Trans>Elimina la squadra</Trans>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PanelTopBand>
       <div className={PANEL_SCROLL}>
         <PageColumn width="reading" className="flex flex-col gap-4 pt-col-head pb-6">
-          <Text as="h2" size="title" weight="semibold" shrink={false}>{group.name}</Text>
-          {/* Q5 (fase squadra): la vista del team del disegno — stato, ruolo,
-              attività di adesso e contatori per ogni membro */}
+          {/* Q5/CD4: la vista del team con righe compatte */}
           <Section title={<Trans>Il team</Trans>} size="body">
-            <div className="flex flex-col gap-2" data-testid="team-overview">
+            <FlatList testId="team-overview">
               {groupOverview.members.map((m) => (
                 <TeamMemberRow key={m.agentId} m={m} activity={activityOf(m.agentId)} />
               ))}
-            </div>
+            </FlatList>
           </Section>
           {/* Q5: «Prodotto dalla squadra» — i documenti creati nei turni della squadra */}
           {groupOverview.produced.length > 0 && (
@@ -1490,7 +1521,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               <FlatList testId="team-produced">
                 {groupOverview.produced.map((it, i) => (
                   <RowButton key={i} onClick={() => it.kind === 'document' && it.id && openPage(it.id, 'library')}>
-                    <FlatRow title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
+                    <FlatRow size="compact" title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
                   </RowButton>
                 ))}
               </FlatList>
@@ -1499,18 +1530,17 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           <Section title={<Trans>Membri</Trans>}>
             <FlatList>
               {group.members.map((m) => {
-                const a = memberAgent(m.agentId)
                 const coord = m.agentId === group.coordinatorId
                 return (
                   <FlatRow
                     key={m.agentId}
+                    size="compact"
                     title={<>{m.name}{coord && <span className="ml-1.5 text-caption font-normal text-muted-foreground">· <Trans>coordinatore</Trans></span>}</>}
-                    // -mr-3: la scritta di «Togli» finisce sul bordo destro della colonna
                     trailing={group.members.length > 1 && !coord ? (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="-mr-3 text-destructive hover:text-destructive"
+                        className="text-destructive hover:text-destructive"
                         onClick={() => { setBusy(true); void groupUpdate(group.id, { removeMemberIds: [m.agentId] }).finally(() => setBusy(false)) }}
                       >
                         <Trans>Togli</Trans>
