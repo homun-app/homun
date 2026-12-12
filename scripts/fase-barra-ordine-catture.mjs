@@ -36,7 +36,7 @@ if (QUANDO !== 'prima' && QUANDO !== 'dopo') {
   process.exit(2)
 }
 const DEST = join(ROOT, 'docs', 'catture', 'barra-ordine')
-const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,chiusa,chiusa-attenzione,chiusa-piu,chiusa-900,chiusa-900-scorso,cassetto-900'
+const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,chiusa,chiusa-attenzione,chiusa-molti,chiusa-menu,chiusa-900,chiusa-900-scorso,cassetto-900'
 const SCENE = new Set((argValue('--scene') ?? (QUANDO === 'prima' ? 'barra' : ALL_DOPO)).split(',').map((x) => x.trim()).filter(Boolean))
 const TEMI = (argValue('--temi') ?? 'chiaro,scuro').split(',').map((x) => x.trim()).filter(Boolean)
 mkdirSync(DEST, { recursive: true })
@@ -184,7 +184,7 @@ try {
   }
 
   // Passata 2 (solo DOPO): 3 fissati (principale, squadra, bot), ordine sezioni scelto a mano, menu, nuova sezione, trascinamento, barra stretta
-  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'chiusa', 'chiusa-attenzione', 'chiusa-piu', 'chiusa-900', 'chiusa-900-scorso', 'cassetto-900'].some((x) => SCENE.has(x))
+  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'chiusa', 'chiusa-attenzione', 'chiusa-molti', 'chiusa-menu', 'chiusa-900', 'chiusa-900-scorso', 'cassetto-900'].some((x) => SCENE.has(x))
   if (QUANDO === 'dopo' && needDopo) {
     const pins = [`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_bollette']
     const order = ['s:Lavoro', 'teams', 'bots', 's:Casa']
@@ -326,7 +326,7 @@ try {
         await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
         await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro approvazioni chiuso' })
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-        await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-approvals"]') && document.querySelectorAll('[data-testid="attention-item"]').length === 2`, { entro: 10_000, motivo: 'chiusa-attenzione pronta' })
+        await s.attendi(`!document.querySelector('aside nav') && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '1' && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '1'`, { entro: 10_000, motivo: 'chiusa-attenzione pronta' })
         await azzeraFuoco(s)
         await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
         await scatto(`chiusa-attenzione-1280x800-${tema}`, tema)
@@ -341,23 +341,64 @@ try {
         await s.tema(tema)
       }
 
-      if (SCENE.has('chiusa-piu')) {
-        await s.scena(`chiusa-piu 1280/${tema}`)
+      if (SCENE.has('chiusa-molti') || SCENE.has('chiusa-menu')) {
+        const EXTRA_15 = Array.from({ length: 15 }, (_, i) => `agent_bo_cap_extra_${String(i + 1).padStart(2, '0')}`)
         withDb(s, (db) => {
-          for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
+          const colors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']
+          const ins = db.prepare(
+            'INSERT OR REPLACE INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
+          )
+          // 20 voci: 12 aspetta-te (bollette, squadra Fatture marzo via contabile, clienti + 9 extra) e 8 lavora (spesa, newsletter + 6 extra)
+          for (const id of ['agent_bo_bollette', 'agent_bo_contabile', 'agent_bo_clienti']) {
             db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
           }
+          for (const id of ['agent_bo_spesa', 'agent_bo_newsletter']) {
+            db.prepare(`UPDATE agents SET status = 'running' WHERE id = ?`).run(id)
+          }
+          EXTRA_15.forEach((id, i) => {
+            const st = i < 9 ? 'paused-for-approval' : 'running'
+            ins.run(id, `Pratica ${String(i + 1).padStart(2, '0')}`, 'bot di prova 20 voci', 'finto', 'finto', st, 0, ISTANTE_FERMO - (100 + i) * MIN, 'Pratiche', JSON.stringify({ family: 'h-creature', color: colors[i % colors.length] }))
+          })
+          const insE = db.prepare(`INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)`)
+          const insA = db.prepare(`INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)`)
+          const e1 = insE.run('agent_bo_bollette', 'approval', 'system', 'Conferma pagamento bolletta', JSON.stringify({ approvalId: 'bo-cap-appr-1', tool: 'scrivi_file', input: {}, status: 'pending' }), ISTANTE_FERMO - 60_000)
+          insA.run('bo-cap-appr-1', 'agent_bo_bollette', 'scrivi_file', '{}', 'pending', ISTANTE_FERMO - 60_000, Number(e1.lastInsertRowid))
+          const e2 = insE.run('agent_bo_contabile', 'approval', 'system', 'Conferma invio fattura', JSON.stringify({ approvalId: 'bo-cap-appr-2', tool: 'comando_mac', input: {}, status: 'pending' }), ISTANTE_FERMO - 30_000)
+          insA.run('bo-cap-appr-2', 'agent_bo_contabile', 'comando_mac', '{}', 'pending', ISTANTE_FERMO - 30_000, Number(e2.lastInsertRowid))
         })
-        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-        await s.attendi(`!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'barra chiusa prima reload piu' })
         await s.eval(`location.reload(); return true`)
-        await s.attendi(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && !!document.querySelector('[data-testid="attention-more"]')`, { entro: 15_000, motivo: 'chiusa-piu pronta' })
+        await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 15_000, motivo: 'barra ricaricata per 20 voci' })
         await s.tema(tema)
-        await azzeraFuoco(s)
-        await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
-        await scatto(`chiusa-piu-1280x800-${tema}`, tema)
+        await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
+        await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 8_000, motivo: 'approvalsAll caricato per 20 voci' })
+        await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro chiuso' })
+        await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+        await s.attendi(`!document.querySelector('aside nav') && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '12' && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '8'`, { entro: 15_000, motivo: 'chiusa-molti pronta (12 waiting, 8 working)' })
+        if (SCENE.has('chiusa-molti')) {
+          await s.scena(`chiusa-molti 1280/${tema}`)
+          await azzeraFuoco(s)
+          await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+          await scatto(`chiusa-molti-1280x800-${tema}`, tema)
+        }
+        if (SCENE.has('chiusa-menu')) {
+          await s.scena(`chiusa-menu 1280/${tema}`)
+          const pt = await s.eval(`const r = document.querySelector('[data-testid="attention-pill"]')?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null`)
+          if (!pt) throw new Error('chiusa-menu: attention-pill non visibile')
+          await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+          await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+          await s.attendi(`!!document.querySelector('[data-testid="attention-menu"]') && !!document.querySelector('[data-testid="attention-menu-approvals"]') && document.querySelectorAll('[data-testid="attention-menu-item"]').length === 20`, { entro: 8_000, motivo: 'chiusa-menu pronto con 20 voci e Da approvare' })
+          await s.eval(`await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return true`)
+          await scatto(`chiusa-menu-1280x800-${tema}`, tema)
+          await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+          await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+          await s.attendi(`!document.querySelector('[data-testid="attention-menu"]')`, { entro: 5_000, motivo: 'menu chiuso' })
+        }
         withDb(s, (db) => {
-          db.prepare(`UPDATE agents SET status = 'idle' WHERE status = 'paused-for-approval'`).run()
+          for (const id of EXTRA_15) db.prepare('DELETE FROM agents WHERE id = ?').run(id)
+          db.prepare(`UPDATE agents SET status = 'idle' WHERE status IN ('paused-for-approval', 'running')`).run()
+          db.prepare(`DELETE FROM approvals WHERE id LIKE 'bo-cap-appr-%'`).run()
+          db.prepare(`DELETE FROM entries WHERE kind = 'approval' AND meta LIKE '%bo-cap-appr-%'`).run()
         })
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
         await s.eval(`location.reload(); return true`)
@@ -371,7 +412,7 @@ try {
         })
         await s.viewport(900, 640)
         await s.eval(`location.reload(); return true`)
-        await s.attendi(`window.innerWidth === 900 && !document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 15_000, motivo: 'chiusa-900 pronta' })
+        await s.attendi(`window.innerWidth === 900 && !document.querySelector('aside nav') && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '1'`, { entro: 15_000, motivo: 'chiusa-900 pronta' })
         await s.tema(tema)
         if (SCENE.has('chiusa-900')) {
           await s.scena(`chiusa 900/${tema}`)

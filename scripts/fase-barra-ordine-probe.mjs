@@ -800,7 +800,7 @@ try {
       const ins = db.prepare(
         'INSERT OR REPLACE INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
       )
-      const colors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']
+      const colors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']
       EXTRA_15_IDS.forEach((id, i) => {
         ins.run(id, `Pratica ${String(i + 1).padStart(2, '0')}`, 'bot di prova 20 voci', 'finto', 'finto', status, 0, ISTANTE_FERMO - (100 + i) * 60_000, 'Pratiche', JSON.stringify({ family: 'h-creature', color: colors[i % colors.length] }))
       })
