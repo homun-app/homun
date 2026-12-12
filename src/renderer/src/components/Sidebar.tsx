@@ -1761,7 +1761,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
             {working > 0 && (
               <span data-testid="attention-pill-working" className="inline-flex items-center gap-1 tabular-nums">
                 <StateSign state="lavora" testid="attention-sign" />
-                <Text as="span" size="caption" weight="semibold" shrink={false} style={{ color: 'var(--bot-dot-c4)' }}>
+                <Text as="span" size="caption" tone="working" weight="semibold" shrink={false}>
                   {formatAttentionCount(working)}
                 </Text>
               </span>

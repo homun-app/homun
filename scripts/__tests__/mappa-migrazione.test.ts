@@ -175,9 +175,9 @@ describe('migrazione-catalogo M0: il catalogo letto dal sorgente', () => {
     const per = (nome: string) => catalogo.find((o) => o.nome === nome)!
     expect(per('Text').tag).toBe('p')
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="small" tone="muted"')!.classi).toEqual(['min-w-0', 'text-muted-foreground', 'text-small'])
-    // M1 (migrazione-catalogo): 7 taglie (c'è inherit) × 6 toni × 3 pesi × shrink sì/no × truncate sì/no; `as` non cambia le classi,
+    // M1 + BC15 (migrazione-catalogo / barra-ordine): 7 taglie (c'è inherit) × 7 toni (incluso working) × 3 pesi × shrink sì/no × truncate sì/no; `as` non cambia le classi,
     // così ogni prodotto ha UN insieme di classi e i dieci tag con cui Text lo rende (il default è p)
-    expect(per('Text').prodotti).toHaveLength(7 * 6 * 3 * 2 * 2)
+    expect(per('Text').prodotti).toHaveLength(7 * 7 * 3 * 2 * 2)
     expect(per('Text').prodotti.every((p) => p.tags.length === 10)).toBe(true)
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" shrink={false}')!.classi).toEqual([])
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" tone="muted" shrink={false}')!.props).toEqual({ size: 'inherit', tone: 'muted', shrink: false })

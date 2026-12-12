@@ -52,10 +52,16 @@ describe('C1: Text — le sei taglie dei token, il tono e il peso', () => {
     }
   })
 
-  it('K4a (fase conversione-chat): l’inchiostro dell’app (primary) — lo stato che LAVORA («al lavoro») nella card dell’aiutante; un tono alla volta', () => {
+  it('K4a (fase conversione-chat): l’inchiostro dell’app (primary); un tono alla volta', () => {
     const c = cls({ children: 'x', tone: 'primary' })
     expect(c).toContain('text-primary')
-    for (const altro of ['text-muted-foreground', 'text-destructive', 'text-chart-2', 'text-waiting']) expect(c).not.toContain(altro)
+    for (const altro of ['text-muted-foreground', 'text-destructive', 'text-chart-2', 'text-waiting', 'text-working']) expect(c).not.toContain(altro)
+  })
+
+  it('BC15 (fase barra-ordine): lo stato «lavora» (working) è text-working; un tono alla volta', () => {
+    const c = cls({ children: 'x', tone: 'working' })
+    expect(c).toContain('text-working')
+    for (const altro of ['text-muted-foreground', 'text-destructive', 'text-chart-2', 'text-waiting', 'text-primary']) expect(c).not.toContain(altro)
   })
 })
 

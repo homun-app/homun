@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
 export type TextSize = 'page' | 'title' | 'body' | 'small' | 'caption' | 'reading' | 'inherit'
-export type TextTone = 'normal' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'primary'
+export type TextTone = 'normal' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'working' | 'primary'
 export type TextWeight = 'normal' | 'medium' | 'semibold'
 /** Il tag che il testo è davvero: un paragrafo (il default), un pezzo di riga, un'etichetta, un titolo, una voce… */
 export type TextTag = 'p' | 'span' | 'div' | 'label' | 'h2' | 'h3' | 'strong' | 'li' | 'figcaption' | 'legend'
@@ -38,8 +38,9 @@ const TONE: Record<TextTone, string> = {
   // (il verde dei grafici) e l'attesa (l'ambra: l'avviso dei terzi)
   ok: 'text-chart-2',
   waiting: 'text-waiting',
-  // K4a (fase conversione-chat): l'inchiostro dell'app (primary) — lo stato
-  // che LAVORA («al lavoro»): lo stesso colore dei link e dell'anello del fuoco
+  // BC15 (fase barra-ordine): lo stato «lavora» (blu, stessa tinta di StateSign «lavora»)
+  working: 'text-working',
+  // K4a (fase conversione-chat): l'inchiostro dell'app (primary), lo stesso colore dei link e dell'anello del fuoco
   primary: 'text-primary'
 }
 
@@ -57,7 +58,7 @@ export type TextProps<TAG extends TextTag = 'p'> = {
   as?: TAG
   /** la taglia: page 28 · title 20 · body 14 (default) · small 13 · caption 12 · reading 16 · inherit (nessuna classe: viene dal padre) */
   size?: TextSize
-  /** il tono: normale · grigio (le seconde righe) · errore · riuscito · attesa · l'inchiostro dell'app (chi lavora) */
+  /** il tono: normale · grigio (le seconde righe) · errore · riuscito · attesa · al lavoro (blu) · l'inchiostro dell'app */
   tone?: TextTone
   /** il peso: 400 (default) · 500 (etichette e titoli di riga) · 600 (titoli) */
   weight?: TextWeight

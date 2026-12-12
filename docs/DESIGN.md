@@ -97,6 +97,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--color-destructive-foreground` | var(--destructive-foreground) | the text on destructive actions |
 | `--color-border` | var(--border) | the hairlines |
 | `--color-waiting` | var(--waiting) | the amber of “waiting for you” and risk cards |
+| `--color-working` | var(--bot-dot-c4) | the blue of “working” (matches the working state sign, tuned for contrast on muted) |
 | `--color-input` | var(--input) | the border of fields |
 | `--color-ring` | var(--ring) | the keyboard focus ring |
 | `--color-ring-offset-background` | var(--background) | the background under the focus ring |
@@ -237,7 +238,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: six of the seven token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · the app ink (`primary`: who is working — “at work” in the helper card, K4a); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: six of the seven token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo

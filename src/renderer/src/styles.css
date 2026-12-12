@@ -255,6 +255,8 @@
   --color-border: var(--border);
   /* fase 16b (S2/S6): l'ambra dei "ti aspetta" e delle card di rischio */
   --color-waiting: var(--waiting);
+  /* BC15 (fase barra-ordine): il blu dello stato «lavora» (stessa tinta di StateSign, tarato su --muted) */
+  --color-working: var(--bot-dot-c4);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);

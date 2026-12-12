@@ -303,7 +303,7 @@ describe('BC9 + BC10 nella vista: SidebarAttentionGroup (pillola unica e riquadr
     expect(SIDEBAR_SRC).toContain('if (!hasAttention && menuOpen) setMenuOpen(false)')
   })
 
-  it('BC13: il numero di chi lavora nella pillola è blu (var(--bot-dot-c4), stessa tinta del segno lavora), mai verde text-primary', () => {
+  it('BC15: il numero di chi lavora nella pillola usa il tono catalogo text-working, mai verde text-primary né style col colore', () => {
     const m = mkAgent('m', 'Homun')
     const w = mkAgent('b1', 'Bollette', { status: 'paused-for-approval' })
     const l = mkAgent('b2', 'Ricerche', { status: 'thinking' })
@@ -320,8 +320,11 @@ describe('BC9 + BC10 nella vista: SidebarAttentionGroup (pillola unica e riquadr
     const tree = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: lay({ sidebarCollapsedByUser: true }) })))
     const workingSpan = findAll(tree, (n) => n.attrs['data-testid'] === 'attention-pill-working')[0]!
     const countNode = workingSpan.children.find((c): c is Exclude<typeof c, string> => typeof c !== 'string' && textOf(c) === '1')!
-    expect(countNode.attrs.class ?? '').not.toContain('text-primary')
-    expect((countNode.attrs.style ?? '').replace(/\s+/g, '')).toContain('color:var(--bot-dot-c4)')
+    const workingClasses = (countNode.attrs.class ?? '').split(/\s+/)
+    expect(workingClasses).toContain('text-working')
+    expect(workingClasses).not.toContain('text-primary')
+    expect(countNode.attrs.style ?? '').not.toMatch(/color\s*:/i)
+    expect(countNode.attrs.style).toBeUndefined()
 
     const waitingSpan = findAll(tree, (n) => n.attrs['data-testid'] === 'attention-pill-waiting')[0]!
     const waitingCount = waitingSpan.children.find((c): c is Exclude<typeof c, string> => typeof c !== 'string' && textOf(c) === '1')!
