@@ -302,6 +302,31 @@ describe('BC9 + BC10 nella vista: SidebarAttentionGroup (pillola unica e riquadr
     expect(SIDEBAR_SRC).toContain("min(420px, var(--radix-dropdown-menu-content-available-height")
     expect(SIDEBAR_SRC).toContain('if (!hasAttention && menuOpen) setMenuOpen(false)')
   })
+
+  it('BC13: il numero di chi lavora nella pillola è blu (var(--bot-dot-c4), stessa tinta del segno lavora), mai verde text-primary', () => {
+    const m = mkAgent('m', 'Homun')
+    const w = mkAgent('b1', 'Bollette', { status: 'paused-for-approval' })
+    const l = mkAgent('b2', 'Ricerche', { status: 'thinking' })
+    setStoreStateForRender(useStore, {
+      agents: [m, w, l],
+      groups: [],
+      mainAgentId: 'm',
+      activeId: 'm',
+      openGroupId: null,
+      approvalsAll: [],
+      turnEnds: {},
+      lastDeltaAt: {}
+    })
+    const tree = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: lay({ sidebarCollapsedByUser: true }) })))
+    const workingSpan = findAll(tree, (n) => n.attrs['data-testid'] === 'attention-pill-working')[0]!
+    const countNode = workingSpan.children.find((c): c is Exclude<typeof c, string> => typeof c !== 'string' && textOf(c) === '1')!
+    expect(countNode.attrs.class ?? '').not.toContain('text-primary')
+    expect((countNode.attrs.style ?? '').replace(/\s+/g, '')).toContain('color:var(--bot-dot-c4)')
+
+    const waitingSpan = findAll(tree, (n) => n.attrs['data-testid'] === 'attention-pill-waiting')[0]!
+    const waitingCount = waitingSpan.children.find((c): c is Exclude<typeof c, string> => typeof c !== 'string' && textOf(c) === '1')!
+    expect(waitingCount.attrs.class ?? '').toContain('text-waiting')
+  })
 })
 
 describe('BC4: il cassetto (finestra sotto 1000 px)', () => {
