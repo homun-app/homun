@@ -241,10 +241,33 @@ export function App() {
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-clip bg-background text-foreground">
       <div className="relative flex min-h-0 flex-1">
-      {/* U2 (fase prima-release) + BC2/BC3 (fase barra-ordine): quando la
-          barra non occupa colonna ('hidden' o 'drawer' chiuso), nella fascia
-          dei semafori (SIDEBAR_HEAD_PAD, h-col-head) stanno in fila il bottone
-          della barra, Nuovo, Cerca e il gruppo di attenzione */}
+      <Sidebar layout={layout} />
+      <div className="relative flex min-w-0 flex-1">
+        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat />}
+        {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
+        {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
+        {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO
+            quando è aperto — reso senza condizione restava per sempre sopra la
+            chat e la finestra non si usava più (select, squadra, Libreria e
+            Attività chiudono approvalsOpen: qui è l'UNICO punto che decide) */}
+        {approvalsOpen && <ApprovalsCenter />}
+        {/* PL1 (fase plugin): UN punto solo che decide, come B1 — il render
+            condizionale qui; openPlugin nello store chiude le altre viste */}
+        {pluginOpen && <PluginPanel />}
+        <LibraryPanel />
+        <ActivityPanel />
+        {/* la riga UNA VOLTA del passaggio da Homun 2: sospesa in alto a destra dell'area principale */}
+        <LegacyHomun2Notice />
+      </div>
+      <RightPanel layout={layout} />
+      {settingsOpen && <Settings />}
+      {/* U2 (fase prima-release) + BC2/BC3 (fase barra-ordine) + FC1 (fase
+          fascia-clic): quando la barra non occupa colonna ('hidden' o 'drawer'
+          chiuso), nella fascia dei semafori (SIDEBAR_HEAD_PAD, h-col-head)
+          stanno in fila il bottone della barra, Nuovo, Cerca e il gruppo di
+          attenzione. DEVE stare DOPO la colonna centrale e i suoi fogli nel
+          documento: le regioni -webkit-app-region seguono l'ordine di
+          documento, non lo z-index. */}
       {(layout.sidebar !== 'full' && !sidebarDrawerOpen) && (
         <div className="absolute left-0 top-0 z-30 flex h-col-head items-center gap-1" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
           <SidebarToggleButton layout={layout} />
@@ -275,26 +298,6 @@ export function App() {
           <SidebarAttentionGroup layout={layout} />
         </div>
       )}
-      <Sidebar layout={layout} />
-      <div className="relative flex min-w-0 flex-1">
-        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat />}
-        {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
-        {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
-        {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO
-            quando è aperto — reso senza condizione restava per sempre sopra la
-            chat e la finestra non si usava più (select, squadra, Libreria e
-            Attività chiudono approvalsOpen: qui è l'UNICO punto che decide) */}
-        {approvalsOpen && <ApprovalsCenter />}
-        {/* PL1 (fase plugin): UN punto solo che decide, come B1 — il render
-            condizionale qui; openPlugin nello store chiude le altre viste */}
-        {pluginOpen && <PluginPanel />}
-        <LibraryPanel />
-        <ActivityPanel />
-        {/* la riga UNA VOLTA del passaggio da Homun 2: sospesa in alto a destra dell'area principale */}
-        <LegacyHomun2Notice />
-      </div>
-      <RightPanel layout={layout} />
-      {settingsOpen && <Settings />}
       </div>
     </div>
   )

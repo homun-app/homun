@@ -25,6 +25,7 @@
 // resto dell'app. Quel che non cambia: la logica, gli handler, i testid, i
 // testi, la testata di DS3 (la riga dei 52 con i semafori).
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
@@ -1874,14 +1875,18 @@ function SidebarDrawerSheet({
       first.focus()
     }
   }
-  return (
+  // FC1 (fase fascia-clic): portale in document.body così il cassetto viene
+  // DOPO le fasce drag-region della colonna centrale in ordine di documento
+  // (Electron/Chromium calcolano -webkit-app-region per ordine di documento,
+  // non per z-index). In SSR/test senza DOM rende inline.
+  const sheet = (
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={t`Barra laterale`}
       data-testid="sidebar-drawer"
-      className="absolute inset-0 z-40"
+      className="no-drag fixed inset-0 z-40"
       onKeyDown={onKeyDown}
     >
       <div
@@ -1894,6 +1899,7 @@ function SidebarDrawerSheet({
       {children}
     </div>
   )
+  return typeof document !== 'undefined' && document.body ? createPortal(sheet, document.body) : sheet
 }
 
 export function Sidebar({ layout }: { layout: LayoutResult }) {

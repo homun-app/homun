@@ -208,6 +208,9 @@
  * delle Impostazioni finiva sulla fascia del pannello destro e «non
  * chiudeva». Dialoghi, il loro velo e i menu sospesi (portali Radix, in fondo
  * al body) bucano le fasce sotto di loro.
+ * FC1 (fase fascia-clic) — REGOLA: le zone `-webkit-app-region` seguono
+ * l'ordine di documento, MAI lo z-index — ogni controllo sospeso sopra una
+ * fascia `drag` deve venire DOPO quella fascia nel DOM (o in un portale sul body).
  */
 [data-slot='dialog-overlay'],
 [data-slot='dialog-content'],
