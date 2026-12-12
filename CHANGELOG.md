@@ -6,6 +6,60 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1001-beta.30] — 2026-12-12
+
+A quieter chat, a sidebar you can arrange or tuck away, and updates that restart on their own.
+
+### What's new
+
+- **Pin what matters to the top of the sidebar.** "Pin to top" works for any
+  bot or team; pinned items sit above everything else, in the order you drag
+  them into. Your main bot starts pinned, and you can unpin it.
+- **Sections that stay where you put them.** Drag a section header to move
+  it, Team and Bots included. Sections can be renamed or removed (their bots
+  move back to Bots), and they no longer jump around when a bot gets busy.
+- **Move bots between sections.** Drag a bot onto another section, or use
+  "Move to ›" in its menu, which can also create a new section.
+- **Close the sidebar completely.** With the sidebar closed, the chat uses
+  the whole window. One small pill at the top tells you how many bots are
+  waiting for you and how many are working; click it to see them all, jump
+  to one, review pending approvals or open the sidebar again.
+- **A drawer on narrow windows.** Below 1000 px the sidebar slides over the
+  chat as a drawer instead of squeezing it, and closes when you pick a chat.
+
+### Improvements
+
+- **System messages no longer pile up in the chat.** Automatic starts, model
+  errors and queue notices that come one after another are gathered in a
+  single line, such as "4 automatic starts · 3 model errors", that you can
+  open. While the bot is working the line stays open and shows the latest
+  steps; when it is done it closes.
+- **Calm grey instead of red.** Every system line is grey; only its icon
+  tells you what kind it is. The one problem that still needs you stays
+  visible below, with its button.
+- **Plain words.** System lines say what happened in everyday language. The
+  provider's raw error, such as "Request timed out", is kept in "Technical
+  details" for whoever wants it.
+- **Queue notices go away** once the bot has answered the queued message.
+
+### Fixes
+
+- **Updates restart Homun again on the Mac.** Installing an update now stops
+  Homun's background service and waits for it to exit before handing over to
+  macOS, which could otherwise wait forever. If the restart does not happen
+  within 30 seconds, Homun comes back and tells you. "Install on quit" is
+  replaced by "Later": the update is offered again at the next start.
+- **Connectors no longer wake every bot.** When a connector dropped and came
+  back (for example during a network outage at night), Homun sent the news
+  to every bot, and each one started a turn of the model: many wasted
+  requests and a wall of errors in the chat. Now the connector's state shows
+  on the Plugins page and each bot learns it at the start of its next turn.
+  Brief drops and network outages no longer count as a connector failure.
+- **The Plugins page shows each connector's current tool count** and clears
+  old errors once a connector works again.
+- **The header bar is blurred again.** Text scrolling under the top bar no
+  longer shows through it.
+
 ## [0.3.1001-beta.29] — 2026-12-11
 
 A lighter, calmer chat and the right warning in the bot's computer panel.
