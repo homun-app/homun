@@ -890,8 +890,19 @@ try {
 
     // Tastiera: Tab fino alla pillola, Invio apre, freccia giù, Esc chiude e il fuoco torna alla pillola
     await s.eval(`document.activeElement?.blur?.(); document.body.focus(); return true`)
+    const tabLimit = await s.eval(`return (() => {
+      const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, iframe, [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])'
+      const focusable = [...document.querySelectorAll(sel)].filter((el) => {
+        if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false
+        const st = getComputedStyle(el)
+        if (st.display === 'none' || st.visibility === 'hidden') return false
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && r.height > 0
+      })
+      return focusable.length + 2
+    })()`)
     let reachedPill = false
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < tabLimit; i++) {
       await premiTab(s)
       await sleep(40)
       const tid = await s.eval(`return document.activeElement?.getAttribute('data-testid') ?? null`)
