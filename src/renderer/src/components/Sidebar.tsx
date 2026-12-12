@@ -647,6 +647,10 @@ function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; previ
   // fase barra-ordine (BO2): «Nuova sezione…» apre il campo al posto del nome
   const [menuOpen, setMenuOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const rowBtnRef = useRef<HTMLButtonElement>(null)
+  const restoreRowFocus = (restore?: boolean): void => {
+    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+  }
   if (!info) return null
   const childWaiting = bot.childWaiting
   const tip = [preview || i18n.t(info.statusText), i18n.t(rowStateName(rowStateOf(state, childWaiting)))].filter(Boolean).join(' · ')
@@ -668,9 +672,9 @@ function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; previ
     >
       {d?.visual.line && <DropLine side={d.visual.line} />}
       {creating
-        ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v) }} onCancel={() => setCreating(false)} />
+        ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
         : (
-          <button onClick={() => void select(agent.id)} className={`${ROW} ${active ? 'bg-muted' : 'hover:bg-muted/60'}`} title={tip}>
+          <button ref={rowBtnRef} onClick={() => void select(agent.id)} className={`${ROW} ${active ? 'bg-muted' : 'hover:bg-muted/60'}`} title={tip}>
             <span className={SLOT}>
               <Bot family={info.avatar.family} color={info.avatar.color} state={state} size={16} track={false} dimmed={info.dimmed} label={agent.name} />
             </span>
@@ -776,15 +780,26 @@ function InlineName({ name, testid, onCommit, onCancel, placeholder, ariaLabel, 
   name: string
   testid: string
   onCommit(v: string): void
-  onCancel(): void
+  onCancel(restoreFocus?: boolean): void
   placeholder?: string
   ariaLabel?: string
   /** una riga sotto il campo, che cambia col testo (null/false: niente) */
   hint?(value: string): React.ReactNode
 }) {
   const [v, setV] = useState(name)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // R4 (fase ritocchi-beta31): il campo nasce col fuoco esplicito (dopo la
+  // chiusura del DropdownMenu, così FocusScope non glielo sottrae)
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.focus()
+    if (name) el.select()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const campo = (
     <input
+      ref={inputRef}
       data-testid={testid}
       autoFocus
       aria-label={ariaLabel}
@@ -795,10 +810,17 @@ function InlineName({ name, testid, onCommit, onCancel, placeholder, ariaLabel, 
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') onCommit(v.trim() || name)
-        else if (e.key === 'Escape') onCancel()
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          const trimmed = v.trim()
+          if (!trimmed) onCancel(true)
+          else onCommit(trimmed)
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          onCancel(true)
+        }
       }}
-      onBlur={() => onCancel()}
+      onBlur={(e) => onCancel(e.relatedTarget === null)}
       // fase design (DS4): un campo da 32 (h-control-sm), come ogni controllo
       // piccolo. Fondo CARD col bordo, non fondo muted: la riga che si rinomina
       // è quasi sempre quella attiva, che ha già il fondo muted — il campo ci
@@ -847,6 +869,7 @@ function SectionHead(props: {
   const nome = sectionOfKey(section) || null
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const afterCloseRef = useRef<(() => void) | null>(null)
   const index = order.indexOf(section)
   const move = (side: 'up' | 'down'): void => { void useStore.getState().moveSidebarSection(section, side) }
   if (renaming && nome !== null) {
@@ -898,13 +921,21 @@ function SectionHead(props: {
               <MoreHorizontal className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              const fn = afterCloseRef.current
+              afterCloseRef.current = null
+              if (fn) requestAnimationFrame(fn)
+            }}
+          >
             <DropdownMenuItem disabled={index <= 0} onClick={() => move('up')}><Trans>Sposta su</Trans></DropdownMenuItem>
             <DropdownMenuItem disabled={index < 0 || index >= order.length - 1} onClick={() => move('down')}><Trans>Sposta giù</Trans></DropdownMenuItem>
             {nome !== null && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setRenaming(true)}><Trans>Rinomina</Trans></DropdownMenuItem>
+                <DropdownMenuItem onClick={() => { afterCloseRef.current = () => setRenaming(true) }}><Trans>Rinomina</Trans></DropdownMenuItem>
                 {/* niente conferma: non si perde niente — lo dice la voce stessa */}
                 <DropdownMenuItem onClick={() => void useStore.getState().dissolveSection(nome)}><Trans>Elimina sezione (i bot restano)</Trans></DropdownMenuItem>
               </>
@@ -961,6 +992,11 @@ type RowMenuProps = {
 
 function RowMenu(props: RowMenuProps) {
   const { t } = useLingui()
+  // R4 (fase ritocchi-beta31): le azioni che montano un InlineName («Nuova
+  // sezione…», «Rinomina») partono DOPO la chiusura del menu (in
+  // onCloseAutoFocus), quando Radix ha già rilasciato il FocusScope e la
+  // chiusura del sottomenu non ruba più il fuoco al campo appena nato.
+  const afterCloseRef = useRef<(() => void) | null>(null)
   return (
     <DropdownMenu open={props.open} onOpenChange={props.onOpenChange}>
       <DropdownMenuTrigger asChild>
@@ -976,7 +1012,15 @@ function RowMenu(props: RowMenuProps) {
           <MoreHorizontal className="size-4" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          const fn = afterCloseRef.current
+          afterCloseRef.current = null
+          if (fn) requestAnimationFrame(fn)
+        }}
+      >
         {/* fase barra-ordine (BO1/BO2): i Fissati e «Sposta in ›» stanno in cima al menu */}
         {props.pin && (
           props.pin.pinned ? (
@@ -995,13 +1039,13 @@ function RowMenu(props: RowMenuProps) {
               {props.moveTo && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Trans>Sposta in</Trans></DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent onCloseAutoFocus={(e) => e.preventDefault()}>
                     {props.moveTo.sections.map((section) => (
                       <DropdownMenuItem key={section} disabled={section === props.moveTo?.current} onClick={() => props.moveTo?.onMove(section)}>{section}</DropdownMenuItem>
                     ))}
                     <DropdownMenuItem disabled={props.moveTo.current === ''} onClick={() => props.moveTo?.onMove('')}><Trans>Bot (senza sezione)</Trans></DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => props.moveTo?.onNewSection()}><Trans>Nuova sezione…</Trans></DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.moveTo?.onNewSection() }}><Trans>Nuova sezione…</Trans></DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}
@@ -1017,7 +1061,7 @@ function RowMenu(props: RowMenuProps) {
         )}
         {!props.main && props.onRename && props.onArchive && props.onDelete && (
           <>
-            <DropdownMenuItem onClick={props.onRename}><Trans>Rinomina</Trans></DropdownMenuItem>
+            <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.onRename?.() }}><Trans>Rinomina</Trans></DropdownMenuItem>
             <DropdownMenuItem onClick={props.onArchive}><Trans>Archivia</Trans></DropdownMenuItem>
             {/* la variante del pezzo, non le classi a mano: il menu sa già come si
                 vede una voce distruttiva (rossa, ed evidenziata in rosso quando la
@@ -1141,12 +1185,17 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const rowBtnRef = useRef<HTMLButtonElement>(null)
+  const restoreRowFocus = (restore?: boolean): void => {
+    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+  }
   const commitRename = (v: string): void => {
     setRenaming(false)
     if (v && v !== team.group.name) {
       void api.groupUpdate(team.group.id, { name: v }).catch(() => undefined)
       useStore.setState({ groups: useStore.getState().groups.map((g) => (g.id === team.group.id ? { ...g, name: v } : g)) })
     }
+    restoreRowFocus(true)
   }
   const cut = memberCut(members, allMembers)
   const tip = team.group.description
@@ -1169,46 +1218,50 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
       >
         {d?.visual.line && <DropLine side={d.visual.line} />}
         <div className={ROW_WRAP}>
-          <button
-            className={ROW_BODY}
-            onClick={() => {
-              // K3 (fase team-bot): il clic sul nome apre la chat E i membri di
-              // un team non attivo; sul team GIÀ attivo apre/chiude i membri
-              // (la freccia resta la scorciatoia di sempre, lo stato si salva
-              // come oggi in sandbot:sidebar.teamOpen.<id>)
-              if (openGroupId !== team.group.id) {
-                openGroup(team.group.id)
-                setOpen(true)
-                writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, '1')
-              } else {
-                const next = !open
-                setOpen(next)
-                writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
-              }
-            }}
-            title={tip}
-          >
-            <span className={SLOT}><TeamRobot team={team} /></span>
-            {renaming
-              ? <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-              : (
-                <NameLine>
-                  {/* fase barra-ritocchi (BR1): il nome pesa 500 solo quando la
-                      riga è ATTIVA (il fondo bg-muted dell'involucro: la squadra
-                      aperta in chat) — non perché i membri sono aperti: un solo
-                      peso per tutte le righe non attive */}
-                  <span
-                    className={cn('min-w-0 flex-1 truncate', openGroupId === team.group.id && 'font-medium')}
-                    onDoubleClick={() => setRenaming(true)}
-                  >{team.group.name}</span>
-                  {/* il conteggio di chi aspetta sta col NOME, non col tempo:
-                      sparisce il tempo, mai lui (a 8 px dal nome, come prima) */}
-                  {team.waitingCount > 0 && (
-                    <span className={COUNT} aria-label={i18n.t(msg`${team.waitingCount} ti aspettano`)}>{team.waitingCount}</span>
-                  )}
-                </NameLine>
-              )}
-          </button>
+          {renaming ? (
+            <span className={ROW_BODY}>
+              <span className={SLOT}><TeamRobot team={team} /></span>
+              <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
+            </span>
+          ) : (
+            <button
+              ref={rowBtnRef}
+              className={ROW_BODY}
+              onClick={() => {
+                // K3 (fase team-bot): il clic sul nome apre la chat E i membri di
+                // un team non attivo; sul team GIÀ attivo apre/chiude i membri
+                // (la freccia resta la scorciatoia di sempre, lo stato si salva
+                // come oggi in sandbot:sidebar.teamOpen.<id>)
+                if (openGroupId !== team.group.id) {
+                  openGroup(team.group.id)
+                  setOpen(true)
+                  writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, '1')
+                } else {
+                  const next = !open
+                  setOpen(next)
+                  writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
+                }
+              }}
+              title={tip}
+            >
+              <span className={SLOT}><TeamRobot team={team} /></span>
+              <NameLine>
+                {/* fase barra-ritocchi (BR1): il nome pesa 500 solo quando la
+                    riga è ATTIVA (il fondo bg-muted dell'involucro: la squadra
+                    aperta in chat) — non perché i membri sono aperti: un solo
+                    peso per tutte le righe non attive */}
+                <span
+                  className={cn('min-w-0 flex-1 truncate', openGroupId === team.group.id && 'font-medium')}
+                  onDoubleClick={() => setRenaming(true)}
+                >{team.group.name}</span>
+                {/* il conteggio di chi aspetta sta col NOME, non col tempo:
+                    sparisce il tempo, mai lui (a 8 px dal nome, come prima) */}
+                {team.waitingCount > 0 && (
+                  <span className={COUNT} aria-label={i18n.t(msg`${team.waitingCount} ti aspettano`)}>{team.waitingCount}</span>
+                )}
+              </NameLine>
+            </button>
+          )}
           {/* il tempo resta nella coda anche mentre si rinomina: non sta più nella riga del nome */}
           <RowTail
             time={<RowTime at={team.lastAt} now={now} />}
@@ -1276,6 +1329,10 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const rowBtnRef = useRef<HTMLButtonElement>(null)
+  const restoreRowFocus = (restore?: boolean): void => {
+    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+  }
   const preview = previews[member.id]
   const rs = rowStateOf(state)
   const tip = [typeof preview === 'string' ? preview : preview ? i18n.t(preview) : '', i18n.t(rowStateName(rs))].filter(Boolean).join(' · ')
@@ -1285,6 +1342,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
       void api.updateAgent(member.id, { name: v }).catch(() => undefined)
       useStore.setState({ agents: useStore.getState().agents.map((a) => (a.id === member.id ? { ...a, name: v } : a)) })
     }
+    restoreRowFocus(true)
   }
   return (
     <div
@@ -1292,22 +1350,27 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       <div className={ROW_WRAP}>
-        <button
-          className={ROW_BODY}
-          onClick={() => { openGroup(null); void select(member.id) }}
-          title={tip || member.name}
-        >
-          <span className={SLOT}><ColorDot agent={member} /></span>
-          {renaming
-            ? <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-            : (
-              <NameLine>
-                <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{member.name}</span>
-              </NameLine>
-            )}
-          {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
-          {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
-        </button>
+        {renaming ? (
+          <span className={ROW_BODY}>
+            <span className={SLOT}><ColorDot agent={member} /></span>
+            <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
+            {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+          </span>
+        ) : (
+          <button
+            ref={rowBtnRef}
+            className={ROW_BODY}
+            onClick={() => { openGroup(null); void select(member.id) }}
+            title={tip || member.name}
+          >
+            <span className={SLOT}><ColorDot agent={member} /></span>
+            <NameLine>
+              <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>{member.name}</span>
+            </NameLine>
+            {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
+            {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+          </button>
+        )}
         {/* il tempo c'è solo quando la riga è ferma (altrimenti c'è il segno); nella coda, col «⋯» */}
         <RowTail
           time={rs === 'fermo' ? <RowTime at={lastAt} now={now} /> : undefined}
@@ -1343,6 +1406,10 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
   const [deleting, setDeleting] = useState(false)
   // fase barra-ordine (BO2): «Nuova sezione…» apre il campo al posto del nome
   const [creating, setCreating] = useState(false)
+  const rowBtnRef = useRef<HTMLButtonElement>(null)
+  const restoreRowFocus = (restore?: boolean): void => {
+    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+  }
   if (!info) return null
   const preview = previews[bot.agent.id]
   const tip = [
@@ -1356,6 +1423,7 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
       void api.updateAgent(bot.agent.id, { name: v }).catch(() => undefined)
       useStore.setState({ agents: useStore.getState().agents.map((a) => (a.id === bot.agent.id ? { ...a, name: v } : a)) })
     }
+    restoreRowFocus(true)
   }
   const d = drag?.item({ kind: 'agent', id: bot.agent.id, pinned: pin !== null, section: bot.agent.section ?? null }, renaming || creating)
   return (
@@ -1373,24 +1441,30 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
     >
       {d?.visual.line && <DropLine side={d.visual.line} />}
       <div className={ROW_WRAP}>
-        <button
-          onClick={() => void select(bot.agent.id)}
-          className={ROW_BODY}
-          title={tip}
-        >
-          <span className={SLOT}><ColorDot agent={bot.agent} /></span>
-          {creating
-            ? <InlineName name="" testid="bot-new-section" placeholder={i18n.t(msg`Nome della sezione`)} ariaLabel={i18n.t(msg`Nome della sezione`)} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(bot.agent.id, v) }} onCancel={() => setCreating(false)} />
-            : renaming
-            ? <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={() => setRenaming(false)} />
-            : (
-              <NameLine>
-                <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} truncate className="flex-1" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</Text>
-              </NameLine>
-            )}
-          {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
-          {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
-        </button>
+        {creating || renaming ? (
+          <span className={ROW_BODY}>
+            <span className={SLOT}><ColorDot agent={bot.agent} /></span>
+            {creating
+              ? <InlineName name="" testid="bot-new-section" placeholder={i18n.t(msg`Nome della sezione`)} ariaLabel={i18n.t(msg`Nome della sezione`)} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(bot.agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
+              : <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />}
+            {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
+            {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+          </span>
+        ) : (
+          <button
+            ref={rowBtnRef}
+            onClick={() => void select(bot.agent.id)}
+            className={ROW_BODY}
+            title={tip}
+          >
+            <span className={SLOT}><ColorDot agent={bot.agent} /></span>
+            <NameLine>
+              <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} truncate className="flex-1" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</Text>
+            </NameLine>
+            {/* il segno di stato è un SEGNALE: non sparisce mai, e sta fuori dalla riga che va a capo */}
+            {rs !== 'fermo' && <StateSign state={rs} className="shrink-0" />}
+          </button>
+        )}
         {/* il tempo c'è solo quando la riga è ferma (altrimenti c'è il segno); nella coda, col «⋯» */}
         <RowTail
           time={rs === 'fermo' ? <RowTime at={bot.lastAt} now={now} /> : undefined}
