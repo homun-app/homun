@@ -541,9 +541,25 @@ const seminaBarraOrdine = (s, ctx) => withDb(s, (db) => {
   set.run('sidebar.sectionOrder', JSON.stringify(['s:Lavoro', 'bots', 's:Casa']))
 })
 const seminaBarraChiusaAttenzione = (s, ctx) => withDb(s, (db) => {
-  if (ctx.bot?.id) db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(ctx.bot.id)
-  const other = db.prepare(`SELECT id FROM agents WHERE id != ? AND id != ? LIMIT 1`).get(ctx.mainBot.id, ctx.bot?.id ?? '')
-  if (other?.id) db.prepare(`UPDATE agents SET status = 'running' WHERE id = ?`).run(other.id)
+  if (!ctx?.mainBot?.id) {
+    throw new Error('seminaBarraChiusaAttenzione: ctx.mainBot.id mancante')
+  }
+  if (!Array.isArray(ctx.others) || ctx.others.length < 2) {
+    throw new Error(`seminaBarraChiusaAttenzione: ctx.others incompleto (attesi almeno 2 bot, trovati ${ctx?.others?.length ?? 0})`)
+  }
+  const waitingBot = ctx.others.find((b) => b?.name === NOMI.bot)
+  const workingBot = ctx.others.find((b) => b?.name === 'Ricerche')
+  if (!waitingBot?.id || !workingBot?.id) {
+    throw new Error(`seminaBarraChiusaAttenzione: bot attesi («${NOMI.bot}» e «Ricerche») mancanti in ctx.others (trovati: ${ctx.others.map((b) => b?.name ?? '?').join(', ')})`)
+  }
+  if (waitingBot.id === ctx.mainBot.id || workingBot.id === ctx.mainBot.id || waitingBot.id === workingBot.id) {
+    throw new Error('seminaBarraChiusaAttenzione: id dei bot non distinti')
+  }
+  const rWait = db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(waitingBot.id)
+  const rWork = db.prepare(`UPDATE agents SET status = 'running' WHERE id = ?`).run(workingBot.id)
+  if (rWait.changes !== 1 || rWork.changes !== 1) {
+    throw new Error(`seminaBarraChiusaAttenzione: aggiornamento inatteso (waiting=${rWait.changes}, working=${rWork.changes})`)
+  }
 })
 const pulisciBarraChiusaAttenzione = (s) => withDb(s, (db) => {
   db.prepare(`UPDATE agents SET status = 'idle' WHERE status IN ('paused-for-approval', 'running')`).run()
