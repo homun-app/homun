@@ -219,6 +219,33 @@
 }
 
 /*
+ * R8 (fase ritocchi-beta31): quando la barra è chiusa, App.tsx pubblica la
+ * larghezza della fila sospesa (+ respiro) in --riserva-sinistra sulla radice
+ * dell'app (0px a barra aperta). Ogni fascia di colonna che parte da x = 0
+ * riserva almeno quel margine a sinistra: chat e squadra (.col-head-velo con
+ * data-col-head="chat") e tutte le pagine di ColumnHead/PageHeader
+ * (data-col-head="pagina"). Il pannello destro (pannello) e la barra (barra)
+ * non partono da x = 0.
+ */
+.col-head-velo[data-col-head='chat'] > div {
+  padding-left: max(1rem, var(--riserva-sinistra, 0px));
+}
+[data-col-head='pagina'] {
+  padding-left: var(--riserva-sinistra, 0px);
+}
+[data-col-head='pagina']:has(> [data-page-gutter]) {
+  padding-left: 0;
+}
+[data-col-head='pagina'] > [data-page-gutter] {
+  padding-left: max(var(--spacing-page-margin), var(--riserva-sinistra, 0px));
+}
+@container (width < 900px) {
+  [data-col-head='pagina'] > [data-page-gutter] {
+    padding-left: max(var(--spacing-page-margin-narrow), var(--riserva-sinistra, 0px));
+  }
+}
+
+/*
  * Design system Homun (fase 16): i colori sono quelli del progetto Lovable
  * "Bot & Motion Redesign", alla lettera. Il blocco @theme inline mappa le
  * variabili CSS alle utility Tailwind (--color-primary → bg-primary, …).

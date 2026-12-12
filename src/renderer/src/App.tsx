@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { useStore } from './store'
 import { Sidebar, SidebarToggleButton, SidebarAttentionGroup, openSidebarFor } from './components/Sidebar'
@@ -235,11 +235,38 @@ export function App() {
   // PL1 (fase plugin): la pagina Plugin copre l'area centrale quando è aperta
   const pluginOpen = useStore((s) => s.pluginOpen)
   const layout = layoutFor({ windowWidth, sidebarCollapsedByUser: sidebarCollapsed, sidebarWidthPref: sidebarWidth, panelOpen: rightPanel, panelTab })
+  // R8 (fase ritocchi-beta31): quando la fila sospesa è visibile (barra chiusa
+  // e cassetto chiuso), ne misuriamo la larghezza reale con ResizeObserver (la
+  // pillola cambia larghezza) e la pubblichiamo sulla radice in --riserva-sinistra.
+  // Con la barra aperta vale 0px e non cambia nulla.
+  const floatingTopBarVisible = layout.sidebar !== 'full' && !sidebarDrawerOpen
+  const floatingTopBarRef = useRef<HTMLDivElement>(null)
+  const [leftReserve, setLeftReserve] = useState(0)
+  useLayoutEffect(() => {
+    if (!onboardingKnown || guideView !== 'shell' || !floatingTopBarVisible) {
+      setLeftReserve(0)
+      return
+    }
+    const el = floatingTopBarRef.current
+    if (!el) return
+    const measure = (): void => {
+      const w = Math.ceil(el.getBoundingClientRect().width)
+      setLeftReserve(w > 0 ? w + 8 : 0)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [onboardingKnown, guideView, floatingTopBarVisible])
   if (!onboardingKnown || guideView === 'loading') return <BootSplash />
   if (guideView === 'guide') return <GuideView />
   // overflow-clip, non hidden (fase design, DS3): la radice NON è un contenitore che scorre. Con «hidden» lo era comunque per focus() e scrollIntoView — e il suo scrollHeight è alto quanto il transcript (uno sr-only in fondo, assoluto, col containing block fuori dello scorrimento): un «portami al centro» faceva salire tutta l'app
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-clip bg-background text-foreground">
+    <div
+      className="relative flex h-screen w-screen flex-col overflow-clip bg-background text-foreground"
+      style={{ '--riserva-sinistra': `${leftReserve}px` } as React.CSSProperties}
+    >
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
       <div className="relative flex min-w-0 flex-1">
@@ -264,8 +291,8 @@ export function App() {
       {/* U2/BC2/BC3/FC1: fascia sospesa in alto a sinistra quando la barra non
           occupa colonna — DEVE stare DOPO la colonna centrale nel documento
           (-webkit-app-region segue l'ordine di documento, non lo z-index) */}
-      {(layout.sidebar !== 'full' && !sidebarDrawerOpen) && (
-        <div className="absolute left-0 top-0 z-30 flex h-col-head items-center gap-1" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
+      {floatingTopBarVisible && (
+        <div ref={floatingTopBarRef} className="absolute left-0 top-0 z-30 flex h-col-head items-center gap-1" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
           <SidebarToggleButton layout={layout} />
           <Button
             variant="ghost"
