@@ -253,6 +253,28 @@ describe('SV4: il manager della PiP (finestra finta)', () => {
     expect(ctx.windows()[0]!.closed, 'la PiP si chiude nello stesso gesto').toBe(true)
     expect(ctx.emitted[ctx.emitted.length - 1]).toEqual({ type: 'pip', agentId: null })
   })
+
+  it('R10: onClosed riceve il bot della finestra chiusa (anche alla sostituzione)', async () => {
+    const closedIds: string[] = []
+    FakePipWindow.created = []
+    const m = new PipManager({
+      preloadPath: () => '/path/preload.cjs',
+      createWindow: (options, url) => new FakePipWindow(options, url, { x: 0, y: 0, width: 360, height: 225 }),
+      urlFor: (agentId) => `homun://app/#/pip/${agentId}`,
+      displays: () => DISPLAYS,
+      homunBounds: () => WORK,
+      getSetting: async <T,>(_k: string, f: T) => f,
+      setSetting: async () => undefined,
+      emit: () => undefined,
+      focusMain: () => undefined,
+      mainVisible: () => true,
+      onClosed: (id) => closedIds.push(id)
+    })
+    await m.open('bot-a')
+    await m.open('bot-b')
+    m.close()
+    expect(closedIds).toEqual(['bot-a', 'bot-b'])
+  })
 })
 
 describe("U3: l'adattatore vero non tocca MAI la visibilità dell'app (guarda sul codice)", () => {

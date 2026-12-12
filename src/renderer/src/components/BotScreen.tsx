@@ -33,13 +33,66 @@ import { Text } from './ui/text'
 /** I 15 s entro cui deve arrivare `connect`, o si mostra l'errore. */
 const CONNECT_TIMEOUT_MS = 15_000
 
+/**
+ * R10 (fase ritocchi-beta31): logica di stato del controllo dello schermo,
+ * PURA e condivisa tra scheda Computer (BotScreen) e finestra staccata (PipView).
+ * Un solo controllore alla volta: finché la PiP del bot è aperta, il controllo
+ * vive solo nella PiP e la scheda Computer non lo offre.
+ */
+export type ScreenControlAction = 'none' | 'take' | 'stop-and-take' | 'done'
+export type ScreenController = 'none' | 'panel' | 'pip'
+
+/** Il bot sta lavorando e va fermato prima di prendere il controllo? */
+export function isAgentBusyForControl(status: string | null | undefined): boolean {
+  return status === 'thinking' || status === 'running' || status === 'paused-for-approval'
+}
+
+/** Quale azione di controllo offre la vista data, garantendo un solo controllore. */
+export function screenControlOffer(params: {
+  surface: 'panel' | 'pip'
+  pipOpenForAgent: boolean
+  browserConnected: boolean
+  mode: 'view' | 'control'
+  busy: boolean
+}): ScreenControlAction {
+  const { surface, pipOpenForAgent, browserConnected, mode, busy } = params
+  if (surface === 'panel' && pipOpenForAgent) return 'none'
+  if (surface === 'pip' && !pipOpenForAgent) return 'none'
+  if (mode === 'control') return 'done'
+  if (browserConnected && mode === 'view') return busy ? 'stop-and-take' : 'take'
+  return 'none'
+}
+
+/** Chi sta controllando lo schermo adesso (al più una vista). */
+export function activeScreenController(params: {
+  pipOpenForAgent: boolean
+  panelMode: 'view' | 'control'
+  pipMode: 'view' | 'control'
+}): ScreenController {
+  if (params.pipOpenForAgent) return params.pipMode === 'control' ? 'pip' : 'none'
+  return params.panelMode === 'control' ? 'panel' : 'none'
+}
+
+/**
+ * Avvia la presa di controllo condivisa tra scheda Computer e PiP: se il bot è
+ * occupato lo interrompe prima, poi apre la connessione di controllo.
+ */
+export async function startScreenControl(
+  agentId: string,
+  busy: boolean,
+  openControl: () => Promise<void>
+): Promise<void> {
+  if (busy) await api.interrupt(agentId).catch(() => undefined)
+  await openControl()
+}
+
 export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: string; onClose?: () => void; inPanel?: boolean }) {
   const { t } = useLingui()
   const agent = useStore((s) => s.agents.find((a) => a.id === agentId))
   const info = useBotInfo(agentId)
   // il colore del bot per il bordo di controllo (token, mai un colore CSS)
   const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
-  const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
+  const busy = isAgentBusyForControl(agent?.status)
   // fase 19b (T1): il modo iniziale lo decide il pannello (la card della
   // presa di controllo lo apre GIÀ in controllo)
   const initialMode = useStore((s) => s.computerPanel.mode)
@@ -159,6 +212,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     if (pipForMe) {
       destroy()
       setPhase('idle')
+      setMode('view')
     } else if (modeRef.current === 'view') {
       void open('view')
     }
@@ -177,6 +231,13 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     await open('view')
   }
 
+  const controlOffer = screenControlOffer({
+    surface: 'panel',
+    pipOpenForAgent: pipForMe,
+    browserConnected: phase === 'connected',
+    mode,
+    busy
+  })
   const noScreen = phase === 'idle' || (phase === 'error' && status?.browser === 'stopped')
 
   return (
@@ -214,21 +275,22 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
               size="sm"
               data-testid="bot-screen-detach"
               title={t`Stacca in una finestra`}
-              onClick={() => { void api.pipOpen(agentId).catch(() => undefined) }}
+              onClick={() => {
+                if (mode === 'control') {
+                  void api.screenRelease(agentId).catch(() => undefined).finally(() => void api.pipOpen(agentId).catch(() => undefined))
+                  return
+                }
+                void api.pipOpen(agentId).catch(() => undefined)
+              }}
             >
               <PictureInPicture2 className="size-4" aria-hidden="true" />
               <Trans>Stacca</Trans>
             </Button>
           )}
-          {/* U9 (fase prima-release): in controllo «Ho finito» sta QUI, nel
-              posto di «Prendi il controllo», col colore del bot — col piede
-              fuori vista non c'era più modo di chiudere. Fase design (DS4): è
-              un bottone del pezzo (primary: l'azione principale, da 32) col
-              colore del bot al posto del fondo, scritto in stile in linea
-              perché vince sulla classe. Rettangolare come gli altri comandi
-              della testata (shape «control»): qui è una riga di comandi, non
-              l'azione di una pagina */}
-          {mode === 'control' && (
+          {/* U9 (fase prima-release) + R10 (fase ritocchi-beta31): in controllo
+              «Ho finito» sta QUI, col colore del bot; un solo controllore alla
+              volta (quando pipForMe è vero controlOffer è 'none'). */}
+          {controlOffer === 'done' && (
             <button
               data-testid="bot-screen-done"
               className={buttonVariants({ size: 'sm', shape: 'control' })}
@@ -239,20 +301,18 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
               <Trans>Ho finito</Trans>
             </button>
           )}
-          {phase === 'connected' && mode === 'view' && (
-            busy ? (
+          {!pipForMe && phase === 'connected' && mode === 'view' && (
+            controlOffer === 'stop-and-take' ? (
               <Button
                 variant="secondary"
                 size="sm"
                 title={t`Interrompe il turno del bot e apre il controllo`}
-                onClick={() => {
-                  void api.interrupt(agentId).catch(() => undefined).finally(() => void open('control'))
-                }}
+                onClick={() => { void startScreenControl(agentId, true, () => open('control')) }}
               >
                 <Trans>Ferma e prendi il controllo</Trans>
               </Button>
             ) : (
-              <Button variant="secondary" size="sm" onClick={() => void open('control')}>
+              <Button variant="secondary" size="sm" onClick={() => { void startScreenControl(agentId, false, () => open('control')) }}>
                 <Trans>Prendi il controllo</Trans>
               </Button>
             )

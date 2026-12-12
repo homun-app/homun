@@ -1927,6 +1927,7 @@ msgid "Chiedimi prima"
 msgstr "Ask me first"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
 msgid "Chiude il controllo e torna alla vista"
 msgstr "Ends control and returns to the view"
 
@@ -3379,6 +3380,7 @@ msgid "Ferma"
 msgstr "Stop"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
 msgid "Ferma e prendi il controllo"
 msgstr "Stop and take control"
 
@@ -3855,6 +3857,7 @@ msgid "header con una variabile non risolta"
 msgstr "header with an unresolved variable"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
 msgid "Ho finito"
 msgstr "I’m done"
 
@@ -4746,6 +4749,7 @@ msgid "localModel.providerName"
 msgstr "Built-in (on your Mac)"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
 msgid "Interrompe il turno del bot e apre il controllo"
 msgstr "Interrupts the bot’s turn and opens control"
 
@@ -6711,6 +6715,7 @@ msgid "prende nota…"
 msgstr "takes note…"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
 msgid "Prendi il controllo"
 msgstr "Take control"
 

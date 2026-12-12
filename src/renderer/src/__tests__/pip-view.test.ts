@@ -83,3 +83,54 @@ describe('U3: la barra della PiP è SEMPRE visibile, solo lei trascina', () => {
     expect(callsOf('pipClose').map((c) => c.args)).toEqual([[]])
   })
 })
+
+describe('R10: prendere il controllo nello schermo staccato (PipView)', () => {
+  it('con browser collegato offre «Prendi il controllo» (o «Ferma e prendi il controllo» se occupato), entrambi no-drag', () => {
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { agents: [{ ...agent, status: 'idle' }], activeId: 'bot-7' })
+    const htmlIdle = renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'view' } }))
+    expect(htmlIdle).toContain('Prendi il controllo')
+    expect(htmlIdle).toContain('data-view-only="true"')
+    const takeBtn = buttonBy((e) => e.props['data-testid'] === 'pip-take-control')
+    expect((takeBtn.props.style as Record<string, unknown>)?.WebkitAppRegion).toBe('no-drag')
+
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { agents: [{ ...agent, status: 'running' }], activeId: 'bot-7' })
+    const htmlBusy = renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'view' } }))
+    expect(htmlBusy).toContain('Ferma e prendi il controllo')
+  })
+
+  it('in controllo mostra «Ho finito» col colore del bot, viewOnly=false e schermo interattivo; «Chiudi» e «Riporta in Homun» rilasciano prima il controllo', async () => {
+    capture.els.length = 0
+    setStoreStateForRender(useStore, { agents: [{ ...agent, status: 'idle' }], activeId: 'bot-7' })
+    const html = renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'control' } }))
+    expect(html).toContain('Ho finito')
+    expect(html).not.toContain('Prendi il controllo')
+    expect(html).toContain('data-view-only="false"')
+    const doneBtn = buttonBy((e) => e.props['data-testid'] === 'pip-done')
+    expect(String((doneBtn.props.style as Record<string, unknown>)?.background ?? '')).toContain('var(--bot-')
+    expect((doneBtn.props.style as Record<string, unknown>)?.WebkitAppRegion).toBe('no-drag')
+
+    // «Riporta in Homun» durante il controllo rilascia il controllo prima di riportare Homun davanti
+    const relBefore = callsOf('screenRelease').length
+    const focBefore = callsOf('pipFocusMain').length
+    const backBtn = buttonBy((e) => e.props['data-testid'] === 'pip-bring-back')
+    ;(backBtn.props.onClick as () => void)()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(callsOf('screenRelease').slice(relBefore).map((c) => c.args)).toEqual([['bot-7']])
+    expect(callsOf('pipFocusMain').slice(focBefore).map((c) => c.args)).toEqual([['bot-7']])
+
+    // «Chiudi» durante il controllo rilascia il controllo prima di chiudere la PiP
+    capture.els.length = 0
+    renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'control' } }))
+    const relBefore2 = callsOf('screenRelease').length
+    const closeBefore = callsOf('pipClose').length
+    const closeBtn = buttonBy((e) => e.props['data-testid'] === 'pip-close')
+    ;(closeBtn.props.onClick as () => void)()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(callsOf('screenRelease').slice(relBefore2).map((c) => c.args)).toEqual([['bot-7']])
+    expect(callsOf('pipClose').slice(closeBefore).map((c) => c.args)).toEqual([[]])
+  })
+})

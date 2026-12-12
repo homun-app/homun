@@ -150,6 +150,8 @@ export interface PipManagerDeps {
   focusMain(agentId: string): void
   /** la finestra principale è visibile? (U3: staccare NON la nasconde mai — la sonda lo legge da pip:state) */
   mainVisible(): boolean
+  /** R10: hook facoltativo chiamato alla chiusura della PiP di un bot (es. rilascio controllo). */
+  onClosed?(agentId: string): void
 }
 
 /**
@@ -220,6 +222,7 @@ export class PipManager {
         this.saveTimer = null
       }
       void this.deps.setSetting(PIP_BOUNDS_SETTING, lastBounds).catch(() => undefined)
+      this.deps.onClosed?.(agentId)
       if (this.win === win) {
         this.win = null
         this.agentId = null

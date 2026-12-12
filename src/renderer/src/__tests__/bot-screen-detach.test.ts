@@ -89,11 +89,21 @@ describe('SV5: la scheda Computer sa della PiP', () => {
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-restore')[0]).toBeFalsy()
   })
 
-  it('prendere il CONTROLLO chiude la PiP: la vista della PiP si chiude da sé quando il suo schermo è controllato', () => {
-    // il legame sta nell'effetto di PipView (il render statico non lo esercita):
-    // a OGNI stato screen del suo bot, control=true → pipClose
-    const src = readFileSync(fileURLToPath(new URL('../components/PipView.tsx', import.meta.url)), 'utf8')
-    expect(src).toMatch(/control[\s\S]{0,120}pipClose/)
+  it('R10: un solo controllore — con PiP aperta la scheda Computer NON offre controllo e la PiP NON si chiude su status.control', () => {
+    // La PiP ora gestisce il controllo in proprio: non si chiude più quando status.control è vero
+    const pipSrc = readFileSync(fileURLToPath(new URL('../components/PipView.tsx', import.meta.url)), 'utf8')
+    expect(pipSrc).not.toMatch(/if\s*\(\s*status\?\.control\s*\)\s*void\s+api\.pipClose/)
+    // E la scheda Computer, finché la PiP di questo bot è aperta, non offre «Prendi il controllo» né «Ho finito»
+    setStoreStateForRender(useStore, {
+      agents: [agent()],
+      activeId: 'bot-1',
+      computerPanel: { open: true, tab: 'screen', mode: 'control' },
+      pipAgentId: 'bot-1'
+    })
+    const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true })))
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-done')).toHaveLength(0)
+    expect(textOf(tree)).not.toContain('Prendi il controllo')
+    expect(textOf(tree)).toContain('Lo schermo è in una finestra a parte')
   })
 
   it('la vista grande si riapre in VISTA quando la PiP si chiude, ma NON ruba il posto al controllo', () => {
