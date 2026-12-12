@@ -44,10 +44,10 @@ const seminaDati = async (ctx) => {
       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 0, 0, 0, 0, 1, ?, ?, ?, ?)
     `)
     // 2 aiutanti di oggi: uno finito, uno che lavora
-    insAgent.run('sub_cd000001', 'Confronto tariffe treni', 'idle', now - 600_000, ctx.mainBot.id, JSON.stringify({ family: 'orb', color: 'emerald' }))
+    insAgent.run('sub_cd000001', 'Confronto tariffe treni', 'idle', now - 600_000, ctx.mainBot.id, JSON.stringify({ family: 'h-creature', color: 'c2' }))
     insSub.run('sub_cd000001', ctx.mainBot.id, batchId, 'Confronto tariffe treni', 'Confronta i prezzi', 'done', 'Fatto.', now - 600_000, now - 590_000, now - 120_000, now + 3_600_000)
 
-    insAgent.run('sub_cd000002', 'Controllo orari musei', 'working', now - 90_000, ctx.mainBot.id, JSON.stringify({ family: 'orb', color: 'amber' }))
+    insAgent.run('sub_cd000002', 'Controllo orari musei', 'running', now - 90_000, ctx.mainBot.id, JSON.stringify({ family: 'h-robo', color: 'c4' }))
     insSub.run('sub_cd000002', ctx.mainBot.id, batchId, 'Controllo orari musei', 'Verifica orari', 'running', null, now - 90_000, now - 85_000, null, now + 3_600_000)
 
     // 6 comandi in shell_jobs
@@ -216,7 +216,7 @@ try {
     const cmdGrp = document.querySelector('[data-testid="cd-group"][data-group="commands"]')
     if (!subGrp || !cmdGrp) return { ok: false, motivo: 'gruppi mancanti', hasSub: !!subGrp, hasCmd: !!cmdGrp }
     const subRows = [...subGrp.querySelectorAll('[data-testid="cd-group-row"]')]
-    const subStates = subRows.map((r) => r.getAttribute('data-subagent-status') ?? '')
+    const subStates = subRows.map((r) => r.getAttribute('data-subagent-status') ?? r.querySelector('[data-subagent-status]')?.getAttribute('data-subagent-status') ?? '')
     const cmdRows = [...cmdGrp.querySelectorAll('[data-testid="cd-group-row"]')]
     const allBtn = cmdGrp.querySelector('[data-testid="cd-commands-all"]')
     const allTxt = (allBtn?.textContent ?? '').trim()

@@ -46,10 +46,10 @@ const seminaDatiColonnaDestra = async (ctx) => {
       INSERT OR REPLACE INTO subagents (id, parent_id, parent_task_id, batch_id, title, brief, status, summary, report_path, contaminated, untrusted, automatic, woken, sealed, created_at, started_at, finished_at, deadline_at)
       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 0, 0, 0, 0, 1, ?, ?, ?, ?)
     `)
-    insAgent.run('sub_cd000001', 'Confronto tariffe treni', 'idle', now - 600_000, ctx.mainBot.id, JSON.stringify({ family: 'orb', color: 'emerald' }))
+    insAgent.run('sub_cd000001', 'Confronto tariffe treni', 'idle', now - 600_000, ctx.mainBot.id, JSON.stringify({ family: 'h-creature', color: 'c2' }))
     insSub.run('sub_cd000001', ctx.mainBot.id, batchId, 'Confronto tariffe treni', 'Confronta i prezzi Frecciarossa e Italo', 'done', 'Trovate 3 opzioni convenienti.', now - 600_000, now - 590_000, now - 120_000, now + 3_600_000)
 
-    insAgent.run('sub_cd000002', 'Controllo orari musei', 'working', now - 90_000, ctx.mainBot.id, JSON.stringify({ family: 'orb', color: 'amber' }))
+    insAgent.run('sub_cd000002', 'Controllo orari musei', 'running', now - 90_000, ctx.mainBot.id, JSON.stringify({ family: 'h-robo', color: 'c4' }))
     insSub.run('sub_cd000002', ctx.mainBot.id, batchId, 'Controllo orari musei', 'Verifica gli orari del Museo Egizio', 'running', null, now - 90_000, now - 85_000, null, now + 3_600_000)
 
     // 6 comandi in shell_jobs (4 ok, 1 fallito, 1 in corso)

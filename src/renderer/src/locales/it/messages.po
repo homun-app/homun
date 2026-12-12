@@ -901,6 +901,10 @@ msgstr "aiutante"
 msgid "Aiutante"
 msgstr "Aiutante"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Aiutanti"
+msgstr "Aiutanti"
+
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "al lavoro"
 msgstr "al lavoro"
@@ -962,6 +966,7 @@ msgstr "Alto"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Altre azioni"
@@ -1137,6 +1142,7 @@ msgstr "apri"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "Apri"
@@ -1260,6 +1266,10 @@ msgid "Archivia bot"
 msgstr "Archivia bot"
 
 #: src/renderer/src/components/RightPanel.tsx
+msgid "Archivia la squadra"
+msgstr "Archivia la squadra"
+
+#: src/renderer/src/components/RightPanel.tsx
 msgid "Archivia team"
 msgstr "Archivia team"
 
@@ -1359,8 +1369,6 @@ msgid "attive"
 msgstr "attive"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-#: src/renderer/src/components/ComputerPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Attività"
 msgstr "Attività"
@@ -1388,6 +1396,10 @@ msgstr "Automatico"
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Autonomia del team"
 msgstr "Autonomia del team"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Autonomia della squadra"
+msgstr "Autonomia della squadra"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Autonomia:"
@@ -1619,13 +1631,13 @@ msgstr "Cambia"
 msgid "Cambia aspetto"
 msgstr "Cambia aspetto"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Cambia il modello di questo bot"
-msgstr "Cambia il modello di questo bot"
-
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Cambia in Modelli ›"
 msgstr "Cambia in Modelli ›"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Cambia modello"
+msgstr "Cambia modello"
 
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "Cambia token"
@@ -2106,6 +2118,11 @@ msgstr "collegato · {0} strumenti"
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Colore {col}"
 msgstr "Colore {col}"
+
+#: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Comandi"
+msgstr "Comandi"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3171,6 +3188,10 @@ msgstr "Elimina il server"
 msgid "Elimina il team {0}?"
 msgstr "Elimina il team {0}?"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Elimina la squadra"
+msgstr "Elimina la squadra"
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina sezione (i bot restano)"
 msgstr "Elimina sezione (i bot restano)"
@@ -3400,6 +3421,15 @@ msgstr "fermato"
 #: src/renderer/src/components/StateSign.tsx
 msgid "fermo"
 msgstr "fermo"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Fermo · aggiornato {hhmm}"
+msgstr "Fermo · aggiornato {hhmm}"
+
+#. placeholder {0}: formatTimeHHMM(lastActivityAt, i18n.locale)
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Fermo · ultimo lavoro alle {0}"
+msgstr "Fermo · ultimo lavoro alle {0}"
 
 #. placeholder {0}: message.sha12
 #. placeholder {1}: message.repoUrl && <> · <Button variant="link" asChild><a href={message.repoUrl} target="_blank" rel="noreferrer">{t`repository`}</a></Button></>
@@ -5075,6 +5105,10 @@ msgstr "lavora"
 msgid "lavora…"
 msgstr "lavora…"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Lavori di oggi"
+msgstr "Lavori di oggi"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusWork"
@@ -5536,10 +5570,6 @@ msgstr "Modello locale"
 msgid "modello senza credito"
 msgstr "modello senza credito"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Modello:"
-msgstr "Modello:"
-
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -5760,6 +5790,10 @@ msgstr "nessun client OAuth salvato per questo server e la connessione silenzios
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nessun collegamento con questi filtri."
 msgstr "Nessun collegamento con questi filtri."
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Nessun comando recente."
+msgstr "Nessun comando recente."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6853,7 +6887,6 @@ msgstr "Proposta già gestita"
 msgid "Proposta ignorata"
 msgstr "Proposta ignorata"
 
-#. placeholder {0}: formatDate(r.next_run!, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 #. placeholder {0}: formatDate(r.next_run, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 #: src/renderer/src/components/RightPanel.tsx
 msgid "prossima {0}"
@@ -7359,6 +7392,10 @@ msgstr "Riconnetti"
 #: src/renderer/src/lib/activity.ts
 msgid "ricorda…"
 msgstr "ricorda…"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Riepilogo"
+msgstr "Riepilogo"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "riepilogo per te"
@@ -8410,6 +8447,10 @@ msgstr "Spostamento non riuscito"
 msgid "Sta facendo: {0}"
 msgstr "Sta facendo: {0}"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Sta lavorando · aggiornato {hhmm}"
+msgstr "Sta lavorando · aggiornato {hhmm}"
+
 #: src/renderer/src/bot/bot-state.ts
 msgid "Sta pensando…"
 msgstr "Sta pensando…"
@@ -8597,6 +8638,10 @@ msgstr "Testo mancante"
 #: src/shared/ui-messages.ts
 msgid "group.hourlyCap"
 msgstr "Tetto orario raggiunto (40 messaggi di bot in un’ora): i turni del gruppo riprendono a breve."
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Ti aspetta · da {hhmm}"
+msgstr "Ti aspetta · da {hhmm}"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Ti chiedo"
