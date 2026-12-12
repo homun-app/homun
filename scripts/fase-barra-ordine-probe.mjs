@@ -243,6 +243,29 @@ const premiEsc = async (s) => {
   await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
 
+const premiTab = async (s) => {
+  await s.tasto({ type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+  await s.tasto({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+}
+
+const premiFrecciaGiu = async (s) => {
+  await s.tasto({ type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 })
+  await s.tasto({ type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 })
+}
+
+const clicReale = async (s, selector, index = 0) => {
+  const pt = await s.eval(`
+    const els = document.querySelectorAll(${JSON.stringify(selector)})
+    const el = els[${index}]
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+  `)
+  if (!pt) throw new Error(`clicReale: elemento non visibile ${selector}[${index}]`)
+  await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+  await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+}
+
 const premiCmdBackslash = async (s) => {
   await s.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\\\', code: 'Backslash', metaKey: true, bubbles: true, cancelable: true })); return true`)
 }
@@ -714,8 +737,8 @@ try {
     check('14. nessuno lavora e nessuna richiesta: nessun attention-* nel DOM', attCount === 0, JSON.stringify({ attCount, chatRect14 }))
   }
 
-  // ---- 15. Un bot in attesa (DB paused-for-approval) + turno vivo (modello finto): 2 attention-item, chat ferma ----
-  s.scena('15-attenzione-due')
+  // ---- 15. Un bot in attesa (DB paused-for-approval) + turno vivo (modello finto): una sola attention-pill, chat ferma ----
+  s.scena('15-attenzione-pillola')
   // Apriamo la chat di Appunti così né Bollette (aspetta-te) né Spesa (lavora) sono la chat aperta
   await premiCmdBackslash(s)
   await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra riaperta per scegliere Appunti' })
@@ -729,65 +752,186 @@ try {
   await premiCmdBackslash(s)
   await s.attendi(NO_VISIBLE_ASIDE, { entro: 5_000, motivo: 'barra richiusa' })
   await s.eval(`location.reload(); return true`)
-  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]') && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 20_000, motivo: 'reload con Bollette in attesa' })
+  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]') && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '1'`, { entro: 20_000, motivo: 'reload con Bollette in attesa' })
   holdEnabled = true
   await s.rpc(`sendMessage('agent_bo_spesa', 'Controlla le bollette in sospeso.')`)
-  await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 2`, { entro: 10_000, motivo: 'due attention-item (aspetta-te + lavora)' })
+  await s.attendi(`(document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '1' && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '1'`, { entro: 10_000, motivo: 'pillola con waiting=1 e working=1' })
   const chatRect15 = await s.eval(`const main = document.querySelector('main'); const r = main?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
+  const pillRect15 = await s.eval(`const r = document.querySelector('[data-testid="attention-pill"]')?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
   {
-    const items = await s.eval(`return [...document.querySelectorAll('[data-testid="attention-item"]')].map((el) => ({
-      label: el.getAttribute('aria-label') ?? '',
-      sign: el.querySelector('[data-testid="attention-sign"]')?.getAttribute('aria-label') ?? ''
-    }))`)
+    const info = await s.eval(`return {
+      pills: document.querySelectorAll('[data-testid="attention-pill"]').length,
+      waiting: (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim(),
+      working: (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim(),
+      oldItems: document.querySelectorAll('[data-testid="attention-item"], [data-testid="attention-more"], [data-testid="attention-approvals"]').length
+    }`)
     const sameChat = chatRect15?.x === chatRect14?.x && chatRect15?.w === chatRect14?.w
-    const ok = items.length === 2 && items[0].sign === 'aspetta te' && items[1].sign === 'lavora' && sameChat
-    check('15. un bot in attesa + turno vivo: due attention-item (aspetta te, lavora) e chat ferma', ok, JSON.stringify({ items, chatRect14, chatRect15 }))
+    const ok = info.pills === 1 && info.waiting === '1' && info.working === '1' && info.oldItems === 0 && sameChat
+    check('15. un bot in attesa + turno vivo: una sola attention-pill (1, 1), nessun attention-item/more e chat ferma', ok, JSON.stringify({ info, pillRect15, chatRect14, chatRect15 }))
   }
 
-  // ---- 16. Clic su una voce di attenzione apre quella chat e la toglie dal gruppo ----
-  s.scena('16-clic-attenzione')
+  // ---- 16. Clic sulla pillola apre attention-menu (2 voci: aspetta te, lavora); clic sulla prima apre la chat e toglie il contatore arancio ----
+  s.scena('16-clic-pillola-e-voce')
   {
-    await s.eval(`document.querySelectorAll('[data-testid="attention-item"]')[0]?.click(); return true`)
-    await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 6_000, motivo: 'voce aperta sparita dal gruppo' })
-    const afterItems = await s.eval(`return [...document.querySelectorAll('[data-testid="attention-item"]')].map((el) => el.getAttribute('aria-label') ?? '')`)
+    await clicReale(s, '[data-testid="attention-pill"]')
+    await s.attendi(`!!document.querySelector('[data-testid="attention-menu"]') && document.querySelectorAll('[data-testid="attention-menu-item"]').length === 2`, { entro: 6_000, motivo: 'attention-menu aperto con 2 voci' })
+    const itemsBefore = await s.eval(`return [...document.querySelectorAll('[data-testid="attention-menu-item"]')].map((el) => ({
+      voice: el.getAttribute('data-voice') ?? '',
+      state: el.getAttribute('data-state') ?? '',
+      text: (el.textContent ?? '').trim()
+    }))`)
+    await clicReale(s, '[data-testid="attention-menu-item"]', 0)
+    await s.attendi(`!document.querySelector('[data-testid="attention-menu"]') && !document.querySelector('[data-testid="attention-pill-waiting"]') && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '1'`, { entro: 6_000, motivo: 'riquadro chiuso e contatore arancio sparito' })
     const chatTitle = await s.eval(`return (document.querySelector('main')?.textContent ?? '').includes('Bollette')`)
-    const ok = afterItems.length === 1 && afterItems[0].includes('Spesa') && chatTitle
-    check('16. clic su voce di attenzione apre la chat e la toglie dal gruppo', ok, JSON.stringify({ afterItems, chatTitle }))
+    const waitingGone = await s.eval(`return !document.querySelector('[data-testid="attention-pill-waiting"]') && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '1'`)
+    const ok = itemsBefore.length === 2
+      && itemsBefore[0].state === 'aspetta-te' && itemsBefore[0].voice === 'a:agent_bo_bollette'
+      && itemsBefore[1].state === 'lavora' && itemsBefore[1].voice === 'a:agent_bo_spesa'
+      && chatTitle && waitingGone
+    check('16. clic sulla pillola apre attention-menu (aspetta te poi lavora); clic sulla prima apre chat, chiude menu e toglie contatore arancio', ok, JSON.stringify({ itemsBefore, chatTitle, waitingGone }))
   }
   releaseModelHold()
-  await s.attendi(`document.querySelectorAll('[data-testid="attention-item"]').length === 0`, { entro: 12_000, motivo: 'turno Spesa concluso' })
+  await s.attendi(`!document.querySelector('[data-testid="attention-pill"]')`, { entro: 12_000, motivo: 'turno Spesa concluso e pillola sparita' })
 
-  // ---- 17. 5 voci: 3 attention-item + attention-more «+2»; clic su «+2» riapre la barra ----
-  s.scena('17-cinque-voci')
+  // Helper per seminare e ripulire 15 bot extra (totale 20 voci di attenzione con i 5 esistenti)
+  const EXTRA_15_IDS = Array.from({ length: 15 }, (_, i) => `agent_bo_extra_${String(i + 1).padStart(2, '0')}`)
+  const seminaExtra15 = (sCur, status = 'paused-for-approval') => {
+    withDb(sCur, (db) => {
+      const ins = db.prepare(
+        'INSERT OR REPLACE INTO agents(id, name, description, provider_id, model, status, unread, created_at, section, avatar) VALUES(?,?,?,?,?,?,?,?,?,?)'
+      )
+      const colors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']
+      EXTRA_15_IDS.forEach((id, i) => {
+        ins.run(id, `Pratica ${String(i + 1).padStart(2, '0')}`, 'bot di prova 20 voci', 'finto', 'finto', status, 0, ISTANTE_FERMO - (100 + i) * 60_000, 'Pratiche', JSON.stringify({ family: 'h-creature', color: colors[i % colors.length] }))
+      })
+    })
+  }
+  const pulisciExtra15 = (sCur) => {
+    withDb(sCur, (db) => {
+      for (const id of EXTRA_15_IDS) db.prepare('DELETE FROM agents WHERE id = ?').run(id)
+    })
+  }
+
+  // ---- 17. 20 voci (19 in attesa + 1 turno vivo sul modello finto): larghezza pillola ≤ +12px, 20 righe, scroll, Apri la barra ----
+  s.scena('17-venti-voci')
   withDb(s, (db) => {
-    for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
+    for (const id of ['agent_bo_bollette', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
       db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
     }
+    db.prepare(`UPDATE agents SET status = 'idle' WHERE id = 'agent_bo_spesa'`).run()
   })
+  seminaExtra15(s, 'paused-for-approval')
   await s.eval(`location.reload(); return true`)
-  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="attention-more"]')`, { entro: 20_000, motivo: 'reload con 5 voci in attesa' })
+  await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="attention-pill"]')`, { entro: 20_000, motivo: 'reload con 19 voci in attesa' })
   {
     await premiCmdBackslash(s)
-    await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra aperta per Appunti' })
+    await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra aperta per Appunti (17)' })
     await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
-    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti aperto' })
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti aperto (17)' })
     await premiCmdBackslash(s)
-    await s.attendi(`${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim() === '+2'`, { entro: 6_000, motivo: '3 voci + +2' })
-    const countItems = await s.eval(`return document.querySelectorAll('[data-testid="attention-item"]').length`)
-    const moreText = await s.eval(`return (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim()`)
-    await s.eval(`document.querySelector('[data-testid="attention-more"]')?.click(); return true`)
-    await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra riaperta da +2' })
+    await s.attendi(`${NO_VISIBLE_ASIDE} && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '19'`, { entro: 6_000, motivo: '19 voci in attesa con Appunti aperto' })
+    holdEnabled = true
+    await s.rpc(`sendMessage('agent_bo_spesa', 'Verifica tutte le venti pratiche.')`)
+    await s.attendi(`(document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '19' && (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim() === '1'`, { entro: 10_000, motivo: '20 voci (19 waiting + 1 working)' })
+
+    const pillRect17 = await s.eval(`const r = document.querySelector('[data-testid="attention-pill"]')?.getBoundingClientRect(); return r ? { x: Math.round(r.x), w: Math.round(r.width) } : null`)
+    const widthDiff = pillRect17 && pillRect15 ? Math.abs(pillRect17.w - pillRect15.w) : 999
+    await clicReale(s, '[data-testid="attention-pill"]')
+    await s.attendi(`!!document.querySelector('[data-testid="attention-menu"]') && document.querySelectorAll('[data-testid="attention-menu-item"]').length === 20`, { entro: 6_000, motivo: 'menu aperto con 20 voci' })
+    const menuMetrics = await s.eval(`return (() => {
+      const m = document.querySelector('[data-testid="attention-menu"]')
+      if (!m) return null
+      const items = m.querySelectorAll('[data-testid="attention-menu-item"]').length
+      const sh = m.scrollHeight
+      const ch = m.clientHeight
+      m.scrollTop = sh
+      const openBtn = m.querySelector('[data-testid="attention-menu-open-sidebar"]')
+      const mr = m.getBoundingClientRect()
+      const br = openBtn?.getBoundingClientRect()
+      const reachable = !!br && br.height > 0 && br.top >= mr.top - 2 && br.bottom <= mr.bottom + 2
+      return { items, sh, ch, scrolls: sh > ch, reachable }
+    })()`)
+    await clicReale(s, '[data-testid="attention-menu-open-sidebar"]')
+    await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra riaperta da Apri la barra' })
     const sidebarReopened = await s.eval(`return ${HAS_VISIBLE_SIDEBAR}`)
-    check('17. 5 voci: 3 attention-item + attention-more «+2»; clic riapre la barra', countItems === 3 && moreText === '+2' && sidebarReopened, JSON.stringify({ countItems, moreText, sidebarReopened }))
+    const ok = widthDiff <= 12 && menuMetrics?.items === 20 && menuMetrics?.scrolls === true && menuMetrics?.reachable === true && sidebarReopened
+    check('17. 20 voci: larghezza pillola Δ ≤ 12px, 20 righe nel riquadro, scorre e «Apri la barra» riapre', ok, JSON.stringify({ pillRect15, pillRect17, widthDiff, menuMetrics, sidebarReopened }))
   }
+  releaseModelHold()
+  await sleep(300)
+  pulisciExtra15(s)
   withDb(s, (db) => {
     db.prepare(`UPDATE agents SET status = 'idle' WHERE status = 'paused-for-approval'`).run()
   })
 
-  // ---- 18. top-search apre la barra col campo di ricerca a fuoco; top-new apre «Nuovo» ----
-  s.scena('18-top-search-new')
+  // ---- 18. Due richieste in Da approvare + tastiera (Tab/Invio/Freccia giù/Esc) + top-search e top-new ----
+  s.scena('18-approvazioni-tastiera-top')
   {
+    withDb(s, (db) => {
+      db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
+      const insE = db.prepare(`INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)`)
+      const insA = db.prepare(`INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)`)
+      const e1 = insE.run('agent_bo_bollette', 'approval', 'system', 'Conferma pagamento bolletta', JSON.stringify({ approvalId: 'bo-probe-appr-1', tool: 'scrivi_file', input: {}, status: 'pending' }), ISTANTE_FERMO - 60_000)
+      insA.run('bo-probe-appr-1', 'agent_bo_bollette', 'scrivi_file', '{}', 'pending', ISTANTE_FERMO - 60_000, Number(e1.lastInsertRowid))
+      const e2 = insE.run('agent_bo_spesa', 'approval', 'system', 'Conferma ordine spesa', JSON.stringify({ approvalId: 'bo-probe-appr-2', tool: 'comando_mac', input: {}, status: 'pending' }), ISTANTE_FERMO - 30_000)
+      insA.run('bo-probe-appr-2', 'agent_bo_spesa', 'comando_mac', '{}', 'pending', ISTANTE_FERMO - 30_000, Number(e2.lastInsertRowid))
+    })
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 20_000, motivo: 'reload con 2 richieste in Da approvare' })
+    // Apri e chiudi Da approvare una volta così approvalsAll è caricato con certezza, poi torna su Appunti e chiudi barra
+    await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 8_000, motivo: 'centro approvazioni caricato' })
+    await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+    await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro approvazioni chiuso' })
+    await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti selezionato (18)' })
     await premiCmdBackslash(s)
+    await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="attention-pill"]')`, { entro: 6_000, motivo: 'barra chiusa con pillola (18)' })
+
+    // Tastiera: Tab fino alla pillola, Invio apre, freccia giù, Esc chiude e il fuoco torna alla pillola
+    await s.eval(`document.activeElement?.blur?.(); document.body.focus(); return true`)
+    let reachedPill = false
+    for (let i = 0; i < 12; i++) {
+      await premiTab(s)
+      await sleep(40)
+      const tid = await s.eval(`return document.activeElement?.getAttribute('data-testid') ?? null`)
+      if (tid === 'attention-pill') { reachedPill = true; break }
+    }
+    await premiInvio(s)
+    const openedByKey = await s.attendi(`!!document.querySelector('[data-testid="attention-menu"]')`, { entro: 4_000, motivo: 'menu aperto con Invio' }).then(() => true).catch(() => false)
+    const activeBeforeArrow = await s.eval(`return document.activeElement?.getAttribute('data-testid') ?? null`)
+    await premiFrecciaGiu(s)
+    await sleep(60)
+    const activeAfterArrow = await s.eval(`return document.activeElement?.getAttribute('data-testid') ?? null`)
+    const arrowMoved = !!activeAfterArrow && activeAfterArrow.startsWith('attention-menu-') && activeAfterArrow !== activeBeforeArrow
+    await premiEsc(s)
+    const closedByEsc = await s.attendi(`!document.querySelector('[data-testid="attention-menu"]')`, { entro: 4_000, motivo: 'menu chiuso con Esc' }).then(() => true).catch(() => false)
+    const focusBackOnPill = await s.attendi(`document.activeElement?.getAttribute('data-testid') === 'attention-pill'`, { entro: 2_000, motivo: 'fuoco tornato alla pillola' }).then(() => true).catch(() => false)
+
+    // Prima riga: attention-menu-approvals «2 richieste», clic apre il centro
+    await clicReale(s, '[data-testid="attention-pill"]')
+    await s.attendi(`!!document.querySelector('[data-testid="attention-menu-approvals"]')`, { entro: 5_000, motivo: 'riga Da approvare nel riquadro' })
+    const firstRowInfo = await s.eval(`return (() => {
+      const m = document.querySelector('[data-testid="attention-menu"]')
+      const first = m?.querySelector('[role="menuitem"]')
+      return {
+        testid: first?.getAttribute('data-testid') ?? null,
+        text: (first?.textContent ?? '').trim()
+      }
+    })()`)
+    await clicReale(s, '[data-testid="attention-menu-approvals"]')
+    const centerOpened = await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 6_000, motivo: 'centro Da approvare aperto dal riquadro' }).then(() => true).catch(() => false)
+    if (centerOpened) {
+      await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+      await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro Da approvare richiuso' })
+    }
+
+    // Ripulisci le richieste e prova top-search e top-new
+    withDb(s, (db) => {
+      db.prepare(`UPDATE agents SET status = 'idle' WHERE id = 'agent_bo_bollette'`).run()
+      db.prepare(`DELETE FROM approvals WHERE id LIKE 'bo-probe-appr-%'`).run()
+      db.prepare(`DELETE FROM entries WHERE kind = 'approval' AND meta LIKE '%bo-probe-appr-%'`).run()
+    })
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa per top-search' })
     await s.eval(`document.querySelector('[data-testid="top-search"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('aside input[type="search"], aside input[placeholder]') && document.activeElement?.tagName === 'INPUT'`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
@@ -800,7 +944,11 @@ try {
     const newOpened = await s.eval(`return !!document.querySelector('[role="dialog"]')`)
     await premiEsc(s)
     await s.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'dialogo Nuovo chiuso' })
-    check('18. top-search apre barra con ricerca a fuoco; top-new apre «Nuovo»', searchFocused && newOpened, JSON.stringify({ searchFocused, newOpened }))
+
+    const ok = reachedPill && openedByKey && arrowMoved && closedByEsc && focusBackOnPill
+      && firstRowInfo.testid === 'attention-menu-approvals' && firstRowInfo.text.includes('2 richieste')
+      && centerOpened && searchFocused && newOpened
+    check('18. Da approvare (2 richieste) apre il centro; tastiera Tab/Invio/↓/Esc+fuoco; top-search e top-new', ok, JSON.stringify({ reachedPill, openedByKey, activeBeforeArrow, activeAfterArrow, arrowMoved, closedByEsc, focusBackOnPill, firstRowInfo, centerOpened, searchFocused, newOpened }))
   }
 
   // ---- 19. Finestra 900x640: toggle abilitato, cassetto aria-modal con velo, chat invariata, Esc + focus, clic bot chiude ----
@@ -897,7 +1045,7 @@ try {
       sc.scrollTop = Math.max(0, sc.scrollTop + (tr0.top - sr.top) - 18)
       const tr = target.getBoundingClientRect()
 
-      const unionIds = ['sidebar-toggle', 'top-new', 'top-search', 'attention-group']
+      const unionIds = ['sidebar-toggle', 'top-new', 'top-search', 'attention-pill']
       const uRects = unionIds.map((id) => document.querySelector('[data-testid="' + id + '"]')?.getBoundingClientRect()).filter((r) => r && r.width > 0 && r.height > 0)
       if (!uRects.length) return { err: 'no-strip-rects' }
       const minL = Math.min(...uRects.map((r) => r.left))
@@ -909,7 +1057,7 @@ try {
       const right = Math.min(window.innerWidth, Math.ceil(maxR) + 4)
       const bottom = Math.min(50, Math.ceil(maxB) + 4)
 
-      const ctrlSel = '[data-testid="sidebar-toggle"], [data-testid="top-new"], [data-testid="top-search"], [data-testid="attention-approvals"], [data-testid="attention-item"], [data-testid="attention-more"], [data-testid="attention-sign"]'
+      const ctrlSel = '[data-testid="sidebar-toggle"], [data-testid="top-new"], [data-testid="top-search"], [data-testid="attention-pill"]'
       const ctrlRects = [...document.querySelectorAll(ctrlSel)]
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0)
@@ -981,21 +1129,22 @@ try {
     await s.viewport(900, 640)
     await s.eval(`window.dispatchEvent(new Event('resize')); return true`)
     await sleep(200)
-    await s.attendi(`window.innerWidth === 900 && ${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 8_000, motivo: '900 con 1 voce di attenzione' })
+    await s.attendi(`window.innerWidth === 900 && ${NO_VISIBLE_ASIDE} && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '1'`, { entro: 8_000, motivo: '900 con pillola 1 voce di attenzione' })
     await s.tema('chiaro')
     const m22 = await misuraFasciaSopraTesto(s)
     const ok22 = !m22.err && m22.freeColsOverText >= 4 && m22.textRect.top <= 26 && m22.textRect.bottom >= 26 && m22.maxDiff <= 12
     check('22. fascia leggibile sopra testo scorso a 900x640 (maxDiff ≤ 12)', ok22, JSON.stringify(m22))
   }
 
-  // ---- 23. Fascia leggibile sopra il testo che scorre a 1280x800 con «+2» (5 voci), chiaro e scuro ----
-  s.scena('23-fascia-1280-piu')
+  // ---- 23. Fascia leggibile sopra il testo che scorre a 1280x800 con 20 voci, chiaro e scuro ----
+  s.scena('23-fascia-1280-venti')
   {
     withDb(s, (db) => {
       for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
         db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
       }
     })
+    seminaExtra15(s, 'paused-for-approval')
     await s.viewport(1280, 800)
     await s.eval(`location.reload(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 20_000, motivo: 'reload per controllo 23' })
@@ -1006,17 +1155,19 @@ try {
     }
     await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
     await s.attendi(`!!document.querySelector('main table tbody tr')`, { entro: 8_000, motivo: 'tabella Appunti aperta (23)' })
-    await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
+    // Tieni il pannello destro aperto (o aprilo) così la colonna di lettura (720 px) inizia sotto la fascia anche a 1280 con la pillola compatta
+    await s.eval(`if (!document.querySelector('button[aria-label="Chiudi il pannello"]')) document.querySelector('[data-testid="chat-panel-toggle"], button[aria-label*="pannello"], button[title*="pannello"]')?.click(); return true`)
     await premiCmdBackslash(s)
-    await s.attendi(`${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim() === '+2'`, { entro: 8_000, motivo: 'barra chiusa a 1280 con 3 voci + +2' })
+    await s.attendi(`${NO_VISIBLE_ASIDE} && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '20'`, { entro: 8_000, motivo: 'barra chiusa a 1280 con pillola 20 voci' })
     await s.tema('chiaro')
     const m23Chiaro = await misuraFasciaSopraTesto(s)
     await s.tema('scuro')
     const m23Scuro = await misuraFasciaSopraTesto(s)
     await s.tema('chiaro')
+    pulisciExtra15(s)
     const okChiaro = !m23Chiaro.err && m23Chiaro.dark === false && m23Chiaro.freeColsOverText >= 4 && m23Chiaro.textRect.top <= 26 && m23Chiaro.textRect.bottom >= 26 && m23Chiaro.maxDiff <= 12
     const okScuro = !m23Scuro.err && m23Scuro.dark === true && m23Scuro.freeColsOverText >= 4 && m23Scuro.textRect.top <= 26 && m23Scuro.textRect.bottom >= 26 && m23Scuro.maxDiff <= 12
-    check('23. fascia leggibile sopra testo scorso a 1280x800 con «+2», chiaro e scuro (maxDiff ≤ 12)', okChiaro && okScuro, JSON.stringify({ chiaro: m23Chiaro, scuro: m23Scuro }))
+    check('23. fascia leggibile sopra testo scorso a 1280x800 con 20 voci, chiaro e scuro (maxDiff ≤ 12)', okChiaro && okScuro, JSON.stringify({ chiaro: m23Chiaro, scuro: m23Scuro }))
   }
 
   fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
