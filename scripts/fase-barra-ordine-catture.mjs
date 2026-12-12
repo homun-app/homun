@@ -17,7 +17,7 @@
 // `dopo-barra-default` (senza impostazioni) sono identiche al pixel.
 // Il principale è il bot più VECCHIO: all'avvio la chat aperta è la sua.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, ROOT } from './lib/sonda.mjs'
 import { INTERRUTTORI_GALLERIA } from './lib/galleria-interruttori.mjs'
@@ -36,7 +36,7 @@ if (QUANDO !== 'prima' && QUANDO !== 'dopo') {
   process.exit(2)
 }
 const DEST = join(ROOT, 'docs', 'catture', 'barra-ordine')
-const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,chiusa,chiusa-attenzione,chiusa-piu,chiusa-900,cassetto-900'
+const ALL_DOPO = 'barra-default,barra-fissati,menu-sposta,nuova-sezione,trascina,menu-sezione,chiusa,chiusa-attenzione,chiusa-piu,chiusa-900,chiusa-900-scorso,cassetto-900'
 const SCENE = new Set((argValue('--scene') ?? (QUANDO === 'prima' ? 'barra' : ALL_DOPO)).split(',').map((x) => x.trim()).filter(Boolean))
 const TEMI = (argValue('--temi') ?? 'chiaro,scuro').split(',').map((x) => x.trim()).filter(Boolean)
 mkdirSync(DEST, { recursive: true })
@@ -115,20 +115,46 @@ try {
   await s.clicRigaBarra(ctx.mainName).catch(() => undefined)
   await s.attendiRete({ quieta: 250, entro: 4_000 }).catch(() => undefined)
 
-  const scatto = async (nome, { neutro = true } = {}) => {
-    const percorso = join(DEST, `${QUANDO}-${nome}.png`)
-    if (neutro) {
-      await s.cattura(percorso)
-    } else {
-      await s.eval(`await document.fonts.ready; return true`)
-      await s.assesta()
-      const buf = await s.screenshotRaw()
-      const { writeFileSync } = await import('node:fs')
-      writeFileSync(percorso, buf)
+  // BC7: guardia di luminanza prima di OGNI scatto (colore calcolato di
+  // document.body + pixel (5,5) del PNG prima di scrivere su disco). Se il
+  // tema non corrisponde (scuro >= 0.25 o chiaro <= 0.75), lo script FALLISCE
+  // con il nome della cattura senza scrivere un file sbagliato.
+  const verificaTemaPrimaDiScrivere = async (fileNome, tema, pngBuf) => {
+    const bodyLum = await s.eval(`return (() => {
+      const bg = getComputedStyle(document.body).backgroundColor
+      const c = document.createElement('canvas')
+      c.width = 1; c.height = 1
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = bg
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+      return { bg, r, g, b, lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
+    })()`)
+    const px = spawnSync(MAGICK, ['png:-', '-crop', '1x1+5+5', '+repage', '-format', '%[fx:luminance]', 'info:-'], { input: pngBuf, encoding: 'utf8' })
+    if (px.status !== 0) throw new Error(`BC7 guardia magick fallita su ${fileNome}: ${px.stderr}`)
+    const pxLum = Number.parseFloat((px.stdout ?? '').trim())
+    if (!Number.isFinite(pxLum)) throw new Error(`BC7 guardia luminanza non valida su ${fileNome}: ${px.stdout}`)
+    const ok = tema === 'scuro'
+      ? (bodyLum.lum < 0.25 && pxLum < 0.25)
+      : (bodyLum.lum > 0.75 && pxLum > 0.75)
+    if (!ok) {
+      throw new Error(`BC7 guardia tema FALLITA su ${fileNome} (atteso ${tema}): bodyLum=${bodyLum.lum.toFixed(3)} (${bodyLum.bg}), px(5,5)Lum=${pxLum.toFixed(3)}`)
     }
+    return { bodyLum: bodyLum.lum, pxLum }
+  }
+
+  const scatto = async (nome, tema, { neutro = true } = {}) => {
+    const fileNome = `${QUANDO}-${nome}.png`
+    const percorso = join(DEST, fileNome)
+    await s.eval(`await document.fonts.ready; return true`)
+    await s.assesta()
+    if (neutro) await s.puntatoreNeutro()
+    const buf = await s.screenshotRaw()
+    const g = await verificaTemaPrimaDiScrivere(fileNome, tema, buf)
+    writeFileSync(percorso, buf)
     const r = spawnSync(MAGICK, [percorso, '-strip', percorso])
     if (r.status !== 0) throw new Error('magick -strip è fallito su ' + percorso)
-    log('cattura', `${QUANDO}-${nome}.png`)
+    log('cattura', fileNome, `guardia[${tema}]: bodyLum=${g.bodyLum.toFixed(3)} px55Lum=${g.pxLum.toFixed(3)} OK`)
     return percorso
   }
 
@@ -151,12 +177,12 @@ try {
       })()`)
       log(`stato barra (${tema}):`, JSON.stringify(riepilogo))
       const nome = SCENE.has('barra-default') && QUANDO === 'dopo' ? `barra-default-1280x800-${tema}` : `barra-1280x800-${tema}`
-      await scatto(nome)
+      await scatto(nome, tema)
     }
   }
 
   // Passata 2 (solo DOPO): 3 fissati (principale, squadra, bot), ordine sezioni scelto a mano, menu, nuova sezione, trascinamento, barra stretta
-  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'chiusa', 'chiusa-attenzione', 'chiusa-piu', 'chiusa-900', 'cassetto-900'].some((x) => SCENE.has(x))
+  const needDopo = ['barra-fissati', 'trascina', 'menu-sposta', 'nuova-sezione', 'menu-sezione', 'chiusa', 'chiusa-attenzione', 'chiusa-piu', 'chiusa-900', 'chiusa-900-scorso', 'cassetto-900'].some((x) => SCENE.has(x))
   if (QUANDO === 'dopo' && needDopo) {
     const pins = [`a:${ctx.mainBot.id}`, `g:${ctx.group.id}`, 'a:agent_bo_bollette']
     const order = ['s:Lavoro', 'teams', 'bots', 's:Casa']
@@ -197,7 +223,7 @@ try {
 
       if (SCENE.has('barra-fissati')) {
         await s.scena(`barra-fissati 1280/${tema}`)
-        await scatto(`barra-fissati-1280x800-${tema}`)
+        await scatto(`barra-fissati-1280x800-${tema}`, tema)
       }
 
       if (SCENE.has('trascina')) {
@@ -220,7 +246,7 @@ try {
         })()`)
         log(`stato trascina (${tema}):`, JSON.stringify(okLine))
         if (!okLine || okLine.h < 1 || okLine.w < 20) throw new Error('linea di inserimento non visibile per dopo-trascina')
-        await scatto(`trascina-1280x800-${tema}`)
+        await scatto(`trascina-1280x800-${tema}`, tema)
         await s.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
         await s.attendi(`!document.querySelector('[data-testid="sidebar-drop-line"]')`, { entro: 3_000, motivo: 'linea rimossa con Esc' })
       }
@@ -240,14 +266,14 @@ try {
         if (SCENE.has('menu-sposta')) {
           await s.scena(`menu-sposta 1280/${tema}`)
           // il puntatore resta su «Sposta in ›»: spostarlo al punto neutro chiuderebbe il sottomenu di Radix
-          await scatto(`menu-sposta-1280x800-${tema}`, { neutro: false })
+          await scatto(`menu-sposta-1280x800-${tema}`, tema, { neutro: false })
         }
         if (SCENE.has('nuova-sezione')) {
           await s.scena(`nuova-sezione 1280/${tema}`)
           await s.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Nuova sezione…')?.click(); return true`)
           await s.attendi(`!!document.querySelector('input[data-testid="bot-new-section"]')`, { entro: 5_000, motivo: 'campo Nuova sezione aperto' })
           await s.attendiStabile('aside', { entro: 3_000 }).catch(() => undefined)
-          await scatto(`nuova-sezione-1280x800-${tema}`)
+          await scatto(`nuova-sezione-1280x800-${tema}`, tema)
           await premiEsc()
           await s.attendi(`!document.querySelector('input[data-testid="bot-new-section"]')`, { entro: 4_000, motivo: 'campo Nuova sezione chiuso' })
         } else {
@@ -261,7 +287,7 @@ try {
         await apriMenu('[data-section-head="s:Lavoro"]')
         await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim().startsWith('Elimina sezione'))`, { entro: 4_000, motivo: 'menu sezione Lavoro aperto' })
         await s.attendiStabile('[role="menu"]', { entro: 3_000 }).catch(() => undefined)
-        await scatto(`menu-sezione-1280x800-${tema}`)
+        await scatto(`menu-sezione-1280x800-${tema}`, tema)
         await premiEsc()
         await s.attendi(`!document.querySelector('[role="menu"]')`, { entro: 4_000, motivo: 'menu sezione chiuso' })
       }
@@ -273,7 +299,7 @@ try {
         await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="top-search"]')`, { entro: 5_000, motivo: 'barra chiusa 1280' })
         await azzeraFuoco(s)
         await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
-        await scatto(`chiusa-1280x800-${tema}`)
+        await scatto(`chiusa-1280x800-${tema}`, tema)
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
         await s.attendi(`!!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'barra larga ripristinata' })
       }
@@ -292,6 +318,7 @@ try {
         })
         await s.eval(`location.reload(); return true`)
         await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 15_000, motivo: 'barra ricaricata' })
+        await s.tema(tema)
         await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
         await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 8_000, motivo: 'centro approvazioni aperto per caricare approvalsAll' })
         await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
@@ -300,7 +327,7 @@ try {
         await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-approvals"]') && document.querySelectorAll('[data-testid="attention-item"]').length === 2`, { entro: 10_000, motivo: 'chiusa-attenzione pronta' })
         await azzeraFuoco(s)
         await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
-        await scatto(`chiusa-attenzione-1280x800-${tema}`)
+        await scatto(`chiusa-attenzione-1280x800-${tema}`, tema)
         withDb(s, (db) => {
           db.prepare(`UPDATE agents SET status = 'idle' WHERE id IN ('agent_bo_bollette','agent_bo_spesa')`).run()
           db.prepare(`DELETE FROM approvals WHERE id LIKE 'bo-cap-appr-%'`).run()
@@ -309,6 +336,7 @@ try {
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
         await s.eval(`location.reload(); return true`)
         await s.attendi(`!!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'barra larga ripristinata' })
+        await s.tema(tema)
       }
 
       if (SCENE.has('chiusa-piu')) {
@@ -322,29 +350,52 @@ try {
         await s.attendi(`!document.querySelector('aside nav')`, { entro: 5_000, motivo: 'barra chiusa prima reload piu' })
         await s.eval(`location.reload(); return true`)
         await s.attendi(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && !!document.querySelector('[data-testid="attention-more"]')`, { entro: 15_000, motivo: 'chiusa-piu pronta' })
+        await s.tema(tema)
         await azzeraFuoco(s)
         await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
-        await scatto(`chiusa-piu-1280x800-${tema}`)
+        await scatto(`chiusa-piu-1280x800-${tema}`, tema)
         withDb(s, (db) => {
           db.prepare(`UPDATE agents SET status = 'idle' WHERE status = 'paused-for-approval'`).run()
         })
         await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
         await s.eval(`location.reload(); return true`)
         await s.attendi(`!!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'barra larga ripristinata' })
+        await s.tema(tema)
       }
 
-      if (SCENE.has('chiusa-900') || SCENE.has('cassetto-900')) {
+      if (SCENE.has('chiusa-900') || SCENE.has('chiusa-900-scorso') || SCENE.has('cassetto-900')) {
         withDb(s, (db) => {
           db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
         })
         await s.viewport(900, 640)
         await s.eval(`location.reload(); return true`)
         await s.attendi(`window.innerWidth === 900 && !document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 15_000, motivo: 'chiusa-900 pronta' })
+        await s.tema(tema)
         if (SCENE.has('chiusa-900')) {
           await s.scena(`chiusa 900/${tema}`)
           await azzeraFuoco(s)
           await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
-          await scatto(`chiusa-900x640-${tema}`)
+          await scatto(`chiusa-900x640-${tema}`, tema)
+        }
+        if (SCENE.has('chiusa-900-scorso')) {
+          await s.scena(`chiusa-scorso 900/${tema}`)
+          const pos = await s.eval(`return (() => {
+            const sc = document.querySelector('main .overflow-y-auto')
+            if (!sc) return null
+            const prev = sc.scrollTop
+            const target = sc.querySelector('table tbody tr') ?? sc.querySelector('p')
+            if (!target) return null
+            const sr = sc.getBoundingClientRect()
+            const tr = target.getBoundingClientRect()
+            sc.scrollTop = Math.max(0, sc.scrollTop + (tr.top - sr.top) - 20)
+            const tr2 = target.getBoundingClientRect()
+            return { prev: Math.round(prev), scrollTop: Math.round(sc.scrollTop), top: Math.round(tr2.top), bottom: Math.round(tr2.bottom), text: (target.textContent ?? '').trim().slice(0, 60) }
+          })()`)
+          log(`chiusa-900-scorso (${tema}):`, JSON.stringify(pos))
+          await azzeraFuoco(s)
+          await s.attendiStabile('main', { entro: 4_000 }).catch(() => undefined)
+          await scatto(`chiusa-900x640-scorso-${tema}`, tema)
+          if (pos) await s.eval(`const sc = document.querySelector('main .overflow-y-auto'); if (sc) sc.scrollTop = ${pos.prev}; return true`)
         }
         if (SCENE.has('cassetto-900')) {
           await s.scena(`cassetto 900/${tema}`)
@@ -352,7 +403,7 @@ try {
           await s.attendi(`!!document.querySelector('[data-testid="sidebar-drawer"]')`, { entro: 5_000, motivo: 'cassetto-900 aperto' })
           await azzeraFuoco(s)
           await s.attendiStabile('[data-testid="sidebar-drawer"]', { entro: 4_000 }).catch(() => undefined)
-          await scatto(`cassetto-900x640-${tema}`)
+          await scatto(`cassetto-900x640-${tema}`, tema)
         }
         withDb(s, (db) => {
           db.prepare(`UPDATE agents SET status = 'idle' WHERE id = 'agent_bo_bollette'`).run()
@@ -360,6 +411,7 @@ try {
         await s.viewport(1280, 800)
         await s.eval(`location.reload(); return true`)
         await s.attendi(`window.innerWidth === 1280 && !!document.querySelector('aside nav')`, { entro: 15_000, motivo: 'viewport 1280 ripristinato' })
+        await s.tema(tema)
       }
     }
   }
