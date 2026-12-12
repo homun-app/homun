@@ -53,7 +53,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
   const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
   const busy = isAgentBusyForControl(agent?.status)
   const [status, setStatus] = useState<ScreenStatus | null>(
-    initial?.browserRunning ? { browser: 'running', control: initial.mode === 'control', takeoverPending: false } : null
+    initial?.browserRunning ? { browser: 'running', control: initial.mode === 'control', takeoverPending: null } : null
   )
   const [mode, setMode] = useState<'view' | 'control'>(initial?.mode ?? 'view')
   const [connected, setConnected] = useState(initial?.connected ?? false)
