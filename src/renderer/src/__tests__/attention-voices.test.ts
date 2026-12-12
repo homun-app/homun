@@ -7,6 +7,7 @@ import type { Agent, GroupInfo } from '../../../shared/types'
 import {
   ATTENTION_LIMIT,
   agentKey,
+  attentionSummary,
   attentionVoices,
   buildSidebarModel,
   groupKey
@@ -132,5 +133,132 @@ describe('BC3: attentionVoices', () => {
     expect(res.visible.map((v) => v.key)).toEqual([agentKey('b5'), agentKey('b4'), agentKey('b3')])
     expect(res.more).toBe(2)
     expect(res.total).toBe(5)
+  })
+})
+
+describe('BC8: attentionSummary', () => {
+  it('tutti i contatori a zero quando nessuno aspetta o lavora e approvals = 0 (pillola assente)', () => {
+    const main = mkAgent('m', 'Homun', { unread: 5 })
+    const b1 = mkAgent('b1', 'Bollette', { unread: 3 })
+    const model = buildSidebarModel([main, b1], [], 'm', '', new Set(), {
+      states: { m: 'idle', b1: 'happy' }
+    })
+    const res = attentionSummary(model, null, 0)
+    expect(res).toEqual({ waiting: 0, working: 0, voices: [], approvals: 0 })
+    expect(res.waiting + res.working).toBe(0)
+  })
+
+  it('ordina prima aspetta-te poi lavora con orderRows dentro ciascun gruppo (bot, squadre, fissati)', () => {
+    const main = mkAgent('m', 'Homun', { createdAt: 100 })
+    const wOld = mkAgent('w1', 'Bollette', { createdAt: 200 })
+    const wNew = mkAgent('w2', 'Contabile', { createdAt: 500 })
+    const lOld = mkAgent('l1', 'Ricerche', { createdAt: 300 })
+    const lNew = mkAgent('l2', 'Appunti', { createdAt: 600 })
+    const tm = mkAgent('tm1', 'Guida', { createdAt: 400 })
+    const team = mkGroup(7, 'Weekend', ['tm1'], { lastMessageAt: 450 })
+    const model = buildSidebarModel([main, wOld, wNew, lOld, lNew, tm], [team], 'm', '', new Set(), {
+      pins: [agentKey('m'), agentKey('l1')],
+      states: {
+        m: 'thinking',
+        w1: 'waiting',
+        w2: 'waiting',
+        l1: 'speaking',
+        l2: 'listening',
+        tm1: 'waiting'
+      },
+      lastSendAt: { m: 150, w1: 200, w2: 500, l1: 300, l2: 600 }
+    })
+    const res = attentionSummary(model, null, 2)
+    expect(res.waiting).toBe(3)
+    expect(res.working).toBe(3)
+    expect(res.approvals).toBe(2)
+    expect(res.voices.map((v) => [v.key, v.status, v.kind])).toEqual([
+      [agentKey('w2'), 'aspetta-te', 'bot'],
+      [groupKey(7), 'aspetta-te', 'team'],
+      [agentKey('w1'), 'aspetta-te', 'bot'],
+      [agentKey('l2'), 'lavora', 'bot'],
+      [agentKey('l1'), 'lavora', 'bot'],
+      [agentKey('m'), 'lavora', 'main']
+    ])
+  })
+
+  it('esclude la chat aperta adesso (sia bot sia squadra)', () => {
+    const main = mkAgent('m', 'Homun')
+    const b1 = mkAgent('b1', 'Bollette')
+    const tm = mkAgent('tm1', 'Coord')
+    const team = mkGroup(3, 'Viaggio', ['tm1'], { lastMessageAt: 500 })
+    const model = buildSidebarModel([main, b1, tm], [team], 'm', '', new Set(), {
+      states: { m: 'idle', b1: 'waiting', tm1: 'thinking' },
+      lastSendAt: { b1: 400 }
+    })
+    const openBot = attentionSummary(model, agentKey('b1'), 0)
+    expect(openBot.waiting).toBe(0)
+    expect(openBot.working).toBe(1)
+    expect(openBot.voices.map((v) => v.key)).toEqual([groupKey(3)])
+
+    const openTeam = attentionSummary(model, groupKey(3), 0)
+    expect(openTeam.waiting).toBe(1)
+    expect(openTeam.working).toBe(0)
+    expect(openTeam.voices.map((v) => v.key)).toEqual([agentKey('b1')])
+  })
+
+  it('ignora finito (happy) e non letti anche su squadre e fissati', () => {
+    const main = mkAgent('m', 'Homun', { unread: 10 })
+    const b1 = mkAgent('b1', 'Finito', { unread: 4 })
+    const tm = mkAgent('tm1', 'Coord', { unread: 2 })
+    const team = mkGroup(1, 'TeamHappy', ['tm1'])
+    const model = buildSidebarModel([main, b1, tm], [team], 'm', '', new Set(), {
+      pins: [agentKey('m'), groupKey(1)],
+      states: { m: 'happy', b1: 'happy', tm1: 'happy' }
+    })
+    expect(attentionSummary(model, null, 0)).toEqual({ waiting: 0, working: 0, voices: [], approvals: 0 })
+  })
+
+  it('nessun troncamento con 20 voci: tutte in voices, contatori esatti', () => {
+    const main = mkAgent('m', 'Homun')
+    const bots = Array.from({ length: 20 }, (_, i) => mkAgent(`b${i + 1}`, `Bot ${i + 1}`, { createdAt: (i + 1) * 100 }))
+    const states: Record<string, 'waiting' | 'thinking'> = {}
+    for (let i = 0; i < 20; i++) states[`b${i + 1}`] = i < 8 ? 'waiting' : 'thinking'
+    const model = buildSidebarModel([main, ...bots], [], 'm', '', new Set(), { states })
+    const res = attentionSummary(model, null, 0)
+    expect(res.voices).toHaveLength(20)
+    expect(res.waiting).toBe(8)
+    expect(res.working).toBe(12)
+    expect(res.voices.slice(0, 8).every((v) => v.status === 'aspetta-te')).toBe(true)
+    expect(res.voices.slice(8).every((v) => v.status === 'lavora')).toBe(true)
+  })
+
+  it('waiting prende approvals quando non ci sono voci aspetta-te (es. richieste di bot fuori lista)', () => {
+    const main = mkAgent('m', 'Homun')
+    const b1 = mkAgent('b1', 'Lavora')
+    const model = buildSidebarModel([main, b1], [], 'm', '', new Set(), {
+      states: { m: 'idle', b1: 'thinking' }
+    })
+    const res = attentionSummary(model, null, 3)
+    expect(res.waiting).toBe(3)
+    expect(res.working).toBe(1)
+    expect(res.approvals).toBe(3)
+    expect(res.voices.map((v) => v.key)).toEqual([agentKey('b1')])
+
+    // Solo approvals senza alcuna voce attiva: pillola visibile con waiting = approvals
+    const onlyApprovals = attentionSummary(
+      buildSidebarModel([main], [], 'm', '', new Set(), { states: { m: 'idle' } }),
+      agentKey('m'),
+      2
+    )
+    expect(onlyApprovals).toEqual({ waiting: 2, working: 0, voices: [], approvals: 2 })
+  })
+
+  it('quando ci sono voci aspetta-te, waiting conta quelle voci e approvals conserva il numero di richieste', () => {
+    const main = mkAgent('m', 'Homun')
+    const b1 = mkAgent('b1', 'Bollette')
+    const model = buildSidebarModel([main, b1], [], 'm', '', new Set(), {
+      states: { m: 'idle', b1: 'waiting' }
+    })
+    const res = attentionSummary(model, agentKey('m'), 5)
+    expect(res.waiting).toBe(1)
+    expect(res.working).toBe(0)
+    expect(res.approvals).toBe(5)
+    expect(res.voices).toHaveLength(1)
   })
 })

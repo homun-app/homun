@@ -366,14 +366,18 @@ export interface AttentionGroup {
   total: number
 }
 
-/**
- * BC3 (fase barra-ordine): le voci (bot, squadre, anche fissati) che chiedono
- * attenzione ADESSO — prima `'aspetta-te'` e poi `'lavora'`, nell'ordine di
- * `orderRows` dentro ciascun gruppo, esclusa la chat aperta (`openId`, chiave
- * `a:<id>` o `g:<id>`). Niente `'finito'`, niente non letti. Al massimo
- * `ATTENTION_LIMIT` (3) voci visibili; il resto conta in `more`.
- */
-export function attentionVoices(model: SidebarModel, openId: string | null = null): AttentionGroup {
+export interface AttentionSummary {
+  /** Contatore arancio: voci 'aspetta-te', oppure `approvals` se 0 voci in attesa e `approvals > 0`. */
+  waiting: number
+  /** Contatore blu: voci 'lavora'. */
+  working: number
+  /** TUTTE le voci che chiedono attenzione: prima 'aspetta-te' poi 'lavora', ordine orderRows. */
+  voices: AttentionVoice[]
+  /** Richieste in «Da approvare» (`approvalsAll.length`). */
+  approvals: number
+}
+
+function collectAttentionVoices(model: SidebarModel, openId: string | null = null): AttentionVoice[] {
   const mainId = model.main?.id ?? null
   const seen = new Set<string>()
   const rows: Array<OrderRow & { voice: AttentionVoice }> = []
@@ -429,12 +433,43 @@ export function attentionVoices(model: SidebarModel, openId: string | null = nul
   for (const t of model.teams) pushTeam(t)
   for (const b of model.bots) pushBot(b)
 
-  const ordered = orderRows(rows).map((r) => r.voice)
+  return orderRows(rows).map((r) => r.voice)
+}
+
+/**
+ * BC3 (fase barra-ordine): le voci (bot, squadre, anche fissati) che chiedono
+ * attenzione ADESSO — prima `'aspetta-te'` e poi `'lavora'`, nell'ordine di
+ * `orderRows` dentro ciascun gruppo, esclusa la chat aperta (`openId`, chiave
+ * `a:<id>` o `g:<id>`). Niente `'finito'`, niente non letti. Al massimo
+ * `ATTENTION_LIMIT` (3) voci visibili; il resto conta in `more`.
+ */
+export function attentionVoices(model: SidebarModel, openId: string | null = null): AttentionGroup {
+  const ordered = collectAttentionVoices(model, openId)
   return {
     visible: ordered.slice(0, ATTENTION_LIMIT),
     more: Math.max(0, ordered.length - ATTENTION_LIMIT),
     total: ordered.length
   }
+}
+
+/**
+ * BC8 (fase barra-ordine, tappa 6): riepilogo per la pillola unica nella
+ * fascia in alto. `voices` contiene TUTTE le voci ('aspetta-te' poi 'lavora',
+ * ordine `orderRows`, esclusa la chat aperta, niente 'finito' né non letti),
+ * senza troncamento. Se nessuna voce è 'aspetta-te' ma `approvals > 0`,
+ * `waiting` prende `approvals`. La pillola si mostra solo se `waiting + working > 0`.
+ */
+export function attentionSummary(model: SidebarModel, openId: string | null, approvals: number): AttentionSummary {
+  const voices = collectAttentionVoices(model, openId)
+  let waitingVoices = 0
+  let working = 0
+  for (const v of voices) {
+    if (v.status === 'aspetta-te') waitingVoices++
+    else working++
+  }
+  const safeApprovals = Math.max(0, approvals)
+  const waiting = waitingVoices > 0 ? waitingVoices : safeApprovals
+  return { waiting, working, voices, approvals: safeApprovals }
 }
 
 // ---- fase barra-ordine (BO0): i Fissati e l'ordine delle sezioni ----
