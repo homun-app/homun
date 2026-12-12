@@ -692,7 +692,24 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     }
     if (page.prepare === 'barra-chiusa-attenzione') {
       await s.eval(`if (document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
-      await s.attendi(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length >= 1`, { entro: 5_000, motivo: 'barra chiusa con gruppo di attenzione' }).catch(() => undefined)
+      await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-pill"]')`, { entro: 5_000, motivo: 'barra chiusa con pillola di riepilogo' }).catch(() => undefined)
+    }
+    if (page.prepare === 'barra-chiusa-riepilogo') {
+      await s.eval(`if (document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+      await s.attendi(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-pill"]')`, { entro: 5_000, motivo: 'barra chiusa con pillola di riepilogo' }).catch(() => undefined)
+      await s.eval('await document.fonts.ready; return true')
+      await s.assesta()
+      const pillPt = await s.eval(`const r = document.querySelector('[data-testid="attention-pill"]')?.getBoundingClientRect(); return r && r.width > 0 ? { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } : null`)
+      if (!pillPt) {
+        errori.push('barra-chiusa-riepilogo: pillola attention-pill non trovata')
+      } else {
+        await s.mouse({ type: 'mousePressed', x: pillPt.x, y: pillPt.y, button: 'left', clickCount: 1 })
+        await s.mouse({ type: 'mouseReleased', x: pillPt.x, y: pillPt.y, button: 'left', clickCount: 1 })
+        await s.attendi(`!!document.querySelector('[data-testid="attention-menu"]') && document.querySelectorAll('[data-testid="attention-menu-item"]').length >= 1`, { entro: 5_000, motivo: 'riquadro di riepilogo aperto' }).catch(() => undefined)
+        await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
+        const aperto = await s.eval(`return !!document.querySelector('[data-testid="attention-menu"]')`)
+        if (!aperto) errori.push('barra-chiusa-riepilogo: riquadro attention-menu non aperto')
+      }
     }
     if (page.prepare === 'barra-cassetto') {
       await s.eval(`if (!document.querySelector('[data-testid="sidebar-drawer"]')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
@@ -732,6 +749,13 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
     await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
     await s.puntatoreNeutro().catch(() => undefined)
+  }
+  if (page.prepare === 'barra-chiusa-riepilogo') {
+    await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
+    await s.attendi(`!document.querySelector('[data-testid="attention-menu"]')`, { entro: 4_000, motivo: 'riquadro chiuso dopo barra-chiusa-riepilogo' }).catch(() => undefined)
+    await s.eval(`if (!document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`).catch(() => undefined)
+    await s.attendi(`!!document.querySelector('aside nav')`, { entro: 4_000, motivo: 'barra riaperta dopo barra-chiusa-riepilogo' }).catch(() => undefined)
   }
   if (page.prepare === 'barra-chiusa-attenzione') {
     await s.eval(`if (!document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`).catch(() => undefined)

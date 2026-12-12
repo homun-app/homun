@@ -627,10 +627,15 @@ export const GALLERIA_PAGES = [
     root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, prepare: 'menu-sposta',
     seed: seminaBarraOrdine, unseed: pulisciBarraOrdine, focus: null
   },
-  // fase barra-ordine (tappa 4): barra chiusa a 1280 col gruppo di attenzione, e cassetto a 900
+  // fase barra-ordine (tappe 4 e 6): barra chiusa a 1280 con pillola di attenzione, riquadro aperto, e cassetto a 900
   {
-    id: 'barra-chiusa-attenzione', label: 'Barra chiusa · gruppo di attenzione nella fascia in alto', group: 'Barra',
+    id: 'barra-chiusa-attenzione', label: 'Barra chiusa · pillola di riepilogo nella fascia in alto', group: 'Barra',
     root: `document.querySelector('main')`, sizes: '1280', prepare: 'barra-chiusa-attenzione',
+    seed: seminaBarraChiusaAttenzione, unseed: pulisciBarraChiusaAttenzione, focus: null
+  },
+  {
+    id: 'barra-chiusa-riepilogo', label: 'Barra chiusa · riquadro di riepilogo aperto', group: 'Barra',
+    root: `document.querySelector('main')`, sizes: '1280', prepare: 'barra-chiusa-riepilogo',
     seed: seminaBarraChiusaAttenzione, unseed: pulisciBarraChiusaAttenzione, focus: null
   },
   {
