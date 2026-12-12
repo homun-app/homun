@@ -51,6 +51,8 @@ const api = (window as unknown as { sandbot: import('../../shared/types').Sandbo
  */
 const SIDEBAR_WIDTH_KEY = 'sandbot:sidebar.width'
 const SIDEBAR_COLLAPSED_KEY = 'sandbot:sidebar.collapsed'
+const SUMMARY_GROUPS_KEY = 'sandbot:summary.groups.collapsed'
+export type SummaryGroupId = 'subagents' | 'commands' | 'computer' | 'routines' | 'tasks'
 const readLS = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
@@ -63,6 +65,16 @@ const writeLS = (key: string, value: string): void => {
     localStorage.setItem(key, value)
   } catch {
     // localStorage non disponibile: la scelta dura finché la finestra vive
+  }
+}
+const readSummaryGroups = (): Partial<Record<SummaryGroupId, boolean>> => {
+  const raw = readLS(SUMMARY_GROUPS_KEY)
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<Record<SummaryGroupId, boolean>>) : {}
+  } catch {
+    return {}
   }
 }
 const removeLS = (key: string): void => {
@@ -653,6 +665,8 @@ interface Store {
   sidebarWidth: number
   /** la scheda aperta nel pannello del bot (decide la larghezza wide di Computer) */
   panelTab: PanelTabId
+  /** CD3 (fase colonna-destra): stato aperto/chiuso dei gruppi del Riepilogo (per gruppo, non per bot) */
+  summaryGroupsCollapsed: Partial<Record<SummaryGroupId, boolean>>
   setWindowWidth(w: number): void
   setSidebarWidth(w: number): void
   setSidebarCollapsed(v: boolean): void
@@ -661,6 +675,7 @@ interface Store {
   setNewBotDialogOpen(v: boolean): void
   requestSidebarFocusRestore(): void
   setPanelTab(t: PanelTabId): void
+  setSummaryGroupCollapsed(group: SummaryGroupId, collapsed: boolean): void
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -778,6 +793,7 @@ export const useStore = create<Store>((set, get) => ({
     return Number.isFinite(v) && v >= SIDEBAR_MIN && v <= SIDEBAR_MAX ? v : 264
   })(),
   panelTab: 'activity',
+  summaryGroupsCollapsed: readSummaryGroups(),
 
   // ---- fase 16b correzioni 2 (Q1) + fase barra-ordine (BC1/BC2/BC4) ----
   setWindowWidth: (w) => {
@@ -826,6 +842,11 @@ export const useStore = create<Store>((set, get) => ({
   setNewBotDialogOpen: (v) => set(v ? { newBotDialogOpen: true, sidebarDrawerOpen: false } : { newBotDialogOpen: false }),
   requestSidebarFocusRestore: () => set({ sidebarFocusRestore: get().sidebarFocusRestore + 1 }),
   setPanelTab: (t) => set({ panelTab: t }),
+  setSummaryGroupCollapsed: (group, collapsed) => {
+    const next = { ...get().summaryGroupsCollapsed, [group]: collapsed }
+    writeLS(SUMMARY_GROUPS_KEY, JSON.stringify(next))
+    set({ summaryGroupsCollapsed: next })
+  },
 
   async init() {
     // OA1 (fase onboarding-a): lo stato del primo avvio PRIMA di tutto — finché

@@ -34,17 +34,18 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { formatDate, phraseIn } from '../lib/i18n'
-import { X, Plus, Link2, Repeat, PencilLine, Monitor, MoreHorizontal, ChevronDown } from 'lucide-react'
-import { api, useStore, useResolvedModel } from '../store'
+import { X, Plus, Link2, Repeat, PencilLine, Monitor, MoreHorizontal, ChevronDown, ChevronRight, Terminal as TerminalIcon, Loader2, Check, XCircle, AlertCircle } from 'lucide-react'
+import { api, useStore, useResolvedModel, type SummaryGroupId } from '../store'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
+import { avatarOf } from '../../../shared/avatar'
 // fase pagine (G4): i suggerimenti, da regole e non dal modello
 import { botSuggestions, type BotSuggestion } from '../lib/bot-suggestions'
 // CC3 (fase computer-card): lo stato della card «Computer» dai TRE fatti (PURa)
 import { computerCardState } from '../lib/computer-card'
 // fase catalogo app: l'elenco unico per la regola «Collega <App>»
 import { loadAppCatalog } from '../../../shared/app-catalog'
-import type { GroupInfo, LibraryItemInfo, RoutineInfo, ThinkingSetting, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
+import type { ActivityItem, GroupInfo, LibraryItemInfo, RoutineInfo, SubagentInfo, ThinkingSetting, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
 import { ChangeAvatarDialog } from './BotDialogs'
 // fase 16b correzioni 2 (Q1): il risultato di layoutFor
 import type { LayoutResult } from '../layout'
@@ -53,7 +54,6 @@ import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 // fase cartelle-mac (CM1): la sezione «Cartelle» del foglio «Impostazioni del bot»
 import { BotFolders } from './BotFolders'
-import { ScreenThumb } from './ScreenThumb'
 // Q1 (fase squadra): la schermata Autonomia della squadra (tavola 3 del disegno)
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
@@ -63,6 +63,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 // fase design (DS2): i pezzi del sistema
 import { Button } from './ui/button'
+import { BotDot } from './ui/bot-dot'
 import { PageColumn } from './ui/page-shell'
 import { Section } from './ui/section'
 import { FlatList, FlatRow } from './ui/flat-list'
@@ -664,17 +665,14 @@ function SuggestionsBlock({ agentId }: { agentId: string }) {
       : i18n.t(msg`Descrivi cosa fa questo bot`)
   }
   return (
-    <div data-testid="bot-suggestions" className="flex flex-col gap-1.5">
+    <div data-testid="bot-suggestions" className="flex flex-col gap-1">
       {suggestions.map((s) => {
         const Icon = SUGGESTION_ICON[s.icon] ?? Link2
         return (
-          <div key={s.id} className="flex items-center gap-2 rounded-surface bg-muted/60 p-1.5 pl-3" data-testid="bot-suggestion">
+          <div key={s.id} className="flex items-center gap-1.5 rounded-control bg-muted/60 px-2 py-0.5" data-testid="bot-suggestion">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            {/* l'etichetta è l'azione (ghost); cede lei se non c'è posto: il
-                bottone del sistema non si restringe da sé (shrink-0, senza a
-                capo), qui deve troncare come la riga di prima */}
             <Button variant="ghost" size="sm" className="min-w-0 flex-1 shrink justify-start px-1" onClick={() => run(s)}>
-              <span className="truncate">{labelOf(s)}</span>
+              <span className="truncate text-small">{labelOf(s)}</span>
             </Button>
             <Button
               variant="ghost"
@@ -702,14 +700,121 @@ function dayKeyOf(at: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 }
 
-/** La card del Computer: anteprima piccola dello schermo e stato; clic = la scheda di oggi (560 px). */
-function ComputerCard({ agentId }: { agentId: string }) {
+/** Formatta solo l'ora locale HH:MM. */
+function formatTimeHHMM(at: number, locale: string): string {
+  return new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+}
+
+/** CD3.1: il riquadro di stato in cima al Riepilogo. */
+function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivityAt: number | null }) {
+  const { i18n } = useLingui()
+  const info = useBotInfo(agentId)
+  const turnEnd = useStore((s) => s.turnEnds[agentId])
+  const lastDeltaAt = useStore((s) => s.lastDeltaAt[agentId])
+  const entries = useStore((s) => s.entries)
+  if (!info) return null
+  const isWaiting = info.agent.status === 'paused-for-approval' || info.state === 'waiting'
+  const isWorking = info.agent.status === 'thinking' || info.agent.status === 'running' || info.state === 'thinking' || info.state === 'speaking'
+  const lastEntryAt = entries.length > 0 ? entries[entries.length - 1]!.createdAt : null
+  const updatedAt = lastDeltaAt ?? turnEnd?.sendAt ?? lastActivityAt ?? lastEntryAt ?? Date.now()
+  const hhmm = formatTimeHHMM(updatedAt, i18n.locale)
+  const headerText = isWaiting
+    ? i18n.t(msg`Ti aspetta · da ${hhmm}`)
+    : isWorking
+      ? i18n.t(msg`Sta lavorando · aggiornato ${hhmm}`)
+      : lastActivityAt !== null
+        ? i18n.t(msg`Fermo · ultimo lavoro alle ${formatTimeHHMM(lastActivityAt, i18n.locale)}`)
+        : i18n.t(msg`Fermo · aggiornato ${hhmm}`)
+  return (
+    <div
+      data-testid="bot-status-box"
+      data-status-tone={isWaiting ? 'waiting' : isWorking ? 'working' : 'idle'}
+      className={cn(
+        'rounded-control border px-2.5 py-1',
+        isWaiting ? 'border-waiting/40 bg-waiting/10' : 'border-border/60 bg-muted/50'
+      )}
+    >
+      <Text
+        as="div"
+        size="caption"
+        tone={isWaiting ? undefined : 'muted'}
+        truncate
+        className={isWaiting ? 'text-waiting' : undefined}
+        data-testid="bot-status-header"
+      >
+        {headerText}
+      </Text>
+      <Text as="div" size="small" shrink={false} className="line-clamp-2" data-testid="bot-status-text">
+        {i18n.t(info.statusText)}
+      </Text>
+    </div>
+  )
+}
+
+/** CD3.3: gruppo richiudibile del Riepilogo (stato ricordato per gruppo nello store). */
+function SummaryGroup({
+  id,
+  title,
+  count,
+  defaultCollapsed = false,
+  action,
+  children
+}: {
+  id: SummaryGroupId
+  title: React.ReactNode
+  count?: number
+  defaultCollapsed?: boolean
+  action?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const saved = useStore((s) => s.summaryGroupsCollapsed[id])
+  const setCollapsed = useStore((s) => s.setSummaryGroupCollapsed)
+  const collapsed = saved ?? defaultCollapsed
+  return (
+    <section data-testid="cd-group" data-group={id} className="flex flex-col">
+      <div className="flex items-center justify-between gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-w-0 flex-1 justify-start gap-1 px-0"
+          data-testid={`cd-group-toggle-${id}`}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(id, !collapsed)}
+        >
+          {collapsed
+            ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            : <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          <Text as="span" size="caption" tone="muted" weight="medium" truncate>{title}</Text>
+          {collapsed && count !== undefined && (
+            <Text as="span" size="caption" tone="muted" shrink={false} data-testid={`cd-group-count-${id}`}>{count}</Text>
+          )}
+        </Button>
+        {!collapsed && action}
+      </div>
+      {!collapsed && children}
+    </section>
+  )
+}
+
+/** Stato icona di un aiutante (CD3). */
+function subagentStatusOf(sub: SubagentInfo): { key: string; icon: React.ReactNode } {
+  if (sub.agentStatus === 'paused-for-approval' || sub.pendingApprovals.length > 0) {
+    return { key: 'waiting', icon: <AlertCircle className="size-4 text-waiting" aria-hidden="true" /> }
+  }
+  if (sub.status === 'running' || sub.status === 'queued') {
+    return { key: 'running', icon: <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" /> }
+  }
+  if (sub.status === 'done') {
+    return { key: 'done', icon: <Check className="size-4 text-chart-2" aria-hidden="true" /> }
+  }
+  return { key: sub.status, icon: <XCircle className="size-4 text-destructive" aria-hidden="true" /> }
+}
+
+/** CD3: la riga singola del Computer nel Riepilogo (sostituisce la card grande con anteprima). */
+function ComputerSummaryRow({ agentId }: { agentId: string }) {
   const { i18n } = useLingui()
   const openBotTab = useStore((s) => s.openBotTab)
   const screenStatus = useStore((s) => s.screenStatus[agentId])
-  // CC3 (fase computer-card): i TRE fatti — lo stato del box (evento box /
-  // RPC box:runtime), l'attività del bot e il browser. La logica sta nella
-  // funzione PURA computerCardState: qui si mostra soltanto
   const boxRuntime = useStore((s) => s.boxRuntime)
   const activity = useStore((s) => s.activity[agentId] ?? null)
   const boxSetup = useStore((s) => s.boxSetup)
@@ -717,14 +822,6 @@ function ComputerCard({ agentId }: { agentId: string }) {
   const [browser, setBrowser] = useState<ScreenStatus['browser']>('stopped')
   useEffect(() => {
     let alive = true
-    // CCK1 (fase computer-card-correzioni): la RISPOSTA della RPC box:runtime
-    // ENTRA nello store (readBoxRuntime, la STESSA azione dell'evento `box`):
-    // l'evento parte SOLO al cambio, la finestra aperta col box GIÀ acceso
-    // non lo riceverebbe mai e la card resterebbe «Spento». Così anche la
-    // modalità della card (readBoxInUse). screen:status copre l'apertura
-    // della finestra, l'evento screen i cambi. Anche il box-setup si RILEGGE:
-    // l'evento della preparazione può partire mentre la finestra è chiusa
-    // (resumeAtBoot del daemon) e andrebbe perso
     void api.screenStatus(agentId).then((s) => { if (alive) setBrowser(s.browser) }).catch(() => undefined)
     void useStore.getState().readBoxRuntime()
     void useStore.getState().readBoxInUse()
@@ -739,58 +836,42 @@ function ComputerCard({ agentId }: { agentId: string }) {
     boxInUse
   })
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      // fase design (DS4): la card ha il raggio delle superfici e l'anello del
-      // sistema, SOLO da tastiera (quello del Button: qui non si può usare il
-      // pezzo — la card deve restare un div col ruolo, ci sono dentro l'anteprima
-      // e il suo bottone «Stacca»)
-      className="group w-full cursor-pointer overflow-hidden rounded-surface bg-muted/60 text-left transition outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      data-testid="bot-computer-card"
-      onClick={() => openBotTab('computer')}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          openBotTab('computer')
-        }
-      }}
-    >
-      {/* SV2 (fase schermo-vivo): l'anteprima DAL VIVO dello schermo del bot
-          (sola lettura, NESSUN input) quando il browser è acceso; spento resta
-          il riquadro di oggi. Il clic qui attorno apre la scheda Computer */}
-      <ScreenThumb
-        agentId={agentId}
-        browserRunning={(screenStatus?.browser ?? browser) === 'running'}
-        onDetach={() => { void api.pipOpen(agentId).catch(() => undefined) }}
+    <div className="flex flex-col gap-1" data-testid="bot-computer-card">
+      <FlatRow
+        size="compact"
+        testId="cd-group-row"
+        clickable
+        onClick={() => openBotTab('computer')}
+        leading={<Monitor className="size-4 text-muted-foreground" aria-hidden="true" />}
+        title={(
+          <span className="inline-flex items-center gap-1.5" data-testid="bot-computer-status">
+            <span className={cn('size-2 shrink-0 rounded-full', view.dot)} aria-hidden="true" />
+            <span className="truncate">{i18n.t(view.label)}</span>
+          </span>
+        )}
+        trailing={<Text as="span" size="caption" tone="muted" shrink={false}><Trans>Apri</Trans> ›</Text>}
       />
-      {/* la riga del titolo: icona · nome · stato (12 px fra icona e testo, come le righe del sistema) */}
-      <span className="flex items-center gap-row-gap px-3 py-2">
-        <Monitor className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <Text as="span" weight="medium" truncate className="flex-1"><Trans>Computer</Trans></Text>
-        <Text as="span" size="caption" tone="muted" shrink={false} className="flex shrink-0 items-center gap-1.5" data-testid="bot-computer-status">
-          <span className={`size-2 rounded-full ${view.dot}`} aria-hidden="true" />
-          {i18n.t(view.label)}
-        </Text>
-      </span>
-      {/* la riga sotto: la frase dell'attività del computer (mai il testo di un
-          comando) oppure «Browser aperto»; niente quando non c'è niente */}
-      {view.line !== null && (
-        <span className="block truncate px-3 pb-3 text-small text-muted-foreground" data-testid="bot-computer-line">
-          {i18n.t(view.line)}
-        </span>
-      )}
+      <ComputerPrepRow />
     </div>
   )
 }
 
-/** Attività (G3), dall'alto: Suggerimenti, Computer, le prossime 3 routine, i lavori di oggi. */
+/** Riepilogo (CD3): riquadro di stato, Suggerimenti compatti, gruppi richiudibili compatti. */
 function ActivityTab({ agentId }: { agentId: string }) {
   const { i18n } = useLingui()
+  const agents = useStore((s) => s.agents)
+  const mainAgentId = useStore((s) => s.mainAgentId)
+  const subagents = useStore((s) => s.subagents)
+  const openSubagent = useStore((s) => s.openSubagent)
   const tasks = useStore((s) => s.tasks)
   const openTask = useStore((s) => s.openTask)
   const openBotSheet = useStore((s) => s.openBotSheet)
+  const openBotTab = useStore((s) => s.openBotTab)
+  const setComputerPanel = useStore((s) => s.setComputerPanel)
   const [routines, setRoutines] = useState<RoutineInfo[] | null>(null)
+  const [commands, setCommands] = useState<ActivityItem[]>([])
+  const ownerRef = useRef<string | null>(null)
+
   useEffect(() => {
     let alive = true
     setRoutines(null)
@@ -799,64 +880,166 @@ function ActivityTab({ agentId }: { agentId: string }) {
       .catch(() => { if (alive) setRoutines([]) })
     return () => { alive = false }
   }, [agentId])
+
+  useEffect(() => {
+    let alive = true
+    const loadCmds = () => {
+      void api.activityList(agentId, 20)
+        .then((r) => {
+          if (!alive) return
+          if (r.owner) ownerRef.current = r.owner
+          setCommands(r.items.filter((x) => x.source === 'shell'))
+        })
+        .catch(() => { if (alive) setCommands([]) })
+    }
+    loadCmds()
+    const off = api.onEvent((e) => {
+      if (e.type === 'computer-activity' && ownerRef.current !== null && e.ownerId === ownerRef.current) loadCmds()
+    })
+    return () => { alive = false; off() }
+  }, [agentId])
+
+  const openCommands = () => {
+    setComputerPanel(true, 'activity')
+    openBotTab('computer')
+  }
+
+  const now = Date.now()
+  const today = dayKeyOf(now)
+  const todaySubagents = subagents.filter((x) => x.parentId === agentId && dayKeyOf(x.createdAt) === today)
+  const recentCommands = commands.slice(0, 5)
   const next3 = (routines ?? [])
     .filter((r) => r.enabled && r.next_run)
     .sort((a, b) => (a.next_run ?? 0) - (b.next_run ?? 0))
     .slice(0, 3)
-  const today = dayKeyOf(Date.now())
+  const hasRoutineSoon = next3.some((r) => (r.next_run ?? Infinity) - now <= 24 * 60 * 60 * 1000)
   const todayTasks = tasks.filter((t) => t.agentId === agentId && dayKeyOf(t.createdAt) === today).slice(-5).reverse()
+  const lastActivityAt = todayTasks[0]?.updatedAt ?? commands[0]?.startedAt ?? null
+  const effectiveMain = mainAgentId ?? agents[0]?.id ?? null
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-1.5" data-testid="riepilogo-root">
+      <BotStatusBox agentId={agentId} lastActivityAt={lastActivityAt} />
       <SuggestionsBlock agentId={agentId} />
-      {/* la card e la riga della preparazione sono un blocco solo: la riga sta
-          ATTACCATO alla card (OB4: «sotto Computer»), 4 px, non a 16 come il resto */}
-      <div className="flex flex-col gap-1">
-        <ComputerCard agentId={agentId} />
-        {/* OB4: la preparazione del computer che prosegue fuori dalla guida */}
-        <ComputerPrepRow />
-      </div>
-      <Section
+
+      {todaySubagents.length > 0 && (
+        <SummaryGroup id="subagents" title={<Trans>Aiutanti</Trans>} count={todaySubagents.length}>
+          <FlatList>
+            {todaySubagents.map((sub) => {
+              const subAgent = agents.find((a) => a.id === sub.id)
+              const color = subAgent ? avatarOf(subAgent, agents, effectiveMain).color : 'c1'
+              const st = subagentStatusOf(sub)
+              return (
+                <FlatRow
+                  key={sub.id}
+                  size="compact"
+                  testId="cd-group-row"
+                  clickable
+                  onClick={() => openSubagent(sub.id)}
+                  leading={<BotDot color={color} />}
+                  title={sub.title}
+                  trailing={<span data-subagent-status={st.key}>{st.icon}</span>}
+                />
+              )
+            })}
+          </FlatList>
+        </SummaryGroup>
+      )}
+
+      <SummaryGroup id="commands" title={<Trans>Comandi</Trans>} count={commands.length}>
+        {recentCommands.length === 0 ? (
+          <Text size="caption" tone="muted" shrink={false}><Trans>Nessun comando recente.</Trans></Text>
+        ) : (
+          <div className="flex flex-col">
+            <FlatList>
+              {recentCommands.map((cmd) => (
+                <FlatRow
+                  key={cmd.id}
+                  size="compact"
+                  testId="cd-group-row"
+                  clickable
+                  onClick={openCommands}
+                  leading={<TerminalIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
+                  title={<span className="font-mono">{cmd.text || '(comando)'}</span>}
+                  trailing={(
+                    <>
+                      {cmd.status === 'running' && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />}
+                      {cmd.status === 'done' && cmd.exitCode !== null && cmd.exitCode !== 0 && <XCircle className="size-3.5 text-destructive" aria-hidden="true" />}
+                      <Text as="span" size="caption" tone="muted" shrink={false}>{formatTimeHHMM(cmd.startedAt, i18n.locale)}</Text>
+                    </>
+                  )}
+                />
+              ))}
+            </FlatList>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start px-0"
+              data-testid="cd-commands-all"
+              onClick={openCommands}
+            >
+              <Text as="span" size="caption" tone="muted"><Trans>Tutti</Trans> ›</Text>
+            </Button>
+          </div>
+        )}
+      </SummaryGroup>
+
+      <SummaryGroup id="computer" title={<Trans>Computer</Trans>}>
+        <ComputerSummaryRow agentId={agentId} />
+      </SummaryGroup>
+
+      <SummaryGroup
+        id="routines"
         title={<Trans>Routine</Trans>}
+        count={next3.length}
+        defaultCollapsed={!hasRoutineSoon}
         action={(
-          // -mr-3: il bottone «testo» sporge del suo respiro laterale, così la
-          // scritta finisce sul bordo destro della colonna come le righe sotto
-          <Button variant="ghost" size="sm" className="-mr-3" onClick={() => openBotSheet('routines')}>
-            <Trans>Tutte</Trans> ›
+          <Button variant="ghost" size="sm" onClick={() => openBotSheet('routines')}>
+            <Text as="span" size="caption" tone="muted"><Trans>Tutte</Trans> ›</Text>
           </Button>
         )}
       >
         {routines === null ? (
-          <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
+          <Text size="caption" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
         ) : next3.length === 0 ? (
-          <Text size="small" tone="muted" shrink={false}><Trans>Nessuna routine in programma.</Trans></Text>
+          <Text size="caption" tone="muted" shrink={false}><Trans>Nessuna routine in programma.</Trans></Text>
         ) : (
           <FlatList>
             {next3.map((r) => (
               <FlatRow
                 key={r.id}
+                size="compact"
+                testId="cd-group-row"
+                clickable
+                onClick={() => openBotSheet('routines')}
+                leading={<Repeat className="size-4 text-muted-foreground" aria-hidden="true" />}
                 title={r.title}
-                subtitle={<Trans>prossima {formatDate(r.next_run!, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</Trans>}
+                trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{formatDate(r.next_run!, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>}
               />
             ))}
           </FlatList>
         )}
-      </Section>
-      <Section title={<Trans>Ultimi lavori</Trans>}>
+      </SummaryGroup>
+
+      <SummaryGroup id="tasks" title={<Trans>Lavori di oggi</Trans>} count={todayTasks.length}>
         {todayTasks.length === 0 ? (
-          <Text size="small" tone="muted" shrink={false}><Trans>Oggi ancora niente.</Trans></Text>
+          <Text size="caption" tone="muted" shrink={false}><Trans>Oggi ancora niente.</Trans></Text>
         ) : (
           <FlatList>
             {todayTasks.map((tk) => (
-              <RowButton key={tk.id} onClick={() => openTask(tk.id)}>
-                <FlatRow
-                  title={tk.title}
-                  trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(TASK_LABEL[tk.status] ?? msg`${tk.status}`)}</Text>}
-                />
-              </RowButton>
+              <FlatRow
+                key={tk.id}
+                size="compact"
+                testId="cd-group-row"
+                clickable
+                onClick={() => openTask(tk.id)}
+                title={tk.title}
+                trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(TASK_LABEL[tk.status] ?? msg`${tk.status}`)}</Text>}
+              />
             ))}
           </FlatList>
         )}
-      </Section>
+      </SummaryGroup>
     </div>
   )
 }
@@ -1193,7 +1376,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
         <ComputerPanel agentId={activeId} onClose={() => changeTab('activity')} embedded />
       ) : (
         <div className={PANEL_SCROLL} data-testid="bot-panel-scroll">
-          <PageColumn width="reading" className="flex flex-col gap-3 pt-2 pb-6">
+          <PageColumn width="reading" className="flex flex-col gap-2 pt-1.5 pb-6">
             {tab === 'activity' && activeId && <ActivityTab agentId={activeId} />}
             {tab === 'library' && activeId && <BotLibraryTab agentId={activeId} />}
           </PageColumn>
