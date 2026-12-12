@@ -746,3 +746,168 @@ export async function avviaSonda({
   }
   return s
 }
+
+/**
+ * FC0 (fase fascia-clic): verifica la maschera `-webkit-app-region` in ordine
+ * di documento (come Electron/Chromium, indipendente dallo z-index).
+ * Percorre il DOM in ordine di documento con un TreeWalker, ricostruisce la
+ * maschera applicando `drag` (+) e `no-drag` (-) in sequenza (su una griglia
+ * a passo 2 px nei primi 120 px di altezza, più la valutazione esatta ai centri
+ * dei controlli) e segnala ogni controllo visibile e cliccabile il cui centro
+ * cade in una regione `drag`.
+ */
+export async function zoneDiTrascinamento(s) {
+  return s.eval(`
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const labelOf = (el, kind) => {
+      if (kind === 'drag') {
+        const chEl = el.closest?.('[data-col-head]')
+        if (chEl) return 'data-col-head="' + chEl.getAttribute('data-col-head') + '"'
+      }
+      const ch = el.getAttribute('data-col-head')
+      if (ch) return 'data-col-head="' + ch + '"'
+      const tid = el.getAttribute('data-testid')
+      if (tid) return '[data-testid="' + tid + '"]'
+      const slot = el.getAttribute('data-slot')
+      if (slot) return '[data-slot="' + slot + '"]'
+      const tag = el.tagName.toLowerCase()
+      const id = el.id ? '#' + el.id : ''
+      const cls = typeof el.className === 'string'
+        ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 3).map((c) => '.' + c).join('')
+        : ''
+      return tag + id + cls
+    }
+    const clippedRect = (el) => {
+      const r = el.getBoundingClientRect()
+      let left = Math.max(0, r.left)
+      let top = Math.max(0, r.top)
+      let right = Math.min(W, r.right)
+      let bottom = Math.min(H, r.bottom)
+      let p = el.parentElement
+      while (p && p !== document.documentElement) {
+        const pcs = getComputedStyle(p)
+        const ox = pcs.overflowX
+        const oy = pcs.overflowY
+        if (ox === 'hidden' || ox === 'clip' || ox === 'scroll' || ox === 'auto' ||
+            oy === 'hidden' || oy === 'clip' || oy === 'scroll' || oy === 'auto') {
+          const pr = p.getBoundingClientRect()
+          if (ox === 'hidden' || ox === 'clip' || ox === 'scroll' || ox === 'auto') {
+            left = Math.max(left, pr.left)
+            right = Math.min(right, pr.right)
+          }
+          if (oy === 'hidden' || oy === 'clip' || oy === 'scroll' || oy === 'auto') {
+            top = Math.max(top, pr.top)
+            bottom = Math.min(bottom, pr.bottom)
+          }
+        }
+        p = p.parentElement
+      }
+      if (right <= left || bottom <= top) return null
+      return { left, top, right, bottom }
+    }
+
+    // 1. Raccolta di tutte le zone drag / no-drag visibili in ORDINE DI DOCUMENTO
+    const zone = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT)
+    for (let el = walker.nextNode(); el; el = walker.nextNode()) {
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue
+      const raw = (cs.getPropertyValue('-webkit-app-region') || cs.getPropertyValue('app-region') || '').trim()
+      if (raw !== 'drag' && raw !== 'no-drag') continue
+      const rect = clippedRect(el)
+      if (!rect) continue
+      zone.push({ kind: raw, ...rect, label: labelOf(el, raw) })
+    }
+
+    // 2. Maschera su griglia a passo 2 px sui primi 120 px di altezza
+    const STEP = 2
+    const gw = Math.ceil(W / STEP)
+    const gh = Math.ceil(Math.min(120, H) / STEP)
+    const grid = new Uint8Array(gw * gh)
+    for (const z of zone) {
+      if (z.top >= 120) continue
+      const x0 = Math.max(0, Math.floor(z.left / STEP))
+      const x1 = Math.min(gw - 1, Math.floor((z.right - 0.001) / STEP))
+      const y0 = Math.max(0, Math.floor(z.top / STEP))
+      const y1 = Math.min(gh - 1, Math.floor((Math.min(120, z.bottom) - 0.001) / STEP))
+      const val = z.kind === 'drag' ? 1 : 0
+      for (let gy = y0; gy <= y1; gy++) {
+        const py = gy * STEP + 1
+        if (py < z.top || py >= z.bottom) continue
+        const row = gy * gw
+        for (let gx = x0; gx <= x1; gx++) {
+          const px = gx * STEP + 1
+          if (px >= z.left && px < z.right) grid[row + gx] = val
+        }
+      }
+    }
+    let gridDragPoints = 0
+    for (let i = 0; i < grid.length; i++) if (grid[i]) gridDragPoints++
+
+    // Valutazione esatta in ordine di documento in un punto (x, y)
+    const coperturaAlPunto = (x, y) => {
+      let drag = null
+      for (const z of zone) {
+        if (x >= z.left && x < z.right && y >= z.top && y < z.bottom) {
+          drag = z.kind === 'drag' ? z : null
+        }
+      }
+      return drag
+    }
+
+    // 3. Controlli visibili e cliccabili
+    const sel = 'button, a[href], input, textarea, select, [role="button"], [role="menuitem"], [role="tab"], [tabindex]'
+    const violazioni = []
+    let totaleControlli = 0
+    for (const el of document.querySelectorAll(sel)) {
+      if (el.hasAttribute('tabindex')) {
+        const ti = Number(el.getAttribute('tabindex'))
+        const altro = el.matches('button, a[href], input, textarea, select, [role="button"], [role="menuitem"], [role="tab"]')
+        if (!altro && (!Number.isFinite(ti) || ti < 0)) continue
+      }
+      if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') continue
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none' || parseFloat(cs.opacity) === 0) continue
+      const r = el.getBoundingClientRect()
+      if (r.width <= 1 || r.height <= 1) continue
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue
+      const hit = document.elementFromPoint(cx, cy)
+      const raggiungibile = !!hit && (
+        el.contains(hit) ||
+        hit.contains(el) ||
+        (el instanceof HTMLInputElement && hit.closest?.('label')?.control === el)
+      )
+      if (!raggiungibile) continue
+      totaleControlli++
+      const coperto = coperturaAlPunto(cx, cy)
+      if (coperto) {
+        violazioni.push({
+          testid: el.getAttribute('data-testid') || null,
+          tag: el.tagName.toLowerCase(),
+          ariaLabel: el.getAttribute('aria-label') || null,
+          testo: (el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40),
+          centro: { x: Math.round(cx), y: Math.round(cy) },
+          copertoDa: coperto.label,
+          zonaRect: {
+            left: Math.round(coperto.left),
+            top: Math.round(coperto.top),
+            right: Math.round(coperto.right),
+            bottom: Math.round(coperto.bottom)
+          }
+        })
+      }
+    }
+    return {
+      ok: violazioni.length === 0,
+      violazioni,
+      totaleControlli,
+      totaleZone: zone.length,
+      dragZoneCount: zone.filter((z) => z.kind === 'drag').length,
+      gridDragPoints,
+      gridTotalPoints: grid.length
+    }
+  `)
+}
