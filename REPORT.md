@@ -1,3 +1,45 @@
+# fase fascia-clic
+
+**Tappa 1 (unica, FC0–FC3)** — 12/12, sessione nuova, da `55f5eb402` (beta.30, ore locali CET): **FC0, FC1, FC2, FC3, typecheck, `npm test`, build e galleria da sola VERDI; fermato al passo 8 su 2 righe rosse inattese in `fatto.mjs`** (dettaglio e domanda aperta sotto).
+
+- **Causa confermata e algoritmo (ipotesi non verificabile su C++ offline):** confermata la causa indicata dal revisore: Electron/Chromium compongono le zone `-webkit-app-region` (`drag` / `no-drag`) in **ordine di documento**, ignorando lo `z-index`. In `App.tsx` la fila sospesa (`sidebar-toggle`, `top-new`, `top-search`, `SidebarAttentionGroup`, `z-30`) veniva prima della colonna centrale (`<Chat>`, `<TeamChat>`, `<ApprovalsCenter>`, `<PluginPanel>`), ciascuna con fascia `drag-region` alta 52 px che a barra chiusa parte da `x = 0` e ricopre i `no-drag` precedenti; lo stesso accadeva per il cassetto (`sidebar-drawer`, `z-40`) reso dentro `<Sidebar>` prima della colonna centrale. In `node_modules/electron` sono presenti solo binari precompilati e `electron.d.ts` (nessun sorgente C++ di Electron 45 / Blink offline): l'algoritmo in `zoneDiTrascinamento(s)` (`scripts/lib/sonda.mjs`) è quindi un'ipotesi modellata su unione/differenza sequenziale in ordine di documento (`TreeWalker` su `document.body`, griglia 2 px sui primi 120 px + valutazione esatta ai centri dei controlli visibili e raggiungibili via `elementFromPoint`), confermata sperimentalmente dal clic OS reale di FC3.
+- **FC0 — violazioni PRIMA della correzione (`a1104cf9`, `node scripts/fase-fascia-clic-probe.mjs` → ROSSO, 7 scene KO, 22 violazioni):**
+  1. `1280×800 barra aperta`: OK (0 violazioni, 20 controlli).
+  2. `1280×800 barra chiusa`: **KO (3 violazioni)** — `sidebar-toggle@(94,26)`, `top-new@(130,26)`, `top-search@(166,26)` ← `data-col-head="chat"`.
+  3. `1280×800 barra chiusa + pillola visibile`: **KO (4 violazioni)** — `sidebar-toggle@(94,26)`, `top-new@(130,26)`, `top-search@(166,26)`, `attention-pill@(212,26)` ← `data-col-head="chat"`; `1280×800 barra chiusa + pillola aperta` (1 voce): OK (0 violazioni nei 2 controlli del menu Radix).
+  4. `900×640 cassetto chiuso`: **KO (4 violazioni)** — `sidebar-toggle@(94,26)`, `top-new@(130,26)`, `top-search@(166,26)`, `attention-pill@(212,26)` ← `data-col-head="chat"`.
+  5. `900×640 cassetto aperto`: **KO (3 violazioni)** — `sidebar-toggle@(94,26)`, `<button>(Cerca)@(199,26)`, `<button>(Crea)@(235,26)` ← `data-col-head="chat"`.
+  6. `1280×800 barra chiusa + Plugin`: **KO (3 violazioni)** — `top-new@(130,26)`, `top-search@(166,26)`, `attention-pill@(212,26)` ← `data-col-head="pagina"`.
+  7. `1280×800 barra chiusa + Da approvare`: **KO (2 violazioni)** — `top-new@(130,26)`, `top-search@(166,26)` ← `data-col-head="pagina"`.
+  8. `1280×800 barra chiusa + squadra`: **KO (3 violazioni)** — `sidebar-toggle@(94,26)`, `top-new@(130,26)`, `top-search@(166,26)` ← `data-col-head="chat"`.
+  9. `1280×800 pannello destro aperto`: OK (0 violazioni, 28 controlli).
+  10. `1280×800 Impostazioni aperte`: OK (0 violazioni, 16 controlli).
+- **FC1 + FC2 — correzione e violazioni DOPO (`e83cfe15`, riallineamento righe `docs/migrazione/*` in `e62913a3`):**
+  - `src/renderer/src/App.tsx`: spostata la fila sospesa (`absolute left-0 top-0 z-30`) come ultimo figlio di `relative flex min-h-0 flex-1`, dopo la colonna centrale, `<RightPanel>` e `<Settings>`.
+  - `src/renderer/src/components/Sidebar.tsx`: `SidebarDrawerSheet` reso via `createPortal(sheet, document.body)` (con fallback inline in SSR/test senza DOM) e `no-drag fixed inset-0 z-40` — strada minima che lascia invariati fuoco, Esc e ritorno del fuoco (BC4).
+  - `src/renderer/src/styles.css`: fissata nel commento presso la riga 208 la regola «ordine di documento, mai lo z-index».
+  - `src/renderer/src/__tests__/fascia-clic-order.test.ts` (FC2): visto **ROSSO prima** (`AssertionError: top-new dopo <Chat: expected 12844 to be greater than 13652`), poi **VERDE dopo** FC1.
+  - Sonda `node scripts/fase-fascia-clic-probe.mjs` dopo FC1 (carico `3.06`): **VERDE (EXIT 0, 12.9 s) — 0 violazioni in tutte le scene** (1–10 + 3a/3b).
+- **FC3 — clic vero del sistema operativo (`CGEvent` via Swift compilato, `AXIsProcessTrusted=true`):** finestra Electron reale di sviluppo su dati temporanei (`CGWINDOW_BOUNDS` e `window.screenX/Y`: origine `(360, 76)`, `1200×800`, `dpr=1`, barra chiusa):
+  - **Prima (commit FC0 `a1104cf9`, ~16:06):** sanità compositore `textarea` schermo `(871, 833)` (DOM `(511, 757)`) → `taFocused=true` (il clic OS colpisce la finestra); `top-new` schermo `(490, 102)` (DOM `(130, 26)`) → **non apre nulla** (`open: false`); `sidebar-toggle` schermo `(454, 102)` (DOM `(94, 26)`) → **non apre nulla** (`sidebarOpened: false`).
+  - **Dopo (commit FC1 `e83cfe15`, ~16:14):** sanità compositore `textarea` schermo `(871, 833)` → `taFocused=true`; `top-new` schermo `(490, 102)` (DOM `(130, 26)`) → **apre il dialogo «Nuovo»** (`open: true, title: "Nuovo"`); `sidebar-toggle` schermo `(454, 102)` (DOM `(94, 26)`) → **apre la barra laterale** (`sidebarOpened: true`).
+- **Corse e verifiche (12/12, CET, ognuna da sola):**
+  - `npm run typecheck` (`16:22:57 → 16:22:58`): **EXIT 0**.
+  - `npm test` (carico `4.74`, `16:23:43 → 16:24:51`): **EXIT 0** — `647 passed | 1 skipped (648)`, `7854 passed | 14 skipped (7868)`.
+  - `./node_modules/.bin/electron-vite build` (`16:25:19 → 16:25:22`): **EXIT 0** (`built in 1.39s`, `vendor/` intatto).
+  - `node scripts/galleria.mjs` DA SOLA (carico `2.43`, `16:44:29 → 16:52:13`): **EXIT 0 — 192/192 uguali**, `0 diverse`, `0 rosse`, `0 errori`, `0 px antialiasing`. (Una corsa precedente `16:28:49 → 16:36:41` aveva avuto apertura accidentale della ricerca in `chat-avvisi`, non riprodotta né su `--solo` `12/12` né sulla corsa completa `192/192`.)
+  - `node scripts/fatto.mjs --sonde fase-fascia-clic,fase-barra-ordine,fase-barra,fase-mcp-setup` (atteso carico `8.62 → 4.16`; corsa `16:54:33 → 17:06:25`, `11 min 52 s`): **EXIT 1** — `typecheck` ✓ `1.4 s` · `suite: npm test` ✓ `1 min 4 s` · `suite: ci-sim` ✓ `1 min 10 s` · `build` ✓ `3.3 s` · `sonda fase-fascia-clic` ✓ `12.8 s` · `sonda fase-mcp-setup` ✓ `49.4 s` · `processi del repo` ✓ `0` · `temporanee del repo` ✓ `0` · **3 righe rosse:**
+    1. `sonda fase-barra` (`22.8 s`): KO già noto `la squadra ha finito: il segno «finito» è comparso — false`.
+    2. `sonda fase-barra-ordine` (`20 s`): **KO inatteso** al controllo `18` (`reachedPill: false`, `openedByKey: false`, `focusBackOnPill: false`; il clic su pillola/centro/`top-search`/`top-new` tutto `true`). Causa: `scripts/fase-barra-ordine-probe.mjs:894` (fuori dai file toccabili) parte da `document.body.focus()` e fa al massimo `12` `Tab` verso `attention-pill`; spostando la fascia sospesa in fondo al DOM di `App.tsx`, `Tab` percorre prima i controlli della chat (> 12 elementi focusabili) e non raggiunge `attention-pill` entro 12 passi.
+    3. `galleria` dentro `fatto.mjs` (`7 min 47 s`): **KO inatteso** (`189/192 uguali`, 3 scene seminate diverse sotto carico post-`ci-sim`: `card-cartella-permesso-chiaro.png` 2170 px, `card-scrivi-file-chiaro.png` 10993 px, `card-scrivi-file-scuro.png` 19835 px; da sola la galleria è `192/192` uguale).
+- **Commit della fase:** `a1104cf9` (FC0) · `e83cfe15` (FC1/FC2) · `e62913a3` (riallineamento `docs/migrazione/*`) · REPORT (questo commit). `CHANGELOG.md` e `fatto.mjs` invariati; nessun tag, nessun push; `docs/catture` e `docs/misure` ripristinati a HEAD. **Temporanee (non cancellate):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/fascia-clic.xe1eFd/`.
+- **Integrità coda `REPORT.md`:** hash SHA-256 da `# fase sveglie-connettori` a EOF (`2896276` byte) prima = dopo = `aca4a598aa2624cb6697ea9d9e46a60103b10231c7472298afcd9f80a5f41377` (byte-identico).
+
+## Domande aperte
+
+1. `scripts/fase-barra-ordine-probe.mjs:894` (non nei file toccabili) controlla il raggiungimento di `attention-pill` da `document.body` con al massimo `12` pressioni di `Tab`, che ora fallisce perché FC1 sposta la fascia sospesa in fondo al DOM di `App.tsx` (dopo i controlli della chat): vuoi aggiornare il tetto del loop `Tab` nella sonda `fase-barra-ordine` mantenendo l'ordine di documento di FC1, oppure preferisci tenere la fascia sospesa in cima al DOM e bucare con `no-drag` le fasce `drag-region` delle viste centrali?
+2. Dopo quella scelta, vuoi rilanciare `fatto.mjs` per verificare anche le 3 scene seminate della galleria (`card-cartella-permesso-chiaro.png`, `card-scrivi-file-chiaro/scuro.png`), uscite `189/192` dentro `fatto.mjs` ma `192/192` nella galleria da sola?
+
 # fase sveglie-connettori
 
 **Tappa 2 (SC4 e SC5, chiusura fase)** — 11/12, sessione nuova, da `eeaad2250` (ore locali CET): **VERDE.** `fatto.mjs --sonde fase-plugin,fase-plugin-pulita,fase-mcp-setup` tutto **VERDE** (inclusa `fase-plugin` **49/49 OK**).
