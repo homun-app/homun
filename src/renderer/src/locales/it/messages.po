@@ -8486,16 +8486,25 @@ msgstr "Sul Mac"
 msgid "Sul tuo Mac"
 msgstr "Sul tuo Mac"
 
-#. placeholder {0}: modelsCount ?? '…'
+#. placeholder {0}: spec.count
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Sul tuo Mac · {0} modelli · alcuni nel cloud di Ollama, a consumo"
+msgstr "Sul tuo Mac · {0} modelli · alcuni nel cloud di Ollama, a consumo"
+
+#. placeholder {0}: spec.count ?? '…'
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sul tuo Mac · {0} modelli · gratis e privato"
 msgstr "Sul tuo Mac · {0} modelli · gratis e privato"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo"
+msgstr "Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sul tuo Mac · 1 modello · gratis e privato"
 msgstr "Sul tuo Mac · 1 modello · gratis e privato"
 
-#. placeholder {0}: modelsCount ?? '…'
+#. placeholder {0}: spec.count ?? '…'
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sulla tua rete · {0} modelli"
 msgstr "Sulla tua rete · {0} modelli"

@@ -34,6 +34,7 @@ import type {
 } from '../../../../shared/types'
 import { DEFAULT_AUTO_REVIEW, approvalsModeOf } from '../../../../shared/types'
 import { providerPlace } from '../../../../shared/network-host'
+import { isLocalModel } from '../../../../main/agent/live-models'
 import { fmtUsd as fmtUsdIn } from '../../lib/fmt'
 import { nextModelProbe, EMPTY_MODEL_PROBE, type ModelProbeState } from '../../lib/model-probe'
 import { moveFallback, removeFallback, reviewerMissing, localModelCardActions } from '../../lib/models-page'
@@ -78,6 +79,36 @@ export interface ModelsPageInitial {
   /** C0 (fase linguaggio): il provider aperto in partenza — la cucitura di
    *  test per la scheda del provider (ProviderDetail non è esportato) */
   expanded?: string
+}
+
+/**
+ * R12 (fase ritocchi-beta31): variante della mezza riga del provider (PURA).
+ * Un provider Ollama sul Mac con almeno un modello cloud (`:cloud`/`-cloud`,
+ * tramite `isLocalModel` di R7) non è «gratis e privato» ma «alcuni nel cloud
+ * di Ollama, a consumo».
+ */
+export type ProviderPlaceLineSpec =
+  | { kind: 'mac-local'; count: number | undefined }
+  | { kind: 'mac-ollama-cloud'; count: number }
+  | { kind: 'network'; count: number | undefined }
+  | { kind: 'api-key' }
+  | { kind: 'external' }
+
+export function providerPlaceLineSpec(
+  p: Pick<ProviderPublic, 'kind' | 'baseUrl' | 'discovered' | 'hasKey'>,
+  models?: ReadonlyArray<Pick<ModelInfo, 'id'>>
+): ProviderPlaceLineSpec {
+  const count = models?.length
+  const place = providerPlace(p)
+  if (place === 'mac') {
+    const hasOllamaCloud = p.kind === 'ollama'
+      && Array.isArray(models)
+      && models.some((m) => !isLocalModel(p.kind, m.id))
+    if (hasOllamaCloud) return { kind: 'mac-ollama-cloud', count: count! }
+    return { kind: 'mac-local', count }
+  }
+  if (place === 'rete') return { kind: 'network', count }
+  return p.hasKey ? { kind: 'api-key' } : { kind: 'external' }
 }
 
 export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
@@ -140,20 +171,23 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
 
   /** mezza riga del provider («Sul tuo Mac · 26 modelli · gratis e privato」…) */
   const placeLine = (p: ProviderPublic): React.ReactNode => {
-    const outcome = tests[p.id]
-    const modelsCount = outcome?.models?.length
-    const place = providerPlace(p)
-    if (place === 'mac') {
-      return modelsCount === 1
+    const spec = providerPlaceLineSpec(p, tests[p.id]?.models)
+    if (spec.kind === 'mac-ollama-cloud') {
+      return spec.count === 1
+        ? <Trans>Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo</Trans>
+        : <Trans>Sul tuo Mac · {spec.count} modelli · alcuni nel cloud di Ollama, a consumo</Trans>
+    }
+    if (spec.kind === 'mac-local') {
+      return spec.count === 1
         ? <Trans>Sul tuo Mac · 1 modello · gratis e privato</Trans>
-        : <Trans>Sul tuo Mac · {modelsCount ?? '…'} modelli · gratis e privato</Trans>
+        : <Trans>Sul tuo Mac · {spec.count ?? '…'} modelli · gratis e privato</Trans>
     }
-    if (place === 'rete') {
-      return modelsCount === 1
+    if (spec.kind === 'network') {
+      return spec.count === 1
         ? <Trans>Sulla tua rete · 1 modello</Trans>
-        : <Trans>Sulla tua rete · {modelsCount ?? '…'} modelli</Trans>
+        : <Trans>Sulla tua rete · {spec.count ?? '…'} modelli</Trans>
     }
-    return p.hasKey ? <Trans>Chiave API · a consumo</Trans> : <Trans>Server esterno</Trans>
+    return spec.kind === 'api-key' ? <Trans>Chiave API · a consumo</Trans> : <Trans>Server esterno</Trans>
   }
 
   return (
