@@ -1,5 +1,94 @@
 # fase ritocchi-beta31
 
+**Tappa 2 (R8, R9, R10, R11, R12, approvazione 24 scene di tappa 1, catture, galleria al gate)** — 12/12, sessione nuova, da `52a379138` (ore locali CET): **approvate le 24 scene di tappa 1 (`f12305295`), R8–R12 implementati e verificati, sonda `fase-ritocchi-beta31` 16/16 verde (da 7/7 rossi su R8/R10/R12 con R1–R7 verdi), `fase-fascia-clic` verde, `fase-barra-ordine` 23/23 verde, typecheck / `npm test` (652 passed, 7888 tests) / `ci-sim` / build verdi, 3 nuove catture tappa 2 (guardia BC7 OK), galleria ferma al gate (181/192 uguali, 11 diverse tutte attribuite a R8 su scene a barra chiusa/900px, 0 differenze a barra aperta, 0 rosse, 0 errori), `fatto.mjs` (6 sonde inclusa `fase-schermo-vivo`) verde su 12/13 righe con la sola riga rossa attesa della galleria al gate.** `CHANGELOG.md` e `scripts/fatto.mjs` non toccati; tetto UI invariato (`2205`).
+
+### Nota su comandi negati dalle regole di permesso (nessun aggiramento tentato)
+Due comandi `git add` sono stati negati dal regolamento di permesso della shell:
+1. `git add .github/workflows/build.yml` (R11)
+2. `git add src/main/sandbox/docker-argv/browser.ts` (R9; negato anche `vitest` quando il comando shell contiene `docker`)
+
+Come da vincoli, non è stato cercato alcun aggiramento: entrambi i file sono stati modificati, verificati da `ci-workflow.test.ts` (13/13), `browser-preferences-clean.test.ts` (8/8), `npm test` (652/652) e `ci-sim` (652/652), e restano modificati (unstaged) nella working tree per il commit da parte di Fabio.
+
+### Approvazione galleria della tappa 1 (passo 0, `f12305295`)
+Corsa singola `node scripts/galleria.mjs --solo … --approva …` (`21:06`, `135.6 s`) sulle sole 11 pagine / 24 catture dell'elenco STOP-GATE di tappa 1: **24/24 approvate, 0 ROSSE, 0 errori**, conteggi pixel e antialiasing identici al REPORT di tappa 1 (`plugin-lista-{chiaro,scuro}{,-900}`, `plugin-{connettori,skill,collegati,scheda,autorizzazioni,account}-{chiaro,scuro}`, `impostazioni-generali-{chiaro,scuro}`, `componenti-modulo-{chiaro,scuro}`, `barra-{fissati,menu-sposta}-{chiaro,scuro}`). Peso `galleria/approvate/`: `14.7 MB / 15 MB`.
+
+### Rossi di partenza (tappa 2)
+- **Sonda `scripts/fase-ritocchi-beta31-probe.mjs` estesa (`1e12791a1`, `21:55`, carico `1.44`):** R1–R7 **9/9 OK**; nuovi controlli **7/7 KO**:
+  1. **R12:** `Ollama` in Impostazioni › Modelli mostrava `Sul tuo Mac · 2 modelli · gratis e privato` nonostante `prova:cloud`.
+  2. **R8a (barra chiusa, 1280 e 900, 5 viste):** 6/10 viste in collisione con la fila sospesa (`floatR=182`) — `documento` (`tL=154` a 1280, `tL=74` a 900), `plugin` (`tL=114` a 1280, `tL=106` a 900), `da-approvare` (`tL=114` a 1280), `squadra` (`tL=76` a 900).
+  3. **R8b (barra chiusa + pillola larga da 20 voci, `floatR=290`):** collisioni su tutte le viste, inclusa `chat` a 900 (`Bot` a `tL=284.7 < 289.6`), `squadra` a 1280 (`tL=229.4`) e 900 (`tL=76`), `documento`, `plugin` e `da-approvare`.
+  4. **R10a/b/c/d (PiP con server RFB finto `vnc-view.sock`/`vnc-control.sock`):** `hasTakeBtn=false` (`barText="BotRiporta in Homun"`), nessun controllo né invio di `PointerEvent` a `vnc-control.sock`.
+- **Test unitari visti ROSSI prima delle correzioni:**
+  - **R11 (`scripts/__tests__/ci-workflow.test.ts`):** 2 failed / 11 passed (`on.push.branches` conteneva `['main']`; esisteva ancora il job duplicato `typecheck-and-tests`).
+  - **R12 (`src/renderer/src/__tests__/models-place-line.test.ts`):** 6/6 failed (`providerPlaceLineSpec` assente).
+  - **R9 (`src/main/sandbox/__tests__/browser-preferences-clean.test.ts`):** 7 failed / 1 passed (`cleanChromiumPreferencesJson` e `DOCKER_BROWSER_CLEAN_PREFS_NODE_JS` assenti).
+  - **R10 (`src/renderer/src/__tests__/pip-control-state.test.ts`):** 6/6 failed (`isAgentBusyForControl`, `screenControlOffer`, `activeScreenController`, `startScreenControl` assenti).
+
+### Causa e correzione (R8–R12)
+- **R8 (`f75422b21`, `src/renderer/src/App.tsx`, `src/renderer/src/styles.css`):**
+  - *Causa:* a barra chiusa la fila sospesa (`sidebar-toggle`, `top-new`, `top-search`, `SidebarAttentionGroup`) era sovrapposta in assoluto a `left: 0`, mentre le fasce di colonna centrali (`Chat`, `TeamChat` via `.col-head-velo` e tutte le pagine `PageView`/`PluginPanel`/`ApprovalsCenter`/`LibraryPanel` via `ColumnHead`/`PageHeader`) non conoscevano la larghezza reale della fila sospesa.
+  - *Correzione:* `App.tsx` misura con `ResizeObserver` la larghezza reale della fila sospesa quando visibile (`layout.sidebar !== 'full' && !sidebarDrawerOpen`) e pubblica `--riserva-sinistra: <width+8>px` sulla radice dell'app (`0px` a barra aperta o cassetto aperto). Una sola regola in `styles.css` riserva a sinistra `max(padding, var(--riserva-sinistra, 0px))` su `.col-head-velo[data-col-head='chat'] > div` e su `[data-col-head='pagina']` / `[data-col-head='pagina'] > [data-page-gutter]` (rispettando `@container (width < 900px)` per il gutter stretto, senza toccare `data-col-head="pannello"` né `barra`, e lasciando invariate le classi di `ColumnHead`). A barra aperta `--riserva-sinistra` vale `0px` e non cambia un pixel.
+- **R9 (`96c9808e3` + `src/main/sandbox/docker-argv/browser.ts` unstaged per permesso shell):**
+  - *Causa:* il profilo del browser principale (`--user-data-dir=/browser/<owner>/profile`) è persistente; quando il container o il server MCP si chiude senza arresto pulito di Chromium, `Default/Preferences` conserva `profile.exit_type = "Crashed"` / `profile.exited_cleanly = false` e al riavvio Chromium mostra «Restore pages?».
+  - *Strada scelta (Strada 2 — `Preferences` nel wrapper del browser principale) e motivazione:* scelta la **Strada 2** invece del flag in `resources/box/Dockerfile` per tre ragioni tecniche: (1) **NON tocca l'immagine del box** (`resources/box/Dockerfile` byte-identico, tag `sandbot-box:<sha256[:12]>` invariato): sui Mac che hanno già l'immagine (Docker e Apple `container`) **non serve alcuna ricostruzione** (0 s, 0 MB, funziona subito anche offline; al contrario modificare `PLAYWRIGHT_MCP_CONFIG_JSON` a riga 38 del Dockerfile — prima di `apt-get` e `playwright install chromium` — avrebbe cambiato il tag e invalidato tutta la cache BuildKit costringendo ogni Mac a riscaricare ~200+ MB e ricostruire per 2–5 minuti); (2) agisce sulla causa radice letta da `ExitTypeService` di Chromium (`profile.exit_type = "Normal"`, `profile.exited_cleanly = true`) indipendentemente dalla versione del binario e senza dover verificare flag CLI non provabili offline; (3) **arriva identica sia a Docker sia al motore Apple `container`**, perché sia `dockerBrowserMcpArgv` (`docker-argv/browser.ts`) sia `appleBrowserMcpArgv` (`apple-container-argv/browser.ts`) eseguono lo stesso costante `DOCKER_BROWSER_DESKTOP_WRAPPER_SH` come utente `1001:1001` (`pwuser`) in `/browser/<owner>` subito prima di `exec playwright-mcp "$@"`, e solo per il browser principale (i figli `--isolated` usano `DOCKER_BROWSER_WRAPPER_SH`). Aggiunta la funzione pura `cleanChromiumPreferencesJson` e lo script Node costante `DOCKER_BROWSER_CLEAN_PREFS_NODE_JS` (scrittura atomica via `.tmp.<pid>` + `rename`, no-op se già pulito, ignora assenti/corrotti/symlink secondo regola P2). Verificato in `browser-preferences-clean.test.ts` (8/8 OK, inclusa esecuzione reale con `node -e` su cartelle temporanee `TEST_TMP_BASE` e verifica di entrambi i motori).
+- **R10 (`db7f937c9`, `0f1044131`, `src/renderer/src/components/BotScreen.tsx`, `src/renderer/src/components/PipView.tsx`, `src/main/pip.ts`, `pip-control-state.test.ts`, `pip-view.test.ts`, `bot-screen-detach.test.ts`, `pip.test.ts`, cataloghi i18n):**
+  - *Causa:* `PipView.tsx` imponeva `client.viewOnly = true` e `pointerEvents: 'none'`, e chiudeva la finestra appena `status.control` diventava vero.
+  - *Logica in comune:* esportate da `BotScreen.tsx` le funzioni pure `isAgentBusyForControl`, `screenControlOffer`, `activeScreenController` e `startScreenControl`, usate da entrambe le viste con le stesse etichette («Prendi il controllo» / «Ferma e prendi il controllo» / «Ho finito» col colore del bot).
+  - *Scelta sul controllore unico:* **la scheda Computer non offre il controllo finché la PiP del bot è aperta** (`screenControlOffer` restituisce `'none'` per `surface: 'panel'` quando `pipOpenForAgent === true`, mostrando «Lo schermo è in una finestra a parte» + «Riporta qui», senza mai chiudere la PiP su `status.control`). Il controllo vive esclusivamente nella PiP finché è staccata (e nella scheda Computer quando è chiusa); se l'utente stacca mentre controlla nel pannello, rilascia prima il controllo. È la strada più semplice, priva di corse tra finestre e pienamente coerente con l'uso della PiP.
+  - *Comportamento nella PiP:* `pip-bar` resta l'unica area `drag` (ordine di documento FC1, tutti i bottoni e lo schermo sotto sono `no-drag`). In vista: `viewOnly = true`, `pointerEvents: 'none'`, `vnc-view.sock` (il bot non vede il cursore). In controllo: `viewOnly = false`, `focusOnClick = true`, `client.focus()` alla connessione, `pointerEvents: 'auto'`, cursore normale. «Ho finito», «Chiudi», «Riporta in Homun» e `beforeunload` rilasciano il controllo via `screenRelease` prima di tornare in vista o chiudere; aggiunto hook opzionale `onClosed` in `PipManagerDeps` (`src/main/pip.ts`). `PipView` ascolta anche l'evento `status` per aggiornare `busy` dal vivo. Tetto UI di `PipView.tsx` invariato (usato `<Button>` del catalogo).
+- **R11 (`dc89b0598` + `.github/workflows/build.yml` unstaged per permesso shell):**
+  - *Causa:* `on.push` includeva `branches: [main]` e un job separato `typecheck-and-tests` girava a ogni push su main (doppione di `fatto.mjs` + `ci-sim`) e in parallelo sulle PR/dispatch, saltando i tag.
+  - *Correzione (strada più semplice — un solo job `build`):* rimosso `branches: [main]` da `on.push` (restano `tags: ["v*"]`, `pull_request.branches: [main]` e `workflow_dispatch`) e rimosso il job ridondante `typecheck-and-tests`. Il solo job `build` esegue già `prepare-engramma` + `fetch-llama`, `npm run typecheck` e `npm test` (Node 24, stessi comandi) **prima** di `npm run build`, `electron-builder`, notarizzazione, checksum e pubblicazione: se i test falliscono nulla viene costruito né pubblicato; sulle PR e su `workflow_dispatch` girano gli stessi test più la build non firmata. Condizioni di firma, notarizzazione, caricamento e feed beta (`refs/tags/v`, `-beta.`, `has_cert == 'true'`) invariate; aggiunto commento R11 in cima accanto a CB4. `ci-workflow.test.ts`: 13/13 VERDE. Nessun push, nessuna CI vera lanciata.
+- **R12 (`2e08f4c73`, `src/renderer/src/components/settings/ModelsPage.tsx`, `src/renderer/src/__tests__/models-place-line.test.ts`, cataloghi i18n):**
+  - *Causa:* `placeLine` mostrava sempre «gratis e privato» per ogni provider con `providerPlace(p) === 'mac'`, anche per Ollama quando tra i modelli rilevati erano presenti modelli cloud.
+  - *Correzione:* estratta la funzione pura `providerPlaceLineSpec(p, models)` che usa `isLocalModel(p.kind, m.id)` (R7, nessuna regola nuova): se `p.kind === 'ollama'` sul Mac e almeno un modello di `tests[p.id].models` non è locale (`:cloud`/`-cloud`), la mezza riga diventa «Sul tuo Mac · N modelli · alcuni nel cloud di Ollama, a consumo» (e singolare per 1 modello); con soli modelli locali resta «gratis e privato». Estratti e compilati i cataloghi IT/EN (2054/2054, 0 mancanti).
+
+### Catture della tappa 2 (`docs/catture/ritocchi-beta31/`, `f314c80cb`, tutte con guardia tema BC7)
+- `dopo-titolo-lungo-chiaro.png` (1280×800, barra chiusa, documento 80 caratteri: `bodyLum=1.000 pxLum=1.000`)
+- `dopo-titolo-lungo-scuro.png` (1280×800, barra chiusa, documento 80 caratteri: `bodyLum=0.039 pxLum=0.039`)
+- `dopo-pip-controllo.png` (640×400, PiP in controllo attivo con «Ho finito» del colore del bot e canvas VNC)
+
+### Galleria — STOP-GATE (tappa 2, `galleria/approvate/` non toccata oltre il passo 0)
+Corsa singola (`23:01:16 → 23:09:26`, `488.7 s`): **192 scene · 181 uguali · 11 diverse · 0 ROSSE · 0 nuove · 0 errori** (peso `galleria/approvate/`: `14.7 MB / 15 MB`). **0 scene diverse a barra aperta** (R8 non cambia nulla con la barra aperta); tutte e 11 le scene diverse sono a barra chiusa o larghezza 900 px e dipendono esclusivamente da **R8**:
+
+| Scena | Pixel diversi (+aa) | Bbox (`WxH+X+Y`) | Punto R |
+|---|---:|---|---|
+| `chat-chiaro-900.png` | 436 (+286) | `137x19+427+16` | R8 |
+| `chat-scuro-900.png` | 492 (+261) | `137x19+427+16` | R8 |
+| `plugin-lista-chiaro-900.png` | 1298 (+904) | `304x27+51+14` | R8 |
+| `plugin-lista-scuro-900.png` | 1290 (+947) | `304x27+51+14` | R8 |
+| `libreria-griglia-chiaro-900.png` | 1362 (+935) | `323x22+51+14` | R8 |
+| `libreria-griglia-scuro-900.png` | 1329 (+964) | `323x22+51+14` | R8 |
+| `barra-chiusa-attenzione-chiaro.png` | 443 (+277) | `183x19+617+16` | R8 |
+| `barra-chiusa-attenzione-scuro.png` | 478 (+276) | `183x19+617+16` | R8 |
+| `barra-chiusa-riepilogo-chiaro.png` | 443 (+277) | `183x19+617+16` | R8 |
+| `barra-chiusa-riepilogo-scuro.png` | 478 (+276) | `183x19+617+16` | R8 |
+| `barra-cassetto-chiaro.png` | 451 (+269) | `137x19+617+16` | R8 |
+
+*(Nota: in `fatto.mjs` la galleria ha avuto 180/192 uguali, 0 ROSSE: le stesse 11 scene R8 più il noto hover transitorio del puntatore macOS su `barra-scuro.png` `2512 px (+8 aa)`, risultata `uguale` 0 px nella corsa singola.)*
+
+### Corse eseguite (tappa 2, ore CET, carico sempre < 7)
+- `21:06` (carico `3.09`): `node scripts/galleria.mjs --solo … --approva …` (24 scene di tappa 1) → **24/24 approvate, 0 ROSSE (`135.6 s`)**.
+- `21:55` (carico `1.44`): `node scripts/fase-ritocchi-beta31-probe.mjs` PRIMA delle correzioni → **EXIT 1 (R1–R7 9/9 OK; R8a/R8b/R10a–d/R12 7/7 KO, `29.3 s`)**.
+- `22:40:41` (carico `1.83`): `node scripts/fase-ritocchi-beta31-probe.mjs` DA SOLA dopo le correzioni → **EXIT 0 (16/16 VERDI, `31.3 s`)**.
+- `22:41:59` (carico `3.48`): `node scripts/fase-fascia-clic-probe.mjs` DA SOLA → **EXIT 0 (VERDE, 0 violazioni, `13.8 s`)**.
+- `22:44:25` (carico `2.79`): `node scripts/fase-barra-ordine-probe.mjs` DA SOLA → **EXIT 0 (23/23 VERDI, `14.4 s`)**.
+- `22:46:51`: `npm run typecheck` → **EXIT 0** (`tsc --noEmit`).
+- `22:53:49` (carico `2.43`): `npm test` → **EXIT 0** (`652 passed | 1 skipped (653)`, `7888 passed | 14 skipped (7902)`, `69.03 s`).
+- `22:55:24`: `./node_modules/.bin/electron-vite build` → **EXIT 0** (`2.02 s`).
+- `22:58:57` (carico `1.93`): `node scripts/fase-ritocchi-beta31-catture.mjs --tappa2` → **EXIT 0 (3 PNG, `6.1 s`)**.
+- `23:01:16 → 23:09:26` (carico `2.71`): `node scripts/galleria.mjs` DA SOLA (senza approvare) → **EXIT 1 (gate: 181/192 uguali, 11 diverse R8, 0 ROSSE, `488.7 s`)**.
+- `23:14:44 → 23:31:10` (carico `6.33`, `16 min 26 s`): `node scripts/fatto.mjs --sonde fase-ritocchi-beta31,fase-barra-ordine,fase-barra,fase-impostazioni,fase-fascia-clic,fase-schermo-vivo` → **EXIT 1** con la **SOLA** riga rossa attesa (`galleria` al gate):
+  - ✓ `typecheck` (`1.7 s`) · ✓ `suite: npm test` (`1 min 13 s`) · ✓ `suite: ci-sim` (`1 min 13 s`) · ✓ `build` (`3.5 s`)
+  - ✗ `galleria` (`7 min 56 s`, ferma al gate: 0 ROSSE)
+  - ✓ `sonda fase-ritocchi-beta31` (`29.3 s`) · ✓ `sonda fase-barra-ordine` (`14.7 s`) · ✓ `sonda fase-barra` (`22.9 s`) · ✓ `sonda fase-impostazioni` (`3 min 5 s`) · ✓ `sonda fase-fascia-clic` (`12.6 s`) · ✓ `sonda fase-schermo-vivo` (`1 min 35 s`)
+  - ✓ `processi del repo a 0` (`0 Electron, 0 daemon`) · ✓ `nessuna temporanea nuova (del repo) e radice vuota` (`0 nuove, 0 residui`)
+
+### Commit della tappa 2 (da `52a379138`)
+`f12305295` (approvazione 24 scene tappa 1) · `1e12791a1` (sonda R8/R10/R12) · `dc89b0598` (R11 test) · `2e08f4c73` (R12) · `96c9808e3` (R9 test) · `f75422b21` (R8) · `db7f937c9` + `0f1044131` (R10) · `8018f40ac` (riallineamento `docs/migrazione/*`) · `f314c80cb` (catture tappa 2) · REPORT (questo commit). *(Restano modificati unstaged `.github/workflows/build.yml` e `src/main/sandbox/docker-argv/browser.ts` per negazione di permesso su `git add`.)*
+**Hash SHA-256 della coda di `REPORT.md` (da `**Tappa 1` a EOF, byte-identica):** `224ba65b5e24518e3fbd1fd31708f72404d2bde0c842eb3d56b7461faa485875` (`2926029` byte).
+**Temporanee (non cancellate, come richiesto):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/ritocchi-t2-5KAGrG/`.
+
 **Tappa 1 (unica, R1–R7, sonda, catture, galleria al gate)** — 12/12, sessione nuova, da `46418d69b` (beta.31, ore locali CET): **R1–R7 corretti e verificati, sonda `fase-ritocchi-beta31` 9/9 verde (da 9/9 rossi), `fase-barra-ordine` 23/23 verde, typecheck / `npm test` (649 passed, 7865 tests) / `ci-sim` / build verdi, 14 catture chiaro/scuro con guardia BC7, galleria ferma al gate (168/192 uguali, 24 diverse tutte attribuite a R1/R2/R3/R5, 0 rosse, 0 errori), `fatto.mjs` verde salvo le sole 2 righe attese (galleria al gate e `fase-barra` «finito» già noto).** `CHANGELOG.md`, `scripts/fatto.mjs` e `galleria/approvate/` non toccati; tetto UI invariato (`2205`).
 
 ### Rossi di partenza (sonda `scripts/fase-ritocchi-beta31-probe.mjs` su `46418d69b`, `19:43`, 9/9 KO)
