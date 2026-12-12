@@ -338,15 +338,12 @@ export function timeAgoShort(at: number | null, now: number): MessageDescriptor 
   return msg`${g}g`
 }
 
-// ---- fase barra-ordine (BC3): il gruppo di attenzione nella fascia in alto ----
-
-/** Quante voci di attenzione si mostrano prima del «+N». */
-export const ATTENTION_LIMIT = 3
+// ---- fase barra-ordine (BC3/BC8): il riepilogo di attenzione nella fascia in alto ----
 
 /** Solo gli stati che chiedono attenzione: mai 'finito', mai 'fermo'. */
 export type AttentionState = 'aspetta-te' | 'lavora'
 
-/** Una voce del gruppo di attenzione nella fascia in alto (BC3). */
+/** Una voce di attenzione nella fascia in alto (BC3/BC8). */
 export interface AttentionVoice {
   kind: 'main' | 'team' | 'bot'
   /** Chiave univoca (`a:<agentId>` o `g:<groupId>`), confrontata con `openId`. */
@@ -360,8 +357,6 @@ export interface AttentionVoice {
 
 export interface AttentionGroup {
   visible: AttentionVoice[]
-  /** Quante voci restano oltre ATTENTION_LIMIT (per «+N»). */
-  more: number
   /** Totale delle voci che chiedono attenzione (esclusa la chat aperta). */
   total: number
 }
@@ -440,14 +435,12 @@ function collectAttentionVoices(model: SidebarModel, openId: string | null = nul
  * BC3 (fase barra-ordine): le voci (bot, squadre, anche fissati) che chiedono
  * attenzione ADESSO — prima `'aspetta-te'` e poi `'lavora'`, nell'ordine di
  * `orderRows` dentro ciascun gruppo, esclusa la chat aperta (`openId`, chiave
- * `a:<id>` o `g:<id>`). Niente `'finito'`, niente non letti. Al massimo
- * `ATTENTION_LIMIT` (3) voci visibili; il resto conta in `more`.
+ * `a:<id>` o `g:<id>`). Niente `'finito'`, niente non letti.
  */
 export function attentionVoices(model: SidebarModel, openId: string | null = null): AttentionGroup {
   const ordered = collectAttentionVoices(model, openId)
   return {
-    visible: ordered.slice(0, ATTENTION_LIMIT),
-    more: Math.max(0, ordered.length - ATTENTION_LIMIT),
+    visible: ordered,
     total: ordered.length
   }
 }

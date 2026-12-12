@@ -12,13 +12,31 @@
 // WCAG) sui valori dichiarati in styles.css, e che i componenti li USINO:
 // il pallino della barra, il cerchio della rotaia e il disco del nome in
 // squadra. Niente DOM per i colori: si leggono dal CSS, come design-tokens.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import './render-helper-install'
 import { createElement } from 'react'
 import { renderHtml, parseHtml, findAll, textOf, type HtmlNode } from './render-helper'
 import { setStoreStateForRender } from './render-helper'
+
+// DropdownMenu passante così il render statico ispeziona il cerchio 22 px dentro il riquadro di attenzione (BC10)
+vi.mock('../components/ui/dropdown-menu', () => {
+  const pass = (tag: string) => ({ children, ...rest }: { children?: unknown } & Record<string, unknown>) =>
+    createElement('div', { 'data-mock': tag, ...rest }, children as never)
+  return {
+    DropdownMenu: pass('dropdown'),
+    DropdownMenuTrigger: ({ children }: { children?: unknown }) => children as never,
+    DropdownMenuContent: pass('dropdown-content'),
+    DropdownMenuItem: pass('dropdown-item'),
+    DropdownMenuSeparator: pass('dropdown-sep'),
+    DropdownMenuSub: pass('dropdown-sub'),
+    DropdownMenuSubTrigger: pass('dropdown-sub-trigger'),
+    DropdownMenuSubContent: pass('dropdown-sub-content'),
+    DropdownMenuRadioGroup: pass('dropdown-radio-group'),
+    DropdownMenuRadioItem: pass('dropdown-radio-item')
+  }
+})
 
 const CSS = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8')
 

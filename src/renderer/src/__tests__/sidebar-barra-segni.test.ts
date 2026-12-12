@@ -15,7 +15,18 @@ import { fileURLToPath } from 'node:url'
 import type { Agent, GroupInfo } from '../../../shared/types'
 
 vi.mock('../components/ui/dialog', () => ({} as never))
-vi.mock('../components/ui/dropdown-menu', () => ({ DropdownMenu: () => null, DropdownMenuTrigger: () => null, DropdownMenuContent: () => null, DropdownMenuItem: () => null, DropdownMenuSeparator: () => null, DropdownMenuSub: () => null, DropdownMenuSubTrigger: () => null, DropdownMenuSubContent: () => null, DropdownMenuRadioGroup: () => null, DropdownMenuRadioItem: () => null }))
+vi.mock('../components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children }: { children?: unknown }) => children as never,
+  DropdownMenuTrigger: ({ children }: { children?: unknown }) => children as never,
+  DropdownMenuContent: () => null,
+  DropdownMenuItem: () => null,
+  DropdownMenuSeparator: () => null,
+  DropdownMenuSub: () => null,
+  DropdownMenuSubTrigger: () => null,
+  DropdownMenuSubContent: () => null,
+  DropdownMenuRadioGroup: () => null,
+  DropdownMenuRadioItem: () => null
+}))
 
 i18n.load('it', itCatalogEntries())
 i18n.activate('it')
@@ -174,8 +185,8 @@ describe('R2: il robottino della squadra — gli stati della mascotte, scalati',
   })
 })
 
-describe('R2 + BC3: il gruppo di attenzione — il mini-segno di stato sull\'angolo', () => {
-  it('le voci di attenzione portano il mini-segno (attention-sign) con aria-label per aspetta te e lavora, mai finito', () => {
+describe('R2 + BC9: la pillola di attenzione — i segni di stato per aspetta te e lavora', () => {
+  it('la pillola di attenzione porta i segni (attention-sign) con aria-label per aspetta te e lavora, mai finito', () => {
     setStoreStateForRender(useStore, {
       onboarding: { needed: false, state: null, sequence: ['chat'], modelReady: false, guideOpen: false },
       agents: [

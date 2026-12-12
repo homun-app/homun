@@ -571,14 +571,6 @@ msgstr "{name} is typing"
 msgid "{name}? Mi piace. E che faccia ho?"
 msgstr "{name}? I like it. And what do I look like?"
 
-#: src/renderer/src/components/Sidebar.tsx
-msgid "{nome} — aspetta te"
-msgstr "{nome} — waiting for you"
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "{nome} — lavora"
-msgstr "{nome} — working"
-
 #: src/renderer/src/components/ui/notice.tsx
 msgid "{repeat, plural, one {· 1 volta} other {· # volte}}"
 msgstr "{repeat, plural, one {· 1 time} other {· # times}}"
@@ -636,6 +628,14 @@ msgstr "{tool}: {direction, select, toBox {Mac {macPath} → box {boxPath}} from
 msgid "approval.contaminated"
 msgstr "{tool}: the turn has read untrusted web content — the action with effects goes back to the user"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{waiting, plural, one {# ti aspetta} other {# ti aspettano}}"
+msgstr "{waiting, plural, one {# waiting for you} other {# waiting for you}}"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{working, plural, one {# lavora} other {# lavorano}}"
+msgstr "{working, plural, one {# working} other {# working}}"
+
 #. placeholder {0}: provider.keyHint ?? ''
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "•••• {0}"
@@ -664,10 +664,6 @@ msgstr "+ New routine"
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "+ Variabile"
 msgstr "+ Variable"
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "+{n}"
-msgstr "+{n}"
 
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -1194,6 +1190,10 @@ msgstr "Open the installer"
 #: src/renderer/src/components/ComputerPrepRow.tsx
 msgid "Apri l’installazione"
 msgstr "Open the installer"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Apri la barra"
+msgstr "Open the sidebar"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Apri la barra (⌘\\)"
@@ -2784,6 +2784,10 @@ msgstr "A Homun is still running from Applications: an app that is running is ne
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Da approvare"
 msgstr "To approve"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Da approvare · {approvalsCount, plural, one {# richiesta} other {# richieste}}"
+msgstr "To approve · {approvalsCount, plural, one {# request} other {# requests}}"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Da approvare, {count} richieste"

@@ -1,11 +1,11 @@
-// Test di BC3 (fase barra-ordine, tappa 3): la funzione pura attentionVoices.
-// Mostra solo voci in stato 'aspetta-te' e poi 'lavora' (bot, squadre, anche
+// Test di BC3/BC8 (fase barra-ordine, tappe 3 e 6): le funzioni pure
+// attentionVoices e attentionSummary.
+// Mostrano solo voci in stato 'aspetta-te' e poi 'lavora' (bot, squadre, anche
 // fissati), nell'ordine di orderRows dentro ciascun gruppo, esclusa la chat
-// aperta adesso; niente 'finito' né non letti; troncamento a 3 + N.
+// aperta adesso; niente 'finito' né non letti; nessun troncamento.
 import { describe, expect, it } from 'vitest'
 import type { Agent, GroupInfo } from '../../../shared/types'
 import {
-  ATTENTION_LIMIT,
   agentKey,
   attentionSummary,
   attentionVoices,
@@ -41,7 +41,7 @@ describe('BC3: attentionVoices', () => {
     const model = buildSidebarModel([main, b1, b2], [], 'm', '', new Set(), {
       states: { m: 'idle', b1: 'happy', b2: 'idle' }
     })
-    expect(attentionVoices(model, null)).toEqual({ visible: [], more: 0, total: 0 })
+    expect(attentionVoices(model, null)).toEqual({ visible: [], total: 0 })
   })
 
   it('ordina prima aspetta-te poi lavora, con orderRows dentro ciascun gruppo (bot, squadre, fissati)', () => {
@@ -64,16 +64,17 @@ describe('BC3: attentionVoices', () => {
       },
       lastSendAt: { m: 150, w1: 200, w2: 500, l1: 300, l2: 600 }
     })
-    // aspettano: w2 (500), team 7 (450), w1 (200) -> 3 visibili
-    // lavorano: l2 (600), l1 (300, fissato), m (150, fissato) -> +3
+    // aspettano: w2 (500), team 7 (450), w1 (200)
+    // lavorano: l2 (600), l1 (300, fissato), m (150, fissato)
     const res = attentionVoices(model, null)
-    expect(ATTENTION_LIMIT).toBe(3)
     expect(res.visible.map((v) => [v.key, v.status, v.kind])).toEqual([
       [agentKey('w2'), 'aspetta-te', 'bot'],
       [groupKey(7), 'aspetta-te', 'team'],
-      [agentKey('w1'), 'aspetta-te', 'bot']
+      [agentKey('w1'), 'aspetta-te', 'bot'],
+      [agentKey('l2'), 'lavora', 'bot'],
+      [agentKey('l1'), 'lavora', 'bot'],
+      [agentKey('m'), 'lavora', 'main']
     ])
-    expect(res.more).toBe(3)
     expect(res.total).toBe(6)
   })
 
@@ -92,7 +93,6 @@ describe('BC3: attentionVoices', () => {
       [agentKey('m'), 'lavora', 'main'],
       [agentKey('b1'), 'lavora', 'bot']
     ])
-    expect(res.more).toBe(0)
     expect(res.total).toBe(3)
   })
 
@@ -120,19 +120,7 @@ describe('BC3: attentionVoices', () => {
       pins: [agentKey('m'), groupKey(1)],
       states: { m: 'happy', b1: 'happy', tm1: 'happy' }
     })
-    expect(attentionVoices(model, null)).toEqual({ visible: [], more: 0, total: 0 })
-  })
-
-  it('troncamento a 3 + N: 5 voci → 3 visibili e more = 2', () => {
-    const main = mkAgent('m', 'Homun')
-    const bots = [1, 2, 3, 4, 5].map((i) => mkAgent(`b${i}`, `Bot ${i}`, { createdAt: i * 100 }))
-    const states: Record<string, 'thinking'> = { b1: 'thinking', b2: 'thinking', b3: 'thinking', b4: 'thinking', b5: 'thinking' }
-    const model = buildSidebarModel([main, ...bots], [], 'm', '', new Set(), { states })
-    const res = attentionVoices(model, null)
-    expect(res.visible).toHaveLength(3)
-    expect(res.visible.map((v) => v.key)).toEqual([agentKey('b5'), agentKey('b4'), agentKey('b3')])
-    expect(res.more).toBe(2)
-    expect(res.total).toBe(5)
+    expect(attentionVoices(model, null)).toEqual({ visible: [], total: 0 })
   })
 })
 

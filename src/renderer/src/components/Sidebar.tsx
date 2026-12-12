@@ -26,13 +26,13 @@
 // testi, la testata di DS3 (la riga dei 52 con i semafori).
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
+import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Plus, Search, Library as LibraryIcon, LayoutGrid, ChevronRight, Activity as ActivityIcon, PanelLeftClose, PanelLeftOpen, ShieldCheck, MoreHorizontal, Puzzle } from 'lucide-react'
 import { useStore, api } from '../store'
 import { Input } from './ui/input'
 import {
-  buildSidebarModel, attentionVoices, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
+  buildSidebarModel, attentionSummary, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
   timeAgoShort, rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
   agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
   type SidebarModel, type SidebarTeam, type SidebarBot, type AttentionState,
@@ -106,7 +106,7 @@ export function toggleSidebarFor(layout: LayoutResult): void {
 
 /**
  * BC2/BC3 (fase barra-ordine): apre la barra (o il cassetto) da `top-search`
- * o da `attention-more` (+N). Se `withSearch` è vero, attiva la ricerca.
+ * o da `attention-menu-open-sidebar`. Se `withSearch` è vero, attiva la ricerca.
  */
 export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
   const s = useStore.getState()
@@ -340,10 +340,10 @@ const COUNT = 'shrink-0 text-caption font-medium tabular-nums text-waiting'
  */
 const ROW_BUTTON = 'pointer-events-auto grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
 /**
- * Il CONTEGGIO sull'angolo dello scudo «Da approvare» nella fascia alta (BC3).
- * Una pallina da 20: la cifra è text-caption (12 px) e non si spezza mai.
+ * BC9/BC10 (tappa 6): lo scudo «Da approvare» nella fascia alta si è fuso
+ * nella pillola unica di riepilogo (`SidebarAttentionGroup`), quindi qui
+ * non serve più il badge circolare separato.
  */
-const BADGE = 'absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 text-caption font-semibold tabular-nums text-background'
 
 /**
  * Fase design (DS4): IL TITOLO DI GRUPPO («Team», «Bot», le sezioni dei
@@ -1660,14 +1660,20 @@ function AttentionBotCircle({ agent, status }: { agent: Agent; status: Attention
   )
 }
 
+/** Formatta il contatore nella pillola di riepilogo (BC9): oltre 99 diventa «99+». */
+export function formatAttentionCount(n: number): string {
+  return n > 99 ? '99+' : String(n)
+}
+
 /**
- * BC3 (fase barra-ordine): il gruppo di attenzione nella fascia dei semafori
- * quando la barra è chiusa ('hidden' o 'drawer' chiuso). Mostra solo lo scudo
- * «Da approvare» (se > 0) e al massimo 3 voci che aspettano te o lavorano
- * (esclusa la chat aperta), più «+N». Se vuoto non disegna niente.
+ * BC9/BC10 (fase barra-ordine, tappa 6): una sola pillola di riepilogo nella
+ * fascia dei semafori quando la barra è chiusa ('hidden' o 'drawer' chiuso),
+ * con due contatori (arancio: aspetta te / richieste; blu: lavora) e un
+ * riquadro DropdownMenu al clic. Se `waiting + working === 0` non disegna nulla.
  */
 export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
-  const { t, i18n } = useLingui()
+  const { i18n } = useLingui()
+  const [menuOpen, setMenuOpen] = useState(false)
   const agents = useStore((s) => s.agents)
   const groups = useStore((s) => s.groups)
   const mainAgentId = useStore((s) => s.mainAgentId)
@@ -1680,7 +1686,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const nowTick = useStore((s) => s.nowTick)
   const lastSendAt = useStore((s) => s.lastSendAt)
   const sidebarPins = useStore((s) => s.sidebarPins)
-  const count = useStore((s) => s.approvalsAll.length)
+  const approvals = useStore((s) => s.approvalsAll.length)
   const approvalsOpen = useStore((s) => s.approvalsOpen)
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const pluginOpen = useStore((s) => s.pluginOpen)
@@ -1706,74 +1712,112 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt, pins: sidebarPins })
   const pageOpen = approvalsOpen || pluginOpen || activityOpen || openLibraryId !== null
   const openId = pageOpen ? null : openGroupId !== null ? groupKey(openGroupId) : activeId !== null ? agentKey(activeId) : null
-  const attention = attentionVoices(model, openId)
+  const summary = attentionSummary(model, openId, approvals)
+  const hasAttention = summary.waiting + summary.working > 0
 
-  if (count === 0 && attention.visible.length === 0) return null
+  useEffect(() => {
+    if (!hasAttention && menuOpen) setMenuOpen(false)
+  }, [hasAttention, menuOpen])
 
-  const n = attention.more
+  if (!hasAttention) return null
+
+  const waiting = summary.waiting
+  const working = summary.working
+  const waitingLabel = waiting > 0
+    ? i18n.t(msg`${plural(waiting, { one: '# ti aspetta', other: '# ti aspettano' })}`)
+    : ''
+  const workingLabel = working > 0
+    ? i18n.t(msg`${plural(working, { one: '# lavora', other: '# lavorano' })}`)
+    : ''
+  const pillLabel = waitingLabel && workingLabel ? `${waitingLabel}, ${workingLabel}` : waitingLabel || workingLabel
+  const approvalsCount = summary.approvals
+  const approvalsLabel = approvalsCount > 0
+    ? i18n.t(msg`Da approvare · ${plural(approvalsCount, { one: '# richiesta', other: '# richieste' })}`)
+    : ''
+
   return (
-    <div data-testid="attention-group" className="flex items-center gap-1">
-      {count > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon
-          data-testid="attention-approvals"
-          className={approvalsOpen ? 'no-drag relative bg-muted text-foreground' : 'no-drag relative'}
-          aria-label={i18n.t(msg`Da approvare, ${count} richieste`)}
-          title={i18n.t(msg`Da approvare, ${count} richieste`)}
-          onClick={() => setApprovalsOpen(!approvalsOpen)}
-        >
-          <span className="relative grid size-control-sm place-items-center">
-            <ShieldCheck className="size-4" />
-            <span className={`${BADGE} bg-waiting`}>{count}</span>
-          </span>
-        </Button>
-      )}
-      {attention.visible.map((v) => {
-        const nome = v.name
-        const label = v.status === 'aspetta-te' ? t`${nome} — aspetta te` : t`${nome} — lavora`
-        return (
+    <div data-testid="attention-group" className="flex items-center">
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuTrigger asChild>
           <Button
-            key={v.key}
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            icon
-            data-testid="attention-item"
-            data-voice={v.key}
-            data-state={v.status}
-            className="no-drag relative"
-            aria-label={label}
-            title={label}
-            onClick={() => {
-              if (v.team) openGroup(v.team.group.id)
-              else if (v.agent) { openGroup(null); void select(v.agent.id) }
-            }}
+            shape="pill"
+            data-testid="attention-pill"
+            className="no-drag gap-2"
+            aria-label={pillLabel}
+            title={pillLabel}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
           >
-            {v.team ? (
-              <span className="relative grid shrink-0 place-items-center">
-                <TeamRobot team={v.team} size={16} />
-                <StateSign state={v.status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
+            {waiting > 0 && (
+              <span data-testid="attention-pill-waiting" className="inline-flex items-center gap-1 tabular-nums">
+                <StateSign state="aspetta-te" testid="attention-sign" />
+                <Text as="span" size="caption" tone="waiting" weight="semibold" shrink={false}>
+                  {formatAttentionCount(waiting)}
+                </Text>
               </span>
-            ) : (
-              <AttentionBotCircle agent={v.agent!} status={v.status} />
+            )}
+            {working > 0 && (
+              <span data-testid="attention-pill-working" className="inline-flex items-center gap-1 tabular-nums">
+                <StateSign state="lavora" testid="attention-sign" />
+                <Text as="span" size="caption" tone="primary" weight="semibold" shrink={false}>
+                  {formatAttentionCount(working)}
+                </Text>
+              </span>
             )}
           </Button>
-        )
-      })}
-      {n > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          data-testid="attention-more"
-          className="no-drag"
-          aria-label={t`+${n}`}
-          title={t`Apri la barra (⌘\\)`}
-          onClick={() => openSidebarFor(layout, false)}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          data-testid="attention-menu"
+          align="start"
+          side="bottom"
+          className="w-72 scroll-thin"
+          style={{ maxHeight: 'min(420px, var(--radix-dropdown-menu-content-available-height, 420px))' }}
         >
-          <Text as="span" size="caption" weight="medium">{t`+${n}`}</Text>
-        </Button>
-      )}
+          {approvalsCount > 0 && (
+            <DropdownMenuItem
+              data-testid="attention-menu-approvals"
+              onSelect={() => setApprovalsOpen(true)}
+            >
+              <ShieldCheck className="size-4" />
+              <Text as="span" size="body" truncate className="flex-1">{approvalsLabel}</Text>
+            </DropdownMenuItem>
+          )}
+          {summary.voices.map((v) => (
+            <DropdownMenuItem
+              key={v.key}
+              data-testid="attention-menu-item"
+              data-voice={v.key}
+              data-state={v.status}
+              onSelect={() => {
+                if (v.team) openGroup(v.team.group.id)
+                else if (v.agent) { openGroup(null); void select(v.agent.id) }
+              }}
+            >
+              {v.team ? (
+                <span className="relative grid shrink-0 place-items-center">
+                  <TeamRobot team={v.team} size={16} />
+                  <StateSign state={v.status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
+                </span>
+              ) : (
+                <AttentionBotCircle agent={v.agent!} status={v.status} />
+              )}
+              <Text as="span" size="body" truncate className="flex-1">{v.name}</Text>
+              <Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(rowStateName(v.status))}</Text>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            data-testid="attention-menu-open-sidebar"
+            className="justify-between"
+            onSelect={() => openSidebarFor(layout, false)}
+          >
+            <Trans>Apri la barra</Trans>
+            <Text as="span" size="caption" tone="muted" shrink={false}>⌘\</Text>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }
