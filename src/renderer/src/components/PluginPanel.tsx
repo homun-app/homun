@@ -670,7 +670,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
           )}
         </div>
       )}
-      contentClassName="flex flex-col gap-section pb-6"
+      contentClassName="flex flex-col gap-section pt-block pb-6"
     >
       {/* --- TUTTO: I tuoi · Consigliati · Categorie --- (PP4: righe a filo; fase
           design: il titolo di sezione è un'etichetta grigia e le sezioni stanno a 32 px) --- */}
