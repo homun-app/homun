@@ -108,7 +108,8 @@ describe('listProviderModels (H5.2)', () => {
     })
     const out = await listProviderModels(ollama)
     expect(out.map((m) => m.id)).toEqual(['kimi-k3:cloud', 'glm-5.3:cloud'])
-    expect(out[0]).toMatchObject({ source: 'live', vision: true, tools: true, thinkingLevels: [], cost: null, costSource: null, local: true })
+    // R7 (fase ritocchi-beta31): i modelli Ollama :cloud NON sono locali
+    expect(out[0]).toMatchObject({ source: 'live', vision: true, tools: true, thinkingLevels: [], cost: null, costSource: null, local: false })
     expect(out[0]!.label).toContain('48B')
     expect(out[1]).toMatchObject({ vision: false, tools: true })
     expect(urls.filter((u) => u.endsWith('/api/show'))).toHaveLength(2)

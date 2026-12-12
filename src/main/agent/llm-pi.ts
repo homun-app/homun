@@ -58,7 +58,7 @@ import { traceLlmCall } from './llm'
 // arrivano anche i base URL noti, così questo file non dipende da providers.ts
 // fase velocità (S2): ollamaThinkingLevels/ollamaThinkingInfo leggono la
 // parte `thinking` di /api/show dalla STESSA cache delle capability.
-import { baseServizioLocale, ZAI_CONSUMPTION_BASE_URL, KNOWN_BASE_URLS, LOCAL_KINDS, openAiCompatBase, ollamaCapabilities, ollamaThinkingInfo, ollamaThinkingLevels } from './live-models'
+import { baseServizioLocale, ZAI_CONSUMPTION_BASE_URL, KNOWN_BASE_URLS, LOCAL_KINDS, isLocalModel, openAiCompatBase, ollamaCapabilities, ollamaThinkingInfo, ollamaThinkingLevels } from './live-models'
 import { INDIRIZZO_ASSENTE_IN_PROVA } from './local-services-address'
 import { fallbackEligible } from './model-fallback'
 
@@ -414,7 +414,7 @@ function offeredThinkingLevels(m: Model<Api>): ThinkingSetting[] {
 export function modelCapabilities(p: ProviderConfig, modelId: string, prices?: ModelPriceMap): ModelCapabilities {
   const entry = piCacheEntryFor(p)
   const catalog = entry.catalogIds.has(modelId)
-  const local = entry.local
+  const local = entry.local && isLocalModel(p.kind, modelId)
   const custom = !catalog && !local ? prices?.[p.id]?.[modelId] : undefined
 
   if (catalog) {
@@ -449,8 +449,10 @@ export function modelCapabilities(p: ProviderConfig, modelId: string, prices?: M
       reasoning: t.reasoning,
       tools: caps ? caps.includes('tools') : null,
       thinkingLevels: t.levels,
-      cost: null,
-      costSource: null,
+      cost: custom
+        ? { input: custom.input, output: custom.output, cacheRead: custom.cacheRead ?? 0, cacheWrite: custom.cacheWrite ?? 0 }
+        : null,
+      costSource: custom ? 'custom' : null,
       fromCatalog: false
     }
   }
@@ -528,7 +530,7 @@ export function catalogModelInfos(p: ProviderConfig, prices?: ModelPriceMap): Mo
         thinkingLevels: caps.thinkingLevels,
         cost: caps.cost,
         costSource: caps.costSource,
-        local: isLocalProvider(p)
+        local: isLocalProvider(p) && isLocalModel(p.kind, m.id)
       }
     })
 }
@@ -996,14 +998,15 @@ export function piLlmStream(
   const entry = piCacheEntryFor(p)
   const model = piModelFor(p, modelId)
   const fromCatalog = entry.catalogIds.has(modelId)
-  // H1.3: il prezzo personalizzato vale SOLO fuori catalogo e SOLO su provider
-  // non locali — il chiamante passa il setting intero (providers.modelPrices)
-  // e l'adattatore risolve la coppia provider+modello della CHIAMATA (così la
-  // riserva che cambia modello rilegge il prezzo giusto)
-  const customPrice = !fromCatalog && !entry.local ? opts.modelPrices?.[p.id]?.[modelId] : undefined
+  // H1.3 / R7: il prezzo personalizzato vale SOLO fuori catalogo e SOLO su modelli
+  // non locali (un modello Ollama :cloud/-cloud non è locale) — il chiamante passa
+  // il setting intero (providers.modelPrices) e l'adattatore risolve la coppia
+  // provider+modello della CHIAMATA
+  const modelLocal = entry.local && isLocalModel(p.kind, modelId)
+  const customPrice = !fromCatalog && !modelLocal ? opts.modelPrices?.[p.id]?.[modelId] : undefined
   // fase velocità (S2): i livelli offerti da /api/show per il sintetico Ollama
   const ollamaOffered = !fromCatalog && p.kind === 'ollama' ? ollamaOfferedLevels(p, modelId) : null
-  return streamPi(entry.models, model, { fromCatalog, local: entry.local, ...(customPrice ? { customPrice } : {}), ...(ollamaOffered ? { ollamaOffered } : {}) }, messages, tools, signal, {
+  return streamPi(entry.models, model, { fromCatalog, local: modelLocal, ...(customPrice ? { customPrice } : {}), ...(ollamaOffered ? { ollamaOffered } : {}) }, messages, tools, signal, {
     ...opts,
     // E2.2: chiave sempre esplicita; i locali senza chiave mandano
     // 'not-needed' (come l'adattatore di sempre), i provider col catalogo

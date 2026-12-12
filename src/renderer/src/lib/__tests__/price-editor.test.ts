@@ -54,11 +54,20 @@ describe('fase 18b K2: priceEditorRows — chi entra nell\'editor dei prezzi', (
     ])
   })
 
-  it('modello LOCALE escluso — anche senza costo (ollama non ha un prezzo)', () => {
-    expect(priceEditorRows([row({ providerKind: 'ollama' })], {})).toEqual([])
+  it('modello LOCALE escluso — anche senza costo (ollama locale non ha un prezzo)', () => {
+    expect(priceEditorRows([row({ providerKind: 'ollama', model: 'prova:7b' })], {})).toEqual([])
     // doppioni (stessa riga due volte, o riga + prezzo salvato) → UNA voce sola
     expect(priceEditorRows([row(), row()], { p1: { 'glm-5.3': { input: 1, output: 2 } } })).toEqual([
       { providerId: 'p1', model: 'glm-5.3', providerKind: 'zai' }
+    ])
+  })
+
+  it('R7: modello Ollama :cloud o -cloud NON è locale → entra nell\'editor dei prezzi', () => {
+    expect(priceEditorRows([row({ providerId: 'ollama', providerKind: 'ollama', model: 'glm-5.3:cloud' })], {})).toEqual([
+      { providerId: 'ollama', model: 'glm-5.3:cloud', providerKind: 'ollama' }
+    ])
+    expect(priceEditorRows([row({ providerId: 'ollama', providerKind: 'ollama', model: 'gpt-oss:120b-cloud' })], {})).toEqual([
+      { providerId: 'ollama', model: 'gpt-oss:120b-cloud', providerKind: 'ollama' }
     ])
   })
 })

@@ -20,7 +20,7 @@ import { uiText, uiError } from '../ui-language'
 import { UI } from '../../shared/ui-messages'
 import type { ProviderConfig, ProviderKind, ProviderPublic, ProviderSaveInput, ModelInfo, SealedKey, MainModel } from '../../shared/types'
 export type { ProviderSaveInput } from '../../shared/types'
-import { baseServizioLocale, liveModelsUrl, liveModelsHeaders, ollamaCapabilities, setOllamaCapabilities, readOllamaCapabilities, parseOllamaShow, KNOWN_BASE_URLS } from './live-models'
+import { baseServizioLocale, isLocalModel, liveModelsUrl, liveModelsHeaders, ollamaCapabilities, setOllamaCapabilities, readOllamaCapabilities, parseOllamaShow, KNOWN_BASE_URLS } from './live-models'
 import { isLocalProvider } from '../../shared/network-host'
 import { sealProviderKey, openProviderKey, keyHintOf, isSealedKey, type ProviderKeyDeps } from './provider-keys'
 import { getProvidersKey, type SecurityRunner } from '../../daemon/keychain'
@@ -266,7 +266,7 @@ function liveInfo(p: ProviderConfig, id: string, label?: string): ModelInfo {
     thinkingLevels: [],
     cost: null,
     costSource: null,
-    local: isLocalProvider(p)
+    local: isLocalProvider(p) && isLocalModel(p.kind, id)
   }
 }
 

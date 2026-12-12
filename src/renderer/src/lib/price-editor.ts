@@ -4,7 +4,7 @@
 // SENZA costo: appena una chiamata registrava un costo la riga usciva
 // dall'editor e un prezzo sbagliato non si poteva più correggere.
 import type { ModelPriceMap, ModelUsageRow } from '../../../shared/types'
-import { isLocalKind } from '../../../main/agent/live-models'
+import { isLocalModel } from '../../../main/agent/live-models'
 
 /** Una riga dell'editor dei prezzi (providerId+modello, con il kind per l'etichetta). */
 export interface PriceEditorRow {
@@ -30,7 +30,7 @@ export function priceEditorRows(rows: ModelUsageRow[], prices: ModelPriceMap): P
   const seen = new Set<string>()
   for (const r of rows) {
     if (!r.providerId || !r.model) continue
-    if (isLocalKind(r.providerKind)) continue // i locali non hanno un prezzo
+    if (isLocalModel(r.providerKind, r.model)) continue // i locali non hanno un prezzo
     const hasPrice = !!prices[r.providerId]?.[r.model]
     if (r.costUsd !== null && !r.costPartial && !hasPrice) continue // costo noto, niente da scrivere
     const key = `${r.providerId}|${r.model}`

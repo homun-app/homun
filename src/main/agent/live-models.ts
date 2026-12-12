@@ -44,6 +44,21 @@ export function isLocalKind(kind: string): boolean {
 }
 
 /**
+ * R7 (fase ritocchi-beta31): il singolo modello è locale?
+ * Vero se il kind è locale E — per Ollama — l'id non termina col tag cloud
+ * (`:cloud` o `-cloud`, case-insensitive). I modelli del cloud di Ollama si
+ * pagano a token: non vanno etichettati «locale» né esclusi dai prezzi.
+ */
+export function isLocalModel(kind: string, modelId?: string | null): boolean {
+  if (!isLocalKind(kind)) return false
+  if (kind === 'ollama') {
+    const id = typeof modelId === 'string' ? modelId.trim() : ''
+    if (/[:\-]cloud$/i.test(id)) return false
+  }
+  return true
+}
+
+/**
  * Fase 18a (E2.1): il base URL dei provider OpenAI-compatible — la regola di
  * oggi (appende '/v1') ma SOLO se l'URL non finisce già con /v<n> o /api/paas/v4.
  * (Funzione SPOSTATA qui dalla 18b: la usano l'adattatore e l'elenco vivo.)

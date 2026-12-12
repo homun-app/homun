@@ -10,6 +10,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { ModelInfo } from '../../../../shared/types'
+import { isLocalModel } from '../../../../main/agent/live-models'
 
 /** Fase 18b (H3): le etichette dei livelli di ragionamento (descriptor Lingui). */
 export const THINKING_LABELS: Record<string, MessageDescriptor> = {
@@ -94,7 +95,7 @@ export function ModelPicker({ models, value, onChange, placeholder, disabled, cl
   }
 
   const priceOf = (m: ModelInfo): string =>
-    m.cost ? t`${fmtUsd(m.cost.input)} / ${fmtUsd(m.cost.output)} per M` : m.local ? t`locale` : '—'
+    m.cost ? t`${fmtUsd(m.cost.input)} / ${fmtUsd(m.cost.output)} per M` : (m.local && isLocalModel('ollama', m.id)) ? t`locale` : '—'
 
   return (
     <div ref={rootRef} className={`relative ${className ?? ''}`}>

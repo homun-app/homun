@@ -48,7 +48,7 @@ import type { RoutineInfo, RoutineSuggestion, ConnectorInfo, McpServerInfo, Rout
 // fase 18b (K2): la selezione delle righe dell'editor dei prezzi (funzione pura)
 import { priceEditorRows } from '../lib/price-editor'
 // fase 16c (C3.4): i base URL noti e la prova «vale solo l'ultima»
-import { isLocalKind } from '../../../main/agent/live-models'
+import { isLocalModel } from '../../../main/agent/live-models'
 // fase 16c correzioni (R5): la valuta nella lingua dell'interfaccia
 import { fmtUsd as fmtUsdIn } from '../lib/fmt'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
@@ -756,7 +756,7 @@ function UsageTab({ initial }: { initial?: UsageTabInitial }) {
 
   const costCell = (r: ModelUsageRow): { text: string; partial: boolean } => {
     if (r.costUsd !== null) return { text: fmtUsd(r.costUsd), partial: r.costPartial }
-    if (isLocalKind(r.providerKind)) return { text: t`locale`, partial: false }
+    if (isLocalModel(r.providerKind, r.model)) return { text: t`locale`, partial: false }
     return { text: '—', partial: false }
   }
 
