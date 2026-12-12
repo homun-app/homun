@@ -1,3 +1,112 @@
+# fase ritocchi-beta31
+
+**Tappa 1 (unica, R1–R7, sonda, catture, galleria al gate)** — 12/12, sessione nuova, da `46418d69b` (beta.31, ore locali CET): **R1–R7 corretti e verificati, sonda `fase-ritocchi-beta31` 9/9 verde (da 9/9 rossi), `fase-barra-ordine` 23/23 verde, typecheck / `npm test` (649 passed, 7865 tests) / `ci-sim` / build verdi, 14 catture chiaro/scuro con guardia BC7, galleria ferma al gate (168/192 uguali, 24 diverse tutte attribuite a R1/R2/R3/R5, 0 rosse, 0 errori), `fatto.mjs` verde salvo le sole 2 righe attese (galleria al gate e `fase-barra` «finito» già noto).** `CHANGELOG.md`, `scripts/fatto.mjs` e `galleria/approvate/` non toccati; tetto UI invariato (`2205`).
+
+### Rossi di partenza (sonda `scripts/fase-ritocchi-beta31-probe.mjs` su `46418d69b`, `19:43`, 9/9 KO)
+1. **R1 (switch centrato):** `dy=-2.00 top=0.00 bot=4.00 side=2.00` su tutti gli switch visibili in Impostazioni (chiaro e scuro, acceso e spento).
+2. **R2 (orari «Finestra di consegna»):** tutti e 4 i campi con `23:59` tagliati — morning `scrollWidth=55 > clientWidth=42`, `contentW=26 < textW=38.69`; working `scrollWidth=55 > clientWidth=41`, `contentW=25 < textW=38.69`.
+3. **R3 (via «Fissati», resta linea):** con 2 fissati `hasFissatiText=true`, `hasGroup=false`, `hasSep=false`.
+4. **R4 («Sposta in › Nuova sezione…» con clic CDP veri):** dopo 400 ms `hasInput=false, focused=false, activeTag="BODY"`, nessuna sezione «Clienti» creata in DOM né in DB.
+5. **R4b («Rinomina» con clic CDP veri):** dopo 400 ms `hasInput=true, focused=false, activeTag="BODY"`, Esc non ripristina il fuoco sulla riga.
+6. **R5 (filtri plugin):** scheda «Connettori» `gap=0` (`tbBottom=92, pillTop=92`, richiesto `>= 16`).
+7. **R6 (gruppi selettore modelli):** 3 gruppi (`Ollama`, `DeepSeek`, `Z.ai`) con `gap=0`, `fontSize=13`, `fontWeight=500`, `groupRole=null`, `ariaLabelledBy=null`.
+8. **R7a (Uso e costi, Ollama `:cloud`):** `ollama:prova:cloud` mostrava `"locale"` e `cloudInEditor=false`.
+9. **R7b (costo dopo prezzo personalizzato):** dopo prezzo `1 $/2 $ per M`, nuova chiamata su `ollama:prova:cloud` salvava `cost_usd = NULL`.
+
+### Causa e correzione (R1–R7)
+- **R1 (`883dbc361`, `src/renderer/src/components/ui/switch.tsx`, `src/renderer/src/__tests__/ui-switch.test.ts`):**
+  - *Causa:* il bottone è alto `h-control-sm` (32 px) e la pista `inset-y-1` (24 px, top 4 / bottom 28), ma il pallino `size-5` (20 px) aveva `top-1` (4 px), appoggiato sul bordo superiore della pista (`dy = -2 px`, `topMargin = 0`, `bottomMargin = 4`).
+  - *Correzione:* sostituito `top-1` con `top-1.5` (6 px → `topMargin = bottomMargin = leftMargin/rightMargin = 2 px`, `dy = 0.00 px`). Test aggiunto in `ui-switch.test.ts`.
+- **R2 (`d5320fb70`, `src/renderer/src/components/Settings.tsx`):**
+  - *Causa:* `ORA_CLS` aveva `w-16` (64 px) senza `shrink-0` accanto a `<Select>` (`w-full`) dentro un contenitore flex: il flex comprimeva i campi fino a `clientWidth = 41–42 px` (`contentW = 25–26 px`), troncando «08:30» e «23:59» (`textW = 38.69 px`).
+  - *Correzione:* `ORA_CLS = cn(FIELD_ROW_CLS, 'w-20 shrink-0 px-2 text-center tabular-nums')` (token di spaziatura `w-20` = 80 px, nessun valore arbitrario né `ch` necessario; `clientWidth = scrollWidth = 78`, `contentW = 62 px >= 38.69 px` su tutti e 4 i campi).
+- **R3 (`d12d98906`, `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/__tests__/sidebar-ordine-vista.test.ts`, `scripts/fase-barra-ordine-probe.mjs`):**
+  - *Causa:* quando `pinsHead` era vero veniva resa l'intestazione visibile `<Text><Trans>Fissati</Trans></Text>` sopra i fissati senza separatore sotto.
+  - *Correzione:* eliminato il testo visibile «Fissati» (sia barra larga sia cassetto); quando `pinsHead` è vero i fissati stanno in `<div role="group" aria-label={t`Fissati`} data-testid="sidebar-section-pins" …>` (che mantiene il bersaglio di trascinamento `pinsDrop`) seguito da `<div role="separator" data-testid="sidebar-pins-separator" className="mx-2 my-2 border-t" />` sotto l'ultimo fissato. Quando c'è solo il principale fissato non compare né il gruppo né il separatore. Estratti e compilati i cataloghi IT/EN (`npm run i18n:extract`: 2052/2052, 0 mancanti); aggiornati solo i selettori dell'intestazione Fissati in `scripts/fase-barra-ordine-probe.mjs` e i test di vista in `sidebar-ordine-vista.test.ts`. `resolveSidebarDrop` invariata.
+- **R4 (`ca6e28f04`, `947c9c5b4`, `e59d3b84a`, `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/__tests__/k3-click-team.test.ts`):**
+  - *Causa:* al clic mouse reale su «Nuova sezione…» (sottomenu) o «Rinomina» (menu), `InlineName` veniva montato sincrono durante l'`onClick` mentre il `DropdownMenu` Radix era ancora nell'animazione di chiusura (`animate-out`, `FocusScope` modale attivo): `FocusScope` impediva/sottraeva il fuoco ad `autoFocus`; nel sottomenu «Sposta in» la perdita del fuoco faceva scattare `onBlur={() => onCancel()}` smontando subito il campo (`hasInput=false`), mentre in «Rinomina» il campo restava montato senza fuoco (`activeTag="BODY"`). Inoltre `InlineName` in `BotRow`/`TeamRows`/`MemberRow` era annidato dentro un `<button>`.
+  - *Correzione:* in `RowMenu` e `SectionHead` le azioni di apertura di `InlineName` («Nuova sezione…» e «Rinomina») si accodano in `afterCloseRef` e vengono eseguite dopo la chiusura del menu in `DropdownMenuContent.onCloseAutoFocus` (`e.preventDefault()` + `setTimeout(fn, 0)`, senza `requestAnimationFrame` per rispetto della guardia `sidebar-barra-segni.test.ts`). `InlineName` imposta esplicitamente `.focus()` al mount; Esc, Invio vuoto e clic fuori annullano; Esc e Invio vuoto (e clic su sfondo inerte) restituiscono il fuoco al bottone della riga (`rowBtnRef`). In `BotRow`/`TeamRows`/`MemberRow` il campo in linea non è più dentro `<button>`.
+- **R5 (`296d59165`, `src/renderer/src/components/PluginPanel.tsx`):**
+  - *Causa:* `PluginPanel` passava `contentClassName="flex flex-col gap-section pb-6"` senza respiro superiore dopo la toolbar di `PageShell`, a differenza di `LibraryPanel`, `ApprovalsCenter` e `ApprovalsQueue`.
+  - *Correzione:* aggiunto il token del catalogo `pt-block` (16 px) → `contentClassName="flex flex-col gap-section pt-block pb-6"`. Distanza misurata tra toolbar e prima pillola: `16 px` in «Connettori» (`78 px` in «Skill»).
+- **R6 (`14b9a2bbb`, `src/renderer/src/components/ui/ModelSelect.tsx`, `src/renderer/src/__tests__/model-select-groups.test.ts`):**
+  - *Causa:* il selettore a gruppi del catalogo (`ModelSelect.tsx`; `ModelPicker.tsx` è il combobox piatto per un solo provider usato nella Guida) rendeva ogni gruppo come `<div><p className="px-2 pb-0.5 pt-2 text-small font-medium text-muted-foreground">{p.name}</p>…</div>` con distanza `0 px` fra l'ultima voce precedente e il box del titolo, peso `500` / taglia `text-small` (13 px), senza `role="group"` né `aria-labelledby`.
+  - *Correzione:* ogni gruppo reso porta `role="group" aria-labelledby={headId}` e `mt-block` (16 px ≥ 12 px) dal secondo gruppo in poi; il titolo ha `role="presentation"` e stile `text-caption font-semibold text-muted-foreground` (12 px, peso 600); il nome leggibile viene calcolato da `providerGroupLabel(p)` (usa il nome configurato come nelle Impostazioni; se manca o coincide con l'host di un tipo noto come `api.deepseek.com` / `api.z.ai`, usa il marchio in `KIND_LABELS`; in ultimo l'host o l'id). Frecce su/giù scorrono solo i `role="option"`.
+- **R7 (`9c4f9becf`, `src/main/agent/live-models.ts`, `src/main/agent/llm-pi.ts`, `src/main/agent/providers.ts`, `src/renderer/src/lib/price-editor.ts`, `src/renderer/src/components/Settings.tsx`, `src/renderer/src/components/ui/ModelPicker.tsx`, `src/main/agent/__tests__/is-local-model.test.ts`, `src/renderer/src/lib/__tests__/price-editor.test.ts`, `src/main/agent/__tests__/model-capability.test.ts`):**
+  - *Causa:* `isLocalKind(providerKind)` e `isLocalProvider(p)` classificavano come locali tutti i modelli del provider `ollama`, compresi i modelli cloud (`:cloud` / `-cloud`).
+  - *Correzione:* aggiunta la funzione pura `isLocalModel(kind, modelId)` in `live-models.ts` (test visti rossi prima in `is-local-model.test.ts`, poi verdi: copre con/senza tag, maiuscole, «cloud» nel mezzo come `cloudy-model:7b`, `:cloud` e `-cloud`). Aggiornati tutti i punti per-modello. **Nessuna migrazione del DB:** le chiamate già registrate in `model_usage` non vengono ricalcolate; i prezzi personalizzati si applicano alle chiamate successive (verificato in sonda: `cost_usd = 2.0` su 1M in / 0.5M out a `1 $/2 $ per M`).
+
+### Usi di `isLocalKind` (e flag `local` per-modello) prima e dopo
+| File:riga | Prima | Dopo | Motivo |
+|---|---|---|---|
+| `src/main/agent/live-models.ts:42` | `export function isLocalKind(kind: string)` | invariato + nuova `export function isLocalModel(kind, modelId)` | definizione del provider vs singolo modello |
+| `src/renderer/src/lib/price-editor.ts:33` | `if (isLocalKind(r.providerKind)) continue` | `if (isLocalModel(r.providerKind, r.model)) continue` | parla di un singolo modello: i `:cloud` entrano nell'editor |
+| `src/renderer/src/components/Settings.tsx:759` | `if (isLocalKind(r.providerKind)) return { text: t\`locale\`, partial: false }` | `if (isLocalModel(r.providerKind, r.model)) return { text: t\`locale\`, partial: false }` | parla di un singolo modello in «Uso e costi» |
+| `src/main/agent/turn/steps.ts:265` (commento; codice a riga 275 usa `isLocalProvider`) | `// quando il provider è locale (isLocalKind)` | invariato | riguarda il provider locale in sé (recupero tool scritti come testo) |
+| `src/main/agent/llm-pi.ts:417,452` | `const local = entry.local` e `cost: null` fisso su `ollama` | `const local = entry.local && isLocalModel(p.kind, modelId)`, restituisce `custom` su Ollama cloud | capacità e prezzo del singolo modello |
+| `src/main/agent/llm-pi.ts:531` | `local: isLocalProvider(p)` | `local: isLocalProvider(p) && isLocalModel(p.kind, m.id)` | flag `ModelInfo.local` del catalogo |
+| `src/main/agent/llm-pi.ts:1003,1006` | `!entry.local` / `local: entry.local` (mentre `apiKey` a riga 1011 resta su `entry.local`) | `const modelLocal = entry.local && isLocalModel(p.kind, modelId)` per `customPrice` e `streamPi`; `apiKey` resta su `entry.local` | calcolo `costUsd` del singolo modello; chiave resta proprietà del provider Ollama sul Mac |
+| `src/main/agent/providers.ts:269` | `local: isLocalProvider(p)` | `local: isLocalProvider(p) && isLocalModel(p.kind, id)` | flag `ModelInfo.local` dell'elenco vivo |
+| `src/renderer/src/components/ui/ModelPicker.tsx:97` | `m.local ? t\`locale\` : '—'` | `(m.local && isLocalModel('ollama', m.id)) ? t\`locale\` : '—'` | guardia di etichetta sul selettore |
+
+### Catture (`docs/catture/ritocchi-beta31/`, 1280×800, 14 PNG, tutte con guardia tema BC7)
+- `dopo-switch-chiaro.png` (`bodyLum=1.000 pxLum=1.000`) · `dopo-switch-scuro.png` (`bodyLum=0.039 pxLum=0.039`)
+- `dopo-orari-chiaro.png` (`bodyLum=1.000 pxLum=1.000`) · `dopo-orari-scuro.png` (`bodyLum=0.039 pxLum=0.039`)
+- `dopo-fissati-chiaro.png` (`bodyLum=1.000 pxLum=0.959`) · `dopo-fissati-scuro.png` (`bodyLum=0.039 pxLum=0.020`)
+- `dopo-nuova-sezione-chiaro.png` (`bodyLum=1.000 pxLum=0.959`) · `dopo-nuova-sezione-scuro.png` (`bodyLum=0.039 pxLum=0.020`)
+- `dopo-plugin-filtri-chiaro.png` (`bodyLum=1.000 pxLum=0.959`) · `dopo-plugin-filtri-scuro.png` (`bodyLum=0.039 pxLum=0.020`)
+- `dopo-modelli-chiaro.png` (`bodyLum=1.000 pxLum=1.000`) · `dopo-modelli-scuro.png` (`bodyLum=0.039 pxLum=0.039`)
+- `dopo-costi-chiaro.png` (`bodyLum=1.000 pxLum=0.989`) · `dopo-costi-scuro.png` (`bodyLum=0.039 pxLum=0.086`)
+
+### Galleria — STOP-GATE (nessuna scena approvata, `galleria/approvate/` intatta)
+Corsa singola (`20:30`, `488.5 s`): **192 scene · 168 uguali · 24 diverse · 0 ROSSE · 0 nuove · 0 errori** (peso `galleria/approvate/`: `14.7 MB / 15 MB`). Tutte le 24 differenze sono attribuite ai ritocchi R1, R2, R3, R5:
+
+| Scena | Pixel diversi (+aa) | Bbox (`WxH+X+Y`) | Punto R |
+|---|---:|---|---|
+| `plugin-lista-chiaro.png` | 20984 (+20445) | `978x698+302+102` | R5 + R1 |
+| `plugin-lista-scuro.png` | 21192 (+20839) | `978x698+302+102` | R5 + R1 |
+| `plugin-lista-chiaro-900.png` | 15227 (+14640) | `862x538+38+102` | R5 + R1 |
+| `plugin-lista-scuro-900.png` | 15369 (+14926) | `862x538+38+102` | R5 + R1 |
+| `plugin-connettori-chiaro.png` | 23863 (+16696) | `940x708+302+92` | R5 |
+| `plugin-connettori-scuro.png` | 26662 (+17437) | `940x708+302+92` | R5 |
+| `plugin-skill-chiaro.png` | 26521 (+23269) | `978x698+302+96` | R5 + R1 |
+| `plugin-skill-scuro.png` | 26800 (+23650) | `978x698+302+96` | R5 + R1 |
+| `plugin-collegati-chiaro.png` | 18812 (+20922) | `978x698+302+102` | R5 + R1 |
+| `plugin-collegati-scuro.png` | 18947 (+21226) | `978x698+302+102` | R5 + R1 |
+| `plugin-scheda-chiaro.png` | 30 (+93) | `20x22+1180+14` | R1 |
+| `plugin-scheda-scuro.png` | 28 (+72) | `20x22+1180+14` | R1 |
+| `plugin-autorizzazioni-chiaro.png` | 30 (+93) | `20x22+1180+14` | R1 |
+| `plugin-autorizzazioni-scuro.png` | 28 (+72) | `20x22+1180+14` | R1 |
+| `plugin-account-chiaro.png` | 165 (+309) | `44x490+1180+14` | R1 |
+| `plugin-account-scuro.png` | 158 (+107) | `44x490+1180+14` | R1 |
+| `impostazioni-generali-chiaro.png` | 229 (+118) | `718x769+413+6` | R1 + R2 |
+| `impostazioni-generali-scuro.png` | 222 (+55) | `718x769+413+6` | R1 + R2 |
+| `componenti-modulo-chiaro.png` | 85 (+207) | `132x22+50+582` | R1 |
+| `componenti-modulo-scuro.png` | 81 (+103) | `132x22+50+582` | R1 |
+| `barra-fissati-chiaro.png` | 5479 (+4030) | `231x552+16+104` | R3 |
+| `barra-fissati-scuro.png` | 5568 (+4284) | `247x563+8+93` | R3 |
+| `barra-menu-sposta-chiaro.png` | 10699 (+5922) | `377x671+16+104` | R3 |
+| `barra-menu-sposta-scuro.png` | 9180 (+6416) | `384x671+8+93` | R3 |
+
+### Corse eseguite (ore CET, carico sempre < 7)
+- `19:43` (carico `2.55`): `node scripts/fase-ritocchi-beta31-probe.mjs` PRIMA delle correzioni → **EXIT 1 (9/9 KO, 20.7 s)**.
+- `20:12` (carico `1.75`): `node scripts/fase-ritocchi-beta31-probe.mjs` DOPO le correzioni → **EXIT 0 (9/9 OK, 16.1 s)**.
+- `20:13` (carico `3.36`): `node scripts/fase-barra-ordine-probe.mjs` DA SOLA → **EXIT 0 (23/23 OK, 14.9 s)**.
+- `20:25` (carico `1.67`): `tsc --noEmit` (**EXIT 0**), `npm test` (**EXIT 0**, 649 passed | 1 skipped, 7865 passed | 14 skipped, `59.75 s`), `electron-vite build` (**EXIT 0**, `1.31 s`).
+- `20:28` (carico `3.51`): `node scripts/fase-ritocchi-beta31-catture.mjs` → **EXIT 0 (14 PNG, guardia BC7 OK, 16.6 s)**.
+- `20:30` (carico `3.76`): `node scripts/galleria.mjs` DA SOLA (senza approvare) → **EXIT 1 (gate: 168/192 uguali, 24 diverse, 0 ROSSE, 488.5 s)**.
+- `20:41:28 → 20:56:11` (carico `1.85`): `node scripts/fatto.mjs --sonde fase-ritocchi-beta31,fase-barra-ordine,fase-barra,fase-impostazioni,fase-fascia-clic` → **EXIT 1** con le SOLE due righe attese rosse:
+  - ✓ `typecheck` (`1.5 s`) · ✓ `suite: npm test` (`1 min 13 s`) · ✓ `suite: ci-sim` (`1 min 13 s`) · ✓ `build` (`3 s`)
+  - ✗ `galleria` (`8 min 3 s`, ferma al gate: 24 diverse, 0 rosse)
+  - ✓ `sonda fase-ritocchi-beta31` (`16.1 s`) · ✓ `sonda fase-barra-ordine` (`15.1 s`) · ✓ `sonda fase-impostazioni` (`3 min 3 s`) · ✓ `sonda fase-fascia-clic` (`12.3 s`)
+  - ✗ `sonda fase-barra` (`22.1 s`, 23/24 OK — unica KO già nota: `la squadra ha finito: il segno «finito» è comparso — false`)
+  - ✓ `processi del repo a 0` (`0 Electron, 0 daemon`) · ✓ `nessuna temporanea nuova (del repo) e radice vuota` (`0 nuove, 0 residui`)
+
+### Commit della fase (da `46418d69b`)
+`46582c5f8` (sonda) · `9c4f9becf` (R7) · `883dbc361` (R1) · `d5320fb70` (R2) · `296d59165` (R5) · `14b9a2bbb` (R6) · `ca6e28f04` + `947c9c5b4` (R4) · `d12d98906` (R3) · `e59d3b84a` (guardie/test/migrazione) · `477239b3c` (catture) · REPORT (questo commit).
+**Hash SHA-256 della coda preesistente di `REPORT.md` (byte-identica):** `d96cb3d4c18a950ac8c89c03f19612539a82a78adabb8649ab5e6f44f17f6dbd`.
+**Temporanee (non cancellate, come richiesto):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/ritocchi-beta31.jkWtIu/`.
+
 # fase fascia-clic
 
 **Tappa 2 (FC4–FC5)** — 12/12, sessione nuova, da `9777890c4` (ore locali CET): **FC4 verde (sonda `fase-barra-ordine` 23/23 da sola), FC5 punto 1 diagnosticato sui `.diff`, fermato su 4 righe rosse inattese in `fatto.mjs`** (spazio disco sul Mac sotto 1 GB + hover/flake). `App.tsx`, `Sidebar.tsx` e `scripts/lib/scene.mjs` non toccati.
