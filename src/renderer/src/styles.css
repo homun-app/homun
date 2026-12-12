@@ -194,8 +194,12 @@
  */
 .col-head-velo {
   background: color-mix(in oklab, var(--col-head-velo-bg, var(--background)) 82%, transparent);
+  /* BC6 (fase barra-ordine, tappa 5): MAI dichiarare -webkit-backdrop-filter
+     dopo backdrop-filter — in build LightningCSS deduplica tenendo l'ultima
+     dichiarazione e scarta backdrop-filter, lasciando solo il prefisso che
+     Chromium ignora (sfocatura assente). Solo la proprietà standard: il build
+     emette il prefisso prima quando serve ai target. */
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 12px 16px -12px color-mix(in oklab, var(--col-head-velo-bg, var(--background)) 92%, transparent);
 }
 /*

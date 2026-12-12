@@ -191,8 +191,15 @@ describe('R2 (b20-ritocchi): la fascia dei 52 sospesa sul contenuto che scorre',
     const rule = css.slice(start, next === -1 ? undefined : next)
     // lo sfondo della colonna (velato: il testo ci passa sotto e non si legge)
     expect(rule).toMatch(/background:\s*color-mix\(in oklab,\s*var\(--col-head-velo-bg,\s*var\(--background\)\)/)
-    // la sfocatura di ciò che scorre sotto la fascia
-    expect(rule).toMatch(/backdrop-filter:\s*blur\(/)
+    // la sfocatura di ciò che scorre sotto la fascia (BC6: proprietà standard
+    // NON prefissata e mai seguita da -webkit-backdrop-filter, altrimenti
+    // LightningCSS in build elimina backdrop-filter e Chromium la ignora)
+    const unprefixedBackdrop = rule.search(/(?<![-\w])backdrop-filter:\s*blur\(/)
+    expect(unprefixedBackdrop, '.col-head-velo dichiara backdrop-filter (non solo -webkit-)').toBeGreaterThanOrEqual(0)
+    const webkitBackdrop = rule.indexOf('-webkit-backdrop-filter:')
+    if (webkitBackdrop !== -1) {
+      expect(webkitBackdrop, '-webkit-backdrop-filter non deve seguire backdrop-filter (LightningCSS scarta il primo)').toBeLessThan(unprefixedBackdrop)
+    }
     // la sfumatura sul bordo basso: il velo finisce, non si chiude con un filetto
     expect(rule).toMatch(/box-shadow:[^;]*var\(--col-head-velo-bg,\s*var\(--background\)\)/)
   })
