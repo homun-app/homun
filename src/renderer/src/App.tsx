@@ -261,13 +261,9 @@ export function App() {
       </div>
       <RightPanel layout={layout} />
       {settingsOpen && <Settings />}
-      {/* U2 (fase prima-release) + BC2/BC3 (fase barra-ordine) + FC1 (fase
-          fascia-clic): quando la barra non occupa colonna ('hidden' o 'drawer'
-          chiuso), nella fascia dei semafori (SIDEBAR_HEAD_PAD, h-col-head)
-          stanno in fila il bottone della barra, Nuovo, Cerca e il gruppo di
-          attenzione. DEVE stare DOPO la colonna centrale e i suoi fogli nel
-          documento: le regioni -webkit-app-region seguono l'ordine di
-          documento, non lo z-index. */}
+      {/* U2/BC2/BC3/FC1: fascia sospesa in alto a sinistra quando la barra non
+          occupa colonna — DEVE stare DOPO la colonna centrale nel documento
+          (-webkit-app-region segue l'ordine di documento, non lo z-index) */}
       {(layout.sidebar !== 'full' && !sidebarDrawerOpen) && (
         <div className="absolute left-0 top-0 z-30 flex h-col-head items-center gap-1" style={{ paddingLeft: SIDEBAR_HEAD_PAD }}>
           <SidebarToggleButton layout={layout} />
