@@ -84,8 +84,8 @@ const SECTIONS: Record<string, { label: MessageDescriptor; icon: LucideIcon }> =
   uso: { label: msg`Uso e costi`, icon: Gauge }
 }
 
-/** L'ora della «Finestra di consegna»: il campo da 32 delle righe, stretto e con le cifre allineate. */
-const ORA_CLS = cn(FIELD_ROW_CLS, 'w-16 px-2 text-center tabular-nums')
+/** L'ora della «Finestra di consegna»: il campo da 32 delle righe, largo quanto basta per «23:59» senza tagliare e senza restringersi in flex (R2). */
+const ORA_CLS = cn(FIELD_ROW_CLS, 'w-20 shrink-0 px-2 text-center tabular-nums')
 
 /** La lingua attiva come UiLanguage (fase 17c, C6). */
 function uiLang(): 'it' | 'en' {
