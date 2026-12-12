@@ -593,8 +593,8 @@ check('G8-1u «Apri la chat» porta in chat, con la card del focus (OA4) e lo ST
 // il pannello del bot dice «Modello: …finto», mai «Nessun modello» (lo store
 // ora ascolta l'evento models del daemon)
 check('GC6.1a in chat senza ricaricare: il pannello del bot mostra il modello scelto (finto), mai «Nessun modello»',
-  await waitDom(`(() => { const row = document.querySelector('[data-testid="bot-model-row"]'); return !!row && row.innerText.includes('finto') && !row.innerText.includes('Nessun modello') })()`, 10_000),
-  `row=${await pageEval(`return document.querySelector('[data-testid="bot-model-row"]')?.innerText ?? null`)}`)
+  await waitDom(`(() => { const row = document.querySelector('[data-testid="bot-model-pill"]'); return !!row && row.innerText.includes('finto') && !row.innerText.includes('Nessun modello') })()`, 10_000),
+  `row=${await pageEval(`return document.querySelector('[data-testid="bot-model-pill"]')?.innerText ?? null`)}`)
 check('GC6.1b nemmeno la barra in basso dice «nessun modello»',
   !((await visibleText()).toLowerCase().includes('nessun modello')),
   (await visibleText()).toLowerCase().includes('nessun modello') ? 'qualcosa dice ancora «nessun modello»' : '')

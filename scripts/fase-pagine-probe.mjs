@@ -682,8 +682,8 @@ async function runOnce(run, shots) {
     // (Slack è già ignorato da G4: per l'inglese si nomina un'ALTRA app)
     await rpc(`settingsSet('ui.language', 'en')`)
     await page.send('Page.reload')
-    check('P3a la UI in inglese parte (le schede dicono Activity · Library)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Activity|Library'`, 25_000))
+    check('P3a la UI in inglese parte (le schede dicono Summary · Computer · Library)', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Summary|Computer|Library'`, 25_000))
     await uiSend('check Notion for my notes')
     check('P3b il suggerimento dice «Connect Notion» (il testo lo costruisce la UI con Lingui)', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-suggestion"]')].some((x) => x.textContent.trim().startsWith('Connect '))`, 30_000))
@@ -696,8 +696,8 @@ async function runOnce(run, shots) {
     // la lingua torna com'era (system) e la UI si ricarica in italiano
     await rpc(`settingsSet('ui.language', 'system')`)
     await page.send('Page.reload')
-    check('P3d la lingua torna com\'era (schede Attività · Libreria)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Attività|Libreria'`, 25_000))
+    check('P3d la lingua torna com\'era (schede Riepilogo · Computer · Libreria)', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Riepilogo|Computer|Libreria'`, 25_000))
 
     // K1: due PNG con nomi diversi non possono avere lo stesso hash (solo corsa 1)
     if (run === 1 && shots) {

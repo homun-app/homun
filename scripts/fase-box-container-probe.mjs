@@ -400,8 +400,8 @@ const avvisoDelPannello = async (page, app, mode) => {
     await pageEval(page, `document.querySelector('[data-testid="bot-computer-card"]').click(); return true`)
     check(`${tag}: il pannello del computer del bot si apre`, await waitDom(page, `!!document.querySelector('[data-testid="computer-panel"]')`, 15_000))
     await pageEval(page, `
-      const attivita = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((b) => b.textContent.trim() === 'Attività')
-      if (!attivita) throw new Error('la sotto-scheda Attività non c\\'è')
+      const attivita = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((b) => b.textContent.trim() === 'Comandi')
+      if (!attivita) throw new Error('la sotto-scheda Comandi non c\\'è')
       attivita.click()
       return true
     `)
@@ -409,7 +409,7 @@ const avvisoDelPannello = async (page, app, mode) => {
     check(`${tag}: il pannello ha letto lo stato del motore (box:engine-status → system status alla CLI finta)`, await aspettaLettura(prima), `letture di system status: ${prima} → ${letture()}`)
     await sleep(700)
     let f = await fatti()
-    check(`${tag}: la scheda Attività del pannello del computer del bot`, !!f && f.sottoSchede.includes('Attività'), JSON.stringify(f))
+    check(`${tag}: la scheda Comandi del pannello del computer del bot`, !!f && f.sottoSchede.includes('Comandi'), JSON.stringify(f))
     if (mode === 'stopped') {
       // l'avviso con i suoi due bottoni, attivi (la lettura è finita)
       f = (await aspettaBottoni()) ?? f

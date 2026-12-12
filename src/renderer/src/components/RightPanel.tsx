@@ -836,21 +836,22 @@ function ComputerSummaryRow({ agentId }: { agentId: string }) {
     boxInUse
   })
   return (
-    <div className="flex flex-col gap-1" data-testid="bot-computer-card">
-      <FlatRow
-        size="compact"
-        testId="cd-group-row"
-        clickable
-        onClick={() => openBotTab('computer')}
-        leading={<Monitor className="size-4 text-muted-foreground" aria-hidden="true" />}
-        title={(
-          <span className="inline-flex items-center gap-1.5" data-testid="bot-computer-status">
-            <span className={cn('size-2 shrink-0 rounded-full', view.dot)} aria-hidden="true" />
-            <span className="truncate">{i18n.t(view.label)}</span>
-          </span>
-        )}
-        trailing={<Text as="span" size="caption" tone="muted" shrink={false}><Trans>Apri</Trans> ›</Text>}
-      />
+    <div className="flex flex-col gap-1">
+      <div data-testid="bot-computer-card" onClick={() => openBotTab('computer')}>
+        <FlatRow
+          size="compact"
+          testId="cd-group-row"
+          clickable
+          leading={<Monitor className="size-4 text-muted-foreground" aria-hidden="true" />}
+          title={(
+            <span className="inline-flex items-center gap-1.5" data-testid="bot-computer-status">
+              <span className={cn('size-2 shrink-0 rounded-full', view.dot)} aria-hidden="true" />
+              <span className="truncate">{i18n.t(view.label)}</span>
+            </span>
+          )}
+          trailing={<Text as="span" size="caption" tone="muted" shrink={false}><Trans>Apri</Trans> ›</Text>}
+        />
+      </div>
       <ComputerPrepRow />
     </div>
   )
