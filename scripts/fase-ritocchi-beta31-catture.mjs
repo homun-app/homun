@@ -34,14 +34,40 @@ const waitPidGone = async (pid, capMs = 10_000) => {
   return true
 }
 
+const SOLO_TAPPA2 = process.argv.includes('--tappa2')
 mkdirSync(DEST, { recursive: true })
 const tmp = mkdtempSync(`${TMP_BASE}/${PREFIX}-`)
 const data = join(tmp, 'data')
 const home = join(tmp, 'home')
+const fakeScreenDir = mkdtempSync(`${TMP_BASE}/rb31c-`)
 const dbPath = join(data, 'data', 'sandbot.db')
 const fileScena = join(tmp, 'scena-corrente.txt')
 mkdirSync(data, { recursive: true })
 mkdirSync(home, { recursive: true })
+
+const spawnFakeRfb = (sockPath) => {
+  const child = spawn(process.execPath, [join(ROOT, 'scripts', 'fase-ritocchi-beta31-probe.mjs'), '--rfb-server', sockPath], {
+    stdio: ['pipe', 'pipe', 'pipe']
+  })
+  let sawListening = false
+  let buf = ''
+  child.stdout.on('data', (d) => {
+    buf += d.toString()
+    let i
+    while ((i = buf.indexOf('\n')) !== -1) {
+      try { if (JSON.parse(buf.slice(0, i)).t === 'listening') sawListening = true } catch { /* ignore */ }
+      buf = buf.slice(i + 1)
+    }
+  })
+  return {
+    pid: child.pid,
+    ready: () => new Promise((resolve, reject) => {
+      const t = setInterval(() => { if (sawListening) { clearInterval(t); resolve() } }, 40)
+      setTimeout(() => { clearInterval(t); reject(new Error('rfb-server non parte su ' + sockPath)) }, 10_000).unref?.()
+    }),
+    close: () => { try { child.kill('SIGTERM') } catch { /* ignore */ } }
+  }
+}
 
 const startFakeOllama = async () => {
   const models = [
@@ -140,6 +166,7 @@ const avviaApp = async () => {
   const s = {
     db: dbPath,
     tmp,
+    debugPort,
     scena: (nome) => { writeFileSync(fileScena, String(nome)); return String(nome) },
     eval: async (expr) => {
       const r = await cdp.send('Runtime.evaluate', { expression: `((async () => { ${expr} })())`, awaitPromise: true, returnByValue: true })
@@ -282,11 +309,18 @@ let fotografiaLlama = new Map()
 let fakeOllama = null
 let fakeDeepseek = null
 let fakeZai = null
+let rfbView = null
+let rfbControl = null
+let pipCdp = null
 
 try {
   fakeOllama = await startFakeOllama()
   fakeDeepseek = await startFakeCompat(['deepseek-chat', 'deepseek-reasoner'])
   fakeZai = await startFakeCompat(['glm-5.3', 'glm-5.3-flash'])
+  rfbView = spawnFakeRfb(join(fakeScreenDir, 'vnc-view.sock'))
+  rfbControl = spawnFakeRfb(join(fakeScreenDir, 'vnc-control.sock'))
+  await rfbView.ready()
+  await rfbControl.ready()
   env = {
     HOME: home,
     PATH: process.env.PATH,
@@ -295,7 +329,9 @@ try {
     SANDBOT_TEST_FAKE_KEYCHAIN: join(data, 'keychain-finta.json'),
     SANDBOT_TEST_FAKE_SAFESTORAGE: join(data, 'safestorage-finta.json'),
     SANDBOT_TEST_LOCAL_LLM_URLS: `ollama=${fakeOllama.url}`,
-    SANDBOT_TEST_LOCAL_LLM_SCENE: fileScena
+    SANDBOT_TEST_LOCAL_LLM_SCENE: fileScena,
+    SANDBOT_TEST_FAKE_SCREEN_SOCKET: fakeScreenDir,
+    SANDBOT_TEST_FAKE_BROWSER_MCP: join(ROOT, 'scripts', 'fake-browser-mcp.mjs')
   }
 
   const s = await avviaApp()
@@ -344,6 +380,7 @@ try {
 
   const TEMI = ['chiaro', 'scuro']
 
+  if (!SOLO_TAPPA2) {
   // 1 & 2. dopo-switch + dopo-orari (Impostazioni › Generali)
   for (const tema of TEMI) {
     await s.tema(tema)
@@ -462,20 +499,98 @@ try {
     await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(150)
   }
+  }
+
+  // ---- Tappa 2: R8 (dopo-titolo-lungo-{chiaro,scuro}.png) e R10 (dopo-pip-controllo.png) ----
+  const LONG_DOC_TITLE = 'Relazione trimestrale consolidata di analisi operativa e piano investimenti 2026'
+  const r8DocId = 'lib_r8_cattura'
+  const r8DocDir = join(data, 'data', 'library', r8DocId)
+  mkdirSync(r8DocDir, { recursive: true })
+  writeFileSync(join(r8DocDir, 'v1.md'), `# ${LONG_DOC_TITLE}\n\n## Sintesi\n\nDocumento di prova con titolo lungo (80 caratteri) aperto a barra laterale chiusa.\n`)
+  withDb(s, (db) => {
+    db.prepare('INSERT OR REPLACE INTO library_items (id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(r8DocId, 'document', LONG_DOC_TITLE, mainId, ISTANTE_FERMO + 9000, ISTANTE_FERMO + 9000, 0, 0, 1, null, null, null, null, null, 0)
+  })
+  await s.eval(`location.reload(); return true`)
+  await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 20_000, motivo: 'barra pronta per cattura R8' })
+  // Apri Libreria -> documento lungo -> chiudi barra laterale
+  await s.eval(`
+    const nav = document.querySelector('[data-testid="sidebar-approvals"]')?.closest('nav')
+    const btn = nav ? [...nav.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim().startsWith('Libreria')) : null
+    btn?.click()
+    return !!btn
+  `)
+  await s.attendi(`!!document.querySelector('[data-testid="library-open-${r8DocId}"]')`, { entro: 10_000, motivo: 'documento lungo in Libreria' })
+  await s.eval(`document.querySelector('[data-testid="library-open-${r8DocId}"]')?.click(); return true`)
+  await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 10_000, motivo: 'documento lungo aperto' })
+  // Chiudi la barra laterale
+  await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+  await s.attendi(`!!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa con fila sospesa visibile' })
+  await sleep(250)
+  for (const tema of TEMI) {
+    await s.tema(tema)
+    await scatto(s, 'dopo-titolo-lungo', tema)
+  }
+
+  // R10: dopo-pip-controllo.png (PiP staccata in modalità controllo con «Ho finito» e canvas VNC)
+  await s.rpc(`screenOpen(${JSON.stringify(mainId)}, 'view')`)
+  await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(mainId)}))?.browser === 'running'`, { entro: 12_000, motivo: 'browser finto attivo per cattura PiP' })
+  await s.rpc(`pipOpen(${JSON.stringify(mainId)})`)
+  let pipTarget = null
+  const pipDeadline = Date.now() + 12_000
+  while (!pipTarget && Date.now() < pipDeadline) {
+    const list = await httpJson(s.debugPort, '/json/list')
+    pipTarget = list.find((t) => t.type === 'page' && (t.url ?? '').includes('/pip/')) ?? null
+    if (!pipTarget) await sleep(150)
+  }
+  if (!pipTarget) throw new Error('target CDP della PiP non trovato per cattura')
+  pipCdp = await apriCdp(pipTarget.webSocketDebuggerUrl)
+  await pipCdp.send('Page.enable').catch(() => undefined)
+  const pipEval = async (expr) => {
+    const r = await pipCdp.send('Runtime.evaluate', { expression: `((async () => { ${expr} })())`, awaitPromise: true, returnByValue: true })
+    if (r.exceptionDetails) throw new Error('pip renderer: ' + JSON.stringify(r.exceptionDetails.exception?.description ?? r.exceptionDetails).slice(0, 300))
+    return r?.result?.value
+  }
+  const pipWait = async (expr, entro = 10_000, motivo = 'pip') => {
+    const end = Date.now() + entro
+    for (;;) {
+      const ok = await pipEval(`return (${expr})`).catch(() => false)
+      if (ok) return true
+      if (Date.now() > end) throw new Error(`attesa PiP scaduta: ${motivo}`)
+      await sleep(80)
+    }
+  }
+  await pipWait(`(() => { const c = document.querySelector('[data-testid="pip-view"] canvas'); return !!c && c.width > 0 })()`, 12_000, 'canvas PiP pronto')
+  await pipCdp.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 400, mobile: false, deviceScaleFactor: 1 })
+  await sleep(150)
+  await pipEval(`document.querySelector('[data-testid="pip-take-control"]')?.click(); return true`)
+  await pipWait(`!!document.querySelector('[data-testid="pip-done"]') && !!document.querySelector('[data-testid="pip-view"] canvas')`, 10_000, 'PiP in controllo con Ho finito')
+  await sleep(300)
+  const pipShot = await pipCdp.send('Page.captureScreenshot', { format: 'png' })
+  const pipPath = join(DEST, 'dopo-pip-controllo.png')
+  writeFileSync(pipPath, Buffer.from(pipShot.data, 'base64'))
+  const rStrip = spawnSync(MAGICK, [pipPath, '-strip', pipPath])
+  if (rStrip.status !== 0) throw new Error('magick -strip fallito su ' + pipPath)
+  log('OK dopo-pip-controllo.png (640x400, controllo attivo con «Ho finito»)')
+  await pipEval(`document.querySelector('[data-testid="pip-close"]')?.click(); return true`).catch(() => undefined)
+  await s.attendi(`(await window.sandbot.pipState())?.open === false`, { entro: 6_000, motivo: 'PiP chiusa dopo cattura' }).catch(() => undefined)
 
   fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
-  log('TUTTE LE 14 CATTURE SCRITTE IN', DEST)
+  log('CATTURE SCRITTE IN', DEST)
 } finally {
+  try { pipCdp?.sock?.close() } catch { /* ignore */ }
   try { cdp?.sock?.close() } catch { /* ignore */ }
   try { app?.kill('SIGTERM') } catch { /* ignore */ }
   if (Number.isInteger(app?.pid)) await waitPidGone(app.pid, 8_000).catch(() => undefined)
+  rfbView?.close()
+  rfbControl?.close()
   await stopProbeDaemons(PREFIX, { log: () => undefined }).catch(() => undefined)
   await fakeOllama?.close().catch(() => undefined)
   await fakeDeepseek?.close().catch(() => undefined)
   await fakeZai?.close().catch(() => undefined)
   const tentativi = leggiTentativiLocali(data)
   if (tentativi.length > 0) log('KO I1:', messaggioTentativiLocali(tentativi))
-  await cleanupProbeRun({ pids: [], prefix: PREFIX, dirs: [tmp], log: () => undefined, capMs: 15_000 }).catch(() => undefined)
+  await cleanupProbeRun({ pids: [rfbView?.pid, rfbControl?.pid].filter(Boolean), prefix: PREFIX, dirs: [tmp, fakeScreenDir], log: () => undefined, capMs: 15_000 }).catch(() => undefined)
   const llama = llamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, fotografia: fotografiaLlama })
   if (llama.length > 0) log('KO I2:', messaggioLlamaServer(llama))
 }
