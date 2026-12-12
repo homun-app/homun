@@ -130,7 +130,9 @@ try {
       const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
       return { bg, r, g, b, lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
     })()`)
-    const px = spawnSync(MAGICK, ['png:-', '-crop', '1x1+5+5', '+repage', '-format', '%[fx:luminance]', 'info:-'], { input: pngBuf, encoding: 'utf8' })
+    const tmpPng = join(s.tmp, 'guardia-tema.png')
+    writeFileSync(tmpPng, pngBuf)
+    const px = spawnSync(MAGICK, [tmpPng, '-crop', '1x1+5+5', '+repage', '-format', '%[fx:luminance]', 'info:'], { encoding: 'utf8' })
     if (px.status !== 0) throw new Error(`BC7 guardia magick fallita su ${fileNome}: ${px.stderr}`)
     const pxLum = Number.parseFloat((px.stdout ?? '').trim())
     if (!Number.isFinite(pxLum)) throw new Error(`BC7 guardia luminanza non valida su ${fileNome}: ${px.stdout}`)

@@ -928,7 +928,9 @@ try {
     })()`)
     if (geom.err) return geom
     const png = await sCur.captureClip(geom.clip)
-    const r = spawnSync(MAGICK, ['png:-', '-colorspace', 'Gray', '-depth', '8', 'gray:-'], { input: png, maxBuffer: 10 * 1024 * 1024 })
+    const clipPath = join(tmp, 'clip-bc6.png')
+    writeFileSync(clipPath, png)
+    const r = spawnSync(MAGICK, [clipPath, '-colorspace', 'Gray', '-depth', '8', 'gray:-'], { maxBuffer: 10 * 1024 * 1024 })
     if (r.status !== 0) throw new Error('magick gray fallito: ' + (r.stderr?.toString() ?? ''))
     const buf = r.stdout
     const { x, width, height } = geom.clip
