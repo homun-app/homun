@@ -436,7 +436,6 @@ try {
   const decidiThere = await waitDom(`!!document.querySelector('[data-testid="aiutante-decidi"]')`, 5_000)
   check('P4: il bottone «Decidi» è nella card', decidiThere)
   // il segno della barra: la riga del bot PRINCIPALE porta lo stato «aspetta te»
-  // (e a barra chiusa compare nel gruppo di attenzione con attention-approvals)
   const sideWaiting = await waitDom(`[...document.querySelectorAll('aside [aria-label], aside button[title]')].some((b) => (b.getAttribute('aria-label') ?? b.getAttribute('title') ?? '').includes('aspetta te'))`, 5_000)
   check('P4: il segno della barra segna «aspetta te» sulla riga del bot', sideWaiting)
   await shot('p4-card-aiutante-aspetta-te.png')
@@ -453,6 +452,35 @@ try {
   check('P4: «Decidi» apre il centro «Da approvare» sulla richiesta dell\'aiutante', centerThere && centerText.includes('Conferma acquisto'),
     `testo centro: «${String(centerText).trim().slice(0, 100)}»`)
   await shot('p4-centro-decidi.png')
+
+  // BC9/BC10 (tappa 6): a barra chiusa il segno «aspetta te» sta nella pillola e nella riga del riquadro
+  await pageEval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+  const pillReady = await waitDom(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-pill-waiting"]')`, 5_000)
+  const p4PillInfo = pillReady ? await pageEval(`
+    const pill = document.querySelector('[data-testid="attention-pill"]')
+    const r = pill?.getBoundingClientRect()
+    return {
+      pillWaitingSign: pill?.querySelector('[data-testid="attention-pill-waiting"] [data-testid="attention-sign"]')?.getAttribute('aria-label') ?? '',
+      pt: r && r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+    }
+  `) : null
+  let p4MenuWaiting = false
+  if (p4PillInfo?.pt) {
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p4PillInfo.pt.x, y: p4PillInfo.pt.y, button: 'left', clickCount: 1 })
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p4PillInfo.pt.x, y: p4PillInfo.pt.y, button: 'left', clickCount: 1 })
+    const menuOpen = await waitDom(`!!document.querySelector('[data-testid="attention-menu"]')`, 5_000)
+    if (menuOpen) {
+      p4MenuWaiting = await pageEval(`return [...document.querySelectorAll('[data-testid="attention-menu-item"][data-state="aspetta-te"] [data-testid="attention-sign"]')].some((s) => s.getAttribute('aria-label') === 'aspetta te')`)
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await waitDom(`!document.querySelector('[data-testid="attention-menu"]')`, 3_000)
+    }
+  }
+  await pageEval(`if (!document.querySelector('aside nav')) document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
+  await waitDom(`!!document.querySelector('aside nav')`, 5_000)
+  check('P4: a barra chiusa il segno «aspetta te» sta nella pillola e nella riga del riquadro',
+    p4PillInfo?.pillWaitingSign === 'aspetta te' && p4MenuWaiting === true,
+    JSON.stringify({ p4PillInfo, p4MenuWaiting }))
 
   // dal centro si RIFIUTA: l'aiutante riparte, consegna e il padre riferisce
   const deniedFromCenter = centerThere && await (async () => {

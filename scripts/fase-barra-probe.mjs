@@ -580,24 +580,53 @@ try {
   // =========== 11. cattura della barra larga ===========
   await shot('1-barra-larga.png')
 
-  // =========== 12. la barra chiusa e il gruppo di attenzione ===========
+  // =========== 12. la barra chiusa: pillola unica di riepilogo e riquadro (BC9/BC10) ===========
   // Apriamo un bot fermo (Newsletter) così né chi aspetta te né Ricerche (lavora)
-  // è la chat aperta (BC3 esclude la chat aperta dal gruppo di attenzione).
+  // è la chat aperta (BC8 esclude la chat aperta dal riepilogo di attenzione).
   await pageEval(`[...document.querySelectorAll('aside nav button')].find((b) => (b.textContent ?? '').includes('Newsletter'))?.click(); return true`)
   await sleep(200)
   const closedOn = await clickTestid('sidebar-toggle')
-  await waitDom(`!document.querySelector('aside nav') && document.querySelectorAll('[data-testid="attention-item"]').length >= 2`, 5_000)
-  const att = closedOn ? await pageEval(`
-    const items = [...document.querySelectorAll('[data-testid="attention-item"]')]
-    const iniziali = items.map((c) => (c.textContent ?? '').trim().slice(0, 1))
-    const labels = items.map((b) => b.getAttribute('aria-label') ?? '').filter(Boolean)
-    const segni = [...document.querySelectorAll('[data-testid="attention-sign"]')].map((s) => s.getAttribute('aria-label'))
-    return { iniziali, labels, nomi: labels.some((l) => /Ricerche|Competitoor/.test(l)), segni, hasAsideNav: !!document.querySelector('aside nav') }
+  await waitDom(`!document.querySelector('aside nav') && !!document.querySelector('[data-testid="attention-pill"]') && !!document.querySelector('[data-testid="attention-pill-waiting"]') && !!document.querySelector('[data-testid="attention-pill-working"]')`, 5_000)
+  const pillInfo = closedOn ? await pageEval(`
+    const pill = document.querySelector('[data-testid="attention-pill"]')
+    const r = pill?.getBoundingClientRect()
+    return {
+      hasAsideNav: !!document.querySelector('aside nav'),
+      pills: document.querySelectorAll('[data-testid="attention-pill"]').length,
+      waiting: (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim(),
+      working: (document.querySelector('[data-testid="attention-pill-working"]')?.textContent ?? '').trim(),
+      label: pill?.getAttribute('aria-label') ?? '',
+      pillSegni: [...(pill?.querySelectorAll('[data-testid="attention-sign"]') ?? [])].map((s) => s.getAttribute('aria-label')),
+      pt: r && r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+    }
   `) : null
-  check('barra chiusa: i bot attivi nel gruppo di attenzione con cerchio e iniziale',
-    !!att && !att.hasAsideNav && att.iniziali.length >= 2 && att.iniziali.some((i) => i === 'R' || i === 'C'), JSON.stringify(att))
-  check('i suggerimenti del gruppo di attenzione col nome (aria-label «Nome — stato»)', !!att && att.nomi === true, JSON.stringify(att?.labels))
-  check('il gruppo di attenzione porta i mini-segni con aria-label', !!att && att.segni.includes('aspetta te') && att.segni.includes('lavora'), JSON.stringify(att?.segni))
+  let menuAtt = null
+  if (pillInfo?.pt) {
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pillInfo.pt.x, y: pillInfo.pt.y, button: 'left', clickCount: 1 })
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pillInfo.pt.x, y: pillInfo.pt.y, button: 'left', clickCount: 1 })
+    await waitDom(`!!document.querySelector('[data-testid="attention-menu"]') && document.querySelectorAll('[data-testid="attention-menu-item"]').length >= 2`, 5_000)
+    menuAtt = await pageEval(`
+      const items = [...document.querySelectorAll('[data-testid="attention-menu-item"]')]
+      const iniziali = items.map((c) => (c.querySelector('[data-size="22"]')?.textContent ?? c.textContent ?? '').trim().slice(0, 1))
+      const nomi = items.map((c) => (c.textContent ?? '').trim())
+      const segni = [...document.querySelectorAll('[data-testid="attention-menu-item"] [data-testid="attention-sign"]')].map((s) => s.getAttribute('aria-label'))
+      return { iniziali, nomi, hasRicercheOrComp: nomi.some((n) => /Ricerche|Competitoor/.test(n)), segni }
+    `)
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await waitDom(`!document.querySelector('[data-testid="attention-menu"]')`, 3_000)
+  }
+  check('barra chiusa: pillola di riepilogo con contatori e voci nel riquadro con cerchio e iniziale',
+    !!pillInfo && !pillInfo.hasAsideNav && pillInfo.pills === 1 && Number(pillInfo.waiting) >= 1 && Number(pillInfo.working) >= 1
+      && !!menuAtt && menuAtt.iniziali.length >= 2 && menuAtt.iniziali.some((i) => i === 'R' || i === 'C'),
+    JSON.stringify({ pillInfo, menuAtt }))
+  check('pillola col riepilogo e righe del riquadro coi nomi dei bot attivi',
+    !!pillInfo && /ti aspetta|ti aspettano/.test(pillInfo.label) && /lavora|lavorano/.test(pillInfo.label) && !!menuAtt && menuAtt.hasRicercheOrComp === true,
+    JSON.stringify({ label: pillInfo?.label, nomi: menuAtt?.nomi }))
+  check('pillola e riquadro portano i segni di stato con aria-label (aspetta te, lavora)',
+    !!pillInfo && pillInfo.pillSegni.includes('aspetta te') && pillInfo.pillSegni.includes('lavora')
+      && !!menuAtt && menuAtt.segni.includes('aspetta te') && menuAtt.segni.includes('lavora'),
+    JSON.stringify({ pillSegni: pillInfo?.pillSegni, menuSegni: menuAtt?.segni }))
   await shot('2-rotaia.png')
   // si torna alla barra larga per la misura (e si ASPETTA che ci sia)
   const backFull = await clickTestid('sidebar-toggle')

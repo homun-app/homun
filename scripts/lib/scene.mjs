@@ -230,11 +230,11 @@ export const openPage = async (s, page, ctx) => {
       }
       break
     case 'approvazioni':
-      await s.clic(['sidebar-approvals', 'attention-approvals'])
+      await s.clic('sidebar-approvals')
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
       break
     case 'registro':
-      await s.clic(['sidebar-approvals', 'attention-approvals'])
+      await s.clic('sidebar-approvals')
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
       await s.clic('approvals-open-registro')
       await ok(`!!document.querySelector('[data-testid="approvals-registro"]')`, 'il Registro')
