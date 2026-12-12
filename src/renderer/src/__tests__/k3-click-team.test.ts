@@ -127,8 +127,8 @@ describe('K3: doppio clic sul nome → rinomina in linea (team e bot)', () => {
   it('InlineName: Invio salva (onCommit col valore), Esc annulla (guardia sul sorgente del wiring)', () => {
     // il campo esiste già (K2, dal menu «Rinomina»): qui la guardia è che
     // Invio committa, Esc annulla, e il commit dei bot/team chiama le RPC
-    expect(SRC_SIDEBAR).toMatch(/if \(e\.key === 'Enter'\) onCommit\(v\.trim\(\) \|\| name\)/)
-    expect(SRC_SIDEBAR).toMatch(/else if \(e\.key === 'Escape'\) onCancel\(\)/)
+    expect(SRC_SIDEBAR).toMatch(/if \(e\.key === 'Enter'\)[\s\S]{0,160}onCommit\(trimmed\)/)
+    expect(SRC_SIDEBAR).toMatch(/else if \(e\.key === 'Escape'\)[\s\S]{0,80}onCancel\(true\)/)
     expect(SRC_SIDEBAR).toMatch(/onDoubleClick=\{\(\) => setRenaming\(true\)\}/)
   })
 })

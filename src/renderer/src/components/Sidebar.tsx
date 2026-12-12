@@ -649,7 +649,7 @@ function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; previ
   const [creating, setCreating] = useState(false)
   const rowBtnRef = useRef<HTMLButtonElement>(null)
   const restoreRowFocus = (restore?: boolean): void => {
-    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+    if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
   }
   if (!info) return null
   const childWaiting = bot.childWaiting
@@ -927,7 +927,7 @@ function SectionHead(props: {
               e.preventDefault()
               const fn = afterCloseRef.current
               afterCloseRef.current = null
-              if (fn) requestAnimationFrame(fn)
+              if (fn) setTimeout(fn, 0)
             }}
           >
             <DropdownMenuItem disabled={index <= 0} onClick={() => move('up')}><Trans>Sposta su</Trans></DropdownMenuItem>
@@ -1018,7 +1018,7 @@ function RowMenu(props: RowMenuProps) {
           e.preventDefault()
           const fn = afterCloseRef.current
           afterCloseRef.current = null
-          if (fn) requestAnimationFrame(fn)
+          if (fn) setTimeout(fn, 0)
         }}
       >
         {/* fase barra-ordine (BO1/BO2): i Fissati e «Sposta in ›» stanno in cima al menu */}
@@ -1187,7 +1187,7 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
   const [deleting, setDeleting] = useState(false)
   const rowBtnRef = useRef<HTMLButtonElement>(null)
   const restoreRowFocus = (restore?: boolean): void => {
-    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+    if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
   }
   const commitRename = (v: string): void => {
     setRenaming(false)
@@ -1331,7 +1331,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
   const [deleting, setDeleting] = useState(false)
   const rowBtnRef = useRef<HTMLButtonElement>(null)
   const restoreRowFocus = (restore?: boolean): void => {
-    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+    if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
   }
   const preview = previews[member.id]
   const rs = rowStateOf(state)
@@ -1408,7 +1408,7 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
   const [creating, setCreating] = useState(false)
   const rowBtnRef = useRef<HTMLButtonElement>(null)
   const restoreRowFocus = (restore?: boolean): void => {
-    if (restore) requestAnimationFrame(() => rowBtnRef.current?.focus())
+    if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
   }
   if (!info) return null
   const preview = previews[bot.agent.id]

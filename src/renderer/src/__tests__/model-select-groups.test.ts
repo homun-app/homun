@@ -9,14 +9,14 @@ import { providerGroupLabel } from '../components/ui/ModelSelect'
 
 describe('R6: providerGroupLabel — nome leggibile del provider nei gruppi di ModelSelect', () => {
   it('usa il nome configurato quando è già leggibile', () => {
-    expect(providerGroupLabel({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: 'http://localhost:11434' })).toBe('Ollama')
+    expect(providerGroupLabel({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: 'http://127.0.0.1:9' })).toBe('Ollama')
     expect(providerGroupLabel({ id: 'ds', name: 'DeepSeek Azienda', kind: 'deepseek', baseUrl: 'https://api.deepseek.com' })).toBe('DeepSeek Azienda')
   })
 
   it('se il nome è l\'host nudo di un tipo noto (o manca), mostra il nome leggibile del tipo', () => {
     expect(providerGroupLabel({ id: 'ds', name: 'api.deepseek.com', kind: 'deepseek', baseUrl: 'https://api.deepseek.com' })).toBe('DeepSeek')
     expect(providerGroupLabel({ id: 'zai', name: 'api.z.ai', kind: 'zai', baseUrl: 'https://api.z.ai/api/paas/v4' })).toBe('Z.ai')
-    expect(providerGroupLabel({ id: 'ol', name: '', kind: 'ollama', baseUrl: 'http://localhost:11434' })).toBe('Ollama')
+    expect(providerGroupLabel({ id: 'ol', name: '', kind: 'ollama', baseUrl: 'http://127.0.0.1:9' })).toBe('Ollama')
   })
 
   it('per openai-compatible senza nome usa il nome configurato o ricade sull\'host', () => {
