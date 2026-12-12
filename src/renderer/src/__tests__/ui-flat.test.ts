@@ -359,3 +359,41 @@ describe('DS4: UnderlineTabs — il testid di ogni scheda (le sonde cercano appr
     expect(ids(render())).toEqual([undefined, undefined])
   })
 })
+
+describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra)', () => {
+  it('FlatRow size="compact": altezza h-7 (28 px), icona size-4 (16 px), testo text-small troncato, data-flat-row="compact"', () => {
+    const root = parseHtml(renderHtml(createElement(FlatRow, {
+      size: 'compact',
+      leading: createElement('span', { 'data-testid': 'ic' }),
+      title: 'npm run build',
+      trailing: createElement('span', { 'data-testid': 'st' }, '12:00'),
+      clickable: true,
+      onClick: () => undefined,
+      testId: 'riga-c'
+    })))
+    const row = first(root, (n) => n.attrs['data-testid'] === 'riga-c')
+    expect(row.attrs['data-flat-row']).toBe('compact')
+    expect(has(row, 'h-7')).toBe(true)
+    expect(has(row, 'gap-2')).toBe(true)
+    expect(has(row, 'min-h-row')).toBe(false)
+    expect(has(row, 'py-row-pad')).toBe(false)
+    expect(has(row.children[0]!, 'size-4')).toBe(true)
+    expect(has(row.children[1]!.children[0]!, 'text-small')).toBe(true)
+    expect(has(row.children[1]!.children[0]!, 'truncate')).toBe(true)
+  })
+
+  it('UnderlineTabs size="compact": py-1 text-small e gap-4 senza cambiare il default', () => {
+    const root = parseHtml(renderHtml(createElement(UnderlineTabs as never, {
+      tabs: [['activity', 'Riepilogo'], ['computer', 'Computer'], ['library', 'Libreria']] as never,
+      value: 'activity',
+      onChange: () => undefined,
+      size: 'compact'
+    } as never)))
+    const list = first(root, (n) => n.attrs.role === 'tablist')
+    expect(has(list, 'gap-4')).toBe(true)
+    for (const tab of list.children) {
+      expect(has(tab, 'py-1')).toBe(true)
+      expect(has(tab, 'text-small')).toBe(true)
+    }
+  })
+})

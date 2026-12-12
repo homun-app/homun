@@ -39,7 +39,7 @@ export function FlatList({ children, className, testId }: {
  * perché dentro possono starci interruttori e selettori (un interruttore in
  * un bottone non è HTML valido). Invio e spazio fanno quello che fa il clic.
  */
-export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable, testId, className }: {
+export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable, size = 'default', testId, className }: {
   leading?: ReactNode
   title: ReactNode
   subtitle?: ReactNode
@@ -47,29 +47,47 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   onClick?(): void
   /** la riga si può aprire: cursore e hover tenue */
   clickable?: boolean
+  /** fase colonna-destra: default (52/40 px) o compact (28 px, icona 16 px, testo small) */
+  size?: 'default' | 'compact'
   testId?: string
   className?: string
 }): ReactNode {
+  const compact = size === 'compact'
   const conLeading = leading !== undefined
   const body = (
     <>
-      {conLeading && <span className="grid size-8 shrink-0 place-items-center">{leading}</span>}
+      {conLeading && (
+        <span className={compact ? 'grid size-4 shrink-0 place-items-center' : 'grid size-8 shrink-0 place-items-center'}>
+          {leading}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         {/* Stringhe fisse, NON cn(): qui non c'è nulla da fondere, si scrivono
             e basta (una riga grigia resta text-small anche davanti al colore). */}
-        <span className="block truncate text-body font-medium">{title}</span>
-        {subtitle !== undefined && <span className="mt-0.5 block truncate text-small text-muted-foreground">{subtitle}</span>}
+        <span className={compact ? 'block truncate text-small' : 'block truncate text-body font-medium'}>{title}</span>
+        {subtitle !== undefined && !compact && (
+          <span className="mt-0.5 block truncate text-small text-muted-foreground">{subtitle}</span>
+        )}
       </span>
-      {trailing !== undefined && <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">{trailing}</span>}
+      {trailing !== undefined && (
+        <span className={compact ? 'flex min-w-0 shrink-0 items-center justify-end gap-1.5' : 'flex min-w-0 shrink-0 items-center justify-end gap-2'}>
+          {trailing}
+        </span>
+      )}
     </>
   )
   const cls = cn(
-    'flex w-full items-center gap-row-gap py-row-pad',
-    conLeading ? 'min-h-row' : 'min-h-row-text',
+    compact
+      ? 'flex h-7 w-full items-center gap-2'
+      : 'flex w-full items-center gap-row-gap py-row-pad',
+    !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
     (clickable || onClick) && 'cursor-pointer transition hover:bg-muted/50',
     className
   )
-  const extra = testId ? { 'data-testid': testId } : {}
+  const extra = {
+    ...(testId ? { 'data-testid': testId } : {}),
+    ...(compact ? { 'data-flat-row': 'compact' } : {})
+  }
   if (clickable || onClick) {
     return (
       <div
