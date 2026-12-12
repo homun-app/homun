@@ -14,7 +14,8 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { Check, ChevronDown, Eye, Lightbulb, MoreHorizontal, Search } from 'lucide-react'
 import { api, useStore } from '../../store'
-import type { FallbackRoute, ModelInfo, ProviderKind, ThinkingSetting } from '../../../../shared/types'
+import type { FallbackRoute, ModelInfo, ProviderKind, ProviderPublic, ThinkingSetting } from '../../../../shared/types'
+import { hostOfBaseUrl } from '../../../../shared/network-host'
 import { modelEntries, filterModelEntries, connectableKinds, firstSuitableModel, type ModelEntry } from '../../lib/model-select'
 import { MODEL_DEFAULTS_BY_KIND } from '../../../../main/agent/model-defaults'
 import { THINKING_LABELS } from './ModelPicker'
@@ -23,6 +24,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 
 /** Lo stato dei modelli di un provider: in carico, guasto o pronto. */
 type ProviderModels = { state: 'loading' } | { state: 'error' } | { state: 'ok'; models: ModelInfo[] }
+
+/**
+ * R6 (fase ritocchi-beta31): il nome leggibile del gruppo del provider — usa
+ * il nome configurato (come nelle Impostazioni); se manca o è il solo host
+ * per un tipo noto (es. `api.deepseek.com` per `deepseek`), mostra il nome
+ * leggibile del tipo (`DeepSeek`, `Z.ai`, `Ollama`…); in ultimo l'host o l'id.
+ */
+export function providerGroupLabel(p: Pick<ProviderPublic, 'id' | 'name' | 'kind' | 'baseUrl'>): string {
+  const name = (p.name ?? '').trim()
+  const host = hostOfBaseUrl(p.baseUrl ?? '') ?? ''
+  const known = p.kind !== 'openai-compatible' && p.kind !== 'custom' ? KIND_LABELS[p.kind] : undefined
+  if (known && (!name || (host && name.toLowerCase() === host.toLowerCase()))) return known
+  return name || host || KIND_LABELS[p.kind] || p.id
+}
 
 export interface ModelSelectProps {
   /** la scelta di oggi (providerId + model); null = nessuno / «come gli altri» */
@@ -118,7 +133,8 @@ export function ModelSelect({
   const chosenLabel = value
     ? (chosen?.model.label ?? chosen?.model.id ?? value.model)
     : null
-  const chosenProviderName = value ? (providers.find((p) => p.id === value.providerId)?.name ?? value.providerId) : null
+  const chosenProvider = value ? providers.find((p) => p.id === value.providerId) : undefined
+  const chosenProviderName = value ? (chosenProvider ? providerGroupLabel(chosenProvider) : value.providerId) : null
   const levels = chosen?.model.thinkingLevels ?? []
 
   // il popover si apre con il fuoco sulla ricerca e la scelta già evidenziata
@@ -283,67 +299,81 @@ export function ModelSelect({
             )}
 
             {/* i modelli pronti, raggruppati per provider */}
-            {active.map((p) => {
-              const st = modelsBy[p.id]
-              const groupEntries = filtered.filter((e) => e.providerId === p.id)
-              if (st?.state === 'error' && groupEntries.length === 0) {
+            {(() => {
+              let renderedGroupIdx = 0
+              return active.map((p) => {
+                const st = modelsBy[p.id]
+                const groupEntries = filtered.filter((e) => e.providerId === p.id)
+                const groupLabel = providerGroupLabel(p)
+                if (st?.state === 'error' && groupEntries.length === 0) {
+                  const idx = renderedGroupIdx++
+                  return (
+                    <div key={p.id} className={idx > 0 ? 'mt-block px-2 py-2' : 'px-2 py-2'}>
+                      <p role="presentation" className="text-caption font-semibold text-muted-foreground">{groupLabel}</p>
+                      <p className="mt-0.5 flex items-center gap-2 text-small">
+                        <span className="text-destructive">{t`Non risponde`}</span>
+                        <button
+                          className="rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
+                          onClick={() => { setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'loading' } })); void api.listModels(p.id).then((ms) => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } }))).catch(() => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } }))) }}
+                        >
+                          <Trans>Riprova</Trans>
+                        </button>
+                      </p>
+                    </div>
+                  )
+                }
+                if (st?.state === 'loading' && groupEntries.length === 0) {
+                  const idx = renderedGroupIdx++
+                  return (
+                    <div key={p.id} className={idx > 0 ? 'mt-block px-2 py-2 text-small' : 'px-2 py-2 text-small'}>
+                      <span className="text-caption font-semibold text-muted-foreground">{groupLabel}</span>{' '}
+                      <span className="text-muted-foreground">…</span>
+                    </div>
+                  )
+                }
+                if (groupEntries.length === 0) return null
+                const idx = renderedGroupIdx++
+                const headId = `${listId}-group-${p.id}`
                 return (
-                  <div key={p.id} className="px-2 py-2">
-                    <p className="text-small font-medium">{p.name}</p>
-                    <p className="mt-0.5 flex items-center gap-2 text-small">
-                      <span className="text-destructive">{t`Non risponde`}</span>
-                      <button
-                        className="rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
-                        onClick={() => { setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'loading' } })); void api.listModels(p.id).then((ms) => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } }))).catch(() => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } }))) }}
-                      >
-                        <Trans>Riprova</Trans>
-                      </button>
+                  <div key={p.id} role="group" aria-labelledby={headId} className={idx > 0 ? 'mt-block' : undefined}>
+                    <p
+                      id={headId}
+                      role="presentation"
+                      className={idx === 0 ? 'px-2 pb-1 pt-1 text-caption font-semibold text-muted-foreground' : 'px-2 pb-1 text-caption font-semibold text-muted-foreground'}
+                    >
+                      {groupLabel}
                     </p>
+                    {groupEntries.map((e) => {
+                      // l'indice globale dentro `filtered` per aria-activedescendant
+                      const abs = filtered.indexOf(e)
+                      const selected = !!value && value.providerId === e.providerId && value.model === e.model.id
+                      return (
+                        <button
+                          key={e.key}
+                          id={`${listId}-${abs}`}
+                          role="option"
+                          aria-selected={selected}
+                          className={`flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-body ${abs === hi ? 'bg-accent' : ''} ${selected ? 'font-medium' : ''}`}
+                          onMouseEnter={() => setHi(abs)}
+                          onMouseDown={(ev) => { ev.preventDefault(); commit(e) }}
+                          onClick={() => commit(e)}
+                        >
+                          <span className="min-w-0 flex-1 truncate">{e.model.label ?? e.model.id}</span>
+                          {/* I1.2: le capacità come icone col title */}
+                          {e.model.vision === true && (
+                            <span title={t`vede (immagini)`} className="shrink-0 text-muted-foreground"><Eye className="size-4" /></span>
+                          )}
+                          {e.model.thinkingLevels.length > 0 && (
+                            <span title={t`ragiona`} className="shrink-0 text-muted-foreground"><Lightbulb className="size-4" /></span>
+                          )}
+                          {selected && <Check className="size-4 shrink-0" />}
+                        </button>
+                      )
+                    })}
                   </div>
                 )
-              }
-              if (st?.state === 'loading' && groupEntries.length === 0) {
-                return (
-                  <div key={p.id} className="px-2 py-2 text-small">
-                    <span className="font-medium">{p.name}</span>{' '}
-                    <span className="text-muted-foreground">…</span>
-                  </div>
-                )
-              }
-              if (groupEntries.length === 0) return null
-              return (
-                <div key={p.id}>
-                  <p className="px-2 pb-0.5 pt-2 text-small font-medium text-muted-foreground">{p.name}</p>
-                  {groupEntries.map((e) => {
-                    // l'indice globale dentro `filtered` per aria-activedescendant
-                    const abs = filtered.indexOf(e)
-                    const selected = !!value && value.providerId === e.providerId && value.model === e.model.id
-                    return (
-                      <button
-                        key={e.key}
-                        id={`${listId}-${abs}`}
-                        role="option"
-                        aria-selected={selected}
-                        className={`flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-body ${abs === hi ? 'bg-accent' : ''} ${selected ? 'font-medium' : ''}`}
-                        onMouseEnter={() => setHi(abs)}
-                        onMouseDown={(ev) => { ev.preventDefault(); commit(e) }}
-                        onClick={() => commit(e)}
-                      >
-                        <span className="min-w-0 flex-1 truncate">{e.model.label ?? e.model.id}</span>
-                        {/* I1.2: le capacità come icone col title */}
-                        {e.model.vision === true && (
-                          <span title={t`vede (immagini)`} className="shrink-0 text-muted-foreground"><Eye className="size-4" /></span>
-                        )}
-                        {e.model.thinkingLevels.length > 0 && (
-                          <span title={t`ragiona`} className="shrink-0 text-muted-foreground"><Lightbulb className="size-4" /></span>
-                        )}
-                        {selected && <Check className="size-4 shrink-0" />}
-                      </button>
-                    )
-                  })}
-                </div>
-              )
-            })}
+              })
+            })()}
             {filtered.length === 0 && active.length > 0 && (
               <p className="px-2 py-2 text-small text-muted-foreground"><Trans>Nessun modello trovato.</Trans></p>
             )}
