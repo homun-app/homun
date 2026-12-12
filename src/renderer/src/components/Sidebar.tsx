@@ -1039,7 +1039,7 @@ function RowMenu(props: RowMenuProps) {
               {props.moveTo && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Trans>Sposta in</Trans></DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <DropdownMenuSubContent>
                     {props.moveTo.sections.map((section) => (
                       <DropdownMenuItem key={section} disabled={section === props.moveTo?.current} onClick={() => props.moveTo?.onMove(section)}>{section}</DropdownMenuItem>
                     ))}
