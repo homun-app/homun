@@ -18,12 +18,14 @@ interface Job {
   name?: string
   'runs-on'?: string
   if?: string
+  needs?: string | string[]
   permissions?: Record<string, string>
   'timeout-minutes'?: number
   steps: Step[]
 }
 interface Workflow {
   on?: { push?: { branches?: string[]; tags?: string[] }; pull_request?: { branches?: string[] }; workflow_dispatch?: unknown }
+  permissions?: Record<string, string>
   jobs: Record<string, Job> & { build: Job }
 }
 
@@ -55,57 +57,61 @@ describe('fase rilascio di prova (RP1): la CI prepara i vendor nativi dagli asse
   })
 })
 
-// Fase ci-beta5 (CB4): la CI della beta.5 era rossa PERCHÉ i test giravano
-// solo sui tag v* — la prima volta che la suite ha corso sul runner (macos-15)
-// ha trovato i sette test che dipendevano dalla macchina. Un job leggero
-// «Typecheck and tests» parte a OGNI push su main e sulle PR: niente build,
-// niente firma, niente segreti. Il job di build resta com'era (tag v*, PR,
-// dispatch) e NON parte sui push di main.
-describe('fase ci-beta5 (CB4): i test girano a ogni push su main', () => {
-  const light = (): Job => {
-    const j = Object.values(wf.jobs).find((job) => (job.name ?? '').includes('Typecheck and tests'))
-    expect(j, 'manca il job leggero «Typecheck and tests»').toBeDefined()
-    return j as Job
-  }
-
-  it('il workflow parte anche sui PUSH a main (i tag v* e le PR restano)', () => {
-    expect(wf.on?.push?.branches ?? [], 'on.push deve includere main').toContain('main')
+// R11 (fase ritocchi-beta31): la prova di ogni push su main è locale
+// (fatto.mjs con ci-sim); la CI su Mac gira SOLO sui tag v*, sulle PR verso
+// main e su workflow_dispatch. Test e build stanno nella STESSA corsa (un solo
+// job `build` che esegue typecheck + test prima della build e del rilascio):
+// se i test falliscono non parte alcuna build/firma/upload/feed, e sulle PR
+// girano gli stessi test più la build non firmata.
+describe('fase ritocchi-beta31 (R11): niente CI sui push di main, test e build insieme sul tag e sulle PR', () => {
+  it('nessun trigger push su branches (restano solo i tag v*, le PR verso main e workflow_dispatch)', () => {
+    expect(wf.on?.push?.branches, 'on.push non deve avere branches (niente corsa sui push di main)').toBeUndefined()
     expect(wf.on?.push?.tags ?? []).toContain('v*')
     expect(wf.on?.pull_request?.branches ?? []).toContain('main')
+    expect(wf.on && 'workflow_dispatch' in wf.on).toBe(true)
   })
 
-  it('il job leggero fa SOLO typecheck e test: niente electron-builder, niente upload, niente release', () => {
-    const runs = light().steps.map(runOf).join('\n')
-    expect(runs).toContain('npm run typecheck')
-    expect(runs).toContain('npm test')
-    // i vendor nativi si preparano anche qui: i test li vogliono (pretest fa
-    // il fast path, ma fetch-llama spetta a chi lancia)
-    expect(runs).toContain('node scripts/prepare-engramma.mjs')
-    expect(runs).toContain('node scripts/fetch-llama.mjs')
-    for (const banned of ['electron-builder', 'gh release', 'upload-artifact', 'notarytool']) {
-      expect(runs, `il job leggero non deve fare «${banned}»`).not.toContain(banned)
-    }
-  })
-
-  it('il job leggero: permissions contents: read, NESSUN segreto, NESSUN github.event.* negli step run', () => {
-    const j = light()
-    expect(j.permissions).toEqual({ contents: 'read' })
-    for (const s of j.steps) {
-      const run = runOf(s)
-      expect(run, `«${s.name}» interpola github.event.* in uno step run`).not.toContain('github.event')
-      const env = Object.values(s.env ?? {}).map(String).join(' ')
-      expect(env, `«${s.name}» usa un segreto`).not.toContain('${{ secrets.')
-      expect(run, `«${s.name}» usa un segreto`).not.toContain('${{ secrets.')
-    }
-  })
-
-  it('il job di build NON parte sui push di main: resta com\'era su tag v*, PR e dispatch', () => {
+  it('sul tag v* i test girano e la build li contiene (o li aspetta via needs) prima di ogni build/firma/upload', () => {
+    // nessun job separato che salta i tag o duplica la corsa
+    expect(wf.jobs['typecheck-and-tests']).toBeUndefined()
+    // il job build parte su tag v*, PR e dispatch
     const cond = wf.jobs.build.if ?? ''
-    expect(cond, 'al job di build serve la guardia che esclude i push di main').toContain('refs/tags/v')
-    expect(cond).toContain('pull_request')
-    expect(cond).toContain('workflow_dispatch')
-    // e i SUOI step non cambiano: la firma e la pubblicazione restano ai tag
-    expect(steps.some((s) => runOf(s).includes('electron-builder'))).toBe(true)
+    if (cond) {
+      expect(cond).toContain('refs/tags/v')
+      expect(cond).toContain('pull_request')
+      expect(cond).toContain('workflow_dispatch')
+    }
+    const prepareIdx = steps.findIndex((s) => runOf(s).includes('node scripts/prepare-engramma.mjs') && runOf(s).includes('node scripts/fetch-llama.mjs'))
+    const testIdx = steps.findIndex((s) => runOf(s).includes('npm run typecheck') && runOf(s).includes('npm test'))
+    const viteBuildIdx = steps.findIndex((s) => runOf(s).includes('npm run build'))
+    const builderIdx = steps.findIndex((s) => runOf(s).includes('electron-builder'))
+    expect(prepareIdx, 'manca la preparazione dei vendor nativi prima dei test').toBeGreaterThanOrEqual(0)
+    expect(testIdx, 'manca lo step typecheck + test nel job build').toBeGreaterThan(prepareIdx)
+    expect(steps[testIdx]?.if, 'lo step typecheck + test non deve avere condizioni che lo saltano sui tag').toBeUndefined()
+    expect(viteBuildIdx).toBeGreaterThan(testIdx)
+    expect(builderIdx).toBeGreaterThan(testIdx)
+  })
+
+  it('le PR hanno typecheck, test e build non firmata; permessi read e nessuna interpolazione github.event.*', () => {
+    expect(wf.permissions).toEqual({ contents: 'read' })
+    const unsignedBuild = steps.find((s) => runOf(s).includes('electron-builder') && runOf(s).includes('--publish never'))
+    expect(unsignedBuild, 'manca la build non firmata per PR/dispatch').toBeDefined()
+    for (const s of steps) {
+      expect(runOf(s), `«${s.name}» interpola github.event.* in uno step run`).not.toContain('github.event')
+    }
+  })
+
+  it('le condizioni di firma, notarizzazione, caricamento e feed beta sono invariate', () => {
+    const signedBuild = steps.find((s) => runOf(s).includes('electron-builder') && runOf(s).includes('--publish always'))
+    expect(signedBuild?.if).toBe("steps.signing.outputs.has_cert == 'true' && startsWith(github.ref, 'refs/tags/v')")
+    const notarize = steps.find((s) => runOf(s).includes('xcrun notarytool submit'))
+    expect(notarize?.if).toBe("steps.signing.outputs.has_cert == 'true' && startsWith(github.ref, 'refs/tags/v')")
+    const notes = steps.find((s) => runOf(s).includes('extract-release-notes.mjs'))
+    expect(notes?.if).toBe("steps.signing.outputs.has_cert == 'true' && startsWith(github.ref, 'refs/tags/v')")
+    const uploadSums = steps.find((s) => runOf(s).includes('SHA256SUMS-mac.txt') && runOf(s).includes('gh release upload'))
+    expect(uploadSums?.if).toBe("startsWith(github.ref, 'refs/tags/v')")
+    const pubBeta = steps.find((s) => runOf(s).includes('--draft=false') && runOf(s).includes('--prerelease'))
+    expect(pubBeta?.if).toBe("startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.') && steps.signing.outputs.has_cert == 'true'")
   })
 })
 
