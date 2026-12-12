@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sonda della fase barra-ordine — i 13 controlli della spec, sull'app VERA
+// Sonda della fase barra-ordine — i 23 controlli della spec, sull'app VERA
 // da out/ con SANDBOT_TEST_USER_DATA, modello finto e Ollama finto su 127.0.0.1.
 // Ogni controllo legge il DOM e le impostazioni salvate (o il DB di prova con
 // sqlite3 -readonly). Il trascinamento HTML5 nativo si guida con dispatchEvent
@@ -7,7 +7,7 @@
 // (controllo 11) usano eventi mouse CDP veri.
 //
 //   node scripts/fase-barra-ordine-probe.mjs
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { createServer, request as httpRequest } from 'node:http'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,6 +24,7 @@ import { cleanupProbeRun } from './lib/probe-rm.mjs'
 
 const PREFIX = 'sandbot-barra-ordine-probe'
 const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
+const MAGICK = '/opt/homebrew/bin/magick'
 const T0 = Date.now()
 const log = (...a) => console.log('[fase-barra-ordine]', `+${((Date.now() - T0) / 1000).toFixed(1)}s`, ...a)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -117,6 +118,15 @@ const avviaApp = async () => {
     },
     viewport: async (w, h) => {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+    },
+    tema: async (t) => {
+      await s.eval(`document.documentElement.classList.${t === 'scuro' ? 'add' : 'remove'}('dark'); return true`)
+      await sleep(350)
+    },
+    captureClip: async ({ x, y, width, height }) => {
+      await s.eval(`await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return true`)
+      const r = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x, y, width, height, scale: 1 } })
+      return Buffer.from(r.data, 'base64')
     },
     mouse: async (desc) => cdp.send('Input.dispatchMouseEvent', desc),
     tasto: async (desc) => cdp.send('Input.dispatchKeyEvent', desc),
@@ -858,8 +868,157 @@ try {
     check('21. riavvio vero: la barra chiusa resta chiusa', stillClosed, JSON.stringify({ stillClosed }))
   }
 
+  // ---- 22–23 (tappa 5, BC6): fascia dei semafori leggibile sopra il testo che scorre ----
+  // Semina una conversazione lunga (tabella larga + paragrafi) su Appunti così
+  // lo scorrimento porta una riga di testo nitido esattamente sotto la fascia.
+  const LONG_MD_BC6 = [
+    '# Riepilogo operativo fornitori e consegne',
+    '',
+    'Abbiamo confrontato i tempi medi di consegna e la regolarità di fatturazione dei fornitori principali nel trimestre corrente. I dati qui sotto riassumono le voci verificate dal reparto acquisti.',
+    '',
+    '| Fornitore | Consegna media | Qualità | Note operative dettagliate |',
+    '| :--- | :--- | :--- | :--- |',
+    '| Rossi & Fratelli SRL | 3 giorni lavorativi | buona | pagamenti puntuali a 30 giorni fine mese |',
+    '| Bianchi & Compagni SPA | 5 giorni lavorativi | ottima | richiede anticipo del 20% alla conferma ordine |',
+    '| Verdi Distribuzione SNC | 2 giorni lavorativi | buona | convenzione attiva dal primo del mese scorso |',
+    '| Neri Logistica Industriale | 4 giorni lavorativi | ottima | spedizione diretta al magazzino centrale |',
+    '',
+    ...Array.from({ length: 14 }, (_, i) => `Paragrafo di verifica numero ${i + 1}: il testo continua lungo tutta la colonna di lettura da 720 pixel per garantire uno scorrimento ampio e portare la tabella esattamente dietro la fascia alta dei controlli.`)
+  ].join('\n')
+
+  const misuraFasciaSopraTesto = async (sCur) => {
+    const geom = await sCur.eval(`return (() => {
+      const sc = document.querySelector('main .overflow-y-auto')
+      if (!sc) return { err: 'no-scroll-container' }
+      const target = sc.querySelector('table tbody tr:nth-child(2)') ?? sc.querySelector('table tbody tr') ?? sc.querySelector('p')
+      if (!target) return { err: 'no-target-text' }
+      const sr = sc.getBoundingClientRect()
+      const tr0 = target.getBoundingClientRect()
+      sc.scrollTop = Math.max(0, sc.scrollTop + (tr0.top - sr.top) - 18)
+      const tr = target.getBoundingClientRect()
+
+      const unionIds = ['sidebar-toggle', 'top-new', 'top-search', 'attention-group']
+      const uRects = unionIds.map((id) => document.querySelector('[data-testid="' + id + '"]')?.getBoundingClientRect()).filter((r) => r && r.width > 0 && r.height > 0)
+      if (!uRects.length) return { err: 'no-strip-rects' }
+      const minL = Math.min(...uRects.map((r) => r.left))
+      const minT = Math.min(...uRects.map((r) => r.top))
+      const maxR = Math.max(...uRects.map((r) => r.right))
+      const maxB = Math.max(...uRects.map((r) => r.bottom))
+      const x = Math.max(0, Math.floor(minL) - 4)
+      const y = Math.max(0, Math.floor(minT) - 4)
+      const right = Math.min(window.innerWidth, Math.ceil(maxR) + 4)
+      const bottom = Math.min(50, Math.ceil(maxB) + 4)
+
+      const ctrlSel = '[data-testid="sidebar-toggle"], [data-testid="top-new"], [data-testid="top-search"], [data-testid="attention-approvals"], [data-testid="attention-item"], [data-testid="attention-more"], [data-testid="attention-sign"]'
+      const ctrlRects = [...document.querySelectorAll(ctrlSel)]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => ({ left: Math.floor(r.left), right: Math.ceil(r.right) }))
+
+      const head = document.querySelector('[data-col-head="chat"]')
+      const backdropFilter = head ? getComputedStyle(head).backdropFilter : null
+      const dark = document.documentElement.classList.contains('dark')
+      return {
+        clip: { x, y, width: right - x, height: bottom - y },
+        ctrlRects,
+        textRect: { left: Math.round(tr.left), right: Math.round(tr.right), top: Math.round(tr.top), bottom: Math.round(tr.bottom), text: (target.textContent ?? '').trim().slice(0, 60) },
+        backdropFilter,
+        dark
+      }
+    })()`)
+    if (geom.err) return geom
+    const png = await sCur.captureClip(geom.clip)
+    const r = spawnSync(MAGICK, ['png:-', '-colorspace', 'Gray', '-depth', '8', 'gray:-'], { input: png, maxBuffer: 10 * 1024 * 1024 })
+    if (r.status !== 0) throw new Error('magick gray fallito: ' + (r.stderr?.toString() ?? ''))
+    const buf = r.stdout
+    const { x, width, height } = geom.clip
+    const isFreeCol = (col) => {
+      const gx = x + col
+      return geom.ctrlRects.every((cr) => gx < cr.left || gx >= cr.right)
+    }
+    let maxDiff = 0
+    let freeCols = 0
+    let freeColsOverText = 0
+    for (let col = 0; col < width; col++) {
+      if (isFreeCol(col)) {
+        freeCols++
+        const gx = x + col
+        if (gx >= geom.textRect.left && gx < geom.textRect.right) freeColsOverText++
+      }
+    }
+    for (let row = 0; row < height; row++) {
+      const off = row * width
+      for (let col = 1; col < width; col++) {
+        if (!isFreeCol(col - 1) || !isFreeCol(col)) continue
+        const d = Math.abs(buf[off + col] - buf[off + col - 1])
+        if (d > maxDiff) maxDiff = d
+      }
+    }
+    return { maxDiff, freeCols, freeColsOverText, clip: geom.clip, textRect: geom.textRect, backdropFilter: geom.backdropFilter, dark: geom.dark }
+  }
+
+  // Semina il messaggio lungo su Appunti, apri Appunti e imposta Bollette in attesa per il controllo 22
+  withDb(s, (db) => {
+    const ins = db.prepare(`INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)`)
+    ins.run('agent_bo_appunti', 'user-message', 'user', 'Fammi il riepilogo operativo dei fornitori.', null, ISTANTE_FERMO - 2 * 60_000)
+    ins.run('agent_bo_appunti', 'send-message', 'assistant', LONG_MD_BC6, null, ISTANTE_FERMO - 60_000)
+    db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
+  })
+
+  // ---- 22. Fascia leggibile sopra il testo che scorre, a 900x640 ----
+  s.scena('22-fascia-900')
+  {
+    await s.viewport(1280, 800)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 20_000, motivo: 'reload per controllo 22' })
+    await premiCmdBackslash(s)
+    await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 8_000, motivo: 'barra aperta per scegliere Appunti (22)' })
+    await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('main table tbody tr')`, { entro: 8_000, motivo: 'tabella di Appunti visibile' })
+    await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
+    await s.viewport(900, 640)
+    await s.eval(`window.dispatchEvent(new Event('resize')); return true`)
+    await sleep(200)
+    await s.attendi(`window.innerWidth === 900 && ${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 1`, { entro: 8_000, motivo: '900 con 1 voce di attenzione' })
+    await s.tema('chiaro')
+    const m22 = await misuraFasciaSopraTesto(s)
+    const ok22 = !m22.err && m22.freeColsOverText >= 4 && m22.textRect.top <= 26 && m22.textRect.bottom >= 26 && m22.maxDiff <= 12
+    check('22. fascia leggibile sopra testo scorso a 900x640 (maxDiff ≤ 12)', ok22, JSON.stringify(m22))
+  }
+
+  // ---- 23. Fascia leggibile sopra il testo che scorre a 1280x800 con «+2» (5 voci), chiaro e scuro ----
+  s.scena('23-fascia-1280-piu')
+  {
+    withDb(s, (db) => {
+      for (const id of ['agent_bo_bollette', 'agent_bo_spesa', 'agent_bo_contabile', 'agent_bo_ordini', 'agent_bo_newsletter']) {
+        db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(id)
+      }
+    })
+    await s.viewport(1280, 800)
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="sidebar-toggle"]')`, { entro: 20_000, motivo: 'reload per controllo 23' })
+    const asideOpen = await s.eval(`return ${HAS_VISIBLE_SIDEBAR}`)
+    if (!asideOpen) {
+      await premiCmdBackslash(s)
+      await s.attendi(HAS_VISIBLE_SIDEBAR, { entro: 6_000, motivo: 'barra aperta per scegliere Appunti (23)' })
+    }
+    await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('main table tbody tr')`, { entro: 8_000, motivo: 'tabella Appunti aperta (23)' })
+    await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
+    await premiCmdBackslash(s)
+    await s.attendi(`${NO_VISIBLE_ASIDE} && document.querySelectorAll('[data-testid="attention-item"]').length === 3 && (document.querySelector('[data-testid="attention-more"]')?.textContent ?? '').trim() === '+2'`, { entro: 8_000, motivo: 'barra chiusa a 1280 con 3 voci + +2' })
+    await s.tema('chiaro')
+    const m23Chiaro = await misuraFasciaSopraTesto(s)
+    await s.tema('scuro')
+    const m23Scuro = await misuraFasciaSopraTesto(s)
+    await s.tema('chiaro')
+    const okChiaro = !m23Chiaro.err && m23Chiaro.dark === false && m23Chiaro.freeColsOverText >= 4 && m23Chiaro.textRect.top <= 26 && m23Chiaro.textRect.bottom >= 26 && m23Chiaro.maxDiff <= 12
+    const okScuro = !m23Scuro.err && m23Scuro.dark === true && m23Scuro.freeColsOverText >= 4 && m23Scuro.textRect.top <= 26 && m23Scuro.textRect.bottom >= 26 && m23Scuro.maxDiff <= 12
+    check('23. fascia leggibile sopra testo scorso a 1280x800 con «+2», chiaro e scuro (maxDiff ≤ 12)', okChiaro && okScuro, JSON.stringify({ chiaro: m23Chiaro, scuro: m23Scuro }))
+  }
+
   fotografiaLlama = fotografaLlamaServerDellaCorsa({ prefix: PREFIX, radice: tmp, home, pidApp: app?.pid ?? null })
-  log(`riepilogo: ${21 - failed}/21 verdi, ${failed} rossi`)
+  log(`riepilogo: ${23 - failed}/23 verdi, ${failed} rossi`)
 } catch (e) {
   console.error('[fase-barra-ordine] FATAL:', e?.stack ?? e)
   failed++
