@@ -165,28 +165,37 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(1)
   })
 
-  it('con più fissati compare l\'intestazione, in cima, sopra «Team»; i fissati stanno nell\'ordine dell\'array e non anche nella loro sezione', () => {
+  it('con più fissati compare il gruppo Fissati (aria-label, nessuna scritta visibile, separatore sotto); i fissati stanno nell\'ordine dell\'array e non anche nella loro sezione', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:main', 'g:1', 'a:b3'] })
-    const head = byTestid(tree, 'sidebar-section-pins')[0]
-    expect(head, 'l\'intestazione «Fissati»').toBeTruthy()
-    expect(textOf(head!)).toBe('Fissati')
+    const group = byTestid(tree, 'sidebar-section-pins')[0]
+    expect(group, 'il gruppo Fissati').toBeTruthy()
+    expect(group!.attrs.role).toBe('group')
+    expect(group!.attrs['aria-label']).toBe('Fissati')
+    expect(textOf(tree)).not.toContain('Fissati')
+    const sep = byTestid(group!, 'sidebar-pins-separator')[0]
+    expect(sep, 'il separatore sotto l\'ultimo fissato').toBeTruthy()
+    expect(sep!.attrs.role).toBe('separator')
     expect(rowsOf(tree).slice(0, 3)).toEqual(['main+', 'g1+', 'b3+'])
-    // l'intestazione sta DOPO «Nuovo» e PRIMA dei fissati e di ogni sezione (Team non c'è più: la sua sola squadra è fissata)
+    // il gruppo sta DOPO «Nuovo» e il separatore sta DOPO l'ultimo fissato
     const ordine = findAll(findAll(tree, (n) => n.tag === 'nav')[0]!, () => true)
     const posto = (n: HtmlNode): number => ordine.findIndex((x) => x === n)
-    expect(posto(head!)).toBeGreaterThan(posto(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo')[0]!))
-    expect(posto(head!)).toBeLessThan(posto(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-pinned'] === 'true')[0]!))
+    expect(posto(group!)).toBeGreaterThan(posto(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo')[0]!))
+    const pinnedRows = findAll(tree, (n) => n.tag === 'div' && n.attrs['data-pinned'] === 'true')
+    expect(posto(sep!)).toBeGreaterThan(posto(pinnedRows[pinnedRows.length - 1]!))
     expect(blocksOf(tree)).toEqual(['bots', 's:Editoria'])
     // la squadra e il bot fissati NON stanno anche nella loro sezione: la squadra era la sola di «Team» (il blocco sparisce), il bot la sola di «Lavoro»
     expect(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-section'] === 'teams')).toEqual([])
     expect(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-section'] === 's:Lavoro')).toEqual([])
     // …ma come FISSATO si vede, eccome
-    expect(textOf(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-pinned'] === 'true')[2]!)).toContain('Newsletter')
+    expect(textOf(pinnedRows[2]!)).toContain('Newsletter')
   })
 
-  it('l\'intestazione si vede anche con UN solo fissato, se non è il principale; il principale scende fra i bot e tiene «la tua chat»', () => {
+  it('il gruppo e il separatore si vedono anche con UN solo fissato, se non è il principale; il principale scende fra i bot e tiene «la tua chat»', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:b1'] })
-    expect(textOf(byTestid(tree, 'sidebar-section-pins')[0]!)).toBe('Fissati')
+    const group = byTestid(tree, 'sidebar-section-pins')[0]!
+    expect(group.attrs['aria-label']).toBe('Fissati')
+    expect(byTestid(group, 'sidebar-pins-separator')).toHaveLength(1)
+    expect(textOf(tree)).not.toContain('Fissati')
     expect(rowsOf(tree)[0]).toBe('b1+')
     expect(rowsOf(tree)).not.toContain('main+')
     const main = findAll(tree, (n) => n.tag === 'div' && n.attrs['data-agent'] === 'main')[0]!

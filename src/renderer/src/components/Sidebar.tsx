@@ -2332,30 +2332,41 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
             }
           }}>
             <NewRow onNewBot={() => setNewBotOpen(true)} />
-            {/* fase barra-ordine (BO1): i FISSATI, dov'è sempre stata la riga del
-                principale — subito sotto «Nuovo». Senza sidebar.pins c'è il solo
-                principale e la barra è quella di oggi; l'intestazione compare
-                solo se serve. Non si taglia mai con «Mostra tutti» e non si chiude */}
-            {pinsHead && (
+            {/* fase barra-ordine (BO1) + R3 (fase ritocchi-beta31): i FISSATI,
+                dov'è sempre stata la riga del principale — subito sotto «Nuovo».
+                Senza sidebar.pins c'è il solo principale e la barra è quella di
+                oggi (né gruppo né separatore). Quando serve, nessuna scritta
+                visibile «Fissati»: il gruppo porta role="group" e aria-label
+                «Fissati», seguito da una linea sottile sotto l'ultimo fissato. */}
+            {pinsHead ? (
               <div
+                role="group"
+                aria-label={t`Fissati`}
                 data-testid="sidebar-section-pins"
                 data-drop-head={pinsDrop.visual.head || undefined}
                 data-drop-denied={pinsDrop.visual.denied || undefined}
                 onDragOver={pinsDrop.onDragOver}
                 onDrop={pinsDrop.onDrop}
-                className={cn('relative mb-1 mt-block flex h-control-sm items-center', pinsDrop.visual.head && DROP_HEAD, pinsDrop.visual.denied && 'cursor-not-allowed')}
+                className={cn('space-y-px', pinsDrop.visual.head && DROP_HEAD, pinsDrop.visual.denied && 'cursor-not-allowed')}
               >
-                {/* ml-10: 16 del rientro dei titoli + 16 della freccia + 8 che la separa dal nome — il nome sta sul filo di «Team» e «Bot» */}
-                <Text as="span" size="caption" weight="medium" tone="muted" className="ml-10"><Trans>Fissati</Trans></Text>
+                {model.pins.map((pin) => {
+                  const key = pin.key
+                  if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
+                  return pin.bot.agent.id === model.main?.id
+                    ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
+                    : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
+                })}
+                <div role="separator" data-testid="sidebar-pins-separator" className="mx-2 my-2 border-t" />
               </div>
+            ) : (
+              model.pins.map((pin) => {
+                const key = pin.key
+                if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
+                return pin.bot.agent.id === model.main?.id
+                  ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
+                  : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
+              })
             )}
-            {model.pins.map((pin) => {
-              const key = pin.key
-              if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
-              return pin.bot.agent.id === model.main?.id
-                ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
-                : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
-            })}
             <ApprovalsRow />
             {/* PL1 (fase plugin): la voce «Plugin» tra «Da approvare» e
                 «Attività» (tavola 8) — la casa unica dei collegamenti */}

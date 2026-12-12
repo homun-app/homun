@@ -152,6 +152,7 @@ const leggiBarra = (s) => s.eval(`return (() => {
   const nav = document.querySelector('aside nav')
   if (!nav) return null
   const pinsHead = nav.querySelector('[data-testid="sidebar-section-pins"]')
+  const pinsSep = nav.querySelector('[data-testid="sidebar-pins-separator"]')
   const allRows = [...nav.querySelectorAll('div[data-agent], div[data-group]')].map((el) => ({
     kind: el.hasAttribute('data-agent') ? 'agent' : 'group',
     id: el.getAttribute('data-agent') ?? el.getAttribute('data-group'),
@@ -167,7 +168,8 @@ const leggiBarra = (s) => s.eval(`return (() => {
     groups: [...sec.querySelectorAll('div[data-group]')].map((r) => r.getAttribute('data-group'))
   }))
   return {
-    pinsHeadText: pinsHead ? pinsHead.textContent.trim() : null,
+    pinsHeadText: pinsHead ? pinsHead.getAttribute('aria-label') : null,
+    pinsHasSep: !!pinsSep,
     pinned: allRows.filter((r) => r.pinned),
     allRows,
     sections
@@ -385,6 +387,7 @@ try {
     const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
     const casa = dom.sections.find((sec) => sec.key === 's:Casa')
     const ok = dom.pinsHeadText === 'Fissati'
+      && dom.pinsHasSep === true
       && JSON.stringify(dom.pinned.map((r) => r.id)) === JSON.stringify([mainId, 'agent_bo_bollette'])
       && casa !== undefined && !casa.agents.includes('agent_bo_bollette')
       && JSON.stringify(saved) === JSON.stringify([`a:${mainId}`, 'a:agent_bo_bollette'])
