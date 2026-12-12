@@ -6,6 +6,18 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1001-beta.31] — 2026-12-12
+
+A fix for the buttons at the top left when the sidebar is closed.
+
+### Fixes
+
+- **The top-left buttons work again with the sidebar closed.** "Open the
+  sidebar", "New" and "Search", and the summary pill beside them, could not
+  be clicked: the window treated those clicks as an attempt to drag it. The
+  same happened to the buttons at the top of the sidebar drawer on narrow
+  windows. They now respond to every click.
+
 ## [0.3.1001-beta.30] — 2026-12-12
 
 A quieter chat, a sidebar you can arrange or tuck away, and updates that restart on their own.
