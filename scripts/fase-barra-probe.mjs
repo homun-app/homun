@@ -456,33 +456,29 @@ try {
     return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), att: texts.findIndex((x) => x === 'Attività'), lib: texts.findIndex((x) => x === 'Libreria') }
   `)
   // PL1 (fase plugin): «Plugin» tra «Da approvare» e «Attività»
-  check('l\'ordine delle fisse: Nuovo, Bot (la tua chat), Da approvare, Plugin, Attività, Libreria',
-    fixedOrder.nuovo >= 0 && fixedOrder.bot > fixedOrder.nuovo && fixedOrder.appr > fixedOrder.bot && fixedOrder.plugin > fixedOrder.appr && fixedOrder.att > fixedOrder.plugin && fixedOrder.lib > fixedOrder.att,
+  // fase aspetto A2.1 (sostituisce la R3 di fase ritocchi-beta31): la navigazione fissa sta TUTTA in alto —
+  // Nuovo, Da approvare, Plugin, Attività, Libreria — e le chat (il principale, «la tua chat») vengono dopo
+  check('l\'ordine delle fisse (fase aspetto A2.1): Nuovo, Da approvare, Plugin, Attività, Libreria, poi le chat (la tua chat)',
+    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.plugin > fixedOrder.appr && fixedOrder.att > fixedOrder.plugin && fixedOrder.lib > fixedOrder.att && fixedOrder.bot > fixedOrder.lib,
     JSON.stringify(fixedOrder))
 
-  // =========== 2. la mascotte SOLO sul principale; le squadre col robottino 16 ===========
-  const mascots = await pageEval(`
-    // solo le VISIBILI DENTRO IL NAV: la guida parcheggia la sua mascotte
-    // (110 px) nel DOM dell'aside anche dopo l'arrivo
-    const svgs = [...document.querySelectorAll('aside nav svg.bot-svg')].filter((s) => s.getBoundingClientRect().width > 0)
-    return svgs.map((s) => s.getAttribute('width'))
-  `)
-  // fase barra-ritocchi (BR1): UNA misura per tutti i segni davanti al nome,
-  // 16, come le icone. (Il controllo chiedeva 22 e 16 da fase barra-sobria;
-  // R3 b20-ritocchi li aveva messi a 20 e 20 senza aggiornarlo: da lì la
-  // sonda era rossa su questo controllo.)
-  check('mascotte solo sul principale e robottini delle squadre: UNA misura, 16 (fase barra-ritocchi BR1)',
-    mascots.filter((w) => w === '16').length === 4 && mascots.length === 4,
-    JSON.stringify(mascots))
+  // =========== 2. TOLTO (fase aspetto A2.2) ===========
+  // Il controllo misurava «mascotte solo sul principale e robottini delle squadre: UNA misura, 16».
+  // La spec toglie apposta mascotte e robottini dalle righe della barra (le righe delle chat sono
+  // SOLO testo): non c'è più niente da misurare, e nessun sostituto — decide il revisore (REPORT).
   // fase barra-ritocchi (BR1): una misura per le icone, un peso per i nomi
   const br1 = await pageEval(`
     const vis = (el) => el.getBoundingClientRect().width > 0
-    const misure = [...new Set([...document.querySelectorAll('aside nav svg.lucide')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
-    const righe = [...document.querySelectorAll('aside nav .h-row-nav')].filter((el) => !el.parentElement.closest('.h-row-nav'))
-    const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-muted'), peso: getComputedStyle(r.querySelector('span.truncate') ?? r).fontWeight }))
-    return { misure, nonRegolari: nomi.filter((n) => !n.attiva && n.peso !== '400').length, attive: nomi.filter((n) => n.attiva).length, attiveMedie: nomi.filter((n) => n.attiva && n.peso === '500').length, righe: nomi.length }
+    // fase aspetto A2.5: le freccette dei titoli di sezione sono da 12 (.side-chevron) e NON sono icone: si misurano da sole
+    const icone = [...document.querySelectorAll('aside nav svg.lucide')].filter(vis).filter((x) => !x.closest('.side-chevron'))
+    const misure = [...new Set(icone.map((x) => Math.round(x.getBoundingClientRect().width)))]
+    const frecce = [...new Set([...document.querySelectorAll('aside nav .side-chevron svg')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
+    // fase aspetto A2.6: la riga è l'involucro div[data-agent] / div[data-group] (h-row-side); attiva = fondo bg-muted; il nome è [data-testid="row-name"]
+    const righe = [...document.querySelectorAll('aside nav div[data-agent], aside nav div[data-group]')]
+    const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-muted'), peso: getComputedStyle(r.querySelector('[data-testid="row-name"]') ?? r).fontWeight }))
+    return { misure, frecce, nonRegolari: nomi.filter((n) => !n.attiva && n.peso !== '400').length, attive: nomi.filter((n) => n.attiva).length, attiveMedie: nomi.filter((n) => n.attiva && n.peso === '500').length, righe: nomi.length }
   `)
-  check('BR1 (fase barra-ritocchi): UNA misura per le icone della barra aperta — 16', br1.misure.length === 1 && br1.misure[0] === 16, JSON.stringify(br1))
+  check('BR1 (fase barra-ritocchi): UNA misura per le icone della barra aperta — 16 (le freccette dei titoli, 12: fase aspetto A2.5, si misurano a parte)', br1.misure.length === 1 && br1.misure[0] === 16 && br1.frecce.every((f) => f === 12), JSON.stringify(br1))
   check('BR1 (fase barra-ritocchi): un solo peso per i nomi delle righe non attive; quella attiva pesa 500', br1.righe >= 8 && br1.nonRegolari === 0 && br1.attive >= 1 && br1.attiveMedie === br1.attive, JSON.stringify(br1))
 
   // =========== 3. l'anteprima nel SUGGERIMENTO, non sotto il nome ===========
@@ -538,14 +534,18 @@ try {
   // =========== 7. i segni di stato con i loro aria-label ===========
   const segni = await pageEval(`
     const row = (name) => [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith(name))
-    const signOf = (name) => row(name)?.querySelector('.side-sign')?.getAttribute('aria-label') ?? null
-    const robotOf = (name) => [...document.querySelectorAll('aside .side-robot')].find((r) => r.closest('button')?.textContent.includes(name))?.getAttribute('aria-label') ?? null
-    return { competitoor: signOf('Competitoor'), ricerche: signOf('Ricerche'), archivio: signOf('Archivio'), fatture: robotOf('Fatture marzo') }
+    // fase aspetto A2.3: il segno sta nella casella di SINISTRA della riga (.side-slot-sign, fuori dal bottone del nome); .side-sign resta per le righe di ieri
+    const signOf = (name) => row(name)?.querySelector('.side-sign, .side-slot-sign')?.getAttribute('aria-label')
+      ?? row(name)?.closest('[data-agent], [data-group]')?.querySelector('.side-sign, .side-slot-sign')?.getAttribute('aria-label') ?? null
+    return { competitoor: signOf('Competitoor'), ricerche: signOf('Ricerche'), archivio: signOf('Archivio') }
   `)
   check('i segni con aria-label: aspetta te (Competitoor e Archivio), lavora (Ricerche)',
     segni.competitoor === 'aspetta te' && segni.ricerche === 'lavora' && segni.archivio === 'aspetta te',
     JSON.stringify(segni))
-  check('il robottino della squadra che aspetta te ha aria-label «aspetta te»', segni.fatture === 'aspetta te', JSON.stringify(segni))
+  // TOLTO (fase aspetto A2.2): «il robottino della squadra che aspetta te ha aria-label «aspetta te»».
+  // La spec toglie apposta il robottino dalle righe delle squadre; nella casella di sinistra di una
+  // squadra resta la sua freccetta (A2.8) e chi aspetta lo dice il numero accanto al nome.
+  // Nessun sostituto — decide il revisore (REPORT).
 
   // =========== 8. la squadra ha finito: il segno «finito» è PASSATO (1,5 s) ===========
   const finito = await pageEval(`return window.__finitoSeen === true`)
@@ -635,9 +635,11 @@ try {
   await sleep(500)
 
   // =========== 13. la misura dei long task con 30 righe animate ===========
-  // altri 17 bot al lavoro (richieste sospese) + i fermi: 30+ righe animate
+  // altri 18 bot al lavoro (richieste sospese) + i fermi: 30+ righe animate.
+  // Erano 17: la trentesima era il robottino della squadra in attesa, che la fase
+  // aspetto (A2.2) toglie apposta dalle righe — un bot al lavoro in più tiene la misura a 30 righe
   const carichi = []
-  for (let i = 1; i <= 17; i++) {
+  for (let i = 1; i <= 18; i++) {
     const c = await mkAgent(`Carico ${String(i).padStart(2, '0')}`, '')
     carichi.push(c)
     hold([`You are Carico ${String(i).padStart(2, '0')}`, 'lavora:'])
@@ -653,8 +655,9 @@ try {
   }
   // il movimento RIDOTTO va tolto: la misura vuole le animazioni ATTIVE
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
-  const animazione = await waitDom(`document.querySelectorAll('aside .side-sign').length + document.querySelectorAll('aside .side-robot--lavora, aside .side-robot--aspetta-te').length >= 30`, 60_000, 500)
-  const animate = await pageEval(`return document.querySelectorAll('aside .side-sign').length + document.querySelectorAll('aside .side-robot--lavora, aside .side-robot--aspetta-te').length`).catch(() => 0)
+  // fase aspetto A2.2/A2.3: i robottini non ci sono più; il segno che gira («lavora») è .side-slot-sign nella casella di sinistra
+  const animazione = await waitDom(`document.querySelectorAll('aside .side-sign, aside .side-slot-sign').length >= 30`, 60_000, 500)
+  const animate = await pageEval(`return document.querySelectorAll('aside .side-sign, aside .side-slot-sign').length`).catch(() => 0)
   if (!animazione) {
     const stat = await pageEval(`return (await window.sandbot.listAgents()).map((a) => a.name + ':' + a.status).join(', ')`).catch(() => '?')
     log('DIAGNOSTICA righe animate:', animate, 'stati:', String(stat).slice(0, 400))

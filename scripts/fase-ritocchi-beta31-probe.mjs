@@ -814,7 +814,9 @@ try {
   }
 
   // =========================================================================
-  // R3 — Via la scritta «Fissati», resta una linea sotto l'ultimo fissato, aria-label «Fissati»
+  // R3 — Via la scritta «Fissati», aria-label «Fissati».
+  // fase aspetto A2.1 (sostituisce la R3 di questa fase): la linea sotto l'ultimo fissato
+  // (sidebar-pins-separator) è TOLTA — lo separa lo spazio. Il controllo ora chiede che NON ci sia.
   // =========================================================================
   s.scena('R3-fissati')
   try {
@@ -853,10 +855,10 @@ try {
     await s.attendi(`document.querySelector('[data-agent="agent_rb_cloud"]')?.getAttribute('data-pinned') === 'false'`, { entro: 15_000, motivo: 'ripristino 1 fissato' })
     const ok = !soloMain.hasFissatiText && !soloMain.hasSep
       && !dueFissati.hasFissatiText && dueFissati.hasGroup && dueFissati.groupAria === 'Fissati'
-      && dueFissati.hasSep && dueFissati.sepBelowLast
-    check('R3 fissati senza scritta, con linea e aria-label «Fissati»', ok, JSON.stringify({ soloMain, dueFissati }))
+      && !dueFissati.hasSep && dueFissati.pinnedCount === 2
+    check('R3 fissati senza scritta e senza linea (fase aspetto A2.1), con aria-label «Fissati»', ok, JSON.stringify({ soloMain, dueFissati }))
   } catch (e) {
-    check('R3 fissati senza scritta, con linea e aria-label «Fissati»', false, e.message)
+    check('R3 fissati senza scritta e senza linea (fase aspetto A2.1), con aria-label «Fissati»', false, e.message)
   }
 
   // =========================================================================
@@ -1209,7 +1211,8 @@ try {
 
         // 2) Squadra
         await apriBarraOCassetto()
-        await s.eval(`document.querySelector('[data-group="${r8Group.id}"] button')?.click(); return true`)
+        // fase aspetto A2.8: nella riga di una squadra il PRIMO bottone è la freccetta dei membri — apre la chat il bottone del NOME
+        await s.eval(`document.querySelector('[data-group="${r8Group.id}"] button:has([data-testid="row-name"])')?.click(); return true`)
         await s.attendi(`(document.querySelector('[data-col-head="chat"]')?.textContent ?? '').includes('Squadra operativa')`, { entro: 6_000, motivo: 'squadra R8 aperta' })
         await chiudiBarraOCassetto()
         const mTeam = await misuraTestata(`${tag}/${w}/squadra`)

@@ -386,8 +386,9 @@ try {
     const dom = await leggiBarra(s)
     const saved = await s.rpc(`settingsGet('sidebar.pins', null)`)
     const casa = dom.sections.find((sec) => sec.key === 's:Casa')
+    // fase aspetto A2.1: la linea sotto l'ultimo fissato è TOLTA (lo separa lo spazio) — il controllo chiede che NON ci sia
     const ok = dom.pinsHeadText === 'Fissati'
-      && dom.pinsHasSep === true
+      && dom.pinsHasSep === false
       && JSON.stringify(dom.pinned.map((r) => r.id)) === JSON.stringify([mainId, 'agent_bo_bollette'])
       && casa !== undefined && !casa.agents.includes('agent_bo_bollette')
       && JSON.stringify(saved) === JSON.stringify([`a:${mainId}`, 'a:agent_bo_bollette'])
@@ -433,7 +434,8 @@ try {
   s.scena('5-trascina-sezione-e-attivita')
   {
     const dragRes = await trascina(s, '[data-section-head="s:Lavoro"]', '[data-section-head="teams"]', 'before')
-    await s.attendi(`[...document.querySelectorAll('aside nav > div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Lavoro'`, { entro: 6_000, motivo: 'sezione Lavoro sopra Team' })
+    // fase aspetto A2.1: le sezioni stanno dentro [data-side-sections] (non più figlie dirette di nav)
+    await s.attendi(`[...document.querySelectorAll('aside nav div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Lavoro'`, { entro: 6_000, motivo: 'sezione Lavoro sopra Team' })
     const orderBefore = (await leggiBarra(s)).sections.map((x) => x.key)
     const savedBefore = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
     // Attività nuova su un bot dell'ultima sezione («Spesa» in «Casa»): messaggio vero al modello finto
@@ -665,7 +667,7 @@ try {
   await clicVoceMenu(s, 'Fissa in alto')
   await s.attendi(`document.querySelector('[data-group="${team1Id}"]')?.getAttribute('data-pinned') === 'true'`, { entro: 5_000, motivo: 'squadra fissata prima del riavvio' })
   await trascina(s, '[data-section-head="s:Clienti"]', '[data-section-head="teams"]', 'before')
-  await s.attendi(`[...document.querySelectorAll('aside nav > div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Clienti'`, { entro: 5_000, motivo: 'Clienti spostata prima di Team' })
+  await s.attendi(`[...document.querySelectorAll('aside nav div[data-section]')].map((e) => e.getAttribute('data-section'))[0] === 's:Clienti'`, { entro: 5_000, motivo: 'Clienti spostata prima di Team' })
   // Attende persistenza delle impostazioni prima di spegnere
   await s.attendi(`(async () => { const p = await window.sandbot.settingsGet('sidebar.pins', null); const o = await window.sandbot.settingsGet('sidebar.sectionOrder', null); return Array.isArray(p) && p.length === 2 && Array.isArray(o) && o[0] === 's:Clienti' })()`, { entro: 5_000, motivo: 'impostazioni salvate prima del riavvio' })
 

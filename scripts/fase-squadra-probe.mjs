@@ -216,6 +216,16 @@ const clickTesto = async (text, { scope = 'document', exact = false, entro = 5_0
   }
 }
 const clickTestid = async (testid, entro = 5_000) => sonda.clic(testid, { entro })
+/**
+ * fase aspetto A2.8: nella riga di una squadra il PRIMO bottone è la freccetta dei membri, e il suo
+ * aria-label porta il nome della squadra — un clic per testo la prendeva e CHIUDEVA i membri (Capo
+ * non ha una riga sua: poi non si selezionava più). La chat della squadra la apre il bottone del NOME.
+ */
+const apriChatSquadra = async (nome) => sonda.eval(`
+  const n = [...document.querySelectorAll('aside [data-group] [data-testid="row-name"]')].find((x) => x.textContent.trim() === ${JSON.stringify(nome)})
+  n?.closest('button')?.click()
+  return !!n
+`).catch(() => false)
 /** il messaggio scritto e inviato col submit del form (come l'utente). */
 const sendMessage = async (text) => {
   await sonda.scrivi('form textarea', text)
@@ -327,8 +337,13 @@ try {
   // B1 (fase beta10-correzioni): qui c'era un waitDom il cui risultato veniva
   // ignorato — «aprire la squadra ne mostra la chat» è un comportamento del
   // prodotto, diventa check
-  check('Q4: aprire la squadra dalla barra ne mostra la chat (composer)', await clickTesto('Weekend Torino', { exact: false }) &&
-    await sonda.attendi(`!!document.querySelector('form textarea')`, { entro: 5_000, motivo: 'il composer della squadra' }).catch(() => false))
+  // fase aspetto A2.8: nella riga di una squadra il PRIMO bottone è la freccetta dei membri, e il
+  // suo aria-label porta il nome della squadra — un clic per testo la prendeva e CHIUDEVA i membri.
+  // La chat la apre il bottone del NOME; e il composer da solo non basta a dire che è quello della
+  // squadra (c'è anche nella chat privato di Capo): si aspetta il nome della squadra in testata
+  const nomeSquadra = await apriChatSquadra('Weekend Torino')
+  check('Q4: aprire la squadra dalla barra ne mostra la chat (composer)', nomeSquadra &&
+    await sonda.attendi(`!!document.querySelector('form textarea') && (document.querySelector('[data-col-head="chat"]')?.textContent ?? '').includes('Weekend Torino')`, { entro: 5_000, motivo: 'il composer della squadra' }).catch(() => false))
   await sendMessage('@Treni guida-definitiva: scrivi la guida definitiva come documento in Libreria')
   const docDone = await sonda.attendi(`document.body.textContent.includes('Guida pronta')`, { entro: 60_000, motivo: 'il riepilogo del coordinatore nella timeline', passo: 500 }).catch(() => false)
   check('Q4: il riepilogo del coordinatore è nella timeline', docDone)
@@ -378,7 +393,7 @@ try {
   }
   // la barra in cima alla chat di squadra: «N azioni aspettano te» + Rivedi tutte
   await waitQuiet()
-  await clickTesto('Weekend Torino', { exact: false })
+  await apriChatSquadra('Weekend Torino')
   const barSeen = await sonda.attendi(`!!document.querySelector('[data-testid="team-pending-bar"]')`, { entro: 5_000, motivo: 'la barra delle approvazioni pendenti' }).catch(() => false)
   check('Q2: la barra in cima dice «N azioni aspettano te»', barSeen && (await sonda.eval(`return document.querySelector('[data-testid="team-pending-bar"]').textContent`)).includes('azioni aspettano te'))
   const queueOpened = await clickTesto('Rivedi tutte', { exact: true }) &&
