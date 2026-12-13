@@ -1,3 +1,227 @@
+# fase aspetto
+
+**Tappa 2 di 2 (A3, A4, la squadra, le sonde vecchie, la migrazione, le catture «dopo», la galleria al gate, `fatto.mjs`)** — 13/12, ore CET, su `97c53ea4b` (fine della tappa 1), fino a `023548b88`: **sonda di fase aspetto 16/16 VERDE in chiaro e in scuro; le cinque sonde vecchie dell'elenco verdi; typecheck, `npm test` (intero) e build verdi; 10 catture «dopo»; galleria FERMA AL GATE (100 scene diverse, nessuna approvazione); `fatto.mjs` rosso SOLO sulla galleria.**
+
+### Partenza — la tappa 1 (7 commit, `8c07f1db1`…`97c53ea4b`)
+- **I rossi di partenza: 13 KO** su 16, prima di ogni codice (commit `8c07f1db1`): i controlli 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14. I valori misurati dalla tappa 1 **non sono nel repo** (il commit ne ha solo il titolo) e in questa sessione non c'erano: non li ricostruisco. Dopo A1 e A2 la sonda aveva rossi SOLO i controlli del pannello — 10, 11, 12, 13, 14 e la parte pannello di 6, 8, 9 — con: titoli di sezione a 63 px, righe a 28, testo dello stato a 44, icona del Computer a 31, scheda attiva con bordo 2.
+- **A1 — i token** (`styles.css`, `ui/text.tsx`, `docs/DESIGN.md`): `--spacing-side-pad` 12px · `--spacing-row-inset` 8px · `--spacing-row-side` 32px · `--spacing-side-section` 20px · `--spacing-side-group` 24px; il livello `label` (11/16 px, mono di sistema, maiuscolo, 0.06em, 500, `muted-foreground`) solo per i titoli di sezione. **L'accento**: `--primary` e `--ring` in chiaro `oklch(0.48 0.105 176)`, in scuro `oklch(0.54 0.11 176)` (luminosità abbassata da 0.56 a 0.54 per il contrasto). **Contrasto `--primary-foreground` su `--primary`: 5.90 in chiaro, 4.59 in scuro** (misurati dalla sonda, controllo 15, anche in questa tappa).
+- **A2 — la barra** (`Sidebar.tsx`, `StateSign.tsx` variante `slot`, `sidebar-utils.ts`, `styles.css`): navigazione fissa tutta in alto e 24 px prima delle chat; righe di 32 px di solo testo (via `ColorDot`, mascotte e robottini); lo stato nella casella di sinistra (cerchio che gira 12 px, punto 6 px `primary`, punto 6 px `muted-foreground`, casella vuota da fermo); il tempo sempre a destra; titoli `label` alti 32 con la freccetta DOPO il nome; spazio sopra i titoli dalla regola unica `data-side-block`; via la linea dei fissati e il bordo dell'account.
+- **Ritocchi fuori elenco della tappa 1 (accettati dal revisore, non rifatti)**: `lib/utils.ts` (`cn` conosce `label` e i token nuovi) · `design-guard.test.ts` (maiuscolo e spaziatura solo su `text-label`) · `scripts/__tests__/` · `truncate` esplicito in `ui/text.tsx` · `finito` anche con `unread > 0` · `--primary` scuro a 0.54 (contrasto 4.59).
+- **Tetto UI della tappa 1**: 2182 → 2177 (`Sidebar.tsx` 114 → 109).
+
+### A3 — il pannello del bot (`RightPanel.tsx`, `ui/underline-tabs.tsx`, `ui/flat-list.tsx`, `ComputerPrepRow.tsx`, `styles.css`)
+- **Intestazione**: via il nome del bot (resta come `aria-label` del pannello); mascotte da 16 px e FERMA — `Bot` non si tocca: `.bot-ferma` in `styles.css` spegne le animazioni CSS e un effetto mette in pausa lo SMIL del suo svg (`pauseAnimations`, lo stesso metodo di Bot a finestra nascosta); pillola del modello sempre intera. Altezza della fascia invariata (`h-col-head`). Un clic sulla mascotte apre ancora «Impostazioni del bot».
+- **Schede**: variante `quiet` di `UnderlineTabs` (usata solo qui): l'attiva in `primary` e medium, senza sottolineatura e senza il filetto di base.
+- **Margini**: fuori la `PageColumn` da 24; 12 ai lati e 8 di rientro su schede, titoli, righe e riquadro di stato. **Correzione misurata dalla sonda**: con `scrollbar-gutter: stable both-edges` il gutter a sinistra spostava il corpo a 27 px (controllo 9, pannello KO al primo giro); ora è `stable` da solo: 20 ovunque.
+- **Riquadro di stato**: senza bordo, due righe — «In pausa — nessun lavoro in corso» da fermo, il testo di stato se lavora o aspetta col punto `primary` di 6 px; sotto l'ora in caption («aggiornato …», «da …», «ultimo lavoro alle …»). Via l'ambra.
+- **Sezioni**: una anatomia. Vuota = titolo `label` alto 32 col riassunto a destra («nessuno recente», «nessuna in programma», «ancora niente»); con righe = freccetta dopo il titolo, numero da chiusa. Via «Nessun comando recente.» e «Oggi ancora niente.».
+- **Computer**: una riga sola, senza pallino. `ComputerPrepRow` compare solo mentre prepara o se la preparazione è **fallita** (in quel caso: l'errore in parole e «Riprova»; MB4 vale anche per l'errore). *È una scelta mia*: la spec dice solo quando compare, non cosa mostra da fallita — con il vecchio testo avrebbe detto «In preparazione…» con la rotella a un errore.
+- **Righe**: `FlatRow compact` da 28 a 32 px.
+- **Cataloghi IT/EN**: 8 frasi nuove (`aggiornato {0}`, `da {0}`, `ultimo lavoro alle {0}`, «In pausa — nessun lavoro in corso», «nessuno recente», «nessuna in programma», «ancora niente», «Preparazione non riuscita»), fuori le 5 che non si usano più.
+- **La squadra** (`MembersPanel`, stesso file): le sezioni di Membri hanno gli stessi titoli (`label`, 32 px) e le stesse righe (32 px) del Riepilogo, sul bordo dei 20; le azioni in fondo in un blocco solo.
+- **Tetto UI**: 2177 → **2165** (`RightPanel.tsx` 73 → 61; `Chat.tsx` e `ComputerPrepRow.tsx` invariati).
+- Test: `right-panel-design`, `right-panel-model`, `computer-prep-row`, `ui-flat` riscritti sui contratti nuovi.
+
+### A4 — la colonna chat
+- **Il pulsante di invio era già come la spec** (primary con testo, neutro a campo vuoto: è il default di `Button` con `disabled`): non l'ho toccato.
+- **La mascotte del titolo**: era da 24 px e animata col lo stato del bot → ora 16 px e ferma (`state="idle"`, dentro `.bot-ferma`, SMIL in pausa). `Chat.tsx` cambia solo lì (un `ref` e un effetto).
+
+### La sonda nuova — 16/16 VERDE, chiaro e scuro (corsa delle 15:02)
+| # | controllo | valori |
+|---|---|---|
+| 1 | barra senza bot-dot-color, side-robot o pallini colorati nelle righe chat | {"ok":true,"dots":0,"robots":0,"mascotsInChatRows":0,"botDotStyles":0} |
+| 2 | nav fissa sopra le chat, gap 24±1 px, 0 separator e 0 bordi superiori visibili | {"ok":true,"ordered":true,"allAbove":true,"gap":24,"separators":0,"visibleTopBorders":[],"navRects":[{"name":"Nuovo","found":true,"top":56,"bottom":88},{"name":"Da approvare","found":true,"top":89,"bottom":121},{"name":"Plugin","found":true,"top":122,"bottom":… |
+| 3 | bordo destro del tempo uguale (±0.5 px) ovunque, lavora e aspetta hanno il tempo | {"ok":true,"hasWorking":true,"hasWaiting":true,"hasFinished":true,"hasIdle":true,"count":6,"spread":0,"items":[{"agent":"agent_asp_lavora","text":"5m","right":243},{"agent":"agent_asp_aspetta","text":"12m","right":243},{"agent":"agent_asp_finito","text":"25m",… |
+| 4 | segni stato a sinistra (centro=nav ±1, aspetta 6px --primary, finito 6px muted, ferma vuota) | {"chiaro":{"ok":true,"navCx":28,"primaryCss":"oklch(0.48 0.105 176)","mutedCss":"oklch(0.46 0.008 240)","lavoraOk":true,"lavora":{"found":true,"state":"lavora","aria":"lavora","cx":28,"dx":0,"dotW":null,"dotH":null,"ringW":12,"ringH":12,"bgCss":"oklch(0.48 0.1… |
+| 5 | hover riga: tempo visibility:hidden stesso riquadro, nome fermo ±0.5, ⋯ visibile a destra dentro la riga | {"timeHiddenSame":true,"nameStill":true,"moreInsideRight":true,"before":{"ok":true,"cx":132,"cy":444,"row":{"left":12,"right":251,"top":428,"bottom":460},"time":{"left":217.4375,"top":437,"width":25.5625,"height":15,"vis":"visible"},"name":{"left":44,"top":434… |
+| 6 | titoli di sezione (barra e pannello): mono, uppercase, 11px, muted-foreground, freccetta a destra | {"ok":true,"sidebarOk":true,"panelOk":true,"sidebar":[{"ok":true,"text":"Ricerche","fontFamily":"ui-monospace, \"SF Mono\", SFMono-Regular,","textTransform":"uppercase","fontSize":11,"isMono":true,"isUpper":true,"is11":true,"isMuted":true,"chevronOk":true,"txt… |
+| 7 | sezioni chiuse consecutive: 32±1 px tra le cime; dopo sezione aperta: 20±1 px di spazio | {"ok":true,"closedStep":32,"gapAfterOpen":20,"closedOk":true,"openGapOk":true,"openRowCount":2} |
+| 8 | ogni riga e titolo di sezione (barra e pannello) alto 32±1 px | {"ok":true,"sidebarOk":true,"panelOk":true,"sideCount":14,"sideBad":[],"panelCount":5,"panelBad":[]} |
+| 9 | bordo dei 20 px (barra: nav/titoli 20±1, nomi chat 44±1; pannello: titoli/stato/Computer 20±1) | {"ok":true,"sidebarOk":true,"panelOk":true,"sidebar":{"navIconsOk":true,"sideTitlesOk":true,"chatNamesOk":true,"navIconXs":[{"lbl":"Nuovo","x":20},{"lbl":"Da approvare","x":20},{"lbl":"Plugin","x":20},{"lbl":"Attività","x":20},{"lbl":"Libreria","x":20}],"sideT… |
+| 10 | testata pannello senza nome bot, pillola glm-5.3-flash intera, mascotte ≤ 16 px | {"ok":true,"noBotName":true,"hasNameEl":false,"pillOk":true,"pillText":"glm-5.3-flash","pillOverflow":false,"mascotOk":true,"mascotW":16,"mascotH":16} |
+| 11 | riquadro stato bordo 0, «In pausa | nessun lavoro in corso», ora in caption, niente Online — {"ok":true,"borderZero":true,"borders":[0,0,0,0],"hasIdleCopy":true,"hasCaptionTime":true,"timeFs":12,"hasOnline":false,"boxText":"In pausa — nessun lavoro in corsoaggiornato 11:00"} |
+| 12 | Computer ha UNA sola riga col computer pronto (niente bot-prep-row) | {"ok":true,"rowCount":1,"hasCard":true,"hasPrep":false,"compText":"SpentoApri ›"} |
+| 13 | sezioni vuote: riassunto sulla riga del titolo, 0 freccette, 0 righe sotto, niente frasi vecchie | {"ok":true,"groups":[{"id":"commands","ok":true,"hasSummary":true,"chevrons":0,"extraChildren":0,"rows":0,"headText":"Comandinessuno recente"},{"id":"routines","ok":true,"hasSummary":true,"chevrons":0,"extraChildren":0,"rows":0,"headText":"Routinenessuna in pr… |
+| 14 | riga selezionata e scheda attiva in --primary, scheda attiva senza sottolineatura (chiaro e scuro) | {"chiaro":{"ok":true,"sidebarOk":true,"panelOk":true,"primaryCss":"oklch(0.48 0.105 176)","mainColor":"oklch(0.48 0.105 176)","mainWeight":"500","tabColor":"oklch(0.48 0.105 176)","tabBorderW":0,"noBorderBottom":true,"noPseudo":true},"scuro":{"ok":true,"sideba… |
+| 15 | contrasto --primary-foreground su --primary ≥ 4.5 (chiaro e scuro) | {"chiaro":{"ok":true,"ratio":5.9,"primary":"oklch(0.48 0.105 176)","primaryFg":"oklch(0.99 0 0)","primaryRgb":[0,112,91,255],"fgRgb":[252,252,252,255]},"scuro":{"ok":true,"ratio":4.59,"primary":"oklch(0.54 0.11 176)","primaryFg":"oklch(0.99 0 0)","primaryRgb":… |
+| 16 | zoneDiTrascinamento (chiaro e scuro): 0 violazioni | {"chiaro":0,"scuro":0,"vCh":[],"vSc":[]} |
+
+### Le sonde vecchie — prima → dopo
+- `fase-colonna-destra` (11): **6 KO → 11/11**. 1: nome in testata e mascotte ≤ 24 → nessun nome (resta `aria-label`), mascotte 16. 3: intestazione «Fermo · aggiornato» + corpo → due righe (cosa succede + ora in caption, senza bordo). 5, 8, 11: righe 28 ±2 → 32 ±2. 7: «clic nome apre il foglio» → clic sulla mascotte. 9: primo gruppo entro 140 px → entro 172 (il disegno è 168 = 52 + 26 + 12 + 58 + 20; misurato 167).
+- `fase-ritocchi-beta31` (17): **2 KO → 17/17**. R3: «con linea» → **senza linea** (A2.1 toglie il separatore dei fissati; il controllo ora chiede che NON ci sia — nessun sostituto). R8: la squadra si apre col bottone del nome (A2.8: il primo bottone della riga è la freccetta dei membri).
+- `fase-barra-ordine` (23): **KO sul 2 e FATAL al 5 → 23/23**. 2: separatore dei fissati presente → assente (A2.1). 5: `aside nav > div[data-section]` → `aside nav div[data-section]` (A2.1: le sezioni stanno dentro `[data-side-sections]`).
+- `fase-barra` (22): **7 KO → 22/22** (nessun rosso «finito» in queste corse). Ordine delle fisse → Nuovo, Da approvare, Plugin, Attività, Libreria, poi le chat (A2.1). BR1: icone 16, le freccette dei titoli 12 misurate a parte (A2.5); righe `.h-row-nav` → `div[data-agent]`/`div[data-group]` (A2.6). Segni `.side-sign` → `.side-slot-sign` (A2.3). «30 righe animate»: 30 → 29 (mancava il robottino della squadra in attesa) → un bot al lavoro in più (18 «Carico»), di nuovo 30. **Tolti due controlli che misurano ciò che la spec toglie apposta**: «mascotte solo sul principale e robottini delle squadre: UNA misura, 16» e «il robottino della squadra che aspetta te ha aria-label “aspetta te”» — nessun sostituto, decide il revisore.
+- `fase-squadra` (33): **4 KO e FATAL «selezione di Capo non riuscita (seconda volta)» → 33/33**. Causa unica: `clickTesto('Weekend Torino')` prendeva il primo bottone per testo/aria-label, cioè la freccetta dei membri (A2.8), e chiudeva i membri. Ora la chat della squadra la apre il bottone del nome, e il composer da solo non basta più a dire che è quello della squadra (si aspetta il nome in testata).
+- `fase-fascia-clic` (12): già verde, nessuna modifica.
+- `fase-barra-sobria`, `fase-16b*`: **non esistono** come file di sonda in `scripts/`.
+- `fase-design` (cerca `bot-dot-color`, donc dell'elenco «ogni sonda che…»): **7/8, KO «nessuna violazione»: 432 violazioni in 216 combinazioni**, due sole famiglie: `testo 15px` (i messaggi della chat, `--text-chat` di chat-carattere CC2 — **non di questa fase**) e `testo 11px` (il `label` di A1). Aggiornato `ALLOWED_SIZES` con 11 (A1). **Non ri-lanciata** dopo la modifica: una corsa dura 20 minuti; resta rossa per il 15 px, che non è mio da cambiare.
+- **Non lanciate** (fuori dall'elenco): `fase-onboarding-a` aspetta «Pronto» in `bot-prep-row` (riga 1011): la spec toglie apposta la riga da pronta (A3.6), quindi quel controllo va riletto dal revisore; `fase-modalita-box`, `fase-box-container`, `fase-schermo-vivo`, `fase-prima-release` toccano `bot-computer-card` (testid invariato, via il pallino).
+
+### Migrazione
+`node scripts/migrazione/mappa.mjs --tetto --scrivi` e `ruoli.mjs --scrivi`: `mappa.md` e `mappa.json` rigenerati; `ruoli.json` con 31 letture spostate sulle righe nuove di `Chat.tsx`, `RightPanel.tsx` e `ComputerPrepRow.tsx`, una uscita (il pallino dello stato del Computer, `RightPanel.tsx:853`, indicatore), nessuna voce nuova da leggere. `tetto-ui.json` riallineato verso il basso (2177 → 2165). Test `ruoli-migrazione`: i casi di controllo seguono (46, 785, 490).
+
+### typecheck, `npm test`, build (ognuno da solo)
+| corsa | inizio | fine | esito |
+|---|---|---|---|
+| typecheck | 16:02:21 | 16:02:21 | 0 errori TS |
+| npm test (intero) | 16:02:43 | 16:03:44 | 652 file passati, 1 saltato · 7899 test passati, 14 saltati · 60.4 s |
+| build (electron-vite diretto) | 16:05:28 | 16:05:32 | 3 bundle |
+
+### Catture «dopo» — `docs/catture/aspetto/`, 1440×900, guardia tema BC7 verde su tutte
+`dopo-finestra` (barra e pannello come nei dati della sonda) · `dopo-hover` (il mouse su «Rassegna») · `dopo-lavora-aspetta` (la barra coi tre stati, a pannello chiuso) · `dopo-pannello-aspetta` (il pannello di «Fatture») · `dopo-sezioni` (Ricerche aperta, Team e Bot chiuse di fila) — ognuna in chiaro (bodyLum 1.000, px 0.952) e in scuro (0.039). `prima-finestra` è della tappa 1.
+
+### Galleria — FERMA AL GATE (corsa delle 16:07, 8 min 47 s, codice d'uscita 1; niente approvazioni, `galleria/approvate/` intatta)
+La voce è letta dalla ZONA dei pixel diversi nel pannello della differenza: barra = `x < 264` (76 a barra chiusa), testata = `y < 52` fuori dalla barra, pannello = le ultime 340 px nelle scene col pannello, resto = tutto il rimanente (A1: l'accento).
+| scena | misura | px diversi (antialiasing) | riquadro della differenza | voce |
+|---|---|---|---|---|
+| attivita-chiaro | 1280×800 | 3714 (+2971) | x 19, y 67, 227×714 | A2 (barra 3714 · testata 0 · pannello 0 · resto 0) |
+| attivita-scuro | 1280×800 | 3681 (+3103) | x 19, y 67, 227×714 | A2 (barra 3681 · testata 0 · pannello 0 · resto 0) |
+| barra-cassetto-chiaro | 1280×800 | 213 (+133) | x 705, y 17, 49×18 | A4 (barra 0 · testata 213 · pannello 0 · resto 0) |
+| barra-cassetto-scuro | 1280×800 | 3821 (+3199) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 225 · pannello 0 · resto 0) |
+| barra-chiaro | 1280×800 | 3812 (+3085) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 207 · pannello 0 · resto 0) |
+| barra-chiusa-attenzione-chiaro | 1280×800 | 206 (+140) | x 751, y 17, 49×18 | A4 (barra 0 · testata 206 · pannello 0 · resto 0) |
+| barra-chiusa-attenzione-scuro | 1280×800 | 237 (+129) | x 751, y 17, 49×18 | A4 (barra 0 · testata 237 · pannello 0 · resto 0) |
+| barra-chiusa-riepilogo-chiaro | 1280×800 | 206 (+140) | x 751, y 17, 49×18 | A4 (barra 0 · testata 206 · pannello 0 · resto 0) |
+| barra-chiusa-riepilogo-scuro | 1280×800 | 237 (+129) | x 751, y 17, 49×18 | A4 (barra 0 · testata 237 · pannello 0 · resto 0) |
+| barra-fissati-chiaro | 1280×800 | 5379 (+5023) | x 19, y 17, 780×764 | A2 · A4 (barra 5172 · testata 207 · pannello 0 · resto 0) |
+| barra-fissati-scuro | 1280×800 | 5489 (+5247) | x 19, y 17, 780×764 | A2 · A4 (barra 5264 · testata 225 · pannello 0 · resto 0) |
+| barra-hover-chiaro | 1280×800 | 4606 (+3895) | x 19, y 67, 227×714 | A2 (barra 4606 · testata 0 · pannello 0 · resto 0) |
+| barra-hover-scuro | 1280×800 | 3577 (+2911) | x 19, y 67, 227×714 | A2 (barra 3577 · testata 0 · pannello 0 · resto 0) |
+| barra-menu-sposta-chiaro | 1280×800 | 10513 (+6852) | x 19, y 17, 780×764 | A1 · A2 · A4 (barra 7639 · testata 207 · pannello 0 · resto 2667) |
+| barra-menu-sposta-scuro | 1280×800 | 9114 (+7356) | x 19, y 17, 780×764 | A1 · A2 · A4 (barra 7223 · testata 225 · pannello 0 · resto 1666) |
+| barra-scuro | 1280×800 | 3821 (+3199) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 225 · pannello 0 · resto 0) |
+| card-cartella-permesso-chiaro | 1280×800 | 3814 (+3083) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 209 · pannello 0 · resto 0) |
+| card-cartella-permesso-scuro | 1280×800 | 3824 (+3196) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 228 · pannello 0 · resto 0) |
+| card-comando-mac-chiaro | 1280×800 | 3810 (+3087) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 205 · pannello 0 · resto 0) |
+| card-comando-mac-livello1-chiaro | 1280×800 | 3814 (+3083) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 209 · pannello 0 · resto 0) |
+| card-comando-mac-livello1-scuro | 1280×800 | 3824 (+3196) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 228 · pannello 0 · resto 0) |
+| card-comando-mac-scuro | 1280×800 | 3808 (+3211) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 212 · pannello 0 · resto 0) |
+| card-comando-mac-servizio-chiaro | 1280×800 | 3814 (+3083) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 209 · pannello 0 · resto 0) |
+| card-comando-mac-servizio-scuro | 1280×800 | 3824 (+3196) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 228 · pannello 0 · resto 0) |
+| card-scrivi-file-chiaro | 1280×800 | 3810 (+3087) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 205 · pannello 0 · resto 0) |
+| card-scrivi-file-scuro | 1280×800 | 3808 (+3211) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 212 · pannello 0 · resto 0) |
+| chat-avvisi-chiaro | 1280×800 | 3812 (+3085) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 207 · pannello 0 · resto 0) |
+| chat-avvisi-scuro | 1280×800 | 3821 (+3199) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 225 · pannello 0 · resto 0) |
+| chat-bot-chiaro | 1280×800 | 4014 (+3184) | x 19, y 17, 797×764 | A2 · A4 (barra 3676 · testata 338 · pannello 0 · resto 0) |
+| chat-bot-scuro | 1280×800 | 3915 (+3159) | x 19, y 21, 797×760 | A2 · A4 (barra 3649 · testata 266 · pannello 0 · resto 0) |
+| chat-chiaro-900 | 900×640 | 207 (+141) | x 515, y 17, 49×18 | A4 (barra 0 · testata 207 · pannello 0 · resto 0) |
+| chat-chiaro | 1280×800 | 3812 (+3085) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 207 · pannello 0 · resto 0) |
+| chat-pannello-chiaro | 1280×800 | 9995 (+7294) | x 19, y 6, 1235×775 | A2 · A3 · A4 (barra 3605 · testata 1464 · pannello 4926 · resto 0) |
+| chat-pannello-scuro | 1280×800 | 10042 (+7207) | x 19, y 6, 1235×775 | A2 · A3 · A4 (barra 3596 · testata 1384 · pannello 5062 · resto 0) |
+| chat-scuro-900 | 900×640 | 249 (+119) | x 515, y 17, 49×18 | A4 (barra 0 · testata 249 · pannello 0 · resto 0) |
+| chat-scuro | 1280×800 | 3821 (+3199) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 225 · pannello 0 · resto 0) |
+| chat-squadra-coda-chiaro | 1280×800 | 4870 (+4092) | x 19, y 67, 227×714 | A2 (barra 4870 · testata 0 · pannello 0 · resto 0) |
+| chat-squadra-coda-scuro | 1280×800 | 3847 (+3075) | x 19, y 67, 227×714 | A2 (barra 3847 · testata 0 · pannello 0 · resto 0) |
+| chat-team-chiaro | 1280×800 | 4774 (+4045) | x 19, y 67, 227×714 | A2 (barra 4774 · testata 0 · pannello 0 · resto 0) |
+| chat-team-scuro | 1280×800 | 3752 (+3021) | x 19, y 67, 227×714 | A2 (barra 3752 · testata 0 · pannello 0 · resto 0) |
+| da-approvare-chiaro | 1280×800 | 3658 (+2982) | x 19, y 67, 227×714 | A2 (barra 3658 · testata 0 · pannello 0 · resto 0) |
+| da-approvare-scuro | 1280×800 | 3638 (+3099) | x 19, y 67, 227×714 | A2 (barra 3638 · testata 0 · pannello 0 · resto 0) |
+| dialogo-nuovo-chiaro | 1280×800 | 3348 (+2438) | x 19, y 17, 780×764 | A2 · A4 (barra 3155 · testata 193 · pannello 0 · resto 0) |
+| dialogo-nuovo-scuro | 1280×800 | 3369 (+2540) | x 19, y 17, 780×765 | A2 · A4 (barra 3182 · testata 187 · pannello 0 · resto 0) |
+| documento-chiaro | 1280×800 | 3605 (+2945) | x 19, y 67, 227×714 | A2 (barra 3605 · testata 0 · pannello 0 · resto 0) |
+| documento-scuro | 1280×800 | 3596 (+3056) | x 19, y 67, 227×714 | A2 (barra 3596 · testata 0 · pannello 0 · resto 0) |
+| impostazioni-approvazioni-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-approvazioni-concessioni-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-approvazioni-concessioni-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-approvazioni-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-cassaforte-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-cassaforte-plugin-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-cassaforte-plugin-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-cassaforte-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-generali-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-generali-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-modelli-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-modelli-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-routine-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-routine-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| impostazioni-uso-chiaro | 1280×800 | 2472 (+1748) | x 19, y 17, 780×764 | A2 · A4 (barra 2411 · testata 61 · pannello 0 · resto 0) |
+| impostazioni-uso-scuro | 1280×800 | 2435 (+1832) | x 19, y 17, 778×765 | A2 · A4 (barra 2391 · testata 44 · pannello 0 · resto 0) |
+| libreria-griglia-chiaro | 1280×800 | 3665 (+2951) | x 19, y 67, 227×714 | A2 (barra 3665 · testata 0 · pannello 0 · resto 0) |
+| libreria-griglia-scuro | 1280×800 | 3643 (+3045) | x 19, y 67, 227×714 | A2 (barra 3643 · testata 0 · pannello 0 · resto 0) |
+| libreria-lista-chiaro | 1280×800 | 3665 (+2951) | x 19, y 67, 227×714 | A2 (barra 3665 · testata 0 · pannello 0 · resto 0) |
+| libreria-lista-scuro | 1280×800 | 3643 (+3045) | x 19, y 67, 227×714 | A2 (barra 3643 · testata 0 · pannello 0 · resto 0) |
+| menu-account-chiaro | 1280×800 | 4789 (+3546) | x 13, y 17, 786×764 | A2 · A4 (barra 4582 · testata 207 · pannello 0 · resto 0) |
+| menu-account-scuro | 1280×800 | 4536 (+3461) | x 14, y 17, 785×764 | A2 · A4 (barra 4311 · testata 225 · pannello 0 · resto 0) |
+| pannello-attivita-chiaro | 1280×800 | 9100 (+7106) | x 19, y 17, 1235×764 | A2 · A3 · A4 (barra 3605 · testata 569 · pannello 4926 · resto 0) |
+| pannello-attivita-scuro | 1280×800 | 9234 (+7067) | x 19, y 17, 1235×764 | A2 · A3 · A4 (barra 3596 · testata 576 · pannello 5062 · resto 0) |
+| pannello-cartelle-chiaro | 1280×800 | 8077 (+5687) | x 19, y 17, 1235×764 | A2 · A3 · A4 (barra 3155 · testata 506 · pannello 4416 · resto 0) |
+| pannello-cartelle-scuro | 1280×800 | 8059 (+5608) | x 19, y 17, 1235×765 | A2 · A3 · A4 (barra 3182 · testata 481 · pannello 4396 · resto 0) |
+| pannello-cartelle-vuote-chiaro | 1280×800 | 8077 (+5687) | x 19, y 17, 1235×764 | A2 · A3 · A4 (barra 3155 · testata 506 · pannello 4416 · resto 0) |
+| pannello-cartelle-vuote-scuro | 1280×800 | 8059 (+5608) | x 19, y 17, 1235×765 | A2 · A3 · A4 (barra 3182 · testata 481 · pannello 4396 · resto 0) |
+| pannello-libreria-chiaro | 1280×800 | 9607 (+6191) | x 19, y 17, 1242×764 | A2 · A3 · A4 (barra 3605 · testata 569 · pannello 5433 · resto 0) |
+| pannello-libreria-scuro | 1280×800 | 9598 (+6260) | x 19, y 17, 1242×764 | A2 · A3 · A4 (barra 3596 · testata 576 · pannello 5426 · resto 0) |
+| plugin-account-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-account-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-autorizzazioni-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-autorizzazioni-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-collegati-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-collegati-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-connettori-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-connettori-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-crea-skill-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-crea-skill-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-importa-skill-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-importa-skill-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-lista-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-lista-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-scheda-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-scheda-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-server-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-server-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| plugin-skill-chiaro | 1280×800 | 3629 (+2972) | x 19, y 67, 227×714 | A2 (barra 3629 · testata 0 · pannello 0 · resto 0) |
+| plugin-skill-scuro | 1280×800 | 3593 (+3062) | x 19, y 67, 227×714 | A2 (barra 3593 · testata 0 · pannello 0 · resto 0) |
+| popover-chiedi-chiaro | 1280×800 | 3812 (+3085) | x 19, y 17, 780×764 | A2 · A4 (barra 3605 · testata 207 · pannello 0 · resto 0) |
+| popover-chiedi-scuro | 1280×800 | 3821 (+3199) | x 19, y 17, 780×764 | A2 · A4 (barra 3596 · testata 225 · pannello 0 · resto 0) |
+| registro-chiaro | 1280×800 | 3658 (+2982) | x 19, y 67, 227×714 | A2 (barra 3658 · testata 0 · pannello 0 · resto 0) |
+| registro-scuro | 1280×800 | 3638 (+3099) | x 19, y 67, 227×714 | A2 (barra 3638 · testata 0 · pannello 0 · resto 0) |
+
+Scene diverse: 100. Per voce (una scena può contarci più volte): A1 2 · A2 93 · A3 10 · A4 62.
+
+### `fatto.mjs --sonde fase-aspetto,fase-colonna-destra,fase-ritocchi-beta31,fase-fascia-clic,fase-barra-ordine,fase-barra` — 16:19:30 → 16:32:10
+typecheck 1.4 s ✓ · suite `npm test` 1 min 2 s ✓ · suite ci-sim 1 min 3 s ✓ · build 2.7 s ✓ · **galleria 8 min 46 s ✗ (il gate)** · sonde: fase-aspetto 14.7 s ✓, fase-colonna-destra 13 s ✓, fase-ritocchi-beta31 28.5 s ✓, fase-fascia-clic 12.3 s ✓, fase-barra-ordine 14.1 s ✓, fase-barra 22.2 s ✓ · processi del repo a 0 ✓ · nessuna temporanea nuova ✓. **ROSSO: galleria** — l'unica riga rossa. Uscite in `fatto-uscite/` ed `fatto-esito.md` (non tracciati).
+
+### Le corse di questa tappa (ore CET)
+| corsa | inizio | fine | esito |
+|---|---|---|---|
+| i18n extract + compile | 14:48 | 14:49 | 8 frasi nuove, 0 mancanti in EN |
+| typecheck (primo, dopo A3) | 14:49 | 14:49:36 | 0 errori TS |
+| npm test (primo) | 14:57:28 | 14:58:33 | 2 rossi: i soli test di migrazione, prima del riallineamento |
+| build 1 | 15:00:16 | 15:00:20 | ✓ built in 1.34s |
+| sonda fase-aspetto (1ª) | 15:00:34 | 15:00:48 | 15/16: solo il pannello del controllo 9, tutto a 27 px |
+| build 2 | 15:02:04 | 15:02:07 | ✓ built in 1.57s |
+| sonda fase-aspetto (2ª) | 15:02:18 | 15:02:34 | fine: VERDE |
+| sonda fase-colonna-destra (1ª) | 15:03:56 | 15:04:09 | 6 KO, prima degli aggiustamenti |
+| sonda fase-colonna-destra (2ª) | 15:07:12 | 15:07:27 | fine: VERDE |
+| sonda fase-ritocchi-beta31 (1ª) | 15:07:39 | 15:08:05 | 2 rossi: R3 e R8 |
+| sonda fase-ritocchi-beta31 (2ª) | 15:11:15 | 15:11:44 | TUTTI VERDI |
+| sonda fase-barra-ordine (1ª) | 15:11:57 | 15:12:06 | KO sul 2, FATAL al 5 |
+| sonda fase-barra-ordine (2ª) | 15:13:01 | 15:13:16 | pulizia: nessuna cartella rimasta |
+| sonda fase-barra (1ª) | 15:13:30 | 15:14:54 | 7 KO, prima degli aggiustamenti |
+| sonda fase-barra (2ª) | 15:17:17 | 15:18:40 | 2 KO: segni e 29 righe animate |
+| sonda fase-barra (3ª) | 15:20:08 | 15:20:31 | [sonda r1] CORSA r1: 22/22 controlli OK |
+| sonda fase-fascia-clic | 15:20:51 | 15:21:04 | fine: VERDE |
+| sonda fase-squadra (1ª) | 15:21:17 | 15:22:33 | 4 KO e FATAL |
+| sonda fase-squadra (2ª) | 15:23:28 | 15:24:45 | come la prima |
+| sonda fase-squadra (3ª) | 15:25:49 | 15:31:06 | Q4 verde, 7 KO dopo e FATAL sul pannello del team |
+| sonda fase-squadra (4ª) | 15:32:09 | 15:34:21 | [sonda r1] CORSA r1: 33/33 controlli OK |
+| sonda fase-design (--senza-catture) | 15:35:26 | 15:55:47 | 7/8, 20 minuti |
+| catture «dopo» | 16:05:46 | 16:06:10 | fine catture |
+| galleria (da sola) | 16:07:42 | 16:16:25 | codice di uscita 1: 100 scene diverse (il gate), nessuna approvazione |
+| fatto.mjs | 16:19:30 | 16:32:10 | ROSSO: galleria |
+
+Il carico a 1 minuto è stato controllato prima di ogni corsa pesante; una volta sopra 7 (11.19 alle 15:09) si è aspettato prima di `fase-ritocchi-beta31`. Le catture e le misure delle altre fasi riscritte dalle sonde (`docs/catture/fase-barra/*`, `docs/catture/fase-squadra/*`, `docs/misure/fase-design/dopo.json`) sono state riportate a HEAD subito dopo ogni corsa.
+
+### Note e cose che il revisore deve decidere
+- **La sonda `fase-design` resta rossa** per il 15 px della chat (non di questa fase) e non è stata ri-lanciata dopo l'aggiunta dell'11.
+- **I due controlli tolti da `fase-barra`** (mascotte e robottini) e **«Pronto» in `fase-onboarding-a`**: la spec toglie quelle cose apposta; nessun sostituto.
+- **`ComputerPrepRow` da fallita** mostra l'errore e «Riprova»: la spec non dice cosa deve mostrarci.
+- **Un esperimento non fatto**: verificare dal vivo che la mascotte sia davvero ferma (SMIL in pausa) — un controllo ad hoc su Chrome headless è stato negato dalle regole della shell e non l'ho aggirato; il contratto è coperto dai test di sorgente (`ds4-chat`, `right-panel-design`), non da una misura.
+
+### Temporanee (non cancellate)
+`/private/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/opencode/aspetto-tappa2/` — i log di ogni corsa (`*.log`), le ore (`*.ora`), le righe della sonda (`sonda-2-righe.txt`), l'elenco della galleria (`galleria-elenco.md`, lo script `galleria-elenco.mjs`), lo script del riallineamento di `ruoli.json` (`riallinea-ruoli.py`) e le patch applicate (`patch-*.py`). Nel repo, non tracciati: `fatto-uscite/` e `fatto-esito.md`.
+
+---
+
 # fase colonna-destra
 
 **Tappa 1 (approvazione 11 scene tappa 2 ritocchi-beta31, CD1–CD4, sonda nuova 11/11 verde, sonde vecchie, catture, galleria al gate, `fatto.mjs`)** — 12–13/12, da `59f7e227a` (`fase-ritocchi-beta31`, ore CET): **passo 0 approvato (11 scene R8 in `e70cc0c5`); sonda `fase-colonna-destra` vista rossa 10/11 prima del codice (tutti e 5 i rossi attesi 1, 2, 5, 8, 9 verificati) e poi 11/11 VERDE; CD1–CD4 implementati; tetto UI sceso `2205 → 2182` (`RightPanel.tsx`: `96 → 73`); typecheck / `npm test` (652 passed, 7888 tests) / `ci-sim` / build verdi; 12 catture (2 prima + 10 dopo, guardia tema BC7 OK); galleria ferma al gate (192 scene · 182 uguali · 10 diverse tutte del pannello destro · 0 ROSSE · 0 errori); `fatto.mjs` (5 sonde) 11/12 verde con la SOLA riga rossa attesa della galleria al gate.** `CHANGELOG.md` e `scripts/fatto.mjs` non toccati; nessun tag, nessun push.
