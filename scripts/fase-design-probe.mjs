@@ -3,7 +3,7 @@
 // HOME finta, modello FINTO su 127.0.0.1. Per OGNI pagina e scheda di DS4, a
 // 900×640 · 1280×800 · 1680×1050, in chiaro e in scuro, MISURA come la vede
 // l'utente (getComputedStyle, i rettangoli; la rotella di CDP non serve):
-//   testo       — ogni testo visibile ha una dimensione fra 12, 13, 14, 16, 20, 28 px; nessuna emoji
+//   testo       — ogni testo visibile ha una dimensione fra 11 (label, fase aspetto A1), 12, 13, 14, 16, 20, 28 px; nessuna emoji
 //   icone       — le icone lucide sono da 16 px (testo e bottoni) o 20 px (testate)
 //   larghezza   — nessun elemento più largo della finestra (nessuno scorrimento orizzontale della pagina)
 //   scorrimento — il contenitore che scorre arriva al bordo destro (±1 px) e il contenuto è centrato alla larghezza giusta
@@ -81,8 +81,8 @@ const trySection = async (name, fn) => {
 /** --senza-catture: i gruppi con le catture anche a 900 e 1680 (DS6). */
 const CAPTURE_GROUPS = ['Chat', 'Plugin', 'Libreria']
 
-/** Le sei dimensioni di DS1 (px). Tutto il resto è una violazione. */
-export const ALLOWED_SIZES = [12, 13, 14, 16, 20, 28]
+/** Le sei dimensioni di DS1 (px), più `label` (fase aspetto A1: 11 px, SOLO i titoli di sezione della barra e del pannello del bot). Tutto il resto è una violazione. */
+export const ALLOWED_SIZES = [11, 12, 13, 14, 16, 20, 28]
 /** Le misure delle testate (DS3): il bottone dei semafori è alto 14 px; le icone della testata in bottoni da 32 px, la prima a 12 px dai semafori. */
 export const TRAFFIC_LIGHT_BUTTON = 14
 export const TRAFFIC_LIGHTS_WIDTH = 14 + 20 * 2
