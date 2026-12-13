@@ -44,10 +44,35 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+
+  // S3 (fase spazi): il ✕ allineato al centro verticale del titolo (±1), non in un angolo a misura propria
+  React.useLayoutEffect(() => {
+    if (!showCloseButton) return
+    const align = (): void => {
+      const content = contentRef.current
+      const close = closeRef.current
+      if (!content || !close) return
+      const title = content.querySelector<HTMLElement>('[data-slot="dialog-title"]')
+      if (!title || title.classList.contains('sr-only')) return
+      const cr = content.getBoundingClientRect()
+      const tr = title.getBoundingClientRect()
+      const xr = close.getBoundingClientRect()
+      if (!tr.height || !xr.height) return
+      const top = Math.round((tr.top - cr.top) + tr.height / 2 - xr.height / 2)
+      close.style.top = `${top}px`
+    }
+    align()
+    const raf = requestAnimationFrame(align)
+    return () => cancelAnimationFrame(raf)
+  }, [showCloseButton, children])
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
+        ref={contentRef}
         data-slot="dialog-content"
         className={cn(
           // fase 16b correzioni 2 (Q4): mai più alta della finestra — a
@@ -68,8 +93,9 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
+            ref={closeRef}
             data-slot="dialog-close"
-            className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-6 right-6 grid size-7 place-items-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <X className="size-4" />
             <span className="sr-only"><Trans>Chiudi</Trans></span>

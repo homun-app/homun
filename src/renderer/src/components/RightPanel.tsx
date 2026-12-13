@@ -1308,7 +1308,7 @@ function BotSettingsSheet({ agentId, avatar, onClose }: { agentId: string; avata
           {/* fase design (DS4): il nome è il titolo del foglio (text-title: i
               titoli dei pannelli e dei dialoghi; Bricolage resta solo al titolo
               di pagina) e le sezioni sono Section, a 16 px l'una dall'altra */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-side-section">
             <Text size="title" weight="semibold" shrink={false}>{name}</Text>
             <Section title={<Trans>Profilo</Trans>}>
               <ProfileTab onAvatar={() => setAvatarOpen(true)} />
