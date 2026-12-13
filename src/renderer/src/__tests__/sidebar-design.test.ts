@@ -466,6 +466,11 @@ describe('DS4 + A2.6 barra: le righe di solo testo e le azioni in riga', () => {
     for (const c of chevrons) {
       expect(has(c, 'size-6'), 'la freccia').toBe(true)
       expect(has(c, 'rounded-full')).toBe(true)
+      // L1: il bottone resta fermo; ruota solo lo span.side-chevron dentro
+      expect(has(c, 'rotate-90'), 'il bottone non ruota').toBe(false)
+      expect(has(c.parent!, 'place-content-center'), 'lo slot centra il bottone da 24').toBe(true)
+      const inner = findAll(c, (n) => has(n, 'side-chevron'))[0]!
+      expect(has(inner, 'rotate-90'), 'ruota lo span.side-chevron da aperta').toBe(true)
       expect(has(svgIn(c), 'size-3')).toBe(true)
     }
   })
@@ -514,6 +519,10 @@ describe('DS4 barra: in fondo chi sei', () => {
     const avatar = findAll(button, (n) => has(n, 'rounded-full'))[0]!
     expect(has(avatar, 'size-6')).toBe(true)
     expect(has(avatar, 'text-caption')).toBe(true)
+    // L4: il cerchio sta centrato nello slot delle icone e il nome è allineato alle etichette (gap-2, px-row-inset)
+    expect(has(avatar.parent!, 'place-content-center')).toBe(true)
+    expect(has(button, 'gap-2')).toBe(true)
+    expect(has(button, 'px-row-inset')).toBe(true)
     // UNA riga di nome (text-body 500, tronca), e nessuna seconda riga
     const lines = findAll(button, (n) => n.tag === 'span' && has(n, 'truncate'))
     expect(lines.length, 'una riga sola').toBe(1)

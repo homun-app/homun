@@ -234,9 +234,11 @@ const ROW_TEXT = 'flex h-row-side w-full items-center gap-2 rounded-control px-r
 /**
  * La CASELLA dello stato davanti al nome: 16 per 16, col segno centrato
  * dentro. Le icone sono UNA misura sola, 16 (size-4), per tutte le voci
- * della barra; lo stato è StateSign variant="slot" (A2.3).
+ * della barra; lo stato è StateSign variant="slot" (A2.3). `place-content-center`
+ * centra anche figli più grandi di 16 px (il bottone 24 px della freccia di
+ * squadra e il cerchio 24 px dell'account) sullo stesso asse delle icone (L1/L4).
  */
-const SLOT = 'grid size-4 shrink-0 place-items-center'
+const SLOT = 'grid size-4 shrink-0 place-content-center place-items-center'
 /**
  * Le righe che hanno ANCHE bottoni a destra (i bot e i membri col «⋯») sono
  * in TRE parti:
@@ -1201,19 +1203,19 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
         onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
       >
         {d?.visual.line && <DropLine side={d.visual.line} />}
-        {/* A2.8: la freccetta dei membri sta nella CASELLA di sinistra, FRATTA dal
-            bottone del nome (un bottone non sta dentro un bottone); gira col
-            BOTTONE (tondo: girato non si vede), così l'icona porta la sua misura
-            scritta in lettere, come vuole la guardia */}
+        {/* A2.8 + L1 (fase allineamenti): la freccetta dei membri sta nella
+            CASELLA di sinistra, FRATTA dal bottone del nome (un bottone non sta
+            dentro un bottone); il bottone resta fermo e ruota SOLO lo
+            `span.side-chevron`, come nei titoli di sezione */}
         <span className={cn(SLOT, 'mr-2')}>
           {team.members.length > 0 && (
             <button
-              className={cn(ROW_BUTTON, open && 'rotate-90')}
+              className={ROW_BUTTON}
               aria-expanded={open}
               aria-label={open ? i18n.t(msg`Chiudi i membri di ${team.group.name}`) : i18n.t(msg`Apri i membri di ${team.group.name}`)}
               onClick={toggleMembers}
             >
-              <span className="side-chevron grid size-3 place-items-center" aria-hidden="true">
+              <span className={cn('side-chevron grid size-3 place-items-center transition-transform', open && 'rotate-90')} aria-hidden="true">
                 <ChevronRight className="size-3" aria-hidden="true" />
               </span>
             </button>
@@ -1671,7 +1673,7 @@ function AccountMenu() {
       <DropdownMenuTrigger
         data-testid="account-menu-trigger"
         aria-label={name || t`Account`}
-        className="flex min-w-0 flex-1 self-stretch items-center gap-row-gap rounded-control px-2 text-left transition hover:bg-muted/60"
+        className="flex min-w-0 flex-1 self-stretch items-center gap-2 rounded-control px-row-inset text-left transition hover:bg-muted/60"
       >
         <span className={SLOT}>
           <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-foreground">{initial || '·'}</span>
