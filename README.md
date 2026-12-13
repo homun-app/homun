@@ -8,7 +8,7 @@
 Each bot gets its own isolated computer, runs on the model you choose — local or cloud —<br/>
 and nothing important happens without your OK.
 
-[![Release](https://img.shields.io/github/v/release/homun-app/homun-releases?include_prereleases&label=beta&color=157A6E)](https://github.com/homun-app/homun-releases/releases)
+[![Release](https://img.shields.io/github/v/release/homun-app/homun-releases?label=release&color=157A6E)](https://github.com/homun-app/homun-releases/releases)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon-black?logo=apple)](https://github.com/homun-app/homun-releases/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/homun-app/homun?style=social)](https://github.com/homun-app/homun)
@@ -53,7 +53,7 @@ Most AI assistants are one chat with one model on someone else's server. Homun i
 
 **Your work, kept**
 - A **Library** of the documents your bots produce, with previews.
-- Long-term memory powered by **Engramma**, our open-source memory engine written in Rust.
+- Long-term memory powered by **[Engramma](https://github.com/homun-app/engramma)**, our open-source memory engine written in Rust. It also works on its own, shared by Claude, Cursor, Codex and other MCP clients.
 - Usage and cost per model, so you always know what you are spending.
 
 ## How it works
@@ -73,7 +73,7 @@ flowchart LR
 
 ## Install
 
-1. Download the latest `.dmg` from [Releases](https://github.com/homun-app/homun-releases/releases) (macOS on Apple Silicon — currently in **beta**).
+1. Download the latest `.dmg` from [Releases](https://github.com/homun-app/homun-releases/releases) (macOS on Apple Silicon). 0.3.1002 is the first stable release.
 2. Drag Homun to Applications and open it. The app is signed and notarized.
 3. The setup guide helps you pick a model, local or cloud, and create your first bot.
 
@@ -98,11 +98,10 @@ Run the checks with `npm run typecheck` and `npm test`.
 - **A local model that fits your machine**, bundled and chosen for your hardware.
 - **Smart routing** between local and cloud models, with a spending cap and a clear "why it went there".
 - **Homun for the office** — a Homun on every computer, sharing memory and tasks peer-to-peer, with no central server holding your data.
-- **Engramma as a standalone product**, usable from other AI apps over MCP.
 
 ## Community
 
-- **An idea for Homun?** Use the [idea form](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Accepted ideas appear on the [public roadmap](https://homun.app/roadmap/), where you can vote.
+- **An idea for Homun?** Use the [idea form](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). We read every idea; the ones we pick up show up in the [changelog](https://homun.app/vision/).
 - **A bug or a crash?** [Open an issue](https://github.com/homun-app/homun/issues/new/choose) with the version shown in Settings.
 - **A question?** Start a [discussion](https://github.com/homun-app/homun/discussions).
 - **A security issue?** Don't open a public issue: see [SECURITY.md](SECURITY.md).
