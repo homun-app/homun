@@ -1,5 +1,5 @@
 {
-  "__totale": 2177,
+  "__totale": 2165,
   "src/renderer/src/App.tsx": 29,
   "src/renderer/src/components/ActivityPanel.tsx": 10,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
@@ -34,7 +34,7 @@
   "src/renderer/src/components/PipView.tsx": 17,
   "src/renderer/src/components/PluginCard.tsx": 33,
   "src/renderer/src/components/PluginPanel.tsx": 77,
-  "src/renderer/src/components/RightPanel.tsx": 73,
+  "src/renderer/src/components/RightPanel.tsx": 61,
   "src/renderer/src/components/RoutineCreatedRow.tsx": 0,
   "src/renderer/src/components/RuleProposalCard.tsx": 0,
   "src/renderer/src/components/ScreenThumb.tsx": 28,
