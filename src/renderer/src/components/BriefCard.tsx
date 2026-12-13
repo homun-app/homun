@@ -40,7 +40,7 @@ export function BriefCard({ entry }: { entry: TranscriptEntry }) {
       <Text as="span" size="caption" tone="muted" shrink={false}>
         {parentName ? <Trans>Compito affidato da {parentName}</Trans> : <Trans>Compito affidato</Trans>}
       </Text>
-      <p className="mt-1.5 text-body font-medium text-foreground">{brief.title}</p>
+      <p className="mt-2 text-body font-medium text-foreground">{brief.title}</p>
       <p className="mt-2 whitespace-pre-wrap text-small text-foreground" data-testid="compito-righe">
         {shown.join('\n')}
       </p>

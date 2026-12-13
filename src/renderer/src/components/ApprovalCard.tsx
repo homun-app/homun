@@ -364,7 +364,7 @@ export function ApprovalRequestContent({
       {composioBatch && composioBatch.actions.length > 0 && (
         // C7 punto 1: per ogni azione gli argomenti BREVI prima (destinatari e
         // posti), i testi lunghi DOPO (argumentLines di Rakazo), l'account se c'è
-        <CardBlock testId="composio-batch-actions" className="flex flex-col gap-1.5">
+        <CardBlock testId="composio-batch-actions" className="flex flex-col gap-2">
           {composioBatch.actions.map((a) => {
             const lines = approvalBatchArgumentLines(a.arguments ?? {})
             return (
@@ -396,7 +396,7 @@ export function ApprovalRequestContent({
         </CardBlock>
       )}
       {composioArgs && composioArgs.length > 0 && (
-        <CardBlock className="flex flex-col gap-0.5">
+        <CardBlock className="flex flex-col gap-1">
           {composioArgs.map(([k, v]) => (
             <div key={k} className="flex gap-2">
               <Text size="small" tone="muted" className="shrink-0">{k}:</Text>

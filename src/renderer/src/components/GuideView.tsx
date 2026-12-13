@@ -219,7 +219,7 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
               data-testid={`guide-family-${f}`}
               aria-pressed={family === f}
               aria-label={familyLabels[f]}
-              className={`flex min-h-[44px] flex-col items-center gap-1.5 rounded-surface px-1.5 pb-2 pt-3 transition ${family === f ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'hover:bg-accent/60'}`}
+              className={`flex min-h-[44px] flex-col items-center gap-2 rounded-surface px-2 pb-2 pt-3 transition ${family === f ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'hover:bg-accent/60'}`}
               onClick={() => onPickFamily(f)}
             >
               <Bot family={f} color={color} state="idle" size={62} track={false} />
@@ -227,7 +227,7 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
             </button>
           ))}
         </div>
-        <div className="mt-2 flex gap-1.5">
+        <div className="mt-2 flex gap-2">
           {BOT_COLORS.map((c) => (
             <button
               key={c}
@@ -305,12 +305,12 @@ function ApprovalsStep({ modelReady, chosen, onChoose }: {
               data-testid={`guide-approvals-${c.id}`}
               aria-pressed={chosen === c.id}
               disabled={!enabled}
-              className={`flex min-h-[44px] flex-col gap-1.5 rounded-surface px-6 py-5 text-left transition ${chosen === c.id ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'bg-card/55 hover:bg-card dark:bg-card'} ${enabled ? '' : 'cursor-not-allowed opacity-55'}`}
+              className={`flex min-h-[44px] flex-col gap-2 rounded-surface px-6 py-5 text-left transition ${chosen === c.id ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'bg-card/55 hover:bg-card dark:bg-card'} ${enabled ? '' : 'cursor-not-allowed opacity-55'}`}
               onClick={() => { if (enabled) onChoose(c.id) }}
             >
               <span className="font-display text-title font-semibold">{c.title}</span>
               <Text as="span" tone="muted" shrink={false}>{c.desc}</Text>
-              <Text as="span" size="small" shrink={false} className="mt-1.5 flex flex-col gap-1">
+              <Text as="span" size="small" shrink={false} className="mt-2 flex flex-col gap-1">
                 <span><b className="text-guide-good">{t`Da solo`}</b> · {c.alone}</span>
                 <span><b>{t`Ti chiedo`}</b> · {c.ask}</span>
               </Text>
@@ -645,7 +645,7 @@ export function GuideView() {
           <Text as="label" size="small" tone="muted" shrink={false} className="flex shrink-0 items-center gap-2">
             <Trans>Lingua</Trans>
             <select
-              className="min-h-[44px] rounded-full bg-card px-3 py-1.5 text-small text-foreground outline-none"
+              className="min-h-[44px] rounded-full bg-card px-3 py-2 text-small text-foreground outline-none"
               aria-label={t`Lingua`}
               data-testid="guide-language-select"
               value={uiLanguage}
@@ -706,7 +706,7 @@ export function GuideView() {
           {canBack ? (
             <button
               type="button"
-              className="rounded-control px-1.5 py-3 text-body font-semibold text-muted-foreground transition hover:text-foreground"
+              className="rounded-control px-2 py-3 text-body font-semibold text-muted-foreground transition hover:text-foreground"
               onClick={onBack}
               data-testid="guide-back"
             >

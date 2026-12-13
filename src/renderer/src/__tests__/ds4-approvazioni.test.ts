@@ -269,7 +269,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     // l'ordine è quello del modello (groupApprovalsRows): le squadre dalla più urgente, poi i bot
     expect(gruppi.map((g) => g.attrs['aria-label'])).toEqual(['Fatture marzo', 'Weekend Torino', 'Ricerche'])
     const titoli = gruppi.map((g) => first(g, (n) => n.tag === 'h2'))
-    for (const h of titoli) expectHasAll(h, ['text-caption', 'font-medium', 'text-muted-foreground'])
+    for (const h of titoli) expectHasAll(h, ['text-label', 'text-muted-foreground'])
     expect(titoli.map((h) => textOf(h))).toEqual(['Fatture marzo team · 1', 'Weekend Torino team · 2', 'Ricerche bot · 1'])
     for (const g of gruppi) expectHasAll(first(g, (n) => n.tag === 'section'), ['flex', 'flex-col', 'gap-section-head'])
     const apri = first(gruppi[0]!, (n) => n.tag === 'button')
@@ -499,7 +499,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     const root = renderCoda([pendente(), pendente({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: 'revisore', fromSubagent: true })])
     const titoli = all(root, (n) => n.tag === 'h3')
     expect(titoli.map((h) => textOf(h))).toEqual(['Solo tu puoi decidere', 'Fatto da soli, senza chiederti', 'Lasciato passare dal revisore'])
-    for (const h of titoli) expectHasAll(h, ['text-caption', 'font-medium', 'text-muted-foreground'])
+    for (const h of titoli) expectHasAll(h, ['text-label', 'text-muted-foreground'])
     const cards = withTestid(root, 'approval-row')
     expect(cards.map((c) => c.tag)).toEqual(['div', 'div'])
     // la superficie è quella di ChatCard: raggio di superficie, respiro 16, il fondo dell'attesa, nessun bordo (non è la Card con bordo delle pagine)

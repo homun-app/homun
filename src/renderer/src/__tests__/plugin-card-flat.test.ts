@@ -413,8 +413,7 @@ describe('DS4 (fase design): la scheda è nel guscio di sistema', () => {
     const labels = findAll(accounts, (n) => n.tag === 'h2').map((n) => textOf(n))
     expect(labels).toEqual(['Account', 'Bot che lo usano'])
     for (const h2 of findAll(accounts, (n) => n.tag === 'h2')) {
-      expect(has(h2, 'text-caption')).toBe(true)
-      expect(has(h2, 'font-medium')).toBe(true)
+      expect(has(h2, 'text-label')).toBe(true)
       expect(has(h2, 'text-muted-foreground')).toBe(true)
     }
     // i pannelli sono fratelli nella colonna del contenuto, a 32 px (gap-section)

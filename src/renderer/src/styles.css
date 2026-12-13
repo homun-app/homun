@@ -77,7 +77,8 @@
  * riga, 600 titoli. Nessun maiuscoletto. La radice (html) resta a 16 px: la
  * scala delle spaziature di Tailwind è in rem (multipli di 4 px).
  *
- * SPAZIATURA — la scala di Tailwind: 0.5 1 1.5 2 3 4 5 6 8 10 12 16. Le
+ * SPAZIATURA — la scala da 4 px di Tailwind: 0 1 2 3 4 5 6 8 10 12 16 (guardia
+ * spacing-scale.test.ts, eccezioni misurate in spacing-eccezioni.json). Le
  * distanze con un nome (--spacing-*: valgono per OGNI utility — p-, gap-, h-,
  * min-h-, mt-…):
  *   page-margin 32 (page-margin-narrow 24 sotto i 900 px di area)   il margine laterale della pagina

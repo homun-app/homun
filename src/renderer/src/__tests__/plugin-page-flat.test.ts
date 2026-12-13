@@ -233,9 +233,8 @@ describe('PP4: la lista — righe a filo, un solo pieno, segmenti come testo', (
     const yours = byId(root, 'plugin-yours')[0]!
     expect(yours.tag).toBe('section')
     const h2 = findAll(yours, (n) => n.tag === 'h2')[0]!
-    expect(has(h2, 'text-caption')).toBe(true)
+    expect(has(h2, 'text-label')).toBe(true)
     expect(has(h2, 'text-muted-foreground')).toBe(true)
-    expect(has(h2, 'font-medium')).toBe(true)
     expect(has(h2, 'font-display')).toBe(false)
     // la sezione non ha margini suoi: lo scarto sta sulla colonna che la contiene
     expect((yours.attrs.class ?? '')).not.toMatch(/(^|\s)-?mt-/)

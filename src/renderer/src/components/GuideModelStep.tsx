@@ -74,7 +74,7 @@ function ProviderCard({ id, label, desc, badge, logoKind, icon, onPick }: {
           <ProviderMark kind={logoKind as ProviderKind} name={label} />
         )}
         {badge && (
-          <span className="rounded-full bg-guide-good/15 px-2 py-0.5 text-caption font-semibold text-guide-good">{badge}</span>
+          <span className="rounded-full bg-guide-good/15 px-2 py-1 text-caption font-semibold text-guide-good">{badge}</span>
         )}
       </span>
       <Text as="span" weight="semibold" shrink={false}>{label}</Text>
@@ -309,7 +309,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         <button
           type="button"
           data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-1.5 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
+          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
           onClick={() => { setPanel(kind === 'xai' || kind === 'mistral' || kind === 'deepseek' || kind === 'groq' || kind === 'zai' || kind === 'openai-compatible' ? 'others' : 'grid'); setup.reset(); setSelectedModel(null) }}
         >
           ← <Trans>Altri provider</Trans>
@@ -437,7 +437,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         <button
           type="button"
           data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-1.5 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
+          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
           onClick={() => { setPanel('grid'); setOllamaModels(null); setOllamaModel(null) }}
         >
           ← <Trans>Altri provider</Trans>
@@ -485,7 +485,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         <button
           type="button"
           data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-1.5 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
+          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
           onClick={() => setPanel('grid')}
         >
           ← <Trans>Altri provider</Trans>
@@ -545,7 +545,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         <button
           type="button"
           data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-1.5 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
+          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
           onClick={() => setPanel('grid')}
         >
           ← <Trans>Altri provider</Trans>

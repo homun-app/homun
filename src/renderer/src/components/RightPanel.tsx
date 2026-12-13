@@ -134,7 +134,7 @@ function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClo
       className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head"
       style={{ '--col-head-velo-bg': 'var(--card)' } as React.CSSProperties}
     >
-      <div className={cn('flex h-full w-full items-center gap-1.5 px-3', !children && 'justify-end')}>
+      <div className={cn('flex h-full w-full items-center gap-1 px-3', !children && 'justify-end')}>
         {children}
         <PanelClose onClose={onClose} />
       </div>
@@ -717,7 +717,7 @@ function SuggestionsBlock({ agentId }: { agentId: string }) {
       {suggestions.map((s) => {
         const Icon = SUGGESTION_ICON[s.icon] ?? Link2
         return (
-          <div key={s.id} className="flex items-center gap-1.5 rounded-control bg-muted/60 px-2 py-0.5" data-testid="bot-suggestion">
+          <div key={s.id} className="flex items-center gap-1 rounded-control bg-muted/60 px-2 py-0" data-testid="bot-suggestion">
             <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
               <Icon className="size-4 shrink-0" aria-hidden="true" />
             </Text>
@@ -1245,7 +1245,7 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
                   {rows.map((i) => (
                     <RowButton key={i.id} onClick={() => (i.kind === 'document' ? openPage(i.id, 'chat') : openLibrary(i.id))}>
                       <FlatRow
-                        title={i.kind === 'document' ? <>{i.title}<span className="ml-1.5 text-caption font-normal text-muted-foreground">v{i.currentVersion}</span></> : i.title}
+                        title={i.kind === 'document' ? <>{i.title}<span className="ml-2 text-caption font-normal text-muted-foreground">v{i.currentVersion}</span></> : i.title}
                         trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{kindOf(i)}</Text>}
                       />
                     </RowButton>
@@ -1703,7 +1703,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               onClick={() => setAutonomyOpen(true)}
             >
               <Text as="span" weight="medium" shrink={false} className="block"><Trans>Autonomia: {autonomyShortLabel(group.autonomy, i18n)}</Trans></Text>
-              <Text as="span" size="small" tone="muted" shrink={false} className="mt-0.5 block">{autonomyBlurb(group.autonomy, i18n)}</Text>
+              <Text as="span" size="small" tone="muted" shrink={false} className="block">{autonomyBlurb(group.autonomy, i18n)}</Text>
             </button>
             {autonomyOpen && <TeamAutonomySheet group={group} onClose={() => setAutonomyOpen(false)} />}
             {/* K2 (fase team-bot): Archivia ed Elimina passano dagli stessi

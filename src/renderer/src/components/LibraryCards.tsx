@@ -83,7 +83,7 @@ export function DocumentCard({ entry }: { entry: TranscriptEntry }) {
         <span className={DOC_CARD.title}>{preview?.title ?? doc.title}</span>
         {/* l'anteprima: il primo paragrafo, quattro righe al massimo */}
         <span data-testid="page-card-preview" className={DOC_CARD.preview}>{preview?.intro}</span>
-        <span data-testid="page-card-label" className={cn(DOC_CARD.meta, 'flex items-center gap-1.5')}>
+        <span data-testid="page-card-label" className={cn(DOC_CARD.meta, 'flex items-center gap-2')}>
           <FileText className="size-4 shrink-0" aria-hidden="true" />
           {doc.version > 1
             ? <Trans>Pagina · versione {doc.version}</Trans>
@@ -109,7 +109,7 @@ export function ChartCard({ entry }: { entry: TranscriptEntry }) {
         </Text>
         <span className="min-w-0 flex-1">
           <Text as="span" weight="medium" truncate shrink={false} className="block">{chart.title}</Text>
-          <Text as="span" size="small" tone="muted" truncate shrink={false} className="mt-0.5 block"><Trans>Grafico · in Libreria</Trans></Text>
+          <Text as="span" size="small" tone="muted" truncate shrink={false} className="block"><Trans>Grafico · in Libreria</Trans></Text>
         </span>
         <Button variant="secondary" size="sm" onClick={() => openLibrary(chart.id)}>
           <Trans>Apri</Trans>
@@ -306,7 +306,7 @@ export function ContactCard({ entry }: { entry: TranscriptEntry }) {
           <Trans>dati letti da una fonte esterna</Trans>
         </WarnRow>
       )}
-      <Text weight="medium" shrink={false} className="mt-1.5">{card.name}</Text>
+      <Text weight="medium" shrink={false} className="mt-2">{card.name}</Text>
       {card.emails.length > 0 && <Text size="small" tone="muted" shrink={false}>{card.emails.join(', ')}</Text>}
       {card.phones.length > 0 && <Text size="small" tone="muted" shrink={false}>{card.phones.join(', ')}</Text>}
       {card.address && <Text size="small" tone="muted" shrink={false}>{card.address}</Text>}

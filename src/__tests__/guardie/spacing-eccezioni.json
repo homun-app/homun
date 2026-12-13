@@ -1,0 +1,57 @@
+[
+  {
+    "file": "src/renderer/src/components/ui/page-shell.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin (scrollbar-gutter: stable both-edges) per allineare testata, descrizione e toolbar al corpo che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/ui/tag.tsx",
+    "classe": "py-0.5",
+    "perché": "pillola text-caption (16 px) alta 20 px (2+16+2): py-1 la porterebbe a 24 px e py-0 toglierebbe il respiro verticale"
+  },
+  {
+    "file": "src/renderer/src/components/ActivityPanel.tsx",
+    "classe": "-mt-1.5",
+    "perché": "centra otticamente lo slot avatar da 32 px sul rigo del nome da 20 px (-(32-20)/2 = -6 px)"
+  },
+  {
+    "file": "src/renderer/src/components/Chat.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare testata e campo di scrittura al transcript che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/TeamChat.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare il campo di scrittura al transcript di squadra che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/Settings.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la testata fissa al corpo delle impostazioni che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/ComputerActivity.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco attività che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/ComputerFiles.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco file che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/ComputerPanel.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare testata e avvisi fissi al pannello computer che scorre"
+  },
+  {
+    "file": "src/renderer/src/components/ComputerTerminal.tsx",
+    "classe": "px-1.5",
+    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la barra del terminale alla larghezza del pannello"
+  },
+  {
+    "file": "src/renderer/src/components/DocumentMarkdown.tsx",
+    "classe": "py-0.5",
+    "perché": "chip inline di codice e percorso (text-small 18 px + 2+2 = 22 px): sta dentro la riga da 24–26 px senza gonfiare l'interlinea né toccare le righe adiacenti"
+  }
+]

@@ -177,10 +177,10 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
       expect(title!.tag, `${testid}: un bottone`).toBe('button')
       expect(title!.attrs['aria-expanded'], `${testid}: aperto di base`).toBe('true')
       expect(title!.attrs.disabled, `${testid}: mai disabilitato`).toBeUndefined()
-      // la freccia (ruotata da aperto) e il nome: «Team», «Bot», il nome della sezione
+      // la freccia (ruotata da aperto, 12 px = size-3 da S0) e il nome: «Team», «Bot», il nome della sezione
       const svg = findAll(title!, (n) => n.tag === 'svg')[0]
       expect(svg, `${testid}: la freccia`).toBeTruthy()
-      expect(has(svg!, 'size-4')).toBe(true)
+      expect(has(svg!, 'size-3')).toBe(true)
       // tappa 3 (R2 della fase linguaggio-ritocchi): il nome accessibile dice che è una
       // SEZIONE («Sezione Bot»), così non si confonde con la riga del bot «Bot»
       expect(title!.attrs['aria-label'], `${testid}: il nome accessibile dice che è una sezione`).toBe(`Sezione ${nome}`)
@@ -492,7 +492,7 @@ describe('BR1 + A2 — una misura, un peso, un solo accento', () => {
     return px === 16 ? 'size-4' : px === 20 ? 'size-5' : `${svg.attrs.width}px`
   }
   /** Le icone svg di una riga; fuori il segno di stato (è un segnale, non un'icona). */
-  const iconsOf = (row: HtmlNode): HtmlNode[] => findAll(row, (n) => n.tag === 'svg' && !ancestorOf(n, (a) => has(a, 'side-slot-sign')))
+  const iconsOf = (row: HtmlNode): HtmlNode[] => findAll(row, (n) => n.tag === 'svg' && !ancestorOf(n, (a) => has(a, 'side-slot-sign') || has(a, 'side-chevron')))
   /** Il nome di una riga: il primo testo che tronca — quello del bottone del nome. */
   const nameOf = (row: HtmlNode): HtmlNode => findAll(row, (n) => has(n, 'truncate'))[0]!
   const weights = (n: HtmlNode): string[] => cls(n).filter((c) => ['font-medium', 'font-semibold', 'font-bold'].includes(c))
@@ -500,7 +500,7 @@ describe('BR1 + A2 — una misura, un peso, un solo accento', () => {
   it('UNA sola misura per le icone svg delle righe: 16 (size-4), nello slot da 16 o nel bottone «⋯» da 24; nessuna mascotte nelle righe (A2.2)', () => {
     const tree = renderSidebar()
     const icone = rowsOf(tree).flatMap(iconsOf)
-    expect(icone.length).toBeGreaterThanOrEqual(10)
+    expect(icone.length).toBeGreaterThanOrEqual(9)
     expect([...new Set(icone.map(measureOf))]).toEqual(['size-4'])
     for (const svg of icone) {
       const dove = ancestorOf(svg, (a) => has(a, 'size-4') || has(a, 'size-6'))

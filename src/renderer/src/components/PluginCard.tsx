@@ -322,7 +322,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
                 <div
                   role="menu"
                   aria-label={t`Altre azioni`}
-                  className={`absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-0.5 rounded-surface bg-card p-1 shadow-soft ${menuOpen ? '' : 'hidden'}`}
+                  className={`absolute right-0 top-full z-30 mt-2 flex w-64 flex-col gap-1 rounded-surface bg-card p-1 shadow-soft ${menuOpen ? '' : 'hidden'}`}
                   data-testid="plugin-card-menu"
                 >
                   {isServer && (
@@ -429,7 +429,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
                     key={tool.full}
                     testId={`plugin-tool-${tool.name}`}
                     title={(
-                      <span className="flex items-center gap-1.5">
+                      <span className="flex items-center gap-2">
                         <span className="truncate">{tool.name}</span>
                         {tool.fixedAsk && (
                           <Lock className="size-4 shrink-0 text-muted-foreground" aria-label={t`azione dell'insieme fisso: chiede sempre`} />
@@ -635,7 +635,7 @@ function FactGroup({ label, children }: { label: ReactNode; children: ReactNode 
   return (
     <div className="grid grid-cols-1 gap-x-8 border-t border-border/50 py-3 @[560px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <Text size="small" tone="muted">{label}</Text>
-      <div className="mt-1 flex min-w-0 flex-col gap-0.5 text-body @[560px]:mt-0">{children}</div>
+      <div className="mt-1 flex min-w-0 flex-col gap-1 text-body @[560px]:mt-0">{children}</div>
     </div>
   )
 }

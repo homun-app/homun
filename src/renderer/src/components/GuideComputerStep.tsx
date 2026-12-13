@@ -73,7 +73,7 @@ export function GuideComputerStep() {
           )}
           {/* il consenso: SOLO i passi del piano, IN PAROLE (il piano è della
               partenza: non può promettere quello che non farà) */}
-          <ul className="m-0 flex list-none flex-col gap-1.5 pl-0 text-small text-muted-foreground" data-testid="guide-computer-consent">
+          <ul className="m-0 flex list-none flex-col gap-2 pl-0 text-small text-muted-foreground" data-testid="guide-computer-consent">
             {inPlan('download') && (
               <li>{i18n.t(msg`scarico da GitHub lo strumento container di Apple (170 MB, firmato da Apple)`)}</li>
             )}

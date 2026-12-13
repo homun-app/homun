@@ -104,7 +104,7 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
   it('codice INLINE: text-small su fondo tenue, raggio di controllo, respiro dalla scala — e non è un contenitore che scorre', () => {
     const p = first(root, (n) => n.tag === 'p')
     const code = first(p, (n) => n.tag === 'code')
-    for (const cls of ['font-mono', 'text-small', 'rounded-control', 'bg-muted', 'px-1.5', 'py-0.5']) expect(has(code, cls), cls).toBe(true)
+    for (const cls of ['font-mono', 'text-small', 'rounded-control', 'bg-muted', 'px-2', 'py-0.5']) expect(has(code, cls), cls).toBe(true)
     expect(classes(code)).not.toContain('overflow-x-auto')
     expect(textOf(code)).toBe('codice')
   })
@@ -117,7 +117,7 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
     expect(has(code, 'font-mono')).toBe(true)
     expect(has(code, 'text-small')).toBe(true)
     // il fondo, il raggio e il respiro sono del blocco: dentro il codice è nudo
-    for (const cls of ['bg-muted', 'rounded-control', 'px-1.5', 'py-0.5', 'overflow-x-auto']) expect(has(code, cls), cls).toBe(false)
+    for (const cls of ['bg-muted', 'rounded-control', 'px-2', 'py-0.5', 'overflow-x-auto']) expect(has(code, cls), cls).toBe(false)
     expect(textOf(pre)).toBe('const moltoLunga = "una riga di codice più larga della bolla: scorre dentro il blocco";')
   })
 

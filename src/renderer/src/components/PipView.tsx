@@ -224,7 +224,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
         className="flex h-control shrink-0 select-none items-center justify-between gap-2 bg-black/60 px-2 text-white/90"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           {info ? <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={16} label={undefined} /> : null}
           <Text as="span" size="caption" weight="medium" truncate shrink={false}>{info?.agent.name ?? ''}</Text>
         </div>
@@ -270,7 +270,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
           <button
             type="button"
             data-testid="pip-bring-back"
-            className="flex items-center gap-1 rounded-control px-2 py-0.5 text-caption font-medium text-white/90 transition hover:bg-white/20"
+            className="flex items-center gap-1 rounded-control px-2 py-1 text-caption font-medium text-white/90 transition hover:bg-white/20"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
             title={t`Riporta in Homun`}
             onClick={bringBack}

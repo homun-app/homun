@@ -115,7 +115,7 @@ function LoginsScheda() {
             title={(
               <span className="flex items-center gap-2">
                 <span className="truncate">{l.label}</span>
-                {l.hasTotp && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-primary">TOTP</span>}
+                {l.hasTotp && <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-primary">TOTP</span>}
               </span>
             )}
             subtitle={l.origins?.length ? <span className="font-mono">{l.origins.join(', ')}</span> : undefined}

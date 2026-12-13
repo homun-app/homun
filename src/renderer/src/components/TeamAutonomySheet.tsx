@@ -121,9 +121,9 @@ export function TeamAutonomySheet({ group, onClose }: { group: GroupInfo; onClos
               <span className="min-w-0">
                 <Text as="span" weight="medium" shrink={false}>
                   {i18n.t(c.title)}
-                  {c.recommended ? <span className="ml-2 rounded-full bg-foreground/10 px-2 py-0.5 text-caption font-normal text-muted-foreground"><Trans>consigliata</Trans></span> : null}
+                  {c.recommended ? <span className="ml-2 rounded-full bg-foreground/10 px-2 py-1 text-caption font-normal text-muted-foreground"><Trans>consigliata</Trans></span> : null}
                 </Text>
-                <Text as="span" size="small" tone="muted" shrink={false} className="mt-0.5 block">{i18n.t(c.description)}</Text>
+                <Text as="span" size="small" tone="muted" shrink={false} className="block">{i18n.t(c.description)}</Text>
               </span>
             </label>
           ))}
@@ -131,13 +131,13 @@ export function TeamAutonomySheet({ group, onClose }: { group: GroupInfo; onClos
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-surface bg-muted/60 p-4">
             <Text weight="semibold" shrink={false}><Trans>Fa da sola</Trans></Text>
-            <ul className="mt-1.5 space-y-1 text-small text-foreground/80">
+            <ul className="mt-2 space-y-1 text-small text-foreground/80">
               {FA_DA_SOLA.map((r, i) => <li key={i} className="flex gap-2"><Text as="span" size="inherit" tone="muted" shrink={false} aria-hidden>✓</Text>{i18n.t(r)}</li>)}
             </ul>
           </div>
           <div className="rounded-surface bg-muted/60 p-4">
             <Text weight="semibold" shrink={false}><Trans>Chiede sempre a te</Trans></Text>
-            <ul className="mt-1.5 space-y-1 text-small text-foreground/80">
+            <ul className="mt-2 space-y-1 text-small text-foreground/80">
               {CHIEDE_SEMPRE.map((r, i) => <li key={i} className="flex gap-2"><Text as="span" size="inherit" tone="muted" shrink={false} aria-hidden>•</Text>{i18n.t(r)}</li>)}
             </ul>
             <Text size="caption" tone="muted" shrink={false} className="mt-2"><Trans>Questa colonna non si può svuotare.</Trans></Text>

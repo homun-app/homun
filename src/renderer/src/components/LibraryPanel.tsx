@@ -264,7 +264,7 @@ function LibraryPreview({ item }: { item: LibraryItemInfo }) {
   }
   if (item.kind === 'document') {
     return (
-      <span className="flex h-full w-full flex-col gap-1.5" aria-hidden="true">
+      <span className="flex h-full w-full flex-col gap-2" aria-hidden="true">
         {lines === null
           // in attesa del testo: quattro righe spente, alte quanto quelle vere
           ? PREVIEW_SKELETON.map((w, i) => <span key={i} className="h-3 rounded-full bg-muted-foreground/20" style={{ width: `${w}%` }} />)
@@ -388,7 +388,7 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
   // testata e il controllo dei duplicati lo prendeva («Vista» ×2). I bottoni
   // portano no-drag perché la barra sta nella fascia che trascina la finestra.
   const viewToggle = (
-    <div role="group" aria-label={t`Vista`} className="flex items-center rounded-full bg-muted p-0.5">
+    <div role="group" aria-label={t`Vista`} className="flex items-center rounded-full bg-muted p-1">
       <Button
         variant="ghost"
         icon
@@ -459,7 +459,7 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
           role="region"
           aria-label={t`Azioni sulle voci selezionate`}
           data-testid="library-bulk-bar"
-          className="flex items-center gap-3 rounded-control border bg-card px-3 py-1.5"
+          className="flex items-center gap-3 rounded-control border bg-card px-3 py-2"
         >
           <Text as="span" weight="medium" shrink={false}><Trans>{bulkIds.length} selezionati</Trans></Text>
           <span className="min-w-2 flex-1" />
@@ -530,8 +530,8 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
               >
                 {/* pr-10: lo spazio del «⋯» in alto a destra — il titolo non ci passa sotto.
                     L'asterisco dei fissati è un'icona lucide, rossa e piena come il glifo «★» di prima */}
-                <span className="flex items-start gap-1.5 pr-10">
-                  {i.pinned && <Star className="mt-0.5 size-4 shrink-0 fill-current text-destructive" aria-hidden="true" />}
+                <span className="flex items-start gap-2 pr-10">
+                  {i.pinned && <Star className="mt-1 size-4 shrink-0 fill-current text-destructive" aria-hidden="true" />}
                   <span className={DOC_CARD.title} title={i.title}>{i.title}</span>
                 </span>
                 <span className="flex h-18 w-full flex-col">
@@ -585,7 +585,7 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
                 <FlatRow
                   leading={kindIcon(i.kind)}
                   title={
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       {i.pinned && <Star className="size-4 shrink-0 fill-current text-destructive" aria-hidden="true" />}
                       <span className="min-w-0 truncate" title={i.title}>{i.title}</span>
                       {i.kind === 'document' && <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">v{i.currentVersion}</Text>}
@@ -961,7 +961,7 @@ function LibraryItemView({ id }: { id: string }) {
               {/* le versioni: un interruttore a pastiglie (come griglia/elenco in testata); il ripristino è un'azione a parte */}
               <Text as="div" size="small" tone="muted" shrink={false} className="flex flex-wrap items-center gap-2">
                 <Trans>Versioni:</Trans>
-                <div className="flex items-center rounded-full bg-muted p-0.5">
+                <div className="flex items-center rounded-full bg-muted p-1">
                   {body.versions.map((v) => (
                     <Button
                       key={v}

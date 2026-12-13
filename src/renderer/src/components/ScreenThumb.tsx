@@ -132,7 +132,7 @@ export function ScreenThumb({
       {phase === 'idle' && (
         /* il riquadro di oggi: tre righe grigie, alto 96 px */
         <span className="block h-24 w-full px-3 pb-3 pt-2" aria-hidden="true">
-          <span className="flex h-full flex-col justify-end gap-1.5 rounded-control bg-white/5 p-2">
+          <span className="flex h-full flex-col justify-end gap-2 rounded-control bg-white/5 p-2">
             <span className="h-1.5 w-3/5 rounded-full bg-white/20" />
             <span className="h-1.5 w-4/5 rounded-full bg-white/10" />
             <span className="h-1.5 w-2/5 rounded-full bg-white/10" />

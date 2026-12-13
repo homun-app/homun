@@ -162,11 +162,11 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
         {/* la mascotte grande sospesa: niente riquadro, solo l'ombra ovale */}
         <div className="flex flex-col items-center pt-2">
           <Bot family={family} color={color} state="happy" size={112} />
-          <span aria-hidden="true" className="mt-1.5 h-2.5 w-20 rounded-full bg-foreground/10" />
+          <span aria-hidden="true" className="mt-2 h-2.5 w-20 rounded-full bg-foreground/10" />
         </div>
 
         {/* le cinque famiglie a pillola + i colori + il nome */}
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="flex flex-wrap justify-center gap-2">
           {BOT_FAMILIES.map((f) => (
             <button
               key={f}
@@ -197,7 +197,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
             placeholder={t`Dai un nome al tuo bot`}
             className="w-full rounded-surface border border-border bg-background px-3 py-2 text-reading outline-none placeholder:text-muted-foreground"
           />
-          <p className="pt-0.5 text-caption text-muted-foreground">
+          <p className="pt-1 text-caption text-muted-foreground">
             <Trans>Appena creato si presenta lui: ti chiede a cosa serve e impara dal tuo lavoro.</Trans>
           </p>
         </div>
@@ -229,7 +229,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
         {/* «Parti da un modello»: l'elenco di OGGI, con il suo kickstart */}
         {showTemplates && (
           <div className="space-y-2">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               {visibleTemplates.map((tpl) => (
                 <button
                   key={tpl.id}

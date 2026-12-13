@@ -41,7 +41,7 @@ import type { MemoryNoticeState } from './MemoryEngineNotice'
 import { Text } from './ui/text'
 
 /** Un contrassegno (proprietario, livello, stato): una pillola in text-caption, il colore la dà chi la usa. */
-const TAG = 'rounded-full px-2 py-0.5'
+const TAG = 'rounded-full px-2 py-1'
 /** Il campo di testo della memoria (ricerca, modifica): 32 px di altezza o le sue righe, l'anello solo da tastiera. */
 const FIELD = 'rounded-control border border-border bg-background text-body text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -256,7 +256,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
       </div>
 
       {hits !== null && (
-        <div className="mt-2 flex flex-col gap-1.5">
+        <div className="mt-2 flex flex-col gap-2">
           {hits.length === 0 && <Text size="small" tone="muted" shrink={false}><Trans>Nessun risultato.</Trans></Text>}
           {hits.map((h) => (
             <button
@@ -426,7 +426,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
           </div>
           {!detail && <Text size="small" tone="muted" shrink={false} className="mt-1">…</Text>}
           {detail && (
-            <Text as="div" size="small" tone="muted" shrink={false} className="mt-2 flex flex-col gap-1.5">
+            <Text as="div" size="small" tone="muted" shrink={false} className="mt-2 flex flex-col gap-2">
               {detail.note ? (
                 <>
                   <p className="whitespace-pre-wrap text-body text-foreground">{detail.note.body}</p>

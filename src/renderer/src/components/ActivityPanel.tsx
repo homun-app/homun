@@ -115,10 +115,10 @@ function ActivityListRow({ row, onOpen }: { row: ActivityRow; onOpen(row: Activi
           <span className={`shrink-0 whitespace-nowrap text-caption ${statusCls}`}>{statusText}</span>
         </span>
         {conTitolo && (
-          <Text as="span" truncate shrink={false} className="mt-0.5 block">{row.kind === 'waiting' ? <Trans>ha bisogno di te</Trans> : row.title}</Text>
+          <Text as="span" truncate shrink={false} className="block">{row.kind === 'waiting' ? <Trans>ha bisogno di te</Trans> : row.title}</Text>
         )}
         {row.status === 'done' && row.summary && (
-          <Text as="span" size="small" tone="muted" truncate shrink={false} className="mt-0.5 block">{row.summary}</Text>
+          <Text as="span" size="small" tone="muted" truncate shrink={false} className="block">{row.summary}</Text>
         )}
       </span>
     </button>

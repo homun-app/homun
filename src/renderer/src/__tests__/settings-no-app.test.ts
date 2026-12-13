@@ -22,7 +22,7 @@ const SEZIONI = ['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine',
 const renderColumn = (): string[] => {
   setStoreStateForRender(useStore, { settingsOpen: true, settingsTab: null })
   const tree = parseHtml(renderHtml(createElement(Settings)))
-  return findAll(tree, (n) => n.tag === 'nav' && (n.attrs.class ?? '').includes('space-y-0.5')).flatMap((nav) =>
+  return findAll(tree, (n) => n.tag === 'nav' && (n.attrs.class ?? '').includes('space-y-1')).flatMap((nav) =>
     findAll(nav, (n) => n.tag === 'button').map((b) => textOf(b).trim())
   )
 }

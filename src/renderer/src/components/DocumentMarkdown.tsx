@@ -89,7 +89,7 @@ const PROSE: Components = {
   // «larga» (due paragrafi, un elenco dentro) si distanziano con le regole
   // sui figli BLOCCO — solo loro, il testo in riga non prende margini
   li: ({ node: _n, ...p }) => (
-    <li {...p} className="my-0.5 [&>ol]:mt-1 [&>p+p]:mt-2 [&>ul]:mt-1" />
+    <li {...p} className="my-1 [&>ol]:mt-1 [&>p+p]:mt-2 [&>ul]:mt-1" />
   ),
   blockquote: ({ node: _n, ...p }) => <blockquote {...p} className="border-l-2 border-border pl-3" />,
   // i pesi sono tre: il grassetto del browser (700) non esiste nella scala
@@ -98,7 +98,7 @@ const PROSE: Components = {
     const blocco = useContext(DentroPre)
     return (
       // nel blocco il fondo, il raggio e il respiro sono del <pre>: dentro, il codice è nudo
-      <code {...p} className={cn('font-mono text-small', !blocco && 'rounded-control bg-muted px-1.5 py-0.5', className)}>
+      <code {...p} className={cn('font-mono text-small', !blocco && 'rounded-control bg-muted px-2 py-0.5', className)}>
         {children}
       </code>
     )
@@ -292,7 +292,7 @@ function DocLink({ href, children, onOpenDoc, docExists }: {
     return (
       <button
         type="button" data-testid="doc-path"
-        className="inline-flex items-center gap-1 rounded-control bg-muted/70 px-1.5 py-0.5 font-mono text-small text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 rounded-control bg-muted/70 px-2 py-0.5 font-mono text-small text-muted-foreground hover:text-foreground"
         title={t`percorso del computer dei bot — clic per copiare`}
         onClick={() => { void navigator.clipboard?.writeText(target.path).catch(() => undefined) }}
       >
@@ -441,7 +441,7 @@ export function InlineChart({ lang, source }: { lang: 'vega-lite' | 'mermaid'; s
   if (failed) {
     return (
       <figure className="rounded-surface border border-border bg-muted/60 p-3">
-        <Text as="figcaption" size="small" tone="destructive" shrink={false} className="mb-1.5">
+        <Text as="figcaption" size="small" tone="destructive" shrink={false} className="mb-2">
           <Trans>Il blocco {lang} non si può rendere: resta il codice.</Trans>
         </Text>
         {/* il codice che resta è un blocco di codice: le stesse regole di PROSE */}

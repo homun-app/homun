@@ -110,7 +110,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
 
       {/* D1: argomenti di via.args non coperti dai campi visibili: sempre visibili */}
       {draft.extraArgs?.length ? (
-        <CardBlock className="flex flex-col gap-0.5">
+        <CardBlock className="flex flex-col gap-1">
           <Text size="small" tone="muted"><Trans>Altri parametri (verranno inviati così):</Trans></Text>
           {draft.extraArgs.map((p) => (
             <Text key={p.key} size="small">

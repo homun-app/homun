@@ -76,7 +76,7 @@ function MentionPill({ text, members, agents, effectiveMain }: {
   // la taglia è quella del testo intorno (prima 0.92 em scritto a mano)
   return (
     <span
-      className="rounded-full px-1.5 font-medium"
+      className="rounded-full px-2 font-medium"
       style={av ? { background: `var(--bot-dot-${av.color})`, color: 'var(--bot-ink)' } : { background: 'var(--muted)' }}
     >
       {text}
@@ -171,7 +171,7 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
       {info && <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={28} track={false} />}
       <div className="min-w-0">
         <button
-          className="flex min-w-0 items-center gap-1.5 text-left text-body font-medium underline-offset-2 transition hover:underline"
+          className="flex min-w-0 items-center gap-2 text-left text-body font-medium underline-offset-2 transition hover:underline"
           data-testid="artifact-card"
           onClick={() => {
             if (isDoc) openPage(p.id!, 'library')

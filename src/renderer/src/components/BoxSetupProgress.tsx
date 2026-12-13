@@ -88,7 +88,7 @@ export function BoxSetupProgress({ state, onOpenInstaller, onCancel }: {
   const { i18n } = useLingui()
   const rows = boxSetupRows(state)
   return (
-    <div className="flex flex-col gap-1.5" data-testid="box-setup-progress">
+    <div className="flex flex-col gap-2" data-testid="box-setup-progress">
       {rows.map((row) => {
         const label = i18n.t(ROW_LABEL[row.id]!)
         if (row.status === 'action') {

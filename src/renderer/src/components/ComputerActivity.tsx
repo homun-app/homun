@@ -203,7 +203,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                     trailing={(
                       <>
                         {item.agentId !== agentId && item.agentName && (
-                          <span className="shrink-0 rounded-control bg-muted px-1.5 py-0.5 text-caption text-muted-foreground">{item.agentName}</span>
+                          <span className="shrink-0 rounded-control bg-muted px-2 py-1 text-caption text-muted-foreground">{item.agentName}</span>
                         )}
                         {statusBadge(item)}
                         <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 shrink-0 text-right">

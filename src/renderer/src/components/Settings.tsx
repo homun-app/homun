@@ -142,7 +142,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
         {/* fase 16c (C2) → I5.4: colonna di sezioni con ICONE, selezione su
             bg-muted, NESSUN bordo; l'anello del fuoco SOLO da tastiera
             (:focus-visible), mai al clic col mouse */}
-        <nav className="w-52 shrink-0 space-y-0.5 overflow-y-auto scroll-thin border-r border-sidebar-border bg-sidebar p-3">
+        <nav className="w-52 shrink-0 space-y-1 overflow-y-auto scroll-thin border-r border-sidebar-border bg-sidebar p-3">
           {/* il titolo del dialogo, in cima alla colonna, ed è il bersaglio del fuoco
               all'apertura. 12 (il respiro del nav) + 28 (la riga del testo) + 12:
               le voci cominciano dove finisce, a destra, la riga ferma del titolo */}
@@ -568,7 +568,7 @@ function GeneralTab() {
             title={<Trans>Look-around al rientro</Trans>}
             description={<Trans>Dopo queste ore di assenza, il bot guarda cosa è cambiato.</Trans>}
             control={
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <NumberField ariaLabel={t`Look-around al rientro dopo (ore di assenza)`} min={1} value={minAwayHours}
                   onChange={(v) => {
                     // fase skill (S10.1): il valore si SALVA, non resta solo nello stato locale
@@ -583,7 +583,7 @@ function GeneralTab() {
             title={<Trans>Pausa delle routine</Trans>}
             description={<Trans>Dopo questi giorni di assenza, le routine si fermano.</Trans>}
             control={
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <NumberField ariaLabel={t`Pausa delle routine dopo (giorni di assenza)`} min={1} value={awayPauseDays}
                   onChange={(v) => {
                     // fase skill (S10.1): il valore si SALVA, non resta solo nello stato locale
@@ -795,7 +795,7 @@ function UsageTab({ initial }: { initial?: UsageTabInitial }) {
         return (
           <Cell>
             <span className="tabular-nums">{cost.text}</span>
-            {cost.partial && <Text as="span" size="small" tone="muted" shrink={false} className="ml-1.5">{t`parziale`}</Text>}
+            {cost.partial && <Text as="span" size="small" tone="muted" shrink={false} className="ml-2">{t`parziale`}</Text>}
           </Cell>
         )
       }
@@ -868,7 +868,7 @@ function Stat({ label, value, strong }: { label: ReactNode; value: string; stron
   return (
     <div className={cn('min-w-0 rounded-surface px-3 py-3', strong ? 'bg-foreground text-background' : 'bg-muted/60')}>
       <div className={cn('truncate text-caption', strong ? 'text-background/70' : 'text-muted-foreground')}>{label}</div>
-      <Text as="div" size="title" weight="semibold" truncate shrink={false} className="mt-0.5 tabular-nums">{value}</Text>
+      <Text as="div" size="title" weight="semibold" truncate shrink={false} className="mt-1 tabular-nums">{value}</Text>
     </div>
   )
 }
@@ -939,11 +939,11 @@ function PriceRow({ providerId, model, label, price, onSaved }: {
     <div className="flex flex-wrap items-center gap-2 border-t border-border/40 px-4 py-row-pad text-small first:border-0">
       <span className="min-w-0 flex-1 truncate font-mono">{model}</span>
       <Text as="span" size="inherit" tone="muted" shrink={false}>{label}</Text>
-      <label className="flex items-center gap-1.5">
+      <label className="flex items-center gap-2">
         <Trans>ingresso $/M</Trans>
         <Input className={cn(FIELD_ROW_CLS, 'w-20 tabular-nums')} type="text" value={inVal} onChange={(e) => setInVal(e.target.value)} onBlur={() => void commit()} aria-label={t`prezzo ingresso $/M`} />
       </label>
-      <label className="flex items-center gap-1.5">
+      <label className="flex items-center gap-2">
         <Trans>uscita $/M</Trans>
         <Input className={cn(FIELD_ROW_CLS, 'w-20 tabular-nums')} type="text" value={outVal} onChange={(e) => setOutVal(e.target.value)} onBlur={() => void commit()} aria-label={t`prezzo uscita $/M`} />
       </label>
@@ -1015,7 +1015,7 @@ function RoutinesTab() {
               <div className="flex min-w-0 items-center gap-2">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${r.enabled ? 'bg-chart-2' : r.paused_for_away ? 'bg-destructive' : 'bg-muted-foreground/40'}`} />
                 <Text as="span" weight="medium" truncate className="flex-1">{r.title}</Text>
-                <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-caption text-muted-foreground">{i18n.t(KIND_LABEL[kindOf(r.trigger)])}</span>
+                <span className="shrink-0 rounded-full bg-card px-2 py-1 text-caption text-muted-foreground">{i18n.t(KIND_LABEL[kindOf(r.trigger)])}</span>
               </div>
               <Text size="small" tone="muted" shrink={false} className="mt-1">{describeTrigger(r.trigger ?? null, r.schedule, uiLang())}</Text>
               <Text as="div" size="caption" tone="muted" shrink={false} className="mt-1 flex flex-wrap items-center gap-3">
@@ -1024,11 +1024,11 @@ function RoutinesTab() {
                 {r.last_run && <span>{t`ultima: ${formatDate(r.last_run)}`}</span>}
               </Text>
               {r.webhook_url && (
-                <div className="mt-2 flex items-center gap-2 rounded-control bg-card px-3 py-1.5">
+                <div className="mt-2 flex items-center gap-2 rounded-control bg-card px-3 py-2">
                   <code className="min-w-0 flex-1 truncate font-mono text-small text-muted-foreground">{r.webhook_url}</code>
                   <button
                     type="button"
-                    className={cn('shrink-0 rounded-control px-1.5 py-1 text-body text-primary transition hover:underline', FOCUS_RING)}
+                    className={cn('shrink-0 rounded-control px-2 py-1 text-body text-primary transition hover:underline', FOCUS_RING)}
                     onClick={() => void navigator.clipboard?.writeText(
                       `curl -X POST ${r.webhook_url} -H "Authorization: Bearer ${r.trigger?.type === 'webhook' ? r.trigger.token : ''}" -d '{"test":1}'`
                     )}
@@ -1116,7 +1116,7 @@ function RoutinesTab() {
               <div key={i} className="rounded-surface bg-muted/60 px-4 py-3">
                 <div className="flex items-center gap-2">
                   <Text as="span" weight="medium" truncate className="flex-1">{s.title}</Text>
-                  <code className="shrink-0 rounded-full bg-card px-2 py-0.5 font-mono text-caption text-muted-foreground">{s.schedule}</code>
+                  <code className="shrink-0 rounded-full bg-card px-2 py-1 font-mono text-caption text-muted-foreground">{s.schedule}</code>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -1389,7 +1389,7 @@ function TriggerEditor(props: {
                 <label className="flex items-start gap-2 rounded-surface bg-destructive/10 px-3 py-2 text-small text-destructive">
                   <input
                     type="checkbox"
-                    className="mt-0.5"
+                    className="mt-1"
                     checked={confirmReadOnly}
                     onChange={(e) => setConfirmReadOnly(e.target.checked)}
                   />

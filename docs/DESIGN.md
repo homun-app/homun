@@ -6,11 +6,11 @@ Homun's visual rules live in one place: the tokens in `src/renderer/src/styles.c
 
 The values are the literals of `styles.css`: the light-theme colors live in `:root`, the same names are redefined in the `.dark` block (table at the end); the `--color-*` map in `@theme inline` carries them to the Tailwind utilities.
 
-**Text** — eight sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles; system monospace (`font-mono`) with `label` only for section titles. The root stays at 16 px.
+**Text** — eight sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles; system monospace (`font-mono`) with `label` for section and group titles. The root stays at 16 px.
 
 | Token | Value | When to use |
 |---|---|---|
-| `--text-label` | 11px | section titles only (sidebar and bot panel): monospace, uppercase, 0.06em tracking, weight 500; the color is the `tone` (section titles: muted) |
+| `--text-label` | 11px | section and group titles (sidebar, bot panel, ModelSelect groups, DropdownMenuLabel, Section caption, ListGroup): monospace, uppercase, 0.06em tracking, weight 500; the color is the `tone` (group titles: muted) |
 | `--text-label--line-height` | 16px | the line height that goes with text-label |
 | `--text-label--letter-spacing` | 0.06em | the letter spacing that goes with text-label |
 | `--text-label--font-weight` | 500 | the font weight that goes with text-label |
@@ -40,7 +40,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--font-sans` | ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif | everything else in the interface (set on body): the system font — SF Pro on macOS, Segoe UI on Windows, the system font on Linux. Nothing is bundled for it |
 | `--font-mono` | ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace | system monospace font, used for code blocks and section-title labels (`text-label`) |
 
-**Spacing** — Tailwind's scale for the rest: 0.5 1 1.5 2 3 4 5 6 8 10 12 16.
+**Spacing** — strict 4 px Tailwind scale for the rest: `0 1 2 3 4 5 6 8 10 12 16` (enforced by `src/__tests__/guardie/spacing-scale.test.ts`; measured optical exceptions, max 15, live in `spacing-eccezioni.json`).
 
 | Token | Value | When to use |
 |---|---|---|
@@ -276,7 +276,7 @@ The combobox with search for picking a model by hand: each row shows id, context
 Gallery: impostazioni-routine.
 
 ### ModelSelect
-The model selector per provider: a closed row with the name and the grey provider, a popover with search on top, models grouped by provider with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
+The model selector per provider: a closed row with the name and the grey provider, a popover with search on top (`px-row-inset` 8 px inner horizontal padding), models grouped by provider (`text-label` 24 px group titles aligned to the item text edge, 12 px space between groups, 0 above the first group and from title to first item, 32 px `--spacing-row-side` items) with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
 Gallery: impostazioni-modelli, chat-pannello.
 
 ### button
@@ -292,11 +292,11 @@ The single table (“Connected”, “Usage and costs”, “Activity”, Log): 
 Gallery: plugin-collegati, impostazioni-uso.
 
 ### dialog
-The modal dialog (Radix): `text-title` title, `text-small` description, never taller than the window (scrolls inside), ✕ at the top right; the default width min(32rem, 100%-2rem) is really replaced by the caller's max-w. Do not use it for full-area pages (PageShell) or for menus anchored to a button (dropdown-menu); the dialog, its veil and menus pierce the drag strips.
+The modal dialog (Radix): 24 px inner padding on all sides, 16 px between header, body and footer (`gap-4`), 20 px between body sections (`gap-side-section`, 0 after a closed or empty section), `text-title` title, `text-small` description, never taller than the window (scrolls inside), ✕ vertically centered on the title (±1 px); the default width min(32rem, 100%-2rem) is really replaced by the caller's max-w. Do not use it for full-area pages (PageShell) or for menus anchored to a button (dropdown-menu); the dialog, its veil and menus pierce the drag strips.
 Gallery: dialogo-nuovo, impostazioni-generali.
 
 ### dropdown-menu
-The popup menu (Radix): `text-body` items with 16 px icons, destructive variant, checkbox and radio with a drawn mark, `text-caption` labels, shortcuts; it stays inside the window (collisionPadding 12). Do not use it to pick a model (ModelSelect), for always-visible actions (button) or for tabs (UnderlineTabs).
+The popup menu (Radix): 8 px horizontal inset (`px-row-inset`), 32 px `--spacing-row-side` `text-body` items with 16 px icons, destructive variant, checkbox and radio with a drawn mark, 24 px `text-label` muted group labels (12 px space before a following group, 0 above the first), shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it to pick a model (ModelSelect), for always-visible actions (button) or for tabs (UnderlineTabs).
 Gallery: menu-account, chat (the «Ragiona» menu — “Reason”).
 
 ### card
@@ -364,7 +364,7 @@ The empty state: the big grey icon, the title, the SENTENCE that says what to do
 Gallery: superfici.
 
 ### list-group
-The group of flush rows: the section title (grey text-caption, weight 500) with the action on the right, and below the rows divided by a hairline (divide-border/50) — NO grey box around the rows, neither in pages nor in Settings. The distance from the title to the rows is gap-section-head (12); between one group and the next it is decided by whoever lists them (Stack gap-section). It replaces SettingsGroup and FlatList.
+The group of flush rows: the group title (`text-label` muted) with the action on the right, and below the rows divided by a hairline (divide-border/50) — NO grey box around the rows, neither in pages nor in Settings. The distance from the title to the rows is gap-section-head (12); between one group and the next it is decided by whoever lists them (Stack gap-section). It replaces SettingsGroup and FlatList.
 Gallery: elenchi.
 
 ### list-row
@@ -404,7 +404,7 @@ The shell of every full-area page: `PageShell` (root pinned to the area, fixed h
 Gallery: plugin-lista, libreria-griglia.
 
 ### section
-The section: title · action on the right · blocks at 16 px (`gap-block`); from the title to the content 12 px (`gap-section-head`); title in three sizes — caption (default, the group label), body, title. No outer margin: the distance between sections is decided by whoever lists them (`gap-section`). Do not use it as a card (the `className` is for that: `rounded-surface bg-card p-4`) or for lists of flush rows.
+The section: title · action on the right · blocks at 16 px (`gap-block`); from the title to the content 12 px (`gap-section-head`); title in three sizes — `caption` (default, the group label rendered with `text-label` muted), `body`, `title`. No outer margin: the distance between sections is decided by whoever lists them (`gap-section`). Do not use it as a card (the `className` is for that: `rounded-surface bg-card p-4`) or for lists of flush rows.
 Gallery: plugin-scheda, da-approvare.
 
 ### select
@@ -439,7 +439,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 
 ## Rules
 
-Icons: lucide only, 16 px (`size-4`) in text and buttons, 20 px (`size-5`) in headers; logos 32 (`size-8`) in rows, 40 (`size-10`) in card headers — the size is always written: without it, lucide draws 24.
+Icons: lucide only, 16 px (`size-4`) in text and buttons, 20 px (`size-5`) in headers, 12 px (`size-3`) only for the side-column section chevrons (`side-chevron`); logos 32 (`size-8`) in rows, 40 (`size-10`) in card headers — the size is always written: without it, lucide draws 24.
 No emoji in the interface — figures are lucide icons: consistent with the rest, vector, measurable by the guard.
 The focus ring only on `:focus-visible` — it must not appear after a mouse click (`data-focus-from: pointer` in styles.css); a `focus:` class would fire on every focus.
 Contrast: text ≥ 4.5:1; bot status dots ≥ 3:1 on the row background, in light and dark (`--bot-dot-*` palette, R5).
@@ -448,6 +448,6 @@ No arbitrary px in classes: `text-[…]`, `p-[…] gap-[…]`, `rounded-[…]`, 
 Colors live in styles.css — in the light and dark theme, with the `--color-*` map: no new color written in the renderer.
 Line height is tied to the text size: every size has its own (12/16 … 28/34), `leading-` is not written.
 Weights 400/500/600 — text, labels and row titles, titles; bold and light are outside the theme.
-The spacing scale is Tailwind's (0.5 1 1.5 2 3 4 5 6 8 10 12 16) plus the named distances (`--spacing-*`) — multiples of 4 px, with the root at 16.
+The spacing scale is strict 4 px multiples (`0 1 2 3 4 5 6 8 10 12 16`) plus the named distances (`--spacing-*`), with the root at 16; `spacing-scale.test.ts` blocks out-of-scale classes outside the measured exceptions in `spacing-eccezioni.json` (cap: 15).
 Scrollbars are 6 px wide in the whole app, drawn by the global `::-webkit-scrollbar` rule of styles.css — translucent thumb (`--scrollbar-thumb`), transparent track, a little more visible under the pointer. Never write `scrollbar-width` or `scrollbar-color`: in Chromium they switch the `::-webkit-scrollbar` rules off, and the standard `thin` reserves 11 px instead of the 6 that the fixed columns (`px-1.5`) share with the scrolling body.
-No small caps, no hand-written letter spacing (`uppercase`, `tracking-` forbidden) — labels are read by size and weight, not by capitals.
+No hand-written small caps or letter spacing (`uppercase`, `tracking-` forbidden) — group and section titles use the single `text-label` token.

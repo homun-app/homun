@@ -170,7 +170,7 @@ function connectedColumns(lang: 'it' | 'en', rows: ReadonlyArray<ConnectedTableR
           // schiacciava a una «s» in un cerchio (la colonna, non lei, è larga
           // quanto serve)
           <Cell>
-            <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-caption ${stradaBadgeClass(r.row.gray.strada)}`} title={label}>{label}</span>
+            <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-caption ${stradaBadgeClass(r.row.gray.strada)}`} title={label}>{label}</span>
           </Cell>
         )
       }
@@ -475,7 +475,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
                   />
                   <span className="min-w-0 flex-1">
                     <Text as="span" weight="medium" truncate shrink={false} className="block">{r.name}</Text>
-                    <Text as="span" size="small" tone="muted" truncate shrink={false} className="mt-0.5 block">{r.description || '—'}</Text>
+                    <Text as="span" size="small" tone="muted" truncate shrink={false} className="block">{r.description || '—'}</Text>
                   </span>
                   <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{r.sources.join(', ')}</Text>
                   {r.existing && <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{t`già presente`}</Text>}
@@ -581,7 +581,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
               {/* il menu sta SEMPRE nel DOM (nascosto quando chiuso): le sonde
                   lo aprono col clic, i test lo leggono senza clic */}
               <div
-                className={`absolute right-0 top-full z-30 mt-1.5 flex w-72 flex-col gap-0.5 rounded-surface bg-card p-1 shadow-soft ${addOpen ? '' : 'hidden'}`}
+                className={`absolute right-0 top-full z-30 mt-2 flex w-72 flex-col gap-1 rounded-surface bg-card p-1 shadow-soft ${addOpen ? '' : 'hidden'}`}
                 data-testid="plugin-add-menu"
               >
                 <button className={MENU_ITEM} onClick={() => { setAddOpen(false); setView('mcp') }}>
@@ -820,7 +820,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
                           subtitle={skillCatalogDescription(entry, lang)}
                           trailing={
                             <>
-                              {state !== 'available' && <span className="rounded-full border border-border/50 px-2 py-0.5 text-caption text-muted-foreground"><Trans>Aggiunta</Trans></span>}
+                              {state !== 'available' && <span className="rounded-full border border-border/50 px-2 py-1 text-caption text-muted-foreground"><Trans>Aggiunta</Trans></span>}
                               {state === 'update' && <Text as="span" size="caption" tone="waiting" shrink={false}><Trans>Aggiornamento disponibile</Trans></Text>}
                             </>
                           }
@@ -1027,10 +1027,10 @@ function YourRow({ row, lang, onOpen, onToggleActive }: {
       onClick={() => onOpen(row)}
       leading={<RowLogo row={row} name={shown} className="size-8 text-body" />}
       title={(
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           <span className="truncate">{shown}</span>
           {row.verified && (
-            <Text as="span" size="caption" tone="muted" shrink={false} className="flex shrink-0 items-center gap-0.5" title={t`verificato`}>
+            <Text as="span" size="caption" tone="muted" shrink={false} className="flex shrink-0 items-center gap-1" title={t`verificato`}>
               <BadgeCheck className="size-4" aria-hidden="true" />
               <Trans>verificato</Trans>
             </Text>

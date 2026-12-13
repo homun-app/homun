@@ -65,7 +65,7 @@ export function ConnectOutcome({ state, result }: { state: 'idle' | 'connecting'
   if (state === 'error' && result) {
     const reason = result.reason
     return (
-      <div className="space-y-0.5" data-testid="setup-error">
+      <div className="space-y-1" data-testid="setup-error">
         <Text size="small" tone="destructive" shrink={false}>
           {reason === 'unreachable' ? <Trans>L'indirizzo non risponde: controllalo e riprova.</Trans>
             : reason === 'unauthorized' ? <Trans>Accesso rifiutato: il token non è valido.</Trans>

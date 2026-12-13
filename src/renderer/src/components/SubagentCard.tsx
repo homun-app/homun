@@ -118,7 +118,7 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
         sottotitolo={<Trans>Aiutante</Trans>}
         nota={
           // P6: il segno della barra accanto alla parola — mai emoji di stato
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-2">
             <StateSign state={waiting ? 'aspetta-te' : STATUS_SIGN[status]} testid="card-aiutante-segno" />
             <Text size="caption" weight="medium" tone={waiting ? 'waiting' : STATUS_TONE[status]} testId="card-aiutante-stato">
               {waiting ? t`aspetta te` : i18n.t(STATUS_LABEL[status])}
@@ -138,7 +138,7 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
           </>
         }
       >
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           {sub && (
             <Text size="small" tone="muted" testId="aiutante-tempo">
               <Trans>{i18n.t(fmtAgo(sub.startedAt ?? sub.createdAt, now))} trascorsi · {sub.steps} {sub.steps === 1 ? t`passo` : t`passi`}{sub.status === 'done' && sub.summary ? ` — ${sub.summary.slice(0, 120)}` : ''}</Trans>
@@ -157,7 +157,7 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
           <CardBlock tone="waiting" className="flex items-start justify-between gap-3" testId="card-aiutante-aspetta-te">
             <div className="min-w-0">
               <Text weight="medium" tone="waiting"><Trans>aspetta te</Trans></Text>
-              <Text size="small" className="mt-0.5 line-clamp-2">{sub!.pendingApprovals![0]!.content}</Text>
+              <Text size="small" className="mt-1 line-clamp-2">{sub!.pendingApprovals![0]!.content}</Text>
             </div>
             <Button
               className="self-center"
@@ -174,7 +174,7 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
           sparisce da qui (il daemon emette subagents alla risoluzione) */}
       {(sub?.pendingApprovals ?? []).map((ap) => (
         <div key={ap.id} data-testid="aiutante-card-figlio" className="mt-3">
-          <Text size="small" tone="muted" className="mb-1.5">
+          <Text size="small" tone="muted" className="mb-2">
             <Trans>L’aiutante «{message.title}» chiede:</Trans>
           </Text>
           <ApprovalCard entry={ap} ownerName={message.title} />

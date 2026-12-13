@@ -477,7 +477,7 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
       // niente max-w-full — e MAI inline-block: col token --spacing-block la
       // classe genera ANCHE inline-size: var(--spacing-block) = 16 px, e la
       // pillola si schiacciava fino a una «s» in un cerchio
-      for (const cls of ['inline-flex', 'whitespace-nowrap', 'px-2', 'py-0.5']) expect(has(p, cls)).toBe(true)
+      for (const cls of ['inline-flex', 'whitespace-nowrap', 'px-2', 'py-1']) expect(has(p, cls)).toBe(true)
       expect(has(p, 'truncate'), 'la pillola non trona').toBe(false)
       expect(has(p, 'max-w-full'), 'la pillola non si restringe').toBe(false)
       expect(has(p, 'inline-block'), 'mai inline-block: collide con la scala degli spazi').toBe(false)

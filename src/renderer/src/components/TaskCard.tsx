@@ -70,14 +70,14 @@ export function TaskCard({ entry }: { entry: TranscriptEntry }) {
       <div className="flex items-center justify-between gap-2">
         <Text as="span" size="caption" tone="muted" shrink={false}><Trans>Task</Trans></Text>
         {/* P6: il segno della barra accanto alla parola — mai emoji di stato */}
-        <span className={`flex items-center gap-1.5 text-caption font-medium ${STATUS_CLS[status]}`} data-testid="task-stato">
+        <span className={`flex items-center gap-2 text-caption font-medium ${STATUS_CLS[status]}`} data-testid="task-stato">
           <StateSign state={STATUS_SIGN[status]} testid="task-segno" />
           {i18n.t(STATUS_LABEL[status])}
         </span>
       </div>
-      <p className="mt-1.5 text-body font-medium text-foreground">{message.title}</p>
+      <p className="mt-2 text-body font-medium text-foreground">{message.title}</p>
       {task && (
-        <Text size="small" tone="muted" shrink={false} className="mt-0.5">
+        <Text size="small" tone="muted" shrink={false}>
           <Trans>ultima attività {i18n.t(fmtAgo(task.updatedAt, now))}{status === 'needs_input' ? t` — rispondi dalla vista del task (Apri)` : ''}</Trans>
         </Text>
       )}

@@ -13,7 +13,7 @@
 // Sta alla larghezza della colonna di lettura (PageColumn: 720, col margine
 // della pagina) e si riserva da solo lo spazio in cima: la testata della chat
 // è ASSOLUTA in cima alla colonna e il riquadro è il primo del flusso, perciò
-// pt-16 — come i messaggi sotto (prima era pt-[60px], scritto a mano).
+// pt-16 — come i messaggi sotto (prima era 60 px scritti a mano).
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ShieldAlert } from 'lucide-react'

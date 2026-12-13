@@ -227,7 +227,7 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
             {/* la riga della versione porta allo storico della Libreria (Ripristina) */}
             <button
               type="button"
-              className={cn('mt-1.5 rounded-control text-caption text-muted-foreground transition hover:text-foreground', TEXT_FOCUS)}
+              className={cn('mt-2 rounded-control text-caption text-muted-foreground transition hover:text-foreground', TEXT_FOCUS)}
               data-testid="page-version"
               onClick={() => { closePage(); openLibrary(info.id) }}
             >
@@ -267,13 +267,13 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
           )}
           {headings.length >= TOC_MIN_HEADINGS && (
             <nav className="flex flex-col gap-2 rounded-surface bg-muted/60 p-4" aria-label={t`In questa pagina`} data-testid="page-toc">
-              <div className="flex items-center gap-3 px-1.5">
+              <div className="flex items-center gap-3 px-2">
                 <Text size="small" tone="muted" weight="medium" shrink={false}><Trans>In questa pagina</Trans></Text>
                 {/* più titoli di quanti se ne vedono: i primi TOC_PREVIEW, e «Mostra tutti (N)» sulla riga del titolo, a destra */}
                 {headings.length > TOC_PREVIEW && !allHeadings && (
                   <button
                     type="button"
-                    className={cn('ml-auto rounded-control py-0.5 text-small text-primary transition hover:underline', TEXT_FOCUS)}
+                    className={cn('ml-auto rounded-control py-1 text-small text-primary transition hover:underline', TEXT_FOCUS)}
                     data-testid="page-toc-all"
                     onClick={() => setAllHeadings(true)}
                   >
@@ -281,13 +281,13 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
                   </button>
                 )}
               </div>
-              <ul className="flex flex-col gap-0.5">
+              <ul className="flex flex-col gap-0">
                 {(allHeadings ? headings : headings.slice(0, TOC_PREVIEW)).map((h) => (
                   <li key={h.id} className={h.level === 3 ? 'pl-4' : undefined}>
-                    {/* P5: righe più fitte (py-0.5) — con 12 voci l'indice non mangia mezza schermata prima del testo */}
+                    {/* P5: righe fitte senza gap — con 12 voci l'indice non mangia mezza schermata prima del testo */}
                     <button
                       type="button"
-                      className={cn('block w-full truncate rounded-control px-1.5 py-0.5 text-left text-body text-foreground/80 transition hover:bg-muted hover:text-foreground', TEXT_FOCUS)}
+                      className={cn('block w-full truncate rounded-control px-2 py-1 text-left text-body text-foreground/80 transition hover:bg-muted hover:text-foreground', TEXT_FOCUS)}
                       data-testid="page-toc-item"
                       onClick={() => goTo(h.id)}
                     >

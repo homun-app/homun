@@ -139,7 +139,7 @@ export function StepsPopover({ group, live }: { group: StepGroup; live: boolean 
   const duration = stepsDurationLabel(group, Date.now())
   return (
     <div data-testid="steps-popover" className="w-72 max-w-[calc(100vw-1.5rem)] rounded-surface bg-card p-3 text-small shadow-soft">
-      <Text size="caption" tone="muted" shrink={false} className="mb-1.5">
+      <Text size="caption" tone="muted" shrink={false} className="mb-2">
         <Plural value={group.steps.length} one="# passo" other="# passaggi" />
         {/* P5: sotto il secondo «< 1 s», senza durata nota niente tempo (mai «0 s») */}
         {duration !== null && <> · {duration}</>}
@@ -147,7 +147,7 @@ export function StepsPopover({ group, live }: { group: StepGroup; live: boolean 
       {group.steps.length === 0 && <Text size="inherit" tone="muted" shrink={false}>{i18n.t(msg`ancora nessun passo`)}</Text>}
       <div className="space-y-1">
         {group.steps.map((st, i) => (
-          <p key={i} className={`flex items-center gap-1.5 ${st.done ? 'text-foreground/80' : 'text-muted-foreground'}`}>
+          <p key={i} className={`flex items-center gap-2 ${st.done ? 'text-foreground/80' : 'text-muted-foreground'}`}>
             {/* lo slot è un quadrato da 16: il segno sta sul centro della riga */}
             <span className="grid size-4 shrink-0 place-items-center">
               {st.done ? <Check className="size-4" /> : <Circle className="size-4" />}
@@ -156,7 +156,7 @@ export function StepsPopover({ group, live }: { group: StepGroup; live: boolean 
           </p>
         ))}
       </div>
-      {!live && <Text size="caption" tone="muted" shrink={false} className="mt-1.5">{i18n.t(msg`i passaggi del turno`)}</Text>}
+      {!live && <Text size="caption" tone="muted" shrink={false} className="mt-2">{i18n.t(msg`i passaggi del turno`)}</Text>}
     </div>
   )
 }
@@ -782,12 +782,12 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             <ComposerApproval botId={agent.id} />
             {/* fase skill (S7.1): l'elenco delle skill quando il messaggio comincia con / */}
             {slashOpen && slashOptions.length > 0 && (
-              <div className="mb-2 overflow-hidden rounded-surface bg-card p-1.5 shadow-soft" data-testid="slash-picker">
+              <div className="mb-2 overflow-hidden rounded-surface bg-card p-2 shadow-soft" data-testid="slash-picker">
                 {slashOptions.map((sk, i) => (
                   <button
                     key={sk.name}
                     type="button"
-                    className={`flex w-full items-center gap-3 rounded-control px-3 py-1.5 text-left ${i === slashIndex ? 'bg-muted' : ''}`}
+                    className={`flex w-full items-center gap-3 rounded-control px-3 py-2 text-left ${i === slashIndex ? 'bg-muted' : ''}`}
                     onMouseEnter={() => setSlashIndex(i)}
                     onClick={() => insertSkill(sk.name)}
                   >
@@ -800,7 +800,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             {/* fase locale (L4.3): stato dell'INTERFACCIA, mai del prompt — una
                 riga fissa e discreta quando questo bot gira sul modello integrato */}
             {onLocalModel && (
-              <p className="mb-1.5 text-center text-caption text-muted-foreground">
+              <p className="mb-2 text-center text-caption text-muted-foreground">
                 <Trans>modello integrato · più lento</Trans>
               </p>
             )}
@@ -925,7 +925,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
               )}
             </form>
             {noVision && (
-              <p className="mt-1.5 text-center text-caption text-muted-foreground">
+              <p className="mt-2 text-center text-caption text-muted-foreground">
                 <Trans>Questo modello non vede le immagini</Trans>
               </p>
             )}
@@ -943,7 +943,7 @@ function UserBubbleBody({ entry }: { entry: TranscriptEntry }): React.ReactNode 
   if (!invoked) return uiTextOf(entry)
   return (
     <>
-      <span className="mb-1 inline-block rounded-full bg-black/10 px-2 py-0.5 font-mono text-caption dark:bg-white/10">/{invoked[1]}</span>
+      <span className="mb-1 inline-block rounded-full bg-black/10 px-2 py-1 font-mono text-caption dark:bg-white/10">/{invoked[1]}</span>
       {invoked[2] ?? ''}
     </>
   )
@@ -1171,7 +1171,7 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       if (message?.type === 'folder-ask') return <FolderAskCard entry={entry} />
       return (
         // la bolla del bot (DS4: BOLLA_BOT), azioni al passaggio (S3.2)
-        <div className="group flex items-end gap-1.5">
+        <div className="group flex items-end gap-2">
           <div className={cn(BOLLA_BOT, BOLLA_BOT_LARGA)}>
             <BotMarkdown text={entry.content} />
             {meta.fallback && <Text size="small" tone="muted" shrink={false} className="mt-2"><Trans>risposta di ripiego</Trans></Text>}

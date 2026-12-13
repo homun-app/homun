@@ -149,7 +149,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
       data-approval-id={r.approvalId}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-muted px-2 py-0.5 text-caption">{i18n.t(CATEGORY_LABEL[r.category])}</span>
+        <span className="rounded-full bg-muted px-2 py-1 text-caption">{i18n.t(CATEGORY_LABEL[r.category])}</span>
         {r.why && <Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(WHY_LABEL[r.why]!)}</Text>}
       </div>
       {/* il titolo della card è il nome del bot (text-body, peso medio); il resto della riga (il sottoagente, l'attesa) è grigio, in text-small */}
@@ -310,7 +310,7 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
     >
       <Section
         // lo spazio vero ({' '}) prima del contatore: il nome del gruppo e il conteggio si leggono come due parole, anche allo screen reader
-        title={<>{g.kind === 'squad' ? g.squad!.name : g.bot!.botName}{' '}<span className="ml-1.5">{count}</span></>}
+        title={<>{g.kind === 'squad' ? g.squad!.name : g.bot!.botName}{' '}<span className="ml-2">{count}</span></>}
         action={g.kind === 'squad' ? (
           <Button variant="ghost" size="sm" onClick={() => { openGroup(g.squad!.id); setApprovalsOpen(false) }}>
             <Trans>Apri il team</Trans>
@@ -534,7 +534,7 @@ function RegistroView({ log, grants, filter, reload }: {
               {group.grants.map((g) => (
                 <FlatRow
                   key={g.id}
-                  title={<>{grantDisplayName(g, lang)}{g.tool === 'run-command' && <code className="ml-2 rounded-control bg-muted px-1.5 py-0.5 font-mono text-caption">{g.target}</code>}</>}
+                  title={<>{grantDisplayName(g, lang)}{g.tool === 'run-command' && <code className="ml-2 rounded-control bg-muted px-2 py-0 font-mono text-caption">{g.target}</code>}</>}
                   subtitle={
                     <>
                       {t`dal ${new Date(g.createdAt).toLocaleDateString()}`}
