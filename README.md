@@ -101,7 +101,7 @@ Run the checks with `npm run typecheck` and `npm test`.
 
 ## Community
 
-- **An idea for Homun?** Use the [idea form](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Accepted ideas appear on the [public roadmap](https://homun.app/roadmap/), where you can vote.
+- **An idea for Homun?** Use the [idea form](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). We read every idea; the ones we pick up show up in the [changelog](https://homun.app/vision/).
 - **A bug or a crash?** [Open an issue](https://github.com/homun-app/homun/issues/new/choose) with the version shown in Settings.
 - **A question?** Start a [discussion](https://github.com/homun-app/homun/discussions).
 - **A security issue?** Don't open a public issue: see [SECURITY.md](SECURITY.md).
