@@ -98,7 +98,7 @@ I controlli: `npm run typecheck` e `npm test`.
 
 ## Community
 
-- **Un'idea per Homun?** Usa il [modulo delle idee](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Le idee accettate entrano nella [roadmap pubblica](https://homun.app/roadmap/), dove si vota.
+- **Un'idea per Homun?** Usa il [modulo delle idee](https://github.com/homun-app/homun/issues/new?template=roadmap-idea.yml). Leggiamo ogni idea; quelle che realizziamo compaiono nel [changelog](https://homun.app/vision/).
 - **Un difetto o un crash?** [Apri una issue](https://github.com/homun-app/homun/issues/new/choose) con la versione che vedi nelle Impostazioni.
 - **Una domanda?** Apri una [discussione](https://github.com/homun-app/homun/discussions).
 - **Un problema di sicurezza?** Non aprire una issue pubblica: leggi [SECURITY.md](SECURITY.md).

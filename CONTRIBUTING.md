@@ -15,7 +15,7 @@ Thanks for helping improve Homun. Choose the route that matches what you want to
 
 Describe the user problem and the outcome that would become easier or possible.
 Search existing issues first. Ideas are moderated before publication, may be merged
-or archived, and do not become delivery commitments through vote totals.
+or archived.
 
 ## Bug and crash reports
 
