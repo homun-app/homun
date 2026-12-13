@@ -389,6 +389,14 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
     agent?.providerId === 'homun-local' ||
     (!agent?.providerId && mainModel?.providerId === 'homun-local')
   const info = useBotInfo(activeId)
+  // A4 (fase aspetto): la mascotte del titolo è FERMA — `.bot-ferma` (styles.css)
+  // spegne le animazioni CSS; qui si mette in pausa lo SMIL del suo svg, come
+  // fa Bot a finestra nascosta (Bot non ha una prop per questo e non si tocca)
+  const mascotRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const svg = mascotRef.current?.querySelector('svg') as (SVGSVGElement & { pauseAnimations?: () => void }) | null
+    svg?.pauseAnimations?.()
+  }, [info?.avatar.family])
   const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
   const liveReplyActive = Boolean(useStore((s) => (activeId ? s.liveReply?.[activeId]?.text : '')))
   const working = busy && !liveReplyActive
@@ -614,7 +622,10 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
               aria-expanded={rightPanel}
               onClick={() => setRightPanel(!rightPanel)}
             >
-              <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={24} track={false} dimmed={info.dimmed} />
+              {/* A4 (fase aspetto): la mascotte del titolo è piccola (16 px) e ferma */}
+              <span ref={mascotRef} className="bot-ferma inline-flex">
+                <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={16} track={false} dimmed={info.dimmed} />
+              </span>
               <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
             </button>
           </span>

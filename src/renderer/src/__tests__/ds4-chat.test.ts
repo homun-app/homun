@@ -105,3 +105,30 @@ describe('fase chat-carattere (CC3): la colonna della squadra ha il ritmo della 
     expect(css).toMatch(/\.gap-6\s*\{[^}]*gap:\s*calc\(var\(--spacing\)\s*\*\s*6\)/)
   })
 })
+
+describe('fase aspetto (A4): i due ritocchi minimi della colonna chat', () => {
+  it('la mascotte nel titolo della chat è da 16 px e FERMA — stato idle anche mentre il bot lavora, dentro .bot-ferma (che spegne le animazioni CSS)', () => {
+    // il bot sta LAVORANDO: la mascotte del titolo resta ferma lo stesso
+    const root = renderChat({ agents: [{ ...agent, status: 'running' }] })
+    const head = first(root, (n) => n.attrs['data-col-head'] === 'chat')
+    const pill = first(head, (n) => n.tag === 'button' && n.attrs['aria-expanded'] !== undefined)
+    const bot = first(pill, (n) => classes(n).includes('bot'))
+    expect(classes(bot)).toContain('bot--idle')
+    expect(classes(bot).some((c) => /^bot--(thinking|speaking|waiting)$/.test(c))).toBe(false)
+    expect(bot.attrs.style).toMatch(/width:\s*16px/)
+    expect(bot.attrs.style).toMatch(/height:\s*16px/)
+    // il padre è l'involucro .bot-ferma: niente riquadro (solo disposizione)
+    expect(has(bot.parent!, 'bot-ferma')).toBe(true)
+    expect(classes(bot.parent!).some((c) => /^(bg|border|rounded)-/.test(c))).toBe(false)
+    // la regola che spegne il respiro c'è, con !important; lo SMIL lo mette in pausa Chat sul suo svg
+    expect(source('../styles.css')).toMatch(/\.bot-ferma \.bot,\s*\.bot-ferma \.bot \*\s*\{\s*animation:\s*none\s*!important;\s*\}/)
+    expect(source('../components/Chat.tsx')).toMatch(/mascotRef\.current\?\.querySelector\('svg'\)[\s\S]{0,160}pauseAnimations\?\.\(\)/)
+  })
+
+  it('il pulsante di invio è già come la spec: primary quando c\'è testo, neutro a campo vuoto (disabled) — Chat non lo tocca', () => {
+    // nessuna variante scritta: è il default di Button (primary)
+    expect(source('../components/Chat.tsx')).toMatch(/<Button type="submit" icon aria-label=\{t`Invia`\} title=\{t`Invia`\} disabled=\{!text\.trim\(\)\}>/)
+    // e il primary spento è neutro: fondo e testo muted, opacità piena
+    expect(source('../components/ui/button.tsx')).toMatch(/primary:\s*'bg-primary text-primary-foreground[^']*disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100/)
+  })
+})
