@@ -235,14 +235,14 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(rowNames(tree)).toContain('Weekend Torino')
   })
 
-  it('sezione chiusa con un bot che aspetta te → il conteggio è sul titolo (il COUNT di oggi); aperta non c’è: lo dicono le righe', () => {
+  it('sezione chiusa con un bot che aspetta te → il conteggio è sul titolo (in primary, A2.5); aperta non c’è: lo dicono le righe', () => {
     lsStore.set(GROUP_BOTS, '0')
     const chiusa = renderSidebar()
     const title = byTestid(chiusa, 'sidebar-section-bots')[0]!
     const count = findAll(title, (n) => n.tag === 'span' && textOf(n) === '1')[0]
     expect(count, 'il conteggio sul titolo').toBeTruthy()
     expect(count!.attrs['aria-label']).toBe('1 ti aspettano')
-    expect(has(count!, 'text-waiting')).toBe(true)
+    expect(has(count!, 'text-primary')).toBe(true)
     expect(has(count!, 'tabular-nums')).toBe(true)
     expect(textOf(title)).toBe('Bot1')
     // aperta: niente conteggio sul titolo — il segno sta sulla riga di «Ricerche»
@@ -250,7 +250,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     const aperta = renderSidebar()
     const open = byTestid(aperta, 'sidebar-section-bots')[0]!
     expect(textOf(open)).toBe('Bot')
-    expect(findAll(open, (n) => has(n, 'text-waiting'))).toEqual([])
+    expect(findAll(open, (n) => n.attrs['data-testid'] === 'section-waiting-count')).toEqual([])
     // e il conteggio sul titolo non si perde nemmeno con più bot in attesa
     lsStore.set(GROUP_BOTS, '0')
     const due = renderSidebar(layoutFull, {
@@ -370,23 +370,20 @@ describe('BR6 — il tempo e il «⋯» nello stesso posto, a destra', () => {
   const timeIn = (cell: HtmlNode): HtmlNode[] => findAll(cell, (n) => n.attrs['data-testid'] === 'row-time')
   const cellOf = (m: HtmlNode): HtmlNode => ancestorOf(m, (a) => has(a, 'group/tail'))!
 
-  it('i due nello STESSO contenitore: la cella della coda, una griglia con entrambi nella stessa casella', () => {
+  it('i due nello STESSO contenitore: la cella della coda, una griglia con entrambi nella stessa casella (allineati a destra, anche quando la riga aspetta te: A2.4)', () => {
     const tree = renderSidebar()
-    // il membro «Scrittura», il bot «Newsletter» e la squadra hanno un tempo
-    for (const [attr, value] of [['data-agent', 'b2'], ['data-agent', 'b3'], ['data-group', '1']] as const) {
+    // TUTTE le righe (compresa b1 che aspetta te!) hanno il tempo nella cella del «⋯»
+    for (const [attr, value] of [['data-agent', 'b1'], ['data-agent', 'b2'], ['data-agent', 'b3'], ['data-group', '1']] as const) {
       const m = more(tree, attr, value)
       const cell = cellOf(m)
-      for (const c of ['grid', 'place-items-center']) expect(has(cell, c), `${value}: la cella: ${c}`).toBe(true)
+      for (const c of ['grid', 'items-center', 'justify-items-end']) expect(has(cell, c), `${value}: la cella: ${c}`).toBe(true)
       const [time] = timeIn(cell)
       expect(time, `${value}: il tempo nella cella del «⋯»`).toBeTruthy()
       // il tempo sta nella casella per mezzo del suo involucro (è quello che a menu aperto si nasconde)
       expect(has(time!.parent!, 'col-start-1') && has(time!.parent!, 'row-start-1'), `${value}: il tempo nella casella`).toBe(true)
       expect(has(m, 'col-start-1') && has(m, 'row-start-1'), `${value}: il «⋯» nella stessa casella`).toBe(true)
-      expect(has(m, 'size-control-sm'), `${value}: il «⋯» occupa 32 per 32`).toBe(true)
+      expect(has(m, 'size-6'), `${value}: il «⋯» occupa 24 per 24 (A2.4)`).toBe(true)
     }
-    // la riga che aspetta te non ha il tempo (c'è il segno) e il suo «⋯» ha la cella vuota accanto
-    const cell = cellOf(more(tree, 'data-agent', 'b1'))
-    expect(timeIn(cell)).toEqual([])
   })
 
   it('senza passaggio del mouse: il tempo, e niente «⋯» (trasparente, ma al suo posto)', () => {
@@ -412,8 +409,8 @@ describe('BR6 — il tempo e il «⋯» nello stesso posto, a destra', () => {
       expect(has(t, 'group-hover:invisible'), 'sotto il puntatore il tempo sparisce').toBe(true)
       expect(has(t, 'group-focus-within/tail:invisible'), 'col fuoco sulla coda il tempo sparisce').toBe(true)
       expect(has(t, 'truncate'), 'il tempo non si tronca mai').toBe(false)
-      // il gruppo del puntatore è la riga
-      expect(hasAncestor(t, (a) => has(a, 'group') && has(a, 'h-row-nav'))).toBe(true)
+      // il gruppo del puntatore è la riga (h-row-side, 32 px)
+      expect(hasAncestor(t, (a) => has(a, 'group') && has(a, 'h-row-side'))).toBe(true)
       // il gruppo del fuoco è la cella: l'unico elemento a fuoco lì dentro è il «⋯»
       expect(has(t.parent!.parent!, 'group/tail')).toBe(true)
     }
@@ -437,13 +434,13 @@ describe('BR6 — il tempo e il «⋯» nello stesso posto, a destra', () => {
     expect(has(time!.parent!, 'invisible'), 'ma nascosto').toBe(true)
   })
 
-  it('niente margini negativi: i bottoni delle righe occupano ciò che disegnano e non sporgono sul tempo', () => {
+  it('niente margini negativi: i bottoni delle righe occupano ciò che disegnano (24 px, A2.4) e non sporgono sul tempo', () => {
     const tree = renderSidebar()
     const bottoni = [...byTestid(tree, 'row-more'), ...findAll(tree, (n) => n.tag === 'button' && /^Apri i membri di /.test(n.attrs['aria-label'] ?? ''))]
     expect(bottoni.length).toBeGreaterThanOrEqual(3)
     for (const b of bottoni) {
       expect(cls(b).filter((c) => /^-m[xy]?-/.test(c)), 'nessun margine negativo').toEqual([])
-      expect(has(b, 'size-control-sm')).toBe(true)
+      expect(has(b, 'size-6')).toBe(true)
       // nessun antenato della riga porta un margine negativo
       expect(hasAncestor(b, (a) => cls(a).some((c) => /^-m[xy]?-/.test(c)))).toBe(false)
     }
@@ -451,77 +448,78 @@ describe('BR6 — il tempo e il «⋯» nello stesso posto, a destra', () => {
     expect(STRINGS_SIDEBAR.filter((st) => /(^|\s)-m[xy]?-\d/.test(st))).toEqual([])
   })
 
-  it('il segno di stato RESTA e non è coperto: sta nel corpo della riga, fuori dalla coda', () => {
+  it('il segno di stato RESTA e non è coperto: sta nella casella di sinistra nel corpo della riga, fuori dalla coda (A2.3)', () => {
     const tree = renderSidebar()
     const m = more(tree, 'data-agent', 'b1')
-    const sign = findAll(tree, (n) => has(n, 'side-sign'))[0]!
+    const sign = findAll(tree, (n) => n.attrs['data-testid'] === 'row-state')[0]!
     expect(sign).toBeTruthy()
-    expect(has(sign, 'shrink-0')).toBe(true)
+    expect(has(sign, 'side-slot-sign')).toBe(true)
     expect(hasAncestor(sign, (a) => has(a, 'group/tail'))).toBe(false)
-    // sta nel bottone del nome, accanto a cui viene la coda
-    expect(hasAncestor(sign, (a) => a.tag === 'button' && has(a, 'h-row-nav'))).toBe(true)
+    // sta nel bottone del nome (h-row-side), dentro lo slot da 16
+    expect(hasAncestor(sign, (a) => a.tag === 'button' && has(a, 'h-row-side'))).toBe(true)
     expect(hasAncestor(m, (a) => a.tag === 'button'), 'la coda è fuori dal bottone del nome').toBe(false)
   })
 
-  it('il nome vince sul tempo (DS4): bottone del nome e coda sono voci di UNA riga che va a capo — alta una riga, che taglia ciò che passa sotto', () => {
+  it('il nome vince sul tempo (DS4): bottone del nome e coda sono voci di UNA riga che va a capo — alta una riga da 32, che taglia ciò che passa sotto', () => {
     const tree = renderSidebar()
     for (const [attr, value] of [['data-agent', 'b2'], ['data-agent', 'b3'], ['data-group', '1']] as const) {
       // la coda: l'antenato del «⋯» che sta direttamente nella riga che va a capo
       const wrap = ancestorOf(more(tree, attr, value), (a) => has(a, 'flex-wrap'))!
-      const tail = wrap.children[wrap.children.length - 1]!
-      for (const c of ['flex-wrap', 'overflow-clip', 'h-11', 'flex-1', 'min-w-0']) expect(has(wrap, c), `${value}: la riga che va a capo: ${c}`).toBe(true)
+      for (const c of ['flex-wrap', 'overflow-clip', 'h-10', 'flex-1', 'min-w-0']) expect(has(wrap, c), `${value}: la riga che va a capo: ${c}`).toBe(true)
       expect(has(wrap, 'overflow-hidden'), 'overflow-clip, non hidden: non è un contenitore che scorre').toBe(false)
       // davanti alla coda c'è il bottone del nome: base = la larghezza PIENA del nome (flex-auto), alto quanto la riga
       const body = wrap.children[0]!
       expect(body.tag, `${value}: il bottone del nome`).toBe('button')
       expect(has(body, 'flex-auto'), `${value}: la base è il nome intero`).toBe(true)
-      expect(has(body, 'h-row-nav'), `${value}: il clic prende tutta la riga`).toBe(true)
+      expect(has(body, 'h-row-side'), `${value}: il clic prende tutta la riga`).toBe(true)
       expect(has(body, 'group-hover:basis-0'), `${value}: sotto il puntatore il «⋯» torna raggiungibile`).toBe(true)
       // e l'involucro non taglia: l'anello del fuoco si vede
       expect(has(wrap.parent!, 'overflow-clip') || has(wrap.parent!, 'overflow-hidden')).toBe(false)
-      expect(has(wrap.parent!, 'h-row-nav')).toBe(true)
+      expect(has(wrap.parent!, 'h-row-side')).toBe(true)
     }
   })
 })
 
-describe('BR1 — una misura, un peso', () => {
-  /** Le righe della barra aperta: le voci fisse (il bottone da 36) e gli involucri delle righe col menu (il `group` da 36). Il bottone del nome DENTRO un involucro non è una riga: è parte di lei. */
+describe('BR1 + A2 — una misura, un peso, un solo accento', () => {
+  /** Le righe della barra aperta: le voci fisse (il bottone da 32) e gli involucri delle righe col menu (il `group` da 32). Il bottone del nome DENTRO un involucro non è una riga: è parte di lei. */
   const rowsOf = (tree: ReturnType<typeof parseHtml>): HtmlNode[] =>
-    findAll(tree, (n) => has(n, 'h-row-nav') && !ancestorOf(n, (a) => has(a, 'h-row-nav')))
-  /** La misura di un'icona: la classe dei token (size-4 = 16, size-5 = 20); la mascotte porta i pixel sul suo svg. */
+    findAll(tree, (n) => has(n, 'h-row-side') && !ancestorOf(n, (a) => has(a, 'h-row-side')) && !n.attrs['data-section-head'])
+  /** La misura di un'icona: la classe dei token (size-4 = 16, size-5 = 20). */
   const measureOf = (svg: HtmlNode): string => {
     const size = cls(svg).find((c) => /^size-\d+$/.test(c))
     if (size) return size
     const px = Number(svg.attrs.width)
     return px === 16 ? 'size-4' : px === 20 ? 'size-5' : `${svg.attrs.width}px`
   }
-  /** Le icone svg di una riga, mascotte e robottino compresi; fuori il segno di stato (è un segnale, non un'icona). */
-  const iconsOf = (row: HtmlNode): HtmlNode[] => findAll(row, (n) => n.tag === 'svg' && !ancestorOf(n, (a) => has(a, 'side-sign')))
+  /** Le icone svg di una riga; fuori il segno di stato (è un segnale, non un'icona). */
+  const iconsOf = (row: HtmlNode): HtmlNode[] => findAll(row, (n) => n.tag === 'svg' && !ancestorOf(n, (a) => has(a, 'side-slot-sign')))
   /** Il nome di una riga: il primo testo che tronca — quello del bottone del nome. */
   const nameOf = (row: HtmlNode): HtmlNode => findAll(row, (n) => has(n, 'truncate'))[0]!
   const weights = (n: HtmlNode): string[] => cls(n).filter((c) => ['font-medium', 'font-semibold', 'font-bold'].includes(c))
 
-  it('UNA sola misura per le icone svg delle righe: 16 (size-4) — la mascotte di «Bot» e il robottino dei team compresi — nello slot di oggi o in un bottone da 32', () => {
+  it('UNA sola misura per le icone svg delle righe: 16 (size-4), nello slot da 16 o nel bottone «⋯» da 24; nessuna mascotte nelle righe (A2.2)', () => {
     const tree = renderSidebar()
     const icone = rowsOf(tree).flatMap(iconsOf)
-    expect(icone.length).toBeGreaterThanOrEqual(12)
+    expect(icone.length).toBeGreaterThanOrEqual(10)
     expect([...new Set(icone.map(measureOf))]).toEqual(['size-4'])
     for (const svg of icone) {
-      const dove = ancestorOf(svg, (a) => has(a, 'size-5') || has(a, 'size-control-sm'))
-      expect(dove, `l'icona ${cls(svg).join(' ')} sta nello slot (20) o in un bottone da 32`).toBeTruthy()
+      const dove = ancestorOf(svg, (a) => has(a, 'size-4') || has(a, 'size-6'))
+      expect(dove, `l'icona ${cls(svg).join(' ')} sta nello slot (16) o in un bottone da 24`).toBeTruthy()
     }
-    // la mascotte del principale e il robottino della squadra ci sono, e sono loro a 16
-    expect(iconsOf(rowsOf(tree).find((r) => textOf(r).includes('la tua chat'))!).filter((s) => has(s, 'bot-svg')).length).toBe(1)
-    expect(iconsOf(rowsOf(tree).find((r) => textOf(nameOf(r)) === 'Weekend Torino')!).filter((s) => has(s, 'bot-svg')).length).toBe(1)
+    // A2.2: nessuna mascotte nel principale né robottino nelle squadre
+    expect(rowsOf(tree).flatMap(iconsOf).filter((s) => has(s, 'bot-svg'))).toHaveLength(0)
   })
 
-  it('un solo peso per i nomi delle righe NON attive (regolare); la riga attiva: lo sfondo di oggi e medium, nessun altro grassetto', () => {
+  it('un solo peso per i nomi delle righe NON attive (regolare); la riga attiva: lo sfondo muted e nome medium in primary (A2.6)', () => {
     const tree = renderSidebar()
     const righe = rowsOf(tree).map((row) => ({ row, nome: nameOf(row), attiva: has(row, 'bg-muted') }))
     expect(righe.length).toBeGreaterThanOrEqual(10)
-    // una riga attiva sola («Bot»): il fondo di oggi e medium
+    // una riga attiva sola («Bot»): sfondo muted, medium e primary
     expect(righe.filter((r) => r.attiva).map((r) => textOf(r.nome))).toEqual(['Bot'])
-    for (const r of righe.filter((x) => x.attiva)) expect(weights(r.nome), `${textOf(r.nome)}: la riga attiva`).toEqual(['font-medium'])
+    for (const r of righe.filter((x) => x.attiva)) {
+      expect(weights(r.nome), `${textOf(r.nome)}: la riga attiva`).toEqual(['font-medium'])
+      expect(has(r.nome, 'text-primary'), `${textOf(r.nome)}: nome in primary`).toBe(true)
+    }
     // tutte le altre — la squadra APERTA compresa: regolare
     const altre = righe.filter((x) => !x.attiva)
     expect(altre.length).toBeGreaterThanOrEqual(9)
@@ -529,8 +527,7 @@ describe('BR1 — una misura, un peso', () => {
     for (const r of altre) expect(weights(r.nome), `${textOf(r.nome)}: peso`).toEqual([])
   })
 
-  it('ogni riga ATTIVA ha il nome medium, le voci fisse comprese («Da approvare», «Plugin», «Attività», «Libreria») e la riga di un bot NON principale', () => {
-    // tappa 3 (BR1: «la riga attiva si distingue per lo sfondo e il peso medium»): lo sfondo c'era, il peso no
+  it('ogni riga ATTIVA ha il nome medium, le voci fisse comprese («Da approvare», «Plugin», «Attività», «Libreria») e la riga di un bot NON principale (in primary)', () => {
     const casi: [string, Record<string, unknown>, string][] = [
       ['«Da approvare»', { approvalsOpen: true }, 'Da approvare'],
       ['«Plugin»', { pluginOpen: true }, 'Plugin'],
@@ -543,6 +540,9 @@ describe('BR1 — una misura, un peso', () => {
       expect(attive.map((row) => textOf(nameOf(row))), `${dove}: righe attive`).toContain(voce)
       for (const row of attive) expect(weights(nameOf(row)), `${dove}: ${textOf(nameOf(row))} ha lo sfondo, quindi medium`).toEqual(['font-medium'])
     }
+    // il bot non principale attivo ha il nome in primary
+    const attivaBot = rowsOf(renderSidebar(layoutFull, { activeId: 'b1' })).find((row) => textOf(nameOf(row)) === 'Ricerche')!
+    expect(has(nameOf(attivaBot), 'text-primary')).toBe(true)
     // e da spenta ognuna resta regolare
     const spente = rowsOf(renderSidebar())
     for (const voce of ['Da approvare', 'Plugin', 'Attività', 'Libreria', 'Ricerche']) {

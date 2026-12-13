@@ -76,45 +76,64 @@ const rowOf = (tree: ReturnType<typeof parseHtml>, name: string) =>
 const hasCls = (n: { attrs: Record<string, unknown> }, cls: string): boolean =>
   String(n.attrs.class ?? '').split(/\s+/).includes(cls)
 
-describe('R2: il segno a destra delle righe dei bot — per ogni BotState quello giusto', () => {
-  it('lavora → TRE puntini blu che saltellano (bot-dot, ritardi 0/.15/.3)', () => {
+describe('A2.3 (fase aspetto): lo stato nella casella di sinistra delle righe dei bot (StateSign variant="slot")', () => {
+  it('lavora → cerchio sottile 12 px che gira (state-slot-spin, arco primary su traccia 25%)', () => {
     const tree = renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
     const row = rowOf(tree, 'Lavora')!
-    const dots = findAll(row, (n) => hasCls(n, 'side-dot'))
-    expect(dots).toHaveLength(3)
-    expect(dots.every((d) => (d.attrs.style ?? '').includes('animation-delay') || d.attrs.style === undefined)).toBe(true)
-    const delays = dots.map((d) => String(d.attrs.style ?? ''))
-    expect(delays.join(' ')).toContain('.15s')
-    expect(delays.join(' ')).toContain('.3s')
+    const slot = row.children[0]!
+    expect(hasCls(slot, 'size-4')).toBe(true)
+    const sign = findAll(slot, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(sign?.attrs['data-state']).toBe('lavora')
+    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-spin'))).toHaveLength(1)
+    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-track'))).toHaveLength(1)
+    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-arc'))).toHaveLength(1)
   })
 
-  it('aspetta te → pallino arancio con l\'onda che si allarga (bot-wave)', () => {
+  it('aspetta te → punto pieno 6 px in primary (state-slot-dot--waiting)', () => {
     const tree = renderBar(layoutFull)
     const row = rowOf(tree, 'Aspetta')!
-    expect(findAll(row, (n) => (n.attrs.class ?? '').includes('side-wait-dot')).length).toBe(1)
-    expect(findAll(row, (n) => (n.attrs.class ?? '').includes('side-wait-wave')).length).toBe(1)
+    const slot = row.children[0]!
+    const sign = findAll(slot, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(sign?.attrs['data-state']).toBe('aspetta-te')
+    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-dot--waiting'))).toHaveLength(1)
   })
 
-  it('finito → arco felice verde con UN saltello', () => {
+  it('finito (happy o risposta da leggere unread) → punto pieno 6 px in muted-foreground (state-slot-dot--done)', () => {
     const tree = renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
     const row = rowOf(tree, 'Finito')!
-    const done = findAll(row, (n) => (n.attrs.class ?? '').includes('side-done'))
-    expect(done).toHaveLength(1)
-    expect(String(done[0]!.attrs.class)).not.toContain('infinite')
+    const sign = findAll(row.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(sign?.attrs['data-state']).toBe('finito')
+    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-dot--done'))).toHaveLength(1)
+
+    // anche tramite unread > 0 (risposta da leggere)
+    const treeUnread = renderBar(layoutFull, {
+      agents: [
+        agent('main', 'Bot'),
+        agent('d', 'Finito', { status: 'idle', unread: 1 })
+      ]
+    })
+    const signU = findAll(rowOf(treeUnread, 'Finito')!.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(signU?.attrs['data-state']).toBe('finito')
+    expect(findAll(signU!, (n) => hasCls(n, 'state-slot-dot--done'))).toHaveLength(1)
   })
 
-  it('fermo → NESSUN segno: solo il tempo a destra', () => {
+  it('fermo → casella di sinistra vuota; il tempo resta a destra in TUTTI gli stati', () => {
     const tree = renderBar(layoutFull)
-    // (Fase barra-ritocchi, BR6: il tempo sta nella coda, a destra del bottone
-    // del nome — la riga è l'involucro da 36 che tiene bottone e coda)
     let row: HtmlNode | null | undefined = rowOf(tree, 'Fermo')
-    while (row && !(row.tag === 'div' && (row.attrs.class ?? '').split(/\s+/).includes('h-row-nav'))) row = row.parent
+    while (row && !(row.tag === 'div' && (row.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) row = row.parent
     expect(row).toBeTruthy()
-    expect(findAll(row!, (n) => (n.attrs.class ?? '').includes('side-sign')).length).toBe(0)
+    expect(findAll(row!, (n) => n.attrs['data-testid'] === 'row-state')).toHaveLength(0)
+    expect(rowOf(tree, 'Fermo')!.children[0]!.children).toHaveLength(0)
     expect(textOf(row!)).toMatch(/m$|h$|g$|adesso/)
+    // A2.4: anche la riga che lavora e quella che aspetta hanno il tempo a destra
+    for (const nome of ['Lavora', 'Aspetta']) {
+      let r: HtmlNode | null | undefined = rowOf(tree, nome)
+      while (r && !(r.tag === 'div' && (r.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) r = r.parent
+      expect(findAll(r!, (n) => n.attrs['data-testid'] === 'row-time')).toHaveLength(1)
+    }
   })
 
-  it('il membro della squadra ha lo STESSO segno (e il pallino resta decorativo)', () => {
+  it('il membro della squadra ha lo STESSO segno nella casella di sinistra e nessun pallino colorato (A2.2–A2.3)', () => {
     const tree = renderBar(layoutFull, {
       openGroupId: 1,
       groups: [group(1, 'Weekend', [
@@ -122,17 +141,17 @@ describe('R2: il segno a destra delle righe dei bot — per ogni BotState quello
         { agentId: 'l', name: 'Lavora', coordinator: false }
       ], 'main', Date.now())]
     })
-    // la squadra ATTIVA si apre da sola: il membro Lavora si vede rientrato
+    // la squadra ATTIVA si apre da sola: il membro Lavora si vede rientrato con lo stato nella casella di sinistra
     const member = rowOf(tree, 'Lavora')!
-    expect(findAll(member, (n) => hasCls(n, 'side-dot')).length).toBe(3)
-    expect(findAll(member, (n) => n.attrs['data-testid'] === 'bot-dot-color')[0]!.attrs['aria-hidden']).toBe('true')
+    expect(findAll(member.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]?.attrs['data-state']).toBe('lavora')
+    expect(findAll(member, (n) => n.attrs['data-testid'] === 'bot-dot-color')).toHaveLength(0)
   })
 })
 
-describe('R2: l\'aria-label del segno — il nome dello stato, per chi non lo vede', () => {
+describe('R2 + A2.3: l\'aria-label del segno — il nome dello stato, per chi non lo vede', () => {
   it('ogni segno ha role="img" e aria-label col nome dello stato', () => {
     const tree = renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
-    const signs = findAll(tree, (n) => (n.attrs.class ?? '').includes('side-sign'))
+    const signs = findAll(tree, (n) => n.attrs['data-testid'] === 'row-state')
     const labels = signs.map((s) => String(s.attrs['aria-label'] ?? ''))
     expect(signs.length).toBeGreaterThanOrEqual(3)
     expect(labels).toContain('lavora')
@@ -142,9 +161,8 @@ describe('R2: l\'aria-label del segno — il nome dello stato, per chi non lo ve
   })
 })
 
-describe('R2: il robottino della squadra — gli stati della mascotte, scalati', () => {
-  const teams = (waiting: boolean, finished: boolean): GroupInfo[] => [
-    // il coordinatore LAVORA (thinking): l'aggregato della squadra è «lavora»
+describe('A2.2 + A2.8: la riga della squadra è solo testo con la freccetta nella casella di sinistra (niente side-robot)', () => {
+  const teams = (waiting: boolean): GroupInfo[] => [
     group(1, 'Squadra Lavora', [
       { agentId: 'l', name: 'Lavora', coordinator: true },
       { agentId: 'f', name: 'Fermo', coordinator: false }
@@ -152,36 +170,15 @@ describe('R2: il robottino della squadra — gli stati della mascotte, scalati',
     group(2, waiting ? 'Squadra Aspetta' : 'Squadra Calma', [
       { agentId: 'w', name: 'Aspetta', coordinator: true },
       { agentId: 'f', name: 'Fermo', coordinator: false }
-    ], 'w', Date.now() - 60_000),
-    group(3, finished ? 'Squadra Finito' : 'Squadra Vecchia', [
-      { agentId: 'd', name: 'Finito', coordinator: true },
-      { agentId: 'f', name: 'Fermo', coordinator: false }
-    ], 'd', Date.now() - 120_000)
+    ], 'w', Date.now() - 60_000)
   ]
 
-  it('lavora → il robottino respira (~2 s) e ha i TRE puntini blu in alto a destra', () => {
-    const tree = renderBar(layoutFull, { groups: teams(false, false), turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
-    const robot = findAll(tree, (n) => hasCls(n, 'side-robot--lavora'))
-    expect(robot.length).toBeGreaterThanOrEqual(1)
-    const dots = findAll(robot[0]!, (n) => hasCls(n, 'side-robot-dot'))
-    expect(dots).toHaveLength(3)
-  })
-
-  it('aspetta te → occhi più grandi: il Bot va in stato waiting (bot--waiting)', () => {
-    const tree = renderBar(layoutFull, { groups: teams(true, false) })
-    const wrapper = findAll(tree, (n) => (n.attrs.class ?? '').includes('side-robot--aspetta-te'))[0]
-    expect(wrapper).toBeTruthy()
-    expect(String(findAll(wrapper!, (n) => (n.attrs.class ?? '').includes('bot--waiting'))[0]?.attrs.class)).toContain('bot--waiting')
-  })
-
-  it('finito → il saltello UNA volta sola (classe side-robot--finito sul wrapper)', () => {
-    const tree = renderBar(layoutFull, { groups: teams(false, true), turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
-    expect(findAll(tree, (n) => (n.attrs.class ?? '').includes('side-robot--finito')).length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('fermo → respiro lento (side-robot--fermo)', () => {
-    const tree = renderBar(layoutFull, { groups: teams(false, false) })
-    expect(findAll(tree, (n) => (n.attrs.class ?? '').includes('side-robot--fermo')).length).toBeGreaterThanOrEqual(1)
+  it('nessun side-robot né bot-svg nelle righe della barra; la squadra porta la freccetta nella casella di sinistra', () => {
+    const tree = renderBar(layoutFull, { groups: teams(true) })
+    expect(findAll(tree, (n) => hasCls(n, 'side-robot'))).toHaveLength(0)
+    expect(findAll(tree, (n) => hasCls(n, 'bot-svg'))).toHaveLength(0)
+    const chevrons = findAll(tree, (n) => n.tag === 'button' && /^(Apri|Chiudi) i membri di /.test(String(n.attrs['aria-label'] ?? '')))
+    expect(chevrons.length).toBe(2)
   })
 })
 

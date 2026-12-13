@@ -126,7 +126,7 @@ const agentC7 = {
 } as never
 
 describe('R5: i componenti usano la palette dei puntini', () => {
-  it('il pallino della barra e il cerchio del gruppo di attenzione: var(--bot-dot-…), mai la palette della mascotte', async () => {
+  it('il cerchio del gruppo di attenzione usa var(--bot-dot-…), mai la palette della mascotte (A2.2: nella barra aperta non ci sono più pallini colorati)', async () => {
     const { Sidebar, SidebarAttentionGroup } = await import('../components/Sidebar')
     const { useStore } = await import('../store')
     const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
@@ -140,8 +140,7 @@ describe('R5: i componenti usano la palette dei puntini', () => {
       sidebarArchivedOpen: false, removedUndo: null
     })
     const tree = parseHtml(renderHtml(createElement(Sidebar, { layout: layoutFull })))
-    const dot = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-dot-color')[0]!
-    expect((dot.attrs.style ?? '').trim()).toBe('background:var(--bot-dot-c7)')
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'bot-dot-color')).toHaveLength(0)
 
     const layoutHidden = { sidebar: 'hidden' as const, sidebarWidth: 0, panel: 'hidden' as const, panelWidth: 0 }
     const attn = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: layoutHidden })))

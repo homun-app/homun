@@ -50,6 +50,11 @@ describe('R1: rowStateOf — gli stati presi dalla mascotte', () => {
     expect(rowStateOf('idle', true)).toBe('aspetta-te')
     expect(rowStateOf('idle', false)).toBe('fermo')
   })
+  it('una risposta da leggere (unread) segna finito a stato fermo, senza battere lavora o aspetta te (A2.3)', () => {
+    expect(rowStateOf('idle', false, true)).toBe('finito')
+    expect(rowStateOf('thinking', false, true)).toBe('lavora')
+    expect(rowStateOf('waiting', false, true)).toBe('aspetta-te')
+  })
 })
 
 describe('R1: teamRowState — lo stato aggregato della squadra', () => {
@@ -235,22 +240,19 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     const idx = (t: string): number => texts.findIndex((x) => x.includes(t))
     expect(idx('Nuovo')).toBeGreaterThanOrEqual(0)
     expect(idx('Da approvare')).toBeGreaterThan(idx('Nuovo'))
-    expect(idx('Attività')).toBeGreaterThan(idx('Da approvare'))
+    // A2.1 (fase aspetto): «Plugin» sta fra «Da approvare» e «Attività», e le chat vengono DOPO la navigazione fissa
+    expect(idx('Plugin')).toBeGreaterThan(idx('Da approvare'))
+    expect(idx('Attività')).toBeGreaterThan(idx('Plugin'))
     expect(idx('Libreria')).toBeGreaterThan(idx('Attività'))
-    // la riga del principale: mascotte 20 px e «la tua chat» a destra
-    const main = texts.find((t) => t.includes('Bot') && t.includes('la tua chat'))
-    expect(main).toBeTruthy()
+    // la riga del principale viene dopo «Libreria», con «la tua chat» a destra
+    const main = texts.findIndex((t) => t.includes('la tua chat'))
+    expect(main).toBeGreaterThan(idx('Libreria'))
   })
 
-  it('NESSUNA mascotte nelle righe dei bot e dei membri: solo il principale (16) e i robottini delle squadre (16)', () => {
+  it('A2.2 (fase aspetto): NESSUNA mascotte nelle righe — né il principale né le squadre: sono solo testo', () => {
     const tree = renderSidebar(layoutFull)
-    const bots = mascots(tree)
-    // il principale + il robottino dell\'unica squadra — fase barra-ritocchi
-    // (BR1): UNA misura per tutti i segni davanti al nome, 16 come le icone
-    // (prima, R3 b20-ritocchi, erano 20); l'altezza della riga resta 36
-    expect(bots.length).toBe(2)
-    const sizes = bots.map((b) => b.attrs.width ?? b.attrs['data-size'])
-    expect(sizes).toEqual(['16', '16'])
+    expect(mascots(tree)).toHaveLength(0)
+    expect(findAll(tree, (n) => (n.attrs.class ?? '').split(/\s+/).includes('side-robot'))).toHaveLength(0)
   })
 
   it('niente anteprima sotto il nome: il testo della riga è SOLO il nome; l\'anteprima sta nel title', () => {
@@ -261,12 +263,16 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     expect(String(row.attrs.title ?? '')).toContain('Sto cercando…')
   })
 
-  it('bot e membri col PALLINO del colore (aria-hidden), non la mascotte', () => {
+  it('A2.2: bot e membri SENZA pallino del colore e senza mascotte: solo il nome (row-name) e la casella dello stato', () => {
     const tree = renderSidebar(layoutFull)
     const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Ricerche')[0]!
-    const dot = findAll(row, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')[0]
-    expect(dot).toBeTruthy()
-    expect(dot!.attrs['aria-hidden']).toBe('true')
+    expect(findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')).toHaveLength(0)
+    expect(findAll(row, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')).toHaveLength(0)
+    expect(findAll(row, (n) => (n.attrs['data-testid'] ?? '') === 'row-name')).toHaveLength(1)
+    // la casella di sinistra: 16 px (size-4); qui la riga lavora (thinking), e il segno sta nella casella
+    const slot = row.children[0]!
+    expect((slot.attrs.class ?? '').split(/\s+/)).toContain('size-4')
+    expect(findAll(slot, (n) => n.attrs['data-testid'] === 'row-state').map((n) => n.attrs['data-state'])).toEqual(['lavora'])
   })
 
   it('la squadra: robottino 16, nome, tempo a destra («4m»); il conteggio arancio solo se aspetta te', () => {
@@ -279,11 +285,11 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     ] })
     // squadra SENZA nessuno in attesa: nome + tempo, e NIENTE numero.
     // (Fase barra-ritocchi, BR6: il tempo sta nella coda, FUORI dal bottone del
-    // nome — con il «⋯», nella stessa cella. La riga è l'involucro da 36 che
+    // nome — con il «⋯», nella stessa cella. La riga è l'involucro da 32 che
     // tiene bottone del nome e coda: il testo si legge lì.)
     const testoDellaRiga = (t: ReturnType<typeof parseHtml>): string => {
       let n: HtmlNode | null = findAll(t, (x) => x.tag === 'button' && textOf(x).includes('Fatture marzo'))[0]!
-      while (n && !(n.tag === 'div' && (n.attrs.class ?? '').split(/\s+/).includes('h-row-nav'))) n = n.parent
+      while (n && !(n.tag === 'div' && (n.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) n = n.parent
       return textOf(n!)
     }
     expect(testoDellaRiga(tree)).toBe('Fatture marzo4m')

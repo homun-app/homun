@@ -154,34 +154,33 @@ beforeEach(() => {
 })
 
 describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando serve', () => {
-  it('senza sidebar.pins la barra è quella di oggi: il principale in cima, NIENTE intestazione «Fissati»', () => {
+  it('senza sidebar.pins il principale apre le chat, NIENTE intestazione «Fissati», solo testo e «la tua chat» (A2.1–A2.2)', () => {
     const tree = renderSidebar()
     expect(byTestid(tree, 'sidebar-section-pins')).toEqual([])
     expect(textOf(tree)).not.toContain('Fissati')
     expect(rowsOf(tree)[0]).toBe('main+')
-    // la riga del principale è com'era: la mascotte e «la tua chat»
+    // A2.2: nessuna mascotte nella riga del principale, resta «la tua chat»
     const main = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
     expect(main.attrs['data-pinned']).toBeUndefined()
-    expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(1)
+    expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(0)
   })
 
-  it('con più fissati compare il gruppo Fissati (aria-label, nessuna scritta visibile, separatore sotto); i fissati stanno nell\'ordine dell\'array e non anche nella loro sezione', () => {
+  it('con più fissati compare il gruppo Fissati (aria-label, nessuna scritta visibile, SENZA linea separatrice: A2.1); i fissati stanno dopo la navigazione fissa nell\'ordine dell\'array e non anche nella loro sezione', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:main', 'g:1', 'a:b3'] })
     const group = byTestid(tree, 'sidebar-section-pins')[0]
     expect(group, 'il gruppo Fissati').toBeTruthy()
     expect(group!.attrs.role).toBe('group')
     expect(group!.attrs['aria-label']).toBe('Fissati')
     expect(textOf(tree)).not.toContain('Fissati')
-    const sep = byTestid(group!, 'sidebar-pins-separator')[0]
-    expect(sep, 'il separatore sotto l\'ultimo fissato').toBeTruthy()
-    expect(sep!.attrs.role).toBe('separator')
+    // A2.1: nessuna linea sidebar-pins-separator (lo separa lo spazio)
+    expect(byTestid(tree, 'sidebar-pins-separator')).toHaveLength(0)
+    expect(findAll(tree, (n) => n.attrs.role === 'separator')).toHaveLength(0)
     expect(rowsOf(tree).slice(0, 3)).toEqual(['main+', 'g1+', 'b3+'])
-    // il gruppo sta DOPO «Nuovo» e il separatore sta DOPO l'ultimo fissato
+    // A2.1: il gruppo sta DOPO tutta la navigazione fissa («Libreria»)
     const ordine = findAll(findAll(tree, (n) => n.tag === 'nav')[0]!, () => true)
     const posto = (n: HtmlNode): number => ordine.findIndex((x) => x === n)
-    expect(posto(group!)).toBeGreaterThan(posto(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo')[0]!))
+    expect(posto(group!)).toBeGreaterThan(posto(findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Libreria')[0]!))
     const pinnedRows = findAll(tree, (n) => n.tag === 'div' && n.attrs['data-pinned'] === 'true')
-    expect(posto(sep!)).toBeGreaterThan(posto(pinnedRows[pinnedRows.length - 1]!))
     expect(blocksOf(tree)).toEqual(['bots', 's:Editoria'])
     // la squadra e il bot fissati NON stanno anche nella loro sezione: la squadra era la sola di «Team» (il blocco sparisce), il bot la sola di «Lavoro»
     expect(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-section'] === 'teams')).toEqual([])
@@ -190,11 +189,11 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     expect(textOf(pinnedRows[2]!)).toContain('Newsletter')
   })
 
-  it('il gruppo e il separatore si vedono anche con UN solo fissato, se non è il principale; il principale scende fra i bot e tiene «la tua chat»', () => {
+  it('il gruppo si vede anche con UN solo fissato (senza separatore: A2.1), se non è il principale; il principale scende fra i bot e tiene «la tua chat»', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:b1'] })
     const group = byTestid(tree, 'sidebar-section-pins')[0]!
     expect(group.attrs['aria-label']).toBe('Fissati')
-    expect(byTestid(group, 'sidebar-pins-separator')).toHaveLength(1)
+    expect(byTestid(group, 'sidebar-pins-separator')).toHaveLength(0)
     expect(textOf(tree)).not.toContain('Fissati')
     expect(rowsOf(tree)[0]).toBe('b1+')
     expect(rowsOf(tree)).not.toContain('main+')
