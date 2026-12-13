@@ -140,7 +140,8 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
       const aside = asideOf(panel({ panelTab }))
       const scroller = scrollerOf(aside)!
       expect(scroller.parent).toBe(aside)
-      for (const cls of ['scroll-thin', 'min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden', '[scrollbar-gutter:stable_both-edges]']) {
+      // A3.3: il gutter della barra SOLO a destra (stable, non both-edges): a sinistra sposterebbe il contenuto fuori dal bordo dei 20
+      for (const cls of ['scroll-thin', 'min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden', '[scrollbar-gutter:stable]']) {
         expect(has(scroller, cls), cls).toBe(true)
       }
       // il margine sta DENTRO: nessun padding né margine sullo scorrimento
@@ -187,7 +188,7 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     expect(textOf(title)).toBe('Weekend')
     expect(byTestid(head, 'team-panel-menu')).toHaveLength(1)
     const scroller = aside.children[aside.children.length - 1]!
-    expect(has(scroller, '[scrollbar-gutter:stable_both-edges]')).toBe(true)
+    expect(has(scroller, '[scrollbar-gutter:stable]')).toBe(true)
     expect(has(scroller, 'overflow-y-auto')).toBe(true)
     expect(guttersOf(scroller)).toHaveLength(0)
     // il corpo: 12 ai lati, sotto la testata sospesa, senza gap — lo spazio lo decidono i data-side-block

@@ -21,10 +21,11 @@
 //     aspetto (A3)» qui sotto);
 //   - il corpo che scorre è un figlio diretto della radice, LARGO QUANTO IL
 //     PANNELLO: la barra sta sul suo bordo destro. Lo scorrimento riserva il
-//     gutter della barra su tutti e due i lati (scrollbar-gutter: stable
-//     both-edges: la barra di scroll-thin occupa 6 px) e il margine sta
-//     DENTRO — gli stessi 12 px per lato della testa ferma: così le colonne
-//     sono allineate.
+//     gutter della barra SOLO a destra (scrollbar-gutter: stable — non
+//     both-edges come nelle pagine: il gutter a sinistra sposterebbe tutto
+//     il contenuto di 7 px fuori dal bordo dei 20, misurato dalla sonda) e il
+//     margine sta DENTRO — gli stessi 12 px per lato della testa ferma: così
+//     schede e corpo sono sullo stesso bordo.
 // La scheda Computer non ha lo scorrimento di colonna: il suo pannello è un
 // figlio diretto della radice e riempie lo spazio che resta (le sue aree che
 // scorrono sono larghe quanto il pannello, col margine dentro: ComputerPanel).
@@ -86,9 +87,11 @@ import { Text } from './ui/text'
 /**
  * Lo scorrimento di colonna del pannello (il corpo di Attività e Libreria, e
  * dei Membri): figlio diretto della radice, largo quanto il pannello. Le
- * stesse classi del corpo di PageShell — il perché sta nel commento in cima.
+ * stesse classi del corpo di PageShell, meno il gutter a sinistra (fase
+ * aspetto A3.3: `stable`, non `both-edges`) — il perché sta nel commento in
+ * cima.
  */
-const PANEL_SCROLL = 'scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]'
+const PANEL_SCROLL = 'scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]'
 
 /** Il campo di testo (textarea, input, select) dei fogli e dei Membri: 36 px, il raggio dei campi, l'anello solo da tastiera. */
 const FIELD = 'w-full rounded-control bg-muted px-3 py-2 text-body outline-none focus-visible:ring-2 focus-visible:ring-ring'
