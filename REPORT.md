@@ -1,3 +1,100 @@
+# fase colonna-destra
+
+**Tappa 1 (approvazione 11 scene tappa 2 ritocchi-beta31, CD1–CD4, sonda nuova 11/11 verde, sonde vecchie, catture, galleria al gate, `fatto.mjs`)** — 12–13/12, da `59f7e227a` (`fase-ritocchi-beta31`, ore CET): **passo 0 approvato (11 scene R8 in `e70cc0c5`); sonda `fase-colonna-destra` vista rossa 10/11 prima del codice (tutti e 5 i rossi attesi 1, 2, 5, 8, 9 verificati) e poi 11/11 VERDE; CD1–CD4 implementati; tetto UI sceso `2205 → 2182` (`RightPanel.tsx`: `96 → 73`); typecheck / `npm test` (652 passed, 7888 tests) / `ci-sim` / build verdi; 12 catture (2 prima + 10 dopo, guardia tema BC7 OK); galleria ferma al gate (192 scene · 182 uguali · 10 diverse tutte del pannello destro · 0 ROSSE · 0 errori); `fatto.mjs` (5 sonde) 11/12 verde con la SOLA riga rossa attesa della galleria al gate.** `CHANGELOG.md` e `scripts/fatto.mjs` non toccati; nessun tag, nessun push.
+
+### Passo 0 — Approvazione galleria tappa 2 (`fase-ritocchi-beta31`)
+Corsa singola `node scripts/galleria.mjs --solo chat,plugin-lista,libreria-griglia,barra-chiusa-attenzione,barra-chiusa-riepilogo,barra-cassetto --approva …` (`23:46`, `88.9 s`): **18 scene · 7 uguali · 11 diverse · 0 ROSSE · 0 errori**, conteggi pixel e bbox identici al REPORT di tappa 2. Committate in `e70cc0c5` le **sole 11 scene** dell'elenco STOP-GATE (`chat-{chiaro,scuro}-900.png`, `plugin-lista-{chiaro,scuro}-900.png`, `libreria-griglia-{chiaro,scuro}-900.png`, `barra-chiusa-attenzione-{chiaro,scuro}.png`, `barra-chiusa-riepilogo-{chiaro,scuro}.png`, `barra-cassetto-chiaro.png`; `libreria-griglia-chiaro.png` non modificata).
+
+### Rossi di partenza (`scripts/fase-colonna-destra-probe.mjs` PRIMA del codice, `00:04`, EXIT 1 — 10/11 KO)
+- **1. KO** — `headH=52`, mancano `["mascot","name","pill","menu","close"]` nella testata (`legacyMascotH=109 px`).
+- **2. KO** — `tabLabels=["Attività","Libreria"]`, `innerTabs=["File","Attività"]`, duplicato `["Attività"]`.
+- **3. KO** — manca `[data-testid="bot-status-box"]`.
+- **4. KO** — gruppi `subagents` / `commands` assenti.
+- **5. KO** — righe legacy in `bot-panel-scroll`: `heights=[64]` px (vs `28 ±2 px`).
+- **6. KO** — toggle gruppi non trovato.
+- **7. KO** — manca `[data-testid="bot-model-pill"]`.
+- **8. KO** — dentro Computer `headerBtns=["File","Attività"]` (`hasComandi=false`), 6 righe tutte a `56 px` (vs `28 ±2 px`).
+- **9. KO** — contenuto legacy parte a `y=304 px` dalla cima del pannello (oltre 230 px, vs `≤140 px`).
+- **10. OK** — `zoneDiTrascinamento` nel pannello: `chiaro=0, scuro=0`.
+- **11. KO** — pannello Membri senza nome/menu/close nella testata; righe legacy `heights=[92, 74, 74]` px.
+
+### CD1–CD4: modifiche, file e tetto UI
+- **Variante compatta nel catalogo** (`fd315d63`): aggiunta `size?: 'default' | 'compact'` a `FlatRow` (`h-7` = 28 px, icona `size-4` = 16 px, `text-small`, `data-flat-row="compact"`) in `src/renderer/src/components/ui/flat-list.tsx` e a `UnderlineTabs` (`py-1 text-small`, `gap-4`) in `src/renderer/src/components/ui/underline-tabs.tsx`, con test in `src/renderer/src/__tests__/ui-flat.test.ts`.
+- **CD1 — Testata di una riga** (`93aed6aa`): `PanelTopBand` alta `h-col-head` (52 px, `col-head-velo drag-region`) con controlli `no-drag` allineati sullo stesso asse (`cy=26`, `spreadY=0`): mascotte `Bot size={22}` + nome troncato cliccabili per «Impostazioni del bot», pillola modello corta (`shortModelName`, senza prefisso provider né `:cloud`, tooltip con «Come gli altri» / provider), menu `⋯` (Impostazioni del bot, Cambia aspetto, Cambia modello) e `✕`. Rimossa la vecchia testata da ~230 px con mascotte 110 px.
+- **CD2 — Una sola fila di schede** (`93aed6aa`): `UnderlineTabs size="compact"` con **Riepilogo · Computer · Libreria** (nomi interni invariati). Dentro `ComputerPanel.tsx` la sotto-scheda «Attività» diventa **«Comandi»**; `ComputerActivity.tsx` usa `FlatRow size="compact"` (righe 28 px).
+- **CD3 — Riepilogo** (`01bdcddc`): riquadro di stato compatto in cima (`BotStatusBox`, ambra su `paused-for-approval` / `waiting`, stato + ora e `statusText` max 2 righe), suggerimenti compatti, gruppi richiudibili (`Aiutanti` solo se presenti oggi con `BotDot` e stato, `Comandi` ultimi 5 + «Tutti ›» che apre Computer › Comandi, `Computer` una riga con stato e «Apri ›» al posto della card con anteprima, `Routine` prossime 3 chiuso di default se nessuna entro 24h + «Tutte ›», `Lavori di oggi`). Stato aperto/chiuso ricordato per gruppo in `src/renderer/src/store.ts` (`summaryGroupsCollapsed`, chiave `sandbot:summary.groups.collapsed`).
+- **CD4 — Pannello Membri** (`f9d7cdd4`): stessa testata di una riga con nome del team, menu `⋯` (Autonomia del team, Archivia il team, Elimina il team — conforme a K1) e `✕`; righe compatte `FlatRow size="compact"` (28 px) con `BotDot` e stato in `team-overview`, `team-produced` e lista membri.
+- **File toccati:** `src/renderer/src/components/ui/flat-list.tsx`, `src/renderer/src/components/ui/underline-tabs.tsx`, `src/renderer/src/components/RightPanel.tsx`, `src/renderer/src/components/ComputerPanel.tsx`, `src/renderer/src/components/ComputerActivity.tsx`, `src/renderer/src/store.ts`, `src/renderer/src/locales/{it,en}/messages.{po,mjs}`, `src/renderer/src/__tests__/{ui-flat,right-panel-design,right-panel-model}.test.ts`, `scripts/__tests__/ruoli-migrazione.test.ts`, `src/__tests__/guardie/tetto-ui.json`, `docs/migrazione/{mappa.json,mappa.md,ruoli.json}`, `scripts/fase-colonna-destra-{probe,catture}.mjs`, `scripts/fase-{pagine,onboarding-a,box-container}-probe.mjs`, `docs/catture/colonna-destra/*.png`.
+- **Tetto UI prima → dopo:** totale **`2205 → 2182` (-23)**; `RightPanel.tsx` **`96 → 73` (-23)**; `ComputerPanel.tsx` `12 → 12`; `ComputerActivity.tsx` `34 → 34`.
+
+### Sonda nuova (`scripts/fase-colonna-destra-probe.mjs`) dopo il codice — 11/11 VERDE
+- 1: `headH=52`, `mascot=16.1×15.9`, `spreadY=0` (tutti a `cy=26`).
+- 2: 1 `tablist` fuori da Computer (`["Riepilogo","Computer","Libreria"]`), dentro Computer `["File","Comandi"]`, 0 duplicati.
+- 3: `isFirst=true`, `header="Fermo · ultimo lavoro alle …"`, `body="Online"`.
+- 4: Aiutanti 2 righe (`running`, `done`), Comandi 5 righe + «Tutti ›», clic apre Computer › Comandi (`comandiActive=true`).
+- 5: 9/9 righe dei gruppi tutte a `28 px`.
+- 6: gruppo `commands` chiuso → reload → resta chiuso (`aria-expanded="false"`).
+- 7: clic pillola modello apre `bot-model-sheet`; clic nome apre `bot-sheet`.
+- 8: dentro Computer `headerBtns=["File","Comandi"]`, 6/6 righe a `28 px`.
+- 9: primo gruppo del Riepilogo a `y=136 px` dalla cima del pannello (`≤140 px`, prima `304 px`).
+- 10: `zoneDiTrascinamento` nel pannello: `chiaro=0, scuro=0`.
+- 11: squadra aperta, `headH=52` con nome/menu/close, 3/3 righe membri a `28 px`.
+
+### Sonde vecchie — «prima → dopo»
+- `scripts/fase-pagine-probe.mjs`: aggiornati 2 selettori — `P3a`: `'Activity|Library' → 'Summary|Computer|Library'`; `P3d`: `'Attività|Libreria' → 'Riepilogo|Computer|Libreria'`. Nota corsa (`00:31`): si ferma prima al setup compositore per la guida di primo avvio (comportamento preesistente da `fase-onboarding-a`, non legato a colonna-destra).
+- `scripts/fase-onboarding-a-probe.mjs`: aggiornato 1 selettore — `GC6.1a`: `[data-testid="bot-model-row"] → [data-testid="bot-model-pill"]`. Corsa singola (`00:44`): **EXIT 0 (94/94 VERDI)**.
+- `scripts/fase-box-container-probe.mjs`: aggiornato 1 selettore — sotto-scheda Computer `'Attività' → 'Comandi'` (righe 403 e 412). *(Nota: riga 1052 legge anche `bot-computer-line` opzionale nella vecchia card; non inventato sostituto).*
+- `scripts/fase-schermo-vivo-probe.mjs`: **NON inventato sostituto**. Corsa singola (`00:36`): `2a`/`2b` (apertura scheda Computer e vista grande dello schermo) passano; `1a`, `2c`, `2d`, `2e` falliscono perché cercano `[data-testid="bot-computer-thumb"]` (`ScreenThumb` 16:10 nella vecchia card grande del Computer in Attività), esplicitamente rimossa da CD3 («Sostituisce la card grande con l'anteprima»). Decisione lasciata al revisore.
+- `scripts/fase-squadra-probe.mjs`: nessun selettore toccato. Corsa singola (`00:41`): **EXIT 0 (33/33 VERDI)**.
+- `scripts/fase-aiutanti-probe.mjs`: nessun selettore del pannello destro presente. Corsa singola (`00:38`): 8/14 (fallimenti preesistenti sulla card in chat `aspetta te` vs `in attesa della tua conferma` / bottone `Consenti`, fuori scope di colonna-destra).
+- `scripts/fase-16b*`: nessun file presente nel repo.
+
+### Catture (`docs/catture/colonna-destra/`, 1440×900, guardia tema BC7)
+Tutte le 12 catture hanno superato la guardia BC7 (`chiaro: bodyLum=1.000 pxLum=0.952`; `scuro: bodyLum=0.039 pxLum=0.039`):
+- Prima (`f5fb6563`): `prima-riepilogo-{chiaro,scuro}.png`
+- Dopo (`f8658319`): `dopo-riepilogo-{chiaro,scuro}.png`, `dopo-gruppi-chiusi-{chiaro,scuro}.png`, `dopo-computer-comandi-{chiaro,scuro}.png`, `dopo-squadra-{chiaro,scuro}.png`, `dopo-ti-aspetta-{chiaro,scuro}.png`
+
+### Galleria — STOP-GATE (`galleria/approvate/` non toccata oltre il passo 0)
+Corsa singola (`01:10:27 → 01:18:42`, `493.5 s`): **192 scene · 182 uguali · 10 diverse · 0 ROSSE · 0 nuove · 0 errori** (peso `galleria/approvate/`: `14.7 MB / 15 MB`). Tutte le 10 scene diverse riguardano esclusivamente il pannello destro:
+
+| Scena | Pixel diversi (+aa) | Bbox (`WxH+X+Y`) | Punto CD |
+|---|---:|---|---|
+| `chat-pannello-chiaro.png` | 35846 (+5381) | `319x585+949+6` | CD1–CD3 |
+| `chat-pannello-scuro.png` | 10550 (+4891) | `319x585+949+6` | CD1–CD3 |
+| `pannello-attivita-chiaro.png` | 34826 (+5163) | `287x581+970+10` | CD1–CD3 |
+| `pannello-attivita-scuro.png` | 9648 (+4712) | `287x581+970+10` | CD1–CD3 |
+| `pannello-libreria-chiaro.png` | 10155 (+5861) | `287x550+970+10` | CD1–CD2 |
+| `pannello-libreria-scuro.png` | 10227 (+5805) | `287x550+970+10` | CD1–CD2 |
+| `pannello-cartelle-chiaro.png` | 34274 (+4326) | `962x585+295+6` | CD1–CD3 |
+| `pannello-cartelle-scuro.png` | 8198 (+3746) | `962x585+295+6` | CD1–CD3 |
+| `pannello-cartelle-vuote-chiaro.png` | 34274 (+4326) | `962x585+295+6` | CD1–CD3 |
+| `pannello-cartelle-vuote-scuro.png` | 8198 (+3746) | `962x585+295+6` | CD1–CD3 |
+
+### Corse eseguite (ore CET, carico sempre < 7)
+- `23:46` (carico `3.94`): `node scripts/galleria.mjs --solo … --approva …` (passo 0, 11 scene tappa 2 ritocchi-beta31) → **11/11 approvate, 0 ROSSE (`88.9 s`)**.
+- `00:02` (carico `1.85`): `node scripts/fase-colonna-destra-catture.mjs --prima` → **EXIT 0 (2 PNG, BC7 OK)**.
+- `00:04` (carico `1.36`): `node scripts/fase-colonna-destra-probe.mjs` PRIMA del codice → **EXIT 1 (10/11 KO; 1, 2, 5, 8, 9 tutti ROSSI)**.
+- `00:26` (carico `2.70`): `node scripts/fase-colonna-destra-probe.mjs` DOPO CD1–CD4 → **EXIT 0 (11/11 VERDI, `14.5 s`)**.
+- `00:31` (carico `2.29`): `node scripts/fase-pagine-probe.mjs` → EXIT 1 (ferma al setup compositore per guida primo avvio, preesistente).
+- `00:36` (carico `3.64`, dopo attesa 60 s da `7.78`): `node scripts/fase-schermo-vivo-probe.mjs` → EXIT 1 (solo controlli `bot-computer-thumb` rimossa da CD3).
+- `00:38` (carico `4.29`): `node scripts/fase-aiutanti-probe.mjs` → EXIT 1 (8/14, card in chat fuori scope).
+- `00:41` (carico `2.26`): `node scripts/fase-squadra-probe.mjs` → **EXIT 0 (33/33 VERDI)**.
+- `00:44` (carico `2.64`): `node scripts/fase-onboarding-a-probe.mjs` → **EXIT 0 (94/94 VERDI)**.
+- `01:05`: `npm run typecheck` → **EXIT 0**.
+- `01:05:54` (carico `1.93`): `npm test` → **EXIT 0** (`652 passed | 1 skipped (653)`, `7888 passed | 14 skipped (7902)`, `64.33 s`).
+- `01:07`: `./node_modules/.bin/electron-vite build` → **EXIT 0**.
+- `01:07` (carico `6.53`): `node scripts/fase-colonna-destra-catture.mjs --dopo` → **EXIT 0 (10 PNG, BC7 OK, `21.3 s`)**.
+- `01:10:27 → 01:18:42` (carico `2.33`): `node scripts/galleria.mjs` DA SOLA (senza approvare) → **EXIT 1 (gate: 182/192 uguali, 10 diverse CD1–CD3, 0 ROSSE, `493.5 s`)**.
+- `01:20:29 → 01:32:23` (carico `1.49`, `11 min 54 s`): `node scripts/fatto.mjs --sonde fase-colonna-destra,fase-ritocchi-beta31,fase-fascia-clic,fase-barra-ordine,fase-barra` → **EXIT 1** con la **SOLA** riga rossa attesa (`galleria` al gate: 182/192 uguali, 10 diverse, 0 ROSSE):
+  - ✓ `typecheck` (`1.4 s`) · ✓ `suite: npm test` (`1 min 2 s`) · ✓ `suite: ci-sim` (`1 min 3 s`) · ✓ `build` (`3.1 s`)
+  - ✗ `galleria` (`8 min 12 s`, ferma al gate: 0 ROSSE)
+  - ✓ `sonda fase-colonna-destra` (`12.7 s`) · ✓ `sonda fase-ritocchi-beta31` (`29.2 s`) · ✓ `sonda fase-fascia-clic` (`12.4 s`) · ✓ `sonda fase-barra-ordine` (`15 s`) · ✓ `sonda fase-barra` (`23.1 s`)
+  - ✓ `processi del repo a 0` (`0 Electron, 0 daemon`) · ✓ `nessuna temporanea nuova (del repo) e radice vuota` (`0 nuove, 0 residui`)
+
+### Commit della tappa 1 (da `59f7e227a`)
+`e70cc0c5` (passo 0: approvazione 11 scene ritocchi-beta31) · `f5fb6563` (sonda + catture prima) · `fd315d63` (FlatRow/UnderlineTabs compact + test) · `93aed6aa` (CD1–CD2) · `01bdcddc` (CD3) · `f9d7cdd4` (CD4) · `f3b2e181` (i18n + sonda 11/11 verde) · `26a139da` (selettori sonde vecchie) · `a0f62fe1` (tetto UI 2205→2182, migrazione, K1, test) · `f8658319` (catture dopo) · REPORT (questo commit).
+**Hash SHA-256 della coda di `REPORT.md` (da `# fase ritocchi-beta31` a EOF, byte-identica):** `67b24c73e4454aa60221bce81ccb2b64036fdba30aed5a3958b5a4006e6e8eda` (`2942449` byte).
+
 # fase ritocchi-beta31
 
 **Tappa 2 (R8, R9, R10, R11, R12, approvazione 24 scene di tappa 1, catture, galleria al gate)** — 12/12, sessione nuova, da `52a379138` (ore locali CET): **approvate le 24 scene di tappa 1 (`f12305295`), R8–R12 implementati e verificati, sonda `fase-ritocchi-beta31` 16/16 verde (da 7/7 rossi su R8/R10/R12 con R1–R7 verdi), `fase-fascia-clic` verde, `fase-barra-ordine` 23/23 verde, typecheck / `npm test` (652 passed, 7888 tests) / `ci-sim` / build verdi, 3 nuove catture tappa 2 (guardia BC7 OK), galleria ferma al gate (181/192 uguali, 11 diverse tutte attribuite a R8 su scene a barra chiusa/900px, 0 differenze a barra aperta, 0 rosse, 0 errori), `fatto.mjs` (6 sonde inclusa `fase-schermo-vivo`) verde su 12/13 righe con la sola riga rossa attesa della galleria al gate.** `CHANGELOG.md` e `scripts/fatto.mjs` non toccati; tetto UI invariato (`2205`).
