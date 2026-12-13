@@ -128,7 +128,7 @@ export function SettingsRow({ title, description, control, children, clickable, 
         {/* stacked: il titolo va a CAPO (le etichette lunghe del modulo non si tagliano) */}
         <span className={cn('block text-body font-medium', stacked !== true && 'truncate')}>{title}</span>
         {description !== undefined && (
-          <Text as="span" size="small" tone="muted" shrink={false} className="mt-0.5 block">{description}</Text>
+          <Text as="span" size="small" tone="muted" shrink={false} className="block">{description}</Text>
         )}
       </span>
       {control !== undefined && (
@@ -167,8 +167,8 @@ export function SettingsRow({ title, description, control, children, clickable, 
  * I segmenti: due o più voci ESCLUSIVE in una pillola — «Sistema · Chiaro ·
  * Scuro», «Chiedi · Automatico · Non chiedere», il periodo di «Uso e costi».
  * La voce attiva è piena (in primo piano), le altre grigie. È il controllo
- * unico al posto delle pillole che ogni pagina scriveva a mano (px-2.5 py-1
- * text-xs, px-3 py-1.5 text-sm…), ognuna con la sua misura.
+ * unico al posto delle pillole che ogni pagina scriveva a mano con misure
+ * libere e diverse fra loro.
  *
  * Sono un radiogroup: chi ascolta sente «Tema, Sistema, selezionato, 1 di 3»,
  * non tre bottoni senza nome. Restano dei <button> (le sonde li cercano così).

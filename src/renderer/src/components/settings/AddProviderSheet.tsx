@@ -60,7 +60,7 @@ const MISURA = {
 } as const
 
 /** Un link-bottone dentro una riga del foglio («Avanzate», «Fatto»): grigio, in primo piano al passaggio. */
-const LINK_BOTTONE = cn('rounded-control px-1.5 py-1 text-small text-muted-foreground transition hover:text-foreground', FOCUS_RING)
+const LINK_BOTTONE = cn('rounded-control px-2 py-1 text-small text-muted-foreground transition hover:text-foreground', FOCUS_RING)
 
 /**
  * La piastrella del tipo: il logo vero se c'è, l'iniziale altrimenti (I2.4).
@@ -182,7 +182,7 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
           <div className="flex min-h-0 flex-1 flex-col gap-block px-5 pb-5">
             {/* C4: la ricerca è UNA — SearchField, il pezzo del catalogo */}
             <SearchField value={query} onChange={setQuery} placeholder={t`Cerca (Ollama, Anthropic…)`} ariaLabel={t`Cerca (Ollama, Anthropic…)`} autoFocus className="w-full" />
-            <div className="flex min-h-0 flex-1 flex-col gap-block overflow-y-auto scroll-thin pr-1.5">
+            <div className="flex min-h-0 flex-1 flex-col gap-block overflow-y-auto scroll-thin pr-2">
               {groups.map((g) => {
                 const kinds = kindsOf(g)
                 if (kinds.length === 0) return null
@@ -294,7 +294,7 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
               </button>
               {showAdvanced && (
                 <Input
-                  className={cn(FIELD_PAGE_CLS, 'mt-1.5 w-full')}
+                  className={cn(FIELD_PAGE_CLS, 'mt-2 w-full')}
                   placeholder={group === 'server' ? t`Indirizzo (es. http://127.0.0.1:8000/v1)` : t`Base URL`}
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}

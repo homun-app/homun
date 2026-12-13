@@ -210,7 +210,7 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
         {chain?.map((r, i) => {
           const p = providers.find((x) => x.id === r.providerId)
           return (
-            <div key={`${r.providerId}|${r.model}|${i}`} className={`flex min-h-row items-center gap-1.5 px-4 py-row-pad ${FILETTO} ${p && !p.enabled ? 'opacity-60' : ''}`}>
+            <div key={`${r.providerId}|${r.model}|${i}`} className={`flex min-h-row items-center gap-2 px-4 py-row-pad ${FILETTO} ${p && !p.enabled ? 'opacity-60' : ''}`}>
               {/* il posto della riserva: un dettaglio, non un titolo */}
               <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0 tabular-nums">{i + 1}.</Text>
               <ModelSelect
@@ -273,7 +273,7 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
                 <Trans>Scegli un modello: senza, Automatico chiede sempre.</Trans>{' '}
                 <button
                   type="button"
-                  className={cn('rounded-control px-1.5 py-1 text-primary transition hover:underline', FOCUS_RING)}
+                  className={cn('rounded-control px-2 py-1 text-primary transition hover:underline', FOCUS_RING)}
                   onClick={() => { setSettingsTab('approvazioni'); setSettingsOpen(true) }}
                 >
                   <Trans>Approvazioni ›</Trans>
@@ -429,8 +429,8 @@ function LocalModelCard() {
       <div className="px-4 py-row-pad">
         <div className="flex items-center gap-2">
           <Text as="span" weight="medium" shrink={false}>{m.label}</Text>
-          {st.state === 'running' && <span className="shrink-0 rounded-full bg-chart-2/15 px-2 py-0.5 text-caption text-chart-2"><Trans>In esecuzione</Trans></span>}
-          {st.state === 'ready' && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground"><Trans>Pronto</Trans></span>}
+          {st.state === 'running' && <span className="shrink-0 rounded-full bg-chart-2/15 px-2 py-1 text-caption text-chart-2"><Trans>In esecuzione</Trans></span>}
+          {st.state === 'ready' && <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground"><Trans>Pronto</Trans></span>}
         </div>
         <Text size="small" tone="muted" shrink={false} className="mt-1">
           <Trans>{m.sizeGb} GB · {m.source} · {m.license} · RAM ~{m.ramUseGb} GB</Trans>
@@ -659,7 +659,7 @@ function ProviderDetail({ provider, onDone }: { provider: ProviderPublic; onDone
           onChange={(e) => setName(e.target.value)}
         />
         <div>
-          <button type="button" className={cn('rounded-control px-1.5 py-1 text-small text-muted-foreground transition hover:text-foreground', FOCUS_RING)} onClick={() => setShowAdvanced((v) => !v)}>
+          <button type="button" className={cn('rounded-control px-2 py-1 text-small text-muted-foreground transition hover:text-foreground', FOCUS_RING)} onClick={() => setShowAdvanced((v) => !v)}>
             <Trans>Avanzate</Trans>{' '}
             {/* a girare è l'involucro: la misura dell'icona resta scritta fissa su di lei (la guarda la guardia) */}
             <span className={cn('inline-flex align-middle transition-transform', showAdvanced && 'rotate-180')}>
@@ -668,7 +668,7 @@ function ProviderDetail({ provider, onDone }: { provider: ProviderPublic; onDone
           </button>
           {showAdvanced && (
             <Input
-              className={cn(FIELD_PAGE_CLS, 'mt-1.5 w-full')}
+              className={cn(FIELD_PAGE_CLS, 'mt-2 w-full')}
               placeholder={t`Indirizzo`}
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
@@ -678,7 +678,7 @@ function ProviderDetail({ provider, onDone }: { provider: ProviderPublic; onDone
 
         {/* la chiave non si rilegge MAI: «•••• a1b2 · cambia» (C1) */}
         {provider.hasKey ? (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Text size="small" tone="muted" shrink={false}>
               {key ? <Trans>Chiave nuova</Trans> : <Trans>•••• {provider.keyHint ?? ''}</Trans>}{' '}
               {!key && (

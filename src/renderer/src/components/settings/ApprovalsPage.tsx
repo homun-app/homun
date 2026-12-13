@@ -68,7 +68,7 @@ export interface ApprovalsPageInitial {
 }
 
 /** Un link-bottone dentro una riga (il rimando «Cambia in Modelli ›»): testo in primo piano, sottolineato al passaggio. */
-const LINK_BOTTONE = cn('rounded-control px-1.5 py-1 text-body text-primary transition hover:underline', FOCUS_RING)
+const LINK_BOTTONE = cn('rounded-control px-2 py-1 text-body text-primary transition hover:underline', FOCUS_RING)
 
 /** U7: l'intestazione di un gruppo di consensi — il bot (mascotte e nome), o «Tutti i bot» per le righe NULL. */
 function GrantBotHeader({ agentId }: { agentId: string | null }) {
@@ -82,7 +82,7 @@ function GrantBotHeader({ agentId }: { agentId: string | null }) {
     )
   }
   return (
-    <p className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-caption font-medium text-muted-foreground">
+    <p className="flex items-center gap-2 px-4 pb-1 pt-3 text-caption font-medium text-muted-foreground">
       {info ? <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={16} label={undefined} /> : null}
       {agents.find((a) => a.id === agentId)?.name ?? agentId}
     </p>
@@ -359,7 +359,7 @@ function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
   return (
     <div className="border-t border-border/40 px-4 py-row-pad">
       <Text as="div" weight="medium" shrink={false}>{i18n.t(title)}</Text>
-      <Text as="div" size="small" tone="muted" shrink={false} className="mt-0.5">{i18n.t(hint)}</Text>
+      <Text as="div" size="small" tone="muted" shrink={false}>{i18n.t(hint)}</Text>
       <ul className="mt-2 flex flex-col gap-1">
         {rules.length === 0 && <Text as="li" size="small" tone="muted" shrink={false}><Trans>(nessuna regola)</Trans></Text>}
         {rules.map((r, i) => (
