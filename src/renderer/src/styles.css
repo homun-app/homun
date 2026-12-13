@@ -122,6 +122,11 @@
 /* static: le variabili escono sempre nel CSS, anche dove si leggono con var(…) fuori dalle utility */
 @theme static {
   /* tipografia */
+  /* A1 (fase aspetto): il livello label, SOLO per i titoli di sezione (11/16, mono, maiuscolo, 0.06em, 500) */
+  --text-label: 11px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.06em;
+  --text-label--font-weight: 500;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-small: 13px;
@@ -158,6 +163,12 @@
   --spacing-control: 36px;
   --spacing-control-sm: 32px;
   --spacing-col-head: 52px;
+  /* A1 (fase aspetto): spazi delle colonne laterali (barra e pannello, bordo contenuto a 12 + 8 = 20 px) */
+  --spacing-side-pad: 12px;
+  --spacing-row-inset: 8px;
+  --spacing-row-side: 32px;
+  --spacing-side-section: 20px;
+  --spacing-side-group: 24px;
   /* raggi */
   --radius-control: 8px;
   --radius-surface: 14px;
@@ -178,6 +189,14 @@
 }
 .no-drag {
   -webkit-app-region: no-drag;
+}
+
+/* A1 (fase aspetto): il livello label, SOLO per i titoli di sezione (11/16, mono, maiuscolo, 0.06em, 500) */
+@layer components {
+  .text-label {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+  }
 }
 
 /*
@@ -265,6 +284,7 @@
    * SF Pro: la sceglie il sistema, e cambia da solo con le sue versioni.
    */
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   --shadow-soft: var(--shadow-soft);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -326,7 +346,7 @@
   --card-foreground: oklch(0.16 0.008 250);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.16 0.008 250);
-  --primary: oklch(0.42 0.11 155);
+  --primary: oklch(0.48 0.105 176);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.955 0.003 240);
   --secondary-foreground: oklch(0.18 0.008 250);
@@ -335,7 +355,7 @@
   --destructive: oklch(0.55 0.22 26);
   --destructive-foreground: oklch(0.99 0 0);
   --input: oklch(0.885 0.005 240);
-  --ring: oklch(0.42 0.11 155);
+  --ring: oklch(0.48 0.105 176);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --guide-good: oklch(0.48 0.11 175);
@@ -344,12 +364,12 @@
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(0.968 0.002 240);
   --sidebar-foreground: oklch(0.16 0.008 250);
-  --sidebar-primary: oklch(0.42 0.11 155);
+  --sidebar-primary: oklch(0.48 0.105 176);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.925 0.004 240);
   --sidebar-accent-foreground: oklch(0.16 0.008 250);
   --sidebar-border: oklch(0.905 0.004 240);
-  --sidebar-ring: oklch(0.42 0.11 155);
+  --sidebar-ring: oklch(0.48 0.105 176);
   /* fase 16b (S2/S6): ambra dei "ti aspetta" e delle card di rischio */
   --waiting: oklch(0.55 0.12 80);
   /* bolla utente — RC1 (fase chat-leggera): un grigio chiaro neutro, come le
@@ -399,7 +419,7 @@
   --card-foreground: oklch(0.96 0.003 250);
   --popover: oklch(0.195 0.005 260);
   --popover-foreground: oklch(0.96 0.003 250);
-  --primary: oklch(0.54 0.13 155);
+  --primary: oklch(0.54 0.11 176);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.235 0.005 260);
   --secondary-foreground: oklch(0.96 0.003 250);
@@ -411,7 +431,7 @@
   --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.54 0.13 155);
+  --ring: oklch(0.54 0.11 176);
   --waiting: oklch(0.78 0.11 80);
   /* RC1 (fase chat-leggera): in scuro un grigio appena più chiaro del fondo, come
      le superfici (era oklch 0.26: un blocco che spiccava), col testo chiaro */
@@ -425,12 +445,12 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.118 0.004 260);
   --sidebar-foreground: oklch(0.96 0.003 250);
-  --sidebar-primary: oklch(0.54 0.13 155);
+  --sidebar-primary: oklch(0.54 0.11 176);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.21 0.005 260);
   --sidebar-accent-foreground: oklch(0.96 0.003 250);
   --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.54 0.13 155);
+  --sidebar-ring: oklch(0.54 0.11 176);
   /* R5 (b20-ritocchi): i puntini in scuro */
   --bot-dot-c1: oklch(0.76 0.2 45);
   --bot-dot-c2: oklch(0.81 0.24 355);

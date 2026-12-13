@@ -20,10 +20,20 @@ describe('C1: Text — le sei taglie dei token, il tono e il peso', () => {
     expect(c).not.toContain('font-medium')
   })
 
-  it('le taglie sono le sei dei token (con la loro interlinea)', () => {
-    for (const s of ['page', 'title', 'body', 'small', 'caption', 'reading']) {
+  it('le taglie sono le sette dei token in Text (con label di A1)', () => {
+    for (const s of ['page', 'title', 'body', 'small', 'caption', 'label', 'reading']) {
       expect(cls({ children: 'x', size: s }), s).toContain(`text-${s}`)
     }
+  })
+
+  it('A1 (fase aspetto): size="label" porta text-label e tono muted di serie (sovrascrivibile)', () => {
+    const def = cls({ children: 'Team', size: 'label' })
+    expect(def).toContain('text-label')
+    expect(def).toContain('text-muted-foreground')
+    const custom = cls({ children: 'Team', size: 'label', tone: 'primary' })
+    expect(custom).toContain('text-label')
+    expect(custom).toContain('text-primary')
+    expect(custom).not.toContain('text-muted-foreground')
   })
 
   it('il tono: grigio per le seconde righe, errore nel distruttivo', () => {

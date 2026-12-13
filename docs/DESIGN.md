@@ -6,10 +6,14 @@ Homun's visual rules live in one place: the tokens in `src/renderer/src/styles.c
 
 The values are the literals of `styles.css`: the light-theme colors live in `:root`, the same names are redefined in the `.dark` block (table at the end); the `--color-*` map in `@theme inline` carries them to the Tailwind utilities.
 
-**Text** — seven sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles. The root stays at 16 px.
+**Text** — eight sizes, each with its own line height. The system font for everything (`font-sans`); Bricolage Grotesque (`font-display`) only for the page title and document titles; system monospace (`font-mono`) with `label` only for section titles. The root stays at 16 px.
 
 | Token | Value | When to use |
 |---|---|---|
+| `--text-label` | 11px | section titles only (sidebar and bot panel): monospace, uppercase, 0.06em tracking, weight 500, muted-foreground |
+| `--text-label--line-height` | 16px | the line height that goes with text-label |
+| `--text-label--letter-spacing` | 0.06em | the letter spacing that goes with text-label |
+| `--text-label--font-weight` | 500 | the font weight that goes with text-label |
 | `--text-caption` | 12px | metadata, times, badges, table headers, counters |
 | `--text-caption--line-height` | 16px | the line height that goes with text-caption |
 | `--text-small` | 13px | grey second lines, descriptions, secondary cells, helper text under fields |
@@ -34,6 +38,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--font-weight-semibold` | 600 | titles |
 | `--font-display` | "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif | only the page title and document titles |
 | `--font-sans` | ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif | everything else in the interface (set on body): the system font — SF Pro on macOS, Segoe UI on Windows, the system font on Linux. Nothing is bundled for it |
+| `--font-mono` | ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace | system monospace font, used for code blocks and section-title labels (`text-label`) |
 
 **Spacing** — Tailwind's scale for the rest: 0.5 1 1.5 2 3 4 5 6 8 10 12 16.
 
@@ -52,6 +57,11 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-control` | 36px | controls: default (buttons, fields, search) |
 | `--spacing-control-sm` | 32px | small controls (toolbars, menus, header icons) |
 | `--spacing-col-head` | 52px | the row at the top of every column: the drag strip |
+| `--spacing-side-pad` | 12px | inner left and right padding of the sidebar and the bot panel |
+| `--spacing-row-inset` | 8px | inner left and right padding of every side-column row, section title and status box |
+| `--spacing-row-side` | 32px | height of every row and section title in the sidebar and bot panel |
+| `--spacing-side-section` | 20px | space above a side-column section title after chats or an open section with rows |
+| `--spacing-side-group` | 24px | space between the fixed navigation and the chat rows in the sidebar |
 
 **Radii**
 
@@ -130,7 +140,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--card-foreground` | oklch(0.16 0.008 250) | the text on cards |
 | `--popover` | oklch(1 0 0) | the background of menus |
 | `--popover-foreground` | oklch(0.16 0.008 250) | the text of menus |
-| `--primary` | oklch(0.42 0.11 155) | the primary color |
+| `--primary` | oklch(0.48 0.105 176) | the primary color (Homun green) |
 | `--primary-foreground` | oklch(0.99 0 0) | the text on the primary color |
 | `--secondary` | oklch(0.955 0.003 240) | the secondary background |
 | `--secondary-foreground` | oklch(0.18 0.008 250) | the text on the secondary background |
@@ -139,7 +149,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--destructive` | oklch(0.55 0.22 26) | destructive actions |
 | `--destructive-foreground` | oklch(0.99 0 0) | the text on destructive actions |
 | `--input` | oklch(0.885 0.005 240) | the border of fields |
-| `--ring` | oklch(0.42 0.11 155) | the focus ring |
+| `--ring` | oklch(0.48 0.105 176) | the focus ring |
 | `--chart-1` | oklch(0.646 0.222 41.116) | charts and status dots |
 | `--chart-2` | oklch(0.6 0.118 184.704) | charts |
 | `--guide-good` | oklch(0.48 0.11 175) | the green of guide texts |
@@ -148,12 +158,12 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--chart-5` | oklch(0.769 0.188 70.08) | charts |
 | `--sidebar` | oklch(0.968 0.002 240) | the left sidebar |
 | `--sidebar-foreground` | oklch(0.16 0.008 250) | the text of the sidebar |
-| `--sidebar-primary` | oklch(0.42 0.11 155) | the sidebar primary |
+| `--sidebar-primary` | oklch(0.48 0.105 176) | the sidebar primary |
 | `--sidebar-primary-foreground` | oklch(0.99 0 0) | the text on the sidebar primary |
 | `--sidebar-accent` | oklch(0.925 0.004 240) | the highlighted sidebar item |
 | `--sidebar-accent-foreground` | oklch(0.16 0.008 250) | the text on the highlighted item |
 | `--sidebar-border` | oklch(0.905 0.004 240) | the sidebar hairlines |
-| `--sidebar-ring` | oklch(0.42 0.11 155) | the focus ring in the sidebar |
+| `--sidebar-ring` | oklch(0.48 0.105 176) | the focus ring in the sidebar |
 | `--waiting` | oklch(0.55 0.12 80) | the amber of “waiting for you” and risk cards |
 | `--bubble-user` | oklch(0.955 0.003 240) | the bubble of the user's messages: the muted surface, with the normal text color on it (light in both themes — RC1) |
 | `--bubble-user-foreground` | oklch(0.16 0.008 250) | the text in the user's bubble: the normal text color (contrast ≥ 4.5:1, measured by user-bubble.test.ts) |
@@ -189,7 +199,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--card-foreground` | oklch(0.96 0.003 250) | the text on cards |
 | `--popover` | oklch(0.195 0.005 260) | menus in dark |
 | `--popover-foreground` | oklch(0.96 0.003 250) | the text of menus |
-| `--primary` | oklch(0.54 0.13 155) | the primary color in dark |
+| `--primary` | oklch(0.54 0.11 176) | the primary color in dark (Homun green, tuned for >= 4.5:1 contrast with primary-foreground) |
 | `--primary-foreground` | oklch(0.99 0 0) | the text on the primary color |
 | `--secondary` | oklch(0.235 0.005 260) | the secondary background |
 | `--secondary-foreground` | oklch(0.96 0.003 250) | the text on the secondary background |
@@ -201,7 +211,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--destructive-foreground` | oklch(0.99 0 0) | the text on destructive actions |
 | `--border` | oklch(1 0 0 / 10%) | hairlines in dark |
 | `--input` | oklch(1 0 0 / 15%) | the border of fields |
-| `--ring` | oklch(0.54 0.13 155) | the focus ring |
+| `--ring` | oklch(0.54 0.11 176) | the focus ring |
 | `--waiting` | oklch(0.78 0.11 80) | the amber of “waiting for you” |
 | `--bubble-user` | oklch(0.21 0.005 260) | the user's bubble: a grey just lighter than the background, like the surfaces |
 | `--bubble-user-foreground` | oklch(0.96 0.003 250) | the text in the bubble |
@@ -213,12 +223,12 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--chart-5` | oklch(0.645 0.246 16.439) | charts |
 | `--sidebar` | oklch(0.118 0.004 260) | the left sidebar |
 | `--sidebar-foreground` | oklch(0.96 0.003 250) | the text of the sidebar |
-| `--sidebar-primary` | oklch(0.54 0.13 155) | the sidebar primary |
+| `--sidebar-primary` | oklch(0.54 0.11 176) | the sidebar primary |
 | `--sidebar-primary-foreground` | oklch(0.99 0 0) | the text on the sidebar primary |
 | `--sidebar-accent` | oklch(0.21 0.005 260) | the highlighted sidebar item |
 | `--sidebar-accent-foreground` | oklch(0.96 0.003 250) | the text on the highlighted item |
 | `--sidebar-border` | oklch(1 0 0 / 9%) | the sidebar hairlines |
-| `--sidebar-ring` | oklch(0.54 0.13 155) | the focus ring in the sidebar |
+| `--sidebar-ring` | oklch(0.54 0.11 176) | the focus ring in the sidebar |
 | `--bot-dot-c1` | oklch(0.76 0.2 45) | dots in dark: a brightness you can see (≥ 3:1) |
 | `--bot-dot-c2` | oklch(0.81 0.24 355) | dots in dark |
 | `--bot-dot-c3` | oklch(0.72 0.17 155) | dots in dark |
@@ -238,7 +248,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: six of the seven token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: seven of the eight token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · label 11, monospace uppercase with 0.06em tracking, weight 500 and muted tone by default, for section titles only · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo

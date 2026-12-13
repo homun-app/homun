@@ -14,7 +14,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
-export type TextSize = 'page' | 'title' | 'body' | 'small' | 'caption' | 'reading' | 'inherit'
+export type TextSize = 'page' | 'title' | 'body' | 'small' | 'caption' | 'label' | 'reading' | 'inherit'
 export type TextTone = 'normal' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'working' | 'primary'
 export type TextWeight = 'normal' | 'medium' | 'semibold'
 /** Il tag che il testo è davvero: un paragrafo (il default), un pezzo di riga, un'etichetta, un titolo, una voce… */
@@ -27,6 +27,7 @@ const SIZE: Record<Exclude<TextSize, 'inherit'>, string> = {
   body: 'text-body',
   small: 'text-small',
   caption: 'text-caption',
+  label: 'text-label',
   reading: 'text-reading'
 }
 
@@ -56,9 +57,9 @@ type AttributiDi<TAG extends TextTag> = TAG extends keyof React.JSX.IntrinsicEle
 export type TextProps<TAG extends TextTag = 'p'> = {
   /** il tag: p (default) · span · div · label (con `htmlFor`) · h2 · h3 · strong · li · figcaption · legend */
   as?: TAG
-  /** la taglia: page 28 · title 20 · body 14 (default) · small 13 · caption 12 · reading 16 · inherit (nessuna classe: viene dal padre) */
+  /** la taglia: page 28 · title 20 · body 14 (default) · small 13 · caption 12 · label 11 (mono maiuscolo, titoli di sezione) · reading 16 · inherit (nessuna classe: viene dal padre) */
   size?: TextSize
-  /** il tono: normale · grigio (le seconde righe) · errore · riuscito · attesa · al lavoro (blu) · l'inchiostro dell'app */
+  /** il tono: normale (muted di serie per size="label") · grigio (le seconde righe) · errore · riuscito · attesa · al lavoro (blu) · l'inchiostro dell'app */
   tone?: TextTone
   /** il peso: 400 (default) · 500 (etichette e titoli di riga) · 600 (titoli) */
   weight?: TextWeight
@@ -77,11 +78,12 @@ export type TextProps<TAG extends TextTag = 'p'> = {
  * si taglia; `shrink` se può stringersi (min-w-0). Gli altri attributi —
  * quelli del tag scelto — passano al tag (di una label anche `htmlFor`).
  */
-export function Text<TAG extends TextTag = 'p'>({ as, size = 'body', tone = 'normal', weight = 'normal', truncate, shrink = true, className, children, testId, ...rest }: TextProps<TAG>): ReactNode {
+export function Text<TAG extends TextTag = 'p'>({ as, size = 'body', tone, weight = 'normal', truncate, shrink = true, className, children, testId, ...rest }: TextProps<TAG>): ReactNode {
   const Tag = as ?? 'p'
+  const resolvedTone: TextTone = tone ?? (size === 'label' ? 'muted' : 'normal')
   return (
     <Tag
-      className={cn(shrink && 'min-w-0', size === 'inherit' ? null : SIZE[size], TONE[tone], WEIGHT[weight], truncate && 'truncate', className)}
+      className={cn(shrink && 'min-w-0', size === 'inherit' ? null : SIZE[size], TONE[resolvedTone], WEIGHT[weight], truncate && 'truncate', className)}
       {...(testId ? { 'data-testid': testId } : {})}
       // gli attributi passano al tag qualunque sia: il tipo giusto per quel tag lo controlla chi chiama (AttributiDi<TAG>)
       {...(rest as React.HTMLAttributes<HTMLElement>)}

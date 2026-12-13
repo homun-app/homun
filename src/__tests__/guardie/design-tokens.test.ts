@@ -17,8 +17,9 @@ import { compileRenderer, CSS_PATH, deadClasses } from '../../renderer/src/__tes
 
 const CSS = readFileSync(CSS_PATH, 'utf8')
 
-/** Le sette dimensioni di testo: nome → [dimensione, interlinea]. `chat` (15/24) è dei messaggi della chat, dalla fase chat-carattere. */
+/** Le otto dimensioni di testo: nome → [dimensione, interlinea]. `label` (11/16, mono maiuscolo) è SOLO dei titoli di sezione (A1); `chat` (15/24) è dei messaggi della chat. */
 export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
+  label: [11, 16],
   caption: [12, 16],
   small: [13, 18],
   body: [14, 20],
@@ -40,7 +41,12 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'row-gap': 12,
   control: 36,
   'control-sm': 32,
-  'col-head': 52
+  'col-head': 52,
+  'side-pad': 12,
+  'row-inset': 8,
+  'row-side': 32,
+  'side-section': 20,
+  'side-group': 24
 }
 /** I tre raggi (px). */
 export const RADII: Readonly<Record<string, number>> = { control: 8, surface: 14 }
@@ -54,14 +60,18 @@ const themeValue = (css: string, name: string): string | null => {
 }
 
 describe('DS1: i token di tipografia', () => {
-  it('sette dimensioni con la loro interlinea, nel @theme di styles.css', () => {
+  it('otto dimensioni con la loro interlinea, nel @theme di styles.css', () => {
     for (const [name, [size, line]] of Object.entries(TEXT_SIZES)) {
       expect(CSS, `--text-${name}`).toMatch(new RegExp(`--text-${name}:\\s*${size}px;`))
       expect(CSS, `--text-${name}--line-height`).toMatch(new RegExp(`--text-${name}--line-height:\\s*${line}px;`))
     }
-    // nessuna OTTAVA dimensione di testo nel tema
+    // nessuna NONA dimensione di testo nel tema
     const declared = [...CSS.matchAll(/--text-([a-z]+):/g)].map((m) => m[1])
     expect([...new Set(declared)].sort()).toEqual(Object.keys(TEXT_SIZES).sort())
+    // A1: label porta anche letter-spacing 0.06em, peso 500, font-mono e maiuscolo
+    expect(CSS).toMatch(/--text-label--letter-spacing:\s*0\.06em;/)
+    expect(CSS).toMatch(/--text-label--font-weight:\s*500;/)
+    expect(CSS).toMatch(/--font-mono:\s*ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;/)
   })
 
   it('compilate: ogni dimensione è una utility con la sua interlinea', async () => {
@@ -72,6 +82,10 @@ describe('DS1: i token di tipografia', () => {
       expect(css).toMatch(new RegExp(`\\.text-${name}\\s*\\{[^}]*font-size:\\s*var\\(--text-${name}\\)`))
       expect(css).toMatch(new RegExp(`\\.text-${name}\\s*\\{[^}]*line-height:\\s*var\\(--tw-leading,\\s*var\\(--text-${name}--line-height\\)\\)`))
     }
+    expect(css).toMatch(/\.text-label\s*\{[^}]*letter-spacing:\s*var\(--tw-tracking,\s*var\(--text-label--letter-spacing\)\)/)
+    expect(css).toMatch(/\.text-label\s*\{[^}]*font-weight:\s*var\(--tw-font-weight,\s*var\(--text-label--font-weight\)\)/)
+    expect(css).toMatch(/\.text-label\s*\{[^}]*font-family:\s*var\(--font-mono\)/)
+    expect(css).toMatch(/\.text-label\s*\{[^}]*text-transform:\s*uppercase/)
   })
 
   it('il default dell’interfaccia è text-body: 14/20 sul body (senza toccare la radice, che porta la scala dei 4 px)', () => {

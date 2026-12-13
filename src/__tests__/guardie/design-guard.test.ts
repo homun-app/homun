@@ -72,9 +72,13 @@ describe('DS6: la guardia sul sorgente del renderer', () => {
   it('le icone lucide sono da 16 o 20 px, e la misura è scritta (size-4 o size-5)', () => {
     expect(byRule('icon-size').map((x) => `${x.file}: ${x.token}`).slice(0, 40)).toEqual([])
   })
-  it('styles.css: niente maiuscoletto scritto a mano', () => {
-    expect(CSS).not.toMatch(/text-transform:\s*uppercase/)
-    expect(CSS).not.toMatch(/letter-spacing:/)
+  it('styles.css: niente maiuscoletto scritto a mano (salvo il solo token label di A1)', () => {
+    const upper = [...CSS.matchAll(/text-transform:\s*uppercase/g)]
+    expect(upper).toHaveLength(1)
+    expect(CSS).toMatch(/\.text-label\s*\{[^}]*text-transform:\s*uppercase;/)
+    const ls = [...CSS.matchAll(/letter-spacing:/g)]
+    expect(ls).toHaveLength(1)
+    expect(CSS).toMatch(/--text-label--letter-spacing:\s*0\.06em;/)
   })
 
   it('ogni eccezione è VIVA (copre almeno un’occorrenza): un’esenzione morta si toglie', () => {
