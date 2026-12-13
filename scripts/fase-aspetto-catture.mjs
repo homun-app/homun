@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Catture della fase aspetto (chiaro e scuro, 1440×900, guardia tema BC7)
-// in docs/catture/aspetto/. Nessuna rete fuori da 127.0.0.1, CLI container finta.
+// in docs/catture/aspetto/: prima-finestra (tappa 1) e le cinque «dopo» della
+// spec (tappa 2). Nessuna rete fuori da 127.0.0.1, CLI container finta.
 //
-//   node scripts/fase-aspetto-catture.mjs --prima
+//   node scripts/fase-aspetto-catture.mjs --prima      (tappa 1: prima-finestra)
+//   node scripts/fase-aspetto-catture.mjs              (tappa 2: le cinque «dopo»)
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -162,13 +164,15 @@ const verificaTemaPrimaDiScrivere = async (fileNome, tema, pngBuf) => {
   return { bodyLum: bodyLum.lum, pxLum }
 }
 
-const scatto = async (nome, tema) => {
+/** `puntatore`: il punto su cui il mouse sta PASSANDO nella cattura (dopo-hover) — riportato lì dopo lo spot neutro. */
+const scatto = async (nome, tema, puntatore = null) => {
   await s.tema(tema)
   await sleep(350)
   await s.eval(`await document.fonts.ready; return true`)
   await s.eval(`document.activeElement?.blur?.(); return true`)
   await s.puntatoreNeutro()
-  await sleep(150)
+  if (puntatore) await s.mouse({ type: 'mouseMoved', x: puntatore.x, y: puntatore.y, button: 'none', buttons: 0 })
+  await sleep(puntatore ? 400 : 150)
   const fileNome = `${nome}-${tema}.png`
   const percorso = join(DEST, fileNome)
   const buf = await s.screenshotRaw()
@@ -230,7 +234,46 @@ try {
     await scatto('prima-finestra', 'chiaro')
     await scatto('prima-finestra', 'scuro')
   } else {
-    throw new Error('Usa --prima nella tappa 1 (--dopo è della tappa 2)')
+    // ---- tappa 2: le cinque catture «dopo» della spec, in chiaro e in scuro ----
+    const seleziona = async (id) => {
+      await s.eval(`document.querySelector('[data-agent="${id}"] button')?.click(); return true`)
+      await sleep(350)
+    }
+    // 1. barra e pannello come nei dati della sonda: il principale selezionato, il pannello sul Riepilogo (bot fermo)
+    await scatto('dopo-finestra', 'chiaro')
+    await scatto('dopo-finestra', 'scuro')
+
+    // 2. il mouse su una riga: «Rassegna» (finito, con risposta da leggere) — il tempo lascia il posto a «⋯»
+    const suRiga = await s.eval(`
+      const r = document.querySelector('aside nav [data-agent="agent_asp_finito"] button')?.getBoundingClientRect()
+      return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null
+    `)
+    if (!suRiga) throw new Error('riga di «Rassegna» non trovata per dopo-hover')
+    await scatto('dopo-hover', 'chiaro', suRiga)
+    await scatto('dopo-hover', 'scuro', suRiga)
+
+    // 3. la barra coi tre stati (Analisi lavora · Fatture aspetta te · Rassegna finito), a pannello chiuso
+    await s.puntatoreNeutro()
+    await s.clic('bot-panel-close')
+    await s.attendi(`!document.querySelector('[data-testid="bot-panel"]')`, { entro: 5_000, motivo: 'pannello chiuso' })
+    await sleep(300)
+    await scatto('dopo-lavora-aspetta', 'chiaro')
+    await scatto('dopo-lavora-aspetta', 'scuro')
+
+    // 4. il pannello di un bot che ASPETTA TE («Fatture»): il punto primary e «da …»
+    await seleziona('agent_asp_aspetta')
+    await apriPannelloBot()
+    await s.attendi(`(document.querySelector('[data-testid="bot-status-box"]')?.getAttribute('data-status-tone') ?? '') === 'waiting'`, { entro: 6_000, motivo: 'riquadro di stato «aspetta te»' })
+    await sleep(350)
+    await scatto('dopo-pannello-aspetta', 'chiaro')
+    await scatto('dopo-pannello-aspetta', 'scuro')
+
+    // 5. una sezione aperta («Ricerche», 2 righe) e due chiuse di fila («Team», «Bot»): il principale selezionato
+    await seleziona(ctx.mainBot.id)
+    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro di stato del principale' })
+    await sleep(350)
+    await scatto('dopo-sezioni', 'chiaro')
+    await scatto('dopo-sezioni', 'scuro')
   }
 } finally {
   const esito = await s.fine({ porta }).catch((e) => ({ errore: e.message }))
