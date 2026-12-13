@@ -6,6 +6,32 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1003-beta.1] — 2026-12-13
+
+A calmer, more consistent look: one accent colour, a quieter sidebar and bot
+panel, and the same spacing everywhere.
+
+### Improvements
+
+- **One accent colour.** A single green marks what is active or needs you;
+  the rest of the interface is in greys, with better contrast in light and
+  dark mode.
+- **A quieter sidebar.** No more coloured dots: a small spinner shows a bot
+  at work, a green dot a chat that needs you, a grey dot one with news. The
+  time stays on the right and turns into "⋯" when you hover a row. Section
+  titles are small capitals, rows are evenly spaced and the lines between
+  them are gone.
+- **A cleaner bot panel.** The header shows the mascot and the model, the
+  tabs are lighter, and the status box says it in one sentence ("Paused — no
+  work in progress"). Every group in the Summary has the same layout and a
+  short note when it is empty ("none recent", "nothing scheduled").
+- **The same spacing everywhere.** Group headings in the model picker and in
+  menus look the same as in the panel, with a little space before each
+  group. Dialogs have even margins, the close button lines up with the
+  title, and every dialog title has the same size.
+- **A still mascot in the chat.** The bot's mascot next to its messages is
+  smaller and no longer moves.
+
 ## [0.3.1002] — 2026-12-13
 
 The first stable release of the new Homun: a team of bots that works on your
