@@ -82,7 +82,7 @@ export function ImportList({ groups, skipped = [], picks, onPicks, onImport, onC
                 </span>
                 <span className="min-w-0 flex-1">
                   <Text as="span" weight="medium" truncate shrink={false} className="block">{r.name}</Text>
-                  <Text as="span" size="small" tone="muted" truncate shrink={false} className="mt-0.5 block" title={r.detail}>{r.detail}</Text>
+                  <Text as="span" size="small" tone="muted" truncate shrink={false} className="block" title={r.detail}>{r.detail}</Text>
                 </span>
                 {r.alsoIn.length > 0 && (
                   <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0" data-testid="mcp-import-also">

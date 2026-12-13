@@ -94,7 +94,7 @@ function RowTestStatus({ test }: { test: { ok: boolean; error?: string; tools?: 
   const tip = test.pending ? t`test in corso…` : test.ok ? t`${n} strumenti: ${(test.tools ?? []).join(', ')}` : error
   return (
     <span
-      className="flex min-w-0 shrink-0 items-center gap-1.5"
+      className="flex min-w-0 shrink-0 items-center gap-2"
       data-testid="mcp-row-status"
       title={tip}
     >
@@ -188,10 +188,10 @@ export function ManualServers() {
                   {/* acceso o spento: il pallino davanti al nome */}
                   <span className={`size-2 shrink-0 rounded-full ${s.enabled ? 'bg-chart-2' : 'bg-muted-foreground/40'}`} aria-hidden="true" />
                   <span className="truncate">{s.name}</span>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">{s.transport}</span>
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground">{s.transport}</span>
                   {/* U7: le variabili riferite importate «da compilare» */}
                   {s.needsAuth && (
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground" data-testid="mcp-needs-fill">{t`da compilare`}</span>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground" data-testid="mcp-needs-fill">{t`da compilare`}</span>
                   )}
                 </span>
               )}

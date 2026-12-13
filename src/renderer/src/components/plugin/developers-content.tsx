@@ -54,7 +54,7 @@ function MarketplaceTab() {
               title={(
                 <span className="flex items-center gap-2">
                   <span className="truncate">{m.name}</span>
-                  {m.official && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-caption text-primary"><Trans>marketplace ufficiale</Trans></span>}
+                  {m.official && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-1 text-caption text-primary"><Trans>marketplace ufficiale</Trans></span>}
                 </span>
               )}
               subtitle={m.source}

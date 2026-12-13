@@ -79,7 +79,7 @@ export function CatalogPreview({ entry, state, installedFolder, onClose, onChang
             <span className={TILE} aria-hidden="true"><Sparkles className="size-5" /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-title font-semibold" data-testid="skills-catalog-preview-title">{humanizeSkillName(entry.id)}</span>
-              <Text as="span" size="small" tone="muted" truncate shrink={false} className="mt-0.5 block">
+              <Text as="span" size="small" tone="muted" truncate shrink={false} className="block">
                 <span className="font-mono" data-testid="skills-catalog-preview-source">{entry.source.repo}</span> · <span data-testid="skills-catalog-preview-commit" className="font-mono">{preview.commit.slice(0, 12)}</span>
               </Text>
             </span>
@@ -96,7 +96,7 @@ export function CatalogPreview({ entry, state, installedFolder, onClose, onChang
           {/* i file che entreranno (le esclusioni del catalogo sono già applicate) */}
           <div className="flex flex-col gap-1" data-testid="skills-catalog-preview-files">
             <Text size="small" tone="muted" shrink={false}><Trans>File che entrano</Trans> ({preview.files.length})</Text>
-            <ul className="max-h-40 space-y-0.5 overflow-y-auto scroll-thin rounded-surface bg-muted/40 px-3 py-2">
+            <ul className="max-h-40 space-y-1 overflow-y-auto scroll-thin rounded-surface bg-muted/40 px-3 py-2">
               {preview.files.map((f) => (
                 <li key={f} className="truncate font-mono text-small text-muted-foreground">{f}</li>
               ))}
