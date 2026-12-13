@@ -553,7 +553,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           <Riga label="avatar — le cinque famiglie del disegno vero, a 32">
             <div className="flex items-center gap-4">
               {BOT_FAMILIES.map((f) => (
-                <div key={f} className="flex items-center gap-2 rounded-full bg-muted px-3 py-1.5">
+                <div key={f} className="flex items-center gap-2 rounded-full bg-muted px-3 py-2">
                   <Avatar family={f} color="c1" />
                   <span className="text-caption">{f}</span>
                 </div>
@@ -834,7 +834,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 azioni={<><Button>Apri</Button><Button variant="ghost">Ferma</Button></>}
               >
                 <CardBlock tone="waiting" className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <Text weight="medium" tone="waiting">aspetta te</Text>
                     <Text size="small">Devo elencare i file della cartella Preventivi</Text>
                   </div>
@@ -870,7 +870,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           <Riga label="bot-dot — il colore del bot: tutti i sette, 8 px">
             <div className="flex items-center gap-4">
               {PUNTINI.map((c) => (
-                <div key={c} className="flex items-center gap-2 rounded-full bg-muted px-3 py-1.5">
+                <div key={c} className="flex items-center gap-2 rounded-full bg-muted px-3 py-2">
                   <BotDot color={c} testId={`bot-dot-${c}`} />
                   <span className="text-caption">{c}</span>
                 </div>
