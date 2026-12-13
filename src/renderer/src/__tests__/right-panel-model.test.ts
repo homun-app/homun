@@ -61,51 +61,55 @@ function renderPanel(over: Record<string, unknown>) {
   return { html, tree: parseHtml(html) }
 }
 
-const modelRowOf = (tree: ReturnType<typeof parseHtml>) =>
-  findAll(tree, (n) => n.attrs['data-testid'] === 'bot-model-row')[0] ?? null
+const modelPillOf = (tree: ReturnType<typeof parseHtml>) =>
+  findAll(tree, (n) => n.attrs['data-testid'] === 'bot-model-pill')[0] ?? null
 
-describe('RV4: la riga del modello nel pannello destro del bot', () => {
-  it('modello PROPRIO (provider attivo): «Modello: <provider> · <modello> ›»', () => {
+describe('RV4/CD1: la pillola del modello sulla testata del pannello destro del bot', () => {
+  it('modello PROPRIO (provider attivo): nome corto nella pillola, provider · modello nel title', () => {
     const { tree } = renderPanel({
-      agents: [agent({ providerId: 'p1', model: 'claude-4-5' })]
+      agents: [agent({ providerId: 'p1', model: 'anthropic/claude-4-5:cloud' })]
     })
-    const row = modelRowOf(tree)
-    expect(row, 'la riga del modello dev’esserci').toBeTruthy()
-    expect(textOf(row!)).toContain('Modello:')
-    expect(textOf(row!)).toContain('Anthropic · claude-4-5 ›')
+    const pill = modelPillOf(tree)
+    expect(pill, 'la pillola del modello dev’esserci').toBeTruthy()
+    expect(textOf(pill!)).toContain('claude-4-5')
+    expect(textOf(pill!)).not.toContain('Anthropic')
+    expect(textOf(pill!)).not.toContain(':cloud')
+    expect(pill!.attrs.title).toContain('Anthropic · anthropic/claude-4-5:cloud')
   })
 
-  it('modello seguito («Come gli altri»): mostra il principale', () => {
+  it('modello seguito («Come gli altri»): mostra il nome corto nella pillola e «Come gli altri» nel title', () => {
     const { tree } = renderPanel({
       agents: [agent()],
       mainModel: { providerId: 'p1', model: 'main-model-1' }
     })
-    const row = modelRowOf(tree)!
-    expect(textOf(row)).toContain('Come gli altri · main-model-1 ›')
+    const pill = modelPillOf(tree)!
+    expect(textOf(pill)).toContain('main-model-1')
+    expect(textOf(pill)).not.toContain('Come gli altri')
+    expect(pill.attrs.title).toContain('Come gli altri · main-model-1')
   })
 
   it('NESSUN modello: «Nessun modello» in colore d’avviso', () => {
     const { tree } = renderPanel({ agents: [agent()], mainModel: null })
-    const row = modelRowOf(tree)!
-    expect(textOf(row)).toContain('Nessun modello')
-    expect((row.attrs['class'] ?? '') + (row.children[0]?.attrs['class'] ?? '')).toContain('text-waiting')
+    const pill = modelPillOf(tree)!
+    expect(textOf(pill)).toContain('Nessun modello')
+    expect((pill.attrs['class'] ?? '') + (pill.children[0]?.attrs['class'] ?? '')).toContain('text-waiting')
   })
 
-  it('sta sotto il NOME e SOPRA le schede Attività · Libreria', () => {
+  it('sta nella testata dopo il NOME e prima delle schede Riepilogo · Computer · Libreria', () => {
     const { html } = renderPanel({ agents: [agent()] })
     const atName = html.indexOf('>Trello<')
-    const atRow = html.indexOf('bot-model-row')
+    const atPill = html.indexOf('bot-model-pill')
     const atTabs = html.indexOf('role="tablist"')
     expect(atName).toBeGreaterThanOrEqual(0)
-    expect(atRow).toBeGreaterThan(atName)
-    expect(atTabs).toBeGreaterThan(atRow)
+    expect(atPill).toBeGreaterThan(atName)
+    expect(atTabs).toBeGreaterThan(atPill)
   })
 
   it('al clic si apre lo STESSO selettore del foglio Impostazioni del bot (non un secondo)', () => {
     renderPanel({ agents: [agent()] })
-    const row = capture.els.find((e) => (e.props as { 'data-testid'?: string })['data-testid'] === 'bot-model-row')
-    expect(row).toBeTruthy()
-    ;(row!.props.onClick as () => void)()
+    const pill = capture.els.find((e) => (e.props as { 'data-testid'?: string })['data-testid'] === 'bot-model-pill')
+    expect(pill).toBeTruthy()
+    ;(pill!.props.onClick as () => void)()
     const s = useStore.getState()
     expect(s.botModelOpen).toBe(true)
     expect(s.rightPanel).toBe(true)

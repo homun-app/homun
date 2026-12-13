@@ -1266,8 +1266,8 @@ msgid "Archivia bot"
 msgstr "Archivia bot"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Archivia la squadra"
-msgstr "Archivia la squadra"
+msgid "Archivia il team"
+msgstr "Archivia il team"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Archivia team"
@@ -1393,13 +1393,10 @@ msgstr "auto-review disattivata"
 msgid "Automatico"
 msgstr "Automatico"
 
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Autonomia del team"
 msgstr "Autonomia del team"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Autonomia della squadra"
-msgstr "Autonomia della squadra"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Autonomia:"
@@ -3183,14 +3180,14 @@ msgstr "Elimina i file dei bot"
 msgid "Elimina il server"
 msgstr "Elimina il server"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Elimina il team"
+msgstr "Elimina il team"
+
 #. placeholder {0}: target.name
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina il team {0}?"
 msgstr "Elimina il team {0}?"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina la squadra"
-msgstr "Elimina la squadra"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina sezione (i bot restano)"

@@ -383,13 +383,15 @@ function BotModelPill({ agentId }: { agentId: string }) {
       variant="secondary"
       size="sm"
       shape="pill"
-      className={cn('no-drag shrink-0 gap-1', !resolved && 'text-waiting')}
+      className="no-drag shrink-0 gap-1"
       data-testid="bot-model-pill"
       title={tooltip}
       onClick={() => openBotModel()}
     >
-      <Text as="span" size="caption" tone={resolved ? 'muted' : undefined} truncate className="max-w-28">{pillLabel}</Text>
-      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Text as="span" size="caption" tone={resolved ? 'muted' : 'waiting'} truncate className="max-w-28">{pillLabel}</Text>
+      <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
+        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+      </Text>
     </Button>
   )
 }
@@ -670,9 +672,11 @@ function SuggestionsBlock({ agentId }: { agentId: string }) {
         const Icon = SUGGESTION_ICON[s.icon] ?? Link2
         return (
           <div key={s.id} className="flex items-center gap-1.5 rounded-control bg-muted/60 px-2 py-0.5" data-testid="bot-suggestion">
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <Button variant="ghost" size="sm" className="min-w-0 flex-1 shrink justify-start px-1" onClick={() => run(s)}>
-              <span className="truncate text-small">{labelOf(s)}</span>
+            <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+            </Text>
+            <Button variant="ghost" size="sm" className="min-w-0 flex-1 shrink justify-start" onClick={() => run(s)}>
+              <Text as="span" size="small" truncate>{labelOf(s)}</Text>
             </Button>
             <Button
               variant="ghost"
@@ -730,16 +734,15 @@ function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivi
       data-testid="bot-status-box"
       data-status-tone={isWaiting ? 'waiting' : isWorking ? 'working' : 'idle'}
       className={cn(
-        'rounded-control border px-2.5 py-1',
+        'rounded-control border px-3 py-1',
         isWaiting ? 'border-waiting/40 bg-waiting/10' : 'border-border/60 bg-muted/50'
       )}
     >
       <Text
         as="div"
         size="caption"
-        tone={isWaiting ? undefined : 'muted'}
+        tone={isWaiting ? 'waiting' : 'muted'}
         truncate
-        className={isWaiting ? 'text-waiting' : undefined}
         data-testid="bot-status-header"
       >
         {headerText}
@@ -776,14 +779,16 @@ function SummaryGroup({
         <Button
           variant="ghost"
           size="sm"
-          className="min-w-0 flex-1 justify-start gap-1 px-0"
+          className="min-w-0 flex-1 justify-start gap-1"
           data-testid={`cd-group-toggle-${id}`}
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(id, !collapsed)}
         >
-          {collapsed
-            ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            : <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
+            {collapsed
+              ? <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+              : <ChevronDown className="size-4 shrink-0" aria-hidden="true" />}
+          </Text>
           <Text as="span" size="caption" tone="muted" weight="medium" truncate>{title}</Text>
           {collapsed && count !== undefined && (
             <Text as="span" size="caption" tone="muted" shrink={false} data-testid={`cd-group-count-${id}`}>{count}</Text>
@@ -799,15 +804,15 @@ function SummaryGroup({
 /** Stato icona di un aiutante (CD3). */
 function subagentStatusOf(sub: SubagentInfo): { key: string; icon: React.ReactNode } {
   if (sub.agentStatus === 'paused-for-approval' || sub.pendingApprovals.length > 0) {
-    return { key: 'waiting', icon: <AlertCircle className="size-4 text-waiting" aria-hidden="true" /> }
+    return { key: 'waiting', icon: <Text as="span" size="inherit" tone="waiting" shrink={false} className="inline-flex"><AlertCircle className="size-4" aria-hidden="true" /></Text> }
   }
   if (sub.status === 'running' || sub.status === 'queued') {
-    return { key: 'running', icon: <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" /> }
+    return { key: 'running', icon: <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text> }
   }
   if (sub.status === 'done') {
-    return { key: 'done', icon: <Check className="size-4 text-chart-2" aria-hidden="true" /> }
+    return { key: 'done', icon: <Text as="span" size="inherit" tone="ok" shrink={false} className="inline-flex"><Check className="size-4" aria-hidden="true" /></Text> }
   }
-  return { key: sub.status, icon: <XCircle className="size-4 text-destructive" aria-hidden="true" /> }
+  return { key: sub.status, icon: <Text as="span" size="inherit" tone="destructive" shrink={false} className="inline-flex"><XCircle className="size-4" aria-hidden="true" /></Text> }
 }
 
 /** CD3: la riga singola del Computer nel Riepilogo (sostituisce la card grande con anteprima). */
@@ -842,7 +847,7 @@ function ComputerSummaryRow({ agentId }: { agentId: string }) {
           size="compact"
           testId="cd-group-row"
           clickable
-          leading={<Monitor className="size-4 text-muted-foreground" aria-hidden="true" />}
+          leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Monitor className="size-4" aria-hidden="true" /></Text>}
           title={(
             <span className="inline-flex items-center gap-1.5" data-testid="bot-computer-status">
               <span className={cn('size-2 shrink-0 rounded-full', view.dot)} aria-hidden="true" />
@@ -960,12 +965,12 @@ function ActivityTab({ agentId }: { agentId: string }) {
                   testId="cd-group-row"
                   clickable
                   onClick={openCommands}
-                  leading={<TerminalIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
+                  leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><TerminalIcon className="size-4" aria-hidden="true" /></Text>}
                   title={<span className="font-mono">{cmd.text || '(comando)'}</span>}
                   trailing={(
                     <>
-                      {cmd.status === 'running' && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />}
-                      {cmd.status === 'done' && cmd.exitCode !== null && cmd.exitCode !== 0 && <XCircle className="size-3.5 text-destructive" aria-hidden="true" />}
+                      {cmd.status === 'running' && <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text>}
+                      {cmd.status === 'done' && cmd.exitCode !== null && cmd.exitCode !== 0 && <Text as="span" size="inherit" tone="destructive" shrink={false} className="inline-flex"><XCircle className="size-4" aria-hidden="true" /></Text>}
                       <Text as="span" size="caption" tone="muted" shrink={false}>{formatTimeHHMM(cmd.startedAt, i18n.locale)}</Text>
                     </>
                   )}
@@ -975,7 +980,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
             <Button
               variant="ghost"
               size="sm"
-              className="self-start px-0"
+              className="self-start"
               data-testid="cd-commands-all"
               onClick={openCommands}
             >
@@ -995,7 +1000,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
         count={next3.length}
         defaultCollapsed={!hasRoutineSoon}
         action={(
-          <Button variant="ghost" size="sm" onClick={() => openBotSheet('routines')}>
+          <Button variant="ghost" size="sm" data-testid="cd-routines-all" onClick={() => openBotSheet('routines')}>
             <Text as="span" size="caption" tone="muted"><Trans>Tutte</Trans> ›</Text>
           </Button>
         )}
@@ -1013,7 +1018,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
                 testId="cd-group-row"
                 clickable
                 onClick={() => openBotSheet('routines')}
-                leading={<Repeat className="size-4 text-muted-foreground" aria-hidden="true" />}
+                leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Repeat className="size-4" aria-hidden="true" /></Text>}
                 title={r.title}
                 trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{formatDate(r.next_run!, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>}
               />
@@ -1418,9 +1423,9 @@ function TeamMemberRow({ m, activity }: {
         <Text
           as="span"
           size="caption"
-          tone={m.state === 'aspetta-te' ? undefined : 'muted'}
+          tone={m.state === 'aspetta-te' ? 'waiting' : 'muted'}
+          weight={m.state === 'aspetta-te' ? 'medium' : 'normal'}
           shrink={false}
-          className={m.state === 'aspetta-te' ? 'font-medium text-waiting' : undefined}
         >
           {stateLabel}
         </Text>
@@ -1476,7 +1481,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
       style={{ width: layout.panelWidth }}
     >
       <PanelTopBand onClose={onClose}>
-        <Text as="h2" weight="medium" truncate className="no-drag min-w-0 flex-1 pl-1" data-testid="team-panel-name">
+        <Text as="h2" weight="medium" truncate className="no-drag min-w-0 flex-1" data-testid="team-panel-name">
           {group.name}
         </Text>
         <DropdownMenu>
@@ -1495,13 +1500,13 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setAutonomyOpen(true)}>
-              <Trans>Autonomia della squadra</Trans>
+              <Trans>Autonomia del team</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void groupArchive(group.id)}>
-              <Trans>Archivia la squadra</Trans>
+              <Trans>Archivia il team</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-              <Trans>Elimina la squadra</Trans>
+              <Trans>Elimina il team</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1536,7 +1541,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
                   <FlatRow
                     key={m.agentId}
                     size="compact"
-                    title={<>{m.name}{coord && <span className="ml-1.5 text-caption font-normal text-muted-foreground">· <Trans>coordinatore</Trans></span>}</>}
+                    title={<>{m.name}{coord && <Text as="span" size="caption" tone="muted" shrink={false}> · <Trans>coordinatore</Trans></Text>}</>}
                     trailing={group.members.length > 1 && !coord ? (
                       <Button
                         variant="ghost"

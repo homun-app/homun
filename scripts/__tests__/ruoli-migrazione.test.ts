@@ -150,14 +150,15 @@ describe('M4a — ruoli.json sul repo vero', () => {
   })
 
   it('i 14 casi di controllo letti dal revisore', () => {
-    // App.tsx:82 (era 81), Sidebar.tsx:157 (era 1776, bottone '+' della rotaia rimosso in BC1 — ora SidebarToggleButton, stesso ruolo 'icona') e Sidebar.tsx:588 (era 532)
+    // App.tsx:82 (era 81), Sidebar.tsx:157 (era 1776, bottone '+' della rotaia rimosso in BC1 — ora SidebarToggleButton, stesso ruolo 'icona') e Sidebar.tsx:588 (era 532);
+    // RightPanel.tsx:1137 (vecchio <button> mascotte grande rimosso in CD1, sostituito da Button del catalogo → ComputerPrepRow.tsx:43, stesso ruolo 'area') e RightPanel.tsx:444 (era 438)
     const casi: Array<[string, string]> = [
-      ['components/Sidebar.tsx:157', 'icona'], ['App.tsx:82', 'icona'], ['components/RightPanel.tsx:1137', 'area'],
+      ['components/Sidebar.tsx:157', 'icona'], ['App.tsx:82', 'icona'], ['components/ComputerPrepRow.tsx:43', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
       // Chat.tsx:774 (era 769, prima 767, 764: la fase chat-eventi ha messo in Chat.tsx il gruppo degli eventi di sistema e i «Dettagli tecnici» delle notice; CC2 della fase chat-carattere ha messo due righe di commento in testa a Chat.tsx; RC2 in Chat.tsx, fase chat-leggera, ne aveva messe tre sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
       ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:774', 'sospesa'],
       // DocumentMarkdown.tsx:101 (era 100: CC2 della fase chat-carattere, una riga di commento in più nelle regole del testo reso)
-      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:588', 'indicatore'], ['components/RightPanel.tsx:438', 'interruttore'],
+      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:588', 'indicatore'], ['components/RightPanel.tsx:444', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
     ]
     for (const [dove, ruolo] of casi) {
