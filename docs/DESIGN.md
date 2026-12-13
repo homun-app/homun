@@ -304,7 +304,7 @@ The catalog surface: ONE shape only — rounded-surface, theme border, card back
 Gallery: superfici.
 
 ### filter-chips
-The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
+The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit in `default` toolbar style; `variant="quiet"` for the side panel — muted `secondary` when active, `ghost` when inactive, `text-body`, inside `FilterChipsRow` with `gap-1` — shared by Library filters and Computer sub-tabs) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
 Gallery: ricerca.
 
 ### chat-card
@@ -452,3 +452,5 @@ The spacing scale is strict 4 px multiples (`0 1 2 3 4 5 6 8 10 12 16`) plus the
 Scrollbars are 6 px wide in the whole app, drawn by the global `::-webkit-scrollbar` rule of styles.css — translucent thumb (`--scrollbar-thumb`), transparent track, a little more visible under the pointer. Never write `scrollbar-width` or `scrollbar-color`: in Chromium they switch the `::-webkit-scrollbar` rules off, and the standard `thin` reserves 11 px instead of the 6 that the fixed columns (`px-1.5`) share with the scrolling body.
 No hand-written small caps or letter spacing (`uppercase`, `tracking-` forbidden) — group and section titles use the single `text-label` token.
 Dialog titles use DialogTitle as is: text-title, interface font; never text-page or font-display.
+Panel sub-tabs and filters are the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing, and active/hover fills.
+Panel row hover is inset 8 px (`--spacing-row-inset`) with rounded corners (`rounded-control`), never edge to edge, and stays clear of adjacent row hairlines.

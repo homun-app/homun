@@ -1,5 +1,5 @@
 {
-  "__totale": 2156,
+  "__totale": 2154,
   "src/renderer/src/App.tsx": 29,
   "src/renderer/src/components/ActivityPanel.tsx": 10,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
@@ -12,8 +12,8 @@
   "src/renderer/src/components/BriefCard.tsx": 5,
   "src/renderer/src/components/Chat.tsx": 100,
   "src/renderer/src/components/ComposerApproval.tsx": 1,
-  "src/renderer/src/components/ComputerActivity.tsx": 34,
-  "src/renderer/src/components/ComputerFiles.tsx": 41,
+  "src/renderer/src/components/ComputerActivity.tsx": 33,
+  "src/renderer/src/components/ComputerFiles.tsx": 40,
   "src/renderer/src/components/ComputerPanel.tsx": 12,
   "src/renderer/src/components/ComputerPrepRow.tsx": 14,
   "src/renderer/src/components/ComputerTerminal.tsx": 11,
