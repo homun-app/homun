@@ -855,8 +855,8 @@ function SummaryGroup({
           >
             <Text as="span" size="label" tone="muted" truncate data-testid="section-title-text">{title}</Text>
             {/* la freccetta (12 px: .side-chevron in styles.css) sta DOPO il nome e gira nella sua casella */}
-            <span className={cn('side-chevron grid size-4 shrink-0 place-items-center transition-transform', !collapsed && 'rotate-90')} aria-hidden="true">
-              <ChevronRight className="size-4" aria-hidden="true" />
+            <span className={cn('side-chevron grid size-3 shrink-0 place-items-center transition-transform', !collapsed && 'rotate-90')} aria-hidden="true">
+              <ChevronRight className="size-3" aria-hidden="true" />
             </span>
           </Button>
         )}

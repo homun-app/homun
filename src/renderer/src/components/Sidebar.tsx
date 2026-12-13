@@ -454,8 +454,8 @@ function Title(props: {
         {/* A2.5: il nome è un `label` (mono, maiuscolo, grigio), sul bordo dei 20 */}
         <Text as="span" size="label" tone="muted" truncate data-testid="section-title-text">{children}</Text>
         {/* la freccetta (12 px: .side-chevron in styles.css) sta DOPO il nome e gira nella sua casella: l'icona porta la misura scritta in lettere */}
-        <span className={cn('side-chevron grid size-4 shrink-0 place-items-center transition-transform', open && 'rotate-90')} aria-hidden="true">
-          <ChevronRight className="size-4" aria-hidden="true" />
+        <span className={cn('side-chevron grid size-3 shrink-0 place-items-center transition-transform', open && 'rotate-90')} aria-hidden="true">
+          <ChevronRight className="size-3" aria-hidden="true" />
         </span>
         {/* lo stesso messaggio delle righe («{0} ti aspettano»): il segnaposto è
             un membro, non un nome — l'id del catalogo resta quello, non se ne
@@ -1213,8 +1213,8 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
               aria-label={open ? i18n.t(msg`Chiudi i membri di ${team.group.name}`) : i18n.t(msg`Apri i membri di ${team.group.name}`)}
               onClick={toggleMembers}
             >
-              <span className="side-chevron grid place-items-center" aria-hidden="true">
-                <ChevronRight className="size-4" aria-hidden="true" />
+              <span className="side-chevron grid size-3 place-items-center" aria-hidden="true">
+                <ChevronRight className="size-3" aria-hidden="true" />
               </span>
             </button>
           )}
