@@ -698,11 +698,26 @@
 .attention-sign .side-wait-wave { inset: 2.5px; }
 .attention-sign svg.side-done { width: 10px; height: 7px; }
 
+/* A2.3 (fase aspetto): variante slot di StateSign nella casella di sinistra (16 px) */
+.side-slot-sign { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.state-slot-spin { width: 12px; height: 12px; animation: state-slot-rotate 1s linear infinite; }
+.state-slot-track { stroke: color-mix(in oklch, var(--primary) 25%, transparent); }
+.state-slot-arc { stroke: var(--primary); }
+.state-slot-dot { display: block; width: 6px; height: 6px; border-radius: 9999px; }
+.state-slot-dot--waiting { background: var(--primary); }
+.state-slot-dot--done { background: var(--muted-foreground); }
+@keyframes state-slot-rotate { to { transform: rotate(360deg); } }
+
+/* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
+[data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
+/* A2.5 / A2.8 (fase aspetto): freccetta 12 px nei titoli di sezione e nei gruppi della barra (fuori da @layer così non la sovrascrive [&_svg]:size-4 di Button) */
+.side-chevron, .side-chevron svg { width: 12px; height: 12px; }
+
 /* finestra nascosta (minimizzata o in altro spazio): le animazioni CSS si
    fermano (lo SMIL lo ferma il componente con svg.pauseAnimations()) —
    un'app che resta aperta tutto il giorno non consuma CPU per l'invisibile */
 .bots-paused .bot, .bots-paused .bot * { animation-play-state: paused !important; }
-.bots-paused .side-sign *, .bots-paused .side-robot * { animation-play-state: paused !important; }
+.bots-paused .side-sign *, .bots-paused .side-robot *, .bots-paused .side-slot-sign * { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .bot *, .bot-svg { animation: none !important; }
@@ -712,6 +727,8 @@
   .side-dot, .side-robot-dot { animation: none !important; }
   .side-wait-wave { animation: none !important; }
   .side-done { animation: none !important; }
+  /* A2.3 (fase aspetto): con riduci movimento il cerchio non gira (resta l'arco fermo) */
+  .state-slot-spin { animation: none !important; }
 }
 
 /*

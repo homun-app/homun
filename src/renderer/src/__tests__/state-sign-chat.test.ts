@@ -12,6 +12,7 @@ import type { TranscriptEntry } from '../../../shared/types'
 
 const { SubagentCard } = await import('../components/SubagentCard')
 const { TaskCard } = await import('../components/TaskCard')
+const { StateSign } = await import('../components/StateSign')
 const { useStore } = await import('../store')
 
 const STATE_EMOJIS = ['⏳', '✓', '⚠', '⛔', '⏱', '⏹', '✋', '❓']
@@ -114,5 +115,60 @@ describe('P6: la card dell\'aiutante usa StateSign, niente emoji di stato', () =
     expect(read('../components/TaskCard.tsx')).toMatch(/import \{ StateSign[^}]*\} from '\.\/StateSign'/)
     // la riga di stato del turno (il pièdi della vista del sottoagente) pure
     expect(read('../components/Chat.tsx')).toMatch(/import \{ StateSign[^}]*\} from '\.\/StateSign'/)
+  })
+})
+
+describe('A2.3 (fase aspetto): StateSign variant="slot" nella casella di sinistra', () => {
+  const CSS = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8')
+
+  it('fermo → null (la casella resta vuota)', () => {
+    expect(htmlOf(createElement(StateSign, { state: 'fermo', variant: 'slot', testid: 'row-state' }))).toBe('')
+  })
+
+  it('lavora → cerchio 12 px con traccia primary 25% e arco primary, aria-label «lavora»', () => {
+    const html = htmlOf(createElement(StateSign, { state: 'lavora', variant: 'slot', testid: 'row-state' }))
+    const root = parseHtml(html)
+    const sign = findAll(root, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(sign).toBeTruthy()
+    expect(sign!.attrs['data-state']).toBe('lavora')
+    expect(sign!.attrs.role).toBe('img')
+    expect(sign!.attrs['aria-label']).toBeTruthy()
+    const svg = findAll(sign!, (n) => n.tag === 'svg')[0]
+    expect(svg?.attrs.width).toBe('12')
+    expect(svg?.attrs.height).toBe('12')
+    expect(findAll(sign!, (n) => (n.attrs.class ?? '').includes('state-slot-track'))).toHaveLength(1)
+    expect(findAll(sign!, (n) => (n.attrs.class ?? '').includes('state-slot-arc'))).toHaveLength(1)
+  })
+
+  it('aspetta-te → punto pieno 6 px primary; finito → punto pieno 6 px muted-foreground', () => {
+    const waitRoot = parseHtml(htmlOf(createElement(StateSign, { state: 'aspetta-te', variant: 'slot', testid: 'row-state' })))
+    const waitSign = findAll(waitRoot, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(waitSign?.attrs['data-state']).toBe('aspetta-te')
+    expect(waitSign?.attrs['aria-label']).toBeTruthy()
+    expect(findAll(waitSign!, (n) => (n.attrs.class ?? '').includes('state-slot-dot--waiting'))).toHaveLength(1)
+
+    const doneRoot = parseHtml(htmlOf(createElement(StateSign, { state: 'finito', variant: 'slot', testid: 'row-state' })))
+    const doneSign = findAll(doneRoot, (n) => n.attrs['data-testid'] === 'row-state')[0]
+    expect(doneSign?.attrs['data-state']).toBe('finito')
+    expect(doneSign?.attrs['aria-label']).toBeTruthy()
+    expect(findAll(doneSign!, (n) => (n.attrs.class ?? '').includes('state-slot-dot--done'))).toHaveLength(1)
+  })
+
+  it('la variante default NON cambia (le card in chat tengono side-sign / side-dots / side-wait)', () => {
+    const html = htmlOf(createElement(StateSign, { state: 'aspetta-te' }))
+    expect(html).toContain('side-sign')
+    expect(html).toContain('side-wait-dot')
+    expect(html).not.toContain('side-slot-sign')
+  })
+
+  it('styles.css: misure (16 px slot, 12 px cerchio, 6 px punto), colori (--primary, --muted-foreground) e prefers-reduced-motion', () => {
+    expect(CSS).toMatch(/\.side-slot-sign\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px;/)
+    expect(CSS).toMatch(/\.state-slot-spin\s*\{[^}]*width:\s*12px;[^}]*height:\s*12px;/)
+    expect(CSS).toMatch(/\.state-slot-track\s*\{[^}]*stroke:\s*color-mix\(in oklch,\s*var\(--primary\)\s*25%,\s*transparent\)/)
+    expect(CSS).toMatch(/\.state-slot-arc\s*\{[^}]*stroke:\s*var\(--primary\)/)
+    expect(CSS).toMatch(/\.state-slot-dot\s*\{[^}]*width:\s*6px;[^}]*height:\s*6px;/)
+    expect(CSS).toMatch(/\.state-slot-dot--waiting\s*\{[^}]*background:\s*var\(--primary\)/)
+    expect(CSS).toMatch(/\.state-slot-dot--done\s*\{[^}]*background:\s*var\(--muted-foreground\)/)
+    expect(CSS).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.state-slot-spin\s*\{\s*animation:\s*none\s*!important;\s*\}/)
   })
 })

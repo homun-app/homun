@@ -22,16 +22,41 @@ export function rowStateName(state: RowState): MessageDescriptor {
   }
 }
 
+export type StateSignVariant = 'default' | 'slot'
+
 /**
- * R2 (fase barra-sobria): IL SEGNO DI STATO a destra delle righe — gli stati
- * presi dalla mascotte, con i SUOI keyframes (styles.css: bot-dot, bot-wave,
- * bot-hop), solo scalati. lavora: tre puntini blu che saltellano (ritardi
- * 0/.15/.3); aspetta te: pallino arancio con l'onda; finito: arco verde con
- * UN saltello; fermo: nessun segno, solo il tempo. aria-label col nome.
+ * R2 (fase barra-sobria) + A2.3 (fase aspetto): IL SEGNO DI STATO.
+ * - `default`: le card in chat e la pillola di attenzione (tre puntini blu,
+ *   pallino arancio con onda, arco verde felice);
+ * - `slot`: la casella di sinistra (16 px) delle righe della barra:
+ *   `lavora` = cerchio sottile 12 px che gira (anello 1.5 px, arco primary su
+ *   traccia primary al 25%, fermo con «riduci movimento»); `aspetta-te` =
+ *   punto pieno 6 px primary; `finito` = punto pieno 6 px muted-foreground;
+ *   `fermo` = null (casella vuota). `aria-label` col nome dello stato.
  */
-export function StateSign({ state, className, testid }: { state: RowState; className?: string; testid?: string }) {
+export function StateSign({ state, variant = 'default', className, testid }: { state: RowState; variant?: StateSignVariant; className?: string; testid?: string }) {
   const { i18n } = useLingui()
   if (state === 'fermo') return null
+  if (variant === 'slot') {
+    return (
+      <span
+        className={`side-slot-sign ${className ?? ''}`.trim()}
+        data-testid={testid}
+        data-state={state}
+        role="img"
+        aria-label={i18n.t(rowStateName(state))}
+      >
+        {state === 'lavora' && (
+          <svg className="state-slot-spin" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <circle className="state-slot-track" cx="6" cy="6" r="5" strokeWidth="1.5" />
+            <path className="state-slot-arc" d="M6 1 A5 5 0 0 1 11 6" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        )}
+        {state === 'aspetta-te' && <span className="state-slot-dot state-slot-dot--waiting" aria-hidden="true" />}
+        {state === 'finito' && <span className="state-slot-dot state-slot-dot--done" aria-hidden="true" />}
+      </span>
+    )
+  }
   return (
     <span
       className={`side-sign ${className ?? ''}`}

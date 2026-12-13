@@ -244,11 +244,11 @@ export const SIDEBAR_ROW_LIMIT = 4
 /** Quanti membri di una squadra aperta prima di «Altri N». */
 export const TEAM_MEMBER_LIMIT = 2
 
-/** lo stato della riga dallo stato della mascotte (childWaiting: AH2). */
-export function rowStateOf(state: BotState, childWaiting = false): RowState {
+/** lo stato della riga dallo stato della mascotte (childWaiting: AH2; unread: A2.3 «una risposta da leggere»). */
+export function rowStateOf(state: BotState, childWaiting = false, unread = false): RowState {
   if (childWaiting || state === 'waiting') return 'aspetta-te'
   if (state === 'thinking' || state === 'speaking' || state === 'listening') return 'lavora'
-  if (state === 'happy') return 'finito'
+  if (state === 'happy' || unread) return 'finito'
   return 'fermo'
 }
 
