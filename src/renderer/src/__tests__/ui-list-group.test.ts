@@ -13,11 +13,11 @@ const rootOf = (props: Record<string, unknown>) => {
 }
 
 describe('C1: ListGroup — titolo di sezione + righe a filo, NIENTE riquadri', () => {
-  it('il titolo è un\'etichetta text-caption grigia peso 500; l\'azione sta a destra', () => {
+  it('il titolo è un\'etichetta text-label grigia; l\'azione sta a destra', () => {
     const root = rootOf({ titolo: 'Bot che lo usano', azione: createElement('button', null, 'Mostra tutto') })
     const h3 = findAll(root, (n) => n.tag === 'h3')[0]!
     expect(textOf(h3)).toBe('Bot che lo usano')
-    for (const c of ['text-caption', 'font-medium', 'text-muted-foreground']) expect(h3.attrs.class).toContain(c)
+    for (const c of ['text-label', 'text-muted-foreground']) expect(h3.attrs.class).toContain(c)
     expect(textOf(root)).toContain('Mostra tutto')
   })
 

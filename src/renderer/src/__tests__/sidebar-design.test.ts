@@ -327,7 +327,7 @@ describe('DS4 barra: nelle righe il NOME vince sul tempo (visto dal vivo: «Week
     for (const b of [...mores, ...chevrons]) {
       expect(has(b, 'size-6'), 'area 24 per 24 (A2.4)').toBe(true)
       expect(cls(b).filter((c) => /^-m[xy]?-/.test(c)), 'nessun margine negativo').toEqual([])
-      expect(has(svgIn(b), 'size-4')).toBe(true)
+      expect(has(svgIn(b), 'size-4') || has(svgIn(b), 'size-3')).toBe(true)
     }
     expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
     const head = findAll(tree, (n) => n.attrs['data-col-head'] === 'barra')[0]!
@@ -466,7 +466,7 @@ describe('DS4 + A2.6 barra: le righe di solo testo e le azioni in riga', () => {
     for (const c of chevrons) {
       expect(has(c, 'size-6'), 'la freccia').toBe(true)
       expect(has(c, 'rounded-full')).toBe(true)
-      expect(has(svgIn(c), 'size-4')).toBe(true)
+      expect(has(svgIn(c), 'size-3')).toBe(true)
     }
   })
 

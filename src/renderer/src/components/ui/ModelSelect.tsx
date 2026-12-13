@@ -250,7 +250,7 @@ export function ModelSelect({
       )}
 
       {open && (
-        <div className="absolute left-0 top-10 z-30 flex max-h-80 w-[min(26rem,calc(100vw-96px))] flex-col overflow-hidden rounded-surface border border-border bg-card p-1.5 shadow-soft">
+        <div className="absolute left-0 top-10 z-30 flex max-h-80 w-[min(26rem,calc(100vw-96px))] flex-col overflow-hidden rounded-surface border border-border bg-card p-2 shadow-soft">
           {/* la ricerca, in cima, col fuoco automatico */}
           <div className="mb-1 flex h-9 shrink-0 items-center gap-2 rounded-full bg-muted px-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -277,7 +277,7 @@ export function ModelSelect({
               <button
                 role="option"
                 aria-selected={!value || !value.model}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-body hover:bg-accent"
+                className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
                 onClick={() => { onChange(null); setOpen(false) }}
               >
                 <span className="min-w-0 flex-1 truncate">
@@ -290,7 +290,7 @@ export function ModelSelect({
               <button
                 role="option"
                 aria-selected={!value}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-body hover:bg-accent"
+                className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
                 onClick={() => { onChange(null); setOpen(false) }}
               >
                 <span className="min-w-0 flex-1 truncate">{t`Nessuno`}</span>
@@ -308,9 +308,9 @@ export function ModelSelect({
                 if (st?.state === 'error' && groupEntries.length === 0) {
                   const idx = renderedGroupIdx++
                   return (
-                    <div key={p.id} className={idx > 0 ? 'mt-block px-2 py-2' : 'px-2 py-2'}>
-                      <p role="presentation" className="text-caption font-semibold text-muted-foreground">{groupLabel}</p>
-                      <p className="mt-0.5 flex items-center gap-2 text-small">
+                    <div key={p.id} className={idx > 0 ? 'mt-3' : undefined}>
+                      <p role="presentation" className="flex h-6 items-center px-row-inset text-label text-muted-foreground">{groupLabel}</p>
+                      <p className="flex h-row-side items-center gap-2 px-row-inset text-small">
                         <span className="text-destructive">{t`Non risponde`}</span>
                         <button
                           className="rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
@@ -325,9 +325,9 @@ export function ModelSelect({
                 if (st?.state === 'loading' && groupEntries.length === 0) {
                   const idx = renderedGroupIdx++
                   return (
-                    <div key={p.id} className={idx > 0 ? 'mt-block px-2 py-2 text-small' : 'px-2 py-2 text-small'}>
-                      <span className="text-caption font-semibold text-muted-foreground">{groupLabel}</span>{' '}
-                      <span className="text-muted-foreground">…</span>
+                    <div key={p.id} className={idx > 0 ? 'mt-3 flex h-6 items-center gap-1 px-row-inset' : 'flex h-6 items-center gap-1 px-row-inset'}>
+                      <span className="text-label text-muted-foreground">{groupLabel}</span>
+                      <span className="text-small text-muted-foreground">…</span>
                     </div>
                   )
                 }
@@ -335,11 +335,11 @@ export function ModelSelect({
                 const idx = renderedGroupIdx++
                 const headId = `${listId}-group-${p.id}`
                 return (
-                  <div key={p.id} role="group" aria-labelledby={headId} className={idx > 0 ? 'mt-block' : undefined}>
+                  <div key={p.id} role="group" aria-labelledby={headId} className={idx > 0 ? 'mt-3' : undefined}>
                     <p
                       id={headId}
                       role="presentation"
-                      className={idx === 0 ? 'px-2 pb-1 pt-1 text-caption font-semibold text-muted-foreground' : 'px-2 pb-1 text-caption font-semibold text-muted-foreground'}
+                      className="flex h-6 items-center px-row-inset text-label text-muted-foreground"
                     >
                       {groupLabel}
                     </p>
@@ -353,7 +353,7 @@ export function ModelSelect({
                           id={`${listId}-${abs}`}
                           role="option"
                           aria-selected={selected}
-                          className={`flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-body ${abs === hi ? 'bg-accent' : ''} ${selected ? 'font-medium' : ''}`}
+                          className={`flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body ${abs === hi ? 'bg-accent' : ''} ${selected ? 'font-medium' : ''}`}
                           onMouseEnter={() => setHi(abs)}
                           onMouseDown={(ev) => { ev.preventDefault(); commit(e) }}
                           onClick={() => commit(e)}

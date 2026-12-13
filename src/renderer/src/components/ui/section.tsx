@@ -25,7 +25,7 @@ import { cn } from '../../lib/utils'
 
 /** Le tre misure del titolo: dimensione, peso, colore. */
 const TITLE = {
-  caption: 'text-caption font-medium text-muted-foreground',
+  caption: 'text-label text-muted-foreground',
   body: 'text-body font-medium text-muted-foreground',
   title: 'text-title font-semibold text-foreground'
 } as const

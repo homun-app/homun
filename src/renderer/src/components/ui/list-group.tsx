@@ -24,7 +24,7 @@ export function ListGroup({ titolo, azione, children, className, testId }: {
     <div className={cn('flex flex-col gap-section-head', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {(titolo !== undefined || azione !== undefined) && (
         <div className="flex min-h-6 items-center justify-between gap-3">
-          {titolo !== undefined && <h3 className="text-caption font-medium text-muted-foreground">{titolo}</h3>}
+          {titolo !== undefined && <h3 className="text-label text-muted-foreground">{titolo}</h3>}
           {azione !== undefined && <span className="flex shrink-0 items-center gap-2">{azione}</span>}
         </div>
       )}
