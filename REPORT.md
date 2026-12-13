@@ -1,5 +1,58 @@
 # fase spazi
 
+## Tappa 3 (passo 0 + S5: titolo dei dialoghi)
+
+**13/12, ore CET, base `ebdf05446`, commit `f0825dee1` · `edbf6e942` · `42a292e11` · `5e786c3d2` (+ REPORT)** — **182 scene della tappa 2 approvate; S5 (guardia `dialog-title.test.ts` e controllo 8 della sonda) vista rossa → verde in chiaro e scuro; tetto UI 2165 → 2156 (−9); typecheck, `npm test`, `ci-sim` e build verdi; 2 catture S5 rifatte; galleria FERMA AL GATE sulle sole 2 scene `dialogo-nuovo-chiaro/scuro`; `fatto.mjs` rosso SOLO sulla galleria al gate.**
+
+### Passo 0 — approvazione galleria (`f0825dee1`)
+- Verifica preliminare senza approvare: **192 scene · 10 uguali · 182 diverse · 0 ROSSE · 0 nuove senza approvata · 0 errori** (insieme identico alla tabella della tappa 2).
+- Approvazione con `node scripts/galleria.mjs --approva` sull'elenco esatto degli 88 `page.id` delle **182 scene diverse** (peso `galleria/approvate/`: 14.4 MB, limite 15 MB).
+
+### S5 — il titolo dei dialoghi (`edbf6e942`)
+- **Guardia `src/__tests__/guardie/dialog-title.test.ts`**:
+  - **ROSSA** prima della correzione: 6 violazioni rilevate — i 3 usi `font-display text-page` (`BotDialogs.tsx:159`, `BotDialogs.tsx:275`, `TeamAutonomySheet.tsx:99`) + i 3 `text-title` ridondanti (`LibraryPanel.tsx:816`, `LibraryPanel.tsx:848`, `Sidebar.tsx:1089`).
+  - **VERDE** dopo la correzione: 0 violazioni (2/2 test passati).
+- **Controllo 8 in `scripts/fase-spazi-probe.mjs`** (dialogo `dialogo-nuovo`, chiaro e scuro):
+  - **ROSSO** prima (controlli 1–7 verdi, controllo 8 rosso in chiaro e scuro): `fontSize=28px` (atteso 20), `lineHeight=34px` (atteso 28), `font=body:false` (`"Bricolage Grotesque Variable"...` vs body `ui-sans-serif, -apple-system, ...`), `Δcentro y=0` (±1).
+  - **VERDE** dopo (8/8 controlli verdi in chiaro e scuro): `fontSize=20px`, `lineHeight=28px`, `font=body:true`, titolo alto 28 px, `Δcentro y=0.5` (±1).
+- **File toccati**: `src/renderer/src/components/BotDialogs.tsx`, `src/renderer/src/components/TeamAutonomySheet.tsx`, `src/renderer/src/components/LibraryPanel.tsx`, `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/__tests__/library-design.test.ts`, `src/__tests__/guardie/dialog-title.test.ts`, `scripts/fase-spazi-probe.mjs`, `docs/DESIGN.md`.
+- **Test mirati sui file toccati**: `npx vitest run` su 14 file, **225/225 test verdi**.
+
+### Sonde (dopo S5)
+- `fase-spazi` (22:02:12–22:03:19 CET): **8/8 VERDE**, chiaro e scuro.
+- `fase-aspetto` (22:03:42–22:03:58 CET): **16/16 VERDE** (nessuna misura aggiornata).
+- `fase-onboarding-a` (22:04:17–22:07:51 CET): **93/93 VERDE** (nessuna misura aggiornata; `docs/catture/onboarding-a` riportate a HEAD).
+
+### Migrazione, typecheck, `npm test` e build (`42a292e11`)
+- **Tetto UI (`src/__tests__/guardie/tetto-ui.json`)**: **2165 → 2156** (−9, solo giù): `BotDialogs.tsx` 71→67, `LibraryPanel.tsx` 68→66, `Sidebar.tsx` 109→108, `TeamAutonomySheet.tsx` 31→29.
+- `docs/migrazione/mappa.json` e `docs/migrazione/mappa.md` aggiornati; `docs/migrazione/ruoli.json` invariato (già allineato).
+- `npm run typecheck`: verde (EXIT 0).
+- `npm test` intero: prima corsa 22:10:03–22:11:38 con 1 flake di timing su `src/main/sandbox/__tests__/docker-argv.test.ts` sotto picco di carico (nota: il tentativo di rieseguire quel singolo file per nome è stato negato dalle regole della shell e non aggirato); seconda corsa 22:13:15–22:14:48 a carico < 7: **654 passed | 1 skipped (655 file), 7905 passed | 14 skipped (7919 test), 0 failed**.
+- `npx electron-vite build`: verde (EXIT 0).
+
+### Catture di S5 (`5e786c3d2`, 22:17:14–22:18:24 CET)
+- `docs/catture/spazi/dopo-dialogo-chiaro.png` (guardia BC7: bodyLum 1.000, pxLum 1.000) e `docs/catture/spazi/dopo-dialogo-scuro.png` (bodyLum 0.039, pxLum 0.051) rifatte (le altre 6 `dopo-*` byte-identiche).
+- `dopo-aspetto-chiaro/scuro.png` non create: l'overlay «Cambia aspetto» non esiste in `scripts/lib/scene.mjs` (come da spec, non creato).
+
+### Galleria — STOP-GATE dopo S5 (22:18:59–22:26:59 CET, `galleria/approvate/` intatta)
+- Esito: **192 scene · 190 uguali · 2 diverse · 0 ROSSE · 0 nuove senza approvata · 0 errori** (antialiasing non contato: 10 021 px). Le altre due finestre di S5 («Cambia aspetto», «Autonomia del team») non hanno scena in galleria.
+
+| scena | dim | px diversi (+AA) | bbox | voce |
+|---|---|---|---|---|
+| dialogo-nuovo-chiaro | 1280x800 | 11121 (+5890) | x 352, y 157, 576×487 | S5 (`DialogTitle` 28/34 display → 20/28 interfaccia) |
+| dialogo-nuovo-scuro | 1280x800 | 7003 (+4131) | x 353, y 156, 574×488 | S5 (`DialogTitle` 28/34 display → 20/28 interfaccia) |
+
+### `fatto.mjs` (22:27:41–22:41:27 CET, carico 3.33)
+- `node scripts/fatto.mjs --sonde fase-spazi,fase-aspetto,fase-colonna-destra,fase-fascia-clic,fase-barra-ordine,fase-barra`
+- **ROSSO SOLO**: `galleria` (8 min 19 s, al gate sulle sole 2 scene `dialogo-nuovo-chiaro/scuro`, 0 rosse).
+- **VERDI**: `typecheck` (2 s), `suite: npm test` (1 min 17 s), `suite: ci-sim` (1 min 20 s), `build` (3.5 s), `sonda fase-spazi` (1 min 8 s), `sonda fase-aspetto` (15.4 s), `sonda fase-colonna-destra` (13.2 s), `sonda fase-fascia-clic` (13.1 s), `sonda fase-barra-ordine` (18.7 s), `sonda fase-barra` (35.8 s), `processi del repo a 0` (0 Electron, 0 daemon), `nessuna temporanea nuova del repo e radice vuota`. (`docs/catture/fase-barra` riportate a HEAD.)
+
+### Integrità del resto di `REPORT.md`
+- SHA-256 resto da Tappa 2 a fine file: `eff331dcadb03b4b50a30a68611b9ec13748f057d3407dc8df730f891c3bedb6` (prima = dopo).
+- SHA-256 coda storica da `# fase aspetto` a fine file: `9ba2b9cecbc6603cfb09b87b2228b12f7e7e35413f772fcb585ea502afd1bb49` (prima = dopo).
+
+---
+
 **Tappa 2 di 2 (S4, sonde vecchie, migrazione, typecheck/test/build, catture «dopo», galleria al gate, `fatto.mjs`)** — 13/12, ore CET, da `4c8f29bd3` (fine tappa 1) fino a `9e7efd886` (più questo REPORT): **sonda nuova `fase-spazi` 7/7 VERDE in chiaro e scuro; tutte le sonde vecchie dell'elenco verdi (inclusa `fase-onboarding-a` 93/93, `fase-ritocchi-beta31` R6, `fase-impostazioni` 36/36, `fase-squadra` 33/33); `fase-design` a 330 violazioni preesistenti (0 nuove da S0–S4); typecheck, `npm test` (653/654, 7903 test) e build verdi; 8 catture «dopo»; galleria FERMA AL GATE (182 diverse, 10 uguali, 0 rosse, 0 errori, nessuna approvazione); `fatto.mjs` rosso SOLO sulla galleria al gate.**
 
 ### Passo 0 e tappa 1 (5 commit, `ae3fe3738`…`4c8f29bd3`)
