@@ -181,7 +181,7 @@ describe('migrazione-catalogo M0: il catalogo letto dal sorgente', () => {
     expect(per('Text').prodotti.every((p) => p.tags.length === 10)).toBe(true)
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" shrink={false}')!.classi).toEqual([])
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" tone="muted" shrink={false}')!.props).toEqual({ size: 'inherit', tone: 'muted', shrink: false })
-    expect(per('Tag').prodotti.find((p) => p.etichetta === '')!.classi).toEqual(['bg-muted', 'inline-flex', 'items-center', 'px-1.5', 'py-0.5', 'rounded-control', 'shrink-0', 'text-caption', 'text-muted-foreground'])
+    expect(per('Tag').prodotti.find((p) => p.etichetta === '')!.classi).toEqual(['bg-muted', 'inline-flex', 'items-center', 'px-2', 'py-0.5', 'rounded-control', 'shrink-0', 'text-caption', 'text-muted-foreground'])
     expect(per('Card').prodotti.map((p) => p.etichetta).sort()).toEqual(['', 'padding="none"'])
     // Button compone con cva: la forma di tipo (primary è una pillola), il respiro che cresce con l'altezza, l'icona senza respiro
     const button = per('Button')
