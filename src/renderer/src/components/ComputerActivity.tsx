@@ -27,6 +27,9 @@ import { Text } from './ui/text'
 /** La coda di un comando in corso si rilegge ogni 1,5 s (voce espansa + tab visibile). */
 const LIVE_REFRESH_MS = 1_500
 
+/** L3 (fase allineamenti): la riga cliccabile — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco verticale così non copre il filetto della riga accanto. */
+const ACTIVITY_ROW = 'my-px rounded-control px-row-inset'
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -180,41 +183,38 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
               <Trans>Il bot non ha ancora usato il suo computer.</Trans>
             </p>
           )}
-          <FlatList>
+          <FlatList className="-mx-row-inset">
             {items.map((item) => (
               <div key={item.id}>
-                <button
-                  type="button"
-                  className="block w-full cursor-pointer text-left transition hover:bg-muted/50"
+                <FlatRow
+                  size="compact"
+                  clickable
+                  className={ACTIVITY_ROW}
                   onClick={() => void toggle(item)}
-                >
-                  <FlatRow
-                    size="compact"
-                    leading={kindIcon(item)}
-                    title={item.source === 'shell' ? (
-                      <span className="font-mono">{item.text || '(comando)'}</span>
-                    ) : (
-                      <>
-                        <Text as="span" size="inherit" tone="muted" shrink={false}>{kindLabel(item)} · </Text>
-                        <span className="font-mono">{item.text}</span>
-                        {item.bytes !== null && item.bytes > 0 && <Text as="span" size="inherit" tone="muted" shrink={false}> · {formatSize(item.bytes)}</Text>}
-                      </>
-                    )}
-                    trailing={(
-                      <>
-                        {item.agentId !== agentId && item.agentName && (
-                          <span className="shrink-0 rounded-control bg-muted px-2 py-1 text-caption text-muted-foreground">{item.agentName}</span>
-                        )}
-                        {statusBadge(item)}
-                        <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 shrink-0 text-right">
-                          {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
-                        </Text>
-                      </>
-                    )}
-                  />
-                </button>
+                  leading={kindIcon(item)}
+                  title={item.source === 'shell' ? (
+                    <span className="font-mono">{item.text || '(comando)'}</span>
+                  ) : (
+                    <>
+                      <Text as="span" size="inherit" tone="muted" shrink={false}>{kindLabel(item)} · </Text>
+                      <span className="font-mono">{item.text}</span>
+                      {item.bytes !== null && item.bytes > 0 && <Text as="span" size="inherit" tone="muted" shrink={false}> · {formatSize(item.bytes)}</Text>}
+                    </>
+                  )}
+                  trailing={(
+                    <>
+                      {item.agentId !== agentId && item.agentName && (
+                        <span className="shrink-0 rounded-control bg-muted px-2 py-1 text-caption text-muted-foreground">{item.agentName}</span>
+                      )}
+                      {statusBadge(item)}
+                      <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 shrink-0 text-right">
+                        {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
+                      </Text>
+                    </>
+                  )}
+                />
                 {expanded === item.id && (
-                  <div className="max-h-56 overflow-y-auto scroll-thin bg-muted/40 px-3 py-2">
+                  <div className="mx-row-inset max-h-56 overflow-y-auto scroll-thin bg-muted/40 px-3 py-2">
                     {output[item.id] ? (
                       <pre className="whitespace-pre-wrap font-mono text-caption">{output[item.id]}</pre>
                     ) : item.source === 'shell' ? (

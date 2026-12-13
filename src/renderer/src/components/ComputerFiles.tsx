@@ -39,6 +39,9 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
+/** L3 (fase allineamenti): la riga del file — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco dal filetto della riga accanto. */
+const FILE_ROW = 'my-px rounded-control px-row-inset'
+
 /** Il tetto di righe dell'anteprima testo (il DOM non regge 2 MB di <pre>). */
 const PREVIEW_MAX_LINES = 5_000
 
@@ -370,16 +373,14 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
                 <Trans>Cartella vuota.</Trans>
               </p>
             )}
-            <FlatList>
+            <FlatList className="-mx-row-inset">
               {visible.map((e) => (
                 // il file scelto ha il fondo pieno (non quello del passaggio)
-                <button
-                  key={e.name}
-                  type="button"
-                  className={cn('block w-full cursor-pointer text-left transition', selected === e.name ? 'bg-muted' : 'hover:bg-muted/50')}
-                  onClick={() => (e.kind === 'dir' ? openDir(e.name) : void openFile(e))}
-                >
+                <div key={e.name}>
                   <FlatRow
+                    clickable
+                    className={cn(FILE_ROW, selected === e.name && 'bg-muted')}
+                    onClick={() => (e.kind === 'dir' ? openDir(e.name) : void openFile(e))}
                     leading={entryIcon(e.kind)}
                     title={<span className="font-mono">{e.name}</span>}
                     trailing={(
@@ -391,7 +392,7 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
                       </>
                     )}
                   />
-                </button>
+                </div>
               ))}
             </FlatList>
           </PageColumn>

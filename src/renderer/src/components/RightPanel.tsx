@@ -80,6 +80,7 @@ import { Button } from './ui/button'
 import { BotDot } from './ui/bot-dot'
 import { Section } from './ui/section'
 import { FlatList, FlatRow } from './ui/flat-list'
+import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'
 import { UnderlineTabs } from './ui/underline-tabs'
 import { cn } from '../lib/utils'
 import { Text } from './ui/text'
@@ -98,6 +99,10 @@ const FIELD = 'w-full rounded-control bg-muted px-3 py-2 text-body outline-none 
 
 /** A3.7 (fase aspetto): la riga del pannello — 32 px (FlatRow compact) col rientro di 8: il contenuto sta sul bordo dei 20 px, e il fondo del passaggio parte dal bordo dei 12 come le righe della barra */
 const PANEL_ROW = 'rounded-control px-row-inset'
+/** L3 (fase allineamenti): il bottone-riga del pannello — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco dal filetto della riga accanto */
+const PANEL_ROW_BUTTON = 'my-px block w-full cursor-pointer rounded-control px-row-inset text-left transition hover:bg-muted/50'
+/** L3 (fase allineamenti): il rientro orizzontale di 8 px dei titoli di gruppo della Libreria (sul bordo dei 20 px come le righe sotto) */
+const PANEL_INSET = 'px-row-inset'
 /** A3.3 (fase aspetto): il corpo del pannello — 12 ai lati (--spacing-side-pad), 12 sotto le schede; i titoli e le righe portano dentro il rientro di 8 */
 const PANEL_BODY = 'flex flex-col px-side-pad pt-3 pb-6'
 /** A3.3: le schede sotto la testata — larghe quanto il pannello, col rientro di 8 (il nome della prima scheda sta sul bordo dei 20) */
@@ -183,20 +188,20 @@ const TAB_LABEL: Record<PanelTab, MessageDescriptor> = {
 }
 
 /**
- * Fase design (DS4): una riga a filo che è un VERO <button>. FlatRow sa
- * essere cliccabile da sé, ma come <div role="button">; le righe della
- * Libreria e dei lavori restano <button> perché la sonda di fase pagine le
- * cerca così (un «button» col titolo del documento). Il bottone è il
- * contenitore neutro — largo quanto la lista, senza padding: il respiro lo
- * porta la riga dentro, i filetti li mette FlatList fra un bottone e l'altro.
- * `block` e non inline-block: in linea lascerebbe sotto di sé lo spazio della
- * discesa del carattere, fra una riga e l'altra.
+ * Fase design (DS4) + fase allineamenti (L3): una riga a filo che è un VERO
+ * <button> (la sonda di fase pagine cerca un «button» col titolo del
+ * documento). L'involucro `<div>` porta il filetto di FlatList (`divide-y`),
+ * il `<button>` dentro porta l'hover rientrato di 8 px (`px-row-inset`), gli
+ * angoli `rounded-control` e 1 px di stacco (`my-px`) così il passaggio non
+ * copre mai la linea della riga accanto.
  */
 function RowButton({ onClick, children }: { onClick(): void; children: React.ReactNode }) {
   return (
-    <button type="button" className="block w-full cursor-pointer text-left transition hover:bg-muted/50" onClick={onClick}>
-      {children}
-    </button>
+    <div>
+      <button type="button" className={PANEL_ROW_BUTTON} onClick={onClick}>
+        {children}
+      </button>
+    </div>
   )
 }
 
@@ -287,7 +292,7 @@ function ProfileTab({ onAvatar }: { onAvatar(): void }) {
         {recent.length === 0 ? (
           <Text size="small" tone="muted" shrink={false}><Trans>Nessun task.</Trans></Text>
         ) : (
-          <FlatList>
+          <FlatList className="-mx-row-inset">
             {recent.map((tk) => (
               <RowButton key={tk.id} onClick={() => openTask(tk.id)}>
                 <FlatRow
@@ -1206,28 +1211,26 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
     i.kind === 'document' ? i18n.t(msg`Pagina`) : i.kind === 'chart' ? i18n.t(msg`Grafico`) : i18n.t(msg`File`)
   return (
     <div data-testid="bot-library" className="flex flex-col gap-4">
-      {/* il filtro è un interruttore a segmenti (non le schede a sottolineatura
-          della testa, subito sopra: due righe di schede uguali si leggerebbero
-          come una sola): la voce scelta è «secondary», le altre «ghost». Le
-          tre voci restano i figli diretti del contenitore: la sonda di fase
-          pagine le prende in ordine (button:nth-child) */}
-      <div className="flex gap-1" data-testid="bot-library-filters">
+      {/* L2 (fase allineamenti): la riga unica di pillole del pannello
+          (FilterChipsRow + FilterChipsScelta variant="quiet"), condivisa con
+          le sotto-schede del Computer. Le tre voci restano i figli diretti del
+          contenitore: la sonda di fase pagine le prende in ordine (button:nth-child) */}
+      <FilterChipsRow testId="bot-library-filters">
         {(Object.keys(FILTER_LABEL) as BotLibraryFilter[]).map((f) => (
-          <Button
+          <FilterChipsScelta
             key={f}
-            variant={filter === f ? 'secondary' : 'ghost'}
-            size="sm"
-            shape="pill"
-            onClick={() => { setFilter(f); setMore({}) }}
+            variant="quiet"
+            active={filter === f}
+            onSelect={() => { setFilter(f); setMore({}) }}
           >
             {i18n.t(FILTER_LABEL[f])}
-          </Button>
+          </FilterChipsScelta>
         ))}
-      </div>
+      </FilterChipsRow>
       {items === null ? (
-        <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
+        <Text size="small" tone="muted" shrink={false} className={PANEL_INSET}><Trans>caricamento…</Trans></Text>
       ) : shown.length === 0 ? (
-        <Text size="small" tone="muted" shrink={false}>
+        <Text size="small" tone="muted" shrink={false} className={PANEL_INSET}>
           <Trans>Le pagine, i grafici e i file di questo bot finiscono qui.</Trans>
         </Text>
       ) : (
@@ -1240,7 +1243,7 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
               // mano: il giorno resta un <p>, perché la sonda di fase pagine lo
               // cerca così («Oggi»), e il titolo di Section è un <h2>
               <div key={g.key} className="flex flex-col gap-section-head">
-                <Text size="caption" tone="muted" weight="medium" shrink={false}>{typeof g.label === 'string' ? g.label : i18n.t(g.label)}</Text>
+                <Text size="caption" tone="muted" weight="medium" shrink={false} className={PANEL_INSET}>{typeof g.label === 'string' ? g.label : i18n.t(g.label)}</Text>
                 <FlatList>
                   {rows.map((i) => (
                     <RowButton key={i.id} onClick={() => (i.kind === 'document' ? openPage(i.id, 'chat') : openLibrary(i.id))}>
@@ -1253,11 +1256,12 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
                   {g.items.length > limit && (
                     // flex w-fit: da solo in un contenitore a blocchi un
                     // inline-flex lascerebbe sotto di sé lo spazio della
-                    // discesa del carattere; -ml-3 allinea la scritta alle righe
+                    // discesa del carattere; -ml-1 + px-3 (12 − 4 = 8) allinea
+                    // la scritta alle righe sul bordo dei 20 px
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="mt-1 -ml-3 flex w-fit"
+                      className="mt-1 -ml-1 flex w-fit"
                       onClick={() => setMore((m) => ({ ...m, [g.key]: (m[g.key] ?? 0) + 5 }))}
                     >
                       <Trans>Mostra altro</Trans>
@@ -1623,7 +1627,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               <FlatList testId="team-produced">
                 {groupOverview.produced.map((it, i) => (
                   <RowButton key={i} onClick={() => it.kind === 'document' && it.id && openPage(it.id, 'library')}>
-                    <FlatRow size="compact" className={PANEL_ROW} title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
+                    <FlatRow size="compact" title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
                   </RowButton>
                 ))}
               </FlatList>

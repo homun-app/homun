@@ -43,6 +43,7 @@ import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
 import { ComputerActivity } from './ComputerActivity'
 import { Button } from './ui/button'
+import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { cn } from '../lib/utils'
@@ -179,29 +180,39 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
             'mx-5 mt-3 flex max-h-7/10 min-h-105 flex-col overflow-hidden rounded-surface border bg-card shadow-soft'
       }
     >
-      {/* fase 16b correzioni (P5): in modalità embedded (dentro il pannello del
-          bot) NIENTE titolo «COMPUTER DEL BOT» e NIENTE ✕ — la chiusura è
-          quella tonda del pannello del bot; restano solo le schede interne.
-          Fase design (DS4): la riga è ferma e sta alla larghezza del contenuto
-          del pannello (px-1.5 + PageColumn); alta 40, come la barra degli
-          strumenti delle pagine. Niente overflow-x-auto qui: l'anello del
-          fuoco dei bottoni sporge di 4 px e verrebbe tagliato (e le quattro
-          voci ci stanno sempre, a 560 px) */}
-      <header className={cn('flex shrink-0 items-center gap-3 border-b border-border/50 px-1.5', !embedded && 'justify-between py-2')}>
-        <PageColumn className="flex min-h-10 min-w-0 items-center gap-1">
+      {/* fase 16b correzioni (P5) + fase allineamenti (L2): in modalità embedded
+          (dentro il pannello del bot) NIENTE titolo «COMPUTER DEL BOT» e NIENTE ✕,
+          e le sotto-schede sono LA STESSA riga di pillole della Libreria
+          (FilterChipsRow + FilterChipsScelta variant="quiet") con lo stesso
+          margine laterale (`px-side-pad`) e lo stesso respiro sotto le schede
+          del pannello (`py-3`). In modalità non incorporata restano titolo e ✕ */}
+      <header
+        className={cn(
+          'flex shrink-0 items-center px-side-pad py-3',
+          !embedded && 'justify-between gap-3 border-b border-border/50'
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-3">
           {!embedded && (
-            <Text size="caption" tone="muted" weight="medium" shrink={false} className="mr-2 hidden sm:inline">
+            <Text size="caption" tone="muted" weight="medium" shrink={false} className="hidden sm:inline">
               <Trans>Computer del bot</Trans>
             </Text>
           )}
-          {tabs.filter((x) => x.on).map((x) => (
-            // sotto-schede: un bottone ciascuna, col solo testo (le sonde le
-            // cercano per testo esatto fra i «button» del pannello)
-            <Button key={x.id} variant={tab === x.id ? 'secondary' : 'ghost'} size="sm" data-active={tab === x.id ? 'true' : undefined} onClick={() => setPanel(true, x.id)}>
-              {x.label}
-            </Button>
-          ))}
-        </PageColumn>
+          <FilterChipsRow>
+            {tabs.filter((x) => x.on).map((x) => (
+              // sotto-schede: pillole quiet del catalogo (le sonde le cercano
+              // per testo esatto fra i «button» di header, con aria-pressed/data-active)
+              <FilterChipsScelta
+                key={x.id}
+                variant="quiet"
+                active={tab === x.id}
+                onSelect={() => setPanel(true, x.id)}
+              >
+                {x.label}
+              </FilterChipsScelta>
+            ))}
+          </FilterChipsRow>
+        </div>
         {!embedded && (
           <Button variant="ghost" size="sm" icon aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
             <X className="size-4" />

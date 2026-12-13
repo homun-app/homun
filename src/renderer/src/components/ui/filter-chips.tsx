@@ -11,28 +11,49 @@ import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 
-/** La pillola di scelta singola: accesa è piena, spenta secondaria, col conteggio. */
-export function FilterChipsScelta({ active, count, onSelect, children, testId }: {
+/**
+ * La pillola di scelta singola:
+ *  · `default` (barra delle pagine): accesa è piena (`primary`), spenta `secondary`, testo caption;
+ *  · `quiet` (pannello laterale — Libreria e sotto-schede del Computer, L2): accesa `secondary`, spenta `ghost`, testo body.
+ */
+export function FilterChipsScelta({ active, count, variant = 'default', onSelect, children, testId }: {
   active: boolean
   /** il conteggio accanto all'etichetta («Tutte · 12») */
   count?: number
+  /** `default` nella toolbar delle pagine · `quiet` nel pannello laterale (Libreria e sotto-schede Computer) */
+  variant?: 'default' | 'quiet'
   onSelect(): void
   children: ReactNode
   testId?: string
 }): ReactNode {
+  const quiet = variant === 'quiet'
   return (
     <Button
-      variant={active ? 'primary' : 'secondary'}
+      variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
       shape="pill"
       size="sm"
-      className="text-caption"
+      className={quiet ? undefined : 'text-caption'}
       aria-pressed={active}
+      data-active={active ? 'true' : undefined}
       {...(testId ? { 'data-testid': testId } : {})}
       onClick={onSelect}
     >
       {children}
       {count !== undefined && <span> · {count}</span>}
     </Button>
+  )
+}
+
+/** La riga orizzontale delle pillole (`gap-1`): Libreria e sotto-schede Computer condividono lo stesso contenitore (L2). */
+export function FilterChipsRow({ children, className, testId }: {
+  children: ReactNode
+  className?: string
+  testId?: string
+}): ReactNode {
+  return (
+    <div className={cn('flex items-center gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
+      {children}
+    </div>
   )
 }
 

@@ -6,7 +6,7 @@ import { createElement, type ReactNode } from 'react'
 import { renderHtml, parseHtml, findAll, textOf, dialogPassThroughMock } from './render-helper'
 /** Il createElement tollerante dei figli come terzo argomento (come fanno gli altri test coi componenti di ui/). */
 const ce = (type: unknown, props: Record<string, unknown>, figli?: ReactNode) => createElement(type as never, props as never, figli)
-import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
+import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore, FilterChipsRow } from '../components/ui/filter-chips'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 vi.mock('../components/ui/dropdown-menu', async (orig) => {
@@ -55,6 +55,32 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     // senza il conteggio il testo resta la sola etichetta
     const senza = parseHtml(renderHtml(ce(FilterChipsInterruttore, { active: false, onToggle: () => undefined }, 'Da sistemare')))
     expect(textOf(findAll(senza, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!)).toBe('Da sistemare')
+  })
+
+  // L2 (fase allineamenti): variante quiet per le pillole del pannello laterale (Libreria e sotto-schede Computer)
+  it('L2: scelta quiet — secondaria da accesa, ghost da spenta, testo body, aria-pressed e data-active; FilterChipsRow con gap-1', () => {
+    const riga = parseHtml(renderHtml(
+      ce(FilterChipsRow, { testId: 'pill-row' }, [
+        ce(FilterChipsScelta, { key: 'a', variant: 'quiet', active: true, onSelect: () => undefined }, 'Tutti'),
+        ce(FilterChipsScelta, { key: 'b', variant: 'quiet', active: false, onSelect: () => undefined }, 'Pagine')
+      ])
+    ))
+    const contenitore = findAll(riga, (n) => n.attrs['data-testid'] === 'pill-row')[0]!
+    expect(contenitore.attrs.class).toContain('flex')
+    expect(contenitore.attrs.class).toContain('gap-1')
+    const bottoni = contenitore.children
+    expect(bottoni.map((b) => b.tag)).toEqual(['button', 'button'])
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('bg-muted')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('rounded-full')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('h-control-sm')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('text-body')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).not.toContain('text-caption')
+    expect(bottoni[0]!.attrs['aria-pressed']).toBe('true')
+    expect(bottoni[0]!.attrs['data-active']).toBe('true')
+    expect((bottoni[1]!.attrs.class ?? '').split(/\s+/)).not.toContain('bg-muted')
+    expect((bottoni[1]!.attrs.class ?? '').split(/\s+/)).toContain('hover:bg-muted')
+    expect(bottoni[1]!.attrs['aria-pressed']).toBe('false')
+    expect(bottoni[1]!.attrs['data-active']).toBeUndefined()
   })
 })
 

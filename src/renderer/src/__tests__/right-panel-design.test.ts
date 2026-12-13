@@ -426,17 +426,45 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     }
   })
 
-  it('Libreria: i filtri Tutti · Pagine · Media sono tre bottoni del sistema, figli diretti (la sonda li prende in ordine: button:nth-child)', () => {
+  it('Libreria: i filtri Tutti · Pagine · Media sono FilterChipsRow + FilterChipsScelta quiet, figli diretti (la sonda li prende in ordine: button:nth-child)', () => {
     const root = panel({ panelTab: 'library' })
     const filters = byTestid(root, 'bot-library-filters')[0]!
     const buttons = filters.children
     expect(buttons.map((b) => b.tag)).toEqual(['button', 'button', 'button'])
     expect(buttons.map(textOf)).toEqual(['Tutti', 'Pagine', 'Media'])
-    // la scelta ha il fondo («secondary»), le altre no («ghost»)
+    // la scelta ha il fondo («secondary»), le altre no («ghost»), con aria-pressed e data-active
     expect(buttons.map((b) => classes(b).includes('bg-muted'))).toEqual([true, false, false])
+    expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false'])
+    expect(buttons.map((b) => b.attrs['data-active'])).toEqual(['true', undefined, undefined])
     for (const b of buttons) for (const cls of ['rounded-full', 'h-control-sm', 'text-body']) expect(has(b, cls), cls).toBe(true)
     // e tutto sta dentro il contenitore che la sonda legge (bot-library)
     expect(hasAncestor(filters, (n) => n.attrs['data-testid'] === 'bot-library')).toBe(true)
+  })
+
+  it('L3: le righe cliccabili del pannello (RowButton in Membri/Libreria, Comandi e File) hanno hover rientrato di 8 px (px-row-inset) e angoli rounded-control', () => {
+    const membersRoot = panel({
+      ...WITH_GROUP,
+      groupOverview: {
+        members: [],
+        produced: [{ kind: 'document', id: 'doc-1', title: 'Piano Torino', authorName: 'Bot' }]
+      }
+    })
+    const prod = byTestid(membersRoot, 'team-produced')[0]!
+    const prodBtn = first(prod, (n) => n.tag === 'button')
+    for (const cls of ['rounded-control', 'px-row-inset', 'my-px']) expect(has(prodBtn, cls), `RowButton: ${cls}`).toBe(true)
+    // il bottone sta in un contenitore proprio così divide-y resta fuori dall'hover
+    expect(prodBtn.parent!.tag).toBe('div')
+    expect(prodBtn.parent!.parent).toBe(prod)
+    // FlatRow dentro RowButton non raddoppia px-row-inset
+    expect(has(prodBtn.children[0]!, 'px-row-inset')).toBe(false)
+
+    // ComputerActivity e ComputerFiles: FlatList esce di -8 px e le righe rientrano di +8 px
+    const activitySrc = readFileSync(join(SRC, 'components/ComputerActivity.tsx'), 'utf8')
+    const filesSrc = readFileSync(join(SRC, 'components/ComputerFiles.tsx'), 'utf8')
+    for (const [name, src] of [['ComputerActivity', activitySrc], ['ComputerFiles', filesSrc]] as const) {
+      expect(src, name).toContain('<FlatList className="-mx-row-inset">')
+      expect(src, name).toContain('my-px rounded-control px-row-inset')
+    }
   })
 
   it('Membri: le righe sono FlatRow, «Togli» è un <button> col solo testo, e i testid che la sonda di fase squadra clicca restano sui bottoni', () => {
