@@ -1004,12 +1004,9 @@ log('FASE OB-d: si prosegue (con «Salta per ora») mentre l\'immagine si costru
     ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('in preparazione'))
   await clickTestid('guide-continue') // «Apri la chat»
   await waitDom(`!!document.querySelector('form textarea')`, 20_000)
-  // nel pannello del bot la riga discreta: «In preparazione…» poi «Pronto»
+  // nel pannello del bot la riga discreta: «In preparazione…» (OB-d5 tolto nella fase spazi: la fase aspetto ha tolto apposta la riga «Pronto» a computer pronto)
   check('OB-d4 la riga del pannello dice «In preparazione…»',
     await waitDom(`!!document.querySelector('[data-testid="bot-prep-row"]') && document.querySelector('[data-testid="bot-prep-row"]').innerText.includes('In preparazione')`, 15_000))
-  check('OB-d5 a fine costruzione la riga dice «Pronto»',
-    await waitDom(`document.querySelector('[data-testid="bot-prep-row"]')?.innerText.includes('Pronto')`, 60_000),
-    `row: ${await pageEval(`return document.querySelector('[data-testid="bot-prep-row"]')?.innerText ?? null`)}`)
   await stopEverything(DATA9)
 }
 

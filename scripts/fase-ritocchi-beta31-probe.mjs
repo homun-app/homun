@@ -731,6 +731,8 @@ try {
           headText: head?.textContent?.trim() || null,
           fontSize: cs ? parseFloat(cs.fontSize) : null,
           fontWeight: cs ? parseInt(cs.fontWeight, 10) : null,
+          mono: cs ? /mono/i.test(cs.fontFamily) : false,
+          uppercase: cs ? cs.textTransform === 'uppercase' : false,
           gap,
           optCount: opts.length
         }
@@ -758,14 +760,15 @@ try {
     await premiTasto(s, 'Escape', 'Escape', 27)
     await sleep(150)
 
+    // S1 (fase spazi): i titoli di gruppo di ModelSelect usano il livello label (11 px, peso 500, mono, maiuscolo; prima caption/semibold 12 px/600)
     const groupsOk = geom.length >= 3
       && geom.every((g) => g.headRole !== 'option' && g.headText && g.groupRole === 'group' && g.ariaLabelledBy && g.ariaLabelledBy === g.headId)
-      && geom.every((g) => g.fontSize !== null && g.fontSize <= 12.5 && g.fontWeight !== null && g.fontWeight >= 600)
+      && geom.every((g) => g.fontSize !== null && Math.abs(g.fontSize - 11) <= 0.5 && g.fontWeight === 500 && g.mono && g.uppercase)
       && geom.slice(1).every((g) => g.gap !== null && g.gap >= 12)
       && !arrowCheck.hitHeader
-    check('R6 gruppi ModelSelect (spazio >=12px, stile caption/semibold, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
+    check('R6 gruppi ModelSelect (spazio >=12px, stile label 11px/500/mono/uppercase, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
   } catch (e) {
-    check('R6 gruppi ModelSelect (spazio >=12px, stile caption/semibold, aria-labelledby, frecce)', false, e.message)
+    check('R6 gruppi ModelSelect (spazio >=12px, stile label 11px/500/mono/uppercase, aria-labelledby, frecce)', false, e.message)
   }
 
   await chiudiImpostazioni(s)
