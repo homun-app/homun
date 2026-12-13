@@ -111,6 +111,8 @@ export const OVERLAYS = {
     await s.attendi(`!!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 6_000, motivo: 'la coda «Da approvare» si apra con «Rivedi tutte»' })
   },
   'pannello-libreria': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-library'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
+  // fase allineamenti: la scheda Computer del pannello del bot (con le sotto-schede a pillola)
+  'pannello-computer': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-computer'); await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer si apra' }); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
   // fase cartelle-mac (CM1): il foglio «Impostazioni del bot» (la mascotte del pannello) con in vista la sezione «Cartelle», dal alto: il nome del bot, Profilo e le cartelle (senza scorrere). L'elenco arriva da una RPC che NON passa per la rete del renderer: si aspetta la CONDIZIONE (le righe, o lo stato vuoto), non un tempo
   'pannello-cartelle': async (s) => {
     await OVERLAYS['pannello'](s)
