@@ -1,3 +1,340 @@
+# fase spazi
+
+**Tappa 2 di 2 (S4, sonde vecchie, migrazione, typecheck/test/build, catture «dopo», galleria al gate, `fatto.mjs`)** — 13/12, ore CET, da `4c8f29bd3` (fine tappa 1) fino a `9e7efd886` (più questo REPORT): **sonda nuova `fase-spazi` 7/7 VERDE in chiaro e scuro; tutte le sonde vecchie dell'elenco verdi (inclusa `fase-onboarding-a` 93/93, `fase-ritocchi-beta31` R6, `fase-impostazioni` 36/36, `fase-squadra` 33/33); `fase-design` a 330 violazioni preesistenti (0 nuove da S0–S4); typecheck, `npm test` (653/654, 7903 test) e build verdi; 8 catture «dopo»; galleria FERMA AL GATE (182 diverse, 10 uguali, 0 rosse, 0 errori, nessuna approvazione); `fatto.mjs` rosso SOLO sulla galleria al gate.**
+
+### Passo 0 e tappa 1 (5 commit, `ae3fe3738`…`4c8f29bd3`)
+- **Passo 0** (`ae3fe3738`): 100 scene della fase aspetto approvate in `galleria/approvate/`.
+- **Sonda e catture «prima»** (`95f215299`): `scripts/fase-spazi-probe.mjs`, `scripts/fase-spazi-catture.mjs`, 8 catture `prima-*` in `docs/catture/spazi/`.
+- **Rossi di partenza (prima del codice nuovo)**: controlli **1–6 ROSSI**, controllo **7 VERDE** — in particolare controllo 5: Δcentro y `-17` px; controllo 6: `192` classi di spazio fuori scala in `52` file.
+- **Sonda dopo S0–S3 (fine tappa 1)**: controlli **1–5 e 7 VERDI**, controllo **6 ROSSO** (`184` classi di spazio fuori scala in `51` file).
+
+### S0 — i due rossi della fase aspetto in `fase-design`
+- **Commit `84132a98a`** (tappa 1):
+  - `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/components/RightPanel.tsx`: la freccetta dei titoli di sezione (`span.side-chevron`) dichiara `size-3` (12 px) direttamente sull'icona `ChevronRight`.
+  - `scripts/fase-design-probe.mjs`: ammette `12x12` SOLO dentro `span.side-chevron`.
+  - `scripts/lib/scene.mjs`: aggiornato il selettore della scena «Barra di sinistra» (`aside` o testata con `sidebar-toggle` quando la barra è nascosta a 900 px).
+  - In tappa 2 (`e57064719` / `3a7bc9d79`): `src/__tests__/guardie/design-guard.test.ts` ammette `size-3` su `<ChevronRight />` in `Sidebar.tsx` e `RightPanel.tsx`; `sidebar-barra-ritocchi.test.ts` aggiornato su `size-3` per la freccetta di sezione.
+- **`fase-design` (372 → 330 → 330)**:
+  - **Prima di S0**: `372` violazioni in 216 combinazioni.
+  - **Dopo S0 (tappa 1)**: `330` violazioni (`300` testo 15 px della chat + `30` scorrimento nelle 15 pagine `wide` a 900×640, già presenti prima).
+  - **Dopo S0–S4 (tappa 2)**: **330 violazioni preesistenti, 0 nuove violazioni di S0–S4** (0 icone, 0 mancante, 0 testate, 0 larghezza, 0 a-capo, 0 fuoco, 0 emoji, 0 sovrapposizioni, 0 righe-spezzate, 0 pillole, 0 contrasto-puntini, 0 altezza-barra).
+  - *Nota trasparente sulle corse*: nella corsa completa (216 combinazioni, 19:19–19:39) `prepara()` ha generato due copie di `LONG_MD` nel transcript (`bySize['20'] = 2` invece di `1`, +16 nodi 15 px × 2 scene × 6 combinazioni = +192 → `522` totale: `492` testo 15 px + `30` scorrimento, 0 in tutte le altre 12 categorie). La verifica mirata `--solo chat,chat-avvisi,chat-team --senza-catture` (19:45–19:46) ha confermato i valori puliti: **Chat 114 · Chat con 4 avvisi 114 · Chat di una squadra 72 = 300 testo 15 px**, più le **30 scorrimento** della corsa completa = **330 violazioni**.
+  - **Per pagina (216 combinazioni)**:
+    - `Chat`: `114` (`testo 15px`, 19 × 6)
+    - `Chat con 4 avvisi`: `114` (`testo 15px`, 19 × 6)
+    - `Chat di una squadra`: `72` (`testo 15px`, 12 × 6)
+    - 15 pagine `wide` (`Plugin › lista`, `Connettori`, `Skill`, `Collegati`, `Scheda › Panoramica`, `Autorizzazioni`, `Account e bot`, `Server MCP`, `Importa skill`, `Crea una skill`, `Libreria › griglia`, `Libreria › lista`, `Da approvare`, `Registro`, `Attività`): `2` ciascuna = `30` (`scorrimento` a 900×640 chiaro/scuro: contenuto 824 px vs atteso 840 px)
+    - Tutte le altre 18 pagine (Guida, Chat di un bot, Pannello del bot, Chiedi al volo, Barra, Menu account, Dialogo Nuovo bot, Documento aperto, tutte le 7 schede Impostazioni): **0 violazioni**.
+
+### S1–S3 — titoli di gruppo, spazi menu/selettori, dialoghi e fogli
+- **S1 — titolo di gruppo unico `text-label`** (`2846ca4fa`): 11/16 px, monospazio, maiuscolo, 0.06em, peso 500, `text-muted-foreground` su:
+  - `src/renderer/src/components/ui/ModelSelect.tsx` (gruppi provider, inclusi caricamento ed errore);
+  - `src/renderer/src/components/ui/dropdown-menu.tsx` (`DropdownMenuLabel`);
+  - `src/renderer/src/components/ui/section.tsx` (tono `caption`; `body` e `title` invariati);
+  - `src/renderer/src/components/ui/list-group.tsx`.
+  - Test allineati: `model-select-groups.test.ts`, `sidebar-design.test.ts`, `ui-list-group.test.ts` (tappa 1) e `ui-page-shell.test.ts`, `ds4-approvazioni.test.ts`, `plugin-card-flat.test.ts`, `plugin-page-flat.test.ts` (tappa 2).
+  - *Segnalazione per il principio «si corregge il componente, non la pagina»*: `SettingsGroup` in `Settings.tsx` (fuori da `components/ui/`) usa ancora un titolo proprio da 12 px non `text-label` (osservato anche dalla sonda come `INFO`); andrà consolidato in `ListGroup`/`Section` in migrazione.
+- **S2 — spazi dei gruppi nei menu e selettori** (`2846ca4fa`, completato con `e57064719`):
+  - `src/renderer/src/components/ui/ModelSelect.tsx`, `src/renderer/src/components/ui/dropdown-menu.tsx`, `src/renderer/src/components/ui/ModelPicker.tsx`: voci alte 32 px (`--spacing-row-side`), margine interno 8 px ai lati (`px-row-inset`), titolo di gruppo alto 24 px (`h-6`) allineato a x delle voci (±0 px), 12 px sopra i gruppi successivi (`mt-3`, 0 sopra il primo), 0 dal titolo alla prima voce; separatori solo tra azioni di tipo diverso.
+- **S3 — dialoghi e fogli** (`4c8f29bd3`):
+  - `src/renderer/src/components/ui/dialog.tsx`: margine interno 24 px su tutti i lati, 16 px tra intestazione/corpo/pulsanti, ✕ centrato verticalmente sulla prima riga del titolo (Δcentro y: `-17` → `0` px).
+  - `src/renderer/src/components/RightPanel.tsx`: `gap-side-section` (20 px) tra le sezioni dei fogli.
+- **Documentazione** (`3a7bc9d79`): `docs/DESIGN.md` aggiornato in inglese (regole dei gruppi `text-label`, spazi S2/S3, scala 4 px S4 e freccette `size-3`); `src/renderer/src/styles.css` commento della scala aggiornato.
+
+### S4 — la scala da 4 px e la guardia
+- **S4.1 — guardia vista ROSSA prima della correzione**: `src/__tests__/guardie/spacing-scale.test.ts` + `src/__tests__/guardie/spacing-eccezioni.json` vuoto (`[]`) → **ROSSA** con **184 usi fuori scala** in 51 file (`1.5`: 122 · `0.5`: 60 · `2.5`: 1 · `[60px]`: 1). Committata solo quando verde (`3a7bc9d79`).
+- **S4.2 — correzioni per cartella (149 usi corretti + 35 occorrenze incl. commenti coperte da 11 eccezioni misurate ≤ 15)**:
+  - `src/renderer/src/components/ui/` (`e57064719`): **12** usi corretti su 18 (`ModelPicker.tsx`, `ModelSelect.tsx`, `data-table.tsx`, `flat-list.tsx`, `list-row.tsx`, `tag.tsx`, `tech-details.tsx`); restano 6 occorrenze in 2 eccezioni (`page-shell.tsx::px-1.5`, `tag.tsx::py-0.5`).
+  - `src/renderer/src/components/settings/` (`fe5b7b4c6`): **16** usi corretti su 16 (`AddProviderSheet.tsx`, `ApprovalsPage.tsx`, `ModelsPage.tsx`, `SettingsRow.tsx`), 0 eccezioni.
+  - `src/renderer/src/components/plugin/` (`e4db6918e`): **8** usi corretti su 8 (`catalog-preview.tsx`, `developers-content.tsx`, `import-list.tsx`, `manual-servers.tsx`, `plugin-detail.tsx`), 0 eccezioni.
+  - `src/renderer/src/galleria/` (`f93dce407`): **3** usi corretti su 3 (`componenti.tsx`), 0 eccezioni.
+  - `src/renderer/src/components/` (`3a7bc9d79`): **110** usi corretti su 139 (33 file); restano 29 occorrenze (incl. commenti) coperte da 9 eccezioni.
+- **Scelte di scala documentate**:
+  - `1.5 → 1` dove 8 px comprimerebbe o alzerebbe la riga: `ui/ModelSelect.tsx:385` (`py-1` sulla riga «Collega» per restare a 32 px), `RightPanel.tsx:137` (`gap-1` in `PanelTopBand` per non troncare la pillola `glm-5.3-flash` nei 300 px), `RightPanel.tsx:720` (`gap-1 py-0` sulla riga suggerimento per restare a 32 px).
+  - `0.5 → 0` sui sottotitoli `text-small` (13/18) subito sotto un titolo `text-body` (14/20) in `data-table`, `flat-list`, `list-row`, `SettingsRow`, `ActivityPanel`, `ApprovalsPage`, `LibraryCards`, `PluginPanel`, `RightPanel`, `TaskCard`, `TeamAutonomySheet`, `plugin/*` (l'interlinea naturale 20/18 fornisce già ~5,5 px), su `PageView.tsx` elenco TOC (`gap-0` con `py-1` sulle voci) e su `ApprovalsCenter.tsx:537` (`py-0` sul `<code>` inline dentro il titolo).
+  - *Segnalazione per il principio «si corregge il componente, non la pagina»*: 8 delle 11 eccezioni sono `px-1.5` per compensare la barra `scroll-thin` da 6 px (`scrollbar-gutter: stable both-edges`); un token `--spacing-scrollbar: 6px` (fuori perimetro qui perché `design-tokens.test.ts` fissa l'elenco chiuso di `NAMED_SPACING`) permetterebbe di rimuovere quelle 8 eccezioni in una fase dedicata.
+- **Le 11 eccezioni in `src/__tests__/guardie/spacing-eccezioni.json` (11/15 ≤ 15, tutte vive)**:
+
+| # | file | classe | perché misurato |
+|---|---|---|---|
+| 1 | `src/renderer/src/components/ui/page-shell.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin (scrollbar-gutter: stable both-edges) per allineare testata, descrizione e toolbar al corpo che scorre |
+| 2 | `src/renderer/src/components/ui/tag.tsx` | `py-0.5` | pillola text-caption (16 px) alta 20 px (2+16+2): py-1 la porterebbe a 24 px e py-0 toglierebbe il respiro verticale |
+| 3 | `src/renderer/src/components/ActivityPanel.tsx` | `-mt-1.5` | centra otticamente lo slot avatar da 32 px sul rigo del nome da 20 px (-(32-20)/2 = -6 px) |
+| 4 | `src/renderer/src/components/Chat.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare testata e campo di scrittura al transcript che scorre |
+| 5 | `src/renderer/src/components/TeamChat.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare il campo di scrittura al transcript di squadra che scorre |
+| 6 | `src/renderer/src/components/Settings.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare la testata fissa al corpo delle impostazioni che scorre |
+| 7 | `src/renderer/src/components/ComputerActivity.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco attività che scorre |
+| 8 | `src/renderer/src/components/ComputerFiles.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco file che scorre |
+| 9 | `src/renderer/src/components/ComputerPanel.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare testata e avvisi fissi al pannello computer che scorre |
+| 10 | `src/renderer/src/components/ComputerTerminal.tsx` | `px-1.5` | compensa i 6 px per lato della barra scroll-thin per allineare la barra del terminale alla larghezza del pannello |
+| 11 | `src/renderer/src/components/DocumentMarkdown.tsx` | `py-0.5` | chip inline di codice e percorso (text-small 18 px + 2+2 = 22 px): sta dentro la riga da 24–26 px senza gonfiare l'interlinea né toccare le righe adiacenti |
+
+### Sonda nuova `scripts/fase-spazi-probe.mjs` — 7/7 VERDI (chiaro e scuro)
+| # | controllo | chiaro | scuro |
+|---|---|---|---|
+| 1 | titoli dei gruppi del selettore | OK — n=3 («Ollama (locale)», «DeepSeek», «Z.ai») mono=true maiuscolo=true px=11 peso=500 colore=`oklch(0.46 0.008 240)` (= muted) | OK — n=3 mono=true maiuscolo=true px=11 peso=500 colore=`oklch(0.67 0.008 250)` (= muted) |
+| 2 | misure dei gruppi del selettore | OK — traGruppi=12 · titoloH=[24,24,24] · voceH=[32×7] · x titolo−voce=[0,0,0] · inset=8/8 | OK — traGruppi=12 · titoloH=[24,24,24] · voceH=[32×7] · x titolo−voce=[0,0,0] · inset=8/8 |
+| 3 | menu a discesa «⋯» del pannello | OK — vociH=[32,32,32] · inset=8/8 · `DropdownMenuLabel`=livello `label` | OK — vociH=[32,32,32] · inset=8/8 · `DropdownMenuLabel`=livello `label` |
+| 4 | `Section` tono `caption` (foglio «Impostazioni del bot») | OK — n=9 («Profilo», «Ultimi lavori», «Cartelle», «Routine», «Avanzate», «Notifiche», «Modello e ragionamento», «Istruzioni», «Sezione») mono=true maiuscolo=true px=11 peso=500 colore=muted | OK — n=9 mono=true maiuscolo=true px=11 peso=500 colore=muted |
+| 5 | dialogo «Nuovo bot» | OK — padding=[24,24,24,24] · titolo alto 34 · ✕ 28×28 · Δcentro y=0 | OK — padding=[24,24,24,24] · titolo alto 34 · ✕ 28×28 · Δcentro y=0 |
+| 6 | guardia della scala | OK — test=esiste · eccezioni=11/15 · fuori scala=0 in 0 file | (controllo statico unico) |
+| 7 | zone di trascinamento | OK — violazioni=0 | OK — violazioni=0 |
+
+### Le sonde vecchie — prima → dopo (commit `cffcffd72`)
+- `fase-aspetto`: **VERDE** (16/16, chiaro e scuro; invariata, nessuna modifica).
+- `fase-colonna-destra`: **VERDE** (11/11; invariata, nessuna modifica).
+- `fase-barra-ordine`: **VERDE** (23/23; invariata, nessuna modifica).
+- `fase-barra`: **VERDE** (22/22 nella corsa di questa fase, inclusa la corsa dentro `fatto.mjs`; invariata, nessuna modifica).
+- `fase-fascia-clic`: **VERDE** (10/10; invariata, nessuna modifica).
+- `fase-squadra`: **VERDE** (33/33; invariata, nessuna modifica).
+- `fase-onboarding-a`: **VERDE** (93/93). **Prima → dopo**: tolto SOLO `OB-d5` («a fine costruzione la riga dice «Pronto»») in `scripts/fase-onboarding-a-probe.mjs`, perché la fase aspetto ha rimosso apposta la riga «Pronto» dal pannello a computer pronto (resta `OB-d4` su «In preparazione…»).
+- `fase-ritocchi-beta31` (trovata via grep su `ModelSelect`): **VERDE** (tutti verdi). **Prima → dopo**: in `scripts/fase-ritocchi-beta31-probe.mjs` controllo `R6`, lo stile atteso dei titoli di gruppo di `ModelSelect` passa da `caption/semibold` (`fontSize <= 12.5 && fontWeight >= 600`) a `label` di S1 (`11 px ±0.5 · fontWeight === 500 · mono · uppercase`); immutati lo spazio `>= 12 px`, `aria-labelledby` e la navigazione con le frecce.
+- `fase-impostazioni` (trovata via grep su `ModelSelect`): **VERDE** (36/36; invariata, nessuna modifica).
+- `fase-design`: vedi sezione S0 sopra (**330 violazioni preesistenti**, 0 nuove di S0–S4).
+
+### Migrazione e tetto UI (commit `4ac4623c6`)
+- **Tetto UI**: `2165` → **`2165`** (invariato; non sale).
+- `node scripts/migrazione/mappa.mjs --tetto --scrivi` e `node scripts/migrazione/ruoli.mjs --scrivi`: rigenerati `docs/migrazione/mappa.md`, `docs/migrazione/mappa.json` (classi visive 1981, tag a mano 184, 78 file) e `docs/migrazione/ruoli.json` (403 voci, 1521 punti, 50 file).
+- Test `scripts/__tests__/mappa-migrazione.test.ts`: aggiornata l'asserzione su `Tag` (`px-1.5` → `px-2`).
+
+### Catture (`docs/catture/spazi/`, 1440×900, chiaro e scuro, guardia tema BC7)
+- **Prima** (tappa 1, `95f215299`): `prima-modello-{chiaro,scuro}.png`, `prima-menu-{chiaro,scuro}.png`, `prima-dialogo-{chiaro,scuro}.png`, `prima-impostazioni-{chiaro,scuro}.png`.
+- **Dopo** (tappa 2, `9e7efd886`):
+  - `dopo-menu-chiaro.png` (bodyLum 1.000, pxLum 0.952) · `dopo-menu-scuro.png` (bodyLum 0.039, pxLum 0.039)
+  - `dopo-modello-chiaro.png` (bodyLum 1.000, pxLum 1.000) · `dopo-modello-scuro.png` (bodyLum 0.039, pxLum 0.051)
+  - `dopo-dialogo-chiaro.png` (bodyLum 1.000, pxLum 1.000) · `dopo-dialogo-scuro.png` (bodyLum 0.039, pxLum 0.051)
+  - `dopo-impostazioni-chiaro.png` (bodyLum 1.000, pxLum 1.000) · `dopo-impostazioni-scuro.png` (bodyLum 0.039, pxLum 0.051)
+
+### Galleria — STOP-GATE (nessuna approvazione, `galleria/approvate/` intatta)
+- Esito: **192 scene · 10 uguali · 182 diverse · 0 ROSSE · 0 nuove · 0 errori** (antialiasing non contato: 1 037 004 px; servizio locale finto: 48 richieste — 42 `/api/tags`, 6 `/api/show`, 0 inattese).
+
+| scena | dim | px diversi (+AA) | bbox | voce (S0–S4) |
+|---|---|---|---|---|
+| chat-chiaro | 1280x800 | 14591 (+13700) | x 393, y 0, 887×613 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-scuro | 1280x800 | 15852 (+13893) | x 389, y 0, 891×613 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-chiaro-900 | 900x640 | 9319 (+8630) | x 71, y 0, 829×453 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-scuro-900 | 900x640 | 9951 (+8827) | x 67, y 0, 833×453 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-avvisi-chiaro | 1280x800 | 14591 (+13700) | x 393, y 0, 887×613 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-avvisi-scuro | 1280x800 | 15852 (+13893) | x 389, y 0, 891×613 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| chat-bot-chiaro | 1280x800 | 7110 (+4872) | x 413, y 188, 535×117 | S4 (SubagentCard gap-2/gap-1) |
+| chat-bot-scuro | 1280x800 | 7098 (+5289) | x 413, y 188, 535×117 | S4 (SubagentCard gap-2/gap-1) |
+| chat-team-chiaro | 1280x800 | 2206 (+1143) | x 480, y 304, 510×216 | S4 (TeamChat MentionPill px-2 + DocumentMarkdown li my-1) |
+| chat-team-scuro | 1280x800 | 2277 (+1228) | x 480, y 304, 510×216 | S4 (TeamChat MentionPill px-2 + DocumentMarkdown li my-1) |
+| chat-pannello-chiaro | 1280x800 | 15005 (+14055) | x 275, y 0, 947×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| chat-pannello-scuro | 1280x800 | 16252 (+14233) | x 271, y 0, 951×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-attivita-chiaro | 1280x800 | 15005 (+14055) | x 275, y 0, 947×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-attivita-scuro | 1280x800 | 16252 (+14233) | x 271, y 0, 951×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-libreria-chiaro | 1280x800 | 15199 (+14155) | x 275, y 0, 947×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-libreria-scuro | 1280x800 | 16443 (+14331) | x 271, y 0, 951×613 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| popover-chiedi-chiaro | 1280x800 | 13964 (+12806) | x 393, y 0, 887×613 | S4 (sfondo chat DocumentMarkdown li my-1) |
+| popover-chiedi-scuro | 1280x800 | 15145 (+13053) | x 389, y 0, 891×613 | S4 (sfondo chat DocumentMarkdown li my-1) |
+| barra-hover-chiaro | 1280x800 | 2206 (+1143) | x 480, y 304, 510×216 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-hover-scuro | 1280x800 | 2277 (+1228) | x 480, y 304, 510×216 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-chiaro | 1280x800 | 14591 (+13700) | x 393, y 0, 887×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-scuro | 1280x800 | 15852 (+13893) | x 389, y 0, 891×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| menu-account-chiaro | 1280x800 | 15892 (+14092) | x 7, y 0, 1273×737 | S2 · S4 (DropdownMenu 32px/inset 8px + sfondo chat) |
+| menu-account-scuro | 1280x800 | 16712 (+14311) | x 12, y 0, 1268×737 | S2 · S4 (DropdownMenu 32px/inset 8px + sfondo chat) |
+| dialogo-nuovo-chiaro | 1280x800 | 8869 (+6466) | x 344, y 0, 936×662 | S3 · S4 (DialogContent padding 24/✕ centrato + BotDialogs + sfondo chat) |
+| dialogo-nuovo-scuro | 1280x800 | 9045 (+4475) | x 352, y 0, 928×655 | S3 · S4 (DialogContent padding 24/✕ centrato + BotDialogs + sfondo chat) |
+| plugin-lista-chiaro | 1280x800 | 18385 (+17521) | x 302, y 118, 978×682 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-lista-scuro | 1280x800 | 18366 (+17783) | x 302, y 118, 978×682 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-lista-chiaro-900 | 900x640 | 12664 (+11631) | x 38, y 10, 862×630 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-lista-scuro-900 | 900x640 | 12580 (+11776) | x 38, y 10, 862×630 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-connettori-chiaro | 1280x800 | 16023 (+11268) | x 302, y 211, 940×589 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-connettori-scuro | 1280x800 | 17892 (+11770) | x 302, y 211, 940×589 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-skill-chiaro | 1280x800 | 19608 (+17507) | x 302, y 144, 978×650 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-skill-scuro | 1280x800 | 19516 (+17695) | x 302, y 144, 978×650 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-collegati-chiaro | 1280x800 | 15961 (+17012) | x 302, y 156, 978×644 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-collegati-scuro | 1280x800 | 15879 (+17240) | x 302, y 156, 978×644 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-scheda-chiaro | 1280x800 | 3090 (+2076) | x 302, y 160, 940×84 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-scheda-scuro | 1280x800 | 2995 (+2163) | x 302, y 160, 940×84 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-autorizzazioni-chiaro | 1280x800 | 16057 (+14004) | x 302, y 220, 978×580 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-autorizzazioni-scuro | 1280x800 | 16028 (+14397) | x 302, y 220, 978×580 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-account-chiaro | 1280x800 | 594 (+308) | x 302, y 124, 116×99 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-account-scuro | 1280x800 | 573 (+314) | x 302, y 124, 116×99 | S1 · S4 (Section text-label + PluginCard/FlatRow) |
+| plugin-server-chiaro | 1280x800 | 36516 (+32606) | x 302, y 130, 978×670 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| plugin-server-scuro | 1280x800 | 36150 (+32781) | x 302, y 130, 978×670 | S1 · S4 (Section text-label + PluginPanel/FlatRow/DataTable/badge py-1) |
+| libreria-griglia-chiaro | 1280x800 | 840 (+717) | x 779, y 52, 463×40 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| libreria-griglia-scuro | 1280x800 | 817 (+753) | x 779, y 52, 463×40 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| libreria-griglia-chiaro-900 | 900x640 | 840 (+717) | x 399, y 52, 463×40 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| libreria-griglia-scuro-900 | 900x640 | 817 (+753) | x 399, y 52, 463×40 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| libreria-lista-chiaro | 1280x800 | 5222 (+3882) | x 302, y 52, 940×302 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| libreria-lista-scuro | 1280x800 | 5424 (+3964) | x 302, y 52, 940×302 | S4 (LibraryPanel p-1/gap-2/mt-1 + FlatRow sottotitoli) |
+| documento-chiaro | 1280x800 | 2226 (+1206) | x 412, y 118, 720×140 | S4 (PageView TOC px-2/py-1/gap-0 + DocumentMarkdown li my-1/code px-2) |
+| documento-scuro | 1280x800 | 2163 (+1266) | x 412, y 118, 720×140 | S4 (PageView TOC px-2/py-1/gap-0 + DocumentMarkdown li my-1/code px-2) |
+| impostazioni-generali-chiaro | 1280x800 | 15428 (+10103) | x 113, y 0, 1167×775 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-generali-scuro | 1280x800 | 15304 (+10305) | x 113, y 0, 1167×775 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-modelli-chiaro | 1280x800 | 6536 (+4662) | x 113, y 0, 1167×754 | S1 · S2 · S3 · S4 (DialogContent + ModelSelect/ModelsPage/Settings nav space-y-1) |
+| impostazioni-modelli-scuro | 1280x800 | 6430 (+4763) | x 113, y 0, 1167×754 | S1 · S2 · S3 · S4 (DialogContent + ModelSelect/ModelsPage/Settings nav space-y-1) |
+| impostazioni-approvazioni-chiaro | 1280x800 | 2367 (+1863) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-approvazioni-scuro | 1280x800 | 2352 (+1925) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-cassaforte-chiaro | 1280x800 | 3440 (+2717) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-cassaforte-scuro | 1280x800 | 3402 (+2766) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-cassaforte-plugin-chiaro | 1280x800 | 2323 (+1904) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-cassaforte-plugin-scuro | 1280x800 | 2341 (+1950) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-routine-chiaro | 1280x800 | 2338 (+1839) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-routine-scuro | 1280x800 | 2335 (+1893) | x 113, y 0, 1167×327 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-uso-chiaro | 1280x800 | 5509 (+3548) | x 113, y 0, 1167×341 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-uso-scuro | 1280x800 | 4983 (+3579) | x 113, y 0, 1167×341 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| componenti-impaginazione-chiaro | 1280x800 | 1069 (+567) | x 32, y 116, 327×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-impaginazione-scuro | 1280x800 | 1046 (+570) | x 32, y 116, 327×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-testo-chiaro | 1280x800 | 1052 (+517) | x 32, y 116, 350×320 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-testo-scuro | 1280x800 | 1023 (+516) | x 32, y 116, 350×320 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-identita-chiaro | 1280x800 | 1429 (+1031) | x 32, y 116, 473×194 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-identita-scuro | 1280x800 | 1418 (+1037) | x 32, y 116, 473×194 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-bottoni-chiaro | 1280x800 | 751 (+444) | x 32, y 116, 576×86 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-bottoni-scuro | 1280x800 | 739 (+439) | x 32, y 116, 576×86 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-campi-chiaro | 1280x800 | 1003 (+510) | x 32, y 116, 298×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-campi-scuro | 1280x800 | 971 (+519) | x 32, y 116, 298×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-modulo-chiaro | 1280x800 | 1138 (+586) | x 32, y 116, 342×490 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-modulo-scuro | 1280x800 | 1092 (+597) | x 32, y 116, 342×490 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-avvisi-chiaro | 1280x800 | 1052 (+533) | x 32, y 114, 298×15 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-avvisi-scuro | 1280x800 | 1018 (+545) | x 32, y 114, 298×15 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-tabella-chiaro | 1280x800 | 935 (+507) | x 32, y 116, 276×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-tabella-scuro | 1280x800 | 898 (+518) | x 32, y 116, 276×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-elenchi-chiaro | 1280x800 | 10251 (+7971) | x 32, y 116, 1216×602 | S1 · S4 (Section/ListGroup text-label + ListRow/FlatRow/DataTable sottotitoli) |
+| componenti-elenchi-scuro | 1280x800 | 10453 (+8293) | x 32, y 116, 1216×602 | S1 · S4 (Section/ListGroup text-label + ListRow/FlatRow/DataTable sottotitoli) |
+| componenti-testate-chiaro | 1280x800 | 1531 (+698) | x 32, y 116, 783×47 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-testate-scuro | 1280x800 | 1465 (+701) | x 32, y 116, 783×47 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-ricerca-chiaro | 1280x800 | 884 (+512) | x 32, y 116, 607×311 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-ricerca-scuro | 1280x800 | 855 (+525) | x 32, y 116, 607×311 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-proposta-chiaro | 1280x800 | 1453 (+718) | x 32, y 116, 860×504 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-proposta-scuro | 1280x800 | 1425 (+731) | x 32, y 116, 860×504 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-in-chat-chiaro | 1280x800 | 1397 (+658) | x 32, y 116, 895×426 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-in-chat-scuro | 1280x800 | 1289 (+653) | x 32, y 116, 895×426 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-tag-chiaro | 1280x800 | 2442 (+1040) | x 32, y 116, 385×276 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-tag-scuro | 1280x800 | 2016 (+979) | x 32, y 116, 385×276 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-corpo-chiaro | 1280x800 | 6115 (+4584) | x 32, y 116, 1184×528 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-corpo-scuro | 1280x800 | 5786 (+4497) | x 32, y 116, 1184×528 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-scelta-chiaro | 1280x800 | 2789 (+2067) | x 32, y 116, 784×567 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-scelta-scuro | 1280x800 | 2627 (+2009) | x 32, y 116, 784×567 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-superfici-chiaro | 1280x800 | 1467 (+879) | x 32, y 116, 488×379 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-superfici-scuro | 1280x800 | 1436 (+880) | x 32, y 116, 488×379 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-schede-chiaro | 1280x800 | 1032 (+681) | x 32, y 116, 342×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-schede-scuro | 1280x800 | 1005 (+679) | x 32, y 116, 342×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-dialogo-chiaro | 1280x800 | 1122 (+579) | x 32, y 116, 844×355 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-dialogo-scuro | 1280x800 | 1093 (+572) | x 32, y 116, 844×355 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-menu-chiaro | 1280x800 | 2528 (+1061) | x 27, y 116, 250×226 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-menu-scuro | 1280x800 | 1894 (+1092) | x 27, y 116, 250×226 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-modelli-chiaro | 1280x800 | 2322 (+1329) | x 32, y 116, 579×190 | S1 · S2 · S4 (ModelSelect/ModelPicker/DropdownMenu) |
+| componenti-modelli-scuro | 1280x800 | 2311 (+1391) | x 32, y 116, 579×190 | S1 · S2 · S4 (ModelSelect/ModelPicker/DropdownMenu) |
+| componenti-modelli-aperto-chiaro | 1280x800 | 10256 (+6253) | x 27, y 116, 766×403 | S1 · S2 · S4 (ModelSelect/ModelPicker/DropdownMenu) |
+| componenti-modelli-aperto-scuro | 1280x800 | 10571 (+6683) | x 24, y 116, 769×403 | S1 · S2 · S4 (ModelSelect/ModelPicker/DropdownMenu) |
+| componenti-pillole-chiaro | 1280x800 | 3956 (+3054) | x 32, y 116, 581×336 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-pillole-scuro | 1280x800 | 3900 (+3078) | x 32, y 116, 581×336 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-gusci-chiaro | 1280x800 | 1258 (+652) | x 32, y 116, 400×13 | S1 · S4 (Section/ListGroup text-label + ListRow/FlatRow/DataTable sottotitoli) |
+| componenti-gusci-scuro | 1280x800 | 1207 (+667) | x 32, y 116, 400×13 | S1 · S4 (Section/ListGroup text-label + ListRow/FlatRow/DataTable sottotitoli) |
+| componenti-markdown-1-chiaro | 1280x800 | 12675 (+10979) | x 32, y 116, 959×502 | S4 (DocumentMarkdown li my-1, code px-2) |
+| componenti-markdown-1-scuro | 1280x800 | 12951 (+11825) | x 32, y 116, 959×502 | S4 (DocumentMarkdown li my-1, code px-2) |
+| componenti-markdown-2-chiaro | 1280x800 | 10342 (+9165) | x 32, y 116, 968×534 | S4 (DocumentMarkdown li my-1, code px-2) |
+| componenti-markdown-2-scuro | 1280x800 | 10377 (+9734) | x 32, y 116, 968×534 | S4 (DocumentMarkdown li my-1, code px-2) |
+| componenti-card-proposta-1-chiaro | 1280x800 | 1106 (+556) | x 16, y 116, 775×571 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-proposta-1-scuro | 1280x800 | 1076 (+572) | x 16, y 116, 775×571 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-proposta-2-chiaro | 1280x800 | 1422 (+679) | x 16, y 116, 1046×609 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-proposta-2-scuro | 1280x800 | 1374 (+678) | x 16, y 116, 1046×609 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-plugin-chiaro | 1280x800 | 1066 (+471) | x 16, y 116, 276×383 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-plugin-scuro | 1280x800 | 1032 (+482) | x 16, y 116, 276×383 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-connettore-chiaro | 1280x800 | 1291 (+546) | x 16, y 116, 819×468 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-connettore-scuro | 1280x800 | 1219 (+520) | x 16, y 116, 819×468 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-in-corso-chiaro | 1280x800 | 5606 (+2887) | x 16, y 116, 1069×629 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-in-corso-scuro | 1280x800 | 4804 (+3044) | x 16, y 116, 1069×629 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-approvazione-1-chiaro | 1280x800 | 5853 (+3304) | x 16, y 116, 743×598 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-approvazione-1-scuro | 1280x800 | 5760 (+3276) | x 16, y 116, 743×598 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-approvazione-2-chiaro | 1280x800 | 845 (+448) | x 16, y 116, 232×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-approvazione-2-scuro | 1280x800 | 829 (+448) | x 16, y 116, 232×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-regola-chiaro | 1280x800 | 1075 (+600) | x 16, y 116, 787×216 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-regola-scuro | 1280x800 | 1028 (+627) | x 16, y 116, 787×216 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-compositore-chiaro | 1280x800 | 1797 (+915) | x 16, y 116, 517×272 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-compositore-scuro | 1280x800 | 1741 (+939) | x 16, y 116, 517×272 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-bozza-1-chiaro | 1280x800 | 736 (+419) | x 16, y 116, 225×318 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-bozza-1-scuro | 1280x800 | 719 (+428) | x 16, y 116, 225×318 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-bozza-2-chiaro | 1280x800 | 6864 (+4067) | x 16, y 116, 1243×555 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-bozza-2-scuro | 1280x800 | 6664 (+4099) | x 16, y 116, 1243×555 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-widget-chiaro | 1280x800 | 920 (+490) | x 15, y 116, 1233×516 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-widget-scuro | 1280x800 | 874 (+491) | x 15, y 116, 1233×516 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-aiutante-chiaro | 1280x800 | 6089 (+3992) | x 16, y 116, 1248×440 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-aiutante-scuro | 1280x800 | 5800 (+3842) | x 16, y 116, 1248×440 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-aiutante-aspetta-chiaro | 1280x800 | 10352 (+7599) | x 16, y 116, 711×524 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-aiutante-aspetta-scuro | 1280x800 | 10183 (+7548) | x 16, y 116, 711×524 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-compito-chiaro | 1280x800 | 9747 (+5574) | x 16, y 116, 1248×262 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-compito-scuro | 1280x800 | 9503 (+5940) | x 16, y 116, 1248×262 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-attivita-chiaro | 1280x800 | 4153 (+2449) | x 16, y 116, 1093×604 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-attivita-scuro | 1280x800 | 3860 (+2593) | x 16, y 116, 1093×604 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-presa-chiaro | 1280x800 | 1647 (+887) | x 16, y 116, 495×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-presa-scuro | 1280x800 | 1577 (+900) | x 16, y 116, 495×206 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-routine-chiaro | 1280x800 | 1627 (+709) | x 16, y 116, 429×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| componenti-card-routine-scuro | 1280x800 | 1579 (+723) | x 16, y 116, 429×13 | S1 · S4 (Section text-label della galleria + componenti scala 4 px) |
+| chat-squadra-coda-chiaro | 1280x800 | 5469 (+3188) | x 302, y 104, 978×678 | S1 · S4 (ListGroup/Section text-label + FlatRow/Tag) |
+| chat-squadra-coda-scuro | 1280x800 | 5337 (+3274) | x 302, y 104, 978×678 | S1 · S4 (ListGroup/Section text-label + FlatRow/Tag) |
+| pannello-cartelle-chiaro | 1280x800 | 13999 (+9826) | x 284, y 0, 938×690 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-cartelle-scuro | 1280x800 | 14937 (+9868) | x 274, y 0, 948×688 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-cartelle-vuote-chiaro | 1280x800 | 13422 (+9620) | x 284, y 0, 938×702 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| pannello-cartelle-vuote-scuro | 1280x800 | 13511 (+9449) | x 274, y 0, 948×702 | S0 · S4 (RightPanel gap-1/side-chevron size-3 + sfondo chat) |
+| card-cartella-permesso-chiaro | 1280x800 | 8295 (+7529) | x 395, y 0, 885×541 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-cartella-permesso-scuro | 1280x800 | 8352 (+8165) | x 391, y 0, 889×541 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-scrivi-file-chiaro | 1280x800 | 5081 (+4010) | x 393, y 0, 887×441 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-scrivi-file-scuro | 1280x800 | 5006 (+4297) | x 389, y 0, 891×606 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-chiaro | 1280x800 | 7916 (+7130) | x 390, y 0, 890×505 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-scuro | 1280x800 | 7932 (+7787) | x 387, y 0, 893×505 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-livello1-chiaro | 1280x800 | 8253 (+7435) | x 394, y 0, 886×525 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-livello1-scuro | 1280x800 | 8417 (+7960) | x 391, y 0, 889×525 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-servizio-chiaro | 1280x800 | 8253 (+7435) | x 394, y 0, 886×525 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| card-comando-mac-servizio-scuro | 1280x800 | 8417 (+7960) | x 391, y 0, 889×525 | S4 (DocumentMarkdown li my-1 / card spazi 4 px) |
+| impostazioni-approvazioni-concessioni-chiaro | 1280x800 | 5239 (+3567) | x 113, y 0, 1167×493 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| impostazioni-approvazioni-concessioni-scuro | 1280x800 | 5116 (+3641) | x 113, y 0, 1167×493 | S1 · S3 · S4 (DialogContent + Settings nav space-y-1 + SettingsRow/FlatRow/DataTable) |
+| barra-fissati-chiaro | 1280x800 | 14591 (+13700) | x 393, y 0, 887×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-fissati-scuro | 1280x800 | 15852 (+13893) | x 389, y 0, 891×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-menu-sposta-chiaro | 1280x800 | 19865 (+15973) | x 110, y 0, 1170×728 | S0 · S2 · S4 (side-chevron size-3, DropdownMenu 32px/inset 8px, sfondo chat) |
+| barra-menu-sposta-scuro | 1280x800 | 19597 (+16228) | x 115, y 0, 1165×722 | S0 · S2 · S4 (side-chevron size-3, DropdownMenu 32px/inset 8px, sfondo chat) |
+| barra-chiusa-attenzione-chiaro | 1280x800 | 14591 (+13700) | x 261, y 0, 1019×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-chiusa-attenzione-scuro | 1280x800 | 15852 (+13893) | x 257, y 0, 1023×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-chiusa-riepilogo-chiaro | 1280x800 | 16353 (+12922) | x 181, y 0, 1099×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-chiusa-riepilogo-scuro | 1280x800 | 15731 (+13583) | x 186, y 0, 1094×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-cassetto-chiaro | 1280x800 | 14591 (+13700) | x 261, y 0, 1019×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+| barra-cassetto-scuro | 1280x800 | 15852 (+13893) | x 389, y 0, 891×613 | S0 · S4 (side-chevron size-3 in barra + sfondo chat DocumentMarkdown li my-1) |
+
+### Verifica finale e corse con le ore (13/12/2026, CET)
+- **Typecheck** (`npm run typecheck`): 19:50:16–19:50:19 · **VERDE** (exit 0).
+- **Suite intera** (`npm test`):
+  - corsa 1 (19:52:18–19:55:10, carico residuo): 652/653 verdi, 1 flake di timing su `src/main/agent/__tests__/loop.test.ts:977` (`vi.waitFor` 1 s);
+  - corsa 2 (20:01:44–20:03:34): stesso flake; `loop.test.ts` da solo 439/439 verde;
+  - corsa 3 (20:06:25–20:07:52, carico 3.99): **VERDE** — **653 passed | 1 skipped (654), 7903 passed | 14 skipped (7917)** in 86.74 s.
+- **Build** (`npx electron-vite build`): 20:04:36–20:04:41 · **VERDE** (1.61 s).
+- **Sonde (tappa 2)**:
+  - `fase-spazi`: 18:57:50–18:58:28 · **7/7 VERDE** (chiaro e scuro)
+  - `fase-aspetto`: 19:00:41–19:00:58 · **16/16 VERDE**
+  - `fase-colonna-destra`: 19:01:49–19:02:03 · **11/11 VERDE**
+  - `fase-barra-ordine`: 19:02:39–19:02:56 · **23/23 VERDE**
+  - `fase-barra`: 19:04:22–19:04:57 · **22/22 VERDE**
+  - `fase-fascia-clic`: 19:05:53–19:06:07 · **10/10 VERDE**
+  - `fase-squadra`: 19:06:44–19:08:57 · **33/33 VERDE**
+  - `fase-onboarding-a`: 19:10:34–19:13:56 · **93/93 VERDE**
+  - `fase-ritocchi-beta31`: 19:14:47–19:15:16 · **TUTTI VERDI**
+  - `fase-impostazioni`: 19:15:45–19:18:32 · **36/36 VERDE**
+  - `fase-design`: 19:19:29–19:39:58 (216 combinazioni: 492 testo 15 px per doppio `LONG_MD` in `prepara` + 30 scorrimento = 522, 0 nelle altre 12 categorie); verifica mirata `--solo chat,chat-avvisi,chat-team --senza-catture` 19:45:24–19:46:35 (**300** testo 15 px → **330** totale)
+  - catture «dopo» (`fase-spazi-catture.mjs`): 20:10:02–20:11:11 · **8/8 OK** (guardia tema BC7)
+  - `galleria.mjs`: corsa 1 (20:13:47–20:13:52) fallita all'avvio su controllo barra 15 vs 6 px prima del caricamento del CSS; corsa 2 (20:15:34–20:24:35) completata: **192 scene · 10 uguali · 182 diverse · 0 ROSSE · 0 errori**
+- **`fatto.mjs`** (`node scripts/fatto.mjs --sonde fase-spazi,fase-aspetto,fase-colonna-destra,fase-fascia-clic,fase-barra-ordine,fase-barra`): **20:26:24–20:40:34** (14 min 9 s, carico iniziale 3.02):
+  - `typecheck`: OK (1.8 s)
+  - `suite: npm test`: OK (1 min 17 s — 653/654, 7903 test)
+  - `suite: ci-sim`: OK (1 min 16 s — 651/654, 7899 test)
+  - `build`: OK (3.4 s)
+  - `galleria`: **KO (gate)** (9 min 2 s — 192 scene · 10 uguali · 182 diverse · 0 ROSSE · 0 errori)
+  - `sonda fase-spazi`: OK (1 min 9 s)
+  - `sonda fase-aspetto`: OK (15.9 s)
+  - `sonda fase-colonna-destra`: OK (12.9 s)
+  - `sonda fase-fascia-clic`: OK (12.7 s)
+  - `sonda fase-barra-ordine`: OK (15.4 s)
+  - `sonda fase-barra`: OK (23.3 s)
+  - `processi del repo a 0`: OK (0 Electron, 0 daemon)
+  - `nessuna temporanea nuova (del repo) e radice vuota`: OK (0 nuove del repo, 0 residui nella radice)
+
+### Vincoli, shell e coda del REPORT
+- **File fuori perimetro intatti**: `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/`, `scripts/vetrina/`; nessun componente nuovo in `components/ui/`; nessun `npm install`; nessun tag, nessun push; nessuna riga `Co-Authored-By`.
+- **Carico e pulizia**: `uptime` eseguito prima di ogni corsa pesante (attesa di 60 s quando il carico a 1 minuto era > 7: 11.87 alle 19:50, 42.90/14.90/9.48/7.16 tra 19:55 e 20:00, 13.02 alle 20:08, 9.13 alle 20:11); catture e misure delle altre fasi (`docs/catture/fase-barra`, `fase-squadra`, `onboarding-a`, `impostazioni`, `fase-design`, `docs/misure/fase-design`) riportate a HEAD subito dopo ogni corsa.
+- **Regola shell rispettata**: `git add -A` è stato rifiutato dai permessi della shell; eseguiti `git add <percorsi>` e `git commit` separati senza aggirare regole.
+- **Coda del REPORT byte-identica**: prefisso inserito in cima con script (`scrivi-report.cjs`); la coda da `# fase aspetto` alla fine (2989728 byte) ha `sha256` identico prima e dopo: `9ba2b9cecbc6603cfb09b87b2228b12f7e7e35413f772fcb585ea502afd1bb49`.
+
 # fase aspetto
 
 **Tappa 2 di 2 (A3, A4, la squadra, le sonde vecchie, la migrazione, le catture «dopo», la galleria al gate, `fatto.mjs`)** — 13/12, ore CET, su `97c53ea4b` (fine della tappa 1), fino a `023548b88`: **sonda di fase aspetto 16/16 VERDE in chiaro e in scuro; le cinque sonde vecchie dell'elenco verdi; typecheck, `npm test` (intero) e build verdi; 10 catture «dopo»; galleria FERMA AL GATE (100 scene diverse, nessuna approvazione); `fatto.mjs` rosso SOLO sulla galleria.**
