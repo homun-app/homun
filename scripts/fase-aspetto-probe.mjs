@@ -339,7 +339,9 @@ try {
       const arc = sign.querySelector('.state-slot-arc')
       const ring = sign.querySelector('svg')
       const dr = dot ? dot.getBoundingClientRect() : null
-      const rr = ring ? ring.getBoundingClientRect() : null
+      // la misura di LAYOUT del cerchio (il riquadro trasformato di un cerchio che gira è più largo di 12)
+      const ringW = ring ? round1(parseFloat(getComputedStyle(ring).width)) : null
+      const ringH = ring ? round1(parseFloat(getComputedStyle(ring).height)) : null
       const bgCss = dot ? getComputedStyle(dot).backgroundColor : arc ? getComputedStyle(arc).stroke : null
       const bgRgba = bgCss ? toRgba(bgCss) : null
       return {
@@ -350,8 +352,8 @@ try {
         dx: navCx !== null ? round1(cx - navCx) : null,
         dotW: dr ? round1(dr.width) : null,
         dotH: dr ? round1(dr.height) : null,
-        ringW: rr ? round1(rr.width) : null,
-        ringH: rr ? round1(rr.height) : null,
+        ringW,
+        ringH,
         bgCss,
         bgRgba,
         isPrimary: sameRgb(bgRgba, primary.rgba),
@@ -483,7 +485,8 @@ try {
         svgLeft: svgRect ? round1(svgRect.left) : null
       }
     }
-    const sideHeads = [...document.querySelectorAll('aside nav [data-section-head] button[aria-expanded]')]
+    // i bottoni dei titoli (fuori il «⋯» del menu: anche lui è un trigger con aria-expanded)
+    const sideHeads = [...document.querySelectorAll('aside nav [data-section-head] button[aria-expanded]:not([data-testid="section-more"])')]
     const sideRes = sideHeads.map((h) => checkHead(h, true))
     const sidebarOk = sideRes.length >= 3 && sideRes.every((r) => r.ok)
 
@@ -561,7 +564,7 @@ try {
       const svg = b?.querySelector('svg')
       return { lbl, x: svg ? round1(svg.getBoundingClientRect().left - asideLeft) : null }
     })
-    const sideTitleXs = [...nav.querySelectorAll('[data-section-head] button[aria-expanded]')].map((b) => {
+    const sideTitleXs = [...nav.querySelectorAll('[data-section-head] button[aria-expanded]:not([data-testid="section-more"])')].map((b) => {
       const sp = b.querySelector('[data-testid="section-title-text"], .text-label') ??
         [...b.querySelectorAll('span')].find((s) => !s.querySelector('svg') && (s.textContent ?? '').trim().length > 0) ?? b
       const tb = textBoxOf(sp)

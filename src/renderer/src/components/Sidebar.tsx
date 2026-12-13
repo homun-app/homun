@@ -451,8 +451,8 @@ function Title(props: {
         onClick={onToggle}
         className="h-row-side min-w-0 flex-1 justify-start gap-1 px-row-inset"
       >
-        {/* A2.5: il nome è un `label` (mono, maiuscolo), sul bordo dei 20 */}
-        <Text as="span" size="label" truncate data-testid="section-title-text">{children}</Text>
+        {/* A2.5: il nome è un `label` (mono, maiuscolo, grigio), sul bordo dei 20 */}
+        <Text as="span" size="label" tone="muted" truncate data-testid="section-title-text">{children}</Text>
         {/* la freccetta (12 px: .side-chevron in styles.css) sta DOPO il nome e gira nella sua casella: l'icona porta la misura scritta in lettere */}
         <span className={cn('side-chevron grid size-4 shrink-0 place-items-center transition-transform', open && 'rotate-90')} aria-hidden="true">
           <ChevronRight className="size-4" aria-hidden="true" />

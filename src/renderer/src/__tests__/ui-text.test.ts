@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, parseHtml, findAll } from './render-helper'
 import { Text } from '../components/ui/text'
+import { cn } from '../lib/utils'
 
 const rootOf = (props: Record<string, unknown>) => {
   const tree = parseHtml(renderHtml(createElement(Text, { testId: 'text-prova', ...props } as never)))
@@ -26,14 +27,17 @@ describe('C1: Text — le sei taglie dei token, il tono e il peso', () => {
     }
   })
 
-  it('A1 (fase aspetto): size="label" porta text-label e tono muted di serie (sovrascrivibile)', () => {
+  it('A1 (fase aspetto): size="label" porta text-label; il tono resta quello delle altre taglie (neutro di serie, i titoli di sezione chiedono muted)', () => {
     const def = cls({ children: 'Team', size: 'label' })
     expect(def).toContain('text-label')
-    expect(def).toContain('text-muted-foreground')
-    const custom = cls({ children: 'Team', size: 'label', tone: 'primary' })
-    expect(custom).toContain('text-label')
-    expect(custom).toContain('text-primary')
-    expect(custom).not.toContain('text-muted-foreground')
+    expect(def).not.toContain('text-muted-foreground')
+    const titolo = cls({ children: 'Team', size: 'label', tone: 'muted', weight: 'medium' })
+    expect(titolo).toContain('text-label')
+    expect(titolo).toContain('text-muted-foreground')
+    expect(titolo).toContain('font-medium')
+    // cn conosce label come una TAGLIA: vince sulle altre e non tocca i colori
+    expect(cn('text-small text-label')).toBe('text-label')
+    expect(cn('text-label text-muted-foreground')).toBe('text-label text-muted-foreground')
   })
 
   it('il tono: grigio per le seconde righe, errore nel distruttivo', () => {

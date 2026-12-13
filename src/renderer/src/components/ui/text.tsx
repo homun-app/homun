@@ -78,12 +78,11 @@ export type TextProps<TAG extends TextTag = 'p'> = {
  * si taglia; `shrink` se può stringersi (min-w-0). Gli altri attributi —
  * quelli del tag scelto — passano al tag (di una label anche `htmlFor`).
  */
-export function Text<TAG extends TextTag = 'p'>({ as, size = 'body', tone, weight = 'normal', truncate, shrink = true, className, children, testId, ...rest }: TextProps<TAG>): ReactNode {
+export function Text<TAG extends TextTag = 'p'>({ as, size = 'body', tone = 'normal', weight = 'normal', truncate = false, shrink = true, className, children, testId, ...rest }: TextProps<TAG>): ReactNode {
   const Tag = as ?? 'p'
-  const resolvedTone: TextTone = tone ?? (size === 'label' ? 'muted' : 'normal')
   return (
     <Tag
-      className={cn(shrink && 'min-w-0', size === 'inherit' ? null : SIZE[size], TONE[resolvedTone], WEIGHT[weight], truncate && 'truncate', className)}
+      className={cn(shrink && 'min-w-0', size === 'inherit' ? null : SIZE[size], TONE[tone], WEIGHT[weight], truncate && 'truncate', className)}
       {...(testId ? { 'data-testid': testId } : {})}
       // gli attributi passano al tag qualunque sia: il tipo giusto per quel tag lo controlla chi chiama (AttributiDi<TAG>)
       {...(rest as React.HTMLAttributes<HTMLElement>)}

@@ -25,10 +25,10 @@ const PANEL = fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta
 const sidebarSrc = (): string => readFileSync(SIDEBAR, 'utf8')
 const storeSrc = (): string => readFileSync(STORE, 'utf8')
 
-/** Il blocco <nav> della barra larga. */
+/** Il blocco <nav> della barra larga (A2.1, fase aspetto: l'elenco non ha più space-y-px — le voci fisse e i blocchi delle chat portano il loro). */
 function navBlock(): string {
   const src = sidebarSrc()
-  const m = /<nav className="flex-1 space-y-px[\s\S]*?<\/nav>/.exec(src)
+  const m = /<nav className="flex-1 overflow-y-auto[\s\S]*?<\/nav>/.exec(src)
   if (!m) throw new Error('blocco <nav> non trovato in Sidebar.tsx')
   return m[0]!
 }

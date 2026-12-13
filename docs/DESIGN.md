@@ -10,7 +10,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 
 | Token | Value | When to use |
 |---|---|---|
-| `--text-label` | 11px | section titles only (sidebar and bot panel): monospace, uppercase, 0.06em tracking, weight 500, muted-foreground |
+| `--text-label` | 11px | section titles only (sidebar and bot panel): monospace, uppercase, 0.06em tracking, weight 500; the color is the `tone` (section titles: muted) |
 | `--text-label--line-height` | 16px | the line height that goes with text-label |
 | `--text-label--letter-spacing` | 0.06em | the letter spacing that goes with text-label |
 | `--text-label--font-weight` | 500 | the font weight that goes with text-label |
@@ -248,7 +248,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: seven of the eight token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · label 11, monospace uppercase with 0.06em tracking, weight 500 and muted tone by default, for section titles only · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: seven of the eight token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · label 11, monospace uppercase with 0.06em tracking and weight 500, for section titles only · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo
