@@ -6,6 +6,52 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1001-beta.32] — 2026-12-13
+
+A compact bot panel, control of the detached screen, and a round of small fixes.
+
+### What's new
+
+- **A compact bot panel.** The right column now opens with a single line:
+  the bot's mascot, its name, the model as a small pill you can click to
+  change it, a "⋯" menu and the close button. Below it there is one row of
+  tabs, Summary · Computer · Library, instead of two. The Summary starts with
+  a status box ("Working · updated 19:29", amber when the bot is waiting for
+  you), then folding groups for Helpers, Commands, Computer, Routines and
+  today's work, with one short row per item. The team's member panel uses
+  the same single-line header and compact rows.
+- **Take control from the detached screen.** When you pop the bot's screen
+  out into its own window, "Take control" is now there too, and "I'm done"
+  hands it back. Only one place controls the screen at a time, and closing
+  the window releases control.
+
+### Improvements
+
+- **Ollama cloud models are no longer called local.** Models tagged `:cloud`
+  are paid per token: they get a price field in "Usage and costs", their
+  usage counts toward the total, and the Ollama provider row says that some
+  of its models run in Ollama's cloud.
+- **Model groups are easier to tell apart.** In the model picker each
+  provider (Ollama, DeepSeek, Z.ai…) has its own heading and some space
+  around it.
+- **The CI runs once, on releases.** Tests now run in the same job that builds
+  and signs a release, and a failing test stops the release before anything
+  is uploaded.
+
+### Fixes
+
+- **Titles no longer slide under the top-left buttons.** With the sidebar
+  closed, the title of a chat, a document or a page starts after the
+  buttons and is shortened with "…" when it does not fit.
+- **The bot's browser no longer asks "Restore pages?".** The browser profile
+  is marked as cleanly closed before every start.
+- **"Move to › New section…" creates the section,** and "Rename" keeps the
+  focus in the name field.
+- **Switches are centred,** and the delivery-window times show in full.
+- **The "Pinned" label is gone:** a thin line separates pinned items from
+  the rest.
+- **The Plugins filters have room above them.**
+
 ## [0.3.1001-beta.31] — 2026-12-12
 
 A fix for the buttons at the top left when the sidebar is closed.
