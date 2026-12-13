@@ -1086,7 +1086,7 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm" data-testid="delete-confirm">
         <DialogHeader>
-          <DialogTitle className="text-title">
+          <DialogTitle>
             {isTeam ? <Trans>Elimina il team {target.name}?</Trans> : <Trans>Elimina {target.name}?</Trans>}
           </DialogTitle>
           <DialogDescription className="text-left text-small">

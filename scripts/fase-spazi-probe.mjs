@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sonda della fase spazi (S1–S4): i 7 controlli automatici della spec.
+// Sonda della fase spazi (S1–S5): gli 8 controlli automatici della spec.
 // Dati temporanei, modello finto e DUE provider finti (2 modelli ciascuno) su
 // 127.0.0.1, CLI container finta, 1440×900, chiaro E scuro.
 //
@@ -264,7 +264,7 @@ try {
     log(`INFO Impostazioni › Generali (SettingsGroup, fuori da components/ui): ${info ? `«${info.testo}» mono=${info.mono} maiuscolo=${info.maiuscolo} px=${info.px}` : 'etichetta non trovata'}`)
     await closeOverlays(s)
 
-    // ---- 5. il dialogo «Nuovo bot» ----
+    // ---- 5 e 8. il dialogo «Nuovo bot» (S3 padding/✕ + S5 stile del titolo) ----
     await OVERLAYS['dialogo-nuovo'](s)
     await sleep(600)
     const dlg = await s.eval(`${STILE}
@@ -275,10 +275,18 @@ try {
       const x = c.querySelector('[data-slot="dialog-close"]')
       if (!t || !x) return { padding: null, motivo: t ? 'manca il ✕' : 'manca il titolo' }
       const ts = stile(t)
+      const tcs = getComputedStyle(t)
+      const bodyFont = getComputedStyle(document.body).fontFamily
       const xb = x.getBoundingClientRect()
-      return { padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
+      return {
+        padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
         titolo: ts.testo, titoloH: Math.round(ts.h * 10) / 10, dy: (xb.top + xb.height / 2) - ts.cy,
-        chiudi: Math.round(xb.width) + '×' + Math.round(xb.height) }
+        chiudi: Math.round(xb.width) + '×' + Math.round(xb.height),
+        fontSize: parseFloat(tcs.fontSize),
+        lineHeight: parseFloat(tcs.lineHeight),
+        fontFamily: tcs.fontFamily,
+        bodyFont
+      }
     `)
     const pad = dlg?.padding ?? []
     const paddingOk = pad.length === 4 && pad.every((p) => vicino(p, 24, 1))
@@ -287,6 +295,21 @@ try {
       Boolean(dlg && paddingOk && vicino(dlg.dy, 0, 1)),
       dlg?.padding
         ? `padding=[${pad.map(f1).join(',')}] (24±1) · titolo «${dlg.titolo}» alto ${dlg.titoloH} · ✕ ${dlg.chiudi} · Δcentro y (✕ − prima riga del titolo)=${f1(dlg.dy)} (±1)`
+        : `dialogo non misurato: ${dlg?.motivo ?? 'non aperto'}`
+    )
+    const titoloFontOk = Boolean(
+      dlg && dlg.padding &&
+      vicino(dlg.fontSize, 20, 0.5) &&
+      vicino(dlg.lineHeight, 28, 0.5) &&
+      dlg.fontFamily === dlg.bodyFont &&
+      !/bricolage/i.test(dlg.fontFamily) &&
+      vicino(dlg.dy, 0, 1)
+    )
+    check(
+      `8. titolo del dialogo «Nuovo» S5 (${tema})`,
+      titoloFontOk,
+      dlg?.padding
+        ? `fontSize=${f1(dlg.fontSize)}px (20) · lineHeight=${f1(dlg.lineHeight)}px (28) · font=body:${dlg.fontFamily === dlg.bodyFont} («${dlg.fontFamily.slice(0, 48)}» vs body «${dlg.bodyFont.slice(0, 48)}») · Δcentro y=${f1(dlg.dy)} (±1)`
         : `dialogo non misurato: ${dlg?.motivo ?? 'non aperto'}`
     )
     await closeOverlays(s)

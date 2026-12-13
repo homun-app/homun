@@ -156,7 +156,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto scroll-thin">
         <DialogHeader>
-          <DialogTitle className="font-display text-page"><Trans>Nuovo</Trans></DialogTitle>
+          <DialogTitle><Trans>Nuovo</Trans></DialogTitle>
         </DialogHeader>
 
         {/* la mascotte grande sospesa: niente riquadro, solo l'ombra ovale */}
@@ -272,7 +272,7 @@ export function ChangeAvatarDialog({ agentId, current, onClose }: { agentId: str
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-page"><Trans>Cambia aspetto</Trans></DialogTitle>
+          <DialogTitle><Trans>Cambia aspetto</Trans></DialogTitle>
         </DialogHeader>
         <div className="grid place-items-center rounded-surface bg-muted p-5">
           <Bot family={family} color={color} state="happy" size={130} />

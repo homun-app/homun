@@ -813,7 +813,7 @@ function LibraryDeleteDialog({ ids, title, onConfirm, onClose }: {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-testid="library-delete-confirm">
         <DialogHeader>
-          <DialogTitle className="text-title">
+          <DialogTitle>
             {title !== null ? <Trans>Eliminare «{title}»?</Trans> : <Trans>Eliminare {ids.length} voci?</Trans>}
           </DialogTitle>
           <DialogDescription className="text-left text-small">
@@ -845,7 +845,7 @@ function LibraryRenameDialog({ title, onTitle, onConfirm, onClose }: {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-testid="library-rename-dialog">
         <DialogHeader>
-          <DialogTitle className="text-title"><Trans>Rinomina</Trans></DialogTitle>
+          <DialogTitle><Trans>Rinomina</Trans></DialogTitle>
         </DialogHeader>
         {/* il campo di DS1 (36 px, il raggio dei campi), con l'anello del fuoco da tastiera */}
         <input

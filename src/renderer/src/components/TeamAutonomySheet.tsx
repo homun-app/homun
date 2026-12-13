@@ -96,7 +96,7 @@ export function TeamAutonomySheet({ group, onClose }: { group: GroupInfo; onClos
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl" data-testid="team-autonomy">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-display text-page">
+          <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-muted-foreground" />
             <Trans>Autonomia del team</Trans>
           </DialogTitle>

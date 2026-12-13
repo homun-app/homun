@@ -389,11 +389,13 @@ describe('DS4 Libreria: la lista', () => {
 })
 
 describe('DS4 Libreria: i dialoghi', () => {
-  it('la larghezza è quella del dialogo (niente più max-w-sm scritto a mano), il titolo è text-title, il campo è alto 36 col raggio dei campi, le azioni sono Button', () => {
+  it('la larghezza è quella del dialogo (niente più max-w-sm scritto a mano), il titolo usa DialogTitle così com\'è, il campo è alto 36 col raggio dei campi, le azioni sono Button', () => {
     const conferma = renderLibrary({ items: [DOC], confirmDeleteId: 'lib_1' }).root
     const dialog = byId(conferma, 'library-delete-confirm')[0]!
     expect(dialog.attrs.class ?? '').not.toMatch(/max-w-/)
-    hasAll(findAll(dialog, (n) => n.attrs['data-mock'] === 'dialog-title')[0]!, ['text-title'])
+    const dialogTitle = findAll(dialog, (n) => n.attrs['data-mock'] === 'dialog-title')[0]!
+    expect(dialogTitle).toBeDefined()
+    expect(dialogTitle.attrs.class ?? '').not.toMatch(/\b(font-display|text-(?:page|title))\b/)
     // Annulla è secondario, Elimina distruttivo (pieno: è l'azione che non si annulla)
     hasAll(byId(conferma, 'library-delete-confirm-cancel')[0]!, ['h-control', 'rounded-control', 'bg-muted'])
     hasAll(byId(conferma, 'library-delete-confirm-ok')[0]!, ['h-control', 'bg-destructive', 'text-destructive-foreground'])
