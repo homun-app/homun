@@ -6,6 +6,68 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1002] — 2026-12-13
+
+The first stable release of the new Homun: a team of bots that works on your
+Mac, in a safe computer of its own, and asks you before anything that matters.
+It gathers six weeks of test versions (0.3.1001-beta.1 to beta.32).
+
+### What's new
+
+- **A team of bots, not a single assistant.** Create bots with their own
+  name, colour and model, group them into teams, and talk to a team in one
+  chat: a coordinator hands out the work, the others report back, and a
+  summary for you closes the round. Bots can ask each other for help, and
+  helpers answer in your language.
+- **"To approve": every request in one place.** Whatever a bot wants to do
+  that needs your say (sending an email, paying, opening a site, running a
+  command on your Mac) waits above the message field and in the "To approve"
+  page. You can allow it once, for a mission, or for good, for one bot or for
+  all of them, and every decision is kept in a log.
+- **A safe computer for each bot.** Bots browse, read and write files and run
+  commands inside an isolated computer that starts on its own. You can watch
+  its screen live, pop it out into a window of its own, and take control
+  whenever you want; "I'm done" hands it back.
+- **Your folders, when you allow it.** Give a bot one of your Mac folders and
+  it can search and read your files there; writing a file and running
+  commands on your Mac always ask first.
+- **Plugins and connectors.** A Plugins page with a catalogue of apps and
+  skills, MCP servers you can add by hand or import from Cursor, Claude or
+  ZCode, a test that tells you at once whether a server works, and a Vault
+  for tokens and keys.
+- **Memory that stays on your Mac.** The Engramma memory engine remembers
+  what matters across conversations, uses little RAM, and shows you what it
+  keeps.
+- **Routines and a delivery window.** Bots can run scheduled work and hold
+  non-urgent messages for the hours you choose.
+- **Models your way.** Use local models through Ollama, or providers such as
+  DeepSeek, Z.ai, Anthropic and OpenAI-compatible servers. A fallback model
+  takes over if the main one does not answer, and "Usage and costs" shows
+  what each model spends, with custom prices for those that have none.
+
+### Improvements
+
+- **One design for the whole app.** The system font, the same controls on
+  every page, thin scroll bars, a header that blurs what scrolls under it, and
+  a light and a dark theme that match.
+- **A sidebar you can arrange.** Pin bots and teams to the top, drag sections
+  into the order you want, move bots between sections, close the sidebar
+  completely, or use it as a drawer on narrow windows.
+- **A compact bot panel.** One line with the mascot, the name and the model,
+  one row of tabs (Summary · Computer · Library), a status box and folding
+  groups for helpers, commands, routines and today's work.
+- **A calmer chat.** System messages fold into one line, notices are grey and
+  in plain words, and the reasoning of the model stays out of your way.
+- **Updates that install themselves.** Homun downloads a new version, restarts
+  on its own and keeps your data where it is.
+
+### Fixes
+
+- Dozens of fixes from the test versions: Homun opens at the first click, the
+  window never shows up empty, long jobs no longer stop halfway, MCP servers
+  that use `npx` start, the bot's browser no longer asks to restore pages, and
+  the buttons at the top left always respond.
+
 ## [0.3.1001-beta.32] — 2026-12-13
 
 A compact bot panel, control of the detached screen, and a round of small fixes.
