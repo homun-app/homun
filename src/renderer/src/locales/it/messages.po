@@ -830,6 +830,11 @@ msgstr "aggiornata da GitHub"
 msgid "Aggiornato"
 msgstr "Aggiornato"
 
+#. placeholder {0}: formatTimeHHMM(updatedAt, i18n.locale)
+#: src/renderer/src/components/RightPanel.tsx
+msgid "aggiornato {0}"
+msgstr "aggiornato {0}"
+
 #: src/renderer/src/App.tsx
 msgid "Aggiorno il motore alla versione nuova…"
 msgstr "Aggiorno il motore alla versione nuova…"
@@ -1032,6 +1037,10 @@ msgstr "anche in {0}"
 #: src/renderer/src/components/Chat.tsx
 msgid "ancora nessun passo"
 msgstr "ancora nessun passo"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "ancora niente"
+msgstr "ancora niente"
 
 #: src/renderer/src/components/AgentSendRow.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -2770,6 +2779,11 @@ msgstr "Cursor, Codex, ZCode, Claude Code…"
 msgid "Cursor, Codex, ZCode…"
 msgstr "Cursor, Codex, ZCode…"
 
+#. placeholder {0}: formatTimeHHMM(updatedAt, i18n.locale)
+#: src/renderer/src/components/RightPanel.tsx
+msgid "da {0}"
+msgstr "da {0}"
+
 #. placeholder {0}: String(Math.floor(min / 60))
 #. placeholder {1}: String(min % 60)
 #: src/renderer/src/components/BoxSetupProgress.tsx
@@ -3418,15 +3432,6 @@ msgstr "fermato"
 #: src/renderer/src/components/StateSign.tsx
 msgid "fermo"
 msgstr "fermo"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Fermo · aggiornato {hhmm}"
-msgstr "Fermo · aggiornato {hhmm}"
-
-#. placeholder {0}: formatTimeHHMM(lastActivityAt, i18n.locale)
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Fermo · ultimo lavoro alle {0}"
-msgstr "Fermo · ultimo lavoro alle {0}"
 
 #. placeholder {0}: message.sha12
 #. placeholder {1}: message.repoUrl && <> · <Button variant="link" asChild><a href={message.repoUrl} target="_blank" rel="noreferrer">{t`repository`}</a></Button></>
@@ -4617,6 +4622,10 @@ msgstr "In esecuzione"
 msgid "in pausa"
 msgstr "in pausa"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "In pausa — nessun lavoro in corso"
+msgstr "In pausa — nessun lavoro in corso"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "in pausa per assenza"
 msgstr "in pausa per assenza"
@@ -5788,10 +5797,6 @@ msgstr "nessun client OAuth salvato per questo server e la connessione silenzios
 msgid "Nessun collegamento con questi filtri."
 msgstr "Nessun collegamento con questi filtri."
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Nessun comando recente."
-msgstr "Nessun comando recente."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.rcNoCommand"
@@ -5893,6 +5898,10 @@ msgstr "Nessuna decisione registrata."
 msgid "Nessuna descrizione."
 msgstr "Nessuna descrizione."
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "nessuna in programma"
+msgstr "nessuna in programma"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Nessuna memoria eliminata: quelle che elimini restano qui finché non le dimentichi per sempre."
 msgstr "Nessuna memoria eliminata: quelle che elimini restano qui finché non le dimentichi per sempre."
@@ -5923,10 +5932,6 @@ msgid "notice.noRoutinesToResume"
 msgstr "Nessuna routine da riattivare."
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Nessuna routine in programma."
-msgstr "Nessuna routine in programma."
-
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Nessuna routine."
 msgstr "Nessuna routine."
 
@@ -5955,6 +5960,10 @@ msgstr "Nessuna versione precedente."
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Nessuno"
 msgstr "Nessuno"
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "nessuno recente"
+msgstr "nessuno recente"
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "Nessuno strumento d'invio per questo canale: copia il testo"
@@ -6380,10 +6389,6 @@ msgstr "oggi"
 msgid "Oggi"
 msgstr "Oggi"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Oggi ancora niente."
-msgstr "Oggi ancora niente."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyNMinutes"
@@ -6754,6 +6759,10 @@ msgstr "Prendi il controllo"
 msgid "Prepara il computer"
 msgstr "Prepara il computer"
 
+#: src/renderer/src/components/ComputerPrepRow.tsx
+msgid "Preparazione non riuscita"
+msgstr "Preparazione non riuscita"
+
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Preparo il computer"
 msgstr "Preparo il computer"
@@ -6839,7 +6848,6 @@ msgstr "Prompt:"
 msgid "pronto"
 msgstr "pronto"
 
-#: src/renderer/src/components/ComputerPrepRow.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Pronto"
 msgstr "Pronto"
@@ -7506,6 +7514,7 @@ msgstr "riprova"
 #: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/ComputerPrepRow.tsx
 #: src/renderer/src/components/ComputerTerminal.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/GuideComputerStep.tsx
@@ -8444,10 +8453,6 @@ msgstr "Spostamento non riuscito"
 msgid "Sta facendo: {0}"
 msgstr "Sta facendo: {0}"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Sta lavorando · aggiornato {hhmm}"
-msgstr "Sta lavorando · aggiornato {hhmm}"
-
 #: src/renderer/src/bot/bot-state.ts
 msgid "Sta pensando…"
 msgstr "Sta pensando…"
@@ -8635,10 +8640,6 @@ msgstr "Testo mancante"
 #: src/shared/ui-messages.ts
 msgid "group.hourlyCap"
 msgstr "Tetto orario raggiunto (40 messaggi di bot in un’ora): i turni del gruppo riprendono a breve."
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Ti aspetta · da {hhmm}"
-msgstr "Ti aspetta · da {hhmm}"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Ti chiedo"
@@ -8963,6 +8964,11 @@ msgstr "ultimo errore"
 #: src/renderer/src/components/Settings.tsx
 msgid "ultimo errore: {0}{1}"
 msgstr "ultimo errore: {0}{1}"
+
+#. placeholder {0}: formatTimeHHMM(lastActivityAt, i18n.locale)
+#: src/renderer/src/components/RightPanel.tsx
+msgid "ultimo lavoro alle {0}"
+msgstr "ultimo lavoro alle {0}"
 
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx

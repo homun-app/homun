@@ -47,7 +47,7 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   onClick?(): void
   /** la riga si può aprire: cursore e hover tenue */
   clickable?: boolean
-  /** fase colonna-destra: default (52/40 px) o compact (28 px, icona 16 px, testo small) */
+  /** fase colonna-destra: default (52/40 px) o compact (32 px dal fase aspetto A3.7 — erano 28 —, icona 16 px, testo small) */
   size?: 'default' | 'compact'
   testId?: string
   className?: string
@@ -78,7 +78,7 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   )
   const cls = cn(
     compact
-      ? 'flex h-7 w-full items-center gap-2'
+      ? 'flex h-8 w-full items-center gap-2'
       : 'flex w-full items-center gap-row-gap py-row-pad',
     !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
     (clickable || onClick) && 'cursor-pointer transition hover:bg-muted/50',

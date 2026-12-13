@@ -95,13 +95,17 @@ describe('RV4/CD1: la pillola del modello sulla testata del pannello destro del 
     expect((pill.attrs['class'] ?? '') + (pill.children[0]?.attrs['class'] ?? '')).toContain('text-waiting')
   })
 
-  it('sta nella testata dopo il NOME e prima delle schede Riepilogo · Computer · Libreria', () => {
+  it('sta nella testata dopo la mascotte e prima delle schede Riepilogo · Computer · Libreria — e il NOME del bot non è più in testata (fase aspetto A3.1)', () => {
     const { html } = renderPanel({ agents: [agent()] })
+    const atMascot = html.indexOf('bot-settings-trigger')
     const atName = html.indexOf('>Trello<')
     const atPill = html.indexOf('bot-model-pill')
     const atTabs = html.indexOf('role="tablist"')
-    expect(atName).toBeGreaterThanOrEqual(0)
-    expect(atPill).toBeGreaterThan(atName)
+    expect(atMascot).toBeGreaterThanOrEqual(0)
+    // il nome resta solo come nome accessibile del pannello
+    expect(html).not.toContain('>Trello<')
+    expect(html).toContain('aria-label="Trello"')
+    expect(atPill).toBeGreaterThan(atMascot)
     expect(atTabs).toBeGreaterThan(atPill)
   })
 

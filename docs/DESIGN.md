@@ -372,7 +372,7 @@ THE list row of the app, one object for every list: `segno` (icon, logo, dot or 
 Gallery: elenchi.
 
 ### flat-list
-The flush rows: `FlatList` is the list with the hairline between rows, `FlatRow` the row (leading in the 32 slot, title `text-body` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`).
+The flush rows: `FlatList` is the list with the hairline between rows, `FlatRow` the row (leading in the 32 slot, title `text-body` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. `compact` (the bot panel only): 32 px — the rhythm of every side row, `--spacing-row-side` (fase aspetto: it was 28) — with a 16 px leading and `text-small`; the caller adds the 8 px row inset (`px-row-inset`), so the content sits on the 20 px border of the column. Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`).
 Gallery: impostazioni-cassaforte-plugin, plugin-server.
 
 ### input
@@ -412,7 +412,7 @@ The common native `<select>`, twin of Input: same height (36), same padding and 
 Gallery: impostazioni-approvazioni, impostazioni-generali.
 
 ### underline-tabs
-Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist.
+Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist. `quiet` (fase aspetto): only the bot panel — the active tab in `primary`, weight 500, with NO underline and no base hairline, the others grey; the divider is the space. `underline` stays the default everywhere else.
 Gallery: plugin-connettori, impostazioni-cassaforte.
 
 ## Page templates

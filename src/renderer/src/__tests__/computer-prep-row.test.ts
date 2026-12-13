@@ -2,7 +2,10 @@
 // una riga discreta nel pannello del bot principale, sotto «Computer»:
 // «In preparazione… N%» mentre scarica (o senza percentuale nelle altre
 // fasi), «Serve la tua password: Apri l'installazione» sull'attesa
-// dell'Installer (il bottone RIAPRE l'installazione), e a fine «Pronto».
+// dell'Installer (il bottone RIAPRE l'installazione).
+// A3.6 (fase aspetto): da PRONTA la riga non c'è più — lo dice la riga del
+// Computer qui sopra; c'è SOLO mentre prepara o se la preparazione è fallita
+// (l'errore in parole e «Riprova»).
 // Render statico del componente VERO col store.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
@@ -49,22 +52,36 @@ describe('OB4: la riga della preparazione nel pannello del bot', () => {
     expect(html).toContain('Apri l’installazione')
   })
 
-  it('a fine preparazione: «Pronto»', () => {
-    expect(renderRow(setupState({ phase: 'ready' })).html).toContain('Pronto')
-    // e anche a lettura non ancora arrivata (boxInUse null, CCK3: mai un lampo)
-    expect(renderRow(setupState({ phase: 'ready' }), null).html).toContain('Pronto')
+it('A3.6: a fine preparazione NESSUNA riga — non c\'è più il doppio «In attesa» / «Pronto»: lo dice la riga del Computer', () => {
+    for (const boxInUse of [undefined, null, false, true]) {
+      const { html, tree } = renderRow(setupState({ phase: 'ready' }), boxInUse)
+      expect(html, String(boxInUse)).not.toContain('Pronto')
+      expect(byTestId(tree, 'bot-prep-row').length, String(boxInUse)).toBe(0)
+    }
   })
 
-  it('MB4: box.setup ready ma computer del bot NON in uso → NESSUNA riga «Pronto» (niente contraddizione con «Non in uso»)', () => {
-    const { html, tree } = renderRow(setupState({ phase: 'ready' }), false)
-    expect(html).not.toContain('Pronto')
+it('A3.6: preparazione FALLITA → la riga c\'è: l\'errore in parole e «Riprova» che riprova davvero', () => {
+    const { html, tree } = renderRow(setupState({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }))
+    const rows = byTestId(tree, 'bot-prep-row')
+    expect(rows.length).toBe(1)
+    expect(rows[0]!.attrs['data-prep-state']).toBe('failed')
+    expect(html).not.toContain('In preparazione')
+    expect(textOf(rows[0]!)).toContain('Rete assente')
+    expect(html).toContain('Riprova')
+    expect(byTestId(tree, 'bot-prep-retry').length).toBe(1)
+    // senza messaggio dell'errore resta una frase sua, mai una riga vuota
+    expect(textOf(renderRow(setupState({ phase: 'error' })).tree)).toContain('Preparazione non riuscita')
+  })
+
+it('MB4 (vale anche per l\'errore): computer del bot NON in uso → NESSUNA riga, nemmeno di errore (niente contraddizione con «Non in uso»)', () => {
+    const { html, tree } = renderRow(setupState({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }), false)
+    expect(html).not.toContain('Riprova')
     expect(byTestId(tree, 'bot-prep-row').length).toBe(0)
   })
 
-  it('senza preparazione (o annullata, o in errore): NESSUNA riga — niente rumore', () => {
+  it('senza preparazione (o annullata): NESSUNA riga — niente rumore', () => {
     expect(renderRow(null).html).not.toContain('In preparazione')
     expect(renderRow(setupState({ phase: 'idle' })).html).not.toContain('In preparazione')
     expect(renderRow(setupState({ phase: 'cancelled' })).html).not.toContain('In preparazione')
-    expect(renderRow(setupState({ phase: 'error' })).html).not.toContain('In preparazione')
   })
 })

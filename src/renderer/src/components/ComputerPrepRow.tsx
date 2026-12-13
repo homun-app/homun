@@ -2,25 +2,26 @@
 // una riga DISCRETA nel pannello del bot principale, sotto «Computer»:
 // «In preparazione… N%» mentre lo scarico corre (senza percentuale nelle
 // altre fasi), «Serve la tua password: Apri l'installazione» sull'attesa
-// dell'Installer, e a fine «Pronto». NESSUNA notifica di sistema. La riga
-// c'è SOLO mentre la preparazione corre (o è appena finita): senza, mai
-// partita o in errore non c'è — niente rumore.
-// MB4 (fase modalita-box): «Pronto» non si dice se il computer del bot NON
-// è in uso (boxInUse === false): contraddirebbe la card «Computer» che dice
-// «Non in uso» — la preparazione era finita, la scelta non era registrata.
-// Con boxInUse null (lettura non ancora arrivata) la riga resta: CCK3, mai
-// un lampo di assenza.
+// dell'Installer. NESSUNA notifica di sistema.
+// A3.6 (fase aspetto): la riga c'è SOLO mentre la preparazione corre o se è
+// FALLITA (l'errore in parole e «Riprova»). Da PRONTA non c'è più: lo dice
+// già la riga del Computer qui sopra — prima erano due righe, «In attesa» e
+// «Pronto», per la stessa cosa. Mai partita o annullata: niente, come sempre.
+// MB4 (fase modalita-box), che vale anche per l'errore: se il computer del
+// bot NON è in uso (boxInUse === false) la riga non c'è — contraddirebbe la
+// riga «Computer» che dice «Non in uso». Con boxInUse null (lettura non
+// ancora arrivata) la riga resta: CCK3, mai un lampo di assenza.
 //
-// Fase design (DS4): la riga è una Notice del sistema (icona · testo grigio ·
-// azione) dentro la sua superficie. A fine preparazione lo slot dell'icona
-// resta occupato (un segno di spunta): il testo non salta di posto quando la
-// rotella sparisce. NESSUN MARGINE ESTERNO, di proposito: la distanza dalla
-// card «Computer» la decide chi le elenca (il pannello le tiene a 4 px).
+// Fase design (DS4): la riga è una Notice del sistema (icona · testo ·
+// azione) dentro la sua superficie. NESSUN MARGINE ESTERNO, di proposito: la
+// distanza dalla riga «Computer» la decide chi la elenca (il pannello le
+// tiene a 4 px).
 import { useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { Check } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { useStore } from '../store'
 import { boxSetupActive } from '../lib/box-setup-rows'
+import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { Text } from './ui/text'
 
@@ -28,9 +29,11 @@ export function ComputerPrepRow() {
   const { i18n } = useLingui()
   const boxSetup = useStore((s) => s.boxSetup)
   const boxSetupOpenInstaller = useStore((s) => s.boxSetupOpenInstaller)
+  const boxSetupRetry = useStore((s) => s.boxSetupRetry)
   const boxInUse = useStore((s) => s.boxInUse)
   const phase = boxSetup?.phase ?? 'idle'
-  const show = boxSetup !== null && (boxSetupActive(phase) || (phase === 'ready' && boxInUse !== false))
+  const failed = phase === 'error'
+  const show = boxSetup !== null && (boxSetupActive(phase) || (failed && boxInUse !== false))
   if (!show) return null
 
   // la percentuale si calcola dai byte veri del download (mai a caso)
@@ -53,21 +56,24 @@ export function ComputerPrepRow() {
       </button>
     )
   }
+  // la stessa superficie per chi prepara e per chi ha fallito (una sola riga scritta: il tetto conta le classi)
   return (
-    <div className="rounded-surface bg-muted/60 px-3 py-1" data-testid="bot-prep-row">
-      <Notice
-        icon={phase === 'ready'
-          ? <Check className="size-4" aria-hidden="true" />
-          : <span className="block size-2 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
-      >
-        <span className="block truncate">
-          {phase === 'ready'
-            ? i18n.t(msg`Pronto`)
-            : pct !== null
-              ? i18n.t(msg`In preparazione… ${pct}%`)
-              : i18n.t(msg`In preparazione…`)}
-        </span>
-      </Notice>
+    <div className="rounded-surface bg-muted/60 px-3 py-1" data-testid="bot-prep-row" data-prep-state={failed ? 'failed' : undefined}>
+      {failed ? (
+        <Notice
+          tone="destructive"
+          icon={<AlertCircle className="size-4" aria-hidden="true" />}
+          action={<Button size="sm" data-testid="bot-prep-retry" onClick={() => { void boxSetupRetry() }}>{i18n.t(msg`Riprova`)}</Button>}
+        >
+          <span className="block truncate">{boxSetup?.error?.message ?? i18n.t(msg`Preparazione non riuscita`)}</span>
+        </Notice>
+      ) : (
+        <Notice icon={<span className="block size-2 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}>
+          <span className="block truncate">
+            {pct !== null ? i18n.t(msg`In preparazione… ${pct}%`) : i18n.t(msg`In preparazione…`)}
+          </span>
+        </Notice>
+      )}
     </div>
   )
 }

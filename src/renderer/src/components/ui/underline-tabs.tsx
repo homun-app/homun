@@ -148,7 +148,7 @@ export function tabVeil(side: 'left' | 'right', on: boolean): { 'aria-hidden': '
 /** A riposo, prima di misurare: nessun velo (se tutto ci sta, restano spenti). */
 const NO_EDGES: TabEdges = { left: false, right: false }
 
-export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, size = 'default', testId, tabTestId, className }: {
+export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, size = 'default', variant = 'underline', testId, tabTestId, className }: {
   tabs: ReadonlyArray<UnderlineTab<T>>
   /** la scheda attiva */
   value: T
@@ -157,6 +157,14 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
   label?: string
   /** fase colonna-destra: default (py-2 text-body) o compact (py-1 text-small, 28 px) */
   size?: 'default' | 'compact'
+  /**
+   * Fase aspetto (A3.2): `underline` (di serie — l'attiva in primo piano con
+   * la sottolineatura di 2px sul filetto di base) o `quiet`, che usa SOLO il
+   * pannello del bot: l'attiva in primary e medium, SENZA sottolineatura e
+   * senza il filetto di base; le altre grigie come sempre. Il divisore è lo
+   * spazio, non la linea.
+   */
+  variant?: 'underline' | 'quiet'
   testId?: string
   /** il testid di OGNI scheda, dal suo id (le sonde delle altre fasi cercano approvals-tab-<id> e simili) */
   tabTestId?: (id: T) => string
@@ -219,8 +227,10 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
     const buttons = (e.currentTarget.parentElement ?? e.currentTarget).querySelectorAll<HTMLElement>('[role="tab"]')
     buttons[next]?.focus()
   }
+  const quiet = variant === 'quiet'
   return (
-    <div className={cn('relative border-b border-border/50', className)}>
+    // quiet: niente filetto di base — l'involucro resta il contenitore dei veli
+    <div className={cn(quiet ? 'relative' : 'relative border-b border-border/50', className)}>
       <div
         role="tablist"
         ref={scroller}
@@ -241,9 +251,11 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
               {...(tabTestId ? { 'data-testid': tabTestId(id) } : {})}
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
-                'shrink-0 whitespace-nowrap border-b-2 transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'shrink-0 whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 size === 'compact' ? 'py-1 text-small' : 'py-2 text-body',
-                active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+                quiet
+                  ? clsx(active ? 'font-medium text-primary' : 'text-muted-foreground hover:text-foreground')
+                  : clsx('border-b-2', active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')
               )}
               onClick={() => onChange(id)}
               onKeyDown={(e) => onKey(e, i)}

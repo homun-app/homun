@@ -9,8 +9,12 @@
 //   - la radice è un contenitore (@container) e il corpo che scorre è un
 //     figlio diretto della radice, largo quanto il pannello, col gutter della
 //     barra su tutti e due i lati;
-//   - il margine sta DENTRO lo scorrimento (PageColumn), alla stessa ascissa
-//     della testa ferma (px-1.5);
+//   - fase aspetto (A3): tutto il contenuto sta sul bordo dei 20 px — 12 ai
+//     lati (px-side-pad) dalla testa ferma al corpo, 8 di rientro
+//     (px-row-inset) su schede, titoli e righe; la PageColumn da 24 non c'è più;
+//   - fase aspetto (A3): testata senza nome, schede «quiet», riquadro di stato
+//     senza bordo in due righe, sezioni con UNA anatomia (vuota = riassunto
+//     sulla riga del titolo; con righe = freccetta dopo il titolo), righe a 32;
 //   - i pezzi del sistema: UnderlineTabs per le schede, Section per i titoli,
 //     FlatRow per le righe (dentro un <button>: le sonde di fase pagine le
 //     cercano così), Button per le azioni;
@@ -72,6 +76,8 @@ const STORE = {
   mainModel: null, entries: [], tasks: [], groups: [],
   panelTab: 'activity', botSheetOpen: false, botSheetFocus: null, botModelOpen: false, computerPanel: { open: false, tab: 'activity' },
   botPanelTabRequest: null, openTaskId: null,
+  // A3.5: lo stato aperto/chiuso dei gruppi vive nello store VERO — ogni render ricomincia da quello di serie
+  summaryGroupsCollapsed: {},
   boxRuntime: null, boxInUse: false, boxSetup: null, screenStatus: {}, activity: {},
   memoryProgress: null, memoryFocusId: null
 }
@@ -142,23 +148,25 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     }
   })
 
-  it('il margine sta DENTRO lo scorrimento (PageColumn), alla stessa ascissa della testa ferma (px-1.5 e la stessa colonna)', () => {
-    const aside = asideOf(panel())
-    const scroller = scrollerOf(aside)!
-    // nella radice: la testata (assoluta), la testa ferma, il corpo
-    const headWrap = aside.children[aside.children.indexOf(scroller) - 1]!
-    expect(headWrap.parent).toBe(aside)
-    for (const cls of ['shrink-0', 'px-1.5']) expect(has(headWrap, cls), cls).toBe(true)
-    for (const host of [headWrap, scroller]) {
-      const gutters = guttersOf(host)
-      expect(gutters).toHaveLength(1)
-      for (const cls of ['w-full', 'px-page-margin', '@max-[900px]:px-page-margin-narrow']) expect(has(gutters[0]!, cls), cls).toBe(true)
-      const content = first(gutters[0]!, (n) => 'data-page-content' in n.attrs)
-      for (const cls of ['mx-auto', 'w-full']) expect(has(content, cls), cls).toBe(true)
+  it('A3.3: tutto il contenuto del pannello sta sul bordo dei 20 px — 12 ai lati (px-side-pad) dalla testa ferma al corpo, 8 di rientro (px-row-inset) sulle schede; la PageColumn da 24 non c\'è più', () => {
+    for (const panelTab of ['activity', 'library']) {
+      const aside = asideOf(panel({ panelTab }))
+      const scroller = scrollerOf(aside)!
+      // nella radice: la testata (assoluta), la testa ferma, il corpo
+      const headWrap = aside.children[aside.children.indexOf(scroller) - 1]!
+      expect(headWrap.parent).toBe(aside)
+      for (const cls of ['shrink-0', 'px-side-pad', 'pt-col-head']) expect(has(headWrap, cls), cls).toBe(true)
+      expect(guttersOf(aside)).toHaveLength(0)
+      // le schede: l'involucro porta il rientro di 8 (il nome della prima sta a 20)
+      const tabs = first(aside, (n) => n.attrs.role === 'tablist')!.parent!
+      for (const cls of ['w-full', 'px-row-inset']) expect(has(tabs, cls), cls).toBe(true)
+      // il corpo che scorre: un figlio solo, 12 ai lati e 12 sotto le schede, senza gap
+      // (lo spazio sopra un titolo lo decide la regola dei data-side-block)
+      expect(scroller.children).toHaveLength(1)
+      const body = scroller.children[0]!
+      for (const cls of ['flex', 'flex-col', 'px-side-pad', 'pt-3', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+      expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
     }
-    // il corpo compatto del Riepilogo/Libreria
-    const body = first(scroller, (n) => 'data-page-content' in n.attrs)
-    for (const cls of ['flex', 'flex-col', 'gap-2', 'pt-1.5', 'pb-6']) expect(has(body, cls), cls).toBe(true)
   })
 
   it('sulla scheda Computer non c\'è lo scorrimento di colonna: il pannello del computer è un figlio diretto della radice; la scheda Computer è scelta', () => {
@@ -170,7 +178,7 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     expect(byTestid(aside, 'bot-tab-library')).toHaveLength(1)
   })
 
-  it('anche il pannello dei Membri (CD4) è la stessa colonna: testata 1 riga col nome del team, scorrimento largo quanto il pannello, margine dentro', () => {
+  it('anche il pannello dei Membri (CD4) è la stessa colonna: testata 1 riga col nome del team, scorrimento largo quanto il pannello, 12 px di margine DENTRO (A3.3)', () => {
     const root = panel(WITH_GROUP)
     const aside = byTestid(root, 'members-panel')[0]!
     expect(has(aside, '@container')).toBe(true)
@@ -181,27 +189,39 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     const scroller = aside.children[aside.children.length - 1]!
     expect(has(scroller, '[scrollbar-gutter:stable_both-edges]')).toBe(true)
     expect(has(scroller, 'overflow-y-auto')).toBe(true)
-    const gutters = guttersOf(scroller)
-    expect(gutters).toHaveLength(1)
-    expect(gutters[0]!.parent).toBe(scroller)
+    expect(guttersOf(scroller)).toHaveLength(0)
+    // il corpo: 12 ai lati, sotto la testata sospesa, senza gap — lo spazio lo decidono i data-side-block
+    expect(scroller.children).toHaveLength(1)
+    const body = scroller.children[0]!
+    for (const cls of ['flex', 'flex-col', 'px-side-pad', 'pt-col-head', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+    expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
   })
 })
 
 describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
-  it('le schede Riepilogo · Computer · Libreria sono UnderlineTabs compatte: una tablist che non va mai a capo, senza pillola', () => {
+  it('le schede Riepilogo · Computer · Libreria sono UnderlineTabs compatte e «quiet» (A3.2): una tablist che non va mai a capo, senza pillola e SENZA sottolineatura', () => {
     const root = panel()
     const list = first(root, (n) => n.attrs.role === 'tablist')
     for (const cls of ['flex-nowrap', 'overflow-x-auto', '[scrollbar-width:none]']) expect(has(list, cls), cls).toBe(true)
     const wrap = list.parent!
-    for (const cls of ['w-full', 'border-b']) expect(has(wrap, cls), cls).toBe(true)
+    expect(has(wrap, 'w-full')).toBe(true)
+    // quiet: niente filetto di base sull'involucro
+    expect(classes(wrap).some((c) => c.startsWith('border-'))).toBe(false)
     const tabs = tabsOf(root)
     expect(tabs.map(textOf)).toEqual(['Riepilogo', 'Computer', 'Libreria'])
     for (const t of tabs) {
       expect(t.tag).toBe('button')
       expect(has(t, 'whitespace-nowrap')).toBe(true)
       expect(has(t, 'text-small')).toBe(true)
+      // quiet: nessuna scheda porta un bordo (l'attiva non ha la sottolineatura)
+      expect(classes(t).some((c) => c.startsWith('border-')), `bordo: ${textOf(t)}`).toBe(false)
       expect(classes(t).some((c) => /^bg-/.test(c))).toBe(false)
       expect(clickFocus(t)).toBe(false)
+      // l'attiva in primary e medium; le altre grigie
+      const active = t.attrs['aria-selected'] === 'true'
+      expect(has(t, 'text-primary'), `primary: ${textOf(t)}`).toBe(active)
+      expect(has(t, 'font-medium'), `medium: ${textOf(t)}`).toBe(active)
+      expect(has(t, 'text-muted-foreground'), `grigia: ${textOf(t)}`).toBe(!active)
     }
   })
 
@@ -218,20 +238,38 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(label.parent).toBe(tabs[2])
   })
 
-  it('CD1: la testata contiene mascotte (≤24), nome (medium) e pillola modello sulla stessa riga, prima delle schede', () => {
+  it('A3.1: la testata contiene la mascotte (16 px, FERMA, mai in un riquadro) e la pillola del modello INTERA — nessun nome del bot: resta come aria-label del pannello — prima delle schede', () => {
     const root = panel()
     const trigger = byTestid(root, 'bot-settings-trigger')[0]!
     expect(trigger.tag).toBe('button')
     expect(trigger.attrs['aria-label']).toBe('Impostazioni del bot')
+    expect(trigger.attrs.title).toBe('Impostazioni del bot')
     expect(has(trigger, 'no-drag')).toBe(true)
     expect(clickFocus(trigger)).toBe(false)
-    const name = byTestid(trigger, 'bot-panel-name')[0]!
-    expect(textOf(name)).toBe('Trello')
-    expect(has(name, 'font-medium')).toBe(true)
+    // il bottone della mascotte è un'icona tonda da 32 come ⋯ e ✕: trasparente (niente riquadro)
+    for (const cls of ['h-control-sm', 'w-control-sm', 'rounded-full']) expect(has(trigger, cls), cls).toBe(true)
+    expect(classes(trigger).some((c) => /^(bg|border)-/.test(c))).toBe(false)
+    // la mascotte: da 16, ferma (stato idle, senza traccia del puntatore), decorativa — e dentro .bot-ferma
+    const bot = first(trigger, (n) => classes(n).includes('bot'))
+    expect(classes(bot)).toContain('bot--idle')
+    expect(bot.attrs.style).toMatch(/width:\s*16px/)
+    expect(bot.attrs.style).toMatch(/height:\s*16px/)
+    expect(bot.attrs['aria-hidden']).toBe('true')
+    expect(hasAncestor(bot, (n) => has(n, 'bot-ferma'))).toBe(true)
+    // il nome del bot non si vede più in testata
+    expect(byTestid(root, 'bot-panel-name')).toHaveLength(0)
+    const head = first(root, (n) => n.attrs['data-col-head'] === 'pannello')
+    expect(findAll(head, (n) => textOf(n) === 'Trello')).toHaveLength(0)
+    expect(asideOf(root).attrs['aria-label']).toBe('Trello')
+    // il clic sulla mascotte apre il foglio «Impostazioni del bot»
+    ;(capture.els.find((e) => e.props['data-testid'] === 'bot-settings-trigger')!.props.onClick as () => void)()
+    expect(useStore.getState().botSheetOpen).toBe(true)
+    // la pillola del modello: intera (nessun troncamento), e non si stringe
     const model = byTestid(root, 'bot-model-pill')[0]!
     expect(model.tag).toBe('button')
     expect(model.attrs['data-slot']).toBe('button')
-    for (const cls of ['rounded-full', 'h-control-sm', 'no-drag']) expect(has(model, cls), cls).toBe(true)
+    for (const cls of ['rounded-full', 'h-control-sm', 'no-drag', 'shrink-0']) expect(has(model, cls), cls).toBe(true)
+    expect(has(model.children[0]!, 'truncate')).toBe(false)
     const at = documentIndex(root)
     expect(at(trigger)).toBeLessThan(at(model))
     expect(at(model)).toBeLessThan(at(first(root, (n) => n.attrs.role === 'tablist')))
@@ -260,7 +298,78 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(useStore.getState().botSheetFocus).toBe('routines')
   })
 
-  it('Riepilogo (CD3): i lavori di oggi sono FlatRow compatte (28 px) e il clic VERO apre il task', () => {
+it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — nessun lavoro in corso» e l\'ora in caption — e dice alla prima sezione di stare a 20', () => {
+    const root = panel()
+    const box = byTestid(root, 'bot-status-box')[0]!
+    expect(box.attrs['data-side-block']).toBe('open')
+    expect(box.attrs['data-status-tone']).toBe('idle')
+    expect(classes(box).some((c) => c.startsWith('border'))).toBe(false)
+    expect(has(box, 'bg-muted/50')).toBe(true)
+    expect(textOf(byTestid(box, 'bot-status-text')[0]!)).toBe('In pausa — nessun lavoro in corso')
+    expect(byTestid(box, 'bot-status-header')).toHaveLength(0)
+    // l'ora: caption grigia, con l'ora sola (mai «Fermo · …» in testa)
+    const time = byTestid(box, 'bot-status-time')[0]!
+    expect(textOf(time)).toMatch(/^(aggiornato|ultimo lavoro alle) \d{1,2}:\d{2}$/)
+    expect(has(time, 'text-caption')).toBe(true)
+    expect(has(time, 'text-muted-foreground')).toBe(true)
+    // da fermo nessun punto d'attesa
+    expect(findAll(box, (n) => classes(n).includes('state-slot-dot')).length).toBe(0)
+    // nel Riepilogo nessuna parola sola «Online» come testo
+    expect(findAll(byTestid(root, 'riepilogo-root')[0]!, (n) => n.children.length === 0 && textOf(n).trim() === 'Online').length).toBe(0)
+  })
+
+  it('A3.5: le sezioni VUOTE hanno UNA riga — il titolo `label` alto 32 col riassunto a destra — niente freccetta, niente riga sotto, niente frase a sé; ogni gruppo dice al titolo che segue quanto spazio lasciare', () => {
+    const root = panel()
+    // nel render statico gli effetti non girano: le Routine restano «caricamento…» — anche lei una sezione vuota
+    const vuote: Array<[string, string, string]> = [['commands', 'Comandi', 'nessuno recente'], ['routines', 'Routine', 'caricamento…'], ['tasks', 'Lavori di oggi', 'ancora niente']]
+    for (const [id, titolo, riassunto] of vuote) {
+      const g = byTestid(root, 'cd-group').find((n) => n.attrs['data-group'] === id)!
+      expect(g.children, id).toHaveLength(1)
+      const head = g.children[0]!
+      for (const cls of ['h-row-side', 'px-row-inset', 'items-center']) expect(has(head, cls), `${id}: ${cls}`).toBe(true)
+      const title = byTestid(head, `cd-group-title-${id}`)[0]!
+      expect(textOf(title), id).toBe(titolo)
+      expect(has(title, 'text-label'), id).toBe(true)
+      expect(has(title, 'text-muted-foreground'), id).toBe(true)
+      expect(textOf(byTestid(head, `cd-group-empty-${id}`)[0]!), id).toBe(riassunto)
+      expect(findAll(head, (n) => n.tag === 'svg').length, id).toBe(0)
+      expect(byTestid(g, 'cd-group-row').length, id).toBe(0)
+      expect(byTestid(g, `cd-group-toggle-${id}`).length, id).toBe(0)
+      expect(g.attrs['data-side-block'], id).toBe('closed')
+    }
+    // le frasi a sé di prima non ci sono più
+    expect(textOf(root)).not.toContain('Nessun comando recente.')
+    expect(textOf(root)).not.toContain('Oggi ancora niente.')
+    // dall'alto in basso: riquadro di stato (aperto), poi i gruppi — alla prima sezione 20 px
+    const blocks = byTestid(root, 'riepilogo-root')[0]!.children.filter((n) => 'data-side-block' in n.attrs)
+    expect(blocks.map((n) => n.attrs['data-testid'])).toEqual(['bot-status-box', 'cd-group', 'cd-group', 'cd-group', 'cd-group'])
+    expect(blocks[0]!.attrs['data-side-block']).toBe('open')
+  })
+
+  it('A3.5: la sezione CON RIGHE ha la freccetta DOPO il titolo, le righe sotto; da chiusa niente righe — ed è «aperta» per il titolo che segue solo quando mostra le righe', () => {
+    const root = panel()
+    const g = byTestid(root, 'cd-group').find((n) => n.attrs['data-group'] === 'computer')!
+    expect(g.attrs['data-side-block']).toBe('open')
+    expect(g.children).toHaveLength(2)
+    const head = g.children[0]!
+    for (const cls of ['h-row-side', 'pr-row-inset']) expect(has(head, cls), cls).toBe(true)
+    const toggle = byTestid(head, 'cd-group-toggle-computer')[0]!
+    expect(toggle.tag).toBe('button')
+    expect(toggle.attrs['aria-expanded']).toBe('true')
+    for (const cls of ['h-row-side', 'pl-row-inset', 'justify-start']) expect(has(toggle, cls), cls).toBe(true)
+    expect(textOf(byTestid(toggle, 'section-title-text')[0]!)).toBe('Computer')
+    // la freccetta sta DOPO il nome e gira nella sua casella da 12 (side-chevron)
+    expect(toggle.children.map((c) => (c.attrs['data-testid'] === 'section-title-text' ? 'nome' : classes(c).includes('side-chevron') ? 'freccetta' : '?'))).toEqual(['nome', 'freccetta'])
+    expect(findAll(toggle, (n) => n.tag === 'svg')).toHaveLength(1)
+    // da chiusa (lo stato è nello store, per gruppo): niente righe, «chiusa» per il titolo che segue
+    const chiusa = panel({ summaryGroupsCollapsed: { computer: true } })
+    const gc = byTestid(chiusa, 'cd-group').find((n) => n.attrs['data-group'] === 'computer')!
+    expect(gc.attrs['data-side-block']).toBe('closed')
+    expect(gc.children).toHaveLength(1)
+    expect(byTestid(gc, 'cd-group-toggle-computer')[0]!.attrs['aria-expanded']).toBe('false')
+  })
+
+  it('Riepilogo (CD3): i lavori di oggi sono FlatRow compatte (32 px, col rientro di 8: A3.7) e il clic VERO apre il task; con le righe la sezione non è più vuota', () => {
     const root = panel({
       tasks: [
         { id: 7, agentId: 'bot-1', title: 'Riepilogo del mese', status: 'done', createdAt: Date.now(), updatedAt: Date.now() },
@@ -272,15 +381,23 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(rows.map(textOf)).toEqual(['Briefin corso', 'Riepilogo del mesecompletato'])
     for (const row of rows) {
       expect(row.attrs['data-flat-row']).toBe('compact')
-      expect(has(row, 'h-7')).toBe(true)
+      expect(has(row, 'h-8')).toBe(true)
+      // il contenuto sta sul bordo dei 20 px: 12 della colonna + 8 di rientro; il fondo del passaggio parte da 12
+      for (const cls of ['px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
     }
+    // con le righe: freccetta dopo il titolo, nessun riassunto, «aperta» per il titolo che segue
+    expect(grp.attrs['data-side-block']).toBe('open')
+    expect(byTestid(grp, 'cd-group-toggle-tasks')).toHaveLength(1)
+    expect(byTestid(grp, 'cd-group-empty-tasks')).toHaveLength(0)
+    // e l'ora del riquadro di stato, sopra, dice l'ultimo lavoro
+    expect(textOf(byTestid(root, 'bot-status-time')[0]!)).toMatch(/^ultimo lavoro alle \d{1,2}:\d{2}$/)
     const el = capture.els.find((e) => e.props.testId === 'cd-group-row' && e.props.title === 'Riepilogo del mese' && typeof e.props.onClick === 'function')
     expect(el).toBeTruthy()
     ;(el!.props.onClick as () => void)()
     expect(useStore.getState().openTaskId).toBe(7)
   })
 
-  it('Riepilogo (CD3): la riga Computer compatta e la riga preparazione stanno insieme a 4 px; il clic chiede la scheda Computer', () => {
+  it('A3.6/A3.7: il Computer è UNA riga da 32 — icona · lo stato detto dalla parola (niente pallino) · «Apri ›» — e la riga della preparazione c\'è SOLO mentre prepara (mai da pronta)', () => {
     const setup = { phase: 'downloading', bytes: 250, total: 1000, buildPhase: null, error: null, startedAt: null, skipped: [], phaseStartedAt: null, neededBytes: 1 }
     const rootPrep = panel({ boxSetup: setup, boxInUse: false })
     const cardPrep = byTestid(rootPrep, 'bot-computer-card')[0]!
@@ -291,11 +408,21 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     const card = byTestid(root, 'bot-computer-card')[0]!
     const status = byTestid(card, 'bot-computer-status')[0]!
     expect(textOf(status)).toBe('Non in uso')
+    // lo stato lo dice la parola: nessun pallino colorato davanti
+    expect(findAll(card, (n) => classes(n).includes('rounded-full')).length).toBe(0)
     const row = byTestid(card, 'cd-group-row')[0]!
     expect(row.attrs['data-flat-row']).toBe('compact')
-    expect(has(row, 'h-7')).toBe(true)
+    for (const cls of ['h-8', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
+    expect(textOf(card)).toContain('Apri ›')
     ;(rendered('bot-computer-card').props.onClick as () => void)()
     expect(useStore.getState().botPanelTabRequest).toBe('computer')
+    // computer PRONTO: nessuna riga di preparazione — nel gruppo una riga sola
+    for (const boxSetupNow of [null, { ...setup, phase: 'ready', bytes: 1000 }]) {
+      const pronto = panel({ boxSetup: boxSetupNow, boxInUse: true })
+      const gruppo = byTestid(pronto, 'cd-group').find((n) => n.attrs['data-group'] === 'computer')!
+      expect(byTestid(pronto, 'bot-prep-row').length).toBe(0)
+      expect(byTestid(gruppo, 'cd-group-row')).toHaveLength(1)
+    }
   })
 
   it('Libreria: i filtri Tutti · Pagine · Media sono tre bottoni del sistema, figli diretti (la sonda li prende in ordine: button:nth-child)', () => {
@@ -313,16 +440,17 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
 
   it('Membri: le righe sono FlatRow, «Togli» è un <button> col solo testo, e i testid che la sonda di fase squadra clicca restano sui bottoni', () => {
     const root = panel(WITH_GROUP)
-    // la vista del team sta in una Section (la radice della sezione, due livelli sopra il contenitore col testid)
+    // la vista del team sta in una sezione del pannello (A3.5: figlia diretta della sezione, che si dice «aperta» al titolo che segue)
     const overview = byTestid(root, 'team-overview')
     expect(overview).toHaveLength(1)
-    expect(overview[0]!.parent!.parent!.tag).toBe('section')
+    expect(overview[0]!.parent!.tag).toBe('section')
+    expect(overview[0]!.parent!.attrs['data-side-block']).toBe('open')
     // il principale coordina: nessun «Togli»; l'altro sì
     const togli = findAll(root, (n) => n.tag === 'button' && textOf(n) === 'Togli')
     expect(togli).toHaveLength(1)
     // il bottone sta nello slot di destra della riga; la riga è quella a filo del sistema
     const row = togli[0]!.parent!.parent!
-    for (const cls of ['flex', 'w-full', 'items-center', 'h-7', 'gap-2']) expect(has(row, cls), cls).toBe(true)
+    for (const cls of ['flex', 'w-full', 'items-center', 'h-8', 'gap-2', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
     expect(row.attrs['data-flat-row']).toBe('compact')
     expect(textOf(row)).toBe('CapoTogli')
     // i testid che la sonda di fase squadra clicca: «button», così il clic della sonda (el.click()) li prende
@@ -343,8 +471,8 @@ describe('DS4 · il computer del bot', () => {
     return render(createElement(ComputerPrepRow))
   }
 
-  it('la riga della preparazione è una Notice dentro la sua superficie, SENZA margine esterno (la distanza dalla card la decide il pannello)', () => {
-    for (const state of [setup({ phase: 'downloading', bytes: 250, total: 1000 }), setup({ phase: 'awaiting-installer' }), setup({ phase: 'ready' })]) {
+  it('la riga della preparazione è una Notice dentro la sua superficie, SENZA margine esterno (la distanza dalla riga la decide il pannello) — mentre prepara e anche quando è fallita (A3.6)', () => {
+    for (const state of [setup({ phase: 'downloading', bytes: 250, total: 1000 }), setup({ phase: 'awaiting-installer' }), setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } })]) {
       const rows = byTestid(prep(state), 'bot-prep-row')
       expect(rows).toHaveLength(1)
       expect(has(rows[0]!, 'rounded-surface')).toBe(true)
@@ -353,13 +481,22 @@ describe('DS4 · il computer del bot', () => {
     }
   })
 
-  it('a fine preparazione lo slot dell\'icona resta occupato (il testo non salta di posto quando sparisce la rotella): un segno di spunta lucide da 16', () => {
-    const ready = byTestid(prep(setup({ phase: 'ready' })), 'bot-prep-row')[0]!
-    expect(textOf(ready)).toBe('Pronto')
-    const icons = findAll(ready, (n) => n.tag === 'svg')
+  it('A3.6: da PRONTA la riga non c\'è più (niente doppio «In attesa» / «Pronto»); da FALLITA è un avviso — icona lucide da 16, l\'errore in parole, «Riprova»', () => {
+    for (const boxInUse of [null, true, false]) {
+      expect(byTestid(prep(setup({ phase: 'ready' }), boxInUse), 'bot-prep-row'), `boxInUse ${String(boxInUse)}`).toHaveLength(0)
+    }
+    const failed = byTestid(prep(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } })), 'bot-prep-row')[0]!
+    expect(failed.attrs['data-prep-state']).toBe('failed')
+    expect(textOf(failed)).toContain('Rete assente')
+    expect(textOf(failed)).toContain('Riprova')
+    const icons = findAll(failed, (n) => n.tag === 'svg')
     expect(icons).toHaveLength(1)
     expect(has(icons[0]!, 'lucide')).toBe(true)
     expect(has(icons[0]!, 'size-4')).toBe(true)
+    // niente rotella: non sta preparando
+    expect(findAll(failed, (n) => classes(n).includes('animate-spin')).length).toBe(0)
+    // MB4 vale anche per l'errore: computer del bot non in uso → niente riga
+    expect(byTestid(prep(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }), false), 'bot-prep-row')).toHaveLength(0)
   })
 
   it('File e Attività del computer: l\'elenco che scorre è largo quanto il pannello (gutter su tutti e due i lati) col margine DENTRO', () => {

@@ -713,6 +713,12 @@
 /* A2.5 / A2.8 (fase aspetto): freccetta 12 px nei titoli di sezione e nei gruppi della barra (fuori da @layer così non la sovrascrive [&_svg]:size-4 di Button) */
 .side-chevron, .side-chevron svg { width: 12px; height: 12px; }
 
+/* A3.1 / A4 (fase aspetto): le mascotte FERME a 16 px — l'intestazione del
+   pannello del bot e il titolo della chat. Il respiro (le animazioni CSS) si
+   spegne qui; lo SMIL lo ferma chi la rende, con svg.pauseAnimations() — lo
+   stesso metodo di Bot a finestra nascosta */
+.bot-ferma .bot, .bot-ferma .bot * { animation: none !important; }
+
 /* finestra nascosta (minimizzata o in altro spazio): le animazioni CSS si
    fermano (lo SMIL lo ferma il componente con svg.pauseAnimations()) —
    un'app che resta aperta tutto il giorno non consuma CPU per l'invisibile */

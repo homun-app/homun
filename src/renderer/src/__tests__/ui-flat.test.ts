@@ -361,7 +361,7 @@ describe('DS4: UnderlineTabs — il testid di ogni scheda (le sonde cercano appr
 })
 
 describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra)', () => {
-  it('FlatRow size="compact": altezza h-7 (28 px), icona size-4 (16 px), testo text-small troncato, data-flat-row="compact"', () => {
+  it('FlatRow size="compact": altezza h-8 (32 px dal fase aspetto A3.7 — erano 28), icona size-4 (16 px), testo text-small troncato, data-flat-row="compact"', () => {
     const root = parseHtml(renderHtml(createElement(FlatRow, {
       size: 'compact',
       leading: createElement('span', { 'data-testid': 'ic' }),
@@ -373,7 +373,7 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     })))
     const row = first(root, (n) => n.attrs['data-testid'] === 'riga-c')
     expect(row.attrs['data-flat-row']).toBe('compact')
-    expect(has(row, 'h-7')).toBe(true)
+    expect(has(row, 'h-8')).toBe(true)
     expect(has(row, 'gap-2')).toBe(true)
     expect(has(row, 'min-h-row')).toBe(false)
     expect(has(row, 'py-row-pad')).toBe(false)
@@ -395,5 +395,46 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
       expect(has(tab, 'py-1')).toBe(true)
       expect(has(tab, 'text-small')).toBe(true)
     }
+  })
+
+  it('A3.2 (fase aspetto): UnderlineTabs variant="quiet" — l\'attiva in primary e medium, SENZA sottolineatura, le altre grigie, niente filetto di base; il default non cambia', () => {
+    const render = (variant?: string) => parseHtml(renderHtml(createElement(UnderlineTabs as never, {
+      tabs: [['activity', 'Riepilogo'], ['computer', 'Computer']] as never,
+      value: 'activity',
+      onChange: () => undefined,
+      size: 'compact',
+      variant,
+      className: 'w-full px-row-inset'
+    } as never)))
+    const bordo = (tab: HtmlNode): boolean => (tab.attrs.class ?? '').split(/\s+/).some((c) => c.startsWith('border-'))
+    const quiet = render('quiet')
+    const list = first(quiet, (n) => n.attrs.role === 'tablist')
+    const [attiva, altra] = list.children
+    expect(has(attiva!, 'text-primary')).toBe(true)
+    expect(has(attiva!, 'font-medium')).toBe(true)
+    expect(has(altra!, 'text-muted-foreground')).toBe(true)
+    expect(has(altra!, 'text-primary')).toBe(false)
+    for (const tab of [attiva!, altra!]) {
+      expect(bordo(tab)).toBe(false)
+      expect(has(tab, 'whitespace-nowrap')).toBe(true)
+    }
+    // niente filetto di base sull'involucro; le classi del chiamante restano
+    const wrap = list.parent!
+    expect(has(wrap, 'relative')).toBe(true)
+    expect(bordo(wrap)).toBe(false)
+    expect(has(wrap, 'w-full')).toBe(true)
+    expect(has(wrap, 'px-row-inset')).toBe(true)
+    // la tastiera è quella di sempre: solo l'attiva nel giro di Tab
+    expect(attiva!.attrs.tabindex).toBe('0')
+    expect(altra!.attrs.tabindex).toBe('-1')
+    // il default (underline) è quello di sempre: filetto di base e sottolineatura sull'attiva, in primo piano
+    const base = render()
+    const baseList = first(base, (n) => n.attrs.role === 'tablist')
+    expect(has(baseList.parent!, 'border-b')).toBe(true)
+    const baseActive = baseList.children[0]!
+    expect(has(baseActive, 'border-b-2')).toBe(true)
+    expect(has(baseActive, 'border-foreground')).toBe(true)
+    expect(has(baseActive, 'text-primary')).toBe(false)
+    expect(has(baseList.children[1]!, 'text-muted-foreground')).toBe(true)
   })
 })
