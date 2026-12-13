@@ -206,7 +206,7 @@ export function ModelSelect({
     ?? t`— modello —`
 
   return (
-    <div ref={rootRef} className={`relative flex min-w-0 items-center gap-1.5 ${className ?? ''}`}>
+    <div ref={rootRef} className={`relative flex min-w-0 items-center gap-2 ${className ?? ''}`}>
       <button
         type="button"
         role="combobox"
@@ -219,7 +219,7 @@ export function ModelSelect({
         <span className="min-w-0 flex-1 truncate text-left">
           {closedLabel}
           {chosenProviderName && (
-            <span className="ml-1.5 text-caption text-muted-foreground">{chosenProviderName}</span>
+            <span className="ml-2 text-caption text-muted-foreground">{chosenProviderName}</span>
           )}
         </span>
         <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -382,7 +382,7 @@ export function ModelSelect({
             {toConnect.length > 0 && (
               <div className="mt-1 border-t border-border/40 pt-1">
                 {toConnect.map(({ kind }) => (
-                  <div key={kind} data-testid={`connect-row-${kind}`} className="flex items-center gap-2 rounded-control px-2 py-1.5">
+                  <div key={kind} data-testid={`connect-row-${kind}`} className="flex items-center gap-2 rounded-control px-2 py-1">
                     <ProviderMark kind={kind} name={KIND_LABELS[kind] ?? kind} size="sm" />
                     <span className="min-w-0 flex-1 truncate text-body">{KIND_LABELS[kind] ?? kind}</span>
                     <button

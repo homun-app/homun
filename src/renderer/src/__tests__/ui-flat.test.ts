@@ -209,7 +209,7 @@ describe('DS2: FlatRow ai token di DS1 (fase design)', () => {
     // la taglia DEVE restare accanto al colore: sul cn di questa base (18d09f22) twMerge scambia text-small
     // per un colore e lo toglierebbe (626750e2 lo corregge). Il test vale con entrambi i cn.
     for (const cls of ['block', 'truncate', 'text-body', 'font-medium']) expect(has(titolo, cls), cls).toBe(true)
-    for (const cls of ['mt-0.5', 'block', 'truncate', 'text-small', 'text-muted-foreground']) expect(has(sotto, cls), cls).toBe(true)
+    for (const cls of ['block', 'truncate', 'text-small', 'text-muted-foreground']) expect(has(sotto, cls), cls).toBe(true)
     for (const nodo of [titolo, sotto]) expect((nodo.attrs.class ?? '').split(/\s+/).some((c) => /^text-\[/.test(c))).toBe(false)
   })
 })

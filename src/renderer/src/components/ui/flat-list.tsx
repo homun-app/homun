@@ -66,11 +66,11 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
             e basta (una riga grigia resta text-small anche davanti al colore). */}
         <span className={compact ? 'block truncate text-small' : 'block truncate text-body font-medium'}>{title}</span>
         {subtitle !== undefined && !compact && (
-          <span className="mt-0.5 block truncate text-small text-muted-foreground">{subtitle}</span>
+          <span className="block truncate text-small text-muted-foreground">{subtitle}</span>
         )}
       </span>
       {trailing !== undefined && (
-        <span className={compact ? 'flex min-w-0 shrink-0 items-center justify-end gap-1.5' : 'flex min-w-0 shrink-0 items-center justify-end gap-2'}>
+        <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">
           {trailing}
         </span>
       )}

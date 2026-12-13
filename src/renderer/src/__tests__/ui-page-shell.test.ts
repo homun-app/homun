@@ -411,7 +411,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     return parseHtml(renderHtml(createElement(Section, props as never)))
   }
 
-  it('di default: titolo text-caption grigio a 500, l’azione a destra, il contenuto sotto a 12 px (gap-section-head)', async () => {
+  it('di default: titolo di gruppo text-label grigio (S1), l’azione a destra, il contenuto sotto a 12 px (gap-section-head)', async () => {
     const root = await renderSection({
       title: 'Collegati',
       action: createElement('button', { 'data-testid': 'azione' }, 'Collega'),
@@ -425,7 +425,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     const [head, body] = section.children as [HtmlNode, HtmlNode]
     // la riga di testa: titolo, poi l'azione spinta a destra
     expect(head.children.map((c) => c.tag)).toEqual(['h2', 'div'])
-    expectHasAll(head.children[0]!, ['text-caption', 'font-medium', 'text-muted-foreground'])
+    expectHasAll(head.children[0]!, ['text-label', 'text-muted-foreground'])
     expect(textOf(head.children[0]!)).toBe('Collegati')
     expect(has(head.children[0]!, 'text-foreground')).toBe(false)
     const action = byTestid(root, 'azione').parent!
@@ -435,17 +435,18 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     expect(textOf(body)).toBe('contenuto')
   })
 
-  it('tre misure del titolo: caption e body grigie a 500; title in primo piano a 600 (e non in font-display: quello è solo del titolo di pagina)', async () => {
+  it('tre misure del titolo: caption in text-label grigio (S1); body grigio a 500; title in primo piano a 600 (e non in font-display: quello è solo del titolo di pagina)', async () => {
     const { Section } = await pieces()
     const titleOf = async (size: 'caption' | 'body' | 'title'): Promise<HtmlNode> => {
       const root = parseHtml(renderHtml(createElement(Section, { title: 'Uso e costi', size, children: 'corpo' })))
       return first(root, (n) => n.tag === 'h2')
     }
-    for (const size of ['caption', 'body'] as const) {
-      const h = await titleOf(size)
-      expectHasAll(h, [`text-${size}`, 'font-medium', 'text-muted-foreground'])
-      expect(has(h, 'text-foreground')).toBe(false)
-    }
+    const cap = await titleOf('caption')
+    expectHasAll(cap, ['text-label', 'text-muted-foreground'])
+    expect(has(cap, 'text-foreground')).toBe(false)
+    const body = await titleOf('body')
+    expectHasAll(body, ['text-body', 'font-medium', 'text-muted-foreground'])
+    expect(has(body, 'text-foreground')).toBe(false)
     const big = await titleOf('title')
     expectHasAll(big, ['text-title', 'font-semibold', 'text-foreground'])
     expect(has(big, 'text-muted-foreground')).toBe(false)

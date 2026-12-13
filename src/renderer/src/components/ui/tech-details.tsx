@@ -24,7 +24,7 @@ export function TechDetails({ testo, etichetta, aperto = false, testId, classNam
       <summary className="cursor-pointer text-small text-muted-foreground select-none">
         {etichetta ?? <Trans>Dettagli tecnici</Trans>}
       </summary>
-      <Code aCapo className="mt-1.5 max-h-40">{testo}</Code>
+      <Code aCapo className="mt-2 max-h-40">{testo}</Code>
     </details>
   )
 }

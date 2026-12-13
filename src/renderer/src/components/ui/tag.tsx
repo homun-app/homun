@@ -27,7 +27,7 @@ export function Tag({ tone = 'muted', className, testId, children }: {
   return (
     <span
       data-slot="tag"
-      className={cn('inline-flex shrink-0 items-center rounded-control px-1.5 py-0.5 text-caption', TONE[tone], className)}
+      className={cn('inline-flex shrink-0 items-center rounded-control px-2 py-0.5 text-caption', TONE[tone], className)}
       {...(testId ? { 'data-testid': testId } : {})}
     >
       {children}

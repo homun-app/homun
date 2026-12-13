@@ -40,7 +40,7 @@ export function ListRow({ segno, titolo, sottotitolo, metadato, azione, below, o
       {conSegno && <span className="grid size-8 shrink-0 place-items-center">{segno}</span>}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-medium">{titolo}</span>
-        {sottotitolo !== undefined && <span className="mt-0.5 block truncate text-small text-muted-foreground">{sottotitolo}</span>}
+        {sottotitolo !== undefined && <span className="block truncate text-small text-muted-foreground">{sottotitolo}</span>}
       </span>
       {metadato !== undefined && <span className="hidden shrink-0 text-caption text-muted-foreground sm:block">{metadato}</span>}
       {azione !== undefined && <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">{azione}</span>}

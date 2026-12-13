@@ -175,7 +175,7 @@ export function CellStack({ primary, secondary, secondaryTitle, leading }: {
   const lines = (
     <span className={clsx('block', leading !== undefined && 'min-w-0 flex-1')}>
       <span className="block truncate text-body font-medium" title={titleOf(primary)}>{primary}</span>
-      {secondary !== undefined && <span className="mt-0.5 block truncate text-small text-muted-foreground" title={secondaryTitle ?? titleOf(secondary)}>{secondary}</span>}
+      {secondary !== undefined && <span className="block truncate text-small text-muted-foreground" title={secondaryTitle ?? titleOf(secondary)}>{secondary}</span>}
     </span>
   )
   if (leading === undefined) return lines

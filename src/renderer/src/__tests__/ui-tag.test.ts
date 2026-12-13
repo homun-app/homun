@@ -21,7 +21,7 @@ describe('K2: Tag — l’etichetta di stato', () => {
     expect(n.tag).toBe('span')
     expect(n.attrs['data-slot']).toBe('tag')
     expect(textOf(n)).toBe('token scaduto')
-    for (const k of ['inline-flex', 'shrink-0', 'items-center', 'rounded-control', 'px-1.5', 'py-0.5', 'text-caption']) expect(classes(n), k).toContain(k)
+    for (const k of ['inline-flex', 'shrink-0', 'items-center', 'rounded-control', 'px-2', 'py-0.5', 'text-caption']) expect(classes(n), k).toContain(k)
   })
 
   it('il tono è chiuso: neutro (il default) · attesa · errore · riuscito — fondo tenue e colore del testo, e nessun fondo pieno', () => {

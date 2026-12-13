@@ -70,7 +70,12 @@ describe('DS6: la guardia sul sorgente del renderer', () => {
     expect(byRule('spacing-scale').map((x) => `${x.file}: ${x.token} in «${x.text}»`).slice(0, 40)).toEqual([])
   })
   it('le icone lucide sono da 16 o 20 px, e la misura è scritta (size-4 o size-5)', () => {
-    expect(byRule('icon-size').map((x) => `${x.file}: ${x.token}`).slice(0, 40)).toEqual([])
+    // S0 (fase spazi): la freccetta da 12 px (size-3) dei titoli di sezione nella barra e nel pannello è voluta dalla fase aspetto
+    const sideChevrons = new Set(['components/RightPanel.tsx', 'components/Sidebar.tsx'])
+    const violations = byRule('icon-size').filter(
+      (x) => !(sideChevrons.has(x.file) && /^size-3 \(<ChevronRight \/>/.test(x.token))
+    )
+    expect(violations.map((x) => `${x.file}: ${x.token}`).slice(0, 40)).toEqual([])
   })
   it('styles.css: niente maiuscoletto scritto a mano (salvo il solo token label di A1)', () => {
     const upper = [...CSS.matchAll(/text-transform:\s*uppercase/g)]

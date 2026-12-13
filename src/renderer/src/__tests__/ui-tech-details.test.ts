@@ -25,7 +25,7 @@ describe('K3: TechDetails — i dettagli tecnici, chiusi', () => {
     expect(textOf(summary)).toBe('Dettagli tecnici')
     for (const k of ['cursor-pointer', 'select-none', 'text-small', 'text-muted-foreground']) expect(has(summary, k), k).toBe(true)
     expect(blocco.tag).toBe('pre')
-    for (const k of ['mt-1.5', 'max-h-40', 'whitespace-pre-wrap', 'bg-muted', 'font-mono', 'text-small']) expect(has(blocco, k), k).toBe(true)
+    for (const k of ['mt-2', 'max-h-40', 'whitespace-pre-wrap', 'bg-muted', 'font-mono', 'text-small']) expect(has(blocco, k), k).toBe(true)
     expect(textOf(blocco)).toBe('not installable here: type pypi')
   })
 
