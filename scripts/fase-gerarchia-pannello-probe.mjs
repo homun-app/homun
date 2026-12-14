@@ -821,10 +821,13 @@ try {
       await sleep(250)
       g71b = await s.eval(`
         const pop = document.querySelector('[data-slot="model-select-popover"]')
-        const options = [...(pop?.querySelectorAll('[role="option"]') ?? [])].map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
+        // i MODELLI sono le voci dentro i gruppi dei provider; «Come gli altri» (e «Nessuno») sono
+        // le opzioni d'uso e restano SEMPRE in cima, anche durante la ricerca (I1.3): si contano a parte
+        const options = [...(pop?.querySelectorAll('[role="group"] [role="option"]') ?? [])].map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
+        const useOptions = [...(pop?.querySelectorAll('[role="option"]') ?? [])].filter((o) => !o.closest('[role="group"]')).map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
         const groups = [...(pop?.querySelectorAll('[role="group"] > p') ?? [])].map((g) => (g.textContent ?? '').trim())
         const connects = [...(pop?.querySelectorAll('[data-testid^="connect-row-"]') ?? [])].length
-        return { options, groups, connects }
+        return { options, useOptions, groups, connects }
       `)
     }
     await closeOverlays(s)
