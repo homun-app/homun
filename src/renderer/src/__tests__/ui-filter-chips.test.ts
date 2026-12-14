@@ -57,10 +57,10 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     expect(textOf(findAll(senza, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!)).toBe('Da sistemare')
   })
 
-  // L2 (fase allineamenti): variante quiet per le pillole del pannello laterale (Libreria e sotto-schede Computer)
-  it('L2: scelta quiet — secondaria da accesa, ghost da spenta, testo body, aria-pressed e data-active; FilterChipsRow con gap-1', () => {
+  // L2/G2: variante quiet per le pillole del pannello laterale (28 px h-7, text-small/500, px-row-inset; FilterChipsRow con gap-1)
+  it('L2/G2: scelta quiet — secondaria da accesa, ghost da spenta, h-7 text-small px-row-inset, aria-pressed e data-active; FilterChipsRow con gap-1', () => {
     const riga = parseHtml(renderHtml(
-      ce(FilterChipsRow, { testId: 'pill-row' }, [
+      ce(FilterChipsRow, { testId: 'pill-row', bleed: true }, [
         ce(FilterChipsScelta, { key: 'a', variant: 'quiet', active: true, onSelect: () => undefined }, 'Tutti'),
         ce(FilterChipsScelta, { key: 'b', variant: 'quiet', active: false, onSelect: () => undefined }, 'Pagine')
       ])
@@ -68,12 +68,14 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     const contenitore = findAll(riga, (n) => n.attrs['data-testid'] === 'pill-row')[0]!
     expect(contenitore.attrs.class).toContain('flex')
     expect(contenitore.attrs.class).toContain('gap-1')
+    expect(contenitore.attrs.class).toContain('-ml-row-inset')
     const bottoni = contenitore.children
     expect(bottoni.map((b) => b.tag)).toEqual(['button', 'button'])
     expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('bg-muted')
     expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('rounded-full')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('h-control-sm')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('text-body')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('h-7')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('text-small')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('px-row-inset')
     expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).not.toContain('text-caption')
     expect(bottoni[0]!.attrs['aria-pressed']).toBe('true')
     expect(bottoni[0]!.attrs['data-active']).toBe('true')

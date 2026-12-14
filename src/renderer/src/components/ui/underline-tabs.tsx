@@ -234,7 +234,7 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
       <div
         role="tablist"
         ref={scroller}
-        className={clsx('flex -mb-px flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', size === 'compact' ? 'gap-4' : 'gap-5')}
+        className={clsx('flex flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', !quiet && '-mb-px', size === 'compact' ? 'gap-4' : 'gap-5')}
         {...(label ? { 'aria-label': label } : {})}
         {...(testId ? { 'data-testid': testId } : {})}
       >
@@ -252,9 +252,9 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
                 'shrink-0 whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                size === 'compact' ? 'py-1 text-small' : 'py-2 text-body',
+                size === 'compact' ? 'py-1 text-small' : 'h-control py-2 text-body',
                 quiet
-                  ? clsx(active ? 'font-medium text-primary' : 'text-muted-foreground hover:text-foreground')
+                  ? clsx('font-medium', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')
                   : clsx('border-b-2', active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')
               )}
               onClick={() => onChange(id)}

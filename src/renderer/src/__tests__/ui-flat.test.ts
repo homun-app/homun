@@ -361,7 +361,7 @@ describe('DS4: UnderlineTabs — il testid di ogni scheda (le sonde cercano appr
 })
 
 describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra)', () => {
-  it('FlatRow size="compact": altezza h-8 (32 px dal fase aspetto A3.7 — erano 28), icona size-4 (16 px), testo text-small troncato, data-flat-row="compact"', () => {
+  it('FlatRow size="compact": altezza h-row-nav (36 px, G2), icona size-4 (16 px) muted, titolo text-body font-normal foreground, trailing tabular-nums, data-flat-row="compact"', () => {
     const root = parseHtml(renderHtml(createElement(FlatRow, {
       size: 'compact',
       leading: createElement('span', { 'data-testid': 'ic' }),
@@ -373,13 +373,16 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     })))
     const row = first(root, (n) => n.attrs['data-testid'] === 'riga-c')
     expect(row.attrs['data-flat-row']).toBe('compact')
-    expect(has(row, 'h-8')).toBe(true)
+    expect(has(row, 'h-row-nav')).toBe(true)
     expect(has(row, 'gap-2')).toBe(true)
     expect(has(row, 'min-h-row')).toBe(false)
     expect(has(row, 'py-row-pad')).toBe(false)
     expect(has(row.children[0]!, 'size-4')).toBe(true)
-    expect(has(row.children[1]!.children[0]!, 'text-small')).toBe(true)
+    expect(has(row.children[0]!, 'text-muted-foreground')).toBe(true)
+    expect(has(row.children[1]!.children[0]!, 'text-body')).toBe(true)
+    expect(has(row.children[1]!.children[0]!, 'font-normal')).toBe(true)
     expect(has(row.children[1]!.children[0]!, 'truncate')).toBe(true)
+    expect(has(row.children[2]!, 'tabular-nums')).toBe(true)
   })
 
   it('UnderlineTabs size="compact": py-1 text-small e gap-4 senza cambiare il default', () => {

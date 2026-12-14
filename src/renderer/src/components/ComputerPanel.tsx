@@ -187,7 +187,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           del pannello (`py-3`). In modalità non incorporata restano titolo e ✕ */}
       <header
         className={cn(
-          'flex shrink-0 items-center panel-edge py-3',
+          'flex shrink-0 items-center panel-edge pt-3 pb-4',
           !embedded && 'justify-between gap-3 border-b border-border/50'
         )}
       >

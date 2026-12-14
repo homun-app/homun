@@ -156,15 +156,15 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
       // nella radice: la testata (assoluta), la testa ferma, il corpo
       const headWrap = aside.children[aside.children.indexOf(scroller) - 1]!
       expect(headWrap.parent).toBe(aside)
-      for (const cls of ['shrink-0', 'panel-edge', 'pt-col-head']) expect(has(headWrap, cls), cls).toBe(true)
+      for (const cls of ['shrink-0', 'panel-edge', 'pt-12']) expect(has(headWrap, cls), cls).toBe(true)
       expect(guttersOf(aside)).toHaveLength(0)
       // le schede: l'involucro è w-full dentro panel-edge (il nome della prima sta su L = 20)
       const tabs = first(aside, (n) => n.attrs.role === 'tablist')!.parent!
       expect(has(tabs, 'w-full')).toBe(true)
-      // il corpo che scorre: un figlio solo, panel-edge-scroll (L = 20, R = -20 con barra 6 px), senza gap
+      // il corpo che scorre: un figlio solo, panel-edge-scroll (L = 20, R = -20 con barra 6 px), Riepilogo pt-4 / Libreria pt-3
       expect(scroller.children).toHaveLength(1)
       const body = scroller.children[0]!
-      for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-3', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+      for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', panelTab === 'library' ? 'pt-3' : 'pt-4', 'pb-6']) expect(has(body, cls), cls).toBe(true)
       expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
     }
   })
@@ -190,10 +190,10 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     expect(has(scroller, '[scrollbar-gutter:stable]')).toBe(true)
     expect(has(scroller, 'overflow-y-auto')).toBe(true)
     expect(guttersOf(scroller)).toHaveLength(0)
-    // il corpo: panel-edge-scroll (L/R = 20 px), sotto la testata sospesa, senza gap — lo spazio lo decidono i data-side-block
+    // il corpo: panel-edge-scroll (L/R = 20 px), sotto la testata sospesa da 48 px (pt-12), senza gap
     expect(scroller.children).toHaveLength(1)
     const body = scroller.children[0]!
-    for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-col-head', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+    for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-12', 'pb-6']) expect(has(body, cls), cls).toBe(true)
     expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
   })
 })
@@ -212,15 +212,16 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     for (const t of tabs) {
       expect(t.tag).toBe('button')
       expect(has(t, 'whitespace-nowrap')).toBe(true)
-      expect(has(t, 'text-small')).toBe(true)
+      expect(has(t, 'text-body')).toBe(true)
+      expect(has(t, 'h-control')).toBe(true)
+      expect(has(t, 'font-medium')).toBe(true)
       // quiet: nessuna scheda porta un bordo (l'attiva non ha la sottolineatura)
       expect(classes(t).some((c) => c.startsWith('border-')), `bordo: ${textOf(t)}`).toBe(false)
       expect(classes(t).some((c) => /^bg-/.test(c))).toBe(false)
       expect(clickFocus(t)).toBe(false)
-      // l'attiva in primary e medium; le altre grigie
+      // l'attiva in primary, le altre grigie (tutte body/500 — G2)
       const active = t.attrs['aria-selected'] === 'true'
       expect(has(t, 'text-primary'), `primary: ${textOf(t)}`).toBe(active)
-      expect(has(t, 'font-medium'), `medium: ${textOf(t)}`).toBe(active)
       expect(has(t, 'text-muted-foreground'), `grigia: ${textOf(t)}`).toBe(!active)
     }
   })
@@ -246,14 +247,14 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(trigger.attrs.title).toBe('Impostazioni del bot')
     expect(has(trigger, 'no-drag')).toBe(true)
     expect(clickFocus(trigger)).toBe(false)
-    // il bottone della mascotte è un'icona tonda da 32 come ⋯ e ✕: trasparente (niente riquadro)
-    for (const cls of ['h-control-sm', 'w-control-sm', 'rounded-full']) expect(has(trigger, cls), cls).toBe(true)
+    // il bottone della mascotte è un'icona tonda da 36 (md) con mascotte da 20 (G2) e -ml-row-inset per allineare la mascotte su L
+    for (const cls of ['h-control', 'w-control', 'rounded-full', '-ml-row-inset']) expect(has(trigger, cls), cls).toBe(true)
     expect(classes(trigger).some((c) => /^(bg|border)-/.test(c))).toBe(false)
-    // la mascotte: da 16, ferma (stato idle, senza traccia del puntatore), decorativa — e dentro .bot-ferma
+    // la mascotte: da 20, ferma (stato idle, senza traccia del puntatore), decorativa — e dentro .bot-ferma .panel-mascot
     const bot = first(trigger, (n) => classes(n).includes('bot'))
     expect(classes(bot)).toContain('bot--idle')
-    expect(bot.attrs.style).toMatch(/width:\s*16px/)
-    expect(bot.attrs.style).toMatch(/height:\s*16px/)
+    expect(bot.attrs.style).toMatch(/width:\s*20px/)
+    expect(bot.attrs.style).toMatch(/height:\s*20px/)
     expect(bot.attrs['aria-hidden']).toBe('true')
     expect(hasAncestor(bot, (n) => has(n, 'bot-ferma'))).toBe(true)
     // il nome del bot non si vede più in testata
@@ -381,8 +382,8 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(rows.map(textOf)).toEqual(['Briefin corso', 'Riepilogo del mesecompletato'])
     for (const row of rows) {
       expect(row.attrs['data-flat-row']).toBe('compact')
-      expect(has(row, 'h-8')).toBe(true)
-      // il contenuto sta sul bordo dei 20 px: 12 della colonna + 8 di rientro; il fondo del passaggio parte da 12
+      expect(has(row, 'h-row-nav')).toBe(true)
+      // il contenuto sta su L/R (20 px); il fondo del passaggio sporge di 8 px (px-row-inset)
       for (const cls of ['px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
     }
     // con le righe: freccetta dopo il titolo, nessun riassunto, «aperta» per il titolo che segue
@@ -412,7 +413,7 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(findAll(card, (n) => classes(n).includes('rounded-full')).length).toBe(0)
     const row = byTestid(card, 'cd-group-row')[0]!
     expect(row.attrs['data-flat-row']).toBe('compact')
-    for (const cls of ['h-8', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
+    for (const cls of ['h-row-nav', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
     expect(textOf(card)).toContain('Apri ›')
     ;(rendered('bot-computer-card').props.onClick as () => void)()
     expect(useStore.getState().botPanelTabRequest).toBe('computer')
@@ -435,7 +436,7 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(buttons.map((b) => classes(b).includes('bg-muted'))).toEqual([true, false, false])
     expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false'])
     expect(buttons.map((b) => b.attrs['data-active'])).toEqual(['true', undefined, undefined])
-    for (const b of buttons) for (const cls of ['rounded-full', 'h-control-sm', 'text-body']) expect(has(b, cls), cls).toBe(true)
+    for (const b of buttons) for (const cls of ['rounded-full', 'h-7', 'text-small', 'px-row-inset']) expect(has(b, cls), cls).toBe(true)
     // e tutto sta dentro il contenitore che la sonda legge (bot-library)
     expect(hasAncestor(filters, (n) => n.attrs['data-testid'] === 'bot-library')).toBe(true)
   })
@@ -478,7 +479,7 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(togli).toHaveLength(1)
     // il bottone sta nello slot di destra della riga; la riga è quella a filo del sistema
     const row = togli[0]!.parent!.parent!
-    for (const cls of ['flex', 'w-full', 'items-center', 'h-8', 'gap-2', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
+    for (const cls of ['flex', 'w-full', 'items-center', 'h-row-nav', 'gap-2', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
     expect(row.attrs['data-flat-row']).toBe('compact')
     expect(textOf(row)).toBe('CapoTogli')
     // i testid che la sonda di fase squadra clicca: «button», così il clic della sonda (el.click()) li prende

@@ -60,20 +60,20 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   const body = (
     <>
       {conLeading && (
-        <span className={compact ? 'grid size-4 shrink-0 place-items-center' : 'grid size-8 shrink-0 place-items-center'}>
+        <span className={compact ? 'grid size-4 shrink-0 place-items-center text-muted-foreground' : 'grid size-8 shrink-0 place-items-center'}>
           {leading}
         </span>
       )}
       <span className="min-w-0 flex-1">
         {/* Stringhe fisse, NON cn(): qui non c'è nulla da fondere, si scrivono
-            e basta (una riga grigia resta text-small anche davanti al colore). */}
-        <span className={compact ? 'block truncate text-small' : 'block truncate text-body font-medium'}>{title}</span>
+            e basta (una riga grigia resta text-body anche davanti al colore). */}
+        <span className={compact ? 'block truncate text-body font-normal text-foreground' : 'block truncate text-body font-medium'}>{title}</span>
         {subtitle !== undefined && !compact && (
           <span className="block truncate text-small text-muted-foreground">{subtitle}</span>
         )}
       </span>
       {trailing !== undefined && (
-        <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">
+        <span className={compact ? 'flex min-w-0 shrink-0 items-center justify-end gap-2 tabular-nums' : 'flex min-w-0 shrink-0 items-center justify-end gap-2'}>
           {trailing}
         </span>
       )}
@@ -81,7 +81,7 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   )
   const cls = cn(
     compact
-      ? 'flex h-8 w-full items-center gap-2'
+      ? 'flex h-row-nav w-full items-center gap-2'
       : 'flex w-full items-center gap-row-gap py-row-pad',
     !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
     inset && 'rounded-control px-row-inset',

@@ -99,12 +99,13 @@ const FIELD = 'w-full rounded-control bg-muted px-3 py-2 text-body outline-none 
 
 /** L3/G1: il bottone-riga del pannello — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control` (dentro FlatList bleed sporge di 8 px fuori da L e R) */
 const PANEL_ROW_BUTTON = 'my-px block w-full cursor-pointer rounded-control px-row-inset text-left transition hover:bg-muted/50'
-/** G1: il corpo del pannello — L = 20 px, R = −20 px (panel-edge-scroll sottrae i 6 px della barra scroll-thin); gli sfondi sporgono di 8 px con -mx-row-inset */
-const PANEL_BODY = 'flex flex-col panel-edge-scroll pt-3 pb-6'
+/** G1/G3: il corpo del pannello — L = 20 px, R = −20 px; Riepilogo 16 px sotto le schede (pt-4), Libreria 12 px prima delle pillole (pt-3) */
+const PANEL_BODY_SUMMARY = 'flex flex-col panel-edge-scroll pt-4 pb-6'
+const PANEL_BODY_LIBRARY = 'flex flex-col panel-edge-scroll pt-3 pb-6'
 /** G1: le schede sotto la testata — larghe quanto la colonna dentro panel-edge (il nome della prima scheda sta su L = 20 px) */
 const PANEL_TABS = 'w-full'
-/** Il corpo del pannello della squadra (Membri): come PANEL_BODY, ma comincia sotto la testata sospesa */
-const MEMBERS_BODY = 'flex flex-col panel-edge-scroll pt-col-head pb-6'
+/** Il corpo del pannello della squadra (Membri): comincia sotto la testata da 48 px (pt-12) */
+const MEMBERS_BODY = 'flex flex-col panel-edge-scroll pt-12 pb-6'
 
 /** L'etichetta ✕ del pannello, sulla riga comune (fase 16b correzioni 2, Q3 · G1: -mr-row-inset così il glifo ✕ sta su R = −20 px). */
 function PanelClose({ onClose }: { onClose(): void }) {
@@ -131,7 +132,7 @@ function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClo
   return (
     <div
       data-col-head="pannello"
-      className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head"
+      className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-12"
       style={{ '--col-head-velo-bg': 'var(--card)' } as React.CSSProperties}
     >
       <div className={cn('flex h-full w-full items-center gap-1 panel-edge', !children && 'justify-end')}>
@@ -143,12 +144,8 @@ function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClo
 }
 
 /**
- * A3.1 (fase aspetto): la mascotte FERMA del pannello — 16 px, e ferma
- * davvero: le animazioni CSS (il respiro) le spegne `.bot-ferma`
- * (styles.css), e lo SMIL resta in pausa sulla linea temporale del suo svg
- * (pauseAnimations, lo stesso metodo con cui Bot si ferma a finestra
- * nascosta). `Bot` non ha una prop per questo e non si tocca. La mascotte è
- * decorativa: il nome accessibile è quello del bottone.
+ * A3.1 / G2: la mascotte FERMA del pannello — 20 px (avatar del pannello),
+ * ferma davvero (.bot-ferma spegne le animazioni CSS, pauseAnimations lo SMIL).
  */
 function MascotteFerma({ avatar, dimmed }: { avatar: AgentAvatar; dimmed: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -157,8 +154,8 @@ function MascotteFerma({ avatar, dimmed }: { avatar: AgentAvatar; dimmed: boolea
     svg?.pauseAnimations?.()
   }, [avatar.family])
   return (
-    <span ref={ref} className="bot-ferma inline-flex">
-      <Bot family={avatar.family} color={avatar.color} state="idle" size={16} track={false} dimmed={dimmed} />
+    <span ref={ref} className="bot-ferma panel-mascot inline-flex">
+      <Bot family={avatar.family} color={avatar.color} state="idle" size={20} track={false} dimmed={dimmed} />
     </span>
   )
 }
@@ -433,8 +430,8 @@ function BotModelPill({ agentId }: { agentId: string }) {
       title={tooltip}
       onClick={() => openBotModel()}
     >
-      {/* A3.1: la pillola del modello è sempre INTERA — niente troncamento */}
-      <Text as="span" size="caption" tone={resolved ? 'muted' : 'waiting'} shrink={false}>{pillLabel}</Text>
+      {/* A3.1/G2: la pillola del modello è sempre INTERA — small/500 (13 px) */}
+      <Text as="span" size="small" weight="medium" tone={resolved ? 'muted' : 'waiting'} shrink={false}>{pillLabel}</Text>
       <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
         <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
       </Text>
@@ -1226,7 +1223,7 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
           <Trans>Le pagine, i grafici e i file di questo bot finiscono qui.</Trans>
         </Text>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {groups.map((g) => {
             const limit = 5 + (more[g.key] ?? 0)
             const rows = g.items.slice(0, limit)
@@ -1240,6 +1237,7 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
                   {rows.map((i) => (
                     <RowButton key={i.id} onClick={() => (i.kind === 'document' ? openPage(i.id, 'chat') : openLibrary(i.id))}>
                       <FlatRow
+                        size="compact"
                         title={i.kind === 'document' ? <>{i.title}<span className="ml-2 text-caption font-normal text-muted-foreground">v{i.currentVersion}</span></> : i.title}
                         trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{kindOf(i)}</Text>}
                       />
@@ -1416,7 +1414,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
         {/* A3.1: mascotte piccola e FERMA (16 px, mai in un riquadro: il bottone è trasparente e tondo come ⋯ e ✕) · pillola intera · spazio · ⋯ · ✕ */}
         <Button
           variant="ghost"
-          size="sm"
+          size="md"
           icon
           className="no-drag -ml-row-inset shrink-0"
           data-testid="bot-settings-trigger"
@@ -1455,11 +1453,10 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
           </DropdownMenuContent>
         </DropdownMenu>
       </PanelTopBand>
-      {/* CD2/G1: una sola fila di schede sotto la testata — Riepilogo · Computer · Libreria, su L = 20 px */}
-      <div className="shrink-0 panel-edge pt-col-head">
+      {/* CD2/G1–G3: una sola fila di schede da 36 px (body/500) a 0 dalla testata da 48 px, su L = 20 px */}
+      <div className="shrink-0 panel-edge pt-12">
         <UnderlineTabs<PanelTab>
           variant="quiet"
-          size="compact"
           className={PANEL_TABS}
           tabs={TAB_ORDER.map((id) => ({ id, label: <span data-testid={`bot-tab-${id}`}>{i18n.t(TAB_LABEL[id])}</span> }))}
           value={tab}
@@ -1472,7 +1469,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
         <ComputerPanel agentId={activeId} onClose={() => changeTab('activity')} embedded />
       ) : (
         <div className={PANEL_SCROLL} data-testid="bot-panel-scroll">
-          <div className={PANEL_BODY}>
+          <div className={tab === 'library' ? PANEL_BODY_LIBRARY : PANEL_BODY_SUMMARY}>
             {tab === 'activity' && activeId && <ActivityTab agentId={activeId} />}
             {tab === 'library' && activeId && <BotLibraryTab agentId={activeId} />}
           </div>

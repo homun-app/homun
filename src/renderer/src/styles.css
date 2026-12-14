@@ -713,6 +713,11 @@
 
 /* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
 [data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
+/* G3 (fase gerarchia-pannello): nel pannello destro tra gruppi valgono i 12 px della fase spazi (la barra laterale resta a 20 px) */
+[data-testid='bot-panel'] [data-side-block='open'] + [data-side-block],
+[data-testid='members-panel'] [data-side-block='open'] + [data-side-block] {
+  margin-top: var(--spacing-section-head);
+}
 /* G1 (fase gerarchia-pannello): linee L e R del pannello dal token unico --spacing-panel-edge (20 px).
    Sul corpo scorrevole con scrollbar-gutter: stable si sottraggono i 6 px della barra scroll-thin
    così i glifi a destra restano su R sia a riposo sia quando la barra è visibile. */
@@ -732,6 +737,8 @@
    spegne qui; lo SMIL lo ferma chi la rende, con svg.pauseAnimations() — lo
    stesso metodo di Bot a finestra nascosta */
 .bot-ferma .bot, .bot-ferma .bot * { animation: none !important; }
+/* G2 (fase gerarchia-pannello): mascotte del pannello a 20 px (fuori da @layer così non la sovrascrive [&_svg]:size-4 di Button) */
+.panel-mascot .bot-svg { width: 20px; height: 20px; }
 
 /* finestra nascosta (minimizzata o in altro spazio): le animazioni CSS si
    fermano (lo SMIL lo ferma il componente con svg.pauseAnimations()) —

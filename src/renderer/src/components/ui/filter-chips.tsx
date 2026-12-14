@@ -32,7 +32,7 @@ export function FilterChipsScelta({ active, count, variant = 'default', onSelect
       variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
       shape="pill"
       size="sm"
-      className={quiet ? 'px-row-inset' : 'text-caption'}
+      className={quiet ? 'h-7 px-row-inset text-small' : 'text-caption'}
       aria-pressed={active}
       data-active={active ? 'true' : undefined}
       {...(testId ? { 'data-testid': testId } : {})}
