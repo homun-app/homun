@@ -15,13 +15,15 @@
 // ripiego (lib/activity-row, la stessa funzione del Riepilogo), in testo
 // normale; lo stato a destra è una parola sola — «errore» in rosso, le parole
 // di «ucciso · perso · scaduto» in grigio — e NIENTE quando è riuscito; chi
-// l'ha fatto (un aiutante, un altro bot) sta sulla seconda riga. Per questo
-// le righe usano la misura di FlatRow che HA la seconda riga (default), non
-// quella compatta. Il comando intero, il percorso, la dimensione e il codice
-// di uscita stanno nel dettaglio della voce aperta (C5). Le voci si
-// raggruppano per giorno (C4) e in cima c'è la riga di pillole «Tutto ·
-// Errori N» (C6). Ogni voce è FlatRow dentro un div; il clic che la apre è
-// della riga; l'ora fila dritta sul bordo destro.
+// l'ha fatto (un aiutante, un altro bot) sta sulla seconda riga. Le righe sono
+// COMPATTE come tutte le righe del pannello (C8: 36, icona 16 su L, titolo a
+// 400 — G2); solo quella con la seconda riga è alta quanto il contenuto
+// (FlatRow compatta col `subtitle`). Il comando intero, il percorso, la
+// dimensione e il codice di uscita stanno nel dettaglio della voce aperta (C5),
+// sulla x del testo della riga. Le voci si raggruppano per giorno (C4) e in
+// cima c'è la riga di pillole «Tutto · Errori N» (C6). Ogni voce è FlatRow
+// dentro un div; il clic che la apre è della riga; l'ora fila dritta sul bordo
+// destro.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle } from 'lucide-react'
@@ -203,7 +205,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                       return (
                         <div key={item.id}>
                           <FlatRow
-                            size="default"
+                            size="compact"
                             inset
                             clickable
                             testId="activity-row"
@@ -220,8 +222,9 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                               </>
                             )}
                             detail={expanded === item.id ? (
-                              // C5: sulla x del testo della riga (lo slot dell'icona è da 32 + 12 di gap)
-                              <div className="flex flex-col gap-1 ml-5">
+                              // C5: sulla x del TESTO della riga — il blocco parte 8 px prima di L e con pl-8
+                              // arriva a L + 24, dove sta il testo della riga compatta (icona 16 + gap 8)
+                              <div className="flex flex-col gap-1">
                                 {item.source === 'shell' ? (
                                   // il comando INTERO, in monospazio, che va a capo senza uscire dal pannello
                                   <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>

@@ -33,5 +33,10 @@
     "file": "src/renderer/src/components/DocumentMarkdown.tsx",
     "classe": "py-0.5",
     "perché": "chip inline di codice e percorso (text-small 18 px + 2+2 = 22 px): sta dentro la riga da 24–26 px senza gonfiare l'interlinea né toccare le righe adiacenti"
+  },
+  {
+    "file": "src/renderer/src/components/ui/flat-list.tsx",
+    "classe": "py-1.5",
+    "perché": "FlatRow compatta con la seconda riga (chi ha fatto il comando): 2 linee body 20 + caption 16 = 36, con lo stesso padding sopra e sotto 6+6 viene 48, alta quanto il contenuto (py-1 la farebbe 44 e py-2 52, la misura del default)"
   }
 ]

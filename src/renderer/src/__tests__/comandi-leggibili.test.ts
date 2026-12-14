@@ -23,12 +23,13 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
     expect(src).not.toMatch(/tone="ok"/)
   })
 
-  it('la riga legge il modello condiviso e usa la misura di FlatRow che ha la seconda riga (default)', () => {
+  it('la riga legge il modello condiviso ed è COMPATTA come tutte le righe del pannello (C8: 36, icona su L, titolo a 400 — prima la misura default, che faceva le righe a 56 col titolo a 500)', () => {
     expect(src).toContain("from '../lib/activity-row'")
     expect(src).toContain('activityRowModel(item, agentId)')
     expect(src).toContain('title={activityTitleText(row.title, (m) => i18n.t(m))}')
     expect(src).toContain('subtitle={row.by ?? undefined}')
-    expect(src).toContain('<FlatRow\n                            size="default"')
+    expect(src).toContain('<FlatRow\n                            size="compact"')
+    expect(src).not.toContain('size="default"')
     // la vecchia pillola grigia del nome non c'è più
     expect(src).not.toMatch(/rounded-control bg-muted/)
   })

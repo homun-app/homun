@@ -43,6 +43,7 @@ export function FlatList({ children, bleed = false, className, testId }: {
 export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, clickable, size = 'default', inset = false, testId, className }: {
   leading?: ReactNode
   title: ReactNode
+  /** la seconda riga: `small` grigia nel default; nella compatta `caption` grigia e la riga diventa alta quanto il contenuto */
   subtitle?: ReactNode
   trailing?: ReactNode
   /** G5 (fase gerarchia-pannello): dettaglio espanso sotto la riga (4 px sotto, testo sulla x del testo della riga, sfondo che sporge di 8 a sinistra e finisce su R, 8 px sotto) */
@@ -50,7 +51,7 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
   onClick?(): void
   /** la riga si può aprire: cursore e hover tenue */
   clickable?: boolean
-  /** fase colonna-destra: default (52/40 px) o compact (36 px, icona 16 px, testo body/400) */
+  /** fase colonna-destra: default (52/40 px) o compact (36 px, icona 16 px, testo body/400); nella compatta il `subtitle` è la seconda riga */
   size?: 'default' | 'compact'
   /** G1/L3: rientro orizzontale di 8 px (px-row-inset) e angoli rounded-control per l'hover che sporge da L e R */
   inset?: boolean
@@ -58,11 +59,21 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
   className?: string
 }): ReactNode {
   const compact = size === 'compact'
+  // compatta con la seconda riga (fase comandi leggibili, C8 — chi ha fatto il comando: un
+  // aiutante, un altro bot): alta quanto il contenuto, 2 linee (body 20 + caption 16) e lo stesso
+  // padding sopra e sotto (6 + 6 → 48); icona e ora restano centrate sulla PRIMA riga di testo (G2)
+  const twoLine = compact && subtitle !== undefined
   const conLeading = leading !== undefined
   const body = (
     <>
       {conLeading && (
-        <span className={compact ? 'grid size-4 shrink-0 place-items-center text-muted-foreground' : 'grid size-8 shrink-0 place-items-center'}>
+        <span
+          className={
+            compact
+              ? (twoLine ? 'grid h-5 w-4 shrink-0 place-items-center self-start text-muted-foreground' : 'grid size-4 shrink-0 place-items-center text-muted-foreground')
+              : 'grid size-8 shrink-0 place-items-center'
+          }
+        >
           {leading}
         </span>
       )}
@@ -70,12 +81,18 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
         {/* Stringhe fisse, NON cn(): qui non c'è nulla da fondere, si scrivono
             e basta (una riga grigia resta text-body anche davanti al colore). */}
         <span className={compact ? 'block truncate text-body font-normal text-foreground' : 'block truncate text-body font-medium'}>{title}</span>
-        {subtitle !== undefined && !compact && (
-          <span className="block truncate text-small text-muted-foreground">{subtitle}</span>
+        {subtitle !== undefined && (
+          <span className={compact ? 'block truncate text-caption text-muted-foreground' : 'block truncate text-small text-muted-foreground'}>{subtitle}</span>
         )}
       </span>
       {trailing !== undefined && (
-        <span className={compact ? 'flex min-w-0 shrink-0 items-center justify-end gap-2 tabular-nums' : 'flex min-w-0 shrink-0 items-center justify-end gap-2'}>
+        <span
+          className={
+            compact
+              ? (twoLine ? 'flex h-5 min-w-0 shrink-0 items-center justify-end gap-2 self-start tabular-nums' : 'flex min-w-0 shrink-0 items-center justify-end gap-2 tabular-nums')
+              : 'flex min-w-0 shrink-0 items-center justify-end gap-2'
+          }
+        >
           {trailing}
         </span>
       )}
@@ -83,7 +100,7 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
   )
   const cls = cn(
     compact
-      ? 'flex h-row-nav w-full items-center gap-2'
+      ? (twoLine ? 'flex min-h-row-nav w-full items-start gap-2 py-1.5' : 'flex h-row-nav w-full items-center gap-2')
       : 'flex w-full items-center gap-row-gap py-row-pad',
     !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
     inset && 'rounded-control px-row-inset',

@@ -385,6 +385,38 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     expect(has(row.children[2]!, 'tabular-nums')).toBe(true)
   })
 
+  it('C8 (fase comandi leggibili): FlatRow compact col subtitle — alta quanto il contenuto (min-h-row-nav, items-start, py-1.5: 2 linee 20 + 16 con 6 + 6 = 48), seconda riga caption muted, icona e trailing sulla PRIMA riga (h-5, self-start); senza subtitle la riga resta a 36 fissi', () => {
+    const row = first(parseHtml(renderHtml(createElement(FlatRow, {
+      size: 'compact',
+      leading: createElement('span', { 'data-testid': 'ic' }),
+      title: 'Confronta i prezzi',
+      subtitle: 'Ricercatore moto',
+      trailing: createElement('span', { 'data-testid': 'st' }, '12:00'),
+      clickable: true,
+      onClick: () => undefined,
+      testId: 'riga-2'
+    }))), (n) => n.attrs['data-testid'] === 'riga-2')
+    expect(row.attrs['data-flat-row']).toBe('compact')
+    expect(has(row, 'min-h-row-nav')).toBe(true)
+    expect(has(row, 'items-start')).toBe(true)
+    expect(has(row, 'py-1.5')).toBe(true)
+    expect(has(row, 'h-row-nav')).toBe(false)
+    expect(has(row, 'items-center')).toBe(false)
+    // icona: slot largo 16 (il testo parte sempre a L + 24) e alto come la prima riga (h-5), in cima
+    expect(has(row.children[0]!, 'w-4')).toBe(true)
+    expect(has(row.children[0]!, 'h-5')).toBe(true)
+    expect(has(row.children[0]!, 'self-start')).toBe(true)
+    const [titolo, sotto] = row.children[1]!.children
+    expect(has(titolo!, 'font-normal')).toBe(true)
+    expect(has(sotto!, 'text-caption')).toBe(true)
+    expect(has(sotto!, 'text-muted-foreground')).toBe(true)
+    // la riga a UNA linea resta com'era: 36 fissi, centrata
+    const una = first(parseHtml(renderHtml(createElement(FlatRow, { size: 'compact', title: 'a', testId: 'riga-1' }))), (n) => n.attrs['data-testid'] === 'riga-1')
+    expect(has(una, 'h-row-nav')).toBe(true)
+    expect(has(una, 'items-center')).toBe(true)
+    expect(has(una, 'py-1.5')).toBe(false)
+  })
+
   it('G5: FlatRow detail — 4 px sotto la riga (mt-1), 8 px sotto (mb-2), finisce su R (mr-row-inset), testo allineato al testo della riga madre (pl-8 con icona, pl-row-inset senza)', () => {
     const conIcona = parseHtml(renderHtml(createElement(FlatRow, {
       size: 'compact',
