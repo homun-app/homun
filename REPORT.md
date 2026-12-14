@@ -1,3 +1,115 @@
+# fase allineamenti
+
+**14/12, ore CET, base `e40479244`, tappa 1 di 1, commit `d1b858ea8` · `c45ac718c` · `bafd3dbb2` · `db3f1ecea` · `18e992ce3` (+ REPORT)** — **Sonda `scripts/fase-allineamenti-probe.mjs` vista ROSSA (controlli 1–4 rossi, 5 verde) → VERDE 5/5 in chiaro e scuro (scarti tutti a `0.0 px`); L1–L4 corretti; tutte le sonde vecchie verdi senza modifiche a selettori o misure; `docs/DESIGN.md` aggiornato in inglese; tetto UI `2156 → 2154` (−2) con `mappa.*` e `ruoli.json` riallineati; typecheck, `npm test` (654 passed / 1 skipped, 7908 tests) e build verdi; 16 catture (8 prima + 8 dopo, chiaro e scuro, guardia BC7 OK); galleria FERMA AL GATE (`192` scene: `99` uguali, `93` diverse, `0` ROSSE, `0` errori; `galleria/approvate/` intatta); `fatto.mjs` rosso SOLO sulla galleria al gate (`11/12` verdi). `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/` e `scripts/vetrina/` non toccati.**
+
+### Rossi di partenza e valori (sonda `scripts/fase-allineamenti-probe.mjs`)
+- **Prima delle correzioni (`d1b858ea8`, 00:04:42–00:05:39, carico 6.58) — 1–4 ROSSI, 5 VERDE (8 KO, exit 1):**
+  - **1. L1 (chiaro e scuro): KO** — chiusa `Δy=4 px` (≤ 1), aperta `Δy=4 px` (≤ 1), `Δx(chiusa↔aperta)=0 px` (≤ 0.5), `svgCx=32→32` (spostata +4 px rispetto alla colonna icone `28 px`).
+  - **2. L2 (chiaro e scuro): KO** — `diff=[x: 13≠31 · distTabs: 11≠3 · r: full (33554400)≠8]`.
+  - **3. L3 (chiaro e scuro): KO** — Libreria `inset=0/0 px`, `r=0 px`, `Δtitle=0`, `pad=12/12`; Comandi `inset=0/0 px`, `r=0 px`, `pad=30/30`.
+  - **4. L4 (chiaro e scuro): KO** — «Fabio» `Δy=4 px` (≤ 1), `ΔxCerchio=4 px` (`32` vs `28`), `ΔxNome=4 px` (`48` vs `44`).
+  - **5. Zone di trascinamento (chiaro e scuro): OK** — `violazioni=0`.
+- **Dopo le correzioni (`bafd3dbb2`, 00:14:06–00:15:01, carico 4.68) — 5/5 VERDI (chiaro e scuro, exit 0):**
+  - **1. L1 (chiaro e scuro): OK** — chiusa `Δy=0 px`, aperta `Δy=0 px`, `Δx(chiusa↔aperta)=0 px`, `svgCx=28→28` (allineata alla colonna icone).
+  - **2. L2 (chiaro e scuro): OK** — `x=13/13`, `distTabs=11/11`, `h=32/32`, `r=full/full`, `fs=14/14`, `fw=500/500`, `px=12/12`, `gap=4/4`, sfondi attivo/hover attivo/hover inattivo identici.
+  - **3. L3 (chiaro e scuro): OK** — Libreria `inset=8/8 px`, `r=8 px`, `Δtitle=0 px`, `pad=12/12`; Comandi `inset=8/8 px`, `r=8 px`, `pad=22/22`.
+  - **4. L4 (chiaro e scuro): OK** — «Fabio» `Δy=0 px`, `ΔxCerchio=0 px` (`28` vs `28`), `ΔxNome=0 px` (`44` vs `44`).
+  - **5. Zone di trascinamento (chiaro e scuro): OK** — `violazioni=0`.
+
+### L1–L4: causa trovata, correzione e file
+- **L1 — freccia della squadra aperta nella barra laterale (`c45ac718c`):**
+  - *Causa trovata:* (1) `Sidebar.tsx:1211` applicava `open && 'rotate-90'` sul `<button className={ROW_BUTTON}>` invece che sullo `span.side-chevron`; (2) la casella `SLOT` (`Sidebar.tsx:239`: `grid size-4 shrink-0 place-items-center`, 16×16) non aveva `place-content-center`, per cui il bottone figlio da 24×24 (`ROW_BUTTON`, `size-6`) ancorava la traccia implicita in alto a sinistra `(slot.left, slot.top)` debordando di `+4 px` in basso e `+4 px` a destra (`Δy=4`, `svgCx=32`).
+  - *Cambiamento:* aggiunto `place-content-center` a `SLOT`; rimosso `open && 'rotate-90'` dal `<button>` e spostata la rotazione (`transition-transform`, `open && 'rotate-90'`) sul solo `<span className="side-chevron ...">`, come già nei titoli di sezione.
+  - *File:* `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/__tests__/sidebar-design.test.ts`.
+- **L2 — sotto-schede del Computer come le pillole della Libreria (`bafd3dbb2`):**
+  - *Causa trovata:* `ComputerPanel.tsx` disegnava le sotto-schede come `Button` rettangolari (`shape="control"` di default, `r=8`) dentro `<header className="... border-b ... px-1.5"><PageColumn className="min-h-10 ...">`, producendo `x=31` (6+24+1), `distTabs=3` e curve/hover rettangolari, mentre `BotLibraryTab` (`RightPanel.tsx:1214`) disegnava `Button shape="pill"` a mano in `<div className="flex gap-1">` dentro `PANEL_BODY` (`px-side-pad pt-3` → `x=13`, `distTabs=11`).
+  - *Cambiamento:* esteso `components/ui/filter-chips.tsx` (nessun componente nuovo in `ui/`) con `variant?: 'default' | 'quiet'` su `FilterChipsScelta` ed esportato `FilterChipsRow` (`flex items-center gap-1`); migrate entrambe le righe (`RightPanel.tsx` `BotLibraryTab` e `ComputerPanel.tsx`) allo stesso `FilterChipsRow` + `FilterChipsScelta variant="quiet"`; in `ComputerPanel.tsx` l'`header` adotta `px-side-pad py-3` (e in modalità `!embedded` mantiene etichetta «Computer del bot», `border-b` e ✕).
+  - *File:* `src/renderer/src/components/ui/filter-chips.tsx`, `src/renderer/src/components/ComputerPanel.tsx`, `src/renderer/src/components/RightPanel.tsx`, `src/renderer/src/__tests__/ui-filter-chips.test.ts`, `src/renderer/src/__tests__/right-panel-design.test.ts`, `src/renderer/src/__tests__/computer-notice.test.ts`.
+- **L3 — hover delle righe del pannello con margine di 8 px e angoli arrotondati (`bafd3dbb2`):**
+  - *Causa trovata:* `RowButton` (`RightPanel.tsx:195`), le voci di `ComputerActivity.tsx:188` e le righe di `ComputerFiles.tsx:379` usavano un `<button className="block w-full ... hover:bg-muted/50">` a tutta larghezza senza `rounded-control` né `px-row-inset` (inset `0/0`, raggio `0`), e i titoli di giorno della Libreria non avevano `px-row-inset`; inoltre in `MembersPanel` (`RightPanel.tsx:1626`) `FlatRow` portava `PANEL_ROW` dentro `RowButton` (che aveva angoli vivi).
+  - *Cambiamento:* in `RightPanel.tsx`, `RowButton` avvolge `<button className={PANEL_ROW_BUTTON}>` (`my-px block w-full cursor-pointer rounded-control px-row-inset text-left transition hover:bg-muted/50`) dentro un `<div>` (così il filetto `divide-y` di `FlatList` resta sull'involucro e l'hover è staccato di `1 px` dalla linea accanto); in `BotLibraryTab` i titoli di giorno e gli stati vuoti portano `px-row-inset` (`PANEL_INSET`, testo allineato a `20 px` come le schede e il Riepilogo) e «Mostra altro» passa a `-ml-1` (allineato a `20 px`); in `MembersPanel` rimosso il `PANEL_ROW` duplicato dal `FlatRow` interno a `RowButton`; in `ProfileTab` `<FlatList className="-mx-row-inset">`. In `ComputerActivity.tsx` e `ComputerFiles.tsx`, rimossi i `<button>` a mano a favore di `<FlatRow clickable>` con `my-px rounded-control px-row-inset` dentro `<FlatList className="-mx-row-inset">` (e `mx-row-inset` sul riquadro output espanso di `ComputerActivity`).
+  - *File:* `src/renderer/src/components/RightPanel.tsx`, `src/renderer/src/components/ComputerActivity.tsx`, `src/renderer/src/components/ComputerFiles.tsx`, `src/renderer/src/__tests__/right-panel-design.test.ts`.
+- **L4 — riga dell'utente in fondo alla barra laterale (`c45ac718c`):**
+  - *Causa trovata:* (1) stesso debordo di `SLOT` senza `place-content-center` sul cerchio `size-6` (`24 px`) dentro `size-4` (`16 px`), che spostava il cerchio di `+4 px` a destra (`32` vs `28`) e `+4 px` in basso (`Δy=4`); (2) il trigger `AccountMenu` (`Sidebar.tsx:1674`) usava `gap-row-gap` (`12 px`) invece di `gap-2` (`8 px`, come `ROW`), spostando il nome «Fabio» di `+4 px` a destra (`48` vs `44`).
+  - *Cambiamento:* `place-content-center` su `SLOT` (condiviso con L1) e `gap-2 px-row-inset` sul trigger `AccountMenu`. `main/account-name.ts` non toccato.
+  - *File:* `src/renderer/src/components/Sidebar.tsx`, `src/renderer/src/__tests__/sidebar-design.test.ts`.
+
+### Componente scelto per L2 e perché
+- **Scelta:** estensione di **`FilterChipsScelta` (con `variant="quiet"`) + `FilterChipsRow`** dentro `src/renderer/src/components/ui/filter-chips.tsx` (nessun nuovo file in `components/ui/`).
+- **Perché:**
+  1. `FilterChips` è già il componente unico del catalogo per le pillole di filtro/scelta (la regola di `filter-chips.tsx` e `regole-secche-ui.test.ts` vieta `Button shape="pill"` come filtro); `Segmented` è riservato alle scelte di impostazione alte 36 px in capsula bordata, e `UnderlineTabs` è escluso sotto le schede del pannello per non confondere i due livelli.
+  2. La variante `default` di `FilterChipsScelta` usa `primary`/`secondary` e `text-caption` (pensata per le toolbar di pagina); nel pannello destro, subito sotto le schede `UnderlineTabs variant="quiet"` già colorate in `--primary`, la spec indica esplicitamente di copiare la riga sobria della Libreria (`secondary` da attiva, `ghost` da spenta, `text-body`, `h-control-sm`, `rounded-full`, `px-3`, `gap-1`).
+  3. Aggiungere `variant="quiet"` a `FilterChipsScelta` rispecchia la stessa convenzione `variant="quiet"` già presente su `UnderlineTabs`, preserva invariate tutte le toolbar esistenti, garantisce per costruzione misure e sfondi identici (±0.0 px) fra Libreria e Computer, e mantiene sia `aria-pressed` sia `data-active` e i `<button>` figli diretti (`button:nth-child`) per le sonde esistenti.
+
+### Sonde vecchie (prima → dopo)
+Nessuna sonda vecchia ha richiesto modifiche di selettori o misure (tutti i contratti `[data-testid="computer-panel"] header button`, `data-active`/`aria-pressed`, `[data-testid="bot-library-filters"] button:nth-child`, `[data-flat-row="compact"]` a 32 px sono rimasti intatti):
+- `fase-spazi`: invariata → **VERDE** (exit 0).
+- `fase-aspetto`: invariata → **VERDE** (16/16, exit 0).
+- `fase-colonna-destra`: invariata → **VERDE** (11/11, exit 0).
+- `fase-barra-ordine`: invariata → **VERDE** (23/23, exit 0).
+- `fase-barra`: invariata → **VERDE** (22/22, exit 0; note oneste: nelle prime due corse con carico ~3.2 ha avuto il flake noto preesistente `la squadra ha finito: il segno «finito» è comparso — false`; alla terza corsa a carico 1.75 e nella corsa dentro `fatto.mjs` è uscita **22/22 VERDE**).
+- `fase-fascia-clic`: invariata → **VERDE** (12/12, exit 0).
+- `fase-squadra`: invariata → **VERDE** (33/33, exit 0).
+- `fase-box-container` (sonda trovata con grep su `Comandi` in `[data-testid="computer-panel"] header button`): tutti i controlli AM sulle sotto-schede del Computer (`sottoSchede: ["Schermo","Terminale","File","Comandi"]`) **OK**; 3 KO preesistenti sui controlli `CC` della seconda riga della card Computer (rimossa in `fase-aspetto` A3.6, estranea a questa fase — sonda non toccata).
+- `fase-pagine` (verificata per `bot-library-filters`): bloccata al setup pre-guida preesistente (`KO setup compositore pronto`, estranea a questa fase — sonda non toccata).
+
+### Tetto UI e migrazione-catalogo (`db3f1ecea`)
+- **`src/__tests__/guardie/tetto-ui.json`**: **`2156 → 2154` (−2, solo verso il basso)**:
+  - `src/renderer/src/components/ComputerActivity.tsx`: `34 → 33` (−1, rimosso `<button>` a mano per `<FlatRow clickable>`).
+  - `src/renderer/src/components/ComputerFiles.tsx`: `41 → 40` (−1, rimosso `<button>` a mano per `<FlatRow clickable>`).
+  - `Sidebar.tsx` (`108`), `ComputerPanel.tsx` (`12`), `RightPanel.tsx` (`61`): invariati.
+- **`docs/migrazione/mappa.json`, `docs/migrazione/mappa.md`, `docs/migrazione/ruoli.json`**: rigenerati con `mappa.mjs --tetto --scrivi` e `ruoli.mjs --scrivi` (401 voci = 122 `<button>` a mano + 364 nativi con superficie − 85 in comune; 2 `<button>` rimossi usciti; 54 righe spostate riallineate; 0 da leggere). Aggiornati i 2 numeri di riga spostati nei casi di controllo di `scripts/__tests__/ruoli-migrazione.test.ts` (`Sidebar.tsx:519 → 521`, `RightPanel.tsx:490 → 495`).
+- **`docs/DESIGN.md`** (in inglese): aggiornata la voce `### filter-chips` (`variant="quiet"` e `FilterChipsRow`) e aggiunte in `## Rules` le due regole per L2 e L3 (`design-doc.test.ts` e `docs-inglese.test.ts` verdi).
+
+### Catture (`docs/catture/allineamenti/`, 1440×900, chiaro e scuro, guardia tema BC7 OK)
+- Script: `scripts/fase-allineamenti-catture.mjs` (overlay `pannello-computer` aggiunto in `scripts/lib/scene.mjs`, soli dati finti).
+- **Prima (`d1b858ea8`, 8 PNG):** `prima-barra-squadra-{chiaro,scuro}.png`, `prima-computer-schede-{chiaro,scuro}.png`, `prima-libreria-hover-{chiaro,scuro}.png`, `prima-barra-utente-{chiaro,scuro}.png`.
+- **Dopo (`18e992ce3`, 8 PNG):** `dopo-barra-squadra-{chiaro,scuro}.png`, `dopo-computer-schede-{chiaro,scuro}.png`, `dopo-libreria-hover-{chiaro,scuro}.png`, `dopo-barra-utente-{chiaro,scuro}.png`.
+
+### Galleria (ferma al gate, SENZA approvare; `galleria/approvate/` intatta)
+Corsa `node scripts/galleria.mjs` da sola (`00:51:35–01:00:15`, carico 1.90; identica nella corsa dentro `fatto.mjs`): **192 scene · 99 uguali · 93 diverse · 0 ROSSE · 0 nuove senza approvata · 0 errori · antialiasing 18516 px** (peso `galleria/approvate/`: 14.4 MB / 15 MB).
+
+Elenco completo delle **93 scene diverse**, raggruppate per riquadro esatto (da `confrontaPng`) e voce L1–L4:
+- **29 scene (`1280×800`, 202 px ciascuna) — L1 `[27,342–33,350]` (6 px, freccia squadra) + L4 `[25,769–82,780]` (196 px, riga utente):** `attivita-chiaro.png`, `barra-chiaro.png`, `card-cartella-permesso-chiaro.png`, `card-comando-mac-chiaro.png`, `card-comando-mac-livello1-chiaro.png`, `card-comando-mac-servizio-chiaro.png`, `card-scrivi-file-chiaro.png`, `chat-avvisi-chiaro.png`, `chat-bot-chiaro.png`, `chat-chiaro.png`, `chat-pannello-chiaro.png`, `da-approvare-chiaro.png`, `documento-chiaro.png`, `libreria-griglia-chiaro.png`, `libreria-lista-chiaro.png`, `menu-account-chiaro.png`, `pannello-attivita-chiaro.png`, `plugin-account-chiaro.png`, `plugin-autorizzazioni-chiaro.png`, `plugin-collegati-chiaro.png`, `plugin-connettori-chiaro.png`, `plugin-crea-skill-chiaro.png`, `plugin-importa-skill-chiaro.png`, `plugin-lista-chiaro.png`, `plugin-scheda-chiaro.png`, `plugin-server-chiaro.png`, `plugin-skill-chiaro.png`, `popover-chiedi-chiaro.png`, `registro-chiaro.png`.
+- **33 scene (`1280×800`, 191 px ciascuna) — L1 `[27,342–33,350]` (6 px) + L4 `[25,769–82,780]` (185 px):** `attivita-scuro.png`, `barra-cassetto-scuro.png`, `barra-hover-scuro.png`, `barra-scuro.png`, `card-cartella-permesso-scuro.png`, `card-comando-mac-livello1-scuro.png`, `card-comando-mac-scuro.png`, `card-comando-mac-servizio-scuro.png`, `card-scrivi-file-scuro.png`, `chat-avvisi-scuro.png`, `chat-bot-scuro.png`, `chat-pannello-scuro.png`, `chat-scuro.png`, `chat-squadra-coda-scuro.png`, `chat-team-scuro.png`, `da-approvare-scuro.png`, `documento-scuro.png`, `libreria-griglia-scuro.png`, `libreria-lista-scuro.png`, `menu-account-scuro.png`, `pannello-attivita-scuro.png`, `plugin-account-scuro.png`, `plugin-autorizzazioni-scuro.png`, `plugin-collegati-scuro.png`, `plugin-connettori-scuro.png`, `plugin-crea-skill-scuro.png`, `plugin-importa-skill-scuro.png`, `plugin-lista-scuro.png`, `plugin-scheda-scuro.png`, `plugin-server-scuro.png`, `plugin-skill-scuro.png`, `popover-chiedi-scuro.png`, `registro-scuro.png`.
+- **4 scene (`1280×800`, 202/191 px) — L1 `[27,290–33,298]` (6 px, squadra nei Fissati) + L4 `[25,769–82,780]` (196/185 px):** `barra-fissati-chiaro.png`, `barra-fissati-scuro.png`, `barra-menu-sposta-chiaro.png`, `barra-menu-sposta-scuro.png`.
+- **3 scene (`1280×800`, 202 px) — L1 `[26,344–33,348]` (6 px, freccia squadra aperta) + L4 `[25,769–82,780]` (196 px):** `barra-hover-chiaro.png`, `chat-squadra-coda-chiaro.png`, `chat-team-chiaro.png`.
+- **20 scene (`1280×800`, 182/177 px, barra dietro velo del dialogo/foglio) — L1 `[27,342–33,350]` (6 px) + L4 `[25,769–82,781]` (176/171 px):** `impostazioni-approvazioni-{chiaro,scuro}.png`, `impostazioni-approvazioni-concessioni-{chiaro,scuro}.png`, `impostazioni-cassaforte-{chiaro,scuro}.png`, `impostazioni-cassaforte-plugin-{chiaro,scuro}.png`, `impostazioni-generali-{chiaro,scuro}.png`, `impostazioni-modelli-{chiaro,scuro}.png`, `impostazioni-routine-{chiaro,scuro}.png`, `impostazioni-uso-{chiaro,scuro}.png`, `pannello-cartelle-{chiaro,scuro}.png`, `pannello-cartelle-vuote-{chiaro,scuro}.png`.
+- **2 scene (`1280×800`, 3837/3715 px) — L1 `[27,342–33,350]` (6 px) + L3 `[954,140–1260,334]` (3635/3524 px, rientro `px-row-inset` di titoli giorno e righe Libreria sul bordo dei 20 px) + L4 `[25,769–82,780]` (196/185 px):** `pannello-libreria-chiaro.png`, `pannello-libreria-scuro.png`.
+- **2 scene con nota segnalata (`1280×800`, 553/518 px) — `dialogo-nuovo-chiaro.png`, `dialogo-nuovo-scuro.png`:** L1 `[27,342–33,350]` (6 px) + L4 `[25,769–82,781]` (176/171 px) **più** `[452,378–533,417]` (371/341 px), che è **l'anello `:focus-visible` sul bottone «Creatura»** presente nelle approvate committate in `4616cab21` (approvate con `--solo dialogo-nuovo` senza precedente clic puntatore su `menu-account`) e assente nella corsa intera della galleria (dove `menu-account` imposta `data-focus-from="pointer"`). `BotDialogs.tsx` non è stato toccato in questa fase.
+
+### Corse con le ore (14/12, CET)
+- Build prima (`npx electron-vite build`): `00:03` — ✓ built in 1.99 s (`build-prima.log`).
+- Sonda `fase-allineamenti` prima: `00:04:42 → 00:05:39` (carico 6.58) — **8 KO (1–4 rossi, 5 verde)**, exit 1 (`probe-prima.log`).
+- Catture `--prima`: `00:06:06 → 00:06:59` (carico 3.64) — 8/8 OK, guardia BC7 OK (`catture-prima.log`).
+- Test mirati tappa 3 (L1/L4 + guardie): `00:09` — 7/7 file, 138/138 test OK (`test-step3.log`).
+- Test mirati tappa 4 (L2/L3 + guardie): `00:12` — 8/8 file, 86/86 test OK (`test-step4b.log`).
+- Build dopo (`npx electron-vite build`): `00:13` — ✓ built in 1.71 s (`build-dopo.log`).
+- Sonda `fase-allineamenti` dopo: `00:14:06 → 00:15:01` (carico 4.68) — **5/5 VERDI (chiaro e scuro)**, exit 0 (`probe-dopo.log`).
+- Sonde vecchie (una alla volta, ciascuna da sola; catture delle altre fasi riportate a HEAD subito dopo ogni corsa):
+  - `fase-spazi`: `00:15:34 → 00:16:50` (carico 3.79) — **VERDE**, exit 0 (`probe-fase-spazi.log`).
+  - `fase-aspetto`: `00:17:23 → 00:17:37` (carico 2.39) — **16/16 VERDE**, exit 0 (`probe-fase-aspetto.log`).
+  - `fase-colonna-destra`: `00:18:13 → 00:18:26` (carico 3.32) — **11/11 VERDE**, exit 0 (`probe-fase-colonna-destra.log`).
+  - `fase-barra-ordine`: `00:19:03 → 00:19:18` (carico 3.05) — **23/23 VERDE**, exit 0 (`probe-fase-barra-ordine.log`).
+  - `fase-barra`: 1ª `00:19:55 → 00:20:19` (carico 3.16, 21/22 flake `finito`), 2ª `00:21:46 → 00:22:09` (carico 3.34, 21/22 flake `finito`), 3ª `00:42:45 → 00:43:08` (carico 1.75) — **22/22 VERDE**, exit 0 (`probe-fase-barra-3.log`).
+  - `fase-fascia-clic`: `00:24:23 → 00:24:36` (carico 2.78) — **12/12 VERDE**, exit 0 (`probe-fase-fascia-clic.log`).
+  - `fase-squadra`: `00:25:11 → 00:27:24` (carico 2.81) — **33/33 VERDE**, exit 0 (`probe-fase-squadra.log`).
+  - `fase-box-container`: `00:28:53 → 00:39:57` (carico 1.60) — AM sotto-schede Computer OK; 3 KO preesistenti CC card Computer (`probe-fase-box-container.log`).
+  - `fase-pagine`: `00:40:50 → 00:42:17` (carico 2.12) — KO preesistente setup pre-guida (`probe-fase-pagine.log`).
+- Migrazione (`mappa.mjs --tetto --scrivi`, `ruoli.mjs --scrivi`) + test guardie: `00:44–00:46` — 4/4 file, 32/32 test OK (`test-step7-pre.log`).
+- `npm run typecheck`: `00:46:43 → 00:46:45` — **VERDE**, exit 0 (`typecheck.log`).
+- `npm test` (suite intera): `00:47:16 → 00:48:19` (carico 1.78) — **654 passed | 1 skipped (655), 7908 passed | 14 skipped (7922)**, exit 0 (`npm-test.log`).
+- `npx electron-vite build`: `00:48:33 → 00:48:37` — ✓ built in 1.37 s, exit 0 (`build-step7.log`).
+- Catture dopo (`node scripts/fase-allineamenti-catture.mjs`): `00:49:27 → 00:50:19` (carico 4.59) — 8/8 OK, guardia BC7 OK (`catture-dopo.log`).
+- Galleria da sola (senza approvare): `00:51:35 → 01:00:15` (carico 1.90) — **192 scene · 99 uguali · 93 diverse · 0 ROSSE · 0 errori** (`galleria.log`).
+- **`node scripts/fatto.mjs --sonde fase-allineamenti,fase-spazi,fase-aspetto,fase-colonna-destra,fase-barra`** (`01:05:17 → 01:19:05`, 13 min 48 s, carico iniziale 1.33):
+  - **VERDI (11/12):** `typecheck` (`1.3 s`), `suite: npm test` (`1 min 2 s`), `suite: ci-sim` (`1 min 9 s`), `build` (`3.4 s`), `sonda fase-allineamenti` (`54.7 s`), `sonda fase-spazi` (`1 min 8 s`), `sonda fase-aspetto` (`14.4 s`), `sonda fase-colonna-destra` (`13 s`), `sonda fase-barra` (`23.2 s`), `processi del repo a 0` (`0 Electron, 0 daemon`), `nessuna temporanea nuova (del repo) e radice vuota` (`0 nuove del repo, 0 residui`). (`docs/catture/fase-barra` riportate a HEAD subito dopo.)
+  - **UNICA RIGA ROSSA ATTESA (gate):** `galleria` (`8 min 39 s`, 99 uguali / 93 diverse / 0 ROSSE / 0 errori).
+
+### Integrità `REPORT.md` e temporanee
+- **Hash coda `REPORT.md` (byte-identica prima e dopo, 3 042 319 byte):** `dd4a06e709f7565568110100a70c76571eb1892980fb232df110cee214c9e81c`.
+- **Temporanee (non cancellate, come richiesto):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/fase-allineamenti-X8L6JF/` (log di tutte le corse, `riallinea-ruoli.mjs`, `galleria-elenco.mjs`, `galleria-elenco.txt`, `sezione-report.md`, `aggiorna-report.mjs`). Nel repo, non tracciati (`.gitignore`): `fatto-uscite/` e `fatto-esito.md`.
+
 # fase spazi
 
 ## Tappa 3 (passo 0 + S5: titolo dei dialoghi)
