@@ -252,7 +252,7 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
                 'shrink-0 whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                size === 'compact' ? 'py-1 text-small' : 'h-control py-2 text-body',
+                size === 'compact' ? 'py-1 text-small' : quiet ? 'h-control py-2 text-body' : 'py-2 text-body',
                 quiet
                   ? clsx('font-medium', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')
                   : clsx('border-b-2', active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')
