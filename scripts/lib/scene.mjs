@@ -113,6 +113,35 @@ export const OVERLAYS = {
   'pannello-libreria': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-library'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
   // fase allineamenti: la scheda Computer del pannello del bot (con le sotto-schede a pillola)
   'pannello-computer': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-computer'); await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer si apra' }); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
+  // fase gerarchia-pannello: sotto-schede Computer (Comandi, File) e i due menu della testata (⋯ e modello)
+  'pannello-computer-comandi': async (s) => {
+    await OVERLAYS['pannello-computer'](s)
+    await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
+  },
+  'pannello-computer-file': async (s) => {
+    await OVERLAYS['pannello-computer'](s)
+    await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'File'); b?.click(); return !!b`)
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File caricate' })
+  },
+  'pannello-menu-altro': async (s) => {
+    await OVERLAYS['pannello'](s)
+    const pt = await s.eval(`const b = document.querySelector('[data-testid="bot-panel-menu"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }`)
+    if (!pt) throw new Error('bot-panel-menu non trovato')
+    await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
+    await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
+    await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
+    await s.attendi(`!!document.querySelector('[data-slot="dropdown-menu-content"]')`, { entro: 5_000, motivo: 'il menu ⋯ del pannello si apra' })
+  },
+  'pannello-menu-modello': async (s) => {
+    await OVERLAYS['pannello'](s)
+    const pt = await s.eval(`const b = document.querySelector('[data-testid="bot-model-pill"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }`)
+    if (!pt) throw new Error('bot-model-pill non trovato')
+    await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
+    await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
+    await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-model-menu"], [data-testid="bot-model-sheet"]')`, { entro: 5_000, motivo: 'il menu del modello si apra' })
+  },
   // fase cartelle-mac (CM1): il foglio «Impostazioni del bot» (la mascotte del pannello) con in vista la sezione «Cartelle», dal alto: il nome del bot, Profilo e le cartelle (senza scorrere). L'elenco arriva da una RPC che NON passa per la rete del renderer: si aspetta la CONDIZIONE (le righe, o lo stato vuoto), non un tempo
   'pannello-cartelle': async (s) => {
     await OVERLAYS['pannello'](s)
@@ -1110,4 +1139,104 @@ export const pulisciComandiLeggibili = (s) => withDb(s, (db) => {
   db.prepare(`DELETE FROM shell_jobs WHERE id LIKE 'sh-cl-%'`).run()
   db.prepare(`DELETE FROM computer_actions WHERE id LIKE 'act-cl-%'`).run()
   db.prepare(`DELETE FROM agents WHERE id = ?`).run(COMANDI_LEGGIBILI_DATI.helperId)
+})
+
+/**
+ * Fase gerarchia-pannello: dati finti deterministici per sonda e catture
+ * (4 comandi in Comandi + 1 documento di Ieri in Libreria per verificare i
+ * 12 px tra gruppi + risposta del bot e gruppo «3 avvii automatici · 1 avviso»
+ * in chat per G6). Solo dati finti, nessuna rete.
+ */
+export const GERARCHIA_FAKE_FILES = [
+  'd\t4096\t1763631000\tdocumenti',
+  'f\t2450\t1763632200\tINDICE.md',
+  'f\t18432\t1763632500\tprezzi.csv',
+  'f\t8192\t1763632800\testrai_prezzi.py'
+].join('\n')
+
+export const GERARCHIA_FAKE_LOG = [
+  'On branch main',
+  'nothing to commit, working tree clean',
+  '4 file controllati in workspace/'
+].join('\n')
+
+export const seminaGerarchiaPannello = async (s, ctx) => {
+  const { mkdirSync, writeFileSync: wf } = await import('node:fs')
+  const ieriId = 'lib_gp_ieri'
+  const ieriDir = join(s.data, 'data', 'library', ieriId)
+  mkdirSync(ieriDir, { recursive: true })
+  wf(join(ieriDir, 'v1.md'), '# Appunti di ieri\n\nNote preparatorie sul programma del fine settimana.\n')
+  const ieriTs = ISTANTE_FERMO - 86_400_000
+  withDb(s, (db) => {
+    // 4 comandi finti per Riepilogo e Computer › Comandi (il primo si apre per G5)
+    const insJob = db.prepare(`
+      INSERT OR REPLACE INTO shell_jobs (id, agent_id, command, description, secret_names, mode, pid, log_path, started_at, status, exit_code, finished_at, awaited, notified)
+      VALUES (?, ?, ?, ?, '[]', 'box', NULL, '/tmp/gp-out.log', ?, ?, ?, ?, 0, 0)
+    `)
+    const jobs = [
+      ['sh-gp-1', 'git status --short', 'Controlla lo stato dei file', ISTANTE_FERMO - 900_000, 'done', 0, ISTANTE_FERMO - 898_000],
+      ['sh-gp-2', 'ls -la workspace/', 'Elenca i file di lavoro', ISTANTE_FERMO - 600_000, 'done', 0, ISTANTE_FERMO - 599_000],
+      ['sh-gp-3', 'rg -n "Museo Egizio" docs/', 'Cerca riferimenti al Museo Egizio', ISTANTE_FERMO - 300_000, 'done', 0, ISTANTE_FERMO - 298_000],
+      ['sh-gp-4', 'python3 scripts/estrai_prezzi.py', 'Estrae il confronto dei prezzi', ISTANTE_FERMO - 60_000, 'done', 0, ISTANTE_FERMO - 55_000]
+    ]
+    for (const [id, cmd, desc, st, status, code, fin] of jobs) {
+      insJob.run(id, ctx.mainBot.id, cmd, desc, st, status, code, fin)
+    }
+    // 1 documento di Ieri in Libreria (così ci sono i gruppi «Oggi» e «Ieri»)
+    db.prepare(`
+      INSERT OR REPLACE INTO library_items (id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived)
+      VALUES (?, 'document', ?, ?, ?, ?, 0, 0, 1, null, null, null, null, null, 0)
+    `).run(ieriId, 'Appunti di ieri', ctx.mainBot.id, ieriTs, ieriTs)
+
+    // G6: risposta del bot lunga (riempie BOLLA_BOT_LARGA max-w-[85%]) seguita da
+    // 3 avvii automatici + 1 avviso → gruppo «3 avvii automatici · 1 avviso»
+    const baseAt = ISTANTE_FERMO + 50_000
+    const insEntry = db.prepare('INSERT INTO entries (agent_id, kind, role, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    insEntry.run(
+      ctx.mainBot.id,
+      'send-message',
+      'assistant',
+      'Ho aggiornato il programma del fine settimana con gli orari confermati del Museo Egizio, le fermate della metro più comode e una breve nota sui posti dove fermarsi per un bicerin nel pomeriggio.',
+      JSON.stringify({ message: { type: 'text' }, gpSeed: true }),
+      baseAt
+    )
+    insEntry.run(
+      ctx.mainBot.id,
+      'message',
+      'user',
+      '<routine>Controllo rassegna mattutina</routine>',
+      JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Rassegna mattutina', gpSeed: true }),
+      baseAt + 1000
+    )
+    insEntry.run(
+      ctx.mainBot.id,
+      'message',
+      'user',
+      '<routine>Controllo prezzi biglietti</routine>',
+      JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Controllo prezzi', gpSeed: true }),
+      baseAt + 2000
+    )
+    insEntry.run(
+      ctx.mainBot.id,
+      'message',
+      'user',
+      '<al_rientro>Aggiornamento al rientro</al_rientro>',
+      JSON.stringify({ initiator: 'LOOK_AROUND', gpSeed: true }),
+      baseAt + 3000
+    )
+    insEntry.run(
+      ctx.mainBot.id,
+      'notice',
+      'system',
+      'Turno ripreso dopo una breve pausa.',
+      JSON.stringify({ ui: { id: 'notice.resume' }, gpSeed: true }),
+      baseAt + 4000
+    )
+  })
+}
+
+export const pulisciGerarchiaPannello = (s) => withDb(s, (db) => {
+  db.prepare(`DELETE FROM shell_jobs WHERE id LIKE 'sh-gp-%'`).run()
+  db.prepare(`DELETE FROM library_items WHERE id = 'lib_gp_ieri'`).run()
+  db.prepare(`DELETE FROM entries WHERE meta LIKE '%"gpSeed":true%'`).run()
 })
