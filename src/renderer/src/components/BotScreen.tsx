@@ -26,6 +26,7 @@ import { api, useStore } from '../store'
 import { useBotInfo } from '../bot/use-bot'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import { Button, buttonVariants } from './ui/button'
+import { cn } from '../lib/utils'
 import type RFB from '@novnc/novnc'
 import type { ScreenStatus } from '../../../shared/types'
 import { Text } from './ui/text'
@@ -239,13 +240,17 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     busy
   })
   const noScreen = phase === 'idle' || (phase === 'error' && status?.browser === 'stopped')
+  // G7.2: nel pannello del bot le linee L e R (panel-edge); fuori, il respiro suo di sempre
+  const pad = inPanel ? 'panel-edge' : 'px-4'
 
   return (
     <section
       className={inPanel ? 'flex h-full flex-col overflow-y-auto scroll-thin' : 'mx-5 mt-3 flex flex-col overflow-hidden rounded-surface border bg-card shadow-soft'}
       style={inPanel ? { borderColor: mode === 'control' && phase === 'connected' ? color : undefined } : undefined}
     >
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+      {/* G7.2 (fase gerarchia pannello): dentro il pannello del bot valgono le sue linee L e R (panel-edge, 20 px):
+          il titolo parte da L, l'ultimo bottone finisce su R con lo sfondo che sporge (-mr-3, il padding di Button sm) */}
+      <header className={cn('flex items-center justify-between gap-3 border-b border-border py-2', pad)}>
         <div className="min-w-0">
           {/* fase design (DS4): «Schermo del bot» è il TITOLO del blocco, non
               un sopratitolo (prima: 10 px in maiuscoletto, e i maiuscoletti
@@ -265,7 +270,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
             </Text>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className={cn('flex items-center gap-2', inPanel && '-mr-3')}>
           {/* SV5: «Stacca» sta SEMPRE accanto ai comandi (anche a browser
               spento: la PiP allora dice che non c'è il browser) — tranne quando
               lo schermo è già nella finestra a parte */}
@@ -342,12 +347,19 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
             <Trans>Riporta qui</Trans>
           </Button>
         </div>
+      ) : inPanel ? (
+        // G7.2: l'immagine è un CONTENUTO — il suo bordo sinistro su L e quello destro su R. Il
+        // margine sta sul contenitore: il canvas di noVNC misura il suo bersaglio (holder) e non
+        // deve trovarci un padding
+        <div className="min-h-0 flex-1 panel-edge">
+          <div ref={holder} data-testid="bot-screen-view" className="h-full bg-black/90" />
+        </div>
       ) : (
-        <div ref={holder} className="min-h-0 flex-1 bg-black/90" />
+        <div ref={holder} data-testid="bot-screen-view" className="min-h-0 flex-1 bg-black/90" />
       )}
 
       {mode === 'control' && phase === 'connected' && (
-        <footer className="space-y-2 border-t border-border px-4 py-3">
+        <footer className={cn('space-y-2 border-t border-border py-3', pad)}>
           <input
             className="h-control w-full rounded-control bg-muted px-3 text-body outline-none placeholder:text-muted-foreground"
             placeholder={t`Nota per il bot (facoltativa): cosa hai fatto…`}
@@ -358,12 +370,12 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
       )}
 
       {(phase === 'opening' || phase === 'connecting') && (
-        <p className="border-t border-border px-4 py-3 text-center text-caption text-muted-foreground">
+        <p className={cn('border-t border-border py-3 text-center text-caption text-muted-foreground', pad)}>
           <Trans>Connessione allo schermo…</Trans>
         </p>
       )}
       {noScreen && (
-        <div className="border-t border-border px-4 py-6 text-center">
+        <div className={cn('border-t border-border py-6 text-center', pad)}>
           <Text tone="muted" shrink={false}><Trans>Il bot non ha uno schermo aperto.</Trans></Text>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => void open('view')}>
             <Trans>Apri</Trans>
@@ -371,7 +383,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
         </div>
       )}
       {phase === 'error' && status?.browser !== 'stopped' && (
-        <div className="border-t border-border px-4 py-6 text-center">
+        <div className={cn('border-t border-border py-6 text-center', pad)}>
           <p className="text-body text-destructive/90">{error || t`Errore di connessione.`}</p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => void open(mode)}>
             <Trans>Riprova</Trans>
@@ -379,7 +391,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
         </div>
       )}
       {phase === 'connected' && status?.takeoverPending && (
-        <p className="border-t border-border px-4 py-2 text-center text-caption text-muted-foreground">
+        <p className={cn('border-t border-border py-2 text-center text-caption text-muted-foreground', pad)}>
           <Trans>Il bot ti sta chiedendo di intervenire sul suo schermo.</Trans>
         </p>
       )}

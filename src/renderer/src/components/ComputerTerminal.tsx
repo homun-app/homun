@@ -12,10 +12,13 @@
 //
 // Fase design (DS4): lo schema del pannello (RightPanel), ripetuto nella
 // scheda. La riga di stato sta ferma in testa, alla larghezza del contenuto
-// del pannello (px-1.5 + PageColumn: 6 + 24 px per lato); anche il terminale
-// comincia alla stessa ascissa (i margini stanno nei DUE contenitori sopra il
-// suo: xterm misura il suo contenitore padre e non saprebbe togliergli un
-// padding suo).
+// del pannello; anche il terminale comincia alla stessa ascissa (i margini
+// stanno nei DUE contenitori sopra il suo: xterm misura il suo contenitore
+// padre e non saprebbe togliergli un padding suo).
+// G7.2 (fase gerarchia pannello): le linee L e R del pannello — il testo dello
+// stato parte da L (panel-edge, 20 px dal bordo), «Riapri» finisce su R con lo
+// sfondo che sporge, e il BORDO del terminale (xterm) sta da L a R (prima: 6 px
+// del pannello + 24 px di margine pagina, 30 px per lato).
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal } from '@xterm/xterm'
@@ -192,28 +195,29 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      {/* la riga di stato: ferma, alta 40 */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/50 px-1.5">
-        <PageColumn className="flex min-h-10 items-center justify-between gap-3">
+      {/* la riga di stato: ferma, alta 40; G7.2: da L a R (inset panel) */}
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/50">
+        <PageColumn inset="panel" className="flex min-h-10 items-center justify-between gap-3">
           <Text size="small" tone="muted" truncate>{statusLine()}</Text>
           {(phase === 'closed' || phase === 'idle-closed') && (
-            <Button variant="secondary" size="sm" onClick={() => void open()}>
+            // G1/G7.2: l'ultimo glifo su R, lo sfondo del bottone sporge di quanto vale il suo padding
+            <Button variant="secondary" size="sm" className="-mr-3" onClick={() => void open()}>
               <Trans>Riapri</Trans>
             </Button>
           )}
         </PageColumn>
       </div>
       {/* il terminale vive qui (xterm): nero su chiaro col tema di Homun. I
-          margini sono quelli di tutte le righe del pannello (6 + 24 px per
+          margini sono le linee L e R del pannello (panel-edge: 20 px per
           lato); il ref — ciò che xterm misura — è il contenitore PIÙ INTERNO,
           senza padding suo */}
-      <div className="min-h-0 flex-1 overflow-hidden px-1.5 py-1">
-        <div className="h-full px-page-margin @max-[900px]:px-page-margin-narrow">
+      <div className="min-h-0 flex-1 overflow-hidden panel-edge py-1">
+        <div className="h-full">
           <div ref={holder} className="h-full" />
         </div>
       </div>
       {phase === 'error' && (
-        <div className="flex shrink-0 flex-col items-center gap-3 border-t border-border/50 px-4 py-4">
+        <div className="flex shrink-0 flex-col items-center gap-3 border-t border-border/50 panel-edge py-4">
           <p className="text-body text-destructive/90">{error || t`Errore di connessione.`}</p>
           <Button variant="secondary" size="sm" onClick={() => void open()}>
             <Trans>Riprova</Trans>

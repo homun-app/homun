@@ -115,3 +115,33 @@ describe('DS4 barra: lo schermo del bot — i campi e le misure, dal sorgente', 
     expect(SRC.match(/<Button\b/g) ?? [], 'i comandi resi con il pezzo Button').toHaveLength(7)
   })
 })
+
+describe('G7.2 (fase gerarchia pannello): Schermo e Terminale sulle linee L e R del pannello del bot', () => {
+  it('nel pannello la testata e il posto dell’immagine stanno da L a R (panel-edge, 20 px dal bordo); l’ultimo bottone sporge del suo padding (-mr-3): il suo glifo finisce su R', () => {
+    const tree = renderScreen('view', true)
+    const header = findAll(tree, (n) => n.tag === 'header')[0]!
+    expect(has(header, 'panel-edge')).toBe(true)
+    expect(has(header, 'px-4')).toBe(false)
+    const gruppo = findAll(tree, (n) => n.children.includes(byId(tree, 'bot-screen-detach')))[0]!
+    expect(has(gruppo, '-mr-3')).toBe(true)
+    // l'immagine: il margine sta sul contenitore, il bersaglio di noVNC (bot-screen-view) resta senza padding suo
+    const view = byId(tree, 'bot-screen-view')
+    expect(has(view, 'panel-edge')).toBe(false)
+    const guscio = findAll(tree, (n) => n.children.includes(view))[0]!
+    expect(has(guscio, 'panel-edge')).toBe(true)
+    expect(has(guscio, 'flex-1')).toBe(true)
+    // fuori dal pannello resta il respiro di sempre
+    expect(has(findAll(renderScreen('view', false), (n) => n.tag === 'header')[0]!, 'px-4')).toBe(true)
+    expect(STRINGS.some((x) => x.includes('px-4 py-2'))).toBe(false)
+  })
+
+  it('Terminale: la riga di stato (inset panel) e il posto di xterm (panel-edge) da L a R — niente margine di pagina (px-1.5, px-page-margin); «Riapri» finisce su R (-mr-3)', () => {
+    const src = readFileSync(fileURLToPath(new URL('../components/ComputerTerminal.tsx', import.meta.url)), 'utf8')
+    expect(src).not.toMatch(/\bpx-1\.5\b/)
+    expect(src).not.toContain('px-page-margin')
+    expect(src).toContain('<PageColumn inset="panel"')
+    expect(src).toContain('overflow-hidden panel-edge py-1')
+    expect(src).toContain('className="-mr-3"')
+  })
+})
+

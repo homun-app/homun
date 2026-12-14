@@ -41,7 +41,7 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // RV4 (fase beta.2) + CE1/CE2 (fase chat-eventi): le righe di sistema
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
-import { groupChatRows, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
+import { groupChatRows, isSystemChatRow, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
 import { cn } from '../lib/utils'
@@ -119,6 +119,18 @@ import { Text } from './ui/text'
 const BOLLA_BOT = 'min-w-0 bg-transparent px-0 py-2 text-chat'
 /** La bolla in una riga flex: quanto il testo, fino all'85% della colonna. */
 const BOLLA_BOT_LARGA = 'max-w-[85%]'
+
+/**
+ * G7.3 (fase gerarchia pannello): le righe di sistema e gli avvisi che stanno
+ * sotto una risposta del bot vivono nella colonna della risposta — come il
+ * gruppo degli avvii automatici (G6): stessa x del testo del bot, bordo destro
+ * entro BOLLA_BOT_LARGA. Sono le righe che isSystemChatRow riconosce (avvisi,
+ * aperture automatiche «Routine …», eventi senza azione) e quelle di dettaglio
+ * che si aprono su una SystemRow (ragionamento, riepilogo dei turni; le righe
+ * degli strumenti solo con il debug).
+ */
+const RIGHE_DI_DETTAGLIO: ReadonlySet<TranscriptEntry['kind']> = new Set(['thinking', 'summary', 'tool-call', 'tool-result'])
+const rigaDiSistema = (entry: TranscriptEntry): boolean => isSystemChatRow(entry) || RIGHE_DI_DETTAGLIO.has(entry.kind)
 
 /**
  * CE3 (fase chat-eventi): in chat tutte le notice stanno nel tono neutro
@@ -743,6 +755,11 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
               ).map((item) =>
                 item.kind === 'system-group' ? (
                   <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
+                ) : rigaDiSistema(item.entry) ? (
+                  // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
+                  <div key={item.entry.id} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
+                    <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
+                  </div>
                 ) : (
                   <EntryRow key={item.entry.id} entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
                 )

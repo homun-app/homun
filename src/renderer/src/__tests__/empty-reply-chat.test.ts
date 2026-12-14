@@ -150,4 +150,18 @@ describe('B2: l’avviso della risposta vuota in chat — una riga sola col cont
     // una bolla dell'utente sola (il messaggio di partenza), non due
     expect(findAll(root, (n) => (n.attrs.class ?? '').includes('--bubble-user'))).toHaveLength(1)
   })
+
+  it('G7.3 (fase gerarchia pannello): l’avviso sotto una risposta del bot sta nella colonna della risposta — l’involucro del gruppo degli avvii (min-w-0 + max-w-[85%]); le bolle restano nude', () => {
+    const reply = entry(1, { kind: 'send-message', role: 'assistant', content: 'Ecco il programma del fine settimana.', meta: { message: { type: 'text' } } })
+    const root = parseHtml(renderChat([
+      entry(0, { kind: 'message', role: 'user', content: 'che si fa nel weekend?', meta: null }),
+      reply,
+      empty(2)
+    ]))
+    const notice = findAll(root, (n) => 'data-notice' in n.attrs && textOf(n).includes('Risposta vuota'))[0]!
+    const guscio = findAll(root, (n) => n.children.includes(notice))[0]!
+    expect(guscio.attrs.class).toBe('min-w-0 max-w-[85%]')
+    // UN involucro soltanto: la bolla dell'utente e la risposta del bot non ne hanno uno
+    expect(findAll(root, (n) => n.attrs.class === 'min-w-0 max-w-[85%]')).toHaveLength(1)
+  })
 })
