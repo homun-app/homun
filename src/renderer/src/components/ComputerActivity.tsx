@@ -7,8 +7,8 @@
 //
 // Fase design (DS4): lo schema del pannello (RightPanel), ripetuto nella
 // scheda. Il FEED che scorre è largo quanto il pannello — la barra sta sul
-// bordo — col margine DENTRO (PageColumn), come il corpo del pannello; la riga
-// d'errore sta ferma sopra, alla larghezza del contenuto (px-1.5 + PageColumn).
+// bordo — col margine DENTRO (PageColumn inset="panel-scroll"), come il corpo
+// del pannello; la riga d'errore sta ferma sopra, sulle stesse linee L e R.
 // Ogni voce è FlatRow dentro un <button> (il clic che la apre è del bottone);
 // lo stato è un'icona lucide (più il testo quando lo dice a parole: «exit 1»,
 // «ucciso») e sta PRIMA dell'ora, così l'ora fila dritta sul bordo destro.
@@ -26,9 +26,6 @@ import { Text } from './ui/text'
 
 /** La coda di un comando in corso si rilegge ogni 1,5 s (voce espansa + tab visibile). */
 const LIVE_REFRESH_MS = 1_500
-
-/** L3 (fase allineamenti): la riga cliccabile — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco verticale così non copre il filetto della riga accanto. */
-const ACTIVITY_ROW = 'my-px rounded-control px-row-inset'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -164,8 +161,8 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
   return (
     <div className="flex h-full flex-col">
       {error && (
-        <div className="shrink-0 border-b border-border/50 px-1.5">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50">
+          <PageColumn inset="panel">
             <Notice
               tone="destructive"
               icon={<XCircle className="size-4" aria-hidden="true" />}
@@ -176,20 +173,20 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
           </PageColumn>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable_both-edges]">
-        <PageColumn>
+      <div className="min-h-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
+        <PageColumn inset="panel-scroll">
           {items.length === 0 && !error && (
             <p className="py-8 text-center text-small text-muted-foreground">
               <Trans>Il bot non ha ancora usato il suo computer.</Trans>
             </p>
           )}
-          <FlatList className="-mx-row-inset">
+          <FlatList bleed>
             {items.map((item) => (
               <div key={item.id}>
                 <FlatRow
                   size="compact"
+                  inset
                   clickable
-                  className={ACTIVITY_ROW}
                   onClick={() => void toggle(item)}
                   leading={kindIcon(item)}
                   title={item.source === 'shell' ? (

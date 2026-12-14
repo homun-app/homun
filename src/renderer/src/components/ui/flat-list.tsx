@@ -20,14 +20,15 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
-/** L'elenco a filo: un filetto tra una riga e l'altra. */
-export function FlatList({ children, className, testId }: {
+/** L'elenco a filo: un filetto tra una riga e l'altra. `bleed` (G1): estende di 8 px a sinistra e destra così gli sfondi sporgono fuori da L e R. */
+export function FlatList({ children, bleed = false, className, testId }: {
   children: ReactNode
+  bleed?: boolean
   className?: string
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('divide-y divide-border/50', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('divide-y divide-border/50', bleed && '-mx-row-inset', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {children}
     </div>
   )
@@ -39,7 +40,7 @@ export function FlatList({ children, className, testId }: {
  * perché dentro possono starci interruttori e selettori (un interruttore in
  * un bottone non è HTML valido). Invio e spazio fanno quello che fa il clic.
  */
-export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable, size = 'default', testId, className }: {
+export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable, size = 'default', inset = false, testId, className }: {
   leading?: ReactNode
   title: ReactNode
   subtitle?: ReactNode
@@ -47,8 +48,10 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
   onClick?(): void
   /** la riga si può aprire: cursore e hover tenue */
   clickable?: boolean
-  /** fase colonna-destra: default (52/40 px) o compact (32 px dal fase aspetto A3.7 — erano 28 —, icona 16 px, testo small) */
+  /** fase colonna-destra: default (52/40 px) o compact (icona 16 px) */
   size?: 'default' | 'compact'
+  /** G1/L3: rientro orizzontale di 8 px (px-row-inset) e angoli rounded-control per l'hover che sporge da L e R */
+  inset?: boolean
   testId?: string
   className?: string
 }): ReactNode {
@@ -81,6 +84,7 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
       ? 'flex h-8 w-full items-center gap-2'
       : 'flex w-full items-center gap-row-gap py-row-pad',
     !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
+    inset && 'rounded-control px-row-inset',
     (clickable || onClick) && 'cursor-pointer transition hover:bg-muted/50',
     className
   )

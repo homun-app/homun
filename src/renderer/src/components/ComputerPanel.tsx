@@ -12,9 +12,8 @@
 //     (min-h-0 flex-1). Prima aveva un'altezza minima di 420 px DENTRO lo
 //     scorrimento del pannello: in una finestra bassa (900×640) scorreva tutto
 //     il pannello, sotto la testa fissa;
-//   - la riga delle sotto-schede sta FERMA in testa, alla larghezza del
-//     contenuto del pannello (px-1.5 + PageColumn: gli stessi 6 + 24 px per
-//     lato della testa);
+//   - la riga delle sotto-schede sta FERMA in testa, sulle linee L e R del
+//     pannello (panel-edge + FilterChipsRow bleed);
 //   - le aree che scorrono (file, attività) sono LARGHE QUANTO IL PANNELLO —
 //     la barra sta sul bordo — col margine DENTRO: lo schema del pannello
 //     (RightPanel), ripetuto qua.
@@ -188,7 +187,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           del pannello (`py-3`). In modalità non incorporata restano titolo e ✕ */}
       <header
         className={cn(
-          'flex shrink-0 items-center px-side-pad py-3',
+          'flex shrink-0 items-center panel-edge py-3',
           !embedded && 'justify-between gap-3 border-b border-border/50'
         )}
       >
@@ -198,7 +197,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
               <Trans>Computer del bot</Trans>
             </Text>
           )}
-          <FilterChipsRow>
+          <FilterChipsRow bleed={embedded}>
             {tabs.filter((x) => x.on).map((x) => (
               // sotto-schede: pillole quiet del catalogo (le sonde le cercano
               // per testo esatto fra i «button» di header, con aria-pressed/data-active)
@@ -214,7 +213,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           </FilterChipsRow>
         </div>
         {!embedded && (
-          <Button variant="ghost" size="sm" icon aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
+          <Button variant="ghost" size="sm" icon className="-mr-row-inset" aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
             <X className="size-4" />
           </Button>
         )}
@@ -226,8 +225,8 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           parole e l'azione della riga delle Impostazioni. «Riprova» c'è
           sempre: rilegge lo stato */}
       {notice && notice.kind !== 'none' && (
-        <div className="shrink-0 border-b border-border/50 px-1.5 py-1" data-testid="computer-engine-notice">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50 py-1" data-testid="computer-engine-notice">
+          <PageColumn inset="panel">
             <Notice
               icon={<TriangleAlert className="size-4" aria-hidden="true" />}
               action={(
@@ -288,8 +287,8 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
       {/* M10 (fase 0.3.1001): prefisso dei nomi del box di prova non valido —
           la riga lo dice; la sandbox non parte mai coi nomi dell'utente */}
       {boxMode && prefixInvalid && (
-        <div className="shrink-0 border-b border-border/50 px-1.5 py-1">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50 py-1">
+          <PageColumn inset="panel">
             <Notice tone="destructive" icon={<TriangleAlert className="size-4" aria-hidden="true" />}>
               <Trans>Prefisso di prova non valido: correggi SANDBOT_TEST_BOX_PREFIX (deve partire per «sbtest») o toglierla, poi riavvia.</Trans>
             </Notice>

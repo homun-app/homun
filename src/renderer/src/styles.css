@@ -387,6 +387,8 @@
   --scrollbar-thumb-rest: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
   --scrollbar-thumb-hover: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
   --scrollbar-thumb: var(--scrollbar-thumb-rest);
+  /* G1 (fase gerarchia-pannello): le DUE LINEE (L e R) del pannello destro — 20 px dal bordo interno */
+  --spacing-panel-edge: 20px;
   /* mascotte e ombra */
   --bot-ink: oklch(0.16 0.01 80);
   --bot-screen: oklch(0.2 0.01 80);
@@ -711,6 +713,17 @@
 
 /* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
 [data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
+/* G1 (fase gerarchia-pannello): linee L e R del pannello dal token unico --spacing-panel-edge (20 px).
+   Sul corpo scorrevole con scrollbar-gutter: stable si sottraggono i 6 px della barra scroll-thin
+   così i glifi a destra restano su R sia a riposo sia quando la barra è visibile. */
+.panel-edge {
+  padding-left: var(--spacing-panel-edge);
+  padding-right: var(--spacing-panel-edge);
+}
+.panel-edge-scroll {
+  padding-left: var(--spacing-panel-edge);
+  padding-right: calc(var(--spacing-panel-edge) - 6px);
+}
 /* A2.5 / A2.8 (fase aspetto): freccetta 12 px nei titoli di sezione e nei gruppi della barra (fuori da @layer così non la sovrascrive [&_svg]:size-4 di Button) */
 .side-chevron, .side-chevron svg { width: 12px; height: 12px; }
 

@@ -97,20 +97,16 @@ const PANEL_SCROLL = 'scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidd
 /** Il campo di testo (textarea, input, select) dei fogli e dei Membri: 36 px, il raggio dei campi, l'anello solo da tastiera. */
 const FIELD = 'w-full rounded-control bg-muted px-3 py-2 text-body outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** A3.7 (fase aspetto): la riga del pannello — 32 px (FlatRow compact) col rientro di 8: il contenuto sta sul bordo dei 20 px, e il fondo del passaggio parte dal bordo dei 12 come le righe della barra */
-const PANEL_ROW = 'rounded-control px-row-inset'
-/** L3 (fase allineamenti): il bottone-riga del pannello — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco dal filetto della riga accanto */
+/** L3/G1: il bottone-riga del pannello — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control` (dentro FlatList bleed sporge di 8 px fuori da L e R) */
 const PANEL_ROW_BUTTON = 'my-px block w-full cursor-pointer rounded-control px-row-inset text-left transition hover:bg-muted/50'
-/** L3 (fase allineamenti): il rientro orizzontale di 8 px dei titoli di gruppo della Libreria (sul bordo dei 20 px come le righe sotto) */
-const PANEL_INSET = 'px-row-inset'
-/** A3.3 (fase aspetto): il corpo del pannello — 12 ai lati (--spacing-side-pad), 12 sotto le schede; i titoli e le righe portano dentro il rientro di 8 */
-const PANEL_BODY = 'flex flex-col px-side-pad pt-3 pb-6'
-/** A3.3: le schede sotto la testata — larghe quanto il pannello, col rientro di 8 (il nome della prima scheda sta sul bordo dei 20) */
-const PANEL_TABS = 'w-full px-row-inset'
-/** Il corpo del pannello della squadra (Membri): come PANEL_BODY, ma comincia sotto la testata sospesa (non ci sono schede) */
-const MEMBERS_BODY = 'flex flex-col px-side-pad pt-col-head pb-6'
+/** G1: il corpo del pannello — L = 20 px, R = −20 px (panel-edge-scroll sottrae i 6 px della barra scroll-thin); gli sfondi sporgono di 8 px con -mx-row-inset */
+const PANEL_BODY = 'flex flex-col panel-edge-scroll pt-3 pb-6'
+/** G1: le schede sotto la testata — larghe quanto la colonna dentro panel-edge (il nome della prima scheda sta su L = 20 px) */
+const PANEL_TABS = 'w-full'
+/** Il corpo del pannello della squadra (Membri): come PANEL_BODY, ma comincia sotto la testata sospesa */
+const MEMBERS_BODY = 'flex flex-col panel-edge-scroll pt-col-head pb-6'
 
-/** L'etichetta ✕ del pannello, sulla riga comune (fase 16b correzioni 2, Q3). */
+/** L'etichetta ✕ del pannello, sulla riga comune (fase 16b correzioni 2, Q3 · G1: -mr-row-inset così il glifo ✕ sta su R = −20 px). */
 function PanelClose({ onClose }: { onClose(): void }) {
   const { i18n } = useLingui()
   return (
@@ -118,7 +114,7 @@ function PanelClose({ onClose }: { onClose(): void }) {
       variant="ghost"
       size="sm"
       icon
-      className="no-drag shrink-0"
+      className="no-drag -mr-row-inset shrink-0"
       data-testid="bot-panel-close"
       aria-label={i18n.t(msg`Chiudi il pannello`)}
       title={i18n.t(msg`Chiudi il pannello`)}
@@ -129,8 +125,7 @@ function PanelClose({ onClose }: { onClose(): void }) {
   )
 }
 
-/** La fascia alta del pannello: trascinamento della finestra + controlli sulla riga unica (CD1/CD4).
- * Fase design (DS3): alta 52 come la testata di OGNI colonna (h-col-head).
+/** La fascia alta del pannello: trascinamento della finestra + controlli sulla riga unica (CD1/CD4 · G1: panel-edge per L/R = 20 px).
  * R2 (b20-ritocchi): il velo dichiara --col-head-velo-bg: var(--card). */
 function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClose(): void }) {
   return (
@@ -139,7 +134,7 @@ function PanelTopBand({ children, onClose }: { children?: React.ReactNode; onClo
       className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head"
       style={{ '--col-head-velo-bg': 'var(--card)' } as React.CSSProperties}
     >
-      <div className={cn('flex h-full w-full items-center gap-1 px-3', !children && 'justify-end')}>
+      <div className={cn('flex h-full w-full items-center gap-1 panel-edge', !children && 'justify-end')}>
         {children}
         <PanelClose onClose={onClose} />
       </div>
@@ -722,7 +717,7 @@ function SuggestionsBlock({ agentId }: { agentId: string }) {
       {suggestions.map((s) => {
         const Icon = SUGGESTION_ICON[s.icon] ?? Link2
         return (
-          <div key={s.id} className="flex items-center gap-1 rounded-control bg-muted/60 px-2 py-0" data-testid="bot-suggestion">
+          <div key={s.id} className="-mx-row-inset flex items-center gap-1 rounded-control bg-muted/60 px-row-inset py-0" data-testid="bot-suggestion">
             <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
               <Icon className="size-4 shrink-0" aria-hidden="true" />
             </Text>
@@ -761,12 +756,11 @@ function formatTimeHHMM(at: number, locale: string): string {
 }
 
 /**
- * A3.4 (fase aspetto): il riquadro di stato in cima al Riepilogo — SENZA
- * bordo, sfondo muted tenue, a 12 dalle schede; 12 sopra e sotto, 8 ai lati
- * (il testo sta sul bordo dei 20). Due righe: cosa succede e l'ora.
- * `data-side-block="open"`: la prima sezione gli sta sotto a 20.
+ * A3.4 / G1: il riquadro di stato in cima al Riepilogo — SENZA bordo, sfondo
+ * muted tenue che sporge di 8 px fuori da L e R (-mx-row-inset + px-row-inset)
+ * così il testo sta su L = 20 px. Due righe: cosa succede e l'ora.
  */
-const STATUS_BOX = 'rounded-control bg-muted/50 px-row-inset py-3'
+const STATUS_BOX = '-mx-row-inset rounded-control bg-muted/50 px-row-inset py-3'
 
 /** CD3.1: il riquadro di stato in cima al Riepilogo. */
 function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivityAt: number | null }) {
@@ -802,15 +796,13 @@ function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivi
 }
 
 /**
- * A3.5 (fase aspetto): la riga del titolo di sezione — `label`, alta 32
- * (--spacing-row-side), col testo sul bordo dei 20 px. `GROUP_HEAD` quando a
- * sinistra c'è il bottone che apre e chiude (porta lui il rientro, così lo
- * sfondo del passaggio parte dal bordo dei 12, come le righe della barra);
- * `GROUP_HEAD_PLAIN` quando il titolo è solo testo.
+ * A3.5 / G1: la riga del titolo di sezione — `label`, alta 32 (--spacing-row-side),
+ * col testo su L = 20 px e il riassunto/conteggio su R = −20 px. Con toggle il
+ * contenitore sporge di 8 px (-mx-row-inset) così l'hover sporge fuori da L.
  */
-const GROUP_HEAD = 'flex h-row-side w-full items-center pr-row-inset'
-const GROUP_HEAD_PLAIN = 'flex h-row-side w-full items-center px-row-inset'
-const GROUP_TOGGLE = 'h-row-side min-w-0 flex-1 justify-start gap-1 pl-row-inset'
+const GROUP_HEAD = '-mx-row-inset flex h-row-side items-center pr-row-inset'
+const GROUP_HEAD_PLAIN = 'flex h-row-side w-full items-center'
+const GROUP_TOGGLE = 'h-row-side min-w-0 flex-1 justify-start gap-1 px-row-inset'
 
 /**
  * CD3.3: gruppo richiudibile del Riepilogo (stato ricordato per gruppo nello store).
@@ -939,13 +931,13 @@ function ComputerSummaryRow({ agentId }: { agentId: string }) {
   })
   return (
     <div className="flex flex-col gap-1">
-      {/* A3.6: UNA riga — icona · lo stato del computer (la parola: niente pallino davanti) · «Apri ›». A3.7: 32 px, contenuto sul bordo dei 20 */}
-      <div data-testid="bot-computer-card" onClick={() => openBotTab('computer')}>
+      {/* A3.6 / G1: UNA riga — icona su L · stato · «Apri ›» su R; hover sporge di 8 px (-mx-row-inset + inset) */}
+      <div data-testid="bot-computer-card" className="-mx-row-inset" onClick={() => openBotTab('computer')}>
         <FlatRow
           size="compact"
+          inset
           testId="cd-group-row"
           clickable
-          className={PANEL_ROW}
           leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Monitor className="size-4" aria-hidden="true" /></Text>}
           title={<span className="truncate" data-testid="bot-computer-status">{i18n.t(view.label)}</span>}
           trailing={<Text as="span" size="caption" tone="muted" shrink={false}><Trans>Apri</Trans> ›</Text>}
@@ -1029,7 +1021,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
 
       {todaySubagents.length > 0 && (
         <SummaryGroup id="subagents" title={<Trans>Aiutanti</Trans>} count={todaySubagents.length}>
-          <FlatList>
+          <FlatList bleed>
             {todaySubagents.map((sub) => {
               const subAgent = agents.find((a) => a.id === sub.id)
               const color = subAgent ? avatarOf(subAgent, agents, effectiveMain).color : 'c1'
@@ -1038,9 +1030,9 @@ function ActivityTab({ agentId }: { agentId: string }) {
                 <FlatRow
                   key={sub.id}
                   size="compact"
+                  inset
                   testId="cd-group-row"
                   clickable
-                  className={PANEL_ROW}
                   onClick={() => openSubagent(sub.id)}
                   leading={<BotDot color={color} />}
                   title={sub.title}
@@ -1055,14 +1047,14 @@ function ActivityTab({ agentId }: { agentId: string }) {
       <SummaryGroup id="commands" title={<Trans>Comandi</Trans>} count={commands.length} summary={noCommands ? <Trans>nessuno recente</Trans> : undefined}>
         {!noCommands && (
           <div className="flex flex-col">
-            <FlatList>
+            <FlatList bleed>
               {recentCommands.map((cmd) => (
                 <FlatRow
                   key={cmd.id}
                   size="compact"
+                  inset
                   testId="cd-group-row"
                   clickable
-                  className={PANEL_ROW}
                   onClick={openCommands}
                   leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><TerminalIcon className="size-4" aria-hidden="true" /></Text>}
                   title={<span className="font-mono">{cmd.text || '(comando)'}</span>}
@@ -1079,7 +1071,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
             <Button
               variant="ghost"
               size="sm"
-              className="ml-row-inset self-start"
+              className="-ml-3 self-start"
               data-testid="cd-commands-all"
               onClick={openCommands}
             >
@@ -1100,20 +1092,20 @@ function ActivityTab({ agentId }: { agentId: string }) {
         defaultCollapsed={!hasRoutineSoon}
         summary={routines === null ? <Trans>caricamento…</Trans> : next3.length === 0 ? <Trans>nessuna in programma</Trans> : undefined}
         action={(
-          <Button variant="ghost" size="sm" data-testid="cd-routines-all" onClick={() => openBotSheet('routines')}>
+          <Button variant="ghost" size="sm" className="-mr-3" data-testid="cd-routines-all" onClick={() => openBotSheet('routines')}>
             <Text as="span" size="caption" tone="muted"><Trans>Tutte</Trans> ›</Text>
           </Button>
         )}
       >
         {routines !== null && next3.length > 0 && (
-          <FlatList>
+          <FlatList bleed>
             {next3.map((r) => (
               <FlatRow
                 key={r.id}
                 size="compact"
+                inset
                 testId="cd-group-row"
                 clickable
-                className={PANEL_ROW}
                 onClick={() => openBotSheet('routines')}
                 leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Repeat className="size-4" aria-hidden="true" /></Text>}
                 title={r.title}
@@ -1126,14 +1118,14 @@ function ActivityTab({ agentId }: { agentId: string }) {
 
       <SummaryGroup id="tasks" title={<Trans>Lavori di oggi</Trans>} count={todayTasks.length} summary={noTasks ? <Trans>ancora niente</Trans> : undefined}>
         {!noTasks && (
-          <FlatList>
+          <FlatList bleed>
             {todayTasks.map((tk) => (
               <FlatRow
                 key={tk.id}
                 size="compact"
+                inset
                 testId="cd-group-row"
                 clickable
-                className={PANEL_ROW}
                 onClick={() => openTask(tk.id)}
                 title={tk.title}
                 trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(TASK_LABEL[tk.status] ?? msg`${tk.status}`)}</Text>}
@@ -1215,7 +1207,7 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
           (FilterChipsRow + FilterChipsScelta variant="quiet"), condivisa con
           le sotto-schede del Computer. Le tre voci restano i figli diretti del
           contenitore: la sonda di fase pagine le prende in ordine (button:nth-child) */}
-      <FilterChipsRow testId="bot-library-filters">
+      <FilterChipsRow bleed testId="bot-library-filters">
         {(Object.keys(FILTER_LABEL) as BotLibraryFilter[]).map((f) => (
           <FilterChipsScelta
             key={f}
@@ -1228,9 +1220,9 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
         ))}
       </FilterChipsRow>
       {items === null ? (
-        <Text size="small" tone="muted" shrink={false} className={PANEL_INSET}><Trans>caricamento…</Trans></Text>
+        <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
       ) : shown.length === 0 ? (
-        <Text size="small" tone="muted" shrink={false} className={PANEL_INSET}>
+        <Text size="small" tone="muted" shrink={false}>
           <Trans>Le pagine, i grafici e i file di questo bot finiscono qui.</Trans>
         </Text>
       ) : (
@@ -1243,8 +1235,8 @@ function BotLibraryTab({ agentId }: { agentId: string }) {
               // mano: il giorno resta un <p>, perché la sonda di fase pagine lo
               // cerca così («Oggi»), e il titolo di Section è un <h2>
               <div key={g.key} className="flex flex-col gap-section-head">
-                <Text size="caption" tone="muted" weight="medium" shrink={false} className={PANEL_INSET}>{typeof g.label === 'string' ? g.label : i18n.t(g.label)}</Text>
-                <FlatList>
+                <Text size="caption" tone="muted" weight="medium" shrink={false}>{typeof g.label === 'string' ? g.label : i18n.t(g.label)}</Text>
+                <FlatList bleed>
                   {rows.map((i) => (
                     <RowButton key={i.id} onClick={() => (i.kind === 'document' ? openPage(i.id, 'chat') : openLibrary(i.id))}>
                       <FlatRow
@@ -1426,7 +1418,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
           variant="ghost"
           size="sm"
           icon
-          className="no-drag shrink-0"
+          className="no-drag -ml-row-inset shrink-0"
           data-testid="bot-settings-trigger"
           aria-label={i18n.t(msg`Impostazioni del bot`)}
           title={i18n.t(msg`Impostazioni del bot`)}
@@ -1463,8 +1455,8 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
           </DropdownMenuContent>
         </DropdownMenu>
       </PanelTopBand>
-      {/* CD2: una sola fila di schede compatte sotto la testata — Riepilogo · Computer · Libreria. A3.2/A3.3: variante «quiet» (l'attiva in primary, senza sottolineatura), sul bordo dei 20 px come tutto il pannello */}
-      <div className="shrink-0 px-side-pad pt-col-head">
+      {/* CD2/G1: una sola fila di schede sotto la testata — Riepilogo · Computer · Libreria, su L = 20 px */}
+      <div className="shrink-0 panel-edge pt-col-head">
         <UnderlineTabs<PanelTab>
           variant="quiet"
           size="compact"
@@ -1515,7 +1507,7 @@ function TeamMemberRow({ m, activity }: {
   return (
     <FlatRow
       size="compact"
-      className={PANEL_ROW}
+      inset
       leading={<BotDot color={info?.avatar.color ?? 'c1'} />}
       title={<span title={detail}>{m.name}</span>}
       trailing={(
@@ -1615,7 +1607,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
         <div className={MEMBERS_BODY}>
           {/* Q5/CD4: la vista del team con righe compatte */}
           <PanelSection title={<Trans>Il team</Trans>}>
-            <FlatList testId="team-overview">
+            <FlatList bleed testId="team-overview">
               {groupOverview.members.map((m) => (
                 <TeamMemberRow key={m.agentId} m={m} activity={activityOf(m.agentId)} />
               ))}
@@ -1624,7 +1616,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           {/* Q5: «Prodotto dalla squadra» — i documenti creati nei turni della squadra */}
           {groupOverview.produced.length > 0 && (
             <PanelSection title={<Trans>Prodotto dal team</Trans>}>
-              <FlatList testId="team-produced">
+              <FlatList bleed testId="team-produced">
                 {groupOverview.produced.map((it, i) => (
                   <RowButton key={i} onClick={() => it.kind === 'document' && it.id && openPage(it.id, 'library')}>
                     <FlatRow size="compact" title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
@@ -1634,14 +1626,14 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
             </PanelSection>
           )}
           <PanelSection title={<Trans>Membri</Trans>}>
-            <FlatList>
+            <FlatList bleed>
               {group.members.map((m) => {
                 const coord = m.agentId === group.coordinatorId
                 return (
                   <FlatRow
                     key={m.agentId}
                     size="compact"
-                    className={PANEL_ROW}
+                    inset
                     title={<>{m.name}{coord && <Text as="span" size="caption" tone="muted" shrink={false}> · <Trans>coordinatore</Trans></Text>}</>}
                     trailing={group.members.length > 1 && !coord ? (
                       <Button

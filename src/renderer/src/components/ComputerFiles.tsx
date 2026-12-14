@@ -6,11 +6,10 @@
 // computer-activity di quel bot — senza perdere la selezione. Errori chiari,
 // mai uno stack.
 //
-// Fase design (DS4): lo schema del pannello (RightPanel), ripetuto nella
-// scheda. La barra (percorso + azioni) e le righe di messaggio stanno FERME,
-// alla larghezza del contenuto (px-1.5 + PageColumn: 6 + 24 px per lato);
-// l'ELENCO che scorre è largo quanto il pannello — la barra sta sul bordo —
-// col margine DENTRO (PageColumn), come il corpo del pannello. Le righe sono
+// Fase design (DS4) + fase gerarchia-pannello (G1): la barra (percorso + azioni)
+// e le righe di messaggio stanno FERME sulle linee L e R (PageColumn inset="panel");
+// l'ELENCO che scorre è largo quanto il pannello col margine dentro
+// (PageColumn inset="panel-scroll"), come il corpo del pannello. Le righe sono
 // FlatRow dentro un <button> (il clic, la tastiera e lo stato «scelto» sono
 // del bottone). L'anteprima, quando sta sotto l'elenco, prende i due quinti
 // dell'altezza e non più 224 px fissi: la scheda non ha più l'altezza minima
@@ -39,8 +38,6 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
-/** L3 (fase allineamenti): la riga del file — hover rientrato di 8 px (`px-row-inset`), angoli `rounded-control`, 1 px di stacco dal filetto della riga accanto. */
-const FILE_ROW = 'my-px rounded-control px-row-inset'
 
 /** Il tetto di righe dell'anteprima testo (il DOM non regge 2 MB di <pre>). */
 const PREVIEW_MAX_LINES = 5_000
@@ -225,13 +222,13 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
   const previewPane = (
     <div className={cn('flex min-h-0 flex-col', narrow ? 'h-2/5 border-t border-border/50' : 'w-1/2 border-l border-border/50')}>
-      <div className="shrink-0 border-b border-border/50 px-1.5">
-        <PageColumn className="flex min-h-10 items-center truncate text-body font-medium">
+      <div className="shrink-0 border-b border-border/50">
+        <PageColumn inset="panel" className="flex min-h-10 items-center truncate text-body font-medium">
           {preview?.name ?? selected ?? <Trans>Anteprima</Trans>}
         </PageColumn>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto scroll-thin [scrollbar-gutter:stable_both-edges]">
-        <PageColumn className="py-2">
+      <div className="min-h-0 flex-1 overflow-auto scroll-thin [scrollbar-gutter:stable]">
+        <PageColumn inset="panel-scroll" className="py-2">
           {previewError && <Notice tone="destructive">{previewError}</Notice>}
           {!previewError && preview === null && (
             <Notice>
@@ -280,10 +277,9 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => void onDrop(e)}
     >
-      {/* la barra (percorso + azioni): ferma, alta 40, alla larghezza del
-          contenuto del pannello — la stessa ascissa delle righe che scorrono sotto */}
-      <div className="shrink-0 border-b border-border/50 px-1.5">
-        <PageColumn className="flex items-center gap-2 py-1">
+      {/* la barra (percorso + azioni): ferma, alta 40, sulle linee L e R del pannello */}
+      <div className="shrink-0 border-b border-border/50">
+        <PageColumn inset="panel" className="flex items-center gap-2 py-1">
           {/* percorso a briciole */}
           <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-body">
             <button className="text-muted-foreground transition hover:text-foreground" onClick={() => { setPath(''); setSelected(null); setPreview(null); void load('') }}>
@@ -334,8 +330,8 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
       {/* le righe di messaggio: ferme, sotto la barra */}
       {error && (
-        <div className="shrink-0 border-b border-border/50 px-1.5">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50">
+          <PageColumn inset="panel">
             <Notice
               tone="destructive"
               icon={<AlertCircle className="size-4" aria-hidden="true" />}
@@ -347,15 +343,15 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
         </div>
       )}
       {toast && (
-        <div className="shrink-0 border-b border-border/50 px-1.5 py-1">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50 py-1">
+          <PageColumn inset="panel">
             <Notice>{toast}</Notice>
           </PageColumn>
         </div>
       )}
       {truncated && (
-        <div className="shrink-0 border-b border-border/50 px-1.5 py-1">
-          <PageColumn>
+        <div className="shrink-0 border-b border-border/50 py-1">
+          <PageColumn inset="panel">
             <Notice>
               <Trans>Elencazione troncata a {entries.length} voci.</Trans>
             </Notice>
@@ -365,21 +361,23 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
       <div ref={holder} className={cn('flex min-h-0 flex-1', narrow ? 'flex-col' : 'flex-row')}>
         {/* l'elenco che scorre: largo quanto il pannello, la barra sul bordo,
-            il margine DENTRO (PageColumn) — lo schema del corpo del pannello */}
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable_both-edges]">
-          <PageColumn>
+            il margine DENTRO sulle linee L e R (PageColumn inset="panel-scroll") */}
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
+          <PageColumn inset="panel-scroll">
             {visible.length === 0 && !error && (
               <p className="py-6 text-center text-small text-muted-foreground">
                 <Trans>Cartella vuota.</Trans>
               </p>
             )}
-            <FlatList className="-mx-row-inset">
+            <FlatList bleed>
               {visible.map((e) => (
                 // il file scelto ha il fondo pieno (non quello del passaggio)
                 <div key={e.name}>
                   <FlatRow
+                    size="compact"
+                    inset
                     clickable
-                    className={cn(FILE_ROW, selected === e.name && 'bg-muted')}
+                    className={cn(selected === e.name && 'bg-muted')}
                     onClick={() => (e.kind === 'dir' ? openDir(e.name) : void openFile(e))}
                     leading={entryIcon(e.kind)}
                     title={<span className="font-mono">{e.name}</span>}

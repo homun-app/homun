@@ -82,9 +82,15 @@ export function useHeadName(): string {
  * contenitore a blocchi (il corpo che scorre, gli slot) le due classi non
  * contano: un blocco è già largo quanto il suo contenitore.
  */
-export function PageColumn({ width, children, className, testId, sottoTestata = false }: {
+export function PageColumn({ width, inset = 'page', children, className, testId, sottoTestata = false }: {
   /** la larghezza scelta; se manca, quella del guscio che la contiene (fuori da un guscio: wide) */
   width?: PageWidth
+  /**
+   * G1 (fase gerarchia-pannello): margine laterale della colonna —
+   * `page` (32/24 px, default), `panel` (L/R = --spacing-panel-edge 20 px),
+   * `panel-scroll` (20 px sinistra, 20 − 6 px destra dentro scrollbar-gutter: stable).
+   */
+  inset?: 'page' | 'panel' | 'panel-scroll'
   children: ReactNode
   /**
    * classi in più per l'ELEMENTO DEL CONTENUTO — il ritmo della pagina:
@@ -102,9 +108,15 @@ export function PageColumn({ width, children, className, testId, sottoTestata = 
   sottoTestata?: boolean
 }): ReactNode {
   const shellWidth = useContext(PageWidthContext)
+  const gutterCls =
+    inset === 'panel'
+      ? 'panel-edge'
+      : inset === 'panel-scroll'
+        ? 'panel-edge-scroll'
+        : 'px-page-margin @max-[900px]:px-page-margin-narrow'
   return (
     <div
-      className="w-full min-w-0 px-page-margin @max-[900px]:px-page-margin-narrow"
+      className={cn('w-full min-w-0', gutterCls)}
       data-page-gutter
       {...(testId ? { 'data-testid': testId } : {})}
     >
@@ -113,9 +125,9 @@ export function PageColumn({ width, children, className, testId, sottoTestata = 
           (max-w-${…}) non verrebbe mai generata — Tailwind cerca i nomi interi
           nei sorgenti. Le variabili --w-* escono sempre nel CSS (@theme static) */}
       <div
-        className={cn('mx-auto w-full', sottoTestata && 'pt-16', className)}
+        className={cn(inset === 'page' && 'mx-auto', 'w-full', sottoTestata && 'pt-16', className)}
         data-page-content
-        style={{ maxWidth: `var(--w-${width ?? shellWidth})` }}
+        style={inset === 'page' ? { maxWidth: `var(--w-${width ?? shellWidth})` } : undefined}
       >
         {children}
       </div>

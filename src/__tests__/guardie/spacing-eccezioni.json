@@ -30,21 +30,6 @@
     "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la testata fissa al corpo delle impostazioni che scorre"
   },
   {
-    "file": "src/renderer/src/components/ComputerActivity.tsx",
-    "classe": "px-1.5",
-    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco attività che scorre"
-  },
-  {
-    "file": "src/renderer/src/components/ComputerFiles.tsx",
-    "classe": "px-1.5",
-    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare le fasce fisse all'elenco file che scorre"
-  },
-  {
-    "file": "src/renderer/src/components/ComputerPanel.tsx",
-    "classe": "px-1.5",
-    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare testata e avvisi fissi al pannello computer che scorre"
-  },
-  {
     "file": "src/renderer/src/components/ComputerTerminal.tsx",
     "classe": "px-1.5",
     "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la barra del terminale alla larghezza del pannello"

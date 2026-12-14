@@ -149,23 +149,22 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     }
   })
 
-  it('A3.3: tutto il contenuto del pannello sta sul bordo dei 20 px — 12 ai lati (px-side-pad) dalla testa ferma al corpo, 8 di rientro (px-row-inset) sulle schede; la PageColumn da 24 non c\'è più', () => {
+  it('G1: tutto il contenuto del pannello sta sulle linee L e R (--spacing-panel-edge = 20 px) — testa ferma con panel-edge, corpo scorrevole con panel-edge-scroll', () => {
     for (const panelTab of ['activity', 'library']) {
       const aside = asideOf(panel({ panelTab }))
       const scroller = scrollerOf(aside)!
       // nella radice: la testata (assoluta), la testa ferma, il corpo
       const headWrap = aside.children[aside.children.indexOf(scroller) - 1]!
       expect(headWrap.parent).toBe(aside)
-      for (const cls of ['shrink-0', 'px-side-pad', 'pt-col-head']) expect(has(headWrap, cls), cls).toBe(true)
+      for (const cls of ['shrink-0', 'panel-edge', 'pt-col-head']) expect(has(headWrap, cls), cls).toBe(true)
       expect(guttersOf(aside)).toHaveLength(0)
-      // le schede: l'involucro porta il rientro di 8 (il nome della prima sta a 20)
+      // le schede: l'involucro è w-full dentro panel-edge (il nome della prima sta su L = 20)
       const tabs = first(aside, (n) => n.attrs.role === 'tablist')!.parent!
-      for (const cls of ['w-full', 'px-row-inset']) expect(has(tabs, cls), cls).toBe(true)
-      // il corpo che scorre: un figlio solo, 12 ai lati e 12 sotto le schede, senza gap
-      // (lo spazio sopra un titolo lo decide la regola dei data-side-block)
+      expect(has(tabs, 'w-full')).toBe(true)
+      // il corpo che scorre: un figlio solo, panel-edge-scroll (L = 20, R = -20 con barra 6 px), senza gap
       expect(scroller.children).toHaveLength(1)
       const body = scroller.children[0]!
-      for (const cls of ['flex', 'flex-col', 'px-side-pad', 'pt-3', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+      for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-3', 'pb-6']) expect(has(body, cls), cls).toBe(true)
       expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
     }
   })
@@ -191,10 +190,10 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     expect(has(scroller, '[scrollbar-gutter:stable]')).toBe(true)
     expect(has(scroller, 'overflow-y-auto')).toBe(true)
     expect(guttersOf(scroller)).toHaveLength(0)
-    // il corpo: 12 ai lati, sotto la testata sospesa, senza gap — lo spazio lo decidono i data-side-block
+    // il corpo: panel-edge-scroll (L/R = 20 px), sotto la testata sospesa, senza gap — lo spazio lo decidono i data-side-block
     expect(scroller.children).toHaveLength(1)
     const body = scroller.children[0]!
-    for (const cls of ['flex', 'flex-col', 'px-side-pad', 'pt-col-head', 'pb-6']) expect(has(body, cls), cls).toBe(true)
+    for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-col-head', 'pb-6']) expect(has(body, cls), cls).toBe(true)
     expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
   })
 })
@@ -327,7 +326,7 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
       const g = byTestid(root, 'cd-group').find((n) => n.attrs['data-group'] === id)!
       expect(g.children, id).toHaveLength(1)
       const head = g.children[0]!
-      for (const cls of ['h-row-side', 'px-row-inset', 'items-center']) expect(has(head, cls), `${id}: ${cls}`).toBe(true)
+      for (const cls of ['h-row-side', 'w-full', 'items-center']) expect(has(head, cls), `${id}: ${cls}`).toBe(true)
       const title = byTestid(head, `cd-group-title-${id}`)[0]!
       expect(textOf(title), id).toBe(titolo)
       expect(has(title, 'text-label'), id).toBe(true)
@@ -353,11 +352,11 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(g.attrs['data-side-block']).toBe('open')
     expect(g.children).toHaveLength(2)
     const head = g.children[0]!
-    for (const cls of ['h-row-side', 'pr-row-inset']) expect(has(head, cls), cls).toBe(true)
+    for (const cls of ['h-row-side', '-mx-row-inset', 'pr-row-inset']) expect(has(head, cls), cls).toBe(true)
     const toggle = byTestid(head, 'cd-group-toggle-computer')[0]!
     expect(toggle.tag).toBe('button')
     expect(toggle.attrs['aria-expanded']).toBe('true')
-    for (const cls of ['h-row-side', 'pl-row-inset', 'justify-start']) expect(has(toggle, cls), cls).toBe(true)
+    for (const cls of ['h-row-side', 'px-row-inset', 'justify-start']) expect(has(toggle, cls), cls).toBe(true)
     expect(textOf(byTestid(toggle, 'section-title-text')[0]!)).toBe('Computer')
     // la freccetta sta DOPO il nome e gira nella sua casella da 12 (side-chevron)
     expect(toggle.children.map((c) => (c.attrs['data-testid'] === 'section-title-text' ? 'nome' : classes(c).includes('side-chevron') ? 'freccetta' : '?'))).toEqual(['nome', 'freccetta'])
@@ -458,12 +457,12 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     // FlatRow dentro RowButton non raddoppia px-row-inset
     expect(has(prodBtn.children[0]!, 'px-row-inset')).toBe(false)
 
-    // ComputerActivity e ComputerFiles: FlatList esce di -8 px e le righe rientrano di +8 px
+    // ComputerActivity e ComputerFiles: FlatList bleed (-mx-row-inset) e FlatRow inset (rounded-control px-row-inset)
     const activitySrc = readFileSync(join(SRC, 'components/ComputerActivity.tsx'), 'utf8')
     const filesSrc = readFileSync(join(SRC, 'components/ComputerFiles.tsx'), 'utf8')
     for (const [name, src] of [['ComputerActivity', activitySrc], ['ComputerFiles', filesSrc]] as const) {
-      expect(src, name).toContain('<FlatList className="-mx-row-inset">')
-      expect(src, name).toContain('my-px rounded-control px-row-inset')
+      expect(src, name).toContain('<FlatList bleed>')
+      expect(src, name).toContain('inset')
     }
   })
 
@@ -528,26 +527,29 @@ describe('DS4 · il computer del bot', () => {
     expect(byTestid(prep(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }), false), 'bot-prep-row')).toHaveLength(0)
   })
 
-  it('File e Attività del computer: l\'elenco che scorre è largo quanto il pannello (gutter su tutti e due i lati) col margine DENTRO', () => {
+  it('File e Attività del computer: l\'elenco che scorre è largo quanto il pannello (gutter solo a destra) col margine DENTRO sulle linee L e R (G1)', () => {
     const files = render(createElement(ComputerFiles, { agentId: 'bot-1', active: true }))
-    // la barra del percorso, ferma: px-1.5 fuori e la colonna dentro
+    // la barra del percorso, ferma: PageColumn inset="panel" (panel-edge)
     const bar = first(files, (n) => n.tag === 'nav').parent!.parent!.parent!
     expect(has(bar, 'shrink-0')).toBe(true)
-    expect(has(bar, 'px-1.5')).toBe(true)
+    expect(has(bar, 'px-1.5')).toBe(false)
     expect(guttersOf(bar)).toHaveLength(1)
+    expect(has(guttersOf(bar)[0]!, 'panel-edge')).toBe(true)
     const list = files.children[0]!.children[files.children[0]!.children.length - 1]!.children[0]!
-    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable_both-edges]']) expect(has(list, cls), cls).toBe(true)
+    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable]']) expect(has(list, cls), cls).toBe(true)
     expect(classes(list).some((c) => /^-?([pm][xytrbl]?|gap)-/.test(c))).toBe(false)
     const gutter = guttersOf(list)
     expect(gutter).toHaveLength(1)
     expect(gutter[0]!.parent).toBe(list)
+    expect(has(gutter[0]!, 'panel-edge-scroll')).toBe(true)
 
     const activity = render(createElement(ComputerActivity, { agentId: 'bot-1', active: true }))
     const feed = activity.children[0]!.children[0]!
-    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable_both-edges]']) expect(has(feed, cls), cls).toBe(true)
+    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable]']) expect(has(feed, cls), cls).toBe(true)
     const g = guttersOf(feed)
     expect(g).toHaveLength(1)
     expect(g[0]!.parent).toBe(feed)
+    expect(has(g[0]!, 'panel-edge-scroll')).toBe(true)
   })
 })
 

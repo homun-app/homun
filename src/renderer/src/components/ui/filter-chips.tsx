@@ -32,7 +32,7 @@ export function FilterChipsScelta({ active, count, variant = 'default', onSelect
       variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
       shape="pill"
       size="sm"
-      className={quiet ? undefined : 'text-caption'}
+      className={quiet ? 'px-row-inset' : 'text-caption'}
       aria-pressed={active}
       data-active={active ? 'true' : undefined}
       {...(testId ? { 'data-testid': testId } : {})}
@@ -44,14 +44,15 @@ export function FilterChipsScelta({ active, count, variant = 'default', onSelect
   )
 }
 
-/** La riga orizzontale delle pillole (`gap-1`): Libreria e sotto-schede Computer condividono lo stesso contenitore (L2). */
-export function FilterChipsRow({ children, className, testId }: {
+/** La riga orizzontale delle pillole (`gap-1`): Libreria e sotto-schede Computer condividono lo stesso contenitore (L2). `bleed`: lo sfondo sporge a sinistra di `--spacing-row-inset` così il testo della prima pillola sta su L (G1). */
+export function FilterChipsRow({ children, bleed = false, className, testId }: {
   children: ReactNode
+  bleed?: boolean
   className?: string
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('flex items-center gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('flex items-center gap-1', bleed && '-ml-row-inset', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {children}
     </div>
   )
