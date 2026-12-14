@@ -8,15 +8,15 @@ import type { ToolExecResult, ToolTurnContext } from './types'
 export const shellDefs: ToolDef[] = [
   {
     name: 'run-command',
-    description: 'Runs a shell command in the sandbox: stdout, stderr, exit code. Long commands (builds, tests, downloads): background: true returns a shellId at once; the outcome arrives later (await_shell reads it). Always give `description`: 4–10 words in the user\'s language saying what the command does and why, not how. Example: "Scarica l\'annuncio della moto", not "curl subito.it".',
+    description: 'Runs a sandbox command. Always give `description`: 4–10 words in the user\'s language saying what it does and why, not how. Example: "Scarica l\'annuncio della moto", not "curl subito.it".',
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', description: 'The command to run' },
-        description: { type: 'string', description: '4–10 words in the user\'s language saying what the command does and why, not how' },
-        workingDirectory: { type: 'string', description: 'Optional working directory (default: the computer home)' },
-        timeout: { type: 'number', description: 'Timeout in seconds (default 120; background commands use the 6-hour cap)' },
-        background: { type: 'boolean', description: 'true to start it and continue the turn (outcome arrives later)' }
+        command: { type: 'string', description: 'Command' },
+        description: { type: 'string', description: '4–10 words in user language (what/why)' },
+        workingDirectory: { type: 'string', description: 'Working dir' },
+        timeout: { type: 'number', description: 'Timeout s (default 120; bg cap 6h)' },
+        background: { type: 'boolean', description: 'Run in background (returns shellId)' }
       },
       required: ['command']
     }
