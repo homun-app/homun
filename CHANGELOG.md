@@ -6,6 +6,71 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1003-beta.2] — 2026-12-15
+
+A tidier bot panel and a Commands list you can read at a glance: everything
+lines up on the same margins, and every command says what the bot did.
+
+### Improvements
+
+- **One pair of margins for the bot panel.** Everything in the bot panel and
+  in the Computer panel — header, tabs, status box, group titles, rows, the
+  days of the Library, and the Terminal and Screen views — starts and ends
+  20 px from the panel edges, also when the scroll bar is visible. The close
+  button, the time of a row and the "Open ›" links end on that same line.
+- **A clearer hierarchy in the panel.** The bot row is 48 px tall with a
+  20 px mascot. The tabs are 36 px tall and the active one is in the accent
+  colour; the Library and Computer pills are smaller than the tabs. The
+  rows of the Summary and of the Commands tab are 36 px, with the title in
+  regular weight and the time in small grey digits.
+- **The same spacing between the blocks.** No gap between the bot row and
+  the tabs, 12 px from the tabs to the pills, 16 px to the status box or to
+  the first row, and 12 px between groups and between days — all on the
+  spacing scale of the app.
+- **The model pill opens the model picker.** The model name in the bot panel
+  opens the same model picker used everywhere else, as a popover under the
+  pill: the search on top, "Like the others", the models grouped by
+  provider, and a "Connect" row for each provider you have not linked yet.
+  "Change model" in the "⋯" menu opens the same popover, and Esc closes it.
+- **System messages stay in the reply column.** Notices — an empty reply, a
+  model error, a memory notice, "Choose a model" — and the messages about
+  automatic starts line up with the bot's text and end where its bubbles
+  end, instead of stretching across the whole chat.
+- **A quieter folding row.** The folding details of the chat (a decided
+  request, a notice) and of the approval cards have no padded background
+  anymore: the text and the arrow are in the accent colour, and the focus
+  ring is unchanged.
+- **The Commands tab says what the bot did.** Bots give each command a
+  short description in your language ("Downloads the motorbike listing"),
+  and the row shows that, or a label built from the command
+  (`curl · cdn-images.subito.it`, `ls · subagents`). The raw command never
+  shows in the list. File operations read "Wrote INDICE.md" or "Copied
+  from the Mac foto.jpg".
+- **Who ran it, and how it went.** When a helper ran the command, its name
+  is on a second line under the title. A failed command says "error", and a
+  stopped, lost or expired one says so in grey. A successful one shows
+  nothing more: the green tick is gone.
+- **Commands grouped by day, like the Library.** "Today", "Yesterday", then
+  the date. An "Errors · N" switch at the end of the tab's header shows
+  only the failed commands; it appears only when there are some.
+- **The full command in the details.** Opening a row shows the whole
+  command in monospace (it wraps instead of running out of the panel), the
+  full path and size for files, the exit code when it is not 0, and the
+  tail of the output.
+- **The Summary agrees with the tab.** The "Commands" group of the Summary
+  shows the same title and the same status as the Commands tab.
+- **Alignments in the sidebar and in the panel.** The arrow of an open team
+  sits on the column of the icons and no longer moves when the team opens
+  or closes. The user row at the bottom of the sidebar lines up with the
+  other rows. The Computer tabs are pills like the ones of the Library, and
+  the rows of Library and Commands highlight with the same inset and
+  corners.
+
+### Fixes
+
+- **The "…" of a command ends.** After a command, the "…" goes away once
+  the tail of the output has been read, also when the output is empty.
+
 ## [0.3.1003-beta.1] — 2026-12-13
 
 A calmer, more consistent look: one accent colour, a quieter sidebar and bot
