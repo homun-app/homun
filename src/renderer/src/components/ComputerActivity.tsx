@@ -18,24 +18,29 @@
 // l'ha fatto (un aiutante, un altro bot) sta sulla seconda riga. Per questo
 // le righe usano la misura di FlatRow che HA la seconda riga (default), non
 // quella compatta. Il comando intero, il percorso, la dimensione e il codice
-// di uscita stanno nel dettaglio della voce aperta (C5). Ogni voce è FlatRow
-// dentro un div; il clic che la apre è della riga; l'ora fila dritta sul
-// bordo destro.
-import { useCallback, useEffect, useRef, useState } from 'react'
+// di uscita stanno nel dettaglio della voce aperta (C5). Le voci si
+// raggruppano per giorno (C4) e in cima c'è la riga di pillole «Tutto ·
+// Errori N» (C6). Ogni voce è FlatRow dentro un div; il clic che la apre è
+// della riga; l'ora fila dritta sul bordo destro.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle } from 'lucide-react'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
-import { activityRowModel, activityStateLabel, activityStateTone, activityTitleText, type ActivityRowState } from '../lib/activity-row'
+import { activityDayGroups, activityRowModel, activityStateLabel, activityStateTone, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { FlatList, FlatRow } from './ui/flat-list'
+import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'
 import type { ActivityItem } from '../../../shared/types'
 import { Text } from './ui/text'
 
 /** La coda di un comando in corso si rilegge ogni 1,5 s (voce espansa + tab visibile). */
 const LIVE_REFRESH_MS = 1_500
+
+/** Il filtro della scheda (C6): tutto, o solo le voci fallite. */
+type ActivityFilter = 'all' | 'errors'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -49,6 +54,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [output, setOutput] = useState<Record<string, string>>({})
+  const [filter, setFilter] = useState<ActivityFilter>('all')
   // l'owner del bot del pannello (per gli eventi computer-activity)
   const ownerRef = useRef<string | null>(null)
   const expandedRef = useRef<string | null>(null)
@@ -112,6 +118,13 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
     }
   }
 
+  // C6: le voci fallite; con 0 errori la pillola «Errori» non c'è e il filtro torna su Tutto
+  const errorCount = useMemo(() => items.filter(isActivityError).length, [items])
+  const groups = useMemo(
+    () => activityDayGroups(filter === 'errors' && errorCount > 0 ? items.filter(isActivityError) : items),
+    [items, filter, errorCount]
+  )
+
   const kindIcon = (item: ActivityItem) => {
     switch (item.kind) {
       case 'write_file':
@@ -157,64 +170,88 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
-        <PageColumn inset="panel-scroll">
+        {/* lo stesso ritmo della Libreria del pannello: la riga delle pillole, poi i giorni */}
+        <PageColumn inset="panel-scroll" className="flex flex-col gap-4">
           {items.length === 0 && !error && (
             <p className="py-8 text-center text-small text-muted-foreground">
               <Trans>Il bot non ha ancora usato il suo computer.</Trans>
             </p>
           )}
-          <FlatList bleed>
-              {items.map((item) => {
-                const row = activityRowModel(item, agentId)
-                // la coda è stata letta (anche vuota): finisce il «…»
-                const outputRead = Object.prototype.hasOwnProperty.call(output, item.id)
-                return (
-                  <div key={item.id}>
-                    <FlatRow
-                      size="default"
-                      inset
-                      clickable
-                      testId="activity-row"
-                      onClick={() => void toggle(item)}
-                      leading={kindIcon(item)}
-                      title={activityTitleText(row.title, (m) => i18n.t(m))}
-                      subtitle={row.by ?? undefined}
-                      trailing={(
-                        <>
-                          {statusBadge(row.state)}
-                          <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 text-right">
-                            {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
-                          </Text>
-                        </>
-                      )}
-                      detail={expanded === item.id ? (
-                        // C5: sulla x del testo della riga (lo slot dell'icona è da 32 + 12 di gap)
-                        <div className="flex flex-col gap-1 ml-5">
-                          {item.source === 'shell' ? (
-                            // il comando INTERO, in monospazio, che va a capo senza uscire dal pannello
-                            <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
-                          ) : (
-                            // le azioni sui file: il percorso intero e la dimensione
-                            <div className="flex flex-col gap-0.5">
-                              <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
-                              {item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}
-                            </div>
-                          )}
-                          {item.exitCode !== null && item.exitCode !== 0 && (
-                            <Text size="caption" tone="destructive" shrink={false}>{t`exit ${item.exitCode}`}</Text>
-                          )}
-                          {outputRead ? (
-                            output[item.id] ? <pre className="whitespace-pre-wrap break-all font-mono text-caption">{output[item.id]}</pre> : null
-                          ) : item.source === 'shell' || item.status === 'error' ? (
-                            <Text size="small" tone="muted" shrink={false}>…</Text>
-                          ) : null}
+          {items.length > 0 && (
+            // C6: la riga di pillole della fase allineamenti (lo stesso pezzo della Libreria)
+            <FilterChipsRow bleed testId="computer-activity-filters">
+              <FilterChipsScelta variant="quiet" active={filter === 'all'} onSelect={() => setFilter('all')}>
+                <Trans>Tutto</Trans>
+              </FilterChipsScelta>
+              {errorCount > 0 && (
+                <FilterChipsScelta variant="quiet" active={filter === 'errors'} count={errorCount} onSelect={() => setFilter('errors')}>
+                  <Trans>Errori</Trans>
+                </FilterChipsScelta>
+              )}
+            </FilterChipsRow>
+          )}
+          {groups.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {groups.map((g) => (
+                <div key={g.key} className="flex flex-col gap-section-head">
+                  {/* C4: il titolo del giorno — lo STESSO pezzo e lo stesso spazio della Libreria del pannello */}
+                  <Text size="caption" tone="muted" weight="medium" shrink={false}>{typeof g.label === 'string' ? g.label : i18n.t(g.label)}</Text>
+                  <FlatList bleed>
+                    {g.items.map((item) => {
+                      const row = activityRowModel(item, agentId)
+                      // la coda è stata letta (anche vuota): finisce il «…»
+                      const outputRead = Object.prototype.hasOwnProperty.call(output, item.id)
+                      return (
+                        <div key={item.id}>
+                          <FlatRow
+                            size="default"
+                            inset
+                            clickable
+                            testId="activity-row"
+                            onClick={() => void toggle(item)}
+                            leading={kindIcon(item)}
+                            title={activityTitleText(row.title, (m) => i18n.t(m))}
+                            subtitle={row.by ?? undefined}
+                            trailing={(
+                              <>
+                                {statusBadge(row.state)}
+                                <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 text-right">
+                                  {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
+                                </Text>
+                              </>
+                            )}
+                            detail={expanded === item.id ? (
+                              // C5: sulla x del testo della riga (lo slot dell'icona è da 32 + 12 di gap)
+                              <div className="flex flex-col gap-1 ml-5">
+                                {item.source === 'shell' ? (
+                                  // il comando INTERO, in monospazio, che va a capo senza uscire dal pannello
+                                  <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
+                                ) : (
+                                  // le azioni sui file: il percorso intero e la dimensione
+                                  <div className="flex flex-col gap-0.5">
+                                    <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
+                                    {item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}
+                                  </div>
+                                )}
+                                {item.exitCode !== null && item.exitCode !== 0 && (
+                                  <Text size="caption" tone="destructive" shrink={false}>{t`exit ${item.exitCode}`}</Text>
+                                )}
+                                {outputRead ? (
+                                  output[item.id] ? <pre className="whitespace-pre-wrap break-all font-mono text-caption">{output[item.id]}</pre> : null
+                                ) : item.source === 'shell' || item.status === 'error' ? (
+                                  <Text size="small" tone="muted" shrink={false}>…</Text>
+                                ) : null}
+                              </div>
+                            ) : undefined}
+                          />
                         </div>
-                      ) : undefined}
-                    />
-                  </div>
-                )
-              })}
-          </FlatList>
+                      )
+                    })}
+                  </FlatList>
+                </div>
+              ))}
+            </div>
+          )}
         </PageColumn>
       </div>
     </div>

@@ -3302,6 +3302,10 @@ msgstr "Connection error."
 msgid "Errore: {0}"
 msgstr "Error: {0}"
 
+#: src/renderer/src/components/ComputerActivity.tsx
+msgid "Errori"
+msgstr "Errors"
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "es. comandi ls e cat dentro la home del bot"
 msgstr "e.g. ls and cat commands inside the bot's home"
@@ -8943,6 +8947,7 @@ msgstr "every day"
 msgid "Tutti i tipi"
 msgstr "All types"
 
+#: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Tutto"
 msgstr "All"

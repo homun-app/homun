@@ -1,0 +1,70 @@
+// Fase comandi leggibili (C3–C7): le decisioni dell'interfaccia che non
+// devono tornare indietro — lette dal sorgente e dall'albero renderizzato
+// statico (ambiente node: niente effect, così le righe si provano sulla
+// funzione pura in lib/__tests__/activity-row.test.ts).
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { SRC } from './design-scan'
+const leggi = (rel: string): string => readFileSync(join(SRC, rel), 'utf8')
+
+describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
+  const src = leggi('components/ComputerActivity.tsx')
+
+  it('il titolo non è mai in monospazio: font-mono sta solo sui <pre> del dettaglio (comando intero, percorso, coda)', () => {
+    const righeMono = src.split('\n').filter((l) => l.includes('font-mono'))
+    expect(righeMono.length).toBeGreaterThan(0)
+    for (const l of righeMono) expect(l, l).toMatch(/<pre className="[^"]*font-mono/)
+  })
+
+  it('niente spunta verde sulle righe riuscite (né l\'icona Check, né il verde dello stato)', () => {
+    expect(src).not.toMatch(/\bCheck\b/)
+    expect(src).not.toMatch(/text-chart-2/)
+    expect(src).not.toMatch(/tone="ok"/)
+  })
+
+  it('la riga legge il modello condiviso e usa la misura di FlatRow che ha la seconda riga (default)', () => {
+    expect(src).toContain("from '../lib/activity-row'")
+    expect(src).toContain('activityRowModel(item, agentId)')
+    expect(src).toContain('title={activityTitleText(row.title, (m) => i18n.t(m))}')
+    expect(src).toContain('subtitle={row.by ?? undefined}')
+    expect(src).toContain('<FlatRow\n                            size="default"')
+    // la vecchia pillola grigia del nome non c'è più
+    expect(src).not.toMatch(/rounded-control bg-muted/)
+  })
+
+  it('lo stato: «errore» con il tono destructive, le altre parole in grigio, niente per le riuscite', () => {
+    expect(src).toContain("import { activityDayGroups, activityRowModel, activityStateLabel, activityStateTone, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'")
+    expect(src).toContain('const statusBadge = (state: ActivityRowState) => {')
+    expect(src).toContain('if (!label || !tone) return null')
+    expect(src).toContain('<Text as="span" size="caption" tone={tone} shrink={false}>{i18n.t(label)}</Text>')
+  })
+
+  it('C4: i giorni con lo STESSO pezzo della Libreria del pannello (stesse classi, stesso spazio)', () => {
+    const libreria = leggi('components/RightPanel.tsx')
+    const pezzoGiorno = '<Text size="caption" tone="muted" weight="medium" shrink={false}>'
+    expect(src).toContain(pezzoGiorno)
+    expect(libreria).toContain(pezzoGiorno)
+    // il gruppo: titolo, gap-section-head, poi l'elenco a filo — come in Libreria
+    expect(src).toContain('<div key={g.key} className="flex flex-col gap-section-head">')
+    expect(libreria).toContain('<div key={g.key} className="flex flex-col gap-section-head">')
+    expect(src).toContain('activityDayGroups(')
+  })
+
+  it('C6: la riga di pillole della fase allineamenti (lo stesso componente della Libreria) con «Tutto · Errori N»', () => {
+    expect(src).toContain("import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'")
+    expect(src).toContain('<FilterChipsRow bleed testId="computer-activity-filters">')
+    expect(src).toContain('<Trans>Tutto</Trans>')
+    // la pillola «Errori» esiste solo con almeno un errore, col conteggio
+    expect(src).toContain('{errorCount > 0 && (')
+    expect(src).toContain('<FilterChipsScelta variant="quiet" active={filter === \'errors\'} count={errorCount}')
+    expect(src).toContain('<Trans>Errori</Trans>')
+    expect(src).toContain('items.filter(isActivityError).length')
+  })
+
+  it('C5: il dettaglio porta il comando intero, il percorso con la dimensione e il codice di uscita', () => {
+    expect(src).toContain('<pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>')
+    expect(src).toContain('{item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}')
+    expect(src).toContain('{item.exitCode !== null && item.exitCode !== 0 && (')
+  })
+})
