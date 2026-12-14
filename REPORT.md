@@ -201,6 +201,95 @@ Corsa da sola `14:57:34 → 15:05:50` (495 s): **192 scene · 178 uguali · 14 d
 ### Verifica integrità coda REPORT.md
 - Coda preesistente: `3063371` byte, SHA-256 `fe35097208865a099d8fedb2af6e53f9d5e2fd2cf17fea61a1614783f1fee2ee` (verificata byte-identica dopo la scrittura).
 
+## Tappa 2
+
+**14/12, ore CET, base `1788218e8`, tappa 2 di 2 (C3–C7, la sonda verde, le sonde vecchie, le catture, la galleria al gate), commit `e6afb5f8d` · `e3112eb34` · `9c8ec3745` · `a8aa03006` · `10ad29c7a` · `afaf81621` · `2182b1d9a` · `415ddc49c` · `46584ef60` · `efe138d5b` · `fa5d059be` · `c20027839` (+ REPORT)** — **C3–C7 completi; sonda `scripts/fase-comandi-leggibili-probe.mjs` VERDE 8/8 in chiaro e in scuro; sonde vecchie verdi (allineamenti, spazi, aspetto, colonna-destra, e anche gerarchia-pannello); typecheck, `npm test` intero e build verdi (`659 passed | 1 skipped (660)`, `7951 passed | 14 skipped (7965)`); tetto UI 2130 → 2118; 8 catture «dopo»; galleria ferma al gate con le stesse 24 scene della fase precedente. `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/` e `scripts/vetrina/` non toccati.**
+
+### Correzione di C1 della tappa 1 (`e6afb5f8d`)
+- **La guida dei comandi lunghi torna in `run-command`** (`src/main/agent/tools/shell.ts`): «Long commands (builds, tests, downloads): background: true returns a shellId at once; await_shell reads the outcome.» sta di nuovo nella descrizione, insieme alla regola della descrizione: 303 caratteri. In `prompts.test.ts` il tetto di 320 (quello dei documenti di D6) vale anche per `run-command`, con la misura scritta; in `shell-tool-description.test.ts` la frase è pretesa dal test.
+- **Per restare nel budget (`TURN_TOKEN_BUDGET` 4823, NON cambiato: il turno con browser misura 4815):** i parametri `command` e `description` non hanno più una descrizione propria (la regola di `description` è nella descrizione dello strumento, per esteso) e `background` dice solo «Background» (prima «Run in background (returns shellId)»: lo dice già la frase). Margine 8 token.
+
+### C3 e C5 — la riga e il dettaglio (`e3112eb34`)
+- **Funzione condivisa:** `src/renderer/src/lib/activity-row.ts` (nuovo, puro: stringhe o messaggi di Lingui, nessun JSX). `activityRowModel(item, agentId)` dà `title` · `by` · `state`; con lei `activityTitle`, `activityRowState`, `activityStateWord` (parola e tono), `isActivityError`, `activityTitleText`. La scheda Comandi e il gruppo Comandi del Riepilogo leggono la stessa.
+- **Titolo:** `description` se c'è, altrimenti `commandLabel(text)`, altrimenti il comando così com'è (e «(comando)» se è vuoto). Per i file «Ha scritto INDICE.md», «Copiato dal Mac foto.jpg», «Copiato sul Mac …», «Hai caricato …», «Hai scaricato …»: solo il nome (`fileNameOf`), la dimensione no. Testo normale (`body`), troncato con «…» dal FlatRow, mai monospazio.
+- **Stato a destra, prima dell'ora:** in corso lo spinner di prima; **riuscito NIENTE** (via la spunta verde, anche dalle azioni sui file); **fallito la parola «errore»** (`caption`, destructive) per exit ≠ 0 o `status === 'error'`; `killed` · `lost` · `expired` le parole di oggi in grigio. Il codice di uscita sta nel dettaglio.
+- **Chi l'ha fatto:** `item.agentId !== agentId` → il nome sulla **seconda riga** (`subtitle` di FlatRow, `Text` caption grigio), al posto della pillola.
+- **La misura:** FlatRow compact (36 px, altezza fissa) non ha la seconda riga e non ci sta (14/20 + 12/16 = 36, senza respiro): come dice la spec le righe usano **la misura di FlatRow che ce l'ha, `size="default"`** — tutte, perché altrimenti icona e testo cambierebbero x da una riga all'altra (compact: slot 16 + gap 8 = testo a L+24; default: slot 32 + gap 12 = testo a L+44). Niente componenti nuovi.
+- **C5, il dettaglio:** il comando INTERO in un `pre` monospazio `whitespace-pre-wrap break-all` (va a capo, non esce dal pannello); per i file il percorso intero e la dimensione; «exit N» in destructive solo se N ≠ 0; la coda dell'output come oggi (ora con `break-all` anche lei). Il «…» finisce quando la coda è stata letta, anche vuota (prima restava per sempre se l'output era vuoto). Il testo sta sulla x del titolo della riga (G5: FlatRow mette il dettaglio a L+24, il titolo della riga default è a L+44 → `ml-5`). La rilettura ogni 1,5 s non cambia.
+
+### C4, C6 e C7 (`9c8ec3745`, `a8aa03006`)
+- **C4, i giorni:** `activityDayGroups` (stessa chiave `dayKeyOf` e stesse etichette «Oggi» · «Ieri» della Libreria; poi `formatDate(k)`). Il titolo è lo STESSO pezzo della Libreria (`<Text size="caption" tone="muted" weight="medium">` in `flex flex-col gap-section-head`, gruppi in `gap-3`, `gap-4` dopo la riga delle pillole). L'ordine resta dal più recente. (`dayKeyOf` e le due etichette restano anche private in RightPanel.tsx: la spec permette di toccare solo il gruppo Comandi del Riepilogo.)
+- **C6, il filtro:** in cima alla scheda `FilterChipsRow bleed` + `FilterChipsScelta variant="quiet"` (lo stesso pezzo della Libreria): «Tutto» · «Errori N». Con «Errori» solo le voci fallite; con 0 errori la pillola non si mostra (e il filtro torna su Tutto). La riga c'è solo se c'è qualcosa da filtrare.
+- **C7, il Riepilogo:** il gruppo «Comandi» di `RightPanel.tsx` (solo quello) legge `activityRowModel`: stesso titolo, stesso stato (spinner · «errore» · le parole in grigio · niente), via `font-mono` e l'icona a croce. Regola unica: un comando `done` senza codice di uscita è «errore» (la scheda faceva così; il Riepilogo lo contava riuscito).
+- **La pagina Attività globale NON mostra comandi della shell:** `ActivityPanel.tsx` elenca i lavori (task e routine, da `lib/activity-rows.ts`) e per `run-command` usa solo le frasi di `lib/activity.ts` («esegue un comando…» / «Ha eseguito un comando»: i comandi non mostrano mai il testo, regola della fase linguaggio). `api.activityList` è chiamata solo da `ComputerActivity.tsx` e dal gruppo Comandi del Riepilogo. Non cambia niente lì.
+- **Cataloghi Lingui** (estratti con `npm run i18n:extract`, inglese compilato): 7 messaggi nuovi, tutti tradotti — «(comando)» → «(command)», «Ha scritto {name}» → «Wrote {name}», «Copiato dal Mac {name}» → «Copied from the Mac {name}», «Copiato sul Mac {name}» → «Copied to the Mac {name}», «Hai caricato {name}» → «You uploaded {name}», «Hai scaricato {name}» → «You downloaded {name}», «Errori» → «Errors» (0 mancanti in inglese; 2072 messaggi).
+- **Test nuovi:** `src/renderer/src/lib/__tests__/activity-row.test.ts` (13: titolo, i 5 comandi di C2, i file in italiano e inglese, stato, filtro, parola e tono, chi, i giorni con data fissa) e `src/renderer/src/__tests__/comandi-leggibili.test.ts` (9, letture del sorgente: niente monospazio nei titoli, niente spunta, la misura default, il pezzo del giorno, le pillole, il dettaglio, il gruppo Comandi del Riepilogo).
+
+### La sonda verde (`scripts/fase-comandi-leggibili-probe.mjs`, 17:58:50–17:59:38, carico 4,14 — 8/8 in chiaro e in scuro)
+- Selettori aggiornati (`10ad29c7a`): le righe della scheda non portano `data-flat-row` (è solo delle compatte) → `[data-testid="activity-row"]` per i controlli 1–6; il Riepilogo resta `[data-flat-row]`.
+- **1. Titoli e niente monospazio:** `righe=10 · desc=4/4 · c2=5/5 · mono=0` (chiaro e scuro).
+- **2. Niente spunta, «errore» destructive:** `spunteRiuscite=0 · fallita=«errore» · colore=oklch(0.55 0.22 26)` (chiaro) / `oklch(0.68 0.19 24)` (scuro), uguali all'atteso.
+- **3. Aiutante:** `inTextCol=true · sottoTitolo=true (titleBottom=415, helperTop=415) · pillBg=nessuno` (chiaro e scuro).
+- **4. Giorni = Libreria:** riferimento `12px/500/oklch(0.46 0.008 240)` (chiaro) e `12px/500/oklch(0.67 0.008 250)` (scuro); «Oggi», «Ieri» e «17/11/2026» con le stesse tre misure.
+- **5. Voce aperta:** `aperto=true · comandoIntero=true · mono=true (ui-monospace) · panel=559/559 · detail=527/527` (chiaro e scuro).
+- **6. Filtro:** `pillola=«Errori · 1» · filtrate=1/10 (fallita=true) · 0errori: righe=1, pillola=false`.
+- **7. Riepilogo:** `righe=5 · mono=0 · spunte=0 · desc=true · c2=true`.
+- **8. Zone di trascinamento:** `violazioni=0`.
+
+### Le sonde vecchie — prima → dopo (una alla volta, ciascuna da sola)
+- **`fase-allineamenti`** (`2182b1d9a`): ROSSA allineata (18:01:30–18:01:48: l'attesa delle righe Comandi andava in timeout) → VERDE 10/10 (18:02:03–18:02:59). Cambiato SOLO il selettore delle righe Comandi (controllo 3, L3, in tre punti): prima `[data-flat-row="compact"]` → dopo `[data-testid="activity-row"]`. Misure invariate: inset 8/8, raggio 8, bordo 12/12, hover uguale.
+- **`fase-spazi`** (nessun cambiamento alla sonda): ROSSA al primo giro (18:03:06–18:04:13, controllo 6 «guardia della scala»: `gap-0.5` nel dettaglio dei file, fuori scala — colpa mia) → corretto in `gap-1` → VERDE 15/15 (18:04:56–18:06:03).
+- **`fase-aspetto`** (nessun cambiamento): VERDE 16/16 al primo giro (18:06:17–18:06:31).
+- **`fase-colonna-destra`** (`415ddc49c`): ROSSA allineata (18:06:37–18:06:50, solo il controllo 8: `heights=[56×6]`) → VERDE 11/11 (18:07:14–18:07:28). Controllo 8: righe Comandi **prima 36 ±2 px → dopo 56 ±2 px** (la misura di FlatRow con la seconda riga; le righe a due righe si contano a parte); selettore: prima `[data-flat-row], .min-h-row, .min-h-row-text` → dopo anche `[data-testid="activity-row"]`.
+- **`fase-gerarchia-pannello`** (NON è nell'elenco della spec, ma misura la scheda Comandi: l'ho allineata, `46584ef60`) — ROSSA (18:07:50–18:08:07: l'attesa delle righe; poi 4 KO: selettore, G1, G2, G3) → VERDE 44/44 (18:14:17–18:16:15). Prima → dopo: selettore righe `[data-flat-row]` → `[data-testid="activity-row"]`; G1 «riga-icona» di Comandi: sulla L sta lo SLOT da 32 (prima l'svg da 16); G2 righe Comandi **36 px e titolo 400 → 56 px e titolo 500**; G3 pillole → prima riga **16 → 88** (in mezzo la riga delle pillole del filtro, 16 · 28 · 16, e il titolo del giorno, 16 · 12). G5 resta com'era (dettaglio: `dxText=0`, `gapTop=4`, `Δbg=0/0`). La sonda ha scovato un difetto vero: con la misura default l'ora non era più a cifre tabellari → `tabular-nums` aggiunto all'ora.
+- **`scripts/lib/scene.mjs`** (`c20027839`): l'overlay `pannello-computer-comandi` aspetta anche `[data-testid="activity-row"]` (prima solo `[data-flat-row]`); non lo usa nessuno script oggi.
+- Con grep (`ComputerActivity`, `activityList`, «exit », `font-mono` nelle righe, «Ha scritto»): nessun'altra sonda tocca le righe dei comandi. `fase-prima-release` chiama `activityList` solo via RPC del daemon (le esecuzioni delle routine), non il feed dell'interfaccia.
+
+### Il tetto UI e la migrazione (`fa5d059be`)
+- `src/__tests__/guardie/tetto-ui.json`, ricalcolato con le regole della guardia (**solo giù**): **totale 2130 → 2118**; `ComputerActivity.tsx` **29 → 18** (via `font-mono` dai titoli, la pillola grigia, le classi della riga); `RightPanel.tsx` **58 → 57**.
+- `docs/migrazione/mappa.{json,md}` riscritti (`node scripts/migrazione/mappa.mjs --tetto --scrivi`, coincide).
+- `docs/migrazione/ruoli.json`: la lettura «separatore» di `ComputerActivity.tsx` segue la riga (164 → 159); esce la «pillola grigia col solo nome del bot» (non esiste più); le 14 letture di `RightPanel.tsx` seguono le righe (le due di import, il gruppo Comandi); riscritto con `ruoli.mjs --scrivi` (coincide). In `scripts/__tests__/ruoli-migrazione.test.ts` il caso di controllo `RightPanel.tsx:520` → `522`.
+- `docs/DESIGN.md` (inglese), sezione `flat-list`: «Activity rows show what the bot did in words …; the raw command is in the detail», lo stato senza spunta, la riga con la seconda riga nella misura default.
+
+### Le catture «dopo» (`afaf81621`, rifatte `efe138d5b`)
+- 8 PNG in `docs/catture/comandi/`: `dopo-comandi`, `dopo-comandi-aperto`, `dopo-comandi-errori`, `dopo-riepilogo`, chiaro e scuro (18:00:01–18:00:50; rifatte con l'interfaccia finale 18:16:34–18:17:24). Guardia tema BC7 OK: `chiaro: bodyLum=1.000 pxLum=0.952`; `scuro: bodyLum=0.039 pxLum=0.039`.
+
+### La galleria (FERMA AL GATE, non approvata) — 18:31:19–18:39:45, 192 scene · 144 uguali · 48 diverse · 0 rosse · 0 nuove · 0 errori
+- **Sono le stesse 24 scene (× 2 temi) già diverse al gate dalla fase gerarchia-pannello (G7.3 17 · G1–G3 5 · G6 2); nessuna scena in più.** `galleria/approvate/` intatta; i riquadri sono quelli scritti nella sezione della fase precedente (non li ho ricalcolati).
+- **Voce C1–C7:** nessuna. I dati della galleria (`preparaDeterministica`) non seminano `shell_jobs` e nessuna scena apre la scheda Comandi: il gruppo Comandi del Riepilogo mostra «nessuno recente» in `pannello-attivita`, `chat-pannello` e `pannello-libreria`, come prima.
+- `chat` 182 px · `chat-avvisi` 182 · `chat-900` 182 · `chat-pannello` 5476/5350 · `pannello-attivita` 5048/5040 · `pannello-libreria` 5717/5729 · `popover-chiedi` 182 · `barra` 182 · `menu-account` 182 · `dialogo-nuovo` 162 · `componenti-card-corpo` 2534/2428 · `componenti-card-approvazione-2` 769/744 · `pannello-cartelle` 4202/4043 · `pannello-cartelle-vuote` 4202/4043 · `card-cartella-permesso` 182 · `card-scrivi-file` 182 · `card-comando-mac` 182 · `card-comando-mac-livello1` 182 · `card-comando-mac-servizio` 182 · `barra-fissati` 182 · `barra-menu-sposta` 182 · `barra-chiusa-attenzione` 182 · `barra-chiusa-riepilogo` 182 · `barra-cassetto` 182 (chiaro/scuro quando diversi).
+
+### Le corse (14/12, ore CET)
+- `17:46:14–17:46:16` — `npx vitest run` mirato C1 (3 file): 72 passed.
+- `17:51:40–17:51:43` — `npm run i18n:extract` (più le due successive dopo C6 e C7: 2072 messaggi, 0 mancanti in inglese).
+- `17:58:35–17:58:39` — `npm run build`: OK.
+- `17:58:50–17:59:38` (carico 4,14) — `node scripts/fase-comandi-leggibili-probe.mjs`: **VERDE 8/8** (chiaro e scuro).
+- `18:00:01–18:00:50` (carico 3,77) — `node scripts/fase-comandi-leggibili-catture.mjs`: OK 8/8. `18:16:34–18:17:24` (carico 4,16): rifatte.
+- `18:01:30–18:02:59` (carico 3,12/3,05) — sonda `fase-allineamenti`: ROSSA → VERDE 10/10.
+- `18:03:06–18:06:03` (carico 3,31/4,60) — sonda `fase-spazi`: ROSSA (gap-0.5) → VERDE 15/15.
+- `18:06:17–18:06:31` (carico 3,67) — sonda `fase-aspetto`: VERDE 16/16.
+- `18:06:37–18:07:28` (carico 3,55/3,15) — sonda `fase-colonna-destra`: ROSSA → VERDE 11/11.
+- `18:07:50–18:16:15` (carico 2,55/1,82) — sonda `fase-gerarchia-pannello`: ROSSA → ROSSA (4 KO) → VERDE 44/44.
+- `18:19:55` — `npm run typecheck`: OK.
+- `18:20:02–18:21:18` — `npm test` intero (1° giro): 1 KO (`ruoli-migrazione`: 520 → 522) → corretto. **Partito col carico a 10,78: ho sbagliato il protocollo (l'`uptime` era nello stesso comando, non a sé, e non ho aspettato).**
+- `18:25:29–18:26:45` (carico 3,64) — `npm test` intero (2° giro): 1 KO, **saltuario e non di questa fase**: `web-search-providers.test.ts` «Retry-After: secondi o data HTTP» (`118988` < `119000`: la data HTTP perde i millisecondi e sotto carico passano 12 ms fra le due letture dell'orologio). Non l'ho toccato (non è un file della fase).
+- `18:28:17–18:29:31` (carico 4,63) — `npm test` intero (3° giro): **659 passed | 1 skipped (660), 7951 passed | 14 skipped (7965)**, exit 0.
+- `18:30:49–18:30:53` (carico 5,45) — `npm run build`: OK. `18:30:53` — `npm run typecheck`: OK.
+- `18:31:19–18:39:45` (carico 4,45) — `node scripts/galleria.mjs` da sola, senza approvare: 48 diverse (le 24 della fase precedente), 0 rosse.
+- `18:43:59 → 18:58:27` (14 min 28 s, carico 4,94) — `node scripts/fatto.mjs --sonde fase-comandi-leggibili,fase-allineamenti,fase-spazi,fase-aspetto,fase-colonna-destra`: **ROSSO SOLO sulla galleria al gate** — ✓ typecheck (1,6 s) · ✓ `npm test` (1 min 18 s) · ✓ ci-sim (1 min 20 s) · ✓ build (3,3 s) · ✓ sonda `fase-comandi-leggibili` (49,3 s) · ✓ `fase-allineamenti` (56,2 s) · ✓ `fase-spazi` (1 min 7 s) · ✓ `fase-aspetto` (14,8 s) · ✓ `fase-colonna-destra` (13,2 s) · ✓ processi del repo a 0 (0 Electron, 0 daemon) · ✓ nessuna temporanea nuova.
+
+### Note, comandi negati e temporanee
+- **Un comando negato:** `git checkout -- src/main/agent/tools/shell.ts` (volevo tornare indietro su una mia prova) è stato negato dalle regole della shell. NON l'ho aggirato: il file l'ho riportato a mano con le modifiche (non è rimasto niente del comando negato; `await_shell` è com'era).
+- **Temporanea (non cancellata):** `/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-comandi.sTh9ez` — i log delle corse (`sonda-*.txt`, `npm-test-*.txt`, `fatto.txt`, `galleria.txt`, …) e le due copie di lavoro (`ComputerActivity.full.tsx`, `po-en.py`). Dentro il repo nessun file temporaneo.
+- **Il dettaglio mostra il comando «intero» fino a 500 caratteri** (`ACTIVITY_TEXT_MAX_CHARS` in `src/main/agent/computer-activity.ts`, il feed tronca lì): per i comandi più lunghi manca la coda, e senza «…». Portarlo intero su richiesta in `activity:output` tocca il preload, fuori dai file della fase.
+
+### Domande aperte
+- **Righe Comandi a 56 px e titolo 500** contro G2 della fase gerarchia-pannello (36 px, 14/400) e la scheda File accanto (36): ho seguito la spec («la misura di FlatRow che ce l'ha»). L'alternativa che tiene G1, G2 e G5 è una variante compatta A DUE RIGHE nel catalogo (FlatRow compact con sottotitolo: icona su L, titolo 400, ~52 px, dettaglio già sulla x del testo), ma è un componente di `components/ui/`, fuori da questa fase. **Domanda:** lascio le righe a 56/500, o la fase prossima aggiunge la variante compatta a due righe e riporta le sonde a 36/400 (tranne l'altezza delle righe con la seconda riga)?
+- **Comando `done` senza codice di uscita** → «errore» (regola unica; il Riepilogo prima lo contava riuscito). **Domanda:** va bene, o un codice mancante è da considerare riuscito?
+
+### Verifica integrità REPORT.md (tappa 2)
+- Testa preesistente (dall'inizio alla fine della Tappa 1): `39047` byte, SHA-256 `f63501b8952f88cf00df0dcad7c3173aaa1d655db00663fb64bac0626b740558`; coda da `# fase allineamenti` in poi: `3063372` byte, SHA-256 `5afd37d9cd6c5c98a264048e51bbb885f82a86062981e75192e52132748a16de` (verificate byte-identiche dopo la scrittura; questa nota è scritta dopo, nella sola parte nuova).
+
 # fase allineamenti
 
 **14/12, ore CET, base `e40479244`, tappa 1 di 1, commit `d1b858ea8` · `c45ac718c` · `bafd3dbb2` · `db3f1ecea` · `18e992ce3` (+ REPORT)** — **Sonda `scripts/fase-allineamenti-probe.mjs` vista ROSSA (controlli 1–4 rossi, 5 verde) → VERDE 5/5 in chiaro e scuro (scarti tutti a `0.0 px`); L1–L4 corretti; tutte le sonde vecchie verdi senza modifiche a selettori o misure; `docs/DESIGN.md` aggiornato in inglese; tetto UI `2156 → 2154` (−2) con `mappa.*` e `ruoli.json` riallineati; typecheck, `npm test` (654 passed / 1 skipped, 7908 tests) e build verdi; 16 catture (8 prima + 8 dopo, chiaro e scuro, guardia BC7 OK); galleria FERMA AL GATE (`192` scene: `99` uguali, `93` diverse, `0` ROSSE, `0` errori; `galleria/approvate/` intatta); `fatto.mjs` rosso SOLO sulla galleria al gate (`11/12` verdi). `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/` e `scripts/vetrina/` non toccati.**
