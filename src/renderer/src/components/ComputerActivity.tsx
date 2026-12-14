@@ -2,21 +2,31 @@
 // ciò che il bot ha fatto sul suo computer, dal vivo e nello storico: ogni
 // comando (dalla tabella shell_jobs) con lo stato e la coda dell'output, e
 // ogni azione sui file. L'elenco si ricarica a ogni evento
-// computer-activity di quel bot; la coda di un comando IN CORSO si rilesce
+// computer-activity di quel bot; la coda di un comando IN CORSO si rilegge
 // ogni 1,5 s finché la voce è espansa e la scheda visibile.
 //
 // Fase design (DS4): lo schema del pannello (RightPanel), ripetuto nella
 // scheda. Il FEED che scorre è largo quanto il pannello — la barra sta sul
 // bordo — col margine DENTRO (PageColumn inset="panel-scroll"), come il corpo
 // del pannello; la riga d'errore sta ferma sopra, sulle stesse linee L e R.
-// Ogni voce è FlatRow dentro un <button> (il clic che la apre è del bottone);
-// lo stato è un'icona lucide (più il testo quando lo dice a parole: «exit 1»,
-// «ucciso») e sta PRIMA dell'ora, così l'ora fila dritta sul bordo destro.
+//
+// Fase comandi leggibili (C3–C6): la riga dice cosa ha fatto il bot, non il
+// comando grezzo. Il titolo è la descrizione del modello o l'etichetta di
+// ripiego (lib/activity-row, la stessa funzione del Riepilogo), in testo
+// normale; lo stato a destra è una parola sola — «errore» in rosso, le parole
+// di «ucciso · perso · scaduto» in grigio — e NIENTE quando è riuscito; chi
+// l'ha fatto (un aiutante, un altro bot) sta sulla seconda riga. Per questo
+// le righe usano la misura di FlatRow che HA la seconda riga (default), non
+// quella compatta. Il comando intero, il percorso, la dimensione e il codice
+// di uscita stanno nel dettaglio della voce aperta (C5). Ogni voce è FlatRow
+// dentro un div; il clic che la apre è della riga; l'ora fila dritta sul
+// bordo destro.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle, Check } from 'lucide-react'
+import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle } from 'lucide-react'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
+import { activityRowModel, activityStateLabel, activityStateTone, activityTitleText, type ActivityRowState } from '../lib/activity-row'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -102,23 +112,6 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
     }
   }
 
-  const kindLabel = (item: ActivityItem): string => {
-    switch (item.kind) {
-      case 'write_file':
-        return t`Ha scritto file`
-      case 'copy_in':
-        return t`Copiato dal Mac`
-      case 'copy_out':
-        return t`Copiato sul Mac`
-      case 'upload':
-        return t`Hai caricato`
-      case 'download':
-        return t`Hai scaricato`
-      default:
-        return ''
-    }
-  }
-
   const kindIcon = (item: ActivityItem) => {
     switch (item.kind) {
       case 'write_file':
@@ -136,26 +129,16 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
     }
   }
 
-  const statusBadge = (item: ActivityItem) => {
-    if (item.status === 'running') {
-      return <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+  // C3: lo stato a destra — lo spinner se è in corso, la parola dello stato
+  // («errore» in rosso, «ucciso · perso · scaduto» in grigio), NIENTE se è riuscito
+  const statusBadge = (state: ActivityRowState) => {
+    if (state === 'running') {
+      return <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text>
     }
-    if (item.source === 'shell') {
-      if (item.status === 'done') {
-        return item.exitCode === 0 ? (
-          // riuscito: il segno di spunta nel verde dello stato attivo (il pallino della card «Computer»)
-          <Check className="size-4 shrink-0 text-chart-2" aria-hidden="true" />
-        ) : (
-          <span className="shrink-0 font-mono text-caption text-destructive">{t`exit ${item.exitCode ?? '?'}`}</span>
-        )
-      }
-      if (item.status === 'killed') return <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{t`ucciso`}</Text>
-      if (item.status === 'lost') return <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{t`perso`}</Text>
-      if (item.status === 'expired') return <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{t`scaduto`}</Text>
-      return null
-    }
-    if (item.status === 'error') return <XCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-    return <Check className="size-4 shrink-0 text-chart-2" aria-hidden="true" />
+    const label = activityStateLabel(state)
+    const tone = activityStateTone(state)
+    if (!label || !tone) return null
+    return <Text as="span" size="caption" tone={tone} shrink={false}>{i18n.t(label)}</Text>
   }
 
   return (
@@ -181,48 +164,56 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
             </p>
           )}
           <FlatList bleed>
-            {items.map((item) => (
-              <div key={item.id}>
-                <FlatRow
-                  size="compact"
-                  inset
-                  clickable
-                  onClick={() => void toggle(item)}
-                  leading={kindIcon(item)}
-                  title={item.source === 'shell' ? (
-                    <span className="font-mono">{item.text || '(comando)'}</span>
-                  ) : (
-                    <>
-                      <Text as="span" size="inherit" tone="muted" shrink={false}>{kindLabel(item)} · </Text>
-                      <span className="font-mono">{item.text}</span>
-                      {item.bytes !== null && item.bytes > 0 && <Text as="span" size="inherit" tone="muted" shrink={false}> · {formatSize(item.bytes)}</Text>}
-                    </>
-                  )}
-                  trailing={(
-                    <>
-                      {item.agentId !== agentId && item.agentName && (
-                        <span className="shrink-0 rounded-control bg-muted px-2 py-1 text-caption text-muted-foreground">{item.agentName}</span>
+              {items.map((item) => {
+                const row = activityRowModel(item, agentId)
+                // la coda è stata letta (anche vuota): finisce il «…»
+                const outputRead = Object.prototype.hasOwnProperty.call(output, item.id)
+                return (
+                  <div key={item.id}>
+                    <FlatRow
+                      size="default"
+                      inset
+                      clickable
+                      testId="activity-row"
+                      onClick={() => void toggle(item)}
+                      leading={kindIcon(item)}
+                      title={activityTitleText(row.title, (m) => i18n.t(m))}
+                      subtitle={row.by ?? undefined}
+                      trailing={(
+                        <>
+                          {statusBadge(row.state)}
+                          <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 text-right">
+                            {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
+                          </Text>
+                        </>
                       )}
-                      {statusBadge(item)}
-                      <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 shrink-0 text-right">
-                        {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
-                      </Text>
-                    </>
-                  )}
-                  detail={expanded === item.id ? (
-                    output[item.id] ? (
-                      <pre className="whitespace-pre-wrap font-mono text-caption">{output[item.id]}</pre>
-                    ) : item.source === 'shell' ? (
-                      <Text size="small" tone="muted" shrink={false}>…</Text>
-                    ) : item.status === 'error' ? (
-                      <Text size="small" tone="muted" shrink={false}>…</Text>
-                    ) : (
-                      <Text size="inherit" tone="ok" shrink={false}><Check className="size-4 align-middle" aria-hidden="true" /></Text>
-                    )
-                  ) : undefined}
-                />
-              </div>
-            ))}
+                      detail={expanded === item.id ? (
+                        // C5: sulla x del testo della riga (lo slot dell'icona è da 32 + 12 di gap)
+                        <div className="flex flex-col gap-1 ml-5">
+                          {item.source === 'shell' ? (
+                            // il comando INTERO, in monospazio, che va a capo senza uscire dal pannello
+                            <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
+                          ) : (
+                            // le azioni sui file: il percorso intero e la dimensione
+                            <div className="flex flex-col gap-0.5">
+                              <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
+                              {item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}
+                            </div>
+                          )}
+                          {item.exitCode !== null && item.exitCode !== 0 && (
+                            <Text size="caption" tone="destructive" shrink={false}>{t`exit ${item.exitCode}`}</Text>
+                          )}
+                          {outputRead ? (
+                            output[item.id] ? <pre className="whitespace-pre-wrap break-all font-mono text-caption">{output[item.id]}</pre> : null
+                          ) : item.source === 'shell' || item.status === 'error' ? (
+                            <Text size="small" tone="muted" shrink={false}>…</Text>
+                          ) : null}
+                        </div>
+                      ) : undefined}
+                    />
+                  </div>
+                )
+              })}
           </FlatList>
         </PageColumn>
       </div>

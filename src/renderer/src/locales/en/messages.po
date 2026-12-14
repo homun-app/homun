@@ -97,6 +97,10 @@ msgstr "\"Always allow\" choices made on cards. A server's reads only cover tool
 msgid "skill.metadataInvalid"
 msgstr "\"metadata\" must be a map of strings (each value a string)."
 
+#: src/renderer/src/lib/activity-row.ts
+msgid "(comando)"
+msgstr "(command)"
+
 #: src/renderer/src/components/plugin/plugin-detail.tsx
 msgid "(le istruzioni complete le vede il bot col tool skill)"
 msgstr "(the bot sees the full instructions with the skill tool)"
@@ -2657,13 +2661,21 @@ msgstr "Copy into Homun's library"
 msgid "Copiato"
 msgstr "Copied"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "Copiato dal Mac"
 msgstr "Copied from the Mac"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
+msgid "Copiato dal Mac {name}"
+msgstr "Copied from the Mac {name}"
+
+#: src/renderer/src/lib/activity-row.ts
 msgid "Copiato sul Mac"
 msgstr "Copied to the Mac"
+
+#: src/renderer/src/lib/activity-row.ts
+msgid "Copiato sul Mac {name}"
+msgstr "Copied to the Mac {name}"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "core"
@@ -3272,6 +3284,7 @@ msgstr "Already present"
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/ToolResultRow.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "errore"
 msgstr "error"
 
@@ -3355,7 +3368,7 @@ msgstr "Label (e.g. ASPI portal)"
 msgid "evento del calendario"
 msgstr "calendar event"
 
-#. placeholder {0}: item.exitCode ?? '?'
+#. placeholder {0}: item.exitCode
 #: src/renderer/src/components/ComputerActivity.tsx
 msgid "exit {0}"
 msgstr "exit {0}"
@@ -3821,7 +3834,11 @@ msgstr "Saved to the Library"
 msgid "Ha scritto {file}"
 msgstr "Wrote {file}"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
+msgid "Ha scritto {name}"
+msgstr "Wrote {name}"
+
+#: src/renderer/src/lib/activity-row.ts
 msgid "Ha scritto file"
 msgstr "Wrote a file"
 
@@ -3853,9 +3870,13 @@ msgstr "Used the computer"
 msgid "Ha usato un’app"
 msgstr "Used an app"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "Hai caricato"
 msgstr "You uploaded"
+
+#: src/renderer/src/lib/activity-row.ts
+msgid "Hai caricato {name}"
+msgstr "You uploaded {name}"
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Hai finito · il bot riprende"
@@ -3870,9 +3891,13 @@ msgstr "You already have {count, plural, one {1 account} other {# accounts}} {na
 msgid "Hai già Ollama: scegli un modello."
 msgstr "You already have Ollama: pick a model."
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "Hai scaricato"
 msgstr "You downloaded"
+
+#: src/renderer/src/lib/activity-row.ts
+msgid "Hai scaricato {name}"
+msgstr "You downloaded {name}"
 
 #. placeholder {0}: parts.join(' · ')
 #: src/renderer/src/lib/widget-decision.ts
@@ -4012,6 +4037,7 @@ msgid "idField (es. \"messages[].id\")"
 msgstr "idField (e.g. \"messages[].id\")"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "Ieri"
 msgstr "Yesterday"
 
@@ -6386,6 +6412,7 @@ msgstr "today"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "Oggi"
 msgstr "Today"
 
@@ -6659,7 +6686,7 @@ msgstr "Perfect, I’ll use the one on the Mac."
 msgid "Permessi"
 msgstr "Permissions"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "perso"
 msgstr "lost"
 
@@ -7730,8 +7757,8 @@ msgstr "Expired: the bot is no longer waiting"
 msgid "Scadute"
 msgstr "Expired"
 
-#: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "scaduto"
 msgstr "expired"
 
@@ -8932,7 +8959,7 @@ msgstr "Everything that stays inside the isolated computer it does on its own. O
 msgid "tutto quello che serve a ciò che mi hai chiesto"
 msgstr "everything your request needs"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/lib/activity-row.ts
 msgid "ucciso"
 msgstr "killed"
 
