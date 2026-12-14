@@ -84,10 +84,10 @@ export function DisclosureSummary({ icon: Icon, children, tone = 'neutral', test
 }): ReactNode {
   return (
     <summary
-      className="flex cursor-pointer items-center select-none transition-colors hover:text-primary hover:[&_[data-notice]]:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+      className="flex cursor-pointer items-center select-none transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
       {...(testId ? { 'data-testid': testId } : {})}
     >
-      <Notice className="transition-colors" icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
+      <Notice className="transition-colors hover:text-primary" icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
         {children}
       </Notice>
     </summary>

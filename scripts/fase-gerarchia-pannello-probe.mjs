@@ -839,6 +839,7 @@ try {
       // Clicca per aprire le righe figlie («Routine …», «Al tuo rientro»)
       await clicVero('[data-testid="system-events-toggle"]')
       await s.attendi(`!!document.querySelector('[data-testid="system-events-list"] summary')`, { entro: 5_000, motivo: 'righe figlie aperte' })
+      await s.eval(`document.querySelector('[data-testid="system-events-list"] summary')?.scrollIntoView({ block: 'center' }); return true`)
       await s.puntatoreNeutro()
       await sleep(220)
       const childPre = await s.eval(`
@@ -872,6 +873,8 @@ try {
             right: r1(sum.getBoundingClientRect().right),
             bgTransparent: (bgSum && bgSum[3] === 0) && (bgNot && bgNot[3] === 0),
             colorAfter: csNot.color,
+            sumColorAfter: csSum.color,
+            hoverMatches: sum.matches(':hover') && notice.matches(':hover'),
             colorIsPrimary: sameRgba(colNot, primary.rgba)
           }
         `)
@@ -898,7 +901,7 @@ try {
       g6Ok,
       g6Base.motivo
         ? g6Base.motivo
-        : `dxL=${g6Base.dxLeft}(≤0.5) overR=${g6Base.overflowRight}(≤0.5) hoverBgTr=${g6Hover.bgTransparentOrSame} hoverPri=${g6Hover.colorIsPrimary} childR=${g6Child.right}/${g6Base.botRight} childBgTr=${g6Child.bgTransparent} childPri=${g6Child.colorIsPrimary}`
+        : `dxL=${g6Base.dxLeft}(≤0.5) overR=${g6Base.overflowRight}(≤0.5) hoverBgTr=${g6Hover.bgTransparentOrSame} hoverPri=${g6Hover.colorIsPrimary} childR=${g6Child.right}/${g6Base.botRight} childBgTr=${g6Child.bgTransparent} childPri=${g6Child.colorIsPrimary} childHover=${g6Child.hoverMatches} childCol=${g6Child.colorAfter} primary=${g6Base.primaryCss}`
     )
   }
 

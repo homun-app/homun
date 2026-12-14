@@ -70,7 +70,7 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     const notice = findAll(n, (x) => 'data-notice' in x.attrs)[0]!
     expect(has(notice, 'text-waiting')).toBe(true)
     expect(has(n, 'hover:text-primary')).toBe(true)
-    expect(has(n, 'hover:[&_[data-notice]]:text-primary')).toBe(true)
+    expect(has(notice, 'hover:text-primary')).toBe(true)
     expect(textOf(notice)).toBe('Riepilogo turni precedenti')
     expect(findAll(notice, (x) => x.tag === 'svg')).toHaveLength(2)
     expect('data-testid' in parseHtml(renderHtml(ce(DisclosureSummary, { icon: ScrollText }, 'x'))).children[0]!.attrs).toBe(false)
