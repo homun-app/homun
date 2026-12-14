@@ -59,7 +59,7 @@ import { botSuggestions, type BotSuggestion } from '../lib/bot-suggestions'
 import { computerCardState } from '../lib/computer-card'
 // fase catalogo app: l'elenco unico per la regola «Collega <App>»
 import { loadAppCatalog } from '../../../shared/app-catalog'
-import type { ActivityItem, GroupInfo, LibraryItemInfo, RoutineInfo, SubagentInfo, ThinkingSetting, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
+import type { ActivityItem, GroupInfo, LibraryItemInfo, ModelInfo, RoutineInfo, SubagentInfo, ThinkingSetting, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
 import { ChangeAvatarDialog } from './BotDialogs'
 // fase 16b correzioni 2 (Q1): il risultato di layoutFor
 import type { LayoutResult } from '../layout'
@@ -72,8 +72,22 @@ import { BotFolders } from './BotFolders'
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
-import { ModelSelect } from './ui/ModelSelect'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { ModelSelect, providerGroupLabel } from './ui/ModelSelect'
+import { THINKING_LABELS } from './ui/ModelPicker'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger
+} from './ui/dropdown-menu'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 // fase design (DS2): i pezzi del sistema
 import { Button } from './ui/button'
@@ -398,20 +412,42 @@ export function shortModelName(model: string): string {
   return withoutProvider.replace(/:(cloud|latest)$/i, '')
 }
 
+type BotModelListState = { state: 'loading' } | { state: 'ok'; models: ModelInfo[] } | { state: 'error' }
+
 /**
- * CD1 (fase colonna-destra): la pillola compatta del modello sulla testata di
- * una riga — nome corto senza prefisso provider e freccia verso il basso.
- * «Come gli altri» sta nel title e nel selettore, non nella pillola.
+ * CD1 / G4: la pillola compatta del modello sulla testata — apre un menu
+ * `DropdownMenu` allineato a sinistra con la pillola (`align="start"`,
+ * `sideOffset={4}`), voci alte 32, inset 8, titoli di gruppo `label`.
  */
 function BotModelPill({ agentId }: { agentId: string }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const agents = useStore((s) => s.agents)
   const providers = useStore((s) => s.providers)
   const mainModel = useStore((s) => s.mainModel)
+  const botModelOpen = useStore((s) => s.botModelOpen)
   const openBotModel = useStore((s) => s.openBotModel)
+  const closeBotModel = useStore((s) => s.closeBotModel)
+  const [modelsBy, setModelsBy] = useState<Record<string, BotModelListState>>({})
   const agent = agents.find((a) => a.id === agentId)
   const resolved = useResolvedModel(agentId)
+
+  const activeProviders = useMemo(() => providers.filter((p) => p.enabled), [providers])
+  const activeKey = activeProviders.map((p) => p.id).join(',')
+
+  useEffect(() => {
+    let alive = true
+    for (const p of activeProviders) {
+      setModelsBy((prev) => (prev[p.id]?.state === 'ok' ? prev : { ...prev, [p.id]: { state: 'loading' } }))
+      void api.listModels(p.id)
+        .then((ms) => { if (alive) setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } })) })
+        .catch(() => { if (alive) setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } })) })
+    }
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey, botModelOpen])
+
   if (!agent) return null
+  const followsMain = resolved?.followsMain === true || !agent.providerId || !agent.model
   const providerName = resolved ? (providers.find((p) => p.id === resolved.providerId)?.name ?? resolved.providerId) : null
   const rawModel = resolved ? (resolved.followsMain ? (mainModel?.model ?? resolved.model) : resolved.model) : null
   const pillLabel = rawModel ? shortModelName(rawModel) : t`Nessun modello`
@@ -420,22 +456,100 @@ function BotModelPill({ agentId }: { agentId: string }) {
       ? (mainModel?.model ? t`Come gli altri · ${mainModel.model}` : t`Come gli altri`)
       : `${providerName} · ${resolved.model}`
     : t`Nessun modello`
+  const patch = (p: Partial<Agent>): void => {
+    void api.updateAgent(agent.id, p).catch((e) => console.error('updateAgent:', e instanceof Error ? e.message : e))
+  }
+  const levelSource = resolved ? { providerId: resolved.providerId, model: resolved.model } : null
+  const sourceModels = levelSource ? modelsBy[levelSource.providerId] : undefined
+  const levels = sourceModels?.state === 'ok'
+    ? (sourceModels.models.find((m) => m.id === levelSource?.model)?.thinkingLevels ?? [])
+    : []
+  const thinkingVal = levels.includes((agent.thinking ?? 'default') as ThinkingSetting) ? (agent.thinking ?? 'default') : 'default'
+
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      shape="pill"
-      className="no-drag shrink-0 gap-1"
-      data-testid="bot-model-pill"
-      title={tooltip}
-      onClick={() => openBotModel()}
-    >
-      {/* A3.1/G2: la pillola del modello è sempre INTERA — small/500 (13 px) */}
-      <Text as="span" size="small" weight="medium" tone={resolved ? 'muted' : 'waiting'} shrink={false}>{pillLabel}</Text>
-      <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
-        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-      </Text>
-    </Button>
+    <DropdownMenu open={botModelOpen} onOpenChange={(o) => (o ? openBotModel() : closeBotModel())}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="secondary"
+          size="sm"
+          shape="pill"
+          className="no-drag shrink-0 gap-1"
+          data-testid="bot-model-pill"
+          title={tooltip}
+        >
+          {/* A3.1/G2: la pillola del modello è sempre INTERA — small/500 (13 px) */}
+          <Text as="span" size="small" weight="medium" tone={resolved ? 'muted' : 'waiting'} shrink={false}>{pillLabel}</Text>
+          <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex">
+            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+          </Text>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={4} data-testid="bot-model-menu" aria-label={t`Modello del bot`} className="w-64 max-h-80">
+        <DropdownMenuItem onSelect={() => patch({ providerId: null, model: null })}>
+          <span className="min-w-0 flex-1 truncate">
+            {mainModel?.model ? t`Come gli altri (${shortModelName(mainModel.model)})` : t`Come gli altri`}
+          </span>
+          {followsMain && <Check className="size-4 shrink-0" />}
+        </DropdownMenuItem>
+        {activeProviders.map((p) => {
+          const st = modelsBy[p.id]
+          const groupLabel = providerGroupLabel(p)
+          if (st?.state === 'error') {
+            return (
+              <DropdownMenuGroup key={p.id}>
+                <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
+                <DropdownMenuItem disabled>
+                  <Text as="span" size="small" tone="destructive">{t`Non risponde`}</Text>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            )
+          }
+          const models = st?.state === 'ok' ? st.models : []
+          if (models.length === 0) {
+            if (st?.state !== 'loading') return null
+            return (
+              <DropdownMenuGroup key={p.id}>
+                <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
+                <DropdownMenuItem disabled>
+                  <Text as="span" size="small" tone="muted">…</Text>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            )
+          }
+          return (
+            <DropdownMenuGroup key={p.id}>
+              <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
+              {models.map((m) => {
+                const selected = !followsMain && agent.providerId === p.id && agent.model === m.id
+                return (
+                  <DropdownMenuItem key={m.id} onSelect={() => patch({ providerId: p.id, model: m.id })}>
+                    <span className="min-w-0 flex-1 truncate">{m.label ?? m.id}</span>
+                    {selected && <Check className="size-4 shrink-0" />}
+                  </DropdownMenuItem>
+                )
+              })}
+            </DropdownMenuGroup>
+          )
+        })}
+        {levels.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t`Ragionamento`}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup value={thinkingVal} onValueChange={(v) => patch({ thinking: v as ThinkingSetting })}>
+                  {(['default', ...levels] as ThinkingSetting[]).map((l) => (
+                    <DropdownMenuRadioItem key={l} value={l}>
+                      {l === 'default' ? i18n.t(msg`Predefinito`) : i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -1323,27 +1437,6 @@ function BotSettingsSheet({ agentId, avatar, onClose }: { agentId: string; avata
   )
 }
 
-/**
- * RV4 (fase beta.2): il foglio piccolo del modello del bot — lo STESSO
- * selettore del foglio «Impostazioni del bot» (BotModelSelect), aperto
- * dall'area destra (la riga sotto il nome) e dal bottone «Scegli un
- * modello» delle notice in chat. L'altezza minima lascia spazio all'elenco
- * (il popover del ModelSelect, max-h-80 su top-11, sta nel foglio).
- */
-function BotModelSheet({ agentId, onClose }: { agentId: string; onClose(): void }) {
-  const { i18n } = useLingui()
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-md" data-testid="bot-model-sheet">
-        <DialogTitle>{i18n.t(msg`Modello del bot`)}</DialogTitle>
-        <div className="min-h-[24rem]">
-          <BotModelSelect agentId={agentId} defaultOpen />
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** Il pannello del bot (CD1/CD2): testata di una riga, una sola fila di schede, contenuto. */
 function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }) {
   const { i18n } = useLingui()
@@ -1363,10 +1456,9 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
   const botSheetOpen = useStore((s) => s.botSheetOpen)
   const openBotSheet = useStore((s) => s.openBotSheet)
   const closeBotSheet = useStore((s) => s.closeBotSheet)
-  // RV4 (fase beta.2): il foglio piccolo del modello
-  const botModelOpen = useStore((s) => s.botModelOpen)
   const openBotModel = useStore((s) => s.openBotModel)
-  const closeBotModel = useStore((s) => s.closeBotModel)
+  // G4: «⋯ › Cambia modello» apre il menu del modello appena il menu ⋯ si chiude (ref: nessun re-render intermedio)
+  const openModelNextRef = useRef(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const asideRef = useRef<HTMLElement>(null)
   // G2 (fase 0.3.1001 grafica): aprendo, il focus va al primo controllo del pannello
@@ -1440,14 +1532,23 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(e) => {
+              // G4: «Cambia modello» apre il menu del modello, non il fuoco torna sul ⋯
+              if (!openModelNextRef.current) return
+              e.preventDefault()
+              openModelNextRef.current = false
+              openBotModel()
+            }}
+          >
             <DropdownMenuItem onSelect={() => openBotSheet()}>
               <Trans>Impostazioni del bot</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setAvatarOpen(true)}>
               <Trans>Cambia aspetto</Trans>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openBotModel()}>
+            <DropdownMenuItem data-testid="bot-panel-change-model" onSelect={() => { openModelNextRef.current = true }}>
               <Trans>Cambia modello</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -1476,7 +1577,6 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
         </div>
       )}
       {botSheetOpen && activeId && <BotSettingsSheet agentId={activeId} avatar={info.avatar} onClose={closeBotSheet} />}
-      {botModelOpen && activeId && <BotModelSheet agentId={activeId} onClose={closeBotModel} />}
       {avatarOpen && activeId && <ChangeAvatarDialog agentId={activeId} current={info.avatar} onClose={() => setAvatarOpen(false)} />}
     </aside>
   )

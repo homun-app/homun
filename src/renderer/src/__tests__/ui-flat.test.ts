@@ -385,6 +385,27 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     expect(has(row.children[2]!, 'tabular-nums')).toBe(true)
   })
 
+  it('G5: FlatRow detail — 4 px sotto la riga (mt-1), 8 px sotto (mb-2), finisce su R (mr-row-inset), testo allineato al testo della riga madre (pl-8 con icona, pl-row-inset senza)', () => {
+    const conIcona = parseHtml(renderHtml(createElement(FlatRow, {
+      size: 'compact',
+      inset: true,
+      leading: createElement('span', { 'data-testid': 'ic' }),
+      title: 'git status',
+      detail: createElement('pre', null, 'clean')
+    })))
+    const detIcona = first(conIcona, (n) => 'data-flat-row-detail' in n.attrs)
+    for (const cls of ['mt-1', 'mb-2', 'mr-row-inset', 'rounded-control', 'pl-8']) expect(has(detIcona, cls), cls).toBe(true)
+    const senzaIcona = parseHtml(renderHtml(createElement(FlatRow, {
+      size: 'compact',
+      inset: true,
+      title: 'voce senza icona',
+      detail: createElement('pre', null, 'dettaglio')
+    })))
+    const detSenza = first(senzaIcona, (n) => 'data-flat-row-detail' in n.attrs)
+    expect(has(detSenza, 'pl-row-inset')).toBe(true)
+    expect(has(detSenza, 'pl-8')).toBe(false)
+  })
+
   it('UnderlineTabs size="compact": py-1 text-small e gap-4 senza cambiare il default', () => {
     const root = parseHtml(renderHtml(createElement(UnderlineTabs as never, {
       tabs: [['activity', 'Riepilogo'], ['computer', 'Computer'], ['library', 'Libreria']] as never,

@@ -157,9 +157,16 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<'spa
 }
 
 function DropdownMenuGroup({
+  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Group>) {
-  return <DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
+  return (
+    <DropdownMenuPrimitive.Group
+      data-slot="dropdown-menu-group"
+      className={cn('[&:not(:first-child)]:mt-3', className)}
+      {...props}
+    />
+  )
 }
 
 function DropdownMenuSub({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) {

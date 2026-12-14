@@ -268,7 +268,8 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     // la pillola del modello: intera (nessun troncamento), e non si stringe
     const model = byTestid(root, 'bot-model-pill')[0]!
     expect(model.tag).toBe('button')
-    expect(model.attrs['data-slot']).toBe('button')
+    // G4: la pillola è il trigger del menu del modello (DropdownMenu asChild sul Button)
+    expect(model.attrs['data-slot']).toBe('dropdown-menu-trigger')
     for (const cls of ['rounded-full', 'h-control-sm', 'no-drag', 'shrink-0']) expect(has(model, cls), cls).toBe(true)
     expect(has(model.children[0]!, 'truncate')).toBe(false)
     const at = documentIndex(root)

@@ -40,15 +40,17 @@ export function FlatList({ children, bleed = false, className, testId }: {
  * perché dentro possono starci interruttori e selettori (un interruttore in
  * un bottone non è HTML valido). Invio e spazio fanno quello che fa il clic.
  */
-export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable, size = 'default', inset = false, testId, className }: {
+export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, clickable, size = 'default', inset = false, testId, className }: {
   leading?: ReactNode
   title: ReactNode
   subtitle?: ReactNode
   trailing?: ReactNode
+  /** G5 (fase gerarchia-pannello): dettaglio espanso sotto la riga (4 px sotto, testo sulla x del testo della riga, sfondo che sporge di 8 a sinistra e finisce su R, 8 px sotto) */
+  detail?: ReactNode
   onClick?(): void
   /** la riga si può aprire: cursore e hover tenue */
   clickable?: boolean
-  /** fase colonna-destra: default (52/40 px) o compact (icona 16 px) */
+  /** fase colonna-destra: default (52/40 px) o compact (36 px, icona 16 px, testo body/400) */
   size?: 'default' | 'compact'
   /** G1/L3: rientro orizzontale di 8 px (px-row-inset) e angoli rounded-control per l'hover che sporge da L e R */
   inset?: boolean
@@ -92,24 +94,38 @@ export function FlatRow({ leading, title, subtitle, trailing, onClick, clickable
     ...(testId ? { 'data-testid': testId } : {}),
     ...(compact ? { 'data-flat-row': 'compact' } : {})
   }
-  if (clickable || onClick) {
-    return (
+  const rowNode = (clickable || onClick) ? (
+    <div
+      role="button"
+      tabIndex={0}
+      className={cls}
+      {...extra}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick?.()
+        }
+      }}
+    >
+      {body}
+    </div>
+  ) : (
+    <div className={cls} {...extra}>{body}</div>
+  )
+  if (detail === undefined) return rowNode
+  return (
+    <>
+      {rowNode}
       <div
-        role="button"
-        tabIndex={0}
-        className={cls}
-        {...extra}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onClick?.()
-          }
-        }}
+        data-flat-row-detail
+        className={cn(
+          'mt-1 mb-2 mr-row-inset max-h-56 overflow-y-auto scroll-thin rounded-control bg-muted/40 py-2 pr-3',
+          conLeading ? 'pl-8' : 'pl-row-inset'
+        )}
       >
-        {body}
+        {detail}
       </div>
-    )
-  }
-  return <div className={cls} {...extra}>{body}</div>
+    </>
+  )
 }

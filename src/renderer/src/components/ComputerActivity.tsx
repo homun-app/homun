@@ -209,10 +209,8 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                       </Text>
                     </>
                   )}
-                />
-                {expanded === item.id && (
-                  <div className="mx-row-inset max-h-56 overflow-y-auto scroll-thin bg-muted/40 px-3 py-2">
-                    {output[item.id] ? (
+                  detail={expanded === item.id ? (
+                    output[item.id] ? (
                       <pre className="whitespace-pre-wrap font-mono text-caption">{output[item.id]}</pre>
                     ) : item.source === 'shell' ? (
                       <Text size="small" tone="muted" shrink={false}>…</Text>
@@ -220,9 +218,9 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                       <Text size="small" tone="muted" shrink={false}>…</Text>
                     ) : (
                       <Text size="inherit" tone="ok" shrink={false}><Check className="size-4 align-middle" aria-hidden="true" /></Text>
-                    )}
-                  </div>
-                )}
+                    )
+                  ) : undefined}
+                />
               </div>
             ))}
           </FlatList>

@@ -109,25 +109,36 @@ describe('RV4/CD1: la pillola del modello sulla testata del pannello destro del 
     expect(atTabs).toBeGreaterThan(atPill)
   })
 
-  it('al clic si apre lo STESSO selettore del foglio Impostazioni del bot (non un secondo)', () => {
+  it('G4: la pillola è il trigger di un DropdownMenu; «Cambia modello» dal menu ⋯ apre lo stesso menu (stato botModelOpen nello store, pannello acceso)', () => {
     renderPanel({ agents: [agent()] })
     const pill = capture.els.find((e) => (e.props as { 'data-testid'?: string })['data-testid'] === 'bot-model-pill')
     expect(pill).toBeTruthy()
-    ;(pill!.props.onClick as () => void)()
+    expect(useStore.getState().botModelOpen).toBe(false)
+    // il menu «⋯» è aperto in testata: la voce «Cambia modello» chiede il menu del modello…
+    const item = capture.els.find((e) => (e.props as { 'data-testid'?: string })['data-testid'] === 'bot-panel-change-model')
+    expect(item, 'la voce «Cambia modello» del menu ⋯').toBeTruthy()
+    ;(item!.props.onSelect as () => void)()
+    // …e quando il menu ⋯ si chiude il fuoco NON torna sul ⋯: si apre il menu del modello
+    const altro = capture.els.find((e) => typeof e.props.onCloseAutoFocus === 'function' && e.props.align === 'end')
+    expect(altro, 'il contenuto del menu ⋯').toBeTruthy()
+    const ev = { preventDefault: vi.fn() }
+    ;(altro!.props.onCloseAutoFocus as (x: typeof ev) => void)(ev)
+    expect(ev.preventDefault).toHaveBeenCalled()
     const s = useStore.getState()
     expect(s.botModelOpen).toBe(true)
     expect(s.rightPanel).toBe(true)
   })
 
-  it('il foglio piccolo riporta lo STESSO ModelSelect del foglio Impostazioni (aria «Modello del bot»)', () => {
+  it('G4: il menu del modello è un DropdownMenuContent allineato a SINISTRA con la pillola (align="start") a 4 px (sideOffset)', () => {
     renderPanel({ agents: [agent({ providerId: 'p1', model: 'claude-4-5' })] })
     // il clic del test precedente ha acceso lo stato VIVO; per il RENDER serve
     // anche nello stato iniziale (il server di React legge getInitialState)
     setStoreStateForRender(useStore, { botModelOpen: true, rightPanel: true })
     capture.els.length = 0
     renderHtml(createElement(RightPanel, { layout: LAYOUT }))
-    // store già botModelOpen: il foglio col ModelSelect (ruolo combobox, nome «Modello del bot»)
-    const select = capture.els.find((e) => (e.props as { 'aria-label'?: string })['aria-label'] === 'Modello del bot')
-    expect(select, 'il selettore del modello del bot dev’esserci nel foglio').toBeTruthy()
+    const menu = capture.els.find((e) => (e.props as { 'data-testid'?: string })['data-testid'] === 'bot-model-menu')
+    expect(menu, 'il menu del modello dev’esserci quando botModelOpen').toBeTruthy()
+    expect(menu!.props.align).toBe('start')
+    expect(menu!.props.sideOffset).toBe(4)
   })
 })
