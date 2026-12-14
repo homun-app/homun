@@ -1,3 +1,58 @@
+# fase comandi leggibili
+
+## Tappa 1
+
+**14/12, ore CET, base `57e11e7ef`, tappa 1 di 2 (C1, C2, test unitari, sonda vista rossa 1–7 / 8 verde, catture «prima»), commit `149ba0180` · `ab5c7c49a` · `46ea58813` · `522e9de9c` (+ REPORT)** — **C1 e C2 completi con test unitari verdi; dati finti deterministici in `scripts/lib/scene.mjs`; sonda `scripts/fase-comandi-leggibili-probe.mjs` vista ROSSA su 1–7 e VERDE su 8 (chiaro e scuro); 8 catture «prima» in `docs/catture/comandi/` (guardia BC7 OK); typecheck e `npm test` intero verdi (`657 passed | 1 skipped (658)`, `7925 passed | 14 skipped (7939)`). Interfaccia C3–C7 rimandata a Tappa 2. `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/` e `scripts/vetrina/` non toccati.**
+
+### C1 — descrizione del comando (`149ba0180`, `522e9de9c`)
+- **Strumento `run-command` (`src/main/agent/tools/shell.ts`):** aggiunto parametro facoltativo `description` (`type: 'string'`, `required` resta `['command']`); descrizione dello strumento aggiornata con la regola richiesta dalla spec («Always give `description`: 4–10 words in the user's language saying what it does and why, not how. Example: "Scarica l'annuncio della moto", not "curl subito.it".») mantenuta entro il tetto di 200 caratteri (187 caratteri) e dentro `TURN_TOKEN_BUDGET` (`4823`) senza alzare alcun budget. `runCommandTool` passa `description` sia a `startBackgroundShell` sia a `runForegroundShell`.
+- **Passaggio (`src/main/agent/shells.ts`):** aggiunta opzione facoltativa `description?: string | null` a `startBackgroundShell` (6° parametro `opts`) e `runForegroundShell` (in `opts`), inoltrata a `createShellJob`.
+- **Store e pulizia (`src/main/store/shell-jobs.ts`, `src/main/store/db.ts`):** aggiunta colonna `description TEXT` in `SHELL_JOBS_DDL` e migrazione additiva idempotente in `db.ts` via `pragma_table_info('shell_jobs')` + `ALTER TABLE shell_jobs ADD COLUMN description TEXT`. Aggiunta `cleanShellDescription` (a capo/spazi multipli → spazio singolo, trim, max 80 caratteri con «…», vuota/solo spazi/non-stringa → `null`), applicata in `createShellJob`.
+- **Feed e tipo (`src/shared/types/box.ts`, `src/main/agent/computer-activity.ts`):** `ActivityItem` riceve `description: string | null`; `shellItem` la legge da `job.description ?? null`, `actionItem` imposta `null`. Vale per tutti i bot e gli aiutanti (usano lo stesso strumento).
+
+### C2 — etichetta di ripiego `commandLabel` (`ab5c7c49a`)
+- **Modulo puro:** `src/shared/command-label.ts` (test in `src/shared/__tests__/command-label.test.ts`). Salta `cd … &&`, `VAR=…`, `sudo`, `timeout N`, `env` (e redirezioni come `2>/dev/null`), prende il primo comando vero tra pipe / `;` / `&&`, restituisce `programma · oggetto` (host del primo URL senza `www.`, altrimenti basename dell'ultimo percorso, altrimenti solo il programma), max 40 caratteri.
+- **I 5 risultati obbligatori della cattura di Fabio:**
+  1. `ls ~/subagents 2>/dev/null; ls /box/workspace/ricettario` → **`ls · subagents`**
+  2. `curl -sv -m 30 -o /tmp/img1.webp "https://cdn-images.subito.it/…"` → **`curl · cdn-images.subito.it`**
+  3. `ls -R /workspace/v7special_gtmoto 2>/dev/null; ls …` → **`ls · v7special_gtmoto`**
+  4. `grep -oE '"[^"]*moto-guzzi[^"]*"' /tmp/v7.html` → **`grep · v7.html`**
+  5. `cd /workspace && npm test` → **`npm`**
+- **Casi limite coperti:** stringa vuota `""` → `""`, solo spazi → `""`, comandi senza programma riconoscibile (`;;; && |`, `FOO=1 BAR=2`, `sudo`, `timeout 30`, `env LANG=C`, `cd /workspace`) → `""`, taglio a 40 caratteri con «…», wrapper combinati, pipe e URL con `www.`.
+
+### Test unitari toccati e aggiunti
+- `src/main/store/__tests__/shell-jobs-description.test.ts` (4 test): pulizia descrizione (a capo, 200 caratteri → 80 con «…», vuota/spazi) e migrazione su DB legacy senza colonna + secondo avvio idempotente.
+- `src/main/agent/__tests__/shell-tool-description.test.ts` (3 test): schema `run-command` e salvataggio `description` / `NULL` in foreground e background.
+- `src/main/agent/__tests__/computer-activity.test.ts` (aggiornato + nuovo test C1): `description` in `shellItem`, `null` in `actionItem` e nei comandi senza descrizione dentro `listComputerActivity`.
+- `src/shared/__tests__/command-label.test.ts` (9 test): i 5 comandi obbligatori di C2, wrapper/pipe/URL/40 caratteri e i casi limite.
+
+### Rossi di partenza e valori (sonda `scripts/fase-comandi-leggibili-probe.mjs`)
+- **Dati finti (`scripts/lib/scene.mjs`, `COMANDI_LEGGIBILI_DATI` / `seminaComandiLeggibili`):** 4 comandi con descrizione (di cui 1 in corso, 1 riuscito lungo per C5, 1 fallito `exit 2`, 1 di un aiutante `Ricercatore moto`), i 5 comandi C2 senza descrizione distribuiti tra Oggi / Ieri / 3 giorni fa (`17/11/2026`), 1 scrittura di file (`/workspace/v7special_gtmoto/INDICE.md`, 2450 B), più 1 comando riuscito sul secondo bot (`Novità AI`) per la verifica con 0 errori.
+- **Prima delle correzioni UI (`46ea58813`, 10:33:01–10:33:47, carico 1.96) — 1–7 ROSSI, 8 VERDE (14 KO, exit 1):**
+  - **1. Titoli description/commandLabel e niente monospazio (chiaro e scuro): KO** — `righe=10 · desc=0/4 · c2=0/5 · mono=10` (es. `«curl -sL "https://www.subito.it/moto-e-s» ui-monospace`).
+  - **2. Niente spunta riuscite e «errore» destructive (chiaro e scuro): KO** — `spunteRiuscite=8 · fallita=«exit 2» · errore=false · colore=n/a` (atteso `oklch(0.55 0.22 26)` chiaro / `oklch(0.68 0.19 24)` scuro).
+  - **3. Aiutante su seconda riga senza pillola (chiaro e scuro): KO** — `inTextCol=false · sottoTitolo=false (titleBottom=265, helperTop=243)` · `pillBg=oklch(0.955 0.003 240)` (chiaro) / `oklch(0.225 0.005 260)` (scuro).
+  - **4. Titoli giorno Oggi/Ieri/data = Libreria (chiaro e scuro): KO** — riferimento Libreria `12px/500/oklch(0.46 0.008 240)` (chiaro) e `12px/500/oklch(0.67 0.008 250)` (scuro); in Comandi `Oggi=assente · Ieri=assente · data(17/11/2026)=assente`.
+  - **5. Voce aperta comando intero mono senza overflow (chiaro e scuro): KO** — `aperto=true · comandoIntero=false · mono=false (n/a) · panel=559/559 · detail=499/499 · testo=«(log not written yet)»`.
+  - **6. Filtro Errori e assenza pillola con 0 errori (chiaro e scuro): KO** — `pillolaErrori=assente (righe=10) · 0errori: righe=1, pillola=false`.
+  - **7. Riepilogo Comandi non mono e senza spunta (chiaro e scuro): KO** — `righe=5 · mono=5 · spunte=0 · desc=false · c2=false · es=«curl -sL "https://www.subito.it/moto-e-scoote»`.
+  - **8. Zone di trascinamento (chiaro e scuro): OK** — `violazioni=0`.
+- **Catture «prima» (`scripts/fase-comandi-leggibili-catture.mjs --prima`, 10:34:08–10:34:59, carico 2.63, exit 0):** 8 PNG in `docs/catture/comandi/` (`prima-comandi`, `prima-comandi-aperto`, `prima-comandi-errori`, `prima-riepilogo`, chiaro e scuro), tutte con guardia tema BC7 OK (`chiaro: bodyLum=1.000 pxLum=0.952`; `scuro: bodyLum=0.039 pxLum=0.039`).
+
+### Corse eseguite (14/12, ore CET)
+- `10:08:32` — `npx vitest run` mirato C1 (4 file: `shell-jobs-description`, `shell-tool-description`, `computer-activity`, `shells`): **4 passed, 42 passed** (5.97 s).
+- `10:12:09` — `npx vitest run` mirato C2 (`command-label`): **1 passed, 9 passed** (305 ms).
+- `10:21:52` — `npx electron-vite build`: **OK** (1.77 s).
+- `10:33:01–10:33:47` (carico 1.96) — `node scripts/fase-comandi-leggibili-probe.mjs`: **1–7 KO (14 KO), 8 OK (chiaro e scuro)**, exit 1 (atteso prima di C3–C7).
+- `10:34:08–10:34:59` (carico 2.63) — `node scripts/fase-comandi-leggibili-catture.mjs --prima`: **OK** 8/8 PNG in `docs/catture/comandi/`, exit 0.
+- `10:35:24–10:35:26` — `npm run typecheck`: **OK**, exit 0.
+- `10:35:43–10:36:58` (carico 2.11) — `npm test` intero (1° giro): 2 KO (`prompts.test.ts` descrizione `run-command` 371 > 200; `turn-budget.test.ts` 4898 > 4823) → corretto in `522e9de9c` (descrizione a 187 caratteri e parametri sintetici, `TURN_TOKEN_BUDGET` invariato).
+- `10:41:00–10:41:02` — `npm run typecheck` (finale): **OK**, exit 0.
+- `10:41:32–10:42:44` (carico 2.17) — `npm test` intero (finale): **657 passed | 1 skipped (658), 7925 passed | 14 skipped (7939)**, exit 0.
+
+### Verifica integrità coda REPORT.md
+- Coda preesistente: `3063371` byte, SHA-256 `fe35097208865a099d8fedb2af6e53f9d5e2fd2cf17fea61a1614783f1fee2ee` (verificata byte-identica dopo la scrittura).
+
 # fase allineamenti
 
 **14/12, ore CET, base `e40479244`, tappa 1 di 1, commit `d1b858ea8` · `c45ac718c` · `bafd3dbb2` · `db3f1ecea` · `18e992ce3` (+ REPORT)** — **Sonda `scripts/fase-allineamenti-probe.mjs` vista ROSSA (controlli 1–4 rossi, 5 verde) → VERDE 5/5 in chiaro e scuro (scarti tutti a `0.0 px`); L1–L4 corretti; tutte le sonde vecchie verdi senza modifiche a selettori o misure; `docs/DESIGN.md` aggiornato in inglese; tetto UI `2156 → 2154` (−2) con `mappa.*` e `ruoli.json` riallineati; typecheck, `npm test` (654 passed / 1 skipped, 7908 tests) e build verdi; 16 catture (8 prima + 8 dopo, chiaro e scuro, guardia BC7 OK); galleria FERMA AL GATE (`192` scene: `99` uguali, `93` diverse, `0` ROSSE, `0` errori; `galleria/approvate/` intatta); `fatto.mjs` rosso SOLO sulla galleria al gate (`11/12` verdi). `CHANGELOG.md`, `scripts/fatto.mjs`, `galleria/approvate/`, `out-review/` e `scripts/vetrina/` non toccati.**
