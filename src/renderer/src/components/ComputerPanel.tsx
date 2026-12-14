@@ -40,9 +40,9 @@ import { computerNotice } from '../lib/computer-notice'
 import { BotScreen } from './BotScreen'
 import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
-import { ComputerActivity } from './ComputerActivity'
+import { ComputerActivity, type ActivityFilter } from './ComputerActivity'
 import { Button } from './ui/button'
-import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'
+import { FilterChipsRow, FilterChipsScelta, FilterChipsInterruttore } from './ui/filter-chips'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { cn } from '../lib/utils'
@@ -56,6 +56,11 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
   // docker; File e Attività: sempre)
   const [hasScreen, setHasScreen] = useState(false)
   const [hasTerminal, setHasTerminal] = useState(false)
+  // C8.3 (fase comandi leggibili): il filtro «Errori» è un interruttore nella riga delle
+  // sotto-schede, quindi il suo stato sta qui; il conteggio delle voci fallite lo riporta la
+  // scheda Comandi (ComputerActivity), che è quella che legge l'elenco
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
+  const [activityErrors, setActivityErrors] = useState(0)
   useEffect(() => {
     void api.settingsGet<string>('sandbox.mode', 'host')
       .then(async (mode) => {
@@ -212,6 +217,21 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
             ))}
           </FilterChipsRow>
         </div>
+        {tab === 'activity' && activityErrors > 0 && (
+          // C8.3: l'interruttore «Errori · N» — UNA pillola nella riga delle sotto-schede, allineata
+          // a destra col bordo su R. Si vede solo nella scheda Comandi e solo con almeno un errore:
+          // tre livelli di navigazione impilati (schede · sotto-schede · filtro) andavano contro G2
+          <FilterChipsInterruttore
+            variant="quiet"
+            className="ml-auto"
+            active={activityFilter === 'errors'}
+            count={activityErrors}
+            onToggle={() => setActivityFilter((f) => (f === 'errors' ? 'all' : 'errors'))}
+            testId="computer-activity-errors"
+          >
+            <Trans>Errori</Trans>
+          </FilterChipsInterruttore>
+        )}
         {!embedded && (
           <Button variant="ghost" size="sm" icon className="-mr-row-inset" aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
             <X className="size-4" />
@@ -309,7 +329,14 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
           {visited.has('files') && <ComputerFiles agentId={agentId} active={tab === 'files'} />}
         </div>
         <div className={`h-full overflow-y-auto scroll-thin ${tab === 'activity' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'activity'}>
-          {visited.has('activity') && <ComputerActivity agentId={agentId} active={tab === 'activity'} />}
+          {visited.has('activity') && (
+            <ComputerActivity
+              agentId={agentId}
+              active={tab === 'activity'}
+              filter={activityFilter}
+              onErrorCountChange={setActivityErrors}
+            />
+          )}
         </div>
       </div>
     </section>

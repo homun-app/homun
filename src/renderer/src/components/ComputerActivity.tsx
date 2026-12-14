@@ -20,10 +20,12 @@
 // 400 — G2); solo quella con la seconda riga è alta quanto il contenuto
 // (FlatRow compatta col `subtitle`). Il comando intero, il percorso, la
 // dimensione e il codice di uscita stanno nel dettaglio della voce aperta (C5),
-// sulla x del testo della riga. Le voci si raggruppano per giorno (C4) e in
-// cima c'è la riga di pillole «Tutto · Errori N» (C6). Ogni voce è FlatRow
-// dentro un div; il clic che la apre è della riga; l'ora fila dritta sul bordo
-// destro.
+// sulla x del testo della riga. Le voci si raggruppano per giorno (C4). Il
+// filtro degli errori (C6) è l'interruttore «Errori · N» nella riga delle
+// sotto-schede (C8.3: lo disegna ComputerPanel, che tiene anche lo stato; qui
+// arriva come `filter` e il conteggio delle voci fallite si riporta su). Ogni
+// voce è FlatRow dentro un div; il clic che la apre è della riga; l'ora fila
+// dritta sul bordo destro.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle } from 'lucide-react'
@@ -34,15 +36,14 @@ import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { FlatList, FlatRow } from './ui/flat-list'
-import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'
 import type { ActivityItem } from '../../../shared/types'
 import { Text } from './ui/text'
 
 /** La coda di un comando in corso si rilegge ogni 1,5 s (voce espansa + tab visibile). */
 const LIVE_REFRESH_MS = 1_500
 
-/** Il filtro della scheda (C6): tutto, o solo le voci fallite. */
-type ActivityFilter = 'all' | 'errors'
+/** Il filtro della scheda (C6): tutto, o solo le voci fallite. Lo decide l'interruttore «Errori» nella riga delle sotto-schede (C8.3). */
+export type ActivityFilter = 'all' | 'errors'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -50,13 +51,19 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function ComputerActivity({ agentId, active }: { agentId: string; active: boolean }) {
+export function ComputerActivity({ agentId, active, filter, onErrorCountChange }: {
+  agentId: string
+  active: boolean
+  /** il filtro della scheda (C6): lo tiene ComputerPanel, dove sta l'interruttore «Errori» (C8.3) */
+  filter: ActivityFilter
+  /** quante voci sono fallite: serve all'interruttore «Errori · N», che sta nella riga delle sotto-schede */
+  onErrorCountChange(count: number): void
+}) {
   const { t, i18n } = useLingui()
   const [items, setItems] = useState<ActivityItem[]>([])
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [output, setOutput] = useState<Record<string, string>>({})
-  const [filter, setFilter] = useState<ActivityFilter>('all')
   // l'owner del bot del pannello (per gli eventi computer-activity)
   const ownerRef = useRef<string | null>(null)
   const expandedRef = useRef<string | null>(null)
@@ -69,11 +76,13 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
       const r = await api.activityList(agentId)
       setError('')
       setItems(r.items)
+      // l'interruttore «Errori · N» sta nella riga delle sotto-schede: riceve il conteggio da qui
+      onErrorCountChange(r.items.filter(isActivityError).length)
       if (r.owner) ownerRef.current = r.owner
     } catch (e) {
       setError(ipcErrorMessage(e))
     }
-  }, [agentId])
+  }, [agentId, onErrorCountChange])
 
   useEffect(() => {
     void load()
@@ -120,7 +129,8 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
     }
   }
 
-  // C6: le voci fallite; con 0 errori la pillola «Errori» non c'è e il filtro torna su Tutto
+  // C6: le voci fallite. L'interruttore «Errori» non c'è con 0 errori (lo decide chi lo disegna dal
+  // conteggio); se il filtro è ancora su «errori» e gli errori finiscono, si vedono tutte le voci
   const errorCount = useMemo(() => items.filter(isActivityError).length, [items])
   const groups = useMemo(
     () => activityDayGroups(filter === 'errors' && errorCount > 0 ? items.filter(isActivityError) : items),
@@ -171,25 +181,12 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
-        {/* lo stesso ritmo della Libreria del pannello: la riga delle pillole, poi i giorni */}
+        {/* lo stesso ritmo della Libreria del pannello: dalle sotto-schede al primo titolo di giorno 16 */}
         <PageColumn inset="panel-scroll" className="flex flex-col gap-4">
           {items.length === 0 && !error && (
             <p className="py-8 text-center text-small text-muted-foreground">
               <Trans>Il bot non ha ancora usato il suo computer.</Trans>
             </p>
-          )}
-          {items.length > 0 && (
-            // C6: la riga di pillole della fase allineamenti (lo stesso pezzo della Libreria)
-            <FilterChipsRow bleed testId="computer-activity-filters">
-              <FilterChipsScelta variant="quiet" active={filter === 'all'} onSelect={() => setFilter('all')}>
-                <Trans>Tutto</Trans>
-              </FilterChipsScelta>
-              {errorCount > 0 && (
-                <FilterChipsScelta variant="quiet" active={filter === 'errors'} count={errorCount} onSelect={() => setFilter('errors')}>
-                  <Trans>Errori</Trans>
-                </FilterChipsScelta>
-              )}
-            </FilterChipsRow>
           )}
           {groups.length > 0 && (
             <div className="flex flex-col gap-3">

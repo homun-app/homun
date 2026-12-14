@@ -53,15 +53,25 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
     expect(src).toContain('activityDayGroups(')
   })
 
-  it('C6: la riga di pillole della fase allineamenti (lo stesso componente della Libreria) con «Tutto · Errori N»', () => {
-    expect(src).toContain("import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'")
-    expect(src).toContain('<FilterChipsRow bleed testId="computer-activity-filters">')
-    expect(src).toContain('<Trans>Tutto</Trans>')
-    // la pillola «Errori» esiste solo con almeno un errore, col conteggio
-    expect(src).toContain('{errorCount > 0 && (')
-    expect(src).toContain('<FilterChipsScelta variant="quiet" active={filter === \'errors\'} count={errorCount}')
-    expect(src).toContain('<Trans>Errori</Trans>')
-    expect(src).toContain('items.filter(isActivityError).length')
+  it('C6/C8.3: niente terza riga di pillole — il filtro è UN interruttore «Errori · N» nella riga delle sotto-schede (l\'header di ComputerPanel)', () => {
+    // nella scheda: la riga di pillole «Tutto · Errori» non c'è più; il filtro arriva dal pannello
+    expect(src).not.toContain('FilterChipsRow')
+    expect(src).not.toContain('FilterChipsScelta')
+    expect(src).not.toContain('<Trans>Tutto</Trans>')
+    expect(src).not.toContain('computer-activity-filters')
+    expect(src).toContain('filter: ActivityFilter')
+    // «errori» senza più errori mostra tutte le voci
+    expect(src).toContain("activityDayGroups(filter === 'errors' && errorCount > 0 ? items.filter(isActivityError) : items)")
+    expect(src).toContain('onErrorCountChange(r.items.filter(isActivityError).length)')
+    // nel pannello: l'interruttore quiet sta nell\'header — solo nella scheda Comandi e solo con almeno un errore
+    const pannello = leggi('components/ComputerPanel.tsx')
+    expect(pannello).toContain("import { FilterChipsRow, FilterChipsScelta, FilterChipsInterruttore } from './ui/filter-chips'")
+    expect(pannello).toContain("{tab === 'activity' && activityErrors > 0 && (")
+    expect(pannello).toContain('<FilterChipsInterruttore\n            variant="quiet"\n            className="ml-auto"\n            active={activityFilter === \'errors\'}\n            count={activityErrors}')
+    expect(pannello).toContain('<Trans>Errori</Trans>')
+    const header = pannello.slice(pannello.indexOf('<header'), pannello.indexOf('</header>'))
+    expect(header).toContain('<FilterChipsInterruttore')
+    expect(header).not.toContain('<Trans>Tutto</Trans>')
   })
 
   it('C5: il dettaglio porta il comando intero, il percorso con la dimensione e il codice di uscita', () => {

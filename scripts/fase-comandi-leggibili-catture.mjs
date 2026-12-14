@@ -149,24 +149,27 @@ try {
     await sleep(350)
     await scatto('comandi-aperto', tema)
 
-    // 3. comandi-errori (filtro Errori se presente; prima della correzione mostra la scheda com'è)
+    // 3. comandi-errori (l'interruttore «Errori» acceso — C8.3: è nella riga delle sotto-schede,
+    //    l'header del Computer; prima della correzione era la pillola di una terza riga, nel corpo)
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const btn = [...(panel?.querySelectorAll('button') ?? [])]
-        .find((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]') && /^Errori\\b/i.test((b.textContent ?? '').trim()))
+        .find((b) => !b.closest('[data-testid="activity-row"]') && /^Errori\\b/i.test((b.textContent ?? '').trim()))
       btn?.click()
       return !!btn
     `)
     await sleep(300)
     await scatto('comandi-errori', tema)
 
-    // Ripristina Tutto se c'è il bottone
+    // Spegne l'interruttore (prima della correzione: la pillola «Tutto»)
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const btn = [...(panel?.querySelectorAll('button') ?? [])]
-        .find((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]') && /^Tutto\\b/i.test((b.textContent ?? '').trim()))
-      btn?.click()
-      return !!btn
+      const btns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('[data-testid="activity-row"]'))
+      const allBtn = btns.find((b) => /^Tutto\\b/i.test((b.textContent ?? '').trim()))
+      const errBtn = btns.find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
+      if (allBtn) allBtn.click()
+      else if (errBtn?.getAttribute('aria-pressed') === 'true') errBtn.click()
+      return Boolean(allBtn ?? errBtn)
     `)
     await sleep(150)
 

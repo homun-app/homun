@@ -93,21 +93,30 @@ export function FilterChipsMenu<T extends string>({ label, value, options, onSel
  * `count` è il conteggio accanto all'etichetta («Da sistemare · 2»), come
  * quello della pillola di scelta — fase linguaggio-ritocchi (R3): l'unica
  * cosa che resta fuori dal menu quando le scelte sono tante.
+ * `variant` (fase comandi leggibili, C8.3): `default` nella barra delle pagine
+ * (accesa `primary`); `quiet` nella riga delle pillole del pannello laterale
+ * — le sotto-schede del Computer — con la STESSA misura della pillola di
+ * scelta qui accanto (28 px, `small`, accesa `secondary`, spenta `ghost`), così
+ * un filtro che sta in quella riga non è un terzo livello di navigazione.
  */
-export function FilterChipsInterruttore({ active, count, onToggle, children, testId }: {
+export function FilterChipsInterruttore({ active, count, onToggle, children, testId, variant = 'default', className }: {
   active: boolean
   /** il conteggio accanto all'etichetta («Da sistemare · 2») */
   count?: number
   onToggle(): void
   children: ReactNode
   testId?: string
+  /** `default` nella toolbar delle pagine · `quiet` nella riga delle pillole del pannello laterale (sotto-schede del Computer) */
+  variant?: 'default' | 'quiet'
+  className?: string
 }): ReactNode {
+  const quiet = variant === 'quiet'
   return (
     <Button
-      variant={active ? 'primary' : 'secondary'}
+      variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
       shape="pill"
       size="sm"
-      className={cn('text-caption')}
+      className={cn(quiet ? 'h-7 px-row-inset text-small' : 'text-caption', className)}
       aria-pressed={active}
       {...(testId ? { 'data-testid': testId } : {})}
       onClick={onToggle}

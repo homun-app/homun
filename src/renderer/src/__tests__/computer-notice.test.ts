@@ -150,7 +150,9 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
   })
 
   it('L2/G1/G3: le sotto-schede del Computer usano FilterChipsRow bleed + FilterChipsScelta quiet come la Libreria, su panel-edge pt-3 pb-4, e da non incorporato restano titolo e ✕', () => {
-    expect(SRC).toContain("import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'")
+    // C8.3 (fase comandi leggibili): insieme alle due pillole c'è anche l'interruttore «Errori · N»,
+    // che sta nella stessa riga (header), a destra su R
+    expect(SRC).toContain("import { FilterChipsRow, FilterChipsScelta, FilterChipsInterruttore } from './ui/filter-chips'")
     expect(SRC).toContain('<FilterChipsRow bleed={embedded}>')
     expect(SRC).toContain('variant="quiet"')
     expect(SRC).toContain('panel-edge pt-3 pb-4')

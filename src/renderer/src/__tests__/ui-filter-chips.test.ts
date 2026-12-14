@@ -57,6 +57,27 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     expect(textOf(findAll(senza, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!)).toBe('Da sistemare')
   })
 
+  // C8.3 (fase comandi leggibili): l'interruttore nella riga delle pillole del pannello laterale —
+  // la stessa misura della scelta quiet (28 px, small, px-row-inset), accesa secondary e spenta ghost
+  it('C8.3: interruttore quiet — h-7 text-small px-row-inset, da accesa secondary (bg-muted), da spenta ghost (hover:bg-muted), col conteggio; senza variante resta quella della barra (text-caption, primary)', () => {
+    const accesa = parseHtml(renderHtml(ce(FilterChipsInterruttore, { variant: 'quiet', active: true, count: 1, onToggle: () => undefined, testId: 'err' }, 'Errori')))
+    const on = findAll(accesa, (n) => n.attrs['data-testid'] === 'err')[0]!
+    expect(textOf(on)).toBe('Errori · 1')
+    const classiOn = (on.attrs.class ?? '').split(/\s+/)
+    for (const c of ['h-7', 'text-small', 'px-row-inset', 'rounded-full', 'bg-muted']) expect(classiOn, c).toContain(c)
+    expect(classiOn).not.toContain('text-caption')
+    expect(on.attrs['aria-pressed']).toBe('true')
+    const spenta = parseHtml(renderHtml(ce(FilterChipsInterruttore, { variant: 'quiet', active: false, count: 1, onToggle: () => undefined, testId: 'err' }, 'Errori')))
+    const off = findAll(spenta, (n) => n.attrs['data-testid'] === 'err')[0]!
+    const classiOff = (off.attrs.class ?? '').split(/\s+/)
+    expect(classiOff).not.toContain('bg-muted')
+    expect(classiOff).toContain('hover:bg-muted')
+    expect(off.attrs['aria-pressed']).toBe('false')
+    // la variante default non cambia: text-caption
+    const barra = findAll(parseHtml(renderHtml(ce(FilterChipsInterruttore, { active: false, onToggle: () => undefined, testId: 'bar' }, 'Archiviati'))), (n) => n.attrs['data-testid'] === 'bar')[0]!
+    expect((barra.attrs.class ?? '').split(/\s+/)).toContain('text-caption')
+  })
+
   // L2/G2: variante quiet per le pillole del pannello laterale (28 px h-7, text-small/500, px-row-inset; FilterChipsRow con gap-1)
   it('L2/G2: scelta quiet — secondaria da accesa, ghost da spenta, h-7 text-small px-row-inset, aria-pressed e data-active; FilterChipsRow con gap-1', () => {
     const riga = parseHtml(renderHtml(

@@ -547,7 +547,8 @@ describe('DS4 · il computer del bot', () => {
     expect(gutter[0]!.parent).toBe(list)
     expect(has(gutter[0]!, 'panel-edge-scroll')).toBe(true)
 
-    const activity = render(createElement(ComputerActivity, { agentId: 'bot-1', active: true }))
+    // C8.3: il filtro lo tiene ComputerPanel (interruttore «Errori» nella riga delle sotto-schede)
+    const activity = render(createElement(ComputerActivity, { agentId: 'bot-1', active: true, filter: 'all', onErrorCountChange: () => undefined }))
     const feed = activity.children[0]!.children[0]!
     for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable]']) expect(has(feed, cls), cls).toBe(true)
     const g = guttersOf(feed)
