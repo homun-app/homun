@@ -194,18 +194,18 @@ try {
     )
     await closeOverlays(s)
 
-    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G4: DropdownMenu al posto di bot-model-sheet) ----
+    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G7.1: il popover dello STESSO ModelSelect — ricerca, gruppi, «Collega» — al posto del DropdownMenu della tappa 1 e del foglio di prima). Le misure NON cambiano: voci 32, inset 8, titoli di gruppo label (24), 12 tra i gruppi ----
     await OVERLAYS['pannello'](s)
     await clicVero('[data-testid="bot-model-pill"]')
-    await s.attendi(`(() => { const m = document.querySelector('[data-testid="bot-model-menu"]'); return !!m && m.querySelectorAll('[data-slot="dropdown-menu-group"]').length >= 2 && m.querySelectorAll('[data-slot="dropdown-menu-item"]').length >= 4 })()`, { entro: 10_000, motivo: 'il menu del modello aperto con due gruppi caricati' })
+    await s.attendi(`(() => { const m = document.querySelector('[data-slot="model-select-popover"]'); return !!m && m.querySelectorAll('[role="group"]').length >= 2 && m.querySelectorAll('[role="group"] [role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il menu del modello aperto con due gruppi caricati' })
     await sleep(500)
     const sel = await s.eval(`${STILE}
-      const box = document.querySelector('[data-testid="bot-model-menu"]')
+      const box = document.querySelector('[data-slot="model-select-popover"]')
       if (!box) return null
       const cs = getComputedStyle(box)
-      const gruppi = [...box.querySelectorAll('[data-slot="dropdown-menu-group"]')].map((g) => {
-        const testa = g.querySelector('[data-slot="dropdown-menu-label"]')
-        return testa ? { testa: stile(testa), voci: [...g.querySelectorAll('[data-slot="dropdown-menu-item"]')].map(stile) } : null
+      const gruppi = [...box.querySelectorAll('[role="group"]')].map((g) => {
+        const testa = g.querySelector(':scope > p[role="presentation"]')
+        return testa ? { testa: stile(testa), voci: [...g.querySelectorAll('[role="option"]')].map(stile) } : null
       }).filter(Boolean)
       const riquadro = box.getBoundingClientRect()
       return { padSx: parseFloat(cs.paddingLeft), padDx: parseFloat(cs.paddingRight), riquadro: { left: riquadro.left, right: riquadro.right }, gruppi }

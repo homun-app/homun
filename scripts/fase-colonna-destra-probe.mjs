@@ -302,7 +302,7 @@ try {
   }
   check('6. chiudere un gruppo, ricaricare: resta chiuso', c6.ok, JSON.stringify(c6))
 
-  // ---- Controllo 7: clic sulla pillola modello apre menu dropdown (G4: prima bot-model-sheet); clic sulla mascotte apre Impostazioni del bot ----
+  // ---- Controllo 7: clic sulla pillola modello apre il popover dello STESSO ModelSelect (fase gerarchia-pannello G7.1; prima: il DropdownMenu della tappa 1, e prima ancora bot-model-sheet); clic sulla mascotte apre Impostazioni del bot ----
   const c7 = await s.eval(`
     const pill = document.querySelector('[data-testid="bot-model-pill"]')
     if (!pill) return { ok: false, motivo: 'manca [data-testid="bot-model-pill"]' }
@@ -315,7 +315,7 @@ try {
     await s.mouse({ type: 'mouseMoved', x: c7.x, y: c7.y, button: 'none', buttons: 0 })
     await s.mouse({ type: 'mousePressed', x: c7.x, y: c7.y, button: 'left', buttons: 1, clickCount: 1 })
     await s.mouse({ type: 'mouseReleased', x: c7.x, y: c7.y, button: 'left', buttons: 0, clickCount: 1 })
-    const modelOpened = await s.attendi(`!!document.querySelector('[data-testid="bot-model-menu"]')`, { entro: 4_000, motivo: 'menu modello' }).catch(() => false)
+    const modelOpened = await s.attendi(`!!document.querySelector('[data-slot="model-select-popover"] input[role="combobox"]')`, { entro: 4_000, motivo: 'menu modello' }).catch(() => false)
     await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(200)
