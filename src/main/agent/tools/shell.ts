@@ -8,15 +8,21 @@ import type { ToolExecResult, ToolTurnContext } from './types'
 export const shellDefs: ToolDef[] = [
   {
     name: 'run-command',
-    description: 'Runs a sandbox command. Always give `description`: 4–10 words in the user\'s language saying what it does and why, not how. Example: "Scarica l\'annuncio della moto", not "curl subito.it".',
+    // fase comandi leggibili (C1): la guida dei comandi lunghi e la regola della
+    // descrizione stanno insieme qui (303 caratteri: tetto di 320 in prompts.test,
+    // come i documenti di D6); i parametri `command` e `description` non hanno una
+    // descrizione propria (la regola di `description` è qui sopra, per esteso) e gli
+    // altri restano di poche parole: è quello che tiene il turno dentro il budget
+    // dei token (TURN_TOKEN_BUDGET non cambia)
+    description: 'Runs a sandbox command. Long commands (builds, tests, downloads): background: true returns a shellId at once; await_shell reads the outcome. Always give `description`: 4–10 words in the user\'s language saying what it does and why, not how. Example: "Scarica l\'annuncio della moto", not "curl subito.it".',
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', description: 'Command' },
-        description: { type: 'string', description: '4–10 words in user language (what/why)' },
+        command: { type: 'string' },
+        description: { type: 'string' },
         workingDirectory: { type: 'string', description: 'Working dir' },
         timeout: { type: 'number', description: 'Timeout s (default 120; bg cap 6h)' },
-        background: { type: 'boolean', description: 'Run in background (returns shellId)' }
+        background: { type: 'boolean', description: 'Background' }
       },
       required: ['command']
     }

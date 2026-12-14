@@ -40,6 +40,10 @@ describe('C1: strumento run-command e salvataggio di description', () => {
     expect(def).toBeDefined()
     expect(def.description).toContain('Always give `description`')
     expect(def.description).toContain("Scarica l'annuncio della moto")
+    // tappa 2: accorciando la descrizione era sparita la guida dei comandi lunghi —
+    // sta di nuovo nello strumento, e la descrizione resta nei 320 caratteri
+    expect(def.description).toContain('Long commands (builds, tests, downloads): background: true returns a shellId at once; await_shell reads the outcome.')
+    expect(def.description.length).toBeLessThanOrEqual(320)
     const props = (def.parameters as { properties: Record<string, { type: string }>; required: string[] }).properties
     const req = (def.parameters as { required: string[] }).required
     expect(props.description?.type).toBe('string')

@@ -606,15 +606,22 @@ describe('fase token (T4): il prompt di base scende e le sezioni vanno nelle gui
 })
 
 describe('fase token (T4.3): descrizioni di una riga', () => {
-  it('per ogni tool del catalogo: descrizione ≤ 200 caratteri (facciate e find_tools a parte: righe per azione/indice; D6: i documenti fino a 320 per la regola dei link, misurata 304/276)', () => {
+  it('per ogni tool del catalogo: descrizione ≤ 200 caratteri (facciate e find_tools a parte: righe per azione/indice; D6: i documenti fino a 320 per la regola dei link, misurata 304/276; C1: run-command fino a 320 per la regola della descrizione e la guida dei comandi lunghi, misurata 303)', () => {
     // D6 (fase deleghe): write_document/edit_document portano la regola dei
     // link richiesta dalla spec («To link another library document write
     // [title](lib_<id>); links to box files are shown as paths, not opened.»)
     // — 107 caratteri che alzano il tetto DI QUEI DUE a 320 (misurati: 304 e
     // 276); tutti gli altri restano sotto 200
     const D6_LINK_TOOLS = new Set(['write_document', 'edit_document'])
+    // C1 (fase comandi leggibili): run-command porta due regole richieste dalla
+    // spec — la guida dei comandi lunghi («Long commands (builds, tests,
+    // downloads): background: true returns a shellId at once; await_shell reads
+    // the outcome.») e quella della descrizione («Always give `description`…»):
+    // insieme fanno 303 caratteri, tetto 320 per QUEL tool; il budget dei token
+    // del turno (TURN_TOKEN_BUDGET) non cambia
+    const TETTO_320 = new Set([...D6_LINK_TOOLS, 'run-command'])
     for (const t of [...toolDefs, ...browserToolDefs, ...computerToolDefs]) {
-      const cap = D6_LINK_TOOLS.has(t.name) ? 320 : 200
+      const cap = TETTO_320.has(t.name) ? 320 : 200
       expect(t.description.length, `${t.name}: ${t.description.length}`).toBeLessThanOrEqual(cap)
     }
   })
