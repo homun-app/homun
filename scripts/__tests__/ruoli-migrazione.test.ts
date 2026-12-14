@@ -158,9 +158,9 @@ describe('M4a — ruoli.json sul repo vero', () => {
       // Chat.tsx:774 (era 769, prima 767, 764: la fase chat-eventi ha messo in Chat.tsx il gruppo degli eventi di sistema e i «Dettagli tecnici» delle notice; CC2 della fase chat-carattere ha messo due righe di commento in testa a Chat.tsx; RC2 in Chat.tsx, fase chat-leggera, ne aveva messe tre sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
       ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:802', 'sospesa'],
       // DocumentMarkdown.tsx:101 (era 100: CC2 della fase chat-carattere, una riga di commento in più nelle regole del testo reso)
-      // RightPanel.tsx:520 (era 601 prima di G7.1 della fase gerarchia-pannello: via l'elenco di modelli da BotModelPill; prima 495)
+      // RightPanel.tsx:522 (era 520 prima della fase comandi leggibili: due righe di import in più, C7; era 601 prima di G7.1 della fase gerarchia-pannello: via l'elenco di modelli da BotModelPill; prima 495)
       // Chat.tsx:802 (era 785: G7.3 della fase gerarchia-pannello ha messo le righe di sistema nella colonna della risposta)
-      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:521', 'indicatore'], ['components/RightPanel.tsx:520', 'interruttore'],
+      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:521', 'indicatore'], ['components/RightPanel.tsx:522', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
     ]
     for (const [dove, ruolo] of casi) {
