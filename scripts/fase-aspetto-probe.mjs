@@ -541,15 +541,16 @@ try {
     const panel = document.querySelector('[data-testid="bot-panel"]')
     const panelHeads = [...panel.querySelectorAll('[data-testid="cd-group"] > :first-child')]
     const panelRows = [...panel.querySelectorAll('[data-testid="cd-group-row"]')]
-    const panelH = [...panelHeads, ...panelRows].map((el) => ({
-      tag: el.getAttribute('data-testid') ?? el.closest('[data-group]')?.getAttribute('data-group') ?? 'head',
-      h: round1(el.getBoundingClientRect().height)
-    }))
-    const panelBad = panelH.filter((x) => Math.abs(x.h - 32) > 1)
+    // fase gerarchia-pannello G2: i titoli di sezione restano 32 px, le righe del pannello passano a 36 px (prima 32)
+    const panelH = [
+      ...panelHeads.map((el) => ({ tag: el.closest('[data-group]')?.getAttribute('data-group') ?? 'head', h: round1(el.getBoundingClientRect().height), atteso: 32 })),
+      ...panelRows.map((el) => ({ tag: el.getAttribute('data-testid') ?? 'row', h: round1(el.getBoundingClientRect().height), atteso: 36 }))
+    ]
+    const panelBad = panelH.filter((x) => Math.abs(x.h - x.atteso) > 1)
     const panelOk = panelH.length >= 4 && panelBad.length === 0
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sideCount: sideH.length, sideBad, panelCount: panelH.length, panelBad }
   `)
-  check('8. ogni riga e titolo di sezione (barra e pannello) alto 32±1 px', c8.ok, JSON.stringify(c8))
+  check('8. barra 32±1 px · pannello: titoli 32±1 px, righe 36±1 px (G2: prima 32)', c8.ok, JSON.stringify(c8))
 
   // ---- Controllo 9: bordo dei 20 px (barra: icone nav e titoli sezione a 20±1, nomi chat a 44±1; pannello: titoli sezione, testo stato, icona Computer a 20±1) ----
   const c9 = await s.eval(`
@@ -637,10 +638,11 @@ try {
     const mr = mascot?.getBoundingClientRect() ?? null
     const mascotW = mr ? round1(mr.width) : null
     const mascotH = mr ? round1(mr.height) : null
-    const mascotOk = !!mr && mascotW <= 16.5 && mascotH <= 16.5
+    // fase gerarchia-pannello G2: mascotte del pannello 20 px (prima ≤ 16 px)
+    const mascotOk = !!mr && Math.abs(mascotW - 20) <= 1 && Math.abs(mascotH - 20) <= 1
     return { ok: noBotName && pillOk && mascotOk, noBotName, hasNameEl: !!nameEl, pillOk, pillText, pillOverflow, mascotOk, mascotW, mascotH }
   `)
-  check('10. testata pannello senza nome bot, pillola glm-5.3-flash intera, mascotte ≤ 16 px', c10.ok, JSON.stringify(c10))
+  check('10. testata pannello senza nome bot, pillola glm-5.3-flash intera, mascotte 20 px (G2: prima ≤ 16)', c10.ok, JSON.stringify(c10))
 
   // ---- Controllo 11: riquadro stato bordo 0, «In pausa — nessun lavoro in corso», ora in caption, niente «Online» ----
   const c11 = await s.eval(`

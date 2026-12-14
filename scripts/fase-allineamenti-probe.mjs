@@ -293,7 +293,8 @@ try {
           insetLeft: rowTextRect.left - hr.left,
           insetRight: hr.right - trailRect.right,
           marginPanelLeft: hr.left - (pr.left + parseFloat(getComputedStyle(panel).borderLeftWidth)),
-          marginPanelRight: (sr.left + scroll.clientWidth) - hr.right,
+          // fase gerarchia-pannello G1: con R = bordo destro − 20 px e hover che sporge di 8 px (a −12 px dal pannello, 6 px prima della barra da 6 px), si misura dal bordo destro del pannello come in Comandi (12 px ≥ 8)
+          marginPanelRight: pr.right - hr.right,
           dxTitle: Math.abs(rowTextRect.left - titleRect.left),
           textX: rowTextRect.left - pr.left,
           titleX: titleRect.left - pr.left

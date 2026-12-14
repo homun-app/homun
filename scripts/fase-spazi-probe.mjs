@@ -194,20 +194,20 @@ try {
     )
     await closeOverlays(s)
 
-    // ---- 1 e 2. il selettore del modello, dal foglio «Modello del bot» ----
+    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G4: DropdownMenu al posto di bot-model-sheet) ----
     await OVERLAYS['pannello'](s)
-    await s.clic('bot-model-pill')
-    await s.attendi(`(() => { const b = document.querySelector('[data-testid="bot-model-sheet"] [role="listbox"]'); return !!b && b.querySelectorAll('[role="group"]').length >= 2 && b.querySelectorAll('[role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il foglio «Modello del bot» con il selettore aperto e due gruppi caricati' })
+    await clicVero('[data-testid="bot-model-pill"]')
+    await s.attendi(`(() => { const m = document.querySelector('[data-testid="bot-model-menu"]'); return !!m && m.querySelectorAll('[data-slot="dropdown-menu-group"]').length >= 2 && m.querySelectorAll('[data-slot="dropdown-menu-item"]').length >= 4 })()`, { entro: 10_000, motivo: 'il menu del modello aperto con due gruppi caricati' })
     await sleep(500)
     const sel = await s.eval(`${STILE}
-      const box = document.querySelector('[data-testid="bot-model-sheet"] [role="listbox"]')
+      const box = document.querySelector('[data-testid="bot-model-menu"]')
       if (!box) return null
-      const cs = getComputedStyle(box.parentElement)
-      const gruppi = [...box.querySelectorAll('[role="group"]')].map((g) => {
-        const testa = document.getElementById(g.getAttribute('aria-labelledby') ?? '')
-        return testa ? { testa: stile(testa), voci: [...g.querySelectorAll('[role="option"]')].map(stile) } : null
+      const cs = getComputedStyle(box)
+      const gruppi = [...box.querySelectorAll('[data-slot="dropdown-menu-group"]')].map((g) => {
+        const testa = g.querySelector('[data-slot="dropdown-menu-label"]')
+        return testa ? { testa: stile(testa), voci: [...g.querySelectorAll('[data-slot="dropdown-menu-item"]')].map(stile) } : null
       }).filter(Boolean)
-      const riquadro = box.parentElement.getBoundingClientRect()
+      const riquadro = box.getBoundingClientRect()
       return { padSx: parseFloat(cs.paddingLeft), padDx: parseFloat(cs.paddingRight), riquadro: { left: riquadro.left, right: riquadro.right }, gruppi }
     `)
     const teste = sel?.gruppi.map((g) => g.testa) ?? []

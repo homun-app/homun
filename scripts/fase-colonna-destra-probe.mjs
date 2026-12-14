@@ -153,12 +153,12 @@ try {
     const spreadY = Math.round((maxCy - minCy) * 10) / 10
     const mascotW = Math.round(mr.width * 10) / 10
     const mascotH = Math.round(mr.height * 10) / 10
-    // A3.1: 16 px, nessun nome in vista, il nome come aria-label del pannello
+    // A3.1 / G2–G3 (fase gerarchia-pannello): testata 48 px (prima 52), mascotte 20 px (prima 16), nessun nome in vista
     const noName = !nameEl
-    const ok = Math.abs(headH - colHeadPx) <= 1 && mascotW <= 16.5 && mascotH <= 16.5 && mascotW >= 15.5 && spreadY <= 2 && noName && ariaName.length > 0
-    return { ok, headH, colHeadPx, mascotW, mascotH, spreadY, cys, noName, ariaName }
+    const ok = Math.abs(headH - 48) <= 1 && Math.abs(mascotW - 20) <= 1 && Math.abs(mascotH - 20) <= 1 && spreadY <= 2 && noName && ariaName.length > 0
+    return { ok, headH, expectedHeadH: 48, mascotW, mascotH, spreadY, cys, noName, ariaName }
   `)
-  check('1. testata del pannello di una riga (h-col-head ±1, mascotte 16 px, nessun nome, tutti allineati ±2)', c1.ok, JSON.stringify(c1))
+  check('1. testata del pannello di una riga (48 ±1, mascotte 20 px, nessun nome, tutti allineati ±2; G2–G3: prima 52 / 16)', c1.ok, JSON.stringify(c1))
 
   // ---- Controllo 2: UN solo tablist fuori da Computer con Riepilogo, Computer, Libreria; nessun nome scheda duplicato nel pannello ----
   const c2 = await s.eval(`
@@ -265,7 +265,8 @@ try {
     const cdRows = [...scroll.querySelectorAll('[data-testid="cd-group-row"]')]
     if (cdRows.length > 0) {
       const heights = cdRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-      const out = heights.filter((h) => h < 30 || h > 34)
+      // fase gerarchia-pannello G2: righe del pannello 36 px (prima 32)
+      const out = heights.filter((h) => h < 34 || h > 38)
       return { ok: out.length === 0, count: heights.length, min: Math.min(...heights), max: Math.max(...heights), out }
     }
     // PRIMA del codice nuovo: misura le FlatRow presenti in bot-panel-scroll
@@ -273,7 +274,7 @@ try {
     const heights = legacyRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
     return { ok: false, legacy: true, count: heights.length, heights }
   `)
-  check('5. altezza di ogni riga dei gruppi = 32 ±2 px', c5.ok, JSON.stringify(c5))
+  check('5. altezza di ogni riga dei gruppi = 36 ±2 px (G2: prima 32)', c5.ok, JSON.stringify(c5))
 
   // ---- Controllo 6: chiudere un gruppo, ricaricare: resta chiuso ----
   let c6 = { ok: false, motivo: 'toggle non trovato' }
@@ -301,18 +302,22 @@ try {
   }
   check('6. chiudere un gruppo, ricaricare: resta chiuso', c6.ok, JSON.stringify(c6))
 
-  // ---- Controllo 7: clic sulla pillola modello apre selettore; clic sul nome apre Impostazioni del bot ----
+  // ---- Controllo 7: clic sulla pillola modello apre menu dropdown (G4: prima bot-model-sheet); clic sulla mascotte apre Impostazioni del bot ----
   const c7 = await s.eval(`
     const pill = document.querySelector('[data-testid="bot-model-pill"]')
     if (!pill) return { ok: false, motivo: 'manca [data-testid="bot-model-pill"]' }
-    pill.click()
-    return { clickedPill: true }
+    const r = pill.getBoundingClientRect()
+    return { clickedPill: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
   `)
   let c7Ok = false
   let c7Detail = JSON.stringify(c7)
   if (c7.clickedPill) {
-    const modelOpened = await s.attendi(`!!document.querySelector('[data-testid="bot-model-sheet"]')`, { entro: 4_000, motivo: 'selettore modello' }).catch(() => false)
-    await s.eval(`document.querySelector('[data-testid="bot-model-sheet"] button[aria-label="Chiudi"]')?.click() ?? document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
+    await s.mouse({ type: 'mouseMoved', x: c7.x, y: c7.y, button: 'none', buttons: 0 })
+    await s.mouse({ type: 'mousePressed', x: c7.x, y: c7.y, button: 'left', buttons: 1, clickCount: 1 })
+    await s.mouse({ type: 'mouseReleased', x: c7.x, y: c7.y, button: 'left', buttons: 0, clickCount: 1 })
+    const modelOpened = await s.attendi(`!!document.querySelector('[data-testid="bot-model-menu"]')`, { entro: 4_000, motivo: 'menu modello' }).catch(() => false)
+    await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(200)
     // fase aspetto A3.1: il nome non c'è più in testata — il foglio lo apre il clic sulla MASCOTTE (lo stesso bottone)
     const clickedName = await s.eval(`
@@ -351,14 +356,15 @@ try {
     const cp = document.querySelector('[data-testid="computer-panel"]')
     const rows = [...cp.querySelectorAll('[data-flat-row], .min-h-row, .min-h-row-text')]
     const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const out = heights.filter((h) => h < 30 || h > 34)
+    // fase gerarchia-pannello G2: righe Comandi 36 px (prima 32)
+    const out = heights.filter((h) => h < 34 || h > 38)
     // torna a Riepilogo
     document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
     return { count: heights.length, heights, out }
   `)
   await sleep(200)
   const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.out.length === 0
-  check('8. dentro Computer scheda «Comandi» e righe = 32 ±2 px', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
+  check('8. dentro Computer scheda «Comandi» e righe = 36 ±2 px (G2: prima 32)', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
 
   // ---- Controllo 9: il primo gruppo del Riepilogo comincia vicino alla cima del pannello (niente di grosso sopra).
   // fase aspetto A3: il disegno è 52 (testata) + 26 (schede) + 12 + 58 (riquadro di stato: 12 + 18 + 16 + 12) + 20 (spazio sopra il titolo) = 168 — prima il limite era 140 ----
@@ -424,12 +430,12 @@ try {
     const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
     const legacyRows = rows.length === 0 ? [...panel.querySelectorAll('[data-testid="team-overview"] > div')] : []
     const legacyHeights = legacyRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const okHead = !!hr && Math.abs(hr.height - colHeadPx) <= 1 && !!nameEl && !!menuEl && !!closeEl
-    // fase aspetto A3.7: le righe compatte sono 32 (prima 28)
-    const okRows = rows.length > 0 && heights.every((h) => h >= 30 && h <= 34)
+    // fase gerarchia-pannello G2–G3: testata 48 px (prima 52), righe compatte 36 px (prima 32)
+    const okHead = !!hr && Math.abs(hr.height - 48) <= 1 && !!nameEl && !!menuEl && !!closeEl
+    const okRows = rows.length > 0 && heights.every((h) => h >= 34 && h <= 38)
     return { ok: okHead && okRows, headH: hr ? Math.round(hr.height * 10) / 10 : null, hasName: !!nameEl, hasMenu: !!menuEl, hasClose: !!closeEl, heights, legacyHeights }
   `)
-  check('11. squadra aperta: testata Membri di una riga e righe compatte (32 ±2 px)', c11.ok, JSON.stringify(c11))
+  check('11. squadra aperta: testata Membri 48 ±1 e righe compatte 36 ±2 px (G2–G3: prima 52 / 32)', c11.ok, JSON.stringify(c11))
 } finally {
   const esito = await s.fine({ porta }).catch((e) => ({ errore: e.message }))
   modello.chiudi()
