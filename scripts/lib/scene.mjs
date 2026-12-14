@@ -117,7 +117,9 @@ export const OVERLAYS = {
   'pannello-computer-comandi': async (s) => {
     await OVERLAYS['pannello-computer'](s)
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
+    // fase comandi leggibili (C3): le righe Comandi stanno nella misura di FlatRow con la seconda riga
+    // (default) e non portano data-flat-row — prima [data-flat-row] → dopo anche [data-testid="activity-row"]
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row], [data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
   },
   'pannello-computer-file': async (s) => {
     await OVERLAYS['pannello-computer'](s)
