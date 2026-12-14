@@ -1,3 +1,100 @@
+# fase gerarchia pannello
+
+**14/12, ore CET, base `cfaf27bc5`, tappa 1 di 1, commit `85729c2ae` (passo 0) · `d7c599c1e` · `9929f06a2` · `0d3e02adf` · `ba4117c5d` · `39bcc6919` · `03f606c67` · `4c1486955` · `b76bbc102` · `24b40bb8e` · `fdeeb5240` (+ REPORT)** — **Sonda `scripts/fase-gerarchia-pannello-probe.mjs` vista ROSSA (28 KO: 1–6 e 8 rossi su 4 combinazioni, 7 verde) → VERDA 8/8 in chiaro e in scuro a 1280 e a 1440 (tutte le x su L e R, scarto 0,0 px); le 5 sonde vecchie verdi; typecheck, `npm test` (657 file, 7926 test), ci-sim e build verdi; tetto UI `2154 → 2140` (−14); 50 catture (18 prima + 32 dopo, con le linee); galleria FERMA AL GATE (192 scene: 178 uguali, 14 diverse, 0 ROSSE, 0 errori, nessuna approvazione fuori dal passo 0); `fatto.mjs` rosso SOLO sulla galleria al gate (12/13 verdi). `CHANGELOG.md`, `scripts/fatto.mjs`, `out-review/` e `scripts/vetrina/` non toccati.**
+
+## Passo 0 — la galleria della fase allineamenti
+- Da sola, senza approvare (`10:52:39 → 11:01:34`, 535 s, carico 3,10): **192 scene · 99 uguali · 93 diverse · 0 ROSSE · 0 nuove · 0 errori · antialiasing 18516 px** — l'elenco della fase allineamenti (L1+L4 nella barra, `pannello-libreria`, `dialogo-nuovo`), nessuna scena in più.
+- `--solo <47 id di scena> --approva <gli stessi id>`: il primo tentativo (`11:04:07 → 11:04:14`) si è fermato PRIMA di ogni cattura sul controllo delle barre («una barra vera occupa 15 px, attesi 6»): nessun file toccato. Il secondo (`11:05:21 → 11:12:19`): **100 scene · 7 uguali · 93 diverse → 93 PNG approvati** (peso `galleria/approvate/` 14,4 MB / 15 MB). Gli id: chat, chat-avvisi, chat-bot, chat-team, chat-pannello, pannello-attivita, pannello-libreria, popover-chiedi, barra-hover, barra, menu-account, dialogo-nuovo, plugin-lista, plugin-connettori, plugin-skill, plugin-collegati, plugin-scheda, plugin-autorizzazioni, plugin-account, plugin-server, plugin-importa-skill, plugin-crea-skill, libreria-griglia, libreria-lista, documento, da-approvare, registro, attivita, impostazioni-generali, impostazioni-modelli, impostazioni-approvazioni, impostazioni-cassaforte, impostazioni-cassaforte-plugin, impostazioni-routine, impostazioni-uso, chat-squadra-coda, pannello-cartelle, pannello-cartelle-vuote, card-cartella-permesso, card-scrivi-file, card-comando-mac, card-comando-mac-livello1, card-comando-mac-servizio, impostazioni-approvazioni-concessioni, barra-fissati, barra-menu-sposta, barra-cassetto.
+- Riprova, galleria intera da sola (`11:15:34 → 11:23:46`): **192/192 uguali · 0 diverse · 0 ROSSE**. Commit `85729c2ae` «galleria: approva le scene della fase allineamenti» (93 file).
+
+## La mappa dei bordi (com'era) e il valore scelto
+Letta con grep su `RightPanel.tsx`, `ComputerPanel.tsx`, `ComputerActivity.tsx`, `ComputerFiles.tsx`, `page-shell.tsx`, `flat-list.tsx`, `filter-chips.tsx` e `styles.css`. Pannello a 1280: bordo interno a x = 941 (Riepilogo) e 785 (Computer).
+
+| pezzo | com'era | primo glifo a px dal bordo |
+|---|---|---|
+| testata (`PanelTopBand`, alta `h-col-head` 52) | `px-3` (12) + bottoni tondi da 32 col glifo di 16 centrato; mascotte 16 in un bottone da 32 | 20 |
+| schede (`UnderlineTabs quiet compact`: `py-1 text-small`, 26 px) | `px-side-pad` (12) + `px-row-inset` (8) | 20 |
+| corpo Riepilogo (`PANEL_BODY px-side-pad`) | 12 + `px-row-inset` 8 su titoli e righe; scorrimento con `[scrollbar-gutter:stable]` (6 px a destra) | L 20 · **R 26** (6 + 12 + 8) |
+| pillole Libreria e Computer | corpo a 12 + `Button px-3` (12), alte 32, `text-body` | **24** |
+| righe Comandi (`ComputerActivity`) | `px-1.5` (6) + `PageColumn` 24 + gutter 6+6, riga `px-row-inset` | **30** |
+| righe File (`ComputerFiles`, FlatRow da 44/56) | `px-1.5` (6) + `PageColumn` 32 + gutter 6+6, slot icona da 32 | **38** |
+| Terminale e Schermo (fuori dai file toccabili) | `px-1.5` + `PageColumn` = 30 · `px-4` = 16 | 30 · 16 |
+
+**Valore scelto: L = R = 20 px, UN token nuovo `--spacing-panel-edge: 20px`** (`styles.css`, `@theme`). Lo usano `.panel-edge` (20 a sinistra e a destra: fasce ferme) e `.panel-edge-scroll` (20 a sinistra, 20 − 6 = 14 a destra DENTRO lo scorrimento, perché il gutter `stable` della barra da 6 px si somma: così l'ultimo glifo sta su R sia a riposo sia con la barra visibile), tramite `PageColumn inset="panel" | "panel-scroll"`. Gli sfondi sporgono del loro padding: `-mx-row-inset` + `px-row-inset` (8) su righe, casella di stato, titoli con freccetta, pillole (`FilterChipsRow bleed`), `-ml-3`/`-mr-3` sui bottoni ghost, `-ml-row-inset` sulla mascotte (bottone tondo da 36) e `-mr-row-inset` su ✕.
+
+**`styles.css`, più del solo token — detto qui:** oltre al token ci sono (1) le due classi `.panel-edge` e `.panel-edge-scroll` (il 14 px non sta sulla scala e una classe arbitraria avrebbe chiesto un'eccezione), (2) la regola che porta a 12 px lo spazio tra i blocchi `[data-side-block]` DENTRO `bot-panel` e `members-panel` (G3: la regola globale è a 20 e vive fuori da `@layer`, nessuna utility la sovrascrive), (3) `.panel-mascot .bot-svg { 20px }` (G2: il `[&_svg]:size-4` di `Button` vincerebbe su qualsiasi utility). Vedi «Domande aperte».
+
+## I rossi di partenza (sonda, 1280 chiaro; identici in scuro e a 1440)
+Corsa `12:05:53 → 12:07:32`: **28 KO** (1–6 e 8 rossi × 4 combinazioni), **7 verde**, exit 1. Panne a x = 941.
+
+| riga | x prima | dal bordo prima | x dopo | dal bordo dopo |
+|---|---|---|---|---|
+| mascotte della riga del bot | 961 | 20 | 961 | 20 |
+| testo della prima scheda | 961 | 20 | 961 | 20 |
+| testo della prima pillola (Libreria · Computer) | 965 / 789 | 24 | 961 / 805 | 20 |
+| icona delle righe dei Comandi | 815 | 30 | 805 | 20 |
+| icona delle righe dei File | 823 | 38 | 805 | 20 |
+| titoli di gruppo, casella di stato, righe del Riepilogo, giorno e righe Libreria | 961 | 20 | 961 | 20 |
+| ✕ della riga del bot | 1260 | 20 | 1260 | 20 |
+| «nessuno recente», «Apri ›» (Riepilogo) | 1254 | 26 | 1260 | 20 |
+| «Pagina» della Libreria | 1254 | 26 | 1260 | 20 |
+| ora dei Comandi, righe File (a destra) | 1250 | 30 | 1260 | 20 |
+
+Gli altri valori di partenza: **G2** testata 52 · mascotte 16 · pillola del modello 12/500 · schede 26 px a 13/500 (attiva) e 13/400 · pillole 32 px a 14/500 (più GRANDI delle schede) · righe 32 (Riepilogo, Comandi), 44 (Libreria), 56 (File) · titoli 13/400 · icone 16 ma non tutte muted. **G3** 11 tra schede e casella di stato · 11 tra schede e pillole · 13 tra pillole e righe · 20 tra i gruppi · 16 tra un giorno e l'altro in Libreria. **G4** il «menu» del modello era un foglio modale (`bot-model-sheet`: dLeft 417, dy 119) · il menu ⋯ era già a posto (dRight 0,3, dy 4, voci 32, inset 8). **G5** dettaglio: 1 sotto la riga (4), testo a x = 827 contro 839 (Δ12), fondo che parte da 18 px fuori da L (atteso 8) e finisce 10 prima di R, 2 sotto (8). **G6** gruppo largo 120 px oltre la colonna della risposta · hover con sfondo pieno.
+
+Catture «prima» (`12:11:42 → 12:12:57`, exit 0; un primo tentativo alle 12:08 si è fermato sulla guardia BC7 di `menu-modello`: col foglio modale aperto il velo scurisce (5,5) — ora la guardia campiona dentro il dialogo, come `fase-spazi-catture`): **18 PNG** in `docs/catture/gerarchia/`.
+
+## G1–G6: cosa è cambiato e i file
+- **G1 — le due linee (`9929f06a2`).** `styles.css` (token + `.panel-edge`, `.panel-edge-scroll`); `components/ui/page-shell.tsx` (`PageColumn inset`); `components/ui/filter-chips.tsx` (`FilterChipsRow bleed`, pillola quiete con `px-row-inset`); `components/ui/flat-list.tsx` (`FlatList bleed`, `FlatRow inset`); `RightPanel.tsx` (testata, schede, corpo, casella di stato, titoli di gruppo, righe, suggerimenti, Libreria, Membri); `ComputerPanel.tsx`, `ComputerActivity.tsx`, `ComputerFiles.tsx` (fasce `inset="panel"`, elenchi `inset="panel-scroll"` con gutter solo a destra; via `px-1.5` e le sue 3 eccezioni in `spacing-eccezioni.json`, che passa da 11 a 8 voci).
+- **G2 — tre livelli (`0d3e02adf`).** Riga del bot 48 (`h-12`, `pt-12` al posto di `pt-col-head`), mascotte 20 (`.panel-mascot`), pillola del modello `small`/500. Schede: `UnderlineTabs quiet` a 36 px, `text-body`/500, attiva `--primary`, altre muted (via `size="compact"`). Pillole: `h-7` (28), `text-small`/500. Righe: `FlatRow compact` a 36 (`h-row-nav`), titolo `text-body`/400 foreground, icona 16 muted, metadati `caption` muted `tabular-nums`. File: `docs/DESIGN.md` alla voce `column-head`.
+- **G3 — gli spazi (`0d3e02adf`).** 0 tra riga del bot e schede · 12 tra schede e pillole (`ComputerPanel` `pt-3 pb-4`) · 16 tra pillole e prima riga · 16 tra schede e casella di stato (`pt-4`) · 12 tra schede e pillole in Libreria (`pt-3`) e 16 fino al primo giorno · 12 tra i gruppi (regola in `styles.css`) e tra un giorno e l'altro.
+- **G4 — i menu (`ba4117c5d`).** Il menu del modello è un `DropdownMenu` ancorato alla pillola: `align="start"`, `sideOffset={4}`, voci 32, inset 8, titoli di gruppo `label` con 12 px tra i gruppi (`DropdownMenuGroup` in `components/ui/dropdown-menu.tsx`). Via il foglio `BotModelSheet`: `botModelOpen` apre e chiude il menu; «⋯ › Cambia modello» apre lo stesso menu (`onCloseAutoFocus`, testid `bot-panel-change-model`); il menu ⋯ resta `align="end"`. Il menu elenca «Come gli altri», i modelli dei provider attivi per provider (caricamento, «Non risponde») e il sotto-menu del ragionamento.
+- **G5 — il dettaglio (`ba4117c5d`).** `FlatRow detail` in `flat-list.tsx`, usato da `ComputerActivity.tsx`: 4 sotto la riga, testo sulla x del testo della riga (`pl-8`, `pl-row-inset` senza icona), fondo che sporge di 8 a sinistra e finisce su R (`mr-row-inset`), 8 prima della riga seguente.
+- **G6 — la chat (`39bcc6919`, `03f606c67`).** `Chat.tsx`: `SystemEventsGroup` sta nella colonna della risposta (`BOLLA_BOT_LARGA`, via `-mx-3`). `components/ui/disclosure.tsx`: `Disclosure` senza padding orizzontale e senza sfondo in hover e attivo, testo e freccia in `--primary`; `DisclosureSummary` la stessa cosa sulla sua `Notice`; anello `--ring` invariato. `DecidedRow.tsx`: via il `-mx-3` (non serve più). `docs/DESIGN.md`: l'hover di `Disclosure` tra i posti dell'accento.
+- **Sonde vecchie (`4c1486955`), docs e migrazione (`b76bbc102`), catture (`24b40bb8e`), ritocco (`fdeeb5240`: `h-control` solo sulle schede `quiet`, il default delle pagine resta `py-2`).** Test toccati: `right-panel-design`, `right-panel-model`, `ui-flat`, `ui-filter-chips`, `ui-disclosure`, `chat-eventi`, `computer-notice`, `window-frame`, `ruoli-migrazione`.
+
+## Le sonde vecchie, prima → dopo
+| sonda | prima (con il codice nuovo, sonda vecchia) | dopo (sonda aggiornata) |
+|---|---|---|
+| `fase-allineamenti` | 2 KO su L3: pad destro 6 < 8 (misurato prima della barra) | L3 misura dal bordo del pannello (12) · L2 «Libreria = Computer» con i valori nuovi: h 32 → 28, fs 14 → 13, px 12 → 8 — **VERDE 5/5** |
+| `fase-spazi` | FATAL: attesa scaduta del foglio «Modello del bot» | 1–2 leggono il menu `bot-model-menu` (gruppi `dropdown-menu-group`, voci `dropdown-menu-item`): titoli label 11/500, 12 tra gruppi, titolo 24, voci 32, x 0, inset 8 — **VERDE 8/8** |
+| `fase-aspetto` | 2 KO (8, 10) | 8: titoli 32, righe 32 → 36 · 10: mascotte ≤ 16 → 20 — **VERDE 16/16** |
+| `fase-colonna-destra` | 5 KO (1, 5, 7, 8, 11) | 1 e 11: testata 52 → 48, mascotte 16 → 20 · 5 e 8: righe 32 → 36 · 7: il clic vero apre il menu a discesa — **VERDE 11/11** |
+| `fase-squadra` | — | **VERDE 33/33** (catture di `fase-squadra` riportate a HEAD con `git checkout`) |
+
+Non girate: `fase-comandi-leggibili` (rossa per progetto fino alla sua tappa 2), `fase-pagine` e `fase-box-container` (KO preesistenti, già nel REPORT della fase allineamenti).
+
+## Il tetto UI
+`2154 → 2140` (−14), `tetto-ui.json` riscritto da `mappa.mjs --tetto --scrivi`; `mappa.md`, `mappa.json` riallineati; `ruoli.json`: 30 letture spostate di riga (stesso ruolo), 1 voce scomparsa (il blocco del dettaglio di `ComputerActivity`, ora `FlatRow detail`), una lettura scambiata tra i due bottoni del percorso di `ComputerFiles`.
+
+## Le catture
+`docs/catture/gerarchia/`, 1280×800, guardia BC7 OK: **18 prima** (`prima-{riepilogo, computer-comandi, voce-aperta, computer-file, libreria, menu-altro, menu-modello, chat-avvii, chat-avvii-hover}-{chiaro,scuro}.png`) e **32 dopo** (`dopo-…` per le stesse 9 scene, più `-linee` per le 7 del pannello: linea rossa di 1 px su L e su R, iniettata dalla sonda e mai nell'app). Corsa `14:42:00 → 14:43:17`, exit 0.
+
+## La galleria (ferma al gate, SENZA approvare)
+Corsa da sola `14:57:34 → 15:05:50` (495 s): **192 scene · 178 uguali · 14 diverse · 0 ROSSE · 0 nuove · 0 errori** (peso 14,4 MB / 15 MB; `galleria/approvate/` intatta). Una prima corsa (`14:44:07 → 14:52:34`) dava 44 diverse: 30 scene della pagina dei componenti e dei Plugin cambiavano per `h-control` messo anche sulle schede di default — corretto in `fdeeb5240`.
+- **10 scene (`1280×800`) — G1 · G2 · G3 (il pannello dietro):** `chat-pannello-{chiaro,scuro}.png` (riquadro `[950,3–1259,334]`: testata 48, schede 36, righe 36, linee L e R), `pannello-attivita-{chiaro,scuro}.png`, `pannello-libreria-{chiaro,scuro}.png`, `pannello-cartelle-{chiaro,scuro}.png`, `pannello-cartelle-vuote-{chiaro,scuro}.png` (`[962,17–1259,334]`).
+- **4 scene — G6 (`Disclosure` senza padding orizzontale, via `-mx-3`):** `componenti-card-corpo-{chiaro,scuro}.png` (`[36,553–411,628]`), `componenti-card-approvazione-2-{chiaro,scuro}.png` (`[657,373–901,384]`).
+- Nessuna scena apre i menu o una voce: G4 e G5 non hanno scena in galleria.
+
+## Le corse (14/12, ore CET)
+- `10:52:39 → 11:01:34` — galleria, passo 0 (93 diverse). `11:05:21 → 11:12:19` — `--approva` sui 47 id. `11:15:34 → 11:23:46` — galleria: 192/192.
+- `11:58:33` — `npx electron-vite build` (1,60 s). `12:05:53 → 12:07:32` — sonda PRIMA: 28 KO. `12:11:42 → 12:12:57` — catture prima: 18/18.
+- `13:22:00` — build. `13:22:31 → 13:24:10` — sonda: 4 KO (8: l'hover della riga figlia non era verde). `13:25:30 → 13:27:09` — sonda: 4 KO (il puntatore cadeva sotto il compositore). `13:30:31 → 13:32:10` — **sonda: 0 KO, 8/8 × 4 combinazioni.**
+- `13:35:36 → 13:39:57` — le sonde vecchie com'erano (allineamenti 2 KO, spazi FATAL, aspetto 2 KO, colonna-destra 5 KO). `13:41:44 → 13:43:58` — squadra 33/33. `13:46:07 → 13:53:06` — allineamenti 5/5, spazi 8/8, aspetto 16/16, colonna-destra 11/11 (una alla volta).
+- `14:18:05 → 14:19:17` — `npm test`: 4 KO (guardie `window-frame` ×2, `ruoli-migrazione`, `computer-notice`) → corretti. `14:30:07` — `npm run typecheck` OK. `14:32:39 → 14:33:55` — `npm test`: **657 file passati · 1 saltato, 7926 test · 14 saltati**. `14:35:58` — build OK. `14:42:00 → 14:43:17` — catture dopo: 32/32. `14:44:07 → 15:05:50` — galleria (2 corse, la seconda vale).
+- **`node scripts/fatto.mjs --sonde fase-gerarchia-pannello,fase-allineamenti,fase-spazi,fase-aspetto,fase-colonna-destra`** (`15:10:41 → 15:25:43`, 15 min 2 s, carico 1,29): **VERDI 12/13** — typecheck (1,6 s) · `npm test` (1 min 13 s) · ci-sim (1 min 15 s: 655 file, 7922 test) · build (3,1 s) · sonda `fase-gerarchia-pannello` (1 min 38 s) · `fase-allineamenti` (56,4 s) · `fase-spazi` (1 min 9 s) · `fase-aspetto` (17,8 s) · `fase-colonna-destra` (13,2 s) · processi del repo a 0 (0 Electron, 0 daemon) · nessuna temporanea nuova. **UNICA RIGA ROSSA (gate):** `galleria` (8 min 15 s, 178 uguali / 14 diverse / 0 ROSSE / 0 errori).
+
+## Domande aperte (non bloccanti)
+1. **Il testo del dettaglio.** G1 dice «sta su L», G5 e il controllo 6 «sulla x del testo della riga madre». Fatto come dice il controllo 6 (l'output del comando a L + 24); quando la fase comandi leggibili aggiunge il blocco del comando intero (C5), quello va su L e le sotto-righe restano sulla x del testo. Se volevi una x sola, dimmi quale.
+2. **Casella di stato → primo gruppo: 12 px** (ho letto «12 prima di ogni gruppo»); la spec non lo dice.
+3. **`styles.css` oltre al token** (le due classi, la regola dei 12 px, la mascotte a 20): vedi sopra. Se preferisci, `.panel-mascot` può diventare una variante di `Button`.
+4. **Il menu del modello non ha il cerca-modello né le righe «Collega»** del vecchio foglio: restano in `ModelSelect` (Impostazioni del bot › Avanzate).
+5. **L'1 px di stacco di L3** resta sui bottoni-riga di Libreria e Membri, non sulle righe `FlatRow` di Comandi e File (gli 8 px di G5 sono esatti; il filetto non viene mai coperto perché sta nel bordo del contenitore).
+6. **Terminale e Schermo** (file fuori dalla spec) restano a 30 e 16 px dal bordo.
+
+## Temporanee (non cancellate)
+`/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/gerarchia-TerI9g/`: i registri delle corse (`galleria-passo0-*.log`, `probe-prima.log`, `probe-dopo*.log`, `catture-*.log`, `old-*.log`, `test-*.log`, `typecheck-*.log`, `npm-test-*.log`, `build-*.log`, `mig-*.log`, `fatto.log`, `galleria-boxes*.txt`, `report-prima.sha`, `report-prima.size`, `sezione.md`). Nel repo, ignorati dal git: `fatto-uscite/` e `fatto-esito.md`.
+
 # fase comandi leggibili
 
 ## Tappa 1
