@@ -62,6 +62,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-row-side` | 32px | height of every row and section title in the sidebar and bot panel |
 | `--spacing-side-section` | 20px | space above a side-column section title after chats or an open section with rows |
 | `--spacing-side-group` | 24px | space between the fixed navigation and the chat rows in the sidebar |
+| `--spacing-panel-edge` | 20px | left and right content lines (L and R) of the right panel and Computer views: glyphs sit on them, backgrounds hang outside |
 
 **Radii**
 
@@ -284,7 +285,7 @@ The single button of the interface: primary/secondary/ghost/destructive, heights
 Gallery: da-approvare (Allow pill, destructive Reject), dialogo-nuovo, card-in-chat (link), scelta (the secondary on the card: surface="card").
 
 ### column-head
-The 52 px row at the top of EVERY column (sidebar, chat, team, right panel, pages): it is the window drag strip, marked `data-col-head` so the probe recognizes it. Do not use it for content rows or outside the top of a column; every control inside carries `no-drag`, and the content goes in a PageColumn so title and actions stay at the content width.
+The 52 px row at the top of EVERY column (sidebar, chat, team, pages): it is the window drag strip, marked `data-col-head` so the probe recognizes it. The right panel keeps the same strip at 48 px (`h-12`, the bot row of the panel: mascot 20 · model pill · ⋯ · ✕), with its content starting below at `pt-12`. Do not use it for content rows or outside the top of a column; every control inside carries `no-drag`, and the content goes in a PageColumn so title and actions stay at the content width.
 Gallery: chat, barra.
 
 ### data-table
@@ -296,7 +297,7 @@ The modal dialog (Radix): 24 px inner padding on all sides, 16 px between header
 Gallery: dialogo-nuovo, impostazioni-generali.
 
 ### dropdown-menu
-The popup menu (Radix): 8 px horizontal inset (`px-row-inset`), 32 px `--spacing-row-side` `text-body` items with 16 px icons, destructive variant, checkbox and radio with a drawn mark, 24 px `text-label` muted group labels (12 px space before a following group, 0 above the first), shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it to pick a model (ModelSelect), for always-visible actions (button) or for tabs (UnderlineTabs).
+The popup menu (Radix): 8 px horizontal inset (`px-row-inset`), 32 px `--spacing-row-side` `text-body` items with 16 px icons, destructive variant, checkbox and radio with a drawn mark, 24 px `text-label` muted group labels (12 px space before a following group via `DropdownMenuGroup`, 0 above the first), 4 px vertical offset (`sideOffset`), shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Used for both the panel overflow menu (`⋯`, `align="end"`) and the panel model pill menu (`align="start"`). Do not use it for always-visible actions (button) or for tabs (UnderlineTabs).
 Gallery: menu-account, chat (the «Ragiona» menu — “Reason”).
 
 ### card
@@ -304,7 +305,7 @@ The catalog surface: ONE shape only — rounded-surface, theme border, card back
 Gallery: superfici.
 
 ### filter-chips
-The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit in `default` toolbar style; `variant="quiet"` for the side panel — muted `secondary` when active, `ghost` when inactive, `text-body`, inside `FilterChipsRow` with `gap-1` — shared by Library filters and Computer sub-tabs) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
+The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit in `default` toolbar style; `variant="quiet"` for the side panel — 28 px `h-7`, `text-small` weight 500, 8 px inset `px-row-inset`, muted `secondary` when active, `ghost` muted without background when inactive, inside `FilterChipsRow` with `gap-1` and `bleed` `-ml-row-inset` so the first pill text sits on L — shared by Library filters and Computer sub-tabs) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
 Gallery: ricerca.
 
 ### chat-card
@@ -320,7 +321,7 @@ The small status label, next to a title (“token expired”, “waiting for con
 Gallery: tag.
 
 ### disclosure
-THE SYSTEM ROW THAT OPENS in chat: compact (text-small, normal weight, muted — it reads as a row, not as a label), as wide as the column, LEFT-ALIGNED (a button centers its text by default: RC4), with the 16 mark · the text that truncates, at the distance of icon and text in a system row (`gap-row-gap`) · the small muted metadata (the time) at the far right · the arrow when there is something to open. `Disclosure` is the button (ghost, 32) of whoever manages the state: `aperto` goes into aria-expanded, `apribile` shows the arrow, `tone` colors the mark (normal · success · grey); without metadata or arrow it is the row that moves focus elsewhere. `DisclosureSummary` is the `<summary>` row of a native `<details>`: inside Notice (icon · grey text · arrow), without the browser triangle. It is the row that remains after a decision (“Allowed once · … · 10:44”), the one that opens the text for the model. Do not use it for messages (that is the rendered text) or for list rows (ListRow). In the chat column `DecidedRow` lets the row bleed 12 px per side (`-mx-3`): the mark sits on the left edge of the column, with the icon of the other system rows and the text of the messages, and the time on the right edge.
+THE SYSTEM ROW THAT OPENS in chat: compact (text-small, normal weight, muted — it reads as a row, not as a label), as wide as its column, LEFT-ALIGNED (`px-0`, no background at rest, on hover, or active), with the 16 mark · the text that truncates, at the distance of icon and text in a system row (`gap-row-gap`) · the small muted metadata (the time) at the far right · the arrow when there is something to open. On hover, text, mark and arrow transition to `--primary` (no background fill); keyboard focus keeps the `--ring` ring. `Disclosure` is the button (ghost, 32, `px-0`) of whoever manages the state: `aperto` goes into aria-expanded, `apribile` shows the arrow, `tone` colors the mark (normal · success · grey); without metadata or arrow it is the row that moves focus elsewhere. `DisclosureSummary` is the `<summary>` row of a native `<details>`: inside Notice (icon · grey text · arrow), without the browser triangle, sharing the same background-free `--primary` hover rule. In chat, `SystemEventsGroup` and its open child rows stay aligned to the bot reply column (`max-w-[85%]`) with no negative horizontal margin. Do not use it for messages (that is the rendered text) or for list rows (ListRow).
 Gallery: card-corpo.
 
 ### code
@@ -372,7 +373,7 @@ THE list row of the app, one object for every list: `segno` (icon, logo, dot or 
 Gallery: elenchi.
 
 ### flat-list
-The flush rows: `FlatList` is the list with the hairline between rows, `FlatRow` the row (leading in the 32 slot, title `text-body` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. `compact` (the bot panel only): 32 px — the rhythm of every side row, `--spacing-row-side` (fase aspetto: it was 28) — with a 16 px leading and `text-small`; the caller adds the 8 px row inset (`px-row-inset`), so the content sits on the 20 px border of the column. Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`).
+The flush rows: `FlatList` is the list with the hairline between rows (`bleed` adds `-mx-row-inset` so row backgrounds hang 8 px outside L and R), `FlatRow` the row (leading in the 32 slot, title `text-body` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. `compact` (panel rows): 36 px (`h-row-nav`), 16 px muted leading icon on L, `text-body` weight 400 foreground title, `text-caption` muted `tabular-nums` trailing on R; `inset` applies `rounded-control px-row-inset` so glyphs stay on L/R while hover hangs 8 px outside. Optional `detail` renders an expanded block 4 px below the row (`mt-1`), 8 px before the next row (`mb-2`), background hanging 8 px left of L and ending on R (`mr-row-inset`), with text aligned to the parent row text (`pl-8` with leading icon, `pl-row-inset` without). Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`).
 Gallery: impostazioni-cassaforte-plugin, plugin-server.
 
 ### input
@@ -400,7 +401,7 @@ The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): hea
 Gallery: gusci.
 
 ### page-shell
-The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at reading/page/wide; margin 32, 24 below 900 px of area — container query, not media query; K3: `sottoTestata` makes the column start below the floating chat header, 64 px — the 52 header plus 12 padding — for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
+The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at reading/page/wide; margin 32, 24 below 900 px of area — container query, not media query; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px — the 52 header plus 12 padding — for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
 Gallery: plugin-lista, libreria-griglia.
 
 ### section
@@ -412,7 +413,7 @@ The common native `<select>`, twin of Input: same height (36), same padding and 
 Gallery: impostazioni-approvazioni, impostazioni-generali.
 
 ### underline-tabs
-Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist. `quiet` (fase aspetto): only the bot panel — the active tab in `primary`, weight 500, with NO underline and no base hairline, the others grey; the divider is the space. `underline` stays the default everywhere else.
+Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist. `quiet` (bot panel): 36 px (`h-control`), `text-body` weight 500 — the active tab in `primary`, with NO underline and no base hairline, the others muted; the divider is the space. `underline` stays the default everywhere else.
 Gallery: plugin-connettori, impostazioni-cassaforte.
 
 ## Page templates
@@ -454,3 +455,5 @@ No hand-written small caps or letter spacing (`uppercase`, `tracking-` forbidden
 Dialog titles use DialogTitle as is: text-title, interface font; never text-page or font-display.
 Panel sub-tabs and filters are the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing, and active/hover fills.
 Panel row hover is inset 8 px (`--spacing-row-inset`) with rounded corners (`rounded-control`), never edge to edge, and stays clear of adjacent row hairlines.
+Panel content has one left line and one right line: glyphs sit on them, backgrounds hang outside. Type weight goes down level by level: tabs > pills > rows.
+Accent (`--primary`) places: primary buttons, focus rings (`--ring`), selected sidebar row, active quiet panel tab, waiting status dot, text links, and `Disclosure` / `DisclosureSummary` hover (no background fill; text and arrow turn `--primary`).

@@ -94,38 +94,39 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
     ...(testId ? { 'data-testid': testId } : {}),
     ...(compact ? { 'data-flat-row': 'compact' } : {})
   }
-  const rowNode = (clickable || onClick) ? (
+  const detailNode = detail !== undefined ? (
     <div
-      role="button"
-      tabIndex={0}
-      className={cls}
-      {...extra}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onClick?.()
-        }
-      }}
+      data-flat-row-detail
+      className={cn(
+        'mt-1 mb-2 mr-row-inset max-h-56 overflow-y-auto scroll-thin rounded-control bg-muted/40 py-2 pr-3',
+        conLeading ? 'pl-8' : 'pl-row-inset'
+      )}
     >
-      {body}
+      {detail}
     </div>
-  ) : (
-    <div className={cls} {...extra}>{body}</div>
-  )
-  if (detail === undefined) return rowNode
-  return (
-    <>
-      {rowNode}
+  ) : null
+  if (clickable || onClick) {
+    const row = (
       <div
-        data-flat-row-detail
-        className={cn(
-          'mt-1 mb-2 mr-row-inset max-h-56 overflow-y-auto scroll-thin rounded-control bg-muted/40 py-2 pr-3',
-          conLeading ? 'pl-8' : 'pl-row-inset'
-        )}
+        role="button"
+        tabIndex={0}
+        className={cls}
+        {...extra}
+        onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onClick?.()
+          }
+        }}
       >
-        {detail}
+        {body}
       </div>
-    </>
-  )
+    )
+    if (detailNode) return <>{row}{detailNode}</>
+    return row
+  }
+  const row = <div className={cls} {...extra}>{body}</div>
+  if (detailNode) return <>{row}{detailNode}</>
+  return row
 }

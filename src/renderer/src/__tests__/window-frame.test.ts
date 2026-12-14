@@ -101,16 +101,19 @@ describe('DS3: ogni fascia di trascinamento è una testata (e ogni testata è un
   }
   const has = (cls: string | null, token: string): boolean => (cls ?? '').split(/\s+/).includes(token)
 
-  it('nessuna fascia alta a mano (60, 48, 44 px): la riga è quella dei 52, dichiarata dal token', () => {
+  // fase gerarchia-pannello (G2/G3): il pannello destro ha la riga del bot alta 48 px (h-12); tutte le altre colonne restano a 52 (h-col-head)
+  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : 'h-col-head')
+
+  it('nessuna fascia alta a mano: 52 px (h-col-head) su ogni colonna, 48 px (h-12) solo sulla riga del bot del pannello destro (G2/G3)', () => {
     const bands = elements().filter((e) => has(e.cls, 'drag-region'))
     expect(bands.length, 'le fasce di trascinamento').toBeGreaterThan(3)
-    const bad = bands.filter((e) => !has(e.cls, 'h-col-head')).map((e) => `${e.file}: ${e.cls}`)
+    const bad = bands.filter((e) => !has(e.cls, expectedHeadHeight(e))).map((e) => `${e.file}: ${e.cls}`)
     expect(bad).toEqual([])
   })
-  it('ogni fascia è marcata come testata (data-col-head) e ogni testata è una fascia alta 52', () => {
+  it('ogni fascia è marcata come testata (data-col-head) e ogni testata è una fascia con la sua altezza', () => {
     const all = elements()
     const noHead = all.filter((e) => has(e.cls, 'drag-region') && e.head === null).map((e) => `${e.file}: ${e.cls}`)
-    const noBand = all.filter((e) => e.head !== null && !(has(e.cls, 'drag-region') && has(e.cls, 'h-col-head'))).map((e) => `${e.file} [${e.head}]: ${e.cls}`)
+    const noBand = all.filter((e) => e.head !== null && !(has(e.cls, 'drag-region') && has(e.cls, expectedHeadHeight(e)))).map((e) => `${e.file} [${e.head}]: ${e.cls}`)
     expect({ noHead, noBand }).toEqual({ noHead: [], noBand: [] })
   })
   it('dentro una testata in riga (flex), la riga interna alta quanto la testata (h-full) è anche larga quanto lei (w-full)', () => {

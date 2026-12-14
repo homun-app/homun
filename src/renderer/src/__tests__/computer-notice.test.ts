@@ -149,11 +149,11 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
     expect(SRC.match(/setBusy\(false\)\s+readEngineStatus\(\)/g)?.length).toBe(2)
   })
 
-  it('L2: le sotto-schede del Computer usano FilterChipsRow + FilterChipsScelta quiet come la Libreria, e da non incorporato restano titolo e ✕', () => {
+  it('L2/G1/G3: le sotto-schede del Computer usano FilterChipsRow bleed + FilterChipsScelta quiet come la Libreria, su panel-edge pt-3 pb-4, e da non incorporato restano titolo e ✕', () => {
     expect(SRC).toContain("import { FilterChipsRow, FilterChipsScelta } from './ui/filter-chips'")
-    expect(SRC).toContain('<FilterChipsRow>')
+    expect(SRC).toContain('<FilterChipsRow bleed={embedded}>')
     expect(SRC).toContain('variant="quiet"')
-    expect(SRC).toContain('px-side-pad py-3')
+    expect(SRC).toContain('panel-edge pt-3 pb-4')
     expect(SRC).toContain('<Trans>Computer del bot</Trans>')
     expect(SRC).toContain('aria-label={t`Chiudi`}')
   })
