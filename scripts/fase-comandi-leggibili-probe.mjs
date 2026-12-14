@@ -4,6 +4,11 @@
 // su 127.0.0.1, CLI container finta.
 //
 //   node scripts/fase-comandi-leggibili-probe.mjs
+//
+// Le righe della scheda Comandi si prendono con [data-testid="activity-row"]:
+// dalla fase stanno nella misura di FlatRow che ha la seconda riga (default),
+// che non porta data-flat-row (è solo delle righe compatte). Il Riepilogo
+// resta compatto: lì le righe si prendono ancora con [data-flat-row].
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
@@ -69,7 +74,7 @@ const apriComandi = async () => {
     b?.click()
     return !!b
   `)
-  await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row]').length >= 1`, { entro: 8_000, motivo: 'righe Comandi caricate' })
+  await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 8_000, motivo: 'righe Comandi caricate' })
   await sleep(300)
 }
 
@@ -120,7 +125,7 @@ try {
     const c1 = await s.eval(`
       const isMono = (ff) => /mono|menlo|monaco|consolas|courier|sfmono|jetbrains|fira code/i.test(ff || '')
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const titles = []
       const monoRows = []
       for (const row of rows) {
@@ -178,7 +183,7 @@ try {
       const destructiveColor = getComputedStyle(probe).color
       probe.remove()
 
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       let checkIconsInSucceeded = 0
       let failedFound = false
       let failedStatusText = ''
@@ -245,7 +250,7 @@ try {
       }
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const helperName = ${JSON.stringify(D.helperName)}
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const row = rows.find((r) => (r.textContent ?? '').includes(helperName))
       if (!row) return { found: false }
 
@@ -299,7 +304,7 @@ try {
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const expectedDate = new Intl.DateTimeFormat('it-IT').format(${D.threeDaysAgoTs})
       const candidates = [...(panel?.querySelectorAll('p, h2, h3, h4, span, div') ?? [])]
-        .filter((el) => !el.closest('header') && !el.closest('[data-flat-row]') && !el.closest('button') && el.children.length === 0)
+        .filter((el) => !el.closest('header') && !el.closest('[data-testid="activity-row"]') && !el.closest('button') && el.children.length === 0)
       const measure = (el) => {
         if (!el) return null
         const cs = getComputedStyle(el)
@@ -336,7 +341,7 @@ try {
     // ---- Controllo 5: voce aperta mostra comando intero in monospazio, senza uscire dal pannello ----
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const target = rows.find((r) => {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
@@ -349,7 +354,7 @@ try {
       const isMono = (ff) => /mono|menlo|monaco|consolas|courier|sfmono|jetbrains|fira code/i.test(ff || '')
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const botPanel = document.querySelector('[data-testid="bot-panel"]')
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const target = rows.find((r) => {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
@@ -403,8 +408,8 @@ try {
     // ---- Controllo 6: filtro «Errori» filtra la voce fallita; con 0 errori la pillola non c'è ----
     const c6Main = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const totalBefore = panel?.querySelectorAll('[data-flat-row]').length ?? 0
-      const filterBtns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('header') && !b.closest('[data-flat-row]'))
+      const totalBefore = panel?.querySelectorAll('[data-testid="activity-row"]').length ?? 0
+      const filterBtns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]'))
       const errBtn = filterBtns.find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
       const allBtn = filterBtns.find((b) => /^Tutto\\b/i.test((b.textContent ?? '').trim()))
       if (!errBtn) return { hasErrBtn: false, totalBefore, buttons: filterBtns.map((b) => (b.textContent ?? '').trim()) }
@@ -417,11 +422,11 @@ try {
       await sleep(250)
       c6Filtered = await s.eval(`
         const panel = document.querySelector('[data-testid="computer-panel"]')
-        const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+        const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
         const texts = rows.map((r) => (r.textContent ?? '').trim())
         const hasFailed = texts.some((t) => t.includes(${JSON.stringify(D.failedDescription)}) || t.includes('estrai_prezzi.py'))
         // torna su Tutto
-        const allBtn = [...(panel?.querySelectorAll('button') ?? [])].find((b) => !b.closest('header') && !b.closest('[data-flat-row]') && /^Tutto\\b/i.test((b.textContent ?? '').trim()))
+        const allBtn = [...(panel?.querySelectorAll('button') ?? [])].find((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]') && /^Tutto\\b/i.test((b.textContent ?? '').trim()))
         allBtn?.click()
         return { countAfterFilter: rows.length, hasFailed }
       `)
@@ -433,8 +438,8 @@ try {
     await apriComandi()
     const c6Zero = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const rowCount = panel?.querySelectorAll('[data-flat-row]').length ?? 0
-      const filterBtns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('header') && !b.closest('[data-flat-row]'))
+      const rowCount = panel?.querySelectorAll('[data-testid="activity-row"]').length ?? 0
+      const filterBtns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]'))
       const errBtn = filterBtns.find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
       return { rowCount, errBtnPresentWhenZero: Boolean(errBtn) }
     `)

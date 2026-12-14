@@ -107,7 +107,7 @@ const apriComandi = async () => {
     b?.click()
     return !!b
   `)
-  await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row]').length >= 1`, { entro: 8_000, motivo: 'righe Comandi' })
+  await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 8_000, motivo: 'righe Comandi' })
   await sleep(300)
 }
 
@@ -138,7 +138,7 @@ try {
     // 2. comandi-aperto (voce con comando lungo aperta)
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
-      const rows = [...(panel?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const target = rows.find((r) => {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
@@ -153,7 +153,7 @@ try {
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const btn = [...(panel?.querySelectorAll('button') ?? [])]
-        .find((b) => !b.closest('header') && !b.closest('[data-flat-row]') && /^Errori\\b/i.test((b.textContent ?? '').trim()))
+        .find((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]') && /^Errori\\b/i.test((b.textContent ?? '').trim()))
       btn?.click()
       return !!btn
     `)
@@ -164,7 +164,7 @@ try {
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const btn = [...(panel?.querySelectorAll('button') ?? [])]
-        .find((b) => !b.closest('header') && !b.closest('[data-flat-row]') && /^Tutto\\b/i.test((b.textContent ?? '').trim()))
+        .find((b) => !b.closest('header') && !b.closest('[data-testid="activity-row"]') && /^Tutto\\b/i.test((b.textContent ?? '').trim()))
       btn?.click()
       return !!btn
     `)
