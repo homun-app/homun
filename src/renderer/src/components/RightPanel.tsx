@@ -59,7 +59,7 @@ import { botSuggestions, type BotSuggestion } from '../lib/bot-suggestions'
 import { computerCardState } from '../lib/computer-card'
 // fase catalogo app: l'elenco unico per la regola «Collega <App>»
 import { loadAppCatalog } from '../../../shared/app-catalog'
-import type { ActivityItem, GroupInfo, LibraryItemInfo, ModelInfo, RoutineInfo, SubagentInfo, ThinkingSetting, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
+import type { ActivityItem, GroupInfo, LibraryItemInfo, RoutineInfo, SubagentInfo, Agent, AgentAvatar, ScreenStatus } from '../../../shared/types'
 import { ChangeAvatarDialog } from './BotDialogs'
 // fase 16b correzioni 2 (Q1): il risultato di layoutFor
 import type { LayoutResult } from '../layout'
@@ -72,20 +72,11 @@ import { BotFolders } from './BotFolders'
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
-import { ModelSelect, providerGroupLabel } from './ui/ModelSelect'
-import { THINKING_LABELS } from './ui/ModelPicker'
+import { ModelSelect, type ModelSelectProps } from './ui/ModelSelect'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from './ui/dropdown-menu'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
@@ -372,11 +363,19 @@ function RoutinesTab() {
 /**
  * RV4 (fase beta.2): il selettore del modello del bot — UN solo posto (il
  * ModelSelect di fase impostazioni I6, con la patch di providerId/model e
- * thinking): lo usa «Avanzate» del foglio «Impostazioni del bot» e il foglio
- * piccolo del pannello destro. Nessun secondo selettore, nessuna logica di
- * patch duplicata.
+ * thinking): lo usa «Avanzate» del foglio «Impostazioni del bot» e, da G7.1,
+ * la pillola della testata del pannello destro (la variante `trigger`: lo
+ * stesso popover ancorato alla pillola). Nessun secondo selettore, nessuna
+ * logica di patch duplicata, nessun elenco di modelli scritto qui.
  */
-function BotModelSelect({ agentId, defaultOpen }: { agentId: string; defaultOpen?: boolean }) {
+function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, popoverClassName }: {
+  agentId: string
+  defaultOpen?: boolean
+  trigger?: ModelSelectProps['trigger']
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  popoverClassName?: string
+}) {
   const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const agent = agents.find((a) => a.id === agentId)
@@ -402,6 +401,10 @@ function BotModelSelect({ agentId, defaultOpen }: { agentId: string; defaultOpen
       followModel={followsMain && resolved ? { providerId: resolved.providerId, model: resolved.model } : null}
       aria-label={t`Modello del bot`}
       defaultOpen={defaultOpen}
+      trigger={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
+      popoverClassName={popoverClassName}
     />
   )
 }
@@ -412,42 +415,26 @@ export function shortModelName(model: string): string {
   return withoutProvider.replace(/:(cloud|latest)$/i, '')
 }
 
-type BotModelListState = { state: 'loading' } | { state: 'ok'; models: ModelInfo[] } | { state: 'error' }
-
 /**
- * CD1 / G4: la pillola compatta del modello sulla testata — apre un menu
- * `DropdownMenu` allineato a sinistra con la pillola (`align="start"`,
- * `sideOffset={4}`), voci alte 32, inset 8, titoli di gruppo `label`.
+ * CD1 / G7.1: la pillola compatta del modello sulla testata. Apre lo STESSO
+ * ModelSelect del catalogo — ricerca, gruppi, «Collega» — come popover
+ * ancorato alla pillola (bordo sinistro sulla pillola, 4 sotto), senza
+ * dialogo intorno: è la variante `trigger` di ModelSelect. L'elenco dei
+ * modelli vive lì, in un posto solo. Il popover è largo 18rem: dalla pillola
+ * resta dentro il pannello anche a 1280 (26rem, la larghezza di default,
+ * uscirebbe dalla finestra).
  */
 function BotModelPill({ agentId }: { agentId: string }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const providers = useStore((s) => s.providers)
   const mainModel = useStore((s) => s.mainModel)
   const botModelOpen = useStore((s) => s.botModelOpen)
   const openBotModel = useStore((s) => s.openBotModel)
   const closeBotModel = useStore((s) => s.closeBotModel)
-  const [modelsBy, setModelsBy] = useState<Record<string, BotModelListState>>({})
   const agent = agents.find((a) => a.id === agentId)
   const resolved = useResolvedModel(agentId)
-
-  const activeProviders = useMemo(() => providers.filter((p) => p.enabled), [providers])
-  const activeKey = activeProviders.map((p) => p.id).join(',')
-
-  useEffect(() => {
-    let alive = true
-    for (const p of activeProviders) {
-      setModelsBy((prev) => (prev[p.id]?.state === 'ok' ? prev : { ...prev, [p.id]: { state: 'loading' } }))
-      void api.listModels(p.id)
-        .then((ms) => { if (alive) setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } })) })
-        .catch(() => { if (alive) setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } })) })
-    }
-    return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, botModelOpen])
-
   if (!agent) return null
-  const followsMain = resolved?.followsMain === true || !agent.providerId || !agent.model
   const providerName = resolved ? (providers.find((p) => p.id === resolved.providerId)?.name ?? resolved.providerId) : null
   const rawModel = resolved ? (resolved.followsMain ? (mainModel?.model ?? resolved.model) : resolved.model) : null
   const pillLabel = rawModel ? shortModelName(rawModel) : t`Nessun modello`
@@ -456,19 +443,14 @@ function BotModelPill({ agentId }: { agentId: string }) {
       ? (mainModel?.model ? t`Come gli altri · ${mainModel.model}` : t`Come gli altri`)
       : `${providerName} · ${resolved.model}`
     : t`Nessun modello`
-  const patch = (p: Partial<Agent>): void => {
-    void api.updateAgent(agent.id, p).catch((e) => console.error('updateAgent:', e instanceof Error ? e.message : e))
-  }
-  const levelSource = resolved ? { providerId: resolved.providerId, model: resolved.model } : null
-  const sourceModels = levelSource ? modelsBy[levelSource.providerId] : undefined
-  const levels = sourceModels?.state === 'ok'
-    ? (sourceModels.models.find((m) => m.id === levelSource?.model)?.thinkingLevels ?? [])
-    : []
-  const thinkingVal = levels.includes((agent.thinking ?? 'default') as ThinkingSetting) ? (agent.thinking ?? 'default') : 'default'
 
   return (
-    <DropdownMenu open={botModelOpen} onOpenChange={(o) => (o ? openBotModel() : closeBotModel())}>
-      <DropdownMenuTrigger asChild>
+    <BotModelSelect
+      agentId={agentId}
+      open={botModelOpen}
+      onOpenChange={(o) => (o ? openBotModel() : closeBotModel())}
+      popoverClassName="w-[18rem]"
+      trigger={({ open, onClick, ...aria }) => (
         <Button
           variant="secondary"
           size="sm"
@@ -476,6 +458,8 @@ function BotModelPill({ agentId }: { agentId: string }) {
           className="no-drag shrink-0 gap-1"
           data-testid="bot-model-pill"
           title={tooltip}
+          {...aria}
+          onClick={onClick}
         >
           {/* A3.1/G2: la pillola del modello è sempre INTERA — small/500 (13 px) */}
           <Text as="span" size="small" weight="medium" tone={resolved ? 'muted' : 'waiting'} shrink={false}>{pillLabel}</Text>
@@ -483,73 +467,8 @@ function BotModelPill({ agentId }: { agentId: string }) {
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </Text>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={4} data-testid="bot-model-menu" aria-label={t`Modello del bot`} className="w-64 max-h-80">
-        <DropdownMenuItem onSelect={() => patch({ providerId: null, model: null })}>
-          <span className="min-w-0 flex-1 truncate">
-            {mainModel?.model ? t`Come gli altri (${shortModelName(mainModel.model)})` : t`Come gli altri`}
-          </span>
-          {followsMain && <Check className="size-4 shrink-0" />}
-        </DropdownMenuItem>
-        {activeProviders.map((p) => {
-          const st = modelsBy[p.id]
-          const groupLabel = providerGroupLabel(p)
-          if (st?.state === 'error') {
-            return (
-              <DropdownMenuGroup key={p.id}>
-                <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
-                <DropdownMenuItem disabled>
-                  <Text as="span" size="small" tone="destructive">{t`Non risponde`}</Text>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            )
-          }
-          const models = st?.state === 'ok' ? st.models : []
-          if (models.length === 0) {
-            if (st?.state !== 'loading') return null
-            return (
-              <DropdownMenuGroup key={p.id}>
-                <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
-                <DropdownMenuItem disabled>
-                  <Text as="span" size="small" tone="muted">…</Text>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            )
-          }
-          return (
-            <DropdownMenuGroup key={p.id}>
-              <DropdownMenuLabel>{groupLabel}</DropdownMenuLabel>
-              {models.map((m) => {
-                const selected = !followsMain && agent.providerId === p.id && agent.model === m.id
-                return (
-                  <DropdownMenuItem key={m.id} onSelect={() => patch({ providerId: p.id, model: m.id })}>
-                    <span className="min-w-0 flex-1 truncate">{m.label ?? m.id}</span>
-                    {selected && <Check className="size-4 shrink-0" />}
-                  </DropdownMenuItem>
-                )
-              })}
-            </DropdownMenuGroup>
-          )
-        })}
-        {levels.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>{t`Ragionamento`}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={thinkingVal} onValueChange={(v) => patch({ thinking: v as ThinkingSetting })}>
-                  {(['default', ...levels] as ThinkingSetting[]).map((l) => (
-                    <DropdownMenuRadioItem key={l} value={l}>
-                      {l === 'default' ? i18n.t(msg`Predefinito`) : i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+    />
   )
 }
 

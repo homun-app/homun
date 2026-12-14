@@ -9,7 +9,13 @@
 // nuovi, col primo adatto evidenziato. Il ragionamento non è un secondo menu
 // accanto: sta nel «⋯» della riga chiusa (I1.4), solo quando il modello ha
 // livelli. Combobox: aria-expanded, frecce, Invio, Esc.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+// G7.1 (fase gerarchia pannello): `trigger` — un trigger ESTERNO al posto della
+// riga chiusa (la pillola del modello sulla testata del pannello del bot) apre
+// lo STESSO popover, ancorato alla radice: bordo sinistro su quello del
+// trigger, 4 sotto. `open`/`onOpenChange`: lo lasciano aprire anche da fuori
+// («Cambia modello» del menu «⋯», «Scegli un modello» in chat). Un elenco di
+// modelli in un posto solo: questo.
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { Check, ChevronDown, Eye, Lightbulb, MoreHorizontal, Search } from 'lucide-react'
@@ -21,6 +27,7 @@ import { MODEL_DEFAULTS_BY_KIND } from '../../../../main/agent/model-defaults'
 import { THINKING_LABELS } from './ModelPicker'
 import { AddProviderSheet, KIND_LABELS, ProviderMark } from '../settings/AddProviderSheet'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './dropdown-menu'
+import { cn } from '../../lib/utils'
 
 /** Lo stato dei modelli di un provider: in carico, guasto o pronto. */
 type ProviderModels = { state: 'loading' } | { state: 'error' } | { state: 'ok'; models: ModelInfo[] }
@@ -64,16 +71,61 @@ export interface ModelSelectProps {
    * modello del bot ci arriva già col cerca-modello in vista, un clic in meno)
    */
   defaultOpen?: boolean
+  /**
+   * G7.1: un trigger ESTERNO al posto della riga chiusa. Riceve il clic che
+   * apre e chiude e lo stato per gli aid; il popover resta ancorato alla
+   * radice (bordo sinistro su quello del trigger, 4 sotto). Il «⋯» del
+   * ragionamento, che sta accanto alla riga chiusa, va in fondo al popover.
+   */
+  trigger?: (props: ModelSelectTriggerProps) => ReactNode
+  /** aperto da fuori (lo stato del pannello del bot): con `open` decide chi chiama */
+  open?: boolean
+  onOpenChange?(open: boolean): void
+  /** classi in più sul popover: la larghezza, quando il posto è stretto (di sotto: fino a 26rem) */
+  popoverClassName?: string
+}
+
+/** Ciò che ModelSelect dà al trigger esterno: vanno tutti sul bottone che si apre. */
+export interface ModelSelectTriggerProps {
+  open: boolean
+  onClick(): void
+  'aria-haspopup': 'listbox'
+  'aria-expanded': boolean
+  'aria-controls'?: string
+}
+
+/** I1.4: i livelli del ragionamento — lo stesso elenco accanto alla riga chiusa e in fondo al popover con un trigger esterno. */
+function ThinkingLevels({ levels, thinking, onThinking }: { levels: ThinkingSetting[]; thinking?: ThinkingSetting | null; onThinking(level: ThinkingSetting): void }) {
+  const { i18n } = useLingui()
+  return (
+    <DropdownMenuRadioGroup
+      value={levels.includes((thinking ?? 'default') as ThinkingSetting) ? (thinking ?? 'default') : 'default'}
+      onValueChange={(v) => onThinking(v as ThinkingSetting)}
+    >
+      {(['default', ...levels] as ThinkingSetting[]).map((l) => (
+        <DropdownMenuRadioItem key={l} value={l}>
+          {l === 'default' ? i18n.t(msg`Ragionamento: Predefinito`) : i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
 }
 
 export function ModelSelect({
   value, onChange, allowNone, allowFollowMain, thinking, onThinking, followModel,
-  placeholder, ariaLabel, className, defaultOpen
+  placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName
 }: ModelSelectProps) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const providers = useStore((s) => s.providers)
   const mainModel = useStore((s) => s.mainModel)
-  const [open, setOpen] = useState(defaultOpen ?? false)
+  const [openLocal, setOpenLocal] = useState(defaultOpen ?? false)
+  // controllabile: con `open` comanda chi chiama (e la chiusura gli torna con
+  // onOpenChange), altrimenti il popover si governa da sé
+  const open = openProp ?? openLocal
+  const setOpen = (next: boolean): void => {
+    setOpenLocal(next)
+    onOpenChange?.(next)
+  }
   const [query, setQuery] = useState('')
   const [hi, setHi] = useState(0)
   const [modelsBy, setModelsBy] = useState<Record<string, ProviderModels>>({})
@@ -206,7 +258,11 @@ export function ModelSelect({
     ?? t`— modello —`
 
   return (
-    <div ref={rootRef} className={`relative flex min-w-0 items-center gap-2 ${className ?? ''}`}>
+    <div ref={rootRef} className={cn('relative flex min-w-0 items-center gap-2', className)}>
+      {trigger ? (
+        trigger({ open, onClick: () => setOpen(!open), 'aria-haspopup': 'listbox', 'aria-expanded': open, 'aria-controls': open ? listId : undefined })
+      ) : (
+        <>
       <button
         type="button"
         role="combobox"
@@ -214,7 +270,7 @@ export function ModelSelect({
         aria-haspopup="listbox"
         aria-label={ariaLabel ?? t`Provider e modello`}
         className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3 text-body outline-none transition hover:bg-muted/70 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <span className="min-w-0 flex-1 truncate text-left">
           {closedLabel}
@@ -235,22 +291,24 @@ export function ModelSelect({
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup
-              value={levels.includes((thinking ?? 'default') as ThinkingSetting) ? (thinking ?? 'default') : 'default'}
-              onValueChange={(v) => onThinking(v as ThinkingSetting)}
-            >
-              {(['default', ...levels] as ThinkingSetting[]).map((l) => (
-                <DropdownMenuRadioItem key={l} value={l}>
-                  {l === 'default' ? i18n.t(msg`Ragionamento: Predefinito`) : i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
+            <ThinkingLevels levels={levels} thinking={thinking} onThinking={onThinking} />
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+        </>
+      )}
 
       {open && (
-        <div className="absolute left-0 top-10 z-30 flex max-h-80 w-[min(26rem,calc(100vw-96px))] flex-col overflow-hidden rounded-surface border border-border bg-card p-2 shadow-soft">
+        // no-drag: un popover con un campo da scrivere non è mai una zona di trascinamento della finestra
+        <div
+          data-slot="model-select-popover"
+          className={cn(
+            'no-drag absolute left-0 z-30 flex max-h-80 w-[min(26rem,calc(100vw-96px))] flex-col overflow-hidden rounded-surface border border-border bg-card p-2 shadow-soft',
+            // 4 sotto la riga che lo apre: la riga chiusa (36) o il trigger esterno (la sua altezza)
+            trigger ? 'top-full mt-1' : 'top-10',
+            popoverClassName
+          )}
+        >
           {/* la ricerca, in cima, col fuoco automatico */}
           <div className="mb-1 flex h-9 shrink-0 items-center gap-2 rounded-full bg-muted px-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -396,6 +454,21 @@ export function ModelSelect({
               </div>
             )}
           </div>
+
+          {/* con un trigger esterno il «⋯» del ragionamento non sta accanto alla pillola (G2: una riga, un ⋯): sta in fondo al popover */}
+          {trigger && levels.length > 0 && onThinking && (
+            <div className="mt-1 shrink-0 border-t border-border/40 pt-1">
+              <DropdownMenu>
+                <DropdownMenuTrigger className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body outline-none transition hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                  <span className="min-w-0 flex-1 truncate">{t`Ragionamento`}</span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <ThinkingLevels levels={levels} thinking={thinking} onThinking={onThinking} />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
         </div>
       )}
 
