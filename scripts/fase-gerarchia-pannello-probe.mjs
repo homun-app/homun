@@ -416,7 +416,9 @@ try {
       if (subLabel === 'File') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' })
       } else if (subLabel === 'Comandi') {
-        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
+        // fase comandi leggibili (C3): le righe Comandi stanno nella misura di FlatRow che ha la seconda
+        // riga (default) e non portano data-flat-row — prima [data-flat-row] → dopo [data-testid="activity-row"]
+        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
       }
       await sleep(250)
 
@@ -479,7 +481,9 @@ try {
         if (sub === 'file' || sub === 'comandi') {
           if (r0) {
             const leadSvg = r0.querySelector(':scope > span:first-child svg')
-            if (leadSvg) pushL('computer-' + sub + ':riga-icona', leadSvg.getBoundingClientRect().left)
+            // fase comandi leggibili (C3): nelle righe Comandi lo slot dell'icona è da 32 (FlatRow default):
+            // sulla linea L sta lo slot (prima: l'svg da 16 della riga compatta, che iniziava su L)
+            if (leadSvg) pushL('computer-' + sub + ':riga-icona', (sub === 'comandi' ? r0.querySelector(':scope > span:first-child') : leadSvg).getBoundingClientRect().left)
             else pushL('computer-' + sub + ':riga-testo', firstCharRect(r0)?.left ?? null)
             const trail = r0.querySelector(':scope > span:last-child')
             pushR('computer-' + sub + ':riga-dx', lastCharRect(trail)?.right ?? null)
@@ -568,7 +572,7 @@ try {
       `1. G1 linea sinistra L (${tag})`,
       g1LeftBad.length === 0,
       g1LeftBad.length === 0
-        ? `tutte le 6 viste su L=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.L, 'fromEdge') ?? 0))}px)`
+        ? `tutte le 6 viste su L=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.L, 'fromEdge') ?? 0))}px) · Comandi: sulla L sta lo slot dell'icona`
         : g1LeftBad.join(' · ')
     )
 
@@ -606,9 +610,13 @@ try {
       if (!(pg.pillFs < rg2.tabActiveFs)) g2Bad.push(`${lbl}PillFs(${pg.pillFs})!<tabFs(${rg2.tabActiveFs})`)
       if (!pg.pillActiveHasBg || !pg.pillInactiveTransparent || !pg.pillInactiveMuted) g2Bad.push(`${lbl}PillStyle(actBg=${pg.pillActiveHasBg},inactTr=${pg.pillInactiveTransparent},mut=${pg.pillInactiveMuted})`)
     }
+    // fase comandi leggibili (C3): le righe Comandi usano la misura di FlatRow che ha la seconda riga
+    // (default): prima 36 px e titolo 400 → dopo 56 px e titolo 500 (il titolo di riga del catalogo)
     for (const [lbl, rg] of [['riep', rg2], ['lib', lg2], ['cmd', cg2Cmd], ['file', cg2File]]) {
-      if (!vicino(rg.rowH, 36, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(36)`)
-      if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== 400 || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
+      const rowHAtteso = lbl === 'cmd' ? 56 : 36
+      const titleFwAtteso = lbl === 'cmd' ? 500 : 400
+      if (!vicino(rg.rowH, rowHAtteso, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(${rowHAtteso})`)
+      if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== titleFwAtteso || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
       if (!vicino(rg.rowMetaFs, 12, 0.5) || !rg.rowMetaTabular) g2Bad.push(`${lbl}RowMeta=${rg.rowMetaFs}/tab=${rg.rowMetaTabular}`)
       if (lbl !== 'lib' && (!vicino(rg.rowIconW, 16, 0.5) || !vicino(rg.rowIconH, 16, 0.5) || !rg.rowIconMuted)) {
         g2Bad.push(`${lbl}Icon=${rg.rowIconW}x${rg.rowIconH}/mut=${rg.rowIconMuted}`)
@@ -618,7 +626,7 @@ try {
       `3. G2 gerarchia livelli (${tag})`,
       g2Bad.length === 0,
       g2Bad.length === 0
-        ? `botRow=48 mascot=20 pillMod=13/500 tabs=36(14/500) pills=28(13/500) rows=36(14/400,meta=12 tabular,icon=16)`
+        ? `botRow=48 mascot=20 pillMod=13/500 tabs=36(14/500) pills=28(13/500) rows=36(14/400,meta=12 tabular,icon=16) · Comandi=56(14/500)`
         : g2Bad.join(' · ')
     )
 
@@ -638,19 +646,21 @@ try {
     if (!(lg3.dayGaps?.length >= 1) || !lg3.dayGaps.every((v) => vicino(v, 12, 0.5))) g3Bad.push(`libDayGaps=[${(lg3.dayGaps ?? []).join(',')}](12)`)
     if (!vicino(cg3.gapTabsPills, 12, 0.5)) g3Bad.push(`compTabs→pills=${cg3.gapTabsPills}(12)`)
     if (!vicino(cg3.pillsH, 28, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(28)`)
-    if (!vicino(cg3.gapPillsFirstRow, 16, 0.5)) g3Bad.push(`compPills→row=${cg3.gapPillsFirstRow}(16)`)
+    // fase comandi leggibili (C4, C6): fra le pillole e la prima riga dei Comandi ci sono la riga delle
+    // pillole del filtro (16 · 28 · 16) e il titolo del giorno (16 · 12): prima 16 → dopo 88
+    if (!vicino(cg3.gapPillsFirstRow, 88, 0.5)) g3Bad.push(`compPills→row=${cg3.gapPillsFirstRow}(88)`)
     check(
       `4. G3 spazi verticali (${tag})`,
       g3Bad.length === 0,
       g3Bad.length === 0
-        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:12→28→16`
+        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:12→28→16→[filtro 28→16→giorno 16→12]=88`
         : g3Bad.join(' · ')
     )
 
     // =========================================================================
     // CONTROLLO 6 (G5): voce aperta nei Comandi (siamo già su Computer › Comandi)
     // =========================================================================
-    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) pre')`, { entro: 6_000, motivo: 'dettaglio comando aperto' })
     await sleep(250)
     const g5 = await s.eval(`
@@ -659,7 +669,7 @@ try {
       if (!b) return { motivo: 'pannello mancante' }
       const { L, R } = b
       const pane = document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden])')
-      const rows = [...(pane?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(pane?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const row0 = rows[0]
       const row1 = rows[1]
       const pre = pane?.querySelector('pre')

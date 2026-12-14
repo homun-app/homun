@@ -214,7 +214,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                             trailing={(
                               <>
                                 {statusBadge(row.state)}
-                                <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 text-right">
+                                <Text as="span" size="caption" tone="muted" shrink={false} className="w-14 text-right tabular-nums">
                                   {new Date(item.startedAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
                                 </Text>
                               </>
