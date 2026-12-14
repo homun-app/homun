@@ -354,21 +354,22 @@ try {
   await sleep(300)
   const c8rows = await s.eval(`
     const cp = document.querySelector('[data-testid="computer-panel"]')
-    const rows = [...cp.querySelectorAll('[data-testid="activity-row"], [data-flat-row], .min-h-row, .min-h-row-text')]
-    // fase comandi leggibili (C3): le righe Comandi usano la misura di FlatRow che HA la
-    // seconda riga (default) — 56 px (prima 36, fase gerarchia-pannello G2; prima ancora 32).
-    // Le righe con la seconda riga (il nome di un aiutante) sono più alte: si contano a parte
+    const rows = [...cp.querySelectorAll('[data-flat-row], .min-h-row, .min-h-row-text')]
+    // fase comandi leggibili (C8): le righe Comandi sono tornate COMPATTE — 36 px (G2, fase
+    // gerarchia-pannello; prima 32). 415ddc49c le misurava a 56 (la misura default di FlatRow,
+    // con l'aria vuota): allentamento annullato. La riga con la seconda riga (il nome di chi ha
+    // fatto il comando) è alta quanto il contenuto (48): si conta a parte
     const single = rows.filter((r) => (r.querySelector('.min-w-0.flex-1')?.children.length ?? 1) === 1)
     const twoLine = rows.length - single.length
     const heights = single.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const out = heights.filter((h) => h < 54 || h > 58)
+    const out = heights.filter((h) => h < 34 || h > 38)
     // torna a Riepilogo
     document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
     return { count: heights.length, heights, twoLine, out }
   `)
   await sleep(200)
   const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.out.length === 0
-  check('8. dentro Computer scheda «Comandi» e righe = 56 ±2 px (fase comandi leggibili C3: la misura di FlatRow con la seconda riga; prima 36 — G2 — e 32)', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
+  check('8. dentro Computer scheda «Comandi» e righe = 36 ±2 px (G2: prima 32; fase comandi leggibili C8: torna 36, dopo i 56 di C3)', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
 
   // ---- Controllo 9: il primo gruppo del Riepilogo comincia vicino alla cima del pannello (niente di grosso sopra).
   // fase aspetto A3: il disegno è 52 (testata) + 26 (schede) + 12 + 58 (riquadro di stato: 12 + 18 + 16 + 12) + 20 (spazio sopra il titolo) = 168 — prima il limite era 140 ----
