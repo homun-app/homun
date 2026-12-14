@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Sonda della fase gerarchia-pannello (G1–G6 + zoneDiTrascinamento):
-// gli 8 controlli automatici della spec, in chiaro e in scuro, a 1280×800 e 1440×900.
+// Sonda della fase gerarchia-pannello (G1–G7 + zoneDiTrascinamento):
+// gli 11 controlli automatici della spec (9–11: le correzioni G7 della tappa 2),
+// in chiaro e in scuro, a 1280×800 e 1440×900.
 // Dati temporanei, modello finto su 127.0.0.1, CLI container finta con file finti,
 // nessuna rete fuori da 127.0.0.1.
 //
@@ -182,7 +183,7 @@ try {
   const { ctx } = await preparaDeterministica(s, { providerPort })
   await s.rpc(`settingsSet('sandbox.mode', 'box')`)
   await s.rpc(`settingsSet('sandbox.network', 'bridge')`)
-  await seminaGerarchiaPannello(s, ctx)
+  await seminaGerarchiaPannello(s, ctx, { urlOllama })
   await s.eval(`location.reload(); return true`)
   await s.attendi(`!!document.querySelector('aside nav')`, { entro: 12_000, motivo: 'app ricaricata' })
   await sleep(500)
@@ -437,6 +438,33 @@ try {
         const rows = [...(panelBody?.querySelectorAll('[data-flat-row], [role="button"]') ?? [])].filter((el) => el.getBoundingClientRect().height > 0)
         const r0 = rows[0]
 
+        // G7.2 (controllo 10): Terminale e Schermo — il primo glifo su L, l'ultimo
+        // su R; il terminale (xterm) e l'immagine dello schermo sono CONTENUTI: il
+        // loro bordo sinistro su L e quello destro su R (±1)
+        const subId = ${JSON.stringify(subLabel.toLowerCase())}
+        const g72 = { first: null, last: null, box: null }
+        if (subId === 'terminale' || subId === 'schermo') {
+          const root = panelBody?.firstElementChild ?? null
+          const statusRow = subId === 'terminale' ? (root?.firstElementChild ?? null) : null
+          const headScreen = subId === 'schermo' ? (panelBody?.querySelector('header') ?? null) : null
+          const firstEl = subId === 'terminale' ? statusRow : headScreen
+          const lastBtn = subId === 'terminale' ? (statusRow?.querySelector('button') ?? null) : ([...(headScreen?.querySelectorAll('button') ?? [])].at(-1) ?? null)
+          const box = subId === 'terminale'
+            ? (panelBody?.querySelector('.xterm') ?? null)
+            : (panelBody?.querySelector('[data-testid="bot-screen-view"]') ?? panelBody?.querySelector('section > div.flex-1') ?? null)
+          const fx = firstEl ? firstCharRect(firstEl)?.left ?? null : null
+          if (fx !== null) g72.first = { label: subId === 'terminale' ? 'stato' : 'titolo', x: r1(fx), fromEdge: r1(fx - innerLeft), dL: r1(fx - L) }
+          if (lastBtn) {
+            const lr = lastCharRect(lastBtn)?.right ?? null
+            const t = (lastBtn.textContent ?? '').trim()
+            if (lr !== null) g72.last = { label: t, right: r1(lr), fromRight: r1(innerRight - lr), dR: r1(lr - R) }
+          }
+          if (box) {
+            const xr = box.getBoundingClientRect()
+            g72.box = { left: r1(xr.left), fromEdge: r1(xr.left - innerLeft), dL: r1(xr.left - L), right: r1(xr.right), fromRight: r1(innerRight - xr.right), dR: r1(xr.right - R), w: r1(xr.width) }
+          }
+        }
+
         const leftItems = []
         const rightItems = []
         const pushL = (label, val) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - L) }) }
@@ -494,7 +522,8 @@ try {
             gapTabsPills: tabsRect && p0Rect ? r1(p0Rect.top - tabsRect.bottom) : null,
             pillsH: r1(p0Rect?.height),
             gapPillsFirstRow: p0Rect && r0Rect ? r1(r0Rect.top - p0Rect.bottom) : null
-          }
+          },
+          g72
         }
       `)
     }
@@ -701,33 +730,28 @@ try {
 
     await OVERLAYS['pannello-menu-modello'](s)
     await sleep(350)
+    // G7.1: il menu del modello è il popover dello STESSO ModelSelect (data-slot
+    // suo); il DropdownMenu della tappa 1 resta riconosciuto (la sonda l'ha vista verde così)
     const g4Modello = await s.eval(`
       ${DOM_HELPERS}
       const pill = document.querySelector('[data-testid="bot-model-pill"]')
-      const menu = [...document.querySelectorAll('[data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
-      const sheet = document.querySelector('[data-testid="bot-model-sheet"]')
       if (!pill) return { motivo: 'pillola mancante' }
-      if (!menu) {
-        const pr = pill.getBoundingClientRect()
-        const sr = sheet?.getBoundingClientRect()
-        return {
-          isDropdown: false,
-          hasSheet: !!sheet,
-          dLeft: sr ? r1(Math.abs(sr.left - pr.left)) : null,
-          dy: sr ? r1(sr.top - pr.bottom) : null
-        }
-      }
+      const menu = [...document.querySelectorAll('[data-testid="bot-model-menu"][data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
+        ?? document.querySelector('[data-slot="model-select-popover"]')
+      if (!menu) return { motivo: 'menu del modello non aperto' }
+      const isPopover = menu.matches('[data-slot="model-select-popover"]')
       const pr = pill.getBoundingClientRect()
       const mr = menu.getBoundingClientRect()
       const cs = getComputedStyle(menu)
-      const items = [...menu.querySelectorAll('[data-slot="dropdown-menu-item"]')]
-      const labels = [...menu.querySelectorAll('[data-slot="dropdown-menu-label"]')]
+      const items = [...menu.querySelectorAll(isPopover ? '[role="option"]' : '[data-slot="dropdown-menu-item"]')]
+      const labels = [...menu.querySelectorAll(isPopover ? '[role="group"] > p' : '[data-slot="dropdown-menu-label"]')]
       const labelOk = labels.length >= 1 && labels.every((l) => {
         const lcs = getComputedStyle(l)
         return Math.abs(parseFloat(lcs.fontSize) - 11) <= 0.5 && lcs.textTransform === 'uppercase'
       })
       return {
-        isDropdown: true,
+        isDropdown: !isPopover,
+        isPopover,
         dLeft: r1(Math.abs(mr.left - pr.left)),
         dy: r1(mr.top - pr.bottom),
         padL: r1(parseFloat(cs.paddingLeft)),
@@ -747,7 +771,8 @@ try {
       g4Altro.itemHs.length >= 3 && g4Altro.itemHs.every((v) => vicino(v, 32, 1))
     )
     const g4ModelloOk = Boolean(
-      g4Modello.isDropdown &&
+      !g4Modello.motivo &&
+      (g4Modello.isDropdown || g4Modello.isPopover) &&
       g4Modello.dLeft <= 1 &&
       vicino(g4Modello.dy, 4, 1) &&
       vicino(g4Modello.padL, 8, 1) && vicino(g4Modello.padR, 8, 1) &&
@@ -759,6 +784,85 @@ try {
       g4AltroOk && g4ModelloOk,
       `altro=${JSON.stringify(g4Altro)} · modello=${JSON.stringify(g4Modello)}`
     )
+
+    // =========================================================================
+    // CONTROLLO 9 (G7.1): la pillola apre lo STESSO ModelSelect — ricerca, UN
+    // elenco di modelli solo, popover ancorato alla pillola, nessun dialogo
+    // =========================================================================
+    await OVERLAYS['pannello-menu-modello'](s)
+    await sleep(350)
+    const g71a = await s.eval(`
+      ${DOM_HELPERS}
+      const p = document.querySelector('[data-testid="bot-panel"]')
+      const pill = document.querySelector('[data-testid="bot-model-pill"]')
+      if (!p || !pill) return { motivo: 'pillola mancante' }
+      const search = [...document.querySelectorAll('input[role="combobox"]')].find((i) => i.placeholder === 'Cerca un modello o un provider' && i.getClientRects().length > 0) ?? null
+      const pop = document.querySelector('[data-slot="model-select-popover"]')
+      const oldMenu = [...document.querySelectorAll('[data-testid="bot-model-menu"]')].find((el) => el.getClientRects().length > 0) ?? null
+      const pr = pill.getBoundingClientRect()
+      const mr = (pop ?? oldMenu)?.getBoundingClientRect()
+      const listsInPanel = [...p.querySelectorAll('[role="listbox"]')].filter((el) => el.getClientRects().length > 0)
+      const oldMenus = document.querySelectorAll('[data-testid="bot-model-menu"]').length
+      const dialog = [...document.querySelectorAll('[role="dialog"]')].find((el) => el.getClientRects().length > 0 && el.querySelector('input[role="combobox"], [data-testid="bot-model-menu"]')) ?? null
+      return {
+        hasSearch: !!search,
+        searchInPanel: !!search && p.contains(search),
+        listsInPanel: listsInPanel.length,
+        oldMenus,
+        hasDialog: !!dialog,
+        dLeft: mr ? r1(Math.abs(mr.left - pr.left)) : null,
+        dy: mr ? r1(mr.top - pr.bottom) : null,
+        popoverW: pop ? r1(pop.getBoundingClientRect().width) : null
+      }
+    `)
+    let g71b = { motivo: 'ricerca assente: non si scrive' }
+    if (!g71a.motivo && g71a.hasSearch) {
+      await s.scrivi('[data-slot="model-select-popover"] input[role="combobox"]', 'piccolo')
+      await sleep(250)
+      g71b = await s.eval(`
+        const pop = document.querySelector('[data-slot="model-select-popover"]')
+        const options = [...(pop?.querySelectorAll('[role="option"]') ?? [])].map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
+        const groups = [...(pop?.querySelectorAll('[role="group"] > p') ?? [])].map((g) => (g.textContent ?? '').trim())
+        const connects = [...(pop?.querySelectorAll('[data-testid^="connect-row-"]') ?? [])].length
+        return { options, groups, connects }
+      `)
+    }
+    await closeOverlays(s)
+    const g71Ok = Boolean(
+      !g71a.motivo && g71a.hasSearch && g71a.searchInPanel &&
+      g71a.listsInPanel + g71a.oldMenus === 1 && !g71a.hasDialog &&
+      g71a.dLeft !== null && g71a.dLeft <= 1 && vicino(g71a.dy, 4, 1) &&
+      Array.isArray(g71b.options) && g71b.options.length === 1 && g71b.options[0] === 'prova:piccolo (1B)'
+    )
+    check(
+      `9. G7.1 pillola → STESSO ModelSelect, ricerca, un elenco, ancorato (${tag})`,
+      g71Ok,
+      `aperto=${JSON.stringify(g71a)} · dopo «piccolo»=${JSON.stringify(g71b)}`
+    )
+
+    // =========================================================================
+    // CONTROLLO 10 (G7.2): Terminale e Schermo del Computer su L e R
+    // =========================================================================
+    const g72Parts = []
+    let g72Ok = true
+    for (const subLabel of ['Terminale', 'Schermo']) {
+      const g = compSubData[subLabel]?.g72 ?? {}
+      const parts = []
+      if (g.first) {
+        parts.push(`primo «${g.first.label}» dal bordo=${g.first.fromEdge} ΔL=${g.first.dL}`)
+        if (Math.abs(g.first.dL) > 1) g72Ok = false
+      } else { parts.push('primo glifo mancante'); g72Ok = false }
+      if (g.last) {
+        parts.push(`ultimo «${g.last.label}» dal bordo dx=${g.last.fromRight} ΔR=${g.last.dR}`)
+        if (Math.abs(g.last.dR) > 1) g72Ok = false
+      }
+      if (g.box) {
+        parts.push(`contenuto bordo sx=${g.box.fromEdge} ΔL=${g.box.dL} · bordo dx=${g.box.fromRight} ΔR=${g.box.dR} (largo ${g.box.w})`)
+        if (!(Math.abs(g.box.dL) <= 1 && Math.abs(g.box.dR) <= 1)) g72Ok = false
+      } else { parts.push('contenuto (xterm/immagine) mancante'); g72Ok = false }
+      g72Parts.push(`${subLabel}[${parts.join(' · ')}]`)
+    }
+    check(`10. G7.2 Terminale e Schermo su L e R (${tag})`, g72Ok, g72Parts.join(' '))
 
     // =========================================================================
     // CONTROLLO 7: zoneDiTrascinamento (nessuna regressione)
@@ -902,6 +1006,45 @@ try {
       g6Base.motivo
         ? g6Base.motivo
         : `dxL=${g6Base.dxLeft}(≤0.5) overR=${g6Base.overflowRight}(≤0.5) hoverBgTr=${g6Hover.bgTransparentOrSame} hoverPri=${g6Hover.colorIsPrimary} childR=${g6Child.right}/${g6Base.botRight} childBgTr=${g6Child.bgTransparent} childPri=${g6Child.colorIsPrimary} childHover=${g6Child.hoverMatches} childCol=${g6Child.colorAfter} primary=${g6Base.primaryCss}`
+    )
+
+    // =========================================================================
+    // CONTROLLO 11 (G7.3): la riga «Risposta vuota» sta nella colonna della
+    // risposta del bot (stessa x del testo, bordo destro entro la colonna)
+    // =========================================================================
+    await s.eval(`[...document.querySelectorAll('[data-notice]')].find((n) => (n.textContent ?? '').includes('Risposta vuota'))?.scrollIntoView({ block: 'center' }); return true`)
+    await s.puntatoreNeutro()
+    await sleep(250)
+    const g73 = await s.eval(`
+      ${DOM_HELPERS}
+      const row = [...document.querySelectorAll('[data-notice]')].find((n) => (n.textContent ?? '').includes('Risposta vuota') && n.getClientRects().length > 0)
+      if (!row) return { motivo: 'riga «Risposta vuota» non trovata' }
+      // G7.3: la riga può stare nell'involucro della colonna del bot (dopo la correzione) o nuda (prima)
+      const el = row.parentElement?.classList.contains('max-w-[85%]') ? row.parentElement : row
+      let prev = el.previousElementSibling
+      while (prev && !(prev.classList.contains('max-w-[85%]') && !prev.querySelector('[data-notice]'))) prev = prev.previousElementSibling
+      if (!prev) return { motivo: 'risposta del bot sopra la riga non trovata' }
+      const br = prev.getBoundingClientRect()
+      const botTextLeft = firstCharRect(prev)?.left ?? null
+      const leadIcon = row.querySelector(':scope > span:first-child svg')
+      const rowLeft = leadIcon ? leadIcon.getBoundingClientRect().left : (firstCharRect(row)?.left ?? null)
+      const rowText = row.querySelector(':scope > span:nth-child(2)') ?? row
+      const rr = row.getBoundingClientRect()
+      return {
+        testo: (row.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 90),
+        avvolto: el !== row,
+        botLeft: r1(botTextLeft), botRight: r1(br.right),
+        rowLeft: r1(rowLeft),
+        dxLeft: rowLeft !== null && botTextLeft !== null ? r1(Math.abs(rowLeft - botTextLeft)) : null,
+        rowTextLeft: r1(firstCharRect(rowText)?.left ?? null),
+        rowRight: r1(rr.right), rowW: r1(rr.width),
+        overflowRight: r1(rr.right - br.right)
+      }
+    `)
+    check(
+      `11. G7.3 riga «Risposta vuota» nella colonna del bot (${tag})`,
+      !g73.motivo && g73.dxLeft !== null && g73.dxLeft <= 0.5 && g73.overflowRight <= 0.5,
+      g73.motivo ?? `«${g73.testo}» avvolta=${g73.avvolto} dxL=${g73.dxLeft}(≤0.5) overR=${g73.overflowRight}(≤0.5) riga sx=${g73.rowLeft} testo riga sx=${g73.rowTextLeft} dx riga=${g73.rowRight}/${g73.botRight} (larga ${g73.rowW})`
     )
   }
 

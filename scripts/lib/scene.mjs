@@ -140,7 +140,8 @@ export const OVERLAYS = {
     await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
     await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
     await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
-    await s.attendi(`!!document.querySelector('[data-testid="bot-model-menu"], [data-testid="bot-model-sheet"]')`, { entro: 5_000, motivo: 'il menu del modello si apra' })
+    // G7.1: il menu del modello è il popover dello STESSO ModelSelect (data-slot suo); restano i selettori delle forme di prima
+    await s.attendi(`!!document.querySelector('[data-slot="model-select-popover"], [data-testid="bot-model-menu"], [data-testid="bot-model-sheet"]')`, { entro: 5_000, motivo: 'il menu del modello si apra' })
   },
   // fase cartelle-mac (CM1): il foglio «Impostazioni del bot» (la mascotte del pannello) con in vista la sezione «Cartelle», dal alto: il nome del bot, Profilo e le cartelle (senza scorrere). L'elenco arriva da una RPC che NON passa per la rete del renderer: si aspetta la CONDIZIONE (le righe, o lo stato vuoto), non un tempo
   'pannello-cartelle': async (s) => {
@@ -1160,8 +1161,14 @@ export const GERARCHIA_FAKE_LOG = [
   '4 file controllati in workspace/'
 ].join('\n')
 
-export const seminaGerarchiaPannello = async (s, ctx) => {
+export const seminaGerarchiaPannello = async (s, ctx, { urlOllama } = {}) => {
   const { mkdirSync, writeFileSync: wf } = await import('node:fs')
+  // G7.1 (controllo 9): un secondo provider FINTO — Ollama sul servizio locale finto
+  // (sempre 127.0.0.1) — così il selettore del modello ha due gruppi e la ricerca
+  // «piccolo» lascia solo «prova:piccolo (1B)»
+  if (urlOllama) {
+    await s.rpc(`saveProvider(${JSON.stringify({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: urlOllama, apiKey: '', enabled: true })})`).catch(() => undefined)
+  }
   const ieriId = 'lib_gp_ieri'
   const ieriDir = join(s.data, 'data', 'library', ieriId)
   mkdirSync(ieriDir, { recursive: true })
