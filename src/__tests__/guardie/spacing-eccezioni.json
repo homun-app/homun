@@ -30,11 +30,6 @@
     "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la testata fissa al corpo delle impostazioni che scorre"
   },
   {
-    "file": "src/renderer/src/components/ComputerTerminal.tsx",
-    "classe": "px-1.5",
-    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la barra del terminale alla larghezza del pannello"
-  },
-  {
     "file": "src/renderer/src/components/DocumentMarkdown.tsx",
     "classe": "py-0.5",
     "perché": "chip inline di codice e percorso (text-small 18 px + 2+2 = 22 px): sta dentro la riga da 24–26 px senza gonfiare l'interlinea né toccare le righe adiacenti"
