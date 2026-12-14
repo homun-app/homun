@@ -5,6 +5,7 @@
 //
 //   node scripts/fase-gerarchia-pannello-catture.mjs --prima   prima-*-{chiaro,scuro}.png
 //   node scripts/fase-gerarchia-pannello-catture.mjs           dopo-*-{chiaro,scuro}.png + dopo-*-{chiaro,scuro}-linee.png
+//   … --solo=menu-modello,computer-terminale                    solo quelle scene (G7: menu-modello, computer-*, chat-avvii, terminale, schermo)
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,6 +26,8 @@ const PREFIX = 'sandbot-gerarchia-catture'
 const MAGICK = '/opt/homebrew/bin/magick'
 const DEST = join(ROOT, 'docs', 'catture', 'gerarchia')
 const PRIMA = process.argv.includes('--prima')
+/** tappa 2 (G7): `--solo=a,b` rifà solo le scene nominate; le altre si preparano ma non si salvano */
+const SOLO = (process.argv.find((a) => a.startsWith('--solo='))?.slice(7) ?? '').split(',').filter(Boolean)
 const TAG = PRIMA ? 'prima' : 'dopo'
 const T0 = Date.now()
 const log = (...a) => console.log('[gerarchia-catture]', `+${((Date.now() - T0) / 1000).toFixed(1)}s`, ...a)
@@ -140,6 +143,7 @@ const togliLineeLR = async () => {
 }
 
 const scatto = async (nome, tema, { mantieniPuntatore = false, conLinee = false } = {}) => {
+  if (SOLO.length > 0 && !SOLO.includes(nome)) return
   await s.eval(`await document.fonts.ready; return true`)
   if (!mantieniPuntatore) {
     await s.eval(`document.activeElement?.blur?.(); return true`)
@@ -163,7 +167,7 @@ try {
   const { ctx } = await preparaDeterministica(s, { providerPort })
   await s.rpc(`settingsSet('sandbox.mode', 'box')`)
   await s.rpc(`settingsSet('sandbox.network', 'bridge')`)
-  await seminaGerarchiaPannello(s, ctx)
+  await seminaGerarchiaPannello(s, ctx, { urlOllama })
   await s.eval(`location.reload(); return true`)
   await s.attendi(`!!document.querySelector('aside nav')`, { entro: 12_000, motivo: 'app ricaricata' })
   await sleep(600)
@@ -194,6 +198,18 @@ try {
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'File'); b?.click(); return !!b`)
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'File' })
     await scatto('computer-file', tema, { conLinee: true })
+
+    // 4b. computer-terminale (G7.2): il terminale (xterm) con i bordi su L e R
+    await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Terminale'); b?.click(); return !!b`)
+    await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] .xterm')`, { entro: 6_000, motivo: 'xterm montato' })
+    await sleep(400)
+    await scatto('computer-terminale', tema, { conLinee: true })
+
+    // 4c. computer-schermo (G7.2): la testata da L a R e il posto dell'immagine fra L e R
+    await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Schermo'); b?.click(); return !!b`)
+    await s.attendi(`!!document.querySelector('[data-testid="bot-screen-view"]')`, { entro: 6_000, motivo: 'schermo del bot montato' })
+    await sleep(400)
+    await scatto('computer-schermo', tema, { conLinee: true })
 
     // 5. libreria
     await s.clic('bot-tab-library')
