@@ -262,7 +262,8 @@ export async function startBackgroundShell(
   rawCommand: string,
   env: Record<string, string>,
   secretNames: string[],
-  depsIn: Partial<ShellHostDeps> = {}
+  depsIn: Partial<ShellHostDeps> = {},
+  opts: { description?: string | null } = {}
 ): Promise<{ ok: true; shellId: string } | { ok: false; error: string }> {
   const deps = { ...defaultDeps(), ...depsIn }
   const database = deps.db()
@@ -287,7 +288,8 @@ export async function startBackgroundShell(
   }
   createShellJob(database, {
     id, agent_id: agentId, command: rawCommand, secret_names: secretNames,
-    mode, pid: started.pid, log_path: paths.log, started_at: deps.now()
+    mode, pid: started.pid, log_path: paths.log, started_at: deps.now(),
+    description: opts.description ?? null
   })
   emitComputerActivity(agentId) // fase 19b (T4): avvio di un comando
   return { ok: true, shellId: id }
@@ -407,7 +409,7 @@ export async function runForegroundShell(
   rawCommand: string,
   env: Record<string, string>,
   secretNames: string[],
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; description?: string | null } = {},
   depsIn: Partial<ShellHostDeps> = {}
 ): Promise<ForegroundResult> {
   const deps = { ...defaultDeps(), ...depsIn }
@@ -448,7 +450,8 @@ export async function runForegroundShell(
   }
   createShellJob(database, {
     id, agent_id: agentId, command: rawCommand, secret_names: secretNames,
-    mode, pid: started.pid, log_path: paths.log, started_at: deps.now()
+    mode, pid: started.pid, log_path: paths.log, started_at: deps.now(),
+    description: opts.description ?? null
   })
   emitComputerActivity(agentId) // fase 19b (T4): avvio di un comando
   // la soglia di promozione: promoteAfterSec, MAI oltre il timeout chiesto

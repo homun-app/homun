@@ -285,6 +285,10 @@ function open(): DatabaseSync {
   // i record di prima restano col default 0 = NON archiviati
   const libraryCols = db.prepare("SELECT name FROM pragma_table_info('library_items')").all() as Array<{ name: string }>
   if (!libraryCols.some((c) => c.name === 'archived')) db.exec('ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0')
+  // C1 (fase comandi-leggibili): la descrizione breve del comando in shell_jobs
+  // per i DB esistenti (additiva e idempotente).
+  const shellJobCols = db.prepare("SELECT name FROM pragma_table_info('shell_jobs')").all() as Array<{ name: string }>
+  if (!shellJobCols.some((c) => c.name === 'description')) db.exec('ALTER TABLE shell_jobs ADD COLUMN description TEXT')
   // Q1 (fase squadra): l'autonomia della squadra — le squadre esistenti (e i
   // valori NULL dei DB appena migrati) valgono 'box', il default della spec
   migrateGroupAutonomy(db)

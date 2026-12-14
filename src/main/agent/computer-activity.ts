@@ -122,6 +122,7 @@ export interface ActivityItem {
   actor: 'bot' | 'user'
   kind: 'shell' | ComputerActionKind
   text: string
+  description: string | null
   status: 'running' | 'done' | 'killed' | 'lost' | 'expired' | 'ok' | 'error'
   exitCode: number | null
   bytes: number | null
@@ -139,6 +140,7 @@ export function shellItem(job: ShellJob, agentName: string): ActivityItem {
     actor: 'bot',
     kind: 'shell',
     text: truncateText(job.command),
+    description: job.description ?? null,
     status: job.status,
     exitCode: job.exit_code,
     bytes: null,
@@ -157,6 +159,7 @@ export function actionItem(action: ComputerAction, agentName: string): ActivityI
     actor: action.actor,
     kind: action.kind,
     text: truncateText(action.target),
+    description: null,
     status: action.error ? 'error' : 'ok',
     exitCode: null,
     bytes: action.bytes,

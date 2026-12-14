@@ -8,11 +8,12 @@ import type { ToolExecResult, ToolTurnContext } from './types'
 export const shellDefs: ToolDef[] = [
   {
     name: 'run-command',
-    description: 'Runs a shell command in the sandbox: stdout, stderr, exit code. Long commands (builds, tests, downloads): background: true returns a shellId at once; the outcome arrives later (await_shell reads it).',
+    description: 'Runs a shell command in the sandbox: stdout, stderr, exit code. Long commands (builds, tests, downloads): background: true returns a shellId at once; the outcome arrives later (await_shell reads it). Always give `description`: 4–10 words in the user\'s language saying what the command does and why, not how. Example: "Scarica l\'annuncio della moto", not "curl subito.it".',
     parameters: {
       type: 'object',
       properties: {
         command: { type: 'string', description: 'The command to run' },
+        description: { type: 'string', description: '4–10 words in the user\'s language saying what the command does and why, not how' },
         workingDirectory: { type: 'string', description: 'Optional working directory (default: the computer home)' },
         timeout: { type: 'number', description: 'Timeout in seconds (default 120; background commands use the 6-hour cap)' },
         background: { type: 'boolean', description: 'true to start it and continue the turn (outcome arrives later)' }
@@ -52,12 +53,13 @@ export async function runCommandTool(
       meta: { vault: true, missing: res.missing }
     }
   }
+  const description = typeof input.description === 'string' ? input.description : null
   // fase 11 (punto 3): i comandi LUNGHI girano in background — lo STESSO
   // gate permessi è già passato (sta a monte, nel loop); qui parte e torna
   // subito lo shellId, l'esito arriverà come job SHELL_DONE (o await_shell)
   if (input.background === true) {
     const { startBackgroundShell, backgroundShellPaths } = await import('../shells')
-    const started = await startBackgroundShell(agentId, res.command, res.env, res.used.map((s) => s.name))
+    const started = await startBackgroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), {}, { description })
     if (!started.ok) return { output: started.error, meta: {} }
     return {
       output: `Command started in background (shellId ${started.shellId}): the turn continues. When it finishes you receive a system message with the outcome and last lines, or read it right away with await_shell({shellId: "${started.shellId}"}). Log: ${backgroundShellPaths(started.shellId).log}. Cap: 6 hours.`,
@@ -71,7 +73,7 @@ export async function runCommandTool(
   // prima, col timeout e la nota del perché
   const timeoutMs = Math.min(600, Number(input.timeout ?? 120)) * 1000
   const { runForegroundShell } = await import('../shells')
-  const r = await runForegroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), { timeoutMs })
+  const r = await runForegroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), { timeoutMs, description })
   return { output: r.output, meta: r.meta }
 }
 

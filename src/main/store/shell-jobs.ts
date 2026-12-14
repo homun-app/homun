@@ -14,11 +14,29 @@ export const SHELL_MAX_DURATION_MS = 6 * 60 * 60_000
 
 export type ShellJobStatus = 'running' | 'done' | 'killed' | 'lost' | 'expired'
 
+/** Lunghezza massima della descrizione del comando salvata in shell_jobs (C1). */
+export const SHELL_DESCRIPTION_MAX_CHARS = 80
+
+/**
+ * Ripulisce la descrizione di un comando (C1): una riga sola (a capo → spazio),
+ * spazi ai bordi tolti, al massimo 80 caratteri (con «…»), vuota → null.
+ */
+export function cleanShellDescription(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const oneLine = raw.replace(/\s+/g, ' ').trim()
+  if (!oneLine) return null
+  const chars = Array.from(oneLine)
+  if (chars.length <= SHELL_DESCRIPTION_MAX_CHARS) return oneLine
+  return chars.slice(0, SHELL_DESCRIPTION_MAX_CHARS - 1).join('').trimEnd() + '…'
+}
+
 export interface ShellJob {
   id: string
   agent_id: string
   /** il comando COME SCRITTO DAL MODELLO, coi riferimenti {{secret:NOME}} (mai i valori) */
   command: string
+  /** descrizione breve scritta dal modello (C1), già ripulita; null se assente */
+  description: string | null
   /** nomi dei segreti usati (per redarre l'output alla lettura; mai i valori) */
   secret_names: string[]
   /** 'box' da fase box-container (BX1): le righe vecchie con 'docker' si leggono 'box'. */
@@ -38,7 +56,7 @@ export interface ShellJob {
 }
 
 interface ShellJobRow {
-  id: string; agent_id: string; command: string; secret_names: string; mode: string
+  id: string; agent_id: string; command: string; description?: string | null; secret_names: string; mode: string
   pid: number | null; log_path: string; started_at: number; status: string
   exit_code: number | null; finished_at: number | null; awaited: number; notified: number
 }
@@ -57,7 +75,8 @@ export const SHELL_JOBS_DDL = `
       exit_code INTEGER,
       finished_at INTEGER,
       awaited INTEGER NOT NULL DEFAULT 0,
-      notified INTEGER NOT NULL DEFAULT 0
+      notified INTEGER NOT NULL DEFAULT 0,
+      description TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_shell_jobs_agent ON shell_jobs(agent_id, status);
   `
@@ -65,6 +84,7 @@ export const SHELL_JOBS_DDL = `
 function rowToJob(r: ShellJobRow): ShellJob {
   return {
     id: r.id, agent_id: r.agent_id, command: r.command,
+    description: r.description ?? null,
     secret_names: JSON.parse(r.secret_names) as string[],
     mode: r.mode === 'host' ? 'host' : 'box', pid: r.pid, log_path: r.log_path,
     started_at: r.started_at, status: r.status as ShellJobStatus,
@@ -73,11 +93,16 @@ function rowToJob(r: ShellJobRow): ShellJob {
   }
 }
 
-export function createShellJob(db: DatabaseSync, job: Omit<ShellJob, 'status' | 'exit_code' | 'finished_at' | 'awaited' | 'notified'>): ShellJob {
+export type NewShellJob = Omit<ShellJob, 'status' | 'exit_code' | 'finished_at' | 'awaited' | 'notified' | 'description'> & {
+  description?: string | null
+}
+
+export function createShellJob(db: DatabaseSync, job: NewShellJob): ShellJob {
+  const description = cleanShellDescription(job.description)
   db.prepare(`
-    INSERT INTO shell_jobs(id, agent_id, command, secret_names, mode, pid, log_path, started_at, status)
-    VALUES(?,?,?,?,?,?,?,?, 'running')
-  `).run(job.id, job.agent_id, job.command, JSON.stringify(job.secret_names), job.mode, job.pid, job.log_path, job.started_at)
+    INSERT INTO shell_jobs(id, agent_id, command, secret_names, mode, pid, log_path, started_at, status, description)
+    VALUES(?,?,?,?,?,?,?,?, 'running', ?)
+  `).run(job.id, job.agent_id, job.command, JSON.stringify(job.secret_names), job.mode, job.pid, job.log_path, job.started_at, description)
   return getShellJob(db, job.id)!
 }
 

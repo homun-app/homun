@@ -64,20 +64,20 @@ describe('fase 19b (T4.1): la tabella computer_actions', () => {
 describe('fase 19b (T7, puro): l\'unione e l\'ordinamento delle due fonti', () => {
   it('shellItem e actionItem mappano le righe (status, exitCode, bytes, testo troncato a 500)', () => {
     const sh = shellItem(
-      { id: 'sh-1', agent_id: 'papà', command: 'x'.repeat(600), secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-1.log', started_at: 1, status: 'done', exit_code: 3, finished_at: 2, awaited: true, notified: true },
+      { id: 'sh-1', agent_id: 'papà', command: 'x'.repeat(600), description: 'Scarica i dati della gara', secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-1.log', started_at: 1, status: 'done', exit_code: 3, finished_at: 2, awaited: true, notified: true },
       'Papà'
     )
-    expect(sh).toMatchObject({ source: 'shell', kind: 'shell', status: 'done', exitCode: 3, bytes: null, text: 'x'.repeat(500) })
+    expect(sh).toMatchObject({ source: 'shell', kind: 'shell', status: 'done', exitCode: 3, bytes: null, text: 'x'.repeat(500), description: 'Scarica i dati della gara' })
     const ac = actionItem(
       { id: 'act-1', agent_id: 'figlio', owner_id: 'papà', actor: 'user', kind: 'upload', target: 'f', bytes: 7, error: 'nope', created_at: 3 },
       'Figlio'
     )
-    expect(ac).toMatchObject({ source: 'action', actor: 'user', kind: 'upload', status: 'error', bytes: 7 })
+    expect(ac).toMatchObject({ source: 'action', actor: 'user', kind: 'upload', status: 'error', bytes: 7, description: null })
     expect(truncateText('y'.repeat(501))).toHaveLength(500)
   })
 
   it('mergeActivity ordina dalla più recente e ferma al limite', () => {
-    const shell = (id: string, at: number): ShellJob => ({ id, agent_id: 'papà', command: `cmd ${id}`, secret_names: [], mode: 'box', pid: null, log_path: 'l', started_at: at, status: 'running', exit_code: null, finished_at: null, awaited: false, notified: false })
+    const shell = (id: string, at: number): ShellJob => ({ id, agent_id: 'papà', command: `cmd ${id}`, description: null, secret_names: [], mode: 'box', pid: null, log_path: 'l', started_at: at, status: 'running', exit_code: null, finished_at: null, awaited: false, notified: false })
     const action = (id: string, at: number): ComputerAction => ({ id, agent_id: 'papà', owner_id: 'papà', actor: 'bot', kind: 'write_file', target: 't', bytes: 1, error: null, created_at: at })
     const merged = mergeActivity(
       [shell('sh-a', 100), shell('sh-b', 300)],
@@ -136,5 +136,27 @@ describe('fase 19b (T4.1): il comando in shell_jobs NON porta MAI i valori dei s
     // e il feed mostra QUEL comando (il riferimento, mai il valore)
     const inFeed = listComputerActivity('papà', 100, { db: mem }).items.find((i) => i.id === 'sh-secret')
     expect(inFeed?.text).toContain('{{secret:API_TOKEN}}')
+  })
+})
+
+describe('fase comandi leggibili (C1): description nel feed computer-activity', () => {
+  it('porta description nei comandi salvati e null nei comandi senza descrizione e nelle azioni sui file', () => {
+    createShellJob(mem, {
+      id: 'sh-desc', agent_id: 'papà', command: 'curl -s https://subito.it/moto',
+      description: '  Scarica l\'annuncio\ndella moto  ',
+      secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-desc.log', started_at: 9_000
+    })
+    createShellJob(mem, {
+      id: 'sh-nodesc', agent_id: 'figlio', command: 'ls /workspace',
+      secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-nodesc.log', started_at: 9_001
+    })
+    createComputerAction(mem, {
+      id: 'act-desc-check', agent_id: 'papà', owner_id: 'papà', actor: 'bot',
+      kind: 'write_file', target: '/workspace/INDICE.md', bytes: 42, error: null, created_at: 9_002
+    })
+    const { items } = listComputerActivity('papà', 100, { db: mem })
+    expect(items.find((i) => i.id === 'sh-desc')?.description).toBe("Scarica l'annuncio della moto")
+    expect(items.find((i) => i.id === 'sh-nodesc')?.description).toBeNull()
+    expect(items.find((i) => i.id === 'act-desc-check')?.description).toBeNull()
   })
 })

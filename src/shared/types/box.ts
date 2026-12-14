@@ -75,6 +75,8 @@ export interface ActivityItem {
   kind: 'shell' | 'write_file' | 'copy_in' | 'copy_out' | 'upload' | 'download'
   /** il comando o il path, troncato a 500 caratteri */
   text: string
+  /** descrizione breve del comando scritta dal modello (C1); null per vecchi comandi e azioni sui file */
+  description: string | null
   status: 'running' | 'done' | 'killed' | 'lost' | 'expired' | 'ok' | 'error'
   exitCode: number | null
   bytes: number | null
