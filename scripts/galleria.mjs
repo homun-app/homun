@@ -24,6 +24,11 @@
 //     l'elemento a fuoco entra nella firma di OGNI scena, letta prima e dopo
 //     lo scatto; --riproduci-focus dà sempre la corsa che metteva l'anello
 //     di focus in chat-chiaro;
+//   · L'HOVER (14/12, chiusura della beta 2): il puntatore al punto neutro
+//     dentro s.cattura, e l'hover letto SUBITO PRIMA e SUBITO DOPO lo scatto
+//     (lib/galleria-ferma.mjs): un evento del mouse del sistema caduto dentro
+//     lo scatto — la finestra è vera, e il puntatore di chi sta al Mac capita
+//     sulla chat — faceva uscire barra-cassetto-chiaro col cursore acceso;
 //   · la scala del dispositivo forzata a 1 (--force-device-scale-factor=1, in
 //     lib/galleria-interruttori.mjs): la cattura non dipende dallo schermo
 //     collegato (fase prove-rilascio, tappa 1c);
@@ -70,7 +75,7 @@ import { avviaSonda, ROOT, messaggioTentativiLocali } from './lib/sonda.mjs'
 import { applicaApprovazione, pianoApprovazione } from './lib/galleria-approva.mjs'
 import { INTERRUTTORI_GALLERIA, SPESSORE_BARRA_CLASSICA, controlloBarreClassiche, leggiSpessoreBarra } from './lib/galleria-interruttori.mjs'
 import { confrontaPng, scriviPng, testoEsito } from './lib/galleria-confronto.mjs'
-import { ENTRO_FERMA, ENTRO_FUOCO, TENTATIVI_SCATTO, attendiFuocoFermo, attendiScenaFerma, azzeraFuoco, esitoFuoco, esitoScatto, leggiFirma, leggiFuoco, riproduttoreFocus } from './lib/galleria-ferma.mjs'
+import { ENTRO_FERMA, ENTRO_FUOCO, TENTATIVI_SCATTO, attendiFuocoFermo, attendiScenaFerma, azzeraFuoco, esitoFuoco, esitoScatto, leggiFirma, leggiFuoco, resocontoHover, riproduttoreFocus } from './lib/galleria-ferma.mjs'
 import { PAGES, GALLERIA_PAGES, NOMI, preparaDeterministica, closeOverlays, openPage, openOverlay, ISTANTE_FERMO } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { MODELLI_OLLAMA_FINTO, ollamaFinto } from './lib/servizio-locale-finto.mjs'
@@ -412,6 +417,24 @@ const focusTolto = (page, w, tema, { ferma, mosse, ms, perso, errore, prima, res
   if (resta) errori.push(`il focus non si è azzerato prima della scena: ${resta}`)
 }
 
+/**
+ * L'HOVER dello scatto fatto da s.cattura (lib/galleria-ferma.mjs: il
+ * puntatore al punto neutro, l'hover letto prima e dopo): le riprese si
+ * contano (il log di ciascuna lo scrive il motore); se dopo TENTATIVI_SCATTO
+ * scatti l'hover non è rimasto al punto neutro, la scena è ROSSA col motivo.
+ * `hover` è s.hover().ultima, letto SUBITO dopo la cattura. Torna il motivo
+ * del rosso (o null): lo scrive chi chiama SOLO se quello scatto resta — uno
+ * scatto che si rifà per la firma o per il focus non lascia il suo.
+ */
+const hoverAlNeutro = (page, w, tema, hover) => {
+  const { riprese, errore } = resocontoHover(hover)
+  if (riprese) {
+    attese.hover += riprese
+    attese.perHover.add(`${page.id} ${w}/${tema}`)
+  }
+  return errore
+}
+
 const cattura = async (s, page, ctx, w, tema, errori = []) => {
   const solo = tema === 'solo-controllo'
   // I1: la scena corrente, per il registro delle connessioni verso i servizi locali veri — un rosso dice QUALE scena li ha toccati
@@ -734,6 +757,8 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     const fuocoPrima = lettura ? null : await leggiFuoco(s)
     if (hover) writeFileSync(percorso, await s.screenshotRaw())
     else await s.cattura(percorso)
+    // l'hover dello scatto di s.cattura, letto SUBITO (s.hover().ultima è dell'ultima cattura): le riprese si contano ora, il rosso solo se lo scatto resta
+    const hoverErrore = hover ? null : hoverAlNeutro(page, w, tema, s.hover().ultima)
     const esito = ferma ? esitoScatto({ ferma, dopo: await leggiFirma(s, page), scatto }) : esitoFuoco({ prima: fuocoPrima, dopo: await leggiFuoco(s), scatto })
     if (esito.esito === 'riprova') {
       attese.riprese++
@@ -742,6 +767,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       continue
     }
     if (esito.esito === 'rossa') errori.push(esito.motivo)
+    if (hoverErrore) errori.push(hoverErrore)
     break
   }
   // BR6 / fase barra-ordine: la scena con puntatore/menu finita, si chiude e si torna al neutro
@@ -823,7 +849,7 @@ const pannelli = (approvata, nuova, diff, e) =>
 // ---- la corsa ----
 const esiti = []
 // fase cartelle-mac (tappa 7): le attese sulla scena ferma, contate per il riepilogo
-const attese = { letture: 0, mosse: 0, riprese: 0, fuoco: 0, perFuoco: new Set() }
+const attese = { letture: 0, mosse: 0, riprese: 0, fuoco: 0, perFuoco: new Set(), hover: 0, perHover: new Set() }
 // I1: il servizio locale FINTO — fuori dal try, così la via FATAL lo spegne lo stesso
 let servizio = null
 try {
@@ -926,10 +952,13 @@ try {
     // fase linguaggio-ritocchi: i tre controlli valgono per la guida pure
     const erroriGuida = []
     await controlliScena(s, erroriGuida)
-    if (erroriGuida.length) esiti.push({ nome: nomeCattura(guida, tema, 1280), scena: guida.id, esito: 'rossa', dettaglio: erroriGuida.join(' · ') })
     for (const m of MASCHERE.guida ?? []) await s.mascheraEspr(m.espr)
     const percorso = join(CATTURE, nomeCattura(guida, tema, 1280))
     await s.cattura(percorso)
+    const hoverErrore = hoverAlNeutro(guida, 1280, tema, s.hover().ultima)
+    if (hoverErrore) erroriGuida.push(hoverErrore)
+    // la scena è ROSSA col motivo ANCHE per l'hover dello scatto (s.cattura): i controlli di sopra guardavano il DOM, non la cattura
+    if (erroriGuida.length) esiti.push({ nome: nomeCattura(guida, tema, 1280), scena: guida.id, esito: 'rossa', dettaglio: erroriGuida.join(' · ') })
     spawnSync(MAGICK, [percorso, '-strip', percorso])
     log('cattura', nomeCattura(guida, tema, 1280), erroriGuida.length ? `ROSSA (${erroriGuida.join(' · ')})` : '')
   }
@@ -1022,7 +1051,7 @@ try {
   const antialiasingAssorbito = esiti.reduce((somma, e) => somma + (e.antialiasing ?? 0), 0)
   log(`scene: ${esiti.length} · uguali ${esiti.length - diverse.length - nuove.length - errs.length - rosse.length} · diverse ${diverse.length} · ROSSE ${rosse.length} · nuove senza approvata ${nuove.length} · errori ${errs.length}${ESATTO ? ' · CONFRONTO ESATTO (magick compare -metric AE -fuzz 1%)' : ` · antialiasing non contato ${antialiasingAssorbito} px`}${turniDalVivo ? ` · TURNI DAL VIVO ${turniDalVivo}` : ''}`)
   log(`peso di galleria/approvate/: ${(peso / 1024 / 1024).toFixed(1)} MB (limite 15 MB)`)
-  log(`scena ferma (attesa su condizione, scene che leggono): ${attese.letture} attese · ${attese.mosse} scene che si sono mosse prima dello scatto · ${attese.riprese} riprese (mossa tra l'attesa e lo scatto) · massimo ${ENTRO_FERMA} ms, ${TENTATIVI_SCATTO} scatti · il focus: ${attese.fuoco} riprese (l'elemento a fuoco si legge prima e dopo OGNI scatto)${attese.perFuoco.size ? ` — ${[...attese.perFuoco].join(', ')}` : ''} · massimo ${ENTRO_FUOCO} ms perché sia fermo prima di toglierlo`)
+  log(`scena ferma (attesa su condizione, scene che leggono): ${attese.letture} attese · ${attese.mosse} scene che si sono mosse prima dello scatto · ${attese.riprese} riprese (mossa tra l'attesa e lo scatto) · massimo ${ENTRO_FERMA} ms, ${TENTATIVI_SCATTO} scatti · il focus: ${attese.fuoco} riprese (l'elemento a fuoco si legge prima e dopo OGNI scatto)${attese.perFuoco.size ? ` — ${[...attese.perFuoco].join(', ')}` : ''} · massimo ${ENTRO_FUOCO} ms perché sia fermo prima di toglierlo · l'hover: ${attese.hover} riprese (l'hover si legge al punto neutro prima e dopo OGNI scatto di s.cattura)${attese.perHover.size ? ` — ${[...attese.perHover].join(', ')}` : ''}`)
   if (rosse.length) for (const e of rosse) log('  ✗', e.nome, 'ROSSA —', e.dettaglio ?? '')
   if (diverse.length || nuove.length || errs.length) {
     for (const e of [...errs, ...nuove, ...diverse]) log('  ✗', e.nome, testoEsito(e))

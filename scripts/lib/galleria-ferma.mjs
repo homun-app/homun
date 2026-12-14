@@ -35,8 +35,8 @@
 // l'arbitro.
 //
 // Le funzioni che girano NELLA PAGINA (firmaFerma, fuocoFerma,
-// attendiFermaInPagina, azzeraFuocoInPagina) vi entrano con toString(): non
-// chiamano niente di questo modulo.
+// attendiFermaInPagina, azzeraFuocoInPagina, hoverFerma) vi entrano con
+// toString(): non chiamano niente di questo modulo.
 //
 // ---- IL FOCUS (fase prove-rilascio, tappa 1d) ----
 //
@@ -65,6 +65,32 @@
 // durante lo scatto fa ripetere lo scatto, come la geometria, fino a
 // TENTATIVI_SCATTO; poi la scena è ROSSA col nome dell'elemento. Non si
 // nasconde niente: uno scatto che si ripete per il focus è contato e loggato.
+
+// ---- L'HOVER AL PUNTO NEUTRO (14/12, chiusura della beta 2) ----
+//
+// Il difetto (nella galleria intera del 14/12): barra-cassetto-chiaro è
+// uscita col cursore della chat ACCESO — 2488 px nel colore dell'hover — ed
+// è stata approvata così. Il puntatore lo mette al
+// neutro s.cattura (lib/sonda.mjs) subito prima dello screenshot, con un
+// mouseMoved via CDP; ma la finestra della galleria è VERA e sta sullo
+// schermo: il puntatore di chi sta al Mac genera eventi del mouse DEL
+// SISTEMA, che arrivano alla pagina quando vogliono (letto il 14/12, con un
+// registratore nella pagina: una scia di mousemove a coordinate che si
+// muovono, durante le scene della guida). Uno caduto DOPO il neutro e dentro
+// lo scatto rimette l'hover dov'è il puntatore vero: se sta sulla chat si
+// accende il suo cursore. Riprodotto su richiesta lo stesso giorno: un
+// mouseMoved verso la chat 10 ms dopo il neutro, e barra-cassetto-chiaro è
+// uscita UGUALE all'approvata sbagliata (e lo scuro, con la stessa
+// iniezione, è uscito acceso pure lui).
+//
+// LA REGOLA. Dopo il neutro si aspettano due frame (l'hover segue l'evento
+// nel giro di vita che viene, come nelle scene della riga in hover) e si
+// legge L'HOVER: l'elemento in fondo alla catena di :hover dev'essere quello
+// che sta sotto il punto neutro. Si rilegge SUBITO DOPO lo scatto: se non è
+// più quello, un evento è caduto dentro lo scatto e lo scatto non vale — si
+// rimette il puntatore al neutro e si ripete, fino a TENTATIVI_SCATTO; poi
+// la cattura è ROSSA col motivo (letta prima → dopo). Non si nasconde
+// niente: uno scatto che si ripete per l'hover è contato e loggato.
 
 // ---- IL RIPRODUTTORE della corsa del focus (fase prove-rilascio, tappa 1d) ----
 //
@@ -270,4 +296,87 @@ export const azzeraFuoco = async (s, { entro = ENTRO_FUOCO } = {}) => {
   const { prima, resta } = await s.eval(`return (${azzeraFuocoInPagina.toString()})((${fuocoFerma.toString()}))`)
   const { ferma, mosse, ms, perso, errore } = attesa
   return { ferma, mosse, ms, perso, errore, prima, resta }
+}
+
+/**
+ * L'HOVER, dentro la pagina, rispetto a `punto` (il punto neutro): in fondo
+ * alla catena di :hover c'è l'elemento che sta sotto il punto? `neutro` lo
+ * dice (nessun elemento sotto il punto → non è neutro); `firma` nomina
+ * l'elemento in hover, o «nessuno». Il nome è il POSTO dell'elemento nel
+ * documento — il tag e la posizione tra i fratelli con lo stesso tag, dalla
+ * radice — così resta lo stesso se l'elemento viene rifatto uguale e cambia
+ * se cambia l'elemento: due div senza nome sono due posti diversi.
+ */
+export const hoverFerma = (punto) => () => {
+  const posto = (el) => {
+    const parti = []
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const fratelli = e.parentElement ? [...e.parentElement.children].filter((c) => c.tagName === e.tagName) : [e]
+      const testid = e.getAttribute?.('data-testid')
+      parti.unshift(e.tagName.toLowerCase() + ':' + (fratelli.indexOf(e) + 1) + (testid ? `[${testid}]` : ''))
+    }
+    return parti.join('>')
+  }
+  const catena = document.querySelectorAll(':hover')
+  const sotto = document.elementFromPoint(punto.x, punto.y)
+  const fondo = catena.length ? catena[catena.length - 1] : null
+  return { neutro: sotto !== null && fondo === sotto, firma: fondo ? posto(fondo) : 'nessuno' }
+}
+
+/** L'hover ADESSO, nella pagina, rispetto al punto neutro. */
+export const leggiHover = (s, punto) => s.eval(`return (${hoverFerma.toString()})(${JSON.stringify(punto)})()`)
+
+/**
+ * L'ESITO di uno scatto per l'hover: `prima` la lettura subito prima dello
+ * scatto e `dopo` quella subito dopo ({ neutro, firma }). Vale ('ok') solo
+ * con l'hover al punto neutro prima E dopo. Non è al neutro prima, o è
+ * cambiato dentro lo scatto (un evento del mouse vero caduto lì in mezzo) →
+ * 'riprova', fino a TENTATIVI_SCATTO; poi 'rossa', col motivo.
+ */
+export const esitoHover = ({ prima, dopo, scatto, tentativi = TENTATIVI_SCATTO }) => {
+  if (!prima.neutro) {
+    const motivo = `l'hover non è al punto neutro prima dello scatto: ${prima.firma}`
+    return scatto < tentativi ? { esito: 'riprova', motivo } : { esito: 'rossa', motivo: `${motivo} (${tentativi} scatti di fila)` }
+  }
+  if (dopo.neutro && dopo.firma === prima.firma) return { esito: 'ok' }
+  const motivo = `l'hover è cambiato tra il punto neutro e lo scatto: ${prima.firma} → ${dopo.firma}`
+  return scatto < tentativi ? { esito: 'riprova', motivo } : { esito: 'rossa', motivo: `${motivo} (${tentativi} scatti di fila)` }
+}
+
+/**
+ * IL RESOCONTO di una cattura fatta con l'hover sotto controllo (quel che
+ * s.cattura lascia in s.hover().ultima): `riprese` quante se ne sono fatte
+ * (tentativi − 1 — contate anche quando l'ultimo scatto è venuto: sono il
+ * conto di quanti eventi veri sono caduti negli scatti), `errore` il motivo
+ * da scrivere tra gli errori della scena se l'esito è 'rossa', o null.
+ */
+export const resocontoHover = (hover) => {
+  if (!hover) return { riprese: 0, errore: null }
+  return {
+    riprese: Math.max(0, (hover.tentativi ?? 1) - 1),
+    errore: hover.esito === 'rossa' ? `l'hover non è rimasto al punto neutro: ${hover.motivo}` : null
+  }
+}
+
+/**
+ * LO SCATTO CON L'HOVER AL NEUTRO, fuori dalla pagina. Per ogni tentativo:
+ * mette il puntatore al neutro (`neutro` → il punto), aspetta due frame
+ * (`frame`), legge l'hover (`leggi(punto)`), scatta (`fotografa` → il PNG) e
+ * rilegge. Torna { png, esito, tentativi, riprese }: l'esito di esitoHover,
+ * quanti tentativi ha fatto (1: nessuna ripresa) e il motivo di ogni ripresa.
+ * Anche con esito 'rossa' il PNG c'è: la cattura esce com'è, ed è la corsa a
+ * dichiararla ROSSA.
+ */
+export const scattoConHoverFermo = async ({ neutro, frame, leggi, fotografa, tentativi = TENTATIVI_SCATTO }) => {
+  const riprese = []
+  for (let scatto = 1; ; scatto++) {
+    const punto = await neutro()
+    await frame()
+    const prima = await leggi(punto)
+    const png = await fotografa()
+    const dopo = await leggi(punto)
+    const esito = esitoHover({ prima, dopo, scatto, tentativi })
+    if (esito.esito !== 'riprova') return { png, esito, tentativi: scatto, riprese }
+    riprese.push({ scatto, motivo: esito.motivo })
+  }
 }

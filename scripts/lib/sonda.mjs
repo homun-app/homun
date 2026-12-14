@@ -24,6 +24,7 @@ import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { findProbeDaemons, stopProbeDaemons } from './probe-daemons.mjs'
 import { cleanupProbeRun, countProbeDirs } from './probe-rm.mjs'
+import { TENTATIVI_SCATTO, leggiHover, scattoConHoverFermo } from './galleria-ferma.mjs'
 
 export const ROOT = join(import.meta.dirname, '..', '..')
 export const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
@@ -256,6 +257,8 @@ export async function avviaSonda({
   const T0 = Date.now()
   let appLog = ''
   let app = null
+  // L'HOVER degli scatti di s.cattura (lib/galleria-ferma.mjs): le riprese contate, e l'esito dell'ULTIMA cattura
+  const hover = { riprese: 0, perRipresa: new Set(), ultima: null }
   let vedetta = null
   let cdp = null
   let rete = null
@@ -337,6 +340,8 @@ export async function avviaSonda({
     scena: (nome) => { writeFileSync(fileScena, String(nome)); return String(nome) },
     /** I1: le connessioni registrate finora verso i servizi locali veri (si legge anche dopo `fine()`: il risultato è nel valore di ritorno). */
     tentativiLocali: () => leggiTentativiLocali(data),
+    /** L'hover degli scatti fatti finora con cattura: { riprese, perRipresa, ultima } — `ultima` è l'esito dell'ultima cattura ({ nome, esito, motivo, tentativi }), da leggere SUBITO dopo. */
+    hover: () => hover,
     /** Avvia l'app e collega CDP (una volta sola): risolve con la pagina principale (non i PiP). */
     avvia: async () => {
       if (app) throw new Error('l\'app è già avviata: UN avvio per sonda')
@@ -610,9 +615,11 @@ export async function avviaSonda({
     assesta: async () => {
       await cdp.send('Page.bringToFront').catch(() => undefined)
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-      await s.eval(`await Promise.race([new Promise((resolve) => { let n = 0; const step = () => { if (++n >= 2) resolve(); else requestAnimationFrame(step) }; requestAnimationFrame(step) }), new Promise((resolve) => setTimeout(resolve, 1500))])`)
+      await s.dueFrame()
       await s.attendiRete({ quieta: 300, entro: 3_000 }).catch(() => undefined)
     },
+    /** Due frame (requestAnimationFrame), con una guardia a tempo: se il frame non arriva, si va avanti lo stesso. */
+    dueFrame: async () => s.eval(`await Promise.race([new Promise((resolve) => { let n = 0; const step = () => { if (++n >= 2) resolve(); else requestAnimationFrame(step) }; requestAnimationFrame(step) }), new Promise((resolve) => setTimeout(resolve, 1500))]); return true`),
     /**
      * Il puntatore NEUTRO: lo sposta in un punto che non sta sopra NIENTE di
      * interattivo e lo VERIFICA (la catena di elementi sotto il punto). Dove
@@ -648,10 +655,27 @@ export async function avviaSonda({
       await s.assesta()
       // il puntatore si mette al punto neutro per ULTIMO, vicino allo
       // screenshot: un elemento montato dopo la verifica resterebbe coperto
-      // dall'hover senza che il controllo lo veda
-      await s.puntatoreNeutro()
-      const r = await cdp.send('Page.captureScreenshot', { format: 'png' })
-      writeFileSync(percorso, Buffer.from(r.data, 'base64'))
+      // dall'hover senza che il controllo lo veda. E ci deve RESTARE fino allo
+      // scatto: la finestra è vera, e un evento del mouse del sistema che
+      // cade dopo il neutro rimette l'hover dov'è il puntatore vero (il
+      // difetto di barra-cassetto-chiaro, 14/12). L'hover si legge prima e
+      // dopo lo scatto (scattoConHoverFermo, lib/galleria-ferma.mjs); se è
+      // cambiato lo scatto si rifà, e la ripresa si conta
+      const { png, esito, tentativi, riprese } = await scattoConHoverFermo({
+        neutro: s.puntatoreNeutro,
+        frame: s.dueFrame,
+        leggi: (punto) => leggiHover(s, punto),
+        fotografa: () => cdp.send('Page.captureScreenshot', { format: 'png' })
+      })
+      writeFileSync(percorso, Buffer.from(png.data, 'base64'))
+      const nome = percorso.split('/').pop()
+      if (riprese.length) {
+        hover.riprese += riprese.length
+        hover.perRipresa.add(nome)
+        for (const r of riprese) log(`hover cambiato dentro lo scatto di ${nome} (scatto ${r.scatto} di ${TENTATIVI_SCATTO}): ${r.motivo}`)
+      }
+      if (esito.esito === 'rossa') log(`✗ l'hover non sta al punto neutro: ${nome} ROSSA — ${esito.motivo}`)
+      hover.ultima = { nome, esito: esito.esito, motivo: esito.motivo ?? null, tentativi }
       return percorso
     },
     /** Il PNG grezzo della finestra (senza attese: per le COMPOSIZIONI, tipo le affiancate della sonda di design). */
