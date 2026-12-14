@@ -999,3 +999,115 @@ export const preparaDeterministica = async (s, { providerPort }) => {
   await s.eval(`document.querySelector('button[aria-label="Chiudi il pannello"]')?.click(); return true`)
   return { ctx: { mainName: NOMI.main, botName: NOMI.bot, teamName: NOMI.team, docId, mainBot, others, group } }
 }
+
+// fase comandi-leggibili: dati finti deterministici per sonda e catture
+// (comandi con e senza descrizione inclusi i 5 casi di C2, uno fallito exit 2,
+// uno in corso, una scrittura file, una voce di un aiutante, e 3 giorni:
+// oggi, ieri, 3 giorni fa; più un comando riuscito sul secondo bot per 0 errori).
+const CL_MIN = 60_000
+const CL_DAY = 24 * 3600_000
+
+export const COMANDI_LEGGIBILI_DATI = Object.freeze({
+  helperId: 'sub_cl_ricercatore',
+  helperName: 'Ricercatore moto',
+  longCommandId: 'sh-cl-desc-1',
+  longCommand: 'curl -s -L -m 40 -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" "https://www.subito.it/annunci-piemonte/vendita/moto-e-scooter/?q=moto+guzzi+v7+special" -o /tmp/ricerca-subito-v7-special.html',
+  longDescription: 'Scarica i risultati della ricerca su Subito',
+  failedId: 'sh-cl-fail',
+  failedCommand: 'python3 /workspace/scripts/estrai_prezzi.py --input /tmp/v7.html --strict',
+  failedDescription: 'Estrae i prezzi dagli annunci salvati',
+  failedExitCode: 2,
+  runningId: 'sh-cl-run',
+  runningCommand: 'curl -sL "https://www.subito.it/moto-e-scooter/moto-guzzi-v7-special-torino-2026.htm" -o /tmp/annuncio-moto-guzzi-v7.html',
+  runningDescription: "Scarica l'annuncio della moto",
+  helperJobId: 'sh-cl-helper',
+  helperCommand: 'python3 /workspace/scripts/confronta_offerte.py /workspace/v7special_gtmoto',
+  helperDescription: 'Confronta i prezzi delle offerte trovate',
+  fileAction: Object.freeze({
+    id: 'act-cl-write',
+    kind: 'write_file',
+    target: '/workspace/v7special_gtmoto/INDICE.md',
+    fileName: 'INDICE.md',
+    bytes: 2450
+  }),
+  c2: Object.freeze([
+    Object.freeze({
+      id: 'sh-cl-c2-1',
+      command: 'ls ~/subagents 2>/dev/null; ls /box/workspace/ricettario',
+      expectedLabel: 'ls · subagents',
+      startedAt: ISTANTE_FERMO - 35 * CL_MIN
+    }),
+    Object.freeze({
+      id: 'sh-cl-c2-2',
+      command: 'curl -sv -m 30 -o /tmp/img1.webp "https://cdn-images.subito.it/…"',
+      expectedLabel: 'curl · cdn-images.subito.it',
+      startedAt: ISTANTE_FERMO - CL_DAY - 10 * CL_MIN
+    }),
+    Object.freeze({
+      id: 'sh-cl-c2-3',
+      command: 'ls -R /workspace/v7special_gtmoto 2>/dev/null; ls …',
+      expectedLabel: 'ls · v7special_gtmoto',
+      startedAt: ISTANTE_FERMO - CL_DAY - 30 * CL_MIN
+    }),
+    Object.freeze({
+      id: 'sh-cl-c2-4',
+      command: 'grep -oE \'"[^"]*moto-guzzi[^"]*"\' /tmp/v7.html',
+      expectedLabel: 'grep · v7.html',
+      startedAt: ISTANTE_FERMO - 3 * CL_DAY - 15 * CL_MIN
+    }),
+    Object.freeze({
+      id: 'sh-cl-c2-5',
+      command: 'cd /workspace && npm test',
+      expectedLabel: 'npm',
+      startedAt: ISTANTE_FERMO - 3 * CL_DAY - 40 * CL_MIN
+    })
+  ]),
+  threeDaysAgoTs: ISTANTE_FERMO - 3 * CL_DAY - 15 * CL_MIN,
+  cleanBotCommand: Object.freeze({
+    id: 'sh-cl-clean-1',
+    command: 'curl -s https://news.example.invalid/rss',
+    description: 'Legge le notizie del giorno',
+    startedAt: ISTANTE_FERMO - 5 * CL_MIN
+  })
+})
+
+export const seminaComandiLeggibili = (s, ctx) => withDb(s, (db) => {
+  const d = COMANDI_LEGGIBILI_DATI
+  // aiutante figlio del bot principale (compare nel feed famiglia col suo nome)
+  db.prepare(`
+    INSERT OR REPLACE INTO agents (id, name, description, provider_id, model, status, unread, created_at, parent_id)
+    VALUES (?, ?, ?, 'finto', 'finto', 'idle', 0, ?, ?)
+  `).run(d.helperId, d.helperName, 'aiutante della sonda comandi leggibili', ISTANTE_FERMO - 60 * CL_MIN, ctx.mainBot.id)
+
+  const insJob = db.prepare(`
+    INSERT OR REPLACE INTO shell_jobs (id, agent_id, command, description, secret_names, mode, pid, log_path, started_at, status, exit_code, finished_at, awaited, notified)
+    VALUES (?, ?, ?, ?, '[]', 'box', NULL, '', ?, ?, ?, ?, 0, 0)
+  `)
+  // Oggi: in corso, riuscito lungo (con desc), fallito exit 2 (con desc), aiutante (con desc)
+  insJob.run(d.runningId, ctx.mainBot.id, d.runningCommand, d.runningDescription, ISTANTE_FERMO - 2 * CL_MIN, 'running', null, null)
+  insJob.run(d.longCommandId, ctx.mainBot.id, d.longCommand, d.longDescription, ISTANTE_FERMO - 8 * CL_MIN, 'done', 0, ISTANTE_FERMO - 7 * CL_MIN)
+  insJob.run(d.failedId, ctx.mainBot.id, d.failedCommand, d.failedDescription, ISTANTE_FERMO - 14 * CL_MIN, 'done', d.failedExitCode, ISTANTE_FERMO - 13 * CL_MIN)
+  insJob.run(d.helperJobId, d.helperId, d.helperCommand, d.helperDescription, ISTANTE_FERMO - 20 * CL_MIN, 'done', 0, ISTANTE_FERMO - 19 * CL_MIN)
+
+  // I 5 comandi senza descrizione (C2), distribuiti su Oggi, Ieri e 3 giorni fa
+  for (const c of d.c2) {
+    insJob.run(c.id, ctx.mainBot.id, c.command, null, c.startedAt, 'done', 0, c.startedAt + 20_000)
+  }
+
+  // Scrittura di file (Oggi)
+  db.prepare(`
+    INSERT OR REPLACE INTO computer_actions (id, agent_id, owner_id, actor, kind, target, bytes, error, created_at)
+    VALUES (?, ?, ?, 'bot', ?, ?, ?, NULL, ?)
+  `).run(d.fileAction.id, ctx.mainBot.id, ctx.mainBot.id, d.fileAction.kind, d.fileAction.target, d.fileAction.bytes, ISTANTE_FERMO - 25 * CL_MIN)
+
+  // Un comando riuscito (0 errori) sul secondo bot per verificare l'assenza della pillola «Errori»
+  if (ctx.others?.[0]?.id) {
+    insJob.run(d.cleanBotCommand.id, ctx.others[0].id, d.cleanBotCommand.command, d.cleanBotCommand.description, d.cleanBotCommand.startedAt, 'done', 0, d.cleanBotCommand.startedAt + 10_000)
+  }
+})
+
+export const pulisciComandiLeggibili = (s) => withDb(s, (db) => {
+  db.prepare(`DELETE FROM shell_jobs WHERE id LIKE 'sh-cl-%'`).run()
+  db.prepare(`DELETE FROM computer_actions WHERE id LIKE 'act-cl-%'`).run()
+  db.prepare(`DELETE FROM agents WHERE id = ?`).run(COMANDI_LEGGIBILI_DATI.helperId)
+})
