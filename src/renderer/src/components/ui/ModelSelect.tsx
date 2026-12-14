@@ -164,6 +164,18 @@ export function ModelSelect({
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
+  // Esc chiude il popover anche quando il fuoco non è sulla ricerca: si ascolta
+  // il documento, come fanno i popover di Radix. La ricerca lo ha già gestito
+  // (defaultPrevented): non si chiude due volte
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
   const entries = useMemo(
     () => modelEntries(active, Object.fromEntries(
       active.map((p) => {
