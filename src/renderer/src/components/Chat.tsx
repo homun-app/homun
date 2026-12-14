@@ -1289,17 +1289,15 @@ function SystemEventsGroupBody({ group, showReasoning, debugSteps }: {
     </>
   )
   return (
-    <div data-testid="system-events-group" data-live={group.live ? 'true' : undefined}>
-      <div className="-mx-3">
-        <Disclosure
-          tone="muted"
-          testo={header}
-          aperto={open}
-          apribile
-          onClick={() => setOpen((v) => !v)}
-          testId="system-events-toggle"
-        />
-      </div>
+    <div data-testid="system-events-group" data-live={group.live ? 'true' : undefined} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
+      <Disclosure
+        tone="muted"
+        testo={header}
+        aperto={open}
+        apribile
+        onClick={() => setOpen((v) => !v)}
+        testId="system-events-toggle"
+      />
       {open && (
         <div className="mt-2 ml-1 flex flex-col gap-2 border-l ps-3" data-testid="system-events-list">
           {group.live && group.hiddenBefore > 0 && (

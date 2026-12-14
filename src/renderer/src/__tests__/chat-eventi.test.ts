@@ -101,6 +101,9 @@ describe('CE1 + CE2: gruppo di eventi in Chat (chiuso, vivo con +N prima, errore
     ]))
     const groups = findAll(root, (n) => n.attrs['data-testid'] === 'system-events-group')
     expect(groups).toHaveLength(1)
+    // G6: il gruppo resta nella colonna della risposta del bot (max-w-[85%]) e senza -mx-3
+    expect((groups[0]!.attrs.class ?? '').split(/\s+/)).toContain('max-w-[85%]')
+    expect(findAll(groups[0]!, (n) => (n.attrs.class ?? '').includes('-mx-3'))).toHaveLength(0)
     const toggle = findAll(groups[0]!, (n) => n.attrs['data-testid'] === 'system-events-toggle')[0]!
     expect(toggle.attrs['aria-expanded']).toBe('false')
     expect(textOf(toggle)).toContain('2 avvii automatici · 2 errori del modello · …')

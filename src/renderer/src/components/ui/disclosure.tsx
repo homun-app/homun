@@ -50,7 +50,10 @@ export function Disclosure({ segno, testo, metadato, aperto, apribile = false, t
     <Button
       variant="ghost"
       size="sm"
-      className={cn('w-full justify-start gap-row-gap text-left font-normal text-small', className)}
+      className={cn(
+        'w-full justify-start gap-row-gap px-0 text-left font-normal text-small hover:bg-transparent hover:text-primary active:bg-transparent hover:[&>span]:text-primary',
+        className
+      )}
       onClick={onClick}
       aria-expanded={aperto}
       {...(testId ? { 'data-testid': testId } : {})}
@@ -81,10 +84,10 @@ export function DisclosureSummary({ icon: Icon, children, tone = 'neutral', test
 }): ReactNode {
   return (
     <summary
-      className="flex cursor-pointer items-center select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+      className="flex cursor-pointer items-center select-none transition-colors hover:text-primary hover:[&_[data-notice]]:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
       {...(testId ? { 'data-testid': testId } : {})}
     >
-      <Notice icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
+      <Notice className="transition-colors" icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
         {children}
       </Notice>
     </summary>
