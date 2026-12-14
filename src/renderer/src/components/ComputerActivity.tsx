@@ -227,7 +227,7 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
                                   <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
                                 ) : (
                                   // le azioni sui file: il percorso intero e la dimensione
-                                  <div className="flex flex-col gap-0.5">
+                                  <div className="flex flex-col gap-1">
                                     <pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>
                                     {item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}
                                   </div>

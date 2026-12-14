@@ -305,6 +305,8 @@ try {
     }
 
     // 3b. Computer › Comandi
+    // (fase comandi leggibili, C3: le righe Comandi stanno nella misura di FlatRow che ha la
+    // seconda riga — default — e non portano più data-flat-row; si prendono col data-testid)
     await s.clic('bot-tab-computer')
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'Computer aperto' })
     await s.eval(`
@@ -312,10 +314,10 @@ try {
       b?.click()
       return !!b
     `)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row="compact"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
     await sleep(250)
     const cmdTarget = await s.eval(`
-      const row = document.querySelector('[data-testid="computer-panel"] [data-flat-row="compact"]')
+      const row = document.querySelector('[data-testid="computer-panel"] [data-testid="activity-row"]')
       if (!row) return null
       const r = row.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -325,7 +327,7 @@ try {
       await muoviMouse(cmdTarget.x, cmdTarget.y)
       l3Cmd = await s.eval(`
         const panel = document.querySelector('[data-testid="bot-panel"]')
-        const flat = document.querySelector('[data-testid="computer-panel"] [data-flat-row="compact"]')
+        const flat = document.querySelector('[data-testid="computer-panel"] [data-testid="activity-row"]')
         if (!panel || !flat) return { motivo: 'riga Comandi mancante' }
         const btn = flat.closest('button')
         const csFlat = getComputedStyle(flat)
