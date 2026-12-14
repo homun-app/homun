@@ -72,6 +72,8 @@ import { BotFolders } from './BotFolders'
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
+// fase comandi leggibili (C7): il modello della riga di un comando, lo stesso della scheda Comandi
+import { activityRowModel, activityStateWord, activityTitleText } from '../lib/activity-row'
 import { ModelSelect, type ModelSelectProps } from './ui/ModelSelect'
 import {
   DropdownMenu,
@@ -1078,25 +1080,31 @@ function ActivityTab({ agentId }: { agentId: string }) {
         {!noCommands && (
           <div className="flex flex-col">
             <FlatList bleed>
-              {recentCommands.map((cmd) => (
-                <FlatRow
-                  key={cmd.id}
-                  size="compact"
-                  inset
-                  testId="cd-group-row"
-                  clickable
-                  onClick={openCommands}
-                  leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><TerminalIcon className="size-4" aria-hidden="true" /></Text>}
-                  title={<span className="font-mono">{cmd.text || '(comando)'}</span>}
-                  trailing={(
-                    <>
-                      {cmd.status === 'running' && <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text>}
-                      {cmd.status === 'done' && cmd.exitCode !== null && cmd.exitCode !== 0 && <Text as="span" size="inherit" tone="destructive" shrink={false} className="inline-flex"><XCircle className="size-4" aria-hidden="true" /></Text>}
-                      <Text as="span" size="caption" tone="muted" shrink={false}>{formatTimeHHMM(cmd.startedAt, i18n.locale)}</Text>
-                    </>
-                  )}
-                />
-              ))}
+              {recentCommands.map((cmd) => {
+                // C7: lo stesso titolo e lo stesso stato della scheda Comandi — a parole,
+                // niente monospazio, niente spunta (activityRowModel, lib/activity-row)
+                const row = activityRowModel(cmd, agentId)
+                const word = activityStateWord(row.state)
+                return (
+                  <FlatRow
+                    key={cmd.id}
+                    size="compact"
+                    inset
+                    testId="cd-group-row"
+                    clickable
+                    onClick={openCommands}
+                    leading={<Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><TerminalIcon className="size-4" aria-hidden="true" /></Text>}
+                    title={activityTitleText(row.title, (m) => i18n.t(m))}
+                    trailing={(
+                      <>
+                        {row.state === 'running' && <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text>}
+                        {word && <Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>}
+                        <Text as="span" size="caption" tone="muted" shrink={false}>{formatTimeHHMM(cmd.startedAt, i18n.locale)}</Text>
+                      </>
+                    )}
+                  />
+                )
+              })}
             </FlatList>
             <Button
               variant="ghost"

@@ -3,7 +3,7 @@
 // entrambi: titolo a parole, stato, chi l'ha fatto, i giorni.
 import { describe, expect, it } from 'vitest'
 import { i18n, type MessageDescriptor } from '@lingui/core'
-import { activityBy, activityDayGroups, activityRowModel, activityRowState, activityStateLabel, activityStateTone, activityTitle, activityTitleText, dayKeyOf, fileNameOf, isActivityError } from '../activity-row'
+import { activityBy, activityDayGroups, activityRowModel, activityRowState, activityStateLabel, activityStateTone, activityStateWord, activityTitle, activityTitleText, dayKeyOf, fileNameOf, isActivityError } from '../activity-row'
 import type { ActivityItem } from '../../../../shared/types'
 import { enCatalogEntries, itCatalogEntries } from '../../__tests__/po-helper'
 
@@ -115,6 +115,11 @@ describe('fase comandi leggibili: lo stato e chi l\'ha fatto (C3, C7)', () => {
     expect(activityStateLabel('running')).toBeNull()
     expect(activityStateLabel('ok')).toBeNull()
     expect(activityStateTone('ok')).toBeNull()
+    // la parola col suo tono — quella che entrambi i posti scrivono a destra
+    expect(activityStateWord('running')).toBeNull()
+    expect(activityStateWord('ok')).toBeNull()
+    expect(activityStateWord('error')).toEqual({ label: expect.objectContaining({ message: 'errore' }), tone: 'destructive' })
+    expect(activityStateWord('lost')).toEqual({ label: expect.objectContaining({ message: 'perso' }), tone: 'muted' })
   })
 
   it('chi l\'ha fatto: il nome solo se la voce è di un altro bot o di un aiutante', () => {

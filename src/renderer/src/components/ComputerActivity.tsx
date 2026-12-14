@@ -27,7 +27,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal as TerminalIcon, FileEdit, ArrowDownToLine, ArrowUpFromLine, Upload, Download, Loader2, XCircle } from 'lucide-react'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
-import { activityDayGroups, activityRowModel, activityStateLabel, activityStateTone, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'
+import { activityDayGroups, activityRowModel, activityStateWord, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -148,10 +148,9 @@ export function ComputerActivity({ agentId, active }: { agentId: string; active:
     if (state === 'running') {
       return <Text as="span" size="inherit" tone="muted" shrink={false} className="inline-flex"><Loader2 className="size-4 animate-spin" aria-hidden="true" /></Text>
     }
-    const label = activityStateLabel(state)
-    const tone = activityStateTone(state)
-    if (!label || !tone) return null
-    return <Text as="span" size="caption" tone={tone} shrink={false}>{i18n.t(label)}</Text>
+    const word = activityStateWord(state)
+    if (!word) return null
+    return <Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>
   }
 
   return (

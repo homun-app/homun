@@ -147,6 +147,22 @@ export function activityStateLabel(state: ActivityRowState): MessageDescriptor |
   }
 }
 
+export interface ActivityStateWord {
+  label: MessageDescriptor
+  tone: 'destructive' | 'muted'
+}
+
+/**
+ * La parola dello stato con il suo tono — lo STATO a destra della riga, uguale
+ * nella scheda Comandi e nel Riepilogo. Null per in corso (lo spinner lo
+ * disegna il chiamante) e per riuscito (non si scrive niente).
+ */
+export function activityStateWord(state: ActivityRowState): ActivityStateWord | null {
+  const label = activityStateLabel(state)
+  const tone = activityStateTone(state)
+  return label && tone ? { label, tone } : null
+}
+
 /** Il tono della parola dello stato: rosso per «errore», grigio per gli altri. */
 export function activityStateTone(state: ActivityRowState): 'destructive' | 'muted' | null {
   if (state === 'error') return 'destructive'

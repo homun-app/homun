@@ -34,10 +34,11 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
   })
 
   it('lo stato: «errore» con il tono destructive, le altre parole in grigio, niente per le riuscite', () => {
-    expect(src).toContain("import { activityDayGroups, activityRowModel, activityStateLabel, activityStateTone, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'")
+    expect(src).toContain("import { activityDayGroups, activityRowModel, activityStateWord, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'")
     expect(src).toContain('const statusBadge = (state: ActivityRowState) => {')
-    expect(src).toContain('if (!label || !tone) return null')
-    expect(src).toContain('<Text as="span" size="caption" tone={tone} shrink={false}>{i18n.t(label)}</Text>')
+    expect(src).toContain('const word = activityStateWord(state)')
+    expect(src).toContain('if (!word) return null')
+    expect(src).toContain('<Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>')
   })
 
   it('C4: i giorni con lo STESSO pezzo della Libreria del pannello (stesse classi, stesso spazio)', () => {
@@ -66,5 +67,29 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
     expect(src).toContain('<pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>')
     expect(src).toContain('{item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}')
     expect(src).toContain('{item.exitCode !== null && item.exitCode !== 0 && (')
+  })
+})
+
+describe('fase comandi leggibili: il gruppo Comandi del Riepilogo (C7)', () => {
+  const pannello = leggi('components/RightPanel.tsx')
+  const da = pannello.indexOf('<SummaryGroup id="commands"')
+  const a = pannello.indexOf('<SummaryGroup id="computer"')
+  expect(da).toBeGreaterThan(0)
+  expect(a).toBeGreaterThan(da)
+  const gruppo = pannello.slice(da, a)
+
+  it('il titolo e lo stato vengono dalla stessa funzione della scheda Comandi', () => {
+    expect(pannello).toContain("import { activityRowModel, activityStateWord, activityTitleText } from '../lib/activity-row'")
+    expect(gruppo).toContain('const row = activityRowModel(cmd, agentId)')
+    expect(gruppo).toContain('title={activityTitleText(row.title, (m) => i18n.t(m))}')
+    expect(gruppo).toContain('const word = activityStateWord(row.state)')
+    expect(gruppo).toContain('{word && <Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>}')
+  })
+
+  it('niente monospazio, niente spunta e niente icona di errore: il comando grezzo non si mostra', () => {
+    expect(gruppo).not.toContain('font-mono')
+    expect(gruppo).not.toMatch(/lucide-check|<Check\b/)
+    expect(gruppo).not.toContain('<XCircle')
+    expect(gruppo).not.toMatch(/\{cmd\.text\}/)
   })
 })
