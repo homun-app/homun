@@ -117,8 +117,8 @@ export const OVERLAYS = {
   'pannello-computer-comandi': async (s) => {
     await OVERLAYS['pannello-computer'](s)
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
-    // fase comandi leggibili (C3): le righe Comandi stanno nella misura di FlatRow con la seconda riga
-    // (default) e non portano data-flat-row — prima [data-flat-row] → dopo anche [data-testid="activity-row"]
+    // fase comandi leggibili (C8): le righe Comandi sono tornate compatte (portano data-flat-row) e
+    // hanno data-testid="activity-row" — la sonda aspetta l'uno o l'altro
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row], [data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
   },
   'pannello-computer-file': async (s) => {
@@ -1177,12 +1177,16 @@ export const seminaGerarchiaPannello = async (s, ctx, { urlOllama } = {}) => {
   wf(join(ieriDir, 'v1.md'), '# Appunti di ieri\n\nNote preparatorie sul programma del fine settimana.\n')
   const ieriTs = ISTANTE_FERMO - 86_400_000
   withDb(s, (db) => {
-    // 4 comandi finti per Riepilogo e Computer › Comandi (il primo si apre per G5)
+    // 6 comandi finti per Riepilogo e Computer › Comandi (il più recente si apre per G5)
     const insJob = db.prepare(`
       INSERT OR REPLACE INTO shell_jobs (id, agent_id, command, description, secret_names, mode, pid, log_path, started_at, status, exit_code, finished_at, awaited, notified)
       VALUES (?, ?, ?, ?, '[]', 'box', NULL, '/tmp/gp-out.log', ?, ?, ?, ?, 0, 0)
     `)
     const jobs = [
+      // fase comandi leggibili (C8), le righe PIÙ VECCHIE così la prima riga resta quella di prima
+      // (G1, G2, G5): un comando FALLITO (exit 2 — così l'interruttore «Errori · 1» c'è e si misura su R);
+      // il comando dell'aiutante (la riga a due linee) è in fondo, dopo il ciclo
+      ['sh-gp-err', 'python3 scripts/confronta_prezzi.py --strict', 'Confronta i prezzi trovati', ISTANTE_FERMO - 1_500_000, 'done', 2, ISTANTE_FERMO - 1_498_000],
       ['sh-gp-1', 'git status --short', 'Controlla lo stato dei file', ISTANTE_FERMO - 900_000, 'done', 0, ISTANTE_FERMO - 898_000],
       ['sh-gp-2', 'ls -la workspace/', 'Elenca i file di lavoro', ISTANTE_FERMO - 600_000, 'done', 0, ISTANTE_FERMO - 599_000],
       ['sh-gp-3', 'rg -n "Museo Egizio" docs/', 'Cerca riferimenti al Museo Egizio', ISTANTE_FERMO - 300_000, 'done', 0, ISTANTE_FERMO - 298_000],
@@ -1191,6 +1195,14 @@ export const seminaGerarchiaPannello = async (s, ctx, { urlOllama } = {}) => {
     for (const [id, cmd, desc, st, status, code, fin] of jobs) {
       insJob.run(id, ctx.mainBot.id, cmd, desc, st, status, code, fin)
     }
+    // fase comandi leggibili (C8): l'aiutante e il suo comando (il più vecchio in assoluto: la riga a
+    // due linee). L'aiutante è nato due giorni fa: così nel Riepilogo NON compare il gruppo «Aiutanti»
+    // (è dei soli nati oggi) e le misure del pannello restano quelle di prima
+    db.prepare(`
+      INSERT OR REPLACE INTO agents (id, name, description, provider_id, model, status, unread, created_at, parent_id)
+      VALUES (?, ?, ?, 'finto', 'finto', 'idle', 0, ?, ?)
+    `).run('sub_gp_ricercatore', 'Ricercatore musei', 'aiutante della sonda gerarchia', ISTANTE_FERMO - 2 * 86_400_000, ctx.mainBot.id)
+    insJob.run('sh-gp-helper', 'sub_gp_ricercatore', 'python3 scripts/ordina_visite.py', 'Ordina le visite del museo', ISTANTE_FERMO - 1_800_000, 'done', 0, ISTANTE_FERMO - 1_799_000)
     // 1 documento di Ieri in Libreria (così ci sono i gruppi «Oggi» e «Ieri»)
     db.prepare(`
       INSERT OR REPLACE INTO library_items (id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived)

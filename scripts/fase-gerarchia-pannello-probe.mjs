@@ -416,9 +416,7 @@ try {
       if (subLabel === 'File') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' })
       } else if (subLabel === 'Comandi') {
-        // fase comandi leggibili (C3): le righe Comandi stanno nella misura di FlatRow che ha la seconda
-        // riga (default) e non portano data-flat-row — prima [data-flat-row] → dopo [data-testid="activity-row"]
-        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
+        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
       }
       await sleep(250)
 
@@ -472,6 +470,7 @@ try {
         const pushL = (label, val) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - L) }) }
         const pushR = (label, val) => { if (val !== null) rightItems.push({ label, x: r1(val), fromRight: r1(innerRight - val), dR: r1(val - R) }) }
         const sub = ${JSON.stringify(subLabel.toLowerCase())}
+        let errsInfo = { present: false, text: null }
 
         if (mascotSvg) pushL('computer-' + sub + ':mascotte', mascotSvg.getBoundingClientRect().left)
         if (firstTab) pushL('computer-' + sub + ':scheda-1', firstCharRect(firstTab)?.left ?? null)
@@ -481,12 +480,19 @@ try {
         if (sub === 'file' || sub === 'comandi') {
           if (r0) {
             const leadSvg = r0.querySelector(':scope > span:first-child svg')
-            // fase comandi leggibili (C3): nelle righe Comandi lo slot dell'icona è da 32 (FlatRow default):
-            // sulla linea L sta lo slot (prima: l'svg da 16 della riga compatta, che iniziava su L)
-            if (leadSvg) pushL('computer-' + sub + ':riga-icona', (sub === 'comandi' ? r0.querySelector(':scope > span:first-child') : leadSvg).getBoundingClientRect().left)
+            if (leadSvg) pushL('computer-' + sub + ':riga-icona', leadSvg.getBoundingClientRect().left)
             else pushL('computer-' + sub + ':riga-testo', firstCharRect(r0)?.left ?? null)
             const trail = r0.querySelector(':scope > span:last-child')
             pushR('computer-' + sub + ':riga-dx', lastCharRect(trail)?.right ?? null)
+          }
+          // fase comandi leggibili (C8): l'interruttore «Errori · N» sta nella riga delle sotto-schede
+          // (header), allineato a destra: il suo BORDO destro va su R (±0,5). L si misura di nuovo
+          // sull'icona: 46584ef60 misurava lo slot da 32 della misura default, che metteva l'icona
+          // 8 px dentro L — allentamento annullato, le righe sono tornate compatte (icona 16 su L)
+          if (sub === 'comandi') {
+            const errs = pills.find((x) => /^Errori\\b/.test((x.textContent ?? '').trim())) ?? null
+            if (errs) pushR('computer-comandi:interruttore-errori', errs.getBoundingClientRect().right)
+            errsInfo = errs ? { present: true, text: (errs.textContent ?? '').trim() } : { present: false, text: null }
           }
         }
 
@@ -502,6 +508,13 @@ try {
         const tabsRect = tablist?.getBoundingClientRect()
         const p0Rect = p0?.getBoundingClientRect()
         const r0Rect = r0?.getBoundingClientRect()
+        // fase comandi leggibili (C8): il primo contenuto della scheda — il titolo di giorno («Oggi»), o
+        // la prima riga se non ci sono gruppi: fra le pillole e lui valgono i 16 di G3
+        const firstContent = [...(panelBody?.querySelectorAll('[data-flat-row], p') ?? [])].find((el) =>
+          (el.matches('[data-flat-row]') || (!el.closest('[data-flat-row]') && !el.closest('button') && (el.textContent ?? '').trim().length > 0)) &&
+          el.getBoundingClientRect().height > 0
+        ) ?? null
+        const firstContentRect = firstContent?.getBoundingClientRect() ?? null
 
         return {
           leftItems, rightItems,
@@ -522,11 +535,33 @@ try {
             rowIconH: r1(r0Icon?.getBoundingClientRect().height),
             rowIconMuted: r0Icon ? sameRgba(toRgba(getComputedStyle(r0Icon).color), muted.rgba) : false
           },
+          // fase comandi leggibili (C8): la riga a DUE linee (chi ha fatto il comando) è alta quanto il
+          // contenuto, con lo stesso padding sopra e sotto
+          twoLine: (() => {
+            if (sub !== 'comandi') return null
+            const row = rows.find((el) => (el.querySelector(':scope > span.min-w-0.flex-1')?.children.length ?? 0) >= 2) ?? null
+            if (!row) return { assente: true, debug: rows.map((el) => (el.textContent ?? '').trim().slice(0, 44) + '|' + (el.querySelector(':scope > span.min-w-0.flex-1')?.children.length ?? -1)) }
+            const rr = row.getBoundingClientRect()
+            const col = row.querySelector(':scope > span.min-w-0.flex-1')
+            const title = col.children[0]
+            const last = col.children[col.children.length - 1]
+            return {
+              h: r1(rr.height),
+              padTop: r1(title.getBoundingClientRect().top - rr.top),
+              padBottom: r1(rr.bottom - last.getBoundingClientRect().bottom),
+              contentH: r1(col.getBoundingClientRect().height),
+              titleFw: parseFloat(getComputedStyle(title).fontWeight),
+              subFs: r1(parseFloat(getComputedStyle(last).fontSize))
+            }
+          })(),
           g3: {
             gapTabsPills: tabsRect && p0Rect ? r1(p0Rect.top - tabsRect.bottom) : null,
             pillsH: r1(p0Rect?.height),
-            gapPillsFirstRow: p0Rect && r0Rect ? r1(r0Rect.top - p0Rect.bottom) : null
+            // fase comandi leggibili (C8): 16 fra le pillole e il primo TITOLO DI GIORNO, o la prima riga
+            // se non ci sono gruppi (prima di 46584ef60: 16 fino alla prima riga, quando non c'erano i giorni)
+            gapPillsFirstRow: p0Rect && firstContentRect ? r1(firstContentRect.top - p0Rect.bottom) : null
           },
+          errs: errsInfo,
           g72
         }
       `)
@@ -572,7 +607,7 @@ try {
       `1. G1 linea sinistra L (${tag})`,
       g1LeftBad.length === 0,
       g1LeftBad.length === 0
-        ? `tutte le 6 viste su L=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.L, 'fromEdge') ?? 0))}px) · Comandi: sulla L sta lo slot dell'icona`
+        ? `tutte le 6 viste su L=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.L, 'fromEdge') ?? 0))}px)`
         : g1LeftBad.join(' · ')
     )
 
@@ -584,6 +619,9 @@ try {
         g1RightBad.push(`${v.name}(spread=${sp} out=[${outR.map((i) => `${i.label}:${i.fromRight}px(Δ${i.dR})`).join(',')}])`)
       }
     }
+    // fase comandi leggibili (C8): l'interruttore «Errori · N» sta nella riga delle sotto-schede con il
+    // bordo destro su R (±0,5) — la scena ha un comando fallito, quindi deve esserci
+    if (!compSubData.Comandi?.errs?.present) g1RightBad.push('Computer/Comandi(interruttore «Errori» assente)')
     check(
       `2. G1 linea destra R (${tag})`,
       g1RightBad.length === 0,
@@ -610,23 +648,28 @@ try {
       if (!(pg.pillFs < rg2.tabActiveFs)) g2Bad.push(`${lbl}PillFs(${pg.pillFs})!<tabFs(${rg2.tabActiveFs})`)
       if (!pg.pillActiveHasBg || !pg.pillInactiveTransparent || !pg.pillInactiveMuted) g2Bad.push(`${lbl}PillStyle(actBg=${pg.pillActiveHasBg},inactTr=${pg.pillInactiveTransparent},mut=${pg.pillInactiveMuted})`)
     }
-    // fase comandi leggibili (C3): le righe Comandi usano la misura di FlatRow che ha la seconda riga
-    // (default): prima 36 px e titolo 400 → dopo 56 px e titolo 500 (il titolo di riga del catalogo)
+    // fase comandi leggibili (C8): 46584ef60 misurava le righe Comandi a 56 e titolo 500 (la misura
+    // default di FlatRow, con aria vuota) — allentamento annullato: 36 e 400 come tutte le righe del pannello
     for (const [lbl, rg] of [['riep', rg2], ['lib', lg2], ['cmd', cg2Cmd], ['file', cg2File]]) {
-      const rowHAtteso = lbl === 'cmd' ? 56 : 36
-      const titleFwAtteso = lbl === 'cmd' ? 500 : 400
-      if (!vicino(rg.rowH, rowHAtteso, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(${rowHAtteso})`)
-      if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== titleFwAtteso || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
+      if (!vicino(rg.rowH, 36, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(36)`)
+      if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== 400 || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
       if (!vicino(rg.rowMetaFs, 12, 0.5) || !rg.rowMetaTabular) g2Bad.push(`${lbl}RowMeta=${rg.rowMetaFs}/tab=${rg.rowMetaTabular}`)
       if (lbl !== 'lib' && (!vicino(rg.rowIconW, 16, 0.5) || !vicino(rg.rowIconH, 16, 0.5) || !rg.rowIconMuted)) {
         g2Bad.push(`${lbl}Icon=${rg.rowIconW}x${rg.rowIconH}/mut=${rg.rowIconMuted}`)
       }
     }
+    // fase comandi leggibili (C8 — l'unica aggiunta): la riga a DUE linee (chi ha fatto il comando) è
+    // alta quanto il contenuto, con lo stesso padding sopra e sotto (±0,5) e il titolo a 400
+    const tl = compSubData.Comandi?.twoLine ?? null
+    const tlTxt = tl?.assente ? `assente ${JSON.stringify(tl.debug)}` : tl ? `${tl.h}=${tl.contentH}+${tl.padTop}+${tl.padBottom}` : 'assente'
+    if (!tl || tl.assente || tl.padTop < 4 || !vicino(tl.padTop, tl.padBottom, 0.5) || !vicino(tl.h, tl.contentH + tl.padTop + tl.padBottom, 0.5) || tl.titleFw !== 400) {
+      g2Bad.push(`cmdTwoLine=${tlTxt}/fw=${tl?.titleFw}(contenuto, padding uguale, 400)`)
+    }
     check(
       `3. G2 gerarchia livelli (${tag})`,
       g2Bad.length === 0,
       g2Bad.length === 0
-        ? `botRow=48 mascot=20 pillMod=13/500 tabs=36(14/500) pills=28(13/500) rows=36(14/400,meta=12 tabular,icon=16) · Comandi=56(14/500)`
+        ? `botRow=48 mascot=20 pillMod=13/500 tabs=36(14/500) pills=28(13/500) rows=36(14/400,meta=12 tabular,icon=16) · Comandi 2 linee=${tlTxt}`
         : g2Bad.join(' · ')
     )
 
@@ -646,21 +689,21 @@ try {
     if (!(lg3.dayGaps?.length >= 1) || !lg3.dayGaps.every((v) => vicino(v, 12, 0.5))) g3Bad.push(`libDayGaps=[${(lg3.dayGaps ?? []).join(',')}](12)`)
     if (!vicino(cg3.gapTabsPills, 12, 0.5)) g3Bad.push(`compTabs→pills=${cg3.gapTabsPills}(12)`)
     if (!vicino(cg3.pillsH, 28, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(28)`)
-    // fase comandi leggibili (C4, C6): fra le pillole e la prima riga dei Comandi ci sono la riga delle
-    // pillole del filtro (16 · 28 · 16) e il titolo del giorno (16 · 12): prima 16 → dopo 88
-    if (!vicino(cg3.gapPillsFirstRow, 88, 0.5)) g3Bad.push(`compPills→row=${cg3.gapPillsFirstRow}(88)`)
+    // fase comandi leggibili (C8): 16 fra le pillole e il primo titolo di giorno (o la prima riga) —
+    // 46584ef60 misurava 88 (88 = filtro 16·28·16 + giorno 16·12): la terza riga di pillole non c'è più
+    if (!vicino(cg3.gapPillsFirstRow, 16, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(16)`)
     check(
       `4. G3 spazi verticali (${tag})`,
       g3Bad.length === 0,
       g3Bad.length === 0
-        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:12→28→16→[filtro 28→16→giorno 16→12]=88`
+        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:12→28→16`
         : g3Bad.join(' · ')
     )
 
     // =========================================================================
     // CONTROLLO 6 (G5): voce aperta nei Comandi (siamo già su Computer › Comandi)
     // =========================================================================
-    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) pre')`, { entro: 6_000, motivo: 'dettaglio comando aperto' })
     await sleep(250)
     const g5 = await s.eval(`
@@ -669,7 +712,7 @@ try {
       if (!b) return { motivo: 'pannello mancante' }
       const { L, R } = b
       const pane = document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden])')
-      const rows = [...(pane?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
+      const rows = [...(pane?.querySelectorAll('[data-flat-row]') ?? [])]
       const row0 = rows[0]
       const row1 = rows[1]
       const pre = pane?.querySelector('pre')
