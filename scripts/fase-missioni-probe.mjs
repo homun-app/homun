@@ -28,6 +28,7 @@ try {
   await s.attendiTestid('mission-criteria')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
+  await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
   await s.clicAria('Consenti turni agli altri membri attuali del team')
@@ -51,7 +52,7 @@ try {
   await s.scrivi(plan, 'Controlla la fonte prima della consegna.')
   await s.scrivi('[aria-label="Correzione"]', 'Aggiungi il riferimento al brief.')
   model.script.length = 0
-  answer('Bozza per Alfa. Fonte [Brief A]. 10 ore × 40 € = 400 €.')
+  answer('Bozza per Alfa. Fonte «10 ore a 40 euro» [Brief A]. 10 ore × 40 € = 400 €.')
   await s.clicTesto('Invia correzione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 2`)
   await review()
@@ -68,6 +69,8 @@ try {
   await s.attendiTesto('Consegna accettata')
   const messages = await s.rpc(`groupMessages(${ctx.group.id})`)
   const missions = messages.filter(m => m.mission).map(m => m.mission)
+  assert.deepEqual(missions.map(m => m.excerpt), ['10 ore a 40 euro', '10 ore a 40 euro'])
+  assert.ok(model.requests.some(r => r.lastUser.includes('«10 ore a 40 euro» [Brief A]')))
   assert.deepEqual(missions.map(m => m.plan), ['Leggi il brief e calcola il totale.', 'Controlla la fonte prima della consegna.'])
   assert.deepEqual(missions.map(m => m.specialistCount), [0, 0])
   assert.deepEqual(missions[0].reviewedCriteria, [true, false])

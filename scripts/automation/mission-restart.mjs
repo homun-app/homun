@@ -9,7 +9,7 @@ export function restartProbe() {
   let group, root, firstPid, before
   const objective = 'Listino Beta. A 100→106, B 100→105, C 0→4.'
   const criteria = ['Solo rincari sopra il 5%', 'Segnala le basi a zero']
-  const result = 'A +6%. Base zero: C. [Beta]'
+  const result = 'A +6%. Base zero: C. «A 100→106» [Beta]'
   return {
     close() { gate.resolve(); model.chiudi() },
     async run(n, client, pid) {
@@ -36,7 +36,7 @@ export function restartProbe() {
         model.script.push({ wait: gate.promise, text: 'Leggi le righe.' })
         const planning = await command({ action: 'propose', objective: 'Prepara un piano', criteria: ['Righe'] })
         await wait(() => model.requests.length === 1, 'planning request')
-        root = await command({ action: 'start', objective, criteria, citation: 'Beta' })
+        root = await command({ action: 'start', objective, criteria, citation: 'Beta', excerpt: 'A 100→106' })
         await command({ action: 'pause', root })
         gate.resolve()
         await wait(async () => (await status(planning)).state === 'plan-review', 'free coordinator')
@@ -56,6 +56,8 @@ export function restartProbe() {
         const after = await status(root)
         assert.equal(after.result, result)
         assert.equal(after.citationMissing, false)
+        assert.equal(after.excerpt, 'A 100→106')
+        assert.equal(after.excerptMissing, false)
         assert.deepEqual(after.criteria, criteria)
         assert.ok(model.requests.some(r => r.lastUser.includes(objective)))
         assert.equal((await rpc('groups:messages', group)).filter(m => m.summary && m.text === result).length, 1)

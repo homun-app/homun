@@ -3464,6 +3464,18 @@ msgstr "esterno"
 msgid "Estraggo la base"
 msgstr "Estraggo la base"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Estratto da correggere"
+msgstr "Estratto da correggere"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Estratto da riportare alla lettera (facoltativo)"
+msgstr "Estratto da riportare alla lettera (facoltativo)"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Estratto identico. Verifica che sostenga la conclusione."
+msgstr "Estratto identico. Verifica che sostenga la conclusione."
+
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Etichetta (es. Portale ASPI)"
@@ -4830,6 +4842,14 @@ msgstr "Incolla la chiave: la provo subito."
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Incolla qui la chiave"
 msgstr "Incolla qui la chiave"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Incolla una frase della fonte"
+msgstr "Incolla una frase della fonte"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Indica la fonte e usa un estratto su una sola riga."
+msgstr "Indica la fonte e usa un estratto su una sola riga."
 
 #. placeholder {0}: memoryProgress.done
 #. placeholder {1}: memoryProgress.total
@@ -8866,6 +8886,10 @@ msgstr "test in corso…"
 #: src/shared/ui-messages.ts
 msgid "rpc.textMissing"
 msgstr "Testo mancante"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Testo richiesto con il riferimento"
+msgstr "Testo richiesto con il riferimento"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/Chat.tsx

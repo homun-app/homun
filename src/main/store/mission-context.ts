@@ -16,6 +16,7 @@ export const MISSION_DDL = `
     criteria TEXT NOT NULL,
     plan TEXT,
     citation TEXT,
+    excerpt TEXT,
     previous INTEGER UNIQUE,
     family INTEGER NOT NULL,
     feedback TEXT,

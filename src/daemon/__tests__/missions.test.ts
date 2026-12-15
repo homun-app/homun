@@ -279,6 +279,30 @@ describe('missioni locali', () => {
     expect(db().prepare('SELECT 1 FROM mission_usage WHERE root=?').get(a)).toBeUndefined()
   })
 
+  it('checks a quote against its own source on each draft and preserves it across revisions', () => {
+    const { id, summary, info } = team()
+    const begin = (excerpt: string, citation?: string) => missionCommand(id,
+      { action: 'start', objective: 'Alfa', criteria: ['Totale'], excerpt, citation })
+    expect(() => begin('A')).toThrow()
+    for (const bad of ['', 'a\nb', 'a'.repeat(301)]) expect(() => begin(bad, 'A')).toThrow()
+    const root = begin('Caffè 40 €', 'A')
+    const finish = (r: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(r)
+    finish(root)
+    const approve = (r: number) => missionCommand(id, { action: 'approve', root: r, version: info(r).version, checked: [true] })
+    for (const bad of ['«Caffè 41 €» [A]', '«Caffè 40 €» [B] e [A]', '[A]']) {
+      summary(root, bad)
+      expect(info(root)).toMatchObject({state: 'incomplete', citationMissing: false, excerptMissing: true})
+      expect(() => approve(root)).toThrow()
+    }
+    const next = missionCommand(id, { action: 'revise', root, version: info(root).version, feedback: 'Correggi' })
+    finish(next)
+    summary(next, '«Caffe\u0300 40 €» [A]')
+    expect(info(next)).toMatchObject({state: 'review', excerpt: 'Caffè 40 €', excerptMissing: false})
+    approve(next)
+    summary(next, '«Caffè 30 €» [A]')
+    expect(info(next).state).toBe('incomplete')
+  })
+
   it('blocca la consegna priva della citazione richiesta e la rivaluta per ogni versione', () => {
     const { id, summary, info } = team()
     const start = (citation: string) => missionCommand(id, { action: 'start', objective: 'Alfa', citation, criteria: ['Totale'] })
@@ -321,7 +345,7 @@ describe('missioni locali', () => {
     db().prepare('VACUUM INTO ?').run(file)
     const snapshot = new DatabaseSync(file)
     try {
-      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation')
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt')
     } finally {
       snapshot.close()
     }
@@ -330,7 +354,7 @@ describe('missioni locali', () => {
     store.setDataDir(older)
     const migrated = await import('../../main/store/missions')
     try {
-      expect(migrated.teamMissions(id).get(root)).toMatchObject({ state: 'paused', criteria: ['Indica le fonti'], plan: null, citation: null })
+      expect(migrated.teamMissions(id).get(root)).toMatchObject({ state: 'paused', criteria: ['Indica le fonti'], plan: null, citation: null, excerpt: null })
       expect(store.db().prepare('SELECT text FROM group_messages WHERE id=?').get(root)?.text).toBe('Verifica i prezzi')
     } finally {
       store.db().close()

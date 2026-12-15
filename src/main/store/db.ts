@@ -160,6 +160,9 @@ function open(): DatabaseSync {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='plan'").get()) {
     db.exec('ALTER TABLE team_missions ADD COLUMN plan TEXT')
   }
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='excerpt'").get()) {
+    db.exec('ALTER TABLE team_missions ADD COLUMN excerpt TEXT')
+  }
   if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='citation'").get()) {
     db.exec('ALTER TABLE team_missions ADD COLUMN citation TEXT')
   }

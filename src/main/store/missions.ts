@@ -9,6 +9,7 @@ interface MissionRow {
   group_id: number
   coordinator: string
   citation: string | null
+  excerpt: string | null
   plan: string | null
   criteria: string
   feedback: string | null
@@ -35,14 +36,16 @@ function describe(m: MissionRow): MissionInfo {
   // A literal marker proves only that the reference is present. The reviewer
   // still decides whether the source supports the claim in this version.
   const citationMissing = !!(result && m.citation && !String(result.text).normalize('NFC').includes('[' + m.citation + ']'))
+  const excerptMissing = !!(result && m.excerpt && !String(result.text).normalize('NFC')
+    .includes('«' + m.excerpt + '» [' + m.citation + ']'))
   const version = Number(result?.id ?? 0)
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
-    citation: m.citation, citationMissing,
+    citation: m.citation, citationMissing, excerpt: m.excerpt, excerptMissing,
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
-    state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing ? 'review' : 'incomplete',
+    state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
     calls: Number(usage.calls), unknown: Number(usage.unknown), cost: usage.cost === null ? null : Number(usage.cost)
   }
@@ -70,12 +73,15 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       const citation = (cmd.action === 'start' || cmd.action === 'propose') && cmd.citation !== undefined
         ? required(cmd.citation, 120).normalize('NFC') : previous?.citation ?? null
       if (citation && /[\[\]\p{Cc}]/u.test(citation)) throw new Error('Invalid source reference')
+      const excerpt = (cmd.action === 'start' || cmd.action === 'propose') && cmd.excerpt !== undefined
+        ? required(cmd.excerpt, 300).normalize('NFC') : previous?.excerpt ?? null
+      if (excerpt && (!citation || /[\p{Cc}]/u.test(excerpt))) throw new Error('Invalid source excerpt')
       const checks = criteria.map(c => required(c, 300))
       const message = addGroupMessage({
         groupId: group, authorKind: 'user', authorId: null, authorName: 'user', text: required(objective, 4000)
       })
-      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?)')
-        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,excerpt,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?,?)')
+        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, excerpt, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
       if (previous) {
         if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
         db().prepare(`INSERT INTO mission_specialists(root,group_id,member)

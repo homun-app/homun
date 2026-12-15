@@ -52,12 +52,15 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
   const [delegate, setDelegate] = useState(true)
   const allowSpecialists = hasSpecialists && delegate
   const [source, setSource] = useState('')
+  const [quote, setQuote] = useState('')
+  const excerpt = quote.trim() || undefined
   const citation = source.trim() || undefined
   const invalidSource = /[\[\]\p{Cc}]/u.test(source)
   const [criteria, setCriteria] = useState('')
   const { busy, error, submit } = useCommand(group)
   const lines = criteria.split('\n').map(line => line.trim()).filter(Boolean)
-  const invalid = lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
+  const invalidExcerpt = !!excerpt && (!citation || /[\p{Cc}]/u.test(quote))
+  const invalid = invalidExcerpt || lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)} data-testid="mission-start">
@@ -80,6 +83,14 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
             placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => setSource(e.target.value)} />
           {invalidSource && <Text tone="destructive" size="small"><Trans>Usa un nome senza parentesi quadre o caratteri di controllo.</Trans></Text>}
         </label>
+        {(citation || excerpt) && (
+          <label className="flex flex-col gap-1">
+            <Text weight="medium"><Trans>Estratto da riportare alla lettera (facoltativo)</Trans></Text>
+            <Input value={quote} maxLength={300} data-testid="mission-excerpt" aria-invalid={invalidExcerpt}
+              placeholder={t`Incolla una frase della fonte`} onChange={e => setQuote(e.target.value)} />
+            {invalidExcerpt && <Text tone="destructive" size="small"><Trans>Indica la fonte e usa un estratto su una sola riga.</Trans></Text>}
+          </label>
+        )}
         {hasSpecialists && (
           <div className="flex items-center justify-between gap-2">
             <Text size="small"><Trans>Consenti turni agli altri membri attuali del team</Trans></Text>
@@ -93,10 +104,10 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}><Trans>Indietro</Trans></Button>
           {!plan.trim() && <Button variant="secondary" disabled={busy || invalidSource || invalid || !lines.length}
-            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, criteria: lines }, done)}>
+            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, excerpt, criteria: lines }, done)}>
             <Trans>Chiedi un piano</Trans>
           </Button>}
-          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, criteria: lines, plan: plan.trim() }, done)}>
+          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, excerpt, criteria: lines, plan: plan.trim() }, done)}>
             <Trans>Avvia missione</Trans>
           </Button>
         </DialogFooter>
@@ -126,7 +137,7 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
     <Card className="flex flex-col gap-3 wrap-anywhere" testId="team-mission">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Text size="small" weight="medium"><Trans>Missione #{root}</Trans>{owner && ` · ${owner}`}</Text>
-        <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : labels[state]}</Tag></span>
+        <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : state === 'incomplete' && info.excerptMissing ? t`Estratto da correggere` : labels[state]}</Tag></span>
       </div>
       <Text weight="medium" className="whitespace-pre-wrap">{objective}</Text>
       {info.specialistCount === 0 && <Text size="caption" tone="muted"><Trans>Turni di team riservati al coordinatore</Trans></Text>}
@@ -153,11 +164,21 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </div>
       )}
       <Text size="caption" tone="muted">{state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
-      {info.citation && (
+      {info.citation && !info.excerpt && (
         <Text size="small" tone={state === 'incomplete' && info.citationMissing ? 'destructive' : 'muted'}>
           <Trans>Riferimento richiesto</Trans> [{info.citation}]
           {state === 'review' && <Trans> · Citazione presente. Verifica che la fonte confermi il risultato.</Trans>}
         </Text>
+      )}
+      {info.excerpt && (
+        <div className="flex flex-col gap-1 wrap-anywhere" data-testid="mission-evidence">
+          <Text size="small" tone={state === 'incomplete' && info.excerptMissing ? 'destructive' : 'muted'}>
+            {state === 'review' || state === 'accepted'
+              ? <Trans>Estratto identico. Verifica che sostenga la conclusione.</Trans>
+              : <Trans>Testo richiesto con il riferimento</Trans>}
+          </Text>
+          <Text size="small">«{info.excerpt}» [{info.citation}]</Text>
+        </div>
       )}
       {info.criteria.map((criterion, index) => (
         <div key={index} className="flex items-center justify-between gap-2">
