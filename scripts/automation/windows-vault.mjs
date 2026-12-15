@@ -10,13 +10,14 @@ export async function checkVault(s, profile, env) {
   assert.equal(env.SANDBOT_TEST_USER_DATA, profile)
   assert.ok(!env.SANDBOT_TEST_FAKE_SAFESTORAGE)
   const marker = randomBytes(20).toString('hex')
+  const notes = 'Caffè · 東京 · ' + marker.repeat(102)
   const login = {
     label: 'Preview fixture', origins: ['https://preview.example.invalid'],
     username: 'test-' + marker, password: randomBytes(24).toString('hex'),
     totp: Array.from(randomBytes(32), n => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[n % 32]).join('')
   }
   const { id } = await s.rpc(`vaultSaveLogin(${JSON.stringify(login)})`)
-  const contact = await s.rpc(`vaultSaveContact(${JSON.stringify({name:'Preview', notes: marker})})`)
+  const contact = await s.rpc(`vaultSaveContact(${JSON.stringify({name:'Preview', notes})})`)
   assert.ok(id && contact.id)
   async function verify(session) {
     const items = await session.rpc('vaultItems()')
@@ -25,9 +26,10 @@ export async function checkVault(s, profile, env) {
     assert.ok(entry?.hasTotp === true, 'Cannot decrypt the saved login')
     assert.ok(!['username','password','totp'].some(key => key in entry))
     const saved = await session.rpc(`vaultGetContact(${JSON.stringify(contact.id)})`)
-    assert.ok(saved?.notes === marker, 'Contact did not round-trip')
+    assert.ok(saved?.notes === notes, 'Contact did not round-trip')
     const data = join(profile, 'data')
     const keys = JSON.parse(readFileSync(join(data, 'keys.json'), 'utf8'))
+    assert.equal(keys.version, 1)
     assert.ok(keys['sandbot-vault-key'], 'Missing safeStorage envelope')
     assert.ok(!existsSync(env.SANDBOT_TEST_FAKE_KEYCHAIN), 'Unexpected legacy key fallback')
     for (const file of ['sandbot.db', 'sandbot.db-wal', 'keys.json']) {

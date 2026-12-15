@@ -28,25 +28,48 @@ it.skipIf(process.env.HOMUN_TEST_FULL_MODEL !== '1')('installed CPU server answe
     })
     try {
       const { baseUrl, apiKey } = await server.ensureRunning()
-      const loaded = Date.now()
-      const res = await fetch(baseUrl + '/v1/chat/completions', {
+      const startupMs = Date.now() - ready
+      const entry = QWEN_35_4B
+      const ms = (start: number) => Math.round(performance.now() - start)
+      expect(baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
+
+      const chat = (key?: string) => fetch(baseUrl + '/v1/chat/completions', {
         method: 'POST', signal: AbortSignal.timeout(90000),
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-        body: JSON.stringify({ model: QWEN_35_4B.id, temperature: 0, max_tokens: 48, stream: false,
-          chat_template_kwargs: { enable_thinking: false },
-          messages: [{ role: 'user', content: 'Reply with just the number. What is 6 times 7?' }] })
+        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+        body: JSON.stringify({
+          model: entry.id,
+          messages: [{ role: 'user', content: 'Reply with just the number. What is 6 times 7?' }],
+          temperature: 0, top_k: 1, seed: 0, max_tokens: 48,
+          chat_template_kwargs: { enable_thinking: false }
+        })
       })
-      expect(res.status).toBe(200)
-      const reply = await res.json()
-      const content = reply.choices?.[0]?.message?.content
-      expect(typeof content === 'string' && /\b42\b/.test(content)).toBe(true)
-      expect(reply.usage?.completion_tokens).toBeGreaterThan(0)
-      console.log('Qwen catalog answer verified. Load ms', loaded - ready, 'response ms', Date.now() - loaded,
-        'completion tokens', reply.usage.completion_tokens)
+      expect((await chat()).status, 'without the key').toBe(401)
+      const tAnswer = performance.now()
+      const response = await chat(apiKey)
+      const answerMs = ms(tAnswer)
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      const choice = body.choices?.[0]
+      const content = typeof choice?.message?.content === 'string' ? choice.message.content : ''
+      const reasoning = typeof choice?.message?.reasoning_content === 'string' ? choice.message.reasoning_content : ''
+      const tokens = body.usage?.completion_tokens ?? 0
+      console.log('[llama-catalog-installed] ' + JSON.stringify({
+        startupMs, answerMs, completionTokens: tokens,
+        tokensPerSecond: body.timings?.predicted_per_second ?? null, finishReason: choice?.finish_reason ?? null
+      }))
+      // Never print completion text, even when an assertion fails.
+      expect(/\b42\b/.test(content), 'correct arithmetic answer').toBe(true)
+      expect(tokens, 'completion tokens').toBeGreaterThan(0)
+      expect(reasoning.trim().length, 'no reasoning_content').toBe(0)
+      expect(content.includes('<think>'), 'no <think> in the content').toBe(false)
+
+      // ---- fermato DAVVERO: niente pidfile, la porta non risponde più ----
+      await server.stop()
+      expect(existsSync(pidFile)).toBe(false)
+      await expect(fetch(baseUrl + '/health', { signal: AbortSignal.timeout(2000) })).rejects.toThrow()
     } finally {
       await server.stop()
     }
-    expect(existsSync(pidFile)).toBe(false)
   } finally {
     rmSync(dir, {recursive: true, force: true, maxRetries: 4})
   }
