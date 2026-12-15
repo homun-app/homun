@@ -10,6 +10,8 @@ export interface RoutineInfo {
   schedule: string
   enabled: number
   last_run: number | null
+  lastSuccess?: number | null
+  waitingForBot?: boolean
   created_at: number
   /** fase 4: provenance 'agent' = creata dal bot via update_state (nasce in pausa); fase 7: 'template' = importata dal kickstart */
   provenance?: 'user' | 'agent' | 'template'
@@ -57,9 +59,9 @@ export interface EveryScheduleSpec {
   mode: 'at' | 'around'
 }
 
-export type ScheduleTrigger =
+export type ScheduleTrigger = { recoverWhenBusy?: boolean } & (
   | { type: 'schedule'; kind: 'cron'; cron: string }
-  | ({ type: 'schedule'; kind: 'every' } & EveryScheduleSpec)
+  | ({ type: 'schedule'; kind: 'every' } & EveryScheduleSpec))
 
 /**
  * Poll di un tool MCP in sola lettura di un connettore connesso: estrae gli

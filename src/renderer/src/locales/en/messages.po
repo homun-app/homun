@@ -3302,7 +3302,7 @@ msgstr "Connection error."
 msgid "Errore: {0}"
 msgstr "Error: {0}"
 
-#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/components/ComputerPanel.tsx
 msgid "Errori"
 msgstr "Errors"
 
@@ -4606,6 +4606,10 @@ msgstr "Homun is already in Applications: replace it with this copy? Your settin
 #: src/renderer/src/lib/computer-card.ts
 msgid "In attesa"
 msgstr "Idle"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "in attesa del bot"
+msgstr "waiting for the bot"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "In attesa del login nel browser…"
@@ -7615,6 +7619,11 @@ msgstr "Routine \"{title}\" started: {kind, select, newEmail {new email} newItem
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.routineWaiting"
+msgstr "Routine \"{title}\" is waiting. It will run once when the bot is free."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.routineSkipped"
 msgstr "Routine \"{title}\" skipped: the bot is busy."
 
@@ -7983,6 +7992,10 @@ msgstr "scrivi_file: {path} ({size} bytes) — {esito, select, new {new file} re
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Scuro"
 msgstr "Dark"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Se il bot è occupato, recupera una sola esecuzione appena si libera."
+msgstr "If the bot is busy, run once when it becomes available."
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Se il modello non risponde, i bot passano alla riserva."
@@ -8947,7 +8960,6 @@ msgstr "every day"
 msgid "Tutti i tipi"
 msgstr "All types"
 
-#: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Tutto"
 msgstr "All"
@@ -8978,10 +8990,10 @@ msgstr "last activity {0}{1}"
 msgid "Ultima immagine"
 msgstr "Last image"
 
-#. placeholder {0}: formatDate(r.last_run)
+#. placeholder {0}: formatDate(r.lastSuccess)
 #: src/renderer/src/components/Settings.tsx
-msgid "ultima: {0}"
-msgstr "last: {0}"
+msgid "ultima riuscita: {0}"
+msgstr "last successful run: {0}"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Ultimi lavori"

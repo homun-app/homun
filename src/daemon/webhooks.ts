@@ -8,6 +8,7 @@
 import { timingSafeEqual, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
+import { acceptWebhook } from '../main/store/delivery'
 import { getRoutine } from '../main/store/db'
 import { enqueueJob } from '../main/store/jobs'
 import { triggerEventTitle } from '../shared/triggers'
@@ -60,7 +61,7 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer | null> {
       chunks.push(c)
     })
     req.on('end', () => resolve(overflow ? null : Buffer.concat(chunks)))
-    req.on('error', () => resolve(overflow ? null : Buffer.concat(chunks)))
+    req.on('error', () => resolve(null))
   })
 }
 
@@ -99,8 +100,16 @@ export async function handleWebhook(req: IncomingMessage, res: ServerResponse, d
     send(res, 413, { ok: false, error: `body over ${WEBHOOK_MAX_BODY} bytes` })
     return true
   }
-  if (!routine.enabled) {
+  // The token or the enabled state may have changed during the upload.
+  const current = getRoutine(id)
+  if (!current?.enabled || current.trigger?.type !== 'webhook' || current.trigger.token !== trigger.token) {
     send(res, 404, { ok: false, error: 'routine is paused' })
+    return true
+  }
+  const keys = req.headersDistinct['idempotency-key']
+  const key = keys?.[0]
+  if (keys && (keys.length !== 1 || !key || key.length > 256)) {
+    send(res, 400, { ok: false, error: 'expected one Idempotency-Key of 1–256 bytes' })
     return true
   }
   const text = body.toString('utf8')
@@ -119,13 +128,21 @@ export async function handleWebhook(req: IncomingMessage, res: ServerResponse, d
     data,
     at: now
   }
-  enqueueJob(deps.db, {
-    agentId: routine.agent_id,
-    kind: 'routine-run',
-    payload: { routineId: routine.id, title: routine.title, prompt: routine.prompt, event },
-    runAt: now,
-    now
-  })
-  send(res, 200, { ok: true })
+  let result: ReturnType<typeof acceptWebhook>
+  try {
+    result = acceptWebhook(deps.db, id, key, body, now, () => enqueueJob(deps.db, {
+      agentId: current.agent_id,
+      kind: 'routine-run',
+      payload: { routineId: current.id, title: current.title, prompt: current.prompt, event },
+      runAt: now,
+      now
+    }))
+  } catch {
+    send(res, 503, { ok: false, error: 'could not persist webhook' })
+    return true
+  }
+  if (result === 'conflict') send(res, 409, { ok: false, error: 'Idempotency-Key reused with different body' })
+  else if (result === 'unavailable') send(res, 404, { ok: false, error: 'agent unavailable' })
+  else send(res, 200, result === 'duplicate' ? { ok: true, duplicate: true } : { ok: true })
   return true
 }

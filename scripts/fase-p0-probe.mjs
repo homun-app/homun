@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { avviaSonda } from './lib/sonda.mjs'
+import { modelloFinto } from './lib/modello-finto.mjs'
+import { impostazioni, preparaDeterministica } from './lib/scene.mjs'
+
+const s = await avviaSonda({ prefix: 'sandbot-fase-p0', foglioGalleria: true })
+const toggle = '[data-testid="routine-recover"]'
+const checked = () => s.eval(`return document.querySelector('${toggle}').getAttribute('aria-checked')`)
+const modello = modelloFinto()
+let porta
+try {
+  ;({ porta } = await s.avvia())
+  await preparaDeterministica(s, { providerPort: await modello.avvia() })
+  await s.viewport(900, 760)
+  await impostazioni('Routine')(s)
+  await s.clicTesto('+ Nuova routine')
+  await s.attendiTestid('routine-recover')
+  assert.equal(await checked(), 'false')
+  await s.scrivi('input[placeholder^="Titolo (es."]', 'Riepilogo')
+  await s.scrivi('input[placeholder^="Cosa deve fare"]', 'Prepara una bozza')
+  await s.eval(`const el = document.querySelector('${toggle}'); el.scrollIntoView({block:'center'}); el.focus(); return true`)
+  for (const type of ['keyDown', 'keyUp']) {
+    await s.tasto({ type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32 })
+  }
+  await s.attendi(`document.querySelector('${toggle}').getAttribute('aria-checked') === 'true'`)
+  for (const theme of ['chiaro', 'scuro']) {
+    await s.tema(theme)
+    await s.assesta()
+    assert.ok(await s.eval(`const row = document.querySelector('${toggle}').parentElement; return row.scrollWidth <= row.clientWidth + 1`))
+    if (process.env.P0_SHOTS) await s.cattura(join(process.env.P0_SHOTS, theme + '.png'))
+  }
+  await s.clicTesto('Crea routine')
+  await s.clicTesto('modifica')
+  await s.attendiTestid('routine-recover')
+  assert.equal(await checked(), 'true')
+  await s.eval(`document.querySelector('${toggle}').click(); return true`)
+  await s.clicTesto('Salva')
+  await s.attendi(`!document.querySelector('${toggle}')`)
+  await s.clicTesto('modifica')
+  await s.attendiTestid('routine-recover')
+  assert.equal(await checked(), 'false')
+  console.log('P0 OK')
+} finally {
+  modello.chiudi()
+  const clean = await s.fine({ porta })
+  assert.deepEqual(clean.cartelleRimaste, [])
+  assert.deepEqual(clean.tentativiLocali, [])
+  assert.deepEqual(clean.llamaDellaCorsa, [])
+}

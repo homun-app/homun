@@ -1005,7 +1005,7 @@ function RoutinesTab() {
     <SettingsPage>
       <SettingsGroup label={<Trans>Del bot principale</Trans>}>
         {routines.map((r) => {
-          const state = r.enabled ? t`attiva` : r.paused_for_away ? t`in pausa per assenza` : t`in pausa`
+          const state = r.waitingForBot ? t`in attesa del bot` : r.enabled ? t`attiva` : r.paused_for_away ? t`in pausa per assenza` : t`in pausa`
           const stateColor = r.enabled ? 'text-chart-2' : r.paused_for_away ? 'text-destructive' : 'text-muted-foreground'
           return (
             // la riga di una routine: nome (con il suo tipo) · quando scatta · come va · le azioni.
@@ -1021,7 +1021,7 @@ function RoutinesTab() {
               <Text as="div" size="caption" tone="muted" shrink={false} className="mt-1 flex flex-wrap items-center gap-3">
                 <span className={stateColor}>{state}</span>
                 {r.next_run && <span>{t`prossima: ${formatDate(r.next_run)}`}</span>}
-                {r.last_run && <span>{t`ultima: ${formatDate(r.last_run)}`}</span>}
+                {r.lastSuccess != null && <span>{t`ultima riuscita: ${formatDate(r.lastSuccess)}`}</span>}
               </Text>
               {r.webhook_url && (
                 <div className="mt-2 flex items-center gap-2 rounded-control bg-card px-3 py-2">
@@ -1070,6 +1070,7 @@ function RoutinesTab() {
       {editing ? (
         <TriggerEditor
           agentId={activeId}
+          key={editing.id}
           routine={editing}
           connectors={connectors}
           manualServers={manualServers}
@@ -1207,6 +1208,9 @@ function TriggerEditor(props: {
     : { providerId: null, model: null, thinking: null }
 
   // schedule
+  const initialSchedule = r?.trigger?.type === 'schedule' ? r.trigger : null
+  const initialEvery = initialSchedule?.kind === 'every' ? initialSchedule : null
+  const [recover, setRecover] = useState(initialSchedule?.recoverWhenBusy === true)
   const [cron, setCron] = useState(
     r?.trigger?.type === 'schedule'
       ? (r.trigger.kind === 'cron' ? r.trigger.cron : '')
@@ -1216,9 +1220,9 @@ function TriggerEditor(props: {
     r?.trigger?.type === 'schedule' && r.trigger.kind === 'every' ? r.trigger.every : 'day'
   )
   const [at, setAt] = useState(r?.trigger?.type === 'schedule' && r.trigger.kind === 'every' ? (r.trigger.at ?? '09:00') : '09:00')
-  const [weekday, setWeekday] = useState(1)
-  const [monthDay, setMonthDay] = useState(1)
-  const [mode, setMode] = useState<'at' | 'around'>('at')
+  const [weekday, setWeekday] = useState(initialEvery?.weekday ?? 1)
+  const [monthDay, setMonthDay] = useState(initialEvery?.monthDay ?? 1)
+  const [mode, setMode] = useState<'at' | 'around'>(initialEvery?.mode ?? 'at')
   // poll (email/calendar/generico)
   const [connectorId, setConnectorId] = useState('')
   const [tool, setTool] = useState('')
@@ -1250,9 +1254,10 @@ function TriggerEditor(props: {
   const buildTrigger = (): RoutineTrigger | null => {
     if (kind === 'schedule') {
       // il toggle "ogni…" svuota il cron: i due modi di dire l'orario
+      const policy = recover ? { recoverWhenBusy: true } : {}
       return cron.trim()
-        ? { type: 'schedule', kind: 'cron', cron: cron.trim() }
-        : { type: 'schedule', kind: 'every', every, at, mode, ...(every === 'week' ? { weekday } : {}), ...(every === 'month' ? { monthDay } : {}) }
+        ? { type: 'schedule', ...policy, kind: 'cron', cron: cron.trim() }
+        : { type: 'schedule', ...policy, kind: 'every', every, at, mode, ...(every === 'week' ? { weekday } : {}), ...(every === 'month' ? { monthDay } : {}) }
     }
     if (kind === 'webhook') return { type: 'webhook', token: r?.trigger?.type === 'webhook' ? r.trigger.token : '' }
     if (kind === 'presence_return') return { type: 'presence_return' }
@@ -1371,6 +1376,10 @@ function TriggerEditor(props: {
             )}
             {cron !== '' && <Input className={cn(FIELD_PAGE_CLS, 'min-w-0 flex-1 font-mono')} value={cron} onChange={(e) => setCron(e.target.value)} />}
           </Text>
+          <div className="flex items-center justify-between gap-2">
+            <Text size="small"><Trans>Se il bot è occupato, recupera una sola esecuzione appena si libera.</Trans></Text>
+            <Switch label={t`Se il bot è occupato, recupera una sola esecuzione appena si libera.`} checked={recover} onChange={setRecover} testId="routine-recover" />
+          </div>
         </div>
       )}
 

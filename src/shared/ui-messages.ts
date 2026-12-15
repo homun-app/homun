@@ -23,6 +23,7 @@ export const UI = {
     id: 'notice.agentBusyDiscard',
     message: 'Il bot era occupato e questo messaggio non è entrato in coda. Rimandalo quando ha finito.'
   }),
+  routineWaiting: msg({ id: 'notice.routineWaiting', message: 'Routine "{title}" in attesa. Quando il bot sarà libero, recupererà una sola esecuzione.' }),
   routineSkipped: msg({ id: 'notice.routineSkipped', message: 'Routine "{title}" saltata: il bot è occupato.' }),
   turnEndFinished: msg({ id: 'notice.turnEndFinished', message: 'Turno completato' }),
   turnEndStopped: msg({ id: 'notice.turnEndStopped', message: 'Turno interrotto' }),

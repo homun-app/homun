@@ -107,3 +107,20 @@ function stopReasonRateLimited(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
   return /\b429\b|rate.?limit|quota/i.test(msg)
 }
+
+/** last_run tracks the schedule cursor, including skipped ticks. Only show
+ * successful completions retained in the activity history as successes. */
+export function routineProgress(db: DatabaseSync, agentId?: string) {
+  const rows = db.prepare(`
+    SELECT r.id, w.routine_id AS waiting, MAX(h.ended_at) AS succeeded
+    FROM routines r
+    LEFT JOIN routine_waiting w ON w.routine_id = r.id
+    LEFT JOIN routine_runs h ON h.routine_id = r.id AND h.outcome = 'ok'
+    WHERE (? IS NULL OR r.agent_id = ?)
+    GROUP BY r.id
+  `).all(agentId ?? null, agentId ?? null)
+  return new Map(rows.map(row => [Number(row.id), {
+    waitingForBot: row.waiting !== null,
+    lastSuccess: row.succeeded === null ? null : Number(row.succeeded)
+  }]))
+}

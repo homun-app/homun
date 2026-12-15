@@ -1,7 +1,7 @@
 // Scheduler delle routine: niente timer per routine — a ogni tick si calcola
 // (funzione pura) il prossimo run di ogni routine abilitata e, se è scaduto,
 // si accoda un job 'routine-run' nella coda durevole. Se l'agente è occupato
-// la routine viene scartata con una notice (stessa semantica della fase 1).
+// la routine può attendere una sola esecuzione oppure saltare la scadenza.
 // Senza stato: legge le routine dal db a ogni tick, quindi CRUD e riavvii
 // non richiedono ricaricamenti.
 //
@@ -12,7 +12,8 @@
 // job per ogni id NUOVO (la prima esecuzione è silenziosa); il preset
 // calendar_event programma il job a start - offsetMinutes.
 import type { DatabaseSync } from 'node:sqlite'
-import { listRoutines, touchRoutineRun, touchRoutinePoll, appendEntry, getEntries, getSetting, setSetting, type Routine } from '../main/store/db'
+import { listRoutines, touchRoutineRun, touchRoutinePoll, appendEntry, getSetting, setSetting, type Routine } from '../main/store/db'
+import { deliveryTransaction } from '../main/store/delivery'
 import { activeJobForAgent, enqueueJob, type Job } from '../main/store/jobs'
 import { nextScheduleRun, nextPollAt } from './triggers'
 import { extractIds, extractByPath, splitIdField, guessEventStart, guessItemTitle, mergeSeenIds, triggerEventTitle, type SeenState } from '../shared/triggers'
@@ -32,10 +33,12 @@ export function enqueueRoutineRun(
   r: Pick<Routine, 'id' | 'agent_id' | 'title' | 'prompt'>,
   now: number,
   event?: TriggerEventPayload,
-  runAt?: number
+  runAt?: number,
+  scheduled = false
 ): Job | null {
   const payload: Record<string, unknown> = { routineId: r.id, title: r.title, prompt: r.prompt }
   if (event) payload.event = event
+  if (scheduled) payload.scheduled = true
   return enqueueJob(db, {
     agentId: r.agent_id,
     kind: 'routine-run',
@@ -56,28 +59,36 @@ export function dueRoutines(routines: Routine[], now: number): Routine[] {
   })
 }
 
-/**
- * Un tick dello scheduler: per ogni routine dovuta registra il run
- * (last_run) e accoda il job, oppure la scarta con notice se l'agente ha un
- * job attivo.
- */
+// Only timer occurrences can be collapsed. A webhook, a manual run and a
+// connector event have their own identities, even for the same routine.
 export function tickScheduler(db: DatabaseSync, emit: Emitter, now: number): Job[] {
-  const due = dueRoutines(listRoutines(), now)
+  const routines = listRoutines()
+  const due = new Set(dueRoutines(routines, now).map(r => r.id))
+  const waiting = new Set(db.prepare('SELECT routine_id FROM routine_waiting').all().map(row => row.routine_id))
   const enqueued: Job[] = []
-  for (const r of due) {
-    touchRoutineRun(r.id)
-    if (activeJobForAgent(db, r.agent_id)) {
-      const skipped = ui(UI.routineSkipped, { title: r.title })
-      appendEntry({
-        agentId: r.agent_id, kind: 'notice', role: 'system',
-        content: formatUi(skipped, uiLanguage()), meta: { ui: skipped }
-      })
-      emit({ type: 'entries', agentId: r.agent_id, entries: getEntries(r.agent_id).slice(-1) })
-      continue
-    }
-    // X1: il job di un bot rimosso non nasce — la routine resta dov'è
-    const j = enqueueRoutineRun(db, r, now)
-    if (j) enqueued.push(j)
+  for (const r of routines) {
+    if (!r.enabled || (!due.has(r.id) && !waiting.has(r.id))) continue
+    const recover = r.trigger?.type === 'schedule' && r.trigger.recoverWhenBusy === true
+    if (waiting.has(r.id) && activeJobForAgent(db, r.agent_id)) continue
+    const entry = deliveryTransaction(db, () => {
+      // Mark the occurrence and write its outcome together, including on restart.
+      touchRoutineRun(r.id, now)
+      if (recover && db.prepare(`SELECT 1 FROM jobs WHERE agent_id = ? AND status = 'queued'
+          AND kind = 'routine-run' AND attempts = 0 AND json_extract(payload_json, '$.scheduled') = 1
+          AND json_extract(payload_json, '$.routineId') = ? LIMIT 1`).get(r.agent_id, r.id)) return
+      if (activeJobForAgent(db, r.agent_id)) {
+        if (recover) db.prepare('INSERT OR IGNORE INTO routine_waiting(routine_id) VALUES(?)').run(r.id)
+        const message = recover ? ui(UI.routineWaiting, { title: r.title }) : ui(UI.routineSkipped, { title: r.title })
+        return appendEntry({
+          agentId: r.agent_id, kind: 'notice', role: 'system',
+          content: formatUi(message, uiLanguage()), meta: { ui: message }
+        })
+      }
+      if (waiting.has(r.id)) db.prepare('DELETE FROM routine_waiting WHERE routine_id = ?').run(r.id)
+      const job = enqueueRoutineRun(db, r, now, undefined, now, recover)
+      if (job) enqueued.push(job)
+    })
+    if (entry) emit({ type: 'entries', agentId: r.agent_id, entries: [entry] })
   }
   return enqueued
 }
