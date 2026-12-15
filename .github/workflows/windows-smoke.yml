@@ -176,6 +176,7 @@ jobs:
           $env:HOMUN_TEST_LLAMA_BIN = Join-Path $env:RUNNER_TEMP 'Homun Preview\resources\vendor\llama\llama-server.exe'
           $env:HOMUN_TEST_FULL_MODEL = '1'
           $env:HOMUN_TEST_STAGE_CHAT = '1'
+          $env:SANDBOT_TEST_TMP_BASE = $env:RUNNER_TEMP
           npm exec --offline -- vitest run src/daemon/__tests__/llama-catalog-installed.test.ts
       - name: Benchmark Qwen through the installed Windows chat
         if: ${{ !cancelled() && steps.catalog.outcome == 'success' }}

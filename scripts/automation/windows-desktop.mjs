@@ -20,7 +20,7 @@ const qwen = process.argv.includes('--qwen')
 const installed = process.argv.includes('--installed')
 const installDir = installed ? join(process.env.RUNNER_TEMP, 'Homun Preview') : null
 if (installed) verifyLayout(installDir)
-const root = mkdtempSync(join(tmpdir(), 'Homun desktop #'))
+const root = mkdtempSync(join(qwen ? process.env.RUNNER_TEMP : tmpdir(), 'Homun desktop #'))
 const profile = join(root, 'profile')
 const infoPath = join(profile, 'data', 'daemon.json')
 const model = modelloFinto()
