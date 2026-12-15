@@ -64,6 +64,20 @@ describe('fase rilascio di prova (RP1): la CI prepara i vendor nativi dagli asse
 // se i test falliscono non parte alcuna build/firma/upload/feed, e sulle PR
 // girano gli stessi test più la build non firmata.
 describe('fase ritocchi-beta31 (R11): niente CI sui push di main, test e build insieme sul tag e sulle PR', () => {
+  it('accetta solo una prova locale della stessa PR interna e lascia tag e dispatch sul Mac', () => {
+    const evidence = wf.jobs['local-evidence']!
+    expect(evidence['runs-on']).toBe('ubuntu-latest')
+    expect(evidence.permissions).toEqual({ statuses: 'read' })
+    expect(evidence.if).toContain('github.event.pull_request.head.repo.full_name == github.repository')
+    expect(evidence.steps).toHaveLength(1)
+    const lookup = runOf(evidence.steps[0]!)
+    expect(lookup).toContain('commits/$HEAD_SHA/statuses')
+    expect(lookup).toContain('homun/local-mac/$BASE_SHA')
+    expect(lookup).toContain('.state == "success" and .creator.login == $author')
+    expect(wf.jobs.build.needs).toBe('local-evidence')
+    expect(wf.jobs.build.if).toContain("github.event_name == 'pull_request' && needs.local-evidence.outputs.verified != 'true'")
+  })
+
   it('nessun trigger push su branches (restano solo i tag v*, le PR verso main e workflow_dispatch)', () => {
     expect(wf.on?.push?.branches, 'on.push non deve avere branches (niente corsa sui push di main)').toBeUndefined()
     expect(wf.on?.push?.tags ?? []).toContain('v*')

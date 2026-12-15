@@ -35,20 +35,55 @@ permissions:
   contents: read # la pubblicazione va su homun-releases via RELEASES_TOKEN
 
 jobs:
+  local-evidence:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: read
+    outputs:
+      verified: ${{ steps.lookup.outputs.verified }}
+    steps:
+      - name: Look up a maintainer's local Mac check for this head and base
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          # No checkout and no PR scripts. A missing or unreadable status falls back to macOS.
+          if gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" |
+            jq -e --arg key "homun/local-mac/$BASE_SHA" --arg author "$AUTHOR" '
+              [ .[] | select(.context == $key) ][0] |
+              .state == "success" and .creator.login == $author' >/dev/null; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+            echo "Local Mac verification accepted for $HEAD_SHA against $BASE_SHA." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   build:
+    needs: local-evidence
     name: Build (macOS arm64)
     runs-on: macos-15
     timeout-minutes: 40
     # R11: gira su tag v*, PR verso main e lancio manuale (mai sui push di main)
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: >-
+      !cancelled() && (startsWith(github.ref, 'refs/tags/v') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.local-evidence.outputs.verified != 'true'))
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+
+      - name: Test local status checks
+        run: node --test scripts/automation/mac-local.test.mjs
 
       - name: Install dependencies
         run: npm ci

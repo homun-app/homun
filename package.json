@@ -5,6 +5,7 @@
   "description": "Homun — il tuo spazio di lavoro con la squadra AI",
   "main": "./out/main/index.js",
   "scripts": {
+    "check:mac": "node scripts/automation/mac-local.mjs",
     "prepare-wasm": "node scripts/prepare-wasm.mjs",
     "prepare-engramma": "node scripts/prepare-engramma.mjs",
     "pretest": "node scripts/prepare-wasm.mjs && node scripts/prepare-engramma.mjs",

@@ -939,11 +939,13 @@ export const preparaDeterministica = async (s, { providerPort }) => {
   // notificare — la nota «[sistema] Server MCP collegato» era un TURNO DAL
   // VIVO per ogni bot (entry a orologio reale + risposta del modello finto
   // vuota = «Risposta vuota» con orari che cambiano a ogni corsa)
-  const FAKE_MCP = join(ROOT, 'scripts', 'fake-plugin-pulita-mcp.mjs')
-  const pluginCfg = (i) => ({ id: `srv-plugin-${String(i).padStart(2, '0')}`, name: `plugin-${String(i).padStart(2, '0')}`, transport: 'stdio', command: process.execPath, args: [FAKE_MCP], enabled: i === 1, enabledFor: i === 1 ? [] : ['*'] })
+  // The actual MCP child inherits the app checkout as cwd. Keep its visible
+  // command independent of the checkout path and Node installation.
+  const FAKE_MCP = 'scripts/fake-plugin-pulita-mcp.mjs'
+  const pluginCfg = (i) => ({ id: `srv-plugin-${String(i).padStart(2, '0')}`, name: `plugin-${String(i).padStart(2, '0')}`, transport: 'stdio', command: 'node', args: [FAKE_MCP], enabled: i === 1, enabledFor: i === 1 ? [] : ['*'] })
   for (let i = 1; i <= 12; i++) await s.rpc(`mcpSave(${JSON.stringify(pluginCfg(i))})`)
   await s.rpc(`mcpSave(${JSON.stringify({ id: 'srv-rotto', name: 'rotto', transport: 'stdio', command: '/non/esiste/prog', args: [], enabled: false, enabledFor: ['*'] })})`)
-  await s.rpc(`mcpSave(${JSON.stringify({ id: 'srv-spento', name: 'spento', transport: 'stdio', command: process.execPath, args: [FAKE_MCP], enabled: false, disabledReason: 'user', enabledFor: ['*'] })})`)
+  await s.rpc(`mcpSave(${JSON.stringify({ id: 'srv-spento', name: 'spento', transport: 'stdio', command: 'node', args: [FAKE_MCP], enabled: false, disabledReason: 'user', enabledFor: ['*'] })})`)
   await s.rpc(`mcpSave(${JSON.stringify({ id: 'srv-token', name: 'token', transport: 'http', url: 'http://127.0.0.1:9/mcp', enabled: false, enabledFor: ['*'] })})`)
   // il server attivo deve essere SU (il suo evento entra nel timeline prima del reload)
   {
