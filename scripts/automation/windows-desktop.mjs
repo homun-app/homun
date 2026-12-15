@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import electron from 'electron'
+import { verifyLayout } from './windows-layout.mjs'
 import { apriCdp, argvDellApp, leggiTentativiLocali, portaLibera, ROOT } from '../lib/sonda.mjs'
 import { modelloFinto } from '../lib/modello-finto.mjs'
 import { verifyCsv } from './windows-csv.mjs'
@@ -14,6 +15,9 @@ import { verifyTurn } from './desktop-turn.mjs'
 
 assert.equal(process.platform, 'win32')
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
+const installed = process.argv.includes('--installed')
+const installDir = installed ? join(process.env.RUNNER_TEMP, 'Homun Preview') : null
+if (installed) verifyLayout(installDir)
 const root = mkdtempSync(join(tmpdir(), 'Homun desktop #'))
 const profile = join(root, 'profile')
 const infoPath = join(profile, 'data', 'daemon.json')
@@ -63,8 +67,10 @@ try {
     SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
     SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
   })
-  app = spawn(electron, argvDellApp(debug, ['--user-data-dir=' + profile, '--disable-gpu', '--remote-debugging-address=127.0.0.1']),
-    { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
+  if (installed) delete env.SANDBOT_ENGRAMMA_DIR
+  const args = argvDellApp(debug, ['--user-data-dir=' + profile, '--disable-gpu', '--remote-debugging-address=127.0.0.1'])
+  app = spawn(installed ? join(installDir, 'Homun.exe') : electron, installed ? args.slice(1) : args,
+    { cwd: installed ? root : ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
   app.stderr.on('data', chunk => { startup = (startup + chunk).slice(-4096) })
   const target = await wait(async () => {
     if (app.exitCode !== null) throw Error('Electron exited early: ' + app.exitCode)
@@ -94,8 +100,8 @@ try {
   console.log('Unavailable container engines reported correctly')
   const { agentId } = await verifyTurn(s, model, providerPort)
   console.log('Simulated turn verified')
-  if (process.argv.includes('--memory')) {
-    assert.ok(env.SANDBOT_ENGRAMMA_DIR)
+  if (installed || process.argv.includes('--memory')) {
+    if (!installed) assert.ok(env.SANDBOT_ENGRAMMA_DIR)
     const id = JSON.stringify(agentId)
     const body = 'Desktop smoke memory ' + process.pid
     const saved = await s.rpc(`memorySave(${id}, ${JSON.stringify({ body, tier: 'log' })})`)

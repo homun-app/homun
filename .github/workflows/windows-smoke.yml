@@ -3,7 +3,7 @@ name: Windows smoke
 on:
   workflow_dispatch:
   push:
-    branches: [fabio/windows-smoke]
+    branches: [fabio/windows-smoke, fabio/windows-beta]
 
 permissions:
   contents: read
@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   smoke:
+    if: github.ref != 'refs/heads/fabio/windows-beta'
     runs-on: windows-2025
     timeout-minutes: 15
     env:
@@ -132,3 +133,24 @@ jobs:
         env:
           SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/engine-src/crates/engramma-node
         run: node scripts/automation/windows-desktop.mjs --memory
+      - name: Build an unsigned x64 preview on the disposable runner
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node scripts/prepare-wasm.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm exec --offline -- electron-builder --config scripts/windows-beta.cjs --win nsis --x64 --publish never
+      - name: Install preview for the runner user
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        timeout-minutes: 3
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Homun Preview'
+          if (Test-Path $target) { throw 'Preview directory already exists' }
+          $installer = Resolve-Path 'dist-preview/Homun-preview-x64.exe'
+          $result = Start-Process -FilePath $installer.Path -ArgumentList "/S /currentuser /D=$target" -PassThru -Wait
+          if ($result.ExitCode -ne 0) { throw "Install failed: $($result.ExitCode)" }
+      - name: Exercise installed chat, native memory and read-only CSV
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        timeout-minutes: 4
+        run: node scripts/automation/windows-desktop.mjs --installed
