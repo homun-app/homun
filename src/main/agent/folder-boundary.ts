@@ -16,7 +16,7 @@
 // dati e realpath entrano da `ctx` (nei test una casa finta).
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { SENSITIVE_MAC_DIRS, expandTilde, resolveMacPath } from './file-exchange'
 import { dataDir } from '../store/db'
 
@@ -28,7 +28,8 @@ export const SENSITIVE_HOME_DIRS: readonly string[] = [
   'Library/Application Support/Firefox',
   'Library/Safari',
   'Library/Mail',
-  'Library/Messages'
+  'Library/Messages',
+  ...(sep === '\\' ? ['AppData'] : [])
 ]
 
 /** Le cartelle di sistema che non si collegano (la casa intera si rifiuta da sé, con il suo motivo). */
@@ -37,9 +38,12 @@ export const PROTECTED_ROOTS: readonly string[] = ['/', '/Users', '/System', '/L
 /** I file che restano chiusi in qualunque cartella stiano: .env e .env.* (environment.md e .envrc non lo sono). */
 const SECRET_FILE_RE = /^\.env(\..*)?$/i
 
+// A backslash is a literal filename character on macOS.
+const segments = (path: string): string => sep === '\\' ? path.replaceAll('\\', '/') : path
+
 /** Il percorso è un file .env o .env.*, o sta sotto uno di nome così. */
 export function isSecretFile(path: string): boolean {
-  return path.split('/').some((piece) => SECRET_FILE_RE.test(piece))
+  return segments(path).split('/').some((piece) => SECRET_FILE_RE.test(piece))
 }
 
 /**
@@ -53,7 +57,7 @@ export function sensitiveZones(ctx: { home: string; dataDir: string }): string[]
 
 /** Senza maiuscole e senza le barre in coda (la radice resta «/»). */
 const folded = (p: string): string => {
-  const t = p.replace(/\/+$/, '')
+  const t = segments(p).replace(/\/+$/, '')
   return (t === '' ? '/' : t).toLowerCase()
 }
 
@@ -101,7 +105,9 @@ export function folderBoundary(raw: string, ctx: BoundaryContext): BoundaryResul
   if (!written) return no('empty', '')
   // «..» si cerca nei pezzi così come sono scritti, PRIMA di espandere ~ (join
   // lo normalizzerebbe) e di risolvere
-  if (written.split('/').includes('..')) return no('dotdot', written)
+  if (segments(written).split('/').includes('..')) return no('dotdot', written)
+  // Only local paths. Never ask Windows to resolve network or device paths.
+  if (sep === '\\' && segments(written).startsWith('//')) return no('protected-root', written)
   const expanded = expandTilde(written, ctx.home)
   // il realpath del tratto che esiste (i symlink si risolvono); la coda nuova resta com'è
   const real = resolveMacPath(expanded, ctx.home, ctx.realpath)
@@ -116,6 +122,10 @@ export function folderBoundary(raw: string, ctx: BoundaryContext): BoundaryResul
   const realHome = realOf(ctx.home)
   const zones = sensitiveZones({ home: realHome, dataDir: realOf(ctx.dataDir) })
   const foldedPath = folded(real)
+  if (sep === '\\' && (!/^[a-z]:\//.test(foldedPath) ||
+      /^[a-z]:\/(users|windows|program files( \(x86\))?|programdata)$/.test(foldedPath))) {
+    return no('protected-root', real)
+  }
   if (PROTECTED_ROOTS.some((r) => folded(r) === foldedPath)) return no('protected-root', real)
   if (foldedPath === folded(realHome)) return no('home', real)
   // i file .env: nel percorso scritto E in quello reale (anche un link chiamato .env è chiuso)
