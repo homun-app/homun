@@ -180,13 +180,16 @@ jobs:
           npm exec --offline -- vitest run src/daemon/__tests__/llama-catalog-installed.test.ts
       - name: Benchmark Qwen through the installed Windows chat
         if: ${{ !cancelled() && steps.catalog.outcome == 'success' }}
-        timeout-minutes: 18
+        timeout-minutes: 32
         run: |
           '### Installed Homun chat with Qwen3.5 4B on CPU' >> $env:GITHUB_STEP_SUMMARY
           '' >> $env:GITHUB_STEP_SUMMARY
-          '| Case | Server | Submit to visible reply (ms) | Calls | Input tokens | Output tokens | Tool results | Correct |' >> $env:GITHUB_STEP_SUMMARY
-          '| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
+          '| Context | Case | Server | Visible reply (ms) | First text or reasoning (ms) | First call (ms) | System chars | Tools chars | Calls | Input tokens | Output tokens | Tool results | Correct |' >> $env:GITHUB_STEP_SUMMARY
+          '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
           node scripts/automation/windows-desktop.mjs --installed --qwen
+          $baseline = $LASTEXITCODE
+          node scripts/automation/windows-desktop.mjs --installed --qwen --compact
+          if ($baseline -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
       - name: Uninstall preview from the disposable user profile
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         timeout-minutes: 3

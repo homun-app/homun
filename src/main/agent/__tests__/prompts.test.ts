@@ -18,6 +18,7 @@ import {
   languageSection, withLanguage, mainAgentSection, PROMPT_SECTION_TITLES, PROMPT_TOKEN_BUDGET,
   ROUTINE_SILENT_REPLY_GUIDANCE, secondaryPrompts
 } from '../prompts'
+import { qwenChatContextApplies } from '../qwen-context'
 import type { Agent } from '../../../shared/types'
 
 const agent: Agent = {
@@ -752,5 +753,31 @@ describe('fase cartelle-mac (CM7): la sezione «I file del Mac»', () => {
     expect(g.length).toBeLessThan(260)
     expect(g).toContain('cerca_file')
     expect(g).toContain('# Mac files')
+  })
+})
+
+describe('compact local chat prompt', () => {
+  it('only selects private Windows chat on the single integrated route', () => {
+    const scope = { platform: 'win32', routes: 1, chatOnly: true, model: 'qwen3.5-4b', kind: 'homun-local' } as const
+    expect(qwenChatContextApplies(scope)).toBe(true)
+    for (const change of [{ platform: 'darwin' }, { routes: 2 }, { chatOnly: false }, { model: 'other' }, { kind: 'ollama' }] as const) {
+      expect(qwenChatContextApplies({ ...scope, ...change })).toBe(false)
+    }
+  })
+  it('keeps identity, tool discovery, boundaries and consent while shrinking direct chat', () => {
+    const opts = { subagents: true, groups: ['tasks', 'bots', 'outside'] }
+    const full = systemPrompt(agent, opts)
+    const compact = systemPrompt(agent, { ...opts, compactChat: true })
+    expect(compact).not.toContain('NO_RESPONSE')
+    expect(full).toContain('NO_RESPONSE')
+    expect(compact.length).toBeLessThan(full.length - 800)
+    for (const section of [identitySection(agent), computerSection(opts.groups), externalContentSection(),
+      transparencySection(), workSection(), limitsSection()]) expect(compact).toContain(section)
+    for (const name of ['message_user', 'ask_user', 'spawn_subagent', 'memory', 'skill', 'update_state']) {
+      expect(compact).toContain(name)
+    }
+    for (const other of [{ teams: true, subagents: true }, { subagents: false }]) {
+      expect(systemPrompt(agent, { ...other, compactChat: true })).toBe(systemPrompt(agent, other))
+    }
   })
 })

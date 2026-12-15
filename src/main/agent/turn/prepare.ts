@@ -3,6 +3,7 @@
 // messaggi. Era la prima metà del corpo di runTurn.
 // Torna 'exit' quando il turno si è già chiuso qui dentro (task annullato,
 // ripresa già completa).
+import { qwenChatContextApplies } from '../qwen-context'
 import type { TurnCtx, TurnState } from './types'
 import { boxRunCommandIsolated } from './turn-helpers'
 import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, updateTask } from '../../store/db'
@@ -620,7 +621,11 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
     // del bot NORMALE (spawn_subagent sta nel suo nucleo)
     // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
-    systemText = systemPrompt(agent, { main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+    const compactChat = qwenChatContextApplies({
+      platform: process.platform, routes: chain.length, kind: turnPrep.activeProvider.kind,
+      model: turnPrep.activeRoute.model, chatOnly: ctx.userDelegationTurn && !ctx.automatic
+    }) && !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
+    systemText = systemPrompt(agent, { compactChat, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +

@@ -467,6 +467,16 @@ export const PROMPT_SECTION_TITLES = [
   '# Limits'
 ] as const
 
+// Short instructions for direct local chat. Shared safeguards stay in their original sections.
+const DIRECT_CHAT = `# Direct chat
+Final text goes directly to the user. Text before tools is private. Use message_user only for sparse brief progress during long jobs, ask_user for choices. Mark urgent only if action is needed within hours. Do not repeat delivered results or expose tool names, routines or execution times.`
+
+const DIRECT_TASKS = `# Memory, skills and tasks
+Recall prior facts with memory before assuming ignorance. Save stable facts and preferences to core, dated rules to log. Load applicable skill({name}) and follow it. Create routines paused via update_state in tasks. User approval required to resume. Ask timezone if needed. Use task for long jobs, always close via update with a summary.`
+
+const DIRECT_DELEGATION = `# Subagents
+Do simple work (1-3 calls) yourself. For independent branches use spawn_subagent in parallel in one turn (usually 2-4), one per named item, no extra branch. Provide standalone goal, scope, exclusions, output format and destination. Never duplicate delegated research yourself.`
+
 /**
  * Il system prompt base: le sezioni componibili, in ordine. Fase token (T4):
  * «Connectors and plugins», «The other bots», «Subagents» e «Documents and
@@ -483,7 +493,10 @@ export const PROMPT_SECTION_TITLES = [
  * identità di oggi); senza, un bot senza descrizione porta la regola
  * update_self (identitySection).
  */
-export function systemPrompt(agent: Agent, opts: { main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
+export function systemPrompt(agent: Agent, opts: { compactChat?: boolean; main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
+  // The direct Windows chat can omit automatic-run instructions. Keep the
+  // trust boundary, permissions, environment and user data verbatim.
+  const compact = opts.compactChat && opts.subagents && !opts.teams
   const sections = [
     identitySection(agent, { main: opts.main === true }),
     // R9.2: teams: true è il turno di GRUPPO (lo passa il loop): lì la riga
@@ -491,19 +504,17 @@ export function systemPrompt(agent: Agent, opts: { main?: boolean; subagents?: b
     computerSection(opts.groups ?? [], { groupTurn: opts.teams === true, mac: opts.mac === true }),
     // fase cartelle-mac (CM7): «I file del Mac» solo con cartelle collegate o strumenti dei file attivi
     ...(opts.mac === true ? [macFilesSection()] : []),
-    talkingSection(),
-    initiativeSection(),
+    ...(compact ? [DIRECT_CHAT] : [talkingSection(), initiativeSection()]),
     externalContentSection(),
     transparencySection(),
     workSection(),
-    memorySkillsSection(),
-    tasksSection(),
+    ...(compact ? [DIRECT_TASKS] : [memorySkillsSection(), tasksSection()]),
     // fase token (T4): «Teams and groups» resta nei turni di GRUPPO (il loop
     // passa teams: true lì); nei turni normali sta nella guida di bots
     ...(opts.teams ? [teamGroupsSection()] : []),
     // fase token · nucleo (R8.2): i punti 1-3 solo nei bot NORMALI (mai
     // gruppi, mai figli)
-    ...(opts.subagents ? [subagentsCoreSection()] : []),
+    ...(opts.subagents ? [compact ? DIRECT_DELEGATION : subagentsCoreSection()] : []),
     limitsSection()
   ]
   return sections.join('\n')

@@ -157,6 +157,10 @@ try {
     SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
     SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
   })
+  if (qwen) {
+    env.SANDBOT_LLM_TRACE = '1'
+    if (!process.argv.includes('--compact')) env.SANDBOT_TEST_BASELINE_QWEN = '1'
+  }
   if (installed) {
     delete env.SANDBOT_ENGRAMMA_DIR
     delete env.SANDBOT_TEST_FAKE_SAFESTORAGE
