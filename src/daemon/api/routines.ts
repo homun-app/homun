@@ -1,5 +1,6 @@
 // Le RPC delle routine e dei loro trigger, con la validazione completa del
 // trigger e del modello proprio.
+import { routineProgress } from '../../main/store/routine-runs'
 import * as store from '../../main/store/db'
 import * as providers from '../../main/agent/providers'
 import { suggestRoutines } from '../../main/routines'
@@ -99,6 +100,7 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
     'routines:list': ([agentId]) => {
       // fase 6: prossima esecuzione calcolata dal daemon (trigger e fuso orario)
       const now = Date.now()
+      const progress = routineProgress(store.db(), agentId as string | undefined)
       return store.listRoutines(agentId as string | undefined).map((r): RoutineInfo => {
         const next = r.trigger?.type === 'connector_poll'
           ? nextPollAt(r.last_poll ?? null, r.created_at, r.trigger.intervalMin)
@@ -106,7 +108,7 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
             ? null
             : nextScheduleRun(r, now)
         const url = webhookUrl(r)
-        return { ...r, next_run: next, ...(url ? { webhook_url: url } : {}) }
+        return { ...r, ...progress.get(r.id), next_run: next, ...(url ? { webhook_url: url } : {}) }
       })
     },
     'routines:create': ([agentId, title, prompt, schedule, model]) => {

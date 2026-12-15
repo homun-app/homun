@@ -6,7 +6,8 @@ import { describe, expect, it, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { mkdtempSync, rmSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { join } from 'node:path'
-import { setDataDir, dataDir, db, createAgent, createRoutine, listRoutines, getEntries, appendEntry, createTask, type Routine , setSetting } from '../../main/store/db'
+import { setDataDir, dataDir, db, createAgent, createRoutine, updateRoutine, listRoutines, getEntries, appendEntry, createTask, type Routine , setSetting } from '../../main/store/db'
+import { routineProgress, startRoutineRun, endRoutineRun } from '../../main/store/routine-runs'
 import { claimDueJobs, activeJobForAgent, enqueueJob, pendingAgentPairJobs, pendingUserMessages } from '../../main/store/jobs'
 import { enqueueUserMessage, enqueueWidgetResponse } from '../enqueue'
 import { dueRoutines, tickScheduler } from '../scheduler'
@@ -193,9 +194,7 @@ describe('scheduler: routine dovute → job routine-run', () => {
   })
 
   it('tickScheduler accoda il job e registra last_run; al secondo tick non ridoppia', () => {
-    // orologio finto a mezzogiorno: touchRoutineRun scrive last_run con
-    // Date.now() e, con l'ora reale, un 9:00:00 che cade tra il primo e il
-    // secondo tick renderebbe di nuovo dovuta la routine
+    // Istante fisso per creazione e tick, lontano dalla scadenza.
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 0, 15, 12, 0, 0))
     try {
@@ -327,5 +326,81 @@ describe('D2: i job delegationRetry non occupano la coda del destinatario', () =
     const after = getJobById(db(), j.id)!
     expect(after.status).toBe('queued')
     expect(after.run_at).toBe(120_000)
+  })
+})
+
+describe('recupero esplicito delle scadenze', () => {
+  function prepare() {
+    const now = Math.floor(Date.now() / 60_000) * 60_000
+    const r = createRoutine(AGENT, 'Riepilogo', 'report', '* * * * *', {
+      trigger: { type: 'schedule', kind: 'cron', cron: '* * * * *', recoverWhenBusy: true }
+    })
+    db().prepare('UPDATE routines SET created_at = ? WHERE id = ?').run(now - 120_000, r.id)
+    enqueueUserMessage(db(), AGENT, 'occupante', undefined, emit)
+    claimDueJobs(db(), Date.now(), 600_000)
+    return { now, r }
+  }
+
+  it('una sola attesa e un solo recupero anche dopo più scadenze', () => {
+    const { now } = prepare()
+    expect(tickScheduler(db(), emit, now)).toHaveLength(0)
+    expect(tickScheduler(db(), emit, now + 120_000)).toHaveLength(0)
+    const notices = getEntries(AGENT).filter(e => e.kind === 'notice')
+    expect(notices).toHaveLength(1)
+    expect(notices[0]!.content).toContain('in attesa')
+    const id = listRoutines(AGENT)[0]!.id
+    const status = () => routineProgress(db(), AGENT).get(id)
+    expect(status()).toEqual({ waitingForBot: true, lastSuccess: null })
+    const run = () => startRoutineRun(db(), { agentId: AGENT, routineId: id, title: 'Riepilogo', now })
+    endRoutineRun(db(), run(), 'ok', null, now + 1)
+    endRoutineRun(db(), run(), 'failed', 'other', now + 2)
+    expect(status()?.lastSuccess).toBe(now + 1)
+    db().exec("UPDATE jobs SET status='done'")
+    expect(tickScheduler(db(), emit, now + 121_000)).toHaveLength(1)
+    expect(status()?.waitingForBot).toBe(false)
+    expect(tickScheduler(db(), emit, now + 122_000)).toHaveLength(0)
+    expect(tickScheduler(db(), emit, now + 240_000)).toHaveLength(0)
+  })
+
+  it('ritrova l’attesa dopo la riapertura dello store e non la confonde con una chiamata manuale', async () => {
+    const { now, r } = prepare()
+    tickScheduler(db(), emit, now)
+    db().exec("UPDATE jobs SET status='done'")
+    enqueueJob(db(), { agentId: AGENT, kind: 'routine-run', payload: { routineId: r.id }, now, runAt: now })
+    vi.resetModules()
+    const reopened = await import('../../main/store/db')
+    reopened.setDataDir(dataDir())
+    const scheduler = await import('../scheduler')
+    expect(reopened.db()).not.toBe(db())
+    try {
+      expect(scheduler.tickScheduler(reopened.db(), emit, now + 1)).toHaveLength(1)
+      expect(scheduler.tickScheduler(reopened.db(), emit, now + 2)).toHaveLength(0)
+    } finally {
+      reopened.db().close()
+      vi.resetModules()
+    }
+  })
+
+  it('mettere in pausa elimina il recupero in attesa', () => {
+    const { now, r } = prepare()
+    tickScheduler(db(), emit, now)
+    updateRoutine(r.id, { enabled: 0 })
+    db().exec("UPDATE jobs SET status='done'")
+    expect(tickScheduler(db(), emit, now)).toHaveLength(0)
+    updateRoutine(r.id, { enabled: 1 })
+    expect(tickScheduler(db(), emit, now)).toHaveLength(0)
+  })
+
+  it('se la coda fallisce la scadenza rimane recuperabile', () => {
+    const { now } = prepare()
+    db().exec("UPDATE jobs SET status='done'")
+    db().exec("CREATE TEMP TRIGGER fail_job BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT, 'job failed'); END")
+    try {
+      for (let i = 0; i < 2; i++) expect(() => tickScheduler(db(), emit, now)).toThrow('job failed')
+      expect(listRoutines(AGENT)[0]!.last_run).toBeNull()
+    } finally {
+      db().exec('DROP TRIGGER fail_job')
+    }
+    expect(tickScheduler(db(), emit, now)).toHaveLength(1)
   })
 })
