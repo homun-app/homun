@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Test WASM preparation in paths with spaces and a hash
+        run: node --test scripts/automation/prepare-wasm.test.mjs
       - name: Install locked dependencies
         id: deps
         run: npm ci --no-audit --no-fund

@@ -3,9 +3,11 @@
 // li include nella build tramite extraResources (→ Resources/vendor).
 // Lo script è idempotente e gira su predev/pretest/prebuild.
 import { copyFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
-const root = new URL('..', import.meta.url).pathname
+// import.meta.dirname + resolve: URL.pathname codifica spazi e # (%20, %23)
+// e su Windows mette uno / davanti alla lettera di unità.
+const root = resolve(import.meta.dirname, '..')
 const vendor = join(root, 'vendor')
 const sources = [
   ['web-tree-sitter', 'web-tree-sitter.wasm'],
