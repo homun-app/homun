@@ -937,6 +937,11 @@ try {
   // 15 dice che il foglio dell'app non è arrivato (o che uno standard,
   // scrollbar-width/scrollbar-color, ha spento le regole ::-webkit-scrollbar)
   {
+    // CDP can attach before the production stylesheet is ready. Measure
+    // the real scrollbar once, after the document and its styles load.
+    await s.attendi(`document.readyState === 'complete' &&
+      !!document.querySelector('link[rel="stylesheet"]')?.sheet`,
+      { entro: 10_000, motivo: 'production stylesheet loaded' })
     const barre = controlloBarreClassiche(await leggiSpessoreBarra(s))
     if (barre) throw new Error(barre)
     log(`barre di scorrimento classiche: verificate nella pagina (una barra vera occupa ${SPESSORE_BARRA_CLASSICA} px)`)
