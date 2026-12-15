@@ -59,11 +59,11 @@ const logRow = (over: Record<string, unknown> = {}): Record<string, unknown> => 
   legacy: false,
   ...over
 })
-const ROWS = (): Array<Record<string, unknown>> => [
-  logRow(),
-  logRow({ key: 'ap-2', approvalId: 'ap-2', agentId: 'a-archivio', botName: 'Archivio', phrase: 'Cliccare «Verifica».', decision: 'deny', mode: 'once', via: 'center', at: Date.now() - 7_200_000 }),
-  logRow({ key: 'ap-3', approvalId: 'ap-3', agentId: 'a-turismo', botName: 'Turismo', phrase: 'Compilare il modulo.', decision: 'expired', mode: null, via: 'expired', at: Date.now() - 108_000_000 }),
-  logRow({ kind: 'auto', key: 'auto-write-file', approvalId: null, agentId: 'a-ricerche', botName: 'Ricerche', phrase: 'write-file', tool: 'write-file', decision: 'auto', mode: null, via: null, allowedBy: 'grant 12', at: Date.now() - 200_000 }),
+const ROWS = (now = Date.now()): Array<Record<string, unknown>> => [
+  logRow({ at: now - 3_600_000 }),
+  logRow({ key: 'ap-2', approvalId: 'ap-2', agentId: 'a-archivio', botName: 'Archivio', phrase: 'Cliccare «Verifica».', decision: 'deny', mode: 'once', via: 'center', at: now - 7_200_000 }),
+  logRow({ key: 'ap-3', approvalId: 'ap-3', agentId: 'a-turismo', botName: 'Turismo', phrase: 'Compilare il modulo.', decision: 'expired', mode: null, via: 'expired', at: now - 108_000_000 }),
+  logRow({ kind: 'auto', key: 'auto-write-file', approvalId: null, agentId: 'a-ricerche', botName: 'Ricerche', phrase: 'write-file', tool: 'write-file', decision: 'auto', mode: null, via: null, allowedBy: 'grant 12', at: now - 200_000 }),
   logRow({ key: 'ap-vecchia', approvalId: 'ap-vecchia', agentId: 'a-vecchio', botName: 'Vecchio', phrase: 'Clic vecchio.', decision: null, mode: null, via: null, legacy: true, at: 1_000 })
 ]
 
@@ -116,11 +116,21 @@ describe('A2: il modello del registro (registroModel, pura)', () => {
   })
 
   it('il raggruppamento per giorno: oggi, ieri, poi le date', () => {
-    const days = groupRegistroByDay(registroModel(ROWS() as never[], 'all'))
+    const now = new Date(2026, 11, 16, 12).getTime()
+    const days = groupRegistroByDay(registroModel(ROWS(now) as never[], 'all'), now)
     expect(days[0]!.label).toMatch(/oggi/i)
     expect(days.length).toBeGreaterThanOrEqual(2)
     // l'ordine è dal più recente
     expect(days[0]!.rows[0]!.key).toBe('auto-write-file')
+  })
+
+  it('keeps the previous calendar date just after midnight, including a short Sunday', () => {
+    for (const month of [2, 11]) {
+      const now = new Date(2026, month, month === 2 ? 30 : 16, 0, 1).getTime()
+      const days = groupRegistroByDay(registroModel(ROWS(now) as never[], 'all'), now)
+      expect(days[0]!.label).toBe('ieri')
+      expect(days[0]!.rows[0]!.key).toBe('auto-write-file')
+    }
   })
 })
 

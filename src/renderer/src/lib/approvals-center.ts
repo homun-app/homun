@@ -170,7 +170,8 @@ export function groupRegistroByDay(rows: readonly RegistroRow[], now = Date.now(
   }
   const labelOf = (t: number): string => {
     const today = new Date(now)
-    const yesterday = new Date(now - 86_400_000)
+    const yesterday = new Date(now)
+    yesterday.setDate(yesterday.getDate() - 1)
     const d = new Date(t)
     if (dayKey(t) === dayKey(today.getTime())) return lang === 'en' ? 'today' : 'oggi'
     if (dayKey(t) === dayKey(yesterday.getTime())) return lang === 'en' ? 'yesterday' : 'ieri'
