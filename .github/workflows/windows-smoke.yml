@@ -126,3 +126,8 @@ jobs:
         env:
           SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/engine-src/crates/engramma-node
         run: node scripts/automation/daemon-smoke.mjs --memory
+      - name: Save and list a synthetic memory through the Electron preload
+        timeout-minutes: 4
+        env:
+          SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/engine-src/crates/engramma-node
+        run: node scripts/automation/windows-desktop.mjs --memory
