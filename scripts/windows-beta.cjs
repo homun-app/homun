@@ -19,6 +19,7 @@ module.exports = {
     enableEmbeddedAsarIntegrityValidation: true
   },
   extraResources: [
+    { from: require('node:path').join(process.env.RUNNER_TEMP, 'llama-x64'), to: 'vendor/llama' },
     { from: 'vendor', to: 'vendor', filter: ['*.wasm'] },
     { from: 'engine-src/crates/engramma-node', to: 'vendor/engramma', filter: ['index.js', 'engramma.win32-x64-msvc.node'] },
     { from: 'resources/box', to: 'box' }

@@ -5,7 +5,10 @@ export function verifyLayout(dir) {
   for (const file of [
     'Homun.exe', 'resources/app.asar', 'resources/vendor/engramma/index.js',
     'resources/vendor/engramma/engramma.win32-x64-msvc.node',
-    'resources/vendor/web-tree-sitter.wasm', 'resources/vendor/tree-sitter-bash.wasm'
+    'resources/vendor/web-tree-sitter.wasm', 'resources/vendor/tree-sitter-bash.wasm',
+    ...['llama-server.exe', 'llama-server-impl.dll', 'llama.dll', 'llama-common.dll', 'ggml.dll',
+      'ggml-base.dll', 'ggml-cpu-x64.dll', 'libomp.dll', 'mtmd.dll', 'LICENSE', 'LICENSE-LLVM-OpenMP']
+      .map(file => 'resources/vendor/llama/' + file)
   ]) {
     const stat = lstatSync(join(dir, file))
     if (!stat.isFile() || !stat.size) throw Error('Invalid Windows file: ' + file)

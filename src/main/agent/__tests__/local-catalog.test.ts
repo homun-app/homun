@@ -77,3 +77,12 @@ describe('fase locale (L3.3): localEligibility — tutte le combinazioni', () =>
     expect(localEligibility({ arch: 'x64', ramGb: 64, freeDiskBytes: 0 }).status).toBe('unsupported')
   })
 })
+
+it('Windows supports x64 CPU with the same disk and RAM checks, independently of Mac', () => {
+  const facts = { platform: 'win32', arch: 'x64', ramGb: 32, freeDiskBytes: 100 * 1024 ** 3 }
+  expect(localEligibility(facts).status).toBe('ok')
+  expect(localEligibility({...facts, arch: 'arm64'}).status).toBe('unsupported')
+  expect(localEligibility({...facts, platform: 'darwin'}).status).toBe('unsupported')
+  expect(localEligibility({...facts, ramGb: 4}).status).toBe('discouraged')
+  expect(localEligibility({...facts, freeDiskBytes: 1}).status).toBe('no-space')
+})

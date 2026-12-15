@@ -16,7 +16,10 @@ const REQUIRED = [
   'resources/vendor/engramma/index.js',
   'resources/vendor/engramma/engramma.win32-x64-msvc.node',
   'resources/vendor/web-tree-sitter.wasm',
-  'resources/vendor/tree-sitter-bash.wasm'
+  'resources/vendor/tree-sitter-bash.wasm',
+    ...['llama-server.exe', 'llama-server-impl.dll', 'llama.dll', 'llama-common.dll', 'ggml.dll',
+      'ggml-base.dll', 'ggml-cpu-x64.dll', 'libomp.dll', 'mtmd.dll', 'LICENSE', 'LICENSE-LLVM-OpenMP']
+      .map(file => 'resources/vendor/llama/' + file)
 ]
 
 const CONTENT = 'synthetic placeholder, not a real binary\n'

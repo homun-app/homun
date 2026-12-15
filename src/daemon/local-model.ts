@@ -8,7 +8,7 @@
 // Il server del bundle ufficiale si cerca dove l'app lo mette
 // (Resources/vendor/llama, extraResources) e in dev nella vendor/ del repo
 // (scripts/fetch-llama.mjs), come fa il motore Engramma col suo .node.
-import { existsSync, rmSync, statfs } from 'node:fs'
+import { existsSync, rmSync, statfs, statSync } from 'node:fs'
 import { homedir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,13 +60,39 @@ export function llamaDirCandidates(
   return out
 }
 
-/** Il percorso del llama-server del bundle, o null se il bundle non c'è. */
-export function llamaServerBin(): string | null {
-  for (const dir of llamaDirCandidates()) {
-    const p = join(dir, 'llama-server')
-    if (existsSync(p)) return p
+/**
+ * Il nome del FILE del server del bundle per piattaforma (W3): su Windows il
+ * release di llama.cpp spedisce `llama-server.exe`, altimenti `llama-server`.
+ * Cambia solo il nome: i percorsi restano quelli nativi dell'host.
+ */
+export function llamaServerFileName(platform: string = process.platform): string {
+  return platform === 'win32' ? 'llama-server.exe' : 'llama-server'
+}
+
+/**
+ * La risoluzione PURA del server del bundle (W3): il primo che è un FILE
+ * REGOLARE, nell'ordine delle cartelle; null se non c'è da nessuna parte. Una
+ * directory con quel nome (un archivio estratto male) NON vale, e si passa
+ * alla cartella dopo — come una cartella che manca o non si può leggere.
+ */
+export function resolveLlamaServerBin(
+  dirs: readonly string[],
+  platform: string = process.platform
+): string | null {
+  const name = llamaServerFileName(platform)
+  for (const dir of dirs) {
+    if (!dir) continue // mai un percorso relativo al cwd
+    try {
+      const p = join(dir, name)
+      if (statSync(p).isFile()) return p
+    } catch { /* non c'è (o non leggibile): cartella dopo */ }
   }
   return null
+}
+
+/** Il percorso del llama-server del bundle, o null se il bundle non c'è. */
+export function llamaServerBin(): string | null {
+  return resolveLlamaServerBin(llamaDirCandidates())
 }
 
 /**
@@ -139,7 +165,7 @@ export async function ensureLocalTurnProvider(p: ProviderConfig): Promise<Provid
  * (statfs è sincrono solo in callback: si legge una volta e si cachea)
  */
 let cachedFreeDisk: number | null | undefined
-export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes: number | null } {
+export function localModelFacts(): { platform: string; arch: string; ramGb: number; freeDiskBytes: number | null } {
   if (cachedFreeDisk === undefined) {
     try {
       statfs(homedir(), (err, st) => {
@@ -151,6 +177,7 @@ export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes:
   }
   const free = typeof cachedFreeDisk === 'number' ? cachedFreeDisk : null
   return {
+    platform: process.platform,
     arch: process.arch,
     ramGb: Math.floor(totalmem() / 1024 ** 3),
     freeDiskBytes: free

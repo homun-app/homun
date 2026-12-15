@@ -57,7 +57,7 @@ export function localModelInstalledPath(e: LocalCatalogEntry, modelsDir: string)
 
 /**
  * L'idoneità della macchina al modello integrato (pura):
- * - Intel → unsupported (il bundle è arm64 e la misura non esiste);
+ * - Windows richiede x64 e il bundle CPU. Il Mac richiede arm64.
  * - arm64 con RAM < minRamGb → discouraged: si può installare, con l'avviso
  *   forte «sarà lento e potrebbe bloccare il Mac»;
  * - disco < dimensione + 2 GB → no-space, con quanti GB servono (freeDiskBytes
@@ -71,10 +71,10 @@ export type LocalEligibility =
   | { status: 'no-space'; neededGb: number; freeGb: number }
 
 export function localEligibility(
-  facts: { arch: string; ramGb: number; freeDiskBytes: number | null },
+  facts: { platform?: string; arch: string; ramGb: number; freeDiskBytes: number | null },
   entry: LocalCatalogEntry = QWEN_35_4B
 ): LocalEligibility {
-  if (facts.arch !== 'arm64') {
+  if (facts.arch !== (facts.platform === 'win32' ? 'x64' : 'arm64')) {
     // il testo per l'utente lo possiede la UI (catalogo Lingui): qui solo lo stato
     return { status: 'unsupported' }
   }

@@ -365,3 +365,16 @@ describe('fase locale correzioni 2 (LD4): l\'env del figlio è SOLO quello che s
     expect('TMPDIR' in env).toBe(false) // assente nell'env di partenza → non compare
   })
 })
+
+it('Windows cleans up only the configured executable, even with spaces in the path', async () => {
+  const d = makeDeps()
+  const serverBin = 'C:/Homun Preview/resources/vendor/llama/llama-server.exe'
+  const server = createLocalModelServer({ deps: d.deps, serverBin, modelFile: MODEL_FILE, pidFile: PID_FILE })
+  d.files.set(PID_FILE, JSON.stringify({pid: 4242}))
+  d.pathsByPid.set(4242, 'D:/Other/resources/vendor/llama/llama-server.exe')
+  expect(await server.killOrphanIfOurs()).toBe(false)
+  expect(d.killedPids).toEqual([])
+  d.pathsByPid.set(4242, serverBin.replaceAll('/', '\\'))
+  expect(await server.killOrphanIfOurs()).toBe(true)
+  expect(d.killedPids).toEqual([4242])
+})

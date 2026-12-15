@@ -136,6 +136,9 @@ jobs:
       - name: Test Windows layout rules offline
         if: github.ref == 'refs/heads/fabio/windows-beta'
         run: node --test scripts/automation/windows-layout.test.mjs
+      - name: Stage verified CPU runtime and separate inference fixture
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        run: node scripts/automation/windows-llama.mjs
       - name: Build an unsigned x64 preview on the disposable runner
         if: github.ref == 'refs/heads/fabio/windows-beta'
         env:
@@ -157,6 +160,14 @@ jobs:
         if: github.ref == 'refs/heads/fabio/windows-beta'
         timeout-minutes: 4
         run: node scripts/automation/windows-desktop.mjs --installed
+
+      - name: Generate tokens using the installed Windows CPU runtime
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        timeout-minutes: 3
+        run: |
+          $env:HOMUN_TEST_LLAMA_BIN = Join-Path $env:RUNNER_TEMP 'Homun Preview\resources\vendor\llama\llama-server.exe'
+          $env:HOMUN_TEST_LLAMA_GGUF = Join-Path $env:RUNNER_TEMP 'stories260K.gguf'
+          npm exec --offline -- vitest run src/daemon/__tests__/llama-installed.test.ts src/daemon/__tests__/local-model-bin.test.ts src/main/agent/__tests__/local-catalog.test.ts
 
       - name: Uninstall preview from the disposable user profile
         if: github.ref == 'refs/heads/fabio/windows-beta'

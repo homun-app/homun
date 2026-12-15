@@ -23,6 +23,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { win32 } from 'node:path'
 import { execFile } from 'node:child_process'
 
 /** Il messaggio chiaro al secondo crash: mai un loop di riavvii. */
@@ -112,6 +113,7 @@ export function childEnvFor(
   env: NodeJS.ProcessEnv = process.env
 ): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { LLAMA_API_KEY: apiKey }
+  if (process.platform === 'win32' && env.SystemRoot) out.SystemRoot = env.SystemRoot
   for (const name of ['PATH', 'HOME', 'TMPDIR', 'LANG']) {
     const v = env[name]
     if (v !== undefined) out[name] = v
@@ -189,7 +191,7 @@ export function createLocalModelServer(opts: {
       const key = deps.newApiKey()
       const args = [
         '--host', '127.0.0.1', '--port', String(p), '--jinja', '-c', '32768',
-        '-ngl', '99', '--parallel', '1', '-m', modelFile
+        '-ngl', serverBin.toLowerCase().endsWith('.exe') ? '0' : '99', '--parallel', '1', '-m', modelFile
       ]
       writeLog(`[local-model] starting ${serverBin} on port ${p}`)
       // LC4: la chiave NON sta nella riga di comando (ps la mostrerebbe a
@@ -302,6 +304,7 @@ export function createLocalModelServer(opts: {
       try {
         const j = JSON.parse(raw) as { pid?: unknown }
         if (typeof j.pid !== 'number') return false
+        if (!Number.isSafeInteger(j.pid) || j.pid <= 0) return false
         pid = j.pid
       } catch {
         clearPidFile()
@@ -315,7 +318,11 @@ export function createLocalModelServer(opts: {
       }
       // SOLO se l'eseguibile di quel pid è un NOSTRO llama-server (percorso
       // del bundle), mai l'llama-server di Homebrew o altro processo
-      if (!/(^|\/)vendor\/llama\/llama-server$/.test(path.trim())) {
+      const windowsBundle = serverBin.toLowerCase().endsWith('.exe')
+      const matches = windowsBundle
+        ? win32.isAbsolute(serverBin) && win32.normalize(path.trim()).toLowerCase() === win32.normalize(serverBin).toLowerCase()
+        : /(^|\/)vendor\/llama\/llama-server$/.test(path.trim())
+      if (!matches) {
         writeLog(`[local-model] pid ${pid} in the pidfile is not our llama-server (${path}): leaving it alone`)
         return false
       }
@@ -330,6 +337,14 @@ export function createLocalModelServer(opts: {
 /** Il percorso dell'eseguibile di un pid (ps -p PID -o comm=), null se morto. */
 export async function processPathOfProd(pid: number): Promise<string | null> {
   return await new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      if (!Number.isSafeInteger(pid) || pid <= 0 || !process.env.SystemRoot) return resolve(null)
+      const shell = win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+      execFile(shell, ['-NoProfile', '-NonInteractive', '-Command',
+        `[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Process -Id ${pid} -ErrorAction Stop).Path`],
+      { windowsHide: true, timeout: 5000 }, (err, stdout) => resolve(err ? null : stdout.trim() || null))
+      return
+    }
     execFile('ps', ['-p', String(pid), '-o', 'comm='], (err, stdout) => {
       if (err || !stdout.trim()) resolve(null)
       else resolve(stdout.trim())
@@ -345,7 +360,7 @@ export function prodDeps(dataDir: string, logsDir: string): LocalModelServerDeps
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     spawn: (cmd, args, opts) => {
-      const c = nodeSpawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], detached: false })
+      const c = nodeSpawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: false })
       return c as unknown as SpawnedChild
     },
     fetch: (url, init) => fetch(url, init) as Promise<Response> as Promise<{ ok: boolean; status: number }>,
