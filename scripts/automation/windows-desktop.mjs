@@ -73,6 +73,7 @@ try {
     return pages.find(p => p.type === 'page' && /^homun:\/\/app(?:\/|$)/.test(p.url) && !p.url.includes('/pip/'))
   }, 'Homun window')
   cdp = await apriCdp(target.webSocketDebuggerUrl)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
   const s = {
     async eval(body) {
       const r = await cdp.send('Runtime.evaluate', { expression: '(async()=>{' + body + '})()', awaitPromise: true, returnByValue: true })
@@ -92,6 +93,13 @@ try {
   assert.equal(app.exitCode, 0)
 } catch (error) {
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
+  if (cdp) {
+    const state = await cdp.send('Runtime.evaluate', {
+      expression: "['aside','main','form textarea','[data-agent]','[role=dialog]'].map(q => document.querySelectorAll(q).length)",
+      returnByValue: true
+    }).catch(() => null)
+    console.error('Sidebar, main, input, agents, dialogs', state?.result.value, 'requests', model.requests.length)
+  }
   const log = join(profile, 'Logs', 'main.log')
   if (existsSync(log)) console.error('Lifecycle', readFileSync(log, 'utf8').trim().split('\n').slice(-14).map(l => l.split(' ')[1]))
   const daemonLog = join(profile, 'data', 'daemon.log')

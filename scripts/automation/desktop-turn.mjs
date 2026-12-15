@@ -17,18 +17,19 @@ export async function verifyTurn(s, model, providerPort) {
   model.mdText = RISPOSTA
   await s.attendi(`typeof window.sandbot !== 'undefined' && !!window.sandbot.saveProvider`, { entro: 60_000, motivo: 'preload pronto' })
 
-  // la guida del primo avvio copre la chat: si chiude al passo corrente (già chiusa → niente)
-  let guida = await s.rpc('onboardingState()')
-  if (guida.needed && guida.state === null) guida = await s.attendi(`(async () => { const x = await window.sandbot.onboardingState(); return x.state !== null && x })()`, { entro: 30_000, motivo: 'lo stato del primo avvio è nato' })
-  for (let i = 0; guida.guideOpen && i < 8; i++) guida = await s.rpc(`onboardingAdvance(${JSON.stringify(guida.state.step)}, 'skipped')`) || await s.rpc('onboardingState()')
-  await s.attendi(`!!document.querySelector('aside') && !!document.querySelector('form textarea')`, { entro: 20_000, motivo: 'la finestra mostra la chat (guida chiusa)' })
-
   // il bot PRIMA del modello: senza modello utilizzabile non parte il turno di presentazione
   const bot = await s.rpc(`createAgent(${JSON.stringify(NOME)}, 'bot di prova del turno desktop')`)
   assert.ok(bot?.id, 'createAgent non ha creato il bot')
   await s.rpc(`saveProvider(${JSON.stringify({ id: 'finto', name: 'Finto locale', kind: 'openai-compatible', baseUrl: `http://127.0.0.1:${providerPort}/v1`, apiKey: 'fixture-only', enabled: true })})`)
   await s.rpc(`updateAgent(${JSON.stringify(bot.id)}, {providerId: 'finto', model: 'finto'})`)
   await s.rpc(`settingsSet('models.main', ${JSON.stringify({ providerId: 'finto', model: 'finto', thinking: null })})`)
+
+  // la guida del primo avvio copre la chat: si chiude al passo corrente (già chiusa → niente)
+  let guida = await s.rpc('onboardingState()')
+  if (guida.needed && guida.state === null) guida = await s.attendi(`(async () => { const x = await window.sandbot.onboardingState(); return x.state !== null && x })()`, { entro: 30_000, motivo: 'lo stato del primo avvio è nato' })
+  for (let i = 0; guida.guideOpen && i < 8; i++) guida = await s.rpc(`onboardingAdvance(${JSON.stringify(guida.state.step)}, 'skipped')`) || await s.rpc('onboardingState()')
+  console.log('Onboarding', guida.state?.step, 'open', guida.guideOpen, 'model', guida.modelReady)
+  await s.attendi(`!!document.querySelector('aside') && !!document.querySelector('form textarea')`, { entro: 20_000, motivo: 'la finestra mostra la chat (guida chiusa)' })
 
   // la chat del bot si apre dalla barra, come farebbe l'utente: così il renderer la mostra
   await s.attendi(`(() => { const b = document.querySelector(${JSON.stringify(`aside [data-agent="${bot.id}"] button`)}); if (!b || !b.getClientRects().length) return false; b.click(); return true })()`, { entro: 15_000, motivo: 'la riga del bot nella barra (finestra larga)' })
