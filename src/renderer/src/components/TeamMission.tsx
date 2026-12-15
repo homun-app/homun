@@ -45,10 +45,12 @@ function PlanField({ value, change, required }: { value: string; change(value: s
   )
 }
 
-export function StartMission({ group, objective, done }: { group: number; objective: string; done(): void }) {
+export function StartMission({ group, objective, done, hasSpecialists }: { group: number; hasSpecialists: boolean; objective: string; done(): void }) {
   const { t } = useLingui()
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState('')
+  const [delegate, setDelegate] = useState(true)
+  const allowSpecialists = hasSpecialists && delegate
   const [source, setSource] = useState('')
   const citation = source.trim() || undefined
   const invalidSource = /[\[\]\p{Cc}]/u.test(source)
@@ -78,6 +80,12 @@ export function StartMission({ group, objective, done }: { group: number; object
             placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => setSource(e.target.value)} />
           {invalidSource && <Text tone="destructive" size="small"><Trans>Usa un nome senza parentesi quadre o caratteri di controllo.</Trans></Text>}
         </label>
+        {hasSpecialists && (
+          <div className="flex items-center justify-between gap-2">
+            <Text size="small"><Trans>Consenti turni agli altri membri attuali del team</Trans></Text>
+            <Switch label={t`Consenti turni agli altri membri attuali del team`} checked={delegate} onChange={setDelegate} disabled={busy} />
+          </div>
+        )}
         <PlanField value={plan} change={setPlan} />
         {!plan.trim() && <Text tone="muted" size="small"><Trans>Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma.</Trans></Text>}
         {invalid && <Text tone="destructive" size="small"><Trans>Massimo 4.000 caratteri per l’obiettivo e 8 criteri da 300 caratteri.</Trans></Text>}
@@ -85,10 +93,10 @@ export function StartMission({ group, objective, done }: { group: number; object
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}><Trans>Indietro</Trans></Button>
           {!plan.trim() && <Button variant="secondary" disabled={busy || invalidSource || invalid || !lines.length}
-            onClick={() => void submit({ action: 'propose', objective, citation, criteria: lines }, done)}>
+            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, criteria: lines }, done)}>
             <Trans>Chiedi un piano</Trans>
           </Button>}
-          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', objective, citation, criteria: lines, plan: plan.trim() }, done)}>
+          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, criteria: lines, plan: plan.trim() }, done)}>
             <Trans>Avvia missione</Trans>
           </Button>
         </DialogFooter>
@@ -121,6 +129,7 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : labels[state]}</Tag></span>
       </div>
       <Text weight="medium" className="whitespace-pre-wrap">{objective}</Text>
+      {info.specialistCount === 0 && <Text size="caption" tone="muted"><Trans>Turni di team riservati al coordinatore</Trans></Text>}
       {info.previous && <Text size="caption" tone="muted"><Trans>Revisione della missione #{info.previous}</Trans></Text>}
       {state === 'plan-review' && (
         <>

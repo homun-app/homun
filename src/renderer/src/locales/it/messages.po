@@ -2574,6 +2574,10 @@ msgstr "Consenti sempre le letture di {0}"
 msgid "Consenti sempre su {0}"
 msgstr "Consenti sempre su {0}"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Consenti turni agli altri membri attuali del team"
+msgstr "Consenti turni agli altri membri attuali del team"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 #: src/renderer/src/components/TeamChat.tsx
@@ -9064,6 +9068,10 @@ msgstr "tua"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Turchese"
 msgstr "Turchese"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Turni di team riservati al coordinatore"
+msgstr "Turni di team riservati al coordinatore"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "turno"

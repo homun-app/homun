@@ -35,6 +35,13 @@ export const GROUPS_DDL = `
       joined_at INTEGER NOT NULL,
       PRIMARY KEY (group_id, agent_id)
     );
+    CREATE TABLE IF NOT EXISTS mission_specialists (
+      root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+      group_id INTEGER NOT NULL,
+      member TEXT NOT NULL,
+      PRIMARY KEY(root, member),
+      FOREIGN KEY(group_id, member) REFERENCES group_members(group_id, agent_id) ON DELETE CASCADE
+    );
     CREATE TABLE IF NOT EXISTS group_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       group_id INTEGER NOT NULL,
@@ -260,7 +267,17 @@ export function groupsOfMember(agentId: string): Group[] {
   `).all(agentId) as unknown as GroupRow[]).map(rowToGroup)
 }
 
-export function groupMemberIds(groupId: number): string[] {
+export function groupMemberIds(groupId: number, missionId?: number): string[] {
+  if (missionId !== undefined) {
+    // Existing missions without an explicit membership snapshot stay with
+    // their coordinator. Rejoining a team does not restore old delegations.
+    const members = db().prepare(`SELECT g.agent_id FROM group_members g
+      JOIN team_missions m ON m.group_id=g.group_id AND m.root=?
+      LEFT JOIN mission_specialists s ON s.root=m.root AND s.member=g.agent_id AND s.group_id=g.group_id
+      WHERE g.group_id=? AND (g.agent_id=m.coordinator OR s.member IS NOT NULL)
+      ORDER BY g.joined_at, g.agent_id`).all(missionId, groupId)
+    return members.map(row => String(row.agent_id))
+  }
   return (db().prepare('SELECT agent_id FROM group_members WHERE group_id = ? ORDER BY joined_at, agent_id').all(groupId) as Array<{ agent_id: string }>).map((r) => r.agent_id)
 }
 
@@ -625,12 +642,12 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
   // Q4 (fase squadra): le righe relay/artifact sono di SOLA visualizzazione:
   // non svegliano nessuno e non contano nei turni o nei tetti del gruppo
   if (!group || message.author_kind === 'system' || message.author_kind === 'relay' || message.author_kind === 'artifact' || message.summary === 1) return result
-  const memberIds = groupMemberIds(group.id)
+  const missionId = missionRoot(db(), group.id, message.root_id)
+  const memberIds = groupMemberIds(group.id, missionId)
   const members = memberIds
     .map((id) => getAgent(id))
     .filter((a): a is NonNullable<typeof a> => !!a)
     .map((a) => ({ id: a.id, name: a.name }))
-  const missionId = missionRoot(db(), group.id, message.root_id)
   const plan = planGroupTurns({
     group: { id: group.id, coordinatorId: group.coordinator_id },
     message: {

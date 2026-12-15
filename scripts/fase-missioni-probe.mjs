@@ -30,6 +30,7 @@ try {
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
+  await s.clicAria('Consenti turni agli altri membri attuali del team')
   await shot('brief')
   model.requests.length = 0
   answer('Bozza per Alfa. 10 ore × 40 € = 400 €.')
@@ -68,6 +69,7 @@ try {
   const messages = await s.rpc(`groupMessages(${ctx.group.id})`)
   const missions = messages.filter(m => m.mission).map(m => m.mission)
   assert.deepEqual(missions.map(m => m.plan), ['Leggi il brief e calcola il totale.', 'Controlla la fonte prima della consegna.'])
+  assert.deepEqual(missions.map(m => m.specialistCount), [0, 0])
   assert.deepEqual(missions[0].reviewedCriteria, [true, false])
   assert.ok(model.requests.some(r => r.lastUser.includes('userChecked')))
   assert.deepEqual(missions.map(m => m.state), ['revised', 'accepted'])

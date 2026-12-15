@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { createAgent, db, setDataDir, recordModelUsage, setSetting, updateAgent } from '../../main/store/db'
-import { addGroupMember, addGroupMessage, createGroup, deleteGroup, scheduleTurnsForMessage } from '../../main/store/groups'
+import { groupMemberIds, removeGroupMember, addGroupMember, addGroupMessage, createGroup, deleteGroup, scheduleTurnsForMessage } from '../../main/store/groups'
 import { enqueueJob, listJobs } from '../../main/store/jobs'
 import { currentMission, inMission } from '../../main/store/mission-context'
 import { missionCommand, teamMissions } from '../../main/store/missions'
@@ -188,6 +188,32 @@ describe('missioni locali', () => {
     expect(openings.at(-1)).not.toContain('Riepilogo tardivo')
     expect(info(first).cost).toBe(0.02)
     expect(info(revision)).toMatchObject({ calls: 2, cost: 0.02, unknown: 1 })
+  })
+
+  it('mantiene i confini dei turni di team tra revisione, ingresso e rientro dei membri', () => {
+    const { id, agent, info, summary, start } = team()
+    const member = createAgent('Revisore', 'Revisore')
+    const late = createAgent('Nuovo', 'Nuovo')
+    addGroupMember(id, member.id)
+    const restricted = missionCommand(id, { action: 'start', objective: 'Privata', criteria: ['Verifica'], allowSpecialists: false })
+    const original = start('Offerta')
+    addGroupMember(id, late.id)
+    expect(groupMemberIds(id, restricted)).toEqual([agent.id])
+    expect(info(restricted).specialistCount).toBe(0)
+    expect(groupMemberIds(id, original)).toContain(member.id)
+    expect(groupMemberIds(id, original)).not.toContain(late.id)
+    const mention = addGroupMessage({ groupId: id, rootId: restricted, depth: 1,
+      authorId: agent.id, authorName: 'Ada', authorKind: 'agent', text: '@Revisore verifica' })
+    expect(scheduleTurnsForMessage(mention, () => {}).jobs).toHaveLength(0)
+    db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(original)
+    summary(original, 'Bozza')
+    const revision = missionCommand(id, { action: 'revise', root: original, version: info(original).version, feedback: 'Rivedi' })
+    expect(groupMemberIds(id, revision)).toEqual(groupMemberIds(id, original))
+    removeGroupMember(id, member.id)
+    addGroupMember(id, member.id)
+    expect(groupMemberIds(id, revision)).toEqual([agent.id])
+    expect(groupMemberIds(id)).toContain(member.id)
+    expect(info(start('Nuova missione')).specialistCount).toBe(2)
   })
 
   it('il coordinatore delega, lo specialista risponde e solo la sintesi finale è verificabile', async () => {

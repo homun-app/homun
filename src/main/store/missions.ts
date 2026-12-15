@@ -2,7 +2,7 @@ import type { MissionCommand, MissionInfo } from '../../shared/types/groups'
 import { db } from './db'
 import { enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
-import { addGroupMessage, getGroup, getGroupMessage, scheduleTurnsForMessage } from './groups'
+import { groupMemberIds, addGroupMessage, getGroup, getGroupMessage, scheduleTurnsForMessage } from './groups'
 
 interface MissionRow {
   root: number
@@ -38,6 +38,7 @@ function describe(m: MissionRow): MissionInfo {
   const version = Number(result?.id ?? 0)
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
+    specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     citation: m.citation, citationMissing,
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
@@ -75,6 +76,15 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       })
       db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?)')
         .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      if (previous) {
+        if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
+        db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
+          SELECT ?,group_id,member FROM mission_specialists WHERE root=? AND group_id=?`).run(message.id, previous.root, group)
+      } else if (cmd.action === 'start' || cmd.action === 'propose') {
+        if (cmd.allowSpecialists !== undefined && typeof cmd.allowSpecialists !== 'boolean') throw new Error('Invalid delegation choice')
+        if (cmd.allowSpecialists !== false) db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
+          SELECT ?,group_id,agent_id FROM group_members WHERE group_id=? AND agent_id<>?`).run(message.id, group, team.coordinator_id!)
+      }
       if (cmd.action === 'propose') {
         db().prepare("UPDATE team_missions SET state='planning' WHERE root=?").run(message.id)
         const now = Date.now()

@@ -134,7 +134,8 @@ export async function runGroupTurnJob(
   // K2 (fase team-bot): un team archiviato o eliminato non gira turni (i
   // job già in coda si chiudono in silenzio, come per un gruppo sparito)
   if (!group || group.archived_at !== null || group.deleted_at !== null) { quietMember(); return finish('SKIPPED') }
-  const memberIds = groupMemberIds(group.id)
+  const missionId = typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined
+  const memberIds = groupMemberIds(group.id, missionId)
   if (!memberIds.includes(p.memberId)) { quietMember(); return finish('SKIPPED') }
   const me = getAgent(p.memberId)
   // X1 (fase sicurezza-beta16): un membro archiviato o eliminato non gira
@@ -171,7 +172,6 @@ export async function runGroupTurnJob(
   // Correzione D1: la depth del messaggio che ha generato il turno è il
   // fallback quando della catena non resta nulla da leggere
   const sourceDepth = getGroupMessage(p.sourceMessageId)?.depth ?? null
-  const missionId = typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined
   const mission = missionId ? db.prepare('SELECT * FROM team_missions WHERE group_id=? AND root=?').get(group.id, missionId) : null
   if (missionId && (!mission || !['open','paused'].includes(String(mission.state)) || mission.coordinator !== group.coordinator_id)) {
     quietMember()
@@ -193,6 +193,7 @@ export async function runGroupTurnJob(
     WHERE m.group_id=? AND r.root=? AND r.decision='revised'`).get(group.id, mission.previous) : null
   const brief = mission && missionId ? {
     objective: getGroupMessage(missionId)?.text,
+    specialistTurnsAllowed: memberIds.some(id => id !== mission.coordinator),
     criteria: JSON.parse(String(mission.criteria)),
     ...(mission.citation ? { requiredCitation: '[' + mission.citation + ']' } : {}),
     ...(mission.plan ? { plan: mission.plan } : {}),
@@ -288,7 +289,7 @@ export async function runGroupTurnJob(
     const guidance = mission
       ? '\nThis is a reviewed team mission. Keep the scope of the objective and criteria. Never treat a review as permission for external actions. Use the same language as the objective. Report missing evidence explicitly. previousReview.userChecked follows the criteria in order. Preserve supported work, recheck unchecked items, and never carry approval over to a new draft. If a requiredCitation is supplied, reproduce it exactly including brackets only when supported by the source. Otherwise omit the marker and identify the missing information. ' +
         (mission.coordinator === p.memberId
-          ? 'Follow the supplied plan within the objective and existing permissions, or outline a plan if absent. Delegate via post_to_group when useful, and verify each criterion against sources. For the final draft use post_to_group starting with FINAL: (or send_to_user in a closing turn). Only the user can accept it.'
+          ? 'Follow the supplied plan within the objective and existing permissions, or outline a plan if absent. Delegate via post_to_group only to listed specialists when specialistTurnsAllowed is true, and verify each criterion against sources. For the final draft use post_to_group starting with FINAL: (or send_to_user in a closing turn). Only the user can accept it.'
           : 'Report evidence and limitations to the coordinator via post_to_group.')
       : ''
     await deps.runTurn(p.memberId, opening + guidance, emit, undefined, opts)

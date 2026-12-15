@@ -533,7 +533,7 @@ export function TeamChat() {
                     }
                   }}
                 />
-                {text.trim() && coordinator && <StartMission key={group.id} group={group.id} objective={text.trim()} done={() => setText('')} />}
+                {text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
                 <Button
                   type="submit"
                   aria-label={t`Invia`}

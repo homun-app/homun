@@ -143,15 +143,16 @@ export interface GroupMessageInfo {
 }
 
 export type MissionCommand =
-  | { action: 'propose'; objective: string; citation?: string; criteria: string[] }
+  | { action: 'propose'; allowSpecialists?: boolean; objective: string; citation?: string; criteria: string[] }
   | { action: 'confirm-plan'; root: number; plan: string }
-  | { action: 'start'; objective: string; citation?: string; criteria: string[]; plan?: string }
+  | { action: 'start'; allowSpecialists?: boolean; objective: string; citation?: string; criteria: string[]; plan?: string }
   | { action: 'pause' | 'resume' | 'cancel'; root: number }
   | { action: 'revise'; root: number; version: number; feedback: string; plan?: string; checked?: boolean[] }
   | { action: 'approve'; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
   citation: string | null
+  specialistCount: number
   citationMissing: boolean
   reviewedCriteria: boolean[] | null
   plan: string | null
