@@ -9,6 +9,7 @@ import { Tag } from './ui/tag'
 import { Text } from './ui/text'
 import { Textarea } from './ui/textarea'
 import { Input } from './ui/input'
+import { MissionDocumentField, useDocumentCheck } from './MissionDocumentField'
 import { Switch } from './ui/switch'
 
 function useCommand(group: number) {
@@ -57,10 +58,11 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
   const citation = source.trim() || undefined
   const invalidSource = /[\[\]\p{Cc}]/u.test(source)
   const [criteria, setCriteria] = useState('')
+  const verification = useDocumentCheck()
   const { busy, error, submit } = useCommand(group)
   const lines = criteria.split('\n').map(line => line.trim()).filter(Boolean)
   const invalidExcerpt = !!excerpt && (!citation || /[\p{Cc}]/u.test(quote))
-  const invalid = invalidExcerpt || lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
+  const invalid = (!!verification.check && !verification.token) || invalidExcerpt || lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)} data-testid="mission-start">
@@ -79,18 +81,20 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
         </label>
         <label className="flex flex-col gap-1">
           <Text weight="medium"><Trans>Fonte da citare (facoltativa)</Trans></Text>
-          <Input value={source} maxLength={120} data-testid="mission-source" aria-invalid={invalidSource}
-            placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => setSource(e.target.value)} />
+          <Input readOnly={!!verification.token} value={source} maxLength={120} data-testid="mission-source" aria-invalid={invalidSource}
+            placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => { verification.reset(); setSource(e.target.value) }} />
           {invalidSource && <Text tone="destructive" size="small"><Trans>Usa un nome senza parentesi quadre o caratteri di controllo.</Trans></Text>}
         </label>
         {(citation || excerpt) && (
           <label className="flex flex-col gap-1">
             <Text weight="medium"><Trans>Estratto da riportare alla lettera (facoltativo)</Trans></Text>
-            <Input value={quote} maxLength={300} data-testid="mission-excerpt" aria-invalid={invalidExcerpt}
-              placeholder={t`Incolla una frase della fonte`} onChange={e => setQuote(e.target.value)} />
+            <Input readOnly={!!verification.token} value={quote} maxLength={300} data-testid="mission-excerpt" aria-invalid={invalidExcerpt}
+              placeholder={t`Incolla una frase della fonte`} onChange={e => { verification.reset(); setQuote(e.target.value) }} />
             {invalidExcerpt && <Text tone="destructive" size="small"><Trans>Indica la fonte e usa un estratto su una sola riga.</Trans></Text>}
           </label>
         )}
+        {citation && excerpt && !invalidSource && !invalidExcerpt && <MissionDocumentField verification={verification}
+          select={file => void verification.inspect(file, group, citation, excerpt)} />}
         {hasSpecialists && (
           <div className="flex items-center justify-between gap-2">
             <Text size="small"><Trans>Consenti turni agli altri membri attuali del team</Trans></Text>
@@ -104,10 +108,10 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}><Trans>Indietro</Trans></Button>
           {!plan.trim() && <Button variant="secondary" disabled={busy || invalidSource || invalid || !lines.length}
-            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, excerpt, criteria: lines }, done)}>
+            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, excerpt, documentToken: verification.token, criteria: lines }, done)}>
             <Trans>Chiedi un piano</Trans>
           </Button>}
-          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, excerpt, criteria: lines, plan: plan.trim() }, done)}>
+          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, excerpt, documentToken: verification.token, criteria: lines, plan: plan.trim() }, done)}>
             <Trans>Avvia missione</Trans>
           </Button>
         </DialogFooter>
@@ -119,6 +123,7 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
 export function MissionCard({ group, objective, info, owner }: { group: number; objective: string; info: MissionInfo; owner?: string }) {
   const { t, i18n } = useLingui()
   const { state, root, version, result } = info
+  const verification = useDocumentCheck()
   const { busy, error, submit } = useCommand(group)
   const [checked, setChecked] = useState(() => info.criteria.map(() => false))
   const [draft, setPlan] = useState<string | null>(null)
@@ -180,6 +185,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           <Text size="small">«{info.excerpt}» [{info.citation}]</Text>
         </div>
       )}
+      {info.document && <MissionDocumentField verification={verification} original={info.document}
+        select={state === 'review' && !editing ? file => void verification.inspect(file, group, info.citation!, info.excerpt!, info) : undefined} />}
       {info.criteria.map((criterion, index) => (
         <div key={index} className="flex items-center justify-between gap-2">
           <Text size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
@@ -209,8 +216,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           </Button>}
           {state === 'working' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'pause', root })}><Trans>Pausa dopo il turno</Trans></Button>}
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" disabled={busy || !checked.every(Boolean)}
-            onClick={() => void submit({ action: 'approve', root, version, checked })}><Trans>Accetta consegna</Trans></Button>}
+          {state === 'review' && !editing && <Button size="sm" disabled={busy || (!!info.document && !verification.token) || !checked.every(Boolean)}
+            onClick={() => void submit({ action: 'approve', root, version, checked, documentToken: verification.token })}><Trans>Accetta consegna</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setEditing(true) }}><Trans>Chiedi correzione</Trans></Button>}
           {((state === 'review' && editing) || state === 'incomplete') &&
             <Button size="sm" variant="secondary" disabled={busy || !feedback.trim()} onClick={() => void submit({ action: 'revise', root, version, feedback, checked, plan: plan.trim() })}>

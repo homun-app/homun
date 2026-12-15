@@ -1,3 +1,4 @@
+import { inspectMissionDocument } from '../../main/store/mission-document'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -279,6 +280,47 @@ describe('missioni locali', () => {
     expect(db().prepare('SELECT 1 FROM mission_usage WHERE root=?').get(a)).toBeUndefined()
   })
 
+  it('requires the original bytes and a check for this exact group, quote and draft', async () => {
+    const { id, summary, info } = team()
+    const { extractDocument } = await import('../../main/agent/file-extract')
+    const original = 'local-only\nCaffè 40 €'
+    const check = async (text: string, root = 0, version = 0, name = 'Costi.txt') =>
+      inspectMissionDocument(id, name, Buffer.from(text).toString('base64'), 'A', 'Caffè 40 €', root, version, extractDocument)
+    expect(await check('Caffè 50 €')).toEqual({error:'missing'})
+    expect(await check(original, 0, 0, '../a.txt')).toEqual({error:'invalid'})
+    expect(await check(original, 0, 0, 'a.exe')).toEqual({error:'invalid'})
+    const proof = await check(original)
+    if ('error' in proof) throw Error(proof.error)
+    expect(proof.document).toMatchObject({name:'Costi.txt', unit:'line', position:2})
+    const start = (excerpt: string) => missionCommand(id, {action:'start', objective:'Total', criteria:['Check'],
+      citation:'A', excerpt, documentToken:proof.token})
+    expect(() => start('Other')).toThrow()
+    const root = start('Caffè 40 €')
+    const finish = (r: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(r)
+    finish(root)
+    summary(root, '«Caffè 40 €» [A]')
+    const next = missionCommand(id, {action:'revise', root, version:info(root).version, feedback:'Check'})
+    expect(info(next).document).toEqual(proof.document)
+    expect(JSON.stringify(info(next))).not.toContain('local-only')
+    finish(next)
+    summary(next, '«Caffè 40 €» [A]')
+    const approve = (documentToken?: string) => missionCommand(id, {action:'approve', root:next, checked:[true], version:info(next).version, documentToken})
+    const verify = async (text: string) => {
+      const result = await check(text, next, info(next).version)
+      if ('error' in result) throw Error(result.error)
+      return result.token
+    }
+    expect(() => approve()).toThrow()
+    expect(() => approve(proof.token)).toThrow()
+    const altered = await verify(original + '!')
+    expect(() => approve(altered)).toThrow()
+    const stale = await verify(original)
+    summary(next, 'Updated «Caffè 40 €» [A]')
+    expect(() => approve(stale)).toThrow()
+    approve(await verify(original))
+    expect(info(next).state).toBe('accepted')
+  })
+
   it('checks a quote against its own source on each draft and preserves it across revisions', () => {
     const { id, summary, info } = team()
     const begin = (excerpt: string, citation?: string) => missionCommand(id,
@@ -345,7 +387,7 @@ describe('missioni locali', () => {
     db().prepare('VACUUM INTO ?').run(file)
     const snapshot = new DatabaseSync(file)
     try {
-      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt')
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document')
     } finally {
       snapshot.close()
     }
@@ -354,7 +396,7 @@ describe('missioni locali', () => {
     store.setDataDir(older)
     const migrated = await import('../../main/store/missions')
     try {
-      expect(migrated.teamMissions(id).get(root)).toMatchObject({ state: 'paused', criteria: ['Indica le fonti'], plan: null, citation: null, excerpt: null })
+      expect(migrated.teamMissions(id).get(root)).toMatchObject({ state: 'paused', criteria: ['Indica le fonti'], plan: null, citation: null, excerpt: null, document: null })
       expect(store.db().prepare('SELECT text FROM group_messages WHERE id=?').get(root)?.text).toBe('Verifica i prezzi')
     } finally {
       store.db().close()

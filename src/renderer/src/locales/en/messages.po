@@ -2129,6 +2129,10 @@ msgstr "connects {app}…"
 msgid "Collega a questo bot"
 msgstr "Link to this bot"
 
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Collega documento"
+msgstr "Link document"
+
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Collega un modello"
 msgstr "Connect a model"
@@ -2441,6 +2445,10 @@ msgstr "Configuration"
 #: src/renderer/src/components/Chat.tsx
 msgid "Configurazione da template: {0}"
 msgstr "Template setup: {0}"
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Confronta originale"
+msgstr "Compare original"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3464,6 +3472,10 @@ msgstr "external"
 msgid "Estraggo la base"
 msgstr "I extract the base image"
 
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Estratto assente. Controlla il testo e riprova."
+msgstr "Quote not found. Check the text and try again."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Estratto da correggere"
 msgstr "Quote needs correction"
@@ -3475,6 +3487,10 @@ msgstr "Exact quote to include (optional)"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Estratto identico. Verifica che sostenga la conclusione."
 msgstr "Quote matches. Check that it supports the conclusion."
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Estratto trovato"
+msgstr "Quote found"
 
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -3603,6 +3619,10 @@ msgstr "Changed files: {0}"
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "File che entrano"
 msgstr "Files to be added"
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
+msgstr "Could not read the file. Choose a PDF, DOCX, TXT, MD or CSV file up to 5 MB."
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "File nuovo"
@@ -4360,9 +4380,17 @@ msgstr "The file \"{file}\" is too large: {n} KB (max 256 KB)."
 msgid "skill.notText"
 msgstr "The file \"{file}\" is not a valid UTF-8 text file."
 
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Il file è diverso. Seleziona la versione originale."
+msgstr "File differs. Select the original version."
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Il file precedente va nel Cestino: si può ripristinare."
 msgstr "The previous file goes to the Trash: it can be restored."
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Il file resta sul computer. Al team arrivano solo riferimento ed estratto."
+msgstr "The file stays on this computer. Only the reference and quote go to the team."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6722,6 +6750,11 @@ msgstr "Page"
 msgid "Pagina · versione {0}"
 msgstr "Page · version {0}"
 
+#. placeholder {0}: doc.position
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Pagina {0}"
+msgstr "Page {0}"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
 msgstr "Pages"
@@ -7675,6 +7708,11 @@ msgstr "Denied"
 msgid "Rifiutato"
 msgstr "Denied"
 
+#. placeholder {0}: doc.position
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Riga {0}"
+msgstr "Line {0}"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Rimanda"
 msgstr "Later"
@@ -7696,6 +7734,7 @@ msgstr "Remove the local model ({size})? You can download it again whenever you 
 msgid "rimuovi"
 msgstr "remove"
 
+#: src/renderer/src/components/MissionDocumentField.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -8243,6 +8282,10 @@ msgstr "TOTP secret (optional)"
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Seleziona {0}"
 msgstr "Select {0}"
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Seleziona di nuovo il file per confermare la versione prima di accettare."
+msgstr "Select the file again to confirm its version before accepting."
 
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Seleziona un file per vederne il contenuto."
@@ -9458,6 +9501,10 @@ msgstr "Friday"
 msgid "Verde"
 msgstr "Green"
 
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Verifica in corso…"
+msgstr "Checking…"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "verificato"
 msgstr "verified"
@@ -9493,6 +9540,10 @@ msgstr "pinned version {0}"
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione nuova disponibile"
 msgstr "New version available"
+
+#: src/renderer/src/components/MissionDocumentField.tsx
+msgid "Versione originale confermata"
+msgstr "Original version confirmed"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "versione ripristinata"

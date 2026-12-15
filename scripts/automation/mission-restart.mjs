@@ -7,6 +7,7 @@ export function restartProbe() {
   const model = modelloFinto()
   const gate = Promise.withResolvers()
   let group, root, firstPid, before
+  const bytes = Buffer.from('Prodotto,Prezzo\nA 100→106').toString('base64')
   const objective = 'Listino Beta. A 100→106, B 100→105, C 0→4.'
   const criteria = ['Solo rincari sopra il 5%', 'Segnala le basi a zero']
   const result = 'A +6%. Base zero: C. «A 100→106» [Beta]'
@@ -36,7 +37,9 @@ export function restartProbe() {
         model.script.push({ wait: gate.promise, text: 'Leggi le righe.' })
         const planning = await command({ action: 'propose', objective: 'Prepara un piano', criteria: ['Righe'] })
         await wait(() => model.requests.length === 1, 'planning request')
-        root = await command({ action: 'start', objective, criteria, citation: 'Beta', excerpt: 'A 100→106' })
+        const proof = await rpc('groups:document', group, 'listino.csv', bytes, 'Beta', 'A 100→106', 0, 0)
+        assert.ok(proof.token)
+        root = await command({ action: 'start', objective, criteria, citation: 'Beta', excerpt: 'A 100→106', documentToken: proof.token })
         await command({ action: 'pause', root })
         gate.resolve()
         await wait(async () => (await status(planning)).state === 'plan-review', 'free coordinator')
@@ -59,6 +62,11 @@ export function restartProbe() {
         assert.equal(after.excerpt, 'A 100→106')
         assert.equal(after.excerptMissing, false)
         assert.deepEqual(after.criteria, criteria)
+        assert.equal(after.document.position, 2)
+        const proof = await rpc('groups:document', group, 'listino.csv', bytes, 'Beta', 'A 100→106', root, after.version)
+        assert.equal(proof.document.sha256, after.document.sha256)
+        await command({action:'approve', root, version:after.version, checked:[true,true], documentToken:proof.token})
+        assert.equal((await status(root)).state, 'accepted')
         assert.ok(model.requests.some(r => r.lastUser.includes(objective)))
         assert.equal((await rpc('groups:messages', group)).filter(m => m.summary && m.text === result).length, 1)
         console.log('Paused mission recovered, explicitly resumed and delivered once')

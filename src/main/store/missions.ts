@@ -1,3 +1,4 @@
+import { checkedDocument } from './mission-document'
 import type { MissionCommand, MissionInfo } from '../../shared/types/groups'
 import { db } from './db'
 import { enqueueJob } from './jobs'
@@ -10,6 +11,7 @@ interface MissionRow {
   coordinator: string
   citation: string | null
   excerpt: string | null
+  document: string | null
   plan: string | null
   criteria: string
   feedback: string | null
@@ -43,6 +45,7 @@ function describe(m: MissionRow): MissionInfo {
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
+    document: m.document ? JSON.parse(m.document) : null,
     citation: m.citation, citationMissing, excerpt: m.excerpt, excerptMissing,
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
@@ -76,12 +79,14 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       const excerpt = (cmd.action === 'start' || cmd.action === 'propose') && cmd.excerpt !== undefined
         ? required(cmd.excerpt, 300).normalize('NFC') : previous?.excerpt ?? null
       if (excerpt && (!citation || /[\p{Cc}]/u.test(excerpt))) throw new Error('Invalid source excerpt')
+      const document = (cmd.action === 'start' || cmd.action === 'propose') && cmd.documentToken !== undefined
+        ? JSON.stringify(checkedDocument(cmd.documentToken, group, citation, excerpt)) : previous?.document ?? null
       const checks = criteria.map(c => required(c, 300))
       const message = addGroupMessage({
         groupId: group, authorKind: 'user', authorId: null, authorName: 'user', text: required(objective, 4000)
       })
-      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,excerpt,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?,?)')
-        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, excerpt, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,excerpt,document,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, excerpt, document, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
       if (previous) {
         if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
         db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
@@ -134,6 +139,10 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       set('cancelled')
     } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
+      if (info.document) {
+        const verified = checkedDocument(cmd.documentToken ?? '', group, info.citation, info.excerpt, row.root, info.version)
+        if (verified.sha256 !== info.document.sha256) throw Error('Original document changed')
+      }
       record('accepted', cmd.checked)
       set('accepted', info.version)
     } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {

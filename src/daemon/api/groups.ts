@@ -22,6 +22,10 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const { listGroups, groupWithMembers } = await import('../../main/store/groups')
       return listGroups().map(groupWithMembers)
     },
+    'groups:document': async ([group, name, data, citation, excerpt, root, version]) => {
+      const { inspectMissionDocument } = await import('../../main/store/mission-document')
+      return inspectMissionDocument(Number(group), name as string, data as string, citation as string, excerpt as string, Number(root), Number(version))
+    },
     'groups:mission': ([groupId, command]) => {
       const root = missionCommand(Number(groupId), command as MissionCommand)
       emit({ type: 'groups' })

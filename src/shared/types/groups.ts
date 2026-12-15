@@ -142,13 +142,21 @@ export interface GroupMessageInfo {
   summary: boolean
 }
 
+export interface MissionDocument {
+  name: string
+  sha256: string
+  unit: 'line' | 'page'
+  position: number
+}
+export type DocumentCheck = { token: string; document: MissionDocument } | { error: 'missing' | 'invalid' }
+
 export type MissionCommand =
-  | { action: 'propose'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; criteria: string[] }
+  | { action: 'propose'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
   | { action: 'confirm-plan'; root: number; plan: string }
-  | { action: 'start'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; criteria: string[]; plan?: string }
+  | { action: 'start'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; documentToken?: string; criteria: string[]; plan?: string }
   | { action: 'pause' | 'resume' | 'cancel'; root: number }
   | { action: 'revise'; root: number; version: number; feedback: string; plan?: string; checked?: boolean[] }
-  | { action: 'approve'; root: number; version: number; checked: boolean[] }
+  | { action: 'approve'; documentToken?: string; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
   citation: string | null
@@ -156,6 +164,7 @@ export interface MissionInfo {
   citationMissing: boolean
   excerpt: string | null
   excerptMissing: boolean
+  document: MissionDocument | null
   reviewedCriteria: boolean[] | null
   plan: string | null
   feedback: string | null

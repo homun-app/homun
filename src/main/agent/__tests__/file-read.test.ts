@@ -311,3 +311,16 @@ describe('CM3: l\'estrazione nel worker (worker_threads) — ucciso dal tempo sc
 })
 
 
+
+it('links mission excerpts to the original PDF page and extracted DOCX line', async () => {
+  const { inspectMissionDocument } = await import('../../store/mission-document')
+  const { readFileSync } = await import('node:fs')
+  for (const [file, excerpt, unit, position] of [
+    ['fattura.pdf', 'Fattura pagina tre', 'page', 3],
+    ['lettera.docx', 'Primo paragrafo della lettera', 'line', 1]
+  ] as const) {
+    const data = readFileSync(join(FATTURE, file)).toString('base64')
+    const result = await inspectMissionDocument(1, file, data, 'Brief', excerpt, 0, 0, extractDocument)
+    expect(result).toMatchObject({ document: { unit, position, name: file } })
+  }
+})

@@ -175,6 +175,7 @@ export interface SandbotApi {
   // fase 10: gruppi (sidebar "Gruppi", vista gruppo, scrittura come utente)
   listGroups(): Promise<GroupInfo[]>
   groupMessages(groupId: number): Promise<GroupMessageInfo[]>
+  groupDocument(group: number, name: string, data: string, citation: string, excerpt: string, root: number, version: number): Promise<import('./groups').DocumentCheck>
   groupMission(groupId: number, command: import('./groups').MissionCommand): Promise<number>
   groupSendUser(groupId: number, text: string): Promise<void>
   /**

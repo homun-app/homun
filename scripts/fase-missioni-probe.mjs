@@ -29,6 +29,16 @@ try {
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
+  const original = 'local-only-513\n10 ore a 40 euro'
+  const selectDocument = async text => s.eval(`
+    const input = document.querySelector('[data-testid="mission-document"] input')
+    const files = new DataTransfer()
+    files.items.add(new File([${JSON.stringify(text)}], 'Originale-A.txt', {type:'text/plain'}))
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    return true`)
+  await selectDocument(original)
+  await s.attendi("document.body.innerText.includes('Estratto trovato')")
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
   await s.clicAria('Consenti turni agli altri membri attuali del team')
@@ -62,6 +72,16 @@ try {
   await s.clicAria('Indica il totale in euro')
   assert.ok(await s.eval(`return [...${last}.querySelectorAll('button')].find(x => x.innerText === 'Accetta consegna')?.disabled`))
   await s.clicAria('Cita il brief di partenza')
+  const blocked = () => s.eval(`return [...${last}.querySelectorAll('button')].find(x => x.innerText === 'Accetta consegna')?.disabled`)
+  assert.ok(await blocked())
+  await selectDocument(original + '!')
+  await s.attendi("document.body.innerText.includes('Il file è diverso')")
+  assert.ok(await blocked())
+  await shot('changed')
+  await selectDocument(original)
+  await s.attendi("document.body.innerText.includes('Versione originale confermata')")
+  assert.equal(await blocked(), false)
+  assert.ok(model.requests.every(r => !r.lastUser.includes('local-only-513') && !r.lastUser.includes('Originale-A.txt')))
   await shot('review')
   await s.tema('scuro')
   await shot('dark')
