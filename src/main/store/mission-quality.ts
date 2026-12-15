@@ -14,6 +14,12 @@ export function productErrors(text: string, sources: MissionSource[]): QualityCh
     for (const match of draft.matchAll(products)) {
       const [evidence, a, b, total] = match
       if (a !== numbers[0] || b !== numbers[1]) continue
+      // Never compare only the leading digits of a grouped number, or
+      // an isolated fragment of a larger arithmetic expression.
+      const before = draft.slice(Math.max(0, match.index - 24), match.index)
+      const after = draft.slice(match.index + evidence.length, match.index + evidence.length + 24)
+      if (/\d[ \t]*[+−*/×-][ \t]*$/u.test(before) ||
+          /^(?:[\p{Zs}'’]\d|[ \t]*[+−*/×-][ \t]*\d)/u.test(after)) continue
       const expected = BigInt(a!) * BigInt(b!)
       if (expected !== BigInt(total!)) {
         findings.set(criterion, { criterion, evidence, status: 'issue', reason: a + ' × ' + b + ' = ' + expected })

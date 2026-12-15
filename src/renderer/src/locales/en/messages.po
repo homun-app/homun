@@ -2693,11 +2693,6 @@ msgstr "Recommended: the bot's commands and browser run on its own computer, not
 msgid "Consuntivo"
 msgstr "Cost breakdown"
 
-#. placeholder {0}: info.calls
-#: src/renderer/src/components/TeamMission.tsx
-#~ msgid "Consuntivo · {0} chiamate"
-#~ msgstr ""
-
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Contatti"
 msgstr "Contacts"
@@ -9227,14 +9222,6 @@ msgstr "Access token (optional)"
 #: src/renderer/src/components/Settings.tsx
 msgid "token in"
 msgstr "tokens in"
-
-#. placeholder {0}: c.input
-#. placeholder {1}: c.output
-#. placeholder {2}: c.cacheRead
-#. placeholder {3}: c.cacheWrite
-#: src/renderer/src/components/TeamMission.tsx
-#~ msgid "Token in ingresso {0}, in uscita {1}. Cache letta {2}, scritta {3}."
-#~ msgstr "Input tokens {0}, output tokens {1}. Cache reads {2}, writes {3}."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "token out"
