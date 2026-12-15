@@ -201,28 +201,37 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   }
   const cost = info.cost === null ? t`Costo non disponibile` :
     t`Costo registrato: ${new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)}`
-  const evidence = (criterion: number | null) => info.sources.map((source, i) => source.criterion !== criterion ? null : (
-    <div key={i} className="flex flex-col gap-1" data-testid={`mission-evidence-${i}`}>
-      {source.citation && !source.excerpt && (
-        <Text size="small" tone={state === 'incomplete' && source.citationMissing ? 'destructive' : 'muted'}>
-          <Trans>Riferimento richiesto</Trans> [{source.citation}]
-          {state === 'review' && <Trans> · Citazione presente. Verifica che la fonte confermi il risultato.</Trans>}
-        </Text>
-      )}
-      {source.excerpt && (
-        <div className="flex flex-col gap-1 wrap-anywhere" data-testid="mission-evidence">
-          <Text size="small" tone={state === 'incomplete' && source.excerptMissing ? 'destructive' : 'muted'}>
-            {state === 'review' || state === 'accepted'
-              ? <Trans>Estratto identico. Verifica che sostenga la conclusione.</Trans>
-              : <Trans>Testo richiesto con il riferimento</Trans>}
+  const reviewing = state === 'review' || state === 'incomplete'
+  const showCoverage = !!result && (reviewing || state === 'revised' || state === 'accepted')
+  const confirmed = checked.filter(Boolean).length
+  const total = info.criteria.length
+  const evidence = (criterion: number | null) => {
+    const linked = info.sources.map((source, i) => ({ source, i })).filter(x => x.source.criterion === criterion)
+    if (!linked.length) return showCoverage && criterion !== null
+      ? <Text size="caption" tone="muted"><Trans>Verifica manuale · Nessuna fonte associata</Trans></Text> : null
+    const present = linked.filter(({ source }) => !source.citationMissing && !source.excerptMissing).length
+    const count = linked.length
+    return <div className="flex flex-col gap-1" data-testid={`mission-coverage-${criterion ?? 'general'}`}>
+      {criterion === null && <Text size="caption" weight="medium"><Trans>Fonti per l’intera consegna</Trans></Text>}
+      {showCoverage && <Text size="caption" tone={present < count ? 'destructive' : 'muted'}>
+        <Trans>Riferimenti presenti {present}/{count}</Trans>
+      </Text>}
+      {linked.map(({ source, i }) => (
+        <div key={i} className="flex flex-col gap-1" data-testid={`mission-evidence-${i}`}>
+          {showCoverage && (source.citationMissing || source.excerptMissing) &&
+            <Text size="small" tone="destructive">{source.citationMissing ? t`Manca la citazione` : t`Estratto da correggere`}</Text>}
+          {!showCoverage && <Text size="small" tone="muted">
+            {source.excerpt ? t`Testo richiesto con il riferimento` : t`Riferimento richiesto`}
+          </Text>}
+          <Text size="small" {...(source.excerpt ? { 'data-testid': 'mission-evidence' } : {})}>
+            {source.excerpt && `«${source.excerpt}» `}[{source.citation}]
           </Text>
-          <Text size="small">«{source.excerpt}» [{source.citation}]</Text>
+          {source.document && <MissionDocumentField verification={verify(i)} original={source.document}
+            select={state === 'review' && !editing ? file => void verify(i).inspect(file, group, source.citation!, source.excerpt!, { root, version, document: source.document }) : undefined} />}
         </div>
-      )}
-      {source.document && <MissionDocumentField verification={verify(i)} original={source.document}
-        select={state === 'review' && !editing ? file => void verify(i).inspect(file, group, source.citation!, source.excerpt!, { root, version, document: source.document }) : undefined} />}
+      ))}
     </div>
-  ))
+  }
   return (
     <Card className="flex flex-col gap-3 wrap-anywhere" testId="team-mission">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -254,6 +263,10 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </div>
       )}
       <Text size="caption" tone="muted">{state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
+      {reviewing && result && <div role="status" className="flex flex-col gap-1">
+        <Text size="small" weight="medium"><Trans>Criteri confermati {confirmed}/{total}</Trans></Text>
+        {!!info.sources.length && <Text size="caption" tone="muted"><Trans>Controlla che le fonti sostengano le conclusioni.</Trans></Text>}
+      </div>}
       {evidence(null)}
       {info.criteria.map((criterion, index) => (
         <Fragment key={index}>

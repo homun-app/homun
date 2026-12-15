@@ -1,5 +1,5 @@
 import { checkedDocument } from './mission-document'
-import { storedSources } from './mission-sources'
+import { checkSources, storedSources } from './mission-sources'
 import type { MissionCommand, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
 import { db } from './db'
 import { enqueueJob } from './jobs'
@@ -37,14 +37,7 @@ function describe(m: MissionRow): MissionInfo {
   const usage = db().prepare(`SELECT count(*) AS calls, count(*)-count(u.cost_usd) AS unknown,
     sum(u.cost_usd) AS cost FROM team_missions r JOIN mission_usage l ON l.root=r.root
     JOIN model_usage u ON u.id=l.usage_id WHERE r.family=? AND r.root<=?`).get(m.family, m.root)!
-  // A literal marker proves only that the reference is present. The reviewer
-  // still decides whether the source supports the claim in this version.
-  const delivery = result ? String(result.text).normalize('NFC') : null
-  const sources = storedSources(m).map(source => ({
-    ...source,
-    citationMissing: delivery !== null && !delivery.includes('[' + source.citation + ']'),
-    excerptMissing: delivery !== null && !!source.excerpt && !delivery.includes('«' + source.excerpt + '» [' + source.citation + ']')
-  }))
+  const sources = checkSources(m, result ? String(result.text) : null)
   const citationMissing = sources.some(s => s.citationMissing)
   const excerptMissing = sources.some(s => s.excerptMissing)
   const version = Number(result?.id ?? 0)

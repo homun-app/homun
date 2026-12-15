@@ -57,7 +57,7 @@ try {
   await s.clicAria('Consenti turni agli altri membri attuali del team')
   await shot('brief')
   model.requests.length = 0
-  answer('Bozza per Alfa. 10 ore × 40 € = 400 €.')
+  answer('Bozza per Alfa. 10 ore × 40 € = 400 €. «10 ore a 40 euro» [Brief A].')
   const started = Date.now()
   await s.clicTesto('Avvia missione')
   await s.attendiTestid('team-mission')
@@ -66,6 +66,10 @@ try {
   await s.attendi(`${last}?.innerText.includes('Manca la citazione')`, { entro: 20000 })
   assert.ok(await s.eval(`return !${last}.innerText.includes('Accetta consegna')`))
   await s.clicAria('Indica il totale in euro')
+  const coverage = i => s.eval(`return ${last}.querySelector('[data-testid="mission-coverage-${i}"]').innerText`)
+  assert.match(await coverage(0), /Riferimenti presenti 1\/1/)
+  assert.match(await coverage(1), /Riferimenti presenti 0\/1[\s\S]*Manca la citazione/)
+  assert.ok(await s.eval(`return ${last}.innerText.includes('Criteri confermati 1/2')`))
   await shot('missing')
   const proposalMs = Date.now() - started
   assert.ok(model.requests.some(r => r.lastUser.includes('Cita il brief')))
@@ -95,6 +99,9 @@ try {
   await s.attendi("document.body.innerText.includes('Versione originale confermata')")
   assert.equal(await blocked(), false)
   assert.ok(model.requests.every(r => !r.lastUser.includes('local-only-513') && !r.lastUser.includes('Originale-A.txt')))
+  assert.match(await coverage(1), /Riferimenti presenti 1\/1/)
+  assert.ok(await s.eval(`return ${last}.innerText.includes('Criteri confermati 2/2')`))
+  assert.ok(model.requests.some(r => r.lastUser.includes('missingEvidence') && r.lastUser.includes('[Contratto B]')))
   await shot('review')
   await s.tema('scuro')
   await shot('dark')
@@ -124,6 +131,7 @@ try {
   await s.clicTesto('Avvia missione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 3`)
   await review()
+  assert.ok(await s.eval(`return ${last}.innerText.includes("Verifica manuale")`))
   const priceMs = Date.now() - listStart
   const data = await s.rpc(`groupMessages(${ctx.group.id})`)
   const lastResult = data.filter(m => m.mission).at(-1).mission

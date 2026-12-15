@@ -23,10 +23,6 @@ msgid " — rispondi dalla vista del task (Apri)"
 msgstr " — answer from the task view (Open)"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid " · Citazione presente. Verifica che la fonte confermi il risultato."
-msgstr " · Citation found. Check that the source supports the result."
-
-#: src/renderer/src/components/TeamMission.tsx
 msgid " · parziale"
 msgstr " · partial"
 
@@ -2686,6 +2682,10 @@ msgstr "Continue on your own when…"
 msgid "Controlla aggiornamenti"
 msgstr "Check for updates"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Controlla che le fonti sostengano le conclusioni."
+msgstr "Check that the sources support the conclusions."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "memory.pullFailed.io"
@@ -2869,6 +2869,10 @@ msgstr "Creature"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Credenziali usate: {0}"
 msgstr "Credentials used: {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Criteri confermati {confirmed}/{total}"
+msgstr "Criteria confirmed {confirmed}/{total}"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Criteri di verifica"
@@ -3492,10 +3496,6 @@ msgstr "Quote needs correction"
 msgid "Estratto da riportare alla lettera (facoltativo)"
 msgstr "Exact quote to include (optional)"
 
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Estratto identico. Verifica che sostenga la conclusione."
-msgstr "Quote matches. Check that it supports the conclusion."
-
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Estratto trovato"
 msgstr "Quote found"
@@ -3728,6 +3728,10 @@ msgstr "Source to cite (optional)"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "fonte: {0}"
 msgstr "source: {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fonti per l’intera consegna"
+msgstr "Sources for the entire deliverable"
 
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "formato non capito"
@@ -7708,6 +7712,10 @@ msgid "Rifai da capo"
 msgstr "Start over"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Riferimenti presenti {present}/{count}"
+msgstr "References present {present}/{count}"
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Riferimento richiesto"
 msgstr "Required reference"
 
@@ -9534,6 +9542,10 @@ msgstr "Green"
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Verifica in corso…"
 msgstr "Checking…"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica manuale · Nessuna fonte associata"
+msgstr "Manual review · No linked source"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "verificato"

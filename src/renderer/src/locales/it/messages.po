@@ -23,10 +23,6 @@ msgid " — rispondi dalla vista del task (Apri)"
 msgstr " — rispondi dalla vista del task (Apri)"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid " · Citazione presente. Verifica che la fonte confermi il risultato."
-msgstr " · Citazione presente. Verifica che la fonte confermi il risultato."
-
-#: src/renderer/src/components/TeamMission.tsx
 msgid " · parziale"
 msgstr " · parziale"
 
@@ -2686,6 +2682,10 @@ msgstr "Continua da solo quando…"
 msgid "Controlla aggiornamenti"
 msgstr "Controlla aggiornamenti"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Controlla che le fonti sostengano le conclusioni."
+msgstr "Controlla che le fonti sostengano le conclusioni."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "memory.pullFailed.io"
@@ -2869,6 +2869,10 @@ msgstr "Creatura"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Credenziali usate: {0}"
 msgstr "Credenziali usate: {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Criteri confermati {confirmed}/{total}"
+msgstr "Criteri confermati {confirmed}/{total}"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Criteri di verifica"
@@ -3492,10 +3496,6 @@ msgstr "Estratto da correggere"
 msgid "Estratto da riportare alla lettera (facoltativo)"
 msgstr "Estratto da riportare alla lettera (facoltativo)"
 
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Estratto identico. Verifica che sostenga la conclusione."
-msgstr "Estratto identico. Verifica che sostenga la conclusione."
-
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Estratto trovato"
 msgstr "Estratto trovato"
@@ -3728,6 +3728,10 @@ msgstr "Fonte da citare (facoltativa)"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "fonte: {0}"
 msgstr "fonte: {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fonti per l’intera consegna"
+msgstr "Fonti per l’intera consegna"
 
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "formato non capito"
@@ -7708,6 +7712,10 @@ msgid "Rifai da capo"
 msgstr "Rifai da capo"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Riferimenti presenti {present}/{count}"
+msgstr "Riferimenti presenti {present}/{count}"
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Riferimento richiesto"
 msgstr "Riferimento richiesto"
 
@@ -9534,6 +9542,10 @@ msgstr "Verde"
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Verifica in corso…"
 msgstr "Verifica in corso…"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica manuale · Nessuna fonte associata"
+msgstr "Verifica manuale · Nessuna fonte associata"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "verificato"
