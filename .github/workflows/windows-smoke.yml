@@ -77,6 +77,10 @@ jobs:
           '@ | Set-Content -Encoding utf8 $probe
           node node_modules/electron/cli.js $probe
 
+      - name: Run a simulated turn in the Homun desktop window
+        timeout-minutes: 4
+        run: node scripts/automation/windows-desktop.mjs
+
   memory:
     runs-on: windows-2025
     timeout-minutes: 30
