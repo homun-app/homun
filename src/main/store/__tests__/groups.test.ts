@@ -25,6 +25,7 @@ beforeAll(() => {
 })
 
 afterAll(() => {
+  db().close() // Windows keeps the database file locked while the connection is open.
   rmSync(dir, { recursive: true, force: true })
 })
 
