@@ -94,6 +94,11 @@ try {
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
   const log = join(profile, 'Logs', 'main.log')
   if (existsSync(log)) console.error('Lifecycle', readFileSync(log, 'utf8').trim().split('\n').slice(-14).map(l => l.split(' ')[1]))
+  const daemonLog = join(profile, 'data', 'daemon.log')
+  if (existsSync(daemonLog)) {
+    const failures = readFileSync(daemonLog, 'utf8').match(/(?:\w*Error: [^\r\n]+|E[A-Z_]{4,})/g) ?? []
+    console.error('Daemon failures', failures.filter(l => !/token|secret|key|auth/i.test(l)).slice(-4).map(l => l.slice(0, 130)))
+  }
   if (!cdp) console.error(startup.split('\n').filter(l => !/token|ws:|secret|keychain/i.test(l)).slice(-10).join('\n'))
   throw error
 } finally {
