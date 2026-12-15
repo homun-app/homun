@@ -547,6 +547,14 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
     const sc = document.querySelector('main .overflow-y-auto')
     if (sc) sc.scrollTop = sc.scrollHeight
     return true`)
+  // Vault items arrive over IPC, independently of renderer network idle.
+  // Require the seeded login before comparing the unchanged reference.
+  if (page.id === 'impostazioni-cassaforte') {
+    await s.attendi(`(() => {
+      const dialog = [...document.querySelectorAll('[role="dialog"]')].find(d => d.querySelector('nav'))
+      return dialog?.innerText.includes('Museo Egizio') && dialog.innerText.includes('https://spa.example')
+    })()`, { entro: 10_000, motivo: 'synthetic login visible in Vault settings' })
+  }
   // le sezioni ASINCRONE delle Impostazioni › Generali (Spazio su disco, il
   // motore del computer dei bot) si riempiono da RPC che NON passano dalla
   // rete del renderer: la cattura poteva cadere a metà (righe e filetta
