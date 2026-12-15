@@ -39,6 +39,7 @@ jobs:
           src/main/store/__tests__/jobs.test.ts
           src/main/store/__tests__/groups.test.ts
           src/main/agent/__tests__/group-turns.test.ts
+          src/main/agent/__tests__/linked-csv.test.ts
           src/daemon/__tests__/group-runner.test.ts
       - name: Compile desktop and daemon without packaging
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
