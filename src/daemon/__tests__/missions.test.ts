@@ -171,8 +171,13 @@ describe('missioni locali', () => {
         feedback: 'Cita la pagina', checked: checked as boolean[] })).toThrow()
       expect(info(first).state).toBe('review')
     }
-    const revision = missionCommand(id, { action: 'revise', root: first, checked: [true, false], version: info(first).version, feedback: 'Cita la pagina', plan: 'Ricontrolla la fonte' })
+    for (const targets of [[], [2], [-1], [1, 1], [0.5], Array(1)]) {
+      expect(() => missionCommand(id, {action: 'revise', root: first, version: reviewedVersion, targets, feedback: ''})).toThrow()
+      expect(info(first).state).toBe('review')
+    }
+    const revision = missionCommand(id, { action: 'revise', root: first, targets: [1], checked: [true, false], version: info(first).version, feedback: 'Cita la pagina', plan: 'Ricontrolla la fonte' })
     expect(info(first).plan).toBe('Leggi il brief\nCalcola il prezzo')
+    expect(info(revision).revisionTargets).toEqual([1])
     expect(info(revision).plan).toBe('Ricontrolla la fonte')
     summary(first, 'Riepilogo tardivo non valutato')
     expect(info(first)).toMatchObject({ state: 'revised', version: reviewedVersion, reviewedCriteria: [true, false], result: 'Una nuova versione' })
@@ -186,6 +191,7 @@ describe('missioni locali', () => {
     expect(openings.at(-1)).toContain('Ricontrolla la fonte')
     expect(openings.at(-1)).toContain('Una nuova versione')
     expect(openings.at(-1)).toContain('userChecked')
+    expect(openings.at(-1)).toContain(JSON.stringify([{index:1, criterion:info(first).criteria[1]}]))
     expect(openings.at(-1)).not.toContain('Riepilogo tardivo')
     expect(info(first).cost).toBe(0.02)
     expect(info(revision)).toMatchObject({ calls: 2, cost: 0.02, unknown: 1 })
@@ -305,7 +311,12 @@ describe('missioni locali', () => {
     summary(root, '«quote» [A] [B] [C] [D]')
     expect(info(root).state).toBe('incomplete')
     expect(info(root).sources.map(s => s.excerptMissing)).toEqual([false,true,false,false])
-    const next = missionCommand(id, {action:'revise', root, version:info(root).version, feedback:'Fix B'})
+    const revise = {action:'revise' as const, root, version:info(root).version, feedback:''}
+    expect(() => missionCommand(id, {...revise, targets:[1]})).toThrow()
+    expect(() => missionCommand(id, {...revise, targets:[0], version:0})).toThrow()
+    expect(() => missionCommand(id, {...revise, targets:[0], checked:[true,false]})).toThrow()
+    const next = missionCommand(id, {...revise, targets:[0]})
+    expect(info(next)).toMatchObject({ revisionTargets:[0], feedback:null, criteria, reviewedCriteria:null })
     finish(next)
     summary(next, '«quote» [A] «quote» [B] [C] [D]')
     const version = info(next).version
@@ -434,7 +445,7 @@ describe('missioni locali', () => {
     db().prepare('VACUUM INTO ?').run(file)
     const snapshot = new DatabaseSync(file)
     try {
-      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources')
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources; ALTER TABLE team_missions DROP COLUMN revision_targets')
     } finally {
       snapshot.close()
     }

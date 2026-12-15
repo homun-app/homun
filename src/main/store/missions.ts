@@ -17,6 +17,7 @@ interface MissionRow {
   plan: string | null
   criteria: string
   feedback: string | null
+  revision_targets: string | null
   family: number
   previous: number | null
   state: 'planning' | 'open' | 'paused' | 'accepted' | 'cancelled' | 'revised'
@@ -44,6 +45,7 @@ function describe(m: MissionRow): MissionInfo {
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
+    revisionTargets: m.revision_targets ? JSON.parse(m.revision_targets) : null,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
@@ -69,7 +71,7 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
   return deliveryTransaction(db(), () => {
     const team = getGroup(group)
     if (!team?.coordinator_id || team.deleted_at !== null || team.archived_at !== null) throw new Error('Team unavailable')
-    const start = (objective: string, criteria: string[], requestedPlan?: string, previous?: MissionRow, feedback?: string) => {
+    const start = (objective: string, criteria: string[], requestedPlan?: string, previous?: MissionRow, feedback?: string, targets?: number[]) => {
       if (!Array.isArray(criteria) || !criteria.length || criteria.length > 8) throw new Error('Invalid criteria')
       const plan = requestedPlan === undefined ? previous?.plan ?? null
         : requestedPlan === '' ? null : required(requestedPlan, 1500)
@@ -94,8 +96,8 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       const message = addGroupMessage({
         groupId: group, authorKind: 'user', authorId: null, authorName: 'user', text: required(objective, 4000)
       })
-      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,sources,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?)')
-        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, JSON.stringify(sources), previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,sources,previous,feedback,family,revision_targets) VALUES(?,?,?,?,?,?,?,?,?,?)')
+        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, JSON.stringify(sources), previous?.root ?? null, feedback ?? null, previous?.family ?? message.id, targets ? JSON.stringify(targets) : null)
       if (previous) {
         if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
         db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
@@ -160,11 +162,21 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       record('accepted', cmd.checked)
       set('accepted', info.version)
     } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {
-      const feedback = required(cmd.feedback, 1000)
+      // Preserve the full contract, even when only part of the draft needs work.
+      const targets = cmd.targets
+      if (targets !== undefined) {
+        if (!info.result || !Array.isArray(targets) || !targets.length || targets.length > info.criteria.length ||
+            new Set(targets).size !== targets.length || targets.some(i => cmd.checked?.[i]) ||
+            Array.from(targets).some(i => !Number.isInteger(i) || i < 0 || i >= info.criteria.length) ||
+            info.sources.some(s => s.criterion !== null && (s.citationMissing || s.excerptMissing) && !targets.includes(s.criterion))) {
+          throw new Error('Invalid revision targets')
+        }
+      }
+      const feedback = targets && cmd.feedback === '' ? undefined : required(cmd.feedback, 1000)
       const original = getGroupMessage(row.root)!
       record('revised', cmd.checked === undefined ? info.criteria.map(() => false) : cmd.checked)
       set('revised')
-      return start(original.text, info.criteria, cmd.plan, row, feedback)
+      return start(original.text, info.criteria, cmd.plan, row, feedback, targets)
     } else throw new Error('Mission changed or missing checks')
     return row.root
   })

@@ -172,7 +172,7 @@ export type MissionCommand =
   | { action: 'confirm-plan'; root: number; plan: string }
   | { action: 'start'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[]; plan?: string }
   | { action: 'pause' | 'resume' | 'cancel'; root: number }
-  | { action: 'revise'; root: number; version: number; feedback: string; plan?: string; checked?: boolean[] }
+  | { action: 'revise'; root: number; version: number; targets?: number[]; feedback: string; plan?: string; checked?: boolean[] }
   | { action: 'approve'; documentTokens?: (string | null)[]; documentToken?: string; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
@@ -184,6 +184,7 @@ export interface MissionInfo {
   excerptMissing: boolean
   document: MissionDocument | null
   reviewedCriteria: boolean[] | null
+  revisionTargets: number[] | null
   plan: string | null
   feedback: string | null
   root: number

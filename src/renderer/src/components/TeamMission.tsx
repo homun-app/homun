@@ -192,6 +192,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   const [draft, setPlan] = useState<string | null>(null)
   const plan = draft ?? info.plan ?? ''
   const [editing, setEditing] = useState(false)
+  const [choices, setChoices] = useState<Record<number, boolean>>({})
+  const rows = useRef<Array<HTMLDivElement | null>>([])
   const [feedback, setFeedback] = useState('')
   const [confirm, setConfirm] = useState(false)
   const labels = {
@@ -202,6 +204,19 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   const cost = info.cost === null ? t`Costo non disponibile` :
     t`Costo registrato: ${new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)}`
   const reviewing = state === 'review' || state === 'incomplete'
+  const correcting = state === 'incomplete' || (state === 'review' && editing)
+  const missing = (index: number) => info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
+  const targets = info.criteria.flatMap((_, i) =>
+    correcting && result && (missing(i) || (choices[i] ?? !checked[i])) ? [i] : [])
+  const selected = targets.length
+  const next = checked.findIndex((value, i) => !value && !missing(i))
+  function focusCriterion(index: number) {
+    const row = rows.current[index]
+    row?.scrollIntoView({ block: 'center' })
+    const control = row?.querySelector<HTMLButtonElement>('[role=switch]:not(:disabled)') ??
+      row?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+    control?.focus()
+  }
   const showCoverage = !!result && (reviewing || state === 'revised' || state === 'accepted')
   const confirmed = checked.filter(Boolean).length
   const total = info.criteria.length
@@ -262,32 +277,54 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           <Text className="max-h-48 overflow-auto whitespace-pre-wrap" tabIndex={0}>{result}</Text>
         </div>
       )}
-      <Text size="caption" tone="muted">{state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
-      {reviewing && result && <div role="status" className="flex flex-col gap-1">
-        <Text size="small" weight="medium"><Trans>Criteri confermati {confirmed}/{total}</Trans></Text>
+      <Text size="caption" tone="muted">{editing ? <Trans>Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna.</Trans> : state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
+      {reviewing && !editing && result && <div role="status" className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Text size="small" weight="medium"><Trans>Criteri confermati {confirmed}/{total}</Trans></Text>
+          {next >= 0 && <Button size="sm" variant="ghost" onClick={() => focusCriterion(next)}>
+            <Trans>Vai al prossimo criterio</Trans>
+          </Button>}
+        </div>
         {!!info.sources.length && <Text size="caption" tone="muted"><Trans>Controlla che le fonti sostengano le conclusioni.</Trans></Text>}
       </div>}
       {evidence(null)}
       {info.criteria.map((criterion, index) => (
         <Fragment key={index}>
-        <div className="flex items-center justify-between gap-2">
+        <div ref={node => { rows.current[index] = node }} className="flex flex-wrap items-center justify-between gap-2">
           <Text weight="medium" size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
           {state === 'revised' && info.reviewedCriteria && (
             <Tag tone={info.reviewedCriteria[index] ? 'ok' : 'muted'}>
               {info.reviewedCriteria[index] ? t`Verificato` : t`Da verificare`}
             </Tag>
           )}
-          {(state === 'review' || (state === 'incomplete' && !!result)) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
-            onChange={v => setChecked(old => old.map((b, i) => i === index ? v : b))} />}
+          {info.revisionTargets?.includes(index) && <Tag tone="muted"><Trans>Correzione richiesta</Trans></Tag>}
+          {correcting && result && (missing(index)
+            ? <Tag tone="waiting"><Trans>Prova da integrare</Trans></Tag>
+            : <Button size="sm" variant={targets.includes(index) ? "primary" : "secondary"} aria-pressed={targets.includes(index)}
+                aria-label={t`Correggi il criterio ${criterion}`} disabled={busy}
+                onClick={() => {
+                  setChoices(old => ({ ...old, [index]: !targets.includes(index) }))
+                  if (!editing && !targets.includes(index)) setChecked(old => old.map((b, i) => i === index ? false : b))
+                }}>
+                {targets.includes(index) ? t`Da correggere` : t`Mantieni`}
+              </Button>)}
+          {!editing && (state === 'review' || (state === 'incomplete' && !!result && !missing(index))) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
+            onChange={v => {
+              setChecked(old => old.map((b, i) => i === index ? v : b))
+              setChoices(old => ({ ...old, [index]: !v }))
+            }} />}
         </div>
         {evidence(index)}
         </Fragment>
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
-      {((state === 'review' && editing) || state === 'incomplete') && (
+      {correcting && (
         <>
+          {result && <Text size="small" tone="muted"><span role="status">{selected
+            ? t`Criteri da correggere ${selected}/${total}. Le prove mancanti sono sempre incluse.`
+            : t`Per una correzione generale, scrivi cosa cambiare.`}</span></Text>}
           <PlanField value={plan} change={setPlan} />
-          <Textarea autoFocus={editing} min="sm" maxLength={1000} aria-label={t`Correzione`} placeholder={t`Cosa deve correggere il team?`}
+          <Textarea min="sm" maxLength={1000} aria-label={t`Correzione`} placeholder={selected ? t`Indicazioni aggiuntive (facoltative)` : t`Cosa deve correggere il team?`}
             value={feedback} onChange={e => setFeedback(e.target.value)} />
         </>
       )}
@@ -302,9 +339,10 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" disabled={busy || uncheckedFile || !checked.every(Boolean)}
             onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens })}><Trans>Accetta consegna</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setEditing(true) }}><Trans>Chiedi correzione</Trans></Button>}
-          {((state === 'review' && editing) || state === 'incomplete') &&
-            <Button size="sm" variant="secondary" disabled={busy || !feedback.trim()} onClick={() => void submit({ action: 'revise', root, version, feedback, checked, plan: plan.trim() })}>
+          {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
+            requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}
+          {correcting &&
+            <Button size="sm" variant="secondary" disabled={busy || (!selected && !feedback.trim())} onClick={() => void submit({ action: 'revise', root, version, feedback: feedback.trim(), targets: selected ? targets : undefined, checked: checked.map((v, i) => v && !targets.includes(i)), plan: plan.trim() })}>
               <Trans>Invia correzione</Trans>
             </Button>}
           {editing && state === 'review' && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}><Trans>Indietro</Trans></Button>}

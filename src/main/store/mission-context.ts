@@ -22,6 +22,7 @@ export const MISSION_DDL = `
     previous INTEGER UNIQUE,
     family INTEGER NOT NULL,
     feedback TEXT,
+    revision_targets TEXT,
     state TEXT NOT NULL DEFAULT 'open',
     approved_message INTEGER,
     reviewed_at INTEGER

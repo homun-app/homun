@@ -2762,6 +2762,10 @@ msgid "core"
 msgstr "core"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Correggi il criterio {criterion}"
+msgstr "Correggi il criterio {criterion}"
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Correzione"
 msgstr "Correzione"
 
@@ -2875,6 +2879,10 @@ msgid "Criteri confermati {confirmed}/{total}"
 msgstr "Criteri confermati {confirmed}/{total}"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Criteri da correggere {selected}/{total}. Le prove mancanti sono sempre incluse."
+msgstr "Criteri da correggere {selected}/{total}. Le prove mancanti sono sempre incluse."
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Criteri di verifica"
 msgstr "Criteri di verifica"
 
@@ -2968,6 +2976,10 @@ msgstr "da configurare: {0} (Impostazioni)"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "da contenuti esterni"
 msgstr "da contenuti esterni"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Da correggere"
+msgstr "Da correggere"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -4900,6 +4912,10 @@ msgstr "Incolla una frase della fonte"
 msgid "Indica la fonte e usa un estratto su una sola riga."
 msgstr "Indica la fonte e usa un estratto su una sola riga."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Indicazioni aggiuntive (facoltative)"
+msgstr "Indicazioni aggiuntive (facoltative)"
+
 #. placeholder {0}: memoryProgress.done
 #. placeholder {1}: memoryProgress.total
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -5623,6 +5639,10 @@ msgstr "Manca la consegna"
 #: src/renderer/src/components/Chat.tsx
 msgid "Manda un messaggio a {0} per iniziare."
 msgstr "Manda un messaggio a {0} per iniziare."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Mantieni"
+msgstr "Mantieni"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "marketplace aggiunto da te"
@@ -6905,6 +6925,10 @@ msgstr "Per risponderti mi serve un modello."
 msgid "Per sviluppatori"
 msgstr "Per sviluppatori"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Per una correzione generale, scrivi cosa cambiare."
+msgstr "Per una correzione generale, scrivi cosa cambiare."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Perché lo so?"
 msgstr "Perché lo so?"
@@ -7194,6 +7218,10 @@ msgstr "Prossimamente"
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Prova"
 msgstr "Prova"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Prova da integrare"
+msgstr "Prova da integrare"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Prova la chiave"
@@ -8320,6 +8348,10 @@ msgstr "Seleziona {0}"
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Seleziona di nuovo il file per confermare la versione prima di accettare."
 msgstr "Seleziona di nuovo il file per confermare la versione prima di accettare."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna."
+msgstr "Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna."
 
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Seleziona un file per vederne il contenuto."
@@ -9470,6 +9502,10 @@ msgstr "Uso e costi: {0} questo mese"
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusChosen"
 msgstr "Va bene: {focus}. Vediamo cosa è già collegato."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Vai al prossimo criterio"
+msgstr "Vai al prossimo criterio"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Vale per gli strumenti senza una regola loro."
