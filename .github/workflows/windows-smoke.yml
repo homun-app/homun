@@ -1,0 +1,73 @@
+name: Windows smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fabio/windows-smoke]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      SANDBOT_TEST_NO_LOCAL_MODELS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install locked dependencies
+        id: deps
+        run: npm ci --no-audit --no-fund
+      - name: Check types
+        run: npm run typecheck
+      - name: Run offline queue and team tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: >
+          npm exec --offline -- vitest run
+          src/main/store/__tests__/jobs.test.ts
+          src/main/store/__tests__/groups.test.ts
+          src/main/agent/__tests__/group-turns.test.ts
+          src/daemon/__tests__/group-runner.test.ts
+      - name: Compile desktop and daemon without packaging
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm exec --offline -- electron-vite build
+      - name: Check Electron window and SQLite persistence in an isolated profile
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $probe = Join-Path $PWD 'windows-smoke.cjs'
+          @'
+          const { app, BrowserWindow } = require('electron')
+          const { DatabaseSync } = require('node:sqlite')
+          const { join } = require('node:path')
+          const assert = require('node:assert/strict')
+          const profile = join(process.env.RUNNER_TEMP, 'Homun smoke')
+          require('node:fs').mkdirSync(profile, { recursive: true })
+          app.setPath('userData', profile)
+          app.whenReady().then(async () => {
+            const file = join(profile, 'smoke.sqlite')
+            const writer = new DatabaseSync(file)
+            writer.exec("CREATE TABLE probe(value TEXT); INSERT INTO probe VALUES ('Homun')")
+            writer.close()
+            const reader = new DatabaseSync(file, { readOnly: true })
+            const value = reader.prepare('SELECT value FROM probe').get().value
+            reader.close()
+            const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
+            await win.loadURL('data:text/html,<title>Homun</title>')
+            assert.equal(await win.webContents.executeJavaScript('document.title'), value)
+            win.destroy()
+            app.exit(0)
+          }).catch(error => { console.error(error); app.exit(1) })
+          '@ | Set-Content -Encoding utf8 $probe
+          node node_modules/electron/cli.js $probe
