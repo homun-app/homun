@@ -314,6 +314,20 @@ describe('fase locale correzioni (LC2): local-model:install ricontrolla l\'idone
     expect(existsSync(partPath())).toBe(false) // NON è partito niente
   })
 
+  it('isolates gallery display facts from real install checks and normal profiles', async () => {
+    lm.setLocalModelEligibilityFactsForTest({ arch: 'arm64', ramGb: 24, freeDiskBytes: 1024 ** 3 })
+    try {
+      vi.stubEnv('SANDBOT_TEST_GALLERIA', '1')
+      vi.stubEnv('SANDBOT_TEST_USER_DATA', undefined)
+      expect((await statusOf()).eligibility.status).toBe('no-space')
+      vi.stubEnv('SANDBOT_TEST_USER_DATA', dataDir())
+      expect((await statusOf()).eligibility.status).toBe('ok')
+      expect(await api['local-model:install']!([])).toMatchObject({ started: false })
+      vi.stubEnv('SANDBOT_TEST_GALLERIA', undefined)
+      expect((await statusOf()).eligibility.status).toBe('no-space')
+    } finally { vi.unstubAllEnvs() }
+  })
+
   it('disco insufficiente → NEGA con i GB che servono e quelli liberi', async () => {
     lm.setLocalModelEligibilityFactsForTest({ arch: 'arm64', ramGb: 24, freeDiskBytes: 1024 ** 3 })
     const r = (await api['local-model:install']!([])) as { started: boolean; error?: string }

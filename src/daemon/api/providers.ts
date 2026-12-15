@@ -147,7 +147,12 @@ export function providersMethods(ctx: ApiContext): Record<string, (params: unkno
           license: entry.license, source: `Hugging Face · ${entry.repo}`,
           ramUseGb: entry.ramUseGb, minRamGb: entry.minRamGb
         },
-        eligibility: lm.localEligibilityOfMachine(entry),
+        // Only the isolated gallery displays a fixed machine. Install and restart
+        // still check the real disk independently of this read-only status.
+        eligibility: process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_GALLERIA === '1'
+          ? (await import('../../main/agent/local-catalog')).localEligibility(
+              { arch: 'arm64', ramGb: 24, freeDiskBytes: 32 * 1024 ** 3 }, entry)
+          : lm.localEligibilityOfMachine(entry),
         server: srv
       }
     },
