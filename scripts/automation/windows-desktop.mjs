@@ -78,9 +78,9 @@ async function launch(env) {
     rpc: call => s.eval('return await window.sandbot.' + call),
     attendi: (expr, opts = {}) => wait(() => s.eval('return (' + expr + ')'), opts.motivo ?? 'renderer', opts.entro)
   }
-  await s.attendi('!!window.sandbot && document.body.innerText.trim().length > 0')
+  // CDP can expose the new page before the document has a body, especially on restart.
+  await s.attendi("document.readyState === 'complete' && !!window.sandbot && !!document.body?.innerText.trim()", {motivo:'initial renderer loaded'})
   await wait(() => existsSync(infoPath), 'Electron daemon')
-  await s.attendi("document.readyState === 'complete'", {motivo:'initial renderer loaded'})
   console.log('Homun renderer, preload and Electron daemon started')
   return s
 }
@@ -171,6 +171,8 @@ try {
     await verifyDesktop(s, env, providerPort)
   }
 } catch (error) {
+  // A locked profile during cleanup must not hide the original failure.
+  console.error('Desktop check failed', error.message)
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
   if (cdp && qwen) {
     const diagnostic = await cdp.send('Runtime.evaluate', {

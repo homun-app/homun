@@ -166,7 +166,7 @@ jobs:
           npm exec --offline -- vitest run src/daemon/__tests__/llama-installed.test.ts src/daemon/__tests__/local-model-bin.test.ts src/main/agent/__tests__/local-catalog.test.ts
 
       - name: Test Qwen case scoring offline
-        if: github.ref == 'refs/heads/fabio/windows-beta'
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         run: node --test scripts/automation/windows-qwen-cases.test.mjs
       - name: Run full pinned Qwen catalog model with installed llama-server
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
