@@ -24,7 +24,7 @@ export const modelloFinto = () => {
     if (req.method === 'POST' && url.pathname.endsWith('/chat/completions')) {
       let body = ''
       req.on('data', (c) => (body += c))
-      req.on('end', () => {
+      req.on('end', async () => {
         let msg = {}
         try { msg = JSON.parse(body) } catch { /* non JSON */ }
         const users = (msg.messages ?? []).filter((m) => m.role === 'user')
@@ -33,6 +33,7 @@ export const modelloFinto = () => {
         res.write(chunkOf({ role: 'assistant', content: '' }))
         if (mode === 'tools') {
           const next = script.shift() ?? { text: 'Fatto.' }
+          if (next.wait) await next.wait
           for (const [i, tc] of (next.toolCalls ?? []).entries()) {
             res.write(chunkOf({ tool_calls: [{ index: i, id: `call_${randomBytes(4).toString('hex')}`, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] }))
           }

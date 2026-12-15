@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { avviaSonda } from './lib/sonda.mjs'
+import { modelloFinto } from './lib/modello-finto.mjs'
+import { preparaDeterministica } from './lib/scene.mjs'
+
+const s = await avviaSonda({ prefix: 'sandbot-missioni', foglioGalleria: true })
+const model = modelloFinto()
+const shot = async name => {
+  if (!process.env.P1_SHOTS) return
+  await s.assesta()
+  await s.cattura(join(process.env.P1_SHOTS, name + '.png'))
+}
+const answer = text => {
+  model.mode = 'tools'
+  model.script.push({ toolCalls: [{ name: 'post_to_group', args: { text: 'FINAL: ' + text } }] }, { toolCalls: [{ name: 'pass', args: {} }] })
+}
+let porta
+try {
+  ;({ porta } = await s.avvia())
+  const { ctx } = await preparaDeterministica(s, { providerPort: await model.avvia() })
+  await s.viewport(1100, 800)
+  await s.clicRigaBarra(ctx.teamName, { team: true })
+  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')`)
+  await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Brief A, 10 ore a 40 euro. Solo bozza.')
+  await s.clic('mission-start')
+  await s.attendiTestid('mission-criteria')
+  await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
+  await s.scrivi('[data-testid="mission-source"]', 'Brief A')
+  const plan = '[data-testid="mission-plan"]'
+  await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
+  await shot('brief')
+  model.requests.length = 0
+  answer('Bozza per Alfa. 10 ore × 40 € = 400 €.')
+  const started = Date.now()
+  await s.clicTesto('Avvia missione')
+  await s.attendiTestid('team-mission')
+  const last = `[...document.querySelectorAll('[data-testid="team-mission"]')].at(-1)`
+  const review = () => s.attendi(`${last}?.innerText.includes('Da verificare')`, { entro: 20000, motivo: 'consegna verificabile' })
+  await s.attendi(`${last}?.innerText.includes('Manca la citazione')`, { entro: 20000 })
+  assert.ok(await s.eval(`return !${last}.innerText.includes('Accetta consegna')`))
+  await shot('missing')
+  const proposalMs = Date.now() - started
+  assert.ok(model.requests.some(r => r.lastUser.includes('Cita il brief')))
+  assert.ok(model.requests.some(r => r.lastUser.includes('calcola il totale')))
+  await s.attendiTestid('mission-plan')
+  assert.equal(await s.eval(`return document.querySelector('${plan}').value`), 'Leggi il brief e calcola il totale.')
+  await s.scrivi(plan, 'Controlla la fonte prima della consegna.')
+  await s.scrivi('[aria-label="Correzione"]', 'Aggiungi il riferimento al brief.')
+  model.script.length = 0
+  answer('Bozza per Alfa. Fonte [Brief A]. 10 ore × 40 € = 400 €.')
+  await s.clicTesto('Invia correzione')
+  await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 2`)
+  await review()
+  assert.ok(model.requests.some(r => r.lastUser.includes('Aggiungi il riferimento')))
+  await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
+  await s.clicAria('Indica il totale in euro')
+  assert.ok(await s.eval(`return [...${last}.querySelectorAll('button')].find(x => x.innerText === 'Accetta consegna')?.disabled`))
+  await s.clicAria('Cita il brief di partenza')
+  await shot('review')
+  await s.tema('scuro')
+  await shot('dark')
+  await s.clicTesto('Accetta consegna')
+  await s.attendiTesto('Consegna accettata')
+  const messages = await s.rpc(`groupMessages(${ctx.group.id})`)
+  const missions = messages.filter(m => m.mission).map(m => m.mission)
+  assert.deepEqual(missions.map(m => m.plan), ['Leggi il brief e calcola il totale.', 'Controlla la fonte prima della consegna.'])
+  assert.deepEqual(missions.map(m => m.state), ['revised', 'accepted'])
+  await s.viewport(900, 760)
+  await s.scrivi('form textarea', 'Listino Beta. Righe A 100→106, B 100→105, C 0→4. Segnala aumenti sopra il 5%.')
+  await s.clic('mission-start')
+  await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
+  model.script.length = 0
+  answer('Beta. Rincari: A +6%. Base zero: C.')
+  const listStart = Date.now()
+  await s.clicTesto('Avvia missione')
+  await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 3`)
+  await review()
+  const priceMs = Date.now() - listStart
+  const data = await s.rpc(`groupMessages(${ctx.group.id})`)
+  const lastResult = data.filter(m => m.mission).at(-1).mission
+  assert.equal(lastResult.result, 'Beta. Rincari: A +6%. Base zero: C.')
+  assert.equal(lastResult.plan, null)
+  assert.equal(lastResult.citation, null)
+  assert.ok(lastResult.calls > 0)
+  assert.ok(await s.eval(`return [...document.querySelectorAll('[data-testid="team-mission"]')].every(x => x.scrollWidth <= x.clientWidth+1)`))
+  await s.scrivi('form textarea', 'Prepara la sintesi della riunione del team.')
+  await s.clic('mission-start')
+  await s.scrivi('[data-testid="mission-criteria"]', 'Elenca le decisioni')
+  await shot('request')
+  model.requests.length = 0
+  model.script.length = 0
+  model.script.push({ text: '1. Leggi il verbale. 2. Elenca le decisioni.' })
+  await s.clicTesto('Chiedi un piano')
+  await s.attendi(`${last}?.innerText.includes('Piano da confermare')`, { entro: 20000 })
+  assert.equal(model.requests.length, 1)
+  assert.deepEqual(model.requests[0].tools, [])
+  assert.equal(await s.eval(`return document.querySelector('${plan}').value`), '1. Leggi il verbale. 2. Elenca le decisioni.')
+  await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
+  await shot('proposal')
+  await s.scrivi(plan, 'Leggi il verbale e separa le decisioni dalle proposte.')
+  answer('Decisione confermata. Proposta ancora aperta.')
+  await s.clicTesto('Conferma e avvia')
+  await review()
+  assert.ok(model.requests.slice(1).some(r => r.lastUser.includes('separa le decisioni')))
+  const planned = (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission
+  assert.equal(planned.plan, 'Leggi il verbale e separa le decisioni dalle proposte.')
+  assert.ok(planned.calls >= 2)
+  console.log('Planning, user edit and execution OK')
+  console.log('First draft ms', { proposalMs, priceMs })
+  console.log('P1 OK', missions.map(m => ({ state: m.state, calls: m.calls })))
+} catch (e) {
+  console.error(await s.eval('return document.body.innerText.slice(-650)').catch(() => 'no page'))
+  console.error(model.requests.map(r => [r.lastUser.slice(0, 60), r.tools?.includes('post_to_group')]))
+  throw e
+} finally {
+  model.chiudi()
+  const clean = await s.fine({ porta })
+  assert.deepEqual(clean.cartelleRimaste, [])
+  assert.deepEqual(clean.tentativiLocali, [])
+  assert.deepEqual(clean.llamaDellaCorsa, [])
+}
