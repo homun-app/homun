@@ -18,6 +18,8 @@ const profile = join(root, 'profile')
 const infoPath = join(profile, 'data', 'daemon.json')
 const model = modelloFinto()
 let app, cdp
+let lastPages = 'Debugger unavailable'
+let startup = ''
 async function wait(probe, reason, ms = 30000) {
   const end = Date.now() + ms
   do {
@@ -49,22 +51,24 @@ try {
   const providerPort = await model.avvia()
   const debug = await portaLibera()
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    /^(SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
+    /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
   for (const dir of ['profile', 'roaming', 'local', 'bin', 'tmp']) mkdirSync(join(root, dir))
   Object.assign(env, {
-    HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
+    ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
     APPDATA: join(root, 'roaming'), LOCALAPPDATA: join(root, 'local'), SANDBOT_TEST_USER_DATA: profile,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
     SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
     SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
   })
   app = spawn(electron, argvDellApp(debug, ['--disable-gpu', '--remote-debugging-address=127.0.0.1']),
-    { cwd: ROOT, env, stdio: 'ignore' })
+    { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
+  app.stderr.on('data', chunk => { startup = (startup + chunk).slice(-4096) })
   const target = await wait(async () => {
     if (app.exitCode !== null) throw Error('Electron exited early: ' + app.exitCode)
     const pages = await fetch('http://127.0.0.1:' + debug + '/json/list', { signal: AbortSignal.timeout(2000) })
       .then(r => r.json()).catch(() => [])
-    return pages.find(p => p.type === 'page' && p.url.startsWith('homun://app/') && !p.url.includes('/pip/'))
+    if (pages.length) lastPages = pages.map(p => [p.type, p.url.split(/[?#]/)[0].slice(0, 100)])
+    return pages.find(p => p.type === 'page' && /^homun:\/\/app(?:\/|$)/.test(p.url) && !p.url.includes('/pip/'))
   }, 'Homun window')
   cdp = await apriCdp(target.webSocketDebuggerUrl)
   const s = {
@@ -84,6 +88,12 @@ try {
   await s.rpc('testEmitQuit()')
   await wait(() => app.exitCode !== null, 'UI shutdown', 15000)
   assert.equal(app.exitCode, 0)
+} catch (error) {
+  console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
+  const log = join(profile, 'Logs', 'main.log')
+  if (existsSync(log)) console.error('Lifecycle', readFileSync(log, 'utf8').trim().split('\n').slice(-14).map(l => l.split(' ')[1]))
+  if (!cdp) console.error(startup.split('\n').filter(l => !/token|ws:|secret|keychain/i.test(l)).slice(-10).join('\n'))
+  throw error
 } finally {
   cdp?.sock.close()
   model.chiudi()
