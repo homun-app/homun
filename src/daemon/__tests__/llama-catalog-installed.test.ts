@@ -6,6 +6,24 @@ import { QWEN_35_4B } from '../../main/agent/local-catalog'
 import { downloadLocalModel } from '../../main/agent/local-model'
 import { createLocalModelServer, prodDeps } from '../local-model-server'
 
+// A reset during a multi-GB transfer can leave a valid partial file.
+// Reuse the production Range downloader and the same deadline across attempts.
+async function fetchCatalog(dir: string) {
+  const signal = AbortSignal.timeout(540000)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadLocalModel({ fetch, modelsDir: () => dir, entry: QWEN_35_4B, signal })
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause as NodeJS.ErrnoException | undefined : undefined
+      const transient = ['UND_ERR_SOCKET', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'EAI_AGAIN'].includes(cause?.code ?? '') ||
+        (error instanceof Error && /^model download failed \(HTTP (429|5\d\d)\)$/.test(error.message))
+      if (attempt >= 3 || signal.aborted || !transient) throw error
+      console.log('Retrying interrupted model transfer', attempt)
+      await new Promise(resolve => setTimeout(resolve, 3000 * attempt))
+    }
+  }
+}
+
 // Opt-in on the disposable Windows preview only. Use the same downloader and
 // pinned SHA-256 as the app, with no persistent model cache or provider account.
 it.skipIf(process.env.HOMUN_TEST_FULL_MODEL !== '1')('installed CPU server answers with the complete catalog model', async () => {
@@ -17,9 +35,7 @@ it.skipIf(process.env.HOMUN_TEST_FULL_MODEL !== '1')('installed CPU server answe
   const pidFile = join(dir, 'server.pid')
   const started = Date.now()
   try {
-    const { path } = await downloadLocalModel({
-      fetch, modelsDir: () => dir, entry: QWEN_35_4B, signal: AbortSignal.timeout(540000)
-    })
+    const { path } = await fetchCatalog(dir)
     expect(statSync(path).size).toBe(QWEN_35_4B.sizeBytes)
     const ready = Date.now()
     console.log('Verified pinned GGUF bytes', QWEN_35_4B.sizeBytes, 'download and verification ms', ready - started)
