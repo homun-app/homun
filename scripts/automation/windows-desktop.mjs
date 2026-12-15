@@ -180,10 +180,10 @@ try {
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
   if (cdp && qwen) {
     const diagnostic = await cdp.send('Runtime.evaluate', {
-      expression: "(async()=>{const a=window.sandbot;const status=await a.localModelStatus();return {state:status.state,running:status.server.running,usage:(await a.usageSummary()).map(({calls,input,output})=>({calls,input,output}))}})()",
+      expression: "(async()=>{const a=window.sandbot;const status=await a.localModelStatus();const bots=await a.listAgents();const turns=await Promise.all(bots.map(async b=>(await a.getEntries(b.id)).slice(-8).map(e=>[e.kind,e.meta?.ui?.id,e.meta?.status,e.meta?.name,e.content?.length])));return {turns,state:status.state,running:status.server.running,usage:(await a.usageSummary()).map(({calls,input,output})=>({calls,input,output}))}})()",
       returnByValue: true, awaitPromise: true
     }).catch(() => null)
-    console.error('Local model diagnostic', diagnostic?.result.value)
+    console.error('Local model diagnostic', JSON.stringify(diagnostic?.result.value))
   }
   if (cdp) {
     const state = await cdp.send('Runtime.evaluate', {

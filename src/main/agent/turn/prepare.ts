@@ -329,15 +329,6 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   const externalCfg = getSetting<ExternalSendConfig>('externalSendTools', DEFAULT_EXTERNAL_SEND_TOOLS)
   const extSend = (tool: string): boolean => isExternalSend(tool, permissions.mcpAnnotationsOf(tool), externalCfg)
 
-  // fase 8 (§3bis L11): scadenze dello stream — 150 s per il primo token,
-  // 90 s di inattività tra due chunk (configurabili): scaduto si abortisce
-  // il SOLO stream e il turno chiude STOPPED (ripresa normale al messaggio
-  // successivo)
-  const deadlines = {
-    firstTokenMs: getSetting<number>('llm.firstTokenMs', DEFAULT_STREAM_DEADLINES.firstTokenMs),
-    idleMs: getSetting<number>('llm.streamIdleMs', DEFAULT_STREAM_DEADLINES.idleMs)
-  }
-
   // fase 9 (punto 1) → fase 18b (H2): la CATENA delle riserve —
   // [primario, ...models.fallbackChain]. Il primario è quello della ROUTINE
   // quando c'è (H7); chi non configura niente ha esattamente il
@@ -398,6 +389,16 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (turnPrep.chainIdx < 0) turnPrep.chainIdx = 0
   turnPrep.activeRoute = chain[turnPrep.chainIdx]!
   if (turnPrep.activeProvider.id !== turnPrep.activeRoute.providerId) turnPrep.activeProvider = providerById(turnPrep.activeRoute.providerId) ?? turnPrep.activeProvider
+  const compactChat = qwenChatContextApplies({
+    platform: process.platform, routes: chain.length, kind: turnPrep.activeProvider.kind,
+    model: turnPrep.activeRoute.model, chatOnly: ctx.userDelegationTurn && !ctx.automatic
+  })
+  // The Windows CPU backend can take over 150 s to prefill a cold prompt.
+  // Keep explicit settings, fallback routes and the inter-chunk limit intact.
+  const deadlines = {
+    firstTokenMs: getSetting<number>('llm.firstTokenMs', compactChat ? 300_000 : DEFAULT_STREAM_DEADLINES.firstTokenMs),
+    idleMs: getSetting<number>('llm.streamIdleMs', DEFAULT_STREAM_DEADLINES.idleMs)
+  }
   turnPrep.routeSwitches = 0
   // la notice di raffreddamento: una SOLA volta per periodo di pausa e per
   // bot (H2.3), per ogni anello in pausa prima di quello attivo
@@ -621,10 +622,6 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
     // del bot NORMALE (spawn_subagent sta nel suo nucleo)
     // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
-    const compactChat = qwenChatContextApplies({
-      platform: process.platform, routes: chain.length, kind: turnPrep.activeProvider.kind,
-      model: turnPrep.activeRoute.model, chatOnly: ctx.userDelegationTurn && !ctx.automatic
-    })
     const stablePrefix = !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
     systemText = systemPrompt(agent, { compactChat, stablePrefix, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso

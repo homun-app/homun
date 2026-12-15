@@ -62,14 +62,18 @@ export async function verifyQwenChat(s, profile) {
       if(!u) return false
       const turn=entries.filter(e=>e.id>u.id)
       const final=turn.find(e=>e.kind==='send-message' && e.role==='assistant' && e.meta?.final===true)
-      if(!final?.content) return false
+      if(!final?.content) {
+        const error=turn.find(e=>e.kind==='notice' && ['notice.modelNotResponding','notice.modelError'].includes(e.meta?.ui?.id))
+        return error ? {failure:error.meta.ui.id} : false
+      }
       const normalize=x=>x.replace(/[\x60*_]/g,'').replace(/\\s+/g,' ').trim()
       const answer=normalize(final.content)
       const bubbles=[...document.querySelectorAll('main [data-testid="message-copy"]')]
         .map(b=>b.closest('.group')?.firstElementChild).filter(b=>b?.getClientRects().length)
       if(!answer || !bubbles.some(b=>normalize(b.innerText).includes(answer))) return false
       return { answer:final.content, tools:turn.filter(e=>e.kind==='tool-result').length }
-    })()`, { entro: 300000, motivo:'Visible final reply for '+task.id })
+    })()`, { entro: 480000, motivo:'Visible final reply for '+task.id })
+    if (result.failure) throw Error(task.id + ': ' + result.failure + ' after ' + elapsed(start) + ' ms')
     const duration = elapsed(start)
     const after = await usage(s)
     const records = readFileSync(trace, 'utf8').trim().split('\n').map(line => JSON.parse(line))
