@@ -931,6 +931,7 @@ msgid "aiutante"
 msgstr "aiutante"
 
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Aiutante"
 msgstr "Aiutante"
 
@@ -1845,6 +1846,16 @@ msgstr "Chi risponde"
 msgid "chiamate"
 msgstr "chiamate"
 
+#. placeholder {0}: info.unknown
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiamate senza prezzo: {0}. Il totale include solo gli importi noti."
+msgstr "Chiamate senza prezzo: {0}. Il totale include solo gli importi noti."
+
+#. placeholder {0}: c.calls
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiamate: {0}"
+msgstr "Chiamate: {0}"
+
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Chiaro"
@@ -2056,6 +2067,10 @@ msgstr "Chiudi la memoria"
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Chiusa"
 msgstr "Chiusa"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiusura"
+msgstr "Chiusura"
 
 #: src/renderer/src/App.tsx
 msgid "Ci sta mettendo più del solito"
@@ -2674,6 +2689,15 @@ msgstr "consigliato"
 msgid "Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac."
 msgstr "Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Consuntivo"
+msgstr "Consuntivo"
+
+#. placeholder {0}: info.calls
+#: src/renderer/src/components/TeamMission.tsx
+#~ msgid "Consuntivo · {0} chiamate"
+#~ msgstr "Consuntivo · {0} chiamate"
+
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Contatti"
 msgstr "Contatti"
@@ -2830,7 +2854,7 @@ msgstr "costo"
 msgid "Costo non disponibile"
 msgstr "Costo non disponibile"
 
-#. placeholder {0}: new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)
+#. placeholder {0}: money.format(info.cost)
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costo registrato: {0}"
 msgstr "Costo registrato: {0}"
@@ -3125,6 +3149,23 @@ msgstr "del bot"
 #: src/renderer/src/components/Settings.tsx
 msgid "Del bot principale"
 msgstr "Del bot principale"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Delega interrotta"
+msgstr "Delega interrotta"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio."
+msgstr "Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Delega non riuscita"
+msgstr "Delega non riuscita"
+
+#. placeholder {0}: d.message
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Delega sul messaggio #{0}"
+msgstr "Delega sul messaggio #{0}"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Descrivi cosa fa questo bot"
@@ -6034,6 +6075,10 @@ msgstr "name non valido: \"{name}\""
 msgid "mp.badName"
 msgstr "name non valido: {name}"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Nascondi consuntivo"
+msgstr "Nascondi consuntivo"
+
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Nascondi i file nascosti"
 msgstr "Nascondi i file nascosti"
@@ -6187,6 +6232,10 @@ msgstr "Nessun server trovato."
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun task."
 msgstr "Nessun task."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Nessun token registrato"
+msgstr "Nessun token registrato"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "nessun tool riconosciuto nel connettore: configura tool e idField a mano"
@@ -6759,6 +6808,10 @@ msgstr "Ogni routine: creala con update_state target \"routine\" action \"create
 #: src/shared/ui-messages.ts
 msgid "cron.weeklyAt"
 msgstr "ogni settimana il {day} {at}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
+msgstr "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "ogni…"
@@ -7685,6 +7738,10 @@ msgid "Revisione della missione #{0}"
 msgstr "Revisione della missione #{0}"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione locale"
+msgstr "Revisione locale"
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Revisione locale in corso…"
 msgstr "Revisione locale in corso…"
 
@@ -7963,6 +8020,10 @@ msgstr "Risponde {0}"
 #: src/renderer/src/components/Chat.tsx
 msgid "risposta di ripiego"
 msgstr "risposta di ripiego"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Risposta ricevuta"
+msgstr "Risposta ricevuta"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8688,6 +8749,10 @@ msgstr "Si unirà alla sezione {name}"
 msgid "Sicurezza"
 msgstr "Sicurezza"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Sintesi del contesto"
+msgstr "Sintesi del contesto"
+
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -8845,6 +8910,10 @@ msgstr "Spazio su disco"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Spazio su disco insufficiente."
 msgstr "Spazio su disco insufficiente."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Specialista"
+msgstr "Specialista"
 
 #: src/renderer/src/components/ui/ModelPicker.tsx
 #: src/renderer/src/lib/computer-card.ts
@@ -9024,6 +9093,7 @@ msgid "team"
 msgstr "team"
 
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Team"
 msgstr "Team"
 
@@ -9054,6 +9124,10 @@ msgstr "Tema"
 #: src/shared/ui-messages.ts
 msgid "rpc.templateUnknown"
 msgstr "template sconosciuto: {id}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Tempo scaduto"
+msgstr "Tempo scaduto"
 
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Terminale"
@@ -9154,9 +9228,25 @@ msgstr "Token di accesso (facoltativo)"
 msgid "token in"
 msgstr "token in"
 
+#. placeholder {0}: c.input
+#. placeholder {1}: c.output
+#. placeholder {2}: c.cacheRead
+#. placeholder {3}: c.cacheWrite
+#: src/renderer/src/components/TeamMission.tsx
+#~ msgid "Token in ingresso {0}, in uscita {1}. Cache letta {2}, scritta {3}."
+#~ msgstr "Token in ingresso {0}, in uscita {1}. Cache letta {2}, scritta {3}."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "token out"
 msgstr "token out"
+
+#. placeholder {0}: c.input
+#. placeholder {1}: c.output
+#. placeholder {2}: c.cacheRead
+#. placeholder {3}: c.cacheWrite
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Token registrati in ingresso {0}, in uscita {1}. Cache letta {2}, scritta {3}."
+msgstr "Token registrati in ingresso {0}, in uscita {1}. Cache letta {2}, scritta {3}."
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "token scaduto"
@@ -9289,6 +9379,10 @@ msgstr "Turni di team riservati al coordinatore"
 #: src/renderer/src/components/Settings.tsx
 msgid "turno"
 msgstr "turno"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Turno"
+msgstr "Turno"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

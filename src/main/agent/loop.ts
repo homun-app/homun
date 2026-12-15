@@ -157,6 +157,7 @@ export function dismissPendingWidgets(agentId: string, emit: Emitter): void {
 }
 
 export interface RunTurnOptions {
+  missionAssignment?: import('../../daemon/mission-delegate').MissionAssignment
   /** 'user' (default): accodato se l'agente è occupato; 'routine': scartato con notice. */
   source?: 'user' | 'routine'
   /** Titolo routine per la notice di scarto. */
@@ -324,6 +325,10 @@ export interface SubagentToolResult {
 }
 
 export async function runTurn(agentId: string, userText: string, emit: Emitter, images?: string[], opts: RunTurnOptions = {}): Promise<void> {
+  if (opts.missionAssignment) {
+    const { runMissionDelegate } = await import('../../daemon/mission-delegate')
+    return runMissionDelegate(agentId, opts.missionAssignment)
+  }
   const source = opts.source ?? 'user'
   // fase velocità (S1): il turno della traccia e l'indice della chiamata nel
   // turno (le chiamate di compaction/revisore restano fuori: turnId nullo);

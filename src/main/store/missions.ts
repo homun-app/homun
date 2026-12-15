@@ -1,7 +1,7 @@
 import { compareDelivery } from './mission-comparison'
 import { checkedDocument } from './mission-document'
 import { checkSources, storedSources } from './mission-sources'
-import type { MissionCommand, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
+import type { MissionCommand, MissionCharge, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
 import { db } from './db'
 import { enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
@@ -36,9 +36,17 @@ function describe(m: MissionRow): MissionInfo {
     .get(m.group_id, m.root, m.coordinator, revision?.version ?? null, revision?.version ?? null)
   const work = db().prepare(`SELECT count(*) AS pending FROM jobs WHERE status IN ('queued','leased')
     AND json_extract(payload_json,'$.missionId')=?`).get(m.root)!
-  const usage = db().prepare(`SELECT count(*) AS calls, count(*)-count(u.cost_usd) AS unknown,
-    sum(u.cost_usd) AS cost FROM team_missions r JOIN mission_usage l ON l.root=r.root
-    JOIN model_usage u ON u.id=l.usage_id WHERE r.family=? AND r.root<=?`).get(m.family, m.root)!
+  // The unique usage_id link is the accounting boundary. Never infer
+  // ownership from a bot or time window, even for simultaneous missions.
+  const charges = db().prepare(`SELECT r.root, u.source, u.agent_id AS agent, u.provider_id AS provider, u.model,
+    count(*) AS calls, count(*)-count(u.cost_usd) AS unknown, sum(u.cost_usd) AS cost,
+    sum(u.input) AS input, sum(u.output) AS output, sum(u.cache_read) AS cacheRead, sum(u.cache_write) AS cacheWrite
+    FROM team_missions r JOIN mission_usage l ON l.root=r.root JOIN model_usage u ON u.id=l.usage_id
+    WHERE r.family=? AND r.root<=? GROUP BY r.root, u.source, u.agent_id, u.provider_id, u.model
+    ORDER BY r.root, min(u.id)`).all(m.family, m.root) as unknown as MissionCharge[]
+  const delegations = db().prepare(`SELECT member, message, expires, status FROM mission_delegations
+    WHERE root=? ORDER BY message,member`).all(m.root) as unknown as MissionInfo['delegations']
+  for (const d of delegations) if (d.status === 'pending' && !work.pending) d.status = 'interrupted'
   const sources = checkSources(m, result ? String(result.text) : null)
   const citationMissing = sources.some(s => s.citationMissing)
   const excerptMissing = sources.some(s => s.excerptMissing)
@@ -72,7 +80,10 @@ function describe(m: MissionRow): MissionInfo {
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
-    calls: Number(usage.calls), unknown: Number(usage.unknown), cost: usage.cost === null ? null : Number(usage.cost)
+    charges, delegations,
+    calls: charges.reduce((sum,c) => sum + c.calls, 0),
+    unknown: charges.reduce((sum,c) => sum + c.unknown, 0),
+    cost: charges.some(c => c.cost !== null) ? charges.reduce((sum,c) => sum + (c.cost ?? 0), 0) : null
   }
 }
 

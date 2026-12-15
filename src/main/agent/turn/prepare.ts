@@ -3,6 +3,7 @@
 // messaggi. Era la prima metà del corpo di runTurn.
 // Torna 'exit' quando il turno si è già chiuso qui dentro (task annullato,
 // ripresa già completa).
+import { currentMission, missionDispatchBlocked } from '../../store/mission-context'
 import type { TurnCtx, TurnState } from './types'
 import { boxRunCommandIsolated } from './turn-helpers'
 import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, updateTask } from '../../store/db'
@@ -253,6 +254,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     builtins = builtins.filter((t) => subagentToolDenyReason(t.name) === null)
     browserDefs = browserDefs.filter((t) => subagentToolDenyReason(t.name) === null)
   }
+  if (currentMission()) builtins = builtins.filter(tool => !missionDispatchBlocked(tool.name))
   builtins = toolsForTurnSource(builtins, {
     source,
     groupTurn: opts.groupTurn,

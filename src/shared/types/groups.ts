@@ -183,7 +183,24 @@ export type MissionCommand =
   | { action: 'revise'; root: number; version: number; targets?: number[]; feedback: string; plan?: string; checked?: boolean[] }
   | { action: 'approve'; comparedVersion?: number; documentTokens?: (string | null)[]; documentToken?: string; root: number; version: number; checked: boolean[] }
 
+export interface MissionCharge {
+  root: number
+  source: string
+  agent: string | null
+  provider: string
+  model: string
+  calls: number
+  unknown: number
+  cost: number | null
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+}
+
 export interface MissionInfo {
+  charges: MissionCharge[]
+  delegations: { member: string; status: string; expires: number; message: number }[]
   needsInspection: boolean
   correctionsLeft: number
   quality: { checks: QualityCheck[]; mode: 'calculations' | 'model' | 'failed' | 'pending' } | null

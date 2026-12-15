@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { DatabaseSync } from 'node:sqlite'
 
+// A mission may delegate only through the team's membership snapshot.
+export const missionDispatchBlocked = (name: string) =>
+  ['send_to_agent', 'create_task', 'spawn_subagent', 'message_subagent'].includes(name)
+
 const scope = new AsyncLocalStorage<number>()
 export const currentMission = (): number | undefined => scope.getStore()
 export function inMission<T>(root: number | undefined, work: () => T): T {
@@ -26,6 +30,14 @@ export const MISSION_DDL = `
     state TEXT NOT NULL DEFAULT 'open',
     approved_message INTEGER,
     reviewed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS mission_delegations (
+    root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+    member TEXT NOT NULL,
+    message INTEGER NOT NULL,
+    expires INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    PRIMARY KEY (root, member)
   );
   CREATE TABLE IF NOT EXISTS mission_quality (
     root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,

@@ -1,3 +1,4 @@
+import { recordCall } from './call-usage'
 // Compaction della history (fase 4): quando la storia stimata supera il 70%
 // del budget di contesto del modello (configurabile per provider/modello con
 // il setting contextBudgetTokens["<providerId>/<model>"], default 32k token,
@@ -9,7 +10,7 @@
 //
 // La decisione (quanto riassumere) è una funzione pura; l'orchestrazione
 // (lettura entry, LLM, append) riceve la chiamata LLM iniettata.
-import { getEntries, appendEntry, getSetting, recordModelUsage } from '../store/db'
+import { getEntries, appendEntry, getSetting } from '../store/db'
 import { llmStream } from './llm'
 import { effectiveEntries } from './history'
 import type { ProviderConfig, SandbotEvent, TranscriptEntry } from '../../shared/types'
@@ -208,24 +209,13 @@ export async function summarizeWithLlm(
   const stream = llmStream(provider, model, [{ role: 'user', content: compactionPrompt(digest) }], [], controller.signal)
   let acc = ''
   let usage: import('./llm').LlmChunk['usage'] | undefined
-  for await (const ch of stream) {
-    if (ch.textDelta) acc += ch.textDelta
-    if (ch.usage) usage = ch.usage
-  }
-  // fase 18a (E4): uso registrato del riepilogo (source 'compaction')
-  if (usage) {
-    recordModelUsage({
-      agentId,
-      providerId: provider.id,
-      providerKind: provider.kind,
-      model,
-      source: 'compaction',
-      input: usage.input,
-      output: usage.output,
-      cacheRead: usage.cacheRead ?? 0,
-      cacheWrite: usage.cacheWrite ?? 0,
-      costUsd: usage.costUsd ?? null
-    })
+  try {
+    for await (const ch of stream) {
+      if (ch.textDelta) acc += ch.textDelta
+      if (ch.usage) usage = ch.usage
+    }
+  } finally {
+    recordCall({ agentId, providerId: provider.id, providerKind: provider.kind, model, source: 'compaction' }, usage)
   }
   return acc
 }

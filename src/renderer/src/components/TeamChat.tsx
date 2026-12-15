@@ -439,7 +439,7 @@ export function TeamChat() {
                     // le righe di sistema con Notice (il testo tradotto: groupSystemText di Chat)
                     <Notice className="justify-center"><span className="text-center">{groupSystemText(m.text)}</span></Notice>
                   ) : m.mission ? (
-                    <MissionCard key={`${m.id}-${m.mission.version}-${m.mission.quality?.mode}`} group={group.id} objective={m.text} info={m.mission} owner={memberAgent(m.mission.coordinator)?.name} />
+                    <MissionCard memberName={id => memberAgent(id)?.name} key={`${m.id}-${m.mission.version}-${m.mission.quality?.mode}`} group={group.id} objective={m.text} info={m.mission} owner={memberAgent(m.mission.coordinator)?.name} />
                   ) : m.authorKind === 'user' ? (
                     <div className="flex justify-end">
                       {/* G1 (fase 0.3.1001 grafica): bolla utente NEUTRA, gli stessi

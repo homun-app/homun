@@ -163,6 +163,7 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
             <Switch label={t`Consenti turni agli altri membri attuali del team`} checked={delegate} onChange={setDelegate} disabled={busy} />
           </div>
         )}
+        {allowSpecialists && <Text size="caption" tone="muted"><Trans>Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni.</Trans></Text>}
         <PlanField value={plan} change={setPlan} />
         {!plan.trim() && <Text tone="muted" size="small"><Trans>Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma.</Trans></Text>}
         {invalid && <Text tone="destructive" size="small"><Trans>Massimo 4.000 caratteri per l’obiettivo e 8 criteri da 300 caratteri.</Trans></Text>}
@@ -182,7 +183,7 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
   )
 }
 
-export function MissionCard({ group, objective, info, owner }: { group: number; objective: string; info: MissionInfo; owner?: string }) {
+export function MissionCard({ group, objective, info, owner, memberName }: { group: number; objective: string; info: MissionInfo; owner?: string; memberName: (id: string) => string | undefined }) {
   const { t, i18n } = useLingui()
   const { state, root, version, result } = info
   const verify = useDocumentChecks()
@@ -204,8 +205,18 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
     working: t`In corso`, paused: t`In pausa dopo i turni attivi`, cancelled: t`Annullata`,
     incomplete: t`Manca la consegna`, review: t`Da verificare`, accepted: t`Consegna accettata`, revised: t`Correzione richiesta`
   }
+  const [details, setDetails] = useState(false)
+  const money = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 })
+  const sources: Record<string, string> = {
+    'mission-plan': t`Piano di lavoro`, 'mission-quality': t`Revisione locale`, 'mission-delegate': t`Specialista`,
+    group: t`Team`, subagent: t`Aiutante`, compaction: t`Sintesi del contesto`, wake: t`Chiusura`, turn: t`Turno`
+  }
+  const statuses: Record<string, string> = {
+    pending: t`In corso`, delivered: t`Risposta ricevuta`, denied: t`Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio.`,
+    failed: t`Delega non riuscita`, expired: t`Tempo scaduto`, interrupted: t`Delega interrotta`
+  }
   const cost = info.cost === null ? t`Costo non disponibile` :
-    t`Costo registrato: ${new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)}`
+    t`Costo registrato: ${money.format(info.cost)}`
   const reviewing = state === 'review' || state === 'incomplete'
   const { quality, correctionsLeft } = info
   const issue = (i: number) => quality?.checks.some(c => c.criterion === i && c.status === 'issue')
@@ -335,6 +346,22 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </Fragment>
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
+      {info.delegations.map(d => <Text key={d.member} size="small" tone={d.status === 'delivered' ? 'muted' : 'waiting'}>
+        {memberName(d.member) ?? t`Specialista`} · <Trans>Delega sul messaggio #{d.message}</Trans> · {statuses[d.status] ?? d.status}
+      </Text>)}
+      {!!info.calls && <div className="flex flex-col items-start gap-2">
+        <Button size="sm" variant="ghost" data-testid="mission-ledger" aria-expanded={details} onClick={() => setDetails(v => !v)}>
+          {details ? t`Nascondi consuntivo` : t`Consuntivo`}
+        </Button>
+        {details && <div className="flex max-h-64 w-full flex-col gap-2 overflow-auto" tabIndex={0} data-testid="mission-costs">
+          {info.unknown > 0 && <Text size="small" tone="waiting"><Trans>Chiamate senza prezzo: {info.unknown}. Il totale include solo gli importi noti.</Trans></Text>}
+          {info.charges.map((c, i) => <div key={i} data-attempt={c.root} className="flex flex-col gap-1 break-words">
+            <Text size="small" weight="medium">#{c.root} · {c.agent && memberName(c.agent) && memberName(c.agent) + ' · '}{sources[c.source] ?? c.source} · {c.cost === null ? t`Costo non disponibile` : money.format(c.cost)}</Text>
+            <Text size="caption" tone="muted">{c.provider} · {c.model} · <Trans>Chiamate: {c.calls}</Trans></Text>
+            <Text size="caption" tone="muted">{c.input || c.output || c.cacheRead || c.cacheWrite ? <Trans>Token registrati in ingresso {c.input}, in uscita {c.output}. Cache letta {c.cacheRead}, scritta {c.cacheWrite}.</Trans> : t`Nessun token registrato`}</Text>
+          </div>)}
+        </div>}
+      </div>}
       {reviewing && <Text size="caption" tone="muted">{correctionsLeft
         ? t`Correzioni ancora disponibili: ${correctionsLeft}`
         : t`Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione.`}</Text>}

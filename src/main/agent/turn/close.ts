@@ -1,9 +1,10 @@
+import { recordCall } from '../call-usage'
 // La CHIUSURA del turno: la chiusura robusta del figlio, l'esito del turno
 // (in attesa, interrotto, fermato dal fusibile, finito) e il rientro del bot
 // a idle. Era la coda del corpo di runTurn.
 import type { TurnCtx, TurnState, Prepared } from './types'
 import { RECOVERY_NO_TOOLS_RESULT, STEPS_LIMIT_NUDGE, toolStuckNudge } from './turn-helpers'
-import { updateAgent, db, recordModelUsage } from '../../store/db'
+import { updateAgent, db } from '../../store/db'
 import { llmStream, type ToolCall } from '../llm'
 import { visibleReplyEntries } from '../history'
 import { withSentStamp } from '../current-time'
@@ -41,31 +42,21 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         let racc = ''
         let recoveryCalls: ToolCall[] = []
         let rusage: import('../llm').LlmChunk['usage'] | undefined
-        const rit = rstream[Symbol.asyncIterator]()
-        let rfirst = false
-        for (;;) {
-          const r = await nextWithDeadline(rit, rfirst, turnPrep.deadlines)
-          if (r.done) break
-          const ch = r.value
-          rfirst = true
-          if (ch.textDelta) racc += ch.textDelta
-          if (ch.toolCalls) recoveryCalls = ch.toolCalls
-          if (ch.usage) rusage = ch.usage
-        }
-        // fase 18a (E4): uso registrato del sollecito di chiusura del figlio
-        if (rusage) {
-          recordModelUsage({
-            agentId,
-            providerId: turnPrep.activeProvider.id,
-            providerKind: turnPrep.activeProvider.kind,
-            model: turnPrep.activeRoute.model,
-            source: 'wake',
-            input: rusage.input,
-            output: rusage.output,
-            cacheRead: rusage.cacheRead ?? 0,
-            cacheWrite: rusage.cacheWrite ?? 0,
-            costUsd: rusage.costUsd ?? null
-          })
+        try {
+          const rit = rstream[Symbol.asyncIterator]()
+          let rfirst = false
+          for (;;) {
+            const r = await nextWithDeadline(rit, rfirst, turnPrep.deadlines)
+            if (r.done) break
+            const ch = r.value
+            rfirst = true
+            if (ch.textDelta) racc += ch.textDelta
+            if (ch.toolCalls) recoveryCalls = ch.toolCalls
+            if (ch.usage) rusage = ch.usage
+          }
+        } finally {
+          recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+            model: turnPrep.activeRoute.model, source: 'wake' }, rusage)
         }
         if (racc.trim()) st.lastFreeText = racc
         const wake = recoveryCalls.find((c) => c.name === 'wake_parent')
@@ -143,28 +134,19 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         })
         let fUsage: import('../llm').LlmChunk['usage'] | undefined
         let fToolCalls: ToolCall[] = []
-        const fit = fstream[Symbol.asyncIterator]()
-        for (;;) {
-          const r = await nextWithDeadline(fit, false, turnPrep.deadlines)
-          if (r.done) break
-          const ch = r.value
-          if (ch.textDelta) finaleText += ch.textDelta
-          if (ch.toolCalls) fToolCalls = ch.toolCalls
-          if (ch.usage) fUsage = ch.usage
-        }
-        if (fUsage) {
-          recordModelUsage({
-            agentId,
-            providerId: turnPrep.activeProvider.id,
-            providerKind: turnPrep.activeProvider.kind,
-            model: turnPrep.activeRoute.model,
-            source: 'wake',
-            input: fUsage.input,
-            output: fUsage.output,
-            cacheRead: fUsage.cacheRead ?? 0,
-            cacheWrite: fUsage.cacheWrite ?? 0,
-            costUsd: fUsage.costUsd ?? null
-          })
+        try {
+          const fit = fstream[Symbol.asyncIterator]()
+          for (;;) {
+            const r = await nextWithDeadline(fit, false, turnPrep.deadlines)
+            if (r.done) break
+            const ch = r.value
+            if (ch.textDelta) finaleText += ch.textDelta
+            if (ch.toolCalls) fToolCalls = ch.toolCalls
+            if (ch.usage) fUsage = ch.usage
+          }
+        } finally {
+          recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+            model: turnPrep.activeRoute.model, source: 'wake' }, fUsage)
         }
         // le chiamate di strumento inventate nella chiamata finale NON si
         // eseguono: valgono il result del recupero (percorso R5)

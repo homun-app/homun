@@ -1213,7 +1213,7 @@ export interface ModelUsageRecord {
 /**
  * Una riga di uso per una chiamata completata (l'usage del chunk finale).
  * La chiama ogni chiamante di llmStream con la sua `source`; senza usage la
- * chiamata non si registra (fuori contratto: si è perso il chunk finale).
+ * chiamata si registra solo per le missioni, con prezzo sconosciuto.
  */
 export function recordModelUsage(rec: ModelUsageRecord): void {
   const row = db()

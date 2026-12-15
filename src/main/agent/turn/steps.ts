@@ -1,11 +1,12 @@
+import { recordCall } from '../call-usage'
 // I PASSI del turno: il ciclo delle chiamate al modello, gli strumenti, le
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
 // Torna 'exit' quando il turno si chiude qui dentro (rifiuto, stop, attesa).
 import type { TurnCtx, TurnState, Prepared } from './types'
 import { randomUUID, createHash } from 'node:crypto'
 import { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
-import { currentMission } from '../../store/mission-context'
-import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, recordModelUsage, dataDir, type Grant } from '../../store/db'
+import { currentMission, missionDispatchBlocked } from '../../store/mission-context'
+import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
 import { redactComposioSecrets, composioActionOfToolName } from '../../connectors/composio-actions'
 import { batchActions, batchResultData, composioResultError, forceSyncResponseToWorkbenchOff, extractBatchSends, toolBatchOf, composioToolkitOfSlug, manageConnectionsEntries, workbenchSpillOf, appendSearchToolsNote, isProxyReadToolCall, missingAccountOfItems } from '../../connectors/tool-batch'
@@ -140,52 +141,41 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let finalFinish = 'stop'
     let finalUsage: import('../llm').LlmChunk['usage'] | undefined
     try {
-      const it = stream[Symbol.asyncIterator]()
-      let firstChunk = false
-      for (;;) {
-        const r = await nextWithDeadline(it, firstChunk, turnPrep.deadlines)
-        if (r.done) break
-        const ch = r.value
-        firstChunk = true
-        if (ch.textDelta) {
-          acc += ch.textDelta
-          emit({ type: 'delta', agentId, entryId: entry.id, text: ch.textDelta })
-          // fase risposta (R6): nei turni in chat privata il testo della
-          // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
-          // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
-          // segnaposto (R4.3) non si mostra: si aspetta
-          if (ctx.liveReplyTurn && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
-            emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
+      try {
+        const it = stream[Symbol.asyncIterator]()
+        let firstChunk = false
+        for (;;) {
+          const r = await nextWithDeadline(it, firstChunk, turnPrep.deadlines)
+          if (r.done) break
+          const ch = r.value
+          firstChunk = true
+          if (ch.textDelta) {
+            acc += ch.textDelta
+            emit({ type: 'delta', agentId, entryId: entry.id, text: ch.textDelta })
+            // fase risposta (R6): nei turni in chat privata il testo della
+            // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
+            // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
+            // segnaposto (R4.3) non si mostra: si aspetta
+            if (ctx.liveReplyTurn && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
+              emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
+            }
           }
+          if (ch.reasoningDelta) {
+            callReasoning += ch.reasoningDelta
+            emit({ type: 'delta', agentId, entryId: entry.id, text: ch.reasoningDelta, reasoning: true })
+          }
+          if (ch.toolCalls) finalToolCalls = ch.toolCalls
+          if (ch.finishReason) finalFinish = ch.finishReason
+          if (ch.usage) finalUsage = ch.usage
         }
-        if (ch.reasoningDelta) {
-          callReasoning += ch.reasoningDelta
-          emit({ type: 'delta', agentId, entryId: entry.id, text: ch.reasoningDelta, reasoning: true })
-        }
-        if (ch.toolCalls) finalToolCalls = ch.toolCalls
-        if (ch.finishReason) finalFinish = ch.finishReason
-        if (ch.usage) finalUsage = ch.usage
-      }
-      final = { text: acc, toolCalls: finalToolCalls, finishReason: finalFinish }
-      st.lastCallReasoning = callReasoning
-      st.lastCallOutputTokens = finalUsage?.output
-      // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
-      markHealthy(turnPrep.activeRoute)
-      // fase 18a (E4): uso registrato della chiamata — la riga va al modello
-      // che ha risposto DAVVERO (la rotta attiva, non il provider del bot)
-      if (finalUsage) {
-        recordModelUsage({
-          agentId,
-          providerId: turnPrep.activeProvider.id,
-          providerKind: turnPrep.activeProvider.kind,
-          model: turnPrep.activeRoute.model,
-          source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn',
-          input: finalUsage.input,
-          output: finalUsage.output,
-          cacheRead: finalUsage.cacheRead ?? 0,
-          cacheWrite: finalUsage.cacheWrite ?? 0,
-          costUsd: finalUsage.costUsd ?? null
-        })
+        final = { text: acc, toolCalls: finalToolCalls, finishReason: finalFinish }
+        st.lastCallReasoning = callReasoning
+        st.lastCallOutputTokens = finalUsage?.output
+        // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
+        markHealthy(turnPrep.activeRoute)
+      } finally {
+        recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+          model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' }, finalUsage)
       }
     } catch (err) {
       streamAbort.abort()
@@ -711,6 +701,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // fase token · nucleo (R8.2): spawn_subagent è escluso dai gruppi per
       // COORDINAZIONE (lì si posta nel gruppo), non per dati sensibili: il
       // suo rifiuto è quello dedicato di sempre
+      if (currentMission() && missionDispatchBlocked(call.name)) {
+        const refused = 'Delegate within this mission using post_to_group only.'
+        const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: refused, meta: { callId: call.id, error: true } })
+        emit({ type: 'entries', agentId, entries: [res] })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: refused })
+        continue
+      }
       if (opts.groupTurn !== undefined && GROUP_EXCLUDED_TOOLS.has(call.name)) {
         const refused = call.name === 'spawn_subagent'
           ? 'In group turns subagents are not launched: there you coordinate with the group (post_to_group).'

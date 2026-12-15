@@ -1,8 +1,9 @@
+import { drainMissionCall } from '../main/agent/call-usage'
 import { sourceBrief } from '../main/store/mission-sources'
 import type { DatabaseSync } from 'node:sqlite'
 import type { MainModel, ModelPriceMap } from '../shared/types'
 import type { Job } from '../main/store/jobs'
-import { getAgent, getSetting, recordModelUsage } from '../main/store/db'
+import { getAgent, getSetting } from '../main/store/db'
 import { resolveAgentModel } from '../shared/agent-model'
 import { getProvider } from '../main/agent/providers'
 import { llmStream } from '../main/agent/llm'
@@ -22,15 +23,14 @@ export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = ll
   const provider = getProvider(resolved.providerId)
   if (!provider || provider.enabled === false) return
   try {
-    const response = await stream(provider, resolved.model, [
+    const response = await drainMissionCall({
+      agentId: agent.id, providerId: provider.id, providerKind: provider.kind, model: resolved.model, source: 'mission-plan'
+    }, stream(provider, resolved.model, [
       { role: 'system', content: 'Propose a short numbered work plan in the language of the objective. Only plan. Never claim to have acted. Identify sources, checks for each criterion and any action needing approval. Use plain text under 1500 characters.' },
       { role: 'user', content: JSON.stringify({ objective: brief.text, criteria: JSON.parse(String(brief.criteria)), ...sourceBrief(brief) }) }
     ], [], AbortSignal.timeout(60000), {
       maxRetries: 0, modelPrices: getSetting<ModelPriceMap>('providers.modelPrices', {})
-    }).drain()
-    recordModelUsage({ agentId: agent.id, providerId: provider.id, providerKind: provider.kind, model: resolved.model,
-      source: 'mission-plan', input: response.usage?.input ?? 0, output: response.usage?.output ?? 0,
-      cacheRead: response.usage?.cacheRead, cacheWrite: response.usage?.cacheWrite, costUsd: response.usage?.costUsd ?? null })
+    }))
     const plan = response.text.trim()
     if (!plan || plan.length > 1500 || response.toolCalls.length || response.finishReason !== 'stop') return
     db.prepare("UPDATE team_missions SET plan=? WHERE root=? AND state='planning' AND plan IS NULL").run(plan, root)
