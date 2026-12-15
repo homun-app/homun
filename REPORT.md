@@ -1,3 +1,13 @@
+# P1 incremental verification — local delivery review
+
+15 December 2026 · Code revision `ecd04fcc1`. Internal validation with isolated profiles and synthetic data. P1 remains open.
+
+The mission card now offers a local review tied to the exact draft. The reviewer independently checks explicit integer products against quoted operands. When the built-in model is available, a separate tool-free call assesses each criterion. No provider fallback or automatic approval is allowed. A finding prevents acceptance and must be included in the requested correction. The user can request at most two corrections per mission family. Each subsequent delivery requires another inspection once this path is selected.
+
+- `VITEST_MAX_WORKERS=5 node scripts/fatto.mjs --sonde fase-missioni` passed in 12 min 21 s. Type checking and build passed. Standard suite 8,024 passed and 14 skipped. Simulated CI 8,020 passed and 18 skipped. All 192 gallery scenes matched. No leftover repo processes or temporary directories.
+- Three consecutive Electron probes passed, including a correct quotation paired with a false total, a targeted correction from 410 to 400 and a fresh human decision. Light and dark captures were inspected. Median scripted probe intervals were 270 ms for the proposal and 268 ms for the price list. These intervals include UI checks and do not measure model performance.
+- `node scripts/automation/daemon-smoke.mjs --mission` passed 18 checks across process restart. The semantic review path was tested with injected responses. Quality on a real model, resource enforcement across delegated work and combined Windows validation remain open.
+
 # fase gerarchia pannello
 
 ## Tappa 2 (G7) — le correzioni in fondo alla spec
