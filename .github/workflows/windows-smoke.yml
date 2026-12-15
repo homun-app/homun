@@ -73,3 +73,40 @@ jobs:
           }).catch(error => { console.error(error); app.exit(1) })
           '@ | Set-Content -Encoding utf8 $probe
           node node_modules/electron/cli.js $probe
+
+  memory:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # v0.6.20-beta.1 has the same sources as the desktop pin (only REPORT.md differs).
+      - uses: actions/checkout@v4
+        with:
+          repository: homun-app/engramma
+          ref: 5d59762b1fbf861e67d610573051e132230ce0c8
+          path: engine-src
+          persist-credentials: false
+      - name: Prepare Windows Rust toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal --no-self-update
+      - name: Build native Windows x64 binding for tests
+        working-directory: engine-src/crates/engramma-node
+        env:
+          RUSTUP_TOOLCHAIN: "1.95.0"
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm exec --offline -- napi build --platform --target x86_64-pc-windows-msvc -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Test-Path engramma.win32-x64-msvc.node)) { throw "Windows binding missing" }
+      - name: Verify Engramma across processes
+        env:
+          SANDBOT_ENGRAMMA_DIR: engine-src/crates/engramma-node
+        run: node scripts/automation/engramma-smoke.mjs
