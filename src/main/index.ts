@@ -111,7 +111,7 @@ if (isDaemonMode(process.argv)) {
   // U6: anche il daemon scrive la sua riga di boot nello stesso registro
   const daemonLog = createLifecycleLog(mainLogDir(() => app.getPath('logs')))
   daemonLog.line('boot', { pid: process.pid, version: app.getVersion(), mode: 'daemon' })
-  app.setActivationPolicy('accessory')
+  if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   // P3.6 (fase primo-avvio): UI e daemon sono due processi dello stesso
   // bundle e macOS tiene UNA attivazione per quell'app. Quando il sistema
   // considera attivo il daemon (un'app senza finestre: gli capita quando nasce
