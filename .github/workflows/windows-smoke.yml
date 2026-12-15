@@ -43,6 +43,9 @@ jobs:
       - name: Compile desktop and daemon without packaging
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm exec --offline -- electron-vite build
+      - name: Start the compiled daemon twice with an isolated profile
+        timeout-minutes: 4
+        run: node scripts/automation/daemon-smoke.mjs
       - name: Check Electron window and SQLite persistence in an isolated profile
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         timeout-minutes: 2
@@ -110,3 +113,12 @@ jobs:
         env:
           SANDBOT_ENGRAMMA_DIR: engine-src/crates/engramma-node
         run: node scripts/automation/engramma-smoke.mjs
+      - name: Install desktop dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compile the daemon
+        run: npm exec --offline -- electron-vite build
+      - name: Save and recover a memory through the daemon after restart
+        timeout-minutes: 4
+        env:
+          SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/engine-src/crates/engramma-node
+        run: node scripts/automation/daemon-smoke.mjs --memory
