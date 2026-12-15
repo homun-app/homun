@@ -26,6 +26,13 @@ beforeAll(async () => {
   dataDir()
   db()
   server = createServer((req, res) => {
+    if (req.headers['x-test-drop-response']) {
+      const writeHead = res.writeHead.bind(res)
+      res.writeHead = (code: number) => {
+        res.destroy()
+        return writeHead(code)
+      }
+    }
     void handleWebhook(req, res, { db: db(), emit: () => undefined, now: () => Date.now() })
       .then((handled) => { if (!handled) res.destroy() })
   })
@@ -103,5 +110,103 @@ describe('webhook dei trigger', () => {
 
   it('solo POST: una GET sullo stesso path non è un webhook (connessione chiusa)', async () => {
     await expect(fetch(`${base}/hooks/${routineId}`)).rejects.toThrow()
+  })
+})
+
+describe('webhook: identità esplicita per routine', () => {
+  const auth = { authorization: `Bearer ${TRIGGER.token}` }
+  const headers = { ...auth, 'Idempotency-Key': 'order-42' }
+  const send = () => post(`/hooks/${routineId}`, 'same', headers)
+
+  it('consegne concorrenti e sequenziali hanno un solo job, anche dopo pulizia della coda', async () => {
+    const replies = await Promise.all([send(), send(), send()])
+    expect(replies.map(r => r.status)).toEqual([200, 200, 200])
+    expect(listJobs(db())).toHaveLength(1)
+    db().exec('DELETE FROM jobs')
+    expect(await (await send()).json()).toEqual({ ok: true, duplicate: true })
+    expect(listJobs(db())).toHaveLength(0)
+    expect((await post(`/hooks/${routineId}`, 'changed', headers)).status).toBe(409)
+    expect(listJobs(db())).toHaveLength(0)
+  })
+
+  it('la perdita della risposta HTTP dopo il commit non duplica il lavoro', async () => {
+    await expect(post(`/hooks/${routineId}`, 'same', { ...headers, 'x-test-drop-response': '1' })).rejects.toThrow()
+    expect(listJobs(db())).toHaveLength(1)
+    expect(await (await send()).json()).toEqual({ ok: true, duplicate: true })
+    expect(listJobs(db())).toHaveLength(1)
+  })
+
+  it('errore di scrittura → 503 senza conferma né perdita del prossimo tentativo', async () => {
+    db().exec("CREATE TEMP TRIGGER fail_queue BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT, 'queue failed'); END")
+    try {
+      expect((await send()).status).toBe(503)
+      expect(listJobs(db())).toHaveLength(0)
+    } finally {
+      db().exec('DROP TRIGGER fail_queue')
+    }
+    expect((await send()).status).toBe(200)
+    expect(listJobs(db())).toHaveLength(1)
+  })
+
+  it('non unisce routine, chiavi o consegne prive di identità', async () => {
+    const other = createRoutine('agent_w', 'Altro', 'p', '', { trigger: TRIGGER })
+    await send()
+    await post(`/hooks/${other.id}`, 'same', headers)
+    await post(`/hooks/${routineId}`, 'same', { ...auth, 'Idempotency-Key': 'order-43' })
+    await post(`/hooks/${routineId}`, 'same', auth)
+    await post(`/hooks/${routineId}`, 'same', auth)
+    expect(listJobs(db())).toHaveLength(5)
+  })
+
+  it('rifiuta chiavi vuote o eccessive e verifica il token anche sui duplicati', async () => {
+    for (const key of ['', 'a'.repeat(256 + 1)]) {
+      expect((await post(`/hooks/${routineId}`, 'same', { ...auth, 'Idempotency-Key': key })).status).toBe(400)
+    }
+    await send()
+    expect((await post(`/hooks/${routineId}`, 'same', { ...headers, authorization: 'Bearer wrong' })).status).toBe(401)
+    expect(listJobs(db())).toHaveLength(1)
+  })
+})
+
+describe('webhook: ripresa durevole', () => {
+  it('senza risposta dopo il commit, una nuova connessione ritrova la ricevuta fino alla scadenza', async () => {
+    const { DatabaseSync } = await import('node:sqlite')
+    const { acceptWebhook, RECEIPT_MS } = await import('../../main/store/delivery')
+    const { enqueueJob } = await import('../../main/store/jobs')
+    const file = join(dataDir(), 'sandbot.db')
+    const submit = (conn: ReturnType<typeof db>, at: number) =>
+      acceptWebhook(conn, routineId, 'opaque-key', Buffer.from('payload'), at, () =>
+        enqueueJob(conn, { agentId: 'agent_w', kind: 'routine-run', payload: { routineId }, now: at, runAt: at }))
+    const first = new DatabaseSync(file)
+    try {
+      expect(submit(first, 1)).toBe('accepted')
+    } finally {
+      first.close()
+    }
+    const second = new DatabaseSync(file)
+    try {
+      expect(submit(second, RECEIPT_MS)).toBe('duplicate')
+      expect(listJobs(second)).toHaveLength(1)
+      expect(submit(second, RECEIPT_MS + 1)).toBe('accepted')
+      expect(listJobs(second)).toHaveLength(2)
+    } finally {
+      second.close()
+    }
+  })
+
+  it('un errore sulla ricevuta annulla il job e consente di riprovare', async () => {
+    const { acceptWebhook } = await import('../../main/store/delivery')
+    const { enqueueJob } = await import('../../main/store/jobs')
+    const submit = () => acceptWebhook(db(), routineId, 'key', Buffer.from('a'), 1, () =>
+      enqueueJob(db(), { agentId: 'agent_w', kind: 'routine-run', payload: { routineId }, now: 1, runAt: 1 }))
+    db().exec("CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON webhook_receipts BEGIN SELECT RAISE(ABORT, 'receipt failed'); END")
+    try {
+      expect(submit).toThrow('receipt failed')
+      expect(listJobs(db())).toHaveLength(0)
+    } finally {
+      db().exec('DROP TRIGGER fail_receipt')
+    }
+    expect(submit()).toBe('accepted')
+    expect(listJobs(db())).toHaveLength(1)
   })
 })

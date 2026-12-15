@@ -7,6 +7,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { DELIVERY_DDL } from './delivery'
 import { join } from 'node:path'
 import { JOBS_DDL } from './jobs'
 // X1 (fase sicurezza-beta16): le pure dei bot rimossi (il modulo resta leggero
@@ -113,6 +114,7 @@ function open(): DatabaseSync {
       paused_for_away INTEGER DEFAULT 0,
       last_poll INTEGER
     );
+    ${DELIVERY_DDL}
     CREATE TABLE IF NOT EXISTS outbox (
       entry_id INTEGER PRIMARY KEY,
       agent_id TEXT NOT NULL,
@@ -1040,8 +1042,8 @@ export function updateRoutine(
     )
 }
 
-export function touchRoutineRun(id: number): void {
-  db().prepare('UPDATE routines SET last_run = ? WHERE id = ?').run(Date.now(), id)
+export function touchRoutineRun(id: number, at = Date.now()): void {
+  db().prepare('UPDATE routines SET last_run = ? WHERE id = ?').run(at, id)
 }
 
 /** Registra l'ultimo poll di un trigger connector_poll (il claim del poll). */
