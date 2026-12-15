@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import electron from 'electron'
 import { apriCdp, argvDellApp, leggiTentativiLocali, portaLibera, ROOT } from '../lib/sonda.mjs'
 import { modelloFinto } from '../lib/modello-finto.mjs'
+import { verifyCsv } from './windows-csv.mjs'
 import { verifyTurn } from './desktop-turn.mjs'
 
 assert.equal(process.platform, 'win32')
@@ -103,6 +104,7 @@ try {
     assert.equal(listed.notes.filter(note => note.body === body).length, 1)
     console.log('Engramma verified through the desktop preload')
   }
+  if (!process.argv.includes('--memory')) await verifyCsv(s, root, agentId, model)
   await s.rpc('testEmitQuit()')
   await wait(() => app.exitCode !== null, 'UI shutdown', 15000)
   assert.equal(app.exitCode, 0)
