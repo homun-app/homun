@@ -42,7 +42,7 @@ export async function verifyQwenChat(s, profile) {
   }
   await openDesktopChat(s, bots[0].rawId, bots[0].name)
   // Each variant starts in a separate profile with a fresh llama-server.
-  const variant = process.argv.includes('--reuse') ? 'reuse' : 'baseline'
+  const variant = process.argv.includes('--compact-tools') ? 'compact' : 'baseline'
   const trace = join(profile, 'data', 'llm-trace.jsonl')
   const rows = []
   async function send(task) {
@@ -80,7 +80,7 @@ export async function verifyQwenChat(s, profile) {
     assert.equal(records.length, after.calls)
     const { firstTokenMs, totalMs, systemBytes, toolsBytes, toolsCount, reasoningFirstMs } = records[before.calls]
     const reuse = measureReuse(records.slice(before.calls))
-    const row = { variant, cached: reuse.skipped ? null : reuse.cached, ratio: reuse.skipped ? null : reuse.ratio,
+    const row = { variant, firstInput: records[before.calls].usage?.input, firstCached: records[before.calls].usage?.cacheRead, cached: reuse.skipped ? null : reuse.cached, ratio: reuse.skipped ? null : reuse.ratio,
       firstTokenMs, reasoningFirst: reasoningFirstMs != null,
       totalMs, systemBytes, toolsBytes, toolsCount, task:task.id, cold, ms:duration, calls:after.calls-before.calls,
       input:after.input-before.input, output:after.output-before.output, tools:result.tools, correct:task.check(result.answer) }
@@ -100,23 +100,27 @@ export async function verifyQwenChat(s, profile) {
   await send(cases[1])
   await send(cases[2])
   assert.deepEqual(rows.map(r => r.cold), [true, false, false])
-  // Measure the first message of bot B, with bot A's context still resident.
-  const baseline = join(process.env.RUNNER_TEMP, 'qwen-switch.json')
-  const switched = rows[1]
+  await exerciseFiles(s, profile, id, send)
+  const baseline = join(process.env.RUNNER_TEMP, 'qwen-tools.json')
   if (variant === 'baseline') {
-    writeFileSync(baseline, JSON.stringify(switched))
+    writeFileSync(baseline, JSON.stringify(rows))
   } else {
-    await exerciseFiles(s, profile, id, send)
     const original = JSON.parse(readFileSync(baseline, 'utf8'))
-    assert.equal(switched.task, original.task)
-    assert.equal(switched.toolsCount, original.toolsCount)
-    assert.equal(switched.systemBytes, original.systemBytes)
-    console.log('Qwen switch comparison', JSON.stringify({
-      fewerInputTokens: original.input - switched.input,
-      visibleMsSaved: original.ms - switched.ms,
-      firstDeltaMsSaved: original.firstTokenMs == null || switched.firstTokenMs == null
-        ? null : original.firstTokenMs - switched.firstTokenMs
-    }))
+    assert.deepEqual(rows.map(r => r.task), original.map(r => r.task))
+    for (const [i, row] of rows.entries()) {
+      const previous = original[i]
+      assert.equal(row.toolsCount, previous.toolsCount)
+      assert.ok(row.toolsBytes < previous.toolsBytes, 'Expected smaller tool index')
+      console.log('Qwen tools comparison', JSON.stringify({
+        task: row.task, fewerFirstInputTokens: previous.firstInput - row.firstInput,
+        fewerInputTokens: previous.input - row.input,
+        visibleMsSaved: previous.ms - row.ms,
+        firstDeltaMsSaved: previous.firstTokenMs == null || row.firstTokenMs == null
+          ? null : previous.firstTokenMs - row.firstTokenMs
+      }))
+    }
+    assert.ok(rows[0].firstInput < original[0].firstInput, 'Expected fewer cold input tokens')
+    assert.ok(rows[0].systemBytes < original[0].systemBytes, 'Expected shorter group instructions')
   }
   assert.ok(rows.every(r=>r.correct), 'Incorrect Qwen response, see per-case results')
 }

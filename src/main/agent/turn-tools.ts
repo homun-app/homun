@@ -14,6 +14,7 @@
 // ordine di TOOL_GROUPS: l'elenco cresce solo in coda (cache del prefisso).
 // Tutto PURO: nessuna lettura di stato, solo l'input del chiamante.
 import type { ToolDef } from './llm'
+import { compactGroupLine } from './qwen-tools'
 import { partitionTools, useToolDef, TOOL_GROUPS, type ToolGroup } from './core-tools'
 import { toolsDeferred, rankTools, findToolsGroupedDef } from '../mcp/find-tools'
 import { wakeParentToolDef } from './tools'
@@ -38,6 +39,7 @@ export function applyBoxNoInternet(defs: ToolDef[], isolated: boolean): ToolDef[
 
 /** L'input di assembleTurnTools: i builtin del turno GIÀ filtrati (whitelist del figlio, toolsForTurnSource). */
 export interface AssembleTurnToolsInput {
+  compactTools?: boolean
   /** i builtin del turno dopo le regole del turno (l'ordine è quello di toolDefs) */
   builtins: ToolDef[]
   /** il browser esiste in questo ambiente (docker + bridge): il gruppo browser si può attivare */
@@ -283,7 +285,7 @@ export function assembleTurnTools(input: AssembleTurnToolsInput): AssembleTurnTo
   // find_tools c'è sempre quando esiste almeno un gruppo: MAI differita, e
   // sta nel nucleo (dopo skill, prima dei tool che esistono per costruzione)
   if (deferredIndex.length > 0) {
-    allTools = [...allTools, findToolsGroupedDef(deferredIndex.map((g) => `${g.id}: ${g.description}`))]
+    allTools = [...allTools, findToolsGroupedDef(deferredIndex.map((g) => input.compactTools ? compactGroupLine(g) : `${g.id}: ${g.description}`))]
   }
   // pass e post_to_group esistono SOLO nei turni di gruppo (per costruzione)
   if (input.groupTurn !== undefined) {

@@ -32,6 +32,7 @@ import { type ThinkingSetting, type AgentFolderInfo, type ProviderConfig } from 
 import { toolsForTurnSource, isBotIntroTurn } from '../connectors-policy'
 import { connectionsNowSection } from '../connected-apps'
 import { toolsDeferred, connectorsActiveSection, DEFAULT_MAX_INLINE_TOOLS } from '../../mcp/find-tools'
+import { compactQwenTools } from '../qwen-tools'
 import { assembleTurnTools, offeredMcpOf, toolDefsOfGroups, activeGroupsFromTranscript, applyBoxNoInternet, mcpGroupOf, type ToolGroupPresent } from '../turn-tools'
 import { FACADE_ACTIONS } from '../facades'
 import { hasExternalEvento } from '../arg-guard'
@@ -393,6 +394,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     platform: process.platform, routes: chain.length, kind: turnPrep.activeProvider.kind,
     model: turnPrep.activeRoute.model, chatOnly: ctx.userDelegationTurn && !ctx.automatic
   })
+  const compactTools = compactChat && !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
   // The Windows CPU backend can take over 150 s to prefill a cold prompt.
   // Keep explicit settings, fallback routes and the inter-chunk limit intact.
   const deadlines = {
@@ -482,6 +484,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       ? { tools: builtins, deferredIndex: [], activeGroups: [] }
       : assembleTurnTools({
           builtins,
+          compactTools,
           browserAvailable: browserOn,
           browserDefs,
           mcpToolDefs,
@@ -622,8 +625,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
     // del bot NORMALE (spawn_subagent sta nel suo nucleo)
     // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
-    const stablePrefix = !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
-    systemText = systemPrompt(agent, { compactChat, stablePrefix, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+    systemText = systemPrompt(agent, { compactChat, stablePrefix: true, compactTools, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +
@@ -740,7 +742,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     }
   }
 
-  let allTools: import('../llm').ToolDef[] = assembledTools
+  let allTools: import('../llm').ToolDef[] = compactTools ? compactQwenTools(assembledTools) : assembledTools
   // gli MCP offerti in QUESTO turno (inline, o attivati in conversazione):
   // derivati dall'elenco — servono ai sendCandidates qui sotto
   const offeredMcpDefs = offeredMcpOf(allTools)

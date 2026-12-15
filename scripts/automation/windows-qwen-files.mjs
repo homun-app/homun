@@ -34,7 +34,7 @@ async function decide(s, id, task, folder) {
 export async function exerciseFiles(s, profile, id, send) {
   const folder = join(dirname(profile), 'Ordini')
   mkdirSync(folder)
-  const code = 'ORD-' + randomInt(100000, 999999)
+  const code = 'ORD-' + (process.env.HOMUN_TEST_ORDER_CODE ?? randomInt(100000, 999999))
   const csv = 'cliente,codice\nBeta,ORD-024736\nAlfa,' + code + '\n'
   const source = join(folder, 'ordini.csv')
   writeFileSync(source, csv, {flag:'wx'})

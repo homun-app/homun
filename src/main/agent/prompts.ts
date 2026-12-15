@@ -117,10 +117,10 @@ export function groupWhenLine(id: string): string {
  * chiamata per nome attivano il gruppo) e una riga per gruppo. Vuoto senza
  * gruppi (allora find_tools non esiste nemmeno).
  */
-export function groupWhenBlock(ids: ReadonlyArray<string>): string {
+export function groupWhenBlock(ids: ReadonlyArray<string>, compact = false): string {
   if (!ids.length) return ''
   return [
-    'More tools exist in groups; each line says WHEN a group serves you. Activate one with find_tools({group: "<id>"} or a {query}), or call one of its tools by name: that activates it too.',
+    compact ? 'Activate via find_tools({group: "<id>"} or {query}) or call a tool by name:' : 'More tools exist in groups; each line says WHEN a group serves you. Activate one with find_tools({group: "<id>"} or a {query}), or call one of its tools by name: that activates it too.',
     ...ids.map(groupWhenLine)
   ].join('\n')
 }
@@ -165,7 +165,7 @@ export function documentRule(): string {
 export const WEB_NAVIGATION_RULES = `- Search ON a site from its home or an address seen in a page/search result; NEVER invent deep paths or subdomains ("X on site Y": web_search Y + X, or Y's home).
 - "Does not exist" is not a block: go to the home. "The site blocks me": only after a real anti-bot block, never for a missing address.`
 
-export function computerSection(groups: ReadonlyArray<string> = [], opts: { groupTurn?: boolean; mac?: boolean } = {}): string {
+export function computerSection(groups: ReadonlyArray<string> = [], opts: { compactTools?: boolean; groupTurn?: boolean; mac?: boolean } = {}): string {
   const docker = sandboxMode() === 'box'
   // D7 (fase deleghe): UN SOLO punto decide il nome della cartella comune —
   // /workspace quando il collegamento nel box c'è, /box/workspace altrimenti
@@ -180,7 +180,7 @@ export function computerSection(groups: ReadonlyArray<string> = [], opts: { grou
 - For web pages PREFER browser_* (snapshot text and refs: cheaper and safer); computer_* only for what the refs cannot reach (it acts on YOUR screen in the sandbox, not on the user's Mac — that is use-app). For logins, 2FA codes and anti-bot challenges call request_takeover: the user solves them on your screen.`
     : ''
   // fase cartelle-mac (CM7): con la sezione «I file del Mac» (gruppo mac attivo) la riga «quando» di mac è doppia: fuori
-  const groupBlock = groupWhenBlock(opts.mac === true ? groups.filter((g) => g !== 'mac') : groups)
+  const groupBlock = groupWhenBlock(opts.mac === true ? groups.filter((g) => g !== 'mac') : groups, opts.compactTools)
   // AH6 (fase aiutanti): con uscita none, UNA riga dice che i comandi non
   // escono su internet e per il web ci sono web_fetch e il browser
   const noInternet = boxNoInternetOn() ? `\n- ${BOX_NO_INTERNET_LINE}` : ''
@@ -493,7 +493,7 @@ Do simple work (1-3 calls) yourself. For independent branches use spawn_subagent
  * identità di oggi); senza, un bot senza descrizione porta la regola
  * update_self (identitySection).
  */
-export function systemPrompt(agent: Agent, opts: { stablePrefix?: boolean; compactChat?: boolean; main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
+export function systemPrompt(agent: Agent, opts: { compactTools?: boolean; stablePrefix?: boolean; compactChat?: boolean; main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
   // The direct Windows chat can omit automatic-run instructions. Keep the
   // trust boundary, permissions, environment and user data verbatim.
   const compact = opts.compactChat && opts.subagents && !opts.teams
@@ -505,7 +505,7 @@ export function systemPrompt(agent: Agent, opts: { stablePrefix?: boolean; compa
     ...(stable ? [] : [identity]),
     // R9.2: teams: true è il turno di GRUPPO (lo passa il loop): lì la riga
     // del background non dice di avvisare l'utente
-    computerSection(opts.groups ?? [], { groupTurn: opts.teams === true, mac: opts.mac === true }),
+    computerSection(opts.groups ?? [], { compactTools: opts.compactTools, groupTurn: opts.teams === true, mac: opts.mac === true }),
     // fase cartelle-mac (CM7): «I file del Mac» solo con cartelle collegate o strumenti dei file attivi
     ...(opts.mac === true ? [macFilesSection()] : []),
     ...(compact ? [DIRECT_CHAT] : [talkingSection(), initiativeSection()]),

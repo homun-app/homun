@@ -159,7 +159,7 @@ try {
   })
   if (qwen) {
     env.SANDBOT_LLM_TRACE = '1'
-    if (!process.argv.includes('--reuse')) env.SANDBOT_TEST_BASELINE_QWEN = '1'
+    if (!process.argv.includes('--compact-tools')) env.SANDBOT_TEST_BASELINE_QWEN = '1'
   }
   if (installed) {
     delete env.SANDBOT_ENGRAMMA_DIR
