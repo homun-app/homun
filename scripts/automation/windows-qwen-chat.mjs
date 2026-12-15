@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { openDesktopChat } from './desktop-turn.mjs'
 import { cases } from './windows-qwen-cases.mjs'
 
 const quote = JSON.stringify
@@ -33,8 +34,7 @@ export async function verifyQwenChat(s, profile) {
     await s.rpc(`onboardingAdvance(${quote(guide.state.step)}, 'skipped')`)
     guide = await s.rpc('onboardingState()')
   }
-  await s.attendi(`(()=>{const b=document.querySelector(${quote('aside [data-agent="'+bot.id+'"] button')});if(!b) return false;b.click();return true})()`, {motivo:'Open Qwen chat'})
-  await s.attendi(`document.querySelector('form textarea')?.placeholder?.includes(${quote(name)})`, {motivo:'Qwen composer'})
+  await openDesktopChat(s, bot.id, name)
   const rows = []
   for (const task of cases) {
     const before = await usage(s)
@@ -55,7 +55,9 @@ export async function verifyQwenChat(s, profile) {
       if(!final?.content) return false
       const normalize=x=>x.replace(/[\x60*_]/g,'').replace(/\\s+/g,' ').trim()
       const answer=normalize(final.content)
-      if(!answer || ![...document.querySelectorAll('main *')].some(x=>x.getClientRects().length && normalize(x.innerText??'')===answer)) return false
+      const bubbles=[...document.querySelectorAll('main [data-testid="message-copy"]')]
+        .map(b=>b.closest('.group')?.firstElementChild).filter(b=>b?.getClientRects().length)
+      if(!answer || !bubbles.some(b=>normalize(b.innerText).includes(answer))) return false
       return { answer:final.content, tools:turn.filter(e=>e.kind==='tool-result').length }
     })()`, { entro: 300000, motivo:'Visible final reply for '+task.id })
     const duration = elapsed(start)

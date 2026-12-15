@@ -80,6 +80,7 @@ async function launch(env) {
   }
   await s.attendi('!!window.sandbot && document.body.innerText.trim().length > 0')
   await wait(() => existsSync(infoPath), 'Electron daemon')
+  await s.attendi("document.readyState === 'complete'", {motivo:'initial renderer loaded'})
   console.log('Homun renderer, preload and Electron daemon started')
   return s
 }

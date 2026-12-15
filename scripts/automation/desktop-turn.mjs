@@ -32,8 +32,7 @@ export async function verifyTurn(s, model, providerPort) {
   await s.attendi(`!!document.querySelector('aside') && !!document.querySelector('form textarea')`, { entro: 20_000, motivo: 'la finestra mostra la chat (guida chiusa)' })
 
   // la chat del bot si apre dalla barra, come farebbe l'utente: così il renderer la mostra
-  await s.attendi(`(() => { const b = document.querySelector(${JSON.stringify(`aside [data-agent="${bot.id}"] button`)}); if (!b || !b.getClientRects().length) return false; b.click(); return true })()`, { entro: 15_000, motivo: 'la riga del bot nella barra (finestra larga)' })
-  await s.attendi(`(document.querySelector('form textarea')?.placeholder ?? '').includes(${JSON.stringify(NOME)})`, { entro: 10_000, motivo: 'la chat del bot è aperta' })
+  await openDesktopChat(s, bot.id, NOME)
 
   // il turno: una richiesta al modello finto, il messaggio e la risposta finale nel transcript
   const richieste = model.requests.length
@@ -46,4 +45,18 @@ export async function verifyTurn(s, model, providerPort) {
   const visibile = (t) => `[...document.querySelectorAll('main *')].some((x) => x.getClientRects().length > 0 && x.textContent.includes(${JSON.stringify(t)}))`
   await s.attendi(`${visibile(TESTO)} && ${visibile(RISPOSTA)}`, { entro: 20_000, motivo: 'il renderer mostra il messaggio e la risposta' })
   return { agentId: bot.id, richieste: model.requests.length - richieste }
+}
+
+// A compact and an expanded sidebar can coexist. Only activate a visible row.
+export async function openDesktopChat(s, id, name) {
+  const selector = JSON.stringify(`aside [data-agent="${id}"] button`)
+  await s.attendi(`(() => {
+    const button = [...document.querySelectorAll(${selector})].find(b =>
+      b.getClientRects().length && b.innerText.includes(${JSON.stringify(name)}))
+    if (!button) return false
+    button.click()
+    return true
+  })()`, { entro: 15000, motivo: 'visible agent row' })
+  await s.attendi(`(document.querySelector('form textarea')?.placeholder ?? '').includes(${JSON.stringify(name)})`,
+    { entro: 10000, motivo: 'selected chat composer' })
 }
