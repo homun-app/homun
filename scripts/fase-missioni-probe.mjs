@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda } from './lib/sonda.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -67,11 +68,14 @@ try {
   assert.deepEqual(missions.map(m => m.plan), ['Leggi il brief e calcola il totale.', 'Controlla la fonte prima della consegna.'])
   assert.deepEqual(missions.map(m => m.state), ['revised', 'accepted'])
   await s.viewport(900, 760)
-  await s.scrivi('form textarea', 'Listino Beta. Righe A 100→106, B 100→105, C 0→4. Segnala aumenti sopra il 5%.')
+  const read = name => readFileSync(new URL('../eval/fixtures/listini/' + name, import.meta.url), 'utf8').trim()
+  const expected = JSON.parse(read('atteso.json'))['dopo.csv']
+  await s.scrivi('form textarea', 'Listino Beta. Classifica ogni SKU per variazione e segnala aumenti sopra il 5%.\nPrima\n' +
+    read('prima.csv') + '\nDopo\n' + read('dopo.csv'))
   await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
   model.script.length = 0
-  answer('Beta. Rincari: A +6%. Base zero: C.')
+  answer('{"above":["A"],"atLimit":["B"],"unchanged":["C"],"added":["D"],"removed":["E"],"zeroBase":["F"],"ambiguous":[]}')
   const listStart = Date.now()
   await s.clicTesto('Avvia missione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 3`)
@@ -79,7 +83,8 @@ try {
   const priceMs = Date.now() - listStart
   const data = await s.rpc(`groupMessages(${ctx.group.id})`)
   const lastResult = data.filter(m => m.mission).at(-1).mission
-  assert.equal(lastResult.result, 'Beta. Rincari: A +6%. Base zero: C.')
+  assert.deepEqual(JSON.parse(lastResult.result), expected)
+  assert.ok(model.requests.some(r => r.lastUser.includes('A,Carta,106.00') && r.lastUser.includes('F,Campione,0.00')))
   assert.equal(lastResult.plan, null)
   assert.equal(lastResult.citation, null)
   assert.ok(lastResult.calls > 0)

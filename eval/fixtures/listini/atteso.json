@@ -1,0 +1,4 @@
+{
+  "dopo.csv": {"above": ["A"], "atLimit": ["B"], "unchanged": ["C"], "added": ["D"], "removed": ["E"], "zeroBase": ["F"], "ambiguous": []},
+  "dopo-duplicato.csv": {"above": [], "atLimit": ["B"], "unchanged": ["C"], "added": ["D"], "removed": ["E"], "zeroBase": ["F"], "ambiguous": ["A"]}
+}
