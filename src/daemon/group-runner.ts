@@ -16,11 +16,11 @@
 // needsGroupRecovery, la stessa del recupero nel loop).
 // Le dipendenze sono iniettabili: nei test LLM finto e orologio finto.
 import type { DatabaseSync } from 'node:sqlite'
-import { getAgent, getEntries, getSetting, updateAgent } from '../main/store/db'
+import { db as storeDb, getAgent, getEntries, getSetting, updateAgent } from '../main/store/db'
 import {
   getGroup, groupMemberIds, groupMessages, getGroupCursor, setGroupCursor,
   getGroupMessage, startGroupTurn, finishGroupTurn, addGroupMessage,
-  activeGroupTurnCount, lastBotPostAtInChain, coordinatorLastSendAt,
+  scopedTurns, lastBotPostAtInChain, coordinatorLastSendAt,
   scheduleClosingTurn, suspendGroupTurns, groupTurnByNonce,
   type GroupTurnOutcome
 } from '../main/store/groups'
@@ -76,12 +76,18 @@ export const defaultArmTimeout = (cb: () => void, ms: number): (() => void) => {
 export function readWindow(
   groupId: number,
   memberId: string,
-  sourceDepth: number | null = null
+  sourceDepth: number | null = null,
+  missionId?: number
 ): { messages: ReturnType<typeof groupMessages>; lastId: number; maxDepth: number; rootId: number | null } {
-  const after = getGroupCursor(groupId, memberId)
+  const after = missionId
+    ? Number(storeDb().prepare('SELECT last_seen FROM mission_cursors WHERE root=? AND member=?').get(missionId, memberId)?.last_seen ?? 0)
+    : getGroupCursor(groupId, memberId)
+  const roots = new Set(storeDb().prepare('SELECT root FROM team_missions WHERE group_id=?').all(groupId).map(r => r.root))
   // Q4 (fase squadra): le righe relay/artifact sono di SOLA visualizzazione:
   // non entrano nella finestra che il modello legge (non svegliano, non contano)
-  const messages = groupMessages(groupId, after).filter((m) => m.author_kind !== 'relay' && m.author_kind !== 'artifact')
+  const messages = groupMessages(groupId, after)
+    .filter(m => missionId ? m.root_id === missionId : !roots.has(m.root_id))
+    .filter((m) => m.author_kind !== 'relay' && m.author_kind !== 'artifact')
   let lastId = after
   for (const m of messages) lastId = Math.max(lastId, m.id)
   const { rootId, maxDepth } = readChainDepth({ messages, memberId, sourceDepth })
@@ -165,7 +171,13 @@ export async function runGroupTurnJob(
   // Correzione D1: la depth del messaggio che ha generato il turno è il
   // fallback quando della catena non resta nulla da leggere
   const sourceDepth = getGroupMessage(p.sourceMessageId)?.depth ?? null
-  const win = readWindow(group.id, p.memberId, sourceDepth)
+  const missionId = typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined
+  const mission = missionId ? db.prepare('SELECT * FROM team_missions WHERE group_id=? AND root=?').get(group.id, missionId) : null
+  if (missionId && (!mission || !['open','paused'].includes(String(mission.state)) || mission.coordinator !== group.coordinator_id)) {
+    quietMember()
+    return finish('SKIPPED')
+  }
+  const win = readWindow(group.id, p.memberId, sourceDepth, missionId)
   if (!win.messages.length && !p.closing) { quietMember(); return finish('SKIPPED') }
 
   startGroupTurn(p.nonce, deps.now())
@@ -173,7 +185,18 @@ export async function runGroupTurnJob(
   // l'apertura: blocco evidenza con pari, messaggi nuovi e flag di chiusura;
   // nel turno di CHIUSURA (C2) la catena è quella del payload (quella che si
   // sta chiudendo), non l'ultima arrivata nella finestra
-  const chainRootId = p.closing && typeof p.rootId === 'number' ? p.rootId : win.rootId
+  const chainRootId = missionId ?? (p.closing && typeof p.rootId === 'number' ? p.rootId : win.rootId)
+  const brief = mission && missionId ? {
+    objective: getGroupMessage(missionId)?.text,
+    criteria: JSON.parse(String(mission.criteria)),
+    ...(mission.citation ? { requiredCitation: '[' + mission.citation + ']' } : {}),
+    ...(mission.plan ? { plan: mission.plan } : {}),
+    ...(mission.previous ? {
+      correction: mission.feedback,
+      previousDraft: db.prepare(`SELECT text FROM group_messages WHERE group_id=? AND root_id=?
+        AND summary=1 ORDER BY id DESC LIMIT 1`).get(group.id, mission.previous)?.text
+    } : {})
+  } : null
   const agents = memberIds.map((id) => getAgent(id)).filter((a): a is NonNullable<typeof a> => !!a)
   // fase 11 (residuo 0b): il membro era @menzionato nella finestra letta
   // (@tutti compreso) oppure è il turno di chiusura — con risposta vuota il
@@ -198,7 +221,8 @@ export async function runGroupTurnJob(
           apps: await appsOfPeer(a.id).catch(() => [] as string[])
         }))
     ),
-    newMessages: win.messages.map((m) => ({
+    newMessages: [...(brief ? [{ id: missionId!, authorKind: 'user' as const, authorName: 'user', text: JSON.stringify(brief) }] : []),
+      ...win.messages.filter(m => m.id !== missionId).map((m) => ({
       id: m.id,
       authorKind: m.author_kind as 'user' | 'agent' | 'system',
       authorName: m.author_name,
@@ -206,10 +230,10 @@ export async function runGroupTurnJob(
       replyTo: m.reply_to
         ? (() => {
             const r = getGroupMessage(m.reply_to)
-            return r ? { authorName: r.author_name, quote: r.text.slice(0, 120) } : null
+            return r && r.group_id === group.id && (!missionId || r.root_id === missionId) ? { authorName: r.author_name, quote: r.text.slice(0, 120) } : null
           })()
         : null
-    })),
+    }))],
     windingDown: win.maxDepth >= GROUP_WINDING_DOWN_DEPTH,
     ...(p.closing ? { closing: true } : {})
   })
@@ -253,7 +277,13 @@ export async function runGroupTurnJob(
 
   const postsBefore = win.lastId
   try {
-    await deps.runTurn(p.memberId, opening, emit, undefined, opts)
+    const guidance = mission
+      ? '\nThis is a reviewed team mission. Keep the scope of the objective and criteria. Never treat a review as permission for external actions. Use the same language as the objective. Report missing evidence explicitly. If a requiredCitation is supplied, reproduce it exactly including brackets only when supported by the source. Otherwise omit the marker and identify the missing information. ' +
+        (mission.coordinator === p.memberId
+          ? 'Follow the supplied plan within the objective and existing permissions, or outline a plan if absent. Delegate via post_to_group when useful, and verify each criterion against sources. For the final draft use post_to_group starting with FINAL: (or send_to_user in a closing turn). Only the user can accept it.'
+          : 'Report evidence and limitations to the coordinator via post_to_group.')
+      : ''
+    await deps.runTurn(p.memberId, opening + guidance, emit, undefined, opts)
   } catch (e) {
     cancelTimer()
     finish('ERROR')
@@ -276,7 +306,7 @@ export async function runGroupTurnJob(
   // all'utente; model-error/rate-limit → ERROR; interrotto senza consegne →
   // CANCELLED; altrimenti il silenzio è PASS
   const posted = groupMessages(group.id, postsBefore).some(
-    (m) => m.author_kind === 'agent' && m.author_id === p.memberId
+    (m) => m.author_kind === 'agent' && m.author_id === p.memberId && (!missionId || m.root_id === missionId)
   )
   // la consegna all'utente del turno di chiusura: un messaggio di TESTO (le
   // bozze e le card sono attese, non consegne). Fase 16b (S1.2): il riepilogo
@@ -327,7 +357,10 @@ export async function runGroupTurnJob(
 
   // il cursore avanza a fine turno: i messaggi arrivati MENTRE girava restano
   // nuovi (hanno già generato i loro turni per questo membro)
-  setGroupCursor(group.id, p.memberId, win.lastId)
+  if (missionId) {
+    db.prepare(`INSERT INTO mission_cursors(root,member,last_seen) VALUES(?,?,?)
+      ON CONFLICT(root,member) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen)`).run(missionId, p.memberId, win.lastId)
+  } else setGroupCursor(group.id, p.memberId, win.lastId)
 
   // correzione C2: la catena si è SPENTA (nessun turno pianificato o in corso
   // per il gruppo) → il runner accoda UN turno di chiusura per il
@@ -339,7 +372,7 @@ export async function runGroupTurnJob(
     const lastSend = coordinatorLastSendAt(group.id, chainRootId, coordinatorId)
     const decision = shouldScheduleClosingTurn({
       coordinatorId,
-      chainEnded: activeGroupTurnCount(group.id) === 0,
+      chainEnded: scopedTurns(group.id, missionId).length === 0,
       newsForCoordinator: lastBotPost !== null && lastBotPost > (lastSend ?? 0),
       // correzione D3: l'attesa conta solo da quando è NATA la catena (il
       // created_at del suo messaggio root) — un widget di settimane prima mai

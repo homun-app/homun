@@ -3,8 +3,9 @@
 // connessione e l'istante corrente, niente timer né effetti nascosti, così i
 // test girano su un :memory: senza Electron.
 import type { DatabaseSync } from 'node:sqlite'
+import { currentMission, MISSION_DDL } from './mission-context'
 
-export type JobKind = 'user-message' | 'routine-run' | 'task-run' | 'group-turn' | 'subagent-run' | 'memory-embed' | 'memory-index-story' | 'memory-story-backfill' | 'memory-forget-agent'
+export type JobKind = 'mission-plan' | 'user-message' | 'routine-run' | 'task-run' | 'group-turn' | 'subagent-run' | 'memory-embed' | 'memory-index-story' | 'memory-story-backfill' | 'memory-forget-agent'
 export type JobStatus = 'queued' | 'leased' | 'done' | 'failed'
 
 export interface Job {
@@ -35,6 +36,7 @@ function rowToJob(r: JobRow): Job {
 
 /** Schema della coda (usato da db.ts e dai test su :memory:). */
 export const JOBS_DDL = `
+    ${MISSION_DDL}
     CREATE TABLE IF NOT EXISTS jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       agent_id TEXT NOT NULL,
@@ -93,8 +95,14 @@ export function enqueueJob(db: DatabaseSync, input: EnqueueInput): Job | null {
     console.log(`[sandbotd] job ${input.kind} per ${input.agentId} rifiutato: bot rimosso (archiviato o eliminato)`)
     return null
   }
+  // Only work delegated by this turn inherits the scope. New human messages
+  // and timer events always start independently.
+  const descendant = input.kind === 'subagent-run' || input.kind === 'task-run' ||
+    (input.kind === 'user-message' && ['AGENT', 'SUBAGENTS_DONE', 'TASK_DONE'].includes(String(input.payload.initiator)))
+  const root = descendant ? currentMission() : undefined
+  const payload = root ? { ...input.payload, missionId: root } : input.payload
   db.prepare('INSERT INTO jobs(agent_id, kind, payload_json, run_at, status, attempts, created_at) VALUES(?,?,?,?,?,0,?)')
-    .run(input.agentId, input.kind, JSON.stringify(input.payload), input.runAt, 'queued', input.now)
+    .run(input.agentId, input.kind, JSON.stringify(payload), input.runAt, 'queued', input.now)
   const id = Number((db.prepare('SELECT last_insert_rowid() AS id').get() as { id: number }).id)
   return getJobById(db, id)!
 }
@@ -247,6 +255,7 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
   const candidates = db.prepare(`
     SELECT id FROM jobs
     WHERE status = 'queued' AND run_at <= ?
+      AND NOT EXISTS (SELECT 1 FROM team_missions m WHERE m.root=json_extract(jobs.payload_json,'$.missionId') AND m.state='paused')
       AND agent_id NOT IN (SELECT agent_id FROM jobs WHERE status = 'leased')
       AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
     ORDER BY run_at, id
@@ -257,6 +266,7 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
     const rows = db.prepare(`
       UPDATE jobs SET status = 'leased', lease_until = ?, attempts = attempts + 1
       WHERE id = ? AND status = 'queued'
+        AND NOT EXISTS (SELECT 1 FROM team_missions m WHERE m.root=json_extract(jobs.payload_json,'$.missionId') AND m.state='paused')
         AND agent_id NOT IN (SELECT agent_id FROM jobs WHERE status = 'leased')
         AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
       RETURNING *

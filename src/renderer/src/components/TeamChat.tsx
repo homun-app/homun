@@ -42,6 +42,7 @@ import { PageView } from './PageView'
 // LAYOUT a più righe, con la MISURA del textarea
 import { composerMultiFromMeasure, composerLayout, nextComposerMulti, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
+import { MissionCard, StartMission } from './TeamMission'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -430,11 +431,15 @@ export function TeamChat() {
             {(() => {
               type Row = { key: string; at: number; node: ReactNode }
               const rows: Row[] = []
+              const embedded = new Set(groupMessages.flatMap(m => m.mission?.version ? [m.mission.version] : []))
               for (const m of groupMessages) {
+                if (m.summary && embedded.has(m.id)) continue
                 const node =
                   m.authorKind === 'system' ? (
                     // le righe di sistema con Notice (il testo tradotto: groupSystemText di Chat)
                     <Notice className="justify-center"><span className="text-center">{groupSystemText(m.text)}</span></Notice>
+                  ) : m.mission ? (
+                    <MissionCard key={`${m.id}-${m.mission.version}`} group={group.id} objective={m.text} info={m.mission} owner={memberAgent(m.mission.coordinator)?.name} />
                   ) : m.authorKind === 'user' ? (
                     <div className="flex justify-end">
                       {/* G1 (fase 0.3.1001 grafica): bolla utente NEUTRA, gli stessi
@@ -528,6 +533,7 @@ export function TeamChat() {
                     }
                   }}
                 />
+                {text.trim() && coordinator && <StartMission key={group.id} group={group.id} objective={text.trim()} done={() => setText('')} />}
                 <Button
                   type="submit"
                   aria-label={t`Invia`}

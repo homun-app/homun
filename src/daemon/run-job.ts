@@ -28,6 +28,14 @@ export function routineOpening(title: string, prompt: string): string {
 /** Runner dei job per il worker (runTurn iniettabile nei test). */
 export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) {
   return async (job: Job, emit: Emitter): Promise<void> => {
+    if (job.kind === 'mission-plan') {
+      // A stale lease must never trigger another paid planning call.
+      if (job.attempts === 1) {
+        const { proposeMissionPlan } = await import('./mission-plan')
+        await proposeMissionPlan(db, job)
+      }
+      return
+    }
     // entryId presente → tentativo successivo: ripresa dal transcript.
     // OA5 (fase onboarding-a): il messaggio di un job trattenuto per il
     // modello è già nel transcript e la riga «serve un modello» pure: la

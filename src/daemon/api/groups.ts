@@ -1,4 +1,6 @@
 // Le RPC dei team (gruppi): elenco, messaggi, creazione, membri, approvazioni.
+import { missionCommand, teamMissions } from '../../main/store/missions'
+import type { MissionCommand } from '../../shared/types/groups'
 import { cancelAgentJobs } from '../../main/store/jobs'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
@@ -20,9 +22,17 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const { listGroups, groupWithMembers } = await import('../../main/store/groups')
       return listGroups().map(groupWithMembers)
     },
+    'groups:mission': ([groupId, command]) => {
+      const root = missionCommand(Number(groupId), command as MissionCommand)
+      emit({ type: 'groups' })
+      worker.poke()
+      return root
+    },
     'groups:messages': async ([groupId]) => {
       const { groupMessages } = await import('../../main/store/groups')
+      const missions = teamMissions(Number(groupId))
       return groupMessages(Number(groupId)).map((m) => ({
+        ...(missions.has(m.id) ? { mission: missions.get(m.id) } : {}),
         id: m.id, groupId: m.group_id, authorKind: m.author_kind, authorId: m.author_id,
         authorName: m.author_name, text: m.text, replyTo: m.reply_to, createdAt: m.created_at,
         // fase 16b (S1.2): il riepilogo di chiusura del coordinatore

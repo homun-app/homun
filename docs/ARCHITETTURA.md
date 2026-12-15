@@ -51,3 +51,19 @@ Channels (who → whom, how):
   - `SANDBOT_TEST_CONTAINER_LOG` / `SANDBOT_TEST_CONTAINER_MODE` — log and behavior of the fake `container` CLI (scripts/fake-container.mjs).
   - `SANDBOT_TEST_APP_CONNECT_TIMEOUT_MS` — shortens the app “Connect” timeout.
   - `SANDBOT_TEST_ENGRAMMA_V043_DIR` — the folder with the Engramma v0.4.3 `.node` (`index.js` next to it), which is not in the repo: tests that open cells with the old engine (the rollback of `docs/MEMORIA.md`) skip without it.
+
+## Local team missions
+
+In team chat, typing a goal enables **Mission**. Sending the message normally still starts a conversation. A mission requires a coordinator and one to eight user-defined criteria. The local daemon handles `groups:mission` commands and returns mission data on the corresponding root messages through `groups:messages`. Starting a mission grants no additional authority. The team’s existing tool approvals still apply.
+
+**Request a plan** creates a durable planning job for the coordinator. The job receives the objective and criteria, without access to chat history or agent tools. It has a 60-second timeout and no transport retries. A recovered job with a prior attempt never repeats the planning call. The daemon records returned usage under the mission and leaves the proposal available for editing. Truncated or absent plans require manual input or cancellation. Only **Confirm and start** schedules the first group turn. Direct starts remain available.
+
+The optional work plan contains up to 1,500 characters. Leave it empty to let the coordinator choose the steps. A correction starts with the previous plan. The user can edit it or clear it for the next attempt. An omitted plan on a revision preserves the prior value for older clients. Existing missions migrate with an empty plan. The plan is part of the task brief and grants no permissions.
+
+Each attempt uses a new root message. The coordinator receives the goal first and can delegate through the existing team turn engine. Separate read cursors and pending-turn checks keep concurrent mission threads apart. This separation applies to turn scheduling and message windows. Agents can still share existing memory. Pausing blocks new claims while active turns finish. Cancellation requires active work to drain. Archiving or removing the team cancels open and paused missions.
+
+The latest coordinator summary identifies the version under review. The daemon checks the team, version, absence of pending work and all human confirmations before acceptance. A correction starts a linked attempt with the same goal and criteria, the earlier result when available, and review feedback. Accepting a draft records a decision. It does not dispatch the draft.
+
+Jobs carry a mission ID across queue boundaries. AsyncLocalStorage associates recorded model calls with that attempt. The usage row ID is unique in `mission_usage`. The cost shown for a revision includes earlier attempts in its family. Missing prices remain unknown, and unlinked historical usage stays outside the total. These figures cannot enforce a spending limit.
+
+An optional source label requires the exact bracketed reference in the latest delivery. The check detects a missing citation. It cannot establish that the referenced material was read or that it supports a claim. Acceptance still requires human review. The label survives a revision. Run `node scripts/automation/daemon-smoke.mjs --mission` after building to exercise pause and explicit resume across a daemon restart with a simulated provider.

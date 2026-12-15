@@ -1,0 +1,320 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { TEST_TMP_BASE } from '../../test-tmp'
+import { createAgent, db, setDataDir, recordModelUsage, setSetting, updateAgent } from '../../main/store/db'
+import { addGroupMember, addGroupMessage, createGroup, deleteGroup, scheduleTurnsForMessage } from '../../main/store/groups'
+import { enqueueJob, listJobs } from '../../main/store/jobs'
+import { currentMission, inMission } from '../../main/store/mission-context'
+import { missionCommand, teamMissions } from '../../main/store/missions'
+import { readWindow, runGroupTurnJob } from '../group-runner'
+import { proposeMissionPlan } from '../mission-plan'
+import type { llmStream } from '../../main/agent/llm'
+import { JobWorker } from '../worker'
+
+const dir = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-missions-'))
+beforeAll(() => {
+  setDataDir(dir)
+  setSetting('providers', [{ id: 'fake', name: 'Offline', kind: 'openai', baseUrl: 'http://127.0.0.1:9', enabled: true }])
+})
+afterAll(() => {
+  db().close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+function team() {
+  const agent = createAgent('Ada', 'Coordinator')
+  updateAgent(agent.id, { providerId: 'fake', model: 'offline' })
+  const { id } = createGroup('Studio', '', agent.id, [], agent.id)
+  const start = (objective: string, criteria = ['source', 'draft']) =>
+    missionCommand(id, { action: 'start', objective, criteria })
+  const summary = (root: number, text: string) => addGroupMessage({
+    groupId: id, rootId: root, authorKind: 'agent', authorId: agent.id, authorName: 'Ada', text, summary: true
+  })
+  const info = (root: number) => teamMissions(id).get(root)!
+  return { id, agent, start, summary, info }
+}
+
+function usage(costUsd: number | null) {
+  recordModelUsage({ agentId: null, model: 'fake', providerId: 'fake', providerKind: 'local',
+    input: 20, output: 5, costUsd, source: 'test' })
+}
+
+describe('missioni locali', () => {
+  it('propone senza strumenti, attende il piano modificato e avvia il lavoro una volta sola', async () => {
+    const { id, info } = team()
+    const root = missionCommand(id, { action: 'propose', objective: 'Verifica listino', criteria: ['Cita riga'] })
+    const confirm = { action: 'confirm-plan' as const, root, plan: 'Verifica anche la valuta' }
+    expect(info(root).state).toBe('planning')
+    expect(() => missionCommand(id, confirm)).toThrow()
+    const request = vi.fn(() => ({ drain: async () => ({ text: 'Leggi la riga', finishReason: 'stop', toolCalls: [],
+      usage: { input: 10, output: 5, costUsd: 0.01 } }) }))
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async job => {
+      await proposeMissionPlan(db(), job, request as unknown as typeof llmStream)
+    } }, () => {})
+    worker.tick()
+    await worker.drain()
+    expect(request).toHaveBeenCalledOnce()
+    expect(request).toHaveBeenCalledWith(expect.anything(), 'offline', [
+      expect.objectContaining({ role: 'system' }),
+      { role: 'user', content: JSON.stringify({ objective: 'Verifica listino', criteria: ['Cita riga'] }) }
+    ], [], expect.any(AbortSignal), expect.objectContaining({ maxRetries: 0 }))
+    expect(info(root)).toMatchObject({ state: 'plan-review', cost: 0.01, calls: 1, plan: 'Leggi la riga' })
+    expect(listJobs(db()).filter(j => j.payload.missionId === root).map(j => j.kind)).toEqual(['mission-plan'])
+    expect(() => missionCommand(id, { ...confirm, plan: ' ' })).toThrow()
+    missionCommand(id, confirm)
+    expect(() => missionCommand(id, confirm)).toThrow()
+    expect(info(root)).toMatchObject({ state: 'working', plan: confirm.plan, cost: 0.01 })
+    expect(listJobs(db()).filter(j => j.payload.missionId === root && j.kind === 'group-turn')).toHaveLength(1)
+    missionCommand(id, { action: 'cancel', root })
+  })
+
+  it('rifiuta un piano troncato e consente di annullare senza deleghe automatiche', async () => {
+    const { id, info } = team()
+    const root = missionCommand(id, { action: 'propose', objective: 'Proposta', criteria: ['Fonti'] })
+    const stream = () => ({ drain: async () => ({ text: 'Testo incompleto', finishReason: 'length', toolCalls: [] }) })
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async job => {
+      await proposeMissionPlan(db(), job, stream as unknown as typeof llmStream)
+    } }, () => {})
+    worker.tick()
+    await worker.drain()
+    expect(info(root)).toMatchObject({ state: 'plan-review', plan: null, cost: null, unknown: 1 })
+    missionCommand(id, { action: 'cancel', root })
+    expect(info(root).state).toBe('cancelled')
+  })
+
+  it('somma due figli simultanei e il nuovo tentativo senza duplicare le chiamate già registrate', async () => {
+    const { id, start, info, summary } = team()
+    const root = start('Verifica due fonti')
+    const left = createAgent('Prima', 'Fonte A')
+    const right = createAgent('Seconda', 'Fonte B')
+    let now = Date.now() + 100
+    let parallel = 0
+    const worker = new JobWorker(db(), { now: () => now, maxSubagentLeases: () => 2, runJob: async job => {
+      if (job.kind === 'group-turn') {
+        for (const agent of [left, right]) {
+          enqueueJob(db(), { agentId: agent.id, kind: 'subagent-run', payload: {}, now, runAt: now })
+        }
+        summary(root, 'Risultato da verificare')
+        return
+      }
+      parallel++
+      await Promise.resolve()
+      if (currentMission() !== root) throw Error('Missing mission scope')
+      usage(job.agent_id === left.id ? 1 : 2)
+      if (job.agent_id === left.id && job.attempts === 1) throw Error('interrupted after usage')
+    } }, () => {})
+    worker.tick()
+    await worker.drain()
+    worker.tick()
+    expect(parallel).toBe(2)
+    await worker.drain()
+    expect(info(root)).toMatchObject({ state: 'working', cost: 3, calls: 2 })
+    expect(() => missionCommand(id, { action: 'approve', root, version: info(root).version, checked: [true, true] })).toThrow()
+    now += 30_000
+    worker.tick()
+    await worker.drain()
+    expect(info(root)).toMatchObject({ state: 'review', cost: 4, calls: 3 })
+    worker.tick()
+    await worker.drain()
+    expect(info(root)).toMatchObject({ cost: 4, calls: 3 })
+  })
+
+  it('due obiettivi ravvicinati sullo stesso bot e chat libera restano distinti', async () => {
+    const { id, start, info, summary, agent } = team()
+    const first = missionCommand(id, { action: 'start', objective: 'Proposta Alfa, brief A: 10 ore a 40 euro',
+      criteria: ['Totale 400 EUR', 'Bozza senza invio'], plan: '  Leggi il brief\nCalcola il prezzo  ' })
+    const second = start('Listino Beta: A 100→106, B 100→105', ['Solo rincari >5%'])
+    const normal = addGroupMessage({ groupId: id, authorKind: 'user', authorId: null, authorName: 'user', text: 'chat normale' })
+    scheduleTurnsForMessage(normal, () => {})
+    expect(readWindow(id, agent.id).messages.map(m => m.text)).toEqual(['chat normale'])
+    const openings: string[] = []
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), {
+        now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+        runTurn: async (_agentId, text) => {
+          openings.push(text)
+          const root = currentMission()
+          if (!root) return
+          usage(root === first ? 0.02 : null)
+          summary(root, root === first ? 'Bozza. Brief A, 10 × 40 = 400 EUR.' : 'Beta: A +6%, riga 1.')
+        }
+      }, job, emit)
+    } }, () => {})
+    missionCommand(id, { action: 'pause', root: first })
+    worker.tick()
+    await worker.drain()
+    expect(info(first).state).toBe('paused')
+    expect(info(second)).toMatchObject({ state: 'review', calls: 1, cost: null, unknown: 1 })
+    expect(openings[0]).toContain('Solo rincari')
+    expect(openings[0]).not.toMatch(/Alfa|chat normale/)
+    missionCommand(id, { action: 'resume', root: first })
+    for (let i = 0; i < 2; i++) { worker.tick(); await worker.drain() }
+    expect(openings).toHaveLength(3)
+    expect(openings[1]).toContain('Totale 400 EUR')
+    expect(openings[1]).toContain('Calcola il prezzo')
+    expect(openings[0]).not.toContain('Calcola il prezzo')
+    expect(openings[1]).not.toMatch(/Beta|chat normale/)
+    expect(info(first)).toMatchObject({ state: 'review', cost: 0.02, unknown: 0 })
+    const approve = { action: 'approve' as const, root: first, version: info(first).version, checked: [true, true] }
+    expect(() => missionCommand(id, { ...approve, checked: [true, false] })).toThrow()
+    missionCommand(id, approve)
+    expect(info(first).state).toBe('accepted')
+    summary(first, 'Una nuova versione')
+    expect(info(first).state).toBe('review')
+    expect(() => missionCommand(id, approve)).toThrow()
+    const revision = missionCommand(id, { action: 'revise', root: first, version: info(first).version, feedback: 'Cita la pagina', plan: 'Ricontrolla la fonte' })
+    expect(info(first).plan).toBe('Leggi il brief\nCalcola il prezzo')
+    expect(info(revision).plan).toBe('Ricontrolla la fonte')
+    expect(info(first).state).toBe('revised')
+    expect(info(revision)).toMatchObject({ previous: first, state: 'working', cost: 0.02 })
+    worker.tick()
+    await worker.drain()
+    expect(openings.at(-1)).toContain('Cita la pagina')
+    expect(openings.at(-1)).toContain('Ricontrolla la fonte')
+    expect(openings.at(-1)).toContain('Una nuova versione')
+    expect(info(first).cost).toBe(0.02)
+    expect(info(revision)).toMatchObject({ calls: 2, cost: 0.02, unknown: 1 })
+  })
+
+  it('il coordinatore delega, lo specialista risponde e solo la sintesi finale è verificabile', async () => {
+    const { id, agent, start, info, summary } = team()
+    const reviewer = createAgent('Controllo', 'Verifica i prezzi')
+    updateAgent(reviewer.id, { providerId: 'fake', model: 'offline' })
+    addGroupMember(id, reviewer.id)
+    const root = start('Offerta per Beta', ['Cita riga 1'])
+    const ran: string[] = []
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), {
+        now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+        runTurn: async (member, _text, _emit, _images, opts) => {
+          expect(opts?.groupTurn?.rootId).toBe(root)
+          ran.push(member)
+          usage(1)
+          if (ran.length === 3) {
+            summary(root, 'Beta, riga 1')
+            return
+          }
+          const msg = addGroupMessage({ groupId: id, rootId: root, depth: ran.length,
+            authorId: member, authorName: member === reviewer.id ? 'Controllo' : 'Ada',
+            authorKind: 'agent', text: ran.length === 1 ? '@Controllo verifica la fonte' : 'Beta, riga 1' })
+          scheduleTurnsForMessage(msg, emit)
+        }
+      }, job, emit)
+    } }, () => {})
+    for (let i = 0; i < 3; i++) {
+      expect(info(root).state).toBe('working')
+      worker.tick()
+      await worker.drain()
+    }
+    expect(ran).toEqual([agent.id, reviewer.id, agent.id])
+    expect(info(root)).toMatchObject({ calls: 3, cost: 3, state: 'review', result: 'Beta, riga 1' })
+  })
+
+  it('isola i costi concorrenti, include figli e ignora le vecchie spese', async () => {
+    const { id, start, info, agent } = team()
+    usage(99)
+    const a = start('A'), b = start('B')
+    await Promise.all([a, b].map(root => inMission(root, async () => {
+      await Promise.resolve()
+      usage(root === a ? 1 : 2)
+      if (root === a) {
+        usage(null)
+        const child = enqueueJob(db(), { agentId: agent.id, kind: 'subagent-run', payload: {}, now: 1, runAt: 1 })
+        expect(child?.payload.missionId).toBe(a)
+        const post = (initiator: string) => enqueueJob(db(), { agentId: agent.id, kind: 'user-message',
+          payload: { initiator }, now: 1, runAt: 1 })
+        expect(post('AGENT')?.payload.missionId).toBe(a)
+        expect(post('USER')?.payload.missionId).toBeUndefined()
+      }
+    })))
+    expect(info(a)).toMatchObject({ cost: 1, unknown: 1, calls: 2 })
+    expect(info(b)).toMatchObject({ cost: 2, unknown: 0, calls: 1 })
+    missionCommand(id, { action: 'cancel', root: a })
+    expect(info(a).state).toBe('cancelled')
+    expect(listJobs(db()).filter(j => j.payload.missionId === a).every(j => j.status === 'failed')).toBe(true)
+    expect(info(b).state).toBe('working')
+    expect(() => missionCommand(id, { action: 'resume', root: a })).toThrow()
+    deleteGroup(db(), id)
+    expect(teamMissions(id).size).toBe(0)
+    expect(db().prepare('SELECT 1 FROM mission_usage WHERE root=?').get(a)).toBeUndefined()
+  })
+
+  it('blocca la consegna priva della citazione richiesta e la rivaluta per ogni versione', () => {
+    const { id, summary, info } = team()
+    const start = (citation: string) => missionCommand(id, { action: 'start', objective: 'Alfa', citation, criteria: ['Totale'] })
+    for (const invalid of [' ', 'a[b]', 'A\nB', 'a'.repeat(121)]) expect(() => start(invalid)).toThrow()
+    const root = start(' Brief A ')
+    const finish = (r: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(r)
+    finish(root)
+    summary(root, '400 € [Brief AB]')
+    expect(info(root)).toMatchObject({ state: 'incomplete', citation: 'Brief A', citationMissing: true })
+    const approve = (r: number) => missionCommand(id, { action: 'approve', root: r, version: info(r).version, checked: [true] })
+    expect(() => approve(root)).toThrow()
+    const next = missionCommand(id, { action: 'revise', root, version: info(root).version, feedback: 'Cita il brief' })
+    finish(next)
+    summary(next, '400 € [Brief A]')
+    expect(info(next)).toMatchObject({ state: 'review', citation: 'Brief A', citationMissing: false })
+    approve(next)
+    expect(info(next).state).toBe('accepted')
+    summary(next, 'Nuova versione senza fonte')
+    expect(info(next).state).toBe('incomplete')
+    expect(() => approve(next)).toThrow()
+  })
+
+  it('criteri obbligatori, niente decisioni tra team diversi o senza consegna', () => {
+    const { id, start, info } = team()
+    expect(() => start('A', [])).toThrow()
+    expect(() => missionCommand(id, { action: 'start', objective: 'A', criteria: ['B'], plan: 'a'.repeat(1501) })).toThrow()
+    expect(teamMissions(id).size).toBe(0)
+    const root = start('A')
+    expect(() => missionCommand(team().id, { action: 'cancel', root })).toThrow()
+    expect(() => missionCommand(id, { action: 'approve', root, version: 0, checked: [true, true] })).toThrow()
+    expect(info(root).state).toBe('working')
+  })
+
+  it('apre un profilo senza la colonna del piano e conserva obiettivo, criteri e pausa', async () => {
+    const { id, start } = team()
+    const root = start('Verifica i prezzi', ['Indica le fonti'])
+    missionCommand(id, { action: 'pause', root })
+    const older = mkdtempSync(join(dir, 'older-'))
+    const file = join(older, 'sandbot.db')
+    db().prepare('VACUUM INTO ?').run(file)
+    const snapshot = new DatabaseSync(file)
+    try {
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation')
+    } finally {
+      snapshot.close()
+    }
+    vi.resetModules()
+    const store = await import('../../main/store/db')
+    store.setDataDir(older)
+    const migrated = await import('../../main/store/missions')
+    try {
+      expect(migrated.teamMissions(id).get(root)).toMatchObject({ state: 'paused', criteria: ['Indica le fonti'], plan: null, citation: null })
+      expect(store.db().prepare('SELECT text FROM group_messages WHERE id=?').get(root)?.text).toBe('Verifica i prezzi')
+    } finally {
+      store.db().close()
+      vi.resetModules()
+    }
+  })
+
+  it('riprende la missione dal database dopo il riavvio senza sbloccare la coda da sola', async () => {
+    const { id, start } = team()
+    const root = start('Incarico sospeso')
+    missionCommand(id, { action: 'pause', root })
+    vi.resetModules()
+    const store = await import('../../main/store/db')
+    store.setDataDir(dir)
+    const reopened = await import('../../main/store/missions')
+    try {
+      expect(reopened.teamMissions(id).get(root)?.state).toBe('paused')
+      reopened.missionCommand(id, { action: 'resume', root })
+      expect(reopened.teamMissions(id).get(root)?.state).toBe('working')
+    } finally {
+      store.db().close()
+      vi.resetModules()
+    }
+  })
+})

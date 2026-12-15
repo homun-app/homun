@@ -1,0 +1,116 @@
+import type { MissionCommand, MissionInfo } from '../../shared/types/groups'
+import { db } from './db'
+import { enqueueJob } from './jobs'
+import { deliveryTransaction } from './delivery'
+import { addGroupMessage, getGroup, getGroupMessage, scheduleTurnsForMessage } from './groups'
+
+interface MissionRow {
+  root: number
+  group_id: number
+  coordinator: string
+  citation: string | null
+  plan: string | null
+  criteria: string
+  feedback: string | null
+  family: number
+  previous: number | null
+  state: 'planning' | 'open' | 'paused' | 'accepted' | 'cancelled' | 'revised'
+  approved_message: number | null
+}
+
+function describe(m: MissionRow): MissionInfo {
+  const result = db().prepare(`SELECT id, text FROM group_messages WHERE group_id=? AND root_id=?
+    AND author_kind='agent' AND author_id=? AND summary=1 ORDER BY id DESC LIMIT 1`).get(m.group_id, m.root, m.coordinator)
+  const work = db().prepare(`SELECT count(*) AS pending FROM jobs WHERE status IN ('queued','leased')
+    AND json_extract(payload_json,'$.missionId')=?`).get(m.root)!
+  const usage = db().prepare(`SELECT count(*) AS calls, count(*)-count(u.cost_usd) AS unknown,
+    sum(u.cost_usd) AS cost FROM team_missions r JOIN mission_usage l ON l.root=r.root
+    JOIN model_usage u ON u.id=l.usage_id WHERE r.family=? AND r.root<=?`).get(m.family, m.root)!
+  // A literal marker proves only that the reference is present. The reviewer
+  // still decides whether the source supports the claim in this version.
+  const citationMissing = !!(result && m.citation && !String(result.text).normalize('NFC').includes('[' + m.citation + ']'))
+  const version = Number(result?.id ?? 0)
+  const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
+  return {
+    citation: m.citation, citationMissing,
+    plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
+    state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing ? 'review' : 'incomplete',
+    version, result: result ? String(result.text) : null,
+    calls: Number(usage.calls), unknown: Number(usage.unknown), cost: usage.cost === null ? null : Number(usage.cost)
+  }
+}
+
+export function teamMissions(group: number): Map<number, MissionInfo> {
+  const rows = db().prepare('SELECT * FROM team_missions WHERE group_id=?').all(group) as unknown as MissionRow[]
+  return new Map(rows.map(m => [m.root, describe(m)]))
+}
+
+function required(value: unknown, limit: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > limit) throw new Error('Invalid mission input')
+  return value.trim()
+}
+
+/** Only local UI commands may change the review. No permissions are granted. */
+export function missionCommand(group: number, cmd: MissionCommand): number {
+  return deliveryTransaction(db(), () => {
+    const team = getGroup(group)
+    if (!team?.coordinator_id || team.deleted_at !== null || team.archived_at !== null) throw new Error('Team unavailable')
+    const start = (objective: string, criteria: string[], requestedPlan?: string, previous?: MissionRow, feedback?: string) => {
+      if (!Array.isArray(criteria) || !criteria.length || criteria.length > 8) throw new Error('Invalid criteria')
+      const plan = requestedPlan === undefined ? previous?.plan ?? null
+        : requestedPlan === '' ? null : required(requestedPlan, 1500)
+      const citation = (cmd.action === 'start' || cmd.action === 'propose') && cmd.citation !== undefined
+        ? required(cmd.citation, 120).normalize('NFC') : previous?.citation ?? null
+      if (citation && /[\[\]\p{Cc}]/u.test(citation)) throw new Error('Invalid source reference')
+      const checks = criteria.map(c => required(c, 300))
+      const message = addGroupMessage({
+        groupId: group, authorKind: 'user', authorId: null, authorName: 'user', text: required(objective, 4000)
+      })
+      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      if (cmd.action === 'propose') {
+        db().prepare("UPDATE team_missions SET state='planning' WHERE root=?").run(message.id)
+        const now = Date.now()
+        if (!enqueueJob(db(), { kind: 'mission-plan', agentId: team.coordinator_id!, now, runAt: now,
+          payload: { missionId: message.id } })) throw Error('Coordinator unavailable')
+        return message.id
+      }
+      const scheduled = scheduleTurnsForMessage(message, () => undefined)
+      if (!scheduled.jobs.length) throw new Error('Team cannot start this mission')
+      return message.id
+    }
+    if (cmd.action === 'propose') return start(cmd.objective, cmd.criteria)
+    if (cmd.action === 'start') return start(cmd.objective, cmd.criteria, cmd.plan)
+    const row = db().prepare('SELECT * FROM team_missions WHERE root=? AND group_id=?').get(cmd.root, group) as unknown as MissionRow | undefined
+    if (!row) throw new Error('Unknown mission')
+    const info = describe(row)
+    const set = (next: MissionRow['state'], approved: number | null = null) =>
+      db().prepare('UPDATE team_missions SET state=?,approved_message=?,reviewed_at=? WHERE root=?')
+        .run(next, approved, Date.now(), row.root)
+    if (cmd.action === 'confirm-plan' && info.state === 'plan-review' && row.coordinator === team.coordinator_id) {
+      const plan = required(cmd.plan, 1500)
+      db().prepare("UPDATE team_missions SET plan=?, state='open' WHERE root=?").run(plan, row.root)
+      const message = getGroupMessage(row.root)
+      if (!message || !scheduleTurnsForMessage(message, () => undefined).jobs.length) throw Error('No coordinator turn')
+    } else if (cmd.action === 'pause' && info.state === 'working') set('paused')
+    else if (cmd.action === 'resume' && info.state === 'paused') set('open')
+    else if (cmd.action === 'cancel' && ['working', 'paused', 'review', 'incomplete', 'plan-review'].includes(info.state)) {
+      if (db().prepare("SELECT 1 FROM jobs WHERE status='leased' AND json_extract(payload_json,'$.missionId')=?").get(row.root)) {
+        throw new Error('Pause and wait for active work before cancelling')
+      }
+      db().prepare(`UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE outcome IS NULL AND nonce IN
+        (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?)`).run(Date.now(), row.root)
+      db().prepare("UPDATE jobs SET status='failed',last_error='mission cancelled' WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?").run(row.root)
+      set('cancelled')
+    } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
+      Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
+      set('accepted', info.version)
+    } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {
+      const feedback = required(cmd.feedback, 1000)
+      const original = getGroupMessage(row.root)!
+      set('revised')
+      return start(original.text, info.criteria, cmd.plan, row, feedback)
+    } else throw new Error('Mission changed or missing checks')
+    return row.root
+  })
+}

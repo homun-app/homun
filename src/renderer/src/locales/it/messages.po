@@ -22,6 +22,14 @@ msgstr "Cerca nella memoria…"
 msgid " — rispondi dalla vista del task (Apri)"
 msgstr " — rispondi dalla vista del task (Apri)"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid " · Citazione presente. Verifica che la fonte confermi il risultato."
+msgstr " · Citazione presente. Verifica che la fonte confermi il risultato."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid " · parziale"
+msgstr " · parziale"
+
 #. placeholder {0}: p.lastError.status
 #: src/renderer/src/components/Settings.tsx
 msgid " (HTTP {0})"
@@ -769,6 +777,10 @@ msgstr "Accesso: con il tuo account (si apre il browser)"
 msgid "Accesso: con un token"
 msgstr "Accesso: con un token"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Accetta consegna"
+msgstr "Accetta consegna"
+
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -780,6 +792,10 @@ msgstr "Account"
 msgid "Account e bot"
 msgstr "Account e bot"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Ad esempio, Brief A, pagina 2"
+msgstr "Ad esempio, Brief A, pagina 2"
+
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Adattamenti di Homun"
@@ -788,6 +804,10 @@ msgstr "Adattamenti di Homun"
 #: src/renderer/src/sidebar-utils.ts
 msgid "adesso"
 msgstr "adesso"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Affida una missione al team"
+msgstr "Affida una missione al team"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "affidabilità:"
@@ -1077,6 +1097,14 @@ msgstr "Annulla"
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Annulla la concessione"
 msgstr "Annulla la concessione"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Annulla missione"
+msgstr "Annulla missione"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Annullata"
+msgstr "Annullata"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -1481,6 +1509,10 @@ msgstr "avatar non valido: famiglia \"{family}\" (le 5 possibili: {families})"
 #: src/renderer/src/components/Settings.tsx
 msgid "Avvia all’accesso"
 msgstr "Avvia all’accesso"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Avvia missione"
+msgstr "Avvia missione"
 
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Avvio automatico"
@@ -1926,6 +1958,10 @@ msgstr "chiede un'azione del team"
 msgid "chiede un'azione di team"
 msgstr "chiede un'azione di team"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma."
+msgstr "Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma."
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "chiedi"
 msgstr "chiedi"
@@ -1939,10 +1975,18 @@ msgstr "Chiedi"
 msgid "Chiedi approvazione"
 msgstr "Chiedi approvazione"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiedi correzione"
+msgstr "Chiedi correzione"
+
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
 msgid "Chiedi qualcosa a {0} senza inquinare la conversazione…"
 msgstr "Chiedi qualcosa a {0} senza inquinare la conversazione…"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Chiedi un piano"
+msgstr "Chiedi un piano"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Chiedimi prima"
@@ -2358,6 +2402,18 @@ msgstr "Conferma"
 msgid "Conferma ({0})"
 msgstr "Conferma ({0})"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Conferma annullamento"
+msgstr "Conferma annullamento"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Conferma e avvia"
+msgstr "Conferma e avvia"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Conferma i criteri che hai verificato"
+msgstr "Conferma i criteri che hai verificato"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
 msgstr "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
@@ -2447,6 +2503,14 @@ msgstr "connettori non disponibili"
 #: src/renderer/src/components/Settings.tsx
 msgid "Consegna"
 msgstr "Consegna"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Consegna accettata"
+msgstr "Consegna accettata"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Consegna del coordinatore"
+msgstr "Consegna del coordinatore"
 
 #: src/renderer/src/components/AgentSendRow.tsx
 #: src/renderer/src/components/Chat.tsx
@@ -2681,9 +2745,25 @@ msgstr "Copiato sul Mac {name}"
 msgid "core"
 msgstr "core"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Correzione"
+msgstr "Correzione"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Correzione richiesta"
+msgstr "Correzione richiesta"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Cosa"
 msgstr "Cosa"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Cosa deve correggere il team?"
+msgstr "Cosa deve correggere il team?"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Cosa deve essere verificato?"
+msgstr "Cosa deve essere verificato?"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Cosa deve fare il Bot a ogni esecuzione"
@@ -2697,6 +2777,15 @@ msgstr "Cosa sta facendo {0}"
 #: src/renderer/src/components/Settings.tsx
 msgid "costo"
 msgstr "costo"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Costo non disponibile"
+msgstr "Costo non disponibile"
+
+#. placeholder {0}: new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Costo registrato: {0}"
+msgstr "Costo registrato: {0}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "costo totale"
@@ -2764,6 +2853,10 @@ msgstr "Creatura"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Credenziali usate: {0}"
 msgstr "Credenziali usate: {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Criteri di verifica"
+msgstr "Criteri di verifica"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "cron"
@@ -2895,6 +2988,10 @@ msgstr "Da solo"
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Da te"
 msgstr "Da te"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Da verificare"
+msgstr "Da verificare"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Dai un nome al tuo bot"
@@ -3570,6 +3667,10 @@ msgstr "Fissati"
 msgid "onboarding.focusDescription"
 msgstr "Focus iniziale: {focus}"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fonte da citare (facoltativa)"
+msgstr "Fonte da citare (facoltativa)"
+
 #. placeholder {0}: detail.note.source
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "fonte: {0}"
@@ -4202,6 +4303,14 @@ msgstr "Il computer del bot"
 msgid "rpc.groupCoordinatorNotMember"
 msgstr "Il coordinatore deve essere un membro del team."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annulla la missione."
+msgstr "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annulla la missione."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il coordinatore organizza il lavoro. Tu verifichi la consegna. Restano valide le autorizzazioni del team."
+msgstr "Il coordinatore organizza il lavoro. Tu verifichi la consegna. Restano valide le autorizzazioni del team."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Il costo è un minimo: alcuni modelli non hanno un prezzo."
 msgstr "Il costo è un minimo: alcuni modelli non hanno un prezzo."
@@ -4647,6 +4756,10 @@ msgstr "In coda per {name} · parte alle {0}"
 msgid "in corso"
 msgstr "in corso"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "In corso"
+msgstr "In corso"
+
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "In esecuzione"
 msgstr "In esecuzione"
@@ -4659,6 +4772,10 @@ msgstr "in pausa"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "In pausa — nessun lavoro in corso"
 msgstr "In pausa — nessun lavoro in corso"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "In pausa dopo i turni attivi"
+msgstr "In pausa dopo i turni attivi"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "in pausa per assenza"
@@ -4721,6 +4838,7 @@ msgstr "indicizzazione delle conversazioni: {0}/{1}"
 #: src/renderer/src/components/plugin/plugin-detail.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Indietro"
 msgstr "Indietro"
 
@@ -4853,6 +4971,10 @@ msgstr "intestazioni: {0}"
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Invia"
 msgstr "Invia"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Invia correzione"
+msgstr "Invia correzione"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "inviare, scrivere, cancellare, pagare"
@@ -5122,6 +5244,10 @@ msgstr "La versione fissata dal catalogo non è più reperibile nel repository: 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "lanciare sottoagenti"
 msgstr "lanciare sottoagenti"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Lascia che il coordinatore scelga i passaggi o scrivili qui"
+msgstr "Lascia che il coordinatore scelga i passaggi o scrivili qui"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "lasciala vuota se il server non la chiede"
@@ -5412,6 +5538,14 @@ msgstr "Manca il modello della ricerca: scaricalo dal pulsante della sezione Mem
 msgid "folders.pathMissing"
 msgstr "Manca il percorso della cartella."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Manca la citazione"
+msgstr "Manca la citazione"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Manca la consegna"
+msgstr "Manca la consegna"
+
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
 msgid "Manda un messaggio a {0} per iniziare."
@@ -5453,6 +5587,10 @@ msgstr "martedì"
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Massimo"
 msgstr "Massimo"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Massimo 4.000 caratteri per l’obiettivo e 8 criteri da 300 caratteri."
+msgstr "Massimo 4.000 caratteri per l’obiettivo e 8 criteri da 300 caratteri."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "mattina"
@@ -5550,6 +5688,14 @@ msgstr "minuti prima dell'evento"
 #: src/renderer/src/components/Settings.tsx
 msgid "minuti tra i poll (minimo 2)"
 msgstr "minuti tra i poll (minimo 2)"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Missione"
+msgstr "Missione"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Missione #{root}"
+msgstr "Missione #{root}"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Misto"
@@ -6488,6 +6634,10 @@ msgstr "Online"
 msgid "Operazione non riuscita."
 msgstr "Operazione non riuscita."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
+msgstr "Operazione non riuscita. Controlla lo stato del team e riprova."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "ora"
 msgstr "ora"
@@ -6615,6 +6765,10 @@ msgstr "Pausa delle routine"
 msgid "Pausa delle routine dopo (giorni di assenza)"
 msgstr "Pausa delle routine dopo (giorni di assenza)"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Pausa dopo il turno"
+msgstr "Pausa dopo il turno"
+
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "pensa…"
@@ -6697,6 +6851,18 @@ msgstr "Permessi"
 #: src/renderer/src/lib/activity-row.ts
 msgid "perso"
 msgstr "perso"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Piano da confermare"
+msgstr "Piano da confermare"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Piano di lavoro"
+msgstr "Piano di lavoro"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Piano di lavoro (facoltativo)"
+msgstr "Piano di lavoro (facoltativo)"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Più di mille app con Composio"
@@ -6793,6 +6959,10 @@ msgstr "Prendi il controllo"
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Prepara il computer"
 msgstr "Prepara il computer"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Preparazione del piano"
+msgstr "Preparazione del piano"
 
 #: src/renderer/src/components/ComputerPrepRow.tsx
 msgid "Preparazione non riuscita"
@@ -7030,6 +7200,10 @@ msgstr "Punto di contatto principale: coordina gli altri bot."
 #: src/renderer/src/components/Settings.tsx
 msgid "Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
 msgstr "Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
+msgstr "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Qualcosa non è andato: te lo dico qui sotto."
@@ -7334,6 +7508,11 @@ msgstr "Rete: solo {0} · gira nel computer isolato"
 msgid "review"
 msgstr "review"
 
+#. placeholder {0}: info.previous
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione della missione #{0}"
+msgstr "Revisione della missione #{0}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "autoreview.unavailable"
@@ -7449,6 +7628,10 @@ msgstr "Riepilogo turni precedenti"
 msgid "Rifai da capo"
 msgstr "Rifai da capo"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Riferimento richiesto"
+msgstr "Riferimento richiesto"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -7522,6 +7705,7 @@ msgstr "riprendi"
 
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Riprendi"
 msgstr "Riprendi"
 
@@ -9037,6 +9221,10 @@ msgstr "Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuo
 msgid "Un consenso di 8 ore per tutto il team, solo per questo"
 msgstr "Un consenso di 8 ore per tutto il team, solo per questo"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Un criterio per riga, ad esempio “Indica le fonti per ogni prezzo”"
+msgstr "Un criterio per riga, ad esempio “Indica le fonti per ogni prezzo”"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Un gateway custodisce l'accesso a tutte le app che colleghi lì: è un servizio di terzi"
 msgstr "Un gateway custodisce l'accesso a tutte le app che colleghi lì: è un servizio di terzi"
@@ -9133,6 +9321,10 @@ msgstr "Usa la chiave di progetto"
 #: src/shared/ui-messages.ts
 msgid "rpc.useConnectApps"
 msgstr "usa la vista \"Connetti app\" per i connettori del catalogo"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Usa un nome senza parentesi quadre o caratteri di controllo."
+msgstr "Usa un nome senza parentesi quadre o caratteri di controllo."
 
 #: src/renderer/src/lib/activity.ts
 msgid "usa un’app…"

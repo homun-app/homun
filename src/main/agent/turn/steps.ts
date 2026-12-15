@@ -4,6 +4,7 @@
 import type { TurnCtx, TurnState, Prepared } from './types'
 import { randomUUID, createHash } from 'node:crypto'
 import { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { currentMission } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, recordModelUsage, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
 import { redactComposioSecrets, composioActionOfToolName } from '../../connectors/composio-actions'
@@ -2680,9 +2681,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // dei messaggi letti) + 1; un post da fuori (es. il messaggio di
             // avvio) apre una catena NUOVA (depth 0, root = se stesso)
             const depth = opts.groupTurn ? nextPostDepth(opts.groupTurn.readMaxDepth) : 0
+            const finalDraft = !!currentMission() && currentMission() === opts.groupTurn?.rootId &&
+              g.coordinator_id === agentId && /^FINAL:\s*\S/.test(text)
             const msg = addGroupMessage({
               groupId: g.id, authorKind: 'agent', authorId: agentId, authorName: agent.name,
-              text, replyTo,
+              text: finalDraft ? text.replace(/^FINAL:\s*/, '') : text, replyTo, summary: finalDraft,
               rootId: depth === 0 ? null : opts.groupTurn?.rootId ?? null,
               depth,
               automatic: ctx.automatic

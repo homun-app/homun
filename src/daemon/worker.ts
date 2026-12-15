@@ -4,6 +4,7 @@
 // timer). I fallimenti ripartono in coda con backoff esponenziale, massimo 5
 // tentativi. Tutto il ritmo passa da deps.now(): nei test il tempo è finto.
 import type { DatabaseSync } from 'node:sqlite'
+import { inMission } from '../main/store/mission-context'
 import {
   recoverExpiredLeases, claimDueJobs, renewLease, completeJob, failJob, agentRemovedForJobs, cancelJob, type Job
 } from '../main/store/jobs'
@@ -97,6 +98,17 @@ export class JobWorker {
       cancelJob(this.db, job.id)
       return
     }
+    // A follow-up may outlive its originating team. Never run orphaned work
+    // or transfer a mission to a replacement coordinator implicitly.
+    if (typeof job.payload.missionId === 'number' && !this.db.prepare(`
+      SELECT 1 FROM team_missions m JOIN groups g ON g.id=m.group_id
+      WHERE m.root=? AND m.state=? AND g.deleted_at IS NULL
+        AND g.archived_at IS NULL AND g.coordinator_id=m.coordinator
+    `).get(job.payload.missionId, job.kind === 'mission-plan' ? 'planning' : 'open')) {
+      cancelJob(this.db, job.id)
+      this.emit({ type: 'groups' })
+      return
+    }
     // heartbeat: rinnova il lease a ogni evento del turno (throttled) e
     // comunque ogni 30s finché il job è in volo
     let lastBeat = this.deps.now()
@@ -117,7 +129,8 @@ export class JobWorker {
       this.emit(e)
     }
     try {
-      await this.deps.runJob(job, emitWithBeat)
+      const run = () => this.deps.runJob(job, emitWithBeat)
+      await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
       completeJob(this.db, job.id)
     } catch (e) {
       if (e instanceof TurnHeldForModel) {
@@ -132,6 +145,7 @@ export class JobWorker {
       this.deps.onError?.(job, e, outcome)
     } finally {
       clearInterval(fallback)
+      if (job.payload.missionId) this.emit({ type: 'groups' })
     }
   }
 }

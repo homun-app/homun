@@ -7,8 +7,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { DELIVERY_DDL } from './delivery'
 import { join } from 'node:path'
+import { linkUsage } from './mission-context'
+import { DELIVERY_DDL } from './delivery'
 import { JOBS_DDL } from './jobs'
 // X1 (fase sicurezza-beta16): le pure dei bot rimossi (il modulo resta leggero
 // e mockabile a parte: il loop lo usa dove lo store è mockato nei test)
@@ -156,6 +157,12 @@ function open(): DatabaseSync {
     ${TOOL_USE_DDL}
     ${AGENT_FOLDERS_DDL}
   `)
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='plan'").get()) {
+    db.exec('ALTER TABLE team_missions ADD COLUMN plan TEXT')
+  }
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='citation'").get()) {
+    db.exec('ALTER TABLE team_missions ADD COLUMN citation TEXT')
+  }
   // fase 4: colonne nuove delle routine per i DB esistenti (CREATE TABLE IF
   // NOT EXISTS non le aggiunge); provenance distingue le routine dell'utente
   // da quelle create dall'agente via update_state.
@@ -1197,7 +1204,7 @@ export interface ModelUsageRecord {
  * chiamata non si registra (fuori contratto: si è perso il chunk finale).
  */
 export function recordModelUsage(rec: ModelUsageRecord): void {
-  db()
+  const row = db()
     .prepare(
       `INSERT INTO model_usage(at, agent_id, provider_id, provider_kind, model, source, input, output, cache_read, cache_write, cost_usd)
        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1206,6 +1213,7 @@ export function recordModelUsage(rec: ModelUsageRecord): void {
       rec.at ?? Date.now(), rec.agentId, rec.providerId, rec.providerKind, rec.model, rec.source,
       rec.input, rec.output, rec.cacheRead ?? 0, rec.cacheWrite ?? 0, rec.costUsd
     )
+  linkUsage(db(), row.lastInsertRowid)
 }
 
 /** La chiave di raggruppamento di usage:summary (fase 18b, H6.1). */

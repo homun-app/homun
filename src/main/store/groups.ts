@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { db, getAgent, listAgents, getEntries, addGrant } from './db'
 import type { TranscriptEntry } from '../../shared/types'
 import { collectPendingApprovals, missionGrantAllowed, squadApprovalCategory, missionGrantTarget, missionGrantKey, squadActivityCounters, MISSION_GRANT_MS, type SquadPendingApproval } from '../agent/squad-approvals'
+import { missionRoot } from './mission-context'
 import { enqueueJob } from './jobs'
 import {
   planGroupTurns, GROUP_HOURLY_CAP_TEXT, closingTurnNonce, type GroupPlanResult
@@ -49,6 +50,7 @@ export const GROUPS_DDL = `
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_group_messages ON group_messages(group_id, id);
+    CREATE INDEX IF NOT EXISTS idx_group_chain ON group_messages(group_id, root_id, id);
     CREATE TABLE IF NOT EXISTS group_cursors (
       group_id INTEGER NOT NULL,
       agent_id TEXT NOT NULL,
@@ -339,6 +341,7 @@ export function expiredRemovedGroupIds(now: number, retentionMs: number): number
  */
 export function deleteGroup(dbs: DatabaseSync, groupId: number): void {
   cancelGroupJobs(dbs, groupId)
+  dbs.prepare('DELETE FROM team_missions WHERE group_id=?').run(groupId)
   dbs.prepare('DELETE FROM group_messages WHERE group_id = ?').run(groupId)
   dbs.prepare('DELETE FROM group_members WHERE group_id = ?').run(groupId)
   dbs.prepare('DELETE FROM group_cursors WHERE group_id = ?').run(groupId)
@@ -516,6 +519,13 @@ export function coordinatorLastSendAt(groupId: number, rootId: number, coordinat
  * turno appena chiuso ha già l'esito e non conta: se qui è 0, la catena si è
  * spenta.
  */
+export function scopedTurns(groupId: number, missionId?: number) {
+  return db().prepare(`SELECT t.nonce, t.started_at FROM group_turns t
+    LEFT JOIN group_messages g ON g.id=t.source_message_id
+    LEFT JOIN team_missions m ON m.root=g.root_id AND m.group_id=t.group_id
+    WHERE t.group_id=? AND t.outcome IS NULL AND m.root IS ?`).all(groupId, missionId ?? null) as { nonce: string; started_at: number | null }[]
+}
+
 export function activeGroupTurnCount(groupId: number): number {
   const r = db().prepare('SELECT COUNT(*) AS n FROM group_turns WHERE group_id = ? AND outcome IS NULL').get(groupId) as { n: number }
   return r.n
@@ -536,6 +546,7 @@ export function scheduleClosingTurn(input: {
   now?: number
 }): boolean {
   const now = input.now ?? Date.now()
+  const missionId = missionRoot(db(), input.groupId, input.rootId)
   const nonce = closingTurnNonce(input.groupId, input.coordinatorId, input.rootId)
   if (!registerPlannedTurn({ nonce, groupId: input.groupId, memberId: input.coordinatorId, sourceMessageId: input.sourceMessageId })) {
     return false
@@ -550,6 +561,7 @@ export function scheduleClosingTurn(input: {
       sourceMessageId: input.sourceMessageId,
       rootId: input.rootId,
       closing: true,
+      ...(missionId ? { missionId } : {}),
       ...(input.automatic ? { automatic: true } : {})
     },
     runAt: now,
@@ -618,6 +630,7 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
     .map((id) => getAgent(id))
     .filter((a): a is NonNullable<typeof a> => !!a)
     .map((a) => ({ id: a.id, name: a.name }))
+  const missionId = missionRoot(db(), group.id, message.root_id)
   const plan = planGroupTurns({
     group: { id: group.id, coordinatorId: group.coordinator_id },
     message: {
@@ -628,8 +641,9 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
       depth: message.depth,
       summary: message.summary === 1
     },
-    members,
-    pendingNonces: pendingTurnNonces(group.id),
+    // The coordinator owns the brief. Specialists receive subsequent delegations.
+    members: missionId === message.id ? members.filter(m => m.id === group.coordinator_id) : members,
+    pendingNonces: scopedTurns(group.id, missionId).filter(t => t.started_at === null).map(t => t.nonce),
     existingNonces: groupTurnNonces(group.id),
     postsLastHour: botPostsLastHour(group.id, now),
     // correzione C4: il tetto per specialista conta i post della catena
@@ -659,6 +673,7 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
         memberId: t.memberId,
         nonce: t.nonce,
         sourceMessageId: message.id,
+        ...(missionId ? { missionId } : {}),
         ...(message.automatic ? { automatic: true } : {})
       },
       runAt: now,
@@ -956,6 +971,9 @@ export function squadApprovalCardsForGroup(groupId: number): SquadApprovalCardRo
 
 /** Annulla i job group-turn di un gruppo (membri rimossi, gruppo modificato). */
 export function cancelGroupJobs(dbs: DatabaseSync, groupId: number): number {
+  dbs.prepare(`DELETE FROM jobs WHERE status='queued'
+    AND json_extract(payload_json,'$.missionId') IN (SELECT root FROM team_missions WHERE group_id=?)`).run(groupId)
+  dbs.prepare("UPDATE team_missions SET state='cancelled' WHERE group_id=? AND state IN ('open','paused','planning')").run(groupId)
   const r = dbs.prepare(`
     DELETE FROM jobs
     WHERE kind = 'group-turn' AND status IN ('queued','leased')
