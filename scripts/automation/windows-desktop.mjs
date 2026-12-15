@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import electron from 'electron'
+import { checkVault } from './windows-vault.mjs'
 import { verifyLayout } from './windows-layout.mjs'
 import { apriCdp, argvDellApp, leggiTentativiLocali, portaLibera, ROOT } from '../lib/sonda.mjs'
 import { modelloFinto } from '../lib/modello-finto.mjs'
@@ -119,7 +120,10 @@ try {
     SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
     SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
   })
-  if (installed) delete env.SANDBOT_ENGRAMMA_DIR
+  if (installed) {
+    delete env.SANDBOT_ENGRAMMA_DIR
+    delete env.SANDBOT_TEST_FAKE_SAFESTORAGE
+  }
   const s = await launch(env)
   if (installed) await verifySecondLaunch(env)
   const engine = await s.rpc('boxEngineStatus()')
@@ -140,11 +144,13 @@ try {
     console.log('Engramma verified through the desktop preload')
   }
   if (!process.argv.includes('--memory')) await verifyCsv(s, root, agentId, model)
+  const verifyVaultRestart = installed && await checkVault(s, profile, env)
   await quitUI(s)
   if (installed) {
     await stopDaemon()
     await wait(() => !existsSync(join(profile, 'data', 'daemon.lock')), 'daemon unlocked')
     const reopened = await launch(env)
+    await verifyVaultRestart(reopened)
     const notes = await reopened.rpc(`memoryList(${JSON.stringify(agentId)}, { owner: 'bot' })`)
     assert.equal(notes.notes.filter(note => note.body === 'Desktop smoke memory ' + process.pid).length, 1)
     assert.equal((await reopened.rpc(`listAgentFolders(${JSON.stringify(agentId)})`)).length, 0)

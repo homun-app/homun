@@ -85,7 +85,7 @@ jobs:
 
   memory:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 48
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
@@ -148,6 +148,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm exec --offline -- electron-builder --config scripts/windows-beta.cjs --win nsis --x64 --publish never
       - name: Install preview for the runner user
+        id: preview
         if: github.ref == 'refs/heads/fabio/windows-beta'
         timeout-minutes: 3
         run: |
@@ -156,7 +157,7 @@ jobs:
           $installer = Resolve-Path 'dist-preview/Homun-preview-x64.exe'
           $result = Start-Process -FilePath $installer.Path -ArgumentList "/S /currentuser /D=$target" -PassThru -Wait
           if ($result.ExitCode -ne 0) { throw "Install failed: $($result.ExitCode)" }
-      - name: Exercise installed chat, native memory and read-only CSV
+      - name: Exercise installed chat, memory, read-only CSV and Windows safeStorage
         if: github.ref == 'refs/heads/fabio/windows-beta'
         timeout-minutes: 4
         run: node scripts/automation/windows-desktop.mjs --installed
@@ -169,8 +170,15 @@ jobs:
           $env:HOMUN_TEST_LLAMA_GGUF = Join-Path $env:RUNNER_TEMP 'stories260K.gguf'
           npm exec --offline -- vitest run src/daemon/__tests__/llama-installed.test.ts src/daemon/__tests__/local-model-bin.test.ts src/main/agent/__tests__/local-catalog.test.ts
 
+      - name: Run full pinned Qwen catalog model with installed llama-server
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        timeout-minutes: 16
+        run: |
+          $env:HOMUN_TEST_LLAMA_BIN = Join-Path $env:RUNNER_TEMP 'Homun Preview\resources\vendor\llama\llama-server.exe'
+          $env:HOMUN_TEST_FULL_MODEL = '1'
+          npm exec --offline -- vitest run src/daemon/__tests__/llama-catalog-installed.test.ts
       - name: Uninstall preview from the disposable user profile
-        if: github.ref == 'refs/heads/fabio/windows-beta'
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         timeout-minutes: 3
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'Homun Preview'
