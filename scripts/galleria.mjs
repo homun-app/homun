@@ -872,7 +872,17 @@ try {
   if (compilo.status !== 0) throw new Error('la compilazione del modulo è fallita: ' + String(compilo.stderr ?? compilo.stdout).slice(-800))
   const MODULO = 'galleria-componenti.js' // l'estensione .js: il protocol homun:// non conosce .mjs (MIME_TYPES) e l'import fallirebbe
   const MODULO_CSS = 'galleria-componenti.css'
-  copyFileSync(join(GALLERIA, '.modulo', MODULO), join(ROOT, 'out', 'renderer', MODULO))
+  const stagedModule = join(ROOT, 'out', 'renderer', MODULO)
+  copyFileSync(join(GALLERIA, '.modulo', MODULO), stagedModule)
+  // The probe's signal handlers may exit before normal gallery teardown.
+  // Never remove a replacement produced by a later build.
+  const staged = statSync(stagedModule)
+  process.once('exit', () => {
+    const current = statSync(stagedModule, { throwIfNoEntry: false })
+    if (current?.ino === staged.ino && current.dev === staged.dev && current.mtimeMs === staged.mtimeMs) {
+      rmSync(stagedModule, { force: true })
+    }
+  })
   const cssModulo = existsSync(join(GALLERIA, '.modulo', MODULO_CSS)) ? readFileSync(join(GALLERIA, '.modulo', MODULO_CSS), 'utf8') : null
   log('modulo compilato:', MODULO + (cssModulo ? ` + css (${Math.round(cssModulo.length / 1024)} KB)` : ''))
 
