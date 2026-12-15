@@ -10,7 +10,7 @@ export function restartProbe() {
   const bytes = Buffer.from('Prodotto,Prezzo\nA 100→106').toString('base64')
   const objective = 'Listino Beta. A 100→106, B 100→105, C 0→4.'
   const criteria = ['Solo rincari sopra il 5%', 'Segnala le basi a zero']
-  const result = 'A +6%. Base zero: C. «A 100→106» [Beta]'
+  const result = 'A +6%. Base zero: C. «A 100→106» [Beta] «C 0→4» [Gamma]'
   return {
     close() { gate.resolve(); model.chiudi() },
     async run(n, client, pid) {
@@ -39,7 +39,10 @@ export function restartProbe() {
         await wait(() => model.requests.length === 1, 'planning request')
         const proof = await rpc('groups:document', group, 'listino.csv', bytes, 'Beta', 'A 100→106', 0, 0)
         assert.ok(proof.token)
-        root = await command({ action: 'start', objective, criteria, citation: 'Beta', excerpt: 'A 100→106', documentToken: proof.token })
+        root = await command({ action: 'start', objective, criteria, sources: [
+          { criterion: 0, citation: 'Beta', excerpt: 'A 100→106', documentToken: proof.token },
+          { criterion: 1, citation: 'Gamma', excerpt: 'C 0→4' }
+        ] })
         await command({ action: 'pause', root })
         gate.resolve()
         await wait(async () => (await status(planning)).state === 'plan-review', 'free coordinator')
@@ -63,9 +66,10 @@ export function restartProbe() {
         assert.equal(after.excerptMissing, false)
         assert.deepEqual(after.criteria, criteria)
         assert.equal(after.document.position, 2)
+        assert.deepEqual(after.sources.map(s => s.criterion), [0, 1])
         const proof = await rpc('groups:document', group, 'listino.csv', bytes, 'Beta', 'A 100→106', root, after.version)
         assert.equal(proof.document.sha256, after.document.sha256)
-        await command({action:'approve', root, version:after.version, checked:[true,true], documentToken:proof.token})
+        await command({action:'approve', root, version:after.version, checked:[true,true], documentTokens:[proof.token,null]})
         assert.equal((await status(root)).state, 'accepted')
         assert.ok(model.requests.some(r => r.lastUser.includes(objective)))
         assert.equal((await rpc('groups:messages', group)).filter(m => m.summary && m.text === result).length, 1)

@@ -1,5 +1,6 @@
 import { checkedDocument } from './mission-document'
-import type { MissionCommand, MissionInfo } from '../../shared/types/groups'
+import { storedSources } from './mission-sources'
+import type { MissionCommand, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
 import { db } from './db'
 import { enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
@@ -12,6 +13,7 @@ interface MissionRow {
   citation: string | null
   excerpt: string | null
   document: string | null
+  sources: string | null
   plan: string | null
   criteria: string
   feedback: string | null
@@ -37,16 +39,21 @@ function describe(m: MissionRow): MissionInfo {
     JOIN model_usage u ON u.id=l.usage_id WHERE r.family=? AND r.root<=?`).get(m.family, m.root)!
   // A literal marker proves only that the reference is present. The reviewer
   // still decides whether the source supports the claim in this version.
-  const citationMissing = !!(result && m.citation && !String(result.text).normalize('NFC').includes('[' + m.citation + ']'))
-  const excerptMissing = !!(result && m.excerpt && !String(result.text).normalize('NFC')
-    .includes('«' + m.excerpt + '» [' + m.citation + ']'))
+  const delivery = result ? String(result.text).normalize('NFC') : null
+  const sources = storedSources(m).map(source => ({
+    ...source,
+    citationMissing: delivery !== null && !delivery.includes('[' + source.citation + ']'),
+    excerptMissing: delivery !== null && !!source.excerpt && !delivery.includes('«' + source.excerpt + '» [' + source.citation + ']')
+  }))
+  const citationMissing = sources.some(s => s.citationMissing)
+  const excerptMissing = sources.some(s => s.excerptMissing)
   const version = Number(result?.id ?? 0)
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
-    document: m.document ? JSON.parse(m.document) : null,
-    citation: m.citation, citationMissing, excerpt: m.excerpt, excerptMissing,
+    sources, document: sources[0]?.document ?? null,
+    citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
@@ -73,20 +80,29 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       if (!Array.isArray(criteria) || !criteria.length || criteria.length > 8) throw new Error('Invalid criteria')
       const plan = requestedPlan === undefined ? previous?.plan ?? null
         : requestedPlan === '' ? null : required(requestedPlan, 1500)
-      const citation = (cmd.action === 'start' || cmd.action === 'propose') && cmd.citation !== undefined
-        ? required(cmd.citation, 120).normalize('NFC') : previous?.citation ?? null
-      if (citation && /[\[\]\p{Cc}]/u.test(citation)) throw new Error('Invalid source reference')
-      const excerpt = (cmd.action === 'start' || cmd.action === 'propose') && cmd.excerpt !== undefined
-        ? required(cmd.excerpt, 300).normalize('NFC') : previous?.excerpt ?? null
-      if (excerpt && (!citation || /[\p{Cc}]/u.test(excerpt))) throw new Error('Invalid source excerpt')
-      const document = (cmd.action === 'start' || cmd.action === 'propose') && cmd.documentToken !== undefined
-        ? JSON.stringify(checkedDocument(cmd.documentToken, group, citation, excerpt)) : previous?.document ?? null
+      let sources: MissionSource[] = []
+      if (previous) sources = storedSources(previous)
+      else if (cmd.action === 'start' || cmd.action === 'propose') {
+        const legacy = cmd.citation !== undefined || cmd.excerpt !== undefined || cmd.documentToken !== undefined
+        if (legacy && cmd.sources !== undefined) throw Error('Ambiguous sources')
+        const inputs: MissionSourceInput[] = legacy ? [{criterion: null, citation: cmd.citation!, excerpt: cmd.excerpt, documentToken: cmd.documentToken}]
+          : cmd.sources === undefined ? [] : cmd.sources
+        if (!Array.isArray(inputs) || inputs.length > 16) throw Error('Invalid sources')
+        for (const { criterion, citation: label, excerpt: text, documentToken } of inputs) {
+          if (criterion !== null && (!Number.isInteger(criterion) || criterion < 0 || criterion >= criteria.length)) throw Error('Invalid criterion')
+          const citation = required(label, 120).normalize('NFC')
+          const excerpt = text === undefined ? null : required(text, 300).normalize('NFC')
+          if (/[\[\]\p{Cc}]/u.test(citation) || (excerpt && /\p{Cc}/u.test(excerpt))) throw Error('Invalid source')
+          const document = documentToken === undefined ? null : checkedDocument(documentToken, group, citation, excerpt)
+          sources.push({ criterion, citation, excerpt, document })
+        }
+      }
       const checks = criteria.map(c => required(c, 300))
       const message = addGroupMessage({
         groupId: group, authorKind: 'user', authorId: null, authorName: 'user', text: required(objective, 4000)
       })
-      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,citation,excerpt,document,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
-        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, citation, excerpt, document, previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
+      db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,sources,previous,feedback,family) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, JSON.stringify(sources), previous?.root ?? null, feedback ?? null, previous?.family ?? message.id)
       if (previous) {
         if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
         db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
@@ -139,10 +155,15 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       set('cancelled')
     } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
-      if (info.document) {
-        const verified = checkedDocument(cmd.documentToken ?? '', group, info.citation, info.excerpt, row.root, info.version)
-        if (verified.sha256 !== info.document.sha256) throw Error('Original document changed')
+      if (cmd.documentTokens !== undefined && (!Array.isArray(cmd.documentTokens) || cmd.documentTokens.length !== info.sources.length)) {
+        throw Error('Invalid document checks')
       }
+      info.sources.forEach((source, i) => {
+        if (!source.document) return
+        const token = cmd.documentTokens?.[i] ?? (info.sources.length === 1 ? cmd.documentToken : undefined)
+        const verified = checkedDocument(token ?? '', group, source.citation, source.excerpt, row.root, info.version)
+        if (verified.sha256 !== source.document.sha256) throw Error('Original document changed')
+      })
       record('accepted', cmd.checked)
       set('accepted', info.version)
     } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {

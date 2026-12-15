@@ -9,35 +9,40 @@ import { Text } from './ui/text'
 type Check = { status: 'pending' | 'missing' | 'invalid' | 'changed' } |
   { status: 'ok'; document: MissionDocument; token: string }
 
-export function useDocumentCheck() {
-  const [check, set] = useState<Check | null>(null)
-  const generation = useRef(0)
-  function reset() { generation.current++; set(null) }
-  async function inspect(file: File, group: number, citation: string, excerpt: string, info?: {root: number; version: number; document: MissionDocument | null}) {
-    const current = ++generation.current
-    set({status: 'pending'})
-    try {
-      if (!file.size || file.size > 5 * 1024 ** 2) throw Error()
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(String(reader.result).split(',').pop()!)
-        reader.onerror = reject
-        reader.readAsDataURL(file)
-      })
-      const result = await api.groupDocument(group, file.name, data, citation, excerpt, info?.root ?? 0, info?.version ?? 0)
-      if (current !== generation.current) return
-      if ('error' in result) set({ status: result.error })
-      else if (info?.document && result.document.sha256 !== info.document.sha256) set({ status: 'changed' })
-      else set({ status: 'ok', ...result })
-    } catch {
-      if (current === generation.current) set({status: 'invalid'})
+export function useDocumentChecks() {
+  const [checks, update] = useState<Record<number, Check | null>>({})
+  const generation = useRef<Record<number, number>>({})
+  return (key: number) => {
+    const check = checks[key]
+    const set = (next: Check | null) => update(previous => ({ ...previous, [key]: next }))
+    const advance = () => (generation.current[key] = (generation.current[key] ?? 0) + 1)
+    function reset() { advance(); set(null) }
+    async function inspect(file: File, group: number, citation: string, excerpt: string, info?: {root: number; version: number; document: MissionDocument | null}) {
+      const current = advance()
+      set({status: 'pending'})
+      try {
+        if (!file.size || file.size > 5 * 1024 ** 2) throw Error()
+        const data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result).split(',').pop()!)
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+        const result = await api.groupDocument(group, file.name, data, citation, excerpt, info?.root ?? 0, info?.version ?? 0)
+        if (current !== generation.current[key]) return
+        if ('error' in result) set({ status: result.error })
+        else if (info?.document && result.document.sha256 !== info.document.sha256) set({ status: 'changed' })
+        else set({ status: 'ok', ...result })
+      } catch {
+        if (current === generation.current[key]) set({status: 'invalid'})
+      }
     }
+    return { check, reset, inspect, token: check?.status === 'ok' ? check.token : undefined }
   }
-  return { check, reset, inspect, token: check?.status === 'ok' ? check.token : undefined }
 }
 
 export function MissionDocumentField({ verification, original, select }: {
-  verification: ReturnType<typeof useDocumentCheck>
+  verification: ReturnType<ReturnType<typeof useDocumentChecks>>
   original?: MissionDocument
   select?: (file: File) => void
 }) {

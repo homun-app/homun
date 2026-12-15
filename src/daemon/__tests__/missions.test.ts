@@ -280,6 +280,53 @@ describe('missioni locali', () => {
     expect(db().prepare('SELECT 1 FROM mission_usage WHERE root=?').get(a)).toBeUndefined()
   })
 
+  it('binds multiple sources to each criterion and checks all original documents independently', async () => {
+    const { id, summary, info } = team()
+    const { extractDocument } = await import('../../main/agent/file-extract')
+    const criteria = ['Price', 'Terms']
+    const check = async (label: string, root = 0, version = 0) => {
+      const result = await inspectMissionDocument(id, label + '.txt', Buffer.from(label+' quote').toString('base64'),
+        label, 'quote', root, version, extractDocument)
+      if ('error' in result) throw Error(result.error)
+      return result.token
+    }
+    const sources = [
+      { criterion: 0, citation: 'A', excerpt: 'quote', documentToken: await check('A') },
+      { criterion: 0, citation: 'B', excerpt: 'quote', documentToken: await check('B') },
+      { criterion: 1, citation: 'C' }, { criterion: null, citation: 'D' }
+    ]
+    const start = { action:'start', objective:'Check', criteria, sources } as const
+    for (const criterion of [-1, 0.1, 2]) expect(() => missionCommand(id,
+      {...start, sources:[{criterion, citation:'A'}]})).toThrow()
+    expect(() => missionCommand(id, {...start, citation:'legacy'})).toThrow()
+    const root = missionCommand(id, start)
+    const finish = (r: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(r)
+    finish(root)
+    summary(root, '«quote» [A] [B] [C] [D]')
+    expect(info(root).state).toBe('incomplete')
+    expect(info(root).sources.map(s => s.excerptMissing)).toEqual([false,true,false,false])
+    const next = missionCommand(id, {action:'revise', root, version:info(root).version, feedback:'Fix B'})
+    finish(next)
+    summary(next, '«quote» [A] «quote» [B] [C] [D]')
+    const version = info(next).version
+    expect(info(next).sources.map(s => s.criterion)).toEqual([0,0,1,null])
+    const approve = (documentTokens: (string|null)[]) => missionCommand(id,
+      {action:'approve', root:next, checked:[true,true], version, documentTokens})
+    const a = await check('A', next, version)
+    const b = await check('B', next, version)
+    expect(() => approve([a,null,null,null])).toThrow()
+    expect(() => approve([b,a,null,null])).toThrow()
+    approve([a,b,null,null])
+    expect(info(next).state).toBe('accepted')
+  })
+
+  it('reads legacy evidence as one mission-wide source', () => {
+    const {id, info} = team()
+    const root = missionCommand(id,{action:'start', objective:'Legacy',criteria:['Check']})
+    db().prepare("UPDATE team_missions SET sources=NULL, citation='A', excerpt='text' WHERE root=?").run(root)
+    expect(info(root).sources).toMatchObject([{criterion:null,citation:'A',excerpt:'text'}])
+  })
+
   it('requires the original bytes and a check for this exact group, quote and draft', async () => {
     const { id, summary, info } = team()
     const { extractDocument } = await import('../../main/agent/file-extract')
@@ -387,7 +434,7 @@ describe('missioni locali', () => {
     db().prepare('VACUUM INTO ?').run(file)
     const snapshot = new DatabaseSync(file)
     try {
-      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document')
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources')
     } finally {
       snapshot.close()
     }

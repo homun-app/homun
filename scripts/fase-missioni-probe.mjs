@@ -29,6 +29,12 @@ try {
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
+  const target = async (i, index) => s.eval(`
+    const select = document.querySelector('[data-testid="mission-target-${i}"]')
+    select.value = String(${index})
+    select.dispatchEvent(new Event('change', {bubbles:true}))
+    return true`)
+  await target(0, 0)
   const original = 'local-only-513\n10 ore a 40 euro'
   const selectDocument = async text => s.eval(`
     const input = document.querySelector('[data-testid="mission-document"] input')
@@ -39,6 +45,13 @@ try {
     return true`)
   await selectDocument(original)
   await s.attendi("document.body.innerText.includes('Estratto trovato')")
+  await s.clicTesto('Aggiungi fonte')
+  await s.attendiTestid('mission-source-1')
+  await s.scrivi('[data-testid="mission-source-1"]', 'Contratto B')
+  await s.attendiTestid('mission-target-1')
+  await target(1, 1)
+  await s.scrivi('[data-testid="mission-excerpt-1"]', 'Solo bozza')
+  await s.clicTesto('Fine')
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
   await s.clicAria('Consenti turni agli altri membri attuali del team')
@@ -62,7 +75,7 @@ try {
   await s.scrivi(plan, 'Controlla la fonte prima della consegna.')
   await s.scrivi('[aria-label="Correzione"]', 'Aggiungi il riferimento al brief.')
   model.script.length = 0
-  answer('Bozza per Alfa. Fonte «10 ore a 40 euro» [Brief A]. 10 ore × 40 € = 400 €.')
+  answer('Bozza per Alfa. Fonte «10 ore a 40 euro» [Brief A]. «Solo bozza» [Contratto B]. 10 ore × 40 € = 400 €.')
   await s.clicTesto('Invia correzione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 2`)
   await review()
@@ -89,6 +102,8 @@ try {
   await s.attendiTesto('Consegna accettata')
   const messages = await s.rpc(`groupMessages(${ctx.group.id})`)
   const missions = messages.filter(m => m.mission).map(m => m.mission)
+  assert.deepEqual(missions.map(m => m.sources.map(source => source.criterion)), [[0, 1], [0, 1]])
+  assert.ok(model.requests.some(r => r.lastUser.includes('«Solo bozza» [Contratto B]')))
   assert.deepEqual(missions.map(m => m.excerpt), ['10 ore a 40 euro', '10 ore a 40 euro'])
   assert.ok(model.requests.some(r => r.lastUser.includes('«10 ore a 40 euro» [Brief A]')))
   assert.deepEqual(missions.map(m => m.plan), ['Leggi il brief e calcola il totale.', 'Controlla la fonte prima della consegna.'])

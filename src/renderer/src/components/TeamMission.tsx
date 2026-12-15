@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
 import { api } from '../store'
@@ -8,8 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tag } from './ui/tag'
 import { Text } from './ui/text'
 import { Textarea } from './ui/textarea'
+import { Select } from './ui/select'
 import { Input } from './ui/input'
-import { MissionDocumentField, useDocumentCheck } from './MissionDocumentField'
+import { MissionDocumentField, useDocumentChecks } from './MissionDocumentField'
 import { Switch } from './ui/switch'
 
 function useCommand(group: number) {
@@ -46,23 +47,41 @@ function PlanField({ value, change, required }: { value: string; change(value: s
   )
 }
 
+function emptySource(id: number) {
+  return { id, source: '', quote: '', target: null as { index: number; text: string } | null }
+}
+
 export function StartMission({ group, objective, done, hasSpecialists }: { group: number; hasSpecialists: boolean; objective: string; done(): void }) {
   const { t } = useLingui()
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState('')
   const [delegate, setDelegate] = useState(true)
   const allowSpecialists = hasSpecialists && delegate
-  const [source, setSource] = useState('')
-  const [quote, setQuote] = useState('')
-  const excerpt = quote.trim() || undefined
-  const citation = source.trim() || undefined
-  const invalidSource = /[\[\]\p{Cc}]/u.test(source)
+  const nextId = useRef(1)
+  const [activeSource, setActiveSource] = useState<number | null>(0)
+  const [drafts, setDrafts] = useState([emptySource(0)])
   const [criteria, setCriteria] = useState('')
-  const verification = useDocumentCheck()
+  const verify = useDocumentChecks()
   const { busy, error, submit } = useCommand(group)
   const lines = criteria.split('\n').map(line => line.trim()).filter(Boolean)
-  const invalidExcerpt = !!excerpt && (!citation || /[\p{Cc}]/u.test(quote))
-  const invalid = (!!verification.check && !verification.token) || invalidExcerpt || lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
+  const fields = drafts.map(draft => {
+    const { id, target } = draft
+    const verification = verify(id)
+    const citation = draft.source.trim()
+    const excerpt = draft.quote.trim() || undefined
+    const invalidSource = /[\[\]\p{Cc}]/u.test(draft.source)
+    const invalidExcerpt = !!excerpt && (!citation || /\p{Cc}/u.test(draft.quote))
+    const stale = !!target && lines[target.index] !== target.text
+    const patch = (change: Partial<typeof draft>) =>
+      setDrafts(old => old.map(item => item.id === id ? { ...item, ...change } : item))
+    return { draft, verification, citation, excerpt, invalidSource, invalidExcerpt, stale, patch }
+  })
+  const invalid = fields.some(f => f.invalidSource || f.invalidExcerpt || f.stale ||
+    (!f.citation && drafts.length > 1) || (!!f.verification.check && !f.verification.token)) ||
+    lines.length > 8 || lines.some(line => line.length > 300) || objective.length > 4000
+  const sources = fields.filter(f => f.citation).map(f => ({
+    citation: f.citation, excerpt: f.excerpt, documentToken: f.verification.token, criterion: f.draft.target?.index ?? null
+  }))
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)} data-testid="mission-start">
@@ -79,22 +98,64 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
           <Textarea autoFocus value={criteria} onChange={e => setCriteria(e.target.value)}
             placeholder={t`Un criterio per riga, ad esempio “Indica le fonti per ogni prezzo”`} data-testid="mission-criteria" />
         </label>
-        <label className="flex flex-col gap-1">
-          <Text weight="medium"><Trans>Fonte da citare (facoltativa)</Trans></Text>
-          <Input readOnly={!!verification.token} value={source} maxLength={120} data-testid="mission-source" aria-invalid={invalidSource}
-            placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => { verification.reset(); setSource(e.target.value) }} />
-          {invalidSource && <Text tone="destructive" size="small"><Trans>Usa un nome senza parentesi quadre o caratteri di controllo.</Trans></Text>}
-        </label>
-        {(citation || excerpt) && (
-          <label className="flex flex-col gap-1">
-            <Text weight="medium"><Trans>Estratto da riportare alla lettera (facoltativo)</Trans></Text>
-            <Input readOnly={!!verification.token} value={quote} maxLength={300} data-testid="mission-excerpt" aria-invalid={invalidExcerpt}
-              placeholder={t`Incolla una frase della fonte`} onChange={e => { verification.reset(); setQuote(e.target.value) }} />
-            {invalidExcerpt && <Text tone="destructive" size="small"><Trans>Indica la fonte e usa un estratto su una sola riga.</Trans></Text>}
-          </label>
-        )}
-        {citation && excerpt && !invalidSource && !invalidExcerpt && <MissionDocumentField verification={verification}
-          select={file => void verification.inspect(file, group, citation, excerpt)} />}
+        {fields.map(({draft, verification, citation, excerpt, invalidSource, invalidExcerpt, stale, patch}, i) => {
+          const canFold = !!citation && !invalidSource && !invalidExcerpt && !stale && (!verification.check || !!verification.token)
+          if (activeSource !== draft.id && canFold) return (
+            <div className="flex items-center justify-between gap-2" key={draft.id}>
+              <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+                <Text weight="medium">[{citation}]</Text>
+                <Text size="small" tone="muted">{draft.target ? `${draft.target.index + 1}. ${draft.target.text}` : t`Tutta la consegna`}</Text>
+                {verification.check?.status === 'ok' && <Text size="caption">{verification.check.document.name}</Text>}
+              </div>
+              <Button variant="secondary" type="button" size="sm" onClick={() => setActiveSource(draft.id)}><Trans>Modifica</Trans></Button>
+            </div>
+          )
+          return <div className="flex flex-col gap-2" key={draft.id}>
+            <label className="flex flex-col gap-1">
+              <Text weight="medium">{drafts.length === 1 ? t`Fonte da citare (facoltativa)` : t`Fonte ${i + 1}`}</Text>
+              <Input readOnly={!!verification.token} value={draft.source} maxLength={120} data-testid={i ? `mission-source-${i}` : "mission-source"} aria-invalid={invalidSource}
+                placeholder={t`Ad esempio, Brief A, pagina 2`} onChange={e => { verification.reset(); patch({source:e.target.value}) }} />
+              {invalidSource && <Text tone="destructive" size="small"><Trans>Usa un nome senza parentesi quadre o caratteri di controllo.</Trans></Text>}
+            </label>
+            {citation && lines.length > 0 && (
+              <label className="flex flex-col gap-1">
+                <Text size="small"><Trans>Questa fonte serve per</Trans></Text>
+                <Select value={stale ? 'stale' : draft.target?.index ?? ''} data-testid={`mission-target-${i}`} aria-invalid={stale}
+                  onChange={event => {
+                    const index = Number(event.target.value)
+                    patch({target: event.target.value === '' ? null : {index, text: lines[index]!}})
+                  }}>
+                  {stale && <option value="stale" disabled>{t`Criterio modificato. Scegli di nuovo.`}</option>}
+                  <option value="">{t`Tutta la consegna`}</option>
+                  {lines.map((line, index) => <option key={index} value={index}>{index + 1}. {line}</option>)}
+                </Select>
+              </label>
+            )}
+            {(citation || excerpt) && (
+              <label className="flex flex-col gap-1">
+                <Text weight="medium"><Trans>Estratto da riportare alla lettera (facoltativo)</Trans></Text>
+                <Input readOnly={!!verification.token} value={draft.quote} maxLength={300} data-testid={i ? `mission-excerpt-${i}` : "mission-excerpt"} aria-invalid={invalidExcerpt}
+                  placeholder={t`Incolla una frase della fonte`} onChange={e => { verification.reset(); patch({quote:e.target.value}) }} />
+                {invalidExcerpt && <Text tone="destructive" size="small"><Trans>Indica la fonte e usa un estratto su una sola riga.</Trans></Text>}
+              </label>
+            )}
+            {citation && excerpt && !invalidSource && !invalidExcerpt && <MissionDocumentField verification={verification}
+              select={file => void verification.inspect(file, group, citation, excerpt)} />}
+            <div className="flex flex-wrap gap-2">
+            {canFold && <Button variant="secondary" size="sm" type="button" onClick={() => setActiveSource(null)}><Trans>Fine</Trans></Button>}
+            {drafts.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => {
+              verification.reset()
+              setDrafts(old => old.filter(d => d.id !== draft.id))
+            }}><Trans>Rimuovi fonte</Trans></Button>}
+            </div>
+          </div>
+        })}
+        {sources.length === drafts.length && drafts.length < 16 &&
+          <Button type="button" size="sm" variant="secondary" onClick={() => {
+            const item = emptySource(nextId.current++)
+            setActiveSource(item.id)
+            setDrafts(old => [...old, item])
+          }}><Trans>Aggiungi fonte</Trans></Button>}
         {hasSpecialists && (
           <div className="flex items-center justify-between gap-2">
             <Text size="small"><Trans>Consenti turni agli altri membri attuali del team</Trans></Text>
@@ -107,11 +168,11 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
         {error}
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}><Trans>Indietro</Trans></Button>
-          {!plan.trim() && <Button variant="secondary" disabled={busy || invalidSource || invalid || !lines.length}
-            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, citation, excerpt, documentToken: verification.token, criteria: lines }, done)}>
+          {!plan.trim() && <Button variant="secondary" disabled={busy || invalid || !lines.length}
+            onClick={() => void submit({ action: 'propose', allowSpecialists, objective, sources, criteria: lines }, done)}>
             <Trans>Chiedi un piano</Trans>
           </Button>}
-          <Button disabled={busy || invalidSource || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, citation, excerpt, documentToken: verification.token, criteria: lines, plan: plan.trim() }, done)}>
+          <Button disabled={busy || invalid || !lines.length} onClick={() => void submit({ action: 'start', allowSpecialists, objective, sources, criteria: lines, plan: plan.trim() }, done)}>
             <Trans>Avvia missione</Trans>
           </Button>
         </DialogFooter>
@@ -123,7 +184,9 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
 export function MissionCard({ group, objective, info, owner }: { group: number; objective: string; info: MissionInfo; owner?: string }) {
   const { t, i18n } = useLingui()
   const { state, root, version, result } = info
-  const verification = useDocumentCheck()
+  const verify = useDocumentChecks()
+  const documentTokens = info.sources.map((_, i) => verify(i).token ?? null)
+  const uncheckedFile = info.sources.some((source, i) => source.document && !documentTokens[i])
   const { busy, error, submit } = useCommand(group)
   const [checked, setChecked] = useState(() => info.criteria.map(() => false))
   const [draft, setPlan] = useState<string | null>(null)
@@ -138,6 +201,28 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   }
   const cost = info.cost === null ? t`Costo non disponibile` :
     t`Costo registrato: ${new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)}`
+  const evidence = (criterion: number | null) => info.sources.map((source, i) => source.criterion !== criterion ? null : (
+    <div key={i} className="flex flex-col gap-1" data-testid={`mission-evidence-${i}`}>
+      {source.citation && !source.excerpt && (
+        <Text size="small" tone={state === 'incomplete' && source.citationMissing ? 'destructive' : 'muted'}>
+          <Trans>Riferimento richiesto</Trans> [{source.citation}]
+          {state === 'review' && <Trans> · Citazione presente. Verifica che la fonte confermi il risultato.</Trans>}
+        </Text>
+      )}
+      {source.excerpt && (
+        <div className="flex flex-col gap-1 wrap-anywhere" data-testid="mission-evidence">
+          <Text size="small" tone={state === 'incomplete' && source.excerptMissing ? 'destructive' : 'muted'}>
+            {state === 'review' || state === 'accepted'
+              ? <Trans>Estratto identico. Verifica che sostenga la conclusione.</Trans>
+              : <Trans>Testo richiesto con il riferimento</Trans>}
+          </Text>
+          <Text size="small">«{source.excerpt}» [{source.citation}]</Text>
+        </div>
+      )}
+      {source.document && <MissionDocumentField verification={verify(i)} original={source.document}
+        select={state === 'review' && !editing ? file => void verify(i).inspect(file, group, source.citation!, source.excerpt!, { root, version, document: source.document }) : undefined} />}
+    </div>
+  ))
   return (
     <Card className="flex flex-col gap-3 wrap-anywhere" testId="team-mission">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,27 +254,11 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </div>
       )}
       <Text size="caption" tone="muted">{state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
-      {info.citation && !info.excerpt && (
-        <Text size="small" tone={state === 'incomplete' && info.citationMissing ? 'destructive' : 'muted'}>
-          <Trans>Riferimento richiesto</Trans> [{info.citation}]
-          {state === 'review' && <Trans> · Citazione presente. Verifica che la fonte confermi il risultato.</Trans>}
-        </Text>
-      )}
-      {info.excerpt && (
-        <div className="flex flex-col gap-1 wrap-anywhere" data-testid="mission-evidence">
-          <Text size="small" tone={state === 'incomplete' && info.excerptMissing ? 'destructive' : 'muted'}>
-            {state === 'review' || state === 'accepted'
-              ? <Trans>Estratto identico. Verifica che sostenga la conclusione.</Trans>
-              : <Trans>Testo richiesto con il riferimento</Trans>}
-          </Text>
-          <Text size="small">«{info.excerpt}» [{info.citation}]</Text>
-        </div>
-      )}
-      {info.document && <MissionDocumentField verification={verification} original={info.document}
-        select={state === 'review' && !editing ? file => void verification.inspect(file, group, info.citation!, info.excerpt!, info) : undefined} />}
+      {evidence(null)}
       {info.criteria.map((criterion, index) => (
-        <div key={index} className="flex items-center justify-between gap-2">
-          <Text size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
+        <Fragment key={index}>
+        <div className="flex items-center justify-between gap-2">
+          <Text weight="medium" size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
           {state === 'revised' && info.reviewedCriteria && (
             <Tag tone={info.reviewedCriteria[index] ? 'ok' : 'muted'}>
               {info.reviewedCriteria[index] ? t`Verificato` : t`Da verificare`}
@@ -198,6 +267,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           {(state === 'review' || (state === 'incomplete' && !!result)) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
             onChange={v => setChecked(old => old.map((b, i) => i === index ? v : b))} />}
         </div>
+        {evidence(index)}
+        </Fragment>
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
       {((state === 'review' && editing) || state === 'incomplete') && (
@@ -216,8 +287,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           </Button>}
           {state === 'working' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'pause', root })}><Trans>Pausa dopo il turno</Trans></Button>}
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" disabled={busy || (!!info.document && !verification.token) || !checked.every(Boolean)}
-            onClick={() => void submit({ action: 'approve', root, version, checked, documentToken: verification.token })}><Trans>Accetta consegna</Trans></Button>}
+          {state === 'review' && !editing && <Button size="sm" disabled={busy || uncheckedFile || !checked.every(Boolean)}
+            onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens })}><Trans>Accetta consegna</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setEditing(true) }}><Trans>Chiedi correzione</Trans></Button>}
           {((state === 'review' && editing) || state === 'incomplete') &&
             <Button size="sm" variant="secondary" disabled={busy || !feedback.trim()} onClick={() => void submit({ action: 'revise', root, version, feedback, checked, plan: plan.trim() })}>

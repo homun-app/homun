@@ -875,6 +875,10 @@ msgstr "aggiungi"
 msgid "Aggiungi"
 msgstr "Aggiungi"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Aggiungi fonte"
+msgstr "Aggiungi fonte"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "aggiungi gateway"
 msgstr "aggiungi gateway"
@@ -2870,6 +2874,10 @@ msgstr "Credenziali usate: {0}"
 msgid "Criteri di verifica"
 msgstr "Criteri di verifica"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Criterio modificato. Scegli di nuovo."
+msgstr "Criterio modificato. Scegli di nuovo."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "cron"
 msgstr "cron"
@@ -3671,6 +3679,10 @@ msgstr "Filtra per strada"
 msgid "Filtra per tipo"
 msgstr "Filtra per tipo"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fine"
+msgstr "Fine"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "conn.windowClosed"
@@ -3702,6 +3714,11 @@ msgstr "Fissati"
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusDescription"
 msgstr "Focus iniziale: {focus}"
+
+#. placeholder {0}: i + 1
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fonte {0}"
+msgstr "Fonte {0}"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fonte da citare (facoltativa)"
@@ -5817,6 +5834,7 @@ msgstr "modifica"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Modifica"
 msgstr "Modifica"
 
@@ -7364,6 +7382,10 @@ msgstr "Questa colonna non si può svuotare."
 msgid "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
 msgstr "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Questa fonte serve per"
+msgstr "Questa fonte serve per"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto."
 msgstr "Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto."
@@ -7747,6 +7769,10 @@ msgstr "Rimuovi"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Rimuovi davvero"
 msgstr "Rimuovi davvero"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Rimuovi fonte"
+msgstr "Rimuovi fonte"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
@@ -9183,6 +9209,10 @@ msgstr "Turno ripreso dopo un’interruzione."
 #: src/shared/ui-messages.ts
 msgid "notice.turnEndSuperseded"
 msgstr "Turno sostituito da un nuovo messaggio"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Tutta la consegna"
+msgstr "Tutta la consegna"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx

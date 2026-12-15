@@ -875,6 +875,10 @@ msgstr "add"
 msgid "Aggiungi"
 msgstr "Add"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Aggiungi fonte"
+msgstr "Add source"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "aggiungi gateway"
 msgstr "add gateway"
@@ -2870,6 +2874,10 @@ msgstr "Credentials used: {0}"
 msgid "Criteri di verifica"
 msgstr "Review criteria"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Criterio modificato. Scegli di nuovo."
+msgstr "Criterion changed. Select it again."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "cron"
 msgstr "cron"
@@ -3671,6 +3679,10 @@ msgstr "Filter by route"
 msgid "Filtra per tipo"
 msgstr "Filter by type"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fine"
+msgstr "Done"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "conn.windowClosed"
@@ -3702,6 +3714,11 @@ msgstr "Pinned"
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusDescription"
 msgstr "Initial focus: {focus}"
+
+#. placeholder {0}: i + 1
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Fonte {0}"
+msgstr "Source {0}"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fonte da citare (facoltativa)"
@@ -5817,6 +5834,7 @@ msgstr "edit"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Modifica"
 msgstr "Edit"
 
@@ -7364,6 +7382,10 @@ msgstr "This column cannot be emptied."
 msgid "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
 msgstr "This is a Composio “For You” key (it starts with ck_). Homun uses a Composio project key: on composio.dev open the developer dashboard, create a project and copy its API key from Settings → API Keys (it starts with ak_)."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Questa fonte serve per"
+msgstr "Use this source for"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto."
 msgstr "This memory is deleted: you can restore it from the latest version below."
@@ -7747,6 +7769,10 @@ msgstr "Remove"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Rimuovi davvero"
 msgstr "Really remove"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Rimuovi fonte"
+msgstr "Remove source"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
@@ -9183,6 +9209,10 @@ msgstr "Turn resumed after an interruption."
 #: src/shared/ui-messages.ts
 msgid "notice.turnEndSuperseded"
 msgstr "Turn superseded by a new message"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Tutta la consegna"
+msgstr "Entire delivery"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx

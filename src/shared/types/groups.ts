@@ -150,15 +150,33 @@ export interface MissionDocument {
 }
 export type DocumentCheck = { token: string; document: MissionDocument } | { error: 'missing' | 'invalid' }
 
+export interface MissionSourceInput {
+  /** Zero-based index in the saved criteria. null applies to the whole delivery. */
+  criterion: number | null
+  citation: string
+  excerpt?: string
+  documentToken?: string
+}
+
+export interface MissionSource {
+  criterion: number | null
+  citation: string
+  excerpt: string | null
+  document: MissionDocument | null
+}
+
+export type MissionEvidence = MissionSource & { citationMissing: boolean; excerptMissing: boolean }
+
 export type MissionCommand =
-  | { action: 'propose'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
+  | { action: 'propose'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
   | { action: 'confirm-plan'; root: number; plan: string }
-  | { action: 'start'; allowSpecialists?: boolean; objective: string; citation?: string; excerpt?: string; documentToken?: string; criteria: string[]; plan?: string }
+  | { action: 'start'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[]; plan?: string }
   | { action: 'pause' | 'resume' | 'cancel'; root: number }
   | { action: 'revise'; root: number; version: number; feedback: string; plan?: string; checked?: boolean[] }
-  | { action: 'approve'; documentToken?: string; root: number; version: number; checked: boolean[] }
+  | { action: 'approve'; documentTokens?: (string | null)[]; documentToken?: string; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
+  sources: MissionEvidence[]
   citation: string | null
   specialistCount: number
   citationMissing: boolean
