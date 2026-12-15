@@ -16,6 +16,7 @@ import { verifyTurn } from './desktop-turn.mjs'
 
 assert.equal(process.platform, 'win32')
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
+const qwen = process.argv.includes('--qwen')
 const installed = process.argv.includes('--installed')
 const installDir = installed ? join(process.env.RUNNER_TEMP, 'Homun Preview') : null
 if (installed) verifyLayout(installDir)
@@ -106,25 +107,7 @@ async function verifySecondLaunch(env) {
   }
 }
 
-try {
-  const providerPort = await model.avvia()
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
-  for (const dir of ['profile', 'AppData/Roaming', 'AppData/Local', 'bin', 'tmp']) {
-    mkdirSync(join(root, dir), { recursive: true })
-  }
-  Object.assign(env, {
-    ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
-    APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'), SANDBOT_TEST_USER_DATA: profile,
-    SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
-    SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
-    SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
-  })
-  if (installed) {
-    delete env.SANDBOT_ENGRAMMA_DIR
-    delete env.SANDBOT_TEST_FAKE_SAFESTORAGE
-  }
-  const s = await launch(env)
+async function verifyDesktop(s, env, providerPort) {
   if (installed) await verifySecondLaunch(env)
   const engine = await s.rpc('boxEngineStatus()')
   assert.equal(engine.appleState, 'unsupported')
@@ -157,8 +140,44 @@ try {
     console.log('Installed app retained memory and folder removal after restart')
     await quitUI(reopened)
   }
+}
+
+try {
+  const providerPort = qwen ? null : await model.avvia()
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+    /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
+  for (const dir of ['profile', 'AppData/Roaming', 'AppData/Local', 'bin', 'tmp']) {
+    mkdirSync(join(root, dir), { recursive: true })
+  }
+  Object.assign(env, {
+    ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
+    APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'), SANDBOT_TEST_USER_DATA: profile,
+    SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
+    SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
+    SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
+  })
+  if (installed) {
+    delete env.SANDBOT_ENGRAMMA_DIR
+    delete env.SANDBOT_TEST_FAKE_SAFESTORAGE
+  }
+  const s = await launch(env)
+  if (qwen) {
+    assert.ok(installed)
+    const { verifyQwenChat } = await import('./windows-qwen-chat.mjs')
+    await verifyQwenChat(s, profile)
+    await quitUI(s)
+  } else {
+    await verifyDesktop(s, env, providerPort)
+  }
 } catch (error) {
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
+  if (cdp && qwen) {
+    const diagnostic = await cdp.send('Runtime.evaluate', {
+      expression: "(async()=>{const a=window.sandbot;const status=await a.localModelStatus();return {state:status.state,running:status.server.running,usage:(await a.usageSummary()).map(({calls,input,output})=>({calls,input,output}))}})()",
+      returnByValue: true, awaitPromise: true
+    }).catch(() => null)
+    console.error('Local model diagnostic', diagnostic?.result.value)
+  }
   if (cdp) {
     const state = await cdp.send('Runtime.evaluate', {
       expression: "['aside','main','form textarea','[data-agent]','[role=dialog]'].map(q => document.querySelectorAll(q).length)",
@@ -169,7 +188,7 @@ try {
   const log = join(profile, 'Logs', 'main.log')
   if (existsSync(log)) console.error('Lifecycle', readFileSync(log, 'utf8').trim().split('\n').slice(-14).map(l => l.split(' ')[1]))
   const daemonLog = join(profile, 'data', 'daemon.log')
-  if (existsSync(daemonLog)) {
+  if (!qwen && existsSync(daemonLog)) {
     const failures = readFileSync(daemonLog, 'utf8').match(/(?:\w*Error: [^\r\n]+|E[A-Z_]{4,})/g) ?? []
     console.error('Daemon failures', failures.filter(l => !/token|secret|key|auth/i.test(l)).slice(-4).map(l => l.slice(0, 130)))
   }
@@ -177,7 +196,7 @@ try {
   throw error
 } finally {
   cdp?.sock.close()
-  model.chiudi()
+  if (!qwen) model.chiudi()
   if (app && app.exitCode === null) app.kill()
   try {
     await stopDaemon()

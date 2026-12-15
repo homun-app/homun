@@ -85,7 +85,7 @@ jobs:
 
   memory:
     runs-on: windows-2025
-    timeout-minutes: 48
+    timeout-minutes: 60
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
@@ -170,13 +170,27 @@ jobs:
           $env:HOMUN_TEST_LLAMA_GGUF = Join-Path $env:RUNNER_TEMP 'stories260K.gguf'
           npm exec --offline -- vitest run src/daemon/__tests__/llama-installed.test.ts src/daemon/__tests__/local-model-bin.test.ts src/main/agent/__tests__/local-catalog.test.ts
 
+      - name: Test Qwen case scoring offline
+        if: github.ref == 'refs/heads/fabio/windows-beta'
+        run: node --test scripts/automation/windows-qwen-cases.test.mjs
       - name: Run full pinned Qwen catalog model with installed llama-server
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        id: catalog
         timeout-minutes: 16
         run: |
           $env:HOMUN_TEST_LLAMA_BIN = Join-Path $env:RUNNER_TEMP 'Homun Preview\resources\vendor\llama\llama-server.exe'
           $env:HOMUN_TEST_FULL_MODEL = '1'
+          $env:HOMUN_TEST_STAGE_CHAT = '1'
           npm exec --offline -- vitest run src/daemon/__tests__/llama-catalog-installed.test.ts
+      - name: Benchmark Qwen through the installed Windows chat
+        if: ${{ !cancelled() && steps.catalog.outcome == 'success' }}
+        timeout-minutes: 18
+        run: |
+          '### Installed Homun chat with Qwen3.5 4B on CPU' >> $env:GITHUB_STEP_SUMMARY
+          '' >> $env:GITHUB_STEP_SUMMARY
+          '| Case | Server | Submit to visible reply (ms) | Calls | Input tokens | Output tokens | Tool results | Correct |' >> $env:GITHUB_STEP_SUMMARY
+          '| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
+          node scripts/automation/windows-desktop.mjs --installed --qwen
       - name: Uninstall preview from the disposable user profile
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         timeout-minutes: 3

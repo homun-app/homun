@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { isAbsolute, join } from 'node:path'
-import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { QWEN_35_4B } from '../../main/agent/local-catalog'
 import { downloadLocalModel } from '../../main/agent/local-model'
@@ -69,6 +69,11 @@ it.skipIf(process.env.HOMUN_TEST_FULL_MODEL !== '1')('installed CPU server answe
       await expect(fetch(baseUrl + '/health', { signal: AbortSignal.timeout(2000) })).rejects.toThrow()
     } finally {
       await server.stop()
+    }
+    if (process.env.HOMUN_TEST_STAGE_CHAT === '1') {
+      const staging = join(process.env.RUNNER_TEMP!, 'homun-qwen-chat')
+      mkdirSync(staging)
+      renameSync(path, join(staging, QWEN_35_4B.file))
     }
   } finally {
     rmSync(dir, {recursive: true, force: true, maxRetries: 4})
