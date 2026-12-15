@@ -167,7 +167,15 @@ export interface MissionSource {
 
 export type MissionEvidence = MissionSource & { citationMissing: boolean; excerptMissing: boolean }
 
+export interface QualityCheck {
+  criterion: number
+  status: 'issue' | 'supported' | 'uncertain'
+  evidence: string
+  reason: string
+}
+
 export type MissionCommand =
+  | { action: 'inspect'; root: number; version: number }
   | { action: 'propose'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
   | { action: 'confirm-plan'; root: number; plan: string }
   | { action: 'start'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[]; plan?: string }
@@ -176,6 +184,9 @@ export type MissionCommand =
   | { action: 'approve'; comparedVersion?: number; documentTokens?: (string | null)[]; documentToken?: string; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
+  needsInspection: boolean
+  correctionsLeft: number
+  quality: { checks: QualityCheck[]; mode: 'calculations' | 'model' | 'failed' | 'pending' } | null
   sources: MissionEvidence[]
   citation: string | null
   specialistCount: number

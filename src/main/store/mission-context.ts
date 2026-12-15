@@ -27,6 +27,12 @@ export const MISSION_DDL = `
     approved_message INTEGER,
     reviewed_at INTEGER
   );
+  CREATE TABLE IF NOT EXISTS mission_quality (
+    root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    report TEXT,
+    PRIMARY KEY (root, version)
+  );
   CREATE TABLE IF NOT EXISTS mission_reviews (
     root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
     version INTEGER NOT NULL,

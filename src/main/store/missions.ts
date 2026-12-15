@@ -43,6 +43,14 @@ function describe(m: MissionRow): MissionInfo {
   const citationMissing = sources.some(s => s.citationMissing)
   const excerptMissing = sources.some(s => s.excerptMissing)
   const version = Number(result?.id ?? 0)
+  const attempts = db().prepare('SELECT count(*) AS n FROM team_missions WHERE family=? AND root<=?').get(m.family, m.root)!
+  const inspection = version ? db().prepare('SELECT report FROM mission_quality WHERE root=? AND version=?').get(m.root, version) : null
+  // Once the user requests independent checks, a replacement draft must
+  // be checked too. Scheduling remains an explicit decision on each version.
+  const needsInspection = !inspection && !!db().prepare(`SELECT 1 FROM mission_quality q
+    JOIN team_missions m ON m.root=q.root WHERE m.family=? AND m.root<=? LIMIT 1`).get(m.family, m.root)
+  const quality: MissionInfo['quality'] = !inspection ? null : inspection.report ? JSON.parse(String(inspection.report))
+    : { mode: work.pending ? 'pending' : 'failed', checks: [] }
   const revisionTargets: number[] | null = m.revision_targets ? JSON.parse(m.revision_targets) : null
   // Pin both sides to their reviewed message IDs. Do not substitute late summaries.
   const prior = m.previous && result ? db().prepare(`SELECT r.version, r.checks, msg.text
@@ -55,6 +63,8 @@ function describe(m: MissionRow): MissionInfo {
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
+    // Original delivery plus at most two explicitly requested corrections.
+    correctionsLeft: Math.max(0, 3 - Number(attempts.n)), quality, needsInspection,
     revisionTargets, comparison,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
@@ -143,7 +153,14 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       db().prepare('INSERT INTO mission_reviews(root,version,decision,checks,reviewed_at) VALUES(?,?,?,?,?)')
         .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
     }
-    if (cmd.action === 'confirm-plan' && info.state === 'plan-review' && row.coordinator === team.coordinator_id) {
+    const issues = info.quality?.checks.filter(c => c.status === 'issue') ?? []
+    if (cmd.action === 'inspect' && info.state === 'review' && cmd.version === info.version &&
+        !info.quality && row.coordinator === team.coordinator_id) {
+      db().prepare('INSERT INTO mission_quality(root, version) VALUES(?,?)').run(row.root, info.version)
+      const now = Date.now()
+      if (!enqueueJob(db(), { kind: 'mission-quality', agentId: row.coordinator, now, runAt: now,
+        payload: { missionId: row.root, version: info.version } })) throw Error('Reviewer unavailable')
+    } else if (cmd.action === 'confirm-plan' && info.state === 'plan-review' && row.coordinator === team.coordinator_id) {
       const plan = required(cmd.plan, 1500)
       db().prepare("UPDATE team_missions SET plan=?, state='open' WHERE root=?").run(plan, row.root)
       const message = getGroupMessage(row.root)
@@ -158,7 +175,7 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
         (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?)`).run(Date.now(), row.root)
       db().prepare("UPDATE jobs SET status='failed',last_error='mission cancelled' WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?").run(row.root)
       set('cancelled')
-    } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
+    } else if (cmd.action === 'approve' && !info.needsInspection && !issues.length && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
       if (info.comparison?.needsReview && cmd.comparedVersion !== info.comparison.version) {
         throw Error('Review the changes to the previous delivery')
@@ -176,7 +193,9 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       set('accepted', info.version)
     } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {
       // Preserve the full contract, even when only part of the draft needs work.
+      if (!info.correctionsLeft) throw Error('Correction limit reached')
       const targets = cmd.targets
+      if (issues.some(c => cmd.checked?.[c.criterion] || !targets?.includes(c.criterion))) throw Error('Resolve review findings')
       if (targets !== undefined) {
         if (!info.result || !Array.isArray(targets) || !targets.length || targets.length > info.criteria.length ||
             new Set(targets).size !== targets.length || targets.some(i => cmd.checked?.[i]) ||

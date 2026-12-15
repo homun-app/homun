@@ -501,3 +501,72 @@ describe('missioni locali', () => {
     }
   })
 })
+
+describe('independent delivery review', () => {
+  const finish = (root: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+  it('pins evidence, rejects a bad calculation despite model support and enforces the family limit', async () => {
+    const { reviewDelivery } = await import('../mission-quality')
+    const { id, info, summary } = team()
+    const root = missionCommand(id, { action: 'start', objective: 'Proposal', criteria: ['Total', 'Terms'],
+      sources: [{ criterion: 0, citation: 'Brief', excerpt: '10 ore a 40 euro' }] })
+    const draft = 'A'.repeat(12000) + ' 10 ore × 40 € = 410 €. «10 ore a 40 euro» [Brief]. Terms'
+    const version = summary(root, draft).id
+    finish(root)
+    const inspect = { action: 'inspect' as const, root, version }
+    expect(() => missionCommand(id, { ...inspect, version: version - 1 })).toThrow()
+    missionCommand(id, inspect)
+    expect(() => missionCommand(id, inspect)).toThrow()
+    const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+    const approve = { action: 'approve' as const, root, version, checked: [true, true] }
+    expect(() => missionCommand(id, approve)).toThrow()
+    await inMission(root, () => reviewDelivery(db(), job, async input => {
+      expect(Object.keys(JSON.parse(input))).toEqual(['objective','criteria','sources','delivery'])
+      usage(0)
+      return JSON.stringify(['410', 'Terms'].map((evidence, criterion) => ({ criterion, status: 'supported', evidence, reason: 'OK' })))
+    }))
+    finish(root)
+    expect(info(root)).toMatchObject({ calls: 1, cost: 0, state: 'review', quality: { mode: 'model', checks: [
+      { criterion: 0, status: 'issue', evidence: '10 ore × 40 € = 410', reason: '10 × 40 = 400' },
+      { criterion: 1, status: 'supported' }
+    ] } })
+    expect(() => missionCommand(id, inspect)).toThrow()
+    expect(() => missionCommand(id, approve)).toThrow()
+    const revise = { action: 'revise' as const, root, version, feedback: '', targets: [0] }
+    expect(() => missionCommand(id, { ...revise, targets: [1] })).toThrow()
+    const second = missionCommand(id, revise)
+    expect(info(second)).toMatchObject({ quality: null, correctionsLeft: 1 })
+    const v2 = summary(second, draft.replace('410', '400')).id
+    finish(second)
+    const third = missionCommand(id, { ...revise, root: second, version: v2 })
+    const v3 = summary(third, draft.replace('410', '400')).id
+    finish(third)
+    expect(() => missionCommand(id, { ...revise, root: third, version: v3 })).toThrow(/limit/)
+    expect(info(third)).toMatchObject({ state: 'review', correctionsLeft: 0 })
+    expect(info(third).needsInspection).toBe(true)
+    expect(() => missionCommand(id, { ...approve, root: third, version: v3 })).toThrow()
+    missionCommand(id, { ...inspect, root: third, version: v3 })
+    const last = listJobs(db()).find(j => j.payload.missionId === third && j.kind === 'mission-quality')!
+    await reviewDelivery(db(), last, async () => null)
+    finish(third)
+    expect(info(third).quality).toEqual({ mode: 'calculations', checks: [] })
+    missionCommand(id, { ...approve, root: third, version: v3 })
+  })
+
+  it('leaves decisions to the user on malformed, invented or missing evidence and drops stale reports', async () => {
+    const { reviewDelivery } = await import('../mission-quality')
+    for (const result of ['oops', '[]', '[{"criterion":0,"status":"issue","evidence":"invented","reason":"bad"}]']) {
+      const { id, info, start, summary } = team()
+      const root = start('Review', ['Check'])
+      const version = summary(root, 'Actual').id
+      finish(root)
+      missionCommand(id, { action: 'inspect', root, version })
+      const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+      await reviewDelivery(db(), job, async () => result)
+      finish(root)
+      expect(info(root)).toMatchObject({ state: 'review', quality: { mode: 'failed', checks: [] } })
+      summary(root, 'Replacement')
+      expect(info(root).quality).toBeNull()
+      missionCommand(id, { action: 'cancel', root })
+    }
+  })
+})

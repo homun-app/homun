@@ -2404,6 +2404,10 @@ msgstr "With an API key."
 msgid "Concessioni"
 msgstr "Grants"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Conclusione da correggere"
+msgstr "Conclusion needs correction"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "condivisa"
 msgstr "shared"
@@ -2792,6 +2796,10 @@ msgstr "Correction"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Correzione richiesta"
 msgstr "Changes requested"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Correzioni ancora disponibili: {correctionsLeft}"
+msgstr "Corrections remaining: {correctionsLeft}"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Cosa"
@@ -5538,6 +5546,10 @@ msgstr "License"
 msgid "limite d'uso"
 msgstr "usage limit"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione."
+msgstr "Correction limit reached. Start another mission for further work."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.stepsLimitContinue"
@@ -5868,6 +5880,10 @@ msgstr "Model and reasoning"
 #: src/renderer/src/components/Chat.tsx
 msgid "modello integrato · più lento"
 msgstr "built-in model · slower"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
+msgstr "Built-in model unavailable or disabled. Only explicit integer products backed by an excerpt are checked."
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Modello locale"
@@ -6841,6 +6857,10 @@ msgstr "Bot panel"
 msgid "Panoramica"
 msgstr "Overview"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
+msgstr "Local model review. Check the conclusions before deciding."
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "parlarsi tra bot del team"
 msgstr "talk between the team's bots"
@@ -7655,10 +7675,18 @@ msgstr "Network: only {0} · runs in the isolated computer"
 msgid "review"
 msgstr "review"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione del modello non riuscita. Verifica ogni criterio manualmente."
+msgstr "Model review failed. Check every criterion manually."
+
 #. placeholder {0}: info.previous
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Revisione della missione #{0}"
 msgstr "Revision of mission #{0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione locale in corso…"
+msgstr "Local review in progress…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7913,6 +7941,14 @@ msgstr "Retry"
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Riprovo"
 msgstr "Retrying"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Riscontro incerto"
+msgstr "Inconclusive evidence"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Riscontro trovato"
+msgstr "Evidence found"
 
 #. placeholder {0}: i + 1
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -9498,6 +9534,10 @@ msgstr "uses tools · recommended"
 msgid "usa il computer…"
 msgstr "uses the computer…"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Usa il modello integrato se disponibile. Le conferme ripartono da zero."
+msgstr "Uses the built-in model if available. All confirmations will reset."
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Usa la cartella originale"
 msgstr "Use the original folder"
@@ -9623,9 +9663,17 @@ msgstr "Friday"
 msgid "Verde"
 msgstr "Green"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica bozza in locale"
+msgstr "Review draft locally"
+
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Verifica in corso…"
 msgstr "Checking…"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica la nuova versione prima di accettarla."
+msgstr "Review the new version before accepting it."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Verifica manuale · Nessuna fonte associata"

@@ -2404,6 +2404,10 @@ msgstr "Con una chiave API."
 msgid "Concessioni"
 msgstr "Concessioni"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Conclusione da correggere"
+msgstr "Conclusione da correggere"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "condivisa"
 msgstr "condivisa"
@@ -2792,6 +2796,10 @@ msgstr "Correzione"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Correzione richiesta"
 msgstr "Correzione richiesta"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Correzioni ancora disponibili: {correctionsLeft}"
+msgstr "Correzioni ancora disponibili: {correctionsLeft}"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Cosa"
@@ -5538,6 +5546,10 @@ msgstr "Licenza"
 msgid "limite d'uso"
 msgstr "limite d'uso"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione."
+msgstr "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.stepsLimitContinue"
@@ -5868,6 +5880,10 @@ msgstr "Modello e ragionamento"
 #: src/renderer/src/components/Chat.tsx
 msgid "modello integrato · più lento"
 msgstr "modello integrato · più lento"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
+msgstr "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Modello locale"
@@ -6841,6 +6857,10 @@ msgstr "Pannello del bot"
 msgid "Panoramica"
 msgstr "Panoramica"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
+msgstr "Parere del modello locale. Verifica le conclusioni prima di decidere."
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "parlarsi tra bot del team"
 msgstr "parlarsi tra bot del team"
@@ -7655,10 +7675,18 @@ msgstr "Rete: solo {0} · gira nel computer isolato"
 msgid "review"
 msgstr "review"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione del modello non riuscita. Verifica ogni criterio manualmente."
+msgstr "Revisione del modello non riuscita. Verifica ogni criterio manualmente."
+
 #. placeholder {0}: info.previous
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Revisione della missione #{0}"
 msgstr "Revisione della missione #{0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Revisione locale in corso…"
+msgstr "Revisione locale in corso…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7913,6 +7941,14 @@ msgstr "Riprova"
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Riprovo"
 msgstr "Riprovo"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Riscontro incerto"
+msgstr "Riscontro incerto"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Riscontro trovato"
+msgstr "Riscontro trovato"
 
 #. placeholder {0}: i + 1
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -9498,6 +9534,10 @@ msgstr "usa i tool · consigliato"
 msgid "usa il computer…"
 msgstr "usa il computer…"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Usa il modello integrato se disponibile. Le conferme ripartono da zero."
+msgstr "Usa il modello integrato se disponibile. Le conferme ripartono da zero."
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Usa la cartella originale"
 msgstr "Usa la cartella originale"
@@ -9623,9 +9663,17 @@ msgstr "venerdì"
 msgid "Verde"
 msgstr "Verde"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica bozza in locale"
+msgstr "Verifica bozza in locale"
+
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Verifica in corso…"
 msgstr "Verifica in corso…"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica la nuova versione prima di accettarla."
+msgstr "Verifica la nuova versione prima di accettarla."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Verifica manuale · Nessuna fonte associata"

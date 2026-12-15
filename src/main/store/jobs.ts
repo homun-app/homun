@@ -5,7 +5,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { currentMission, MISSION_DDL } from './mission-context'
 
-export type JobKind = 'mission-plan' | 'user-message' | 'routine-run' | 'task-run' | 'group-turn' | 'subagent-run' | 'memory-embed' | 'memory-index-story' | 'memory-story-backfill' | 'memory-forget-agent'
+export type JobKind = 'mission-quality' | 'mission-plan' | 'user-message' | 'routine-run' | 'task-run' | 'group-turn' | 'subagent-run' | 'memory-embed' | 'memory-index-story' | 'memory-story-backfill' | 'memory-forget-agent'
 export type JobStatus = 'queued' | 'leased' | 'done' | 'failed'
 
 export interface Job {

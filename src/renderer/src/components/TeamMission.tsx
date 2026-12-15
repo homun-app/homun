@@ -207,8 +207,11 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   const cost = info.cost === null ? t`Costo non disponibile` :
     t`Costo registrato: ${new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 }).format(info.cost)}`
   const reviewing = state === 'review' || state === 'incomplete'
-  const correcting = state === 'incomplete' || (state === 'review' && editing)
-  const missing = (index: number) => info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
+  const { quality, correctionsLeft } = info
+  const issue = (i: number) => quality?.checks.some(c => c.criterion === i && c.status === 'issue')
+  const flagged = quality?.checks.some(c => c.status === 'issue')
+  const correcting = correctionsLeft > 0 && (state === 'incomplete' || (state === 'review' && editing))
+  const missing = (index: number) => issue(index) || info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
   const targets = info.criteria.flatMap((_, i) =>
     correcting && result && (missing(i) || (choices[i] ?? !checked[i])) ? [i] : [])
   const selected = targets.length
@@ -254,7 +257,7 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
     <Card className="flex flex-col gap-3 wrap-anywhere" testId="team-mission">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Text size="small" weight="medium"><Trans>Missione #{root}</Trans>{owner && ` · ${owner}`}</Text>
-        <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : state === 'incomplete' && info.excerptMissing ? t`Estratto da correggere` : labels[state]}</Tag></span>
+        <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'review' && flagged ? t`Da correggere` : state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : state === 'incomplete' && info.excerptMissing ? t`Estratto da correggere` : labels[state]}</Tag></span>
       </div>
       <Text weight="medium" className="whitespace-pre-wrap">{objective}</Text>
       {info.specialistCount === 0 && <Text size="caption" tone="muted"><Trans>Turni di team riservati al coordinatore</Trans></Text>}
@@ -286,6 +289,12 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </div>
         {!!info.sources.length && <Text size="caption" tone="muted"><Trans>Controlla che le fonti sostengano le conclusioni.</Trans></Text>}
       </div>}
+      {quality && <Text role="status" size="small" tone="muted">
+        {quality.mode === 'pending' ? t`Revisione locale in corso…` :
+          quality.mode === 'model' ? t`Parere del modello locale. Verifica le conclusioni prima di decidere.` :
+          quality.mode === 'failed' ? t`Revisione del modello non riuscita. Verifica ogni criterio manualmente.` :
+          t`Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto.`}
+      </Text>}
       {evidence(null)}
       {info.criteria.map((criterion, index) => (
         <Fragment key={index}>
@@ -298,7 +307,7 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           )}
           {info.revisionTargets?.includes(index) && <Tag tone="muted"><Trans>Correzione richiesta</Trans></Tag>}
           {correcting && result && (missing(index)
-            ? <Tag tone="waiting"><Trans>Prova da integrare</Trans></Tag>
+            ? <Tag tone="waiting">{issue(index) ? t`Da correggere` : t`Prova da integrare`}</Tag>
             : <Button size="sm" variant={targets.includes(index) ? "primary" : "secondary"} aria-pressed={targets.includes(index)}
                 aria-label={t`Correggi il criterio ${criterion}`} disabled={busy}
                 onClick={() => {
@@ -307,16 +316,35 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
                 }}>
                 {targets.includes(index) ? t`Da correggere` : t`Mantieni`}
               </Button>)}
-          {!editing && (state === 'review' || (state === 'incomplete' && !!result && !missing(index))) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
+          {!editing && !issue(index) && (state === 'review' || (state === 'incomplete' && !!result && !missing(index))) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
             onChange={v => {
               setChecked(old => old.map((b, i) => i === index ? v : b))
               setChoices(old => ({ ...old, [index]: !v }))
             }} />}
         </div>
         {evidence(index)}
+        {quality?.checks.filter(c => c.criterion === index).map(check => (
+          <div className="flex flex-col gap-1" key={index} data-testid={`mission-finding-${index}`}>
+            <Text size="small" weight="medium" tone={check.status === 'issue' ? 'destructive' : 'muted'}>
+              {check.status === 'issue' ? t`Conclusione da correggere` : check.status === 'supported' ? t`Riscontro trovato` : t`Riscontro incerto`}
+            </Text>
+            {check.evidence && <Text size="small" tone="muted">«{check.evidence}»</Text>}
+            <Text size="small">{check.reason}</Text>
+          </div>
+        ))}
         </Fragment>
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
+      {reviewing && <Text size="caption" tone="muted">{correctionsLeft
+        ? t`Correzioni ancora disponibili: ${correctionsLeft}`
+        : t`Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione.`}</Text>}
+      {state === 'review' && !quality && !editing && <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'inspect', root, version })}>
+          <Trans>Verifica bozza in locale</Trans>
+        </Button>
+        {info.needsInspection && <Text size="small" tone="waiting"><Trans>Verifica la nuova versione prima di accettarla.</Trans></Text>}
+        <Text size="caption" tone="muted"><Trans>Usa il modello integrato se disponibile. Le conferme ripartono da zero.</Trans></Text>
+      </div>}
       {correcting && (
         <>
           {result && <Text size="small" tone="muted"><span role="status">{selected
@@ -336,9 +364,9 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           </Button>}
           {state === 'working' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'pause', root })}><Trans>Pausa dopo il turno</Trans></Button>}
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" disabled={busy || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
+          {state === 'review' && !editing && <Button size="sm" disabled={busy || info.needsInspection || flagged || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
             onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens, comparedVersion })}><Trans>Accetta consegna</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
+          {state === 'review' && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
             requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}
           {correcting &&
             <Button size="sm" variant="secondary" disabled={busy || (!selected && !feedback.trim())} onClick={() => void submit({ action: 'revise', root, version, feedback: feedback.trim(), targets: selected ? targets : undefined, checked: checked.map((v, i) => v && !targets.includes(i)), plan: plan.trim() })}>
