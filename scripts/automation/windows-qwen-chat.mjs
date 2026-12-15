@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, readdirSync, linkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openDesktopChat } from './desktop-turn.mjs'
+import { measureReuse } from './qwen-reuse.mjs'
+import { exerciseFiles } from './windows-qwen-files.mjs'
 import { cases } from './windows-qwen-cases.mjs'
 
 const quote = JSON.stringify
@@ -18,28 +20,32 @@ export async function verifyQwenChat(s, profile) {
   const files = readdirSync(staged)
   assert.equal(files.length, 1)
   assert.ok(files[0].endsWith('.gguf'))
-  const name = 'Qwen Windows'
-  const bot = await s.rpc(`createAgent(${quote(name)}, "Rispondi in italiano con il solo risultato richiesto. Usa send_to_user per la risposta finale. Non usare altri strumenti.")`)
-  const id = quote(bot.id)
+  // Create both bots before the model is available to avoid introduction turns.
+  const bots = []
+  for (const name of ['Alba', 'Bruno']) {
+    const bot = await s.rpc(`createAgent(${quote(name)}, "Rispondi in italiano con il solo risultato richiesto. Per i file usa solo leggi_file o scrivi_file come richiesto. Non usare altri strumenti.")`)
+    bots.push({ id: quote(bot.id), rawId: bot.id, name })
+  }
+  let id = bots[0].id
   const dir = join(profile, 'data', 'models')
   mkdirSync(dir, { recursive: true })
   linkSync(join(staged, files[0]), join(dir, files[0]))
   const status = await s.rpc('localModelStatus()')
   assert.equal(status.state, 'ready')
   assert.equal(status.model.id, 'qwen3.5-4b')
-  await s.rpc(`updateAgent(${id}, {providerId: 'homun-local', model: 'qwen3.5-4b'})`)
+  for (const bot of bots) await s.rpc(`updateAgent(${bot.id}, {providerId: 'homun-local', model: 'qwen3.5-4b'})`)
   let guide = await s.rpc('onboardingState()')
   if (guide.needed && !guide.state) guide = await s.attendi('(async()=>{const x=await window.sandbot.onboardingState();return x.state && x})()')
   for (let i = 0; guide.guideOpen && i < 8; i++) {
     await s.rpc(`onboardingAdvance(${quote(guide.state.step)}, 'skipped')`)
     guide = await s.rpc('onboardingState()')
   }
-  await openDesktopChat(s, bot.id, name)
+  await openDesktopChat(s, bots[0].rawId, bots[0].name)
   // Each variant starts in a separate profile with a fresh llama-server.
-  const variant = process.argv.includes('--compact') ? 'compact' : 'baseline'
+  const variant = process.argv.includes('--reuse') ? 'reuse' : 'baseline'
   const trace = join(profile, 'data', 'llm-trace.jsonl')
   const rows = []
-  for (const task of cases) {
+  async function send(task) {
     const before = await usage(s)
     const cold = !(await s.rpc('localModelStatus()')).server.running
     console.log('Starting Qwen chat case', task.id, {cold})
@@ -49,6 +55,7 @@ export async function verifyQwenChat(s, profile) {
     await s.attendi(`document.querySelector('form textarea').value===${quote(task.prompt)}`)
     const start = performance.now()
     await s.eval("document.querySelector('form textarea').form.requestSubmit()")
+    if (task.decide) await task.decide(task.prompt)
     const result = await s.attendi(`(async()=>{
       const entries=await window.sandbot.getEntries(${id})
       const u=entries.find(e=>e.kind==='message' && e.role==='user' && e.content.includes(${quote(task.prompt)}))
@@ -68,32 +75,43 @@ export async function verifyQwenChat(s, profile) {
     const records = readFileSync(trace, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     assert.equal(records.length, after.calls)
     const { firstTokenMs, totalMs, systemBytes, toolsBytes, toolsCount, reasoningFirstMs } = records[before.calls]
-    const row = { variant, firstTokenMs, reasoningFirst: reasoningFirstMs != null,
+    const reuse = measureReuse(records.slice(before.calls))
+    const row = { variant, cached: reuse.skipped ? null : reuse.cached, ratio: reuse.skipped ? null : reuse.ratio,
+      firstTokenMs, reasoningFirst: reasoningFirstMs != null,
       totalMs, systemBytes, toolsBytes, toolsCount, task:task.id, cold, ms:duration, calls:after.calls-before.calls,
       input:after.input-before.input, output:after.output-before.output, tools:result.tools, correct:task.check(result.answer) }
     console.log('Qwen chat metrics', JSON.stringify(row))
     rows.push(row)
     if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY,
-      '| ' + [variant, row.task, cold ? 'cold':'warm', row.ms, firstTokenMs ?? "n/a", totalMs, systemBytes, toolsBytes, row.calls, row.input, row.output, row.tools, row.correct].join(' | ') + ' |\n', {flag:'a'})
+      '| ' + [variant, row.task, cold ? 'cold':'warm', row.ms, firstTokenMs ?? "n/a", totalMs, systemBytes, toolsBytes, row.calls, row.input, row.cached ?? "n/a", row.output, row.tools, row.correct].join(' | ') + ' |\n', {flag:'a'})
     assert.ok(row.calls > 0 && row.output > 0 && (await s.rpc('localModelStatus()')).server.running, 'No measured local generation')
+    const entries = await s.rpc(`getEntries(${id})`)
+    const user = entries.findLast(e => e.role === 'user' && e.content.includes(task.prompt))
+    return entries.filter(e => e.id > user.id)
   }
+  await send(cases[0])
+  id = bots[1].id
+  await openDesktopChat(s, bots[1].rawId, bots[1].name)
+  assert.ok(!(await s.rpc(`getEntries(${id})`)).some(e => e.role === 'user'))
+  await send(cases[1])
+  await send(cases[2])
   assert.deepEqual(rows.map(r => r.cold), [true, false, false])
-  assert.equal(rows.length, 3)
-  // Compare only the matched cold task. Warm turns include conversation history.
-  const baseline = join(process.env.RUNNER_TEMP, 'qwen-baseline.json')
-  const first = rows[0]
+  // Measure the first message of bot B, with bot A's context still resident.
+  const baseline = join(process.env.RUNNER_TEMP, 'qwen-switch.json')
+  const switched = rows[1]
   if (variant === 'baseline') {
-    writeFileSync(baseline, JSON.stringify(first))
+    writeFileSync(baseline, JSON.stringify(switched))
   } else {
+    await exerciseFiles(s, profile, id, send)
     const original = JSON.parse(readFileSync(baseline, 'utf8'))
-    assert.equal(first.task, original.task)
-    assert.equal(first.toolsCount, original.toolsCount)
-    assert.ok(first.input > 0 && first.input < original.input, 'Initial context did not shrink')
-    console.log('Qwen cold comparison', JSON.stringify({
-      fewerInputTokens: original.input - first.input,
-      visibleMsSaved: original.ms - first.ms,
-      firstDeltaMsSaved: original.firstTokenMs == null || first.firstTokenMs == null
-        ? null : original.firstTokenMs - first.firstTokenMs
+    assert.equal(switched.task, original.task)
+    assert.equal(switched.toolsCount, original.toolsCount)
+    assert.equal(switched.systemBytes, original.systemBytes)
+    console.log('Qwen switch comparison', JSON.stringify({
+      fewerInputTokens: original.input - switched.input,
+      visibleMsSaved: original.ms - switched.ms,
+      firstDeltaMsSaved: original.firstTokenMs == null || switched.firstTokenMs == null
+        ? null : original.firstTokenMs - switched.firstTokenMs
     }))
   }
   assert.ok(rows.every(r=>r.correct), 'Incorrect Qwen response, see per-case results')

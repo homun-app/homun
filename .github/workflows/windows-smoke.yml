@@ -167,7 +167,7 @@ jobs:
 
       - name: Test Qwen case scoring offline
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
-        run: node --test scripts/automation/windows-qwen-cases.test.mjs
+        run: node --test scripts/automation/windows-qwen-cases.test.mjs scripts/automation/qwen-reuse.test.mjs
       - name: Run full pinned Qwen catalog model with installed llama-server
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         id: catalog
@@ -184,11 +184,11 @@ jobs:
         run: |
           '### Installed Homun chat with Qwen3.5 4B on CPU' >> $env:GITHUB_STEP_SUMMARY
           '' >> $env:GITHUB_STEP_SUMMARY
-          '| Context | Case | Server | Visible reply (ms) | First text or reasoning (ms) | First call (ms) | System chars | Tools chars | Calls | Input tokens | Output tokens | Tool results | Correct |' >> $env:GITHUB_STEP_SUMMARY
-          '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
+          '| Context | Case | Server | Visible reply (ms) | First text or reasoning (ms) | First call (ms) | System chars | Tools chars | Calls | Input tokens | Cached tokens | Output tokens | Tool results | Correct |' >> $env:GITHUB_STEP_SUMMARY
+          '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
           node scripts/automation/windows-desktop.mjs --installed --qwen
           $baseline = $LASTEXITCODE
-          node scripts/automation/windows-desktop.mjs --installed --qwen --compact
+          node scripts/automation/windows-desktop.mjs --installed --qwen --reuse
           if ($baseline -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
       - name: Uninstall preview from the disposable user profile
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}

@@ -624,8 +624,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     const compactChat = qwenChatContextApplies({
       platform: process.platform, routes: chain.length, kind: turnPrep.activeProvider.kind,
       model: turnPrep.activeRoute.model, chatOnly: ctx.userDelegationTurn && !ctx.automatic
-    }) && !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
-    systemText = systemPrompt(agent, { compactChat, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+    })
+    const stablePrefix = !(process.env.SANDBOT_TEST_USER_DATA && process.env.SANDBOT_TEST_BASELINE_QWEN === '1')
+    systemText = systemPrompt(agent, { compactChat, stablePrefix, main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +

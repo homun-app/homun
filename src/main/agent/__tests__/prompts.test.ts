@@ -764,6 +764,21 @@ describe('compact local chat prompt', () => {
       expect(qwenChatContextApplies({ ...scope, ...change })).toBe(false)
     }
   })
+  it('shares only common instructions between bots and retains the exact current role', () => {
+    const other = { ...agent, name: 'Other', description: 'Distinct private role' }
+    const opts = { compactChat: true, subagents: true, stablePrefix: true }
+    const a = systemPrompt(agent, opts)
+    const b = systemPrompt(other, opts)
+    const prefix = a.slice(0, a.indexOf(identitySection(agent)))
+    expect(prefix.length).toBeGreaterThan(3000)
+    expect(b).toBe(prefix + identitySection(other) + '\n' + limitsSection())
+    expect(b).not.toContain(agent.description)
+    expect(a).not.toContain(other.description)
+    expect(a.length).toBe(systemPrompt(agent, { ...opts, stablePrefix: false }).length)
+    for (const change of [{ teams: true }, { compactChat: false }, { subagents: false }]) {
+      expect(systemPrompt(agent, { ...opts, ...change }).startsWith(identitySection(agent))).toBe(true)
+    }
+  })
   it('keeps identity, tool discovery, boundaries and consent while shrinking direct chat', () => {
     const opts = { subagents: true, groups: ['tasks', 'bots', 'outside'] }
     const full = systemPrompt(agent, opts)

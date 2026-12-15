@@ -493,12 +493,16 @@ Do simple work (1-3 calls) yourself. For independent branches use spawn_subagent
  * identità di oggi); senza, un bot senza descrizione porta la regola
  * update_self (identitySection).
  */
-export function systemPrompt(agent: Agent, opts: { compactChat?: boolean; main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
+export function systemPrompt(agent: Agent, opts: { stablePrefix?: boolean; compactChat?: boolean; main?: boolean; subagents?: boolean; connectors?: boolean; credentials?: boolean; teams?: boolean; groups?: ReadonlyArray<string>; mac?: boolean } = {}): string {
   // The direct Windows chat can omit automatic-run instructions. Keep the
   // trust boundary, permissions, environment and user data verbatim.
   const compact = opts.compactChat && opts.subagents && !opts.teams
+  // Only common instructions can form a shared prefix. Always supply the current
+  // identity, before the final limits, and rebuild history and memory normally.
+  const stable = compact && opts.stablePrefix
+  const identity = identitySection(agent, { main: opts.main === true })
   const sections = [
-    identitySection(agent, { main: opts.main === true }),
+    ...(stable ? [] : [identity]),
     // R9.2: teams: true è il turno di GRUPPO (lo passa il loop): lì la riga
     // del background non dice di avvisare l'utente
     computerSection(opts.groups ?? [], { groupTurn: opts.teams === true, mac: opts.mac === true }),
@@ -515,6 +519,7 @@ export function systemPrompt(agent: Agent, opts: { compactChat?: boolean; main?:
     // fase token · nucleo (R8.2): i punti 1-3 solo nei bot NORMALI (mai
     // gruppi, mai figli)
     ...(opts.subagents ? [compact ? DIRECT_DELEGATION : subagentsCoreSection()] : []),
+    ...(stable ? [identity] : []),
     limitsSection()
   ]
   return sections.join('\n')
