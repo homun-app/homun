@@ -1,3 +1,4 @@
+import { MissionComparison } from './MissionComparison'
 import { Fragment, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
@@ -188,6 +189,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
   const documentTokens = info.sources.map((_, i) => verify(i).token ?? null)
   const uncheckedFile = info.sources.some((source, i) => source.document && !documentTokens[i])
   const { busy, error, submit } = useCommand(group)
+  const [comparedVersion, setComparedVersion] = useState<number>()
+  const compared = comparedVersion !== undefined && comparedVersion === info.comparison?.version
   const [checked, setChecked] = useState(() => info.criteria.map(() => false))
   const [draft, setPlan] = useState<string | null>(null)
   const plan = draft ?? info.plan ?? ''
@@ -271,12 +274,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
         </div>
       )}
       {info.feedback && <Text size="small">{info.feedback}</Text>}
-      {result && (
-        <div className="flex flex-col gap-1">
-          <Text size="caption" tone="muted"><Trans>Consegna del coordinatore</Trans></Text>
-          <Text className="max-h-48 overflow-auto whitespace-pre-wrap" tabIndex={0}>{result}</Text>
-        </div>
-      )}
+      <MissionComparison info={info} confirmed={compared}
+        confirm={state === 'review' && !editing ? v => setComparedVersion(v ? info.comparison?.version : undefined) : undefined} />
       <Text size="caption" tone="muted">{editing ? <Trans>Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna.</Trans> : state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
       {reviewing && !editing && result && <div role="status" className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -337,8 +336,8 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
           </Button>}
           {state === 'working' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'pause', root })}><Trans>Pausa dopo il turno</Trans></Button>}
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" disabled={busy || uncheckedFile || !checked.every(Boolean)}
-            onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens })}><Trans>Accetta consegna</Trans></Button>}
+          {state === 'review' && !editing && <Button size="sm" disabled={busy || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
+            onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens, comparedVersion })}><Trans>Accetta consegna</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
             requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}
           {correcting &&

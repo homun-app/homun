@@ -1,3 +1,4 @@
+import { compareDelivery } from './mission-comparison'
 import { checkedDocument } from './mission-document'
 import { checkSources, storedSources } from './mission-sources'
 import type { MissionCommand, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
@@ -42,10 +43,19 @@ function describe(m: MissionRow): MissionInfo {
   const citationMissing = sources.some(s => s.citationMissing)
   const excerptMissing = sources.some(s => s.excerptMissing)
   const version = Number(result?.id ?? 0)
+  const revisionTargets: number[] | null = m.revision_targets ? JSON.parse(m.revision_targets) : null
+  // Pin both sides to their reviewed message IDs. Do not substitute late summaries.
+  const prior = m.previous && result ? db().prepare(`SELECT r.version, r.checks, msg.text
+    FROM team_missions p JOIN mission_reviews r ON r.root=p.root AND r.decision='revised'
+    JOIN group_messages msg ON msg.id=r.version AND msg.root_id=p.root AND msg.group_id=p.group_id
+      AND msg.summary=1 AND msg.author_kind='agent' AND msg.author_id=p.coordinator
+    WHERE p.root=? AND p.group_id=? AND p.family=?`).get(m.previous, m.group_id, m.family) : null
+  const comparison = prior ? { version: Number(prior.version),
+    ...compareDelivery(String(prior.text), String(result!.text), sources, JSON.parse(String(prior.checks)), revisionTargets) } : null
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
     specialistCount: groupMemberIds(m.group_id, m.root).filter(id => id !== m.coordinator).length,
-    revisionTargets: m.revision_targets ? JSON.parse(m.revision_targets) : null,
+    revisionTargets, comparison,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
@@ -150,6 +160,9 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       set('cancelled')
     } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
+      if (info.comparison?.needsReview && cmd.comparedVersion !== info.comparison.version) {
+        throw Error('Review the changes to the previous delivery')
+      }
       if (cmd.documentTokens !== undefined && (!Array.isArray(cmd.documentTokens) || cmd.documentTokens.length !== info.sources.length)) {
         throw Error('Invalid document checks')
       }

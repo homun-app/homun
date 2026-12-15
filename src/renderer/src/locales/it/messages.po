@@ -801,6 +801,10 @@ msgstr "Adattamenti di Homun"
 msgid "adesso"
 msgstr "adesso"
 
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Adesso · aggiunte sottolineate"
+msgstr "Adesso · aggiunte sottolineate"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Affida una missione al team"
 msgstr "Affida una missione al team"
@@ -1217,6 +1221,10 @@ msgstr "Apri Elementi login e attiva Homun."
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Apri i membri di {0}"
 msgstr "Apri i membri di {0}"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Apri il confronto e controlla le differenze prima di accettare."
+msgstr "Apri il confronto e controlla le differenze prima di accettare."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Apri il team"
@@ -1641,6 +1649,10 @@ msgstr "Bozza non trovata"
 msgid "Bozza per {0}"
 msgstr "Bozza per {0}"
 
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Bozza precedente non disponibile per il confronto."
+msgstr "Bozza precedente non disponibile per il confronto."
+
 #: src/renderer/src/lib/computer-card.ts
 msgid "Browser aperto"
 msgstr "Browser aperto"
@@ -2014,6 +2026,10 @@ msgstr "chiudi"
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Chiudi"
 msgstr "Chiudi"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Chiudi confronto"
+msgstr "Chiudi confronto"
 
 #. placeholder {0}: team.group.name
 #: src/renderer/src/components/Sidebar.tsx
@@ -2450,6 +2466,10 @@ msgstr "Configurazione da template: {0}"
 msgid "Confronta originale"
 msgstr "Confronta originale"
 
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Confronta versioni"
+msgstr "Confronta versioni"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.manualPollConfirm"
@@ -2516,7 +2536,7 @@ msgstr "Consegna"
 msgid "Consegna accettata"
 msgstr "Consegna accettata"
 
-#: src/renderer/src/components/TeamMission.tsx
+#: src/renderer/src/components/MissionComparison.tsx
 msgid "Consegna del coordinatore"
 msgstr "Consegna del coordinatore"
 
@@ -2972,6 +2992,10 @@ msgstr "da compilare"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "da configurare: {0} (Impostazioni)"
 msgstr "da configurare: {0} (Impostazioni)"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Da conservare"
+msgstr "Da conservare"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "da contenuti esterni"
@@ -4086,6 +4110,10 @@ msgstr "Hai scritto: {0}"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "header con una variabile non risolta"
 msgstr "header con una variabile non risolta"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Ho controllato le differenze"
+msgstr "Ho controllato le differenze"
 
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/PipView.tsx
@@ -7021,6 +7049,10 @@ msgstr "Politica predefinita"
 msgid "poll di un connettore"
 msgstr "poll di un connettore"
 
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Possibili modifiche oltre la correzione richiesta"
+msgstr "Possibili modifiche oltre la correzione richiesta"
+
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Posso cercare in <0>{folder}</0>?"
 msgstr "Posso cercare in <0>{folder}</0>?"
@@ -7122,6 +7154,10 @@ msgstr "prezzo ingresso $/M"
 #: src/renderer/src/components/Settings.tsx
 msgid "prezzo uscita $/M"
 msgstr "prezzo uscita $/M"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Prima · rimozioni barrate"
+msgstr "Prima · rimozioni barrate"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7742,6 +7778,10 @@ msgstr "Rifai da capo"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riferimenti presenti {present}/{count}"
 msgstr "Riferimenti presenti {present}/{count}"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Riferimento perso"
+msgstr "Riferimento perso"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riferimento richiesto"
@@ -8991,6 +9031,10 @@ msgstr "Test della connessione"
 msgid "test in corso…"
 msgstr "test in corso…"
 
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Testo invariato rispetto alla bozza precedente."
+msgstr "Testo invariato rispetto alla bozza precedente."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.textMissing"
@@ -9534,6 +9578,10 @@ msgstr "Valore"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Valore (sostituisce)"
 msgstr "Valore (sostituisce)"
+
+#: src/renderer/src/components/MissionComparison.tsx
+msgid "Valori rimossi o modificati"
+msgstr "Valori rimossi o modificati"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Variabili"

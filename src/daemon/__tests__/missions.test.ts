@@ -197,6 +197,27 @@ describe('missioni locali', () => {
     expect(info(revision)).toMatchObject({ calls: 2, cost: 0.02, unknown: 1 })
   })
 
+  it('pins the comparison to the reviewed draft and rejects stale or missing change acknowledgements', () => {
+    const { id, start, summary, info } = team()
+    const finish = (r: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(r)
+    const first = start('Review amount')
+    finish(first)
+    summary(first, 'Totale 400 €')
+    const before = info(first).version
+    const next = missionCommand(id, { action:'revise', root:first, version:before, targets:[1], checked:[true,false], feedback:'Add date' })
+    summary(first, 'Late 500 €')
+    finish(next)
+    summary(next, 'Totale 450 € domani')
+    expect(info(next).comparison).toMatchObject({version:before, before:'Totale 400 €', removedNumbers:['400'], needsReview:true})
+    const approval = {action:'approve' as const, root:next, checked:[true,true], version:info(next).version}
+    expect(() => missionCommand(id, approval)).toThrow()
+    expect(() => missionCommand(id, {...approval, comparedVersion:before+1})).toThrow()
+    summary(next, 'Totale 460 € domani')
+    expect(() => missionCommand(id, {...approval, comparedVersion:before})).toThrow()
+    missionCommand(id, {...approval, version:info(next).version, comparedVersion:before})
+    expect(info(next).state).toBe('accepted')
+  })
+
   it('mantiene i confini dei turni di team tra revisione, ingresso e rientro dei membri', () => {
     const { id, agent, info, summary, start } = team()
     const member = createAgent('Revisore', 'Revisore')
