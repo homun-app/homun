@@ -52,15 +52,17 @@ try {
   const debug = await portaLibera()
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
     /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
-  for (const dir of ['profile', 'roaming', 'local', 'bin', 'tmp']) mkdirSync(join(root, dir))
+  for (const dir of ['profile', 'AppData/Roaming', 'AppData/Local', 'bin', 'tmp']) {
+    mkdirSync(join(root, dir), { recursive: true })
+  }
   Object.assign(env, {
     ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
-    APPDATA: join(root, 'roaming'), LOCALAPPDATA: join(root, 'local'), SANDBOT_TEST_USER_DATA: profile,
+    APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'), SANDBOT_TEST_USER_DATA: profile,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
     SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
     SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
   })
-  app = spawn(electron, argvDellApp(debug, ['--disable-gpu', '--remote-debugging-address=127.0.0.1']),
+  app = spawn(electron, argvDellApp(debug, ['--user-data-dir=' + profile, '--disable-gpu', '--remote-debugging-address=127.0.0.1']),
     { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
   app.stderr.on('data', chunk => { startup = (startup + chunk).slice(-4096) })
   const target = await wait(async () => {
