@@ -9430,6 +9430,10 @@ msgstr "Green"
 msgid "verificato"
 msgstr "verified"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verificato"
+msgstr "Verified"
+
 #. placeholder {0}: detail.note.version
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "versione {0}"

@@ -23,6 +23,14 @@ export const MISSION_DDL = `
     approved_message INTEGER,
     reviewed_at INTEGER
   );
+  CREATE TABLE IF NOT EXISTS mission_reviews (
+    root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    decision TEXT NOT NULL CHECK(decision IN ('accepted','revised')),
+    checks TEXT NOT NULL,
+    reviewed_at INTEGER NOT NULL,
+    PRIMARY KEY (root, version)
+  );
   CREATE INDEX IF NOT EXISTS idx_mission_family ON team_missions(family, root);
   CREATE INDEX IF NOT EXISTS idx_mission_team ON team_missions(group_id);
   CREATE TABLE IF NOT EXISTS mission_usage (

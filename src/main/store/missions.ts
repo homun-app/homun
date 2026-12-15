@@ -19,8 +19,14 @@ interface MissionRow {
 }
 
 function describe(m: MissionRow): MissionInfo {
+  // A correction must keep pointing to the draft actually reviewed, even if a
+  // delayed summary arrives later. Legacy attempts have no review record.
+  const revision = m.state === 'revised' ? db().prepare(
+    "SELECT version, checks FROM mission_reviews WHERE root=? AND decision='revised'"
+  ).get(m.root) : undefined
   const result = db().prepare(`SELECT id, text FROM group_messages WHERE group_id=? AND root_id=?
-    AND author_kind='agent' AND author_id=? AND summary=1 ORDER BY id DESC LIMIT 1`).get(m.group_id, m.root, m.coordinator)
+    AND author_kind='agent' AND author_id=? AND summary=1 AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1`)
+    .get(m.group_id, m.root, m.coordinator, revision?.version ?? null, revision?.version ?? null)
   const work = db().prepare(`SELECT count(*) AS pending FROM jobs WHERE status IN ('queued','leased')
     AND json_extract(payload_json,'$.missionId')=?`).get(m.root)!
   const usage = db().prepare(`SELECT count(*) AS calls, count(*)-count(u.cost_usd) AS unknown,
@@ -32,6 +38,7 @@ function describe(m: MissionRow): MissionInfo {
   const version = Number(result?.id ?? 0)
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
+    reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     citation: m.citation, citationMissing,
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing ? 'review' : 'incomplete',
@@ -87,6 +94,13 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
     const set = (next: MissionRow['state'], approved: number | null = null) =>
       db().prepare('UPDATE team_missions SET state=?,approved_message=?,reviewed_at=? WHERE root=?')
         .run(next, approved, Date.now(), row.root)
+    const record = (decision: 'accepted' | 'revised', checks: boolean[]) => {
+      if (!Array.isArray(checks) || checks.length !== info.criteria.length ||
+          !info.criteria.every((_, i) => typeof checks[i] === 'boolean')) throw new Error('Invalid criterion checks')
+      if (!info.version && checks.some(Boolean)) throw new Error('No delivery to review')
+      db().prepare('INSERT INTO mission_reviews(root,version,decision,checks,reviewed_at) VALUES(?,?,?,?,?)')
+        .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
+    }
     if (cmd.action === 'confirm-plan' && info.state === 'plan-review' && row.coordinator === team.coordinator_id) {
       const plan = required(cmd.plan, 1500)
       db().prepare("UPDATE team_missions SET plan=?, state='open' WHERE root=?").run(plan, row.root)
@@ -104,10 +118,12 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       set('cancelled')
     } else if (cmd.action === 'approve' && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
+      record('accepted', cmd.checked)
       set('accepted', info.version)
     } else if (cmd.action === 'revise' && ['review','incomplete'].includes(info.state) && cmd.version === info.version) {
       const feedback = required(cmd.feedback, 1000)
       const original = getGroupMessage(row.root)!
+      record('revised', cmd.checked === undefined ? info.criteria.map(() => false) : cmd.checked)
       set('revised')
       return start(original.text, info.criteria, cmd.plan, row, feedback)
     } else throw new Error('Mission changed or missing checks')

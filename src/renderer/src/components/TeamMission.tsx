@@ -153,7 +153,12 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
       {info.criteria.map((criterion, index) => (
         <div key={index} className="flex items-center justify-between gap-2">
           <Text size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
-          {state === 'review' && <Switch label={criterion} checked={checked[index]!} disabled={busy}
+          {state === 'revised' && info.reviewedCriteria && (
+            <Tag tone={info.reviewedCriteria[index] ? 'ok' : 'muted'}>
+              {info.reviewedCriteria[index] ? t`Verificato` : t`Da verificare`}
+            </Tag>
+          )}
+          {(state === 'review' || (state === 'incomplete' && !!result)) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
             onChange={v => setChecked(old => old.map((b, i) => i === index ? v : b))} />}
         </div>
       ))}
@@ -178,7 +183,7 @@ export function MissionCard({ group, objective, info, owner }: { group: number; 
             onClick={() => void submit({ action: 'approve', root, version, checked })}><Trans>Accetta consegna</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setEditing(true) }}><Trans>Chiedi correzione</Trans></Button>}
           {((state === 'review' && editing) || state === 'incomplete') &&
-            <Button size="sm" variant="secondary" disabled={busy || !feedback.trim()} onClick={() => void submit({ action: 'revise', root, version, feedback, plan: plan.trim() })}>
+            <Button size="sm" variant="secondary" disabled={busy || !feedback.trim()} onClick={() => void submit({ action: 'revise', root, version, feedback, checked, plan: plan.trim() })}>
               <Trans>Invia correzione</Trans>
             </Button>}
           {editing && state === 'review' && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}><Trans>Indietro</Trans></Button>}

@@ -147,12 +147,13 @@ export type MissionCommand =
   | { action: 'confirm-plan'; root: number; plan: string }
   | { action: 'start'; objective: string; citation?: string; criteria: string[]; plan?: string }
   | { action: 'pause' | 'resume' | 'cancel'; root: number }
-  | { action: 'revise'; root: number; version: number; feedback: string; plan?: string }
+  | { action: 'revise'; root: number; version: number; feedback: string; plan?: string; checked?: boolean[] }
   | { action: 'approve'; root: number; version: number; checked: boolean[] }
 
 export interface MissionInfo {
   citation: string | null
   citationMissing: boolean
+  reviewedCriteria: boolean[] | null
   plan: string | null
   feedback: string | null
   root: number
