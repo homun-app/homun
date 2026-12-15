@@ -1,3 +1,14 @@
+# P1 incremental verification — bounded assignments and mission costs
+
+16 December 2026 · Code revision `bc695957e`. Internal, offline validation.
+
+The coordinator can request one reply per current, authorized specialist per draft. The specialist receives only the addressed post, uses the installed built-in model without tools or fallback, and has two minutes from queue creation. Input and output are capped at 4,000 characters each. Membership and authorization are checked again before publication. Reservation survives retries. The expandable cost breakdown groups recorded calls by attempt, participant, source, provider and model. It includes interrupted calls, recovery, compaction and local review, preserves unknown prices and sums only known USD amounts. This is a local usage record. Provider-internal retries and process death before persistence may require separate reconciliation.
+
+- `VITEST_MAX_WORKERS=4 node scripts/fatto.mjs --sonde fase-missioni,fase-centro` passed in 12 min 50 s. Standard suite 8,041 passed and 14 skipped. Simulated CI 8,037 passed and 18 skipped. Type checking, build, 192 unchanged scenes, both probes and cleanup passed. The approvals probe passed 56 checks. The daemon restart probe passed 18 checks.
+- Three consecutive additional instrumented Electron runs accepted both synthetic tasks. The proposal required a correction and two review decisions per run. All six price-list rows matched the fixture with one review decision per run. Median time to the first visible draft was 263 ms and 269 ms respectively. All 18 scripted calls lacked a price. The mission totals matched SQLite. No duplicate drafts, other tools or outbox growth were observed. Light and dark cost views were inspected.
+- Added checks for ambiguous arithmetic, midnight and daylight saving boundaries. Gallery setup now waits for the production stylesheet and synthetic vault login before measurement. Early probe exit removes its staged module. No reference images or comparison thresholds changed.
+- A temporary combined source tree with Windows revision `d0d90385c` passed type checking, 86 focused tests and a local build. Model quality, actual Windows upgrade recovery and Qwen latency still require separate validation. P1 remains open.
+
 # P1 incremental verification — local delivery review
 
 15 December 2026 · Code revision `ecd04fcc1`. Internal validation with isolated profiles and synthetic data. P1 remains open.
