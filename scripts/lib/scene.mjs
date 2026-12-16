@@ -510,7 +510,7 @@ export const COMANDO_MAC_GALLERIA = {
     ui: { id: 'approval.macNotReadOnly', values: { key: 'mdfind' } }
   }
 }
-export const seminaComandoMac = (quale) => (s, ctx) => withDb(s, (db) => {
+export const seminaComandoMac = (quale, { differisciIndice = false } = {}) => (s, ctx) => withDb(s, (db) => {
   const c = COMANDO_MAC_GALLERIA[quale]
   const id = `gall-comando-mac-${quale}`
   const input = { command: c.command }
@@ -519,9 +519,55 @@ export const seminaComandoMac = (quale) => (s, ctx) => withDb(s, (db) => {
       approvalId: id, tool: 'comando_mac', input, status: 'pending', keys: c.keys,
       macCommandAlways: c.macCommandAlways, ui: c.ui, ...(c.neverAuto ? { neverAuto: true } : {})
     }), ISTANTE_FERMO + 3_600_000)
-  db.prepare('INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)')
-    .run(id, ctx.mainBot.id, 'comando_mac', JSON.stringify(input), 'pending', ISTANTE_FERMO + 3_600_000, Number(e.lastInsertRowid))
+  const entryId = Number(e.lastInsertRowid)
+  const indicizza = (conn) => conn.prepare('INSERT OR REPLACE INTO approvals(id, agent_id, tool, input, status, created_at, entry_id) VALUES(?,?,?,?,?,?,?)')
+    .run(id, ctx.mainBot.id, 'comando_mac', JSON.stringify(input), 'pending', ISTANTE_FERMO + 3_600_000, entryId)
+  if (differisciIndice) return () => withDb(s, indicizza)
+  indicizza(db)
 })
+
+// A orologio fermo il refresh delle richieste può cadere fra i due temi.
+// Le foto approvate mostrano la decisione in chat. Poi si indicizza la STESSA
+// entry e si verifica il passaggio al compositore attraverso il centro reale.
+const servizioInDueTempi = async (s, ctx) => {
+  const indicizza = seminaComandoMac('servizio', { differisciIndice: true })(s, ctx)
+  return async () => {
+    await s.viewport(1280, 800)
+    await ensureSidebarNav(s)
+    const verifica = async (sincrona) => {
+      const stato = await s.eval(`
+        const all = id => [...document.querySelectorAll('[data-testid="' + id + '"]')]
+        const [card] = all('${sincrona ? 'composer-approval-card' : 'card-approvazione'}')
+        const [allow] = all('approval-allow')
+        const deny = [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Rifiuta')
+        return {
+          badge: all('sidebar-approvals')[0]?.getAttribute('aria-label'),
+          compatte: all('approval-compact-row').length,
+          compositori: all('composer-approval').length,
+          comando: card?.textContent.includes(${JSON.stringify(COMANDO_MAC_GALLERIA.servizio.command)}),
+          decisione: all('approval-allow').length === 1 && deny.length === 1 &&
+            card?.contains(allow) && card.contains(deny[0]) && !allow.disabled && !deny[0].disabled
+        }`)
+      const n = Number(sincrona)
+      const badge = sincrona ? /^Da approvare, 1 / : /^Da approvare$/
+      if (!badge.test(stato.badge) || stato.compatte !== n || stato.compositori !== n || !stato.comando || !stato.decisione) {
+        throw new Error('mdfind ' + (sincrona ? 'nel compositore' : 'in chat') + ': ' + JSON.stringify(stato))
+      }
+    }
+    await verifica(false)
+    indicizza()
+    await s.clic('sidebar-approvals')
+    await s.attendi(`!!document.querySelector('[data-testid="approvals-center-card"]')`, { entro: 5000, motivo: 'richiesta nel centro' })
+    await s.clic('approvals-center-close')
+    await s.attendi(`!document.querySelector('[data-testid="approvals-center"]') && !!document.querySelector('[data-testid="composer-approval-card"]')`, { entro: 5000, motivo: 'decisione sopra il compositore' })
+    for (const tema of ['chiaro', 'scuro']) {
+      await s.tema(tema)
+      await s.assesta()
+      await verifica(true)
+    }
+  }
+}
+
 export const pulisciComandoMac = (s, ctx) => withDb(s, (db) => {
   db.prepare("DELETE FROM approvals WHERE id LIKE 'gall-comando-mac-%'").run()
   db.prepare('DELETE FROM entries WHERE agent_id = ? AND meta LIKE ?').run(ctx.mainBot.id, '%"approvalId":"gall-comando-mac-%')
@@ -657,7 +703,7 @@ export const GALLERIA_PAGES = [
   {
     id: 'card-comando-mac-servizio', label: 'Chat › la card di comando_mac di mdfind (servizio del Mac: «Consenti sempre» spento)', group: 'Chat',
     root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', prepare: 'chat-fondo',
-    seed: seminaComandoMac('servizio'), unseed: pulisciComandoMac, focus: `document.querySelector('[data-testid="approval-allow"]')`
+    seed: seminaComandoMac('servizio'), seedInDueTempi: servizioInDueTempi, unseed: pulisciComandoMac, focus: `document.querySelector('[data-testid="approval-allow"]')`
   },
   // fase comandi-mac (CM-C): Impostazioni › Approvazioni coi consensi salvati
   // — la concessione di tutti i bot di comando_mac sotto «Tutti i bot»

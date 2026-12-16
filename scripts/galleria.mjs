@@ -1008,7 +1008,9 @@ try {
   const vuole = (p) => !SOLO || SOLO.includes(p.id)
   for (const page of pages.filter(vuole)) {
     // K1 (fase conversione-chat): le scene SEMINATE (GALLERIA_PAGES). I loro dati nascono nel DB dell'app di prova subito prima e spariscono subito dopo; il renderer si ricarica dopo l'uno e dopo l'altro, così lo stato nasce dal DB e nessuna scena di prima (la chat di squadra approvata) li vede. Stanno in FONDO alla corsa per la stessa ragione
-    if (page.seed) { await page.seed(s, ctx); await ricaricaRenderer(s) }
+    const seed = page.seedInDueTempi ?? page.seed
+    let secondaParte
+    if (seed) { secondaParte = await seed(s, ctx); await ricaricaRenderer(s) }
     for (const [w, tema] of combinazioni(page)) {
       const errori = []
       await cattura(s, page, ctx, w, tema, errori)
@@ -1021,6 +1023,10 @@ try {
       // la passata a 900 di SOLO CONTROLLO non entra negli esiti (niente
       // cattura, niente confronto): i suoi errori, semmai, sono già sopra
       if (tema !== 'solo-controllo') esiti.push(confronta(page, tema, w))
+    }
+    if (page.seedInDueTempi) {
+      await secondaParte()
+      log(page.id, 'decisione unica in chat e poi nel compositore in entrambi i temi')
     }
     if (page.unseed) { await page.unseed(s, ctx); await ricaricaRenderer(s) }
     log(page.id, '→', esiti.filter((e) => e.scena === page.id).map(testoEsito).join(', '))
