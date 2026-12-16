@@ -91,7 +91,7 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
       <DialogContent>
         <DialogHeader>
           <DialogTitle><Trans>Affida una missione al team</Trans></DialogTitle>
-          <DialogDescription><Trans>Il coordinatore organizza il lavoro. Tu verifichi la consegna. Restano valide le autorizzazioni del team.</Trans></DialogDescription>
+          <DialogDescription><Trans>Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni del team.</Trans></DialogDescription>
         </DialogHeader>
         <Text weight="medium" className="max-h-32 overflow-auto whitespace-pre-wrap wrap-anywhere">{objective}</Text>
         <label className="flex flex-col gap-2">

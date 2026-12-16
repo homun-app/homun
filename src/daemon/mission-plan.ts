@@ -1,3 +1,4 @@
+import { ensureLocalTurnProvider } from './local-model'
 import { drainMissionCall } from '../main/agent/call-usage'
 import { sourceBrief } from '../main/store/mission-sources'
 import type { DatabaseSync } from 'node:sqlite'
@@ -23,9 +24,11 @@ export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = ll
   const provider = getProvider(resolved.providerId)
   if (!provider || provider.enabled === false) return
   try {
+    // The integrated server assigns its endpoint and key at startup, never in settings.
+    const active = await ensureLocalTurnProvider(provider)
     const response = await drainMissionCall({
       agentId: agent.id, providerId: provider.id, providerKind: provider.kind, model: resolved.model, source: 'mission-plan'
-    }, stream(provider, resolved.model, [
+    }, stream(active, resolved.model, [
       { role: 'system', content: 'Propose a short numbered work plan in the language of the objective. Only plan. Never claim to have acted. Identify sources, checks for each criterion and any action needing approval. Use plain text under 1500 characters.' },
       { role: 'user', content: JSON.stringify({ objective: brief.text, criteria: JSON.parse(String(brief.criteria)), ...sourceBrief(brief) }) }
     ], [], AbortSignal.timeout(60000), {

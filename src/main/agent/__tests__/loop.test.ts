@@ -897,6 +897,7 @@ function gated(text: string) {
 }
 
 beforeEach(() => {
+  localModelState.turns.length = 0
   approvalsIndex.rows.length = 0
   h.db.entries.length = 0
   h.db.agents.clear()
@@ -7063,6 +7064,19 @@ describe('fase 18b (H2): la catena delle riserve nel turno', () => {
     h.db.providers.push({ id, enabled: true, kind: 'openai-compatible' })
   }
 
+  it('does not start a built-in mission on a reserve after an ordinary chat cooled the primary', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    h.db.providers = [{ id: 'prov', enabled: true, kind: 'homun-local' }]
+    addProvider('cloud')
+    setChain([{ providerId: 'cloud', model: 'remote' }])
+    h.llm.queue = [{ error: rateLimit() }, { text: 'Regular chat' }]
+    await runTurn(AGENT, 'Chat', emit)
+    expect(h.llm.models).toEqual(['m1', 'remote'])
+    h.llm.queue = [{ text: 'Mission' }]
+    await inMission(43, () => runTurn(AGENT, 'Synthetic brief', emit))
+    expect(h.llm.models).toEqual(['m1', 'remote', 'm1'])
+  })
+
   it('primario 429 → riserva su ALTRO provider: consegna, notice modelFallbackRoute, uso registrato sulla riserva', async () => {
     addProvider('prov2')
     setChain([{ providerId: 'prov2', model: 'm2' }])
@@ -9388,6 +9402,17 @@ describe('fase locale (L1): recupero delle chiamate scritte come testo', () => {
     for (const e of h.db.entries.filter((x) => x.kind === 'send-message' || x.kind === 'message')) {
       expect(e.content).not.toContain('<tool_call>')
     }
+  })
+
+  it('keeps an integrated mission on-device when the primary fails despite a configured cloud fallback', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    h.db.providers = [{ id: 'prov', enabled: true, kind: 'homun-local' },
+      { id: 'cloud', enabled: true, kind: 'openai-compatible' }]
+    h.db.settings.set('models.fallbackChain', [{ providerId: 'cloud', model: 'remote' }])
+    h.llm.queue = [{ error: httpError503() }, { text: 'Unexpected fallback' }]
+    await inMission(42, () => runTurn(AGENT, 'Synthetic brief', emit))
+    expect(h.llm.models).toEqual(['m1'])
+    expect(h.db.entries.some(e => e.kind === 'event' && e.meta?.stopReason === 'model-error')).toBe(true)
   })
 
   it('provider «Integrato» (homun-local): baseUrl e chiave di ensureRunning a OGNI chiamata, mai il salvato', async () => {

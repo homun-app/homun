@@ -390,7 +390,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   const chain = routeChain(primary, {
     // il provider del bot entra sempre (è quello di primary: EnabledByConstruction)
     providers: [...allProviders.filter((x) => x.id !== ctx.provider.id), ctx.provider],
-    chain: fallbackChain
+    // A built-in mission may contain private excerpts. Never route it through
+    // a chat reserve, even when the primary is already cooling down.
+    chain: currentMission() && turnPrep.activeProvider.kind === 'homun-local' ? [] : fallbackChain
   })
   // H2.3: il turno parte dal primo anello NON raffreddato; se lo sono
   // tutti, parte da primary (meglio un tentativo che un turno muto)

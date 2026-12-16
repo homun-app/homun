@@ -43,6 +43,34 @@ function usage(costUsd: number | null) {
 }
 
 describe('missioni locali', () => {
+  it('uses the live integrated endpoint for a plan and sends nothing if startup fails', async () => {
+    const { id, agent, info } = team()
+    const providers = await import('../../main/agent/providers')
+    const local = await import('../local-model')
+    const stored = { ...providers.getProvider('fake')!, id: 'homun-local', kind: 'homun-local' as const }
+    updateAgent(agent.id, { providerId: stored.id, model: 'offline' })
+    const lookup = vi.spyOn(providers, 'getProvider').mockReturnValue(stored)
+    const endpoint = vi.spyOn(local, 'ensureLocalTurnProvider')
+      .mockRejectedValueOnce(Error('Not ready'))
+      .mockResolvedValueOnce({ ...stored, baseUrl: 'http://127.0.0.1:8431', apiKey: 'fixture' })
+    try {
+      const request = vi.fn(() => ({ drain: async () => ({ text: 'Read brief', finishReason: 'stop', toolCalls: [] }) }))
+      for (const ready of [false, true]) {
+        const root = missionCommand(id, { action: 'propose', objective: 'Proposal', criteria: ['Total'] })
+        const job = listJobs(db()).find(j => j.payload.missionId === root)!
+        await proposeMissionPlan(db(), job, request as unknown as typeof llmStream)
+        db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+        expect(request).toHaveBeenCalledTimes(ready ? 1 : 0)
+        expect(info(root).plan).toBe(ready ? 'Read brief' : null)
+        missionCommand(id, { action: 'cancel', root })
+      }
+      expect(request.mock.calls[0]).toMatchObject({ 0: { baseUrl: 'http://127.0.0.1:8431', apiKey: 'fixture' } })
+    } finally {
+      endpoint.mockRestore()
+      lookup.mockRestore()
+    }
+  })
+
   it('propone senza strumenti, attende il piano modificato e avvia il lavoro una volta sola', async () => {
     const { id, info } = team()
     const root = missionCommand(id, { action: 'propose', objective: 'Verifica listino', criteria: ['Cita riga'] })

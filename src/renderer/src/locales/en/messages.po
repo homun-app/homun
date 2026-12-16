@@ -4465,8 +4465,8 @@ msgid "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annull
 msgstr "The coordinator did not produce a plan. Enter the steps or cancel the mission."
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Il coordinatore organizza il lavoro. Tu verifichi la consegna. Restano valide le autorizzazioni del team."
-msgstr "The coordinator organizes the work. You review the result. Existing team permissions still apply."
+msgid "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni del team."
+msgstr "The coordinator uses its own model. A cloud model may send your objective and excerpts to the provider and incur charges. Existing team permissions still apply."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Il costo è un minimo: alcuni modelli non hanno un prezzo."
