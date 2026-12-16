@@ -1,3 +1,16 @@
+# Mac P1 beta preparation — localized startup and endpoint checks
+
+16 December 2026. Code revision `06da298ed`, including `010a0e0cd`. Internal offline checks only. Window visibility remains open.
+
+- The main process reads the committed UI language from a short-lived read-only SQLite connection while the daemon connects. The renderer activates its catalog before mounting. An unavailable snapshot uses the existing bounded daemon read. If both fail, the system language may appear until recovery. The confirmation check now includes the configured provider type and endpoint. Older ID-only plans require a fresh request.
+- FATTO passed in 12 min 46 s with five workers. Standard suite 8,063 passed and 14 skipped. Simulated CI 8,059 passed and 18 skipped. Types, build, 192 identical scenes, both mission probes and cleanup passed. Daemon restart 18/18 and previous beta migration 31/31. Three simulated runs per task, median first draft 263 ms for proposals and 266 ms for prices. No duplicate drafts or extra sends. All 18 calls unpriced. Temporary combined tree with Windows `7a2bbfb0d` passed types, 110 tests and build.
+- On a disposable Italian profile switched to English, the only catalog activation was English in cold, stale and warm launches. With a 3.2 s daemon delay, the renderer was ready at 283 and 296 ms, before connection at 3,710 and 3,716 ms. Existing Italian messages retained their original text.
+- The initial instrumented run stopped after 18 passes when the diagnostic reader encountered a missing snapshot. The complete repeat recorded 30 React frames but passed only 23/30 window checks (9 cold, 10 warm, 4 stale). Seven launches lacked both window-shown and the subsequent snapshot. The system check waits for window-shown. The separate return experiment never observed a hidden page. The session was locked during part of testing. No changes to focus, thresholds or approved images.
+- Median cold language wait was 2 ms and React mount was 210 ms from navigation, compared with 532 ms and 737.5 ms in an earlier instrumented series on `6b623d45a`. Different machine conditions limit the comparison.
+
+A further repeat passed 29/30 (10 cold, 10 warm, 9 stale), with 30 React frames. Median local preference wait was 2 ms in every group and median cold mount was 199.5 ms. On the failed stale launch, an independent native sample found a 1200 × 800 window fully on screen. Electron reported it visible and unfocused at both samples. No show event was logged and no snapshot followed. This observation does not establish visibility in earlier failures.
+The separate return retry saw blur while still visible. No hidden reload or return frame could be verified.
+
 # Mac P1 beta preparation - plan confirmation and interrupted work
 
 16 December 2026. Code revision `65d6a7fd3`. Internal offline validation.
