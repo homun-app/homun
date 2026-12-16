@@ -1,4 +1,4 @@
-import { extension, formats } from '../sheets/model'
+import { extension, formats } from './sheets/model'
 
 const groups = {
   sheet: formats,
@@ -13,7 +13,7 @@ const groups = {
 }
 export type Kind = keyof typeof groups
 export const accepted = Object.values(groups).flat()
-export function kindOf(file: File) {
+export function kindOf(file: Pick<File, 'name'>) {
   return (Object.keys(groups) as Kind[]).find((k) => groups[k].includes(extension(file.name)))
 }
 

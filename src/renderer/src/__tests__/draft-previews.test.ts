@@ -1,11 +1,11 @@
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it, vi } from 'vitest'
 import type { PDFDocumentProxy } from 'unpdf/pdfjs'
-import { kindOf, initialView } from '../lib/preview/formats'
+import { kindOf, initialView } from '../../../shared/preview-formats'
 import { symbols } from '../lib/preview/outline'
 import { sections } from '../lib/preview/sections'
 import { findPage } from '../lib/preview/media'
-import { archive } from '../lib/sheets/archive'
+import { archive } from '../../../shared/sheets/archive'
 
 function word(content: string) {
   const zip = zipSync({ 'word/document.xml': strToU8(content) })

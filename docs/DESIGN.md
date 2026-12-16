@@ -418,7 +418,7 @@ Gallery: plugin-connettori, impostazioni-cassaforte.
 
 ### draft-sheets
 
-The team draft owns local attachments. Its picker, tray and resizable preview share one file list. Only the message text goes to the team. Changing the active attachment releases its reader and keeps view settings in memory.
+The team draft owns local attachments. Its picker, tray and resizable preview share one file list. Preview keeps all drafts local. Send commits the message and its attachments together for the coordinator alone. Private copies and pinned Library references reopen in the same viewer. Only verified page references and locally computed filter results link to evidence. Changing the active attachment releases its reader and keeps view settings in memory.
 
 ### sheet-grid
 

@@ -1,5 +1,5 @@
-import { extension, SheetError } from '../sheets/model'
-import { kindOf, type SectionRequest } from './formats'
+import { extension, SheetError } from '../../../../shared/sheets/model'
+import { kindOf, type SectionRequest } from '../../../../shared/preview-formats'
 import { symbols } from './outline'
 import { sections } from './sections'
 

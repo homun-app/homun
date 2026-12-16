@@ -42,7 +42,7 @@ import { nextRoute, fallbackEligible } from '../model-fallback'
 import { coolDown, isCooled, markHealthy } from '../route-health'
 import { modelCapabilities } from '../llm-pi'
 import { isLocalProvider } from '../../../shared/network-host'
-import { getGroup, getGroupMessage, isGroupMember, addGroupMessage, scheduleTurnsForMessage, groupsOfMember } from '../../store/groups'
+import { getGroup, publicGroupMessage, isGroupMember, addGroupMessage, scheduleTurnsForMessage, groupsOfMember } from '../../store/groups'
 import { nextPostDepth, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
@@ -2673,7 +2673,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           result = 'You have already written in the group in this turn: at most one message per turn. Merge the content or wait for the next round.'
         } else {
           const replyTo = input.replyTo !== undefined && input.replyTo !== null ? Number(input.replyTo) : null
-          if (replyTo !== null && !getGroupMessage(replyTo)) {
+          if (replyTo !== null && !publicGroupMessage(gid, replyTo)) {
             result = `The message ${replyTo} you are replying to does not exist in this group.`
           } else {
             // catena causale: il post di un turno di gruppo ha depth = max(depth

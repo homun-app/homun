@@ -10,13 +10,15 @@ import {
   Files,
   Maximize2,
   Minimize2,
+  Library,
+  LockKeyhole,
   Paperclip,
   X
 } from 'lucide-react'
 import { CHAT_MIN } from '../../layout'
 import { SIDEBAR_HEAD_PAD } from '../../../../shared/window-frame'
-import { extension, MiB, type Issue, type Reply, type SheetRequest } from '../../lib/sheets/model'
-import { accepted as formats, kindOf, initialView } from '../../lib/preview/formats'
+import { extension, MiB, type Issue, type Reply, type SheetRequest } from '../../../../shared/sheets/model'
+import { accepted as formats, kindOf, initialView } from '../../../../shared/preview-formats'
 import { Button } from './button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog'
 import { Input } from './input'
@@ -25,7 +27,18 @@ import { SheetGrid, emptyGrid, type GridState } from './sheet-grid'
 import { MediaPreview } from './media-preview'
 import { TextPreview } from './text-preview'
 
-function FileIcon({ file, className }: { file: File; className: string }) {
+import { api } from '../../store'
+import type { GroupMessageInfo, LibraryItemInfo } from '../../../../shared/types'
+import {
+  ANALYSIS_BYTES,
+  ANALYSIS_FILES,
+  CHUNK,
+  type LibraryRef,
+  type Packet,
+  type Evidence
+} from '../../../../shared/attachments'
+
+function FileIcon({ file, className }: { file: Pick<File, 'name'>; className: string }) {
   const kind = kindOf(file)
   const Icon =
     kind === 'sheet'
@@ -38,7 +51,18 @@ function FileIcon({ file, className }: { file: File; className: string }) {
   return <Icon className={className} />
 }
 
+async function encode(blob: Blob) {
+  const reader = new FileReader()
+  return new Promise<string>((resolve, reject) => {
+    reader.onload = () => resolve(String(reader.result).split(',')[1])
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
 interface Draft {
+  library?: LibraryRef
+  sent?: boolean
   view: ReturnType<typeof initialView>
   file: File
   name: string
@@ -317,10 +341,12 @@ function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: 
             </p>
             <p className="text-caption text-muted-foreground">{size(draft.file.size)}</p>
           </div>
-          <Button size="sm" variant="ghost" onClick={show}>
-            <Files className="size-4" />
-            {t`File`}
-          </Button>
+          {!draft.sent && (
+            <Button size="sm" variant="ghost" onClick={show}>
+              <Files className="size-4" />
+              {t`File`}
+            </Button>
+          )}
           {fits && (
             <Button
               size="sm"
@@ -343,7 +369,11 @@ function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: 
   )
 }
 
-export function useDraftSheets(group: number | null, insertText: (value: string) => void) {
+export function useDraftSheets(
+  group: number | null,
+  insertText: (value: string) => void,
+  recipient?: { agentId: string; name: string }
+) {
   const { t } = useLingui()
   const messages = useMessages()
   const [drafts, setDrafts] = useState<Draft[]>([])
@@ -356,7 +386,99 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const serial = useRef(0)
+  const generation = useRef(0)
+  const lock = useRef(false)
+  const [busy, working] = useState(false)
+  const [notice, report] = useState('')
+  const [choices, choose] = useState<LibraryItemInfo[]>()
+  function progress(value: boolean) {
+    lock.current = value
+    working(value)
+  }
+  const origin = (ref?: LibraryRef) => (ref ? t`Libreria · v${ref.version}` : t`Copia privata`)
+  async function perform(task: (valid: () => boolean) => Promise<void>, failure: string) {
+    if (lock.current) return
+    const token = generation.current
+    const valid = () => token === generation.current
+    progress(true)
+    report('')
+    try {
+      await task(valid)
+    } catch {
+      if (valid()) report(failure)
+    } finally {
+      if (valid()) progress(false)
+    }
+  }
+  function browse() {
+    return perform(
+      async (valid) => {
+        const items = await api.libraryList()
+        if (valid())
+          choose(
+            items.filter(
+              (i) => i.kind === 'document' || (i.kind === 'file' && formats.includes(extension(i.fileName ?? '')))
+            )
+          )
+      },
+      t`Libreria non disponibile.`
+    )
+  }
+  function load(source: { root: number; index: number } | LibraryItemInfo, link?: Evidence) {
+    if (!group) return
+    choose(undefined)
+    return perform(
+      async (valid) => {
+        const parts: BlobPart[] = []
+        let offset = 0,
+          digest: string | undefined
+        while (valid()) {
+          const reply = await api.groupAttachment(
+            'root' in source
+              ? { op: 'read', group, ...source, offset }
+              : { op: 'library', group, id: source.id, version: source.currentVersion, digest, offset }
+          )
+          if (!valid()) return
+          if (!reply?.data) throw Error()
+          const { name, library, size } = reply.file
+          digest = library?.digest
+          const binary = atob(reply.data)
+          const bytes = new Uint8Array(binary.length)
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+          if (bytes.length !== Math.min(CHUNK, size - offset)) throw Error()
+          parts.push(bytes)
+          offset += bytes.length
+          if (offset < size) continue
+          const file = new File(parts, name)
+          if (!('root' in source)) add([file], library)
+          else {
+            const draft: Draft = {
+              sent: true,
+              file,
+              name,
+              library,
+              id: ++serial.current,
+              tab: 0,
+              separator: '',
+              positions: new Map(),
+              grids: new Map(),
+              view: initialView()
+            }
+            if (link && 'page' in link) draft.view.page = link.page
+            if (link && 'conditions' in link) draft.grids.set('0-1', { ...emptyGrid(), conditions: link.conditions })
+            open(draft)
+          }
+          return
+        }
+      },
+      t`File non disponibile. La versione potrebbe essere stata rimossa dalla Libreria.`
+    )
+  }
   useLayoutEffect(() => {
+    generation.current++
+    progress(false)
+    report('')
+    choose(undefined)
     setDrafts([])
     open(undefined)
     showList(false)
@@ -364,8 +486,13 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
     warn(false)
     search('')
     filter('')
+    return () => {
+      generation.current++
+    }
   }, [group])
-  function add(files: File[]) {
+  function add(files: File[], library?: LibraryRef) {
+    if (lock.current && !library) return
+    report('')
     const next = [...drafts]
     const names = new Set(next.map((d) => d.name))
     let bytes = next.reduce((n, d) => n + d.file.size, 0)
@@ -381,6 +508,7 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
       while (names.has(name)) name = file.name + ' (' + ++k + ')'
       names.add(name)
       const draft = {
+        library,
         view: initialView(),
         file,
         name,
@@ -421,7 +549,7 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
         <button
           type="button"
           className="flex h-control-sm min-w-0 flex-1 items-center gap-1 pl-2 text-left text-small"
-          disabled={!!error}
+          disabled={busy || !!error}
           title={error ? messages[error] : d.name}
           aria-pressed={active === d}
           onClick={() => {
@@ -432,7 +560,10 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           <span className={error ? 'text-destructive' : 'text-primary'}>
             <FileIcon file={d.file} className="size-4 shrink-0" />
           </span>
-          <span className="flex-1 truncate">{d.name}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{d.name}</span>
+            <span className="block truncate text-caption text-muted-foreground">{origin(d.library)}</span>
+          </span>
           {detail && (
             <span className="text-caption text-muted-foreground">{error ? messages[error] : size(d.file.size)}</span>
           )}
@@ -442,8 +573,10 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           size="sm"
           icon
           variant="ghost"
+          disabled={busy}
           aria-label={remove}
           onClick={() => {
+            report('')
             if (active === d) close()
             setDrafts(drafts.filter((item) => item !== d))
             if (drafts.length === 1) showList(false)
@@ -456,11 +589,113 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
     )
   }
   const short = drafts.length <= 3 ? drafts : drafts.slice(0, 2)
-  if (active && !short.includes(active)) short[1] = active
+  if (active && !active.sent && !short.includes(active)) short[1] = active
   const count = drafts.length
   const invalid = drafts.find((d) => problem(d.file))
+  const disabled = busy || !!invalid || !!(count && !recipient)
   return {
     close,
+    busy,
+    count,
+    disabled,
+    sendLabel: count ? t`Invia con ${count} file` : t`Invia`,
+    send(text: string, done: () => void) {
+      if (disabled || !group || !recipient || !count) return
+      return perform(
+        async (valid) => {
+          const batch = crypto.randomUUID()
+          try {
+            for (const [index, d] of drafts.entries()) {
+              if (d.library) continue
+              for (let offset = 0; offset < d.file.size; offset += CHUNK) {
+                if (!valid()) return
+                const data = await encode(d.file.slice(offset, offset + CHUNK))
+                if (!valid()) return
+                await api.groupAttachment({
+                  op: 'write',
+                  group,
+                  batch,
+                  recipient: recipient.agentId,
+                  index,
+                  offset,
+                  data
+                })
+              }
+            }
+            if (!valid()) return
+            await api.groupSendUser(group, text, {
+              batch,
+              recipient: recipient.agentId,
+              files: drafts.map((d) => ({ name: d.file.name, size: d.file.size, library: d.library }))
+            })
+            if (valid()) {
+              setDrafts([])
+              open(undefined)
+              warn(false)
+              done()
+            }
+          } finally {
+            await api.groupAttachment({ op: 'discard', group, batch }).catch(() => undefined)
+          }
+        },
+        t`Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore.`
+      )
+    },
+    sent(root: number, packet: Packet) {
+      return (
+        <div className="flex max-w-full flex-col items-end gap-1">
+          <div className="flex flex-wrap justify-end gap-1">
+            {packet.files.map((file, index) => (
+              <Button
+                key={index}
+                variant="secondary"
+                type="button"
+                disabled={busy}
+                title={file.name}
+                onClick={() => load({ root, index })}
+              >
+                <FileIcon file={file} className="size-4 text-primary" />
+                <span className="max-w-48 truncate text-left">
+                  {file.name}
+                  <span className="block text-caption text-muted-foreground">
+                    {origin(file.library)} · {size(file.size)}
+                  </span>
+                </span>
+              </Button>
+            ))}
+          </div>
+          <p className="flex items-center gap-1 text-caption text-muted-foreground">
+            <LockKeyhole className="size-4" />
+            {t`Allegati per ${packet.name} soltanto · Sul Mac`}
+          </p>
+          {packet.status !== 'answered' && (
+            <p className="text-caption text-muted-foreground">
+              {packet.status === 'pending'
+                ? t`Analisi locale in attesa…`
+                : packet.status === 'unavailable'
+                  ? t`File salvati. Analisi non disponibile con il modello attuale o il limite di utilizzo raggiunto.`
+                  : t`File salvati. Analisi locale non completata.`}
+            </p>
+          )}
+        </div>
+      )
+    },
+    links(post?: GroupMessageInfo) {
+      return post?.packet?.evidence?.map((link, i) => (
+        <Button
+          key={i}
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          title={'page' in link ? link.quote : post.packet?.files[link.index].name}
+          onClick={() => load({ root: post.id, index: link.index }, link)}
+        >
+          {'page' in link
+            ? t`${post.packet?.files[link.index].name} · Pagina ${link.page}`
+            : t`Vedi le righe · ${link.count}`}
+        </Button>
+      ))
+    },
     events: {
       onDragOver: (e: DragEvent) => {
         if (e.dataTransfer.types.includes('Files')) e.preventDefault()
@@ -498,6 +733,7 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           }}
         />
         <Button
+          disabled={busy}
           ref={trigger}
           type="button"
           variant="ghost"
@@ -508,11 +744,51 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
         >
           <Paperclip className="size-4" />
         </Button>
+        {recipient && (
+          <Button
+            type="button"
+            variant="ghost"
+            icon
+            disabled={busy}
+            title={t`Allega dalla Libreria`}
+            aria-label={t`Allega dalla Libreria`}
+            onClick={browse}
+          >
+            <Library className="size-4" />
+          </Button>
+        )}
       </>
     ),
     tray: (
       <>
-        {paste && (
+        {busy && <p role="status" className="text-caption">{t`Preparazione dei file…`}</p>}
+        {notice && (
+          <p role="alert" className="text-small text-destructive">
+            {notice}
+          </p>
+        )}
+        <Dialog
+          open={!!choices}
+          onOpenChange={(v) => {
+            if (!v) choose(undefined)
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t`Allega dalla Libreria`}</DialogTitle>
+              <DialogDescription>{t`Il messaggio conserverà il riferimento alla versione selezionata.`}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col overflow-auto" style={{ maxHeight: '52vh' }}>
+              {choices?.map((i) => (
+                <Button variant="ghost" key={i.id} onClick={() => load(i)}>
+                  <span className="truncate">{i.fileName || i.title}</span> · v{i.currentVersion}
+                </Button>
+              ))}
+              {!choices?.length && <p>{t`Nessun risultato.`}</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
+        {paste && !busy && (
           <div className="flex flex-wrap items-center gap-1 text-small">
             <Button
               size="sm"
@@ -553,7 +829,19 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
                 {count > 3 ? t`+${count - 2} altri` : <Files className="size-4" />}
               </Button>
             </div>
-            <p className="mb-1 text-caption text-muted-foreground">{t`Solo anteprima locale. Al team viene inviato solo il testo.`}</p>
+            <p className="mb-1 flex items-center gap-1 text-caption text-muted-foreground">
+              <LockKeyhole className="size-4" />
+              {recipient
+                ? drafts.some((d) => d.library)
+                  ? t`Invio solo a ${recipient.name} sul Mac. I permessi della Libreria restano invariati.`
+                  : count === 1
+                    ? t`Con l’invio, solo ${recipient.name} potrà leggere il file completo sul Mac.`
+                    : t`Con l’invio, solo ${recipient.name} potrà leggere i ${count} file completi sul Mac.`
+                : t`Per inviare i file serve un coordinatore.`}
+            </p>
+            {(count > ANALYSIS_FILES || drafts.reduce((sum, d) => sum + d.file.size, 0) > ANALYSIS_BYTES) && (
+              <p className="text-caption text-muted-foreground">{t`I file saranno salvati senza analisi. Per analizzarli invia fino a 10 file e 32 MiB alla volta.`}</p>
+            )}
           </>
         )}
         <Dialog open={list} onOpenChange={showList}>
@@ -601,6 +889,6 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
         </Dialog>
       </>
     ),
-    panel: active ? <Panel draft={active} show={show} close={close} /> : null
+    panel: active ? <Panel key={active.id} draft={active} show={show} close={close} /> : null
   }
 }

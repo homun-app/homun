@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react'
 import { Button } from './button'
 import { Input } from './input'
-import type { View } from '../../lib/preview/formats'
+import type { View } from '../../../../shared/preview-formats'
 
 export function Tool({
   label,

@@ -96,7 +96,7 @@ const BOLLA_BOT = 'min-w-0 rounded-surface bg-muted px-4 py-2 text-chat'
 const RIGA_BOT = 'flex w-fit max-w-[85%] gap-3 text-chat'
 
 /** Il messaggio di un bot: mascotte, nome nel suo colore, il testo come markdown (con le menzioni). */
-function TeamBotMessage({ m, group }: { m: GroupMessageInfo; group: GroupInfo }) {
+function TeamBotMessage({ m, group, links }: { m: GroupMessageInfo; group: GroupInfo; links?: ReactNode }) {
   const agents = useStore((s) => s.agents)
   const mainAgentId = useStore((s) => s.mainAgentId)
   const effectiveMain = mainAgentId ?? agents[0]?.id ?? null
@@ -135,7 +135,7 @@ function TeamBotMessage({ m, group }: { m: GroupMessageInfo; group: GroupInfo })
           {m.authorName}{isCoord ? <span className="ml-1 text-caption font-normal text-muted-foreground">· <Trans>coordinatore</Trans></span> : null}
         </Text>
         <div className={BOLLA_BOT}>
-          <BotMarkdown text={m.text} components={components} />
+          {m.privateReply ? <Text size="inherit" className="whitespace-pre-wrap">{m.text}</Text> : <BotMarkdown text={m.text} components={components} />}{links}
         </div>
       </div>
     </div>
@@ -273,6 +273,7 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
   const scrollRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const group = groups.find((g) => g.id === openGroupId)
+  useLayoutEffect(() => setText(''), [openGroupId])
   const sheets = useDraftSheets(group?.id ?? null, (value) => {
     const field = taRef.current
     const start = field?.selectionStart ?? text.length
@@ -281,7 +282,7 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
       field?.focus()
       field?.setSelectionRange(start + value.length, start + value.length)
     })
-  })
+  }, group?.members.find(m => m.agentId === group.coordinatorId))
 
   const rightPanel = membersRequested && !sheets.panel
   const previewGroup = sheets.panel ? openGroupId : null
@@ -309,8 +310,8 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
   })()
   const mentionOptions = useMemo(() => {
     if (mentionQuery === null || !group) return []
-    return group.members.filter((m) => m.name.toLowerCase().startsWith(mentionQuery))
-  }, [mentionQuery, group])
+    return group.members.filter((m) => (!sheets.count || m.coordinator) && m.name.toLowerCase().startsWith(mentionQuery))
+  }, [mentionQuery, group, sheets.count])
   const pickMention = (name: string): void => {
     const el = taRef.current
     const at = el ? el.selectionStart ?? text.length : text.length
@@ -344,6 +345,11 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
 
   const sendNow = (): void => {
     if (!text.trim()) return
+    if (sheets.busy) return
+    if (sheets.count) {
+      void sheets.send(text.trim(), () => setText(''))
+      return
+    }
     sendGroupMessage(text)
     setText('')
   }
@@ -466,7 +472,7 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
                   ) : m.mission ? (
                     <MissionCard memberName={id => memberAgent(id)?.name} key={`${m.id}-${m.mission.version}-${m.mission.quality?.mode}`} group={group.id} objective={m.text} info={m.mission} owner={memberAgent(m.mission.coordinator)?.name} />
                   ) : m.authorKind === 'user' ? (
-                    <div className="flex justify-end">
+                    <div className="flex flex-col items-end gap-1">
                       {/* G1 (fase 0.3.1001 grafica): bolla utente NEUTRA, gli stessi
                           token --bubble-user della chat uno-a-uno. Fase design
                           (DS4): la taglia della chat (text-chat, come i messaggi del bot), al massimo l'85% della colonna,
@@ -474,13 +480,17 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
                       <div className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-2 text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
                         {m.text}
                       </div>
+                      {m.packet && sheets.sent(m.id, m.packet)}
                     </div>
                   ) : m.authorKind === 'relay' ? (
                     <RelayRow m={m} />
                   ) : m.authorKind === 'artifact' ? (
                     <ArtifactCard m={m} agents={agents} />
                   ) : (
-                    <TeamBotMessage m={m} group={group} />
+                    <TeamBotMessage
+                      m={m} group={group}
+                      links={m.privateReply && sheets.links(groupMessages.find(post => post.id === m.replyTo))}
+                    />
                   )
                 rows.push({ key: `m${m.id}`, at: m.createdAt, node })
               }
@@ -540,10 +550,11 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
               >
                 {sheets.picker}
                 <textarea
+                  disabled={sheets.busy}
                   onPaste={sheets.onPaste}
                   ref={taRef}
                   className={cn('max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground', layoutCls.field)}
-                  placeholder={placeholder}
+                  placeholder={sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi al team` : placeholder}
                   rows={Math.min(4, text.split('\n').length)}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -554,19 +565,19 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
                       else setMentionIdx((i) => (e.key === 'ArrowDown' ? (i + 1) % mentionOptions.length : (i - 1 + mentionOptions.length) % mentionOptions.length))
                       return
                     }
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault()
                       if (mentionOptions.length > 0) pickMention(mentionOptions[mentionIdx]!.name)
                       else sendNow()
                     }
                   }}
                 />
-                {text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
+                {!sheets.count && !sheets.busy && text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
                 <Button
                   type="submit"
-                  aria-label={t`Invia`}
-                  title={t`Invia`}
-                  disabled={!text.trim()}
+                  aria-label={sheets.sendLabel}
+                  title={sheets.sendLabel}
+                  disabled={!text.trim() || sheets.disabled}
                   className={layoutCls.push}
                 >
                   <ArrowUp className="size-4" />

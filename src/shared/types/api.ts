@@ -177,7 +177,8 @@ export interface SandbotApi {
   groupMessages(groupId: number): Promise<GroupMessageInfo[]>
   groupDocument(group: number, name: string, data: string, citation: string, excerpt: string, root: number, version: number): Promise<import('./groups').DocumentCheck>
   groupMission(groupId: number, command: import('./groups').MissionCommand): Promise<number>
-  groupSendUser(groupId: number, text: string): Promise<void>
+  groupAttachment(request: import('../attachments').Transfer): Promise<import('../attachments').TransferResult>
+  groupSendUser(groupId: number, text: string, submission?: import('../attachments').Submission): Promise<void>
   /**
    * Fase 16b (S1.3): squadre create e modificate dalla UI. La creazione è
    * dell'UTENTE (created_by 'user', niente card di approvazione); le regole

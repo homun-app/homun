@@ -1,5 +1,5 @@
 import { parse } from '@babel/parser'
-import type { Outline } from './formats'
+import type { Outline } from '../../../../shared/preview-formats'
 
 export function symbols(ext: string, lines: string[], partial: boolean) {
   const result: Outline[] = []

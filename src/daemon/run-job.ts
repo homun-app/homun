@@ -208,6 +208,16 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // sua apertura (blocco evidenza), la scadenza dei 5 minuti e l'esito nel
     // registro (SENT | PASS | TIMEOUT | CANCELLED | ERROR | SKIPPED)
     if (job.kind === 'group-turn') {
+      if (typeof job.payload.attachmentRoot === 'number') {
+        if (job.attempts === 1) {
+          const { attachmentTurn } = await import('./attachment-turn')
+          await attachmentTurn(Number(job.payload.groupId), job.payload.attachmentRoot, job.agent_id, job.id)
+        } else {
+          db.prepare("UPDATE private_posts SET status='failed' WHERE job=? AND status='pending'").run(job.id)
+        }
+        emit({type:'groups'})
+        return
+      }
       await runGroupTurnJob(
         db,
         { runTurn: runTurnFn, interrupt, now: Date.now, armTimeout: defaultArmTimeout },

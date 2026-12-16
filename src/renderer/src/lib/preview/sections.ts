@@ -1,8 +1,8 @@
 import { SaxesParser } from 'saxes'
-import { archive } from '../sheets/archive'
-import { decoded } from '../sheets/delimited'
-import { MiB, SheetError } from '../sheets/model'
-import type { Section } from './formats'
+import { archive } from '../../../../shared/sheets/archive'
+import { decoded } from '../../../../shared/sheets/delimited'
+import { MiB, SheetError } from '../../../../shared/sheets/model'
+import type { Section } from '../../../../shared/preview-formats'
 
 async function* lines(file: File) {
   let tail = '',

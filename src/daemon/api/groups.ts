@@ -32,10 +32,17 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       worker.poke()
       return root
     },
+    'groups:attachment': async ([request]) => {
+      const { transfer } = await import('../../main/store/group-attachments')
+      return transfer(request as import('../../shared/attachments').Transfer)
+    },
     'groups:messages': async ([groupId]) => {
       const { groupMessages } = await import('../../main/store/groups')
+      const { packetMap } = await import('../../main/store/group-attachments')
+      const packets = packetMap(Number(groupId))
       const missions = teamMissions(Number(groupId))
       return groupMessages(Number(groupId)).map((m) => ({
+        ...(packets.has(m.id) ? {packet: packets.get(m.id)} : m.root_id && packets.has(m.root_id) ? {privateReply:true} : {}),
         ...(missions.has(m.id) ? { mission: missions.get(m.id) } : {}),
         id: m.id, groupId: m.group_id, authorKind: m.author_kind, authorId: m.author_id,
         authorName: m.author_name, text: m.text, replyTo: m.reply_to, createdAt: m.created_at,
@@ -43,7 +50,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         summary: m.summary === 1
       }))
     },
-    'groups:send-user': async ([groupId, text]) => {
+    'groups:send-user': async ([groupId, text, submission]) => {
       // l'utente scrive nel gruppo: messaggio depth 0 (apre la catena) e
       // pianificazione dei turni per i membri
       const groups = await import('../../main/store/groups')
@@ -51,6 +58,13 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       if (!g) throw uiError(UI.rpcGroupNotFound)
       const t = String(text ?? '').trim()
       if (!t) throw uiError(UI.rpcTextMissing)
+      if (submission != null) {
+        const { sendAttachments } = await import('../../main/store/group-attachments')
+        const id = sendAttachments(g.id,t,submission as import('../../shared/attachments').Submission)
+        emit({type:'groups'})
+        worker.poke()
+        return {ok:true,id}
+      }
       // fase 17b (A2): il post dell'utente nel gruppo è testo di una persona
       noteHumanText(t)
       const msg = groups.addGroupMessage({

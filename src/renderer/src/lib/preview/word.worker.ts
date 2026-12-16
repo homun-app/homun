@@ -1,7 +1,7 @@
-import type { SectionRequest } from './formats'
+import type { SectionRequest } from '../../../../shared/preview-formats'
 import mammoth from 'mammoth/mammoth.browser.min.js'
-import { archive } from '../sheets/archive'
-import { MiB, SheetError } from '../sheets/model'
+import { archive } from '../../../../shared/sheets/archive'
+import { MiB, SheetError } from '../../../../shared/sheets/model'
 
 self.onmessage = async ({ data: { file } }: MessageEvent<SectionRequest>) => {
   try {

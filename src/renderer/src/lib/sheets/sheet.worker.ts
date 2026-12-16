@@ -1,5 +1,5 @@
-import { readBlocks } from './blocks'
-import { SheetError, type SheetRequest, type Reply } from './model'
+import { readBlocks } from '../../../../shared/sheets/blocks'
+import { SheetError, type SheetRequest, type Reply } from '../../../../shared/sheets/model'
 
 let stream: ReturnType<typeof readBlocks> | undefined
 function reply(message: Reply) {

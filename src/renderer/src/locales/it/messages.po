@@ -201,6 +201,12 @@ msgstr "{0}"
 msgid "{0} · {1}"
 msgstr "{0} · {1}"
 
+#. placeholder {0}: post.packet?.files[link.index].name
+#. placeholder {1}: link.page
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{0} · Pagina {1}"
+msgstr "{0} · Pagina {1}"
+
 #. placeholder {0}: group.name
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{0} · tutte le richieste del team, in un posto"
@@ -995,6 +1001,10 @@ msgstr "alle {time}"
 msgid "cron.atTimes"
 msgstr "alle {times}{extra, select, yes { (+{more} orari)} other {}}"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Allega dalla Libreria"
+msgstr "Allega dalla Libreria"
+
 #: src/renderer/src/components/Chat.tsx
 msgid "Allega immagine"
 msgstr "Allega immagine"
@@ -1006,6 +1016,11 @@ msgstr "Allega immagine — questo modello non vede le immagini"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Allegati"
 msgstr "Allegati"
+
+#. placeholder {0}: packet.name
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Allegati per {0} soltanto · Sul Mac"
+msgstr "Allegati per {0} soltanto · Sul Mac"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Alternativa: MCP diretto"
@@ -1074,6 +1089,10 @@ msgstr "Altro…"
 #: src/renderer/src/components/ApprovalsBanner.tsx
 msgid "altrove"
 msgstr "altrove"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Analisi locale in attesa…"
+msgstr "Analisi locale in attesa…"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "analizzo…"
@@ -2503,6 +2522,16 @@ msgstr "con il tuo account"
 msgid "Con il tuo account"
 msgstr "Con il tuo account"
 
+#. placeholder {0}: recipient.name
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Con l’invio, solo {0} potrà leggere i {count} file completi sul Mac."
+msgstr "Con l’invio, solo {0} potrà leggere i {count} file completi sul Mac."
+
+#. placeholder {0}: recipient.name
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Con l’invio, solo {0} potrà leggere il file completo sul Mac."
+msgstr "Con l’invio, solo {0} potrà leggere il file completo sul Mac."
+
 #: src/renderer/src/components/PluginCard.tsx
 msgid "con la chiave di progetto"
 msgstr "con la chiave di progetto"
@@ -2895,6 +2924,10 @@ msgstr "Copia la cartella in ~/Downloads/Homun/skills/"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Copia nella libreria di Homun"
 msgstr "Copia nella libreria di Homun"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Copia privata"
+msgstr "Copia privata"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Copiato"
@@ -3830,6 +3863,10 @@ msgid "File che entrano"
 msgstr "File che entrano"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "File non disponibile. La versione potrebbe essere stata rimossa dalla Libreria."
+msgstr "File non disponibile. La versione potrebbe essere stata rimossa dalla Libreria."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "File non leggibile. Controlla il formato e la protezione del documento."
 msgstr "File non leggibile. Controlla il formato e la protezione del documento."
@@ -3846,6 +3883,14 @@ msgstr "File nuovo"
 #: src/shared/ui-messages.ts
 msgid "rpc.filesNotFound"
 msgstr "File o cartella inesistente."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "File salvati. Analisi locale non completata."
+msgstr "File salvati. Analisi locale non completata."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "File salvati. Analisi non disponibile con il modello attuale o il limite di utilizzo raggiunto."
+msgstr "File salvati. Analisi non disponibile con il modello attuale o il limite di utilizzo raggiunto."
 
 #. placeholder {0}: updateDiff.diff.removed.join(', ')
 #. placeholder {0}: updatePreview.diff.removed.join(', ')
@@ -4399,6 +4444,10 @@ msgstr "i dati vanno solo a {host}"
 msgid "folders.isSecretFile"
 msgstr "I file .env contengono segreti e non si collegano."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "I file saranno salvati senza analisi. Per analizzarli invia fino a 10 file e 32 MiB alla volta."
+msgstr "I file saranno salvati senza analisi. Per analizzarli invia fino a 10 file e 32 MiB alla volta."
+
 #: src/renderer/src/components/PluginCard.tsx
 msgid "i login e le azioni passano dai server di Composio"
 msgstr "i login e le azioni passano dai server di Composio"
@@ -4703,6 +4752,10 @@ msgstr "Il login nel browser non è stato completato: riprova e completalo entro
 #: src/shared/ui-messages.ts
 msgid "mp.notObject"
 msgstr "il marketplace non è un oggetto"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Il messaggio conserverà il riferimento alla versione selezionata."
+msgstr "Il messaggio conserverà il riferimento alla versione selezionata."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5302,10 +5355,14 @@ msgstr "intestazioni: {0}"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/DraftCard.tsx
-#: src/renderer/src/components/TeamChat.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Invia"
 msgstr "Invia"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Invia con {count} file"
+msgstr "Invia con {count} file"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Invia correzione"
@@ -5346,6 +5403,15 @@ msgstr "invio esterno"
 #: src/shared/ui-messages.ts
 msgid "rpc.draftSendError"
 msgstr "Invio non riuscito: {error}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore."
+msgstr "Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore."
+
+#. placeholder {0}: recipient.name
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
+msgstr "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -5763,6 +5829,15 @@ msgstr "Libero spazio…"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Libreria"
 msgstr "Libreria"
+
+#. placeholder {0}: ref.version
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Libreria · v{0}"
+msgstr "Libreria · v{0}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Libreria non disponibile."
+msgstr "Libreria non disponibile."
 
 #. placeholder {0}: (libStats.bytes / 1024 / 1024 / 1024).toFixed(1)
 #: src/renderer/src/components/Settings.tsx
@@ -7261,6 +7336,10 @@ msgstr "Per gli aggiornamenti sposta Homun in Applicazioni"
 msgid "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."
 msgstr "Per il computer dei bot serve Docker Desktop: installalo e aprilo, poi Riprova."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Per inviare i file serve un coordinatore."
+msgstr "Per inviare i file serve un coordinatore."
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Per la maggior parte delle persone è meglio «Accedi con Composio» nella vista principale: un clic nel browser, niente chiavi. La chiave ak_ di un progetto la usano gli sviluppatori."
 msgstr "Per la maggior parte delle persone è meglio «Accedi con Composio» nella vista principale: un clic nel browser, niente chiavi. La chiave ak_ di un progetto la usano gli sviluppatori."
@@ -7438,6 +7517,10 @@ msgstr "Prendi il controllo"
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Prepara il computer"
 msgstr "Prepara il computer"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Preparazione dei file…"
+msgstr "Preparazione dei file…"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Preparazione del piano"
@@ -8748,9 +8831,15 @@ msgid "scrivere documenti nella Libreria"
 msgstr "scrivere documenti nella Libreria"
 
 #. placeholder {0}: agent.name
+#. placeholder {0}: coordinator.name
 #: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/TeamChat.tsx
 msgid "Scrivi a {0}"
 msgstr "Scrivi a {0}"
+
+#: src/renderer/src/components/TeamChat.tsx
+msgid "Scrivi al team"
+msgstr "Scrivi al team"
 
 #. placeholder {0}: coordinator.name
 #: src/renderer/src/components/TeamChat.tsx
@@ -9176,10 +9265,6 @@ msgstr "Solo {0}"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Solo {0} +{1}"
 msgstr "Solo {0} +{1}"
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Solo anteprima locale. Al team viene inviato solo il testo."
-msgstr "Solo anteprima locale. Al team viene inviato solo il testo."
 
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "solo con /"
@@ -10132,6 +10217,11 @@ msgstr "Vedi"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Vedi i collegati →"
 msgstr "Vedi i collegati →"
+
+#. placeholder {0}: link.count
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Vedi le righe · {0}"
+msgstr "Vedi le righe · {0}"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/PluginPanel.tsx

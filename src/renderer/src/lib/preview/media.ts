@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'unpdf/pdfjs'
-import { MiB } from '../sheets/model'
+import { MiB } from '../../../../shared/sheets/model'
 
 export type Media = { pdf: PDFDocumentProxy } | { image: ImageBitmap }
 

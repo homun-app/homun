@@ -57,6 +57,18 @@ export const GROUPS_DDL = `
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_group_messages ON group_messages(group_id, id);
+    CREATE TABLE IF NOT EXISTS private_posts (
+      root INTEGER PRIMARY KEY, group_id INTEGER NOT NULL, recipient TEXT NOT NULL, name TEXT NOT NULL,
+      files TEXT NOT NULL, status TEXT NOT NULL, job INTEGER, evidence TEXT
+    );
+    CREATE INDEX IF NOT EXISTS private_group ON private_posts(group_id);
+    CREATE TABLE IF NOT EXISTS private_chunks (
+      root INTEGER, ordinal INTEGER, pos INTEGER, data BLOB NOT NULL, PRIMARY KEY(root,ordinal,pos)
+    ) WITHOUT ROWID;
+    CREATE TRIGGER IF NOT EXISTS remove_private_post AFTER DELETE ON group_messages BEGIN
+      DELETE FROM private_chunks WHERE root=OLD.id;
+      DELETE FROM private_posts WHERE root=OLD.id;
+    END;
     CREATE INDEX IF NOT EXISTS idx_group_chain ON group_messages(group_id, root_id, id);
     CREATE TABLE IF NOT EXISTS group_cursors (
       group_id INTEGER NOT NULL,
@@ -394,6 +406,13 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
     db().prepare('UPDATE group_messages SET root_id = ? WHERE id = ?').run(id, id)
   }
   return getGroupMessage(id)!
+}
+
+// Agent-authored replies and quoted context must never address private files or answers.
+export function publicGroupMessage(group: number, id: number): GroupMessage | null {
+  const post = getGroupMessage(id)
+  if (!post || post.group_id !== group || db().prepare('SELECT 1 FROM private_posts WHERE root=?').get(post.root_id)) return null
+  return post
 }
 
 export function getGroupMessage(id: number): GroupMessage | null {

@@ -6,7 +6,10 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { extractDocument, type ExtractOptions } from './file-extract'
 
+import { readBlocks } from '../../shared/sheets/blocks'
+
 interface Payload {
+  preview?: boolean
   buf: Uint8Array
   ext: string
   opts: ExtractOptions
@@ -17,8 +20,18 @@ if (port) {
   const { buf, ext, opts } = workerData as Payload
   // il buffer arriva per copia strutturata come Uint8Array: torna Buffer
   const buffer = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength)
-  extractDocument(buffer, ext, opts).then(
+  const task = (workerData as Payload).preview
+    ? readBlocks({ file: new File([new Uint8Array(buf)], 'input.' + ext), tab: 0, start: 1, separator: '' })
+        .next()
+        .then((r) => r.value)
+    : extractDocument(buffer, ext, opts)
+  task.then(
     (result) => port.postMessage({ ok: true, result }),
-    (e: unknown) => port.postMessage({ ok: false, error: e instanceof Error ? e.message : String(e), ...(e && typeof e === 'object' && 'code' in e ? { code: String(e.code) } : {}) })
+    (e: unknown) =>
+      port.postMessage({
+        ok: false,
+        error: e instanceof Error ? e.message : String(e),
+        ...(e && typeof e === 'object' && 'code' in e ? { code: String(e.code) } : {})
+      })
   )
 }

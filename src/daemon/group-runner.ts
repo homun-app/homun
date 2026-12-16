@@ -21,7 +21,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { db as storeDb, getAgent, getEntries, getSetting, updateAgent } from '../main/store/db'
 import {
   getGroup, groupMemberIds, groupMessages, getGroupCursor, setGroupCursor,
-  getGroupMessage, startGroupTurn, finishGroupTurn, addGroupMessage,
+  publicGroupMessage, getGroupMessage, startGroupTurn, finishGroupTurn, addGroupMessage,
   scopedTurns, lastBotPostAtInChain, coordinatorLastSendAt,
   scheduleClosingTurn, suspendGroupTurns, groupTurnByNonce,
   type GroupTurnOutcome
@@ -84,7 +84,7 @@ export function readWindow(
   const after = missionId
     ? Number(storeDb().prepare('SELECT last_seen FROM mission_cursors WHERE root=? AND member=?').get(missionId, memberId)?.last_seen ?? 0)
     : getGroupCursor(groupId, memberId)
-  const roots = new Set(storeDb().prepare('SELECT root FROM team_missions WHERE group_id=?').all(groupId).map(r => r.root))
+  const roots = new Set(storeDb().prepare('SELECT root FROM team_missions WHERE group_id=? UNION SELECT root FROM private_posts WHERE group_id=?').all(groupId, groupId).map(r => r.root))
   // Q4 (fase squadra): le righe relay/artifact sono di SOLA visualizzazione:
   // non entrano nella finestra che il modello legge (non svegliano, non contano)
   const messages = groupMessages(groupId, after)
@@ -274,7 +274,7 @@ export async function runGroupTurnJob(
       text: m.text,
       replyTo: m.reply_to
         ? (() => {
-            const r = getGroupMessage(m.reply_to)
+            const r = publicGroupMessage(group.id, m.reply_to)
             return r && r.group_id === group.id && (!missionId || r.root_id === missionId) ? { authorName: r.author_name, quote: r.text.slice(0, 120) } : null
           })()
         : null

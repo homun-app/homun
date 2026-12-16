@@ -128,6 +128,8 @@ export interface ApprovalLogRow {
 
 /** Un messaggio di gruppo come lo vede la UI. */
 export interface GroupMessageInfo {
+  packet?: import('../attachments').Packet
+  privateReply?: boolean
   mission?: MissionInfo
   id: number
   groupId: number

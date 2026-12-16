@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { readBlocks } from '../lib/sheets/blocks'
-import { column, visibleRows, type Condition } from '../lib/sheets/model'
-import { records, splitRecord } from '../lib/sheets/delimited'
+import { readBlocks } from '../../../shared/sheets/blocks'
+import { column, visibleRows, type Condition } from '../../../shared/sheets/model'
+import { records, splitRecord } from '../../../shared/sheets/delimited'
 
 const read = (file: File) => readBlocks({ file, start: 1, tab: 0, separator: '' })
 

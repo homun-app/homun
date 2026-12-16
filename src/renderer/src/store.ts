@@ -1436,7 +1436,7 @@ export const useStore = create<Store>((set, get) => ({
     // chat; chiuderla (null) non tocca Attività né Libreria
     set(id !== null ? { openGroupId: id, groupMessages: [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
     if (id !== null) {
-      void api.groupMessages(id).then((groupMessages) => set({ groupMessages })).catch(() => undefined)
+      void api.groupMessages(id).then((groupMessages) => get().openGroupId === id && set({ groupMessages })).catch(() => undefined)
       void api.groupApprovalCards(id).then((groupCards) => set({ groupCards })).catch(() => undefined)
       void api.groupOverview(id).then((groupOverview) => set({ groupOverview })).catch(() => undefined)
       // Q2 (fase squadra) · C3: la coda della squadra parte col numero giusto
@@ -1808,7 +1808,7 @@ export const useStore = create<Store>((set, get) => ({
         })
         .catch(() => undefined)
       if (gid !== null) {
-        void api.groupMessages(gid).then((groupMessages) => apply('groupMessages', groupMessages)).catch(() => undefined)
+        void api.groupMessages(gid).then((groupMessages) => get().openGroupId === gid && apply('groupMessages', groupMessages)).catch(() => undefined)
         void api.groupApprovalCards(gid).then((groupCards) => apply('groupCards', groupCards)).catch(() => undefined)
         void api.groupOverview(gid).then((groupOverview) => apply('groupOverview', groupOverview)).catch(() => undefined)
         void api.groupPendingApprovals(gid)
@@ -1902,7 +1902,7 @@ export const useStore = create<Store>((set, get) => ({
     const groups = await api.listGroups().catch(() => get().groups)
     set({ groups })
     if (get().openGroupId === groupId) {
-      api.groupMessages(groupId).then((groupMessages) => set({ groupMessages })).catch(() => undefined)
+      api.groupMessages(groupId).then((groupMessages) => get().openGroupId === groupId && set({ groupMessages })).catch(() => undefined)
     }
   },
 

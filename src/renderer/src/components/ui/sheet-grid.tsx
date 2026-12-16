@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Filter, Pin, Plus, RotateCcw, Settings2, X } from '
 import { Button } from './button'
 import { Input } from './input'
 import { Select } from './select'
-import { column, visibleRows, type Condition, type Order, type SheetBlock } from '../../lib/sheets/model'
+import { column, visibleRows, type Condition, type Order, type SheetBlock } from '../../../../shared/sheets/model'
 
 export interface GridState {
   query: string
