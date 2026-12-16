@@ -1,3 +1,4 @@
+import { coordinatorRoute } from './mission-route'
 import { productErrors } from './mission-quality'
 import { compareDelivery } from './mission-comparison'
 import { checkedDocument } from './mission-document'
@@ -16,6 +17,7 @@ interface MissionRow {
   excerpt: string | null
   document: string | null
   sources: string | null
+  proposal_route: string | null
   plan: string | null
   criteria: string
   feedback: string | null
@@ -92,6 +94,7 @@ function describe(m: MissionRow): MissionInfo {
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
+    ...(state === 'planning' && !m.proposal_route ? { unboundPlan: true } : {}),
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria, decisions, requiredDecisions, previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && hasContent && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
@@ -145,6 +148,10 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       db().prepare('INSERT INTO team_missions(root,group_id,coordinator,criteria,plan,sources,previous,feedback,family,revision_targets) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .run(message.id, group, team.coordinator_id!, JSON.stringify(checks), plan, JSON.stringify(sources), previous?.root ?? null, feedback ?? null, previous?.family ?? message.id, targets ? JSON.stringify(targets) : null)
       if (previous) {
+        if (previous.proposal_route) {
+          if (previous.proposal_route !== coordinatorRoute(previous.coordinator)) throw Error('Mission model changed')
+          db().prepare('UPDATE team_missions SET proposal_route=? WHERE root=?').run(previous.proposal_route, message.id)
+        }
         if (previous.coordinator !== team.coordinator_id) throw new Error('Coordinator changed')
         db().prepare(`INSERT INTO mission_specialists(root,group_id,member)
           SELECT ?,group_id,member FROM mission_specialists WHERE root=? AND group_id=?`).run(message.id, previous.root, group)
@@ -154,7 +161,9 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
           SELECT ?,group_id,agent_id FROM group_members WHERE group_id=? AND agent_id<>?`).run(message.id, group, team.coordinator_id!)
       }
       if (cmd.action === 'propose') {
-        db().prepare("UPDATE team_missions SET state='planning' WHERE root=?").run(message.id)
+        const route = coordinatorRoute(team.coordinator_id!)
+        // Keep an unconfigured team’s brief durable, but never dispatch an unbound proposal.
+        db().prepare("UPDATE team_missions SET state='planning', proposal_route=? WHERE root=?").run(route, message.id)
         const now = Date.now()
         if (!enqueueJob(db(), { kind: 'mission-plan', agentId: team.coordinator_id!, now, runAt: now,
           payload: { missionId: message.id } })) throw Error('Coordinator unavailable')
@@ -197,6 +206,7 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       if (!enqueueJob(db(), { kind: 'mission-quality', agentId: row.coordinator, now, runAt: now,
         payload: { missionId: row.root, version: info.version } })) throw Error('Reviewer unavailable')
     } else if (cmd.action === 'confirm-plan' && info.state === 'plan-review' && row.coordinator === team.coordinator_id) {
+      if (!row.proposal_route || row.proposal_route !== coordinatorRoute(row.coordinator)) throw Error('Mission model changed')
       const plan = required(cmd.plan, 1500)
       db().prepare("UPDATE team_missions SET plan=?, state='open' WHERE root=?").run(plan, row.root)
       const message = getGroupMessage(row.root)

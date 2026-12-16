@@ -3,6 +3,7 @@
 // di chat privata, di gruppo, figlio…). Era la prima metà di runTurn.
 import { agentRemoved } from '../../store/removed'
 import { getAgent, getSetting, appendEntry, getEntries } from '../../store/db'
+import { routeKey } from '../../store/mission-route'
 import { resolveAgentModel, type ResolvedAgentModel } from '../model-defaults'
 import { listProviders, getProvider } from '../providers'
 import { emitLastEntry, needModelNoticeDue, uiSystemEntry, lastOwnModelMissing, running } from './shared'
@@ -52,6 +53,13 @@ export function openTurnContext(args: {
     getSetting<import('../../../shared/types').MainModel | null>('models.main', null),
     listProviders().map((p) => ({ id: p.id, enabled: p.enabled }))
   )
+
+  // Building the group opening awaits peer metadata. Re-check after that
+  // boundary, before appending the brief or choosing any fallback.
+  if (args.opts.proposalRoute && (!resolved || resolved.ownModelMissing ||
+      routeKey(resolved) !== args.opts.proposalRoute || !getProvider(resolved.providerId)?.enabled)) {
+    return { kind: 'handled' as const }
+  }
 
 if (!resolved) {
     // OA5 (fase onboarding-a): il messaggio di CHAT senza modello NON si

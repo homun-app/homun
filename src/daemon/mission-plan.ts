@@ -1,3 +1,4 @@
+import { routeKey } from '../main/store/mission-route'
 import { ensureLocalTurnProvider } from './local-model'
 import { drainMissionCall } from '../main/agent/call-usage'
 import { sourceBrief } from '../main/store/mission-sources'
@@ -13,14 +14,14 @@ import { llmStream } from '../main/agent/llm'
 // may schedule group turns. Missing output leaves the plan editable.
 export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = llmStream): Promise<void> {
   const root = Number(job.payload.missionId)
-  const brief = db.prepare(`SELECT m.criteria, m.citation, m.excerpt, m.sources, g.text FROM team_missions m
+  const brief = db.prepare(`SELECT m.proposal_route, m.criteria, m.citation, m.excerpt, m.sources, g.text FROM team_missions m
     JOIN group_messages g ON g.id=m.root AND g.group_id=m.group_id
     WHERE m.root=? AND m.coordinator=? AND m.state='planning' AND m.plan IS NULL`).get(root, job.agent_id)
   if (!brief) return
   const agent = getAgent(job.agent_id)
   if (!agent) return
   const resolved = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
-  if (!resolved) return
+  if (!resolved || brief.proposal_route !== routeKey(resolved)) return
   const provider = getProvider(resolved.providerId)
   if (!provider || provider.enabled === false) return
   try {

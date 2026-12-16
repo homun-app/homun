@@ -4573,6 +4573,10 @@ msgstr "Il modello {model} del provider {provider} non risponde: passo alla rise
 msgid "notice.imagesNotSeen"
 msgstr "Il modello {model} non vede le immagini: gli allegati di questo messaggio non saranno guardati."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
+msgstr "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelError"
@@ -5919,6 +5923,10 @@ msgstr "Modello dei bot"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Modello del bot"
 msgstr "Modello del bot"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Modello del piano non verificabile. Annulla la missione e chiedi un nuovo piano dopo aver scelto il modello del coordinatore."
+msgstr "Modello del piano non verificabile. Annulla la missione e chiedi un nuovo piano dopo aver scelto il modello del coordinatore."
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Modello della memoria"

@@ -2883,6 +2883,20 @@ function reviewerAllow(rule: string): void {
 }
 
 describe('mission privacy', () => {
+  it('rechecks the proposal after preparing the opening and never uses a reserve for a bound plan', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai' }, { id: 'reserve', enabled: true, kind: 'openai' }]
+    h.db.settings.set('models.fallbackChain', [{ providerId: 'reserve', model: 'remote' }])
+    const run = (model: string) => inMission(42, () => runTurn(AGENT, 'Synthetic brief', emit, undefined,
+      { proposalRoute: JSON.stringify(['prov', model]) }))
+    await run('changed')
+    expect(h.llm.calls).toHaveLength(0)
+    expect(h.db.entries).toHaveLength(0)
+    h.llm.queue = [{ error: httpError503() }, { text: 'Unexpected fallback' }]
+    await run('m1')
+    expect(h.llm.models).toEqual(['m1'])
+  })
+
   it('keeps chat and distinct mission transcripts separate in both directions', async () => {
     const { inMission } = await import('../../store/mission-context')
     for (const [root, text] of [[undefined, 'private-413'], [44, 'draft-414'], [45, 'draft-415'], [undefined, 'ordinary-416']] as const) {

@@ -20,6 +20,7 @@ const shot = async name => {
   if (!process.env.P1_SHOTS) return
   await s.assesta()
   await s.cattura(join(process.env.P1_SHOTS, name + '.png'))
+  assert.equal(s.hover().ultima.esito, 'ok', s.hover().ultima.motivo ?? name)
 }
 const guide = id => s.clic('guide-' + id)
 const field = (id, value) => s.scrivi(`[data-testid="guide-${id}-input"]`, value)
@@ -134,6 +135,7 @@ try {
       await back.tema('scuro')
       await back.assesta()
       await back.cattura(join(process.env.P1_SHOTS, 'reopened.png'))
+      assert.equal(back.hover().ultima.esito, 'ok', back.hover().ultima.motivo ?? 'reopened')
     }
   } finally {
     await cleanUp(back, debug?.porta)

@@ -157,6 +157,8 @@ export function dismissPendingWidgets(agentId: string, emit: Emitter): void {
 }
 
 export interface RunTurnOptions {
+  /** Provider and model bound to an explicitly requested plan. */
+  proposalRoute?: string
   missionAssignment?: import('../../daemon/mission-delegate').MissionAssignment
   /** 'user' (default): accodato se l'agente è occupato; 'routine': scartato con notice. */
   source?: 'user' | 'routine'

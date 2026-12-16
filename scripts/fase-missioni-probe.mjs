@@ -11,6 +11,7 @@ const shot = async name => {
   if (!process.env.P1_SHOTS) return
   await s.assesta()
   await s.cattura(join(process.env.P1_SHOTS, name + '.png'))
+  assert.equal(s.hover().ultima.esito, 'ok', s.hover().ultima.motivo ?? name)
 }
 const answer = text => {
   model.mode = 'tools'
@@ -182,6 +183,16 @@ try {
   await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
   await shot('proposal')
   await s.scrivi(plan, 'Leggi il verbale e separa le decisioni dalle proposte.')
+  const coordinator = (await s.rpc('listAgents()')).find(a => a.id === ctx.mainBot.id)
+  const changeModel = patch => s.rpc(`updateAgent(${JSON.stringify(coordinator.id)}, ${JSON.stringify(patch)})`)
+  await changeModel({ providerId: 'offline-unavailable', model: 'changed' })
+  await s.clicTesto('Conferma e avvia')
+  await s.attendi(`${last}?.innerText.includes('Ripristina il modello originale')`)
+  assert.equal(model.requests.length, 1)
+  assert.equal(await s.eval(`return document.querySelector('${plan}').value`), 'Leggi il verbale e separa le decisioni dalle proposte.')
+  await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
+  await shot('changed-model')
+  await changeModel({ providerId: coordinator.providerId ?? null, model: coordinator.model ?? null })
   answer('Decisione confermata. Proposta ancora aperta.')
   await s.clicTesto('Conferma e avvia')
   await review()

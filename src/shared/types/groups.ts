@@ -233,6 +233,7 @@ export interface MissionInfo {
     removedNumbers: string[]
     needsReview: boolean
   } | null
+  unboundPlan?: boolean
   plan: string | null
   feedback: string | null
   root: number

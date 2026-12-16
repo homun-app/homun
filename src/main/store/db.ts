@@ -157,6 +157,9 @@ function open(): DatabaseSync {
     ${TOOL_USE_DDL}
     ${AGENT_FOLDERS_DDL}
   `)
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='proposal_route'").get()) {
+    db.exec('ALTER TABLE team_missions ADD COLUMN proposal_route TEXT')
+  }
   if (!db.prepare("SELECT 1 FROM pragma_table_info('team_missions') WHERE name='revision_targets'").get()) {
     db.exec('ALTER TABLE team_missions ADD COLUMN revision_targets TEXT')
   }

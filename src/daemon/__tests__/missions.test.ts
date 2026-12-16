@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { TEST_TMP_BASE } from '../../test-tmp'
-import { createAgent, db, setDataDir, recordModelUsage, setSetting, updateAgent } from '../../main/store/db'
+import { appendEntry, createAgent, db, setDataDir, recordModelUsage, setSetting, updateAgent } from '../../main/store/db'
 import { groupMemberIds, removeGroupMember, addGroupMember, addGroupMessage, createGroup, deleteGroup, scheduleTurnsForMessage } from '../../main/store/groups'
 import { enqueueJob, listJobs } from '../../main/store/jobs'
 import { currentMission, inMission } from '../../main/store/mission-context'
@@ -62,6 +62,9 @@ describe('missioni locali', () => {
         db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
         expect(request).toHaveBeenCalledTimes(ready ? 1 : 0)
         expect(info(root).plan).toBe(ready ? 'Read brief' : null)
+        updateAgent(agent.id, { providerId: 'fake' })
+        expect(() => missionCommand(id, { action: 'confirm-plan', root, plan: 'Read brief' })).toThrow('Mission model changed')
+        updateAgent(agent.id, { providerId: stored.id })
         missionCommand(id, { action: 'cancel', root })
       }
       expect(request.mock.calls[0]).toMatchObject({ 0: { baseUrl: 'http://127.0.0.1:8431', apiKey: 'fixture' } })
@@ -69,6 +72,87 @@ describe('missioni locali', () => {
       endpoint.mockRestore()
       lookup.mockRestore()
     }
+  })
+
+  it('preserves a brief without borrowing a newly configured model for an unbound proposal', async () => {
+    const { id, agent, info } = team()
+    updateAgent(agent.id, { providerId: null, model: null })
+    const root = missionCommand(id, { action: 'propose', objective: 'Saved brief', criteria: ['Total'] })
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    updateAgent(agent.id, { providerId: 'fake', model: 'offline' })
+    const request = vi.fn()
+    await proposeMissionPlan(db(), job, request)
+    expect(request).not.toHaveBeenCalled()
+    db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+    expect(info(root)).toMatchObject({ state: 'plan-review', unboundPlan: true })
+    expect(() => missionCommand(id, { action: 'confirm-plan', root, plan: 'Read brief' })).toThrow('Mission model changed')
+    missionCommand(id, { action: 'cancel', root })
+  })
+
+  it('binds a proposal to its original coordinator route before planning, confirmation and dispatch', async () => {
+    const { id, agent, info } = team()
+    const root = missionCommand(id, { action: 'propose', objective: 'Private brief', criteria: ['Total'] })
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    const request = vi.fn()
+    updateAgent(agent.id, { model: 'changed' })
+    await proposeMissionPlan(db(), job, request)
+    expect(request).not.toHaveBeenCalled()
+    db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+    const confirm = { action: 'confirm-plan' as const, root, plan: 'Read brief' }
+    expect(() => missionCommand(id, confirm)).toThrow()
+    expect(info(root).state).toBe('plan-review')
+    updateAgent(agent.id, { model: 'offline' })
+    missionCommand(id, confirm)
+    updateAgent(agent.id, { providerId: 'other' })
+    setSetting('models.main', { providerId: 'fake', model: 'other' })
+    try {
+      await expectBlocked(root)
+    } finally {
+      setSetting('models.main', null)
+    }
+  })
+
+  async function expectBlocked(root: number) {
+    const runTurn = vi.fn()
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {}, runTurn }, job, emit)
+    } }, () => {})
+    worker.tick()
+    await worker.drain()
+    expect(runTurn).not.toHaveBeenCalled()
+    expect(listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'group-turn')?.status).toBe('done')
+  }
+
+  it('keeps an interrupted unmarked legacy turn for manual recovery without replaying it', async () => {
+    const { agent, start, info } = team()
+    const root = start('Interrupted')
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    const entry = appendEntry({ agentId: agent.id, role: 'user', kind: 'message', content: 'Legacy', meta: { groupTurnNonce: job.payload.nonce } })
+    const { setJobEntryId } = await import('../../main/store/jobs')
+    setJobEntryId(db(), job.id, entry.id)
+    await expectBlocked(root)
+    expect(info(root).state).toBe('incomplete')
+  })
+
+  it('resumes a marked opening with the same mission and turn nonce', async () => {
+    const { agent, start } = team()
+    const root = start('Recover')
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    const entry = inMission(root, () => appendEntry({ agentId: agent.id, role: 'user', kind: 'message',
+      content: 'Recover', meta: { groupTurnNonce: job.payload.nonce } }))
+    const { setJobEntryId } = await import('../../main/store/jobs')
+    setJobEntryId(db(), job.id, entry.id)
+    const resumed: number[] = []
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+        runTurn: async (_, _text, _emit, _images, opts) => {
+          if (currentMission() === root && opts?.resume) resumed.push(opts.resume.entryId)
+        }
+      }, job, emit)
+    } }, () => {})
+    worker.tick()
+    await worker.drain()
+    expect(resumed).toEqual([entry.id])
   })
 
   it('propone senza strumenti, attende il piano modificato e avvia il lavoro una volta sola', async () => {
@@ -494,7 +578,7 @@ describe('missioni locali', () => {
     db().prepare('VACUUM INTO ?').run(file)
     const snapshot = new DatabaseSync(file)
     try {
-      snapshot.exec('ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources; ALTER TABLE team_missions DROP COLUMN revision_targets')
+      snapshot.exec('ALTER TABLE team_missions DROP COLUMN proposal_route; ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources; ALTER TABLE team_missions DROP COLUMN revision_targets')
     } finally {
       snapshot.close()
     }

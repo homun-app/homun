@@ -1,3 +1,4 @@
+import { routeKey } from '../main/store/mission-route'
 import { evidenceGaps, sourceBrief } from '../main/store/mission-sources'
 // Fase 10 (§3): il runner dei job `group-turn`. Costruisce l'apertura del turno
 // (blocco evidenza con i SOLI messaggi nuovi dopo il cursore, i pari e la
@@ -183,6 +184,23 @@ export async function runGroupTurnJob(
     quietMember()
     return finish('SKIPPED')
   }
+  if (mission && missionId) {
+    if (mission.proposal_route && mission.coordinator === p.memberId &&
+        (!resolved || resolved.ownModelMissing || mission.proposal_route !== routeKey(resolved))) {
+      quietMember()
+      return finish('SKIPPED', 'Mission model changed')
+    }
+    // A legacy opening has no trustworthy scope. Never replay side effects
+    // or borrow chat history. Leave the draft available for explicit revision.
+    if (p.entryId !== undefined) {
+      const entry = getEntries(p.memberId, p.entryId - 1)[0]
+      if (entry?.id !== p.entryId || entry.kind !== 'message' || entry.role !== 'user' ||
+          entry.meta?.missionRoot !== missionId || entry.meta.groupTurnNonce !== p.nonce) {
+        quietMember()
+        return finish('SKIPPED', 'Unverified mission opening')
+      }
+    }
+  }
   const win = readWindow(group.id, p.memberId, sourceDepth, missionId)
   if (!win.messages.length && !p.closing) { quietMember(); return finish('SKIPPED') }
 
@@ -274,6 +292,7 @@ export async function runGroupTurnJob(
   let turnEntryId: number | null = typeof job.payload.entryId === 'number' ? job.payload.entryId : null
   const opts: RunTurnOptions = {
     missionAssignment: assignment,
+    proposalRoute: !assignment && typeof mission?.proposal_route === 'string' ? mission.proposal_route : undefined,
     source: 'user',
     initiator: 'GROUP_TURN',
     untrusted: true,

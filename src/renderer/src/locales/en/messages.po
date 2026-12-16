@@ -4573,6 +4573,10 @@ msgstr "Model {model} on provider {provider} is not responding: switching to bac
 msgid "notice.imagesNotSeen"
 msgstr "The model {model} cannot see images: the attachments of this message will not be looked at."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
+msgstr "The model used for the plan has changed or cannot be verified. Restore the original model or cancel and request a new plan."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelError"
@@ -5919,6 +5923,10 @@ msgstr "Bot model"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Modello del bot"
 msgstr "The bot’s model"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Modello del piano non verificabile. Annulla la missione e chiedi un nuovo piano dopo aver scelto il modello del coordinatore."
+msgstr "The model used for the plan cannot be verified. Cancel the mission, choose a model for the coordinator and request a new plan."
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Modello della memoria"

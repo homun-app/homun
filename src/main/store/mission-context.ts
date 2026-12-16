@@ -23,6 +23,7 @@ export const MISSION_DDL = `
     coordinator TEXT NOT NULL,
     criteria TEXT NOT NULL,
     plan TEXT,
+    proposal_route TEXT,
     citation TEXT,
     excerpt TEXT,
     document TEXT,

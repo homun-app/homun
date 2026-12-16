@@ -16,22 +16,24 @@ import { Switch } from './ui/switch'
 
 function useCommand(group: number) {
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'route' | 'other' | null>(null)
   async function submit(command: MissionCommand, done?: () => void) {
     if (busy) return
     setBusy(true)
-    setFailed(false)
+    setFailed(null)
     try {
       await api.groupMission(group, command)
       done?.()
-    } catch {
-      setFailed(true)
+    } catch (reason) {
+      setFailed(String(reason).includes('Mission model changed') ? 'route' : 'other')
     } finally {
       setBusy(false)
     }
   }
   const error = failed && <Text tone="destructive" size="small" role="alert">
-    <Trans>Operazione non riuscita. Controlla lo stato del team e riprova.</Trans>
+    {failed === 'route'
+      ? <Trans>Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano.</Trans>
+      : <Trans>Operazione non riuscita. Controlla lo stato del team e riprova.</Trans>}
   </Text>
   return { busy, submit, error }
 }
@@ -305,10 +307,15 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       {info.previous && <Text size="caption" tone="muted"><Trans>Revisione della missione #{info.previous}</Trans></Text>}
       {state === 'plan-review' && (
         <>
-          <Text size="small">{info.plan
-            ? <Trans>Puoi modificare la proposta del coordinatore prima di avviare il lavoro.</Trans>
-            : <Trans>Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annulla la missione.</Trans>}</Text>
-          <PlanField value={plan} change={setPlan} required />
+          {info.unboundPlan ? <>
+            <Text size="small"><Trans>Modello del piano non verificabile. Annulla la missione e chiedi un nuovo piano dopo aver scelto il modello del coordinatore.</Trans></Text>
+            {info.plan && <Text size="small" className="whitespace-pre-wrap">{info.plan}</Text>}
+          </> : <>
+            <Text size="small">{info.plan
+              ? <Trans>Puoi modificare la proposta del coordinatore prima di avviare il lavoro.</Trans>
+              : <Trans>Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annulla la missione.</Trans>}</Text>
+            <PlanField value={plan} change={setPlan} required />
+          </>}
         </>
       )}
       {info.plan && state !== 'plan-review' && state !== 'planning' && !editing && state !== 'incomplete' && (
@@ -424,7 +431,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       {error}
       {state !== 'accepted' && state !== 'revised' && state !== 'cancelled' && (
         <div className="flex flex-wrap items-center gap-2">
-          {state === 'plan-review' && <Button size="sm" disabled={busy || !plan.trim()}
+          {state === 'plan-review' && !info.unboundPlan && <Button size="sm" disabled={busy || !plan.trim()}
             onClick={() => void submit({ action: 'confirm-plan', root, plan: plan.trim() })}>
             <Trans>Conferma e avvia</Trans>
           </Button>}

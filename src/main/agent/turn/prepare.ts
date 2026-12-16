@@ -393,7 +393,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     providers: [...allProviders.filter((x) => x.id !== ctx.provider.id), ctx.provider],
     // A built-in mission may contain private excerpts. Never route it through
     // a chat reserve, even when the primary is already cooling down.
-    chain: currentMission() && turnPrep.activeProvider.kind === 'homun-local' ? [] : fallbackChain
+    chain: opts.proposalRoute || (currentMission() && turnPrep.activeProvider.kind === 'homun-local') ? [] : fallbackChain
   })
   // H2.3: il turno parte dal primo anello NON raffreddato; se lo sono
   // tutti, parte da primary (meglio un tentativo che un turno muto)
