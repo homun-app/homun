@@ -3,7 +3,7 @@
 // messaggi. Era la prima metà del corpo di runTurn.
 // Torna 'exit' quando il turno si è già chiuso qui dentro (task annullato,
 // ripresa già completa).
-import { currentMission, missionDispatchBlocked } from '../../store/mission-context'
+import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import type { TurnCtx, TurnState } from './types'
 import { boxRunCommandIsolated } from './turn-helpers'
 import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, updateTask } from '../../store/db'
@@ -71,10 +71,11 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // fase 8 (§3bis L7): contesto SEPARATO — il task vede solo il brief (il
   // messaggio che lo apre) e le proprie entry; la chat principale non vede
   // le entry dei task (e viceversa)
-  const scopedEntries = () =>
-    opts.taskId === undefined
-      ? getEntries(agentId).filter((e) => e.meta?.taskId === undefined)
-      : getEntries(agentId).filter((e) => e.meta?.taskId === opts.taskId)
+  // Keep the durable transcript intact. The model only sees its own scope,
+  // including when it resumes after a crash or activates a tool group.
+  const root = currentMission()
+  const scopedEntries = () => getEntries(agentId).filter(e =>
+    e.meta?.taskId === opts.taskId && e.meta?.missionRoot === root)
 
   /**
    * Fase risposta (R5): l'utente ha VISTO qualcosa nel turno? Una risposta
@@ -173,7 +174,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // taglio a confine di turno già fatto da buildMessages).
   // Fase 8: i task hanno un contesto separato (brief + entry del task): la
   // compaction della chat principale non li tocca
-  if (opts.taskId === undefined) {
+  if (opts.taskId === undefined && root === undefined) {
     await maybeCompactHistory(
       agentId, ctx.provider.id, ctx.resolved.model,
       (digest) => summarizeWithLlm(ctx.provider, ctx.resolved.model, digest, secondaryPrompts.compaction, agentId),
@@ -254,7 +255,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     builtins = builtins.filter((t) => subagentToolDenyReason(t.name) === null)
     browserDefs = browserDefs.filter((t) => subagentToolDenyReason(t.name) === null)
   }
-  if (currentMission()) builtins = builtins.filter(tool => !missionDispatchBlocked(tool.name))
+  if (currentMission()) builtins = builtins.filter(tool => !missionDispatchBlocked(tool.name) && !missionPrivateTool(tool.name))
   builtins = toolsForTurnSource(builtins, {
     source,
     groupTurn: opts.groupTurn,
@@ -629,7 +630,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +
       (connectionsNow ? `\n${connectionsNow}` : '') +
-      await buildMemorySection(agentId)
+      (currentMission() ? '' : await buildMemorySection(agentId))
   }
 
   // fase 13 (punto 5): in modalità differita il prompt porta la sezione
@@ -723,7 +724,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     const openingForSearch = opts.resume
       ? String(scopedEntries().find((e) => e.id === opts.resume!.entryId)?.content ?? '')
       : userText
-    if (openingForSearch.trim() && opts.groupTurn === undefined && opts.subagent === undefined) {
+    if (!currentMission() && openingForSearch.trim() && opts.groupTurn === undefined && opts.subagent === undefined) {
       try {
         const { relevantMemoriesBlock } = await import('../../memory/memory-store')
         const block = await relevantMemoriesBlock(agentId, openingForSearch)

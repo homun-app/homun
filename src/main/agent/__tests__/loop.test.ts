@@ -3,6 +3,7 @@
 // sandbox e il vault sono stub: nessun Electron, nessun processo reale.
 import { describe, expect, it, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest'
 import type { TranscriptEntry, Agent, PermissionsConfig } from '../../../shared/types'
+import { currentMission } from '../../store/mission-context'
 import { TurnHeldForModel } from '../turn-held'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { mkdirSync, realpathSync } from 'node:fs'
@@ -127,6 +128,8 @@ vi.mock('../../store/db', () => ({
   // la registrazione è un no-op (nessuna tabella usage nel DB a memoria)
   recordModelUsage: () => undefined,
   appendEntry: (e: { agentId: string; kind: TranscriptEntry['kind']; role: TranscriptEntry['role']; content: string; meta?: Record<string, unknown> }) => {
+    const root = currentMission()
+    if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
     const row = { ...e, id: h.db.nextId++, createdAt: Date.now(), meta: e.meta ?? null } as TranscriptEntry & { id: number }
     h.db.entries.push(row)
     return { ...row }
@@ -2878,6 +2881,61 @@ function reviewerAllow(rule: string): void {
     toolCalls: [{ id: 'rd1', name: 'report_decision', arguments: JSON.stringify({ decision: 'allow', basis: 'rule', ruleMatched: rule, reason: 'regola rispettata' }) }]
   }
 }
+
+describe('mission privacy', () => {
+  it('keeps chat and distinct mission transcripts separate in both directions', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    for (const [root, text] of [[undefined, 'private-413'], [44, 'draft-414'], [45, 'draft-415'], [undefined, 'ordinary-416']] as const) {
+      h.llm.calls.length = 0
+      h.llm.queue = [{ text: 'Done' }]
+      await inMission(root, () => runTurn(AGENT, text, emit))
+      const prompt = JSON.stringify(h.llm.calls)
+      expect(prompt).toContain(text)
+      if (root) expect(prompt).not.toContain('private-413')
+      if (root !== 44) expect(prompt).not.toContain('draft-414')
+      if (root !== 45) expect(prompt).not.toContain('draft-415')
+    }
+  })
+
+  it('omits private notes and memory tools even on a direct recall request', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    await seedMemory(AGENT, 'private-note-491', 'core')
+    h.llm.queue = [
+      { toolCalls: [{ id: 'm1', name: 'recall_memory', arguments: '{"query":"private"}' }] },
+      { text: 'Done' }
+    ]
+    await inMission(45, () => runTurn(AGENT, 'Synthetic brief', emit))
+    expect(JSON.stringify(h.llm.calls)).not.toContain('private-note-491')
+    expect(h.llm.toolsList[0]).not.toContainEqual(expect.objectContaining({ name: 'memory' }))
+    expect(h.db.entries.some(e => e.kind === 'tool-result' && e.meta?.error === true)).toBe(true)
+  })
+
+  it('uses the running integrated server for an enabled local action reviewer', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    const { reviewWithConfiguredModel } = await import('../auto-review')
+    h.db.providers = [{ id: 'prov', enabled: true, kind: 'homun-local' }]
+    enableAutoReview()
+    reviewerAllow(AR_RULE)
+    const result = await inMission(46, () => reviewWithConfiguredModel({
+      tool: 'run-command', args: { command: 'ls' }, neverAuto: false, untrustedTurn: false
+    }))
+    expect(result?.outcome.ok).toBe(true)
+    expect(localModelState.turns).toHaveLength(1)
+    expect((h.llm as { baseUrls?: string[] }).baseUrls).toEqual(['http://127.0.0.1:8431'])
+  })
+
+  it('does not send mission actions to a configured external reviewer', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    const { reviewWithConfiguredModel } = await import('../auto-review')
+    enableAutoReview()
+    reviewerAllow(AR_RULE)
+    const result = await inMission(46, () => reviewWithConfiguredModel({
+      tool: 'run-command', args: { command: 'ls' }, neverAuto: false, untrustedTurn: false
+    }))
+    expect(result).toBeNull()
+    expect(h.llm.calls).toHaveLength(0)
+  })
+})
 
 describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
   it('regola allow → il comando passa SENZA card, entry approval compressa con autoApproved e regola', async () => {

@@ -5,7 +5,7 @@ import { recordCall } from '../call-usage'
 import type { TurnCtx, TurnState, Prepared } from './types'
 import { randomUUID, createHash } from 'node:crypto'
 import { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
-import { currentMission, missionDispatchBlocked } from '../../store/mission-context'
+import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
 import { redactComposioSecrets, composioActionOfToolName } from '../../connectors/composio-actions'
@@ -701,8 +701,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // fase token · nucleo (R8.2): spawn_subagent è escluso dai gruppi per
       // COORDINAZIONE (lì si posta nel gruppo), non per dati sensibili: il
       // suo rifiuto è quello dedicato di sempre
-      if (currentMission() && missionDispatchBlocked(call.name)) {
-        const refused = 'Delegate within this mission using post_to_group only.'
+      if (currentMission() && (missionDispatchBlocked(call.name) || missionPrivateTool(call.name))) {
+        const refused = missionPrivateTool(call.name)
+          ? 'Personal memory and history are unavailable for team missions.'
+          : 'Delegate within this mission using post_to_group only.'
         const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: refused, meta: { callId: call.id, error: true } })
         emit({ type: 'entries', agentId, entries: [res] })
         turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: refused })

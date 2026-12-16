@@ -173,7 +173,7 @@ export async function maybeCompactHistory(
   runLlm: (digest: string) => Promise<string>,
   emit: (e: SandbotEvent) => void
 ): Promise<boolean> {
-  const entries = getEntries(agentId)
+  const entries = getEntries(agentId).filter(e => e.meta?.missionRoot === undefined)
   const budgets = getSetting<Record<string, number>>('contextBudgetTokens', {})
   const budget = budgets[`${providerId}/${model}`] ?? DEFAULT_CONTEXT_TOKENS
   const visible = effectiveEntries(entries)

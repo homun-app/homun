@@ -5,6 +5,10 @@ import type { DatabaseSync } from 'node:sqlite'
 export const missionDispatchBlocked = (name: string) =>
   ['send_to_agent', 'create_task', 'spawn_subagent', 'message_subagent'].includes(name)
 
+// A team brief does not grant access to personal notes or chat archives.
+export const missionPrivateTool = (name: string) =>
+  ['memory', 'recall_memory', 'update_memory', 'search_history', 'read_history'].includes(name)
+
 const scope = new AsyncLocalStorage<number>()
 export const currentMission = (): number | undefined => scope.getStore()
 export function inMission<T>(root: number | undefined, work: () => T): T {

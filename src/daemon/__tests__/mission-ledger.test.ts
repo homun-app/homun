@@ -169,3 +169,23 @@ it('counts an interrupted call once and never repeats a reserved assignment', as
     expect(info()).toMatchObject({calls:1,unknown:1,cost:null,delegations:[{status:'failed'}]})
   } finally { close() }
 })
+
+it('records an interrupted local action review as one unpriced call without losing scope', async () => {
+  const { root, info, close } = fixture()
+  try {
+    const { reviewWithConfiguredModel } = await import('../../main/agent/auto-review')
+    setSetting('approvals.mode', 'auto')
+    setSetting('autoReview', { enabled: true, providerId: local.id, model, allowRules: ['List files'], blockRules: [] })
+    reply.mockRejectedValueOnce(new Error('interrupted'))
+    const result = await inMission(root, () => reviewWithConfiguredModel({
+      tool: 'run-command', args: { command: 'ls' }, neverAuto: false, untrustedTurn: false
+    }))
+    expect(result?.outcome.ok).toBe(false)
+    expect(info()).toMatchObject({ calls: 1, cost: null, unknown: 1,
+      charges: [{ source: 'review', root, provider: local.id, model, calls: 1 }] })
+  } finally {
+    setSetting('approvals.mode', 'ask')
+    setSetting('autoReview', null)
+    close()
+  }
+})

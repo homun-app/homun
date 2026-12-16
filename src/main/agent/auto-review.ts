@@ -596,29 +596,25 @@ export async function reviewWithConfiguredModel(action: AutoReviewAction, lang: 
   const { getProvider } = await import('./providers')
   const provider = getProvider(cfg.providerId)
   if (!provider) return { cfg, outcome: { ok: false, error: 'reviewer provider not found' } }
+  // The reviewer sees the action arguments and potentially the brief. Fall
+  // back to a human decision instead of forwarding those to another provider.
+  const { currentMission } = await import('../store/mission-context')
+  const mission = currentMission()
+  if (mission && (provider.kind !== 'homun-local' || !provider.enabled)) return null
   const reviewerModel = cfg.model
   const { llmStream } = await import('./llm')
   const controller = new AbortController()
   const model: ReviewerModel = {
     call: async (messages, tools) => {
-      const stream = llmStream(provider, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0 })
-      const drained = await stream.drain()
-      // fase 18a (E4): uso registrato del revisore (source 'review')
-      if (drained.usage) {
-        const { recordModelUsage } = await import('../store/db')
-        recordModelUsage({
-          agentId: null,
-          providerId: provider.id,
-          providerKind: provider.kind,
-          model: reviewerModel,
-          source: 'review',
-          input: drained.usage.input,
-          output: drained.usage.output,
-          cacheRead: drained.usage.cacheRead ?? 0,
-          cacheWrite: drained.usage.cacheWrite ?? 0,
-          costUsd: drained.usage.costUsd ?? null
-        })
-      }
+      const route = mission
+        ? await (await import('../../daemon/local-model')).ensureLocalTurnProvider(provider)
+        : provider
+      if (controller.signal.aborted) throw Error('Review interrupted')
+      const { drainMissionCall } = await import('./call-usage')
+      const stream = llmStream(route, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0 })
+      const drained = await drainMissionCall({
+        agentId: null, providerId: provider.id, providerKind: provider.kind, model: reviewerModel, source: 'review'
+      }, stream)
       return { toolCalls: drained.toolCalls.map((c) => ({ arguments: c.arguments })) }
     }
   }

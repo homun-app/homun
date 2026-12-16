@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { linkUsage } from './mission-context'
+import { currentMission, linkUsage } from './mission-context'
 import { DELIVERY_DDL } from './delivery'
 import { JOBS_DDL } from './jobs'
 // X1 (fase sicurezza-beta16): le pure dei bot rimossi (il modulo resta leggero
@@ -658,6 +658,8 @@ export interface AppendEntry {
 }
 
 export function appendEntry(e: AppendEntry): TranscriptEntry {
+  const root = currentMission()
+  if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
   const now = Date.now()
   const r = db()
     .prepare('INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)')
