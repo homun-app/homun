@@ -1950,6 +1950,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const { runFillCredential } = await import('../fill')
         const vault = await import('../../vault')
         const outcome = await runFillCredential(input, {
+          registration: {
+            label: loopUiLanguage() === 'it' ? 'Nuova iscrizione · genera e salva la password in Cassaforte' : 'New account · generate and save password in Vault',
+            username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
+            create: vault.createRegistrationLogin,
+            exists: async origin => (await vault.listLogins()).some(login => login.origins.includes(origin))
+          },
           getLogin: (id) => vault.getLoginForFill(id),
           lastUrl: () => browser.lastUrlOf(agentId),
           refInfo: (ref) => browser.refInfoOf(agentId, ref),

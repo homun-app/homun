@@ -354,5 +354,5 @@ export function loginFormNote(
   if (login) {
     return `This page has a sign-in form and a login is saved for ${origin}: "${loginLabelShown(login.label)}" (${login.id}). To sign in, use fill_credential with that id.`
   }
-  return `This page has a sign-in form and no login is saved for ${origin}. If you need to sign in, call request_takeover: the user signs in on your screen. Never ask for the password in chat.`
+  return `This page has a sign-in form and no login is saved for ${origin}. For a requested new account use fill_credential id=new with the filled username_ref and password_ref. If you need to sign in, call request_takeover: the user signs in on your screen. Never ask for the password in chat.`
 }

@@ -11,7 +11,7 @@
 // HostBridge, il daemon la porta nel Keychain e rimuove il setting.
 // Nessuna chiave in chiaro su disco, mai nell'argv di un processo.
 import type { VaultItemInfoUi } from '../shared/types'
-import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
+import { randomInt, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { getSetting, setSetting, deleteSetting } from './store/db'
 import { VAULT_SERVICE, type SecurityRunner } from '../daemon/keychain'
 import { isMasterKeyUnavailableError } from '../daemon/master-keys'
@@ -418,4 +418,25 @@ export function deleteVaultItem(kind: 'secret' | 'login' | 'contact', key: strin
   const before = contacts().length
   setSetting('vault.contacts', contacts().filter((c) => c.id !== key))
   return contacts().length < before
+}
+
+/** One new encrypted login per site. Never replace or reveal an existing password. */
+export async function createRegistrationLogin(origin: string, username: string): Promise<string> {
+  if (!validHttpsOrigin(origin) || !username.trim() || username.length > 254) throw Error('Invalid registration')
+  const key = await getMasterKey()
+  // No await between the duplicate check and the write.
+  const list = logins()
+  if (list.some(item => item.origins.includes(origin))) throw Error('Existing login')
+  const classes = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%_-']
+  const alphabet = classes.join('')
+  let password: string
+  do {
+    password = Array.from({ length: 22 }, () => alphabet[randomInt(alphabet.length)]).join('')
+  } while (!classes.every(chars => [...password].some(c => chars.includes(c))))
+  const id = newVaultId('login')
+  const now = Date.now()
+  const sealed = seal(key, JSON.stringify({ username, password }))
+  list.push({ id, label: new URL(origin).host, origins: [origin], sealed, createdAt: now, updatedAt: now })
+  setSetting('vault.logins', list)
+  return id
 }

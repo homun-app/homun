@@ -1228,3 +1228,15 @@ export function redactBrowserSecrets(agentId: string, text: string): string {
   }
   return out
 }
+
+/** Read only the already-filled account name, directly into the vault workflow. */
+export async function registrationUsername(agentId: string, ref: string, origin: string): Promise<string | null> {
+  const session = await getBrowserSession(agentId)
+  const fn = `(el) => window === window.top && location.origin === ${JSON.stringify(origin)}
+    && el instanceof HTMLInputElement && ['email', 'text', 'tel'].includes(el.type)
+    && el.getClientRects().length ? el.value.trim() : null`
+  const res = await session.client.callTool({ name: 'browser_evaluate', arguments: { function: fn, target: ref } })
+  if ((res as { isError?: boolean }).isError) return null
+  const value = parseEvaluateJson(mcpText(res))
+  return typeof value === 'string' && value.length <= 254 ? value : null
+}

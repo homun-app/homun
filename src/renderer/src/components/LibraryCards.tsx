@@ -146,16 +146,18 @@ export function FillCard({ entry }: { entry: TranscriptEntry }) {
       {!done && (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
-            onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'allow', 'turn')}
+            onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'allow', fill.id === 'new' ? 'once' : 'turn')}
           >
             <Trans>Consenti</Trans>
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'allow', 'always')}
-          >
-            <Trans>Sempre per questo sito</Trans>
-          </Button>
+          {fill.id !== 'new' && (
+            <Button
+              variant="secondary"
+              onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'allow', 'always')}
+            >
+              <Trans>Sempre per questo sito</Trans>
+            </Button>
+          )}
           <Button
             variant="ghost"
             onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'deny', 'once')}

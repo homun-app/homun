@@ -558,3 +558,40 @@ describe('P4: parseTotpSecret — base32 o URI otpauth, verificati PRIMA di cifr
       .rejects.toThrow(/secret/)
   })
 })
+
+describe('new registration via the vault', () => {
+  const request = { id: 'new', username_ref: 'e2', password_ref: 'e3' }
+  const registration = {
+    label: 'New account',
+    username: (ref: string, origin: string) => browser.registrationUsername(AGENT, ref, origin),
+    create: vault.createRegistrationLogin,
+    exists: async (origin: string) => (await vault.listLogins()).some(l => l.origins.includes(origin))
+  }
+  it('refuses existing login fields without asking or saving', async () => {
+    await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://app.example.test/login' })
+    const approvals = { decision: 'allow-turn' as const, asked: 0 }
+    const r = await runFillCredential(request, depsOf(approvals, { registration }))
+    expect(r.denied).toBe(true)
+    expect(approvals.asked).toBe(0)
+  })
+  it('ignores prior grants, saves once after consent and redacts the password', async () => {
+    await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/signup' })
+    await browser.callBrowserTool(AGENT, 'browser_type', { ref: 'e2', text: 'ada@example.test' })
+    const approvals = { decision: 'deny' as import('../fill').FillApproval, asked: 0 }
+    const deps = depsOf(approvals, { registration, hasTurnAllow: () => true, hasStandingGrant: () => true })
+    expect((await runFillCredential(request, deps)).denied).toBe(true)
+    expect(await registration.exists('https://club.example')).toBe(false)
+    approvals.decision = 'allow-turn'
+    const result = await runFillCredential(request, deps)
+    expect(result.filled).toEqual({ password: true })
+    const record = (await vault.listLogins()).find(l => l.origins.includes('https://club.example'))!
+    const login = await vault.getLoginForFill(record.id)
+    expect(login.username).toBe('ada@example.test')
+    expect(login.password.length).toBe(22)
+    const snap = await browser.callBrowserTool(AGENT, 'browser_snapshot', {})
+    expect(JSON.stringify([result, snap, record])).not.toContain(login.password)
+    expect((await runFillCredential(request, deps)).denied).toBe(true)
+    expect(approvals.asked).toBe(2)
+    expect((await vault.getLoginForFill(record.id)).password === login.password).toBe(true)
+  })
+})

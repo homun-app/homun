@@ -160,6 +160,19 @@ const PAGES = {
   },
   // fase 14 (punto 7d): il login del sito di prova della verifica — username
   // (text), password (password) e campo codice (text), ognino col suo tipo
+  'https://club.example/signup': {
+    title: 'Iscrizione',
+    file: 'page-club',
+    lines: [
+      '- Page URL: https://club.example/signup',
+      '- Page Title: Iscrizione',
+      '- heading "Iscrizione" [ref=e1]',
+      '- textbox "Email" [ref=e2]',
+      '- textbox "Password" [ref=e3]',
+      '- textbox "Codice di verifica" [ref=e4]',
+      '- button "Register me" [ref=e5]'
+    ]
+  },
   'https://app.example.test/login': {
     title: 'Accedi al portale',
     file: 'page-appexample-login',
@@ -235,6 +248,12 @@ const PAGES = {
 const FIELD_TYPES = {
   'https://spa.example/offerte': {},
   'https://spa.example/menu': {},
+  'https://club.example/signup': {
+    e2: { type: 'text', autocomplete: 'username', name: 'email', id: 'email', placeholder: '', label: 'Email', aria: '', title: '' },
+    e3: { type: 'password', autocomplete: 'new-password', name: 'password', id: '', placeholder: '', label: 'Password', aria: '', title: '' },
+    e4: { type: 'text', autocomplete: 'one-time-code', name: 'otp', id: '', placeholder: '', label: 'Codice di verifica', aria: '', title: '' },
+    e5: { type: 'submit', autocomplete: '', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
+  },
   'https://app.example.test/login': {
     e2: { type: 'text', autocomplete: 'username', name: 'email', id: 'email', placeholder: '', label: 'Email', aria: '', title: '' },
     e3: { type: 'password', autocomplete: 'current-password', name: 'password', id: '', placeholder: '', label: 'Password', aria: '', title: '' },
@@ -492,6 +511,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const target = String(args.target ?? '')
     const info = fields[baseRef(target)]
     if (!info) return text(`(nessun campo per il ref ${target} in questa pagina)`)
+    if (String(args.function).includes('el.value.trim()')) {
+      return text('### Result\n' + JSON.stringify(typed[target] ?? null) + '\n### Page')
+    }
     const full = { origin: new URL(state.url).origin, top: true, ...info }
     return text([
       '### Result',

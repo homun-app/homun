@@ -10,7 +10,7 @@ export const credentialsDefs: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'Login id (from list-credentials)' },
+        id: { type: 'string', description: 'Login id or new for signup. Use filled username_ref and password_ref to generate and save.' },
         username_ref: { type: 'string', description: 'Ref of the username field (optional)' },
         password_ref: { type: 'string', description: 'Ref of the password field (optional)' },
         totp_ref: { type: 'string', description: 'Ref of the TOTP code field (optional)' }

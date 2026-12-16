@@ -446,6 +446,7 @@ export function resolveApproval(
   )
   // Old cards could request an ineffective tool-wide grant. Never infer
   // a broader consent, or retrospectively convert grants stored on disk.
+  if ((entry?.meta?.fill as { loginId?: string } | undefined)?.loginId === 'new') mode = 'once'
   if (dedicatedApproval(String(entry?.meta?.tool)) && ['always', 'turn', 'minutes10'].includes(mode)) {
     mode = mode === 'always' && entry?.meta?.siteGrant && !entry.meta.squadAlwaysAsk ? 'site' : 'once'
   }

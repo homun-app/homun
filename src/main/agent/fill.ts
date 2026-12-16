@@ -25,7 +25,7 @@
 //    si calcola al momento (RFC 6238).
 // Il result per il modello non contiene MAI i valori.
 import {
-  checkFillOrigin, checkFillRef, checkFieldKind, checkFieldFrame, checkFieldForWrite,
+  httpsOriginOf, checkFillOrigin, checkFillRef, checkFieldKind, checkFieldFrame, checkFieldForWrite,
   totpCode, fillResultText, filledFieldsLabel
 } from './credentials'
 import type { RefInfo, FieldProbeInfo } from './browser-guard'
@@ -36,6 +36,12 @@ export type FillApproval = 'allow-turn' | 'allow-always' | 'deny' | 'timeout'
 
 /** Le dipendenze del flusso (browser, vault, approvazione): tutte iniettabili. */
 export interface FillDeps {
+  registration?: {
+    label: string
+    username(ref: string, origin: string): Promise<string | null>
+    create(origin: string, username: string): Promise<string>
+    exists(origin: string): Promise<boolean>
+  }
   getLogin(id: string): Promise<VaultLogin>
   lastUrl(): string | null
   refInfo(ref: string): RefInfo | null
@@ -65,6 +71,7 @@ export async function runFillCredential(
   input: Record<string, unknown>,
   deps: FillDeps
 ): Promise<FillOutcome> {
+  if (input.id === 'new') return register(input, deps)
   let login: VaultLogin
   try {
     login = await deps.getLogin(String(input.id ?? ''))
@@ -146,4 +153,46 @@ export async function runFillCredential(
     done[w.kind] = true
   }
   return { output: fillResultText(login.label, origin, done), filled: done }
+}
+
+// A generated password never becomes a tool argument or a model response.
+// Creation is one-shot. The existing fill path rechecks the page before typing.
+async function register(input: Record<string, unknown>, deps: FillDeps): Promise<FillOutcome> {
+  const origin = httpsOriginOf(deps.lastUrl() ?? '')
+  const reg = deps.registration
+  const user = checkFillRef(input.username_ref, 'username')
+  const pass = checkFillRef(input.password_ref, 'password')
+  const denied = { denied: true, output: 'Use a filled username and a new password field on the current HTTPS registration page.' }
+  if (!reg || !origin || !user.ok || !pass.ok || user.ref === pass.ref || input.totp_ref != null) return denied
+  const valid = async () => {
+    if (httpsOriginOf(deps.lastUrl() ?? '') !== origin) return false
+    for (const [kind, ref] of [['username', user.ref], ['password', pass.ref]] as const) {
+      if (!deps.refInfo(ref)) return false
+      const probe = await deps.probe(ref)
+      if (!probe.ok || !checkFieldForWrite(kind, probe.info, origin).ok) return false
+      if (kind === 'password' && probe.info.autocomplete.includes('current-password')) return false
+    }
+    return true
+  }
+  let saved = false
+  try {
+    if (!await valid()) return denied
+    if (await reg.exists(origin)) return { denied: true, output: 'Login already saved. Check list-credentials. Never replace it automatically.' }
+    const decision = await deps.requestApproval({ id: 'new', label: reg.label }, origin, ['password'])
+    if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
+    if (!await valid()) return denied
+    const username = await reg.username(user.ref, origin)
+    if (!username) return denied
+    const id = await reg.create(origin, username)
+    saved = true
+    const result = await runFillCredential({ id, password_ref: pass.ref }, {
+      ...deps, hasStandingGrant: () => false,
+      hasTurnAllow: (login, site) => login === id && site === origin,
+      requestApproval: async () => 'deny'
+    })
+    if (!result.filled?.password) throw Error()
+    return { filled: result.filled, output: 'New password saved in the vault and filled. Registration has not been submitted.' }
+  } catch {
+    return { error: true, output: saved ? 'Login saved but fill unconfirmed. Do not submit.' : 'Login not created. Do not submit.' }
+  }
 }
