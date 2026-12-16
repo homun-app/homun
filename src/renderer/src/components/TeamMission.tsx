@@ -1,3 +1,4 @@
+import { MissionDelivery } from './MissionDelivery'
 import { MissionComparison } from './MissionComparison'
 import { useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -328,7 +329,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       {info.feedback && <Text size="small">{info.feedback}</Text>}
       {candidate && <div className="flex flex-col items-start gap-2">
         <Text size="small" weight="medium"><Trans>Ultima risposta del coordinatore</Trans></Text>
-        <Text className="max-h-48 w-full overflow-auto whitespace-pre-wrap wrap-anywhere" tabIndex={0}>{candidate.text}</Text>
+        <MissionDelivery text={candidate.text} />
         {!editing && <>
           <Text size="small" tone="muted"><Trans>Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te.</Trans></Text>
           <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'recover', root, message: candidate.message })}>

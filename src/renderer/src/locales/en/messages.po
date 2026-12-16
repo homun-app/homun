@@ -10003,3 +10003,11 @@ msgstr "Latest reply from the coordinator"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te."
 msgstr "If the reply is complete, you can review it without generating it again. You still decide whether to accept it."
+
+#: src/renderer/src/components/MissionDelivery.tsx
+msgid "Mostra tabelle"
+msgstr "Show tables"
+
+#: src/renderer/src/components/MissionDelivery.tsx
+msgid "Mostra testo originale"
+msgstr "Show original text"

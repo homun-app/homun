@@ -289,7 +289,7 @@ The 52 px row at the top of EVERY column (sidebar, chat, team, pages): it is the
 Gallery: chat, barra.
 
 ### data-table
-The single table (“Connected”, “Usage and costs”, “Activity”, Log): grey `text-caption` headers, `text-body` cells, `text-small` second lines, 52 px rows, hairlines, no wrapping (`table-fixed` with a `<col>` per column and `truncate` with the full title on hover), horizontal scrolling INSIDE the table. `Cell` for the one-line cell, `CellStack` for the two intended lines. Do not use it for lists without columns (FlatList) or for content that must wrap.
+The single table (“Connected”, “Usage and costs”, “Activity”, Log): grey `text-caption` headers, `text-body` cells, `text-small` second lines, 52 px rows, hairlines, no wrapping (`table-fixed` with a `<col>` per column and `truncate` with the full title on hover), horizontal scrolling INSIDE the table. `Cell` for the one-line cell, `CellStack` for the two intended lines. Use FlatList for lists without columns. For Markdown in mission cards, the reading variant uses natural column widths, wrapping cells and sticky headers inside the keyboard-accessible document scroll area. The original text remains available throughout review.
 Gallery: plugin-collegati, impostazioni-uso.
 
 ### dialog

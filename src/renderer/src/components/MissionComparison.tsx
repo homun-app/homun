@@ -1,3 +1,4 @@
+import { MissionDelivery } from './MissionDelivery'
 import { useMemo, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { missionDiff } from '../../../shared/mission-diff'
@@ -46,7 +47,7 @@ export function MissionComparison({ info, confirmed, confirm }: {
       <Text size="small" className={textClass} tabIndex={0}>{parts.map((p, i) => p.kind === 'added'
         ? <ins key={i}><Text as="span" size="inherit" tone="ok">{p.text}</Text></ins>
         : p.kind === 'same' ? p.text : null)}</Text>
-    </div> : <Text className={textClass} tabIndex={0}>{result}</Text>}
+    </div> : <MissionDelivery text={result} />}
     {comparison?.needsReview && confirm && (open || confirmed) && <div className="flex items-center justify-between gap-2">
       <Text size="small"><Trans>Ho controllato le differenze</Trans></Text>
       <Switch label={t`Ho controllato le differenze`} checked={confirmed} onChange={confirm} />
