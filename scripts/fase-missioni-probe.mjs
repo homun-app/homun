@@ -239,6 +239,50 @@ try {
   await shot('ledger')
   await s.tema('scuro')
   await shot('ledger-dark')
+  // Seed only reviewer output in the disposable profile. Exercise real UI decisions and RPCs.
+  await s.viewport(1100, 800)
+  for (const [i, mode] of ['model', 'failed'].entries()) {
+    const criterion = 'Verifica il mese ' + (i + 1)
+    await s.scrivi('form textarea', 'Controlla la scadenza prevista per giugno.')
+    await s.clic('mission-start')
+    await s.scrivi('[data-testid="mission-criteria"]', criterion)
+    model.script.length = 0
+    answer('Consegna prevista a giugno.')
+    await s.clicTesto('Avvia missione')
+    await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === ${7+i}`)
+    await review()
+    const current = async () => (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission
+    const { root, version } = await current()
+    const checks = i ? [] : [{ criterion: 0, status: 'issue', evidence: 'giugno', reason: 'La data prevista è luglio.' }]
+    const profile = new (await import('node:sqlite')).DatabaseSync(s.db)
+    try {
+      profile.prepare('INSERT INTO mission_quality(root,version,report) VALUES(?,?,?)').run(root, version, JSON.stringify({mode, checks}))
+    } finally { profile.close() }
+    await s.clicRigaBarra(ctx.mainName)
+    await s.attendi('!document.querySelector(\'[data-testid="team-mission"]\')')
+    await s.clicRigaBarra(ctx.teamName, { team: true })
+    const label = i ? 'Verifica manualmente' : 'Contesta il giudizio'
+    await s.attendiTesto(label)
+    const count = model.requests.length
+    await clickLast(label)
+    await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'luglio')
+    await s.attendiTesto('Passaggio assente in questa versione.')
+    assert.ok(await blocked())
+    await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'giugno')
+    await s.scrivi('textarea[aria-label="Motivo della decisione"]', 'Il brief indica giugno.')
+    await s.eval(`${last}.querySelector('textarea').scrollIntoView({block:'center'});return true`)
+    await shot('decision-' + mode)
+    await clickLast('Registra decisione')
+    await s.attendiTesto(i ? 'Verifica manuale registrata' : 'Giudizio contestato')
+    assert.ok(await blocked())
+    await s.clicAria(criterion)
+    await clickLast('Accetta consegna')
+    await s.attendi(`${last}.innerText.includes('Consegna accettata')`)
+    assert.equal((await current()).decisions[0].kind, i ? 'manual' : 'dispute')
+    assert.equal(model.requests.length, count)
+    await s.tema('chiaro')
+  }
+  console.log('Disputed and failed checks require evidence before a separate confirmation')
   console.log('Independent calculation and human decision OK')
   console.log('First draft ms', { proposalMs, priceMs })
   console.log('P1 OK', missions.map(m => ({ state: m.state, calls: m.calls })))

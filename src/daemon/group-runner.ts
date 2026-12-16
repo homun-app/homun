@@ -195,7 +195,8 @@ export async function runGroupTurnJob(
   const assignment = missionId && mission && p.memberId !== mission.coordinator
     ? { root: missionId, group: group.id, message: p.sourceMessageId, expires: job.created_at + 120_000 }
     : undefined
-  const review = mission?.previous ? db.prepare(`SELECT r.checks, r.version, msg.text, q.report
+  const review = mission?.previous ? db.prepare(`SELECT r.checks, r.version, msg.text, q.report,
+      (SELECT json_group_array(criterion) FROM mission_decisions WHERE root=r.root AND version=r.version) AS resolved
     FROM mission_reviews r JOIN team_missions m ON m.root=r.root
     LEFT JOIN mission_quality q ON q.root=r.root AND q.version=r.version
     LEFT JOIN group_messages msg ON msg.id=r.version AND msg.group_id=m.group_id AND msg.root_id=m.root
@@ -216,7 +217,7 @@ export async function runGroupTurnJob(
       } : {}),
       ...(review ? { previousReview: {
         ...(review.report ? { flaggedCriteria: (JSON.parse(String(review.report)).checks as { status: string; criterion: number }[])
-          .filter(c => c.status === 'issue').map(c => c.criterion) } : {}),
+          .filter(c => c.status === 'issue' && !JSON.parse(String(review.resolved)).includes(c.criterion)).map(c => c.criterion) } : {}),
         version: review.version, userChecked: JSON.parse(String(review.checks)), ...evidenceGaps(mission, review.text)
       } } : {}),
       previousDraft: review ? review.text : db.prepare(`SELECT text FROM group_messages WHERE group_id=? AND root_id=?

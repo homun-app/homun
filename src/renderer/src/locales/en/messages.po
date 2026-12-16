@@ -2706,6 +2706,10 @@ msgstr "Contact to save in the vault"
 msgid "contenuti non fidati nel turno"
 msgstr "untrusted content in the turn"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Contesta il giudizio"
+msgstr "Dispute finding"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.rcSubstitution"
@@ -2771,6 +2775,10 @@ msgstr "Copy"
 #: src/renderer/src/components/Settings.tsx
 msgid "copia curl"
 msgstr "copy curl"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Copia il passaggio esatto della bozza"
+msgstr "Copy the exact passage from the draft"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Copia la cartella in ~/Downloads/Homun/skills/"
@@ -3918,6 +3926,14 @@ msgstr "GitHub"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "GitHub · {0} @ {1} · {2}"
 msgstr "GitHub · {0} @ {1} · {2}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Giudizio contestato"
+msgstr "Finding disputed"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Giudizio iniziale"
+msgstr "Original finding"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "grafico"
@@ -5327,6 +5343,10 @@ msgstr "The screen connection closed."
 msgid "dialog.moveToApplications.copyFailed"
 msgstr "Copying to Applications failed."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "La decisione resta su questa versione. Dovrai ancora confermare il criterio."
+msgstr "This decision applies only to this version. You still need to confirm the criterion."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.descriptionNotText"
@@ -6042,6 +6062,10 @@ msgstr "Show all ({total})"
 #: src/renderer/src/components/BriefCard.tsx
 msgid "mostra tutto"
 msgstr "show all"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Motivo della decisione"
+msgstr "Reason for the decision"
 
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Motore"
@@ -6921,6 +6945,14 @@ msgstr "Start from a template"
 msgid "parziale"
 msgstr "partial"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Passaggio assente in questa versione."
+msgstr "Passage not found in this version."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Passaggio della bozza"
+msgstr "Draft passage"
+
 #: src/renderer/src/lib/approvals-center.ts
 msgid "Passata da sola"
 msgstr "Passed on its own"
@@ -7420,6 +7452,10 @@ msgstr "You can edit the coordinator’s proposal before starting work."
 msgid "Qualcosa non è andato: te lo dico qui sotto."
 msgstr "Something didn't go well: I'll tell you below."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Quale prova conferma questo passaggio?"
+msgstr "What evidence supports this passage?"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "qualsiasi servizio compatibile OpenAI"
 msgstr "any OpenAI-compatible service"
@@ -7649,6 +7685,10 @@ msgstr "Reasoning"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Ragionamento: Predefinito"
 msgstr "Reasoning: Default"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Registra decisione"
+msgstr "Record decision"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9759,6 +9799,14 @@ msgstr "Review the new version before accepting it."
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Verifica manuale · Nessuna fonte associata"
 msgstr "Manual review · No linked source"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica manuale registrata"
+msgstr "Manual review recorded"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica manualmente"
+msgstr "Check manually"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "verificato"

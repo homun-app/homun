@@ -45,6 +45,17 @@ export const MISSION_DDL = `
     report TEXT,
     PRIMARY KEY (root, version)
   );
+  CREATE TABLE IF NOT EXISTS mission_decisions (
+    root INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    criterion INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('manual','dispute')),
+    evidence TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    decided_at INTEGER NOT NULL,
+    PRIMARY KEY (root, version, criterion),
+    FOREIGN KEY (root, version) REFERENCES mission_quality(root, version) ON DELETE CASCADE
+  );
   CREATE TABLE IF NOT EXISTS mission_reviews (
     root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
     version INTEGER NOT NULL,

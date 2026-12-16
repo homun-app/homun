@@ -174,7 +174,16 @@ export interface QualityCheck {
   reason: string
 }
 
+export interface MissionDecision {
+  criterion: number
+  kind: 'manual' | 'dispute'
+  evidence: string
+  reason: string
+  decidedAt: number
+}
+
 export type MissionCommand =
+  | { action: 'resolve-check'; root: number; version: number; criterion: number; evidence: string; reason: string }
   | { action: 'inspect'; root: number; version: number }
   | { action: 'propose'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
   | { action: 'confirm-plan'; root: number; plan: string }
@@ -201,6 +210,8 @@ export interface MissionCharge {
 export interface MissionInfo {
   charges: MissionCharge[]
   delegations: { member: string; status: string; expires: number; message: number }[]
+  decisions: MissionDecision[]
+  requiredDecisions: ('manual' | 'dispute' | null)[]
   needsInspection: boolean
   correctionsLeft: number
   quality: { checks: QualityCheck[]; mode: 'calculations' | 'model' | 'failed' | 'pending' } | null

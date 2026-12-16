@@ -1,5 +1,5 @@
 import { MissionComparison } from './MissionComparison'
-import { Fragment, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
 import { api } from '../store'
@@ -183,6 +183,35 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
   )
 }
 
+function CheckDecision({ criterion, dispute, result, busy, save }: {
+  criterion: string; dispute: boolean; result: string; busy: boolean
+  save: (evidence: string, reason: string) => void
+}) {
+  const { t } = useLingui()
+  const [open, setOpen] = useState(false)
+  const [quote, setQuote] = useState('')
+  const [reason, setReason] = useState('')
+  const mismatch = !!quote.trim() && !result.includes(quote.trim())
+  return <div role="group" aria-label={criterion} className="flex flex-col items-start gap-2">
+    <Button size="sm" variant="secondary" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
+      {dispute ? t`Contesta il giudizio` : t`Verifica manualmente`}
+    </Button>
+    {open && <>
+      <Text size="caption" tone="muted"><Trans>Passaggio della bozza</Trans></Text>
+      <Textarea min="sm" maxLength={300} aria-label={t`Passaggio della bozza`} placeholder={t`Copia il passaggio esatto della bozza`}
+        value={quote} onChange={e => setQuote(e.target.value)} />
+      {mismatch && <Text role="alert" size="small" tone="destructive"><Trans>Passaggio assente in questa versione.</Trans></Text>}
+      <Text size="caption" tone="muted"><Trans>Motivo della decisione</Trans></Text>
+      <Textarea min="sm" maxLength={400} aria-label={t`Motivo della decisione`} placeholder={t`Quale prova conferma questo passaggio?`}
+        value={reason} onChange={e => setReason(e.target.value)} />
+      <Text size="caption" tone="muted"><Trans>La decisione resta su questa versione. Dovrai ancora confermare il criterio.</Trans></Text>
+      <Button size="sm" disabled={busy || mismatch || !quote.trim() || !reason.trim()} onClick={() => save(quote.trim(), reason.trim())}>
+        <Trans>Registra decisione</Trans>
+      </Button>
+    </>}
+  </div>
+}
+
 export function MissionCard({ group, objective, info, owner, memberName }: { group: number; objective: string; info: MissionInfo; owner?: string; memberName: (id: string) => string | undefined }) {
   const { t, i18n } = useLingui()
   const { state, root, version, result } = info
@@ -219,14 +248,14 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
     t`Costo registrato: ${money.format(info.cost)}`
   const reviewing = state === 'review' || state === 'incomplete'
   const { quality, correctionsLeft } = info
-  const issue = (i: number) => quality?.checks.some(c => c.criterion === i && c.status === 'issue')
-  const flagged = quality?.checks.some(c => c.status === 'issue')
+  const issue = (i: number) => !info.decisions.some(d => d.criterion === i) && quality?.checks.some(c => c.criterion === i && c.status === 'issue')
+  const flagged = info.criteria.some((_, i) => issue(i))
   const correcting = correctionsLeft > 0 && (state === 'incomplete' || (state === 'review' && editing))
   const missing = (index: number) => issue(index) || info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
   const targets = info.criteria.flatMap((_, i) =>
     correcting && result && (missing(i) || (choices[i] ?? !checked[i])) ? [i] : [])
   const selected = targets.length
-  const next = checked.findIndex((value, i) => !value && !missing(i))
+  const next = checked.findIndex((value, i) => !value && (!missing(i) || !!info.requiredDecisions[i]))
   function focusCriterion(index: number) {
     const row = rows.current[index]
     row?.scrollIntoView({ block: 'center' })
@@ -308,8 +337,8 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       </Text>}
       {evidence(null)}
       {info.criteria.map((criterion, index) => (
-        <Fragment key={index}>
-        <div ref={node => { rows.current[index] = node }} className="flex flex-wrap items-center justify-between gap-2">
+        <div key={index} ref={node => { rows.current[index] = node }} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Text weight="medium" size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
           {state === 'revised' && info.reviewedCriteria && (
             <Tag tone={info.reviewedCriteria[index] ? 'ok' : 'muted'}>
@@ -327,7 +356,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
                 }}>
                 {targets.includes(index) ? t`Da correggere` : t`Mantieni`}
               </Button>)}
-          {!editing && !issue(index) && (state === 'review' || (state === 'incomplete' && !!result && !missing(index))) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
+          {!editing && !info.requiredDecisions[index] && !issue(index) && (state === 'review' || (state === 'incomplete' && !!result && !missing(index))) && <Switch label={criterion} checked={checked[index]!} disabled={busy}
             onChange={v => {
               setChecked(old => old.map((b, i) => i === index ? v : b))
               setChoices(old => ({ ...old, [index]: !v }))
@@ -336,14 +365,23 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
         {evidence(index)}
         {quality?.checks.filter(c => c.criterion === index).map(check => (
           <div className="flex flex-col gap-1" key={index} data-testid={`mission-finding-${index}`}>
-            <Text size="small" weight="medium" tone={check.status === 'issue' ? 'destructive' : 'muted'}>
-              {check.status === 'issue' ? t`Conclusione da correggere` : check.status === 'supported' ? t`Riscontro trovato` : t`Riscontro incerto`}
+            <Text size="small" weight="medium" tone={issue(index) ? 'destructive' : 'muted'}>
+              {check.status === 'issue' ? (issue(index) ? t`Conclusione da correggere` : t`Giudizio iniziale`) : check.status === 'supported' ? t`Riscontro trovato` : t`Riscontro incerto`}
             </Text>
             {check.evidence && <Text size="small" tone="muted">«{check.evidence}»</Text>}
             <Text size="small">{check.reason}</Text>
           </div>
         ))}
-        </Fragment>
+        {state === 'review' && !editing && info.requiredDecisions[index] && <CheckDecision
+          criterion={criterion} dispute={info.requiredDecisions[index] === 'dispute'} result={result!} busy={busy}
+          save={(evidence, reason) => void submit({ action: 'resolve-check', root, version, criterion: index, evidence, reason })} />}
+        {info.decisions.filter(d => d.criterion === index).map(d => (
+          <div className="flex flex-col gap-1 break-words" key={d.criterion}>
+            <Text size="small" weight="medium">{d.kind === 'dispute' ? t`Giudizio contestato` : t`Verifica manuale registrata`}</Text>
+            <Text size="small">«{d.evidence}» · {d.reason}</Text>
+          </div>
+        ))}
+        </div>
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
       {info.delegations.map(d => <Text key={d.member} size="small" tone={d.status === 'delivered' ? 'muted' : 'waiting'}>
@@ -391,7 +429,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
           </Button>}
           {state === 'working' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void submit({ action: 'pause', root })}><Trans>Pausa dopo il turno</Trans></Button>}
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
-          {state === 'review' && !editing && <Button size="sm" disabled={busy || info.needsInspection || flagged || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
+          {state === 'review' && !editing && <Button size="sm" disabled={busy || info.needsInspection || flagged || info.requiredDecisions.some(Boolean) || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
             onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens, comparedVersion })}><Trans>Accetta consegna</Trans></Button>}
           {state === 'review' && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
             requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}

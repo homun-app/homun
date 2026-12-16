@@ -1,3 +1,4 @@
+import { productErrors } from './mission-quality'
 import { compareDelivery } from './mission-comparison'
 import { checkedDocument } from './mission-document'
 import { checkSources, storedSources } from './mission-sources'
@@ -57,8 +58,22 @@ function describe(m: MissionRow): MissionInfo {
   // be checked too. Scheduling remains an explicit decision on each version.
   const needsInspection = !inspection && !!db().prepare(`SELECT 1 FROM mission_quality q
     JOIN team_missions m ON m.root=q.root WHERE m.family=? AND m.root<=? LIMIT 1`).get(m.family, m.root)
+  const errors = inspection && (inspection.report || !work.pending) ? productErrors(String(result?.text ?? ''), sources) : []
   const quality: MissionInfo['quality'] = !inspection ? null : inspection.report ? JSON.parse(String(inspection.report))
-    : { mode: work.pending ? 'pending' : 'failed', checks: [] }
+    : { mode: work.pending ? 'pending' : 'failed', checks: errors }
+  const criteria: string[] = JSON.parse(m.criteria)
+  const delivery = String(result?.text ?? '')
+  // An exact excerpt may itself be the requested deliverable. Bare labels cannot be.
+  const hasContent = /[\p{L}\p{N}\p{S}]/u.test(sources.reduce((text, source) =>
+    text.replaceAll('[' + source.citation + ']', ' '), delivery.normalize('NFC')))
+  const decisions = inspection ? db().prepare(`SELECT criterion, kind, evidence, reason, decided_at AS decidedAt
+    FROM mission_decisions WHERE root=? AND version=? ORDER BY criterion`).all(m.root, version) as unknown as MissionInfo['decisions'] : []
+  const requiredDecisions = criteria.map((_, i) => {
+    if (!quality || decisions.some(d => d.criterion === i) || errors.some(e => e.criterion === i)) return null
+    const check = quality.checks.find(c => c.criterion === i)
+    if (quality.mode === 'failed' || check?.status === 'uncertain') return 'manual' as const
+    return quality.mode === 'model' && check?.status === 'issue' ? 'dispute' as const : null
+  })
   const revisionTargets: number[] | null = m.revision_targets ? JSON.parse(m.revision_targets) : null
   // Pin both sides to their reviewed message IDs. Do not substitute late summaries.
   const prior = m.previous && result ? db().prepare(`SELECT r.version, r.checks, msg.text
@@ -77,8 +92,8 @@ function describe(m: MissionRow): MissionInfo {
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
-    plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria: JSON.parse(m.criteria), previous: m.previous,
-    state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
+    plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria, decisions, requiredDecisions, previous: m.previous,
+    state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && hasContent && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
     charges, delegations,
     calls: charges.reduce((sum,c) => sum + c.calls, 0),
@@ -164,8 +179,18 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       db().prepare('INSERT INTO mission_reviews(root,version,decision,checks,reviewed_at) VALUES(?,?,?,?,?)')
         .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
     }
-    const issues = info.quality?.checks.filter(c => c.status === 'issue') ?? []
-    if (cmd.action === 'inspect' && info.state === 'review' && cmd.version === info.version &&
+    const issues = info.quality?.checks.filter(c => c.status === 'issue' && !info.decisions.some(d => d.criterion === c.criterion)) ?? []
+    if (cmd.action === 'resolve-check' && info.state === 'review' && cmd.version === info.version &&
+        Number.isInteger(cmd.criterion) && info.requiredDecisions[cmd.criterion]) {
+      const evidence = required(cmd.evidence, 300)
+      if (!info.result?.includes(evidence)) throw Error('Quote the current delivery')
+      // Seal an interrupted job before recording the manual decision. Late results cannot replace it.
+      db().prepare('UPDATE mission_quality SET report=? WHERE root=? AND version=? AND report IS NULL')
+        .run(JSON.stringify(info.quality), row.root, info.version)
+      db().prepare(`INSERT INTO mission_decisions(root,version,criterion,kind,evidence,reason,decided_at)
+        VALUES(?,?,?,?,?,?,?)`).run(row.root, info.version, cmd.criterion, info.requiredDecisions[cmd.criterion]!,
+          evidence, required(cmd.reason, 400), Date.now())
+    } else if (cmd.action === 'inspect' && info.state === 'review' && cmd.version === info.version &&
         !info.quality && row.coordinator === team.coordinator_id) {
       db().prepare('INSERT INTO mission_quality(root, version) VALUES(?,?)').run(row.root, info.version)
       const now = Date.now()
@@ -186,7 +211,7 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
         (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?)`).run(Date.now(), row.root)
       db().prepare("UPDATE jobs SET status='failed',last_error='mission cancelled' WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?").run(row.root)
       set('cancelled')
-    } else if (cmd.action === 'approve' && !info.needsInspection && !issues.length && info.state === 'review' && cmd.version === info.version &&
+    } else if (cmd.action === 'approve' && !info.needsInspection && !info.requiredDecisions.some(Boolean) && !issues.length && info.state === 'review' && cmd.version === info.version &&
       Array.isArray(cmd.checked) && cmd.checked.length === info.criteria.length && info.criteria.every((_, i) => cmd.checked[i] === true)) {
       if (info.comparison?.needsReview && cmd.comparedVersion !== info.comparison.version) {
         throw Error('Review the changes to the previous delivery')

@@ -504,6 +504,60 @@ describe('missioni locali', () => {
 
 describe('independent delivery review', () => {
   const finish = (root: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+  it.each(['issue', 'failed', 'uncertain', 'interrupted'])('requires version-bound human evidence after %s', async mode => {
+    const { reviewDelivery } = await import('../mission-quality')
+    const { id, start, summary, info } = team()
+    const root = start('Review', ['Delivery'])
+    const version = summary(root, 'Delivery in June').id
+    finish(root)
+    missionCommand(id, { action: 'inspect', root, version })
+    const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+    if (mode !== 'interrupted') await reviewDelivery(db(), job, async () => JSON.stringify([
+      { criterion: 0, status: mode, evidence: 'June', reason: 'Check the month' }
+    ]))
+    finish(root)
+    const accept = { action: 'approve' as const, root, version, checked: [true] }
+    expect(() => missionCommand(id, accept)).toThrow()
+    const decision = { action: 'resolve-check' as const, root, version, criterion: 0, evidence: 'June', reason: 'Brief specifies June' }
+    for (const change of [{ criterion: 1 }, { version: version-1 }, { evidence: 'May' }, { reason: ' ' }]) {
+      expect(() => missionCommand(id, { ...decision, ...change })).toThrow()
+    }
+    missionCommand(id, decision)
+    expect(() => missionCommand(id, decision)).toThrow()
+    expect(info(root)).toMatchObject({ state: 'review', correctionsLeft: 2, decisions: [
+      { criterion: 0, evidence: 'June', reason: decision.reason, kind: mode === 'issue' ? 'dispute' : 'manual' }
+    ] })
+    missionCommand(id, accept)
+    expect(info(root).state).toBe('accepted')
+    summary(root, 'Delivery in July')
+    expect(info(root)).toMatchObject({ decisions: [], needsInspection: true })
+    expect(() => missionCommand(id, decision)).toThrow()
+  })
+
+  it('rejects empty and citation-only deliveries', () => {
+    const { id, info, summary } = team()
+    const root = missionCommand(id, { action: 'start', objective: 'Proposal', criteria: ['Total'],
+      sources: [{ criterion: 0, citation: 'Brief' }] })
+    finish(root)
+    for (const text of ['[Brief].', '[Brief] [Brief]']) {
+      const version = summary(root, text).id
+      expect(info(root).state).toBe('incomplete')
+      expect(() => missionCommand(id, {action:'approve', root, version, checked:[true]})).toThrow()
+    }
+  })
+
+  it('keeps arithmetic errors blocking when the reviewer job disappears', () => {
+    const { id, summary, info } = team()
+    const root = missionCommand(id, { action: 'start', objective: 'Total', criteria: ['Total'],
+      sources: [{ criterion: 0, citation: 'Brief', excerpt: '10 hours at 40' }] })
+    const version = summary(root, '10 × 40 = 410. «10 hours at 40» [Brief]').id
+    finish(root)
+    missionCommand(id, { action: 'inspect', root, version })
+    finish(root)
+    expect(info(root)).toMatchObject({ quality: { mode: 'failed', checks: [{status:'issue'}] }, requiredDecisions:[null] })
+    expect(() => missionCommand(id, {action:'approve', root, version, checked:[true]})).toThrow()
+  })
+
   it('pins evidence, rejects a bad calculation despite model support and enforces the family limit', async () => {
     const { reviewDelivery } = await import('../mission-quality')
     const { id, info, summary } = team()
@@ -531,6 +585,8 @@ describe('independent delivery review', () => {
     ] } })
     expect(() => missionCommand(id, inspect)).toThrow()
     expect(() => missionCommand(id, approve)).toThrow()
+    expect(() => missionCommand(id, { action: 'resolve-check', root, version, criterion: 0,
+      evidence: '410', reason: 'Looks right' })).toThrow()
     const revise = { action: 'revise' as const, root, version, feedback: '', targets: [0] }
     expect(() => missionCommand(id, { ...revise, targets: [1] })).toThrow()
     const second = missionCommand(id, revise)
