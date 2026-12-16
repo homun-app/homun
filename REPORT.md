@@ -1,3 +1,14 @@
+# Mac P1 beta preparation — startup visibility
+
+16 December 2026. Code revision `ef9a67816`. Internal offline validation.
+
+- The earlier stale launch 27 had a React frame and a window independently observed on screen, but no logged show or subsequent snapshot. On macOS, the initial show policy now checks Electron visibility, minimization and application hiding after the existing activation path. If still pending, the first renderer signal offers another observation. A confirmed observation records `source=isVisible`. A late show for that reveal keeps the original snapshot deadline. No additional focus request or synthetic event.
+- The instrumented arm64 run passed 10 cold, 10 warm and 10 stale launches. Each had one recorded reveal, one snapshot 5,002–5,007 ms later, independent system visibility and a React frame. All 30 used the visibility observation, which can precede a delayed notification. This does not establish that Electron omitted 30 events. The separate spontaneous return check failed because the page stayed visible. The historical frame=0 case remains open.
+- In disposable builds that discarded the initial show notification, the native window and one snapshot were verified. Minimizing or hiding the app led to hidden reloads with document focus. Return frames followed visibility by 567 and 16 ms respectively. Both failed the unfocused reload requirement.
+- A separate repeat passed the unchanged return check. The document became hidden at 1,301 ms, before the scheduled cover window. On reload, the unfocused hidden page mounted at 18 ms, fell back at 2,774 ms and became visible after a second launch at 3,310 ms. Focus followed at 3,323 ms and a frame at 3,340 ms, with no second React signal. This is a separate recovery experiment.
+- The first FATTO run failed both mission probes because the private output directory was missing. After creating it, the full repeat passed in 12 min 46 s. Standard suite 8,072 passed and 14 skipped, simulated CI 8,068 passed and 18 skipped. Types, build, 192 identical scenes, both mission probes and cleanup passed. Restart 18/18 and migration from the previous beta 31/31. Three simulated runs per task, median first draft 262 ms for proposals and 265 ms for prices. No duplicate drafts or extra sends. All 18 calls unpriced.
+- A temporary combined tree with Windows `b2a1da48d` passed types, 169 tests and build. The Windows branch also passed 159 permission and store tests and 125 Node tests on macOS. An individual revocation leaves a temporary global grant effective until expiry. At the deadline only the remaining individual grant authorizes access. No native Windows run or distribution.
+
 # Mac P1 beta preparation — localized startup and endpoint checks
 
 16 December 2026. Code revision `06da298ed`, including `010a0e0cd`. Internal offline checks only. Window visibility remains open.
