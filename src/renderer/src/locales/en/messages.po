@@ -724,6 +724,10 @@ msgstr "30 days"
 msgid "7 giorni"
 msgstr "7 days"
 
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "A capo"
+msgstr "Wrap lines"
+
 #. placeholder {0}: draft.to || t`(nessun destinatario)`
 #. placeholder {0}: r.preview.to
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -796,6 +800,10 @@ msgstr "Accounts and bots"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ad esempio, Brief A, pagina 2"
 msgstr "For example, Brief A, page 2"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Adatta alla vista"
+msgstr "Fit to view"
 
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -1144,12 +1152,21 @@ msgid "anteprima"
 msgstr "preview"
 
 #: src/renderer/src/components/ComputerFiles.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Anteprima"
 msgstr "Preview"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Anteprima locale"
 msgstr "Local preview"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Anteprima non disponibile."
+msgstr "Preview unavailable."
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Anteprima ridotta"
+msgstr "Reduced preview"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Appena creato si presenta lui: ti chiede a cosa serve e impara dal tuo lavoro."
@@ -1241,8 +1258,8 @@ msgid "Apri Elementi login e attiva Homun."
 msgstr "Open Login Items and enable Homun."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Apri fogli locali"
-msgstr "Open local spreadsheets"
+msgid "Apri file locali"
+msgstr "Open local files"
 
 #. placeholder {0}: team.group.name
 #: src/renderer/src/components/Sidebar.tsx
@@ -1616,10 +1633,12 @@ msgid "notice.deniedByPermissions"
 msgstr "Blocked by permissions: {tool}"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Blocco precedente"
 msgstr "Previous block"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Blocco successivo"
 msgstr "Next block"
 
@@ -1833,12 +1852,21 @@ msgid "Cerca nei lavori"
 msgstr "Search jobs"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Cerca nel blocco…"
 msgstr "Search this block…"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Cerca nel documento…"
+msgstr "Search document…"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Cerca nel foglio…"
 msgstr "Search this sheet…"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Cerca nel PDF…"
+msgstr "Search PDF…"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "cerca nel registro (2+ lettere)"
@@ -1886,6 +1914,7 @@ msgstr "looking…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "Cerco…"
 msgstr "Searching…"
 
@@ -2185,6 +2214,14 @@ msgstr "Queue full: message discarded."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Codex"
 msgstr "Codex"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Codice"
+msgstr "Code"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Codice Markdown"
+msgstr "Markdown source"
 
 #: src/renderer/src/lib/fill-fields.ts
 msgid "codice TOTP"
@@ -3793,6 +3830,7 @@ msgid "File che entrano"
 msgstr "Files to be added"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "File non leggibile. Controlla il formato e la protezione del documento."
 msgstr "Unable to read this file. Check its format and password protection."
 
@@ -3924,6 +3962,10 @@ msgstr "Format"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "formato non capito"
 msgstr "unrecognized format"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Formato non supportato."
+msgstr "Unsupported format."
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Funziona! Sento già i pensieri."
@@ -4929,6 +4971,10 @@ msgstr "the turn is not the user’s — creating bots or groups requires their 
 msgid "Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <0>list-credentials</0> e i login si compilano con <1>fill_credential</1>, sempre col tuo consenso."
 msgstr "The vault is encrypted at rest (AES-256-GCM, key in the Keychain). Values are never read back in clear: they can only be replaced. Bots see names with <0>list-credentials</0> and logins are filled with <1>fill_credential</1>, always with your consent."
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Immagine"
+msgstr "Image"
+
 #. placeholder {0}: picked.length
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Importa {0}"
@@ -5145,6 +5191,10 @@ msgstr "address with an unresolved variable"
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Indirizzo del server {0}"
 msgstr "{0} server address"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Ingrandisci"
+msgstr "Zoom in"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "ingresso $/M"
@@ -5670,6 +5720,8 @@ msgid "Lettura e scrittura"
 msgstr "Read and write"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Lettura in corso…"
 msgstr "Reading…"
 
@@ -5731,8 +5783,8 @@ msgid "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione
 msgstr "Correction limit reached. Start another mission for further work."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Limite di lettura superato. Scegli un foglio più piccolo."
-msgstr "Reading limit exceeded. Choose a smaller sheet."
+msgid "Limite di lettura superato. Scegli un file più piccolo."
+msgstr "Reading limit exceeded. Choose a smaller file."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5871,6 +5923,10 @@ msgstr "Send a message to {0} to get started."
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Mantieni"
 msgstr "Keep"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Markdown · Sorgente a blocchi"
+msgstr "Markdown · Source in blocks"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "marketplace aggiunto da te"
@@ -6386,6 +6442,8 @@ msgstr "No plugin with a saved secret."
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Nessun risultato."
 msgstr "No results."
 
@@ -7057,6 +7115,7 @@ msgstr "page"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "Pagina"
 msgstr "Page"
 
@@ -7069,6 +7128,18 @@ msgstr "Page · version {0}"
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Pagina {0}"
 msgstr "Page {0}"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina {n}"
+msgstr "Page {n}"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina precedente"
+msgstr "Previous page"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina successiva"
+msgstr "Next page"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
@@ -7085,6 +7156,10 @@ msgstr "Bot panel"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Panoramica"
 msgstr "Overview"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Paragrafo"
+msgstr "Paragraph"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
@@ -7153,6 +7228,14 @@ msgstr "Pause routines after (days away)"
 msgid "Pausa dopo il turno"
 msgstr "Pause after this turn"
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "PDF · Sola lettura"
+msgstr "PDF · Read only"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "PDF protetto da password."
+msgstr "Password-protected PDF."
+
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "pensa…"
@@ -7190,10 +7273,6 @@ msgstr "by model"
 #: src/shared/ui-messages.ts
 msgid "kick.6"
 msgstr "For each template connector NOT yet connected call offer_connector: ONE card per missing connector, with the why (the template’s why field). Never connect anything yourself: the connection happens only from the user’s click."
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Per ora puoi aprire file XLSX, CSV e TSV."
-msgstr "You can currently open XLSX, CSV and TSV files."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "per origine"
@@ -7995,6 +8074,10 @@ msgstr "Research and writing"
 msgid "ricerca ibrida · modello {0}"
 msgstr "hybrid search · model {0}"
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Ricerca non disponibile."
+msgstr "Search unavailable."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "ricerca testo+grafo"
 msgstr "text+graph search"
@@ -8056,6 +8139,10 @@ msgstr "remembers…"
 msgid "Riduci"
 msgstr "Restore"
 
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Riduci zoom"
+msgstr "Zoom out"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Riepilogo"
 msgstr "Summary"
@@ -8104,6 +8191,7 @@ msgid "Rifiutato"
 msgstr "Denied"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Riga"
 msgstr "Row"
 
@@ -8217,7 +8305,9 @@ msgstr "try again"
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Riprova"
 msgstr "Retry"
 
@@ -8259,6 +8349,14 @@ msgstr "Empty answer{why, select, reasoning {: the model returned reasoning only
 #: src/renderer/src/components/ToolResultRow.tsx
 msgid "risultato"
 msgstr "result"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Risultato precedente"
+msgstr "Previous result"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Risultato successivo"
+msgstr "Next result"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rivedi tutte"
@@ -8350,6 +8448,10 @@ msgstr "Routine: {action}: {name}"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Ruolo"
 msgstr "Role"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Ruota a destra"
+msgstr "Rotate clockwise"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "sabato"
@@ -8933,6 +9035,10 @@ msgstr "Section"
 msgid "Sezione {0}"
 msgstr "{0} section"
 
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Sezioni"
+msgstr "Sections"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Sfoglia"
 msgstr "Browse"
@@ -8994,6 +9100,10 @@ msgstr "It will merge with section {name}"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Sicurezza"
 msgstr "Security"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Simboli"
+msgstr "Symbols"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Sintesi del contesto"
@@ -9407,6 +9517,10 @@ msgstr "Text missing"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Testo richiesto con il riferimento"
 msgstr "Required quote and reference"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Testo semplice"
+msgstr "Plain text"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/Chat.tsx
@@ -10227,6 +10341,14 @@ msgstr "webhook: missing token"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Windsurf"
 msgstr "Windsurf"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Word · Impaginazione adattata"
+msgstr "Word · Adapted layout"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Word · Solo testo dei paragrafi"
+msgstr "Word · Paragraph text only"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI."

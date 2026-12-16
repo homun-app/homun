@@ -4,7 +4,7 @@ type Part = { offset: number; length: number; compression: number; flags: number
 
 // Only read workbook metadata, the selected worksheet and referenced strings.
 // The declared expanded size is untrusted. Charge bytes as they are decoded.
-export async function archive(file: File) {
+export async function archive(file: File, expandedLimit = Infinity) {
   const tail = new DataView(await file.slice(-65557).arrayBuffer())
   let cursor = tail.byteLength - 22
   while (cursor >= 0 && tail.getUint32(cursor, true) !== 0x06054b50) cursor--
@@ -15,9 +15,12 @@ export async function archive(file: File) {
   if (count > 10000 || length > 4 * MiB || start + length > file.size) throw new SheetError('limit')
   const dir = new DataView(await file.slice(start, start + length).arrayBuffer())
   const entries = new Map<string, Part>()
+  let expanded = 0
   cursor = 0
   for (let i = 0; i < count; i++) {
     if (dir.getUint32(cursor, true) !== 0x02014b50) throw new SheetError('invalid')
+    expanded += dir.getUint32(cursor + 24, true)
+    if (expanded > expandedLimit) throw new SheetError('limit')
     const n = dir.getUint16(cursor + 28, true)
     const name = new TextDecoder().decode(new Uint8Array(dir.buffer, cursor + 46, n))
     if (entries.has(name)) throw new SheetError('invalid')

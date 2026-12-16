@@ -1,16 +1,45 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { useLingui } from '@lingui/react/macro'
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Files, Maximize2, Minimize2, Paperclip, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+  FileCode,
+  FileText,
+  Image,
+  Files,
+  Maximize2,
+  Minimize2,
+  Paperclip,
+  X
+} from 'lucide-react'
 import { CHAT_MIN } from '../../layout'
 import { SIDEBAR_HEAD_PAD } from '../../../../shared/window-frame'
-import { extension, formats, MiB, type Issue, type Reply, type SheetRequest } from '../../lib/sheets/model'
+import { extension, MiB, type Issue, type Reply, type SheetRequest } from '../../lib/sheets/model'
+import { accepted as formats, kindOf, initialView } from '../../lib/preview/formats'
 import { Button } from './button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog'
 import { Input } from './input'
 import { Select } from './select'
 import { SheetGrid, emptyGrid, type GridState } from './sheet-grid'
+import { MediaPreview } from './media-preview'
+import { TextPreview } from './text-preview'
+
+function FileIcon({ file, className }: { file: File; className: string }) {
+  const kind = kindOf(file)
+  const Icon =
+    kind === 'sheet'
+      ? FileSpreadsheet
+      : kind === 'image'
+        ? Image
+        : kind === 'code' || kind === 'markdown'
+          ? FileCode
+          : FileText
+  return <Icon className={className} />
+}
 
 interface Draft {
+  view: ReturnType<typeof initialView>
   file: File
   name: string
   id: number
@@ -24,8 +53,8 @@ function useMessages() {
   const { t } = useLingui()
   return {
     invalid: t`File non leggibile. Controlla il formato e la protezione del documento.`,
-    limit: t`Limite di lettura superato. Scegli un foglio più piccolo.`,
-    unsupported: t`Per ora puoi aprire file XLSX, CSV e TSV.`,
+    limit: t`Limite di lettura superato. Scegli un file più piccolo.`,
+    unsupported: t`Formato non supportato.`,
     empty: t`Il file è vuoto.`,
     timeout: t`Lettura interrotta dopo 30 secondi.`,
     encoding: t`Salva il file di testo in UTF-8 o UTF-16.`
@@ -40,6 +69,13 @@ function size(bytes: number) {
   if (bytes < 1024) return bytes + ' B'
   const unit = bytes < MiB ? 1024 : MiB
   return (bytes / unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) + (unit === MiB ? ' MiB' : ' KiB')
+}
+function Preview({ draft }: { draft: Draft }) {
+  const messages = useMessages()
+  const kind = kindOf(draft.file)
+  if (kind === 'sheet') return <Reader draft={draft} />
+  if (kind === 'pdf' || kind === 'image') return <MediaPreview file={draft.file} view={draft.view} />
+  return <TextPreview file={draft.file} view={draft.view} messages={messages} />
 }
 function Reader({ draft }: { draft: Draft }) {
   const { t } = useLingui()
@@ -274,7 +310,7 @@ function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: 
           className="no-drag flex items-center gap-1 p-3"
           style={overlay ? { paddingLeft: SIDEBAR_HEAD_PAD } : undefined}
         >
-          <FileSpreadsheet className="size-5 shrink-0 text-primary" />
+          <FileIcon file={draft.file} className="size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1 text-small">
             <p className="truncate font-medium" title={draft.name}>
               {draft.name}
@@ -301,7 +337,7 @@ function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: 
             <X className="size-4" />
           </Button>
         </div>
-        <Reader key={draft.id} draft={draft} />
+        <Preview key={draft.id} draft={draft} />
       </section>
     </>
   )
@@ -344,7 +380,16 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
         k = 1
       while (names.has(name)) name = file.name + ' (' + ++k + ')'
       names.add(name)
-      const draft = { file, name, id: ++serial.current, tab: 0, separator: '', positions: new Map(), grids: new Map() }
+      const draft = {
+        view: initialView(),
+        file,
+        name,
+        id: ++serial.current,
+        tab: 0,
+        separator: '',
+        positions: new Map(),
+        grids: new Map()
+      }
       next.push(draft)
     }
     setDrafts(next)
@@ -385,7 +430,7 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           }}
         >
           <span className={error ? 'text-destructive' : 'text-primary'}>
-            <FileSpreadsheet className="size-4 shrink-0" />
+            <FileIcon file={d.file} className="size-4 shrink-0" />
           </span>
           <span className="flex-1 truncate">{d.name}</span>
           {detail && (
@@ -446,7 +491,7 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           ref={input}
           hidden
           multiple
-          accept=".xlsx,.csv,.tsv"
+          accept={formats.map((ext) => '.' + ext).join(',')}
           onChange={(e) => {
             add(Array.from(e.target.files ?? []))
             e.target.value = ''
@@ -457,8 +502,8 @@ export function useDraftSheets(group: number | null, insertText: (value: string)
           type="button"
           variant="ghost"
           icon
-          aria-label={t`Apri fogli locali`}
-          title={t`Apri fogli locali`}
+          aria-label={t`Apri file locali`}
+          title={t`Apri file locali`}
           onClick={() => input.current?.click()}
         >
           <Paperclip className="size-4" />

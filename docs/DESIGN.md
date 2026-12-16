@@ -416,6 +416,26 @@ Gallery: impostazioni-approvazioni, impostazioni-generali.
 Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist. `quiet` (bot panel): 36 px (`h-control`), `text-body` weight 500 — the active tab in `primary`, with NO underline and no base hairline, the others muted; the divider is the space. `underline` stays the default everywhere else.
 Gallery: plugin-connettori, impostazioni-cassaforte.
 
+### draft-sheets
+
+The team draft owns local attachments. Its picker, tray and resizable preview share one file list. Only the message text goes to the team. Changing the active attachment releases its reader and keeps view settings in memory.
+
+### sheet-grid
+
+Use the virtualized grid for local spreadsheets and delimited data. Keep selection, filters and column widths per sheet. For large inputs, scope search and sorting to the visible block.
+
+### preview-tools
+
+The shared preview toolbar provides labelled navigation, search and zoom. Search applies to the document, PDF pages or current block as indicated by its field. Keep the controls reachable by keyboard when the panel narrows.
+
+### media-preview
+
+Show one local PDF page or raster image on a canvas. Fit, rotate and zoom without changing the source. Search uses the available PDF text layer. No OCR or active document actions.
+
+### text-preview
+
+Show inert Markdown and Word content, numbered source lines or plain text. Large documents use blocks with absolute line or paragraph numbers. Preserve the draft during navigation and expose a retry action on read errors.
+
 ## Page templates
 
 Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw. Outside the catalog a page is not drawn: you choose the template and pass it the pieces (rows, sections, toolbar). There are TWO widths — `wide` for every list and setting, `reading` for documents — and they do not change with the tab.

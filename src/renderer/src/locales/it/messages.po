@@ -724,6 +724,10 @@ msgstr "30 giorni"
 msgid "7 giorni"
 msgstr "7 giorni"
 
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "A capo"
+msgstr "A capo"
+
 #. placeholder {0}: draft.to || t`(nessun destinatario)`
 #. placeholder {0}: r.preview.to
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -796,6 +800,10 @@ msgstr "Account e bot"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ad esempio, Brief A, pagina 2"
 msgstr "Ad esempio, Brief A, pagina 2"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Adatta alla vista"
+msgstr "Adatta alla vista"
 
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -1144,12 +1152,21 @@ msgid "anteprima"
 msgstr "anteprima"
 
 #: src/renderer/src/components/ComputerFiles.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Anteprima"
 msgstr "Anteprima"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Anteprima locale"
 msgstr "Anteprima locale"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Anteprima non disponibile."
+msgstr "Anteprima non disponibile."
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Anteprima ridotta"
+msgstr "Anteprima ridotta"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Appena creato si presenta lui: ti chiede a cosa serve e impara dal tuo lavoro."
@@ -1241,8 +1258,8 @@ msgid "Apri Elementi login e attiva Homun."
 msgstr "Apri Elementi login e attiva Homun."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Apri fogli locali"
-msgstr "Apri fogli locali"
+msgid "Apri file locali"
+msgstr "Apri file locali"
 
 #. placeholder {0}: team.group.name
 #: src/renderer/src/components/Sidebar.tsx
@@ -1616,10 +1633,12 @@ msgid "notice.deniedByPermissions"
 msgstr "Bloccato dai permessi: {tool}"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Blocco precedente"
 msgstr "Blocco precedente"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Blocco successivo"
 msgstr "Blocco successivo"
 
@@ -1833,12 +1852,21 @@ msgid "Cerca nei lavori"
 msgstr "Cerca nei lavori"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Cerca nel blocco…"
 msgstr "Cerca nel blocco…"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Cerca nel documento…"
+msgstr "Cerca nel documento…"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Cerca nel foglio…"
 msgstr "Cerca nel foglio…"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Cerca nel PDF…"
+msgstr "Cerca nel PDF…"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "cerca nel registro (2+ lettere)"
@@ -1886,6 +1914,7 @@ msgstr "cerco…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "Cerco…"
 msgstr "Cerco…"
 
@@ -2185,6 +2214,14 @@ msgstr "Coda piena: messaggio scartato."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Codex"
 msgstr "Codex"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Codice"
+msgstr "Codice"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Codice Markdown"
+msgstr "Codice Markdown"
 
 #: src/renderer/src/lib/fill-fields.ts
 msgid "codice TOTP"
@@ -3793,6 +3830,7 @@ msgid "File che entrano"
 msgstr "File che entrano"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "File non leggibile. Controlla il formato e la protezione del documento."
 msgstr "File non leggibile. Controlla il formato e la protezione del documento."
 
@@ -3924,6 +3962,10 @@ msgstr "Formato"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "formato non capito"
 msgstr "formato non capito"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Formato non supportato."
+msgstr "Formato non supportato."
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Funziona! Sento già i pensieri."
@@ -4929,6 +4971,10 @@ msgstr "il turno non è dell’utente — creare bot o gruppi richiede la sua ap
 msgid "Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <0>list-credentials</0> e i login si compilano con <1>fill_credential</1>, sempre col tuo consenso."
 msgstr "Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <0>list-credentials</0> e i login si compilano con <1>fill_credential</1>, sempre col tuo consenso."
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Immagine"
+msgstr "Immagine"
+
 #. placeholder {0}: picked.length
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Importa {0}"
@@ -5145,6 +5191,10 @@ msgstr "indirizzo con una variabile non risolta"
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Indirizzo del server {0}"
 msgstr "Indirizzo del server {0}"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Ingrandisci"
+msgstr "Ingrandisci"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "ingresso $/M"
@@ -5670,6 +5720,8 @@ msgid "Lettura e scrittura"
 msgstr "Lettura e scrittura"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Lettura in corso…"
 msgstr "Lettura in corso…"
 
@@ -5731,8 +5783,8 @@ msgid "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione
 msgstr "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Limite di lettura superato. Scegli un foglio più piccolo."
-msgstr "Limite di lettura superato. Scegli un foglio più piccolo."
+msgid "Limite di lettura superato. Scegli un file più piccolo."
+msgstr "Limite di lettura superato. Scegli un file più piccolo."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5871,6 +5923,10 @@ msgstr "Manda un messaggio a {0} per iniziare."
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Mantieni"
 msgstr "Mantieni"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Markdown · Sorgente a blocchi"
+msgstr "Markdown · Sorgente a blocchi"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "marketplace aggiunto da te"
@@ -6386,6 +6442,8 @@ msgstr "Nessun plugin con un segreto salvato."
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Nessun risultato."
 msgstr "Nessun risultato."
 
@@ -7057,6 +7115,7 @@ msgstr "pagina"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 msgid "Pagina"
 msgstr "Pagina"
 
@@ -7069,6 +7128,18 @@ msgstr "Pagina · versione {0}"
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Pagina {0}"
 msgstr "Pagina {0}"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina {n}"
+msgstr "Pagina {n}"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina precedente"
+msgstr "Pagina precedente"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Pagina successiva"
+msgstr "Pagina successiva"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
@@ -7085,6 +7156,10 @@ msgstr "Pannello del bot"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Panoramica"
 msgstr "Panoramica"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Paragrafo"
+msgstr "Paragrafo"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
@@ -7153,6 +7228,14 @@ msgstr "Pausa delle routine dopo (giorni di assenza)"
 msgid "Pausa dopo il turno"
 msgstr "Pausa dopo il turno"
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "PDF · Sola lettura"
+msgstr "PDF · Sola lettura"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "PDF protetto da password."
+msgstr "PDF protetto da password."
+
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "pensa…"
@@ -7190,10 +7273,6 @@ msgstr "per modello"
 #: src/shared/ui-messages.ts
 msgid "kick.6"
 msgstr "Per ogni connettore del template NON ancora connesso chiama offer_connector: UNA sola card per connettore mancante, con il perché (campo why del template). Non collegare nulla da solo: la connessione avviene solo dal click dell’utente."
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Per ora puoi aprire file XLSX, CSV e TSV."
-msgstr "Per ora puoi aprire file XLSX, CSV e TSV."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "per origine"
@@ -7995,6 +8074,10 @@ msgstr "Ricerca e scrittura"
 msgid "ricerca ibrida · modello {0}"
 msgstr "ricerca ibrida · modello {0}"
 
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Ricerca non disponibile."
+msgstr "Ricerca non disponibile."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "ricerca testo+grafo"
 msgstr "ricerca testo+grafo"
@@ -8056,6 +8139,10 @@ msgstr "ricorda…"
 msgid "Riduci"
 msgstr "Riduci"
 
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Riduci zoom"
+msgstr "Riduci zoom"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Riepilogo"
 msgstr "Riepilogo"
@@ -8104,6 +8191,7 @@ msgid "Rifiutato"
 msgstr "Rifiutato"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Riga"
 msgstr "Riga"
 
@@ -8217,7 +8305,9 @@ msgstr "riprova"
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/ui/media-preview.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
+#: src/renderer/src/components/ui/text-preview.tsx
 msgid "Riprova"
 msgstr "Riprova"
 
@@ -8259,6 +8349,14 @@ msgstr "Risposta vuota{why, select, reasoning {: il modello ha restituito solo r
 #: src/renderer/src/components/ToolResultRow.tsx
 msgid "risultato"
 msgstr "risultato"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Risultato precedente"
+msgstr "Risultato precedente"
+
+#: src/renderer/src/components/ui/preview-tools.tsx
+msgid "Risultato successivo"
+msgstr "Risultato successivo"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rivedi tutte"
@@ -8350,6 +8448,10 @@ msgstr "Routine: {action}: {name}"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Ruolo"
 msgstr "Ruolo"
+
+#: src/renderer/src/components/ui/media-preview.tsx
+msgid "Ruota a destra"
+msgstr "Ruota a destra"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "sabato"
@@ -8933,6 +9035,10 @@ msgstr "Sezione"
 msgid "Sezione {0}"
 msgstr "Sezione {0}"
 
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Sezioni"
+msgstr "Sezioni"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Sfoglia"
 msgstr "Sfoglia"
@@ -8994,6 +9100,10 @@ msgstr "Si unirà alla sezione {name}"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Sicurezza"
 msgstr "Sicurezza"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Simboli"
+msgstr "Simboli"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Sintesi del contesto"
@@ -9407,6 +9517,10 @@ msgstr "Testo mancante"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Testo richiesto con il riferimento"
 msgstr "Testo richiesto con il riferimento"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Testo semplice"
+msgstr "Testo semplice"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/Chat.tsx
@@ -10227,6 +10341,14 @@ msgstr "webhook: token mancante"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Windsurf"
 msgstr "Windsurf"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Word · Impaginazione adattata"
+msgstr "Word · Impaginazione adattata"
+
+#: src/renderer/src/components/ui/text-preview.tsx
+msgid "Word · Solo testo dei paragrafi"
+msgstr "Word · Solo testo dei paragrafi"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI."

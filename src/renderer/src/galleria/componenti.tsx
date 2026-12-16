@@ -27,6 +27,12 @@
 // card-in-chat.tsx) sono il PRIMA delle card della chat, quelle che le tappe
 // K2–K5 convertono al catalogo: le card non si toccano, si mostrano com'è.
 import { useState } from 'react'
+import { useDraftSheets } from '../components/ui/draft-sheets'
+import { SheetGrid, emptyGrid } from '../components/ui/sheet-grid'
+import { Tools } from '../components/ui/preview-tools'
+import { MediaPreview } from '../components/ui/media-preview'
+import { Source } from '../components/ui/text-preview'
+import { initialView } from '../lib/preview/formats'
 import { createRoot } from 'react-dom/client'
 import { I18nProvider } from '@lingui/react'
 import { i18n, activateUiLanguage } from '../lib/i18n'
@@ -193,6 +199,7 @@ export const SEZIONI = [
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
   { id: 'gusci', titolo: 'page-shell, list-page, detail-page e document-page', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page'] },
+  { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
   { id: 'markdown-2', titolo: 'DocumentBody — elenchi annidati, tabella, citazione e codice', componenti: [] },
   // K1 (fase conversione-chat): «Card in chat» — IL PRIMA di ogni card della chat, uno stato per campione, prima della conversione al catalogo (galleria/card-in-chat.tsx). `componenti` è vuoto: le card non sono oggetti del catalogo, sono quelle che le tappe K2–K5 convertono
@@ -215,6 +222,30 @@ export const SEZIONI = [
   { id: 'card-presa', titolo: 'Card in chat — ImageGalleryCard e TakeoverCard', componenti: [] },
   { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] }
 ] as const
+
+function Anteprime() {
+  const draft = useDraftSheets(1, () => undefined)
+  const [view, update] = useState(initialView)
+  const [image] = useState(() => new File(['invalid'], 'Foto.png'))
+  const [imageView] = useState(initialView)
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center">{draft.picker}{draft.tray}</div>
+        <Tools state={view} change={(patch) => update({...view, ...patch})} />
+        <div className="font-mono text-small">
+          <Source start={501} color block={{lines:['function scorte(n) {', '  return n > 0', '}'], more:true, partial:true}} />
+        </div>
+        <MediaPreview file={image} view={imageView} />
+      </div>
+      <div className="flex h-80 flex-col">
+        <SheetGrid block={{names:[], rows:[{id:1,values:['Articolo','Scorte']},{id:2,values:['Matite','42']}], more:false,width:2,separator:',',partial:false}}
+          initial={emptyGrid()} save={() => undefined} changeSeparator={() => undefined} />
+      </div>
+      {draft.panel}
+    </div>
+  )
+}
 
 type IdSezione = (typeof SEZIONI)[number]['id']
 
@@ -241,6 +272,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {/* K1: le sezioni «Card in chat» — due card da 612 per riga (per questo px-4) */}
       {isSezioneCard(id) && <CardInChat id={id} />}
 
+      {id === 'anteprime' && <Anteprime />}
       {id === 'modulo' && (
         <Section title="field, textarea, switch e segmented — il modulo" testId="galleria-section-modulo">
           <Riga label="field — etichetta · campo · aiuto · errore">

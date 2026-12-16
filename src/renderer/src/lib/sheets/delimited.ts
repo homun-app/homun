@@ -77,7 +77,7 @@ function delimiter(line: string): string {
   return best
 }
 
-async function* decoded(file: File) {
+export async function* decoded(file: File) {
   const bom = new Uint8Array(await file.slice(0, 2).arrayBuffer())
   const encoding =
     bom[0] === 255 && bom[1] === 254 ? 'utf-16le' : bom[0] === 254 && bom[1] === 255 ? 'utf-16be' : 'utf-8'
