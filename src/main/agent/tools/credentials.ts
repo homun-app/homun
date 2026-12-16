@@ -13,6 +13,7 @@ export const credentialsDefs: ToolDef[] = [
         id: { type: 'string', description: 'Login id or new for signup. Use filled username_ref and password_ref to generate and save.' },
         username_ref: { type: 'string', description: 'Ref of the username field (optional)' },
         password_ref: { type: 'string', description: 'Ref of the password field (optional)' },
+        confirm_password_ref: { type: 'string', description: 'Optional second new-password field for signup only, never a code or a current password.' },
         totp_ref: { type: 'string', description: 'Ref of the TOTP code field (optional)' }
       },
       required: ['id']

@@ -1183,16 +1183,17 @@ export async function typeIntoFieldForFill(agentId: string, ref: string, value: 
   if (!value) return { ok: false, error: 'empty value: nothing to type into the field' }
   try {
     const session = await getBrowserSession(agentId)
+    // A transport failure can happen after the browser has already typed.
+    registerFilledValues(agentId, [value])
     const res = await session.client.callTool({ name: 'browser_type', arguments: { target: ref, text: value } })
     // 7d-4: il result contiene il codice Playwright col valore — non si legge
     // nemmeno per l'errore: si guarda solo isError
     if ((res as { isError?: boolean }).isError) {
       return { ok: false, error: 'typing into the field failed (browser MCP server error)' }
     }
-    registerFilledValues(agentId, [value])
     return { ok: true }
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  } catch {
+    return { ok: false, error: 'Could not verify the field write' }
   }
 }
 

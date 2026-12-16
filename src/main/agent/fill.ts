@@ -158,15 +158,23 @@ export async function runFillCredential(
 // A generated password never becomes a tool argument or a model response.
 // Creation is one-shot. The existing fill path rechecks the page before typing.
 async function register(input: Record<string, unknown>, deps: FillDeps): Promise<FillOutcome> {
-  const origin = httpsOriginOf(deps.lastUrl() ?? '')
+  const page = deps.lastUrl()
+  const origin = httpsOriginOf(page ?? '')
   const reg = deps.registration
   const user = checkFillRef(input.username_ref, 'username')
   const pass = checkFillRef(input.password_ref, 'password')
   const denied = { denied: true, output: 'Use a filled username and a new password field on the current HTTPS registration page.' }
   if (!reg || !origin || !user.ok || !pass.ok || user.ref === pass.ref || input.totp_ref != null) return denied
+  const passwords = [pass.ref]
+  if (input.confirm_password_ref != null) {
+    const confirm = checkFillRef(input.confirm_password_ref, 'password')
+    if (!confirm.ok || confirm.ref === user.ref || confirm.ref === pass.ref) return denied
+    passwords.push(confirm.ref)
+  }
   const valid = async () => {
-    if (httpsOriginOf(deps.lastUrl() ?? '') !== origin) return false
-    for (const [kind, ref] of [['username', user.ref], ['password', pass.ref]] as const) {
+    if (deps.lastUrl() !== page) return false
+    for (const ref of [user.ref, ...passwords]) {
+      const kind = ref === user.ref ? 'username' : 'password'
       if (!deps.refInfo(ref)) return false
       const probe = await deps.probe(ref)
       if (!probe.ok || !checkFieldForWrite(kind, probe.info, origin).ok) return false
@@ -178,20 +186,23 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
   try {
     if (!await valid()) return denied
     if (await reg.exists(origin)) return { denied: true, output: 'Login already saved. Check list-credentials. Never replace it automatically.' }
-    const decision = await deps.requestApproval({ id: 'new', label: reg.label }, origin, ['password'])
-    if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
-    if (!await valid()) return denied
     const username = await reg.username(user.ref, origin)
     if (!username) return denied
+    const decision = await deps.requestApproval({ id: 'new', label: reg.label }, origin, ['password'])
+    if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
+    if (!await valid() || await reg.username(user.ref, origin) !== username) return denied
     const id = await reg.create(origin, username)
     saved = true
-    const result = await runFillCredential({ id, password_ref: pass.ref }, {
-      ...deps, hasStandingGrant: () => false,
-      hasTurnAllow: (login, site) => login === id && site === origin,
-      requestApproval: async () => 'deny'
-    })
-    if (!result.filled?.password) throw Error()
-    return { filled: result.filled, output: 'New password saved in the vault and filled. Registration has not been submitted.' }
+    const login = await deps.getLogin(id)
+    if (login.id !== id || login.username !== username || !login.origins.includes(origin)) throw Error()
+    for (const ref of passwords) {
+      if (deps.lastUrl() !== page || !deps.refInfo(ref)) throw Error()
+      const current = await deps.probe(ref)
+      if (!current.ok || !checkFieldForWrite('password', current.info, origin).ok ||
+          current.info.autocomplete.includes('current-password')) throw Error()
+      if (!(await deps.typeInto(ref, login.password)).ok) throw Error()
+    }
+    return { filled: { password: true }, output: 'New password saved in the vault and filled. Registration has not been submitted.' }
   } catch {
     return { error: true, output: saved ? 'Login saved but fill unconfirmed. Do not submit.' : 'Login not created. Do not submit.' }
   }

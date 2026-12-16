@@ -169,7 +169,7 @@ const PAGES = {
       '- heading "Iscrizione" [ref=e1]',
       '- textbox "Email" [ref=e2]',
       '- textbox "Password" [ref=e3]',
-      '- textbox "Codice di verifica" [ref=e4]',
+      '- textbox "Conferma password" [ref=e4]',
       '- button "Register me" [ref=e5]'
     ]
   },
@@ -251,7 +251,7 @@ const FIELD_TYPES = {
   'https://club.example/signup': {
     e2: { type: 'text', autocomplete: 'username', name: 'email', id: 'email', placeholder: '', label: 'Email', aria: '', title: '' },
     e3: { type: 'password', autocomplete: 'new-password', name: 'password', id: '', placeholder: '', label: 'Password', aria: '', title: '' },
-    e4: { type: 'text', autocomplete: 'one-time-code', name: 'otp', id: '', placeholder: '', label: 'Codice di verifica', aria: '', title: '' },
+    e4: { type: 'password', autocomplete: 'new-password', name: 'confirm', id: '', placeholder: '', label: 'Conferma password', aria: '', title: '' },
     e5: { type: 'submit', autocomplete: '', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
   },
   'https://app.example.test/login': {
@@ -425,6 +425,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   }
   if (name === 'browser_click') {
     const target = String(args.target ?? '')
+    if (state.url === 'https://club.example/signup' && target === 'e5') {
+      const ok = typed.e2 && typed.e3 && typed.e3 === typed.e4
+      state.page = { ...state.page, lines: ['- Page URL: ' + state.url, ok ? '- status "Iscrizione completata"' : '- alert "Campi mancanti"'] }
+    }
     // il link "Vedi il menu" della pagina offerte porta al menu: l'unica
     // navigazione interna del sito finto (il ref può avere il prefisso f<n>)
     if (baseRef(target) === 'e2' && state.url === 'https://spa.example/offerte') {

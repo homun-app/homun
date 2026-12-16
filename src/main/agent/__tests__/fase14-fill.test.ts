@@ -560,7 +560,7 @@ describe('P4: parseTotpSecret — base32 o URI otpauth, verificati PRIMA di cifr
 })
 
 describe('new registration via the vault', () => {
-  const request = { id: 'new', username_ref: 'e2', password_ref: 'e3' }
+  const request = { id: 'new', username_ref: 'e2', password_ref: 'e3', confirm_password_ref: 'e4' }
   const registration = {
     label: 'New account',
     username: (ref: string, origin: string) => browser.registrationUsername(AGENT, ref, origin),
@@ -573,6 +573,35 @@ describe('new registration via the vault', () => {
     const r = await runFillCredential(request, depsOf(approvals, { registration }))
     expect(r.denied).toBe(true)
     expect(approvals.asked).toBe(0)
+  })
+  it.each(['navigation', 'account', 'iframe', 'missing', 'current'])('fails closed on %s during approval', async change => {
+    await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/signup' })
+    let approved = false, writes = 0
+    const deps = depsOf({ decision: 'allow-turn', asked: 0 }, {
+      registration: { ...registration,
+        username: async () => approved && change === 'account' ? 'other@example.test' : 'ada@example.test',
+        create: async () => { writes++; throw Error() }
+      },
+      requestApproval: async () => { approved = true; return 'allow-turn' },
+      lastUrl: () => approved && change === 'navigation' ? 'https://club.example/other' : browser.lastUrlOf(AGENT),
+      refInfo: ref => approved && change === 'missing' ? null : browser.refInfoOf(AGENT, ref),
+      probe: async ref => {
+        const result = await browser.probeFieldType(AGENT, ref)
+        if (approved && result.ok && ref === 'e4') {
+          if (change === 'iframe') result.info.top = false
+          if (change === 'current') result.info.autocomplete = 'current-password'
+        }
+        return result
+      }
+    })
+    expect((await runFillCredential(request, deps)).denied).toBe(true)
+    expect(approved).toBe(true)
+    expect(writes).toBe(0)
+  })
+  it('prevents racing approvals from saving two logins', async () => {
+    const attempts = await Promise.allSettled([1, 2].map(() => vault.createRegistrationLogin('https://race.example', 'ada')))
+    expect(attempts.filter(a => a.status === 'fulfilled')).toHaveLength(1)
+    expect((await vault.listLogins()).filter(l => l.origins.includes('https://race.example'))).toHaveLength(1)
   })
   it('ignores prior grants, saves once after consent and redacts the password', async () => {
     await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/signup' })
@@ -592,6 +621,13 @@ describe('new registration via the vault', () => {
     expect(JSON.stringify([result, snap, record])).not.toContain(login.password)
     expect((await runFillCredential(request, deps)).denied).toBe(true)
     expect(approvals.asked).toBe(2)
+    const { browserActionRisk } = await import('../browser-guard')
+    const action = { ref: 'e5' }
+    const gate = browserActionRisk('browser_click', action, browser.refInfoOf(AGENT, action.ref))
+    expect(gate.kind).toBe('ask')
+    expect(snap.output).not.toContain('Iscrizione completata')
+    const submitted = await browser.callBrowserTool(AGENT, 'browser_click', action)
+    expect(submitted.output).toContain('Iscrizione completata')
     expect((await vault.getLoginForFill(record.id)).password === login.password).toBe(true)
   })
 })

@@ -322,7 +322,7 @@ export function approvalChoicesOf(
 ): ApprovalChoice[] {
   const m = (meta ?? {}) as Record<string, unknown>
   // l'insieme fisso: il marcatore che il loop scrive nelle card nate dall'insieme
-  if (m.squadAlwaysAsk === true) return []
+  if (m.squadAlwaysAsk === true || (m.fill as { loginId?: string } | undefined)?.loginId === 'new') return []
   // fase cartelle-mac (CM4): la card di scrivi_file — solo Consenti e Rifiuta,
   // niente «per questo turno», «sempre» né regola (come l'insieme fisso)
   if (m.fileWrite !== undefined) return []
