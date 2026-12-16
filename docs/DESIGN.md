@@ -416,6 +416,10 @@ Gallery: impostazioni-approvazioni, impostazioni-generali.
 Tabs as TEXT: the active one in the foreground with a 2 px underline, the others grey; ONE row only, never wrapping — if it does not fit, it scrolls horizontally without a scrollbar and the fades at the sides say there is more; arrow-key keyboard with a roving tablist. Do not use it for page navigation (that is the toolbar) or where pill segments are needed; the base hairline sits on the wrapper, not on the tablist. `quiet` (bot panel): 36 px (`h-control`), `text-body` weight 500 — the active tab in `primary`, with NO underline and no base hairline, the others muted; the divider is the space. `underline` stays the default everywhere else.
 Gallery: plugin-connettori, impostazioni-cassaforte.
 
+### chat-files
+
+Chat files use a compact list with the file icon, add action and menu aligned with the name. Adding a file keeps the list open and marks it in the draft. Only Send shares it with the current coordinator. The Library indexes private uploads by their original team message. These entries are visible to the user and stay outside the catalog available to agents. Removing the team removes access. A pinned version and a newer Library version open separately.
+
 ### draft-sheets
 
 The team draft owns local attachments. Its picker, tray and resizable preview share one file list. Preview keeps all drafts local. Send commits the message and its attachments together for the coordinator alone. Private copies and pinned Library references reopen in the same viewer. Only verified page references and locally computed filter results link to evidence. Changing the active attachment releases its reader and keeps view settings in memory.

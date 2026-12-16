@@ -1,3 +1,6 @@
+import { FileRows } from './ui/chat-files'
+import { privateRow } from '../lib/chat-files'
+import type { ChatFile } from '../../../shared/attachments'
 // La LIBRERIA (fase 14, punti 1-5 → fase 16c C6, tavola 4 destra): la vista
 // globale con i filtri «Tutti i bot ▾» e «Tutti i tipi ▾», la ricerca per
 // titolo, la scelta griglia ▦ / elenco ☰ (ricordata in localStorage con
@@ -292,6 +295,25 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
   const agents = useStore((s) => s.agents)
   const openLibrary = useStore((s) => s.openLibrary)
   const [q, setQ] = useState('')
+  const [uploads, setUploads] = useState<ChatFile[]>([])
+  const [uploadError, setUploadError] = useState(false)
+  const openGroup = useStore((s) => s.openGroup)
+  const currentGroup = useStore((s) => s.openGroupId)
+  useEffect(() => {
+    let live = true
+    if (typeof api.chatFiles === 'function')
+      void api
+        .chatFiles()
+        .then((rows) => {
+          if (live) setUploads(rows ?? [])
+        })
+        .catch(() => {
+          if (live) setUploadError(true)
+        })
+    return () => {
+      live = false
+    }
+  }, [])
   // B4: il filtro «Archiviati» — la vista normale non ha le archiviate
   const [archived, setArchived] = useState(initial?.archived ?? false)
   // B4: la selezione multipla (le voci e l'ancora), la finestra di Elimina
@@ -306,6 +328,10 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
   })
   const [actionError, setActionError] = useState<string | null>(initial?.error ?? null)
 
+  const privateFiles =
+    archived || author || (kind && kind !== 'file')
+      ? []
+      : uploads.filter((item) => item.file.name.toLowerCase().includes(q.trim().toLowerCase()))
   const refresh = async () => {
     try {
       setItems(await api.libraryList(...libraryListArgs(q, archived)))
@@ -496,12 +522,23 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
           <Trans>La libreria supera 2 GB: valuta cosa cancellare (nessun blocco automatico).</Trans>
         </p>
       )}
+      {uploadError&&<p role="alert" className={ALERT_ROW}>{t`Libreria non disponibile.`}</p>}
+      {privateFiles.length>0&&<section aria-label={t`File della chat`}>
+        <Text as="span" size="small" weight="medium">{t`File della chat`}</Text>
+        <FileRows rows={privateFiles.map(privateRow)} act={(row,action)=>{
+          const file=privateFiles.find(f=>f.root===row.message&&'index' in row.source&&row.source.index===f.index)
+          if(!file)return
+          if(currentGroup!==file.group)openGroup(file.group)
+          else openLibrary(null)
+          useStore.setState({fileIntent:{file,action}})
+        }}/>
+      </section>}
       {failed ? (
         <div className={cn('flex items-center gap-2 text-body text-muted-foreground', !items.length && 'justify-center pt-16')}>
           <Trans>Non riesco a leggere la libreria</Trans>
           <Button variant="ghost" size="sm" onClick={() => { void refresh() }}><Trans>Riprova</Trans></Button>
         </div>
-      ) : shown.length === 0 && (
+      ) : shown.length === 0 && !privateFiles.length && !uploadError && (
         <p className="pt-16 text-center text-body text-muted-foreground">
           {/* B4: tra gli archiviati la frase è sua — la libreria è vuota, non c'è niente di archiviato */}
           {archived

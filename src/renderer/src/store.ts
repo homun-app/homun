@@ -286,6 +286,7 @@ interface Store {
   /** fase 10: gruppi (sidebar) */
   groups: GroupInfo[]
   /** fase 10: gruppo aperto nella vista gruppo */
+  fileIntent?: {file:import('../../shared/attachments').ChatFile; action:import('./components/ui/chat-files').FileAction}
   openGroupId: number | null
   /** C3 (fase squadra-correzioni): l'ultimo giro dei badge delle ALTRE squadre */
   _badgeRefreshAt: number

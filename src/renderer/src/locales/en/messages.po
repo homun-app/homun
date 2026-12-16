@@ -1039,6 +1039,7 @@ msgstr "High"
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Altre azioni"
 msgstr "More actions"
 
@@ -1354,6 +1355,12 @@ msgstr "Open in the card ›"
 msgid "Apri Server MCP"
 msgstr "Open MCP servers"
 
+#. placeholder {0}: row.latest.currentVersion
+#. placeholder {0}: row.previous.version
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Apri v{0}"
+msgstr "Open v{0}"
+
 #. placeholder {0}: useApp.host
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Aprire <0>{0}</0> nel tuo browser"
@@ -1519,6 +1526,10 @@ msgstr "Autonomy:"
 msgid "Autonomia: {0}"
 msgstr "Autonomy: {0}"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Autore"
+msgstr "Author"
+
 #: src/renderer/src/components/plugin/app-row.tsx
 msgid "autorizza nel browser…"
 msgstr "authorizing in the browser…"
@@ -1675,6 +1686,7 @@ msgstr "bot"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/TeamChat.tsx
 msgid "Bot"
 msgstr "Bots"
 
@@ -1813,6 +1825,10 @@ msgstr "Uploaded {ok} files, {skipped} skipped."
 msgid "Caricati {ok} file."
 msgstr "Uploaded {ok} files."
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Caricati da me"
+msgstr "Uploaded by me"
+
 #. placeholder {0}: r.name
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Caricato: {0}"
@@ -1898,6 +1914,10 @@ msgstr "Search the MCP registry"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Cerca per nome"
 msgstr "Search by name"
+
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Cerca per nome…"
+msgstr "Search by name…"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Cerca per titolo…"
@@ -2136,6 +2156,7 @@ msgstr "close"
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/dialog.tsx
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Chiudi"
@@ -3060,6 +3081,10 @@ msgstr "created {0} · updated {1}"
 msgid "creata da {0}"
 msgstr "created by {0}"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Creati dai bot"
+msgstr "Created by bots"
+
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Creatura"
@@ -3249,6 +3274,10 @@ msgstr "from the chat"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dalla notifica"
 msgstr "from the notification"
+
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Data"
+msgstr "Date"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Dati"
@@ -3835,6 +3864,7 @@ msgstr "file"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File"
 msgstr "Files"
@@ -3861,6 +3891,12 @@ msgstr "Changed files: {0}"
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "File che entrano"
 msgstr "Files to be added"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/TeamChat.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "File della chat"
+msgstr "Chat files"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File non disponibile. La versione potrebbe essere stata rimossa dalla Libreria."
@@ -3930,6 +3966,7 @@ msgstr "Filter by route"
 msgid "Filtra per tipo"
 msgstr "Filter by type"
 
+#: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Filtri"
 msgstr "Filters"
@@ -4490,6 +4527,7 @@ msgid "idField (es. \"messages[].id\")"
 msgstr "idField (e.g. \"messages[].id\")"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/lib/activity-row.ts
 msgid "Ieri"
 msgstr "Yesterday"
@@ -4752,10 +4790,6 @@ msgstr "The login in the browser wasn't completed: try again and finish it withi
 #: src/shared/ui-messages.ts
 msgid "mp.notObject"
 msgstr "the marketplace is not an object"
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Il messaggio conserverà il riferimento alla versione selezionata."
-msgstr "The message will reference the selected version."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5109,6 +5143,10 @@ msgstr "waiting for confirmation"
 msgid "In avvio"
 msgstr "Starting"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "In bozza"
+msgstr "In draft"
+
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "in coda"
 msgstr "queued"
@@ -5131,6 +5169,10 @@ msgstr "In progress"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "In esecuzione"
 msgstr "Running"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "In Libreria"
+msgstr "In Library"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -5827,6 +5869,7 @@ msgstr "Freeing space…"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Libreria"
 msgstr "Library"
 
@@ -5835,7 +5878,8 @@ msgstr "Library"
 msgid "Libreria · v{0}"
 msgstr "Library · v{0}"
 
-#: src/renderer/src/components/ui/draft-sheets.tsx
+#: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/TeamChat.tsx
 msgid "Libreria non disponibile."
 msgstr "Library unavailable."
 
@@ -6516,6 +6560,7 @@ msgid "Nessun plugin con un segreto salvato."
 msgstr "No plugin with a saved secret."
 
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 #: src/renderer/src/components/ui/text-preview.tsx
@@ -7058,6 +7103,7 @@ msgstr "today"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/lib/activity-row.ts
 msgid "Oggi"
 msgstr "Today"
@@ -7518,6 +7564,7 @@ msgstr "Take control"
 msgid "Prepara il computer"
 msgstr "Set up the computer"
 
+#: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Preparazione dei file…"
 msgstr "Preparing files…"
@@ -7941,6 +7988,10 @@ msgstr "This change is not valid: reload and try again."
 msgid "questa settimana"
 msgstr "this week"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Questa settimana"
+msgstr "This week"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.err.linkedReadonly"
@@ -7971,6 +8022,7 @@ msgid "folders.agentMissing"
 msgstr "This bot no longer exists."
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Questo mese"
 msgstr "This month"
 
@@ -8440,6 +8492,10 @@ msgstr "Previous result"
 #: src/renderer/src/components/ui/preview-tools.tsx
 msgid "Risultato successivo"
 msgstr "Next result"
+
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Riusa nella chat"
+msgstr "Reuse in chat"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rivedi tutte"
@@ -8931,6 +8987,10 @@ msgstr "Partial selection. Up to 100 files and 2 GiB in total."
 msgid "sempre"
 msgstr "always"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Sempre"
+msgstr "All time"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 #: src/renderer/src/components/TeamChat.tsx
@@ -9278,6 +9338,10 @@ msgstr "Read only"
 msgid "Solo questa volta"
 msgstr "Just this once"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Solo sul Mac · Accesso riservato"
+msgstr "On this Mac only · Restricted access"
+
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Solo tu puoi decidere"
 msgstr "Only you can decide"
@@ -9618,6 +9682,7 @@ msgid "Ti chiedo"
 msgstr "I ask you"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tipo"
 msgstr "Type"
 
@@ -9801,6 +9866,7 @@ msgid "tu"
 msgstr "you"
 
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tu"
 msgstr "You"
 
@@ -9903,6 +9969,10 @@ msgstr "All attachments"
 msgid "Tutti i bot"
 msgstr "All bots"
 
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Tutti i file"
+msgstr "All files"
+
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Tutti i formati"
 msgstr "All formats"
@@ -9913,6 +9983,7 @@ msgid "cron.everyDay"
 msgstr "every day"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tutti i tipi"
 msgstr "All types"
 
@@ -10149,6 +10220,10 @@ msgstr "Alright: {focus}. Let's see what's already connected."
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Vai"
 msgstr "Go"
+
+#: src/renderer/src/components/ui/chat-files.tsx
+msgid "Vai al messaggio"
+msgstr "Go to message"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Vai al prossimo criterio"

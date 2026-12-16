@@ -177,6 +177,7 @@ export interface SandbotApi {
   groupMessages(groupId: number): Promise<GroupMessageInfo[]>
   groupDocument(group: number, name: string, data: string, citation: string, excerpt: string, root: number, version: number): Promise<import('./groups').DocumentCheck>
   groupMission(groupId: number, command: import('./groups').MissionCommand): Promise<number>
+  chatFiles(): Promise<import('../attachments').ChatFile[]>
   groupAttachment(request: import('../attachments').Transfer): Promise<import('../attachments').TransferResult>
   groupSendUser(groupId: number, text: string, submission?: import('../attachments').Submission): Promise<void>
   /**

@@ -32,6 +32,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       worker.poke()
       return root
     },
+    'groups:chat-files': async () => (await import('../../main/store/group-attachments')).chatFiles(),
     'groups:attachment': async ([request]) => {
       const { transfer } = await import('../../main/store/group-attachments')
       return transfer(request as import('../../shared/attachments').Transfer)

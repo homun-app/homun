@@ -27,6 +27,7 @@
 // card-in-chat.tsx) sono il PRIMA delle card della chat, quelle che le tappe
 // K2–K5 convertono al catalogo: le card non si toccano, si mostrano com'è.
 import { useState } from 'react'
+import { FileRows } from '../components/ui/chat-files'
 import { useDraftSheets } from '../components/ui/draft-sheets'
 import { SheetGrid, emptyGrid } from '../components/ui/sheet-grid'
 import { Tools } from '../components/ui/preview-tools'
@@ -199,7 +200,7 @@ export const SEZIONI = [
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
   { id: 'gusci', titolo: 'page-shell, list-page, detail-page e document-page', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page'] },
-  { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
+  { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['chat-files', 'draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
   { id: 'markdown-2', titolo: 'DocumentBody — elenchi annidati, tabella, citazione e codice', componenti: [] },
   // K1 (fase conversione-chat): «Card in chat» — IL PRIMA di ogni card della chat, uno stato per campione, prima della conversione al catalogo (galleria/card-in-chat.tsx). `componenti` è vuoto: le card non sono oggetti del catalogo, sono quelle che le tappe K2–K5 convertono
@@ -242,6 +243,8 @@ function Anteprime() {
         <SheetGrid block={{names:[], rows:[{id:1,values:['Articolo','Scorte']},{id:2,values:['Matite','42']}], more:false,width:2,separator:',',partial:false}}
           initial={emptyGrid()} save={() => undefined} changeSeparator={() => undefined} />
       </div>
+      <FileRows rows={[{key:'1:0',name:'Listino.xlsx',mine:true,author:'',createdAt:Date.UTC(2026,0,15,12),
+        version:1,source:{root:1,index:0},message:1}]} act={()=>undefined} selected={['1:0']} />
       {draft.panel}
     </div>
   )

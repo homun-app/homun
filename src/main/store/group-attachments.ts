@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, statfsSync } from 'node:fs'
 import {
   CHUNK,
+  type ChatFile,
+  type PrivateSource,
   type Attachment,
   type Packet,
   type Submission,
@@ -63,12 +65,50 @@ function library(id: string, version: number, expected?: string) {
   if ((expected !== undefined && digest !== expected) || (item.fileSha256 && item.fileSha256 !== digest)) deny()
   return { bytes, file: { name, size: bytes.length, library: { id, version, digest } } }
 }
+// UI-only index. Never publish private uploads as agent-visible Library items.
+export function chatFiles(): ChatFile[] {
+  const rows = db()
+    .prepare(
+      `SELECT p.root,p.group_id,g.name,m.created_at,p.files
+    FROM private_posts p JOIN groups g ON g.id=p.group_id
+    JOIN group_messages m ON m.id=p.root AND m.group_id=g.id
+    WHERE g.deleted_at IS NULL AND g.archived_at IS NULL ORDER BY p.root DESC`
+    )
+    .all()
+  return rows.flatMap((row) =>
+    (JSON.parse(String(row.files)) as Attachment[]).flatMap((file, index) =>
+      file.source || file.library
+        ? []
+        : [
+            {
+              group: Number(row.group_id),
+              team: String(row.name),
+              createdAt: Number(row.created_at),
+              root: Number(row.root),
+              index,
+              file
+            }
+          ]
+    )
+  )
+}
+
+function original(group: number, source: PrivateSource, name: string, size: number) {
+  const { root, index } = source
+  if (!Number.isSafeInteger(root) || !Number.isSafeInteger(index) || index < 0) deny()
+  const row = db().prepare('SELECT files FROM private_posts WHERE group_id=? AND root=?').get(group, root)
+  const file: Attachment = row && JSON.parse(String(row.files))[index]
+  if (!file || file.library || file.source || file.name !== name || file.size !== size) deny()
+  return { name, size, source: { root, index } }
+}
+
 export function packetMap(group: number) {
   const packets = new Map<number, Packet>()
   for (const row of db()
     .prepare(`SELECT p.*,j.status AS state FROM private_posts p LEFT JOIN jobs j ON j.id=p.job WHERE group_id=?`)
     .all(group)) {
-    const status = row.status === 'pending' && !['queued', 'leased'].includes(String(row.state)) ? 'failed' : row.status
+    const status =
+      row.status === 'pending' && !['queued', 'leased'].includes(String(row.state)) ? 'failed' : row.status
     packets.set(Number(row.root), {
       files: JSON.parse(String(row.files)),
       name: String(row.name),
@@ -135,6 +175,7 @@ export function transfer(q: Transfer): TransferResult {
   return { file, data: chunk(q.root, q.index, file, q.offset).toString('base64') }
 }
 function chunk(root: number, index: number, file: Attachment, offset: number) {
+  if (file.source) ({ root, index } = file.source)
   const ref = file.library
   if (ref) return library(ref.id, ref.version, ref.digest).bytes.subarray(offset, offset + CHUNK)
   const data = db()
@@ -161,7 +202,7 @@ export function sendAttachments(group: number, text: string, { recipient, batch,
   if (mentions.all || mentions.ids.some((id) => id !== recipient)) deny()
   return deliveryTransaction(db(), () => {
     let total = 0
-    const checked = files.map(({ name, size, library: ref }, index) => {
+    const checked = files.map(({ name, size, library: ref, source }, index): Attachment => {
       if (
         typeof name !== 'string' ||
         name.length > 512 ||
@@ -173,6 +214,7 @@ export function sendAttachments(group: number, text: string, { recipient, batch,
         (total += size) > 2048 * MiB
       )
         deny()
+      if (source && !ref) return original(group, source, name, size)
       if (ref) {
         const { file } = library(ref.id, ref.version, ref.digest)
         if (file.size !== size || file.name !== name || file.library.digest !== ref.digest) deny()
@@ -190,7 +232,7 @@ export function sendAttachments(group: number, text: string, { recipient, batch,
       if (next !== size) deny()
       return { name, size }
     })
-    checkSpace(checked.reduce((sum, f) => sum + ('library' in f ? 0 : f.size), 0))
+    checkSpace(checked.reduce((sum, f) => sum + (f.library || f.source ? 0 : f.size), 0))
     const { id } = addGroupMessage({
       groupId: group,
       authorKind: 'user',
@@ -200,7 +242,7 @@ export function sendAttachments(group: number, text: string, { recipient, batch,
       depth: 0
     })
     checked.forEach((f, i) => {
-      if (!('library' in f))
+      if (!f.library && !f.source)
         db()
           .prepare(
             'INSERT INTO private_chunks SELECT ?,ordinal,pos,data FROM staged_files WHERE batch=? AND gid=? AND recipient=? AND ordinal=?'
@@ -217,7 +259,9 @@ export function sendAttachments(group: number, text: string, { recipient, batch,
     })
     if (!job) deny()
     db()
-      .prepare("INSERT INTO private_posts(root,group_id,recipient,name,files,status,job) VALUES(?,?,?,?,?,'pending',?)")
+      .prepare(
+        "INSERT INTO private_posts(root,group_id,recipient,name,files,status,job) VALUES(?,?,?,?,?,'pending',?)"
+      )
       .run(id, group, recipient, member.name, JSON.stringify(checked), job.id)
     discard(group, batch)
     return id

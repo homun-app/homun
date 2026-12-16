@@ -9,7 +9,7 @@ import { claimDueJobs, listJobs } from '../../main/store/jobs'
 import { createGroup, deleteGroup, groupMessages, publicGroupMessage, updateGroup } from '../../main/store/groups'
 import { deleteLibraryItem } from '../../main/store/library'
 import { writeDocument } from '../../main/agent/library'
-import { transfer, packetMap, sendAttachments } from '../../main/store/group-attachments'
+import { chatFiles, transfer, packetMap, sendAttachments } from '../../main/store/group-attachments'
 import { readWindow } from '../group-runner'
 import { makeJobRunner } from '../run-job'
 import { validateAnswer } from '../attachment-turn'
@@ -130,4 +130,29 @@ it('keeps only verifiable page references', () => {
     [{ name: 'a.pdf', parts: [{ label: 'page 2', text: 'accept split delivery' }] }]
   )
   expect(answer.evidence).toEqual([link])
+})
+
+it('indexes a private upload once, reuses only the original in its own team and purges it on deletion', () => {
+  const { group, recipient, write, post } = fixture()
+  write(Buffer.from('abc'))
+  const root = post(3)
+  const source = { root, index: 0 }
+  const reuse = (target: number, agent: string, name = 'a.csv', from = source) =>
+    sendAttachments(target, 'Recheck', {
+      batch: crypto.randomUUID(),
+      recipient: agent,
+      files: [{ name, size: 3, source: from }]
+    })
+  const other = fixture()
+  expect(() => reuse(other.group, other.recipient)).toThrow()
+  expect(() => reuse(group, recipient, 'a.md')).toThrow()
+  const repeated = reuse(group, recipient)
+  expect(() => reuse(group, recipient, 'a.csv', { root: repeated, index: 0 })).toThrow()
+  expect(chatFiles().filter((f) => f.group === group)).toMatchObject([{ root, index: 0, file: { name: 'a.csv' } }])
+  expect(db().prepare('SELECT count(*) n FROM private_chunks WHERE root=?').get(repeated)?.n).toBe(0)
+  expect(transfer({ op: 'read', group, root: repeated, index: 0, offset: 0 })?.data).toBe('YWJj')
+  expect(readWindow(group, recipient).messages).toEqual([])
+  deleteGroup(db(), group)
+  expect(chatFiles().some((f) => f.group === group)).toBe(false)
+  expect(() => transfer({ op: 'read', group, root: repeated, index: 0, offset: 0 })).toThrow()
 })

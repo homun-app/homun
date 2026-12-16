@@ -1,3 +1,5 @@
+import { ChatFiles, type FileAction } from './ui/chat-files'
+import { conversationFiles, libraryFilesForChat, readable, privateRow, type FileRow } from '../lib/chat-files'
 // Fase 16b (S5): la squadra è una vista di prima classe — la selezioni nella
 // barra e occupa il posto della chat, col layout di S3 (pillola sospesa). I
 // messaggi dei bot: mascotte 34 px e nome nel colore del bot; le @menzioni
@@ -17,11 +19,11 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
+import { Files, ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
 import { api } from '../store'
 import { useStore } from '../store'
 import { avatarOf } from '../../../shared/avatar'
-import type { GroupInfo, GroupMessageInfo, Agent } from '../../../shared/types'
+import type { GroupInfo, GroupMessageInfo, Agent, LibraryItemInfo } from '../../../shared/types'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
 import { activityPhrase } from '../lib/activity'
@@ -284,18 +286,85 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
     })
   }, group?.members.find(m => m.agentId === group.coordinatorId))
 
-  const rightPanel = membersRequested && !sheets.panel
-  const previewGroup = sheets.panel ? openGroupId : null
+  const [items, setItems] = useState<LibraryItemInfo[]>([])
+  const [listingError, setListingError] = useState('')
+  const fileButton = useRef<HTMLButtonElement>(null)
+  const browser = sheets.panel ? undefined : sheets.browser
+  const files = useMemo(() => conversationFiles(groupMessages, items), [groupMessages, items])
+  const fileIntent = useStore((s) => s.fileIntent)
+  const rightPanel = membersRequested && !sheets.panel && !browser
+  const previewGroup = sheets.panel || browser ? openGroupId : null
+  const showFiles = (mode: 'chat' | 'library' | undefined) => {
+    if (sheets.panel) sheets.close()
+    sheets.browse(mode)
+    if (!mode) fileButton.current?.focus()
+  }
+  useEffect(() => {
+    if (!browser) return
+    let cancelled = false
+    setItems([])
+    setListingError(t`Preparazione dei file…`)
+    api
+      .libraryList()
+      .then((result) => {
+        if (cancelled) return
+        setItems(result.filter(readable))
+        setListingError('')
+      })
+      .catch(() => {
+        if (!cancelled) setListingError(t`Libreria non disponibile.`)
+      })
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role=menu],[role=dialog]'))
+        showFiles(undefined)
+    }
+    window.addEventListener('keydown', escape)
+    return () => {
+      cancelled = true
+      window.removeEventListener('keydown', escape)
+    }
+  }, [browser, openGroupId])
+  function act(row: FileRow, action: FileAction) {
+    if (action === 'message') {
+      showFiles(undefined)
+      const target = document.getElementById('post-' + row.message)
+      target?.scrollIntoView({ block: 'center' })
+      target?.focus({ preventScroll: true })
+      return
+    }
+    const reuse = action === 'reuse'
+    if (!reuse || browser === 'library') sheets.browse(undefined)
+    if (reuse && sheets.panel) sheets.close()
+    void sheets.load(action === 'latest' && row.latest ? row.latest : row.source, undefined, reuse)?.then(() => {
+      if (reuse && useStore.getState().openGroupId === openGroupId) taRef.current?.focus({ preventScroll: true })
+    })
+  }
+  useEffect(() => {
+    if (!fileIntent) return
+    if (fileIntent.file.group === openGroupId) {
+      if (fileIntent.action === 'message' && !groupMessages.length) return
+      if (sheets.busy) return
+      act(privateRow(fileIntent.file), fileIntent.action)
+    }
+    useStore.setState({ fileIntent: undefined })
+  }, [fileIntent, openGroupId, groupMessages, sheets.busy])
+  const libraryFiles = useMemo(
+    () => libraryFilesForChat(files, items, new Map(agents.map((a) => [a.id, a.name])), t`Bot`),
+    [files, items, agents, t]
+  )
+
   useLayoutEffect(() => {
     onPreview(previewGroup)
     return () => onPreview(null)
   }, [onPreview, previewGroup])
   function toggleMembers(): void {
     if (sheets.panel) sheets.close()
+    sheets.browse(undefined)
     setRightPanel(!rightPanel)
   }
 
   useEffect(() => {
+    if (fileIntent?.action === 'message') return
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
   }, [groupMessages.length])
 
@@ -395,6 +464,11 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
               <Text as="span" size="small" tone="muted" truncate shrink={false} className="shrink-0">· <Trans>Autonomia:</Trans> {autonomyShortLabel(group.autonomy, i18n)}</Text>
             </button>
           </span>
+          <Button ref={fileButton} variant="ghost" size="sm" className="no-drag"
+            aria-label={t`File della chat`} aria-expanded={!!browser}
+            onClick={()=>showFiles(browser?undefined:'chat')}>
+            <Files className="size-4"/>{t`File`}{files.length>0&&' · '+files.length}
+          </Button>
           {rightPanel ? (
             <span className="w-8 shrink-0" aria-hidden="true" />
           ) : (
@@ -503,7 +577,7 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
               // una sua voce (role="listitem"): per il controllo dei doppioni della
               // galleria (R2) è una riga — due approvazioni con gli stessi bottoni non
               // sono un difetto. `contents`: il ritmo resta quello della colonna (gap-6)
-              const lista = rows.map((r) => <div key={r.key}>{r.node}</div>)
+              const lista = rows.map((r) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}>{r.node}</div>)
               return rows.length > 0 ? <div role="list" className="contents">{lista}</div> : null
             })()}
             {working.length > 0 && (
@@ -588,6 +662,19 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
         </div>
       </footer>
     </main>
+    {browser && (
+      <ChatFiles
+        key={browser}
+        library={browser === 'library'}
+        rows={browser === 'library' ? libraryFiles : files}
+        selected={sheets.selected}
+        problem={listingError || sheets.notice}
+        busy={sheets.busy}
+        act={act}
+        close={() => showFiles(undefined)}
+        browse={() => showFiles('library')}
+      />
+    )}
     {sheets.panel}
     </>
   )
