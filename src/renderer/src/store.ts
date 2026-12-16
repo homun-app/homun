@@ -558,7 +558,7 @@ interface Store {
   /** Q2: decide dalla coda della squadra con la resolveApproval di oggi */
   resolveGroupApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'mission'): void
   /** fase 10: l'utente scrive nel gruppo (@menzioni comprese) */
-  sendGroupMessage(text: string): void
+  sendGroupMessage(text: string): Promise<void>
   /** fase 12: apre/chiude la vista del transcript di un sottoagente */
   openSubagent(id: string | null): void
   /** fase 14: apre la Libreria (null = chiusa, '' = lista, id = voce) */
@@ -1447,12 +1447,10 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   // fase 10: l'utente scrive nel gruppo aperto
-  sendGroupMessage(text) {
+  async sendGroupMessage(text) {
     const id = get().openGroupId
     if (id === null || !text.trim()) return
-    void api.groupSendUser(id, text.trim()).catch((err: unknown) =>
-      console.error('groupSendUser:', err instanceof Error ? err.message : err)
-    )
+    await api.groupSendUser(id, text.trim())
   },
 
   // fase 12: vista del transcript di un sottoagente (come la vista del task)

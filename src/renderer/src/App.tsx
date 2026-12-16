@@ -4,6 +4,7 @@ import { useStore } from './store'
 import { Sidebar, SidebarToggleButton, SidebarAttentionGroup, openSidebarFor } from './components/Sidebar'
 import { Chat } from './components/Chat'
 // fase 16b (S5): la squadra è una vista di prima classe, al posto della chat
+import { TeamDrafts, draftKey } from './lib/team-drafts'
 import { TeamChat } from './components/TeamChat'
 // Q2 (fase squadra): la coda «Da approvare» della squadra (tavola 2)
 import { ApprovalsQueue } from './components/ApprovalsQueue'
@@ -220,6 +221,11 @@ export function App() {
   // il pannello in overlay la radice resta relative e overflow-hidden: per
   // costruzione niente sporge
   const openGroupId = useStore((s) => s.openGroupId)
+  const [drafts] = useState(() => new TeamDrafts())
+  const teams = useStore(s => s.groups)
+  const currentTeam = teams.find(team => team.id === openGroupId)
+  const composerKey = currentTeam && !currentTeam.deletedAt && !currentTeam.archivedAt ? draftKey(currentTeam) : null
+  useLayoutEffect(() => drafts.prune(teams), [drafts, teams])
   const windowWidth = useStore((s) => s.windowWidth)
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed)
   const sidebarDrawerOpen = useStore((s) => s.sidebarDrawerOpen)
@@ -272,7 +278,7 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
       <div className="relative flex min-w-0 flex-1">
-        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat onPreview={setPreviewGroup} />}
+        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
         {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO

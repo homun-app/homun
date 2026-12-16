@@ -1,3 +1,5 @@
+import { useStore as useComposer } from 'zustand'
+import { newComposer, type Composer } from '../lib/team-drafts'
 import { ChatFiles, type FileAction } from './ui/chat-files'
 import { conversationFiles, libraryFilesForChat, readable, privateRow, type FileRow } from '../lib/chat-files'
 // Fase 16b (S5): la squadra è una vista di prima classe — la selezioni nella
@@ -239,7 +241,7 @@ function MemberActivity({ agentId }: { agentId: string }) {
   )
 }
 
-export function TeamChat({ onPreview }: { onPreview: (group: number | null) => void }) {
+export function TeamChat({ onPreview, composer }: { composer?: Composer; onPreview: (group: number | null) => void }) {
   const { t, i18n } = useLingui()
   const groups = useStore((s) => s.groups)
   const openGroupId = useStore((s) => s.openGroupId)
@@ -259,7 +261,10 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
   useEffect(() => {
     if (panelFocusRestore > 0) panelBtnRef.current?.focus()
   }, [panelFocusRestore])
-  const [text, setText] = useState('')
+  const [fallback] = useState(newComposer)
+  const session = composer ?? fallback
+  const text = useComposer(session, state => state.text)
+  const setText = (value: string) => session.setState({ text: value, error: '' })
   // M1 (fase beta12-correzioni): come Chat — da due righe in su il campo va a
   // tutta larghezza, deciso dalla misura del textarea (fase design: il raggio
   // non cambia più, è sempre quello delle superfici)
@@ -275,7 +280,6 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
   const scrollRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const group = groups.find((g) => g.id === openGroupId)
-  useLayoutEffect(() => setText(''), [openGroupId])
   const sheets = useDraftSheets(group?.id ?? null, (value) => {
     const field = taRef.current
     const start = field?.selectionStart ?? text.length
@@ -284,7 +288,7 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
       field?.focus()
       field?.setSelectionRange(start + value.length, start + value.length)
     })
-  }, group?.members.find(m => m.agentId === group.coordinatorId))
+  }, group?.members.find(m => m.agentId === group.coordinatorId), session)
 
   const [items, setItems] = useState<LibraryItemInfo[]>([])
   const [listingError, setListingError] = useState('')
@@ -419,8 +423,10 @@ export function TeamChat({ onPreview }: { onPreview: (group: number | null) => v
       void sheets.send(text.trim(), () => setText(''))
       return
     }
-    sendGroupMessage(text)
-    setText('')
+    session.setState({ sending: true, error: '' })
+    void sendGroupMessage(text).then(() => setText('')).catch(() => {
+      session.setState({ error: t`Operazione non riuscita. Controlla lo stato del team e riprova.` })
+    }).finally(() => session.setState({ sending: false }))
   }
 
   return (

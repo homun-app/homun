@@ -1,3 +1,5 @@
+import { useStore as useComposer } from 'zustand'
+import { newComposer, type Composer } from '../../lib/team-drafts'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import {
@@ -47,7 +49,7 @@ async function encode(blob: Blob) {
   })
 }
 
-interface Draft {
+export interface Draft {
   library?: LibraryRef
   source?: PrivateSource
   sent?: boolean
@@ -362,11 +364,15 @@ function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: 
 export function useDraftSheets(
   group: number | null,
   insertText: (value: string) => void,
-  recipient?: { agentId: string; name: string }
+  recipient?: { agentId: string; name: string },
+  composer?: Composer
 ) {
   const { t } = useLingui()
   const messages = useMessages()
-  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [fallback] = useState(newComposer)
+  const session = composer ?? fallback
+  const { files: drafts, sending, error } = useComposer(session)
+  const setDrafts = (files: Draft[]) => session.setState({ files })
   const [active, open] = useState<Draft>()
   const [list, showList] = useState(false)
   const [format, filter] = useState('')
@@ -375,11 +381,13 @@ export function useDraftSheets(
   const [issue, warn] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const serial = useRef(0)
+  const serial = useRef(Math.max(0, ...drafts.map(d => d.id)))
   const generation = useRef(0)
   const lock = useRef(false)
-  const [busy, working] = useState(false)
-  const [notice, report] = useState('')
+  const [loading, working] = useState(false)
+  const busy = loading || sending
+  const [message, report] = useState('')
+  const notice = message || error
   const [browser, browse] = useState<'chat' | 'library'>()
   function progress(value: boolean) {
     lock.current = value
@@ -401,7 +409,7 @@ export function useDraftSheets(
     }
   }
   function load(source: FileSource, link?: Evidence, reuse = false) {
-    if (!group) return
+    if (!group || session.getState().sending) return
     if (
       reuse &&
       drafts.some((d) =>
@@ -464,7 +472,7 @@ export function useDraftSheets(
     progress(false)
     report('')
     browse(undefined)
-    setDrafts([])
+    if (!composer) setDrafts([])
     open(undefined)
     showList(false)
     setPaste('')
@@ -473,10 +481,16 @@ export function useDraftSheets(
     filter('')
     return () => {
       generation.current++
+      // Never retain remote copies after leaving a team. Discard decoded grids.
+      if (composer) session.setState(state => ({
+        files: state.files.filter(d => !d.library && !d.source).map(d => ({
+          ...d, grids: new Map(), positions: new Map(), view: initialView(), tab: 0
+        }))
+      }))
     }
-  }, [group])
+  }, [group, composer, session])
   function add(files: File[], library?: LibraryRef, source?: PrivateSource) {
-    if (lock.current && !library && !source) return
+    if (session.getState().sending || (lock.current && !library && !source)) return
     report('')
     const next = [...drafts]
     const names = new Set(next.map((d) => d.name))
@@ -599,7 +613,8 @@ export function useDraftSheets(
     disabled,
     sendLabel: count ? t`Invia con ${count} file` : t`Invia`,
     send(text: string, done: () => void) {
-      if (disabled || !group || !recipient || !count) return
+      if (disabled || lock.current || session.getState().sending || !group || !recipient || !count) return
+      session.setState({ sending: true, error: '' })
       return perform(
         async (valid) => {
           const batch = crypto.randomUUID()
@@ -632,18 +647,18 @@ export function useDraftSheets(
                 source: d.source
               }))
             })
+            setDrafts([])
+            done()
             if (valid()) {
-              setDrafts([])
               open(undefined)
               warn(false)
-              done()
             }
           } finally {
             await api.groupAttachment({ op: 'discard', group, batch }).catch(() => undefined)
           }
         },
         t`Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore.`
-      )
+      ).finally(() => session.setState({ sending: false }))
     },
     sent(root: number, packet: Packet) {
       return (
@@ -768,7 +783,7 @@ export function useDraftSheets(
     ),
     tray: (
       <>
-        {busy && <p role="status" className="text-caption">{t`Preparazione dei file…`}</p>}
+        {busy && count > 0 && <p role="status" className="text-caption">{t`Preparazione dei file…`}</p>}
         {notice && (
           <p role="alert" className="text-small text-destructive">
             {notice}
