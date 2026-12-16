@@ -148,6 +148,8 @@ export interface WindowWatch {
    * lo emette): la riga window-shown, coi campi dati, e la fotografia a 5 s.
    */
   shown(fields?: LifecycleFields): void
+  /** Check actual visibility after the initial show request. */
+  afterShow(): void
   /** La fotografia ADESSO. */
   snapshot(): void
   /** La finestra è chiusa: niente altre righe e niente timer appesi. */
@@ -212,11 +214,28 @@ export function watchWindow(
   wc.on('unresponsive', () => line('unresponsive'))
   wc.on('responsive', () => line('responsive'))
   win.on('ready-to-show', () => line('ready-to-show'))
+  // The initial show request, Electron visibility and a native notification
+  // are distinct. Only suppress a late notification for the observed reveal.
+  let reveal: 'initial' | 'requested' | 'observed' | 'reported' = 'initial'
   const shown = (fields?: LifecycleFields): void => {
+    reveal = 'reported'
     line('window-shown', fields)
     scheduleSnapshot()
   }
-  win.on('show', () => shown())
+  win.on('show', () => {
+    if (reveal === 'observed') reveal = 'reported'
+    else shown()
+  })
+  const endReveal = (): void => { reveal = 'reported' }
+  win.on('hide', endReveal)
+  win.on('minimize', endReveal)
+
+  const checkVisibility = (): void => {
+    if (disposed || reveal !== 'requested') return
+    if (!win.isVisible() || win.isMinimized() || deps.appHidden()) return
+    shown({ source: 'isVisible' })
+    reveal = 'observed'
+  }
 
   return {
     rendererReady: () => everReady,
@@ -224,6 +243,11 @@ export function watchWindow(
       if (disposed || everReady) return
       everReady = true
       line('renderer-ready', framed ? {} : { frame: 0 })
+      checkVisibility()
+    },
+    afterShow(): void {
+      if (reveal === 'initial') reveal = 'requested'
+      checkVisibility()
     },
     shown,
     snapshot,

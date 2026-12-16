@@ -250,7 +250,10 @@ if (isDaemonMode(process.argv)) {
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
       bringToFront: (win) => bringWindowToFront(win, app, process.platform),
-      beforeShow: ensureOnScreen
+      beforeShow: ensureOnScreen,
+      afterShow: (win) => {
+        if (process.platform === 'darwin') windowWatchers.get(win)?.afterShow()
+      }
     }
     // P3.4 (fase primo-avvio): il cane da guardia del renderer — UNA istanza
     // per avvio: al massimo 1 reload della pagina e 1 ricreazione della

@@ -34,6 +34,7 @@ export interface ShowPolicyDeps<W> {
   bringToFront(win: W): void
   /** P3.3: subito PRIMA dello show (per esempio: i bounds dentro uno schermo). */
   beforeShow?(win: W): void
+  afterShow?(win: W): void
 }
 
 /**
@@ -76,6 +77,7 @@ export function showWhenReady<W extends ShowableWindow>(
     win.show()
     if (reason === 'show-fallback') log.line('show-fallback', { ms: log.sinceBoot() })
     deps.bringToFront(win)
+    if (!disposed && !win.isDestroyed()) deps.afterShow?.(win)
   }
 
   win.once('ready-to-show', () => show('ready-to-show'))

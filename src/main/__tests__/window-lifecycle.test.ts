@@ -479,3 +479,70 @@ describe('P1: watchWindow — il primo segnale dal renderer', () => {
     expect(wb.rendererReady()).toBe(false)
   })
 })
+
+describe('startup visibility without a native show notification', () => {
+  function setup() {
+    const win = new FakeWindow()
+    const l = fakeLog()
+    const d = fakeDeps()
+    return { win, l, d, watch: watchWindow(win, l.log, d.deps) }
+  }
+
+  it('records an unfocused visible window once and keeps the original snapshot deadline', () => {
+    const { win, l, d, watch } = setup()
+    watch.afterShow()
+    d.advance(200)
+    win.emit('show')
+    watch.firstPaint()
+    d.advance(WINDOW_SNAPSHOT_DELAY_MS - 200)
+    expect(l.lines).toHaveLength(3)
+    expect(l.lines[0]).toBe('window-shown ms=0 source=isVisible')
+    expect(l.lines[2]).toMatch(/window-snapshot .*visible=true minimized=false focused=false/)
+    expect(d.pending()).toBe(0)
+  })
+
+  it('prefers a synchronous event', () => {
+    const { win, l, watch } = setup()
+    win.emit('show')
+    watch.afterShow()
+    expect(l.lines).toEqual(['window-shown ms=0'])
+  })
+
+  it.each(['hide', 'minimize'])('allows a new show after %s', event => {
+    const { win, l, watch } = setup()
+    watch.afterShow()
+    win.emit(event)
+    win.emit('show')
+    expect(l.lines).toEqual(['window-shown ms=0 source=isVisible', 'window-shown ms=0'])
+  })
+
+  it('rechecks at paint without treating a fallback as a frame', () => {
+    const { win, l, watch } = setup()
+    win.visible = false
+    watch.afterShow()
+    expect(l.lines).toEqual([])
+    win.visible = true
+    watch.firstPaint(false)
+    expect(l.lines).toEqual(['renderer-ready ms=0 frame=0', 'window-shown ms=0 source=isVisible'])
+  })
+
+  it('never infers visibility from a request, a frame or a closed window', () => {
+    const { win, l, d, watch } = setup()
+    win.minimized = true
+    watch.afterShow()
+    watch.firstPaint()
+    watch.dispose()
+    win.minimized = false
+    watch.afterShow()
+    expect(l.lines).toEqual(['renderer-ready ms=0'])
+    expect(d.pending()).toBe(0)
+  })
+})
+
+it('does not report a window inside a hidden app', () => {
+  const d = fakeDeps({ appHidden: true })
+  const l = fakeLog()
+  watchWindow(new FakeWindow(), l.log, d.deps).afterShow()
+  expect(l.lines).toEqual([])
+  expect(d.pending()).toBe(0)
+})

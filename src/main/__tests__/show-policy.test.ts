@@ -184,3 +184,13 @@ describe('P3.2: il cablaggio nel main (guardie sul sorgente)', () => {
     expect(INDEX).toContain('bringToFront: (win) => bringWindowToFront(')
   })
 })
+
+it.each(['ready', 'fallback'])('observes the initial show once after %s', reason => {
+  const win = new FakeWindow()
+  const d = fakeDeps()
+  showWhenReady(win, fakeLog().log, { ...d.deps, afterShow: () => win.calls.push('observe') })
+  if (reason === 'ready') win.emit('ready-to-show')
+  d.advance(SHOW_FALLBACK_MS)
+  win.emit('ready-to-show')
+  expect(win.calls).toEqual(['show', 'focus', 'observe'])
+})
