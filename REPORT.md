@@ -1,3 +1,12 @@
+# P1 internal Mac candidate — delivery review and approval gallery
+
+16 December 2026. macOS arm64, Node 24.22.1, offline fixtures and disposable profiles.
+
+- The full run on `2d3da56b9` failed. Both suites flagged outdated TeamChat line references. The dark Mac service approval differed by 10,303 pixels plus 5,902 antialiasing pixels. The pending count appeared and the decision moved. The triggering event is unknown.
+- `059c4c361` refreshes the migration inventory while preserving reviewed classifications. The service scene now compares both approved timeline images before indexing the same request. Opening and closing the approval center then exercises synchronization. DOM checks cover the pending count, compact timeline row, command and single pair of decision buttons above the composer in both themes. No command was authorized. Product code, probes, thresholds and approved images are unchanged from `2d3da56b9`.
+- Full FATTO on `059c4c361` passed in 14 min 12 s. Standard suite 8,084 passed and 14 skipped, simulated CI 8,080 passed and 18 skipped. Types, build, 192 identical captures with zero focus or hover retries, both mission probes and cleanup passed. The accepted delivery survived reopening without replay.
+- Data upgrade from `5c313110b` to `2d3da56b9` passed 31/31, including restart and explicit resumption. The 101-item fixture survived two restarts on `36f741409`. On `2d3da56b9`, all 404 cells matched in preview, review and acceptance, with exact source text available. These results cover the unchanged application paths. No new live inference, signed upgrade or distribution.
+
 # Mac P1 beta preparation — pending approval gallery timing
 
 16 December 2026. Offline checks on `7e194f215`. No changes to the product, gallery, probes, thresholds or approved images.
