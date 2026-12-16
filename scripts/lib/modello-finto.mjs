@@ -13,7 +13,7 @@ import { createServer } from 'node:http'
 const chunkOf = (delta, finish = null, usage) =>
   `data: ${JSON.stringify({ id: 'chatcmpl-finto', object: 'chat.completion.chunk', created: 1, model: 'finto', choices: [{ index: 0, delta, finish_reason: finish }], ...(usage ? { usage } : {}) })}\n\n`
 
-export const modelloFinto = () => {
+export const modelloFinto = ({ inspectMessages } = {}) => {
   let mode = 'md'
   let mdText = ''
   const script = [] // { toolCalls: [{ name, args }] } | { text }
@@ -27,6 +27,7 @@ export const modelloFinto = () => {
       req.on('end', async () => {
         let msg = {}
         try { msg = JSON.parse(body) } catch { /* non JSON */ }
+        inspectMessages?.(msg.messages ?? [])
         const users = (msg.messages ?? []).filter((m) => m.role === 'user')
         requests.push({ n: requests.length + 1, lastUser: String(users.at(-1)?.content ?? ''), tools: (msg.tools ?? []).map((t) => t?.function?.name ?? t?.name), at: Date.now() })
         res.writeHead(200, { 'content-type': 'text/event-stream' })

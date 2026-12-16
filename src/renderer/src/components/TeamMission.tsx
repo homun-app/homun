@@ -2,7 +2,7 @@ import { MissionComparison } from './MissionComparison'
 import { useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
-import { api } from '../store'
+import { api, useStore } from '../store'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
@@ -213,6 +213,7 @@ function CheckDecision({ criterion, dispute, result, busy, save }: {
 }
 
 export function MissionCard({ group, objective, info, owner, memberName }: { group: number; objective: string; info: MissionInfo; owner?: string; memberName: (id: string) => string | undefined }) {
+  const providers = useStore(s => s.providers)
   const { t, i18n } = useLingui()
   const { state, root, version, result } = info
   const verify = useDocumentChecks()
@@ -395,7 +396,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
           {info.unknown > 0 && <Text size="small" tone="waiting"><Trans>Chiamate senza prezzo: {info.unknown}. Il totale include solo gli importi noti.</Trans></Text>}
           {info.charges.map((c, i) => <div key={i} data-attempt={c.root} className="flex flex-col gap-1 break-words">
             <Text size="small" weight="medium">#{c.root} · {c.agent && memberName(c.agent) && memberName(c.agent) + ' · '}{sources[c.source] ?? c.source} · {c.cost === null ? t`Costo non disponibile` : money.format(c.cost)}</Text>
-            <Text size="caption" tone="muted">{c.provider} · {c.model} · <Trans>Chiamate: {c.calls}</Trans></Text>
+            <Text size="caption" tone="muted"><span title={c.provider}>{providers.find(p => p.id === c.provider)?.name.trim() || c.provider}</span> · {c.model} · <Trans>Chiamate: {c.calls}</Trans></Text>
             <Text size="caption" tone="muted">{c.input || c.output || c.cacheRead || c.cacheWrite ? <Trans>Token registrati in ingresso {c.input}, in uscita {c.output}. Cache letta {c.cacheRead}, scritta {c.cacheWrite}.</Trans> : t`Nessun token registrato`}</Text>
           </div>)}
         </div>}
