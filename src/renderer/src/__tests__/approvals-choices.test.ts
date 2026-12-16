@@ -55,7 +55,7 @@ const { useStore } = await import('../store')
 /** le categorie della prova: (nome, tool, meta, opzioni) — le STESSE per modello, card e centro */
 const CASES: Array<{ name: string; tool: string; meta: Record<string, unknown>; opts: { isDraft?: boolean; squad?: boolean; category?: ApprovalsCenterRow['category'] }; kinds: string[] }> = [
   { name: 'comando', tool: 'run-command', meta: { tool: 'run-command', input: { command: 'ls' } }, opts: {}, kinds: ['turn', 'always'] },
-  { name: 'sito interattivo', tool: 'browser_type', meta: { tool: 'browser_type', input: { ref: 'e4', text: 'x', submit: true }, siteGrant: { domain: 'lefrecce.it' } }, opts: {}, kinds: ['turn', 'always', 'site'] },
+  { name: 'sito interattivo', tool: 'browser_type', meta: { tool: 'browser_type', input: { ref: 'e4', text: 'x', submit: true }, siteGrant: { domain: 'lefrecce.it' } }, opts: {}, kinds: ['site'] },
   { name: 'MCP in lettura', tool: 'mcp__ufficio__get_calendario', meta: { tool: 'mcp__ufficio__get_calendario', mcpServerRead: { slug: 'ufficio', name: 'Ufficio' } }, opts: {}, kinds: ['turn', 'always', 'server-reads'] },
   { name: 'invio (bozza)', tool: 'draft_external', meta: { message: { type: 'draft', to: 'a@b.example' } }, opts: { isDraft: true }, kinds: [] },
   { name: 'insieme fisso', tool: 'fill_credential', meta: { tool: 'fill_credential', squadAlwaysAsk: true, input: { origin: 'https://spa.example' } }, opts: { category: 'dati-tuoi' }, kinds: [] },
@@ -213,4 +213,10 @@ describe('A1: le decisioni del centro passano dalle RPC che esistono già', () =
     const calls = callsOf('resolveApproval')
     expect(calls[calls.length - 1]!.args).toEqual(['a-bot', 'ap-5', 'allow', 'site', 'chat'])
   })
+})
+
+it.each(['computer_act', 'browser_click', 'update_memory'])('no ineffective grants for %s', async tool => {
+  const { approvalRuleOffered } = await import('../lib/approval-app')
+  expect(approvalChoicesOf(tool, { tool })).toEqual([])
+  expect(approvalRuleOffered(tool, { tool })).toBe(false)
 })

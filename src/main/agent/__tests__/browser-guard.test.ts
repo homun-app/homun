@@ -7,7 +7,7 @@
 // pagine costruite in JavaScript. Nessun Docker, nessuna rete, nessun Electron.
 import { describe, expect, it } from 'vitest'
 import {
-  refInfo, browserActionRisk, truncateSnapshot, snapshotChallenge, browserPageUrl,
+  refInfo, browserActionRisk, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl,
   composeBrowserResult, COMMIT_WORDS, CREDENTIAL_FIELD_WORDS, SNAPSHOT_MAX_CHARS,
   CREDENTIAL_DENY_TEXT, INVALID_REF_DENY_TEXT, type BrowserActionRisk
 } from '../browser-guard'
@@ -520,5 +520,26 @@ describe('fase 12 0c: errorSection — del result dello screenshot resta solo l\
   })
   it('senza Error → stringa vuota', () => {
     expect(errorSection('### Ran Playwright code\nok')).toBe('')
+  })
+})
+
+describe('registration forms', () => {
+  const page = '- Page URL: https://shop.example/\n- navigation ' + 'x'.repeat(SNAPSHOT_MAX_CHARS)
+  const dialog = '  - dialog "Sign up" [ref=e2]:\n    - textbox "Name" [ref=e3]\n    - button "Register me" [ref=e4]'
+  const full = [page, dialog, '  - contentinfo [ref=e5]'].join('\n')
+  it('keeps form refs after long navigation and offers an explicit full snapshot', () => {
+    const result = focusFormDialog(full)
+    expect(result).toContain(dialog)
+    expect(result).toContain('https://shop.example/')
+    expect(result).toContain('browser_snapshot')
+    expect(result.length).toBeLessThan(260)
+    expect(full).toContain('contentinfo')
+  })
+  it.each(['- alert "Invalid"', '- status "Pending"', '- listbox', '### Error', dialog])('keeps competing signals %s', extra => {
+    const input = full + '\n' + extra
+    expect(focusFormDialog(input)).toBe(input)
+  })
+  it('requires approval for registration in English', () => {
+    expect(browserActionRisk('browser_click', { ref: 'e4' }, refInfo(dialog, 'e4')).kind).toBe('ask')
   })
 })

@@ -5821,7 +5821,7 @@ describe('P3: il grant di sito copre navigazione e clic non di conferma, anche n
     await turn
   })
 
-  it('«Consenti sempre su <dominio>» (mode site) salva il grant site:<dominio> per il BOT e questa volta passa', async () => {
+  it.each(['site', 'always'] as const)('«Consenti sempre su <dominio>» (%s) salva solo il sito per il bot', async mode => {
     h.llm.queue = [
       { toolCalls: [{ id: 'p3c', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
       { toolCalls: [{ id: 'p3d', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
@@ -5831,8 +5831,9 @@ describe('P3: il grant di sito copre navigazione e clic non di conferma, anche n
       expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy()
     })
     const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    resolveApproval(AGENT, String(appr.meta?.approvalId), 'allow', 'site')
+    resolveApproval(AGENT, String(appr.meta?.approvalId), 'allow', mode)
     await turn
+    expect(h.db.grants.some(g => g.tool === 'browser_click')).toBe(false)
     // il grant è site:spa.example, del tool virtuale browser-site, per IL bot
     expect(h.db.grants).toContainEqual({ tool: 'browser-site', target: 'site:spa.example' })
     // e la card è stata consentita (il clic è partito)

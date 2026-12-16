@@ -1,3 +1,4 @@
+import { dedicatedApproval } from '../../../shared/approval-scope'
 // R3 (fase app — ritocchi): il modello PURO della card d'approvazione per
 // gli strumenti Composio e MCP. In chat l'utente non vede mai nomi tecnici
 // (composio__…, mcp__…): il motivo diventa una frase umana («Vuole fare
@@ -336,7 +337,8 @@ export function approvalChoicesOf(
   const mac = macAlwaysChoicesOf(tool, m)
   // … e sulla card di livello 2 (ciò che non è sola lettura) non c'è «Per
   // questo turno»: il menu ha le sole voci «Consenti sempre»
-  const out: ApprovalChoice[] = mac && !mac.meta.readOnly
+  const dedicated = dedicatedApproval(tool)
+  const out: ApprovalChoice[] = dedicated || (mac && !mac.meta.readOnly)
     ? []
     : [{ kind: 'turn', ...(noTurn ? { disabled: true } : {}) }]
   // i 10 minuti di use-app: SOLO per un'app vera, mai sui tasti di invio
@@ -347,7 +349,7 @@ export function approvalChoicesOf(
   }
   if (mac) {
     out.push(...mac.choices)
-  } else {
+  } else if (!dedicated) {
     out.push({ kind: 'always', ...(noAlways ? { disabled: true } : {}) })
   }
   const read = (m.mcpServerRead as { slug?: unknown; name?: unknown } | undefined)
@@ -456,7 +458,7 @@ export function approvalChoiceReason(c: ApprovalChoice): string | null {
  */
 export function approvalRuleOffered(tool: string, meta: Record<string, unknown> | null | undefined): boolean {
   const m = (meta ?? {}) as Record<string, unknown>
-  if (m.macCommandAlwaysAsk === true) return false
+  if (dedicatedApproval(tool) || m.squadAlwaysAsk === true || m.macCommandAlwaysAsk === true) return false
   const mac = macCommandAlwaysOf(tool, m)
   return !(mac && !mac.readOnly)
 }

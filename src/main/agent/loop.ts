@@ -1,3 +1,4 @@
+import { dedicatedApproval } from '../../shared/approval-scope'
 // Agent loop: messaggio → LLM streaming → tool-call → permessi → esecuzione → risultato.
 // Rispecchia la semantica dei turni dell'originale, con pause-for-approval.
 //
@@ -443,6 +444,11 @@ export function resolveApproval(
     (e: import('../../shared/types').TranscriptEntry) =>
       (e.kind === 'approval' || e.kind === 'send-message') && e.meta?.approvalId === approvalId
   )
+  // Old cards could request an ineffective tool-wide grant. Never infer
+  // a broader consent, or retrospectively convert grants stored on disk.
+  if (dedicatedApproval(String(entry?.meta?.tool)) && ['always', 'turn', 'minutes10'].includes(mode)) {
+    mode = mode === 'always' && entry?.meta?.siteGrant && !entry.meta.squadAlwaysAsk ? 'site' : 'once'
+  }
   if (decision === 'allow' && (mode === 'always' || mode === 'minutes10')) {
     // fase 14 (7d-3): "Sempre per questo sito" della card fill crea la
     // concessione (loginId, origin) — MAI una concessione generica del tool

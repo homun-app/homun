@@ -20,7 +20,7 @@ export const COMMIT_WORDS = [
   'procedi al pagamento', 'paga ora', 'conferma ordine',
   // EN
   'submit', 'send', 'confirm', 'book', 'buy', 'pay', 'order', 'place order', 'checkout',
-  'sign up', 'subscribe', 'delete', 'publish'
+  'sign up', 'register', 'create account', 'subscribe', 'delete', 'publish'
 ] as const
 
 /**
@@ -714,6 +714,24 @@ export function computerActRisk(action: ComputerAction, ctx: ComputerActContext)
 // ---- troncamento dello snapshot al modello ----
 
 export const SNAPSHOT_MAX_CHARS = WEB_FETCH_MAX_CHARS
+
+/** Only shorten automatic action feedback. Explicit snapshots keep the full page available. */
+export function focusFormDialog(text: string): string {
+  if (text.length <= SNAPSHOT_MAX_CHARS) return text
+  const lines = text.split('\n')
+  const start = lines.findIndex(line => /^ *- dialog\b/.test(line))
+  if (start < 0 || !lines[start]!.includes('[ref=')) return text
+  const indent = lines[start]!.search(/\S/)
+  let end = start + 1
+  while (end < lines.length && lines[end]!.search(/\S/) > indent) end++
+  const form = lines.slice(start, end).join('\n')
+  if (!/\n +- (textbox|combobox|checkbox)\b/.test(form)) return text
+  const outside = [...lines.slice(0, start), ...lines.slice(end)]
+  if (outside.some(line => /^ *- (dialog|alertdialog|alert|status|listbox)\b|^### (Error|Modal state)/.test(line))) return text
+  const page = lines.slice(0, start).filter(line => /^- (Page URL|Page Title|HTTP status):/.test(line))
+  const focused = [...page, '[Form dialog only. Use browser_snapshot for the page.]', form].join('\n')
+  return focused.length <= SNAPSHOT_MAX_CHARS ? focused : text
+}
 
 /** La nota quando lo snapshot supera il tetto (il modello restringe con ref/depth). */
 export const SNAPSHOT_TRUNCATED_NOTE = '[long snapshot: use browser_snapshot with ref or depth]'

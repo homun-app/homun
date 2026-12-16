@@ -25,7 +25,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
 import {
-  refInfo, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
+  refInfo, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
   errorSection, fieldIsCredential, parseEvaluateResult, parseEvaluateJson, SNAPSHOT_BLOCKED_NOTE,
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
@@ -1120,8 +1120,9 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   // — e passa dalla REDAZIONE dei valori compilati (7d-5)
   const composed = SNAPSHOT_AFTER_ACTIONS.has(tool) ? composeBrowserResult(raw, snapshotRaw) : raw
   const redacted = redactBrowserSecrets(agentId, composed)
-  const truncated = truncateSnapshot(redacted)
   const challenge = snapshotChallenge(redacted)
+  const focused = !challenge && SNAPSHOT_AFTER_ACTIONS.has(tool) ? focusFormDialog(redacted) : redacted
+  const truncated = truncateSnapshot(focused)
   // fase 19a (correzioni 3, M5.3): con la sfida vince la nota della sfida; la
   // nota del login va in fondo DOPO una riga vuota, come quella della sfida
   const loginNote = challenge ? null : await loginNoteFor(agentId, session, tool)
@@ -1161,7 +1162,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     meta: {
       browserPage: true,
       url: session.url,
-      ...(truncated.truncated ? { snapshotTruncated: true } : {}),
+      ...(truncated.truncated || focused !== redacted ? { snapshotTruncated: true } : {}),
       ...(challenge ? { challenge: true } : {}),
       ...(loginNote ? { loginForm: loginNote.kind } : {}),
       ...(webErrorKind ? { webError: webErrorKind } : {})
