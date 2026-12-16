@@ -369,6 +369,7 @@ const api: SandbotApi = {
   // U6 (fase mcp-ui): il ⌘Q di prova delle sonde (come testEmitActivate)
   testEmitQuit: () => ipcRenderer.invoke('test:emit-quit'),
   // fase 17a (L5): il main ricostruisce il tray nella lingua scelta
+  bootLanguage: () => ipcRenderer.invoke('ui:boot-language'),
   uiLanguageChanged: (lang) => ipcRenderer.invoke('ui:language-changed', lang),
   onEvent: (cb) => {
     const listener = (_e: unknown, ev: SandbotEvent) => cb(ev)

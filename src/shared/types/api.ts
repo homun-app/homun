@@ -579,6 +579,7 @@ export interface SandbotApi {
   testEmitQuit(): Promise<{ ok: boolean }>
   // fase 17a: il renderer avvisa che la lingua dell'interfaccia è cambiata
   // (il main ricostruisce tray e notifiche nella lingua attiva)
+  bootLanguage(): Promise<import('../ui-language').UiLanguageSetting | null>
   uiLanguageChanged(lang: 'it' | 'en'): Promise<void>
   // evento push
   onEvent(cb: (e: SandbotEvent) => void): () => void

@@ -30,11 +30,15 @@ installFocusFrom(document)
 async function boot(): Promise<void> {
   const api = (window as unknown as {
     sandbot: {
+      bootLanguage(): Promise<UiLanguageSetting | null>
       settingsGet<T>(key: string, fallback: T): Promise<T>
       uiLanguageChanged(lang: 'it' | 'en'): Promise<void>
     }
   }).sandbot
-  const setting = await bootLanguageSetting(() => api.settingsGet<UiLanguageSetting>('ui.language', 'system'))
+  // A local snapshot lets App and PiP mount while the daemon connects.
+  const setting = await bootLanguageSetting(async () =>
+    (await api.bootLanguage().catch(() => null)) ?? api.settingsGet<UiLanguageSetting>('ui.language', 'system')
+  )
   const lang = resolveUiLanguage(setting, navigator.languages)
   await activateUiLanguage(lang)
   void api.uiLanguageChanged(lang).catch(() => undefined)

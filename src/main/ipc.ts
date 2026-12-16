@@ -13,6 +13,7 @@ import { refreshTray } from './tray'
 import { mainStrings, setMainLanguage, publishActiveLanguage } from './i18n'
 import type { UiLanguage } from '../shared/ui-language'
 import * as db from './store/db'
+import { readBootLanguage } from './store/boot-language'
 import {
   isLaunchAgentInstalled, setLaunchAgent, loginItemMechanism,
   LAUNCH_AGENT_LABEL, AGENT_SERVICE_NAME
@@ -407,6 +408,7 @@ export function registerIpc(
   // fase 17a (L5): l'utente ha cambiato la lingua — il tray si ricostruisce.
   // fase 17b (A2): la lingua risolta si pubblica come 'ui.activeLanguage'
   // (settings:set, fire-and-forget: se il daemon non risponde nessun errore)
+  ipcMain.handle('ui:boot-language', () => readBootLanguage(db.dataDir()))
   ipcMain.handle('ui:language-changed', (_e, lang: UiLanguage) => {
     setMainLanguage(lang)
     void publishActiveLanguage(lang, (method, params) => client.call(method, params))
