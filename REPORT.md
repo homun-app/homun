@@ -1,3 +1,12 @@
+# Mac P1 beta preparation — pending approval gallery timing
+
+16 December 2026. Offline checks on `7e194f215`. No changes to the product, gallery, probes, thresholds or approved images.
+
+- In disposable copies, the dark Mac service card matched the reference before the pending queue was read. Running the real squad refresh after the light capture reproduced the earlier failure byte for byte, including 23,528 differing pixels plus 18,943 antialiasing pixels. No focus or visibility events occurred in the controlled pair. The pending count and compact timeline row appeared together 2.8 ms after the refresh started. The approval controls moved above the composer. Both captures were stable at the bottom, with scroll offsets of 760 and 800 px respectively.
+- The frozen renderer clock kept the ordinary 200 ms refresh window at zero elapsed time even after the timer fired. Waiting for the row reproduced the difference once and timed out after ten seconds in a separate run. A visibility or focus notification can bypass that window. The original trigger remains unknown. The earlier connector capture showed hover on other elements including Notion. The first mission model capture lost hover entirely. Those were separate failures.
+- FATTO passed in 13 min 54 s. Standard suite 8,072 passed and 14 skipped, simulated CI 8,068 passed and 18 skipped. Types, build, 192 identical scenes with zero hover or focus retries, both mission probes and cleanup passed. Restart 18/18 and previous beta data upgrade 31/31. Three simulated runs per case yielded median first drafts of 263 ms for proposals and 269 ms for prices. All 18 calls were unpriced. No duplicate drafts or additional sends.
+- Windows branch `cd01b1b1e` on macOS passed type checking, 161 permission and store tests and 125 Node tests. After individual and global revocation, only A received a new temporary grant. C still required approval and B retained the same permanent row. Expiry survived clock rollback. Four injected faults each failed the new case. The combined tree passed type checking, 171 tests and build. No native Windows run, signed installer test or publication.
+
 # Mac P1 beta preparation — cold startup under occlusion
 
 16 December 2026. Internal offline checks on `f4e09c397`. Production code unchanged.
