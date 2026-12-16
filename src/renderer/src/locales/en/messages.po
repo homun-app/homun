@@ -673,6 +673,11 @@ msgstr "+ New routine"
 msgid "+ Variabile"
 msgstr "+ Variable"
 
+#. placeholder {0}: count - 2
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "+{0} altri"
+msgstr "+{0} more"
+
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "✓ {0} collegato"
@@ -875,6 +880,10 @@ msgstr "add"
 msgid "Aggiungi"
 msgstr "Add"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Aggiungi condizione"
+msgstr "Add condition"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Aggiungi fonte"
 msgstr "Add source"
@@ -986,6 +995,10 @@ msgstr "Attach image"
 msgid "Allega immagine — questo modello non vede le immagini"
 msgstr "Attach image — this model cannot see images"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Allegati"
+msgstr "Attachments"
+
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Alternativa: MCP diretto"
 msgstr "Alternative: direct MCP"
@@ -1095,6 +1108,7 @@ msgstr "nothing yet"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Annulla"
 msgstr "Cancel"
@@ -1132,6 +1146,10 @@ msgstr "preview"
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Anteprima"
 msgstr "Preview"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Anteprima locale"
+msgstr "Local preview"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Appena creato si presenta lui: ti chiede a cosa serve e impara dal tuo lavoro."
@@ -1206,6 +1224,10 @@ msgstr "open at the side"
 msgid "Apri Accessibilità"
 msgstr "Open Accessibility"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Apri come tabella"
+msgstr "Open as a table"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Apri Composio"
 msgstr "Open Composio"
@@ -1217,6 +1239,10 @@ msgstr "Open Login Items"
 #: src/renderer/src/components/Settings.tsx
 msgid "Apri Elementi login e attiva Homun."
 msgstr "Open Login Items and enable Homun."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Apri fogli locali"
+msgstr "Open local spreadsheets"
 
 #. placeholder {0}: team.group.name
 #: src/renderer/src/components/Sidebar.tsx
@@ -1551,6 +1577,10 @@ msgstr "Actions on the selected items"
 msgid "Azzera"
 msgstr "Clear"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Azzera filtri e ordine"
+msgstr "Reset filters and sorting"
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Barra laterale"
 msgstr "Sidebar"
@@ -1576,10 +1606,22 @@ msgstr "block"
 msgid "Blocca"
 msgstr "Block"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Blocca prima colonna"
+msgstr "Freeze first column"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.deniedByPermissions"
 msgstr "Blocked by permissions: {tool}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Blocco precedente"
+msgstr "Previous block"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Blocco successivo"
+msgstr "Next block"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Blu"
@@ -1765,6 +1807,7 @@ msgstr "Skill categories"
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/search-field.tsx
+#: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Cerca"
 msgstr "Search"
 
@@ -1789,6 +1832,14 @@ msgstr "searches for the right tool…"
 msgid "Cerca nei lavori"
 msgstr "Search jobs"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Cerca nel blocco…"
+msgstr "Search this block…"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Cerca nel foglio…"
+msgstr "Search this sheet…"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "cerca nel registro (2+ lettere)"
 msgstr "search the registry (2+ letters)"
@@ -1796,6 +1847,10 @@ msgstr "search the registry (2+ letters)"
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Cerca nel registro MCP"
 msgstr "Search the MCP registry"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Cerca per nome"
+msgstr "Search by name"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Cerca per titolo…"
@@ -2038,6 +2093,10 @@ msgstr "close"
 msgid "Chiudi"
 msgstr "Close"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Chiudi anteprima"
+msgstr "Close preview"
+
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Chiudi confronto"
 msgstr "Close comparison"
@@ -2203,6 +2262,10 @@ msgstr "Connected"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "collegato · {0} strumenti"
 msgstr "connected · {0} tools"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Colonna"
+msgstr "Column"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Colore {col}"
@@ -2430,6 +2493,10 @@ msgstr "shared"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "condivise"
 msgstr "shared"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Condizione"
+msgstr "Condition"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/routine-tz-ask.tsx
@@ -2709,6 +2776,10 @@ msgstr "untrusted content in the turn"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Contesta il giudizio"
 msgstr "Dispute finding"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Contiene"
+msgstr "Contains"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3112,6 +3183,10 @@ msgstr "from the notification"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Dati"
 msgstr "Data"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Dati del foglio"
+msgstr "Sheet data"
 
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "dati letti da una fonte esterna"
@@ -3690,6 +3765,7 @@ msgstr "file"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File"
 msgstr "Files"
 
@@ -3715,6 +3791,10 @@ msgstr "Changed files: {0}"
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "File che entrano"
 msgstr "Files to be added"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "File non leggibile. Controlla il formato e la protezione del documento."
+msgstr "Unable to read this file. Check its format and password protection."
 
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
@@ -3767,9 +3847,17 @@ msgstr "Filter by route"
 msgid "Filtra per tipo"
 msgstr "Filter by type"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Filtri"
+msgstr "Filters"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fine"
 msgstr "Done"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Fine foglio"
+msgstr "End of sheet"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3803,6 +3891,14 @@ msgstr "Pinned"
 msgid "onboarding.focusDescription"
 msgstr "Initial focus: {focus}"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Foglio"
+msgstr "Sheet"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Foglio vuoto"
+msgstr "Empty sheet"
+
 #. placeholder {0}: i + 1
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fonte {0}"
@@ -3820,6 +3916,10 @@ msgstr "source: {0}"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fonti per l’intera consegna"
 msgstr "Sources for the entire deliverable"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Formato"
+msgstr "Format"
 
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "formato non capito"
@@ -4505,6 +4605,10 @@ msgstr "The file \"{file}\" is not a valid UTF-8 text file."
 msgid "Il file è diverso. Seleziona la versione originale."
 msgstr "File differs. Select the original version."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Il file è vuoto."
+msgstr "The file is empty."
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Il file precedente va nel Cestino: si può ripristinare."
 msgstr "The previous file goes to the Trash: it can be restored."
@@ -4572,10 +4676,6 @@ msgstr "Model {model} on provider {provider} is not responding: switching to bac
 #: src/shared/ui-messages.ts
 msgid "notice.imagesNotSeen"
 msgstr "The model {model} cannot see images: the attachments of this message will not be looked at."
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano."
-msgstr "The plan settings have changed or cannot be verified. Restore the original model and service URL or cancel and request a new plan."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -4983,6 +5083,10 @@ msgstr "cooling down"
 msgid "in raffreddamento fino a {0}"
 msgstr "cooling down until {0}"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Incolla come testo"
+msgstr "Paste as text"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Incolla la chiave"
@@ -5338,6 +5442,10 @@ msgstr "the web search key is set on the Ollama provider"
 msgid "La chiave resta nel Portachiavi del Mac."
 msgstr "The key stays in the Mac’s Keychain."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano."
+msgstr "The plan settings have changed or cannot be verified. Restore the original model and service URL or cancel and request a new plan."
+
 #: src/renderer/src/components/BotScreen.tsx
 msgid "La connessione allo schermo si è chiusa."
 msgstr "The screen connection closed."
@@ -5429,6 +5537,10 @@ msgstr "The catalog’s pinned version can no longer be found in the repository:
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "lanciare sottoagenti"
 msgstr "launch subagents"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Larghezza anteprima"
+msgstr "Preview width"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Lascia che il coordinatore scelga i passaggi o scrivili qui"
@@ -5557,6 +5669,14 @@ msgstr "I read and search on my own. Before changing anything, I ask you."
 msgid "Lettura e scrittura"
 msgstr "Read and write"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Lettura in corso…"
+msgstr "Reading…"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Lettura interrotta dopo 30 secondi."
+msgstr "Reading stopped after 30 seconds."
+
 #: src/renderer/src/lib/approvals-center.ts
 msgid "Letture del server consentite"
 msgstr "Server reads allowed"
@@ -5609,6 +5729,10 @@ msgstr "usage limit"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Limite di correzioni raggiunto. Per altro lavoro avvia una nuova missione."
 msgstr "Correction limit reached. Start another mission for further work."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Limite di lettura superato. Scegli un foglio più piccolo."
+msgstr "Reading limit exceeded. Choose a smaller sheet."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5707,6 +5831,10 @@ msgstr "Monday"
 #: src/shared/ui-messages.ts
 msgid "boxSetup.verifyGatekeeper"
 msgstr "macOS does not approve the package: I deleted it."
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Maggiore di"
+msgstr "Greater than"
 
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/sidebar-utils.ts
@@ -5873,6 +6001,10 @@ msgstr "migrated from the per-bot library"
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Minimo"
 msgstr "Minimal"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Minore di"
+msgstr "Less than"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "minuti prima dell'evento"
@@ -6053,6 +6185,14 @@ msgstr "show less"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Mostra nel Finder"
 msgstr "Reveal in Finder"
+
+#: src/renderer/src/components/MissionDelivery.tsx
+msgid "Mostra tabelle"
+msgstr "Show tables"
+
+#: src/renderer/src/components/MissionDelivery.tsx
+msgid "Mostra testo originale"
+msgstr "Show original text"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Mostra tutte ({total})"
@@ -6245,6 +6385,7 @@ msgid "Nessun plugin con un segreto salvato."
 msgstr "No plugin with a saved secret."
 
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Nessun risultato."
 msgstr "No results."
 
@@ -6311,6 +6452,10 @@ msgstr "No request involving your data, payments or sends goes through without y
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Nessuna richiesta in attesa."
 msgstr "No pending requests."
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Nessuna riga da mostrare."
+msgstr "No rows to display."
 
 #: src/renderer/src/components/plugin/app-row.tsx
 msgid "Nessuna risposta"
@@ -6856,6 +7001,10 @@ msgstr "The operation failed."
 msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
 msgstr "Action failed. Check the team status and try again."
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Opzioni di lettura"
+msgstr "Reading options"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "ora"
 msgstr "hour"
@@ -7042,6 +7191,10 @@ msgstr "by model"
 msgid "kick.6"
 msgstr "For each template connector NOT yet connected call offer_connector: ONE card per missing connector, with the why (the template’s why field). Never connect anything yourself: the connection happens only from the user’s click."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Per ora puoi aprire file XLSX, CSV e TSV."
+msgstr "You can currently open XLSX, CSV and TSV files."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "per origine"
 msgstr "by source"
@@ -7156,6 +7309,10 @@ msgstr "Default policy"
 #: src/renderer/src/components/Settings.tsx
 msgid "poll di un connettore"
 msgstr "connector poll"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Posizione"
+msgstr "Position"
 
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Possibili modifiche oltre la correzione richiesta"
@@ -7275,6 +7432,10 @@ msgstr "Before offering connectors, check with search_connectors which ones are 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Prima la strada più diretta. Per ogni servizio Homun usa, in quest'ordine: il server del fornitore, un server verificato nel computer isolato, e Composio solo per i servizi che non ne hanno uno."
 msgstr "The most direct route first. For each service Homun uses, in this order: the vendor's server, a verified server in the sandboxed computer, and Composio only for services that have none."
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Prima riga come intestazione"
+msgstr "Use first row as headers"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Principale"
@@ -7843,6 +8004,10 @@ msgstr "text+graph search"
 msgid "Ricerca web"
 msgstr "Web search"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Ricerca, filtri e ordine si applicano al blocco visibile."
+msgstr "Search, filters and sorting apply to the visible block."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Ricevi le versioni di prova"
 msgstr "Get pre-release versions"
@@ -7886,6 +8051,10 @@ msgstr "Reconnect"
 #: src/renderer/src/lib/activity.ts
 msgid "ricorda…"
 msgstr "remembers…"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Riduci"
+msgstr "Restore"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Riepilogo"
@@ -7934,6 +8103,10 @@ msgstr "Denied"
 msgid "Rifiutato"
 msgstr "Denied"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Riga"
+msgstr "Row"
+
 #. placeholder {0}: doc.position
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Riga {0}"
@@ -7968,6 +8141,15 @@ msgstr "remove"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Rimuovi"
 msgstr "Remove"
+
+#. placeholder {0}: d.name
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Rimuovi {0}"
+msgstr "Remove {0}"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Rimuovi condizione"
+msgstr "Remove condition"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
@@ -8034,6 +8216,7 @@ msgstr "try again"
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Riprova"
 msgstr "Retry"
@@ -8201,6 +8384,10 @@ msgstr "Save key"
 #: src/shared/ui-messages.ts
 msgid "card.contact"
 msgstr "Save contact “{name}”"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Salva il file di testo in UTF-8 o UTF-16."
+msgstr "Save the text file as UTF-8 or UTF-16."
 
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Salva nel vault"
@@ -8411,6 +8598,10 @@ msgstr "Screen"
 msgid "Schermo del bot"
 msgstr "Bot screen"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Schermo intero"
+msgstr "Full screen"
+
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Scollega"
@@ -8495,6 +8686,10 @@ msgstr "If the model does not answer, bots switch to the fallback."
 msgid "kick.9"
 msgstr "If the template has skills, create them with update_skill (name, description, content): every write goes through the user’s approval card."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te."
+msgstr "If the reply is complete, you can review it without generating it again. You still decide whether to accept it."
+
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Se lo usi già in Cursor o Claude è lo stesso server: si aggiunge con lo stesso comando o lo stesso indirizzo."
 msgstr "If you already use it in Cursor or Claude it is the same server: add it with the same command or the same address."
@@ -8537,6 +8732,10 @@ msgstr "Select only the criteria to revise. Then review the entire delivery agai
 msgid "Seleziona un file per vederne il contenuto."
 msgstr "Select a file to see its content."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Selezione parziale. Massimo 100 file e 2 GiB complessivi."
+msgstr "Partial selection. Up to 100 files and 2 GiB in total."
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "sempre"
 msgstr "always"
@@ -8564,6 +8763,10 @@ msgstr "send_to_agent → {name}: the turn has read untrusted web content"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "senza risposta"
 msgstr "without an answer"
+
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Separatore"
+msgstr "Delimiter"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8864,6 +9067,10 @@ msgstr "Only {0}"
 msgid "Solo {0} +{1}"
 msgstr "Only {0} +{1}"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Solo anteprima locale. Al team viene inviato solo il testo."
+msgstr "Local preview only. Only the text will be sent to the team."
+
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "solo con /"
 msgstr "only with /"
@@ -9114,6 +9321,10 @@ msgstr "On your network · 1 model"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "support {0}"
 msgstr "support {0}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Tabella incollata"
+msgstr "Pasted table"
 
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TaskCard.tsx
@@ -9479,6 +9690,10 @@ msgstr "All"
 msgid "Tutti"
 msgstr "All"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Tutti gli allegati"
+msgstr "All attachments"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
@@ -9488,6 +9703,10 @@ msgstr "All"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Tutti i bot"
 msgstr "All bots"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Tutti i formati"
+msgstr "All formats"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9518,6 +9737,10 @@ msgstr "everything your request needs"
 msgid "ucciso"
 msgstr "killed"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Uguale a"
+msgstr "Equals"
+
 #. placeholder {0}: i18n.t(fmtAgo(task.updatedAt, now))
 #. placeholder {1}: status === 'needs_input' ? t` — rispondi dalla vista del task (Apri)` : ''
 #: src/renderer/src/components/TaskCard.tsx
@@ -9527,6 +9750,10 @@ msgstr "last activity {0}{1}"
 #: src/renderer/src/components/ScreenThumb.tsx
 msgid "Ultima immagine"
 msgstr "Last image"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Ultima risposta del coordinatore"
+msgstr "Latest reply from the coordinator"
 
 #. placeholder {0}: formatDate(r.lastSuccess)
 #: src/renderer/src/components/Settings.tsx
@@ -9646,6 +9873,10 @@ msgstr "uses {app}…"
 msgid "usa {label}…"
 msgstr "uses {label}…"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Usa come bozza"
+msgstr "Use as draft"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.rcCredentials"
@@ -9716,6 +9947,10 @@ msgstr "Usage and costs: {0} this month"
 msgid "onboarding.focusChosen"
 msgstr "Alright: {focus}. Let's see what's already connected."
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Vai"
+msgstr "Go"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Vai al prossimo criterio"
 msgstr "Go to next criterion"
@@ -9741,6 +9976,7 @@ msgstr "validity: {0} → {1}"
 
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
+#: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Valore"
 msgstr "Value"
 
@@ -9751,6 +9987,10 @@ msgstr "Value (replaces)"
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Valori rimossi o modificati"
 msgstr "Removed or changed values"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Valori salvati · Date anche in formato numerico"
+msgstr "Saved values · Dates may appear as numbers"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Variabili"
@@ -9967,6 +10207,10 @@ msgstr "It wants to use {app} on your Mac."
 msgid "vuole usare il tuo Mac"
 msgstr "wants to use your Mac"
 
+#: src/renderer/src/components/ui/sheet-grid.tsx
+msgid "Vuota"
+msgstr "Empty"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "wake"
 msgstr "wake"
@@ -9991,23 +10235,3 @@ msgstr "xAI, Mistral, DeepSeek, Groq, Z.ai and OpenAI-compatible ones."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "ZCode"
 msgstr "ZCode"
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Usa come bozza"
-msgstr "Use as draft"
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Ultima risposta del coordinatore"
-msgstr "Latest reply from the coordinator"
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te."
-msgstr "If the reply is complete, you can review it without generating it again. You still decide whether to accept it."
-
-#: src/renderer/src/components/MissionDelivery.tsx
-msgid "Mostra tabelle"
-msgstr "Show tables"
-
-#: src/renderer/src/components/MissionDelivery.tsx
-msgid "Mostra testo originale"
-msgstr "Show original text"

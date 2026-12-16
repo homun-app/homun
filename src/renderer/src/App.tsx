@@ -225,7 +225,9 @@ export function App() {
   const sidebarDrawerOpen = useStore((s) => s.sidebarDrawerOpen)
   const setNewBotDialogOpen = useStore((s) => s.setNewBotDialogOpen)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
-  const rightPanel = useStore((s) => s.rightPanel)
+  const [previewGroup, setPreviewGroup] = useState<number | null>(null)
+  const showPreview = openGroupId !== null && openGroupId === previewGroup
+  const rightPanel = useStore((s) => s.rightPanel) && !showPreview
   // «members» quando la squadra è aperta: il pannello non è mai wide
   const panelTab = useStore((s) => (s.openGroupId !== null ? ('members' as const) : s.panelTab))
   // Q2 (fase squadra): la coda «Da approvare» copre l'area centrale Solo quando è APERTA
@@ -270,7 +272,7 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
       <div className="relative flex min-w-0 flex-1">
-        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat />}
+        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat onPreview={setPreviewGroup} />}
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
         {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO
@@ -286,7 +288,7 @@ export function App() {
         {/* la riga UNA VOLTA del passaggio da Homun 2: sospesa in alto a destra dell'area principale */}
         <LegacyHomun2Notice />
       </div>
-      <RightPanel layout={layout} />
+      {!showPreview && <RightPanel layout={layout} />}
       {settingsOpen && <Settings />}
       {/* U2/BC2/BC3/FC1: fascia sospesa in alto a sinistra quando la barra non
           occupa colonna — DEVE stare DOPO la colonna centrale nel documento

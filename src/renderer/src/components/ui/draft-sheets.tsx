@@ -1,0 +1,561 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useLingui } from '@lingui/react/macro'
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Files, Maximize2, Minimize2, Paperclip, X } from 'lucide-react'
+import { CHAT_MIN } from '../../layout'
+import { SIDEBAR_HEAD_PAD } from '../../../../shared/window-frame'
+import { extension, formats, MiB, type Issue, type Reply, type SheetRequest } from '../../lib/sheets/model'
+import { Button } from './button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog'
+import { Input } from './input'
+import { Select } from './select'
+import { SheetGrid, emptyGrid, type GridState } from './sheet-grid'
+
+interface Draft {
+  file: File
+  name: string
+  id: number
+  tab: number
+  separator: string
+  positions: Map<number, number[]>
+  grids: Map<string, GridState>
+}
+
+function useMessages() {
+  const { t } = useLingui()
+  return {
+    invalid: t`File non leggibile. Controlla il formato e la protezione del documento.`,
+    limit: t`Limite di lettura superato. Scegli un foglio più piccolo.`,
+    unsupported: t`Per ora puoi aprire file XLSX, CSV e TSV.`,
+    empty: t`Il file è vuoto.`,
+    timeout: t`Lettura interrotta dopo 30 secondi.`,
+    encoding: t`Salva il file di testo in UTF-8 o UTF-16.`
+  }
+}
+function problem(file: File): Issue | undefined {
+  if (!formats.includes(extension(file.name))) return 'unsupported'
+  if (!file.size) return 'empty'
+  if (file.size > 512 * MiB) return 'limit'
+}
+function size(bytes: number) {
+  if (bytes < 1024) return bytes + ' B'
+  const unit = bytes < MiB ? 1024 : MiB
+  return (bytes / unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) + (unit === MiB ? ' MiB' : ' KiB')
+}
+function Reader({ draft }: { draft: Draft }) {
+  const { t } = useLingui()
+  const messages = useMessages()
+  const [reply, setReply] = useState<Reply>()
+  const [revision, restart] = useState(0)
+  const [jump, setJump] = useState('')
+  const worker = useRef<Worker | null>(null)
+  const timer = useRef<number>(0)
+  const history = draft.positions.get(draft.tab) ?? [1]
+  const start = history.at(-1)!
+  const key = draft.tab + '-' + start
+  function request(data: SheetRequest | 'next') {
+    const w = worker.current!
+    setReply(undefined)
+    const stop = () => {
+      clearTimeout(timer.current)
+      w.terminate()
+      worker.current = null
+    }
+    timer.current = window.setTimeout(() => {
+      stop()
+      setReply({ issue: 'timeout' })
+    }, 30000)
+    w.onerror = () => {
+      stop()
+      setReply({ issue: 'invalid' })
+    }
+    w.onmessage = ({ data }: MessageEvent<Reply>) => {
+      if (worker.current !== w) return
+      clearTimeout(timer.current)
+      if ('issue' in data || !data.block.more) stop()
+      setReply(data)
+    }
+    w.postMessage(data)
+  }
+  useEffect(() => {
+    try {
+      worker.current = new Worker(new URL('../../lib/sheets/sheet.worker.ts', import.meta.url), { type: 'module' })
+      request({ file: draft.file, tab: draft.tab, separator: draft.separator, start })
+    } catch {
+      setReply({ issue: 'invalid' })
+    }
+    return () => {
+      clearTimeout(timer.current)
+      worker.current?.terminate()
+      worker.current = null
+    }
+  }, [draft, revision])
+  const reload = () => {
+    setReply(undefined)
+    setJump('')
+    restart((n) => n + 1)
+  }
+  if (!reply) return <p role="status" className="m-auto p-4 text-small text-muted-foreground">{t`Lettura in corso…`}</p>
+  if ('issue' in reply)
+    return (
+      <div className="m-auto p-4 text-small">
+        <p role="alert">{messages[reply.issue]}</p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            draft.positions.delete(draft.tab)
+            reload()
+          }}
+        >{t`Riprova`}</Button>
+      </div>
+    )
+  const { block } = reply
+  const last = block.rows.at(-1)?.id ?? 0
+  function move(n: number, advance = false) {
+    if (n === -1) history.pop()
+    else if (!Number.isSafeInteger(n) || n < 1 || n === start) return
+    else history.push(n)
+    if (history.length > 50) history.splice(1, 1)
+    draft.positions.set(draft.tab, history)
+    setJump('')
+    if (advance && worker.current) request('next')
+    else reload()
+  }
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1 px-3 pb-2 text-small">
+        {block.names.length > 0 && (
+          <Select
+            aria-label={t`Foglio`}
+            className="h-control-sm max-w-40"
+            value={draft.tab}
+            onChange={(e) => {
+              draft.tab = Number(e.target.value)
+              reload()
+            }}
+          >
+            {block.names.map((name, j) => (
+              <option key={j} value={j}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {block.partial && (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon
+              disabled={history.length === 1}
+              aria-label={t`Blocco precedente`}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span>{block.rows[1] ? block.rows[1].id + '–' + last : t`Fine foglio`}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon
+              disabled={!block.more}
+              aria-label={t`Blocco successivo`}
+              onClick={() => move(last + 1, true)}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+            <label className="flex items-center gap-2">
+              {t`Riga`}
+              <Input
+                className="h-control-sm w-24"
+                inputMode="numeric"
+                value={jump}
+                onChange={(e) => setJump(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') move(Number(jump))
+                }}
+              />
+            </label>
+            <Button size="sm" variant="ghost" onClick={() => move(Number(jump))}>{t`Vai`}</Button>
+            <span className="w-full text-caption text-muted-foreground">{t`Ricerca, filtri e ordine si applicano al blocco visibile.`}</span>
+          </>
+        )}
+        {!!block.names.length && (
+          <span className="text-caption text-muted-foreground">{t`Valori salvati · Date anche in formato numerico`}</span>
+        )}
+      </div>
+      {!block.width ? (
+        <p className="p-4 text-small">{t`Foglio vuoto`}</p>
+      ) : (
+        <SheetGrid
+          key={key}
+          block={block}
+          initial={draft.grids.get(key) ?? emptyGrid()}
+          save={(state) => {
+            if (!draft.grids.has(key) && draft.grids.size >= 30) draft.grids.delete(draft.grids.keys().next().value!)
+            draft.grids.set(key, state)
+          }}
+          changeSeparator={(sep) => {
+            draft.separator = sep
+            draft.grids.clear()
+            draft.positions.clear()
+            reload()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function Panel({ draft, show, close }: { draft: Draft; show: () => void; close: () => void }) {
+  const { t } = useLingui()
+  const panel = useRef<HTMLElement>(null)
+  const [full, expand] = useState(false)
+  const [width, resize] = useState(53)
+  const [space, setSpace] = useState(0)
+  const fits = space >= CHAT_MIN + 460
+  const maxWidth = Math.max(40, Math.min(65, Math.floor(100 * (1 - (CHAT_MIN + 8) / Math.max(1, space)))))
+  const actualWidth = Math.min(maxWidth, width)
+  const overlay = full || !fits
+  useLayoutEffect(() => {
+    const parent = panel.current!.parentElement!
+    const observer = new ResizeObserver(() => setSpace(parent.clientWidth))
+    observer.observe(parent)
+    setSpace(parent.clientWidth)
+    panel.current?.focus({ preventScroll: true })
+    return () => observer.disconnect()
+  }, [draft])
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role=dialog]')) return
+      if (full) expand(false)
+      else close()
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [full, close])
+  const adjust = (n: number) => resize(Math.min(maxWidth, Math.max(40, n)))
+  return (
+    <>
+      {!overlay && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t`Larghezza anteprima`}
+          tabIndex={0}
+          aria-valuenow={Math.round(actualWidth)}
+          aria-valuemin={40}
+          aria-valuemax={maxWidth}
+          className="w-2 shrink-0 cursor-col-resize touch-none hover:bg-muted focus-visible:bg-muted"
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId))
+              adjust((100 * (e.currentTarget.parentElement!.getBoundingClientRect().right - e.clientX)) / space)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault()
+              adjust(actualWidth + (e.key === 'ArrowRight' ? -3 : 3))
+            }
+          }}
+        />
+      )}
+      <section
+        ref={panel}
+        tabIndex={-1}
+        aria-label={t`Anteprima locale`}
+        data-testid="sheet-preview"
+        className={
+          'flex min-h-0 min-w-0 flex-col border-l bg-background outline-none ' +
+          (overlay ? 'fixed inset-0 z-40' : 'shrink-0')
+        }
+        style={overlay ? undefined : { width: actualWidth + '%' }}
+      >
+        <div
+          className="no-drag flex items-center gap-1 p-3"
+          style={overlay ? { paddingLeft: SIDEBAR_HEAD_PAD } : undefined}
+        >
+          <FileSpreadsheet className="size-5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1 text-small">
+            <p className="truncate font-medium" title={draft.name}>
+              {draft.name}
+            </p>
+            <p className="text-caption text-muted-foreground">{size(draft.file.size)}</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={show}>
+            <Files className="size-4" />
+            {t`File`}
+          </Button>
+          {fits && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon
+              onClick={() => expand(!full)}
+              title={full ? t`Riduci` : t`Schermo intero`}
+              aria-label={full ? t`Riduci` : t`Schermo intero`}
+            >
+              {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" icon aria-label={t`Chiudi anteprima`} onClick={close}>
+            <X className="size-4" />
+          </Button>
+        </div>
+        <Reader key={draft.id} draft={draft} />
+      </section>
+    </>
+  )
+}
+
+export function useDraftSheets(group: number | null, insertText: (value: string) => void) {
+  const { t } = useLingui()
+  const messages = useMessages()
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [active, open] = useState<Draft>()
+  const [list, showList] = useState(false)
+  const [format, filter] = useState('')
+  const [query, search] = useState('')
+  const [paste, setPaste] = useState('')
+  const [issue, warn] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const serial = useRef(0)
+  useLayoutEffect(() => {
+    setDrafts([])
+    open(undefined)
+    showList(false)
+    setPaste('')
+    warn(false)
+    search('')
+    filter('')
+  }, [group])
+  function add(files: File[]) {
+    const next = [...drafts]
+    const names = new Set(next.map((d) => d.name))
+    let bytes = next.reduce((n, d) => n + d.file.size, 0)
+    warn(false)
+    for (const file of files) {
+      if (next.length >= 100 || bytes + file.size > 2048 * MiB) {
+        warn(true)
+        break
+      }
+      bytes += file.size
+      let name = file.name,
+        k = 1
+      while (names.has(name)) name = file.name + ' (' + ++k + ')'
+      names.add(name)
+      const draft = { file, name, id: ++serial.current, tab: 0, separator: '', positions: new Map(), grids: new Map() }
+      next.push(draft)
+    }
+    setDrafts(next)
+  }
+  function show() {
+    filter('')
+    search('')
+    showList(true)
+  }
+  function close() {
+    open(undefined)
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }))
+  }
+  const filtered = drafts.filter(
+    (d) => (!format || extension(d.file.name) === format) && d.name.toLowerCase().includes(query.toLowerCase())
+  )
+  function item(d: Draft, detail = false) {
+    const error = problem(d.file)
+    const remove = t`Rimuovi ${d.name}`
+    return (
+      <div
+        key={d.id}
+        className={
+          'flex min-w-0 items-center rounded-control ' +
+          (detail ? 'w-full hover:bg-muted' : 'max-w-48 border') +
+          (active === d ? ' border-primary bg-muted' : '')
+        }
+      >
+        <button
+          type="button"
+          className="flex h-control-sm min-w-0 flex-1 items-center gap-1 pl-2 text-left text-small"
+          disabled={!!error}
+          title={error ? messages[error] : d.name}
+          aria-pressed={active === d}
+          onClick={() => {
+            showList(false)
+            open(d)
+          }}
+        >
+          <span className={error ? 'text-destructive' : 'text-primary'}>
+            <FileSpreadsheet className="size-4 shrink-0" />
+          </span>
+          <span className="flex-1 truncate">{d.name}</span>
+          {detail && (
+            <span className="text-caption text-muted-foreground">{error ? messages[error] : size(d.file.size)}</span>
+          )}
+        </button>
+        <Button
+          type="button"
+          size="sm"
+          icon
+          variant="ghost"
+          aria-label={remove}
+          onClick={() => {
+            if (active === d) close()
+            setDrafts(drafts.filter((item) => item !== d))
+            if (drafts.length === 1) showList(false)
+            warn(false)
+          }}
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+    )
+  }
+  const short = drafts.length <= 3 ? drafts : drafts.slice(0, 2)
+  if (active && !short.includes(active)) short[1] = active
+  const count = drafts.length
+  const invalid = drafts.find((d) => problem(d.file))
+  return {
+    close,
+    events: {
+      onDragOver: (e: DragEvent) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      },
+      onDrop: (e: DragEvent) => {
+        if (e.dataTransfer.files.length) {
+          e.preventDefault()
+          add([...e.dataTransfer.files])
+        }
+      }
+    },
+    onPaste: (e: ClipboardEvent) => {
+      if (e.clipboardData.files.length) {
+        e.preventDefault()
+        add([...e.clipboardData.files])
+        return
+      }
+      const plain = e.clipboardData.getData('text/plain')
+      if (plain.includes('\t') || (/\r?\n/.test(plain) && /[;,]/.test(plain))) {
+        e.preventDefault()
+        setPaste(plain)
+      }
+    },
+    picker: (
+      <>
+        <input
+          type="file"
+          ref={input}
+          hidden
+          multiple
+          accept=".xlsx,.csv,.tsv"
+          onChange={(e) => {
+            add(Array.from(e.target.files ?? []))
+            e.target.value = ''
+          }}
+        />
+        <Button
+          ref={trigger}
+          type="button"
+          variant="ghost"
+          icon
+          aria-label={t`Apri fogli locali`}
+          title={t`Apri fogli locali`}
+          onClick={() => input.current?.click()}
+        >
+          <Paperclip className="size-4" />
+        </Button>
+      </>
+    ),
+    tray: (
+      <>
+        {paste && (
+          <div className="flex flex-wrap items-center gap-1 text-small">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const ext = paste.includes('\t') ? 'tsv' : 'csv'
+                add([new File([paste], t`Tabella incollata` + '.' + ext)])
+                setPaste('')
+              }}
+            >{t`Apri come tabella`}</Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                insertText(paste)
+                setPaste('')
+              }}
+            >{t`Incolla come testo`}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPaste('')}>{t`Annulla`}</Button>
+          </div>
+        )}
+        {issue && (
+          <p
+            role="alert"
+            className="text-caption text-destructive"
+          >{t`Selezione parziale. Massimo 100 file e 2 GiB complessivi.`}</p>
+        )}
+        {invalid && (
+          <p role="alert" className="text-caption text-destructive">
+            {invalid.name} · {messages[problem(invalid.file)!]}
+          </p>
+        )}
+        {count > 0 && (
+          <>
+            <div className="mb-1 flex min-w-0 items-center gap-1">
+              {short.map((d) => item(d))}
+              <Button size="sm" variant="secondary" onClick={show} aria-label={t`Tutti gli allegati`}>
+                {count > 3 ? t`+${count - 2} altri` : <Files className="size-4" />}
+              </Button>
+            </div>
+            <p className="mb-1 text-caption text-muted-foreground">{t`Solo anteprima locale. Al team viene inviato solo il testo.`}</p>
+          </>
+        )}
+        <Dialog open={list} onOpenChange={showList}>
+          <DialogContent
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              if (!active) trigger.current?.focus()
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>
+                {t`Allegati`} · {count}
+              </DialogTitle>
+              <DialogDescription>
+                {t`Anteprima locale`} · {size(drafts.reduce((n, d) => n + d.file.size, 0))}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-2">
+              <Input
+                type="search"
+                aria-label={t`Cerca per nome`}
+                placeholder={t`Cerca per nome`}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              <Select
+                className="max-w-40"
+                aria-label={t`Formato`}
+                value={format}
+                onChange={(e) => filter(e.target.value)}
+              >
+                <option value="">{t`Tutti i formati`}</option>
+                {formats.map((ext) => (
+                  <option key={ext} value={ext}>
+                    {ext.toUpperCase()}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="min-w-0 overflow-auto" style={{ maxHeight: '52vh' }}>
+              {filtered.map((d) => item(d, true))}
+              {!filtered.length && <p>{t`Nessun risultato.`}</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </>
+    ),
+    panel: active ? <Panel draft={active} show={show} close={close} /> : null
+  }
+}

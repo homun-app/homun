@@ -14,7 +14,7 @@
 // controlli di Button. Le @menzioni restano pillole nel colore del bot
 // menzionato, e si cercano DENTRO i pezzi di testo dell'albero reso
 // (lib/mentions.ts): prima il testo si spezzava a mano attorno a loro.
-import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
@@ -43,6 +43,7 @@ import { PageView } from './PageView'
 import { composerMultiFromMeasure, composerLayout, nextComposerMulti, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'
+import { useDraftSheets } from './ui/draft-sheets'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -236,7 +237,7 @@ function MemberActivity({ agentId }: { agentId: string }) {
   )
 }
 
-export function TeamChat() {
+export function TeamChat({ onPreview }: { onPreview: (group: number | null) => void }) {
   const { t, i18n } = useLingui()
   const groups = useStore((s) => s.groups)
   const openGroupId = useStore((s) => s.openGroupId)
@@ -247,7 +248,7 @@ export function TeamChat() {
   const groupPending = useStore((s) => s.groupPending)
   const groupCards = useStore((s) => s.groupCards)
   const setApprovalsQueueOpen = useStore((s) => s.setApprovalsQueueOpen)
-  const rightPanel = useStore((s) => s.rightPanel)
+  const membersRequested = useStore((s) => s.rightPanel)
   const setRightPanel = useStore((s) => s.setRightPanel)
   // G2 (fase 0.3.1001 grafica): pannello chiuso → il focus torna al bottone
   // PanelRight che ricompare
@@ -272,6 +273,26 @@ export function TeamChat() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const group = groups.find((g) => g.id === openGroupId)
+  const sheets = useDraftSheets(group?.id ?? null, (value) => {
+    const field = taRef.current
+    const start = field?.selectionStart ?? text.length
+    setText(text.slice(0, start) + value + text.slice(field?.selectionEnd ?? start))
+    requestAnimationFrame(() => {
+      field?.focus()
+      field?.setSelectionRange(start + value.length, start + value.length)
+    })
+  })
+
+  const rightPanel = membersRequested && !sheets.panel
+  const previewGroup = sheets.panel ? openGroupId : null
+  useLayoutEffect(() => {
+    onPreview(previewGroup)
+    return () => onPreview(null)
+  }, [onPreview, previewGroup])
+  function toggleMembers(): void {
+    if (sheets.panel) sheets.close()
+    setRightPanel(!rightPanel)
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
@@ -328,7 +349,8 @@ export function TeamChat() {
   }
 
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col">
+    <>
+    <main className="relative flex min-w-0 flex-1 flex-col" {...sheets.events}>
       {/* Q6 (fase squadra): PageView copre la timeline quando una pagina è
           aperta (dalla Libreria, dalle card della timeline e da «Prodotto
           dalla squadra») — lo stesso componente della chat uno-a-uno */}
@@ -357,7 +379,7 @@ export function TeamChat() {
                  è il NOME DELLA SQUADRA che mostra; «Mostra il pannello dei
                  membri» è dell'ICONA accanto, e due controlli visibili con lo
                  stesso nome li prende il controllo dei duplicati della galleria */
-              onClick={() => setRightPanel(!rightPanel)}
+              onClick={toggleMembers}
             >
               <Text as="span" weight="medium" truncate shrink={false}>{group.name}</Text>
               {coordinator && (
@@ -378,7 +400,7 @@ export function TeamChat() {
               className="no-drag"
               aria-label={t`Mostra il pannello dei membri`}
               title={t`Mostra il pannello dei membri`}
-              onClick={() => setRightPanel(true)}
+              onClick={toggleMembers}
             >
               <PanelRight className="size-4" />
             </Button>
@@ -511,11 +533,14 @@ export function TeamChat() {
                   ))}
                 </div>
               )}
+              {sheets.tray}
               <form
                 className={cn('flex items-end gap-2 rounded-surface bg-card py-2 pl-3 pr-2 shadow-soft', layoutCls.form)}
                 onSubmit={(e) => { e.preventDefault(); sendNow() }}
               >
+                {sheets.picker}
                 <textarea
+                  onPaste={sheets.onPaste}
                   ref={taRef}
                   className={cn('max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground', layoutCls.field)}
                   placeholder={placeholder}
@@ -552,5 +577,7 @@ export function TeamChat() {
         </div>
       </footer>
     </main>
+    {sheets.panel}
+    </>
   )
 }
