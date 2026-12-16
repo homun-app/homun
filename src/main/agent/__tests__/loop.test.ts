@@ -2887,13 +2887,19 @@ describe('mission privacy', () => {
     const { inMission } = await import('../../store/mission-context')
     h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai' }, { id: 'reserve', enabled: true, kind: 'openai' }]
     h.db.settings.set('models.fallbackChain', [{ providerId: 'reserve', model: 'remote' }])
-    const run = (model: string) => inMission(42, () => runTurn(AGENT, 'Synthetic brief', emit, undefined,
-      { proposalRoute: JSON.stringify(['prov', model]) }))
-    await run('changed')
+    const { routeKey } = await import('../../store/mission-route')
+    const key = (model: string) => routeKey({ providerId: 'prov', model })!
+    const run = (proposalRoute: string) => inMission(42, () => runTurn(AGENT, 'Synthetic brief', emit, undefined,
+      { proposalRoute }))
+    const bound = key('m1')
+    await run(key('changed'))
+    h.db.providers[0]!.baseUrl = 'http://127.0.0.1:9/other'
+    await run(bound)
+    delete h.db.providers[0]!.baseUrl
     expect(h.llm.calls).toHaveLength(0)
     expect(h.db.entries).toHaveLength(0)
     h.llm.queue = [{ error: httpError503() }, { text: 'Unexpected fallback' }]
-    await run('m1')
+    await run(bound)
     expect(h.llm.models).toEqual(['m1'])
   })
 

@@ -4574,8 +4574,8 @@ msgid "notice.imagesNotSeen"
 msgstr "Il modello {model} non vede le immagini: gli allegati di questo messaggio non saranno guardati."
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
-msgstr "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
+msgid "La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano."
+msgstr "La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

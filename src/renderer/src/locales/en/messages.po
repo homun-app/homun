@@ -4574,8 +4574,8 @@ msgid "notice.imagesNotSeen"
 msgstr "The model {model} cannot see images: the attachments of this message will not be looked at."
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano."
-msgstr "The model used for the plan has changed or cannot be verified. Restore the original model or cancel and request a new plan."
+msgid "La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano."
+msgstr "The plan settings have changed or cannot be verified. Restore the original model and service URL or cancel and request a new plan."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

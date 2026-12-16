@@ -32,7 +32,7 @@ function useCommand(group: number) {
   }
   const error = failed && <Text tone="destructive" size="small" role="alert">
     {failed === 'route'
-      ? <Trans>Il modello del piano è cambiato o non è verificabile. Ripristina il modello originale oppure annulla e chiedi un nuovo piano.</Trans>
+      ? <Trans>La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano.</Trans>
       : <Trans>Operazione non riuscita. Controlla lo stato del team e riprova.</Trans>}
   </Text>
   return { busy, submit, error }

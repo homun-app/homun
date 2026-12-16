@@ -94,7 +94,7 @@ function describe(m: MissionRow): MissionInfo {
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
-    ...(state === 'planning' && !m.proposal_route ? { unboundPlan: true } : {}),
+    ...(state === 'planning' && !/^[a-f0-9]{64}$/.test(m.proposal_route ?? '') ? { unboundPlan: true } : {}),
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria, decisions, requiredDecisions, previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && hasContent && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,

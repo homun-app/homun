@@ -183,6 +183,18 @@ try {
   await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
   await shot('proposal')
   await s.scrivi(plan, 'Leggi il verbale e separa le decisioni dalle proposte.')
+  const provider = (await s.rpc('listProviders()')).find(p => p.id === 'finto')
+  const endpoint = baseUrl => s.rpc(`saveProvider(${JSON.stringify({ ...provider, baseUrl })})`)
+  const pending = (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission
+  const confirm = { action: 'confirm-plan', root: pending.root, plan: 'Read the minutes' }
+  await endpoint(provider.baseUrl + '/other')
+  const refusal = await s.eval(`try {
+    await window.sandbot.groupMission(${ctx.group.id}, ${JSON.stringify(confirm)})
+    return ''
+  } catch (error) { return String(error) }`)
+  assert.match(refusal, /Mission model changed/)
+  assert.equal(model.requests.length, 1)
+  await endpoint(provider.baseUrl)
   const coordinator = (await s.rpc('listAgents()')).find(a => a.id === ctx.mainBot.id)
   const changeModel = patch => s.rpc(`updateAgent(${JSON.stringify(coordinator.id)}, ${JSON.stringify(patch)})`)
   await changeModel({ providerId: 'offline-unavailable', model: 'changed' })

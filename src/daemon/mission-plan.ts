@@ -21,7 +21,7 @@ export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = ll
   const agent = getAgent(job.agent_id)
   if (!agent) return
   const resolved = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
-  if (!resolved || brief.proposal_route !== routeKey(resolved)) return
+  if (!resolved || !brief.proposal_route || brief.proposal_route !== routeKey(resolved)) return
   const provider = getProvider(resolved.providerId)
   if (!provider || provider.enabled === false) return
   try {

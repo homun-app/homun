@@ -112,6 +112,45 @@ describe('missioni locali', () => {
     }
   })
 
+  it('blocks a different endpoint under the same provider id throughout a reviewed plan', async () => {
+    const { id } = team()
+    const { getProvider } = await import('../../main/agent/providers')
+    const original = getProvider('fake')!
+    const change = () => setSetting('providers', [{ ...original, baseUrl: original.baseUrl + '/other' }])
+    const restore = () => setSetting('providers', [original])
+    const root = missionCommand(id, { action: 'propose', objective: 'Private brief', criteria: ['Total'] })
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    const request = vi.fn()
+    try {
+      change()
+      await proposeMissionPlan(db(), job, request)
+      db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+      expect(request).not.toHaveBeenCalled()
+      const confirm = { action: 'confirm-plan' as const, root, plan: 'Read brief' }
+      expect(() => missionCommand(id, confirm)).toThrow('Mission model changed')
+      restore()
+      missionCommand(id, confirm)
+      change()
+      await expectBlocked(root)
+    } finally {
+      restore()
+    }
+  })
+
+  it('requires a new proposal for legacy plans that never recorded their destination', async () => {
+    const { id, info } = team()
+    const root = missionCommand(id, { action: 'propose', objective: 'Saved brief', criteria: ['Total'] })
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    db().prepare('UPDATE team_missions SET proposal_route=? WHERE root=?').run(JSON.stringify(['fake', 'offline']), root)
+    const request = vi.fn()
+    await proposeMissionPlan(db(), job, request)
+    expect(request).not.toHaveBeenCalled()
+    db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+    expect(info(root)).toMatchObject({ state: 'plan-review', unboundPlan: true })
+    expect(() => missionCommand(id, { action: 'confirm-plan', root, plan: 'Read' })).toThrow('Mission model changed')
+    missionCommand(id, { action: 'cancel', root })
+  })
+
   async function expectBlocked(root: number) {
     const runTurn = vi.fn()
     const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
