@@ -1,3 +1,13 @@
+# P1 offline verification — delivery decisions
+
+16 December 2026 · Code revision `8d90482c0`. Internal validation with isolated profiles.
+
+Disputing a model finding or resolving an uncertain, failed or interrupted review requires a draft quotation and a reason per affected criterion. The original report remains available. Recording a decision neither confirms the criterion nor accepts the draft. The local record is scoped to one version and excluded from subsequent model prompts. Detected arithmetic errors remain blocking. A source label alone cannot satisfy delivery. An excerpt can be the requested result, and human reviewers still determine relevance.
+
+- `VITEST_MAX_WORKERS=5 node scripts/fatto.mjs --sonde fase-missioni` passed in 12 min 30 s. Type checking, 8,047 standard tests (14 skipped), 8,043 simulated CI tests (18 skipped), build, 192 identical gallery scenes, mission probe and cleanup passed. The probe adds synthetic reviewer records to exercise both decision paths. The original narrow checks remain in place. Light and dark captures were inspected. Daemon restart passed 18 checks.
+- Three consecutive instrumented Electron runs accepted both synthetic tasks with no duplicate drafts, other tools or outbox growth. Median time to first visible draft was 293 ms for the proposal (two decisions, one correction) and 288 ms for prices (one decision, all six rows correct). All 18 scripted calls lacked prices. Totals matched SQLite. These runs measure scripted behavior only.
+- An isolated combined tree with Windows `c8ef23529` passed type checking, 92 focused tests and a build. Real model quality, billing and installed Windows recovery remain unverified. No distribution or commercial validation.
+
 # P1 incremental verification — bounded assignments and mission costs
 
 16 December 2026 · Code revision `bc695957e`. Internal, offline validation.
