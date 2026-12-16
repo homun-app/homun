@@ -1,3 +1,13 @@
+# Mac P1 beta preparation - plan confirmation and interrupted work
+
+16 December 2026. Code revision `65d6a7fd3`. Internal offline validation.
+
+Requested plans bind the coordinator provider and model IDs through confirmation, execution and corrections. Changing the model leaves the edited plan available. A proposal with no verifiable original selection requires a new request. IDs alone cannot detect an endpoint change. Interrupted mission turns require a matching opening, mission and turn nonce. A synthetic database from `b8a016b83` retained its unmarked opening without replay. An explicit correction dispatched once.
+
+- Full check with five workers and both mission probes passed in 16 min 39 s. Standard 8,060 passed, 14 skipped. Simulated CI 8,056 passed, 18 skipped. Types, build, 192 identical scenes, probes and cleanup passed. Both probes now reject unstable hover captures. The team probe also verifies a rejected model change before restoring the original selection.
+- Daemon restart 18/18. Migration from the previous beta 31/31. Three runs per synthetic case, median first draft 274 ms for proposals and 262 ms for prices. No duplicate drafts or extra sends. All 18 prices unknown. Combined temporary tree with Windows `89acf806d` passed types, 99 tests and build.
+- Separate unsigned launch diagnostics on instrumented `5c522f766` passed 29/30. The failed cold start lost focus and became hidden before React mounted. All 29 successes mounted while visible and focused. A separate hidden reload produced a diagnostic frame 11 ms after visibility returned on second launch. The original failure remains open. No startup threshold changes.
+
 # P1 Mac beta preparation — first mission and privacy
 
 16 December 2026 · Code revision `62edab9e8` including `21492a192`. Internal, offline validation.
