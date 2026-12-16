@@ -1,3 +1,14 @@
+# Mac P1 beta preparation — cold startup under occlusion
+
+16 December 2026. Internal offline checks on `f4e09c397`. Production code unchanged.
+
+- Three disposable arm64 launches started with the daemon stopped. A local cover window obscured the main window. The diagnostic build held the first React render until the document was hidden and unfocused. Each run reproduced the hidden fallback with one IPC call before deduplication and one `renderer-ready frame=0`. The loader ID and performance time origin stayed constant through recovery. No reload or additional focus request.
+- An independent animation callback queued at mount first ran 0.2, 1.1 and 0.1 ms after the document became visible. From the request to remove the cover, the corresponding delays were approximately 515, 520 and 14 ms. Focus returned earlier in each case. CDP captures confirmed usable content afterwards. These callbacks do not time physical display presentation. The controlled runs explain how the fallback occurs and leave the cause of the historical occlusion unknown. They would still fail the ordinary frame requirement.
+- All 30 ordinary launches passed across stopped, running and stale daemon states. Each had one frame signal, one recorded reveal and one snapshot. All 30 raw show notifications followed the visibility observation by 42–125 ms, median 62.5 ms. None was missing through exit. In the separate covered runs, the observer discarded one notification deliberately after recording it.
+- The first full run differed on the dark Mac service approval scene. The capture included a pending count and compact waiting row. The second matched that scene but failed the neutral hover checks on dark plugin connectors and the first mission model capture. Both runs and their evidence were retained. No reference images, thresholds or probes changed.
+- The third full run passed in 13 min 25 s. Standard suite 8,072 passed and 14 skipped, simulated CI 8,068 passed and 18 skipped. Types, build, 192 identical scenes, both mission probes and cleanup passed. Restart 18/18 and previous beta data upgrade 31/31. Three simulated runs per task yielded median first drafts of 262 ms for proposals and 270 ms for prices. All 18 calls were unpriced. No duplicate drafts or additional sends.
+- The combined tree with Windows `c84a9e85a` passed type checking, 170 tests and build. On macOS, the Windows branch passed 160 permission and store tests and 125 Node tests. Removing a temporary global grant after revoking A's individual grant required approval for A and C immediately and after reopening before expiry. B retained its permanent grant. No native Windows run or distribution.
+
 # Mac P1 beta preparation — startup visibility
 
 16 December 2026. Code revision `ef9a67816`. Internal offline validation.
