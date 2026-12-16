@@ -58,8 +58,11 @@ npm test               # the full suite
 npm run test:ci-sim    # the same suite the way CI runs it
 ```
 
-`docs/FATTO.md` is the repository's full definition of done;
-`scripts/fatto.mjs` runs it end to end.
+During development, select checks using [FATTO](docs/FATTO.md).
+For significant integrations and beta candidates, `node scripts/fatto.mjs`
+includes the three checks above. Avoid running them twice on the same inputs.
+Include the relevant probes with `--sonde` and review the evidence separately.
+PR requirements still apply to the submitted revision.
 
 ### Rules that make the suite fail
 
