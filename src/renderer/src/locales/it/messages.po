@@ -9991,3 +9991,15 @@ msgstr "xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "ZCode"
 msgstr "ZCode"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Usa come bozza"
+msgstr "Usa come bozza"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Ultima risposta del coordinatore"
+msgstr "Ultima risposta del coordinatore"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te."
+msgstr "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te."

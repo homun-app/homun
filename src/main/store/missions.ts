@@ -28,6 +28,36 @@ interface MissionRow {
   approved_message: number | null
 }
 
+function containsContent(delivery: string, sources: MissionSource[]): boolean {
+  // An exact excerpt may itself be the requested deliverable. Bare labels cannot be.
+  return /[\p{L}\p{N}\p{S}]/u.test(sources.reduce((text, source) =>
+    text.replaceAll('[' + source.citation + ']', ' '), delivery.normalize('NFC')))
+}
+
+// Only offer the last post, never search backwards past a handoff or a reply.
+// A completed turn establishes provenance, not intent. Only the user can
+// decide that an unmarked answer is a draft worth reviewing.
+function draftCandidate(m: MissionRow, sources: MissionSource[], delegations: MissionInfo['delegations']) {
+  const post = db().prepare(`SELECT * FROM group_messages WHERE group_id=? AND root_id=?
+    ORDER BY id DESC LIMIT 1`).get(m.group_id, m.root)
+  if (!post || post.author_kind !== 'agent' || post.author_id !== m.coordinator || post.summary ||
+      post.automatic || !post.depth || delegations.some(d => d.message === post.id)) return
+  const text = String(post.text)
+  if (/(?:^|\s)@\S/u.test(text) || !containsContent(text, sources)) return
+  if (post.reply_to !== null) {
+    const parent = getGroupMessage(Number(post.reply_to))
+    if (parent?.group_id !== m.group_id || parent.root_id !== m.root) return
+  }
+  const turn = db().prepare(`SELECT t.outcome, t.started_at, t.ended_at FROM group_turns t
+    JOIN group_messages src ON src.id=t.source_message_id AND src.group_id=t.group_id
+    JOIN groups g ON g.id=t.group_id AND g.coordinator_id=t.member_id
+    WHERE t.group_id=? AND src.root_id=? AND t.member_id=?
+    ORDER BY t.rowid DESC LIMIT 1`).get(m.group_id, m.root, m.coordinator)
+  if (turn?.outcome !== 'SENT' || turn.started_at == null || turn.ended_at == null ||
+      Number(post.created_at) < Number(turn.started_at) || Number(post.created_at) > Number(turn.ended_at)) return
+  return { message: Number(post.id), text }
+}
+
 function describe(m: MissionRow): MissionInfo {
   // A correction must keep pointing to the draft actually reviewed, even if a
   // delayed summary arrives later. Legacy attempts have no review record.
@@ -65,9 +95,7 @@ function describe(m: MissionRow): MissionInfo {
     : { mode: work.pending ? 'pending' : 'failed', checks: errors }
   const criteria: string[] = JSON.parse(m.criteria)
   const delivery = String(result?.text ?? '')
-  // An exact excerpt may itself be the requested deliverable. Bare labels cannot be.
-  const hasContent = /[\p{L}\p{N}\p{S}]/u.test(sources.reduce((text, source) =>
-    text.replaceAll('[' + source.citation + ']', ' '), delivery.normalize('NFC')))
+  const hasContent = containsContent(delivery, sources)
   const decisions = inspection ? db().prepare(`SELECT criterion, kind, evidence, reason, decided_at AS decidedAt
     FROM mission_decisions WHERE root=? AND version=? ORDER BY criterion`).all(m.root, version) as unknown as MissionInfo['decisions'] : []
   const requiredDecisions = criteria.map((_, i) => {
@@ -91,6 +119,7 @@ function describe(m: MissionRow): MissionInfo {
     // Original delivery plus at most two explicitly requested corrections.
     correctionsLeft: Math.max(0, 3 - Number(attempts.n)), quality, needsInspection,
     revisionTargets, comparison,
+    candidate: m.state === 'open' && !work.pending && !result ? draftCandidate(m, sources, delegations) : undefined,
     reviewedCriteria: revision ? JSON.parse(String(revision.checks)) : null,
     sources, document: sources[0]?.document ?? null,
     citation: sources[0]?.citation ?? null, citationMissing, excerpt: sources[0]?.excerpt ?? null, excerptMissing,
@@ -189,7 +218,13 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
         .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
     }
     const issues = info.quality?.checks.filter(c => c.status === 'issue' && !info.decisions.some(d => d.criterion === c.criterion)) ?? []
-    if (cmd.action === 'resolve-check' && info.state === 'review' && cmd.version === info.version &&
+    if (cmd.action === 'recover' && info.candidate && info.candidate.message === cmd.message) {
+      // describe() revalidated the preview under BEGIN IMMEDIATE. Keep the
+      // immutable message ID as the version, without posting or scheduling.
+      const saved = db().prepare(`UPDATE group_messages SET summary=1 WHERE id=? AND group_id=? AND root_id=?
+        AND author_kind='agent' AND author_id=? AND summary=0`).run(cmd.message, group, row.root, row.coordinator)
+      if (saved.changes !== 1) throw Error('Mission changed')
+    } else if (cmd.action === 'resolve-check' && info.state === 'review' && cmd.version === info.version &&
         Number.isInteger(cmd.criterion) && info.requiredDecisions[cmd.criterion]) {
       const evidence = required(cmd.evidence, 300)
       if (!info.result?.includes(evidence)) throw Error('Quote the current delivery')

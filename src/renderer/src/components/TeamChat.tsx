@@ -431,9 +431,12 @@ export function TeamChat() {
             {(() => {
               type Row = { key: string; at: number; node: ReactNode }
               const rows: Row[] = []
-              const embedded = new Set(groupMessages.flatMap(m => m.mission?.version ? [m.mission.version] : []))
+              const embedded = new Set(groupMessages.flatMap(({ mission }) => {
+                const id = mission?.candidate?.message ?? mission?.version
+                return id ? [id] : []
+              }))
               for (const m of groupMessages) {
-                if (m.summary && embedded.has(m.id)) continue
+                if (embedded.has(m.id)) continue
                 const node =
                   m.authorKind === 'system' ? (
                     // le righe di sistema con Notice (il testo tradotto: groupSystemText di Chat)

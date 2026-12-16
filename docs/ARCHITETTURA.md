@@ -62,6 +62,10 @@ The optional work plan contains up to 1,500 characters. Leave it empty to let th
 
 Each attempt uses a new root message. The coordinator receives the goal first and can delegate through the existing team turn engine. Separate read cursors and pending-turn checks keep concurrent mission threads apart. This separation applies to turn scheduling and message windows. Agents can still share existing memory. Pausing blocks new claims while active turns finish. Cancellation requires active work to drain. Archiving or removing the team cancels open and paused missions.
 
+When an open attempt has no summary and no pending work, the mission card can preview the last message from that attempt. It must be a non-automatic coordinator post within the latest successful coordinator turn. A delegation, a standalone @mention, a reply outside the attempt or a message containing only source labels cannot qualify. Homun never selects an earlier message if the last one fails these checks. A progress update can still look like a complete answer. The user decides whether to choose **Use as draft** or request a correction.
+
+The local `recover` command rechecks the team, attempt and previewed message ID inside the write transaction. It marks that same message as the summary once, preserving its text and ID without scheduling work or consuming a correction. Missing evidence still blocks acceptance. Recovery grants no approval.
+
 The latest coordinator summary identifies the version under review. The daemon checks the team, version, absence of pending work and all human confirmations before acceptance. A correction starts a linked attempt with the same goal and criteria, the earlier result when available, and review feedback. Accepting a draft records a decision. It does not dispatch the draft.
 
 Jobs carry a mission ID across queue boundaries. AsyncLocalStorage associates recorded model calls with that attempt. The usage row ID is unique in `mission_usage`. The cost shown for a revision includes earlier attempts in its family. Missing prices remain unknown, and unlinked historical usage stays outside the total. These figures cannot enforce a spending limit.

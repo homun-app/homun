@@ -183,6 +183,7 @@ export interface MissionDecision {
 }
 
 export type MissionCommand =
+  | { action: 'recover'; root: number; message: number }
   | { action: 'resolve-check'; root: number; version: number; criterion: number; evidence: string; reason: string }
   | { action: 'inspect'; root: number; version: number }
   | { action: 'propose'; allowSpecialists?: boolean; objective: string; sources?: MissionSourceInput[]; citation?: string; excerpt?: string; documentToken?: string; criteria: string[] }
@@ -233,6 +234,7 @@ export interface MissionInfo {
     removedNumbers: string[]
     needsReview: boolean
   } | null
+  candidate?: { message: number; text: string }
   unboundPlan?: boolean
   plan: string | null
   feedback: string | null

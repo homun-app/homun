@@ -235,7 +235,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   const labels = {
     planning: t`Preparazione del piano`, 'plan-review': t`Piano da confermare`,
     working: t`In corso`, paused: t`In pausa dopo i turni attivi`, cancelled: t`Annullata`,
-    incomplete: t`Manca la consegna`, review: t`Da verificare`, accepted: t`Consegna accettata`, revised: t`Correzione richiesta`
+    incomplete: info.candidate ? t`Risposta ricevuta` : t`Manca la consegna`, review: t`Da verificare`, accepted: t`Consegna accettata`, revised: t`Correzione richiesta`
   }
   const [details, setDetails] = useState(false)
   const money = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 })
@@ -253,7 +253,8 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   const { quality, correctionsLeft } = info
   const issue = (i: number) => !info.decisions.some(d => d.criterion === i) && quality?.checks.some(c => c.criterion === i && c.status === 'issue')
   const flagged = info.criteria.some((_, i) => issue(i))
-  const correcting = correctionsLeft > 0 && (state === 'incomplete' || (state === 'review' && editing))
+  const candidate = info.candidate
+  const correcting = correctionsLeft > 0 && reviewing && (editing || (state === 'incomplete' && !candidate))
   const missing = (index: number) => issue(index) || info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
   const targets = info.criteria.flatMap((_, i) =>
     correcting && result && (missing(i) || (choices[i] ?? !checked[i])) ? [i] : [])
@@ -325,6 +326,16 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
         </div>
       )}
       {info.feedback && <Text size="small">{info.feedback}</Text>}
+      {candidate && <div className="flex flex-col items-start gap-2">
+        <Text size="small" weight="medium"><Trans>Ultima risposta del coordinatore</Trans></Text>
+        <Text className="max-h-48 w-full overflow-auto whitespace-pre-wrap wrap-anywhere" tabIndex={0}>{candidate.text}</Text>
+        {!editing && <>
+          <Text size="small" tone="muted"><Trans>Se la risposta è completa, puoi verificarla senza generarla di nuovo. L’accettazione resta a te.</Trans></Text>
+          <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'recover', root, message: candidate.message })}>
+            <Trans>Usa come bozza</Trans>
+          </Button>
+        </>}
+      </div>}
       <MissionComparison info={info} confirmed={compared}
         confirm={state === 'review' && !editing ? v => setComparedVersion(v ? info.comparison?.version : undefined) : undefined} />
       <Text size="caption" tone="muted">{editing ? <Trans>Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna.</Trans> : state === 'review' ? <Trans>Conferma i criteri che hai verificato</Trans> : <Trans>Criteri di verifica</Trans>}</Text>
@@ -439,13 +450,13 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" disabled={busy || info.needsInspection || flagged || info.requiredDecisions.some(Boolean) || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
             onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens, comparedVersion })}><Trans>Accetta consegna</Trans></Button>}
-          {state === 'review' && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
+          {(state === 'review' || candidate) && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
             requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}
           {correcting &&
             <Button size="sm" variant="secondary" disabled={busy || (!selected && !feedback.trim())} onClick={() => void submit({ action: 'revise', root, version, feedback: feedback.trim(), targets: selected ? targets : undefined, checked: checked.map((v, i) => v && !targets.includes(i)), plan: plan.trim() })}>
               <Trans>Invia correzione</Trans>
             </Button>}
-          {editing && state === 'review' && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}><Trans>Indietro</Trans></Button>}
+          {editing && (state === 'review' || candidate) && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}><Trans>Indietro</Trans></Button>}
           {state !== 'working' && state !== 'planning' && !editing && <Button size="sm" variant="ghost" disabled={busy} onClick={() => confirm ? void submit({ action: 'cancel', root }) : setConfirm(true)}>
             {confirm ? <Trans>Conferma annullamento</Trans> : <Trans>Annulla missione</Trans>}
           </Button>}

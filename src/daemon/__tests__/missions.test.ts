@@ -777,3 +777,117 @@ describe('independent delivery review', () => {
     }
   })
 })
+
+describe('recovering a coordinator post', () => {
+  function attempt(citation?: string) {
+    const { id, agent, info, summary } = team()
+    const root = missionCommand(id, { action: 'start', objective: 'Draft only', criteria: ['Costs', 'Evidence'],
+      ...(citation ? { citation, excerpt: '8 ore a 35 euro' } : {}) })
+    const post = (text: string, authorId = agent.id) => addGroupMessage({
+      groupId: id, rootId: root, depth: 1, authorKind: 'agent', authorId, authorName: 'Ada', text
+    }).id
+    const finish = () => {
+      db().prepare("UPDATE group_turns SET outcome='SENT', started_at=0, ended_at=? WHERE source_message_id=?").run(Date.now(), root)
+      db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+    }
+    const recover = (message: number) => missionCommand(id, { action: 'recover', root, message })
+    return { id, root, post, finish, recover, read: () => info(root), summary }
+  }
+
+  const proposal = 'Preventivo Iris (bozza)\n8 ore × 35 € = 280 €\n«8 ore a 35 euro» [Scheda R]\nNessun invio.'
+  const prices = [
+    '# Confronto prezzi', '| Codice | Prima | Dopo | Delta |', '|---|---|---|---|',
+    '| P | 200 | 212 | **+6%** |', '| Q | 200 | 210 | +5% |', '| R | 12 | 12 | 0% |',
+    '| S | — | 9 | nuovo |', '| T | 7 | — | rimosso |', '| U | 0 | 3 | base zero |',
+    'Solo P supera il 5%.'
+  ].join('\n')
+
+  it.each([proposal, prices])('keeps post identity, checks and budget for draft %#', text => {
+    const { id, root, post, finish, recover, read } = attempt(text === proposal ? 'Scheda R' : undefined)
+    const message = post(text)
+    expect(() => recover(message)).toThrow()
+    finish()
+    const before = read()
+    expect(before).toMatchObject({ state: 'incomplete', version: 0, result: null })
+    expect(before.candidate).toEqual({ message, text })
+    expect(() => recover(attempt().post(text))).toThrow()
+    const jobs = listJobs(db()).length
+    recover(message)
+    expect(read()).toMatchObject({ state: 'review', result: text, version: message, calls: before.calls,
+      correctionsLeft: before.correctionsLeft, criteria: before.criteria, sources: before.sources })
+    expect(read().candidate).toBeUndefined()
+    expect(() => recover(message)).toThrow()
+    expect(listJobs(db())).toHaveLength(jobs)
+    expect(db().prepare('SELECT id FROM group_messages WHERE root_id=? AND id<>?').all(root, root)).toEqual([{id: message}])
+    const approve = (version: number, checked = [true, true]) => missionCommand(id, { action: 'approve', root, version, checked })
+    expect(() => approve(0)).toThrow()
+    expect(() => approve(message, [true, false])).toThrow()
+    approve(message)
+    expect(read().state).toBe('accepted')
+  })
+
+  it('never falls back to an earlier post or overwrites a delivery', () => {
+    const { root, post, finish, recover, read, summary } = attempt()
+    const old = post('Working on it')
+    finish()
+    const handoff = post('@tutti check this')
+    finish()
+    expect(() => recover(handoff)).toThrow()
+    const other = post(prices, 'other')
+    finish()
+    expect(() => recover(other)).toThrow()
+    expect(read().candidate).toBeUndefined()
+    const latest = post(prices)
+    finish()
+    expect(read().candidate?.message).toBe(latest)
+    expect(() => recover(old)).toThrow()
+    summary(root, 'Explicit draft')
+    expect(() => recover(latest)).toThrow()
+    expect(read().result).toBe('Explicit draft')
+  })
+
+  it('rejects interrupted turns, paused attempts and cancelled previews', () => {
+    const { id, root, post, finish, read, recover } = attempt()
+    const message = post(prices)
+    missionCommand(id, { action: 'pause', root })
+    finish()
+    expect(() => recover(message)).toThrow()
+    missionCommand(id, { action: 'resume', root })
+    db().prepare("UPDATE group_turns SET outcome='TIMEOUT' WHERE source_message_id=?").run(root)
+    expect(() => recover(message)).toThrow()
+    finish()
+    expect(read().candidate?.message).toBe(message)
+    missionCommand(id, { action: 'cancel', root })
+    expect(() => recover(message)).toThrow()
+    expect(read().version).toBe(0)
+  })
+
+  it('isolates concurrent attempts even with identical coordinator and content', () => {
+    const { id, agent, start } = team()
+    const create = (name: string) => {
+      const root = start(name)
+      const message = addGroupMessage({ groupId: id, rootId: root, depth: 1, authorKind: 'agent',
+        authorId: agent.id, authorName: 'Ada', text: prices }).id
+      db().prepare("UPDATE group_turns SET outcome='SENT', started_at=0, ended_at=? WHERE source_message_id=?").run(Date.now(), root)
+      db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+      return { root, message }
+    }
+    const first = create('First')
+    const second = create('Second')
+    expect(() => missionCommand(id, { action: 'recover', root: first.root, message: second.message })).toThrow()
+    missionCommand(id, { action: 'recover', ...first })
+    expect(teamMissions(id).get(second.root)?.candidate?.message).toBe(second.message)
+  })
+
+  it('keeps missing evidence blocking and binds the correction to the same draft', () => {
+    const { id, root, post, finish, recover, read } = attempt('Scheda R')
+    const message = post('Totale 280 € [Scheda R]')
+    finish()
+    recover(message)
+    expect(read()).toMatchObject({ state: 'incomplete', excerptMissing: true, version: message })
+    expect(() => missionCommand(id, { action: 'approve', root, version: message, checked: [true, true] })).toThrow()
+    missionCommand(id, { action: 'revise', root, version: message, feedback: 'Quote the source' })
+    expect(read().state).toBe('revised')
+    expect(() => recover(message)).toThrow()
+  })
+})
