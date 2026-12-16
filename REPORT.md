@@ -1,3 +1,16 @@
+# P1 Mac beta preparation — first mission and privacy
+
+16 December 2026 · Code revision `62edab9e8` including `21492a192`. Internal, offline validation.
+
+The new first-mission probe drives onboarding with a synthetic loopback provider, creates a second bot and a team through chat, confirms the first delivery and reopens the same disposable profile after both processes exit. It checks private chat isolation, the recorded provider and two unpriced calls with no replay. Three consecutive runs passed before the full check. The ledger displays the current provider name when available and retains the recorded ID.
+
+New mission entries carry their root. Prompt assembly separates chat and missions, excludes personal memory and history tools and avoids compacting unrelated chat during a mission. External action reviewers cannot auto-approve mission actions. The integrated action reviewer uses the running local endpoint and records interrupted calls. Historical entries have not been relabeled. Coordinator configuration and permitted tools still matter for privacy.
+
+- `VITEST_MAX_WORKERS=5 node scripts/fatto.mjs --sonde fase-missioni,first-mission` passed in 14 min 12 s. Standard suite 8,055 passed and 14 skipped. Simulated CI 8,051 passed and 18 skipped. Type checking, build, 192 identical scenes, both probes and cleanup passed. The separate daemon restart check passed 18/18.
+- Three scripted runs per task passed. Median first draft times were 262 ms for proposals and 260 ms for prices. No duplicate drafts or additional dispatches. All 18 prices were unknown. Real model quality, latency and billing remain unverified.
+- Two additional unsigned launch series passed 29/30 and 30/30 before the provider label change. One cold start reported frame=0 at 3,842 ms. The second series recorded 30 complete traces including 22 successful starts that transitioned to hidden. The intermittent failure remains open. No startup thresholds changed.
+- An isolated combined tree with Windows `ee3d28800` passed type checking, 94 focused tests and a build. No Windows runner or installer was used.
+
 # P1 beta preparation — integrated coordinator and upgrade checks
 
 16 December 2026 · Code revision `b8a016b83`. Internal validation only.
