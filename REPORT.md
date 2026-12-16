@@ -1,3 +1,14 @@
+# P1 beta preparation — integrated coordinator and upgrade checks
+
+16 December 2026 · Code revision `b8a016b83`. Internal validation only.
+
+The integrated coordinator now obtains its live server endpoint for planning and does not use a configured chat fallback during a mission turn. Regressions covered startup failure, HTTP 503 and a cooled primary. Ordinary chat fallback remains available. The mission dialog warns about provider access and charges. This does not establish a general local-only policy for tools, memory or other services.
+
+- `VITEST_MAX_WORKERS=5 node scripts/fatto.mjs --sonde fase-missioni` passed in 13 min 27 s. Standard suite 8,050 passed, 14 skipped. Simulated CI 8,046 passed, 18 skipped. Types, build, 192 unchanged scenes, the mission probe and cleanup passed. The daemon restart probe passed 18 checks.
+- Three scripted runs per task passed with median first draft times of 268 ms and 271 ms, no duplicate drafts or additional dispatches and 18 unknown prices. Model quality and billing remain unverified.
+- An isolated daemon upgrade from the previous beta source (5c313110b) passed 31 checks including team and message retention. The first unsigned arm64 package run downloaded the builder icon tool and passed 29 of 30 launch checks. One hidden renderer reported no frame despite an on-screen window. Repackaging with a cached tool and network access denied passed bundle verification and 30 of 30 launches with the same probe. The initial anomaly remains unexplained. First-launch and mission captures were inspected. No signed update or feed was tested.
+- A temporary combined source tree with Windows 7a34733da passed type checking, 93 focused tests and a build.
+
 # P1 offline verification — delivery decisions
 
 16 December 2026 · Code revision `8d90482c0`. Internal validation with isolated profiles.
