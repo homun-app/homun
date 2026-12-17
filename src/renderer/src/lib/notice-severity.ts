@@ -31,6 +31,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   // ---- error: banner con la via d'uscita (fase use-app: Accessibilità) ----
   'notice.computerAccessibility': 'error',
   // ---- warning: ambra (qualcosa è stato saltato o degradato, ma il bot lavora) ----
+  'notice.actionUnverified': 'warning',
   'notice.agentBusyDiscard': 'warning',
   'notice.queueFull': 'warning',
   'notice.routineSkipped': 'warning',
