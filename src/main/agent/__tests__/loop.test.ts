@@ -595,6 +595,9 @@ vi.mock('../../sandbox', () => ({
 }))
 
 vi.mock('../../vault', () => ({
+  listLogins: async () => [],
+  createRegistrationLogin: async () => { throw Error('unexpected creation') },
+  getLoginForFill: async () => { throw Error('unexpected login') },
   revealSecret: async (name: string) => {
     if (name === 'API_KEY') return 'SK-1234-SEGRETO'
     throw new Error(`credential "${name}" not present in the vault`)
@@ -5251,6 +5254,82 @@ describe('fase 11b: il browser del bot nel loop', () => {
     expect(seen).not.toContain('browser_open')
     expect(seen).not.toContain('browser_evaluate')
     expect(seen.some((n) => n.includes('fill_form') || n.includes('upload'))).toBe(false)
+  })
+
+  it('signup journey uses one vault decision and one submit confirmation, no secret in transcript', async () => {
+    const browser = await import('../browser')
+    const vault = await import('../../vault')
+    const origin = 'https://club.example'
+    const url = origin + '/signup'
+    const password = 'Synthetic-vault-only-333'
+    const writes: string[] = []
+    const refs = {
+      e2: { role: 'textbox', name: 'Email', text: '' },
+      e3: { role: 'textbox', name: 'Password', text: '' },
+      e4: { role: 'textbox', name: 'Confirm password', text: '' },
+      e5: { role: 'button', name: 'Register me', text: '' }
+    }
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser, 'refInfoOf').mockImplementation((_, ref) => refs[ref as keyof typeof refs] ?? null),
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
+      vi.spyOn(browser, 'fieldIsCredentialRef').mockResolvedValue(false),
+      vi.spyOn(browser, 'probeFieldType').mockImplementation(async (_, ref) => ({
+        ok: true as const, info: { origin, top: true, type: ref === 'e2' ? 'email' : 'password',
+          autocomplete: ref === 'e2' ? 'username' : 'new-password', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
+      })),
+      vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
+      vi.spyOn(browser, 'typeIntoFieldForFill').mockImplementation(async (_, ref, value) => {
+        if (value !== password) throw Error()
+        writes.push(ref)
+        return { ok: true as const }
+      }),
+      vi.spyOn(vault, 'listLogins').mockResolvedValue([]),
+      vi.spyOn(vault, 'createRegistrationLogin').mockResolvedValue('login_club'),
+      vi.spyOn(vault, 'getLoginForFill').mockResolvedValue({
+        id: 'login_club', username: 'ada@example.test', password, label: 'Club', origins: [origin]
+      }),
+      vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_, tool, input) => {
+        browserState.calls.push({ tool, input })
+        return { output: tool === 'browser_click' ? 'Iscrizione completata' : 'Modulo di iscrizione', meta: { browserPage: true, url } }
+      })
+    ]
+    try {
+      const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+      h.llm.queue = [
+        call('s1', 'browser_open', { url }),
+        call('s2', 'browser_type', { ref: 'e2', text: 'ada@example.test' }),
+        call('s3', 'fill_credential', { id: 'new', username_ref: 'e2', password_ref: 'e3', confirm_password_ref: 'e4' }),
+        call('s4', 'browser_click', { ref: 'e5' }),
+        call('s5', 'send_to_user', { text: 'Iscrizione completata' })
+      ]
+      const turn = runTurn(AGENT, 'Crea la card su ' + url + ' con ada@example.test', emit)
+      const pending = () => h.db.entries.find(e => e.meta?.approvalId && e.meta.status === 'pending')
+      let finished = false
+      const completed = turn.finally(() => { finished = true })
+      const decisions = new Set<string>()
+      for (const expected of ['fill_credential', 'browser_click']) {
+        await vi.waitFor(() => {
+          const next = pending()
+          if (!finished && (!next || decisions.has(String(next.meta?.approvalId)))) throw Error('waiting')
+        })
+        const card = pending()
+        expect(card?.meta?.tool).toBe(expected)
+        expect(browserState.calls.some(c => c.tool === 'browser_click')).toBe(false)
+        expect(writes.length).toBe(expected === 'fill_credential' ? 0 : 2)
+        const id = String(card?.meta?.approvalId)
+        decisions.add(id)
+        resolveApproval(AGENT, id, 'allow', 'once')
+      }
+      await completed
+      expect(h.db.entries.filter(e => e.meta?.approvalId).map(e => e.meta?.tool)).toEqual(['fill_credential', 'browser_click'])
+      expect(writes).toEqual(['e3', 'e4'])
+      expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type', 'browser_click'])
+      expect(JSON.stringify([h.db.entries, h.llm.calls])).not.toContain(password)
+      expect(h.db.entries.some(e => e.kind === 'tool-result' && e.content.includes('Iscrizione completata'))).toBe(true)
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
   })
 
   it('browser NON disponibile (host): il result lo dice, nessun tool eseguito', async () => {
