@@ -5494,6 +5494,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
         return {output:snapshot,meta:{browserPage:true,url:'https://demo.example',...(tool==='browser_type'?{selection:'pending'}:{})}}
       })
     ]
+    vi.setSystemTime(new Date('2026-12-17T12:00:00Z'))
     try {
       const call=(id:string,name:string,args:object)=>({toolCalls:[{id,name,arguments:JSON.stringify(args)}]})
       h.llm.queue=[
@@ -5506,7 +5507,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
       expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_type','browser_snapshot'])
       expect(browserState.calls[0]?.input).toMatchObject({ref:'e2',text:'Torino'})
       expect(h.db.entries.find(e=>e.kind==='message')?.meta?.work).toMatchObject({phase:'verified',lessons:['direction']})
-    } finally {for(const spy of spies) spy.mockRestore()}
+    } finally {vi.useRealTimers(); for(const spy of spies) spy.mockRestore()}
   })
 
   it('stops repeated transport failures across different URLs and never acts on a later call',async()=>{
@@ -10774,4 +10775,19 @@ describe('fase cartelle-mac (CM7): il bot sa cosa può fare — la sezione «I f
     expect(systemOf(last)).not.toContain('- mac: find files on the user Mac')
     expect(toolNames(last)).toEqual(expect.arrayContaining(['cerca_file', 'leggi_file', 'scrivi_file', 'comando_mac']))
   })
+})
+
+it('corrects a dated lookup before execution and returns a failed check to the loop only once without progress',async()=>{
+  setWebSearchProviderForTests({name:'you',label:'You.com',search:async()=>[
+    {title:'Studio',url:'https://studio.example',snippet:'Orari generici'}
+  ]})
+  h.llm.queue=[
+    {toolCalls:[{id:'date1',name:'web_search',arguments:JSON.stringify({query:'studio 10 gennaio 2026'})}]},
+    {text:'Visita disponibile il 10 gennaio 2027 alle 08:15 a 25,00 €.'},
+    {text:'Visita disponibile il 10 gennaio 2027 alle 08:15 a 25,00 €.'}
+  ]
+  await runTurn(AGENT,'Cerca una visita per il 10 gennaio 2027 alle 8',emit)
+  expect(h.llm.calls[1]?.find(m=>m.role==='tool')?.content).toContain('studio 10/01/2027')
+  expect(h.llm.calls[2]?.at(-1)?.content).toContain('primary provider')
+  expect(h.llm.calls).toHaveLength(3)
 })

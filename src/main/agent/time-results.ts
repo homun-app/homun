@@ -22,5 +22,5 @@ export function timeExcerpt(snapshot: string, minutes: number): string {
     for (let i=Math.max(0,line-2); i<Math.min(lines.length,line+16); i++) picked.add(i)
   }
   const ordered = [...picked].sort((a,b) => a-b)
-  return ordered.map((i,n) => (n && ordered[n-1] !== i-1 ? '…\n' : '')+lines[i]!.trim()).join('\n').slice(0,4000)
+  return ordered.map((i,n) => (n && ordered[n-1] !== i-1 ? '…\n' : '')+lines[i]!.trimEnd()).join('\n').slice(0,4000)
 }

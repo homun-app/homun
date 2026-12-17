@@ -1,5 +1,6 @@
+import { dateIn } from './lookup-date'
 import type { TranscriptEntry as Entry } from '../../shared/types'
-import { direction, pendingAction, reversedResults } from './search-intent'
+import { direction, pendingAction, resultRows, reversedResults } from './search-intent'
 import { requestedMinutes } from './time-results'
 
 // The owner's entry is the brief. Pages, summaries and model output can supply
@@ -64,31 +65,41 @@ export function operationalClaim(text:string) {
 const externalEffect = /\b(prenot\w*|acquist\w*|paga\w*|compra\w*|book\w*|buy|pay\w*|send|invia\w*|delete|elimina\w*)\b/i
 const problem = /\?|(?:\b(?:non (?:ho|posso|riesco|risulta)|impossibile|errore|failed|cannot|unable|not verified|could not)\b)/i
 const normalized = (s:string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ')
-const englishMonths='january february march april may june july august september october november december'.split(' ')
-const months = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ')
-function dateIn(s:string) {
-  for (const m of s.matchAll(/\b([0-3]?\d)[/ -]([01]?\d|[a-z]+)(?:[/ -](20\d\d))?\b/gi)) {
-    const name=m[2]!.toLowerCase()
-    const month=Number(name) || months.indexOf(name)+1 || englishMonths.indexOf(name)+1
-    if (month && month<=12) return [Number(m[1]),month,Number(m[3]||0)]
-  }
+const cheapest=/\b(?:più economic[oa]|più conveniente|prezzo (?:più basso|minimo)|cheapest|lowest (?:price|fare))\b/i
+const positiveClaims=(clean:string)=>clean.split(/[.!?\n]+(?=\s|$)/).filter(s=>!/\b(non|senza|nessun[oa]?|not|cannot|unable|no|indicativ[oaie]|unverified)\b/.test(s))
+export function missingComparison(request:string,reply:string) {
+  return cheapest.test(request) && !positiveClaims(normalized(reply)).some(s=>cheapest.test(s))
+}
+
+function dateLines(page:string) {
+  const lines=page.split('\n').filter(l=>!/https?:|\/url:|^#/.test(l))
+  const selected=lines.filter(l=>/^\s*- tab\b.*\[selected\]/.test(l) && dateIn(l))
+  return selected.length ? selected : lines.filter(l=>!/^\s*- tab\b/.test(l))
+}
+
+export function needsLookup(request:string, reply:string, page:string) {
+  if (!dateIn(request) || externalEffect.test(request) || !/\b(cerc\w*|trov\w*|find|search|show|disponibil\w*|orar\w*|schedule)\b/i.test(request)) return false
+  if (/\b(captcha|login|accesso negato|denied|blocked|autenticazione|sign in|password)\b/i.test(reply)) return false
+  return missingComparison(request,reply) || problem.test(reply) || /\b(indicativ\w*|unverified|unconfirmed|non verificat\w*)\b/i.test(reply) ||
+    (!!direction(request) && requestedMinutes(request)!==undefined && !supportsSearch(request,reply,page))
 }
 
 export function supportsSearch(request:string, reply:string, page:string) {
   const goal = direction(request)
   if (!goal || externalEffect.test(request) || !/\b(cerca\w*|trova\w*|trovi|mostra\w*|find|search|show)\b/i.test(request)) return false
   if (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page)) return false
+  if (missingComparison(request,reply) || checkOffer(request,reply,page)) return false
   const answer = normalized(reply)
   if (!answer.includes(goal.from) || !answer.includes(goal.to) || answer.indexOf(goal.from)>answer.indexOf(goal.to)) return false
   const date=dateIn(request)
-  if (date && !page.split('\n').some(line => {
+  if (date && !dateLines(page).some(line => {
     if (/https?:|\/url:/.test(line)) return false
     const actual=dateIn(line)
     return actual && date[0]===actual[0] && date[1]===actual[1] && (!date[2] || actual[2]===date[2])
   })) return false
   const time=requestedMinutes(request)
-  if (date && !dateIn(reply)?.every((v,i)=>!date[i] || v===date[i])) return false
-  const rows=page.split('\n').filter(l=>/^\s*- row "/.test(l))
+  if (date && !dateIn(reply)?.every((v,i)=>!date[i] || !v || v===date[i])) return false
+  const rows=resultRows(page)
   return rows.some(row=>{
     const line=normalized(row)
     if (!line.includes(goal.from) || line.indexOf(goal.to)<line.indexOf(goal.from)) return false
@@ -133,48 +144,54 @@ export function checkOffer(request:string, reply:string, page:string): 'outcome'
   if (operationalClaim(clean)) return 'outcome'
   const goal=direction(request)
   const commercial=/\b(disponibil[ei]|disponibilit[aà]|in servizio|circolano|vendita aperta|in vendita|on sale|available|availability|bookable|prenotabil[ei]|in stock)\b/i
-  const cheapest=/\b(?:più economic[oa]|più conveniente|prezzo (?:più basso|minimo)|cheapest|lowest (?:price|fare))\b/i
-  const positive=clean.split(/[.!?\n]+(?=\s|$)/).filter(s=>!/\b(non|senza|nessun[oa]?|not|cannot|unable|no|indicativ[oaie]|unverified)\b/.test(s))
+  const positive=positiveClaims(clean)
   const compare=positive.some(s=>cheapest.test(s))
   const hard=positive.some(s=>commercial.test(s))
   const date=dateIn(request)
-  const timed=!!goal && !!date && /\b\d{1,2}:\d\d\b/.test(clean)
+  const timed=!!date && (!!goal || requestedMinutes(request)!==undefined) && /\b\d{1,2}:\d\d\b/.test(clean)
   const priced=positive.some(s=>/[€£$]|\b(?:eur|usd)\b/.test(s) && !/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d/.test(s))
-  if (!compare && !hard && !timed && !(priced && (goal || date))) return
+  if (!compare && !hard && !timed && !((priced || /[€£$]/.test(clean)) && (goal || date))) return
   if (!compare && !timed && !goal && !date && !/\b(?:price|cost|book\w*|buy|stock|prezz\w*|acquist\w*|costo|prenot\w*|disponibil\w*)\b/i.test(request)) return
-  const lines=page.split('\n').filter(l=>!/https?:|\/url:|^#/.test(l)).map(normalized)
+  const lines=dateLines(page).map(normalized)
   const claimedDate=dateIn(clean)
-  if (date && claimedDate && date.some((v,i)=>v && v!==claimedDate[i])) return 'offer'
+  if (date && claimedDate && date.some((v,i)=>v && claimedDate[i] && v!==claimedDate[i])) return 'offer'
   if (date && !lines.some(l=>{
     const d=dateIn(l)
     return d && date.every((v,i)=>!v || v===d[i]) && (!claimedDate?.[2] || d[2]===claimedDate[2])
   })) return 'offer'
   if (goal && (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page))) return 'offer'
-  const rows=lines.filter(l=>/^\s*- (row|listitem|option)\b/.test(l))
-  const amounts=(line:string)=>[...line.matchAll(/(?:[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b))/gi)]
-    .map(m=>Number((m[1]??m[2])!.replace(',','.')))
-  const offers=rows.filter(l=>!/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d|sold out|esaurit[oi]|not available|non disponibile/.test(l) &&
+  const rows=resultRows(page).map(normalized)
+  const amounts=(line:string)=>Array.from(new Set([...line.matchAll(/(?:[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b))/gi)]
+    .map(m=>Number((m[1]??m[2])!.replace(',','.')))))
+  const starting=/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d/
+  const preview=starting.test(clean) && !hard && !compare && !priced
+  const offers=rows.filter(l=>!/(sold out|esaurit[oi]|not available|non disponibile|\[disabled\])/.test(l) &&
+    (!starting.test(l) || preview) &&
     (!goal || (l.includes(goal.from) && l.indexOf(goal.from)<l.indexOf(goal.to))))
-  if (goal && priced && amounts(clean).length && !offers.some(l=>{
+  if (preview && (date || goal) && amounts(clean).some(price=>!offers.some(l=>{
+    const time=/\b\d{1,2}:\d\d\b/.exec(l)?.[0]
+    return amounts(l).includes(price) && (!timed || (!!time && clean.includes(time)))
+  }))) return 'offer'
+  if ((goal || timed) && priced && amounts(clean).length && !offers.some(l=>{
     const time=/\b\d{1,2}:\d\d\b/.exec(l)?.[0]
     return !!time && clean.includes(time) && amounts(l).some(price=>amounts(clean).includes(price))
   })) return 'offer'
   if (priced && (goal || date) && amounts(clean).some(price=>!offers.some(l=>amounts(l).includes(price)))) return 'offer'
   if (timed && [...clean.matchAll(/\b\d{1,2}:\d\d\b/g)].some(m=>!offers.some(l=>l.includes(m[0])))) return 'offer'
-  if (hard && !offers.some(l=>/\b(?:disponibil[ei]|available|in stock|prenotabil[ei]|bookable|on sale|in vendita)\b/.test(l))) return 'offer'
+  if (hard && !offers.some(l=>(!timed || clean.includes(/\b\d{1,2}:\d\d\b/.exec(l)?.[0]??"missing")) && /\b(?:disponibil[ei]|available|in stock|prenotabil[ei]|bookable|on sale|in vendita)\b/.test(l))) return 'offer'
   if (compare) {
     const requested=requestedMinutes(request)
     const prices=offers.filter(line=>{
       if (amounts(line).length!==1) return false
-      if (!goal || requested===undefined) return true
+      if (requested===undefined) return true
       const time=/\b(\d{1,2}):(\d\d)\b/.exec(line)
       return !!time && Math.abs(+time[1]!*60 + +time[2]!-requested) <= (/\b(intorno|circa|around)\b/i.test(request)?60:0)
     })
     const currencies=new Set(prices.map(l=>l.match(/[€£$]|\beur\b|\busd\b/i)?.[0]))
     const min=Math.min(...prices.flatMap(amounts))
     const claims=positive.filter(s=>cheapest.test(s))
-    if (new Set(prices).size<2 || currencies.size!==1 || !claims.every(s=>amounts(s).length===1 && amounts(s)[0]===min) ||
-        !prices.some(l=>amounts(l)[0]===min && (!goal || clean.includes(/\b\d{1,2}:\d\d\b/.exec(l)?.[0]??'missing')))) return 'comparison'
+    if (new Set(prices).size<2 || currencies.size!==1 || !currencies.has(clean.match(/[€£$]|\beur\b|\busd\b/i)?.[0]) || !claims.every(s=>amounts(s).length===1 && amounts(s)[0]===min) ||
+        !prices.some(l=>amounts(l)[0]===min && (!(goal || timed) || clean.includes(/\b\d{1,2}:\d\d\b/.exec(l)?.[0]??'missing')))) return 'comparison'
   }
 }
 

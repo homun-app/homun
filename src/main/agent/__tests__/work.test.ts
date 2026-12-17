@@ -105,3 +105,61 @@ it('separates dated offers from headlines, reversed trips and advertised minima'
   expect(failures.observe('host not resolved',false)).toBe(false)
   expect(failures.observe('Not connected',false)).toBe(true)
 })
+
+import { CalendarContext, lookupDate } from '../lookup-date'
+import { checkOffer, needsLookup } from '../work'
+
+it('resolves one upcoming date in the owner timezone, preserving historical and multi-date searches',()=>{
+  const now=Date.parse('2026-12-17T13:00Z')
+  const d=lookupDate('Mi trovi un appuntamento alle 8 per il 10 gennaio?',now,'Europe/Rome')!
+  expect(d.label).toBe('10/01/2027')
+  expect(d.query('visita Roma 10 gennaio 2026')).toBe('visita Roma 10/01/2027')
+  expect(d.query('visita 10 gennaio')).toBe('visita 10/01/2027')
+  expect(d.query('11 gennaio 2026')).toBe('11 gennaio 2026')
+  expect(lookupDate('Find a room January 10',now)?.label).toBe('10/01/2027')
+  expect(lookupDate('Cerca 17 dicembre',now,'Europe/Rome')?.label).toBe('17/12/2026')
+  expect(lookupDate('Cerca 17 dicembre',Date.parse('2026-12-17T23:30Z'),'Europe/Rome')?.label).toBe('17/12/2027')
+  expect(lookupDate('Cerca 10 gennaio 2025',now)?.label).toBe('10/01/2025')
+  expect(lookupDate('Cerca lo scorso 10 gennaio',now)).toBeUndefined()
+  expect(lookupDate('Cerca dal 10 gennaio al 12 gennaio',now)).toBeUndefined()
+  expect(lookupDate('Cerca 31 febbraio',now)).toBeUndefined()
+})
+
+it('binds selected dates, ordered fields and starting prices to the same nested option',()=>{
+  const calendar=new CalendarContext()
+  const url='https://example.org/options'
+  const snapshot=['- tab "11 Gen da 12,00 €"','- tab "10 Gen" [selected] [ref=e1]',
+    '- row [ref=e2]:','  - cell "08:14 - 11:00"','  - paragraph: Roma','  - paragraph: Firenze',
+    '  - cell "da 32,00 €"','    - generic: da 32,00 €','- row [ref=e3]:','  - cell "08:35 Roma Firenze da 25,00 €"'].join('\n')
+  const preview=reply.replace('32,00','da 32,00')
+  expect(checkOffer(request,preview,snapshot)).toBe('offer')
+  calendar.observe(url+'?date=10%2F01%2F2027','')
+  const selected=calendar.observe(url,snapshot)
+  const evidence=selected+'\n'+snapshot
+  expect(supportsSearch(request,preview,evidence)).toBe(true)
+  expect(checkOffer(request,reply,evidence)).toBe('offer')
+  expect(checkOffer(request,preview.replace('32','25'),evidence)).toBe('offer')
+  expect(checkOffer(request,preview.replace('32','12'),evidence)).toBe('offer')
+  expect(checkOffer(request,preview+' Disponibile.',evidence)).toBe('offer')
+  expect(checkOffer(request,preview,calendar.observe('https://different.example/',snapshot)+'\n'+snapshot)).toBe('offer')
+  expect(needsLookup(request,preview,evidence)).toBe(false)
+  expect(needsLookup(request,'Non ho potuto verificare.',snapshot)).toBe(true)
+  expect(needsLookup(request,'Non posso superare il CAPTCHA.',snapshot)).toBe(false)
+})
+
+it('keeps a partial quote useful without learning that a comparison was completed',()=>{
+  const goal=request+' al prezzo più basso'
+  const preview=reply.replace('32,00','da 32,00')
+  const rows=page.replace('32,00','da 32,00')
+  expect(checkOffer(goal,preview,rows)).toBeUndefined()
+  expect(needsLookup(goal,preview,rows)).toBe(true)
+  expect(supportsSearch(goal,preview,rows)).toBe(false)
+})
+
+it('does not borrow price or availability from another appointment',()=>{
+  const goal='Cerca una visita il 10 gennaio 2027 intorno alle 8'
+  const rows='- heading "10 gennaio 2027"\n- listitem:\n  - generic: 08:15 35,00 €\n- listitem:\n  - generic: 09:30 29,00 € disponibile'
+  expect(checkOffer(goal,'08:15 a 29,00 €',rows)).toBe('offer')
+  expect(checkOffer(goal,'08:15 disponibile',rows)).toBe('offer')
+  expect(checkOffer(goal,'08:15 a 35,00 €',rows)).toBeUndefined()
+})

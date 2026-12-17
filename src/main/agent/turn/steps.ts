@@ -1,5 +1,6 @@
+import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { BrowserFailures, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -101,6 +102,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const tracking = !squad && !ctx.untrustedTurn && !agent.parentId && (ctx.userDelegationTurn || opts.taskId !== undefined || !!opts.resume)
   const work = tracking && st.turnEntryId ? workContext(turnPrep.scopedEntries(), st.turnEntryId, linked?.id) : undefined
   const brief = work?.root.content ?? objective
+  let calendar = work && !signup ? lookupDate(brief,work.root.createdAt,turnPrep.sentZone) : undefined
+  const dates = new CalendarContext()
+  let target = (calendar?.request ?? brief) + (objective && objective!==brief ? '\n'+objective : '')
   let goal = work && !signup ? direction(objective) ?? direction(brief) : undefined
   let requestedTime = work && !signup ? requestedMinutes(objective) ?? requestedMinutes(brief) : undefined
   const writes = new Map<string,string>()
@@ -124,7 +128,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const answer=trail.findLast(e=>e.kind==='send-message' && !e.meta?.held)?.content ?? ''
         const request=entries.filter(e=>e.id>=work.root.id && e.id<=id && e.kind==='message' && e.role==='user' &&
           !e.meta?.initiator && !e.meta?.fromAgentId).map(e=>e.content).join('\n')
-        record=taskClosure ?? verifyWork(request,answer,trail,work.root.id,work.learned)
+        record=taskClosure ?? verifyWork(calendar ? request.replace(brief,()=>calendar!.request) : request,answer,trail,work.root.id,work.learned)
       }
       updateEntryMeta(id,{...current.meta,work:record})
       if (record.phase==='verified' && record.proof && db()) reclaimObservations(db(),agentId,id,record.proof)
@@ -146,9 +150,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
     if (!work || signup || (!sawBrowser && !sawWeb)) return
-    return checkOffer(brief+'\n'+objective,text,observedPage)
+    return checkOffer(target,text,observedPage)
   }
   let corrections = 0
+  let previousGap = ''
+  const dateHint = () => calendar ? ' Requested date (DD/MM/YYYY): '+calendar.label+'. Use this year in queries and check the selected day on the results page.' : ''
+  if (calendar && turnPrep.messages[0]?.role==='system') turnPrep.messages[0].content+=dateHint()
   const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+'.' : ''
   if (direct && !signup && turnPrep.turnCatalog.some(g => g.id === 'browser')) {
     const system = turnPrep.messages[0]
@@ -187,6 +194,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       signupScope = false
       canLink = false
       changed = true
+      calendar = undefined
+      target = due.at(-1)!.text
+      observedPage = ''
       goal = direction(due.at(-1)!.text)
       reversed = false
       requestedTime = undefined
@@ -413,20 +423,36 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
-    if (!final.toolCalls?.length && !signup && checkReport(text)) text = checkedText(text)
-    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && sawBrowser &&
-        (reversed || pendingAction(text))) {
-      if (turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
+    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb)) {
+      const issue=checkReport(text)
+      const pending=sawBrowser && pendingAction(text)
+      const incomplete=!issue && needsLookup(target,text,observedPage)
+      const gap=reversed ? 'direction' : issue ?? (pending ? 'pending' : incomplete ? (missingComparison(target,text) ? 'comparison' : 'evidence') : '')
+      // A failed check is feedback for the current turn, not a new task or grant.
+      // No new observation after the same feedback means there is no progress.
+      const key=gap+'\n'+observedPage
+      if (gap && key!==previousGap && !changed && !submitted && !ctx.controller.signal.aborted &&
+          turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
+        previousGap=key
         corrections++
-        updateEntryContent(entry.id, text)
+        const hint = {
+          direction:'The results are reversed. Return to search and correct the fields.',
+          pending:'You described a next step. Inspect the current state and perform the requested step if still needed and allowed.',
+          outcome:'Inspect an existing receipt or status only. Do not retry the operation.',
+          comparison:'Compare at least two matching options in the same currency. If only starting prices are visible, label them as such without claiming an absolute minimum.',
+          offer:'The draft lacks a matching result. Check the selected date and tie each time and price to the same option. Preserve starting-price qualifiers.',
+          evidence:'The requested lookup is incomplete. Inspect the relevant detail or correct the search fields. Report any verified partial result.'
+        }[gap]
+        if (turnPrep.turnCatalog.some(g=>g.id==='browser')) turnPrep.activateInTurn(['browser'])
+        updateEntryContent(entry.id, issue ? checkedText(text) : text)
         if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
-        turnPrep.messages.push({role: 'assistant', content: text})
-        turnPrep.messages.push({role: 'user', content: '[Automatic check, no new authorization] ' +
-          (reversed ? 'The results are reversed. Return to search and correct the fields.' :
-          'You described a next step. Inspect the current state and perform the requested step if still needed and allowed. Do not repeat a submission. Otherwise report the concrete blocker.') + reminder()})
+        if (text.trim()) turnPrep.messages.push({role: 'assistant', content: text})
+        turnPrep.messages.push({role: 'user', content: '[Automatic check, no new authorization] ' + hint +
+          reminder()+dateHint()+' Use read-only checks on the primary provider via browser_open or the current page. Do not repeat an unchanged lookup, submit, purchase or repeat an external action. If blocked, explain the specific blocker.'})
         continue
       }
-      text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
+      if (reversed || pending) text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
+      else if (issue) text=checkedText(text)
     }
     updateEntryContent(entry.id, text)
     if (text.trim()) st.lastFreeText = text
@@ -701,6 +727,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           input = coerced
           call = { ...call, arguments: JSON.stringify(coerced) }
         }
+      }
+
+      if (calendar && call.name==='web_search' && typeof input.query==='string') {
+        input={...input,query:calendar.query(input.query)}
+        call={...call,arguments:JSON.stringify(input)}
+        ctx.trackedCalls.set(call.id,{name:call.name,args:call.arguments})
       }
 
       // fase token ritocchi (R4): la sentinella degli argomenti — SUBITO
@@ -1699,6 +1731,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             if (excerpt) bOutput = 'Time matches from this page (verify the date, exact option and price before recommending):\n' + excerpt + '\n---\n' + bOutput
           }
           observedPage = browser.lastSnapshotOf(agentId) ?? bOutput
+          if (calendar && !bMeta.challenge) {
+            const selected=dates.observe(String(bMeta.url || browser.lastUrlOf(agentId) || ''),observedPage)
+            if (selected) {
+              observedPage=selected+'\n'+observedPage
+              bOutput=selected+'\n'+bOutput
+            }
+          }
           if (goal) {
             const snapshot = observedPage
             if (reversedResults(goal, snapshot)) reversed = true
@@ -3714,7 +3753,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const { output, meta, images } = executed
         if (work && call.name==='update_task' && opts.taskId !== undefined && meta.task===opts.taskId && input.status==='done') {
           const trail=turnPrep.scopedEntries().filter(e=>e.id>st.turnEntryId)
-          taskClosure=verifyWork(brief,String(input.summary ?? ''),trail,work.root.id,work.learned)
+          taskClosure=verifyWork(target,String(input.summary ?? ''),trail,work.root.id,work.learned)
         }
         // Only compare bytes the authorized tools already returned. Never
         // perform an extra read or persist a digest of a private document.

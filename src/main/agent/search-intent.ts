@@ -19,7 +19,7 @@ export function wrongField(goal: Direction, label: string, value: string) {
 }
 
 export function reversedResults(goal: Direction, snapshot: string) {
-  const lines = snapshot.split('\n').filter(l => /\b(?:caption|heading|row "|table ")/i.test(l))
+  const lines = snapshot.split('\n').filter(l => /\b(?:caption|heading|table ")/i.test(l)).concat(resultRows(snapshot))
   let backwards = 0, forwards = 0
   for (const line of lines) {
     const s = clean(line).replace(/[^\p{L}.'’ -]/gu,' ')
@@ -81,4 +81,26 @@ export function nestedField(snapshot: string, ref: string): string | undefined {
     target = id
   }
   return target
+}
+
+// Snapshot rows can expose either an accessible name or a tree of cells.
+// Never borrow a value from a sibling, an unselected tab or a link target.
+export function resultRows(snapshot:string) {
+  const rows:string[]=[]
+  let depth=-1
+  for (const line of snapshot.split('\n')) {
+    if (!line.trim()) continue
+    const indent=line.search(/\S/)
+    if (indent<=depth) depth=-1
+    const role=/^\s*- (row|listitem|option)\b/.exec(line)?.[1]
+    const value=line.replace(/\[(?:ref|cursor)=[^\]]+\]/g,'').trim()
+    if (/https?:|\/url:/.test(value)) continue
+    if (role) {
+      rows.push(value)
+      depth=indent
+    } else if (depth>=0) {
+      rows[rows.length-1]+=' '+value
+    }
+  }
+  return rows
 }
