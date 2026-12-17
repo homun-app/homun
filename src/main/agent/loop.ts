@@ -81,8 +81,6 @@ import { applyMissionGrant } from '../store/groups'
 // (nucleo + gruppi attivabili); use_tool resta solo per le storie vecchie
 // Q1 (fase squadra): l'autonomia della squadra (pura)
 // Q2 (fase squadra): la coda delle approvazioni e il grant di missione
-// P3 (fase uso-permessi): il grant di sito «Consenti sempre su <dominio>»
-import { SITE_GRANT_TOOL, siteGrantKey } from './site-grants'
 // RW (fase revisore sulla richiesta): il nome che non esiste, con i vicini
 // B3 (fase box-motore-auto): l'errore del MOTORE del box in parole (codice, testo per il modello, frase del catalogo)
 // fase locale (L1): il recupero delle chiamate scritte come TESTO grezzo (i
@@ -418,11 +416,7 @@ export function supersedeIfPaused(agentId: string): boolean {
  * (mai nel DB). Fase use-app (U3): 'minutes10' = standing grant CON SCADENZA
  * (10 minuti) — «Consenti per 10 minuti a <App>»: una card sola per la
  * sessione d'uso dell'app, senza permesso per sempre.
- * P3 (fase uso-permessi): 'site' = «Consenti sempre su <dominio registrabile>»
- * — il grant site:<dominio> del tool virtuale browser-site, senza scadenza,
- * per il bot della card (il padre per gli aiutanti); QUESTA chiamata passa
- * una volta, le prossime navigazioni e i clic non di conferma su quel dominio
- * no (siteGrantCoversAsk decide cosa copre).
+ * Legacy 'site' answers cannot create a new standing grant.
  * Per update_state e comandi never-auto 'turn' ricade su
  * 'once' (turnGrantKey → null): valgono gli stessi divieti di "Consenti sempre".
  * Fase comandi-mac (CM-B): con 'always' arriva l'AMBITO di «Consenti sempre»
@@ -449,11 +443,15 @@ export function resolveApproval(
     (e: import('../../shared/types').TranscriptEntry) =>
       (e.kind === 'approval' || e.kind === 'send-message') && e.meta?.approvalId === approvalId
   )
+  if (mode === 'site' || (entry?.meta?.browserAsk as { kind?: string } | undefined)?.kind === 'refMissing') {
+    decision = 'deny'
+    mode = 'once'
+  }
   // Old cards could request an ineffective tool-wide grant. Never infer
   // a broader consent, or retrospectively convert grants stored on disk.
   if ((entry?.meta?.fill as { loginId?: string } | undefined)?.loginId === 'new') mode = 'once'
   if (dedicatedApproval(String(entry?.meta?.tool)) && ['always', 'turn', 'minutes10'].includes(mode)) {
-    mode = mode === 'always' && entry?.meta?.siteGrant && !entry.meta.squadAlwaysAsk ? 'site' : 'once'
+    mode = 'once'
   }
   if (decision === 'allow' && (mode === 'always' || mode === 'minutes10')) {
     // fase 14 (7d-3): "Sempre per questo sito" della card fill crea la
@@ -484,14 +482,6 @@ export function resolveApproval(
   // applyMissionGrant decide e torna 0 altrimenti). La card resta «una volta».
   if (decision === 'allow' && mode === 'mission') {
     applyMissionGrant({ agentId, approvalId, now: Date.now() })
-  }
-  // P3 (fase uso-permessi): «Consenti sempre su <dominio registrabile>» — il
-  // grant di SITO del bot (il padre per gli aiutanti), senza scadenza,
-  // revocabile in Impostazioni › Approvazioni. Il dominio è quello del meta
-  // della card (siteGrant), il confine site:<dominio registrabile>.
-  if (decision === 'allow' && mode === 'site') {
-    const site = (entry?.meta?.siteGrant as { domain?: string } | undefined)?.domain
-    if (site) addGrant(SITE_GRANT_TOOL, siteGrantKey(site), undefined, undefined, getAgent(agentId)?.parentId ?? agentId)
   }
   if (decision === 'allow' && mode === 'turn' && entry) {
     // la chiave è registrata appena l'analisi shell è pronta; il prossimo

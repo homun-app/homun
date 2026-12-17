@@ -165,16 +165,9 @@ describe('browserActionRisk: la tabella IT ed EN (ask / deny / free) a parole in
     expect(risk('browser_type', { ref: 'f6e20', text: 'hunter2' }, '- textbox "Password" [ref=f6e20]', 'f6e20').kind).toBe('deny')
     expect(risk('browser_click', { ref: 'f6e21' }, '- button " Login" [ref=f6e21] [cursor=pointer]', 'f6e21').kind).toBe('free')
   })
-  it('ref ben formato ma SCONOSCIUTO (non nell\'ultimo snapshot) → ASK, anche senza snapshot', () => {
-    const r = risk('browser_click', { ref: 'e42' }, SNAP, 'e42')
-    expect(r.kind).toBe('ask')
-    if (r.kind === 'ask') {
-      // fase 17c (C2): reason inglese per il modello; ask = codice della card
-      expect(r.reason).toContain('not present in the last snapshot')
-      expect(r.ask).toEqual({ kind: 'refMissing', ref: 'e42' })
-    }
-    expect(risk('browser_click', { ref: 'e8' }, null, 'e8').kind).toBe('ask')
-    expect(risk('browser_type', { ref: 'x', text: 'a' }, null, 'x').kind).toBe('ask')
+  it('requires a new observation even without an initial snapshot', () => {
+    expect(risk('browser_click', { ref: 'e8' }, null, 'e8')).toEqual({ kind: 'refresh' })
+    expect(risk('browser_type', { ref: 'x', text: 'a', submit: true }, null, 'x')).toEqual({ kind: 'refresh' })
   })
   it('browser_select su un menu noto → free (non è un invio)', () => {
     expect(risk('browser_select', { ref: 'e4', values: ['2'] }, SNAP, 'e4').kind).toBe('free')
@@ -205,10 +198,10 @@ describe('P1: browser_snapshot e le azioni di sola lettura non passano mai dalla
     expect(risk('browser_wait', { seconds: 2 }, SNAP, '').kind).toBe('free')
   })
 
-  it('click, type e select col ref SCONOSCIUTO continuano a chiedere (hanno effetti sulla pagina)', () => {
-    expect(risk('browser_click', { ref: 'e42' }, SNAP, 'e42').kind).toBe('ask')
-    expect(risk('browser_type', { ref: 'e42', text: 'a' }, SNAP, 'e42').kind).toBe('ask')
-    expect(risk('browser_select', { ref: 'e42', values: ['a'] }, SNAP, 'e42').kind).toBe('ask')
+  it('click, type e select col ref SCONOSCIUTO richiedono una nuova lettura', () => {
+    expect(risk('browser_click', { ref: 'e42' }, SNAP, 'e42').kind).toBe('refresh')
+    expect(risk('browser_type', { ref: 'e42', text: 'a' }, SNAP, 'e42').kind).toBe('refresh')
+    expect(risk('browser_select', { ref: 'e42', values: ['a'] }, SNAP, 'e42').kind).toBe('refresh')
   })
 })
 

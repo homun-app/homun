@@ -61,7 +61,6 @@ import { PROPOSAL_RESULT } from '../../connectors/install'
 import { activateGroupsResult, groupsNamedInResult, RESULT_ACTIVATES, activeGroupsFromTranscript, GROUP_ACTIVATION_ACT_NOW } from '../turn-tools'
 import { normalizeGroupAutonomy, squadAlwaysAsks, delegationSquadId } from '../squad-autonomy'
 import { missionGrantTarget, missionGrantKey } from '../squad-approvals'
-import { SITE_GRANT_TOOL, siteGrantKey, siteGrantDomainOfUrl, siteGrantCoversAsk, siteGrantOfferable } from '../site-grants'
 import { unknownToolMessage, offeredToolNames } from '../../mcp/unknown-tool'
 import { boxEngineErrorCodeOf, describeBoxEngineError } from '../../sandbox/engine'
 import { expandFacadeCall, FACADE_ACTIONS } from '../facades'
@@ -1399,9 +1398,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult('Control returned. Read a fresh browser_snapshot before acting. Discard old references.', {browserDeny:true})
           continue
         }
-        if (risk.kind === 'ask' && (
-          (risk.ask.kind === 'refMissing' && browser.expiredBrowserRef(agentId, String(input.ref))) ||
-          (risk.ask.kind === 'enter' && await browser.autocompleteFocused(agentId)))) {
+        if (risk.kind === 'refresh' || (risk.kind === 'ask' && risk.ask.kind === 'enter' &&
+            await browser.autocompleteFocused(agentId))) {
           // A stale target or an open picker is not an approval question.
           // Refresh without replaying the action, even with a standing grant.
           if (permissions.actionBlocked('browser_snapshot', {})) {
@@ -1409,7 +1407,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             continue
           }
           const fresh = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
-          if (!fresh?.meta.browserPage) {
+          if (!fresh?.meta.browserPage || fresh.meta.browserError || fresh.meta.webError || fresh.meta.error) {
             pushResult('Action not executed. Get a fresh browser_snapshot before retrying.', { browserError: true })
             continue
           }
@@ -1418,9 +1416,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             ctx.run.turnGrantEpoch++
           }
           st.contaminated = true
-          const note = risk.ask.kind === 'enter'
+          const note = risk.kind === 'ask'
             ? 'Enter not sent. Select the matching option by its current browser_click ref, then verify the field.'
-            : 'Stale reference. No click or typing executed. Choose the correct new ref from the refreshed page.'
+            : 'Missing reference. No action executed. Choose the correct new ref from the refreshed page.'
           pushResult(note + '\n' + formatWebBrowserEvidence(String(fresh.meta.url ?? ''), fresh.output),
             { ...fresh.meta, webEvidence: true, refreshed: true })
           continue
@@ -1554,28 +1552,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             if (!isGroupMember(squad.id, owner)) return false
             return listGrants().some((g: Grant) => g.tool === call.name && g.target === missionGrantKey(squad.id, target) && (g.agentId == null || g.agentId === owner) && grantActive(g))
           })()
-        // P3 (fase uso-permessi): il grant di SITO («Consenti sempre su
-        // <dominio registrabile>», revocabile in Impostazioni › Approvazioni)
-        // copre navigazione e clic non di conferma SU quel dominio e i suoi
-        // sottodomini — il ref scaduto delle pagine JavaScript — e VALE ANCHE
-        // NEI TURNI CONTAMINATI (compromesso dichiarato: una pagina ostile
-        // letta altrove può spingere il bot a navigare o cliccare controlli
-        // non di conferma su quel sito, mai a confermare o pagare). DOPO
-        // l'insieme fisso: commit, probe e l'inserimento di moduli nei turni
-        // di squadra contaminati (S2) continuano alla card; il grant vale per
-        // il BOT (il padre, per i sottoagenti), senza scadenza.
-        const siteDomain = siteGrantDomainOfUrl(browser.lastUrlOf(agentId) ?? '')
-        const siteGrantActive = risk.kind === 'ask' && risk.ask !== null &&
-          siteGrantCoversAsk(risk.ask.kind) && !squadBrowserFixed && !squadContaminatedFormAsk &&
-          siteDomain !== null &&
-          listGrants().some((g: Grant) =>
-            g.tool === SITE_GRANT_TOOL && g.target === siteGrantKey(siteDomain) &&
-            (g.agentId == null || g.agentId === (getAgent(agentId)?.parentId ?? agentId)) &&
-            grantActive(g))
         // S1: l'insieme fisso si valuta PRIMA del grant — se l'azione è fissa
         // la card va all'utente ANCHE con un grant di missione attivo; il
         // grant salta il blocco solo per le ask NON fisse
-        if (risk.kind === 'ask' && !siteGrantActive && (squadBrowserFixed || squadContaminatedFormAsk || !missionSiteGrantActive)) {
+        if (risk.kind === 'ask' && (squadBrowserFixed || squadContaminatedFormAsk || !missionSiteGrantActive)) {
           // auto-review come per le altre ask; nel turno contaminato (dopo
           // una pagina letta lo è SEMPRE) CONTAMINATED_ASK_TOOLS non lascia
           // approvare da sola: la card va all'utente.
@@ -1670,12 +1650,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 // Q2: il motivo dell'ask (categoria della coda: pagamento,
                 // dati tuoi, sito interattivo)
                 ...(risk.ask ? { browserAsk: { kind: risk.ask.kind, ...(risk.ask.name ? { name: risk.ask.name } : {}) } } : {}),
-                // P3: «Consenti sempre su <dominio registrabile>» — la card lo
-                // propone solo dove il grant copre (mai su conferme, invii o
-                // campi probe) e solo con un dominio vero in pagina
-                ...(risk.ask && siteDomain !== null && siteGrantOfferable(risk.ask.kind)
-                  ? { siteGrant: { domain: siteDomain } }
-                  : {}),
                 browser: {
                   url,
                   ...(info ? { element: info } : {}),

@@ -101,7 +101,7 @@ export function refInfo(snapshot: string | null, ref: string): RefInfo | null {
  * lingua dell'interfaccia, il `reason` inglese resta per il modello.
  */
 export interface BrowserAskInfo {
-  kind: 'refMissing' | 'submit' | 'enter' | 'commit' | 'probe'
+  kind: 'submit' | 'enter' | 'commit' | 'probe'
   ref?: string
   field?: string
   name?: string
@@ -109,6 +109,7 @@ export interface BrowserAskInfo {
 }
 
 export type BrowserActionRisk =
+  | { kind: 'refresh' }
   | { kind: 'free' }
   | { kind: 'ask'; reason: string; ask: BrowserAskInfo }
   | { kind: 'deny'; reason: string }
@@ -130,7 +131,8 @@ export const CREDENTIAL_DENY_TEXT =
  * - deny: un ref che NON è esattamente `^[A-Za-z0-9]+$` (I5: selettori e
  *   composizioni non passano mai a MCP); browser_type su un campo di
  *   credenziali o pagamento (QUALUNQUE ruolo, parola intera);
- * - ask: un ref ben formato ma NON presente nell'ultimo snapshot;
+ * - refresh: missing target, read only and discard the original action.
+ * - ask:
  *   browser_type con submit:true; un click su un elemento il cui nome o testo
  *   indica invio/impegno (COMMIT_WORDS, qualunque ruolo); browser_press_key
  *   con Enter/NumpadEnter (Invio può inviare il modulo);
@@ -150,22 +152,13 @@ export function browserActionRisk(
       return { kind: 'deny', reason: INVALID_REF_DENY_TEXT }
     }
     if (!ref) {
-      // P1 (fase uso-permessi): browser_snapshot è SOLA LETTURA — con un ref
-      // che non è nell'ultimo snapshot l'errore in parole torna al modello
-      // senza card e senza eseguire niente (il difetto dal vivo: 4 card su 5
-      // del sottoagente erano proprio questa). Per le azioni con EFFETTI il
-      // ref mancante continua a chiedere all'utente.
       if (tool === 'browser_snapshot') {
         return {
           kind: 'error',
           reason: `ref "${askedRef}" not present in the last snapshot received: take a new browser_snapshot (without ref) to see the current page again`
         }
       }
-      return {
-        kind: 'ask',
-        reason: `ref "${askedRef}" not present in the last snapshot received: reload the page with browser_snapshot before acting`,
-        ask: { kind: 'refMissing', ref: askedRef }
-      }
+      return { kind: 'refresh' }
     }
   }
   // le parole si cercano nel nome accessibile E nel testo in linea (I6)
@@ -629,7 +622,7 @@ const enterAsk = (): ComputerActRisk => ({ kind: 'ask', reason: ENTER_ASK_TEXT, 
  */
 function clickRefRisk(ref: RefInfo): ComputerActRisk {
   const risk = browserActionRisk('browser_click', { ref: 'screen' }, ref)
-  if (risk.kind === 'free') return risk
+  if (risk.kind === 'refresh') return { kind: 'error', reason: 'Observe the screen again before clicking.' }
   if (risk.kind === 'deny') return { kind: 'deny', reason: risk.reason }
   return risk
 }

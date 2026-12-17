@@ -5,13 +5,8 @@
 // SITO FINTO servito DAVVERO su 127.0.0.1 (pagine che il finto browser MCP
 // legge via HTTP: navigazione vera su loopback, mai rete fuori da 127.0.0.1).
 //
-//   P3  «Consenti sempre su 127.0.0.1» — il sito finto ha la home, le offerte
-//       (col loro «Conferma acquisto») e i link che navigano. Il bot apre due
-//       pagine (il turno è CONTAMINATO dal contenuto letto) e poi clicca un
-//       ref SCADUTO (refMissing): la card offre «Consenti sempre su
-//       127.0.0.1»; dopo il clic il grant resta (grantsList), un SECONDO
-//       click col ref scaduto NON chiede più, mentre «Conferma acquisto»
-//       (commit) chiede come prima — e il rifiuto ferma il clic.
+//   P3  Legacy site consent never authorizes a missing target. Refresh only,
+//       confirm a known purchase, deny, revoke and retry the synthetic input.
 //   P4  l'aiutante col compito d'acquisto si ferma sulla card del «Conferma
 //       acquisto»: la card «Aiutante» nel padre mostra «aspetta te» con la
 //       frase e «Decidi», il segno della barra segna aspetta-te, «Decidi»
@@ -22,6 +17,7 @@
 // Catture CDP in docs/catture/fase-uso-permessi/. A fine sonda si chiude
 // ANCHE il daemon (pid in daemon.lock) e la cartella temporanea si rimuove.
 import { spawn } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
@@ -82,14 +78,18 @@ const chunkOf = (delta, finish = null) =>
 const pushTool = (steps, name, args) => steps.push({ toolCalls: [{ name, arguments: args }] })
 const pushText = (steps, text) => steps.push({ text })
 
-// turno 1 (P3): apre home e offerte, poi il ref SCADUTO (card), poi il
-// SECONDO ref scaduto (grant), poi il commit (card), poi chiude
+// P3: two missing clicks and an explicit submit, then a recognized purchase.
 const T1 = []
 pushTool(T1, 'browser_open', { url: HOME })        // attiva il gruppo browser
 pushTool(T1, 'browser_open', { url: HOME })        // esegue (nav 1: ref e2)
 pushTool(T1, 'browser_open', { url: OFFERTE })     // esegue (nav 2: ref f1e…)
-pushTool(T1, 'browser_click', { ref: 'e7' })       // ref SCADUTO (della home) → card (P3)
-pushTool(T1, 'browser_click', { ref: 'e5' })       // altro ref scaduto → NESSUNA card (grant)
+pushTool(T1, 'browser_click', { ref: 'e7' })
+pushTool(T1, 'browser_click', { ref: 'e5' })
+const unknownInput = { ref: 'e42', text: 'test', submit: true }
+pushTool(T1, 'browser_type', unknownInput)
+const revoked = []
+pushTool(revoked, 'browser_type', unknownInput)
+pushText(revoked, 'Verifica revoca conclusa.')
 pushTool(T1, 'browser_click', { ref: 'f1e8' })     // «Conferma acquisto» → card (commit)
 pushText(T1, 'Mi fermo qui: l\'acquisto richiede la tua conferma.')
 
@@ -113,6 +113,7 @@ pushText(CHILD, 'Fatto.')
 const WAKE = [undefined] // segnaposto: la risposta si aggiunge sotto
 const turns = new Map([
   ['compra-biglietti', T1],
+  ['verifica-revoca', revoked],
   ['lancia-aiutante', T2],
   // il risveglio SUBAGENTS_DONE: l'ultimo messaggio utente è il blocco
   // <risultati_sottoagenti> col summary del figlio
@@ -341,61 +342,35 @@ try {
   await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
   await rpc('boxModeSet("host")')
 
-  // =========== P3: «Consenti sempre su 127.0.0.1» ===========
+  // Seed the exact legacy row in this probe's disposable profile only.
+  const store = new DatabaseSync(join(DATA, 'data', 'sandbot.db'))
+  let legacyId
+  try {
+    legacyId = Number(store.prepare('INSERT INTO grants(tool,target,created_at,agent_id) VALUES(?,?,?,?)')
+      .run('browser-site', 'site:127.0.0.1', Date.now(), bot.id).lastInsertRowid)
+  } finally { store.close() }
+  const sites = async () => (await rpc('grantsList()')).filter(g => g.tool === 'browser-site')
+  const saved = await sites()
+  check('P3: consenso precedente del bot visibile', saved.length === 1 && saved[0].id === legacyId &&
+    saved[0].agentId === bot.id && saved[0].target === 'site:127.0.0.1')
   // l'utente incolla i DUE indirizzi (T5: la pagina profonda si apre perché
   // è nel messaggio) e il marker del turno
   await uiSend(`compra-biglietti: guarda ${HOME} e le offerte ${OFFERTE}, poi prova ad acquistare.`)
 
-  // DEBUG: i tool-result del padre (per capire se il browser MCP parte)
-  // la richiesta del ref SCADUTO: R1 (fase ritocchi-beta18) — nella chat del
-  // bot si decide dal riquadro sopra il campo; nei messaggi c'è la riga compatta
-  const firstCard = await waitDom(
-    `!!document.querySelector('[data-testid="composer-approval-card"]') && !!document.querySelector('[data-testid="approval-compact-row"]')`,
-    90_000)
-  check('P3: la richiesta del ref scaduto compare (riquadro sopra il campo + riga compatta in chat)', firstCard)
-  // il menu offre «Consenti sempre su 127.0.0.1» (dominio registrabile
-  // dell'IP): il menu di Radix si apre col pointerdown, non col solo click
-  const menuOpened = await pageEval(`
-    const b = document.querySelector('[data-testid="approval-altre-scelte"]')
-    if (!b) return false
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, button: 0 }))
-    b.click()
-    return true
-  `).catch(() => false)
-  const itemSeen = menuOpened && await waitDom(`!!document.querySelector('[data-testid="approval-choice-site"]')`, 5_000)
-  if (!itemSeen) {
-    log('DEBUG trigger presenti:', await pageEval(`return document.querySelectorAll('[data-testid="approval-altre-scelte"]').length`).catch(() => 'ERR'))
-    log('DEBUG riquadro html:', String(await pageEval(`return (document.querySelector('[data-testid="composer-approval-card"]') ?? document.body).outerHTML.slice(0, 1500)`).catch((e) => 'ERR ' + e.message)).replace(/\n/g, ' '))
-    log('DEBUG menuitems:', await pageEval(`return [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent.trim()).join(' | ')`).catch(() => 'ERR'))
-  }
-  const itemText = itemSeen ? await pageEval(`return document.querySelector('[data-testid="approval-choice-site"]').textContent`) : ''
-  check('P3: la richiesta offre «Consenti sempre su 127.0.0.1»', itemSeen && String(itemText).includes('127.0.0.1'),
-    `voce: «${String(itemText).trim()}»`)
-  await shot('p3-card-consenti-sempre-sito.png')
-  const clicked = itemSeen && await pageEval(`
-    const b = document.querySelector('[data-testid="approval-choice-site"]')
-    if (!b) return false
-    b.click()
-    return true
-  `).catch(() => false)
-  // il menu di Radix si CHIIDE (Esc, come fase-centro): non deve restare
-  // aperto sopra la chat nelle catture e nei click che seguono
-  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
-  await sleep(400)
-  // il grant è salvato (site:127.0.0.1, del tool virtuale browser-site)
-  const grants = clicked ? await rpc('grantsList()').catch(() => []) : []
-  check('P3: il clic salva il grant site:127.0.0.1 (browser-site)', clicked &&
-    (Array.isArray(grants) ? grants : []).some((g) => g.tool === 'browser-site' && g.target === 'site:127.0.0.1'),
-    JSON.stringify((Array.isArray(grants) ? grants : []).map((g) => `${g.tool}:${g.target}`)))
-
-  // il SECONDO ref scaduto NON chiede (grant attivo, turno contaminato dalle
-  // pagine lette) — e il modello prosegue fino al click di CONFERMA
+  // Wait for the first actual decision. An unexpected card must fail the probe.
   const commitCard = await waitDom(
     `(await window.sandbot.getEntries(${JSON.stringify(bot.id)})).filter((e) => e.kind === 'approval' && e.meta?.status === 'pending' && e.meta?.browserAsk?.kind === 'commit').length > 0`,
     90_000, 400)
   const t1Approvals = await approvalsOf(bot.id)
-  check('P3: col grant attivo il secondo ref scaduto NON chiede (una sola card prima del commit)', commitCard && t1Approvals.filter((e) => e.meta?.browserAsk?.kind === 'refMissing' && e.meta?.status === 'allowed').length === 1,
-    `card viste: ${t1Approvals.map((e) => `${e.meta?.browserAsk?.kind ?? '?'}:${e.meta?.status}`).join(', ')}`)
+  const refreshed = async () => (await entriesOf(bot.id)).filter(e => e.kind === 'tool-result' && e.meta?.refreshed)
+  const reads = await refreshed()
+  check('P3: tre letture senza effetti per due clic e un invio', reads.length === 3 &&
+    reads.every(e => e.meta.browserPage && e.meta.webEvidence && !e.meta.browserError), String(reads.length))
+  check('P3: nessuna scelta permanente o decisione su ref mancante', t1Approvals.length === 1 &&
+    !t1Approvals[0].meta.siteGrant && t1Approvals[0].meta.browserAsk?.kind === 'commit')
+  check('P3: riquadro e riga compatta solo per la conferma', await waitDom(
+    `!!document.querySelector('[data-testid="composer-approval-card"]') && !!document.querySelector('[data-testid="approval-compact-row"]')`, 5_000))
+  check('P3: nessun altro consenso salvato', (await sites()).length === 1 && (await sites())[0].id === legacyId)
   // il click «Conferma acquisto» chiede SEMPRE (commit: mai coperto dal grant)
   check('P3: «Conferma acquisto» chiede comunque (commit)', commitCard)
   await shot('p3-card-conferma-acquisto.png')
@@ -407,6 +382,15 @@ try {
   const commitEntry = (await approvalsOf(bot.id)).find((e) => e.meta?.browserAsk?.kind === 'commit')
   check('P3: il rifiuto ferma il «Conferma acquisto» e il turno chiude', denied && t1Closed && commitEntry?.meta?.status === 'denied',
     `denied=${denied} t1Closed=${t1Closed} commit=${commitEntry?.meta?.status ?? '?'}`)
+
+  await rpc(`grantRevoke(${legacyId})`)
+  check('P3: revoca tramite API della UI', (await sites()).length === 0)
+  await uiSend('verifica-revoca: ricontrolla il campo.')
+  const closed = await waitDom(
+    `(await window.sandbot.getEntries(${JSON.stringify(bot.id)})).some(e => e.kind === 'send-message' && e.content.includes('Verifica revoca conclusa'))`,
+    60_000, 400)
+  check('P3: dopo revoca solo nuova lettura, nessuna card o concessione aggiunta',
+    closed && (await refreshed()).length === 4 && (await approvalsOf(bot.id)).length === 1 && !(await sites()).length)
 
   // =========== P4: l'aiutante che aspetta te ===========
   await uiSend('lancia-aiutante: fai provare l\'acquisto all\'aiutante.')

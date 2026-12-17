@@ -5850,20 +5850,17 @@ describe('S2 (fase squadra-sicurezza): box_review + turno contaminato — il rev
     reviewerAllow(AR_RULE)
   })
 
-  it('browser_type (anche SENZA submit) in un turno contaminato → CARD all\'utente, il revisore NON viene chiamato', async () => {
+  it('missing input in a contaminated team turn only refreshes, even with a mission grant', async () => {
     const gid = mkSquad('box_review')
-    // ref presente nello snapshot ma non risolvibile come campo: ask refMissing,
-    // né probe né submit — l'inserimento di testo torna all'utente
+    h.db.grants.push({ tool: 'browser_type', target: `squad:${gid}|site:spa.example` })
     h.llm.queue = [
-      { toolCalls: [{ id: 'r1', name: 'browser_type', arguments: JSON.stringify({ ref: 'e40', text: 'Fabio Rossi' }) }] },
+      { toolCalls: [{ id: 'r1', name: 'browser_type', arguments: JSON.stringify({ ref: 'e40', text: 'test' }) }] },
       { toolCalls: [{ id: 'r2', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
     ]
     await runTurnDenying({ squadId: gid, contaminated: true })
-    const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    expect(appr.meta?.status).toBe('denied')
-    expect(appr.meta?.contaminated).toBe(true)
+    expect(h.db.entries.some(e => e.kind === 'approval')).toBe(false)
     expect(reviewerCalls()).toBe(0)
-    expect(browserState.calls).toHaveLength(0)
+    expect(browserState.calls.map(c => c.tool)).toEqual(['browser_snapshot'])
   })
 
   it('browser_type con submit:true e press_key Enter (inviano il modulo) in un turno contaminato → CARD, revisore non chiamato', async () => {
@@ -5900,7 +5897,7 @@ describe('S2 (fase squadra-sicurezza): box_review + turno contaminato — il rev
   it('GUARDIA: il browser_type in un turno PULITO va al revisore come oggi', async () => {
     const gid = mkSquad('box_review')
     h.llm.queue = [
-      { toolCalls: [{ id: 'r8', name: 'browser_type', arguments: JSON.stringify({ ref: 'e40', text: 'Fabio Rossi' }) }] },
+      { toolCalls: [{ id: 'r8', name: 'browser_type', arguments: JSON.stringify({ ref: 'e9', text: 'test', submit: true }) }] },
       { toolCalls: [{ id: 'r9', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
     ]
     await runTurn(AGENT, 'scrivi', emit, undefined, { squadId: gid } as never)
@@ -5983,7 +5980,7 @@ describe('S3 (fase squadra-sicurezza-2): il grant di missione non scavalca origi
     const gid = mkSquad('box')
     h.db.grants.push({ tool: 'browser_type', target: `squad:${gid}|site:spa.example` })
     h.llm.queue = [
-      { toolCalls: [{ id: 's3e', name: 'browser_type', arguments: JSON.stringify({ ref: 'e40', text: 'Fabio Rossi' }) }] },
+      { toolCalls: [{ id: 's3e', name: 'browser_type', arguments: JSON.stringify({ ref: 'e9', text: 'test', submit: true }) }] },
       { toolCalls: [{ id: 's3f', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
     ]
     await runTurnDenying({ squadId: gid, contaminated: true })
@@ -6011,7 +6008,7 @@ describe('S3 (fase squadra-sicurezza-2): il grant di missione non scavalca origi
     const gid = mkSquad('box')
     h.db.grants.push({ tool: 'browser_type', target: `squad:${gid}|site:spa.example` })
     h.llm.queue = [
-      { toolCalls: [{ id: 's3i', name: 'browser_type', arguments: JSON.stringify({ ref: 'e40', text: 'Fabio Rossi' }) }] },
+      { toolCalls: [{ id: 's3i', name: 'browser_type', arguments: JSON.stringify({ ref: 'e9', text: 'test', submit: true }) }] },
       { toolCalls: [{ id: 's3j', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
     ]
     await runTurnDenying({ squadId: gid })
@@ -6078,7 +6075,7 @@ describe('S3 (fase squadra-sicurezza-2): il grant di missione non scavalca origi
 
 // ---- P3 (fase uso-permessi): «Consenti sempre su <dominio>» — un permesso per DOMINIO che resta ----
 
-describe('P3: il grant di sito copre navigazione e clic non di conferma, anche nei turni contaminati', () => {
+describe('P3: missing browser targets and legacy site grants', () => {
   const AGENT2 = 'agent_p3_due'
   /** gira un turno NEGANDO via via le card pendenti (come la sonda squad-loop) */
   const runTurnDenying = async (agentId: string, text: string): Promise<void> => {
@@ -6103,68 +6100,94 @@ describe('P3: il grant di sito copre navigazione e clic non di conferma, anche n
     h.db.agents.set(AGENT2, { id: AGENT2, name: 'AltroBot', description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 3 })
   })
 
-  it('la card del ref scaduto (sito interattivo) propone «Consenti sempre su spa.example» nel meta', async () => {
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3a', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3b', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    const turn = runTurn(AGENT, 'vai avanti', emit)
-    await vi.waitFor(() => {
-      expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy()
-    })
-    const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    // il meta che accende il bottone «Consenti sempre su <dominio registrabile>»
-    expect(appr.meta?.siteGrant).toEqual({ domain: 'spa.example' })
-    resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny')
+  const missing = (name = 'browser_click', args: object = {}) => ({
+    toolCalls: [{ id: 'missing', name, arguments: JSON.stringify({ ref: 'e42', ...args }) }]
+  })
+  const done = { toolCalls: [{ id: 'done', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
+  const legacy = { tool: 'browser-site', target: 'site:spa.example', agentId: AGENT }
+
+  it.each([
+    ['browser_click', {}],
+    ['browser_type', { text: 'test' }],
+    ['browser_type', { text: 'test', submit: true }],
+    ['browser_select', { values: ['test'] }]
+  ] as const)('only reads for missing %s %j before and after revocation', async (name, args) => {
+    h.db.grants.push(legacy)
+    for (const saved of [true, false]) {
+      if (!saved) h.db.grants.length = 0
+      browserState.calls.length = 0
+      h.llm.queue = [missing(name, args), done]
+      await runTurnDenying(AGENT, 'prova')
+      expect(browserState.calls).toEqual([{ tool: 'browser_snapshot', input: {} }])
+      expect(h.db.entries.filter(e => e.kind === 'approval')).toEqual([])
+      expect(h.db.grants).toEqual(saved ? [legacy] : [])
+    }
+  })
+
+  it.each(['ask', 'auto', 'never'])('missing submit stays read-only under %s autonomy', async mode => {
+    h.db.settings.set('approvals.bot.' + AGENT, mode)
+    h.db.grants.push(legacy)
+    h.llm.queue = [missing('browser_type', { text: 'test', submit: true }), done]
+    await runTurnDenying(AGENT, 'prova')
+    expect(browserState.calls).toEqual([{ tool: 'browser_snapshot', input: {} }])
+    expect(h.db.entries.some(e => e.kind === 'approval')).toBe(false)
+    expect(h.db.entries.filter(e => e.meta?.refreshed)).toHaveLength(1)
+  })
+
+  it.each([
+    ['browser_type', { ref: 'e9', text: 'test', submit: true }, 'submit'],
+    ['browser_press_key', { key: 'Enter' }, 'enter']
+  ] as const)('legacy grants never cover a recognized %s submission', async (name, args, kind) => {
+    browserState.fieldProbe = false
+    h.db.grants.push(legacy)
+    h.llm.queue = [{ toolCalls: [{ id: 'submit', name, arguments: JSON.stringify(args) }] }, done]
+    await runTurnDenying(AGENT, 'prova')
+    const cards = h.db.entries.filter(e => e.kind === 'approval')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]!.meta).toMatchObject({ status: 'denied', browserAsk: { kind } })
+    expect(cards[0]!.meta?.siteGrant).toBeUndefined()
+    expect(browserState.calls).toEqual([])
+  })
+
+  it.each(['blocked', 'failed'])('never falls back to the original action when refresh is %s', async state => {
+    const browser = await import('../browser')
+    const spy = vi.spyOn(browser, 'callBrowserTool')
+    try {
+      if (state === 'blocked') h.db.settings.set('permissions', {
+        default: 'needs_approval', rules: [{ tool: 'browser_snapshot', pattern: '*', mode: 'blocked' }]
+      })
+      else spy.mockRejectedValueOnce(new Error('offline'))
+      h.db.grants.push(legacy)
+      h.llm.queue = [missing('browser_type', { text: 'test', submit: true }), done]
+      await runTurnDenying(AGENT, 'prova')
+      expect(spy.mock.calls.map(c => c[1])).toEqual(state === 'blocked' ? [] : ['browser_snapshot'])
+      expect(h.db.entries.some(e => e.kind === 'approval')).toBe(false)
+      expect(h.db.entries.some(e => e.meta?.[state === 'blocked' ? 'browserDeny' : 'browserError'])).toBe(true)
+    } finally { spy.mockRestore() }
+  })
+
+  it('rechecks the next target after reading untrusted content, including a subdomain', async () => {
+    h.db.grants.push(legacy)
+    browserState.lastUrl = 'https://biglietti.spa.example/'
+    h.llm.queue = [missing(), { toolCalls: [{ id: 'pay', name: 'browser_click', arguments: '{"ref":"e7"}' }] }, done]
+    await runTurnDenying(AGENT, 'prova')
+    expect(browserState.calls.map(c => c.tool)).toEqual(['browser_snapshot'])
+    const cards = h.db.entries.filter(e => e.kind === 'approval')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]!.meta).toMatchObject({ status: 'denied', browserAsk: { kind: 'commit', name: 'Paga ora' } })
+    expect(cards[0]!.meta?.siteGrant).toBeUndefined()
+  })
+
+  it.each(['site', 'always', 'once'] as const)('rejects a stale refMissing response (%s)', async mode => {
+    h.llm.queue = [{ toolCalls: [{ id: 'old', name: 'browser_click', arguments: '{"ref":"e8"}' }] }, done]
+    const turn = runTurn(AGENT, 'prova', emit)
+    await vi.waitFor(() => expect(h.db.entries.some(e => e.kind === 'approval')).toBe(true))
+    const entry = h.db.entries.find(e => e.kind === 'approval')!
+    Object.assign(entry.meta!, { browserAsk: { kind: 'refMissing' }, siteGrant: { domain: 'spa.example' } })
+    resolveApproval(AGENT, String(entry.meta?.approvalId), 'allow', mode)
     await turn
-  })
-
-  it.each(['site', 'always'] as const)('«Consenti sempre su <dominio>» (%s) salva solo il sito per il bot', async mode => {
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3c', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3d', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    const turn = runTurn(AGENT, 'vai avanti', emit)
-    await vi.waitFor(() => {
-      expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy()
-    })
-    const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    resolveApproval(AGENT, String(appr.meta?.approvalId), 'allow', mode)
-    await turn
-    expect(h.db.grants.some(g => g.tool === 'browser_click')).toBe(false)
-    // il grant è site:spa.example, del tool virtuale browser-site, per IL bot
-    expect(h.db.grants).toContainEqual({ tool: 'browser-site', target: 'site:spa.example' })
-    // e la card è stata consentita (il clic è partito)
-    expect(browserState.calls.map((c) => c.tool)).toEqual(['browser_click'])
-  })
-
-  it('col grant attivo: il click di navigazione (ref scaduto) NON chiede, ANCHE in turno contaminato da pagina letta', async () => {
-    h.db.grants.push({ tool: 'browser-site', target: 'site:spa.example' })
-    h.llm.queue = [
-      // la pagina letta CONTAMINA il turno (F8), poi il clic col ref scaduto:
-      // il grant di sito resta valido anche qui — è il compromesso dichiarato
-      { toolCalls: [{ id: 'p3e', name: 'browser_open', arguments: JSON.stringify({ url: 'https://spa.example/prenota' }) }] },
-      { toolCalls: [{ id: 'p3f', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3g', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurn(AGENT, 'guarda https://spa.example/prenota e procedi', emit).catch(() => undefined)
-    await vi.waitFor(() => expect(isRunning(AGENT)).toBe(false))
-    expect(h.db.entries.filter((e) => e.kind === 'approval')).toEqual([])
-    // la pagina è stata letta E il clic è partito senza chiedere
-    expect(browserState.calls.map((c) => c.tool)).toEqual(['browser_open', 'browser_click'])
-  })
-
-  it('col grant attivo: il SOTTODOMINIO dello stesso dominio registrabile non chiede', async () => {
-    h.db.grants.push({ tool: 'browser-site', target: 'site:spa.example' })
-    browserState.lastUrl = 'https://biglietti.spa.example/it/acquista'
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3h', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3i', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurn(AGENT, 'vai avanti', emit).catch(() => undefined)
-    await vi.waitFor(() => expect(isRunning(AGENT)).toBe(false))
-    expect(h.db.entries.filter((e) => e.kind === 'approval')).toEqual([])
-    expect(browserState.calls.map((c) => c.tool)).toEqual(['browser_click'])
+    expect(browserState.calls).toEqual([])
+    expect(h.db.grants).toEqual([])
   })
 
   it('col grant attivo: il click «Conferma prenotazione» (COMMIT) chiede lo stesso', async () => {
@@ -6194,53 +6217,15 @@ describe('P3: il grant di sito copre navigazione e clic non di conferma, anche n
     expect(browserState.calls).toHaveLength(0)
   })
 
-  it('col grant attivo: lo stesso click su un ALTRO dominio chiede (l\'uscita dal dominio non è coperta)', async () => {
-    h.db.grants.push({ tool: 'browser-site', target: 'site:spa.example' })
-    browserState.lastUrl = 'https://altro.example/prenota'
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3p', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3q', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurnDenying(AGENT, 'vai avanti')
-    const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    expect(appr.meta?.status).toBe('denied')
-    // e la card del dominio nuovo offre il SUO dominio, non quello del grant
-    expect(appr.meta?.siteGrant).toEqual({ domain: 'altro.example' })
-  })
-
-  it('col grant attivo: un ALTRO bot chiede (il grant vale per il bot che l\'ha ricevuto)', async () => {
-    h.db.grants.push({ tool: 'browser-site', target: 'site:spa.example', agentId: AGENT })
-    // il gruppo browser non è ancora attivo per AGENT2: la prima chiamata lo
-    // attiva («Call it again»), la seconda è il click vero
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3r0', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3r', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3s', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurnDenying(AGENT2, 'vai avanti')
-    const appr = h.db.entries.find((e) => e.kind === 'approval' && e.agentId === AGENT2)!
-    expect(appr.meta?.status).toBe('denied')
-    expect(browserState.calls).toHaveLength(0)
-  })
-
-  it('la REVOCA del grant (Impostazioni › Approvazioni) lo toglie: il click torna a chiedere', async () => {
-    h.db.grants.push({ tool: 'browser-site', target: 'site:spa.example' })
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3t', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3u', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurn(AGENT, 'vai avanti', emit).catch(() => undefined)
-    await vi.waitFor(() => expect(isRunning(AGENT)).toBe(false))
-    expect(h.db.entries.filter((e) => e.kind === 'approval')).toEqual([])
-    // revoca: il grant sparisce e la card torna
-    h.db.grants.length = 0
-    h.llm.queue = [
-      { toolCalls: [{ id: 'p3v', name: 'browser_click', arguments: JSON.stringify({ ref: 'e42' }) }] },
-      { toolCalls: [{ id: 'p3w', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
-    ]
-    await runTurnDenying(AGENT, 'ancora')
-    const appr = h.db.entries.filter((e) => e.kind === 'approval').at(-1)!
-    expect(appr.meta?.status).toBe('denied')
+  it.each(['other host', 'other bot'])('a legacy grant never authorizes a missing target on %s', async scope => {
+    h.db.grants.push(legacy)
+    const agent = scope === 'other bot' ? AGENT2 : AGENT
+    if (agent === AGENT) browserState.lastUrl = 'https://altro.example/prenota'
+    const activate = { toolCalls: [{ id: 'activate', name: 'browser_click', arguments: '{"ref":"e42"}' }] }
+    h.llm.queue = agent === AGENT ? [missing(), done] : [activate, missing(), done]
+    await runTurnDenying(agent, 'prova')
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toEqual([])
+    expect(browserState.calls.map(c => c.tool)).toEqual(['browser_snapshot'])
   })
 })
 

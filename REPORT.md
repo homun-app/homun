@@ -1,3 +1,13 @@
+# Mac P1 browser permission correction after personal beta 9
+
+17 December 2026. A missing target previously reached the site approval path before submit and field checks. With a saved site grant, a synthetic form submission reached the fake browser without confirmation. No external effect was tested.
+
+Missing click, type and select targets now discard the action and request a permitted read. A blocked or failed read stops that attempt. A later action must pass normal checks. Old browser-site rows remain revocable and confer no authority. Stale refMissing responses are rejected. Mission and credential scopes are unchanged.
+
+P3 now seeds the legacy row instead of requiring a new permanent choice. In isolated Electron, two missing clicks and a missing submit produced three reads and zero decisions. The recognized purchase required a decision and denial stopped it. After revocation through the renderer API the same missing submit produced only a read. Permission probe 20/20, restart matrix 9/9 across three autonomy modes, type check, build and 891 distinct focused tests passed. A mascot overlapped chat status in one capture. The decision remained readable. P5 was verified in the DOM, its capture still showed the approval center.
+
+The full run below applies to its original revision. The personal build has not been replaced or requalified.
+
 # Mac P1 personal beta 9 qualification
 
 17 December 2026. **Internal offline checks passed** on macOS arm64 with Node 24.22.1. Application code remains at `0060bf629`. The failed run below is retained.

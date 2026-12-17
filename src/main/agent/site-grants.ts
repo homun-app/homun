@@ -1,18 +1,5 @@
-// P3 (fase uso-permessi): «Consenti sempre su <dominio registrabile>» — un
-// permesso per DOMINIO che resta. L'utente autorizza il SITO (lefrecce.it),
-// non la pagina, e il grant non scade: navigare, aprire link, cliccare
-// controlli che non sono di conferma, scrivere nei campi di ricerca o filtro,
-// scegliere opzioni di combobox e scorrere NON chiedono più su quel dominio e
-// i suoi sottodomini — ANCHE nei turni contaminati (il lift F8 resta per tutto
-// il resto: comandi, invii del modulo, altri siti, azioni di conferma).
-// MAI coperte: le azioni di conferma o impegno (ask commit: invia, conferma,
-// paga, acquista, prenota…), l'insieme fisso (pagamenti, credenziali,
-// Cassaforte, campi probe o di dati personali) e l'uscita dal dominio.
-// Rischio residuo DICHIARATO nel REPORT: una pagina ostile letta altrove può
-// spingere il bot a navigare o cliccare controlli non di conferma su quel
-// sito, ma non a confermare, pagare o inviare dati personali. PURO, senza store.
+// Legacy keys remain readable for inspection and revocation only.
 import { registrableDomainOf } from './seen-urls'
-import type { BrowserAskInfo } from './browser-guard'
 
 /**
  * Il tool VIRTUALE del grant di sito: una sola voce in «Impostazioni ›
@@ -47,24 +34,4 @@ export function siteGrantDomainOfUrl(url: string): string | null {
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || !host.includes('.')) return host
   const dom = registrableDomainOf(host)
   return dom || null
-}
-
-/**
- * Quali ask del browser-guard copre il grant di sito: la navigazione e i clic
- * sui controlli NON di conferma — in pratica il ref SCADUTO (refMissing), la
- * card che tornava a ogni pagina che cambia in JavaScript («50 autorizzazioni
- * per il sito di Trenitalia»). MAI commit (conferma/impegno), submit o enter
- * (gli invii del modulo: il lift F8 resta) né probe (l'insieme fisso).
- */
-export function siteGrantCoversAsk(kind: BrowserAskInfo['kind']): boolean {
-  return kind === 'refMissing'
-}
-
-/**
- * La card propone «Consenti sempre su <dominio>» solo dove il grant serve:
- * la stessa copertura di siteGrantCoversAsk (su una card di conferma o di
- * invio il grant NON avrebbe tolto la prossima card: propolarlo ingannerebbe).
- */
-export function siteGrantOfferable(kind: BrowserAskInfo['kind']): boolean {
-  return siteGrantCoversAsk(kind)
 }
