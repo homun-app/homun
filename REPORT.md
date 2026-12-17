@@ -1,3 +1,13 @@
+# Mac P1 personal beta 11 and continuity review
+
+17 December 2026. Local offline qualification on macOS arm64, Node 24.22.1, application revision `8a395a362`. The review covered fifteen single-machine workflows. Cross-machine delegation remains outside this scope.
+
+Chat and job receipts retain their existing scope. A full queue leaves a question answerable. Owner revisions preserve the original request across corrections. A mismatched document version triggers a read-only check. Stop suppresses late replies. Stale approvals and concurrent secure responses are guarded. Draft dispatch checks the reviewed version before sending and preserves an uncertain outcome across restarts. An uncertain draft displays a warning below the title and offers no resend. The tool catalog remains unchanged after the earlier synthetic comparison. The scheduler test combines coalescing, distinct events and known and unknown child costs.
+
+The first run at `753b77810` stopped after two missing notice classification checks. At `9b3d96a8a` both suites and the gallery passed. Two historical probes failed. The center expected generic permanent browser submission grants and the connector setup did not complete onboarding. Both original failures stand. Scoped checks exercised the current contracts separately. The center allowed only the mission option in the additional menu and supported revocation of a seeded legacy row (57/57 at `67e9ce148`). A keyboard simulation initially omitted the return character. The corrected transport failure and restart scenario passed 16/16 on the final source, including opening and closing details with focus retained. Light and dark captures were reviewed. Earlier Stop and revision scenarios passed 5/5 and 8/8 at `9b3d96a8a`. Three timing variants preserved the revised room request.
+
+Final serial run in 13 min 2 s with four test workers and one ImageMagick thread. Type check, 8,275 local tests (14 skipped), 8,271 simulated CI tests (18 skipped), build, 194/194 gallery comparisons, permission probe 20/20 and both cleanup checks passed. All 196 captured PNGs including onboarding matched the approved bytes. No baselines changed. The personal build passed the isolated permission probe 20/20 and synthetic upgrade from beta 10 passed 31/31. No live provider, delivery guarantee, complete connector setup, personal profile migration or distribution certification is implied.
+
 # Mac P1 browser permission correction after personal beta 9
 
 17 December 2026. A missing target previously reached the site approval path before submit and field checks. With a saved site grant, a synthetic form submission reached the fake browser without confirmation. No external effect was tested.
