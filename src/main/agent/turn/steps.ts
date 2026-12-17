@@ -1,3 +1,4 @@
+import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
 import { recordCall } from '../call-usage'
@@ -93,6 +94,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const system = turnPrep.messages[0]
     if (system?.role === 'system') system.content += '\n' + signupGuide + (prior ? ' A submission was already attempted. Inspect the result, do not repeat it.' : '')
   }
+  let requestedTime = direct && !signup ? requestedMinutes(objective) : undefined
+  if (requestedTime === undefined && direct && !signup && /^(?:s[iì]|ok|riprova|prenota|voglio che riprovi|yes|try again|book)\b/i.test(objective.trim())) {
+    const earlier = turnPrep.scopedEntries().filter(e => e.id < st.turnEntryId && e.kind === 'message' && e.role === 'user' &&
+      !e.meta?.initiator && !e.meta?.fromAgentId && Date.now() - e.createdAt < 15 * 60_000)
+    requestedTime = earlier.slice(-4).reverse().map(e => requestedMinutes(e.content)).find(n => n !== undefined)
+  }
+  if (direct && !signup && turnPrep.turnCatalog.some(g => g.id === 'browser')) {
+    const system = turnPrep.messages[0]
+    if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields.'
+  }
   let registration: { page: string; ref: string; username: string } | undefined
   const checkedText = (text: string) => signup && canLink && unsupportedAccountClaim(text, formState)
     ? formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage()) : text
@@ -119,6 +130,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (due?.length) {
       signupScope = false
       canLink = false
+      requestedTime = undefined
       midTurnDeliveries.delete(agentId)
       for (const d of due) {
         // T5: anche i messaggi consegnati a metà turno seminano i loro URL
@@ -1180,7 +1192,37 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         const ref = browser.refInfoOf(agentId, String(input.ref ?? ''))
+        if (call.name === 'browser_type' && input.submit === true && ref &&
+            (ref.role === 'combobox' || await browser.autocompleteField(agentId, String(input.ref)))) {
+          input = { ...input, submit: false }
+        }
         let risk = guard.browserActionRisk(call.name, input, ref)
+        if (risk.kind === 'ask' && (
+          (risk.ask.kind === 'refMissing' && browser.expiredBrowserRef(agentId, String(input.ref))) ||
+          (risk.ask.kind === 'enter' && await browser.autocompleteFocused(agentId)))) {
+          // A stale target or an open picker is not an approval question.
+          // Refresh without replaying the action, even with a standing grant.
+          if (permissions.actionBlocked('browser_snapshot', {})) {
+            pushResult('Read access blocked. Action not executed.', { browserDeny: true })
+            continue
+          }
+          const fresh = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
+          if (!fresh?.meta.browserPage) {
+            pushResult('Action not executed. Get a fresh browser_snapshot before retrying.', { browserError: true })
+            continue
+          }
+          if (!st.contaminated) {
+            for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
+            ctx.run.turnGrantEpoch++
+          }
+          st.contaminated = true
+          const note = risk.ask.kind === 'enter'
+            ? 'Enter not sent. Select the matching option by its current browser_click ref, then verify the field.'
+            : 'Stale reference. No click or typing executed. Choose the correct new ref from the refreshed page.'
+          pushResult(note + '\n' + formatWebBrowserEvidence(String(fresh.meta.url ?? ''), fresh.output),
+            { ...fresh.meta, webEvidence: true, refreshed: true })
+          continue
+        }
         const page = browser.lastUrlOf(agentId) ?? ''
         if (registration && (call.name === 'browser_open' || page !== registration.page)) registration = undefined
         const label = (ref?.name || ref?.text || '').trim()
@@ -1502,6 +1544,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             ctx.run.turnGrantEpoch++
           }
           st.contaminated = true
+          if (requestedTime !== undefined && bMeta.snapshotTruncated && !bMeta.challenge && !bMeta.browserError) {
+            const excerpt = timeExcerpt(browser.lastSnapshotOf(agentId) ?? '', requestedTime)
+            if (excerpt) bOutput = 'Time matches from this page (verify the date, exact option and price before recommending):\n' + excerpt + '\n---\n' + bOutput
+          }
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           pushResult(evidence, { ...bMeta, webEvidence: true })
           continue
@@ -1604,6 +1650,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             challenge, userControl: false, desktop: info
           })
           const risk = guard.computerActRisk(action, actCtx)
+          if (action.kind === 'key' && risk.kind === 'ask' && risk.ask?.kind === 'enter' && await browser.autocompleteFocused(agentId)) {
+            refused = { index: i, kind: action.kind, reason: 'Autocomplete active. Enter not sent. Read browser_snapshot and choose the matching option by ref. Do not repeat the key sequence.' }
+            break
+          }
           if (risk.kind === 'deny' || risk.kind === 'error') {
             refused = { index: i, kind: action.kind, reason: risk.reason }
             break

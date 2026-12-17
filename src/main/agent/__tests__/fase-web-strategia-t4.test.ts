@@ -83,3 +83,17 @@ describe('T4: browser_type su una combobox — niente submit, le opzioni nel res
     expect(r.output).not.toContain(COMBOBOX_CHOOSE_LINE)
   })
 })
+
+it('refreshes a replaced input, waits for a custom suggestion and checks the chosen value', async () => {
+  const agent = 'agent_dynamic'
+  const { autocompleteFocused, expiredBrowserRef } = await import('../browser')
+  await callBrowserTool(agent, 'browser_open', { url: 'https://spa.example/picker' })
+  const filled = await callBrowserTool(agent, 'browser_type', { ref: 'e30', text:'North', submit:true })
+  expect(filled.meta.selection).toBe('pending')
+  expect(filled.output).toContain('"ref":"e33"')
+  expect(expiredBrowserRef(agent,'e30')).toBe(true)
+  expect(await autocompleteFocused(agent)).toBe(true)
+  const clicked = await callBrowserTool(agent, 'browser_click', { ref: 'e33' })
+  expect(clicked.meta.selection).toBe('verified')
+  expect(await autocompleteFocused(agent)).toBe(false)
+})

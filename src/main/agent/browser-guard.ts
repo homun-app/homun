@@ -185,7 +185,7 @@ export function browserActionRisk(
   }
   if (tool === 'browser_press_key') {
     const key = String(args.key ?? '')
-    if (key === 'Enter' || key === 'NumpadEnter') {
+    if (/(^|\+)(?:Enter|NumpadEnter|Return|KP_Enter)$/i.test(key) || /[\r\n]/.test(key)) {
       return { kind: 'ask', reason: ENTER_ASK_TEXT, ask: { kind: 'enter' } }
     }
     return { kind: 'free' }

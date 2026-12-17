@@ -5434,6 +5434,31 @@ describe('fase 11b: il browser del bot nel loop', () => {
     }
   })
 
+  it('refreshes a dynamic field and never sends Enter or a stale click to the page', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'autocompleteFocused').mockResolvedValue(true),
+      vi.spyOn(browser,'expiredBrowserRef').mockImplementation((_,ref) => ref === 'gone'),
+      vi.spyOn(browser,'refInfoOf').mockImplementation((_,ref) => ref === 'city' ? {role:'combobox', name:'City', text:''} : null),
+      vi.spyOn(browser,'fieldIsCredentialRef').mockResolvedValue(false)
+    ]
+    try {
+      const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+      h.llm.queue = [
+        call('city1','browser_type',{ref:'city',text:'North',submit:true}),
+        call('city2','browser_press_key',{key:'Enter'}),
+        call('city3','browser_click',{ref:'gone'}),
+        {text:'Missing selection'}
+      ]
+      await runTurn(AGENT,'Check the city',emit)
+      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_type','browser_snapshot','browser_snapshot'])
+      expect(browserState.calls[0]!.input.submit).toBe(false)
+      expect(h.db.entries.filter(e=>e.meta?.refreshed)).toHaveLength(2)
+      expect(h.db.entries.some(e=>e.kind === 'approval')).toBe(false)
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('browser NON disponibile (host): il result lo dice, nessun tool eseguito', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 'b1', name: 'browser_open', arguments: JSON.stringify({ url: 'https://x.example' }) }] },

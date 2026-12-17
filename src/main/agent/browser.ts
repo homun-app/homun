@@ -1,3 +1,4 @@
+import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
@@ -112,7 +113,7 @@ export const browserToolDefs: ToolDef[] = [
   },
   {
     name: 'browser_type',
-    description: 'Types text into the field by its ref (submit: true also presses Enter and submits the form). NEVER types passwords or card details: the user does those steps.',
+    description: 'Type by ref. For autocomplete use a prefix then click a listed option. submit:true submits ordinary fields only. NEVER type passwords or card details.',
     parameters: {
       type: 'object',
       properties: {
@@ -209,6 +210,8 @@ interface BrowserSession {
    * snapshot successivo non li rivela. Con la sessione se ne vanno.
    */
   filledValues: string[]
+  previousRefs?: Set<string>
+  menu?: { page: string; field: SuggestionState | null; choices: Choice[]; query: string }
   /**
    * fase 19a (correzioni 3, M5.3): l'ultima URL (SENZA hash) per cui è già
    * stata aggiunta la nota sul form di login. La nota va UNA volta sola per
@@ -988,6 +991,36 @@ export function comboboxOptionsOf(snapshot: string | null): string[] {
   return snapshot.split('\n').filter((l) => /^\s*-\s+option\b/.test(l))
 }
 
+export function expiredBrowserRef(agentId: string, ref: string): boolean {
+  const s = sessions.get(agentId)
+  return !!s && !refInfo(s.snapshot, ref) && (!!s.previousRefs?.has(ref) || !!s.menu)
+}
+
+export async function autocompleteField(agentId: string, ref: string): Promise<boolean> {
+  const s = sessions.get(agentId)
+  if (!s || !/^[a-zA-Z0-9]+$/.test(ref) || userControlActive(agentId)) return false
+  const role = refInfo(s.snapshot, ref)?.role
+  if (role === 'combobox') return true
+  if (role !== 'textbox' && role !== 'searchbox') return false
+  try {
+    const result = await s.client.callTool({ name: 'browser_evaluate', arguments: { target: ref, function: AUTOCOMPLETE_FIELD } })
+    return !result.isError && parseEvaluateJson(mcpText(result)) === true
+  } catch { return false }
+}
+
+async function currentSuggestions(agentId: string, previous?: SuggestionState | null, label?: string) {
+  if (!sessions.has(agentId) || userControlActive(agentId)) return null
+  const args = JSON.stringify([previous?.index, previous?.key, label])
+  return suggestionState(await evaluateInPage(agentId, `() => (${AUTOCOMPLETE_STATE})(...${args})`))
+}
+
+// Enter is never silently approved. A live autocomplete takes the read-only
+// path instead. The eventual option click goes through normal browser policy.
+export async function autocompleteFocused(agentId: string): Promise<boolean> {
+  const state = await currentSuggestions(agentId)
+  return !!state?.active || !!sessions.get(agentId)?.menu?.choices.length
+}
+
 async function runBrowserTool(agentId: string, tool: string, input: Record<string, unknown>): Promise<BrowserToolResult> {
   const session = await getBrowserSession(agentId)
   const ref = String(input.ref ?? '')
@@ -996,6 +1029,12 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   // T4 (fase web-strategia): il campo appena scritto è una COMBOBOX? Su una
   // combobox browser_type NON fa submit: le opzioni si aspettano e si scelgono
   let comboboxTyped = false
+  const previous = session.snapshot
+  const previousUrl = session.url
+  const menu = session.menu?.page === session.url ? session.menu : undefined
+  const picked = tool === 'browser_click' && menu?.choices.find(c => c.ref === ref)
+  let hint = ''
+  let selection: 'pending' | 'verified' | 'unconfirmed' | undefined
   switch (tool) {
     case 'browser_open': {
       // URL validato con checkUrl (come web_fetch): solo http/https, niente credenziali
@@ -1018,9 +1057,11 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       // T4: su un elemento combobox (i menu a tendina dei campi di ricerca)
       // il submit NON sceglie niente: si scrive, si aspettano le opzioni e si
       // clicca quella giusta — il submit si IGNORA anche se il modello lo chiede
-      comboboxTyped = refInfoOf(agentId, ref)?.role === 'combobox'
+      comboboxTyped = await autocompleteField(agentId, ref)
       mcpName = 'browser_type'
-      mcpArgs = { target: ref, text, ...(input.submit === true && !comboboxTyped ? { submit: true } : {}) }
+      mcpArgs = { target: ref, text,
+        ...(comboboxTyped && !refInfo(previous, ref)?.text && !/[\r\n]/.test(text) ? { slowly: true } : {}),
+        ...(input.submit === true && !comboboxTyped ? { submit: true } : {}) }
       break
     }    case 'browser_select':
       mcpName = 'browser_select_option'
@@ -1028,7 +1069,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       break
     case 'browser_press_key':
       mcpName = 'browser_press_key'
-      mcpArgs = { key: String(input.key ?? '') }
+      mcpArgs = { key: arrowKey(String(input.key ?? '')) }
       break
     case 'browser_back':
       mcpName = 'browser_navigate_back'
@@ -1090,7 +1131,11 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     default:
       throw new Error(`Unknown browser tool: ${tool}`)
   }
+  if (comboboxTyped && /[\r\n]/.test(String(input.text))) {
+    return { output: 'Use plain text without Enter in autocomplete fields.', meta: {browserError:true} }
+  }
   const res = await session.client.callTool({ name: mcpName, arguments: mcpArgs })
+  if (!['browser_snapshot','browser_wait','browser_press_key'].includes(tool)) session.menu = undefined
   const raw = mcpText(res)
   // I3: lo snapshot per lo stato e per il modello si chiede A PARTE dopo le
   // azioni (l'azione lo scrive in un file); anche dopo un errore dell'azione,
@@ -1103,25 +1148,52 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     // 7d-5: lo snapshot di STATO passa dalla redazione (un "mostra password"
     // seguito da uno snapshot non rivela il valore compilato)
     if (snapshotRaw) session.snapshot = redactBrowserSecrets(agentId, snapshotRaw).slice(0, 200_000)
-  } else if (raw.includes('[ref=')) {
+  } else if (raw.includes('[ref=') || (tool === 'browser_snapshot' && !res.isError && !ref)) {
     session.snapshot = redactBrowserSecrets(agentId, raw).slice(0, 200_000)
   }
-  // T4 (fase web-strategia): scritta una COMBOBOX, le opzioni della listbox
-  // si ASPETTANO (≤ 3 s, la pagina le carica in ritardo) e restano nello
-  // snapshot del result: il modello sceglie con browser_click sull'opzione
-  if (comboboxTyped) {
+  if (comboboxTyped && !res.isError) {
     const deadline = Date.now() + COMBOBOX_OPTIONS_WAIT_MS
-    while (comboboxOptionsOf(snapshotRaw).length === 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, COMBOBOX_OPTIONS_POLL_MS))
+    const query = String(input.text ?? '').slice(0,120)
+    let field = await currentSuggestions(agentId)
+    let choices = suggestions(session.snapshot, field, query)
+    while (!choices.length && Date.now() < deadline && !userControlActive(agentId)) {
+      await new Promise(resolve => setTimeout(resolve, COMBOBOX_OPTIONS_POLL_MS))
       const again = await session.client.callTool({ name: 'browser_snapshot', arguments: {} })
       snapshotRaw = mcpText(again)
+      session.snapshot = redactBrowserSecrets(agentId, snapshotRaw).slice(0, 200_000)
+      field = await currentSuggestions(agentId)
+      choices = suggestions(session.snapshot, field, query)
     }
-    if (snapshotRaw) session.snapshot = redactBrowserSecrets(agentId, snapshotRaw).slice(0, 200_000)
+    session.menu = {page: session.url, field, choices, query}
+    hint = selectionHint(choices)
+    selection = 'pending'
+  } else if (picked && menu) {
+    const check = menu.field && await currentSuggestions(agentId, menu.field, picked.label)
+    selection = !res.isError && check?.selected && session.url === menu.page &&
+      (browserPageUrl(snapshotRaw) ?? session.url) === menu.page ? 'verified' : 'unconfirmed'
+    hint = selection === 'verified'
+      ? 'Selection verified: the field matches the selected option and the menu closed. This does not confirm form submission.'
+      : 'Selection unconfirmed. Re-read the field and the menu. Do not repeat Enter or assume the form is ready.'
+  } else if (tool === 'browser_snapshot' || tool === 'browser_wait' || tool === 'browser_press_key' || tool === 'browser_type') {
+    const field = await currentSuggestions(agentId)
+    if (field?.active && (field.labels.length || menu)) {
+      const query = menu?.query ?? ''
+      const choices = suggestions(session.snapshot, field, query)
+      session.menu = {page: session.url, field, choices, query}
+      selection = 'pending'
+      hint = selectionHint(choices)
+    } else session.menu = undefined
   }
   // l'URL corrente: dal result dell'azione, o dallo snapshot ricevuto a parte
-  const pageUrl = browserPageUrl(raw) ?? browserPageUrl(snapshotRaw)
+  const pageUrl = browserPageUrl(snapshotRaw) ?? browserPageUrl(raw)
   if (pageUrl) session.url = pageUrl
   else if (tool === 'browser_open') session.url = String(mcpArgs.url ?? session.url)
+  if (previousUrl !== session.url || tool === 'browser_open' || tool === 'browser_tabs' || tool === 'browser_back') {
+    session.previousRefs = undefined
+    session.menu = undefined
+  } else if (previous !== session.snapshot) {
+    session.previousRefs = new Set([...previous.matchAll(/\[ref=([A-Za-z0-9]+)\]/g)].map(m => m[1]!))
+  }
   // il result al modello è COMPATTO e uguale per tutte le azioni: righe di
   // pagina ed eventuali Error/Modal state dall'azione, più lo snapshot inline
   // — e passa dalla REDAZIONE dei valori compilati (7d-5)
@@ -1136,6 +1208,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   let output = challenge ? `${truncated.text}\n\n${SNAPSHOT_BLOCKED_NOTE}` : truncated.text
   if (loginNote) output = `${output}\n\n${loginNote.text}`
   // T4: le opzioni della combobox ci sono → la riga che dice la mossa giusta
+  if (hint && !challenge) output = hint + '\n' + output
   if (comboboxTyped && comboboxOptionsOf(snapshotRaw).length > 0) {
     output = `${output}\n\n${COMBOBOX_CHOOSE_LINE}`
   }
@@ -1172,6 +1245,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       ...(truncated.truncated || focused !== redacted ? { snapshotTruncated: true } : {}),
       ...(challenge ? { challenge: true } : {}),
       ...(loginNote ? { loginForm: loginNote.kind } : {}),
+      ...(selection ? { selection } : {}),
       ...(webErrorKind ? { webError: webErrorKind } : {})
     }
   }

@@ -305,6 +305,7 @@ const state = { url: '', page: null }
 const typed = {}
 // T4: gli snapshot letti DA QUANDO la combobox e4 è scritta (le opzioni compaiono dal secondo)
 let comboSnaps = 0
+let pickerChosen = false
 
 // Q2 (fase 14 correzioni 2): come il Playwright MCP 0.0.83 VERO, dalla
 // SECONDA navigazione nella stessa sessione i ref del documento PRINCIPALE
@@ -390,13 +391,19 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     navigations++ // dalla seconda navigazione i ref prendono il prefisso f<n>
     state.url = url
     // P3/P4: il sito finto su 127.0.0.1 si legge DAVVERO dal suo server
-    state.page = (await dynPageOf(url)) ?? pageAt(url)
+    state.page = url === 'https://spa.example/picker' ? {lines:[]} : (await dynPageOf(url)) ?? pageAt(url)
     return text(actionResult(`await page.goto('${url}')`))
   }
   if (name === 'browser_snapshot') {
     // l'UNICO result con lo snapshot inline (comprese le righe di pagina); i
     // campi compilati mostrano il loro testo, come nello snapshot VERO
     if (!state.page) return text('(nessuna pagina aperta)')
+    if (state.url === 'https://spa.example/picker') {
+      const field = pickerChosen ? 'North Park' : typed.e30
+      const options = field && !pickerChosen && ++comboSnaps >= 2
+      return text(['- Page URL: ' + state.url, '- textbox "City" [ref=' + (field ? 'e31' : 'e30') + ']: ' + (field || ''),
+        ...(options ? ['- generic [ref=e33] [cursor=pointer]: North Park'] : [])].join('\n'))
+    }
     let lines = state.page.lines
     // T4: la combobox scritta mostra il testo E, dal secondo snapshot, la
     // listbox con le opzioni (come una pagina vera che le carica in ritardo)
@@ -425,6 +432,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   }
   if (name === 'browser_click') {
     const target = String(args.target ?? '')
+    if (state.url === 'https://spa.example/picker' && target === 'e33') pickerChosen = true
     if (state.url === 'https://club.example/signup' && target === 'e5') {
       const ok = typed.e2 && typed.e3 && typed.e3 === typed.e4
       state.page = { ...state.page, lines: ['- Page URL: ' + state.url, ok ? '- status "Iscrizione completata"' : '- alert "Campi mancanti"'] }
@@ -488,6 +496,15 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   // e top (documento TOP) — i default vengono dalla pagina corrente e ogni
   // campo può sovrascriverli (il test dell'iframe: top:false, origine diversa)
   if (name === 'browser_evaluate') {
+    if (state.url === 'https://spa.example/picker') {
+      const fn = String(args.function)
+      const result = fn.includes('const fields =') ? {
+        index: 0, key: 'city', active: !pickerChosen,
+        labels: comboSnaps >= 2 && !pickerChosen ? ['North Park'] : [],
+        selected: pickerChosen && fn.includes('"North Park"')
+      } : fn.includes('aria-autocomplete')
+      return text('### Result\n' + JSON.stringify(result) + '\n### Page')
+    }
     // fase 19a (correzioni 3, M5.2): la sonda del form di login del daemon —
     // risposta BOOLEANA dal tipo dei campi della pagina corrente (nel formato
     // REALE della 0.0.83: ### Result col JSON). Sulla pagina login-fallita la
