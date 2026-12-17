@@ -39,7 +39,7 @@ export function workContext(entries: Entry[], id: number, linkedId?: number) {
   const learned = new Set<Lesson>()
   for (const e of same) {
     const w=state(e)
-    if (w?.phase==='verified' && Array.isArray(w.lessons))
+    if (owner(e) && w?.phase==='verified' && Array.isArray(w.lessons))
       for (const key of w.lessons) if (Object.hasOwn(strategies,key)) learned.add(key)
   }
   let root = opening
@@ -64,7 +64,21 @@ export function workContext(entries: Entry[], id: number, linkedId?: number) {
       }
     }
   }
-  return {root, opening, learned, guidance:Array.from(learned,k=>strategies[k]).join(' ')}
+  // Follow only backwards links between owner entries in the same scope.
+  const parents = new Map<number, number>()
+  const revisions: Entry[] = []
+  for (const e of history) {
+    const parent = state(e)?.root ?? e.meta?.revisionOf
+    const ancestor = typeof parent === 'number' && parent < e.id ? parents.get(parent) : undefined
+    parents.set(e.id, ancestor ?? e.id)
+  }
+  root = history.find(e => e.id === parents.get(root.id)) ?? root
+  for (const e of same) {
+    if (!owner(e) || e.id <= root.id) continue
+    if ((parents.get(e.id) === root.id && (e.meta?.revisionOf != null || correction.test(e.content.trim()))) ||
+        (e.id === opening.id && correction.test(e.content.trim()))) revisions.push(e)
+  }
+  return {root, opening, revisions, learned, guidance:Array.from(learned,k=>strategies[k]).join(' ')}
 }
 
 export function operationalClaim(text:string) {
@@ -176,9 +190,21 @@ export function checkOffer(request:string, reply:string, page:string): 'outcome'
     .map(m=>Number((m[1]??m[2])!.replace(',','.')))))
   const starting=/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d/
   const preview=starting.test(clean) && !hard && !compare && !priced
+  // Explicit "only with" constraints must belong to the same option.
+  const required = [...normalized(request.replace(/\n/g,' | ')).matchAll(/(?:^|\| )(?:(?:solo|soltanto) con|only with) ([\p{L}\d -]+?)(?= [|]|[.,!?]|$)/gu)]
+    .map(m => m[1]!.trim()).filter(Boolean)
   const offers=rows.filter(l=>!/(sold out|esaurit[oi]|not available|non disponibile|\[disabled\])/.test(l) &&
     (!starting.test(l) || preview) &&
     (!goal || (l.includes(goal.from) && l.indexOf(goal.from)<l.indexOf(goal.to))))
+  const exact = requestedMinutes(request)
+  if (hard && exact !== undefined && !/\b(intorno|circa|around)\b/i.test(request)) {
+    const clock = String(Math.floor(exact/60)).padStart(2,'0')+':'+String(exact%60).padStart(2,'0')
+    if (!clean.includes(clock) || !offers.some(row => row.includes(clock) && /\b(disponibil[ei]|available|bookable|prenotabil[ei])\b/.test(row))) return 'offer'
+  }
+  if (hard && required.length && !offers.some(row =>
+    (!timed || clean.includes(/\b\d{1,2}:\d\d\b/.exec(row)?.[0] ?? 'missing')) &&
+    /\b(disponibil[ei]|available|in stock|prenotabil[ei]|bookable)\b/.test(row) &&
+    !/\b(senza|without|no|non|not)\b/.test(row) && required.every(value=>row.includes(value)))) return 'offer'
   if (preview && (date || goal) && amounts(clean).some(price=>!offers.some(l=>{
     const time=/\b\d{1,2}:\d\d\b/.exec(l)?.[0]
     return amounts(l).includes(price) && (!timed || (!!time && clean.includes(time)))

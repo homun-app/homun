@@ -22,8 +22,12 @@ export function linkedRequest(entries: TranscriptEntry[], turnId: number, replyT
   if (!root || root.id >= card.id || root.agentId !== agent || root.kind !== 'message' || root.role !== 'user' ||
       root.meta?.initiator || root.meta?.fromAgentId || root.meta?.respondedTo != null ||
       now < root.createdAt || now - root.createdAt > 30 * 60_000) return
+  if ([card,reply].some(e=>e.meta?.taskId !== root.meta?.taskId || e.meta?.missionRoot !== root.meta?.missionRoot)) return
+  if (entries.some(e=>e.id>root.id && e.id<card.id && e.agentId===agent && e.role==='user' &&
+      e.kind==='message' && e.meta?.taskId===root.meta?.taskId && e.meta?.missionRoot===root.meta?.missionRoot &&
+      !e.meta?.initiator && !e.meta?.fromAgentId && e.meta?.revisionOf!==root.id)) return
   return {
     id: root.id, text: root.content,
-    sameRequest: card.meta?.continueSignup === true && sameSignup.test(reply.content.trim())
+    sameRequest: !card.meta?.revision && card.meta?.continueSignup === true && sameSignup.test(reply.content.trim())
   }
 }

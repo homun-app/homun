@@ -12,6 +12,7 @@
 // 8 px: Text, CardBlock, Code, TechDetails, Textarea) e la riga delle azioni
 // in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove viene
 // l'aspetto.
+import { UI } from '../../../shared/ui-messages'
 import { useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -69,7 +70,8 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
   }
 
   // K4a: lo stato della bozza, contro il bordo destro del titolo
-  const stato = status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
+  const uncertain = entry.meta?.dispatchPending === true
+  const stato = uncertain ? i18n.t(UI.actionUnverified) : status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
   // R2 (fase app — ritocchi): l'esito dell'invio e il nome tecnico dello
   // strumento vivono in un «Dettagli» CHIUSO — mai JSON grezzo in chat
   const dettagli = (status === 'sent' || status === 'error')
@@ -137,7 +139,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
         <TechDetails testId="draft-details" etichetta={<Trans>Dettagli</Trans>} testo={dettagli} />
       )}
 
-      {editing ? (
+      {editing && !uncertain ? (
         <div className="flex flex-col gap-2">
           {/* in modifica l'incavo del corpo (fondo card) si fa modificabile: è lo stesso blocco */}
           <Textarea
@@ -172,7 +174,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
       titolo={CHANNEL_LABEL[draft.channel] || t`invio esterno`}
       sottotitolo={accountLabel ? t`da ${accountLabel}` : undefined}
       nota={<Text size="small" tone="muted">{stato}</Text>}
-      azioni={!closed
+      azioni={!closed && !uncertain
         ? (noChannel
             // M1: il perché di un «Invia» disattivato, SOTTO i bottoni
             ? (

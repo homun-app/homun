@@ -12,6 +12,7 @@ import type { ApiContext } from './context'
 
 export function vaultMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emitUpdatedEntry } = ctx
+  const saving = new Set<number>()
   const vault = () => import('../../main/vault')
 
   return {
@@ -69,28 +70,38 @@ export function vaultMethods(ctx: ApiContext): Record<string, (params: unknown[]
         (e) => e.kind === 'send-message' && e.meta?.approvalId === approvalId && e.meta?.status === 'pending'
       )
       const message = entry?.meta?.message as SendMessagePayload | undefined
-      if (!entry || message?.type !== 'secure-input') throw uiError(UI.rpcFormNotFound)
-      const v = (values ?? {}) as Record<string, string>
-      let outcome: string
-      if (message.kind === 'login') {
-        const origin = String(v.origin ?? message.origin ?? '').trim()
-        if (!origin || !v.username || !v.password) throw uiError(UI.rpcLoginValuesMissing)
-        const label = String(v.label ?? message.label ?? '').trim() || 'Login'
-        const id = await vault().then((x) => x.saveLogin({
-          label, origins: [origin], username: v.username, password: v.password,
-          ...(v.totp ? { totp: v.totp } : {})
-        }))
-        outcome = `saved: login "${label}" (${id})`
-      } else {
-        const name = String(v.name ?? message.name ?? '').trim()
-        if (!name || !v.value) throw uiError(UI.rpcSecretValuesMissing)
-        await vault().then((x) => x.storeSecret(name, v.value))
-        outcome = `saved: secret ${name}`
+      if (!entry || message?.type !== 'secure-input' || saving.has(entry.id)) throw uiError(UI.rpcFormNotFound)
+      const checkCurrent = () => {
+        if (!loop.awaitingApproval(aid, String(approvalId))) throw uiError(UI.rpcFormNotFound)
       }
-      store.updateEntryMeta(entry.id, { ...entry.meta, status: 'allowed', savedOutcome: outcome })
-      emitUpdatedEntry(aid, entry.id)
-      loop.resolveApproval(aid, String(approvalId), 'allow', 'once')
-      return { ok: true }
+      checkCurrent()
+      saving.add(entry.id)
+      try {
+        const v = (values ?? {}) as Record<string, string>
+        let outcome: string
+        if (message.kind === 'login') {
+          const origin = String(v.origin ?? message.origin ?? '').trim()
+          if (!origin || !v.username || !v.password) throw uiError(UI.rpcLoginValuesMissing)
+          const label = String(v.label ?? message.label ?? '').trim() || 'Login'
+          const id = await vault().then((x) => x.saveLogin({
+            label, origins: [origin], username: v.username, password: v.password,
+            ...(v.totp ? { totp: v.totp } : {})
+          }, checkCurrent))
+          outcome = `saved: login "${label}" (${id})`
+        } else {
+          const name = String(v.name ?? message.name ?? '').trim()
+          if (!name || !v.value) throw uiError(UI.rpcSecretValuesMissing)
+          await vault().then((x) => x.storeSecret(name, v.value, checkCurrent))
+          outcome = `saved: secret ${name}`
+        }
+        checkCurrent()
+        store.updateEntryMeta(entry.id, { ...entry.meta, status: 'allowed', savedOutcome: outcome })
+        emitUpdatedEntry(aid, entry.id)
+        loop.resolveApproval(aid, String(approvalId), 'allow', 'once')
+        return { ok: true }
+      } finally {
+        saving.delete(entry.id)
+      }
     }
   }
 }

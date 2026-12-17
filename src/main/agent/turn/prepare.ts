@@ -115,6 +115,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       appendSend(agentId,call,card,emit,{},opts.taskId)
     }
     const plan = planResume(scopedEntries(), opening)
+    for (const appr of plan.pendingApprovals) {
+      setApprovalStatus(agentId, appr.id, 'expired', emit)
+    }
     if (plan.alreadyComplete) {
       // il turno era già concluso: completa senza chiamare il modello
       // (l'evento di fine c'è già, a meno che il crash non precedesse la fase 3)
@@ -126,9 +129,6 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       updateAgent(agentId, { unread: 0 })
       emit({ type: 'agents' })
       return 'exit'
-    }
-    for (const appr of plan.pendingApprovals) {
-      setApprovalStatus(agentId, appr.id, 'expired', emit)
     }
     for (const call of plan.interruptedToolCalls) {
       const res = ctx.add({

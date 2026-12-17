@@ -1,3 +1,4 @@
+import { claimDraft } from '../../main/store/delivery'
 // Le RPC delle bozze di invio: invio, scarto, aggiornamento del testo.
 import * as store from '../../main/store/db'
 import * as permissions from '../../main/agent/permissions'
@@ -9,7 +10,7 @@ import type { SendMessagePayload } from '../../shared/types'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
 // resta inglese) e sulle notice
-import { ui, uiError } from '../../main/ui-language'
+import { formatUi, uiLanguage, ui, uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 // R2 (fase app — ritocchi): l'esito degli invii si ripulisce come gli errori Composio
 import { redactComposioSecrets } from '../../main/connectors/composio-actions'
@@ -49,6 +50,7 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
       const meta = entry.meta ?? {}
+      const reviewed = JSON.stringify(meta)
       if (meta.status === 'sent' || meta.status === 'discarded') {
         throw uiError(meta.status === 'sent' ? UI.rpcDraftAlreadySent : UI.rpcDraftAlreadyDiscarded)
       }
@@ -88,8 +90,18 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
         notice(ui(UI.rpcDraftBlocked, { known: app ? 'yes' : 'no', ...(app ? { app } : {}) }))
         return { ok: false }
       }
+      if (!claimDraft(store.db(), entry.id, aid, reviewed, { ...meta, message })) {
+        notice(ui(UI.actionUnverified))
+        return { ok: false }
+      }
       try {
-        const { output } = await executeTool(aid, via.tool, via.args)
+        const { output, meta: result } = await executeTool(aid, via.tool, via.args)
+        if (result.error || result.needsReconnect) {
+          store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: true })
+          emitUpdatedEntry(aid, entry.id)
+          notice(ui(UI.actionUnverified))
+          return { ok: false }
+        }
         // R2 (ritocchi): l'esito (troncato a 2 KB, ripulito) vive nel meta della
         // card; NESSUNA notice di conferma — la card è l'unica conferma
         store.updateEntryMeta(entry.id, {
@@ -99,9 +111,11 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
         emitUpdatedEntry(aid, entry.id)
         return { ok: true }
       } catch (e) {
-        store.updateEntryMeta(entry.id, { ...meta, message, status: 'error' })
+        const uncertain = !(e instanceof Error && /\b(quota|rate limit|invalid recipient|unauthorized|forbidden)\b/i.test(e.message))
+        store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: uncertain })
         emitUpdatedEntry(aid, entry.id)
-        notice(ui(UI.rpcDraftSendError, { error: redactComposioSecrets(e instanceof Error ? e.message : String(e)) }))
+        if (uncertain) notice(ui(UI.rpcDraftSendError, { error: formatUi(ui(UI.actionUnverified), uiLanguage()) }))
+        else notice(ui(UI.rpcDraftSendError, { error: redactComposioSecrets(e instanceof Error ? e.message : String(e)) }))
         return { ok: false }
       }
     },
@@ -110,6 +124,7 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
       const entry = store.getEntries(aid).find((x) => x.id === (entryId as number))
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
+      if (entry.meta?.dispatchPending) throw uiError(UI.actionUnverified)
       if (entry.meta?.status === 'sent') throw uiError(UI.rpcDraftAlreadySent)
       store.updateEntryMeta(entry.id, { ...(entry.meta ?? {}), status: 'discarded' })
       emitUpdatedEntry(aid, entry.id)
@@ -121,6 +136,7 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
       if (entry.meta?.status === 'sent' || entry.meta?.status === 'discarded') throw uiError(UI.rpcDraftAlreadyClosed)
+      if (entry.meta?.dispatchPending) throw uiError(UI.actionUnverified)
       // D1: il body modificato aggiorna anche via.args (il campo mappato sul corpo)
       applyDraftBody(message, String(body ?? ''))
       store.updateEntryMeta(entry.id, { ...(entry.meta ?? {}), message })

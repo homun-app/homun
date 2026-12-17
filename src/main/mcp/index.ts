@@ -800,7 +800,10 @@ export async function callTool(fullName: string, args: Record<string, unknown>, 
         attempt,
         // il token scaduto non si ripete: ha la sua card di riconnessione
         retryWhen: (e) => !(e instanceof UnauthorizedError)
-      })) as { content?: Array<{ type: string; text?: string }> }
+      })) as { isError?: boolean; content?: Array<{ type: string; text?: string }> }
+      // A transport response can still be a failed operation. Never use
+      // untrusted tool output as proof of delivery or as an error message.
+      if (res.isError === true) throw new Error('Operation not confirmed')
       const content = res.content as Array<{ type: string; text?: string }> | undefined
       const text = (content ?? []).filter((p) => p.type === 'text').map((p) => p.text ?? '').join('\n')
       return text || JSON.stringify(res).slice(0, 4000)

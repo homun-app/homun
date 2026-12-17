@@ -132,6 +132,18 @@ describe('fase 3: risposta ai widget ask_user (§3bis L10)', () => {
     })
   }
 
+  it('keeps the question answerable when the queue refuses delivery',()=>{
+    enqueueUserMessage(db(),AGENT,'busy',undefined,emit)
+    const w=mkWidget(true)
+    const now=Date.now()
+    claimDueJobs(db(),now+1000,120000)
+    for(let i=0;i<10;i++) enqueueJob(db(),{agentId:AGENT,kind:'user-message',payload:{text:'queued'},runAt:now,now})
+    expect(enqueueWidgetResponse(db(),AGENT,w.id,'si',emit)).toBeNull()
+    expect(getEntries(AGENT).find(e=>e.id===w.id)?.meta?.respondedValue).toBeUndefined()
+    db().exec("UPDATE jobs SET status='done'")
+    expect(enqueueWidgetResponse(db(),AGENT,w.id,'si',emit)?.payload.respondedTo).toBe(w.id)
+  })
+
   it('enqueueWidgetResponse: respondedValue sul widget, job con respondedTo e testo leggibile', () => {
     const w = mkWidget(true)
     const job = enqueueWidgetResponse(db(), AGENT, w.id, 'si', emit)!

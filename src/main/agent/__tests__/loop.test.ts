@@ -10811,3 +10811,49 @@ it('requires a new observation before using a ref returned by manual control',as
   expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot'])
   expect(h.db.entries.some(e=>e.content.includes('Discard old references'))).toBe(true)
 })
+
+it('drops late final text from a provider that ignores Stop',async()=>{
+  h.llm.queue=[async()=>{interrupt(AGENT);return {text:'Late success'}}]
+  await runTurn(AGENT,'Start a lookup',emit)
+  expect(h.db.entries.filter(e=>e.kind==='send-message')).toHaveLength(0)
+  expect(h.db.entries.findLast(e=>e.meta?.turnEnd)?.meta?.turnEnd).toBe('STOPPED')
+  h.llm.queue=[{text:'Fresh answer'}]
+  await runTurn(AGENT,'New task',emit)
+  expect(h.db.entries.filter(e=>e.kind==='send-message').map(e=>e.content)).toEqual(['Fresh answer'])
+})
+
+it('recovers the exact version through a read and rejects another write during verification',async()=>{
+  h.db.settings.set('permissions',{default:'needs_approval',rules:['write_document','read_document','edit_document'].map(tool=>({tool,pattern:'*',mode:'always_allow'}))})
+  const step = (id:string,name:string,args:Record<string,unknown>)=>({toolCalls:[{id,name,arguments:JSON.stringify(args)}]})
+  const id='lib_1'
+  const edit={id,edits:[{old:'one',new:'two'}]}
+  h.llm.queue=[
+    step('w','write_document',{title:'Versions',content:'original one'}),
+    step('e','edit_document',edit),
+    step('old','read_document',{id,version:1}),
+    {text:'Verified old copy'},
+    step('bad','write_document',{title:'Duplicate',content:'bad duplicate'}),
+    step('read','read_document',{id,version:2}),
+    {text:'Verified current copy'}
+  ]
+  await runTurn(AGENT,'Scrivi il documento e modifica one in two',emit)
+  const results=h.db.entries.filter(e=>e.kind==='tool-result')
+  expect(results.find(e=>e.meta?.callId==='old')?.meta?.libraryReadVersion).toBe(1)
+  expect(results.filter(e=>e.meta?.libraryCard)).toHaveLength(2)
+  expect(results.find(e=>e.meta?.callId==='read')?.meta?.libraryReadVersion).toBe(2)
+  expect(h.db.entries.findLast(e=>e.kind==='send-message')?.content).toBe('Verified current copy')
+  expect(h.db.entries.find(e=>e.role==='user')?.meta?.work).toMatchObject({phase:'verified'})
+})
+
+it('supersedes a secure form immediately and ignores a late decision',async()=>{
+  h.llm.queue=[{toolCalls:[{id:'secret',name:'request_secure_input',arguments:JSON.stringify({kind:'secret',name:'TEST_ONLY',reason:'Synthetic secret'})}]}]
+  const turn=runTurn(AGENT,'Richiedi il valore',emit)
+  const pending=()=>h.db.entries.find(e=>e.meta?.secureInput && e.meta.status==='pending')
+  await vi.waitFor(()=>expect(pending()).toBeTruthy())
+  const id=String(pending()!.meta!.approvalId)
+  expect(supersedeIfPaused(AGENT)).toBe(true)
+  resolveApproval(AGENT,id,'allow','always')
+  await turn
+  expect(h.db.entries.find(e=>e.meta?.approvalId===id)?.meta?.status).toBe('superseded')
+  expect(pending()).toBeUndefined()
+},3000)

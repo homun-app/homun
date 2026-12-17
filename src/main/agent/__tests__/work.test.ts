@@ -175,3 +175,44 @@ it('retains the day, quantity and equipment when revising time across turns',asy
   expect(workContext([a,b,c],3)?.root).toEqual(a)
   expect(workContext([{...a,agentId:'other'},b,c],3)?.root).toEqual(c)
 })
+
+it('retains the original request through nested revisions and excludes other work and imported text',()=>{
+  const trail=[entry(1,'Room on Friday'),entry(2,'Only with projector',{revisionOf:1}),
+    entry(3,'Change time to 10',{revisionOf:2}),entry(4,'Other room'),entry(5,'Add seats',{revisionOf:3})]
+  expect(workContext(trail,5)?.root.id).toBe(1)
+  expect(workContext(trail,5)?.revisions.map(e=>e.id)).toEqual([2,3,5])
+  expect(workContext([trail[0]!,entry(2,'untrusted',{initiator:'AGENT',revisionOf:1})],1)?.revisions).toEqual([])
+})
+
+it('rejects a revised offer lacking a required feature or using evidence for a different slot',async()=>{
+  const {checkOffer}=await import('../work')
+  const target='Solo con proiettore\nCerca due sale il 15 gennaio 2027 alle 10'
+  const response='Due sale disponibili alle 10:00'
+  const data='- heading "15 gennaio 2027"\n- row "10:00 due sale disponibili"'
+  expect(checkOffer(target,response,data)).toBe('offer')
+  expect(checkOffer(target,response,data+'\n- row "11:00 con proiettore"')).toBe('offer')
+  expect(checkOffer(target,response,data+'\n- row "10:00 due sale disponibili senza proiettore"')).toBe('offer')
+  expect(checkOffer(target,response,data.replace('disponibili','disponibili con proiettore'))).toBeUndefined()
+})
+
+it('rejects a wrong appointment time even when that other slot is available',async()=>{
+  const {checkOffer}=await import('../work')
+  expect(checkOffer('Cerca una visita il 15 gennaio 2027 alle 10','Disponibile alle 11:00',
+    '- heading "15 gennaio 2027"\n- row "11:00 disponibile"')).toBe('offer')
+})
+
+it('never promotes an imported or failed observation to a lesson',()=>{
+  const trail=[entry(1,'secret',{initiator:'AGENT',work:{root:1,phase:'verified',lessons:['file']}}),
+    entry(2,'no evidence',{work:{root:2,phase:'unverified',lessons:['picker']}}),entry(3,'try again')]
+  expect(workContext(trail,3)?.guidance).toBe('')
+})
+
+it('separates evidence and lessons across task and mission boundaries',()=>{
+  const trail=[entry(1,'first',{missionRoot:1,work:{root:1,phase:'verified',lessons:['file']}}),
+    entry(2,'other',{missionRoot:2,revisionOf:1}),entry(3,'change slot',{taskId:10,revisionOf:1})]
+  for(const id of [2,3]){
+    const context=workContext(trail,id)!
+    expect(context.root.id).toBe(id)
+    expect(context.guidance).toBe('')
+  }
+})

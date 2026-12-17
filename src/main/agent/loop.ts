@@ -140,6 +140,11 @@ export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery)
   return true
 }
 
+export function awaitingApproval(agentId: string, id: string): boolean {
+  const run = running.get(agentId)
+  return !!run && !run.controller.signal.aborted && run.approvals.has(id)
+}
+
 export function isRunning(agentId: string): boolean {
   return running.has(agentId)
 }
@@ -401,11 +406,12 @@ export function supersedeIfPaused(agentId: string): boolean {
   if (!agent || agent.status !== 'paused-for-approval') return false
   run.superseded = true
   for (const e of getEntries(agentId)) {
-    if (e.kind === 'approval' && e.meta?.status === 'pending' && run.approvals.has(String(e.meta.approvalId))) {
+    if ((e.kind === 'approval' || e.kind === 'send-message') && e.meta?.status === 'pending' && run.approvals.has(String(e.meta.approvalId))) {
       updateEntryMeta(e.id, { ...e.meta, status: 'superseded' })
       run.approvals.get(String(e.meta.approvalId))?.('superseded')
     }
   }
+  run.approvals.clear()
   run.controller.abort()
   return true
 }
@@ -495,6 +501,7 @@ export function resolveApproval(
       })
       .catch(() => undefined)
   }
+  run.approvals.delete(approvalId)
   run.approvalModes.set(approvalId, mode)
   cb(decision)
 }

@@ -40,3 +40,26 @@ it.each(['form','connector:write'])('preserves %s across loss before dispatch, a
     expect(effects).toBe(1)
   } finally {db.close(); rmSync(dir,{recursive:true})}
 })
+
+it('persists an uncertain draft and rejects replays with a new card after restart',async()=>{
+  const {claimDraft,draftOperation} = await import('../delivery')
+  const dir=mkdtempSync(join(TEST_TMP_BASE,'sandbot-claim-'))
+  const open=()=>new DatabaseSync(join(dir,'db'))
+  let db=open()
+  try {
+    db.exec(`CREATE TABLE agents(id TEXT PRIMARY KEY);
+      CREATE TABLE entries(id INTEGER PRIMARY KEY,agent_id TEXT,kind TEXT,meta TEXT);
+      CREATE TABLE routines(id INTEGER PRIMARY KEY,enabled,trigger_json,schedule,timezone);
+      INSERT INTO entries VALUES (1,'a','message',NULL),(2,'a','send-message','{}'),(3,'a','send-message','{}');
+      `+DELIVERY_DDL)
+    expect(draftOperation('send',{b:1,a:{d:3,c:4}})).toBe(draftOperation('send',{a:{c:4,d:3},b:1}))
+    const automatic={root:1,operation:'email-1'}
+    expect(claimDraft(db,2,'a','{}',{},automatic)).toBe(true)
+    db.close()
+    db=open()
+    expect(claimDraft(db,2,'a','{"status":"error","dispatchPending":true}',{})).toBe(false)
+    expect(claimDraft(db,3,'a','{}',{},automatic)).toBe(false)
+    expect(effectState(db,1,'email-1')).toBe('uncertain')
+    expect(claimDraft(db,3,'a','{}',{},{...automatic,operation:'email-2'})).toBe(true)
+  } finally {db.close();rmSync(dir,{recursive:true})}
+})

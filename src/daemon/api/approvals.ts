@@ -52,6 +52,7 @@ export function approvalsMethods(ctx: ApiContext): Record<string, (params: unkno
       const entry = store.getEntries(aid).findLast(
         (x) => (x.kind === 'approval' || x.kind === 'send-message') && x.meta?.approvalId === approvalId
       )
+      if (entry && entry.meta?.status !== 'pending') return
       if (entry) {
         store.updateEntryMeta(entry.id, { ...entry.meta, resolutionMode: m, resolvedVia: v })
         const updated = store.getEntries(aid).find((e) => e.id === entry.id)

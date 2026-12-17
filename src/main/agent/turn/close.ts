@@ -60,7 +60,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         }
         if (racc.trim()) st.lastFreeText = racc
         const wake = recoveryCalls.find((c) => c.name === 'wake_parent')
-        if (wake) {
+        if (wake && !ctx.controller.signal.aborted) {
           let winput: Record<string, unknown>
           try { winput = JSON.parse(wake.arguments || '{}') } catch { winput = {} }
           const closed = closeSubagent(db(), opts.subagent.id, {
@@ -75,7 +75,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         // la chiamata di recupero stessa fallisce: chiusura automatica sotto
       }
     }
-    if (!st.wakeDone) {
+    if (!st.wakeDone && !ctx.controller.signal.aborted) {
       const final2 = subagentClosure({ wakeCalled: false, nudged: st.subagentNudged, freeText: st.lastFreeText, modelError: false })
       if (final2.kind === 'auto-done' || final2.kind === 'auto-failed') {
         const closed = closeSubagent(db(), opts.subagent.id, {
@@ -159,7 +159,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
       } catch {
         // la chiamata finale stessa fallisce: resta la notice (mai il silenzio)
       }
-      if (finaleText.trim()) {
+      if (finaleText.trim() && !ctx.controller.signal.aborted) {
         const answer = st.checkAnswer?.(finaleText.trim()) ?? finaleText.trim()
         ctx.add({
           agentId, kind: 'send-message', role: 'assistant', content: answer,

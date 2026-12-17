@@ -42,7 +42,7 @@ export async function finalizeTurn(ctx: TurnCtx, st: TurnState) {
   // incrementa l'hop, le risposte automatiche comprese (verificato dal vivo
   // il 22/11): oltre AGENT_HOP_MAX la risposta non parte.
   if (
-    ctx.opts.agentMessage?.threadId && !ctx.opts.agentMessage.autoReply &&
+    !ctx.controller.signal.aborted && ctx.opts.agentMessage?.threadId && !ctx.opts.agentMessage.autoReply &&
     ctx.opts.agentMessage.messageType !== 'result' &&
     ctx.opts.agentMessage.hop + 1 <= AGENT_HOP_MAX &&
     st.threadReplyText !== null && !ctx.sentToAgentIds.has(ctx.opts.agentMessage.fromAgentId)

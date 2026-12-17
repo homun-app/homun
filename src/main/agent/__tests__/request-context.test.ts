@@ -49,3 +49,11 @@ describe('request continuity', () => {
     expect(unsupportedAccountClaim('Account created', 'registered')).toBe(false)
   })
 })
+
+it('does not carry authority across a revised question or a different task',()=>{
+  const trail = chain()
+  trail[1]!.meta!.revision = 7
+  expect(linkedRequest(trail,4,2,'a',5)?.sameRequest).toBe(false)
+  trail[0]!.meta = {taskId:8}
+  expect(linkedRequest(trail,4,2,'a',5)).toBeUndefined()
+})

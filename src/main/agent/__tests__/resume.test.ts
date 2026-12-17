@@ -69,3 +69,9 @@ describe('planResume (puro)', () => {
     expect(plan.alreadyComplete).toBe(true)
   })
 })
+
+it('expires interrupted secure approvals and keeps independent drafts',()=>{
+  const secure=mk(2,'send-message','assistant','',{approvalId:'secure',status:'pending'})
+  const draft=mk(3,'send-message','assistant','',{message:{type:'draft'},status:'pending'})
+  expect(planResume([secure,draft],1).pendingApprovals).toEqual([secure])
+})

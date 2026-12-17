@@ -643,3 +643,13 @@ describe('new registration via the vault', () => {
     expect((await vault.getLoginForFill(record.id)).password === login.password).toBe(true)
   })
 })
+
+it('rechecks the live card after key access and before saving either secret kind',async()=>{
+  const expired=()=>{throw new Error('expired approval')}
+  const before=vault.listSecretNames()
+  await expect(vault.storeSecret('SYNTHETIC_LATE','never-persist',expired)).rejects.toThrow('expired approval')
+  expect(vault.listSecretNames()).toEqual(before)
+  const logins=await vault.listLogins()
+  await expect(vault.saveLogin({label:'Late',origins:['https://late.example'],username:'x',password:'fake'},expired)).rejects.toThrow('expired approval')
+  expect(await vault.listLogins()).toEqual(logins)
+})

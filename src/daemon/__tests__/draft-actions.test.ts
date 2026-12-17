@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
     // M1: annotazioni correnti del tool che draft:send sta per eseguire
     annotations: undefined as { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } | undefined
   },
-  tools: { calls: [] as Array<{ tool: string; args: Record<string, unknown> }>, output: 'email inviata (id 123)', throwWith: null as string | null }
+  tools: { failed: false, calls: [] as Array<{ tool: string; args: Record<string, unknown> }>, output: 'email inviata (id 123)', throwWith: null as string | null }
 }))
 
 vi.mock('../../main/agent/permissions', () => ({
@@ -29,7 +29,7 @@ vi.mock('../../main/agent/tools', () => ({
   executeTool: async (_agentId: string, tool: string, args: Record<string, unknown>) => {
     h.tools.calls.push({ tool, args })
     if (h.tools.throwWith) throw new Error(h.tools.throwWith)
-    return { output: h.tools.output, meta: { mcp: true } }
+    return { output: h.tools.output, meta: { mcp: true, error: h.tools.failed } }
   }
 }))
 
@@ -272,4 +272,43 @@ describe('M1 (fase 0.3.1001): il classificatore per nome vale anche per i server
     expect(r.ok).toBe(false)
     expect(h.tools.calls).toHaveLength(0)
   })
+})
+
+describe('durable outbound handoff', () => {
+  it('claims a draft once even if two windows approve together', async () => {
+    const d = mkDraft()
+    const sends = await Promise.all(['first', 'second'].map(body => api['draft:send']!([AGENT, d.id, body])))
+    expect(h.tools.calls).toHaveLength(1)
+    expect(sends.filter(r => (r as {ok:boolean}).ok)).toHaveLength(1)
+    expect(getEntries(AGENT)[0]?.meta?.status).toBe('sent')
+  })
+
+  it('rejects a stale click if the draft changes during permission evaluation', async () => {
+    const d = mkDraft()
+    const pending = api['draft:send']!([AGENT, d.id])
+    await api['draft:update']!([AGENT, d.id, 'new text'])
+    expect(await pending).toEqual({ok:false})
+    expect(h.tools.calls).toHaveLength(0)
+  })
+
+  it('never reports a connector error as success or repeats an ambiguous dispatch', async () => {
+    const d = mkDraft()
+    h.tools.failed = true
+    try {
+      expect(await api['draft:send']!([AGENT, d.id])).toEqual({ok:false})
+      expect(getEntries(AGENT)[0]?.meta?.status).toBe('error')
+      expect(await api['draft:send']!([AGENT, d.id])).toEqual({ok:false})
+      expect(h.tools.calls).toHaveLength(1)
+    } finally { h.tools.failed = false }
+  })
+})
+
+it('does not repeat a write after losing its transport response',async()=>{
+  const d=mkDraft()
+  h.tools.throwWith='Connection closed'
+  expect(await api['draft:send']!([AGENT,d.id])).toEqual({ok:false})
+  h.tools.throwWith=null
+  expect(await api['draft:send']!([AGENT,d.id])).toEqual({ok:false})
+  expect(h.tools.calls).toHaveLength(1)
+  expect(getEntries(AGENT)[0]?.meta).toMatchObject({status:'error',dispatchPending:true})
 })

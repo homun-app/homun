@@ -204,8 +204,9 @@ function secrets(): StoredSecret[] {
   return getSetting<StoredSecret[]>('vault.secrets', [])
 }
 
-export async function storeSecret(name: string, value: string): Promise<void> {
+export async function storeSecret(name: string, value: string, beforeWrite?: () => void): Promise<void> {
   const key = await getMasterKey()
+  beforeWrite?.()
   const list = secrets().filter((s) => s.name !== name)
   list.push({ name, sealed: seal(key, value), createdAt: Date.now() })
   setSetting('vault.secrets', list)
@@ -288,7 +289,7 @@ export async function saveLogin(input: {
   username: string
   password: string
   totp?: string
-}): Promise<string> {
+}, beforeWrite?: () => void): Promise<string> {
   const label = input.label.trim()
   if (!label) throw new Error('a label is required for the login')
   const origins = [...new Set(input.origins.map((o) => o.trim()).filter(Boolean))]
@@ -305,6 +306,7 @@ export async function saveLogin(input: {
     totp = check.secret
   }
   const key = await getMasterKey()
+  beforeWrite?.()
   const now = Date.now()
   const id = input.id ?? newVaultId('login')
   const sealed = seal(key, JSON.stringify({ username: input.username, password: input.password, ...(totp ? { totp } : {}) }))

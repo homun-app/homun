@@ -1,3 +1,4 @@
+import { deliveryTransaction } from '../main/store/delivery'
 import { correction, replacement } from '../main/agent/work'
 // Policy di accodamento sulla coda durevole, con la stessa semantica della
 // coda in memoria della fase 1: i messaggi utente vengono accodati con una
@@ -67,7 +68,7 @@ export function enqueueUserMessage(
   // Le card dei task non si collegano (si rispondono nella vista del task).
   if (respondedTo === undefined && initiator === undefined && !images?.length) {
     const card = answerableAskUser(getEntries(agentId))
-    if (card) return enqueueWidgetResponse(db, agentId, card.id, text, emit)
+    if (card && !replacement.test(text.trim())) return enqueueWidgetResponse(db, agentId, card.id, text, emit)
   }
   // fase 17b (A2): il testo di una PERSONA aggiorna la lingua dell'utente —
   // solo i messaggi diretti (senza initiator: i [sistema] non contano) e non
@@ -154,6 +155,18 @@ export function enqueueWidgetResponse(
   value: string | string[],
   emit: Emitter
 ): Job | null {
+  // Chat receipts already own the transaction. Direct widget RPCs need
+  // the same atomic boundary and must publish events only after commit.
+  const events: SandbotEvent[] = []
+  const write = () => storeWidgetResponse(db, agentId, entryId, value, e => events.push(e))
+  const job = db.isTransaction ? write() : deliveryTransaction(db, write)
+  for (const event of events) emit(event)
+  return job
+}
+
+function storeWidgetResponse(
+  db: DatabaseSync, agentId: string, entryId: number, value: string | string[], emit: Emitter
+): Job | null {
   const widget = getEntries(agentId).find((e) => e.id === entryId)
   const payload = widget ? widgetPayload(widget) : null
   if (!widget || !payload) return null
@@ -166,22 +179,17 @@ export function enqueueWidgetResponse(
   const chosen = Array.isArray(value) ? value : [value]
   const freeText = chosen.filter((v) => !payload.options.some((o) => o.value === v)).join(' ')
   if (freeText.trim()) noteHumanText(freeText)
+  const now = Date.now()
+  const brief = responseDisplayText(payload, value)
+  const job = meta.taskId
+    ? enqueueJob(db, {
+        agentId, kind: 'task-run', runAt: now, now,
+        payload: { taskId: Number(meta.taskId), brief, respondedTo: entryId }
+      })
+    : enqueueUserMessage(db, agentId, brief, undefined, emit, entryId)
+  if (!job) return null
   updateEntryMeta(entryId, { ...meta, respondedValue: value })
-  const updated = getEntries(agentId).find((e) => e.id === entryId)
+  const updated = getEntries(agentId).find(e => e.id === entryId)
   if (updated) emit({ type: 'entries', agentId, entries: [updated] })
-  // fase 8 (§3bis L7): un widget DENTRO un task si risponde dalla vista del
-  // task — la risposta prosegue lo stesso task (contesto separato), non la
-  // chat principale
-  if (meta.taskId) {
-    const taskId = Number(meta.taskId)
-    const now = Date.now()
-    return enqueueJob(db, {
-      agentId,
-      kind: 'task-run',
-      payload: { taskId, brief: responseDisplayText(payload, value), respondedTo: entryId },
-      runAt: now,
-      now
-    })
-  }
-  return enqueueUserMessage(db, agentId, responseDisplayText(payload, value), undefined, emit, entryId)
+  return job
 }

@@ -98,3 +98,26 @@ export function confirmEffect(db: DatabaseSync, root: number, operation: string)
 export function effectState(db: DatabaseSync, root: number, operation: string) {
   return db.prepare('SELECT state FROM effect_receipts WHERE root=? AND operation=?').get(root, digest(operation))?.state
 }
+
+// Compare the exact version reviewed before the asynchronous permission check.
+// A crash after this commit is ambiguous, including before the first byte left.
+export function claimDraft(db: DatabaseSync, id: number, agent: string, expected: string,
+  next: Record<string, unknown>, automatic?: {root: number; operation: string}): boolean {
+  return deliveryTransaction(db, () => {
+    const row = db.prepare("SELECT meta FROM entries WHERE id=? AND agent_id=? AND kind='send-message'").get(id, agent)
+    if (!row || row.meta !== expected) return false
+    const meta = JSON.parse(expected)
+    if (meta.dispatchPending || meta.status === 'sent' || meta.status === 'discarded') return false
+    if (automatic && !beginEffect(db, automatic.root, automatic.operation)) return false
+    db.prepare('UPDATE entries SET meta=? WHERE id=?').run(JSON.stringify({...next, status:'error', dispatchPending:true}), id)
+    return true
+  })
+}
+
+// JSON input object order is transport detail. Array order is significant.
+export function draftOperation(tool: string, args: Record<string, unknown>) {
+  return JSON.stringify(['draft', tool, args], (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value)
+}

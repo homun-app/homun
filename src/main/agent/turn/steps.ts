@@ -1,9 +1,9 @@
 import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
-import { beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
+import { draftOperation, claimDraft, beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { correction, reviseGoal, BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { correction, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -106,11 +106,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const brief = work?.root.content ?? objective
   let calendar = work && !signup ? lookupDate(brief,work.root.createdAt,turnPrep.sentZone) : undefined
   let dates = new CalendarContext()
-  let target = (calendar?.request ?? brief) + (objective && objective!==brief ? '\n'+objective : '')
+  let target = calendar?.request ?? brief
   let goal = work && !signup ? direction(objective) ?? direction(brief) : undefined
   let requestedTime = work && !signup ? requestedMinutes(objective) ?? requestedMinutes(brief) : undefined
   const writes = new Map<string,string>()
   let taskClosure: Work | undefined
+  let saved: {id:string;version:number} | undefined
+  let wrongVersion = false
+  let checkingDocument = false
   let revision = 0
   const revise = (text:string, stamp:number, id:number) => {
     revision = id
@@ -122,15 +125,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     requestedTime = requestedMinutes(text) ?? requestedTime
     taskClosure = undefined
     writes.clear()
+    saved = undefined
+    wrongVersion = false
+    checkingDocument = false
     signupScope = false
     canLink = false
   }
-  if (work) {
+  for (const e of work?.revisions ?? []) revise(e.content,e.createdAt,e.id)
+  if (opts.resume && work) {
     for (const e of turnPrep.scopedEntries()) {
-      if (e.id <= work.root.id || e.role !== 'user' || e.kind !== 'message') continue
-      if (e.meta?.revisionOf === work.root.id || (e.id === work.opening.id && correction.test(e.content.trim()))) {
-        revise(e.content,e.createdAt,e.id)
-      }
+      if (e.id > work.opening.id && e.kind === 'message' && e.role === 'user' && !e.meta?.initiator &&
+          !e.meta?.fromAgentId && e.meta?.revisionOf === work.root.id) revise(e.content,e.createdAt,e.id)
     }
   }
   let started = false
@@ -149,8 +154,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       let record:Work={root:work.root.id,phase:end==='AWAITING_USER'?'waiting':'interrupted'}
       if (end==='FINISHED' && !ctx.controller.signal.aborted) {
         const answer=trail.findLast(e=>e.kind==='send-message' && !e.meta?.held)?.content ?? ''
-        const request=entries.filter(e=>e.id>=work.root.id && e.id<=id && e.kind==='message' && e.role==='user' &&
-          !e.meta?.initiator && !e.meta?.fromAgentId).map(e=>e.content).join('\n')
+        const request=work.root.id===id ? brief : brief+'\n'+work.opening.content
         record=taskClosure ?? verifyWork(revision ? target : calendar ? request.replace(brief,()=>calendar!.request) : request,answer,trail.filter(e=>e.id>revision),work.root.id,work.learned)
       }
       updateEntryMeta(id,{...current.meta,work:record})
@@ -162,7 +166,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (system?.role==='system') system.content += '\nTreat the owner request as the task. Before acting check each input against its label and constraints. Verify the result against the request using fresh observations or a receipt. A completed step does not prove a completed task. Correct a known mismatch without asking the owner to repeat known facts. Report what remains unverified. For files and documents use an allowed read to verify the saved version. For trips give the ordered endpoints, date, exact time and the price of the matching result. Label alternatives outside a requested time as alternatives. '+work.guidance
     if (!linked && work.root.id!==st.turnEntryId && !opts.resume && !signup) {
       const last=turnPrep.messages.at(-1)
-      if (last?.role==='user' && typeof last.content==='string') last.content='[Earlier task for reference only. No additional permission.]\n'+brief.slice(0,1200)+'\n[Current message takes precedence]\n'+last.content
+      if (last?.role==='user' && typeof last.content==='string') last.content='[Earlier task for reference only. No additional permission.]\n'+target.slice(0,1200)+'\n[Current message takes precedence]\n'+last.content
     }
     if (opts.resume) startWork()
   }
@@ -172,8 +176,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let observedPage = ''
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
+    if (wrongVersion) return 'version'
     if (!work || signup || (!sawBrowser && !sawWeb)) return
-    if (revision && requestedTime !== undefined && /\b(?:disponibil[ei]|available|confirmed)\b/i.test(text)) {
+    if (revision && requestedTime !== undefined && !/\b(intorno|circa|around)\b/i.test(target) && /\b(?:disponibil[ei]|available|confirmed)\b/i.test(text)) {
       const hour = String(Math.floor(requestedTime/60)).padStart(2,'0')
       const minute = String(requestedTime%60).padStart(2,'0')
       if (!text.includes(hour+':'+minute) || !observedPage.includes(hour+':'+minute)) return 'offer'
@@ -191,7 +196,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let registration: { page: string; ref: string; username: string } | undefined
   const checkedText = (text: string) => {
-    if (receipt === 'uncertain' && formState === 'unknown') return formatUi(ui(UI.actionUnverified),loopUiLanguage())
+    if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
+    if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (signup && canLink && unsupportedAccountClaim(text,formState))
       return formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage())
     const issue=checkReport(text)
@@ -204,7 +210,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let needsObservation = opts.initiator === 'TAKEOVER_DONE'
   const returnCard = needsObservation ? turnPrep.scopedEntries().find(e=>e.id===opts.extraMeta?.takeoverEntry && e.meta?.takeover==='done') : undefined
   const effectRoot = typeof returnCard?.meta?.requestRoot === 'number' ? returnCard.meta.requestRoot : work?.root.id ?? rootId
-  const receipt = effectRoot && db() ? effectState(db(),effectRoot,'form') : undefined
+  let receipt = effectRoot && db() ? effectState(db(),effectRoot,'form') : undefined
   let submitted = !!prior || !!receipt
   if (receipt === 'uncertain') turnPrep.messages.push({role:'user',content:'[System status] A previous form submission has an unknown outcome. Check status read-only if permitted. Do not send again.'})
   let passwordRefused = false
@@ -307,6 +313,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const r = await nextWithDeadline(it, firstChunk, turnPrep.deadlines)
           if (r.done) break
           const ch = r.value
+          if (ctx.controller.signal.aborted) { finalUsage = ch.usage ?? finalUsage; break }
           firstChunk = true
           if (ch.textDelta) {
             acc += ch.textDelta
@@ -315,7 +322,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (ctx.liveReplyTurn && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
+            if (ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
               emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
             }
           }
@@ -412,6 +419,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       ctx.controller.signal.removeEventListener('abort', onTurnAbort)
     }
     assertAttempt()
+    if (ctx.controller.signal.aborted) {
+      updateEntryContent(entry.id,'')
+      if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
+      break
+    }
     const pendingRevision = midTurnDeliveries.get(agentId)
     if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d=>correction.test(d.text.trim())))) {
       updateEntryContent(entry.id,'')
@@ -468,19 +480,21 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
-    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb)) {
+    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb || wrongVersion)) {
       const issue=checkReport(text)
       const pending=sawBrowser && pendingAction(text)
       const incomplete=!issue && needsLookup(target,text,observedPage)
       const gap=reversed ? 'direction' : issue ?? (pending ? 'pending' : incomplete ? (missingComparison(target,text) ? 'comparison' : 'evidence') : '')
       // A failed check is feedback for the current turn, not a new task or grant.
       // No new observation after the same feedback means there is no progress.
-      const key='observation:'+observedPage
+      const key=wrongVersion ? 'version:'+saved?.id+':'+saved?.version : 'observation:'+observedPage
       if (gap && key!==previousGap && !submitted && !ctx.controller.signal.aborted &&
           turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
+        checkingDocument = gap === 'version'
         previousGap=key
         corrections++
         const hint = {
+          version:'The read version differs from the saved document. Check '+saved?.id+' version '+saved?.version+' without editing or resaving.',
           direction:'The results are reversed. Return to search and correct the fields.',
           pending:'You described a next step. Inspect the current state and perform the requested step if still needed and allowed.',
           outcome:'Inspect an existing receipt or status only. Do not retry the operation.',
@@ -488,12 +502,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           offer:'The draft lacks a matching result. Check the selected date and tie each time and price to the same option. Preserve starting-price qualifiers.',
           evidence:'The requested lookup is incomplete. Inspect the relevant detail or correct the search fields. Report any verified partial result.'
         }[gap]
-        if (turnPrep.turnCatalog.some(g=>g.id==='browser')) turnPrep.activateInTurn(['browser'])
+        if (gap !== 'version' && turnPrep.turnCatalog.some(g=>g.id==='browser')) turnPrep.activateInTurn(['browser'])
         updateEntryContent(entry.id, issue ? checkedText(text) : text)
         if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
         if (text.trim()) turnPrep.messages.push({role: 'assistant', content: text})
         turnPrep.messages.push({role: 'user', content: '[Automatic check, no new authorization] ' + hint +
-          reminder()+dateHint()+' Use read-only checks on the primary provider via browser_open or the current page. Do not repeat an unchanged lookup, submit, purchase or repeat an external action. If blocked, explain the specific blocker.'})
+          (gap === 'version' ? ' Use read_document only.' :
+          reminder()+dateHint()+' Use read-only checks on the primary provider via browser_open or the current page. Do not repeat an unchanged lookup, submit, purchase or repeat an external action. If blocked, explain the specific blocker.')})
         continue
       }
       if (reversed || pending) text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
@@ -556,7 +571,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // chat privata (B2: in un turno automatico testo scritto a metà
         // lavoro non è una risposta; resta l'avviso)
         if (ctx.privateHumanTurn && st.recoveryDone && st.lastFreeText.trim()) {
-          const fallback = st.lastFreeText.trim()
+          const fallback = checkedText(st.lastFreeText.trim())
           ctx.add({
             agentId, kind: 'send-message', role: 'assistant', content: fallback,
             meta: { message: { type: 'text', text: fallback }, fallback: true }
@@ -954,6 +969,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
 
+      if (checkingDocument && (call.name !== 'read_document' || input.id !== saved?.id || input.version !== saved?.version)) {
+        turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Read only the exact saved version. No other action was executed.'})
+        continue
+      }
+
       // ---- fase 3 (§3bis L2/L5): comunicazione e invii esterni, gestiti dal loop ----
 
       // invio esterno chiamato direttamente: MAI eseguito, diventa una bozza
@@ -1009,13 +1029,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           ...(typeof viaTool === 'string' && viaTool ? { viaAnnotations: permissions.mcpAnnotationsOf(viaTool) } : {}),
           candidates: turnPrep.sendCandidates
         })
-        const draft = appendSend(agentId, call, prepared.message, emit, { status: 'pending' }, opts.taskId)
+        const via = prepared.message.via
+        const operation = via && draftOperation(via.tool, via.args)
+        if (operation && effectRoot && db() && effectState(db(),effectRoot,operation)) {
+          turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Delivery already attempted. Check the existing receipt. Do not retry.'})
+          continue
+        }
+        const draft = appendSend(agentId, call, prepared.message, emit, { status: 'pending', requestRoot: effectRoot, revision }, opts.taskId)
         // fase 8 (punto 1): l'auto-review può approvare l'INVIO della bozza
         // con le regole dell'utente ("Continua da solo quando…"); tutto ciò
         // che non convince il revisore resta card come prima
-        const via = prepared.message.via
         let autoSend: { ok: true; basis: 'rule' | 'request'; ruleMatched?: string; reason?: string } | { ok: false; error: string } | null = null
-        if (via && !prepared.viaRejected && st.autoApprovals < AUTO_REVIEW_MAX_PER_TURN) {
+        if (via && operation && !prepared.viaRejected && st.autoApprovals < AUTO_REVIEW_MAX_PER_TURN) {
           const action: AutoReviewAction = {
             tool: 'draft_external',
             draft: {
@@ -1036,10 +1061,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               const verdict = await permissions.check(via.tool, via.args, agentId)
               if (verdict.kind === 'deny') {
                 autoSend = { ok: false, error: 'send blocked by permissions' }
+              } else if (ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length) {
+                autoSend = { ok: false, error: 'Request changed' }
               } else {
+                assertAttempt()
+                if (db() && !claimDraft(db(),draft.id,agentId,JSON.stringify(draft.meta),draft.meta ?? {},
+                    {root:effectRoot, operation})) {
+                  turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Draft changed or already attempted. Check existing status. Do not retry.'})
+                  continue
+                }
                 st.autoApprovals++
                 try {
-                  const { output } = await executeTool(agentId, via.tool, via.args, { turnInitiator: opts.initiator })
+                  const { output, meta: result } = await executeTool(agentId, via.tool, via.args, { turnInitiator: opts.initiator })
+                  if (result.error || result.needsReconnect) throw Error('Delivery unverified')
+                  if (db()) confirmEffect(db(),effectRoot,operation)
                   // R2 (fase app — ritocchi): anche l'invio automatico NON
                   // fa notice (la card dice «Inviata automaticamente dalla
                   // regola»): l'esito, ripulito e troncato, vive nel meta
@@ -1053,18 +1088,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                   const updated = getEntries(agentId).find((e) => e.id === draft.id)
                   if (updated) emit({ type: 'entries', agentId, entries: [updated] })
                   autoSend = { ok: true, basis: decision.basis, ...(decision.basis === 'rule' && decision.ruleMatched ? { ruleMatched: decision.ruleMatched } : {}), ...(decision.reason ? { reason: decision.reason } : {}) }
-                  } catch (e) {
-                    const msg = e instanceof Error ? e.message : String(e)
-                    updateEntryMeta(draft.id, { ...draft.meta, status: 'error' })
-                    const updated = getEntries(agentId).find((e) => e.id === draft.id)
-                    if (updated) emit({ type: 'entries', agentId, entries: [updated] })
-                  autoSend = { ok: false, error: msg }
-                  }
+                } catch {
+                  updateEntryMeta(draft.id, { ...draft.meta, status: 'error', dispatchPending:true })
+                  const updated = getEntries(agentId).find((e) => e.id === draft.id)
+                  if (updated) emit({ type: 'entries', agentId, entries: [updated] })
+                  autoSend = { ok: false, error: 'Delivery unverified. Do not retry.' }
+                }
                 }
               }
             }
           }
-        if (!autoSend?.ok) {
+        if (!autoSend?.ok && !ctx.controller.signal.aborted && getEntries(agentId,draft.id-1).find(e=>e.id===draft.id)?.meta?.status==='pending') {
           // niente invio automatico (o fallito): la bozza aspetta l'utente
             emitNeedsInput(agentId, draft, formatUi(ui(UI.draftAwaiting, { preview: draft.content.slice(0, 80) }), loopUiLanguage()), emit)
           ctx.taskNeedsInput()
@@ -1076,7 +1110,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             : autoSend?.ok
                 ? `draft SENT automatically under the user's auto-review ${autoSend.basis === 'rule' ? `rule "${autoSend.ruleMatched}"` : 'judgment on the request'}: outcome reported in chat.`
               : autoSend && !autoSend.ok
-                ? `automatic send of the draft failed (${autoSend.error}): the draft waits for the user's click.`
+                ? `automatic send of the draft failed (${autoSend.error}). Check status before continuing.`
                 : prepared.viaAuto && prepared.message.via
                   ? `draft created with via ${prepared.message.via.tool} (chosen automatically: it is the only send tool for this channel); it will be sent only if the user clicks Send.`
                   : prepared.message.sendHint === 'pick'
@@ -1118,8 +1152,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           ...(input.dismissOnMoveOn ? { dismissOnMoveOn: true } : {})
         }
         const widget = appendSend(agentId, call, message, emit, canLink ? {
-          requestRoot: rootId, continueSignup: signupScope && !submitted && !generated
-        } : {}, opts.taskId)
+          requestRoot: rootId, revision, continueSignup: signupScope && !submitted && !generated
+        } : {requestRoot:effectRoot, revision, continueSignup:false}, opts.taskId)
         emitNeedsInput(agentId, widget, String(input.prompt ?? ''), emit)
         ctx.taskNeedsInput()
         turnPrep.messages.push({
@@ -1406,6 +1440,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('Read access blocked. Action not executed.', { browserDeny: true })
             continue
           }
+          observedPage = ''
+          dates = new CalendarContext()
           const fresh = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
           if (!fresh?.meta.browserPage || fresh.meta.browserError || fresh.meta.webError || fresh.meta.error) {
             pushResult('Action not executed. Get a fresh browser_snapshot before retrying.', { browserError: true })
@@ -1712,8 +1748,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               continue
             }
             submitted = true
+            if (effectRoot && db()) receipt = 'uncertain'
             submissionOrigin = formSubmit && page && /^https?:/.test(page) ? new URL(page).origin : ''
           }
+          if (call.name !== 'browser_screenshot') observedPage = ''
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
           bMeta = verifiedClick ? { ...r.meta, signupPolicy: formSubmit ? 'free' : 'open' } : r.meta
@@ -2026,7 +2064,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           agentId, kind: 'approval', role: 'system',
           content: formatUi(exchangeUi, loopUiLanguage()),
           meta: {
-            approvalId: approval.id, tool: call.name, input, status: 'pending', ui: exchangeUi,
+            approvalId: approval.id, tool: call.name, input, status: 'pending', requestRoot: effectRoot, revision, ui: exchangeUi,
             fileExchange: { direction: pre.plan.direction, macPath: pre.plan.macPath, boxPath: pre.plan.boxPath, size: pre.plan.size },
             keys: [arrow],
             // Q2 (fase squadra): lo scambio file col Mac è dell'insieme FISSO
@@ -2124,7 +2162,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           agentId, kind: 'approval', role: 'system',
           content: formatUi(writeUi, loopUiLanguage()),
           meta: {
-            approvalId: approval.id, tool: call.name, input, status: 'pending', ui: writeUi,
+            approvalId: approval.id, tool: call.name, input, status: 'pending', requestRoot: effectRoot, revision, ui: writeUi,
             fileWrite: { ...pre.plan },
             keys: [pre.plan.shortPath],
             ...(squad ? { squadId: squad.id, squadAlwaysAsk: true } : {})
@@ -2477,6 +2515,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const approval: Approval = { id: randomUUID(), agentId, tool: call.name, input: { ...input, origin }, status: 'pending', createdAt: Date.now() }
             const fillUi = ui(UI.cardFillAsk, { label: login.label, origin })
             const decision = await ctx.awaitCard(approval, 'send-message', formatUi(fillUi, loopUiLanguage()), {
+              requestRoot: effectRoot, revision,
               message: { type: 'fill', id: login.id, label: login.label, origin, fields },
               tool: call.name, input: { ...input, origin }, fill: { loginId: login.id, origin }, ui: fillUi,
               // Q2 (fase squadra): fill_credential è dell'insieme FISSO — la
@@ -2547,7 +2586,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             reason,
             ...(st.contaminated ? { untrusted: true as const } : {})
           },
-          tool: call.name, input, secureInput: true, ui: secureUi
+          requestRoot: effectRoot, revision, tool: call.name, input, secureInput: true, ui: secureUi
         })
         if (decision !== 'allow') {
           pushResult('cancelled by the user')
@@ -3056,7 +3095,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             agentId, kind: 'approval', role: 'system',
             content: formatUi(delegationUi, loopUiLanguage()),
             meta: {
-              approvalId: approval.id, tool: call.name, input, status: 'pending', ui: delegationUi,
+              approvalId: approval.id, tool: call.name, input, status: 'pending', requestRoot: effectRoot, revision, ui: delegationUi,
               contaminated: true, keys: [`delega a ${dest.name}`],
               ...(squad ? { squadId: squad.id } : {})
             }
@@ -3563,7 +3602,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // C4: la card mostra i nomi dei segreti usati dal comando.
             // Fase 17c (C2): meta.ui (id+valori) per la lingua dell'interfaccia
             meta: {
-              approvalId: approval.id, tool: call.name, input, status: 'pending', keys: verdict.keys,
+              approvalId: approval.id, tool: call.name, input, status: 'pending', requestRoot: effectRoot, revision, keys: verdict.keys,
               // fase comandi-mac (CM-B): la card di comando_mac — «Consenti sempre» offerto (con l'ambito: questo bot o tutti) o spento col motivo.
               // Prende il posto di macCommandAlwaysAsk (CM6): le card di prima restano «solo una volta» (resolveApproval non salva per loro)
               ...(verdict.macAlways ? { macCommandAlways: verdict.macAlways } : {}),
@@ -3818,6 +3857,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
         }
         const { output, meta, images } = executed
+        if (work && !meta.error) {
+          const card = meta.libraryCard as {type?:string;id:string;version:number} | undefined
+          if (card?.type === 'document') { saved = card; wrongVersion = false }
+          if (saved && meta.libraryRead) wrongVersion = meta.libraryRead !== saved.id || meta.libraryReadVersion !== saved.version
+        }
         if (work && call.name==='update_task' && opts.taskId !== undefined && meta.task===opts.taskId && input.status==='done') {
           const trail=turnPrep.scopedEntries().filter(e=>e.id>Math.max(revision,st.turnEntryId))
           taskClosure=verifyWork(target,String(input.summary ?? ''),trail,work.root.id,work.learned)

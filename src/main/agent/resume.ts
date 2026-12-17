@@ -36,7 +36,8 @@ export function planResume(entries: TranscriptEntry[], entryId: number): ResumeP
     turn.some((e) => e.kind === 'event' && e.meta?.turnEnd) ||
     (!!last && last.kind === 'message' && last.role === 'assistant' && last.content.trim() !== '')
   // ogni approval ancora pending dell'agente scade (anche di turni precedenti)
-  const pendingApprovals = entries.filter((e) => e.kind === 'approval' && e.meta?.status === 'pending')
+  const pendingApprovals = entries.filter((e) => e.meta?.status === 'pending' &&
+    (e.kind === 'approval' || (e.kind === 'send-message' && typeof e.meta.approvalId === 'string')))
   // tool-call del turno senza tool-result: l'esito è andato perso con il crash
   const answered = new Set(
     turn.filter((e) => e.kind === 'tool-result').map((e) => String(e.meta?.callId ?? ''))
