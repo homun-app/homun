@@ -1,4 +1,4 @@
-import { signupProbe, type SignupCheck } from './registration'
+import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
 // Transport con command 'docker' e argv PURI (wrapper COSTANTE che scrive il
@@ -1262,4 +1262,16 @@ export async function inspectSignup(agentId: string, ref: string, page: string):
     }
   } catch { /* Missing evidence never authorizes an action. */ }
   return 'unknown'
+}
+
+export async function inspectFormState(agentId: string, origin: string): Promise<FormState> {
+  const s = sessions.get(agentId)
+  if (!s || userControlActive(agentId)) return 'unknown'
+  try {
+    if (new URL(s.url ?? '').origin !== origin) return 'unknown'
+    const result = await s.client.callTool({ name: 'browser_evaluate', arguments: { function: formStateProbe(origin) } })
+    if (result.isError || userControlActive(agentId) || new URL(s.url ?? '').origin !== origin) return 'unknown'
+    const state = parseEvaluateJson(mcpText(result))
+    return formStates.find(x => x === state) ?? 'unknown'
+  } catch { return 'unknown' }
 }

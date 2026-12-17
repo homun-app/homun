@@ -597,6 +597,7 @@ vi.mock('../../sandbox', () => ({
 vi.mock('../../vault', () => ({
   listLogins: async () => [],
   registrationExists: async () => false,
+  registrationCandidate: async () => null,
   createRegistrationLogin: async () => { throw Error('unexpected creation') },
   getLoginForFill: async () => { throw Error('unexpected login') },
   revealSecret: async (name: string) => {
@@ -5316,14 +5317,18 @@ describe('fase 11b: il browser del bot nel loop', () => {
     { mode: 'auto', check: 'free', expected: [], empty: false },
     { mode: 'auto', check: 'review', expected: ['browser_click'], empty: true },
     { mode: 'auto', check: 'unknown', expected: ['browser_click'], empty: false },
-    { mode: 'auto', check: 'optional', expected: [], empty: false }
-  ] as const)('signup journey $mode, form $check, no secret in transcript', async ({ mode, check, expected, empty }) => {
+    { mode: 'auto', check: 'optional', expected: [], empty: false },
+    { mode: 'auto', check: 'free', expected: [], empty: false, follow: true },
+    { mode: 'never', check: 'review', expected: ['browser_click'], empty: false, follow: true },
+    { mode: 'never', check: 'free', expected: ['fill_credential'], empty: false, follow: true, retry: true }
+  ] as const)('signup journey $mode, form $check, no secret in transcript', async ({ mode, check, expected, empty, follow = false, retry = false }) => {
     h.db.settings.set('approvals.bot.' + AGENT, mode)
     const browser = await import('../browser')
     const vault = await import('../../vault')
     const origin = 'https://club.example'
     const url = origin + '/signup'
     const password = 'Synthetic-vault-only-333'
+    const snapshot = '- textbox "Email" [ref=e2]\n- textbox "New password" [ref=e3]\n- textbox "Confirm password" [ref=e4]'
     const writes: string[] = []
     const refs = {
       e2: { role: 'textbox', name: 'Email', text: '' },
@@ -5342,6 +5347,12 @@ describe('fase 11b: il browser del bot nel loop', () => {
       })),
       vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
       vi.spyOn(browser, 'inspectSignup').mockResolvedValue(check),
+      vi.spyOn(browser, 'inspectFormState').mockResolvedValue(follow ? 'present' : 'registered'),
+      vi.spyOn(browser, 'lastSnapshotOf').mockReturnValue(snapshot),
+      vi.spyOn(vault, 'registrationExists').mockResolvedValue(retry),
+      vi.spyOn(vault, 'registrationCandidate').mockResolvedValue(retry ? {
+        id: 'login_club', createdAt: Date.now() - 3000, issuer: AGENT
+      } : null),
       vi.spyOn(browser, 'typeIntoFieldForFill').mockImplementation(async (_, ref, value) => {
         if (value !== password) throw Error()
         writes.push(ref)
@@ -5359,14 +5370,29 @@ describe('fase 11b: il browser del bot nel loop', () => {
     ]
     try {
       const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+      let respondedTo: number | undefined
+      if (retry) {
+        h.db.entries.push({ agentId: AGENT, id: h.db.nextId++, createdAt: Date.now() - 2000, kind: 'tool-result', role: 'system', content: '', meta: { registrationFilled: true } })
+      }
+      if (follow) {
+        h.llm.queue = [call('q1', 'ask_user', { prompt: 'Hai già la tessera?', options: [{label:'Nuova iscrizione', value:'new'}, {label:'Annulla',value:'stop'}] })]
+        await runTurn(AGENT, 'Creami la card gratuita su club.example', emit)
+        const widget = h.db.entries.findLast(e => e.kind === 'send-message')!
+        expect(widget.meta?.requestRoot).toBeDefined()
+        widget.meta!.respondedValue = 'new'
+        respondedTo = widget.id
+      }
       h.llm.queue = [
         call('s1', 'browser_open', { url: mode === 'ask' ? url : origin + '/' }),
         call('s2', 'browser_type', { ref: 'e2', text: 'ada@example.test' }),
+        follow ? call('s3', 'ask_user', { prompt:'Manca solo la password. Come procedo?', options: [] }) :
         call('s3', 'fill_credential', { id: 'new', username_ref: 'e2', password_ref: 'e3', confirm_password_ref: 'e4' }),
         call('s4', 'browser_click', { ref: 'e5' }),
-        ...(empty ? [{ text: '' }, { text: 'Risposta recuperata' }] : [call('s5', 'send_to_user', { text: check === 'optional' ? 'Modulo non inviato' : 'Iscrizione completata' })])
+        ...(follow ? [call('s6', 'browser_click', { ref: 'e5' }), {text: 'L’email è probabilmente già registrata.'}] :
+          empty ? [{ text: '' }, { text: 'Risposta recuperata' }] : [call('s5', 'send_to_user', { text: check === 'optional' ? 'Modulo non inviato' : 'Iscrizione completata' })])
       ]
-      const turn = runTurn(AGENT, mode === 'ask' ? 'Crea la card su ' + url + ' con ada@example.test' : 'Registrami su club.example', emit)
+      const turn = follow ? runTurn(AGENT, 'Nuova iscrizione', emit, undefined, {respondedTo}) :
+        runTurn(AGENT, mode === 'ask' ? 'Crea la card su ' + url + ' con ada@example.test' : 'Registrami su club.example', emit)
       const pending = () => h.db.entries.find(e => e.meta?.approvalId && e.meta.status === 'pending')
       let finished = false
       const completed = turn.finally(() => { finished = true })
@@ -5386,6 +5412,13 @@ describe('fase 11b: il browser del bot nel loop', () => {
       }
       await completed
       expect(h.db.entries.filter(e => e.meta?.approvalId).map(e => e.meta?.tool)).toEqual(expected)
+      if (follow) {
+        expect(h.db.entries.filter(e => e.meta?.duplicateSubmit)).toHaveLength(1)
+        expect(h.db.entries.filter(e => e.meta?.formState === 'present')).toHaveLength(1)
+        expect(h.db.entries.findLast(e => e.kind === 'send-message')?.content).not.toContain('probabilmente')
+        expect(h.db.entries.some(e => e.meta?.registrationFilled && e.meta?.autoPassword === !retry)).toBe(true)
+        if (retry) expect(vault.createRegistrationLogin).not.toHaveBeenCalled()
+      }
       if (empty) expect(h.db.entries.some(e => e.kind === 'send-message' && e.content === 'Risposta recuperata')).toBe(true)
       expect(writes).toEqual(['e3', 'e4'])
       if (check === 'optional') {

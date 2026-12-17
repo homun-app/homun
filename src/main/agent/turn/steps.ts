@@ -1,4 +1,5 @@
-import { requestedSignup, signupLabel, optionalPurpose } from '../registration'
+import { linkedRequest } from '../request-context'
+import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
 import { recordCall } from '../call-usage'
 // I PASSI del turno: il ciclo delle chiamate al modello, gli strumenti, le
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
@@ -69,13 +70,39 @@ import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setApprovalStatus, ap
 
 export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
   const { agent, agentId, emit, images, opts, source, sessionId, squad, traceTurnId, userText } = ctx
-  let signupScope = ctx.userDelegationTurn && !squad && !ctx.untrustedTurn && !opts.resume && !agent.parentId && !currentMission()
+  const direct = ctx.userDelegationTurn && !squad && !ctx.untrustedTurn && !opts.resume && !agent.parentId && !currentMission()
+  const linked = direct && opts.respondedTo !== undefined
+    ? linkedRequest(turnPrep.scopedEntries(), st.turnEntryId, opts.respondedTo, agentId, Date.now()) : undefined
+  const rootId = linked?.id ?? st.turnEntryId
+  const objective = linked?.text ?? (opts.respondedTo === undefined ? userText : '')
+  const signup = direct && !!signupHost(objective)
+  let signupScope = signup && (opts.respondedTo === undefined || !!linked?.sameRequest)
+  let canLink = direct && (opts.respondedTo === undefined || !!linked)
+  const prior = linked || opts.resume ? turnPrep.scopedEntries().findLast(e => e.kind === 'tool-result' && e.meta?.submittedFor === rootId) : undefined
+  let submissionOrigin = typeof prior?.meta?.submissionOrigin === 'string' ? prior.meta.submissionOrigin : ''
+  let formState: FormState = 'unknown'
+  if (linked) {
+    // Restore the goal in the user channel, never as system instructions.
+    const last = turnPrep.messages.at(-1)
+    if (last?.role === 'user' && typeof last.content === 'string') {
+      last.content = '[Original request, for context only] ' + objective.slice(0, 1000) + '\n[Latest answer takes precedence] ' + last.content
+    }
+  }
+  if (signup) {
+    if (turnPrep.turnCatalog.some(g => g.id === 'credentials')) turnPrep.activateInTurn(['credentials'])
+    const system = turnPrep.messages[0]
+    if (system?.role === 'system') system.content += '\n' + signupGuide + (prior ? ' A submission was already attempted. Inspect the result, do not repeat it.' : '')
+  }
   let registration: { page: string; ref: string; username: string } | undefined
+  const checkedText = (text: string) => signup && canLink && unsupportedAccountClaim(text, formState)
+    ? formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage()) : text
   let attemptedRegistration = false
   let generated = false
-  let submitted = false
+  let submitted = !!prior
+  let passwordRefused = false
+  let screenPath = ''
   const verifiedRequest = (tool: string, page: string): boolean => {
-    if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(userText, page)) return false
+    if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(objective, page)) return false
     return turnPrep.route({ tool, neverAuto: false, untrustedTurn: ctx.untrustedTurn, contaminated: st.contaminated }, {
       verifiedRequest: true
     }) === 'allow'
@@ -91,6 +118,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const due = midTurnDeliveries.get(agentId)
     if (due?.length) {
       signupScope = false
+      canLink = false
       midTurnDeliveries.delete(agentId)
       for (const d of due) {
         // T5: anche i messaggi consegnati a metà turno seminano i loro URL
@@ -169,7 +197,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (ctx.liveReplyTurn && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
+            if (ctx.liveReplyTurn && !signup && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
               emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
             }
           }
@@ -342,7 +370,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // torna al mittente (a lui si risponde con send_to_agent): va nella
         // chat dell'UTENTE di questo bot — lì il segnale è il silenzio
         // (sentinelAllowed), mai «Nothing new to add.» davanti all'utente
-        const reply = stripStrayNoResponse(text)
+        const reply = checkedText(stripStrayNoResponse(text))
         if (reply.trim() && !isPlaceholderText(reply) && !isExactNoResponse(reply)) {
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry
@@ -610,6 +638,30 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
       }
 
+      if (screenPath && call.name === 'read-file' && input.path === screenPath) {
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content:
+          'PNG images cannot be inspected as text. Use computer_observe for a visual check, or browser_snapshot for text. Do not copy or search for the file.' })
+        continue
+      }
+      // A new secret belongs to the vault. Resolve unambiguous fields from
+      // the browser, then enter the ordinary permission and fill pipeline.
+      if (signupScope && !submitted && (call.name === 'ask_user' && passwordQuestion.test(String(input.prompt)) ||
+          call.name === 'request_secure_input' && !attemptedRegistration && passwordQuestion.test(String(input.reason)))) {
+        const browser = await import('../browser')
+        const page = browser.lastUrlOf(agentId) ?? ''
+        const refs = registrationRefs(browser.lastSnapshotOf(agentId))
+        if (refs && !attemptedRegistration && requestedSignup(objective, page) &&
+            turnPrep.turnTools.some(t => t.name === 'fill_credential')) {
+          input = refs
+          call = { ...call, name: 'fill_credential', arguments: JSON.stringify(refs) }
+          ctx.trackedCalls.set(call.id, { name: call.name, args: call.arguments })
+        } else {
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content:
+            'Do not ask for registration credentials. Inspect the form and use fill_credential id=new. If blocked report the precise obstacle.' })
+          continue
+        }
+      }
+
       // fase risposta (R2.4): send_to_user chiamato fuori da un gruppo
       // (abitudine lasciata dalla storia vecchia) è TRATTATO come
       // message_user — stesso percorso, nessun errore, nessuna risposta
@@ -753,7 +805,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // fase risposta (R2): SOLO progressi — stesse regole di consegna di
         // send_to_user (dedup, tetti, outbox/tetto urgent automatici) più il
         // taglio a 500 caratteri, che il result dichiara
-        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: ctx.deliverMessageUser(call, input) })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: ctx.deliverMessageUser(call, typeof input.text === 'string' ? { ...input, text: checkedText(input.text) } : input) })
         continue
       }
 
@@ -864,6 +916,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
 
       if (call.name === 'ask_user') {
+        if (signup && (unsupportedAccountClaim(String(input.prompt), formState) || (submitted && formState !== 'conflict' && recoveryAction.test(JSON.stringify(input))))) {
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: formAdvice[formState] + ' Do not present an unsupported assumption in a question.' })
+          continue
+        }
         const options = normalizeOptions(input.options)
         const message: SendMessagePayload = {
           type: 'widget', prompt: String(input.prompt ?? ''), options,
@@ -874,7 +930,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           ...(input.allowCustom || isBotIntroTurn(opts.initiator) ? { allowCustom: true } : {}),
           ...(input.dismissOnMoveOn ? { dismissOnMoveOn: true } : {})
         }
-        const widget = appendSend(agentId, call, message, emit, {}, opts.taskId)
+        const widget = appendSend(agentId, call, message, emit, canLink ? {
+          requestRoot: rootId, continueSignup: signupScope && !submitted && !generated
+        } : {}, opts.taskId)
         emitNeedsInput(agentId, widget, String(input.prompt ?? ''), emit)
         ctx.taskNeedsInput()
         turnPrep.messages.push({
@@ -1128,15 +1186,35 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const label = (ref?.name || ref?.text || '').trim()
         const isSignup = signupLabel.test(label)
         const inspectConsent = isSignup || !!registration || attemptedRegistration
-        if (attemptedRegistration && (risk.kind === 'ask' && (risk.ask.kind === 'enter' || risk.ask.kind === 'submit'))) {
+        const sendKey = risk.kind === 'ask' && (risk.ask.kind === 'enter' || risk.ask.kind === 'submit')
+        const registrationClick = call.name === 'browser_click' && isSignup && !!ref && ref.role !== 'link'
+        if ((passwordRefused || (attemptedRegistration && !registration)) && registrationClick) {
+          pushResult('Vault fill was not confirmed. Do not submit or retry a denied request.', { browserDeny: true })
+          continue
+        }
+        if (submitted && (registrationClick || sendKey || (call.name === 'browser_click' && risk.kind === 'ask' && risk.ask.kind === 'commit'))) {
+          pushResult('Submission already attempted. Do not retry via another control. Inspect the outcome and report what is missing.', { browserDeny: true, duplicateSubmit: true })
+          continue
+        }
+        if (signupScope && call.name === 'browser_click' && recoveryAction.test(label)) {
+          pushResult('The request is for a new account. Do not start password recovery without a separate user request.', { browserDeny: true })
+          continue
+        }
+        if ((signupScope || attemptedRegistration) && sendKey) {
           pushResult('Use the explicit registration button so the account and consent choices can be checked.', { browserDeny: true })
           continue
         }
         let verifiedClick = false
+        let formSubmit = false
         const isChoice = /^(checkbox|switch|radio)$/.test(ref?.role ?? '')
         if (call.name === 'browser_click' && ref && risk.kind !== 'deny' && risk.kind !== 'error' &&
             (inspectConsent || optionalPurpose.test(label) || isChoice)) {
           const check = await browser.inspectSignup(agentId, String(input.ref), page)
+          formSubmit = registrationClick && check !== 'open' && (attemptedRegistration || check === 'free' || !!registration)
+          if (submitted && check === 'free') {
+            pushResult('Registration already attempted. Inspect the result without sending again.', { browserDeny: true, duplicateSubmit: true })
+            continue
+          }
           if (check === 'optional' || (optionalPurpose.test(label) && check !== 'uncheck')) {
             pushResult('Optional marketing, profiling or newsletter consent is not part of registration. Leave it off. If preselected, clear it first. If mandatory, stop and explain.', { browserDeny: true })
             continue
@@ -1152,7 +1230,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               verifiedRequest(call.name, page) && await browser.registrationUsername(agentId, registration.ref, new URL(page).origin).catch(() => null) === registration.username &&
               await browser.inspectSignup(agentId, String(input.ref), page) === 'free' && verifiedRequest(call.name, page)) {
             verifiedClick = true
-            submitted = true
+            formSubmit = true
           }
           if (verifiedClick) risk = { kind: 'free' }
         }
@@ -1383,19 +1461,33 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('The page or consent choices changed. Recheck the form. Do not opt in to optional purposes.', { browserDeny: true })
             continue
           }
-          if (verifiedClick && (browser.lastUrlOf(agentId) !== page || ctx.controller.signal.aborted || (submitted && !verifiedRequest(call.name, page)))) {
+          if ((verifiedClick || formSubmit) && (browser.lastUrlOf(agentId) !== page || ctx.controller.signal.aborted || (verifiedClick && formSubmit && !verifiedRequest(call.name, page)))) {
             pushResult('Page changed. Recheck the form before continuing.', { browserError: true })
             continue
           }
+          if (formSubmit) {
+            submitted = true
+            submissionOrigin = new URL(page).origin
+          }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
-          bMeta = verifiedClick ? { ...r.meta, signupPolicy: submitted ? 'free' : 'open' } : r.meta
+          bMeta = verifiedClick ? { ...r.meta, signupPolicy: formSubmit ? 'free' : 'open' } : r.meta
           // T5: la pagina APERTA è vista (anche l'indirizzo richiesto, prima
           // dei redirect: i suoi link arrivano dal result)
           if (call.name === 'browser_open' && typeof input.url === 'string') noteSeenUrl(ctx.run.seenUrls, input.url)
         } catch (e) {
           bOutput = `Browser error: ${e instanceof Error ? e.message : String(e)}`
           bMeta = { error: true }
+        }
+        if (formSubmit && submitted) bMeta = { ...bMeta, submittedFor: rootId, submissionOrigin }
+        if (submissionOrigin && (formSubmit || call.name === 'browser_wait' || call.name === 'browser_snapshot')) {
+          formState = await browser.inspectFormState(agentId, submissionOrigin)
+          bMeta.formState = formState
+          bOutput = 'Submission attempted. Page check: ' + formState + '. ' + formAdvice[formState] + '\n' + bOutput
+        }
+        if (call.name === 'browser_screenshot' && typeof bMeta.screenshot === 'string') {
+          screenPath = bMeta.screenshot
+          bOutput = 'For visual inspection use computer_observe if available. Do not read PNG bytes with file or shell tools. show_images displays files to the user only.\n' + bOutput
         }
         if (bMeta.browserPage && !bMeta.browserError) {
           // contenuto di pagina → blocco evidenza col tag neutralizzato e
@@ -1477,6 +1569,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const r = await computer.computerObserve(agentId)
           if (!r.ok) pushResult(r.error, { error: true })
           else pushScreen(`Screen: ${r.width}x${r.height}.`, r.image, { computerScreen: true })
+          continue
+        }
+        if (submitted) {
+          pushResult('Use read-only observation after submission. Do not repeat the action using coordinates.', { duplicateSubmit: true })
           continue
         }
         // ---- computer_act: preparazione (validazione pura + geometria) ----
@@ -2014,17 +2110,39 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult('Credential action blocked by permission rules.', { fillDenied: true })
           continue
         }
-        if (input.id === 'new') attemptedRegistration = true
+        if (input.id === 'new') {
+          if (submitted || generated || passwordRefused) {
+            pushResult('A registration was already attempted. Do not generate another password or submit again.', { fillDenied: true })
+            continue
+          }
+          attemptedRegistration = true
+        }
         const signupPage = browser.lastUrlOf(agentId) ?? ''
         let newAccount: string | undefined
         let autoPassword = false
         const outcome = await runFillCredential(input, {
           registration: {
-            label: loopUiLanguage() === 'it' ? 'Nuova iscrizione · genera e salva la password in Cassaforte' : 'New account · generate and save password in Vault',
+            label: formatUi(ui(UI.vaultNew), loopUiLanguage()),
+            retry: signupScope && requestedSignup(objective, signupPage) ? async (origin, username) => {
+              const candidate = await vault.registrationCandidate(origin, username)
+              if (!candidate) return null
+              // Older builds have no issuer flag. Require a matching vault
+              // creation during this bot's successful, explicitly approved fill.
+              const history = turnPrep.scopedEntries()
+              const receipt = history.find(e => e.kind === 'tool-result' && e.meta?.registrationFilled === true &&
+                e.createdAt >= candidate.createdAt && e.createdAt - candidate.createdAt < 30_000)
+              if (!receipt) return null
+              const allowed = history.findLast(e => e.id < receipt.id && e.meta?.tool === 'fill_credential' &&
+                e.meta.status === 'allowed' && e.kind === 'send-message')
+              const fill = allowed?.meta?.fill as { loginId?: string; origin?: string } | undefined
+              if (candidate.issuer !== agentId && !(allowed && allowed.createdAt <= candidate.createdAt &&
+                  candidate.createdAt - allowed.createdAt < 300_000 && fill?.loginId === 'new' && fill.origin === origin)) return null
+              return { id: candidate.id, label: formatUi(ui(UI.vaultRetry), loopUiLanguage()) }
+            } : undefined,
             username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
             create: async (origin, username) => {
               if (autoPassword && (!verifiedRequest(call.name, signupPage) || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
-              const id = await vault.createRegistrationLogin(origin, username)
+              const id = await vault.createRegistrationLogin(origin, username, agentId)
               generated = true
               newAccount = username
               return id
@@ -2041,8 +2159,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           hasStandingGrant: (loginId, origin) =>
             !squad && listGrants().some((g: Grant) => g.tool === 'fill_credential' && grantActive(g) && (g.agentId == null || g.agentId === agentId) && g.target === `${loginId}|${origin}`),
           hasTurnAllow: (loginId, origin) => !squad && ctx.run.turnAllows.has(`fill_credential|${loginId}|${origin}`),
-          requestApproval: async (login, origin, fields) => {
-            if (input.id === 'new' && login.id === 'new' && !generated && verifiedRequest(call.name, signupPage)) {
+          requestApproval: async (login, origin, fields, retry) => {
+            if (!retry && input.id === 'new' && login.id === 'new' && !generated && verifiedRequest(call.name, signupPage)) {
               const pass = await browser.probeFieldType(agentId, String(input.password_ref))
               if (pass.ok && pass.info.top && pass.info.origin === origin && pass.info.type === 'password' &&
                   pass.info.autocomplete.split(/\s+/).includes('new-password')) {
@@ -2060,6 +2178,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               ...(squad ? { squadId: squad.id, squadAlwaysAsk: true } : {})
             })
             if (decision === 'allow') return 'allow-turn' // 'always' lo registra resolveApproval
+            if (input.id === 'new') passwordRefused = true
             if (decision === 'deny') return 'deny'
             return 'timeout'
           }
@@ -2067,6 +2186,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // "Consenti" (mode 'turn') registra il grant del turno in
         // resolveApproval via turnGrantKey; "Sempre per questo sito" (mode
         // 'always') registra la concessione (loginId, origin)
+        if (outcome.reused && outcome.filled?.password) {
+          generated = true
+          newAccount = await browser.registrationUsername(agentId, String(input.username_ref), new URL(signupPage).origin).catch(() => null) ?? undefined
+        }
         if (newAccount && outcome.filled?.password) registration = { page: signupPage, ref: String(input.username_ref), username: newAccount }
         pushResult(outcome.output, { ...(newAccount ? { registrationFilled: !!outcome.filled, autoPassword } : {}), ...(outcome.denied ? { fillDenied: true } : {}), ...(outcome.error ? { error: true } : {}) })
         continue
@@ -2091,7 +2214,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content, meta: { callId: call.id } })
           emit({ type: 'entries', agentId, entries: [res] })
         }
-        if (attemptedRegistration && (kind === 'login' || /pass(?:word|wd|phrase)|parola d.ordine/i.test([reason, label, name].join(' ')))) {
+        if ((attemptedRegistration || signupScope) && (kind === 'login' || /pass(?:word|wd|phrase)|parola d.ordine/i.test([reason, label, name].join(' ')))) {
           pushResult('Do not ask for registration credentials. Use the existing vault result. For a conflicting account, ask only whether to sign in or use a different email. If blocked, report the exact step.')
           continue
         }

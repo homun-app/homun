@@ -40,6 +40,7 @@ export interface FillDeps {
     label: string
     username(ref: string, origin: string): Promise<string | null>
     create(origin: string, username: string): Promise<string>
+    retry?(origin: string, username: string): Promise<{ id: string; label: string } | null>
     exists(origin: string, username: string): Promise<boolean>
   }
   getLogin(id: string): Promise<VaultLogin>
@@ -50,10 +51,11 @@ export interface FillDeps {
   hasStandingGrant(loginId: string, origin: string): boolean
   hasTurnAllow(loginId: string, origin: string): boolean
   /** La card: "Compilo il login «label» su origin?" (l'attesa la fa il loop) */
-  requestApproval(login: { id: string; label: string }, origin: string, fields: string[]): Promise<FillApproval>
+  requestApproval(login: { id: string; label: string }, origin: string, fields: string[], retry?: boolean): Promise<FillApproval>
 }
 
 export interface FillOutcome {
+  reused?: boolean
   output: string
   /** rifiutato DAI CONTROLLI (nessuna card): l'origine o i ref non vanno bene */
   denied?: boolean
@@ -193,14 +195,17 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
     if (!await valid()) return denied
     const username = await reg.username(user.ref, origin)
     if (!username) return denied
-    if (await reg.exists(origin, username)) return {
+    const existing = await reg.exists(origin, username)
+    const retry = existing ? await reg.retry?.(origin, username) : null
+    if (existing && !retry) return {
       denied: true,
       output: 'This account already has a saved login. Do not overwrite it or request a new secret. A saved login is not proof of registration. Check the site for account status. If unclear, ask once whether to sign in or register with another email.'
     }
-    const decision = await deps.requestApproval({ id: 'new', label: reg.label }, origin, ['password'])
+    const decision = await deps.requestApproval({ id: 'new', label: retry?.label ?? reg.label }, origin, ['password'], !!retry)
     if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
     if (!await valid() || await reg.username(user.ref, origin) !== username) return denied
-    const id = await reg.create(origin, username)
+    if (retry && (await reg.retry?.(origin, username))?.id !== retry.id) return denied
+    const id = retry?.id ?? await reg.create(origin, username)
     saved = true
     const login = await deps.getLogin(id)
     if (login.id !== id || login.username !== username || !login.origins.includes(origin)) throw Error()
@@ -211,6 +216,7 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
           current.info.autocomplete.includes('current-password')) throw Error()
       if (!(await deps.typeInto(ref, login.password)).ok) throw Error()
     }
+    if (retry) return { reused: true, filled: { password: true }, output: 'Previous registration password filled from vault. No submission yet.' }
     return { filled: { password: true }, output: 'New password saved in the vault and filled. Registration has not been submitted.' }
   } catch {
     return { error: true, output: saved ? 'Login saved but fill unconfirmed. Do not submit.' : 'Login not created. Do not submit.' }

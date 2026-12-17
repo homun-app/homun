@@ -432,7 +432,17 @@ export async function registrationExists(origin: string, username: string): Prom
   return logins().some(item => sameAccount(key, item, origin, username))
 }
 
-export async function createRegistrationLogin(origin: string, username: string): Promise<string> {
+export async function registrationCandidate(origin: string, username: string) {
+  const key = await getMasterKey()
+  const matches = logins().filter(item => sameAccount(key, item, origin, username))
+  const item = matches[0]
+  if (!item || matches.length !== 1 || item.createdAt !== item.updatedAt || item.origins.length !== 1) return null
+  const data = JSON.parse(unseal(key, item.sealed))
+  if (data.totp || data.username !== username) return null
+  return { id: item.id, createdAt: item.createdAt, issuer: data.registrationAgent as string | undefined }
+}
+
+export async function createRegistrationLogin(origin: string, username: string, registrationAgent?: string): Promise<string> {
   if (!validHttpsOrigin(origin) || !username.trim() || username.length > 254) throw Error('Invalid registration')
   const key = await getMasterKey()
   // No await between the duplicate check and the write.
@@ -446,7 +456,7 @@ export async function createRegistrationLogin(origin: string, username: string):
   } while (!classes.every(chars => [...password].some(c => chars.includes(c))))
   const id = newVaultId('login')
   const now = Date.now()
-  const sealed = seal(key, JSON.stringify({ username, password }))
+  const sealed = seal(key, JSON.stringify({ username, password, registrationAgent }))
   const host = new URL(origin).host
   const labels = new Set(list.map(item => item.label))
   let label = host
