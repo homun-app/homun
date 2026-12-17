@@ -41,17 +41,17 @@ import { SettingsAdvanced } from './SettingsAdvanced'
 import { Text } from '../ui/text'
 
 const MODES: ReadonlyArray<{ id: ApprovalsMode; label: MessageDescriptor }> = [
-  { id: 'ask', label: msg`Chiedi` },
-  { id: 'auto', label: msg`Automatico` },
-  { id: 'never', label: msg`Non chiedere` }
+  { id: 'ask', label: msg`Richiedi approvazione` },
+  { id: 'auto', label: msg`Approva per me` },
+  { id: 'never', label: msg`Accesso completo` }
 ]
 
 const MODE_SENTENCES: Record<ApprovalsMode, MessageDescriptor> = {
-  ask: msg`Il bot chiede prima di ogni azione che cambia qualcosa: inviare, scrivere, eseguire comandi. Leggere non chiede.`,
+  ask: msg`Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.`,
   // RW (fase revisore sulla richiesta): il giudice di Rakazo — passa ciò che
   // serve a ciò che hai chiesto, chiede ciò che va oltre e non si annulla
-  auto: msg`Un modello controlla ogni azione: fa passare quello che serve a ciò che hai chiesto e ti chiede quando va oltre e non si annulla facilmente (scrivere a qualcuno, pagare, cancellare, pubblicare). Le tue regole vengono prima.`,
-  never: msg`Ogni azione parte senza aspettare.`
+  auto: msg`Procede quando può verificare la richiesta. Se ha dubbi, chiede.`,
+  never: msg`Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.`
 }
 
 /** Una concessione salvata, come arriva da grantsList. */
@@ -155,6 +155,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
         <div className="px-4 py-row-pad">
           {/* il segmento dei tre modi: largo quanto la scheda, alto 36 (sta in una pagina, non in una riga).
               «Non chiedere» non si salva al clic: chiede la conferma (qui sotto) */}
+          <Text size="caption" tone="muted" shrink={false} className="mb-2"><Trans>Livello generale per i bot senza una scelta individuale.</Trans></Text>
           <SettingsSegments<ApprovalsMode>
             size="md"
             fill
@@ -184,7 +185,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
               description={
                 cfg.providerId && cfg.model
                   ? `${cfg.model}`
-                  : t`Nessuno: senza, Automatico chiede sempre.`
+                  : t`Nessun revisore. Le azioni non verificabili richiedono conferma.`
               }
               control={
                 <span className="flex items-center gap-3">

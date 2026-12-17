@@ -583,9 +583,9 @@ export async function runReviewer(
  * Ritorna null se il modo non è Automatico, se il revisore manca o l'azione è
  * fuori ambito a prescindere.
  */
-export async function reviewWithConfiguredModel(action: AutoReviewAction, lang: Lang = 'en'): Promise<{ cfg: AutoReviewSettings; outcome: ReviewerOutcome } | null> {
+export async function reviewWithConfiguredModel(action: AutoReviewAction, lang: Lang = 'en', mode?: ApprovalsMode): Promise<{ cfg: AutoReviewSettings; outcome: ReviewerOutcome } | null> {
   const { getSetting } = await import('../store/db')
-  if (approvalsMode({ getSetting }) !== 'auto') return null
+  if ((mode ?? approvalsMode({ getSetting })) !== 'auto') return null
   const stored = { ...DEFAULT_AUTO_REVIEW, ...getSetting<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW) }
   // il modo è la fonte: autoReviewDecision legge cfg.enabled, quindi qui vale
   // sempre true (enabled è derivato da approvals.mode === 'auto')

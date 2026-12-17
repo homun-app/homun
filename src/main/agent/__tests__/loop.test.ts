@@ -2742,6 +2742,32 @@ describe('fase impostazioni (I4): i tre modi nel gate del turno', () => {
     expect(appr.meta?.autoNever).toBeUndefined()
   })
 
+  it('uses the owner override for commands and restores inheritance when revoked', async () => {
+    h.db.settings.set('approvals.mode', 'ask')
+    h.db.settings.set('approvals.bot.' + AGENT, 'never')
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: 'ok' }]
+    await runTurn(AGENT, 'elenca i file', emit)
+    expect(h.sandboxMock.exec.calls).toBe(1)
+    h.db.settings.delete('approvals.bot.' + AGENT)
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: 'ok' }]
+    const turn = runTurn(AGENT, 'elenca i file', emit)
+    await vi.waitFor(() => expect(h.db.entries.some(e => e.meta?.status === 'pending')).toBe(true))
+    const entry = h.db.entries.find(e => e.meta?.status === 'pending')!
+    resolveApproval(AGENT, String(entry.meta?.approvalId), 'deny', 'once')
+    await turn
+    expect(h.sandboxMock.exec.calls).toBe(1)
+  })
+
+  it('bot reviewer runs under a manual account default', async () => {
+    h.db.settings.set('approvals.mode', 'ask')
+    h.db.settings.set('approvals.bot.' + AGENT, 'auto')
+    enableAutoReview()
+    reviewerAllow(AR_RULE)
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: 'ok' }]
+    await runTurn(AGENT, 'elenca i file', emit)
+    expect(h.db.entries.findLast(e => e.kind === 'approval')?.meta).toMatchObject({ autoApproved: true, ruleMatched: AR_RULE })
+  })
+
   it('Non chiedere: la stessa azione parte SENZA card né revisore (entry autoNever)', async () => {
     h.db.settings.set('approvals.mode', 'never')
     h.llm.queue = [{ toolCalls: [CMD] }, { text: 'ok' }]
@@ -5285,14 +5311,14 @@ describe('fase 11b: il browser del bot nel loop', () => {
 
   it.each([
     { mode: 'ask', check: 'free', expected: ['fill_credential', 'browser_click'], empty: false },
-    { mode: 'password', check: 'free', expected: ['browser_click'], empty: false },
-    { mode: 'free', check: 'free', expected: [], empty: false },
-    { mode: 'free', check: 'review', expected: ['browser_click'], empty: true },
-    { mode: 'free', check: 'unknown', expected: ['browser_click'], empty: false },
-    { mode: 'free', check: 'optional', expected: [], empty: false }
+    { mode: 'auto', check: 'review', expected: ['browser_click'], empty: false },
+    { mode: 'never', check: 'free', expected: [], empty: false },
+    { mode: 'auto', check: 'free', expected: [], empty: false },
+    { mode: 'auto', check: 'review', expected: ['browser_click'], empty: true },
+    { mode: 'auto', check: 'unknown', expected: ['browser_click'], empty: false },
+    { mode: 'auto', check: 'optional', expected: [], empty: false }
   ] as const)('signup journey $mode, form $check, no secret in transcript', async ({ mode, check, expected, empty }) => {
-    const agent = h.db.agents.get(AGENT)!
-    Object.assign(agent, { signupMode: mode })
+    h.db.settings.set('approvals.bot.' + AGENT, mode)
     const browser = await import('../browser')
     const vault = await import('../../vault')
     const origin = 'https://club.example'

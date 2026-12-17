@@ -67,7 +67,7 @@ import type { LayoutResult } from '../layout'
 import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 // fase cartelle-mac (CM1): la sezione «Cartelle» del foglio «Impostazioni del bot»
-import { SavedSignupPermissions } from './SignupPermissions'
+import { SavedBotAutonomy } from './BotAutonomy'
 import { BotFolders } from './BotFolders'
 // Q1 (fase squadra): la schermata Autonomia della squadra (tavola 3 del disegno)
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
@@ -288,7 +288,7 @@ function ProfileTab({ onAvatar }: { onAvatar(): void }) {
           <Trans>Cambia aspetto</Trans>
         </Button>
       </div>
-      <SavedSignupPermissions key={agent.id} agent={agent} />
+      <SavedBotAutonomy key={agent.id} agent={agent} />
       <Section title={<Trans>Ultimi lavori</Trans>}>
         {recent.length === 0 ? (
           <Text size="small" tone="muted" shrink={false}><Trans>Nessun task.</Trans></Text>

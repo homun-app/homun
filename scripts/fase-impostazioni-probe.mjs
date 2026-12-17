@@ -682,7 +682,7 @@ try {
         [...document.querySelectorAll('[role="radiogroup"] button')].length === 3`, 8000))
     await r.shot('i4-modalita-chiedi.png')
     // Automatico: riga del modello + liste di regole
-    await clickText(r.pageEval, 'Automatico', '[role="radiogroup"] button')
+    await clickText(r.pageEval, 'Approva per me', '[role="radiogroup"] button')
     await sleep(500)
     await setInput(r.pageEval, 'input[placeholder*="es. comandi ls"]', 'le letture della home del bot')
     await clickText(r.pageEval, 'Aggiungi', '[role="dialog"] button')
@@ -698,12 +698,12 @@ try {
     await gotoSection(r, 'Modelli')
     await sleep(500)
     check('I2h su Automatico senza revisore, Modelli mostra l\'avviso arancione',
-      await r.waitDom(`[...document.querySelectorAll('[role="dialog"] p')].some((p) => p.textContent.includes('Scegli un modello: senza, Automatico chiede sempre.') && (${TONALITA})(p) >= 20 && (${TONALITA})(p) <= 100)`, 6000))
+      await r.waitDom(`[...document.querySelectorAll('[role="dialog"] p')].some((p) => p.textContent.includes('Nessun revisore. Le azioni non verificabili richiedono conferma.') && (${TONALITA})(p) >= 20 && (${TONALITA})(p) <= 100)`, 6000))
     await r.shot('i2-revisore-mancante.png')
     await gotoSection(r, 'Approvazioni')
     await sleep(500)
     // Non chiedere: la CONFERMA con Annulla / Non chiedere più
-    await clickText(r.pageEval, 'Non chiedere', '[role="radiogroup"] button')
+    await clickText(r.pageEval, 'Accesso completo', '[role="radiogroup"] button')
     check('I4c la conferma di «Non chiedere» dice le due differenze (blocchi e bozze)',
       await r.waitDom(`[...document.querySelectorAll('p')].some((p) => p.textContent.includes('le azioni bloccate restano bloccate') && p.textContent.includes('bozze'))`, 6000))
     await r.shot('i4-conferma-non-chiedere.png')
@@ -842,7 +842,7 @@ try {
       await gotoSection(f2, 'Approvazioni')
       await sleep(500)
       check('I8e la pagina Approvazioni della fixture mostra Automatico ATTIVO',
-        await f2.waitDom(`[...document.querySelectorAll('[role="radiogroup"] button')].some((b) => b.getAttribute('aria-checked') === 'true' && b.textContent.includes('Automatico'))`, 8000))
+        await f2.waitDom(`[...document.querySelectorAll('[role="radiogroup"] button')].some((b) => b.getAttribute('aria-checked') === 'true' && b.textContent.includes('Approva per me'))`, 8000))
       await f2.shot('i8-fixture-approvazioni.png')
     } finally {
       fx2app.stop()

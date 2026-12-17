@@ -696,10 +696,10 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(gruppi[0]!.attrs['aria-label']).toBe('Quando chiedere')
     expect(has(gruppi[0]!, 'flex', 'w-full')).toBe(true)
     const voci = byTag(gruppi[0]!, 'button')
-    expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Chiedi', 'false'], ['Automatico', 'true'], ['Non chiedere', 'false']])
+    expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Richiedi approvazione', 'false'], ['Approva per me', 'true'], ['Accesso completo', 'false']])
     for (const v of voci) expect(has(v, 'h-control', 'flex-1', 'text-body'), textOf(v)).toBe(true)
     // il VERO handler: scegliere «Chiedi» salva il modo (senza conferma)
-    ;(capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === 'Chiedi')!.props.onClick as () => void)()
+    ;(capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === 'Richiedi approvazione')!.props.onClick as () => void)()
     expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['approvals.mode', 'ask'] })
 
     // in Automatico: la riga del modello col suo rimando, e le due liste di regole

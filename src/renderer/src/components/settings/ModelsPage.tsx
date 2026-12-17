@@ -254,7 +254,7 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
       {reviewer !== null && (
         <SettingsGroup
           label={<Trans>Modello delle approvazioni</Trans>}
-          footer={<Trans>Decide da solo le richieste semplici quando le Approvazioni sono su Automatico.</Trans>}
+          footer={<Trans>Valuta le azioni dei bot con Approva per me.</Trans>}
         >
           <div className="px-4 py-row-pad">
             <ModelSelect
@@ -270,7 +270,7 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
             />
             {missingReviewer && (
               <p className="mt-2 text-small text-amber-600 dark:text-amber-400">
-                <Trans>Scegli un modello: senza, Automatico chiede sempre.</Trans>{' '}
+                <Trans>Nessun revisore. Le azioni non verificabili richiedono conferma.</Trans>{' '}
                 <button
                   type="button"
                   className={cn('rounded-control px-2 py-1 text-primary transition hover:underline', FOCUS_RING)}

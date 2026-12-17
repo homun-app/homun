@@ -46,6 +46,11 @@ describe('B2: il dialogo «Nuovo» chiede solo nome e aspetto', () => {
   it('SENZA «Cosa farà?» e SENZA «Descrivilo tu»', () => {
     setStoreStateForRender(useStore, { select: async () => undefined })
     const { html } = renderDialog()
+    expect(html).toContain('Autonomia')
+    expect(html).toContain('Approva per me')
+    expect(html).toContain('Accesso completo')
+    expect(html).toContain('Richiedi approvazione')
+    expect(html).not.toContain('Iscrizioni web')
     expect(html).not.toContain('Cosa farà?')
     expect(html).not.toContain('Descrivilo tu')
   })

@@ -8,7 +8,7 @@ import { sandboxMode, boxRoot, boxDir, boxShellEgressOf } from '../sandbox'
 import { resolveBoxPath } from '../sandbox/box-paths'
 import type { PermissionMode } from '../../shared/types'
 import { targetKey, runCommandVerdict, commandKey, commandRuleMatches, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
-import { approvalsMode } from './auto-review'
+import { botMode } from './autonomy'
 // fase app (A6): la classificazione delle azioni di Composio (pura)
 // A4 (fase approvazioni-chiare): l'insieme fisso dei PLUGIN (invii, pagamenti)
 import { fixedAskOf } from '../../shared/tool-classify'
@@ -173,6 +173,14 @@ function matchRuleEntry(tool: string, target: string, rules: ReturnType<typeof g
   return null
 }
 
+// Specialized adapters still respect the same explicit block rules.
+export function actionBlocked(tool: string, input: Record<string, unknown>): boolean {
+  const cfg = getPermissions()
+  const target = targetKey(tool, input)
+  return cfg.rules.some(rule => rule.mode === 'blocked' && !!matchRuleEntry(tool, target, [rule])) ||
+    (cfg.default === 'blocked' && !matchRuleEntry(tool, target, cfg.rules))
+}
+
 function matchRule(tool: string, target: string, rules: ReturnType<typeof getPermissions>['rules']): PermissionMode | null {
   return matchRuleEntry(tool, target, rules)?.mode ?? null
 }
@@ -182,10 +190,10 @@ function matchRule(tool: string, target: string, rules: ReturnType<typeof getPer
  * «Chiedi»? Il getSetting può mancare nei moduli mockati dei test: in quel
  * caso si resta sul comportamento di oggi (chiedere).
  */
-function boxCommandNoAsk(): boolean {
+function boxCommandNoAsk(owner: string | null): boolean {
   if (sandboxMode() !== 'box') return false
   try {
-    return approvalsMode({ getSetting }) === 'ask'
+    return botMode({ getSetting }, owner) === 'ask'
   } catch {
     return false
   }
@@ -402,7 +410,7 @@ export async function check(
           keys: d.keys
         }
       }
-      if (boxCommandNoAsk()) {
+      if (boxCommandNoAsk(owner)) {
         return { kind: 'allow', via: 'rule' }
       }
     }
@@ -684,7 +692,7 @@ export async function check(
   if (
     tool === 'write-file' &&
     (!turn.squad || turn.squad.autonomy !== 'ask') &&
-    boxCommandNoAsk() &&
+    boxCommandNoAsk(owner) &&
     agentId &&
     resolveBoxPath(String(input.path ?? ''), boxRoot(), boxDir(agentId), realpathSync).ok
   ) {

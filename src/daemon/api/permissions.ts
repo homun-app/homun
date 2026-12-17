@@ -84,7 +84,9 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
     },
     'settings:get': ([key, fallback]) => store.getSetting(key as string, fallback),
     'settings:set': ([key, value]) => {
+      if (String(key).startsWith('approvals.bot.')) throw Error('Use agents:update')
       store.setSetting(key as string, value)
+      if (key === 'approvals.mode' || key === 'autoReview') emit({ type: 'agents' })
       // OA3/OA5 (fase onboarding-a): il modello principale scelto (la UI lo
       // scrive da qui) chiude il passo model della guida e fa ripartire, una
       // volta sola, i messaggi rimasti in attesa

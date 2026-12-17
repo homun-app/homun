@@ -1,5 +1,6 @@
 // Le RPC dei bot: elenco, creazione (anche da template), modifica, archivio,
 // eliminazione con ripristino e cartelle del Mac collegate.
+import { approvalsMode } from '../../main/agent/auto-review'
 import { cancelAgentJobs } from '../../main/store/jobs'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
@@ -32,7 +33,10 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // ---- agenti ----
     // X1 (fase sicurezza-beta16): la UI ha bisogno ANCHE dei rimossi (la
     // sezione «Archiviati» e il ripristino): la strada esplicita completa
-    'agents:list': () => store.listAgentsIncludingRemoved(),
+    'agents:list': () => {
+      const defaultApprovalMode = approvalsMode(store)
+      return store.listAgentsIncludingRemoved().map(agent => ({ ...agent, defaultApprovalMode }))
+    },
     'agents:create': ([name, description]) => {
       // B2 (fase beta.4): il dialogo «Nuovo» passa di qui — il nome scritto
       // resta (birthName: update_self potrà cambiarlo solo finché è ancora
@@ -52,7 +56,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
       return a
     },
     'agents:update': async ([id, patch]) => {
-      const p = patch as { signupMode?: unknown; providerId?: string | null; model?: string | null; avatar?: unknown }
+      const p = patch as { approvalMode?: unknown; providerId?: string | null; model?: string | null; avatar?: unknown }
       // fase 16 (U2): l'aspetto si valida qui (famiglia tra le 5, colore
       // c1–c7, null = predefinito) — la UI non è fonte di verità
       if (p.avatar !== undefined) {
@@ -73,12 +77,16 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
           if (!check.ok) throw new Error(check.error)
         }
       }
-      if (p.signupMode !== undefined) {
+      if (p.approvalMode !== undefined) {
         const agent = store.getAgent(id as string)
-        if (!agent || agent.parentId || !['ask', 'password', 'free'].some(m => p.signupMode === m)) throw Error('Invalid signup policy')
+        if (!agent || agent.parentId || ![null, 'ask', 'auto', 'never'].some(m => p.approvalMode === m)) throw Error('Invalid approval mode')
       }
       store.updateAgent(id as string, patch as Parameters<typeof store.updateAgent>[1])
-      if (p.signupMode !== undefined) store.setSetting('signup.' + id, p.signupMode)
+      if (p.approvalMode !== undefined) {
+        const key = 'approvals.bot.' + id
+        if (p.approvalMode === null) store.deleteSetting(key)
+        else store.setSetting(key, p.approvalMode)
+      }
       emit({ type: 'agents' })
     },
     // K2 (fase team-bot): eliminazione MORBIA — il turno si ferma, i job

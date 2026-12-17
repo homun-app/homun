@@ -2,8 +2,18 @@
 
 Every rule that can be checked from code has a GUARD: a test that fails on its own when the rule is broken. The rules live here, not in the prompts. The exceptions live in the guard's file, each with its reason.
 
+## Before adding a feature or changing a workflow
+
+1. Check an applicable reference in its current product documentation, UI or source. Prefer Rakazo for delegated work, Claude and ChatGPT for conversation and content, Codex and Claude Code for execution and permissions. Reuse relevant evidence and record its version or date.
+2. Trace the existing Homun journey and its owning code before proposing a new screen, setting or policy. Reuse established interaction patterns, components and contracts. Record the user benefit of any departure in the active work item. Check licenses before reusing code.
+3. Give each bot one autonomy level. Tools describe effects, destination, reversibility, cost, data exposure and evidence of user intent. Route discretionary decisions through the common policy. Keep resource boundaries, explicit blocks, required consent and secret handling enforceable in code. Never promote a narrow grant into broader authority. Apply the same contract to new tools and channels.
+4. Verify an observable journey from request to outcome with synthetic data. Include failure, refusal, revocation and resumption. Review the actual screens. An intermediate approval, attempted action or completed turn cannot establish success.
+
+## Automated checks
+
 | rule | why | guard (test file) | exceptions |
 |---|---|---|---|
+| A single bot autonomy level governs discretionary decisions | New features reuse the same authorization method | `src/main/agent/__tests__/autonomy.test.ts` and `loop.test.ts` | Tool-specific validation can impose additional safeguards |
 | Visible renderer text uses ONLY the six sizes (12, 13, 14, 16, 20, 28 px) and the weights 400/500/600 | the DS1 scale: pages do not invent measures | `src/__tests__/guardie/design-guard.test.ts` | the exceptions live in `src/renderer/src/lib/design-exceptions.ts`, each with its reason |
 | Renderer classes do not write arbitrary px (text-[…], p-[…], gap-[…], rounded-[…], w-[…px], uppercase, leading-…) | the tokens decide; a hand-written measure escapes the theme | `src/__tests__/guardie/design-guard.test.ts` | same |
 | lucide icons are 16 px (size-4) or 20 px (size-5), and the size is written | the visual size of icons is part of the design | `src/__tests__/guardie/design-guard.test.ts` | same |

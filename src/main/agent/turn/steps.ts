@@ -26,7 +26,7 @@ import { automationEventText, selfProfileFieldsText } from '../update-state'
 import { formatAgentMessage, agentSendGuard, countPairMessagesLastHour, pairWindowReleaseAt, AGENT_HOP_MAX, formatWebSearchEvidence, formatWebFetchEvidence, formatWebBrowserEvidence, formatExternalDataEvidence } from '../../../shared/agent-message'
 import { analyzeCommand } from '../shell-ast'
 import { isNeverAuto, grantActive } from '../permission-rules'
-import { autoReviewDecision, reviewWithConfiguredModel, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
+import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
 import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
@@ -74,10 +74,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let attemptedRegistration = false
   let generated = false
   let submitted = false
-  const allowedSignup = (page: string) => {
-    if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(userText, page)) return 'ask'
-    const mode = getAgent(agentId)?.signupMode
-    return mode === 'free' || mode === 'password' ? mode : 'ask'
+  const verifiedRequest = (tool: string, page: string): boolean => {
+    if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(userText, page)) return false
+    return turnPrep.route({ tool, neverAuto: false, untrustedTurn: ctx.untrustedTurn, contaminated: st.contaminated }, {
+      verifiedRequest: true
+    }) === 'allow'
   }
   for (let step = 0; step < MAX_STEPS; step++) {
     if (ctx.controller.signal.aborted) break
@@ -801,7 +802,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             ...(st.contaminated ? { contaminated: true } : {}),
             ownerWords: ctx.ownerWords, botBrief: ctx.botBrief
           }
-          const review = await reviewWithConfiguredModel(action, turnPrep.userLang)
+          const review = await turnPrep.review(action, turnPrep.userLang)
           if (review) {
             const decision = autoReviewDecision(review.cfg, action, review.outcome, st.autoApprovals)
             if (decision.autoAllow) {
@@ -1116,6 +1117,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             continue
           }
         }
+        if (permissions.actionBlocked(call.name, input)) {
+          pushResult('Browser action blocked by permission rules.', { browserDeny: true })
+          continue
+        }
         const ref = browser.refInfoOf(agentId, String(input.ref ?? ''))
         let risk = guard.browserActionRisk(call.name, input, ref)
         const page = browser.lastUrlOf(agentId) ?? ''
@@ -1144,8 +1149,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             verifiedClick = true
           }
           if (simple && !submitted && isSignup && check === 'free' && registration?.page === page &&
-              allowedSignup(page) === 'free' && await browser.registrationUsername(agentId, registration.ref, new URL(page).origin).catch(() => null) === registration.username &&
-              await browser.inspectSignup(agentId, String(input.ref), page) === 'free' && allowedSignup(page) === 'free') {
+              verifiedRequest(call.name, page) && await browser.registrationUsername(agentId, registration.ref, new URL(page).origin).catch(() => null) === registration.username &&
+              await browser.inspectSignup(agentId, String(input.ref), page) === 'free' && verifiedRequest(call.name, page)) {
             verifiedClick = true
             submitted = true
           }
@@ -1257,11 +1262,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             ...(st.contaminated ? { contaminated: true } : {}),
             ownerWords: ctx.ownerWords, botBrief: ctx.botBrief
           }
-          if (squadBrowserFixed || squadContaminatedFormAsk) {
+          if (squadBrowserFixed || squadContaminatedFormAsk ||
+              squadAlwaysAsks(call.name, input, { browserAsk: { kind: risk.ask.kind, name: risk.ask.name } })) {
             // insieme fisso o (S2) inserimento/invio di un modulo nel
             // turno contaminato: nessun revisore, la card va all'utente
           } else if (squadBoxReview) {
-            const review = await reviewWithConfiguredModel(action, turnPrep.userLang)
+            const review = await turnPrep.review(action, turnPrep.userLang)
             if (review) {
               const decision = squadBrowserReviewDecision(review.cfg, review.outcome, st.autoApprovals)
               if (decision.autoAllow) {
@@ -1278,7 +1284,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             if (neverReason !== null) {
               autoAllowed = { basis: 'rule', ruleMatched: '', reason: neverReason }
             } else {
-              const review = await reviewWithConfiguredModel(action, turnPrep.userLang)
+              const review = await turnPrep.review(action, turnPrep.userLang)
               if (review) {
                 const decision = autoReviewDecision(review.cfg, action, review.outcome, st.autoApprovals)
                 if (decision.autoAllow) {
@@ -1377,7 +1383,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('The page or consent choices changed. Recheck the form. Do not opt in to optional purposes.', { browserDeny: true })
             continue
           }
-          if (verifiedClick && (browser.lastUrlOf(agentId) !== page || ctx.controller.signal.aborted || (submitted && allowedSignup(page) !== 'free'))) {
+          if (verifiedClick && (browser.lastUrlOf(agentId) !== page || ctx.controller.signal.aborted || (submitted && !verifiedRequest(call.name, page)))) {
             pushResult('Page changed. Recheck the form before continuing.', { browserError: true })
             continue
           }
@@ -1517,7 +1523,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               if (neverReason !== null) {
               autoAllowed = { basis: 'rule', ruleMatched: '' }
             } else {
-              const review = await reviewWithConfiguredModel(arAction, turnPrep.userLang)
+              const review = await turnPrep.review(arAction, turnPrep.userLang)
               if (review) {
                 const decision = autoReviewDecision(review.cfg, arAction, review.outcome, st.autoApprovals)
                 if (decision.autoAllow) {
@@ -2004,6 +2010,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const browser = await import('../browser')
         const { runFillCredential } = await import('../fill')
         const vault = await import('../../vault')
+        if (permissions.actionBlocked(call.name, input)) {
+          pushResult('Credential action blocked by permission rules.', { fillDenied: true })
+          continue
+        }
         if (input.id === 'new') attemptedRegistration = true
         const signupPage = browser.lastUrlOf(agentId) ?? ''
         let newAccount: string | undefined
@@ -2013,7 +2023,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             label: loopUiLanguage() === 'it' ? 'Nuova iscrizione · genera e salva la password in Cassaforte' : 'New account · generate and save password in Vault',
             username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
             create: async (origin, username) => {
-              if (autoPassword && (allowedSignup(signupPage) === 'ask' || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
+              if (autoPassword && (!verifiedRequest(call.name, signupPage) || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
               const id = await vault.createRegistrationLogin(origin, username)
               generated = true
               newAccount = username
@@ -2032,7 +2042,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             !squad && listGrants().some((g: Grant) => g.tool === 'fill_credential' && grantActive(g) && (g.agentId == null || g.agentId === agentId) && g.target === `${loginId}|${origin}`),
           hasTurnAllow: (loginId, origin) => !squad && ctx.run.turnAllows.has(`fill_credential|${loginId}|${origin}`),
           requestApproval: async (login, origin, fields) => {
-            if (input.id === 'new' && login.id === 'new' && !generated && ['password', 'free'].includes(allowedSignup(signupPage))) {
+            if (input.id === 'new' && login.id === 'new' && !generated && verifiedRequest(call.name, signupPage)) {
               const pass = await browser.probeFieldType(agentId, String(input.password_ref))
               if (pass.ok && pass.info.top && pass.info.origin === origin && pass.info.type === 'password' &&
                   pass.info.autocomplete.split(/\s+/).includes('new-password')) {
@@ -3070,7 +3080,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (neverReason !== null) {
             autoAllowed = { basis: 'rule', ruleMatched: '', reason: neverReason, never: true }
           } else {
-            const review = await reviewWithConfiguredModel(action, turnPrep.userLang)
+            const review = await turnPrep.review(action, turnPrep.userLang)
             if (review) {
               const decision = autoReviewDecision(review.cfg, action, review.outcome, st.autoApprovals)
               if (decision.autoAllow) {

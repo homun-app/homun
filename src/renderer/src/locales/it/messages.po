@@ -776,6 +776,11 @@ msgstr "Accesso"
 msgid "appConnect.loginFailed"
 msgstr "Accesso a Composio non riuscito: {name} non è stata collegata."
 
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Accesso completo"
+msgstr "Accesso completo"
+
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Accesso rifiutato: il token non è valido."
 msgstr "Accesso rifiutato: il token non è valido."
@@ -1114,6 +1119,7 @@ msgstr "ancora niente"
 
 #: src/renderer/src/components/AgentSendRow.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
@@ -1195,6 +1201,11 @@ msgstr "Appena creato si presenta lui: ti chiede a cosa serve e impara dal tuo l
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Apple container"
 msgstr "Apple container"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Approva per me"
+msgstr "Approva per me"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Approvata, la routine nasce attiva e partirà da sola."
@@ -1507,10 +1518,13 @@ msgstr "Attivo · {0} strumenti"
 msgid "autoreview.disabled"
 msgstr "auto-review disattivata"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Automatico"
 msgstr "Automatico"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+msgid "Autonomia"
+msgstr "Autonomia"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
@@ -2064,6 +2078,11 @@ msgstr "chiede di usare il tuo Mac"
 msgid "notify.approvalBodySite"
 msgstr "chiede di usare un sito interattivo"
 
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Chiede prima delle azioni con effetti esterni, salvo i consensi già dati."
+msgstr "Chiede prima delle azioni con effetti esterni, salvo i consensi già dati."
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Chiede sempre a te"
 msgstr "Chiede sempre a te"
@@ -2113,7 +2132,6 @@ msgid "chiedi"
 msgstr "chiedi"
 
 #: src/renderer/src/components/PluginCard.tsx
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Chiedi"
 msgstr "Chiedi"
 
@@ -2124,10 +2142,6 @@ msgstr "Chiedi approvazione"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiedi correzione"
 msgstr "Chiedi correzione"
-
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Chiedi prima"
-msgstr "Chiedi prima"
 
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
@@ -2449,10 +2463,6 @@ msgstr "Completa"
 msgid "Completa il login di {0} nel browser…"
 msgstr "Completa il login di {0} nel browser…"
 
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Completa le iscrizioni gratuite"
-msgstr "Completa le iscrizioni gratuite"
-
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "completato"
@@ -2602,6 +2612,10 @@ msgstr "Conferma"
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Conferma ({0})"
 msgstr "Conferma ({0})"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+msgid "Conferma accesso completo"
+msgstr "Conferma accesso completo"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Conferma annullamento"
@@ -3298,10 +3312,6 @@ msgstr "Dati del foglio"
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "dati letti da una fonte esterna"
 msgstr "dati letti da una fonte esterna"
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Decide da solo le richieste semplici quando le Approvazioni sono su Automatico."
-msgstr "Decide da solo le richieste semplici quando le Approvazioni sono su Automatico."
 
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "Decidi"
@@ -4092,10 +4102,6 @@ msgstr "Gelatina"
 msgid "Gemini CLI"
 msgstr "Gemini CLI"
 
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Genera e salva la password"
-msgstr "Genera e salva la password"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Generali"
 msgstr "Generali"
@@ -4574,10 +4580,6 @@ msgstr "il bot"
 msgid "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
 msgstr "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Il bot chiede prima di ogni azione che cambia qualcosa: inviare, scrivere, eseguire comandi. Leggere non chiede."
-msgstr "Il bot chiede prima di ogni azione che cambia qualcosa: inviare, scrivere, eseguire comandi. Leggere non chiede."
-
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
 msgstr "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
@@ -4622,6 +4624,11 @@ msgstr "Il bot non ha uno schermo aperto."
 #: src/shared/ui-messages.ts
 msgid "rpc.agentIsMain"
 msgstr "Il bot principale non si archivia né si elimina."
+
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
+msgstr "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5257,14 +5264,6 @@ msgstr "Incolla qui la chiave"
 msgid "Incolla una frase della fonte"
 msgstr "Incolla una frase della fonte"
 
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Indica il sito in chat, ad esempio “Registrami su esempio.it”. Il bot salva la password in Cassaforte e invia solo se verifica la gratuità. Nessun pagamento o consenso facoltativo."
-msgstr "Indica il sito in chat, ad esempio “Registrami su esempio.it”. Il bot salva la password in Cassaforte e invia solo se verifica la gratuità. Nessun pagamento o consenso facoltativo."
-
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Indica il sito in chat. Il bot salva la nuova password in Cassaforte e chiede prima di inviare."
-msgstr "Indica il sito in chat. Il bot salva la nuova password in Cassaforte e chiede prima di inviare."
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Indica la fonte e usa un estratto su una sola riga."
 msgstr "Indica la fonte e usa un estratto su una sola riga."
@@ -5479,10 +5478,6 @@ msgstr "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "invio verso fuori"
 msgstr "invio verso fuori"
-
-#: src/renderer/src/components/SignupPermissions.tsx
-msgid "Iscrizioni web"
-msgstr "Iscrizioni web"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5942,6 +5937,10 @@ msgstr "Lingua"
 #: src/renderer/src/components/Chat.tsx
 msgid "Livello di ragionamento"
 msgstr "Livello di ragionamento"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Livello generale per i bot senza una scelta individuale."
+msgstr "Livello generale per i bot senza una scelta individuale."
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Lo cambi quando vuoi da Impostazioni › Approvazioni."
@@ -6583,6 +6582,11 @@ msgstr "Nessun passo saltato da riprendere"
 msgid "Nessun plugin con un segreto salvato."
 msgstr "Nessun plugin con un segreto salvato."
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Nessun revisore. Le azioni non verificabili richiedono conferma."
+msgstr "Nessun revisore. Le azioni non verificabili richiedono conferma."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -6714,10 +6718,6 @@ msgstr "Nessuno strumento d'invio per questo canale: copia il testo"
 msgid "Nessuno strumento elencato."
 msgstr "Nessuno strumento elencato."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Nessuno: senza, Automatico chiede sempre."
-msgstr "Nessuno: senza, Automatico chiede sempre."
-
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Niente «@»: serve l'indirizzo del server, non un account"
 msgstr "Niente «@»: serve l'indirizzo del server, non un account"
@@ -6820,10 +6820,6 @@ msgstr "Non c’è abbastanza spazio su disco per il modello integrato: servono 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Non c'era niente da liberare."
 msgstr "Non c'era niente da liberare."
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Non chiedere"
-msgstr "Non chiedere"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Non chiedere più"
@@ -7150,10 +7146,6 @@ msgstr "Ogni azione con effetti passa da te."
 msgid "Ogni azione con effetti passa da te. Per provare un team nuovo."
 msgstr "Ogni azione con effetti passa da te. Per provare un team nuovo."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Ogni azione parte senza aspettare."
-msgstr "Ogni azione parte senza aspettare."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyDayAt"
@@ -7469,7 +7461,7 @@ msgstr "Perfetto, uso quello sul Mac."
 msgid "Permessi"
 msgstr "Permessi"
 
-#: src/renderer/src/components/SignupPermissions.tsx
+#: src/renderer/src/components/BotAutonomy.tsx
 msgid "Permesso non salvato. Riprova."
 msgstr "Permesso non salvato. Riprova."
 
@@ -7678,6 +7670,11 @@ msgstr "Prima riga come intestazione"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Principale"
 msgstr "Principale"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Procede quando può verificare la richiesta. Se ha dubbi, chiede."
+msgstr "Procede quando può verificare la richiesta. Se ha dubbi, chiede."
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Prodotto dal team"
@@ -8259,6 +8256,11 @@ msgstr "Ricerca, filtri e ordine si applicano al blocco visibile."
 msgid "Ricevi le versioni di prova"
 msgstr "Ricevi le versioni di prova"
 
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Richiedi approvazione"
+msgstr "Richiedi approvazione"
+
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Richiesta nata dopo contenuti letti dal web: controlla che l'origine sia davvero quella del sito."
 msgstr "Richiesta nata dopo contenuti letti dal web: controlla che l'origine sia davvero quella del sito."
@@ -8443,6 +8445,10 @@ msgstr "Riprendi"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Ripristina"
 msgstr "Ripristina"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+msgid "Ripristina accesso completo generale"
+msgstr "Ripristina accesso completo generale"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Ripristina v{version} come nuova versione"
@@ -8804,10 +8810,6 @@ msgstr "Scegli il coordinatore: deve essere uno dei membri."
 msgid "Scegli un modello"
 msgstr "Scegli un modello"
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Scegli un modello: senza, Automatico chiede sempre."
-msgstr "Scegli un modello: senza, Automatico chiede sempre."
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Scegli una cartella…"
 msgstr "Scegli una cartella…"
@@ -8990,6 +8992,10 @@ msgstr "Segreto (salvato cifrato)"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Segreto TOTP (opzionale)"
 msgstr "Segreto TOTP (opzionale)"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+msgid "Segue le impostazioni generali."
+msgstr "Segue le impostazioni generali."
 
 #. placeholder {0}: i.title
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -10119,10 +10125,6 @@ msgstr "Un gateway custodisce l’accesso a tutte le app che colleghi lì: è un
 msgid "approval.useAppSend"
 msgstr "Un Invio in {app} può spedire qualcosa: questa azione chiede sempre."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Un modello controlla ogni azione: fa passare quello che serve a ciò che hai chiesto e ti chiede quando va oltre e non si annulla facilmente (scrivere a qualcuno, pagare, cancellare, pubblicare). Le tue regole vengono prima."
-msgstr "Un modello controlla ogni azione: fa passare quello che serve a ciò che hai chiesto e ti chiede quando va oltre e non si annulla facilmente (scrivere a qualcuno, pagare, cancellare, pubblicare). Le tue regole vengono prima."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusEverything"
@@ -10196,6 +10198,10 @@ msgstr "usa il computer…"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Usa il modello integrato se disponibile. Le conferme ripartono da zero."
 msgstr "Usa il modello integrato se disponibile. Le conferme ripartono da zero."
+
+#: src/renderer/src/components/BotAutonomy.tsx
+msgid "Usa impostazione generale"
+msgstr "Usa impostazione generale"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Usa la cartella originale"
@@ -10294,6 +10300,10 @@ msgstr "Valori rimossi o modificati"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Valori salvati · Date anche in formato numerico"
 msgstr "Valori salvati · Date anche in formato numerico"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Valuta le azioni dei bot con Approva per me."
+msgstr "Valuta le azioni dei bot con Approva per me."
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Variabili"

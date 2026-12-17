@@ -35,8 +35,9 @@ export interface AgentFolderInfo {
 }
 
 export interface Agent {
-  /** Private, direct requests only. Missing means always ask. */
-  signupMode?: 'ask' | 'password' | 'free'
+  /** A missing override inherits the account's approval mode. */
+  approvalMode?: import('./approvals').ApprovalsMode | null
+  defaultApprovalMode?: import('./approvals').ApprovalsMode
   id: string
   name: string
   description: string

@@ -22,7 +22,8 @@ import { buildSkillsSection, skillInvocationExpansion, invocableSkillsOf, mayInv
 import { systemTimeZone } from '../current-time'
 import { maybeCompactHistory, summarizeWithLlm } from '../compaction'
 import { mainAgentOf } from '../../../daemon/presence'
-import { neverAskDecision, approvalsMode, type AutoReviewAction } from '../auto-review'
+import { reviewWithConfiguredModel, type AutoReviewAction } from '../auto-review'
+import { autonomyDecision, botMode, type ActionEvidence } from '../autonomy'
 import { DEFAULT_STREAM_DEADLINES } from '../stream-deadline'
 import { routeChain, routeIncompatibility, type Route } from '../model-fallback'
 import { isCooled, cooledUntil } from '../route-health'
@@ -360,14 +361,16 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // fase impostazioni (I4.1): il modo delle approvazioni del turno —
   // 'never' trasforma gli ask del gate in allow (tranne le esclusioni
   // fisse, neverAskDecision); 'auto' è l'auto-review di sempre
-  const mode = approvalsMode({ getSetting })
-  // I4.3: nel modo «Non chiedere» restituisce il motivo dell'allow
-  // sintetico (niente tetto per turno), altrimenti null e si segue la via
-  // di sempre (auto-review o card)
-  const neverAllow = (action: AutoReviewAction): string | null => {
-    if (mode !== 'never') return null
-    const d = neverAskDecision(action)
-    return d.allow ? d.reason : null
+  // Read at the point of use. Revoking a bot override must affect a running turn.
+  const effectiveMode = () => botMode({ getSetting }, agent.parentId ?? agentId)
+  const route = (action: AutoReviewAction, evidence?: ActionEvidence) =>
+    autonomyDecision(effectiveMode(), action, evidence)
+  const neverAllow = (action: AutoReviewAction): string | null =>
+    route(action) === 'allow' ? 'approvals mode: never ask' : null
+  const review = async (action: AutoReviewAction, language: Parameters<typeof reviewWithConfiguredModel>[1]) => {
+    if (route(action, { reviewOnly: true }) !== 'review') return null
+    const result = await reviewWithConfiguredModel(action, language, 'auto')
+    return effectiveMode() === 'auto' ? result : null
   }
   const allProviders = listProviders()
   const providerById = (id: string): ProviderConfig | undefined =>
@@ -857,7 +860,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   return Object.assign(turnPrep, {
     activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
     compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
-    knownCatalogNames, messages, modelPrices, neverAllow, providerById, routeIncompatible,
+    knownCatalogNames, messages, modelPrices, neverAllow, route, review, providerById, routeIncompatible,
     scopedEntries, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
   })
 }
