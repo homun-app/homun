@@ -167,7 +167,7 @@ export async function readDocumentTool(
   const header = `# ${v.title}\n(version ${v.version} by ${v.authorName}${v.versions.length > 1 ? `, versions: ${v.versions.join(', ')}` : ''})\n\n`
   return {
     output: header + v.content,
-    meta: { libraryRead: v.id, ...(v.tainted ? { libraryTainted: v.id } : {}) }
+    meta: { libraryRead: v.id, libraryReadVersion: v.version, ...(v.tainted ? { libraryTainted: v.id } : {}) }
   }
 }
 

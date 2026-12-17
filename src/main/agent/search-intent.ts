@@ -62,3 +62,23 @@ export function pickerProbe(page: string) {
     return false
   }`
 }
+
+// A clickable wrapper and the actual field can have different references.
+// Only resolve a unique editable descendant. Never guess between two fields.
+export function nestedField(snapshot: string, ref: string): string | undefined {
+  if (!/^[a-zA-Z0-9]+$/.test(ref)) return
+  const lines = snapshot.split('\n')
+  const i = lines.findIndex(l => l.includes('[ref='+ref+']'))
+  if (i < 0 || !/^\s*- (generic|group|label)\b/.test(lines[i]!)) return
+  const level = lines[i]!.search(/\S/)
+  let target: string | undefined
+  for (const line of lines.slice(i+1)) {
+    if (!line.trim()) continue
+    if (line.search(/\S/) <= level) break
+    if (!/^\s*- (combobox|textbox|searchbox|spinbutton)\b/.test(line)) continue
+    const id = /\[ref=([a-zA-Z0-9]+)\]/.exec(line)?.[1]
+    if (target || !id || /\[(disabled|readonly)\]/.test(line)) return
+    target = id
+  }
+  return target
+}

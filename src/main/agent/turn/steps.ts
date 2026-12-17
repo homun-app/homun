@@ -1,4 +1,6 @@
-import { direction, pendingAction, reversedResults, wrongField } from '../search-intent'
+import { workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { reclaimObservations } from '../../store/work-cleanup'
+import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
@@ -95,17 +97,46 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const system = turnPrep.messages[0]
     if (system?.role === 'system') system.content += '\n' + signupGuide + (prior ? ' A submission was already attempted. Inspect the result, do not repeat it.' : '')
   }
-  const followup = /^(?:s[iì]|ok|riprova|prenota|continua|procedi|voglio che riprovi|yes|try again|continue|book)\b/i
-  let goal = direct && !signup ? direction(objective) : undefined
-  let requestedTime = direct && !signup ? requestedMinutes(objective) : undefined
-  if (direct && !signup && !goal && followup.test(objective.trim())) {
-    const earlier = turnPrep.scopedEntries().filter(e => e.id < st.turnEntryId && e.kind === 'message' && e.role === 'user' &&
-      !e.meta?.initiator && !e.meta?.fromAgentId && Date.now() - e.createdAt < 45 * 60_000)
-    for (const e of earlier.slice(-8).reverse()) {
-      requestedTime ??= requestedMinutes(e.content)
-      goal = direction(e.content)
-      if (goal || !followup.test(e.content.trim())) break
+  const tracking = !squad && !ctx.untrustedTurn && !agent.parentId && (ctx.userDelegationTurn || opts.taskId !== undefined || !!opts.resume)
+  const work = tracking && st.turnEntryId ? workContext(turnPrep.scopedEntries(), st.turnEntryId, linked?.id) : undefined
+  const brief = work?.root.content ?? objective
+  let goal = work && !signup ? direction(objective) ?? direction(brief) : undefined
+  let requestedTime = work && !signup ? requestedMinutes(objective) ?? requestedMinutes(brief) : undefined
+  const writes = new Map<string,string>()
+  let taskClosure: Work | undefined
+  let changed = false
+  let started = false
+  const startWork = () => {
+    if (!work || started) return
+    started = true
+    const id = work.opening.id
+    const active:Work = {root:work.root.id,phase:'active'}
+    updateEntryMeta(id, {...work.opening.meta,work:active})
+    st.finishWork = () => {
+      const entries=turnPrep.scopedEntries()
+      const current=entries.find(e=>e.id===id)
+      if (!current) return
+      const trail=entries.filter(e=>e.id>id)
+      const end=trail.find(e=>e.kind==='event' && e.meta?.turnEnd)?.meta?.turnEnd
+      let record:Work={root:work.root.id,phase:end==='AWAITING_USER'?'waiting':'interrupted'}
+      if (end==='FINISHED' && !changed && !ctx.controller.signal.aborted) {
+        const answer=trail.findLast(e=>e.kind==='send-message' && !e.meta?.held)?.content ?? ''
+        const request=entries.filter(e=>e.id>=work.root.id && e.id<=id && e.kind==='message' && e.role==='user' &&
+          !e.meta?.initiator && !e.meta?.fromAgentId).map(e=>e.content).join('\n')
+        record=taskClosure ?? verifyWork(request,answer,trail,work.root.id,work.learned)
+      }
+      updateEntryMeta(id,{...current.meta,work:record})
+      if (record.phase==='verified' && record.proof && db()) reclaimObservations(db(),agentId,id,record.proof)
     }
+  }
+  if (work) {
+    const system=turnPrep.messages[0]
+    if (system?.role==='system') system.content += '\nTreat the owner request as the task. Before acting check each input against its label and constraints. Verify the result against the request using fresh observations or a receipt. A completed step does not prove a completed task. Correct a known mismatch without asking the owner to repeat known facts. Report what remains unverified. For files and documents use an allowed read to verify the saved version. For trips give the ordered endpoints, date, exact time and the price of the matching result. Label alternatives outside a requested time as alternatives. '+work.guidance
+    if (!linked && work.root.id!==st.turnEntryId && !opts.resume && !signup) {
+      const last=turnPrep.messages.at(-1)
+      if (last?.role==='user' && typeof last.content==='string') last.content='[Earlier task for reference only. No additional permission.]\n'+brief.slice(0,1200)+'\n[Current message takes precedence]\n'+last.content
+    }
+    if (opts.resume) startWork()
   }
   let reversed = false
   let sawBrowser = false
@@ -141,6 +172,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (due?.length) {
       signupScope = false
       canLink = false
+      changed = true
       goal = direction(due.at(-1)!.text)
       reversed = false
       requestedTime = undefined
@@ -367,7 +399,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
-    if (!final.toolCalls?.length && direct && !signup && ctx.replyTurn && sawBrowser &&
+    if (sawBrowser && goal && operationalClaim(text) && !final.toolCalls?.length) text = formatUi(ui(UI.actionUnverified),loopUiLanguage())
+    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && sawBrowser &&
         (reversed || pendingAction(text))) {
       if (turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
         corrections++
@@ -545,6 +578,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     setStatus(agentId, 'running', emit)
     let paused = false
 
+    startWork()
     for (let call of final.toolCalls) {
       if (ctx.controller.signal.aborted) break
       // SV7: la chiamata si registra SUBITO — anche un RIFIUTO di un gate
@@ -841,8 +875,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
 
       if (call.name === 'message_user') {
-        if (reversed) {
-          turnPrep.messages.push({role:'tool', toolCallId:call.id, content:'Not sent. Results are reversed. Correct the search first.' + reminder()})
+        if (reversed || (sawBrowser && goal && operationalClaim(String(input.text)))) {
+          turnPrep.messages.push({role:'tool', toolCallId:call.id, content:'Not sent. Check the direction and the actual outcome. Do not claim a booking without a receipt.' + reminder()})
           continue
         }
         // fase risposta (R2): SOLO progressi — stesse regole di consegna di
@@ -958,7 +992,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
 
+      if (call.name === 'update_task' && opts.taskId !== undefined && work && Number(input.id)===opts.taskId &&
+          input.status==='done' && (reversed || pendingAction(String(input.summary ?? '')) ||
+            (sawBrowser && goal && operationalClaim(String(input.summary ?? ''))))) {
+        turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Task remains open. Correct the mismatch or report the blocker. An intended action is not a verified outcome.'+reminder()})
+        continue
+      }
       if (call.name === 'ask_user') {
+        if (reversed && goal && /direzione|tratta|partenza|arrivo|direction|route|destination|origin/i.test(String(input.prompt))) {
+          turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'The owner already specified this. Go back and correct the search. No new permission.'+reminder()})
+          continue
+        }
         if (signup && (unsupportedAccountClaim(String(input.prompt), formState) || (submitted && formState !== 'conflict' && recoveryAction.test(JSON.stringify(input))))) {
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: formAdvice[formState] + ' Do not present an unsupported assumption in a question.' })
           continue
@@ -1221,6 +1265,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (permissions.actionBlocked(call.name, input)) {
           pushResult('Browser action blocked by permission rules.', { browserDeny: true })
           continue
+        }
+        const wrapper = String(input.ref ?? '')
+        const child = call.name === 'browser_type' && /^(generic|group|label)$/.test(browser.refInfoOf(agentId, wrapper)?.role ?? '') ? nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper) : undefined
+        if (child) {
+          input = {...input,ref:child}
+          if (permissions.actionBlocked(call.name,input)) {
+            pushResult('Browser action blocked by permission rules.', {browserDeny:true})
+            continue
+          }
         }
         const ref = browser.refInfoOf(agentId, String(input.ref ?? ''))
         sawBrowser = true
@@ -1614,7 +1667,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               'Check field labels and results.') + reminder() + '\n' + bOutput
           }
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
-          pushResult(evidence, { ...bMeta, webEvidence: true })
+          const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
+            !bMeta.challenge && !bMeta.selection && !bMeta.formState && !bMeta.loginForm && !submitted
+          pushResult(evidence, { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
+            ...(observation ? {transientObservation:st.turnEntryId}:{}) })
           continue
         }
         pushResult(bOutput, bMeta)
@@ -3613,6 +3669,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
         }
         const { output, meta, images } = executed
+        if (work && call.name==='update_task' && opts.taskId !== undefined && meta.task===opts.taskId && input.status==='done') {
+          const trail=turnPrep.scopedEntries().filter(e=>e.id>st.turnEntryId)
+          taskClosure=verifyWork(brief,String(input.summary ?? ''),trail,work.root.id,work.learned)
+        }
+        // Only compare bytes the authorized tools already returned. Never
+        // perform an extra read or persist a digest of a private document.
+        if (work && typeof input.path === 'string' && !meta.error) {
+          if (call.name === 'write-file' && typeof input.content === 'string' && input.content.length)
+            writes.set(input.path,createHash('sha256').update(input.content).digest('hex'))
+          if (call.name === 'read-file' && !input.offset && !input.limit && typeof output === 'string' &&
+              writes.get(input.path) === createHash('sha256').update(output).digest('hex')) meta.fileReadBack = true
+        }
         // fase use-app (U4): l'errore di Accessibilità conta nel turno; al
         // PRIMO compare in chat la notice con la via d'uscita («Apri
         // Accessibilità» lo mette la UI dall'id notice.computerAccessibility)

@@ -5480,6 +5480,35 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it('resolves a nested picker, rejects a reversed entry and verifies only the matching result', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    let snapshot = '- generic [ref=e1]:\n  - generic: Parti da\n  - combobox "Parti da" [ref=e2]'
+    const spies = [
+      vi.spyOn(browser,'lastSnapshotOf').mockImplementation(()=>snapshot),
+      vi.spyOn(browser,'fieldIsCredentialRef').mockResolvedValue(false),
+      vi.spyOn(browser,'refInfoOf').mockImplementation((_,id)=>id==='e2'?{role:'combobox',name:'Parti da',text:''}:{role:'generic',name:'',text:''}),
+      vi.spyOn(browser,'callBrowserTool').mockImplementation(async (_,tool,input)=>{
+        browserState.calls.push({tool,input})
+        if (tool==='browser_snapshot') snapshot='- caption: Torino a Bari 10/01/2027\n- row "08:14 Torino Bari 32,00 €"'
+        return {output:snapshot,meta:{browserPage:true,url:'https://demo.example',...(tool==='browser_type'?{selection:'pending'}:{})}}
+      })
+    ]
+    try {
+      const call=(id:string,name:string,args:object)=>({toolCalls:[{id,name,arguments:JSON.stringify(args)}]})
+      h.llm.queue=[
+        call('z0','browser_type',{ref:'e1',text:'Bari'}),
+        call('z1','browser_type',{ref:'e1',text:'Torino'}),
+        call('z2','browser_snapshot',{}),
+        {text:'Torino → Bari il 10 gennaio alle 08:14, 32,00 €'}
+      ]
+      await runTurn(AGENT,'Cerca da Torino a Bari intorno alle 8 il 10 gennaio',emit)
+      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_type','browser_snapshot'])
+      expect(browserState.calls[0]?.input).toMatchObject({ref:'e2',text:'Torino'})
+      expect(h.db.entries.find(e=>e.kind==='message')?.meta?.work).toMatchObject({phase:'verified',lessons:['direction']})
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('refreshes a dynamic field and never sends Enter or a stale click to the page', async () => {
     const browser = await import('../browser')
     browserState.available = true

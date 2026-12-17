@@ -15,7 +15,9 @@ export async function finalizeTurn(ctx: TurnCtx, st: TurnState) {
   // prima consegna arrivata a metà turno
   if (st.turnBatchId) sealTurnBatch(db(), st.turnBatchId, ctx.emit)
 
-running.delete(ctx.agentId)
+  // The terminal event is authoritative, even on early exits.
+  try { st.finishWork?.() } catch { console.warn('[work] checkpoint unavailable; retained temporary observations') }
+  running.delete(ctx.agentId)
 
 // M5: consegne rimaste indietro (il turno è finito prima del confine di
   // passo) — si buttano via QUI: i job corrispondenti restano in coda e i
