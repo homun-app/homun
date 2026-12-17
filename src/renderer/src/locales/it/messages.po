@@ -10582,3 +10582,13 @@ msgstr "xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "ZCode"
 msgstr "ZCode"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.reversedResults"
+msgstr "I risultati mostrano la tratta inversa. Mi sono fermato prima di procedere."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.actionUnverified"
+msgstr "Non ho potuto verificare il completamento del passaggio richiesto."

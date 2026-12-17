@@ -1,3 +1,4 @@
+import { pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
@@ -1348,4 +1349,16 @@ export async function inspectFormState(agentId: string, origin: string): Promise
     const state = parseEvaluateJson(mcpText(result))
     return formStates.find(x => x === state) ?? 'unknown'
   } catch { return 'unknown' }
+}
+
+export async function localPicker(agentId: string, ref: string, page: string): Promise<boolean> {
+  const s = sessions.get(agentId)
+  if (!s || s.url !== page || !page.startsWith('https://') || userControlActive(agentId)) return false
+  try {
+    const result = await s.client.callTool({
+      name: 'browser_evaluate', arguments: { function: pickerProbe(page), target: ref }
+    })
+    return !result.isError && parseEvaluateJson(mcpText(result)) === true &&
+      s.url === page && !userControlActive(agentId)
+  } catch { return false }
 }

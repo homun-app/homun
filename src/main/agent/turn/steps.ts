@@ -1,3 +1,4 @@
+import { direction, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
@@ -94,15 +95,25 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const system = turnPrep.messages[0]
     if (system?.role === 'system') system.content += '\n' + signupGuide + (prior ? ' A submission was already attempted. Inspect the result, do not repeat it.' : '')
   }
+  const followup = /^(?:s[iì]|ok|riprova|prenota|continua|procedi|voglio che riprovi|yes|try again|continue|book)\b/i
+  let goal = direct && !signup ? direction(objective) : undefined
   let requestedTime = direct && !signup ? requestedMinutes(objective) : undefined
-  if (requestedTime === undefined && direct && !signup && /^(?:s[iì]|ok|riprova|prenota|voglio che riprovi|yes|try again|book)\b/i.test(objective.trim())) {
+  if (direct && !signup && !goal && followup.test(objective.trim())) {
     const earlier = turnPrep.scopedEntries().filter(e => e.id < st.turnEntryId && e.kind === 'message' && e.role === 'user' &&
-      !e.meta?.initiator && !e.meta?.fromAgentId && Date.now() - e.createdAt < 15 * 60_000)
-    requestedTime = earlier.slice(-4).reverse().map(e => requestedMinutes(e.content)).find(n => n !== undefined)
+      !e.meta?.initiator && !e.meta?.fromAgentId && Date.now() - e.createdAt < 45 * 60_000)
+    for (const e of earlier.slice(-8).reverse()) {
+      requestedTime ??= requestedMinutes(e.content)
+      goal = direction(e.content)
+      if (goal || !followup.test(e.content.trim())) break
+    }
   }
+  let reversed = false
+  let sawBrowser = false
+  let corrections = 0
+  const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+'.' : ''
   if (direct && !signup && turnPrep.turnCatalog.some(g => g.id === 'browser')) {
     const system = turnPrep.messages[0]
-    if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields.'
+    if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields. Before typing, match each field label to the requested value. Before choosing, compare the result heading, direction, date, time and other constraints with the request. Correct mismatches first. Verify selected state after clicking. Never end with a promise of a next action.'
   }
   let registration: { page: string; ref: string; username: string } | undefined
   const checkedText = (text: string) => signup && canLink && unsupportedAccountClaim(text, formState)
@@ -130,6 +141,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (due?.length) {
       signupScope = false
       canLink = false
+      goal = direction(due.at(-1)!.text)
+      reversed = false
       requestedTime = undefined
       midTurnDeliveries.delete(agentId)
       for (const d of due) {
@@ -353,7 +366,21 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // modello, recupero dei gruppi. Se dopo la pulizia resta vuoto, il
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
-    const text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
+    let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
+    if (!final.toolCalls?.length && direct && !signup && ctx.replyTurn && sawBrowser &&
+        (reversed || pendingAction(text))) {
+      if (turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
+        corrections++
+        updateEntryContent(entry.id, text)
+        if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+        turnPrep.messages.push({role: 'assistant', content: text})
+        turnPrep.messages.push({role: 'user', content: '[Automatic check, no new authorization] ' +
+          (reversed ? 'The results are reversed. Return to search and correct the fields.' :
+          'You described a next step. Inspect the current state and perform the requested step if still needed and allowed. Do not repeat a submission. Otherwise report the concrete blocker.') + reminder()})
+        continue
+      }
+      text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
+    }
     updateEntryContent(entry.id, text)
     if (text.trim()) st.lastFreeText = text
     // fase risposta (R6): con strumenti la diretta finisce qui — la bolla
@@ -814,6 +841,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
 
       if (call.name === 'message_user') {
+        if (reversed) {
+          turnPrep.messages.push({role:'tool', toolCallId:call.id, content:'Not sent. Results are reversed. Correct the search first.' + reminder()})
+          continue
+        }
         // fase risposta (R2): SOLO progressi — stesse regole di consegna di
         // send_to_user (dedup, tetti, outbox/tetto urgent automatici) più il
         // taglio a 500 caratteri, che il result dichiara
@@ -1192,6 +1223,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         const ref = browser.refInfoOf(agentId, String(input.ref ?? ''))
+        sawBrowser = true
+        if (goal && ref && (call.name === 'browser_type' || call.name === 'browser_select') &&
+            (Array.isArray(input.values) ? input.values : [input.text]).some(value => wrongField(goal!, ref.name || ref.text || '', String(value ?? '')))) {
+          pushResult('Not entered. This value belongs in the opposite field.' + reminder(), { wrongField: true })
+          continue
+        }
+        if (reversed && (call.name === 'browser_press_key' || (call.name === 'browser_click' &&
+            !/^(?:back|change search|edit search|new search|modify search|indietro|modifica ricerca|nuova ricerca|inverti)\b/i.test(ref?.name ?? '')))) {
+          pushResult('Wrong direction. Go back or reopen the search page before selecting.' + reminder(), { wrongDirection: true })
+          continue
+        }
         if (call.name === 'browser_type' && input.submit === true && ref &&
             (ref.role === 'combobox' || await browser.autocompleteField(agentId, String(input.ref)))) {
           input = { ...input, submit: false }
@@ -1226,6 +1268,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const page = browser.lastUrlOf(agentId) ?? ''
         if (registration && (call.name === 'browser_open' || page !== registration.page)) registration = undefined
         const label = (ref?.name || ref?.text || '').trim()
+        let picker = false
+        if (direct && !signup && !submitted && turnPrep.effectiveMode() === 'never' && call.name === 'browser_click' && risk.kind === 'ask' &&
+            risk.ask.kind === 'commit' && ref?.role === 'button' && /^(conferma|confirm|apply|applica|done|fine)$/i.test(label) &&
+            (!ref.text || ref.text.trim() === label) && Object.keys(input).every(k => k === 'ref' || k === 'element') &&
+            await browser.localPicker(agentId, String(input.ref), page) && !midTurnDeliveries.get(agentId)?.length &&
+            turnPrep.route({tool:call.name, args:input, neverAuto:false, untrustedTurn:ctx.untrustedTurn, contaminated:st.contaminated},
+              {verifiedRequest:true}) === 'allow') {
+          picker = true
+          risk = { kind: 'free' }
+        }
         const isSignup = signupLabel.test(label)
         const inspectConsent = isSignup || !!registration || attemptedRegistration
         const sendKey = risk.kind === 'ask' && (risk.ask.kind === 'enter' || risk.ask.kind === 'submit')
@@ -1498,6 +1550,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let bOutput = ''
         let bMeta: Record<string, unknown> = {}
         try {
+          if (picker && (!await browser.localPicker(agentId, String(input.ref), page) ||
+              turnPrep.effectiveMode() !== 'never' || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length)) {
+            pushResult('Picker or permissions changed. Inspect the search again.', { browserError: true })
+            continue
+          }
           if (!verifiedClick && inspectConsent && call.name === 'browser_click' && risk.kind === 'ask' && ref &&
               (browser.lastUrlOf(agentId) !== page || await browser.inspectSignup(agentId, String(input.ref), page) === 'optional')) {
             pushResult('The page or consent choices changed. Recheck the form. Do not opt in to optional purposes.', { browserDeny: true })
@@ -1548,6 +1605,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const excerpt = timeExcerpt(browser.lastSnapshotOf(agentId) ?? '', requestedTime)
             if (excerpt) bOutput = 'Time matches from this page (verify the date, exact option and price before recommending):\n' + excerpt + '\n---\n' + bOutput
           }
+          if (goal) {
+            const snapshot = browser.lastSnapshotOf(agentId) ?? bOutput
+            if (reversedResults(goal, snapshot)) reversed = true
+            else if (call.name === 'browser_open' || call.name === 'browser_back' ||
+                     reversedResults({from:goal.to,to:goal.from}, snapshot)) reversed = false
+            bOutput = (reversed ? 'MISMATCH: results in reverse order. Correct the search before continuing.' :
+              'Check field labels and results.') + reminder() + '\n' + bOutput
+          }
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           pushResult(evidence, { ...bMeta, webEvidence: true })
           continue
@@ -1564,6 +1629,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // pagina passa dalla browser_evaluate INTERNA e le azioni rifiutate
       // fermano la sequenza. computer_observe ha il modo di lettura di
       // browser_snapshot (nessun gate); computer_act quello di browser_click.
+      if (reversed && call.name === 'computer_act') {
+        turnPrep.messages.push({ role:'tool', toolCallId:call.id, content:'Wrong direction. Return to the search via the browser.' + reminder() })
+        continue
+      }
       if (call.name === 'computer_observe' || call.name === 'computer_act') {
         emit({ type: 'activity', agentId, activity: activityOf(call.name, input) })
         const cEntry = ctx.add({

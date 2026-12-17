@@ -860,7 +860,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   return Object.assign(turnPrep, {
     activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
     compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
-    knownCatalogNames, messages, modelPrices, neverAllow, route, review, providerById, routeIncompatible,
+    knownCatalogNames, messages, modelPrices, neverAllow, effectiveMode, route, review, providerById, routeIncompatible,
     scopedEntries, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
   })
 }

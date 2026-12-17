@@ -159,6 +159,8 @@ export const UI = {
   cardFill: msg({ id: 'card.fill', message: 'Compila il login «{label}» su {origin}' }),
   vaultNew: msg({ id: 'card.vaultNew', message: 'Nuova iscrizione · genera e salva la password in Cassaforte' }),
   vaultRetry: msg({ id: 'card.vaultRetry', message: 'Riusa la password salvata per questa iscrizione' }),
+  reversedResults: msg({ id: 'notice.reversedResults', message: 'I risultati mostrano la tratta inversa. Mi sono fermato prima di procedere.' }),
+  actionUnverified: msg({ id: 'notice.actionUnverified', message: 'Non ho potuto verificare il completamento del passaggio richiesto.' }),
   signupUnknown: msg({ id: 'notice.signupUnknown', message: 'Il sito non ha confermato la registrazione. Non posso stabilire se esista già un account. Ho evitato un secondo invio.' }),
   signupCheckEmail: msg({ id: 'notice.signupCheckEmail', message: 'Il sito chiede di verificare l’email. La registrazione non è ancora confermata.' }),
   cardFillAsk: msg({ id: 'card.fillAsk', message: 'Compilo il login «{label}» su {origin}?' }),

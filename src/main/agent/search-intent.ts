@@ -1,0 +1,64 @@
+// These constraints can stop an action or request a fresh read. They never grant permission.
+export type Direction = { from: string; to: string }
+const clean = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
+export function direction(text: string): Direction | undefined {
+  const match = /\b(?:da|from)\s+([\p{L}.'’ -]{2,52}?)\s+(?:a|to|verso)\s+([\p{L}.'’ -]{2,52}?)(?=\s+(?:intorno|ore|alle|dalle|entro|del|per|il|domani|oggi|su|con|in|around|at|on|by|tomorrow|today|for|without|senza|\d)\b|[,;!?.\n]|$)/iu.exec(text.trim())
+  if (!match) return
+  const from = clean(match[1]), to = clean(match[2])
+  if (!from || !to || from.includes(to) || to.includes(from)) return
+  return { from, to }
+}
+
+export function wrongField(goal: Direction, label: string, value: string) {
+  const field = clean(label)
+  const input = clean(value)
+  const matches = (city: string) => input === city || input.startsWith(city+' ')
+  if (/^(?:parti da|da|origine|partenza|departure|origin|from|leaving from|pickup)\b/.test(field)) return matches(goal.to)
+  if (/^(?:arriva a|a|arrivo|destinazione|destination|arrival|going to|to|drop.off)\b/.test(field)) return matches(goal.from)
+  return false
+}
+
+export function reversedResults(goal: Direction, snapshot: string) {
+  const lines = snapshot.split('\n').filter(l => /\b(?:caption|heading|row "|table ")/i.test(l))
+  let backwards = 0, forwards = 0
+  for (const line of lines) {
+    const s = clean(line).replace(/[^\p{L}.'’ -]/gu,' ')
+    const start = (' '+s+' ').indexOf(' '+goal.from+' ')
+    const end = (' '+s+' ').indexOf(' '+goal.to+' ')
+    if (start < 0 || end < 0) continue
+    if (start < end) forwards++
+    else backwards++
+  }
+  return backwards > 0 && !forwards
+}
+
+export function pendingAction(text: string) {
+  const last = text.trim().split(/[.!;\n]+/).filter(s=>s.trim()).at(-1)?.trim() ?? ''
+  return !text.includes('?') && /^(?:(?:ora|adesso|quindi|intanto|allora|now)[, ]+)?(?:(?:lo|la|li|le|ti|te lo|mi)\s+)?(?:seleziono|scelgo|controllo|verifico|cerco|apro|compilo|proseguo|procedo|clicco|applico|prenoto|continuo|vado a|i(?:'ll|’ll| will| am going to) (?:select|choose|check|verify|search|open|fill|continue|click|book|proceed))\b/i.test(last)
+}
+
+// Probe the specific control in the current document, without returning form data.
+export function pickerProbe(page: string) {
+  return String.raw`el => {
+    if (window !== top || location.href !== ${JSON.stringify(page)} || !el.isConnected ||
+        !el.getClientRects().length || !el.matches('button[type="button"]:enabled') ||
+        el.closest('a, [inert], [aria-disabled="true"]') || el.hasAttribute('formaction') ||
+        el.hasAttribute('onclick') || el.hasAttribute('form') || el.hasAttribute('aria-labelledby')) return false
+    const exact = /^(conferma|confirm|apply|applica|done|fine)$/i
+    if (!exact.test(el.innerText.trim()) || !exact.test((el.getAttribute('aria-label') || el.innerText).trim())) return false
+    const danger = /€|[$£]|\b(pay\w*|pag\w*|order\w*|ordin\w*|purchas\w*|acquist\w*|buy|checkout|prenot\w*|book\w*|invi\w*|submit|send|delet\w*|elimin\w*|consens\w*|consent\w*|privacy|register|iscriz\w*|accept|accett\w*|cancell\w*|abbon\w*|subscri\w*|total\w*|cart|carrello|card|carta)\b/i
+    if (danger.test([el.title,el.id,el.name,el.value,el.className,location.pathname].join(' '))) return false
+    if (el.form && (el.form.method !== 'get' || el.form.querySelector('input[type=password],input[autocomplete^="cc-"]'))) return false
+    for (let box=el.parentElement, i=0; box && box!==document.body && i<6; i++,box=box.parentElement) {
+      if (box.matches('form, main') || danger.test(box.innerText+' '+(box.getAttribute('aria-label')||'')) ||
+          box.querySelector('textarea,select,button[type=submit],input[type=submit],input[type=password],input[type=email],input[type=tel],input[autocomplete^="cc-"],input[type=hidden]')) return false
+      const fields = [...box.querySelectorAll('input:not([type=checkbox])')]
+      if (!fields.length) continue
+      if (!fields.every(f=> f.getClientRects().length && /^(text|number)$/.test(f.type) && /^\d{1,2}$/.test(f.value || f.placeholder))) return false
+      const label = box.innerText+' '+(box.getAttribute('aria-label')||'')
+      return fields.length <= 10 && /\b(adulti|bambini|giovani|ospiti|persone|camere|passeggeri|viaggiatori|adults?|children|guests?|rooms?|passengers?|travell?ers?)\b/i.test(label)
+        && box.querySelectorAll('button').length >= 3 && !box.querySelector('input[type=checkbox]:checked')
+    }
+    return false
+  }`
+}

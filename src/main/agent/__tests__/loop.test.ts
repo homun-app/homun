@@ -5434,6 +5434,52 @@ describe('fase 11b: il browser del bot nel loop', () => {
     }
   })
 
+  it('rejects reversed fields, suppresses inverted results and resumes an unfinished selection', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'lastSnapshotOf').mockReturnValueOnce('- caption: Da Bari a Torino').mockReturnValue('- caption: Da Torino a Bari'),
+      vi.spyOn(browser,'refInfoOf').mockImplementation((_,ref) => ref === 'e1' ? {role:'combobox', name:'Parti da', text:''} : {role:'row',name:'08:15',text:''})
+    ]
+    try {
+      const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+      h.llm.queue = [
+        call('i0','browser_type',{ref:'e1',text:'Bari'}),
+        call('i1','browser_snapshot',{}),
+        call('i2','browser_click',{ref:'e3'}),
+        {text:'Offerta inversa'},
+        call('i3','browser_back',{}),
+        {text:'Lo seleziono.'},
+        call('i4','browser_click',{ref:'e4'}),
+        call('i5','browser_snapshot',{}),
+        {text:'Selezione verificata'}
+      ]
+      await runTurn(AGENT,'Cerca da Torino a Bari alle 8',emit)
+      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot','browser_back','browser_click','browser_snapshot'])
+      expect(h.db.entries.filter(e=>e.kind==='send-message').map(e=>e.content)).toEqual(['Selezione verificata'])
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
+  it('full access applies a verified local guest count without a card', async () => {
+    h.db.settings.set('approvals.bot.' + AGENT, 'never')
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'localPicker').mockResolvedValue(true),
+      vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'button',name:'Conferma',text:''})
+    ]
+    try {
+      h.llm.queue = [
+        {toolCalls:[{id:'p0', name:'browser_snapshot',arguments:'{}'}]},
+        {toolCalls:[{id:'p1', name:'browser_click',arguments:'{"ref":"e9"}'}]},
+        {text:'Una persona'}
+      ]
+      await runTurn(AGENT,'Cerca una camera per un adulto',emit)
+      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot','browser_click'])
+      expect(h.db.entries.some(e=>e.kind === 'approval')).toBe(false)
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('refreshes a dynamic field and never sends Enter or a stale click to the page', async () => {
     const browser = await import('../browser')
     browserState.available = true
