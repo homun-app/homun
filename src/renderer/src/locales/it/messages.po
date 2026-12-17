@@ -10592,3 +10592,18 @@ msgstr "I risultati mostrano la tratta inversa. Mi sono fermato prima di procede
 #: src/shared/ui-messages.ts
 msgid "notice.actionUnverified"
 msgstr "Non ho potuto verificare il completamento del passaggio richiesto."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.browserStopped"
+msgstr "Il browser non si avvia. Ho interrotto i tentativi e non posso verificare il risultato sul sito."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.offerMissing"
+msgstr "Non ho potuto verificare la disponibilità per la richiesta sul sito. I risultati indicativi non bastano per confermarla."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.comparisonMissing"
+msgstr "Non ho trovato abbastanza prezzi confrontabili per stabilire quale opzione costi meno."

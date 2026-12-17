@@ -1,3 +1,4 @@
+import { toolSignal } from './turn/cancellation'
 import { dedicatedApproval } from '../../shared/approval-scope'
 // Agent loop: messaggio → LLM streaming → tool-call → permessi → esecuzione → risultato.
 // Rispecchia la semantica dei turni dell'originale, con pause-for-approval.
@@ -365,7 +366,11 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
     const prepared = await prepareTurn(ctx, st)
     if (prepared === 'exit') return
 
-    const outcome = await runSteps(ctx, st, prepared)
+    const outcome = await toolSignal.run(ctx.controller.signal, () => runSteps(ctx, st, prepared)).catch(error => {
+      if (!ctx.controller.signal.aborted || error !== ctx.controller.signal.reason) throw error
+      // An interrupted read leaves no work to resume in this turn.
+      return undefined
+    })
     if (outcome === 'exit') return
 
     await closeTurn(ctx, st, prepared)

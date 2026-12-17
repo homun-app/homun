@@ -311,6 +311,7 @@ let stepsWarningDone = false
   // i campi con annotazione di unione vanno esplicitati: lo shorthand userebbe
   // il tipo RISTRETTO del punto (null / undefined), non quello dichiarato
   const st = {
+    checkAnswer: undefined as ((text: string) => string) | undefined,
     finishWork: undefined as (() => void) | undefined,
     traceCallIndex: 0, autoApprovals, contaminated, agentSendsThisTurn,
     threadReplyText: threadReplyText as string | null,

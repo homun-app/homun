@@ -1,3 +1,4 @@
+import { interruptible, toolSignal } from './turn/cancellation'
 import { pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck } from './registration'
@@ -223,6 +224,17 @@ interface BrowserSession {
 }
 
 const sessions = new Map<string, BrowserSession>()
+const closing = new Map<string, Promise<void>>()
+
+// Stop releases the turn immediately. Only a new browser for the same
+// owner must wait for the previous transport to relinquish its profile.
+function retire(agentId: string, client: Client): Promise<void> {
+  const done = client.close().catch(() => undefined).finally(() => {
+    if (closing.get(agentId) === done) closing.delete(agentId)
+  })
+  closing.set(agentId, done)
+  return done
+}
 
 /** L'ultimo snapshot ricevuto per un bot (null se mai aperto): è da qui che i ref si verificano. */
 export function lastSnapshotOf(agentId: string): string | null {
@@ -241,6 +253,7 @@ export function refInfoOf(agentId: string, ref: string): RefInfo | null {
 
 /** Solo per i test: azzera le sessioni (chiudendo i client). */
 export async function resetBrowserForTests(): Promise<void> {
+  await Promise.all(closing.values())
   sessionFlights.clear()
   for (const [id, s] of sessions) {
     clearTimeout(s.closeTimer)
@@ -267,7 +280,7 @@ export async function closeBrowser(agentId: string): Promise<void> {
   clearTimeout(s.closeTimer)
   sessions.delete(agentId)
   screenBrowserClosed(agentId)
-  await s.client.close().catch(() => undefined)
+  await retire(agentId, s.client)
 }
 
 function touchSession(agentId: string, s: BrowserSession): void {
@@ -442,6 +455,7 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     }
   } else {
     await ensureBoxContainer()
+    toolSignal.getStore()?.throwIfAborted()
     await ensureBotHome(agentId) // la home del proprietario serve ai file del BOT
     // fase 12 (punto 1) + P2: il browser di un FIGLIO ha istanza e pid file
     // SUOI (--isolated, output- e pid col suo id) ma gira ANCH'ESSO come 1001
@@ -451,10 +465,12 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     // BRB1 (fase browser-riavvio-box): il controllo dell'orfano legge pid file
     // e boot_id del box in UN SOLO exec; il kill parte SOLO se il pid file è
     // di QUESTO avvio (il volume /browser sopravvive allo stop del box)
+    toolSignal.getStore()?.throwIfAborted()
     const orphan = await checkAndKillBrowserOrphan(browserPidFile(owner, child ? agentId : undefined))
     // BRB2: i lock di Chromium/xauth di un avvio precedente si tolgono dal
     // profilo del PRINCIPALE (i figli --isolated non usano il profilo),
     // DOPO il controllo dell'orfano e PRIMA dell'avvio
+    toolSignal.getStore()?.throwIfAborted()
     if (!child) await rmBrowserStaleLocks(orphan, owner)
     // P2 (fase 14 correzioni): il terreno del browser — TUTTO nello stato di
     // 1001 nel volume /browser. Il controllo come 1001 (radice di 1001 e
@@ -502,8 +518,17 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     // nello stato del PADRE (/browser/<owner>)
     args = requireBoxEngine().argv.browserMcp(agentId, proxyPort, { child, owner })
   }
+  const signal = toolSignal.getStore()
+  signal?.throwIfAborted()
   const client = new Client({ name: 'sandbot', version: '0.1.0' })
-  await client.connect(new StdioClientTransport(env ? { command, args, env } : { command, args }))
+  const transport = new StdioClientTransport(env ? { command, args, env } : { command, args })
+  try {
+    await interruptible(() => client.connect(transport))
+    signal?.throwIfAborted()
+  } catch (error) {
+    void retire(agentId, client)
+    throw error
+  }
   const session: BrowserSession = {
     client, snapshot: '', url: '', lastActionAt: Date.now(), closeTimer: setTimeout(() => undefined, BROWSER_IDLE_MS), filledValues: [], loginNoteUrl: ''
   }
@@ -525,19 +550,35 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
   return session
 }
 
+function browserCall(agentId: string, session: BrowserSession, request: Parameters<Client['callTool']>[0]) {
+  if (!toolSignal.getStore()) return session.client.callTool(request)
+  const call = new AbortController()
+  return interruptible(
+    () => session.client.callTool(request, undefined, {signal: call.signal}),
+    () => {
+      call.abort()
+      if (sessions.get(agentId) === session) void closeBrowser(agentId)
+    }
+  )
+}
+
 async function getBrowserSession(agentId: string): Promise<BrowserSession> {
+  toolSignal.getStore()?.throwIfAborted()
+  const pendingClose = closing.get(agentId)
+  if (pendingClose) await interruptible(() => pendingClose)
+  toolSignal.getStore()?.throwIfAborted()
   const existing = sessions.get(agentId)
   if (existing) {
     touchSession(agentId, existing)
     return existing
   }
   const inFlight = sessionFlights.get(agentId)
-  if (inFlight) return inFlight
+  if (inFlight) return interruptible(() => inFlight)
   const p = startBrowserSession(agentId).finally(() => {
     sessionFlights.delete(agentId)
   })
   sessionFlights.set(agentId, p)
-  return p
+  return interruptible(() => p)
 }
 
 /** Il testo di un result MCP (parti text, come il client dei connettori). */
@@ -653,7 +694,7 @@ export async function probeFieldType(
 ): Promise<{ ok: true; info: FieldProbeInfo } | { ok: false }> {
   try {
     const session = await getBrowserSession(agentId)
-    const res = await session.client.callTool({
+    const res = await browserCall(agentId, session, {
       name: 'browser_evaluate',
       arguments: { function: FIELD_PROBE_FN, target: ref }
     })
@@ -683,7 +724,7 @@ export async function ensureBrowserForScreen(agentId: string): Promise<void> {
   const session = await getBrowserSession(agentId)
   if (session.url) return
   try {
-    await session.client.callTool({ name: 'browser_navigate', arguments: { url: 'about:blank' } })
+    await browserCall(agentId, session, { name: 'browser_navigate', arguments: { url: 'about:blank' } })
     session.url = 'about:blank'
   } catch {
     // il server non accetta la navigazione: il desktop resta com'è
@@ -699,7 +740,7 @@ export async function ensureBrowserForScreen(agentId: string): Promise<void> {
 export async function evaluateInPage(agentId: string, fn: string): Promise<unknown> {
   try {
     const session = await getBrowserSession(agentId)
-    const res = await session.client.callTool({ name: 'browser_evaluate', arguments: { function: fn } })
+    const res = await browserCall(agentId, session, { name: 'browser_evaluate', arguments: { function: fn } })
     if ((res as { isError?: boolean }).isError) return null
     return parseEvaluateJson(mcpText(res))
   } catch {
@@ -911,9 +952,10 @@ export async function callBrowserTool(agentId: string, tool: string, input: Reco
   try {
     return await runBrowserTool(agentId, tool, input)
   } catch (e) {
+    toolSignal.getStore()?.throwIfAborted()
     if (!isConnectionError(e)) throw e
     const msg = e instanceof Error ? e.message : String(e)
-    await closeBrowser(agentId) // via la sessione morta (e il suo timer)
+    await interruptible(() => closeBrowser(agentId)) // via la sessione morta (e il suo timer)
     if (tool !== 'browser_open') {
       return {
         output: `Browser error: ${msg}. The session was restarted and the page state is lost: reopen the page with browser_open, then repeat the action.`,
@@ -1004,7 +1046,7 @@ export async function autocompleteField(agentId: string, ref: string): Promise<b
   if (role === 'combobox') return true
   if (role !== 'textbox' && role !== 'searchbox') return false
   try {
-    const result = await s.client.callTool({ name: 'browser_evaluate', arguments: { target: ref, function: AUTOCOMPLETE_FIELD } })
+    const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { target: ref, function: AUTOCOMPLETE_FIELD } })
     return !result.isError && parseEvaluateJson(mcpText(result)) === true
   } catch { return false }
 }
@@ -1106,7 +1148,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       const owner = boxOwnerOf(agentId)
       const name = `screenshot-${id}.png`
       const ref = typeof input.ref === 'string' && input.ref.trim() ? input.ref.trim() : ''
-      const res = await session.client.callTool({ name: 'browser_take_screenshot', arguments: screenshotMcpArgs(name, ref) })
+      const res = await browserCall(agentId, session, { name: 'browser_take_screenshot', arguments: screenshotMcpArgs(name, ref) })
       // fase 12 (0c): al modello solo il path del file e l'eventuale errore —
       // niente `### Ran Playwright code` né link alle uscite del server
       const err = errorSection(mcpText(res))
@@ -1135,7 +1177,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   if (comboboxTyped && /[\r\n]/.test(String(input.text))) {
     return { output: 'Use plain text without Enter in autocomplete fields.', meta: {browserError:true} }
   }
-  const res = await session.client.callTool({ name: mcpName, arguments: mcpArgs })
+  const res = await browserCall(agentId, session, { name: mcpName, arguments: mcpArgs })
   if (!['browser_snapshot','browser_wait','browser_press_key'].includes(tool)) session.menu = undefined
   const raw = mcpText(res)
   // I3: lo snapshot per lo stato e per il modello si chiede A PARTE dopo le
@@ -1144,7 +1186,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   // restituisce inline: aggiorna lo stato direttamente
   let snapshotRaw = ''
   if (SNAPSHOT_AFTER_ACTIONS.has(tool)) {
-    const snap = await session.client.callTool({ name: 'browser_snapshot', arguments: {} })
+    const snap = await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} })
     snapshotRaw = mcpText(snap)
     // 7d-5: lo snapshot di STATO passa dalla redazione (un "mostra password"
     // seguito da uno snapshot non rivela il valore compilato)
@@ -1159,7 +1201,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     let choices = suggestions(session.snapshot, field, query)
     while (!choices.length && Date.now() < deadline && !userControlActive(agentId)) {
       await new Promise(resolve => setTimeout(resolve, COMBOBOX_OPTIONS_POLL_MS))
-      const again = await session.client.callTool({ name: 'browser_snapshot', arguments: {} })
+      const again = await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} })
       snapshotRaw = mcpText(again)
       session.snapshot = redactBrowserSecrets(agentId, snapshotRaw).slice(0, 200_000)
       field = await currentSuggestions(agentId)
@@ -1267,7 +1309,7 @@ export async function typeIntoFieldForFill(agentId: string, ref: string, value: 
     const session = await getBrowserSession(agentId)
     // A transport failure can happen after the browser has already typed.
     registerFilledValues(agentId, [value])
-    const res = await session.client.callTool({ name: 'browser_type', arguments: { target: ref, text: value } })
+    const res = await browserCall(agentId, session, { name: 'browser_type', arguments: { target: ref, text: value } })
     // 7d-4: il result contiene il codice Playwright col valore — non si legge
     // nemmeno per l'errore: si guarda solo isError
     if ((res as { isError?: boolean }).isError) {
@@ -1318,7 +1360,7 @@ export async function registrationUsername(agentId: string, ref: string, origin:
   const fn = `(el) => window === window.top && location.origin === ${JSON.stringify(origin)}
     && el instanceof HTMLInputElement && ['email', 'text', 'tel'].includes(el.type)
     && el.getClientRects().length ? el.value.trim() : null`
-  const res = await session.client.callTool({ name: 'browser_evaluate', arguments: { function: fn, target: ref } })
+  const res = await browserCall(agentId, session, { name: 'browser_evaluate', arguments: { function: fn, target: ref } })
   if ((res as { isError?: boolean }).isError) return null
   const value = parseEvaluateJson(mcpText(res))
   return typeof value === 'string' && value.length <= 254 ? value : null
@@ -1328,7 +1370,7 @@ export async function inspectSignup(agentId: string, ref: string, page: string):
   try {
     const session = await getBrowserSession(agentId)
     if (session.url !== page || !page.startsWith('https://') || userControlActive(agentId)) return 'unknown'
-    const result = await session.client.callTool({
+    const result = await browserCall(agentId, session, {
       name: 'browser_evaluate', arguments: { function: signupProbe(new URL(page).origin), target: ref }
     })
     if (!result.isError && session.url === page) {
@@ -1344,7 +1386,7 @@ export async function inspectFormState(agentId: string, origin: string): Promise
   if (!s || userControlActive(agentId)) return 'unknown'
   try {
     if (new URL(s.url ?? '').origin !== origin) return 'unknown'
-    const result = await s.client.callTool({ name: 'browser_evaluate', arguments: { function: formStateProbe(origin) } })
+    const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { function: formStateProbe(origin) } })
     if (result.isError || userControlActive(agentId) || new URL(s.url ?? '').origin !== origin) return 'unknown'
     const state = parseEvaluateJson(mcpText(result))
     return formStates.find(x => x === state) ?? 'unknown'
@@ -1355,7 +1397,7 @@ export async function localPicker(agentId: string, ref: string, page: string): P
   const s = sessions.get(agentId)
   if (!s || s.url !== page || !page.startsWith('https://') || userControlActive(agentId)) return false
   try {
-    const result = await s.client.callTool({
+    const result = await browserCall(agentId, s, {
       name: 'browser_evaluate', arguments: { function: pickerProbe(page), target: ref }
     })
     return !result.isError && parseEvaluateJson(mcpText(result)) === true &&

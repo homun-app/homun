@@ -1,4 +1,5 @@
-import { workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { interruptible } from './cancellation'
+import { BrowserFailures, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -140,6 +141,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let reversed = false
   let sawBrowser = false
+  let sawWeb = false
+  let observedPage = ''
+  const failures = new BrowserFailures()
+  const checkReport = (text:string) => {
+    if (!work || signup || (!sawBrowser && !sawWeb)) return
+    return checkOffer(brief+'\n'+objective,text,observedPage)
+  }
   let corrections = 0
   const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+'.' : ''
   if (direct && !signup && turnPrep.turnCatalog.some(g => g.id === 'browser')) {
@@ -147,8 +155,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields. Before typing, match each field label to the requested value. Before choosing, compare the result heading, direction, date, time and other constraints with the request. Correct mismatches first. Verify selected state after clicking. Never end with a promise of a next action.'
   }
   let registration: { page: string; ref: string; username: string } | undefined
-  const checkedText = (text: string) => signup && canLink && unsupportedAccountClaim(text, formState)
-    ? formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage()) : text
+  const checkedText = (text: string) => {
+    if (signup && canLink && unsupportedAccountClaim(text,formState))
+      return formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage())
+    const issue=checkReport(text)
+    if (!issue) return text
+    return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
+  }
+  st.checkAnswer = checkedText
   let attemptedRegistration = false
   let generated = false
   let submitted = !!prior
@@ -254,7 +268,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (ctx.liveReplyTurn && !signup && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
+            if (ctx.liveReplyTurn && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
               emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
             }
           }
@@ -399,7 +413,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
-    if (sawBrowser && goal && operationalClaim(text) && !final.toolCalls?.length) text = formatUi(ui(UI.actionUnverified),loopUiLanguage())
+    if (!final.toolCalls?.length && !signup && checkReport(text)) text = checkedText(text)
     if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && sawBrowser &&
         (reversed || pendingAction(text))) {
       if (turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
@@ -875,7 +889,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
 
       if (call.name === 'message_user') {
-        if (reversed || (sawBrowser && goal && operationalClaim(String(input.text)))) {
+        if (reversed || checkReport(String(input.text))) {
           turnPrep.messages.push({role:'tool', toolCallId:call.id, content:'Not sent. Check the direction and the actual outcome. Do not claim a booking without a receipt.' + reminder()})
           continue
         }
@@ -999,6 +1013,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
       if (call.name === 'ask_user') {
+        if (checkReport(String(input.prompt))) {
+          turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Do not present unsupported availability, prices or outcomes in a question. Report the missing evidence.'})
+          continue
+        }
         if (reversed && goal && /direzione|tratta|partenza|arrivo|direction|route|destination|origin/i.test(String(input.prompt))) {
           turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'The owner already specified this. Go back and correct the search. No new permission.'+reminder()})
           continue
@@ -1067,6 +1085,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // turno è CONTAMINATO (vedi sopra). Lettura a effetti zero: niente gate
       if (call.name === 'web_search' || call.name === 'web_fetch') {
         emit({ type: 'activity', agentId, activity: activityOf(call.name, input) })
+        sawWeb = true
         const webEntry = ctx.add({
           agentId, kind: 'tool-call', role: 'assistant', content: call.name,
           meta: { id: call.id, name: call.name, arguments: call.arguments, ...(facadeOf ? { facade: facadeOf } : {}) }
@@ -1090,13 +1109,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           meta = { unseenUrl: true }
         } else {
           try {
-            const r = await executeTool(agentId, call.name, input, { turnInitiator: opts.initiator })
+            const r = await interruptible(() => executeTool(agentId, call.name, input, { turnInitiator: opts.initiator }))
             output = r.output
             meta = r.meta
           } catch (e) {
             output = `Error: ${e instanceof Error ? e.message : String(e)}`
             meta = { error: true }
           }
+          if (call.name === 'web_fetch' && meta.webContent && !meta.webError && !meta.jsBuilt) observedPage=output
           if (call.name === 'web_fetch' && meta.webContent && typeof meta.finalUrl === 'string') {
             ctx.run.webReads.remember(String(input.url ?? ''), wfOffset, { output, finalUrl: String(meta.finalUrl) })
           }
@@ -1617,6 +1637,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('Page changed. Recheck the form before continuing.', { browserError: true })
             continue
           }
+          ctx.controller.signal.throwIfAborted()
           if (formSubmit) {
             submitted = true
             submissionOrigin = new URL(page).origin
@@ -1631,7 +1652,26 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           bOutput = `Browser error: ${e instanceof Error ? e.message : String(e)}`
           bMeta = { error: true }
         }
+        if (ctx.controller.signal.aborted) {
+          pushResult('Interrupted by the user. Verify any in-flight action before retrying.', {error:true, interrupted:true,
+            ...(formSubmit ? {submittedFor:rootId,submissionOrigin}: {})})
+          break
+        }
         if (formSubmit && submitted) bMeta = { ...bMeta, submittedFor: rootId, submissionOrigin }
+        const transportDown=failures.observe(bMeta.error || bMeta.browserRestarted ? bOutput : '',
+          !!bMeta.browserPage && !bMeta.browserError && !bMeta.error)
+        if (transportDown) {
+          pushResult('Browser transport unavailable. Stop retrying, including other URLs.', {...bMeta,error:true,browserOffline:true})
+          if (ctx.privateHumanTurn && !opts.taskId && !squad) {
+            const msg=formatUi(ui(UI.browserStopped),loopUiLanguage())
+            const notice=ctx.add({agentId,kind:'thinking',role:'assistant',content:msg})
+            ctx.deliverFinalText(msg,notice)
+            turnPrep.finished=true
+            return
+          }
+          turnPrep.turnTools=[]
+          break
+        }
         if (submissionOrigin && (formSubmit || call.name === 'browser_wait' || call.name === 'browser_snapshot')) {
           formState = await browser.inspectFormState(agentId, submissionOrigin)
           bMeta.formState = formState
@@ -1658,8 +1698,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const excerpt = timeExcerpt(browser.lastSnapshotOf(agentId) ?? '', requestedTime)
             if (excerpt) bOutput = 'Time matches from this page (verify the date, exact option and price before recommending):\n' + excerpt + '\n---\n' + bOutput
           }
+          observedPage = browser.lastSnapshotOf(agentId) ?? bOutput
           if (goal) {
-            const snapshot = browser.lastSnapshotOf(agentId) ?? bOutput
+            const snapshot = observedPage
             if (reversedResults(goal, snapshot)) reversed = true
             else if (call.name === 'browser_open' || call.name === 'browser_back' ||
                      reversedResults({from:goal.to,to:goal.from}, snapshot)) reversed = false
@@ -1737,7 +1778,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           })
         }
         if (call.name === 'computer_observe') {
-          const r = await computer.computerObserve(agentId)
+          const r = await interruptible(() => computer.computerObserve(agentId))
           if (!r.ok) pushResult(r.error, { error: true })
           else pushScreen(`Screen: ${r.width}x${r.height}.`, r.image, { computerScreen: true })
           continue
@@ -1747,7 +1788,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         // ---- computer_act: preparazione (validazione pura + geometria) ----
-        const prep = await computer.computerPrepareAct(agentId, input)
+        const prep = await interruptible(() => computer.computerPrepareAct(agentId, input))
         if (!prep.ok) {
           pushResult(`Invalid computer_act: ${prep.error}`, { error: true })
           continue
@@ -1757,7 +1798,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult(guard.USER_CONTROL_ERROR_TEXT, { error: true, userControl: true })
           continue
         }
-        const info = await computer.desktopInfoOf(agentId)
+        const info = await interruptible(() => computer.desktopInfoOf(agentId))
         if (!info) {
           pushResult('The bot has no screen open: it starts when a page is opened in its browser.', { error: true })
           continue
@@ -1847,7 +1888,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               setStatus(agentId, 'thinking', emit)
             }
           }
-          const err = await computer.computerExecAction(agentId, info, action)
+          if (ctx.controller.signal.aborted) break
+          const err = await interruptible(() => computer.computerExecAction(agentId, info, action))
           if (err) {
             refused = { index: i, kind: action.kind, reason: err }
             break
@@ -1856,10 +1898,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const summary = `Executed ${executed} of ${prep.actions.length} actions.` +
           (refused ? `\nAction ${refused.index} (${refused.kind}) was refused: ${refused.reason}` : '')
-        if (input.observe === false) {
+        if (ctx.controller.signal.aborted || input.observe === false) {
           pushResult(summary, { computerAct: true })
         } else {
-          const img = await computer.captureScreen(info)
+          const img = await interruptible(() => computer.captureScreen(info))
           pushScreen(summary, img, { computerAct: true })
         }
         continue
@@ -3637,6 +3679,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               ? { routineActivateOk: true }
               : {})
           }
+          ctx.controller.signal.throwIfAborted()
           let executed = await executeTool(agentId, call.name, input, toolCtx)
           // fase cartelle-mac (CM5): cerca_file o leggi_file senza cartelle (o
         // con il percorso fuori da tutte) non falliscono: la CARD DI PERMESSO

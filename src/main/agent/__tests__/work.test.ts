@@ -82,3 +82,26 @@ it('reclaims only large temporary observations, leaves proofs and other scopes i
     expect(Number(db.prepare('PRAGMA freelist_count').get()?.freelist_count)).toBeGreaterThan(100)
   } finally {db.close()}
 })
+
+it('separates dated offers from headlines, reversed trips and advertised minima',async()=>{
+  const {checkOffer,BrowserFailures}=await import('../work')
+  expect(checkOffer(request,'Il 10 gennaio sono in servizio alle 08:14. Vendita aperta.', '- row "08:14 Roma Firenze"')).toBe('offer')
+  expect(checkOffer(request,reply,page)).toBeUndefined()
+  expect(checkOffer(request,reply,page.replace('32,00','30,00'))).toBe('offer')
+  expect(checkOffer(request,reply,page.replace('32,00','da 32,00'))).toBe('offer')
+  expect(checkOffer(request,'Prenotazione confermata.',page)).toBe('outcome')
+  const rows=page+'\n- row "08:24 Roma Firenze 49,00 €"'
+  const cheapest='Il più economico parte alle 08:14 a 32,00 €'
+  expect(checkOffer(request,cheapest,page)).toBe('comparison')
+  expect(checkOffer(request,cheapest,rows)).toBeUndefined()
+  expect(checkOffer(request,cheapest,rows.replace('08:24','12:00'))).toBe('comparison')
+  expect(checkOffer(request,cheapest,rows.replace('49,00','19,00'))).toBe('comparison')
+  expect(checkOffer(request,cheapest,rows.replace('49,00 €','49,00 $'))).toBe('comparison')
+  expect(checkOffer('Cerca un hotel','Non ho potuto verificare la disponibilità.', '')).toBeUndefined()
+  const failures = new BrowserFailures()
+  expect(failures.observe('Connection closed',false)).toBe(false)
+  expect(failures.observe('',true)).toBe(false)
+  expect(failures.observe('MCP error -32000: Connection closed',false)).toBe(false)
+  expect(failures.observe('host not resolved',false)).toBe(false)
+  expect(failures.observe('Not connected',false)).toBe(true)
+})

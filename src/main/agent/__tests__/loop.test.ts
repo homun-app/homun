@@ -5509,6 +5509,21 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it('stops repeated transport failures across different URLs and never acts on a later call',async()=>{
+    const browser=await import('../browser')
+    browserState.available=true
+    const spy=vi.spyOn(browser,'callBrowserTool').mockRejectedValue(new Error('MCP error -32000: Connection closed'))
+    try {
+      const open=(id:string)=>({toolCalls:[{id,name:'browser_open',arguments:JSON.stringify({url:'https://'+id+'.example/'})}]})
+      h.llm.queue=[open('first'),open('second'),open('third'),{text:'Prenotazione confermata'}]
+      await runTurn(AGENT,'Cerca da Torino a Bari il 10 gennaio',emit)
+      expect(spy).toHaveBeenCalledTimes(2)
+      expect(h.db.entries.some(e=>e.meta?.browserOffline)).toBe(true)
+      expect(h.db.entries.filter(e=>e.kind==='send-message').map(e=>e.content).join('')).toMatch(/browser/i)
+      expect(h.db.entries.some(e=>e.content.includes('Prenotazione confermata'))).toBe(false)
+    } finally {spy.mockRestore()}
+  })
+
   it('refreshes a dynamic field and never sends Enter or a stale click to the page', async () => {
     const browser = await import('../browser')
     browserState.available = true

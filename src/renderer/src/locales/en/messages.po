@@ -10592,3 +10592,18 @@ msgstr "The results show the reverse journey. I stopped before proceeding."
 #: src/shared/ui-messages.ts
 msgid "notice.actionUnverified"
 msgstr "I could not verify completion of the requested step."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.browserStopped"
+msgstr "The browser could not start. I stopped retrying and cannot verify the result on the site."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.offerMissing"
+msgstr "I could not verify availability for this request on the site. Indicative results are insufficient to confirm it."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.comparisonMissing"
+msgstr "I could not verify enough comparable prices to determine the cheapest option."

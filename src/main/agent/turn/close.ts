@@ -160,7 +160,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         // la chiamata finale stessa fallisce: resta la notice (mai il silenzio)
       }
       if (finaleText.trim()) {
-        const answer = finaleText.trim()
+        const answer = st.checkAnswer?.(finaleText.trim()) ?? finaleText.trim()
         ctx.add({
           agentId, kind: 'send-message', role: 'assistant', content: answer,
           meta: { message: { type: 'text', text: answer }, finalNudge: st.streakStop ?? 'steps-limit' }

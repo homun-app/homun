@@ -125,3 +125,64 @@ export function verifyWork(request:string, reply:string, trail:Entry[], root:num
   const fresh=notes.filter(k=>!learned.has(k))
   return {root,phase:'verified',proof:last.id,...(fresh.length ? {lessons:fresh} : {})}
 }
+
+// A headline, suggested price or generic timetable is not a dated offer.
+// Only observations from this turn can support statements of availability.
+export function checkOffer(request:string, reply:string, page:string): 'outcome'|'offer'|'comparison'|undefined {
+  const clean=normalized(reply).replace(/[*_]/g,'')
+  if (operationalClaim(clean)) return 'outcome'
+  const goal=direction(request)
+  const commercial=/\b(disponibil[ei]|disponibilit[aà]|in servizio|circolano|vendita aperta|in vendita|on sale|available|availability|bookable|prenotabil[ei]|in stock)\b/i
+  const cheapest=/\b(?:più economic[oa]|più conveniente|prezzo (?:più basso|minimo)|cheapest|lowest (?:price|fare))\b/i
+  const positive=clean.split(/[.!?\n]+(?=\s|$)/).filter(s=>!/\b(non|senza|nessun[oa]?|not|cannot|unable|no|indicativ[oaie]|unverified)\b/.test(s))
+  const compare=positive.some(s=>cheapest.test(s))
+  const hard=positive.some(s=>commercial.test(s))
+  const date=dateIn(request)
+  const timed=!!goal && !!date && /\b\d{1,2}:\d\d\b/.test(clean)
+  const priced=positive.some(s=>/[€£$]|\b(?:eur|usd)\b/.test(s) && !/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d/.test(s))
+  if (!compare && !hard && !timed && !(priced && (goal || date))) return
+  if (!compare && !timed && !goal && !date && !/\b(?:price|cost|book\w*|buy|stock|prezz\w*|acquist\w*|costo|prenot\w*|disponibil\w*)\b/i.test(request)) return
+  const lines=page.split('\n').filter(l=>!/https?:|\/url:|^#/.test(l)).map(normalized)
+  const claimedDate=dateIn(clean)
+  if (date && claimedDate && date.some((v,i)=>v && v!==claimedDate[i])) return 'offer'
+  if (date && !lines.some(l=>{
+    const d=dateIn(l)
+    return d && date.every((v,i)=>!v || v===d[i]) && (!claimedDate?.[2] || d[2]===claimedDate[2])
+  })) return 'offer'
+  if (goal && (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page))) return 'offer'
+  const rows=lines.filter(l=>/^\s*- (row|listitem|option)\b/.test(l))
+  const amounts=(line:string)=>[...line.matchAll(/(?:[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b))/gi)]
+    .map(m=>Number((m[1]??m[2])!.replace(',','.')))
+  const offers=rows.filter(l=>!/\b(?:da|from|starting at|a partire da)\s*[€£$]?\s*\d|sold out|esaurit[oi]|not available|non disponibile/.test(l) &&
+    (!goal || (l.includes(goal.from) && l.indexOf(goal.from)<l.indexOf(goal.to))))
+  if (goal && priced && amounts(clean).length && !offers.some(l=>{
+    const time=/\b\d{1,2}:\d\d\b/.exec(l)?.[0]
+    return !!time && clean.includes(time) && amounts(l).some(price=>amounts(clean).includes(price))
+  })) return 'offer'
+  if (priced && (goal || date) && amounts(clean).some(price=>!offers.some(l=>amounts(l).includes(price)))) return 'offer'
+  if (timed && [...clean.matchAll(/\b\d{1,2}:\d\d\b/g)].some(m=>!offers.some(l=>l.includes(m[0])))) return 'offer'
+  if (hard && !offers.some(l=>/\b(?:disponibil[ei]|available|in stock|prenotabil[ei]|bookable|on sale|in vendita)\b/.test(l))) return 'offer'
+  if (compare) {
+    const requested=requestedMinutes(request)
+    const prices=offers.filter(line=>{
+      if (amounts(line).length!==1) return false
+      if (!goal || requested===undefined) return true
+      const time=/\b(\d{1,2}):(\d\d)\b/.exec(line)
+      return !!time && Math.abs(+time[1]!*60 + +time[2]!-requested) <= (/\b(intorno|circa|around)\b/i.test(request)?60:0)
+    })
+    const currencies=new Set(prices.map(l=>l.match(/[€£$]|\beur\b|\busd\b/i)?.[0]))
+    const min=Math.min(...prices.flatMap(amounts))
+    const claims=positive.filter(s=>cheapest.test(s))
+    if (new Set(prices).size<2 || currencies.size!==1 || !claims.every(s=>amounts(s).length===1 && amounts(s)[0]===min) ||
+        !prices.some(l=>amounts(l)[0]===min && (!goal || clean.includes(/\b\d{1,2}:\d\d\b/.exec(l)?.[0]??'missing')))) return 'comparison'
+  }
+}
+
+export class BrowserFailures {
+  private failures=0
+  observe(error:unknown, healthy:boolean) {
+    if (healthy) this.failures=0
+    else if (/connection closed|not connected|MCP error -32(?:000|001)|Xvfb did not start|transport closed|broken pipe|EPIPE/i.test(String(error))) this.failures++
+    return this.failures>=2
+  }
+}

@@ -355,7 +355,10 @@ describe('fase 19a: il wrapper del DESKTOP (solo browser principale) e i suoi ar
       'mkdir -p "$(dirname "$1")" && cd "$(dirname "$1")" || exit 1',
       // il cookie casuale di 32 hex valido per QUALUNQUE display (famiglia ffff)
       "xauth -f ./Xauthority add \":0\" . \"$cookie\"",
-      "xauth -f ./Xauthority nlist | sed -e 's/^..../ffff/' | xauth -f ./Xauthority nmerge -",
+      "entries=$(xauth -f ./Xauthority nlist | sed -e 's/^..../ffff/')",
+      '"$entries" | xauth -f ./Xauthority nmerge -',
+      'xauth -f ./Xauthority add ":$n" . "$cookie" || exit 1',
+      ': > ./display || exit 1',
       'chmod 600 ./Xauthority',
       // Xvfb senza listener tcp né unix: resta solo il socket astratto
       'Xvfb -displayfd 3 -auth ./Xauthority -nolisten tcp -nolisten unix -screen 0 1280x960x24 3>./display',

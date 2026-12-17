@@ -1,3 +1,4 @@
+import { toolSignal } from './turn/cancellation'
 // Tool web (fase 11, punto 2): la RICERCA usa un servizio esterno dietro
 // l'interfaccia sostituibile WebSearchProvider (implementazione reale: la web
 // search API di Ollama, chiave SOLO nel vault sigillato); la LETTURA
@@ -106,6 +107,8 @@ export function ollamaWebSearchProvider(
     async search(query, maxResults) {
       let r: Response
       try {
+        const signal = toolSignal.getStore()
+        const deadline = AbortSignal.timeout(WEB_SEARCH_TIMEOUT_MS)
         r = await doFetch(`${base}/api/web_search`, {
           method: 'POST',
           headers: {
@@ -115,7 +118,7 @@ export function ollamaWebSearchProvider(
           },
           credentials: 'omit',
           body: JSON.stringify({ query, max_results: maxResults }),
-          signal: AbortSignal.timeout(WEB_SEARCH_TIMEOUT_MS)
+          signal: signal ? AbortSignal.any([signal, deadline]) : deadline
         })
       } catch (e) {
         const name = e instanceof Error ? e.name : ''
@@ -627,6 +630,7 @@ export const realTransport: HttpTransport = (url, opts) =>
     timer.unref?.()
     const mod = url.protocol === 'https:' ? https : http
     req = mod.request(url.toString(), {
+      signal: toolSignal.getStore(),
       headers: { 'user-agent': SANDBOT_USER_AGENT, accept: 'text/html,application/json,text/plain,*/*' },
       lookup: opts.lookup as never
     })
@@ -726,6 +730,7 @@ export async function webFetch(rawUrl: string, deps: WebFetchDeps = {}): Promise
   const deadlineAt = now() + WEB_FETCH_TIMEOUT_MS
   let hop: HttpHop
   for (let redirect = 0; ; redirect++) {
+    toolSignal.getStore()?.throwIfAborted()
     let r: HttpHop
     try {
       r = await transport(current, {

@@ -365,3 +365,39 @@ describe('SV8: browser_screenshot con ref facoltativo', () => {
     expect(r.meta.screenshot).toMatch(/\.png$/)
   })
 })
+
+it('aborts pending browser I/O without replay and releases the session for the next turn',async()=>{
+  const {toolSignal}=await import('../turn/cancellation')
+  const controller=new AbortController()
+  const id='agent_cancel'
+  process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DELAY_MS='30000'
+  try {
+    const pending=toolSignal.run(controller.signal,()=>callBrowserTool(id,'browser_open',{url:'https://spa.example/menu'}))
+    for (let i=0;i<100 && lastSnapshotOf(id)===null;i++) await new Promise(resolve=>setTimeout(resolve,20))
+    expect(lastSnapshotOf(id)).not.toBeNull()
+    const start=Date.now()
+    controller.abort()
+    await expect(pending).rejects.toBe(controller.signal.reason)
+    expect(Date.now()-start).toBeLessThan(1000)
+    expect(lastSnapshotOf(id)).toBeNull()
+  } finally {delete process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DELAY_MS}
+  const next=await callBrowserTool(id,'browser_open',{url:'https://spa.example/menu'})
+  expect(next.meta.browserPage).toBe(true)
+  await closeBrowser(id)
+})
+
+it('cancels the initial handshake and does not publish an aborted session',async()=>{
+  const {toolSignal}=await import('../turn/cancellation')
+  const controller=new AbortController()
+  const id='agent_handshake'
+  const pending=toolSignal.run(controller.signal,()=>callBrowserTool(id,'browser_open',{url:'https://spa.example/menu'}))
+  await new Promise(resolve=>setTimeout(resolve,10))
+  const start=Date.now()
+  controller.abort()
+  await expect(pending).rejects.toBe(controller.signal.reason)
+  expect(Date.now()-start).toBeLessThan(1000)
+  expect(lastSnapshotOf(id)).toBeNull()
+  const next=await callBrowserTool(id,'browser_open',{url:'https://spa.example/offerte'})
+  expect(next.output).toContain('Offerte del weekend')
+  await closeBrowser(id)
+})
