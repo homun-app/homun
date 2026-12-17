@@ -115,3 +115,11 @@ describe('K4a: DraftCard — la bozza da inviare: stessi dati, testi, azioni e t
     for (const k of ['rounded-control', 'bg-card', 'p-3', 'max-h-64', 'overflow-auto']) expect(cls(incavo), k).toContain(k)
   })
 })
+
+it('keeps an uncertain dispatch readable outside the fixed header with no send actions', () => {
+  const card = conId(bozza(EMAIL, { status: 'error', dispatchPending: true }), 'draft-card')!
+  expect(textOf(card)).toContain('Invio non confermato')
+  expect(textOf(card)).toContain(EMAIL.to)
+  expect(nomiBottoni(card)).toEqual([])
+  expect(findAll(card, n => cls(n).includes('shrink-0') && textOf(n).includes('Invio non confermato'))).toEqual([])
+})

@@ -173,7 +173,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
       icona={Icon}
       titolo={CHANNEL_LABEL[draft.channel] || t`invio esterno`}
       sottotitolo={accountLabel ? t`da ${accountLabel}` : undefined}
-      nota={<Text size="small" tone="muted">{stato}</Text>}
+      nota={uncertain ? undefined : <Text size="small" tone="muted">{stato}</Text>}
       azioni={!closed && !uncertain
         ? (noChannel
             // M1: il perché di un «Invia» disattivato, SOTTO i bottoni
@@ -187,6 +187,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
         : undefined}
       testId="draft-card"
     >
+      {uncertain && <Text size="small" tone="muted" className="wrap-anywhere">{stato}</Text>}
       {content}
     </ChatCard>
   )
