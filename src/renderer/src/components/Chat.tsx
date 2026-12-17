@@ -41,6 +41,7 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // RV4 (fase beta.2) + CE1/CE2 (fase chat-eventi): le righe di sistema
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
+import { groupDecisions } from '../lib/decision-rows'
 import { groupChatRows, isSystemChatRow, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
@@ -749,11 +750,13 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                   fra due contenuti si raccolgono in una riga sola richiudibile;
                   l'eventuale errore con azione in fondo (senza risposta dopo)
                   resta fuori sotto, da solo */}
-              {groupChatRows(
+              {groupDecisions(groupChatRows(
                 entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
                 { working, debugSteps }
-              ).map((item) =>
-                item.kind === 'system-group' ? (
+              )).map((item) =>
+                item.kind === 'decisions' ? (
+                  <DecisionHistory key={`decisions-${agent.id}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
+                ) : item.kind === 'system-group' ? (
                   <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
                 ) : rigaDiSistema(item.entry) ? (
                   // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
@@ -1261,6 +1264,33 @@ function SystemEventCategoryLabel({ kind, count }: { kind: SystemEventCategory; 
     case 'notice':
       return <Plural value={count} one="1 avviso" other="# avvisi" />
   }
+}
+
+function DecisionHistory({ rows, showReasoning, debugSteps }: {
+  rows: TranscriptEntry[]
+  showReasoning: boolean
+  debugSteps: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={cn('min-w-0', BOLLA_BOT_LARGA)}>
+      <Disclosure
+        tone="muted"
+        testo={<Plural value={rows.length} one="# passo" other="# passaggi" />}
+        aperto={open}
+        apribile
+        onClick={() => setOpen(v => !v)}
+        testId="decision-history-toggle"
+      />
+      {open && (
+        <div className="ml-1 flex flex-col border-l ps-3" data-testid="decision-history-list">
+          {rows.map(entry => (
+            <EntryRow key={entry.id} entry={entry} showReasoning={showReasoning} debugSteps={debugSteps} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 type SystemGroupItem = Extract<ChatTimelineItem, { kind: 'system-group' }>
