@@ -1,3 +1,12 @@
+# Mac P1 personal beta 9 qualification
+
+17 December 2026. **Internal offline checks passed** on macOS arm64 with Node 24.22.1. Application code remains at `0060bf629`. The failed run below is retained.
+
+- Full serial verification on `5a2d2b345` took 13 min 1 s with VITEST_MAX_WORKERS=4 and MAGICK_THREAD_LIMIT=1. Type checking and build passed. Local tests passed 8,250 with 14 skipped. Simulated CI passed 8,246 with 18 skipped. Permission checks passed 17/17. No leftover repo processes or temporary directories. No timeout or timing assertion changed. The concurrency limits apply to this run only. The previous timing failures have no proven single cause.
+- Gallery comparisons passed 194/194 after review of 18 changes and two draft preview references in both themes. Team attachment controls, autonomy, reviewer copy and applicable approval scopes account for the differences. The folder scenario now waits for a stable trigger and sheet. The saved grant scenario waits for the seeded git command. No mask or comparator changes.
+- The two additional onboarding captures receive DOM and hover checks outside that count. Both matched earlier local captures but differed from older references in spacing and accent color. Reference-only commit `f6b35f80` records their review. Against the full run, 195 of 196 PNGs matched byte for byte and the remaining dark image card passed the existing comparator. The magenta guard passed again on these references. Total size was 15,167,869 bytes.
+- The earlier synthetic upgrade, Stop, correction and permission matrix evidence still applies to unchanged application code. The personal build was neither replaced nor opened. This does not qualify signed distribution, live services or multiple machines.
+
 # P1 Mac · Queue ownership and revised requests
 
 17 December 2026. Local code at `0060bf629` based on `e3c0f3d87`. Internal trial only. **Full verification failed.**
