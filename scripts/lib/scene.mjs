@@ -148,9 +148,10 @@ export const OVERLAYS = {
   // fase cartelle-mac (CM1): il foglio «Impostazioni del bot» (la mascotte del pannello) con in vista la sezione «Cartelle», dal alto: il nome del bot, Profilo e le cartelle (senza scorrere). L'elenco arriva da una RPC che NON passa per la rete del renderer: si aspetta la CONDIZIONE (le righe, o lo stato vuoto), non un tempo
   'pannello-cartelle': async (s) => {
     await OVERLAYS['pannello'](s)
+    await s.attendiStabile('[data-testid="bot-settings-trigger"]', { entro: 4_000 })
     await s.clic('bot-settings-trigger')
     await s.attendi(`!!document.querySelector('[data-testid="bot-folder"], [data-testid="bot-folders-empty"]')`, { entro: 8_000, motivo: 'il foglio «Impostazioni del bot» mostri la sezione «Cartelle» carica' })
-    await s.attendiStabile('[data-testid="bot-sheet"]', { entro: 4_000 }).catch(() => undefined)
+    await s.attendiStabile('[data-testid="bot-sheet"]', { entro: 4_000 })
   }
 }
 
@@ -709,7 +710,11 @@ export const GALLERIA_PAGES = [
   // — la concessione di tutti i bot di comando_mac sotto «Tutti i bot»
   {
     id: 'impostazioni-approvazioni-concessioni', label: 'Impostazioni › Approvazioni (con i consensi salvati)', group: 'Impostazioni',
-    root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Approvazioni'),
+    root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: async (s) => {
+      await impostazioni('Approvazioni')(s)
+      // The grant list arrives over IPC, independently of network idle.
+      await s.attendi(`[...document.querySelectorAll('[role="dialog"] [data-testid="grants-bot-group"] code')].some(el => el.textContent.trim() === 'git')`, { entro: 8_000, motivo: 'il consenso salvato per git sia caricato' })
+    },
     seed: seminaConcessioni, unseed: pulisciConcessioni, focus: null
   },
   // fase barra-ordine: i Fissati (principale, squadra, bot) con sezioni in ordine manuale, e il menu «Sposta in ›»
