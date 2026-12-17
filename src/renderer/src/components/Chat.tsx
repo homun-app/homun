@@ -1278,7 +1278,6 @@ function DecisionHistory({ rows, showReasoning, debugSteps }: {
         tone="muted"
         testo={<Plural value={rows.length} one="# passo" other="# passaggi" />}
         aperto={open}
-        apribile
         onClick={() => setOpen(v => !v)}
         testId="decision-history-toggle"
       />

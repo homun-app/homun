@@ -8,6 +8,7 @@ Every rule that can be checked from code has a GUARD: a test that fails on its o
 2. Trace the existing Homun journey and its owning code before proposing a new screen, setting or policy. Reuse established interaction patterns, components and contracts. Record the user benefit of any departure in the active work item. Check licenses before reusing code.
 3. Give each bot one autonomy level. Tools describe effects, destination, reversibility, cost, data exposure and evidence of user intent. Route discretionary decisions through the common policy. Keep resource boundaries, explicit blocks, required consent and secret handling enforceable in code. Never promote a narrow grant into broader authority. Apply the same contract to new tools and channels.
 4. Verify an observable journey from request to outcome with synthetic data. Include failure, refusal, revocation and resumption. Review the actual screens. An intermediate approval, attempted action or completed turn cannot establish success.
+5. Apply “less is more” in every UX review. Keep controls and icons that convey useful information or enable a distinct action. In chat, show the step count as plain text with no chevron. On hover only the text turns Homun green. Preserve keyboard focus, accessible state and the click target.
 
 ## Automated checks
 
