@@ -165,6 +165,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.computerAccessibility',
       'notice.configureProviderFirst',
       'notice.deniedByPermissions',
+      'notice.draftUnverified',
       'notice.imagesNotSeen',
       'notice.modelEmpty',
       'notice.modelError',

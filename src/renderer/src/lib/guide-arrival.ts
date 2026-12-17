@@ -30,6 +30,8 @@ export function flyStashedMascotTo(): void {
     document.querySelector('[data-testid="bot-settings-trigger"] .bot') ??
     document.querySelector('.bot')
   if (!(target instanceof HTMLElement)) return
+  // A hidden window can suspend animation time indefinitely.
+  if (document.hidden) return
   const from = s.rect
   const to = target.getBoundingClientRect()
   if (to.width === 0 || to.height === 0) return
@@ -54,7 +56,11 @@ export function flyStashedMascotTo(): void {
     ],
     { duration: FLIGHT_MS, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
   )
-  const done = (): void => ghost.remove()
+  const done = (): void => {
+    document.removeEventListener('visibilitychange', done)
+    ghost.remove()
+  }
+  document.addEventListener('visibilitychange', done)
   anim.onfinish = done
   anim.oncancel = done
 }

@@ -415,6 +415,11 @@ msgstr "{count, plural, one {limit of 1 automatic approval per turn reached} oth
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.draftUnverified"
+msgstr "Delivery unconfirmed. Check the app before trying again."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.routinesResumed"
 msgstr "{count, plural, one {Routine resumed: 1.} other {Routines resumed: #.}}"
 

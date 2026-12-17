@@ -10,7 +10,7 @@ import type { SendMessagePayload } from '../../shared/types'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
 // resta inglese) e sulle notice
-import { formatUi, uiLanguage, ui, uiError } from '../../main/ui-language'
+import { ui, uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 // R2 (fase app — ritocchi): l'esito degli invii si ripulisce come gli errori Composio
 import { redactComposioSecrets } from '../../main/connectors/composio-actions'
@@ -99,7 +99,7 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
         if (result.error || result.needsReconnect) {
           store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: true })
           emitUpdatedEntry(aid, entry.id)
-          notice(ui(UI.actionUnverified))
+          notice(ui(UI.draftUnverified))
           return { ok: false }
         }
         // R2 (ritocchi): l'esito (troncato a 2 KB, ripulito) vive nel meta della
@@ -114,7 +114,7 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
         const uncertain = !(e instanceof Error && /\b(quota|rate limit|invalid recipient|unauthorized|forbidden)\b/i.test(e.message))
         store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: uncertain })
         emitUpdatedEntry(aid, entry.id)
-        if (uncertain) notice(ui(UI.rpcDraftSendError, { error: formatUi(ui(UI.actionUnverified), uiLanguage()) }))
+        if (uncertain) notice(ui(UI.draftUnverified))
         else notice(ui(UI.rpcDraftSendError, { error: redactComposioSecrets(e instanceof Error ? e.message : String(e)) }))
         return { ok: false }
       }

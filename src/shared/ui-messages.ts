@@ -163,6 +163,7 @@ export const UI = {
   browserStopped: msg({ id: 'notice.browserStopped', message: 'Il browser non si avvia. Ho interrotto i tentativi e non posso verificare il risultato sul sito.' }),
   offerMissing: msg({ id: 'notice.offerMissing', message: 'Non ho potuto verificare la disponibilità per la richiesta sul sito. I risultati indicativi non bastano per confermarla.' }),
   comparisonMissing: msg({ id: 'notice.comparisonMissing', message: 'Non ho trovato abbastanza prezzi confrontabili per stabilire quale opzione costi meno.' }),
+  draftUnverified: msg({ id: 'notice.draftUnverified', message: 'Invio non confermato. Controlla nell’app prima di riprovare.' }),
   actionUnverified: msg({ id: 'notice.actionUnverified', message: 'Non ho potuto verificare il completamento del passaggio richiesto.' }),
   signupUnknown: msg({ id: 'notice.signupUnknown', message: 'Il sito non ha confermato la registrazione. Non posso stabilire se esista già un account. Ho evitato un secondo invio.' }),
   signupCheckEmail: msg({ id: 'notice.signupCheckEmail', message: 'Il sito chiede di verificare l’email. La registrazione non è ancora confermata.' }),

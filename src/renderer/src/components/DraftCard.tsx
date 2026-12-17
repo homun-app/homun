@@ -71,7 +71,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
 
   // K4a: lo stato della bozza, contro il bordo destro del titolo
   const uncertain = entry.meta?.dispatchPending === true
-  const stato = uncertain ? i18n.t(UI.actionUnverified) : status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
+  const stato = uncertain ? i18n.t(UI.draftUnverified) : status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
   // R2 (fase app — ritocchi): l'esito dell'invio e il nome tecnico dello
   // strumento vivono in un «Dettagli» CHIUSO — mai JSON grezzo in chat
   const dettagli = (status === 'sent' || status === 'error')

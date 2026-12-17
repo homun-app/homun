@@ -415,6 +415,11 @@ msgstr "{count, plural, one {limite di 1 approvazione automatica per turno raggi
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.draftUnverified"
+msgstr "Invio non confermato. Controlla nell’app prima di riprovare."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.routinesResumed"
 msgstr "{count, plural, one {Routine riattivata: 1.} other {Routine riattivate: #.}}"
 

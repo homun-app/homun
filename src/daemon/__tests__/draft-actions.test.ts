@@ -308,6 +308,7 @@ it('does not repeat a write after losing its transport response',async()=>{
   h.tools.throwWith='Connection closed'
   expect(await api['draft:send']!([AGENT,d.id])).toEqual({ok:false})
   h.tools.throwWith=null
+  expect(getEntries(AGENT).filter(e=>e.kind==='notice').map(e=>e.content)).toEqual(['Invio non confermato. Controlla nell’app prima di riprovare.'])
   expect(await api['draft:send']!([AGENT,d.id])).toEqual({ok:false})
   expect(h.tools.calls).toHaveLength(1)
   expect(getEntries(AGENT)[0]?.meta).toMatchObject({status:'error',dispatchPending:true})
