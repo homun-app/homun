@@ -420,13 +420,24 @@ export function deleteVaultItem(kind: 'secret' | 'login' | 'contact', key: strin
   return contacts().length < before
 }
 
-/** One new encrypted login per site. Never replace or reveal an existing password. */
+// Compare inside the vault. Never expose usernames or overwrite another account.
+function sameAccount(key: Buffer, item: StoredLogin, origin: string, username: string): boolean {
+  if (!item.origins.includes(origin)) return false
+  const stored = JSON.parse(unseal(key, item.sealed)) as { username: string }
+  return stored.username.trim().toLowerCase() === username.trim().toLowerCase()
+}
+
+export async function registrationExists(origin: string, username: string): Promise<boolean> {
+  const key = await getMasterKey()
+  return logins().some(item => sameAccount(key, item, origin, username))
+}
+
 export async function createRegistrationLogin(origin: string, username: string): Promise<string> {
   if (!validHttpsOrigin(origin) || !username.trim() || username.length > 254) throw Error('Invalid registration')
   const key = await getMasterKey()
   // No await between the duplicate check and the write.
   const list = logins()
-  if (list.some(item => item.origins.includes(origin))) throw Error('Existing login')
+  if (list.some(item => sameAccount(key, item, origin, username))) throw Error('Existing login')
   const classes = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%_-']
   const alphabet = classes.join('')
   let password: string
@@ -436,7 +447,11 @@ export async function createRegistrationLogin(origin: string, username: string):
   const id = newVaultId('login')
   const now = Date.now()
   const sealed = seal(key, JSON.stringify({ username, password }))
-  list.push({ id, label: new URL(origin).host, origins: [origin], sealed, createdAt: now, updatedAt: now })
+  const host = new URL(origin).host
+  const labels = new Set(list.map(item => item.label))
+  let label = host
+  for (let i = 2; labels.has(label); i++) label = host + ' (' + i + ')'
+  list.push({ id, label, origins: [origin], sealed, createdAt: now, updatedAt: now })
   setSetting('vault.logins', list)
   return id
 }

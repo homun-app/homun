@@ -385,6 +385,7 @@ function parseAvatar(json: string | null | undefined): Agent['avatar'] {
 
 function rowToAgent(r: AgentRow): Agent {
   return {
+    signupMode: getSetting<Agent['signupMode']>('signup.' + r.id, 'ask'),
     id: r.id, name: r.name, description: r.description, providerId: r.provider_id,
     model: r.model, status: r.status as Agent['status'], unread: r.unread, createdAt: r.created_at,
     createdBy: r.created_by ?? null, section: r.section ?? null,

@@ -9,6 +9,7 @@
 // fondo il link «Parti da un modello» apre l'elenco di oggi: lo stesso flusso
 // col kickstart, niente si perde. La squadra nasce in chat (create_agent +
 // create_group), non da un dialogo.
+import { SignupPermissions } from './SignupPermissions'
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -101,6 +102,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useLingui()
   const select = useStore((s) => s.select)
   const [name, setName] = useState('')
+  const [signupMode, setSignupMode] = useState<'ask' | 'password' | 'free'>('ask')
   const [family, setFamily] = useState<BotFamily>('h-creature')
   const [color, setColor] = useState<BotColor>('c1')
   const [busy, setBusy] = useState(false)
@@ -123,7 +125,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
       // il bot nasce col SOLO nome: a cosa serve lo chiederà LUI (turno di
       // presentazione), con l'aspetto scelto qui
       const a = await api.createAgent(name.trim())
-      await api.updateAgent(a.id, { avatar: { family, color } })
+      await api.updateAgent(a.id, { avatar: { family, color }, signupMode })
       await select(a.id)
       onClose()
     } catch (e) {
@@ -140,7 +142,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
       // qui si applicano DOPO (updateAgent). Nessuna presentazione: c'è il
       // kickstart del template
       const a = await api.createAgentFromTemplate(tpl.id)
-      await api.updateAgent(a.id, { ...(name.trim() ? { name: name.trim() } : {}), avatar: { family, color } })
+      await api.updateAgent(a.id, { ...(name.trim() ? { name: name.trim() } : {}), avatar: { family, color }, signupMode })
       await select(a.id)
       onClose()
     } catch (e) {
@@ -203,6 +205,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {err && <Text size="caption" tone="destructive" shrink={false}>{err}</Text>}
+        <SignupPermissions value={signupMode} onChange={setSignupMode} disabled={busy} />
         <DialogFooter className="items-center sm:justify-between">
           <button
             type="button"

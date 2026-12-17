@@ -2125,6 +2125,10 @@ msgstr "Chiedi approvazione"
 msgid "Chiedi correzione"
 msgstr "Chiedi correzione"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Chiedi prima"
+msgstr "Chiedi prima"
+
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
 msgid "Chiedi qualcosa a {0} senza inquinare la conversazione…"
@@ -2444,6 +2448,10 @@ msgstr "Completa"
 #: src/renderer/src/components/plugin/app-row.tsx
 msgid "Completa il login di {0} nel browser…"
 msgstr "Completa il login di {0} nel browser…"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Completa le iscrizioni gratuite"
+msgstr "Completa le iscrizioni gratuite"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
@@ -4084,6 +4092,10 @@ msgstr "Gelatina"
 msgid "Gemini CLI"
 msgstr "Gemini CLI"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Genera e salva la password"
+msgstr "Genera e salva la password"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Generali"
 msgstr "Generali"
@@ -5245,6 +5257,14 @@ msgstr "Incolla qui la chiave"
 msgid "Incolla una frase della fonte"
 msgstr "Incolla una frase della fonte"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Indica il sito in chat, ad esempio “Registrami su esempio.it”. Il bot salva la password in Cassaforte e invia solo se verifica la gratuità. Nessun pagamento o consenso facoltativo."
+msgstr "Indica il sito in chat, ad esempio “Registrami su esempio.it”. Il bot salva la password in Cassaforte e invia solo se verifica la gratuità. Nessun pagamento o consenso facoltativo."
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Indica il sito in chat. Il bot salva la nuova password in Cassaforte e chiede prima di inviare."
+msgstr "Indica il sito in chat. Il bot salva la nuova password in Cassaforte e chiede prima di inviare."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Indica la fonte e usa un estratto su una sola riga."
 msgstr "Indica la fonte e usa un estratto su una sola riga."
@@ -5459,6 +5479,10 @@ msgstr "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "invio verso fuori"
 msgstr "invio verso fuori"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Iscrizioni web"
+msgstr "Iscrizioni web"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7176,6 +7200,7 @@ msgstr "Online"
 msgid "Operazione non riuscita."
 msgstr "Operazione non riuscita."
 
+#: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
 msgstr "Operazione non riuscita. Controlla lo stato del team e riprova."
@@ -7443,6 +7468,10 @@ msgstr "Perfetto, uso quello sul Mac."
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Permessi"
 msgstr "Permessi"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Permesso non salvato. Riprova."
+msgstr "Permesso non salvato. Riprova."
 
 #: src/renderer/src/lib/activity-row.ts
 msgid "perso"

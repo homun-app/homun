@@ -2125,6 +2125,10 @@ msgstr "Ask for approval"
 msgid "Chiedi correzione"
 msgstr "Request changes"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Chiedi prima"
+msgstr "Ask first"
+
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
 msgid "Chiedi qualcosa a {0} senza inquinare la conversazione…"
@@ -2444,6 +2448,10 @@ msgstr "Set up"
 #: src/renderer/src/components/plugin/app-row.tsx
 msgid "Completa il login di {0} nel browser…"
 msgstr "Finish signing in to {0} in the browser…"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Completa le iscrizioni gratuite"
+msgstr "Complete free registrations"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
@@ -4084,6 +4092,10 @@ msgstr "Jelly"
 msgid "Gemini CLI"
 msgstr "Gemini CLI"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Genera e salva la password"
+msgstr "Generate and save the password"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Generali"
 msgstr "General"
@@ -5245,6 +5257,14 @@ msgstr "Paste the key here"
 msgid "Incolla una frase della fonte"
 msgstr "Paste a sentence from the source"
 
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Indica il sito in chat, ad esempio “Registrami su esempio.it”. Il bot salva la password in Cassaforte e invia solo se verifica la gratuità. Nessun pagamento o consenso facoltativo."
+msgstr "Name the site in chat, for example “Register me on example.com”. The bot saves the password in the Vault and submits only when it can verify that registration is free. No payments or optional consent."
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Indica il sito in chat. Il bot salva la nuova password in Cassaforte e chiede prima di inviare."
+msgstr "Name the site in chat. The bot saves the new password in the Vault and asks before submitting."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Indica la fonte e usa un estratto su una sola riga."
 msgstr "Name the source and use a single line for the quote."
@@ -5459,6 +5479,10 @@ msgstr "Send only to {0} on this Mac. Library permissions stay unchanged."
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "invio verso fuori"
 msgstr "sending outside"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Iscrizioni web"
+msgstr "Website registrations"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7176,6 +7200,7 @@ msgstr "Online"
 msgid "Operazione non riuscita."
 msgstr "The operation failed."
 
+#: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
 msgstr "Action failed. Check the team status and try again."
@@ -7443,6 +7468,10 @@ msgstr "Perfect, I’ll use the one on the Mac."
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Permessi"
 msgstr "Permissions"
+
+#: src/renderer/src/components/SignupPermissions.tsx
+msgid "Permesso non salvato. Riprova."
+msgstr "Permission not saved. Try again."
 
 #: src/renderer/src/lib/activity-row.ts
 msgid "perso"

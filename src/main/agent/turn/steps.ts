@@ -1,3 +1,4 @@
+import { requestedSignup, signupLabel, optionalPurpose } from '../registration'
 import { recordCall } from '../call-usage'
 // I PASSI del turno: il ciclo delle chiamate al modello, gli strumenti, le
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
@@ -68,6 +69,16 @@ import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setApprovalStatus, ap
 
 export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
   const { agent, agentId, emit, images, opts, source, sessionId, squad, traceTurnId, userText } = ctx
+  let signupScope = ctx.userDelegationTurn && !squad && !ctx.untrustedTurn && !opts.resume && !agent.parentId && !currentMission()
+  let registration: { page: string; ref: string; username: string } | undefined
+  let attemptedRegistration = false
+  let generated = false
+  let submitted = false
+  const allowedSignup = (page: string) => {
+    if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(userText, page)) return 'ask'
+    const mode = getAgent(agentId)?.signupMode
+    return mode === 'free' || mode === 'password' ? mode : 'ask'
+  }
   for (let step = 0; step < MAX_STEPS; step++) {
     if (ctx.controller.signal.aborted) break
     // M5 (fase 0.3.1001): consegna al confine di passo — i messaggi utente
@@ -78,6 +89,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // chiusura del turno e il job sarebbe partito come turno nuovo.
     const due = midTurnDeliveries.get(agentId)
     if (due?.length) {
+      signupScope = false
       midTurnDeliveries.delete(agentId)
       for (const d of due) {
         // T5: anche i messaggi consegnati a metà turno seminano i loro URL
@@ -1104,7 +1116,41 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             continue
           }
         }
-        let risk = guard.browserActionRisk(call.name, input, browser.refInfoOf(agentId, String(input.ref ?? '')))
+        const ref = browser.refInfoOf(agentId, String(input.ref ?? ''))
+        let risk = guard.browserActionRisk(call.name, input, ref)
+        const page = browser.lastUrlOf(agentId) ?? ''
+        if (registration && (call.name === 'browser_open' || page !== registration.page)) registration = undefined
+        const label = (ref?.name || ref?.text || '').trim()
+        const isSignup = signupLabel.test(label)
+        const inspectConsent = isSignup || !!registration || attemptedRegistration
+        if (attemptedRegistration && (risk.kind === 'ask' && (risk.ask.kind === 'enter' || risk.ask.kind === 'submit'))) {
+          pushResult('Use the explicit registration button so the account and consent choices can be checked.', { browserDeny: true })
+          continue
+        }
+        let verifiedClick = false
+        const isChoice = /^(checkbox|switch|radio)$/.test(ref?.role ?? '')
+        if (call.name === 'browser_click' && ref && risk.kind !== 'deny' && risk.kind !== 'error' &&
+            (inspectConsent || optionalPurpose.test(label) || isChoice)) {
+          const check = await browser.inspectSignup(agentId, String(input.ref), page)
+          if (check === 'optional' || (optionalPurpose.test(label) && check !== 'uncheck')) {
+            pushResult('Optional marketing, profiling or newsletter consent is not part of registration. Leave it off. If preselected, clear it first. If mandatory, stop and explain.', { browserDeny: true })
+            continue
+          }
+          if ((isSignup || check === 'review' || check === 'free' || (check === 'unknown' && (isChoice || inspectConsent))) && risk.kind === 'free') {
+            risk = { kind: 'ask', ask: { kind: 'commit', name: label, role: ref.role }, reason: 'Confirm registration' }
+          }
+          const simple = ![ref.name, ref.text].some(word => word?.trim() && !signupLabel.test(word.trim())) && Object.keys(input).every(k => k === 'ref' || k === 'element')
+          if (simple && !squad && ctx.userDelegationTurn && isSignup && check === 'open') {
+            verifiedClick = true
+          }
+          if (simple && !submitted && isSignup && check === 'free' && registration?.page === page &&
+              allowedSignup(page) === 'free' && await browser.registrationUsername(agentId, registration.ref, new URL(page).origin).catch(() => null) === registration.username &&
+              await browser.inspectSignup(agentId, String(input.ref), page) === 'free' && allowedSignup(page) === 'free') {
+            verifiedClick = true
+            submitted = true
+          }
+          if (verifiedClick) risk = { kind: 'free' }
+        }
         // fase 12 (0a, correzione J3, giro K1): per browser_type col ref
         // valido e presente nello snapshot il daemon verifica INTERNAMENTE
         // il campo con browser_evaluate (mai esposto al modello). I segnali
@@ -1326,9 +1372,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let bOutput = ''
         let bMeta: Record<string, unknown> = {}
         try {
+          if (!verifiedClick && inspectConsent && call.name === 'browser_click' && risk.kind === 'ask' && ref &&
+              (browser.lastUrlOf(agentId) !== page || await browser.inspectSignup(agentId, String(input.ref), page) === 'optional')) {
+            pushResult('The page or consent choices changed. Recheck the form. Do not opt in to optional purposes.', { browserDeny: true })
+            continue
+          }
+          if (verifiedClick && (browser.lastUrlOf(agentId) !== page || ctx.controller.signal.aborted || (submitted && allowedSignup(page) !== 'free'))) {
+            pushResult('Page changed. Recheck the form before continuing.', { browserError: true })
+            continue
+          }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
-          bMeta = r.meta
+          bMeta = verifiedClick ? { ...r.meta, signupPolicy: submitted ? 'free' : 'open' } : r.meta
           // T5: la pagina APERTA è vista (anche l'indirizzo richiesto, prima
           // dei redirect: i suoi link arrivano dal result)
           if (call.name === 'browser_open' && typeof input.url === 'string') noteSeenUrl(ctx.run.seenUrls, input.url)
@@ -1949,12 +2004,22 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const browser = await import('../browser')
         const { runFillCredential } = await import('../fill')
         const vault = await import('../../vault')
+        if (input.id === 'new') attemptedRegistration = true
+        const signupPage = browser.lastUrlOf(agentId) ?? ''
+        let newAccount: string | undefined
+        let autoPassword = false
         const outcome = await runFillCredential(input, {
           registration: {
             label: loopUiLanguage() === 'it' ? 'Nuova iscrizione · genera e salva la password in Cassaforte' : 'New account · generate and save password in Vault',
             username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
-            create: vault.createRegistrationLogin,
-            exists: async origin => (await vault.listLogins()).some(login => login.origins.includes(origin))
+            create: async (origin, username) => {
+              if (autoPassword && (allowedSignup(signupPage) === 'ask' || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
+              const id = await vault.createRegistrationLogin(origin, username)
+              generated = true
+              newAccount = username
+              return id
+            },
+            exists: vault.registrationExists
           },
           getLogin: (id) => vault.getLoginForFill(id),
           lastUrl: () => browser.lastUrlOf(agentId),
@@ -1964,9 +2029,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // Q1 (fase squadra): fill_credential è dell'insieme FISSO — nelle
           // squadre niente concessioni salvate né grant di turno
           hasStandingGrant: (loginId, origin) =>
-            !squad && listGrants().some((g: Grant) => g.tool === 'fill_credential' && g.target === `${loginId}|${origin}`),
+            !squad && listGrants().some((g: Grant) => g.tool === 'fill_credential' && grantActive(g) && (g.agentId == null || g.agentId === agentId) && g.target === `${loginId}|${origin}`),
           hasTurnAllow: (loginId, origin) => !squad && ctx.run.turnAllows.has(`fill_credential|${loginId}|${origin}`),
           requestApproval: async (login, origin, fields) => {
+            if (input.id === 'new' && login.id === 'new' && !generated && ['password', 'free'].includes(allowedSignup(signupPage))) {
+              const pass = await browser.probeFieldType(agentId, String(input.password_ref))
+              if (pass.ok && pass.info.top && pass.info.origin === origin && pass.info.type === 'password' &&
+                  pass.info.autocomplete.split(/\s+/).includes('new-password')) {
+                autoPassword = true
+                return 'allow-turn'
+              }
+            }
             const approval: Approval = { id: randomUUID(), agentId, tool: call.name, input: { ...input, origin }, status: 'pending', createdAt: Date.now() }
             const fillUi = ui(UI.cardFillAsk, { label: login.label, origin })
             const decision = await ctx.awaitCard(approval, 'send-message', formatUi(fillUi, loopUiLanguage()), {
@@ -1984,7 +2057,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // "Consenti" (mode 'turn') registra il grant del turno in
         // resolveApproval via turnGrantKey; "Sempre per questo sito" (mode
         // 'always') registra la concessione (loginId, origin)
-        pushResult(outcome.output, { ...(outcome.denied ? { fillDenied: true } : {}), ...(outcome.error ? { error: true } : {}) })
+        if (newAccount && outcome.filled?.password) registration = { page: signupPage, ref: String(input.username_ref), username: newAccount }
+        pushResult(outcome.output, { ...(newAccount ? { registrationFilled: !!outcome.filled, autoPassword } : {}), ...(outcome.denied ? { fillDenied: true } : {}), ...(outcome.error ? { error: true } : {}) })
         continue
       }
 
@@ -2006,6 +2080,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content })
           const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content, meta: { callId: call.id } })
           emit({ type: 'entries', agentId, entries: [res] })
+        }
+        if (attemptedRegistration && (kind === 'login' || /pass(?:word|wd|phrase)|parola d.ordine/i.test([reason, label, name].join(' ')))) {
+          pushResult('Do not ask for registration credentials. Use the existing vault result. For a conflicting account, ask only whether to sign in or use a different email. If blocked, report the exact step.')
+          continue
         }
         if (kind === 'login' && !label) {
           pushResult('A login needs the label, e.g. "ASPI portal": the user sees it in the form.')

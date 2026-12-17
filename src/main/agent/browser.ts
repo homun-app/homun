@@ -1,3 +1,4 @@
+import { signupProbe, type SignupCheck } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
 // Transport con command 'docker' e argv PURI (wrapper COSTANTE che scrive il
@@ -596,6 +597,8 @@ async function loginNoteFor(agentId: string, session: BrowserSession, tool: stri
   if (!pageUrl || pageUrl === session.loginNoteUrl) return null
   // la sonda del form: solo un input[type=password] visibile accende la nota
   if ((await evaluateInPage(agentId, LOGIN_FORM_FN)) !== true) return null
+  // A password input alone does not distinguish sign-in from sign-up.
+  if (await evaluateInPage(agentId, SIGNUP_FORM_FN) === true) return null
   let logins: Array<{ id: string; label: string; origins: string[] }>
   try {
     const { listLogins } = await import('../vault')
@@ -709,6 +712,10 @@ export async function evaluateInPage(agentId: string, fn: string): Promise<unkno
  * booleano) chi la chiama non aggiunge NESSUNA nota: la nota è un consiglio,
  * non un confine — non chiede e non nega mai nulla.
  */
+export const SIGNUP_FORM_FN = String.raw`() => Array.from(document.querySelectorAll('input[type=password]')).some(el =>
+  el.getClientRects().length && (el.autocomplete === 'new-password' ||
+    /registrati|registrami|iscriviti|crea account|register|sign up|create account/i.test((el.form || el.closest('dialog,[role=dialog]'))?.innerText || '')))`
+
 export const LOGIN_FORM_FN =
   "() => Array.from(document.querySelectorAll('input[type=password]')).some((el) => !el.disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')"
 
@@ -1240,4 +1247,19 @@ export async function registrationUsername(agentId: string, ref: string, origin:
   if ((res as { isError?: boolean }).isError) return null
   const value = parseEvaluateJson(mcpText(res))
   return typeof value === 'string' && value.length <= 254 ? value : null
+}
+
+export async function inspectSignup(agentId: string, ref: string, page: string): Promise<SignupCheck> {
+  try {
+    const session = await getBrowserSession(agentId)
+    if (session.url !== page || !page.startsWith('https://') || userControlActive(agentId)) return 'unknown'
+    const result = await session.client.callTool({
+      name: 'browser_evaluate', arguments: { function: signupProbe(new URL(page).origin), target: ref }
+    })
+    if (!result.isError && session.url === page) {
+      const value = parseEvaluateJson(mcpText(result))
+      if (value === 'open' || value === 'free' || value === 'optional' || value === 'clear' || value === 'uncheck' || value === 'review') return value
+    }
+  } catch { /* Missing evidence never authorizes an action. */ }
+  return 'unknown'
 }

@@ -83,9 +83,18 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
    * card (bozza, fill, modulo sicuro, offerta, controllo dello schermo) o
    * un'approval: le entry visibili di oggi più le card di approvazione.
    */
-  const userSawSomething = (): boolean =>
-    visibleReplyEntries(scopedEntries(), st.turnEntryId).length > 0 ||
-    scopedEntries().some((e) => e.id > st.turnEntryId && e.kind === 'approval')
+  const userSawSomething = (): boolean => {
+    const entries = scopedEntries()
+    // A resolved permission followed by more browser work isn't the result.
+    let since = st.turnEntryId
+    if (ctx.privateHumanTurn) {
+      for (const e of entries) {
+        if (e.id > since && e.kind === 'tool-result' && (e.meta?.browserPage || e.meta?.fillDenied || e.meta?.registrationFilled)) since = e.id
+      }
+    }
+    return visibleReplyEntries(entries, since).length > 0 ||
+      entries.some(e => e.id > since && e.kind === 'approval')
+  }
 
   if (opts.resume) {
     // R1: ripresa dal transcript — il messaggio utente NON viene riscritto;

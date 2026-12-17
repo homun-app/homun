@@ -596,6 +596,7 @@ vi.mock('../../sandbox', () => ({
 
 vi.mock('../../vault', () => ({
   listLogins: async () => [],
+  registrationExists: async () => false,
   createRegistrationLogin: async () => { throw Error('unexpected creation') },
   getLoginForFill: async () => { throw Error('unexpected login') },
   revealSecret: async (name: string) => {
@@ -5256,7 +5257,42 @@ describe('fase 11b: il browser del bot nel loop', () => {
     expect(seen.some((n) => n.includes('fill_form') || n.includes('upload'))).toBe(false)
   })
 
-  it('signup journey uses one vault decision and one submit confirmation, no secret in transcript', async () => {
+  it('does not open a second password card after a vault collision', async () => {
+    const browser = await import('../browser')
+    const vault = await import('../../vault')
+    const origin = 'https://club.example'
+    const spies = [
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(origin),
+      vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
+      vi.spyOn(vault, 'registrationExists').mockResolvedValue(true),
+      vi.spyOn(browser, 'probeFieldType').mockImplementation(async (_, ref) => ({
+        ok: true as const, info: { origin, top: true, type: ref === 'e2' ? 'email' : 'password',
+          autocomplete: ref === 'e2' ? 'username' : 'new-password', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
+      }))
+    ]
+    try {
+      h.llm.queue = [
+        { toolCalls: [{ id: 'a', name: 'fill_credential', arguments: JSON.stringify({ id: 'new', username_ref: 'e2', password_ref: 'e9' }) }] },
+        { toolCalls: [{ id: 'b', name: 'request_secure_input', arguments: JSON.stringify({ kind: 'secret', name: 'NEW_PASSWORD' }) }] },
+        { text: 'Esiste già un account. Vuoi accedere?' }
+      ]
+      await runTurn(AGENT, 'Registrami su club.example', emit)
+      expect(h.db.entries.some(e => e.content.includes('already has a saved login'))).toBe(true)
+      expect(h.db.entries.some(e => e.meta?.approvalId)).toBe(false)
+      expect(h.db.entries.some(e => e.content.includes('Do not ask for registration credentials'))).toBe(true)
+    } finally { for (const spy of spies) spy.mockRestore() }
+  })
+
+  it.each([
+    { mode: 'ask', check: 'free', expected: ['fill_credential', 'browser_click'], empty: false },
+    { mode: 'password', check: 'free', expected: ['browser_click'], empty: false },
+    { mode: 'free', check: 'free', expected: [], empty: false },
+    { mode: 'free', check: 'review', expected: ['browser_click'], empty: true },
+    { mode: 'free', check: 'unknown', expected: ['browser_click'], empty: false },
+    { mode: 'free', check: 'optional', expected: [], empty: false }
+  ] as const)('signup journey $mode, form $check, no secret in transcript', async ({ mode, check, expected, empty }) => {
+    const agent = h.db.agents.get(AGENT)!
+    Object.assign(agent, { signupMode: mode })
     const browser = await import('../browser')
     const vault = await import('../../vault')
     const origin = 'https://club.example'
@@ -5279,6 +5315,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
           autocomplete: ref === 'e2' ? 'username' : 'new-password', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
       })),
       vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
+      vi.spyOn(browser, 'inspectSignup').mockResolvedValue(check),
       vi.spyOn(browser, 'typeIntoFieldForFill').mockImplementation(async (_, ref, value) => {
         if (value !== password) throw Error()
         writes.push(ref)
@@ -5297,33 +5334,39 @@ describe('fase 11b: il browser del bot nel loop', () => {
     try {
       const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
       h.llm.queue = [
-        call('s1', 'browser_open', { url }),
+        call('s1', 'browser_open', { url: mode === 'ask' ? url : origin + '/' }),
         call('s2', 'browser_type', { ref: 'e2', text: 'ada@example.test' }),
         call('s3', 'fill_credential', { id: 'new', username_ref: 'e2', password_ref: 'e3', confirm_password_ref: 'e4' }),
         call('s4', 'browser_click', { ref: 'e5' }),
-        call('s5', 'send_to_user', { text: 'Iscrizione completata' })
+        ...(empty ? [{ text: '' }, { text: 'Risposta recuperata' }] : [call('s5', 'send_to_user', { text: check === 'optional' ? 'Modulo non inviato' : 'Iscrizione completata' })])
       ]
-      const turn = runTurn(AGENT, 'Crea la card su ' + url + ' con ada@example.test', emit)
+      const turn = runTurn(AGENT, mode === 'ask' ? 'Crea la card su ' + url + ' con ada@example.test' : 'Registrami su club.example', emit)
       const pending = () => h.db.entries.find(e => e.meta?.approvalId && e.meta.status === 'pending')
       let finished = false
       const completed = turn.finally(() => { finished = true })
       const decisions = new Set<string>()
-      for (const expected of ['fill_credential', 'browser_click']) {
+      for (const tool of expected) {
         await vi.waitFor(() => {
           const next = pending()
           if (!finished && (!next || decisions.has(String(next.meta?.approvalId)))) throw Error('waiting')
         })
         const card = pending()
-        expect(card?.meta?.tool).toBe(expected)
+        expect(card?.meta?.tool).toBe(tool)
         expect(browserState.calls.some(c => c.tool === 'browser_click')).toBe(false)
-        expect(writes.length).toBe(expected === 'fill_credential' ? 0 : 2)
+        expect(writes.length).toBe(tool === 'fill_credential' ? 0 : 2)
         const id = String(card?.meta?.approvalId)
         decisions.add(id)
         resolveApproval(AGENT, id, 'allow', 'once')
       }
       await completed
-      expect(h.db.entries.filter(e => e.meta?.approvalId).map(e => e.meta?.tool)).toEqual(['fill_credential', 'browser_click'])
+      expect(h.db.entries.filter(e => e.meta?.approvalId).map(e => e.meta?.tool)).toEqual(expected)
+      if (empty) expect(h.db.entries.some(e => e.kind === 'send-message' && e.content === 'Risposta recuperata')).toBe(true)
       expect(writes).toEqual(['e3', 'e4'])
+      if (check === 'optional') {
+        expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type'])
+        expect(h.db.entries.some(e => e.kind === 'tool-result' && e.meta?.browserDeny && e.content.includes('marketing'))).toBe(true)
+        return
+      }
       expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type', 'browser_click'])
       expect(JSON.stringify([h.db.entries, h.llm.calls])).not.toContain(password)
       expect(h.db.entries.some(e => e.kind === 'tool-result' && e.content.includes('Iscrizione completata'))).toBe(true)

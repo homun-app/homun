@@ -6,7 +6,7 @@ import type { ToolDef } from '../llm'
 export const credentialsDefs: ToolDef[] = [
   {
     name: 'fill_credential',
-    description: 'Fills a vault login into the open browser page: value from vault to field, never through chat, only on its exact origin, approved by card. Requires one of username_ref, password_ref, totp_ref.',
+    description: 'Fills a vault login into the open browser page: value from vault to field, never through chat, only on its exact origin. On a registration form use id=new to generate and store a password, even if another login exists for the site. Homun checks permissions. Requires one of username_ref, password_ref, totp_ref.',
     parameters: {
       type: 'object',
       properties: {
@@ -21,7 +21,7 @@ export const credentialsDefs: ToolDef[] = [
   },
   {
     name: 'request_secure_input',
-    description: 'Asks sensitive data with a SECURE FORM card (login: origin, username, password, TOTP; secret: name and value): encrypted into the vault; you see only the outcome. To save a credential, use this.',
+    description: 'Asks sensitive data with a SECURE FORM card (login: origin, username, password, TOTP; secret: name and value): encrypted into the vault; you see only the outcome. For existing credentials only. Never request a new registration password. Use fill_credential id=new instead.',
     parameters: {
       type: 'object',
       properties: {

@@ -40,7 +40,7 @@ export interface FillDeps {
     label: string
     username(ref: string, origin: string): Promise<string | null>
     create(origin: string, username: string): Promise<string>
-    exists(origin: string): Promise<boolean>
+    exists(origin: string, username: string): Promise<boolean>
   }
   getLogin(id: string): Promise<VaultLogin>
   lastUrl(): string | null
@@ -105,6 +105,12 @@ export async function runFillCredential(
     const info = probe.ok ? probe.info : null
     const check = checkFieldKind(w.kind, info)
     if (!check.ok) return { output: check.error, denied: true }
+    if (w.kind === 'password' && info?.autocomplete.includes('new-password')) {
+      return { denied: true, output: 'Never reuse a saved password on a new account. Use id=new for registration.' }
+    }
+    if (w.kind === 'username' && info?.type === 'email' && !/^[^\s@]+@[^\s@]+$/.test(login.username)) {
+      return { denied: true, output: 'The saved username is not an email address. Do not retry or submit. Check which account the user wants.' }
+    }
     // P3: l'origine del FRAME del campo (non l'ultima URL nota della sessione)
     // è una delle origini del login, e il campo sta nel documento TOP
     const frame = checkFieldFrame(info, login.origins)
@@ -141,7 +147,7 @@ export async function runFillCredential(
     // ancora valido, altrimenti ci si ferma senza compilare gli altri campi
     const probe = await deps.probe(String(w.ref))
     const recheck = checkFieldForWrite(w.kind, probe.ok ? probe.info : null, origin)
-    if (!recheck.ok) {
+    if (!recheck.ok || (w.kind === 'password' && probe.ok && probe.info.autocomplete.includes('new-password'))) {
       const part = Object.keys(done).length
         ? `login only partially filled: ${filledFieldsLabel(done)}`
         : 'login not filled'
@@ -185,9 +191,12 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
   let saved = false
   try {
     if (!await valid()) return denied
-    if (await reg.exists(origin)) return { denied: true, output: 'Login already saved. Check list-credentials. Never replace it automatically.' }
     const username = await reg.username(user.ref, origin)
     if (!username) return denied
+    if (await reg.exists(origin, username)) return {
+      denied: true,
+      output: 'This account already has a saved login. Do not overwrite it or request a new secret. A saved login is not proof of registration. Check the site for account status. If unclear, ask once whether to sign in or register with another email.'
+    }
     const decision = await deps.requestApproval({ id: 'new', label: reg.label }, origin, ['password'])
     if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
     if (!await valid() || await reg.username(user.ref, origin) !== username) return denied

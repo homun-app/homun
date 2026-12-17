@@ -598,6 +598,18 @@ describe('new registration via the vault', () => {
     expect(approved).toBe(true)
     expect(writes).toBe(0)
   })
+  it('keeps distinct accounts on one origin and never replaces an existing secret', async () => {
+    const site = 'https://accounts.example'
+    const first = await vault.createRegistrationLogin(site, 'one@example.test')
+    const original = await vault.getLoginForFill(first)
+    expect(await vault.registrationExists(site, 'ONE@example.test')).toBe(true)
+    expect(await vault.registrationExists(site, 'two@example.test')).toBe(false)
+    const second = await vault.createRegistrationLogin(site, 'two@example.test')
+    expect(second).not.toBe(first)
+    await expect(vault.createRegistrationLogin(site, 'ONE@example.test')).rejects.toThrow()
+    expect(await vault.getLoginForFill(first)).toEqual(original)
+    expect((await vault.getLoginForFill(second)).password).not.toBe(original.password)
+  })
   it('prevents racing approvals from saving two logins', async () => {
     const attempts = await Promise.allSettled([1, 2].map(() => vault.createRegistrationLogin('https://race.example', 'ada')))
     expect(attempts.filter(a => a.status === 'fulfilled')).toHaveLength(1)

@@ -52,7 +52,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
       return a
     },
     'agents:update': async ([id, patch]) => {
-      const p = patch as { providerId?: string | null; model?: string | null; avatar?: unknown }
+      const p = patch as { signupMode?: unknown; providerId?: string | null; model?: string | null; avatar?: unknown }
       // fase 16 (U2): l'aspetto si valida qui (famiglia tra le 5, colore
       // c1–c7, null = predefinito) — la UI non è fonte di verità
       if (p.avatar !== undefined) {
@@ -73,7 +73,12 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
           if (!check.ok) throw new Error(check.error)
         }
       }
+      if (p.signupMode !== undefined) {
+        const agent = store.getAgent(id as string)
+        if (!agent || agent.parentId || !['ask', 'password', 'free'].some(m => p.signupMode === m)) throw Error('Invalid signup policy')
+      }
       store.updateAgent(id as string, patch as Parameters<typeof store.updateAgent>[1])
+      if (p.signupMode !== undefined) store.setSetting('signup.' + id, p.signupMode)
       emit({ type: 'agents' })
     },
     // K2 (fase team-bot): eliminazione MORBIA — il turno si ferma, i job

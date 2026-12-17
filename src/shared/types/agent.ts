@@ -35,6 +35,8 @@ export interface AgentFolderInfo {
 }
 
 export interface Agent {
+  /** Private, direct requests only. Missing means always ask. */
+  signupMode?: 'ask' | 'password' | 'free'
   id: string
   name: string
   description: string

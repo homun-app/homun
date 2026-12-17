@@ -25,7 +25,7 @@ export interface SandbotApi {
   // agenti e transcript
   listAgents(): Promise<Agent[]>
   createAgent(name: string, description?: string): Promise<Agent>
-  updateAgent(id: string, patch: Partial<Pick<Agent, 'name' | 'description' | 'providerId' | 'model' | 'avatar' | 'thinking' | 'section'>>): Promise<void>
+  updateAgent(id: string, patch: Partial<Pick<Agent, 'name' | 'description' | 'providerId' | 'model' | 'avatar' | 'thinking' | 'section' | 'signupMode'>>): Promise<void>
   deleteAgent(id: string): Promise<void>
   /** K2 (fase team-bot): archivia il bot (turni fermi, routine in pausa, nessun dato perso) */
   archiveAgent(id: string): Promise<void>
