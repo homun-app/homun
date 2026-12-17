@@ -1,3 +1,4 @@
+import { correction, replacement } from '../main/agent/work'
 // Policy di accodamento sulla coda durevole, con la stessa semantica della
 // coda in memoria della fase 1: i messaggi utente vengono accodati con una
 // notice di posizione (tetto 10, poi scartati con notice "Coda piena"); le
@@ -84,7 +85,12 @@ export function enqueueUserMessage(
   // consuma lì). La notice «in coda (posizione N)» resta solo quando il
   // messaggio resta DAVVERO in coda.
   let busyWithoutCard = false
-  if (activeJobForAgent(db, agentId)) {
+  const active = activeJobForAgent(db, agentId)
+  if (active) {
+    if (!initiator && !respondedTo && active.kind === 'user-message' && !active.payload.initiator &&
+        typeof active.payload.entryId === 'number' && correction.test(text.trim())) {
+      extraMeta = { ...extraMeta, revisionOf: active.payload.entryId }
+    }
     // fase 3: l'agente è fermo su un'approval → il nuovo messaggio sostituisce
     // il turno (SUPERSEDED) e parte subito, non in coda
     if (supersedeIfPaused(agentId)) {
@@ -125,7 +131,7 @@ export function enqueueUserMessage(
     // M5: il job si consuma al confine di passo del turno in corso; se il
     // turno finisse prima, la consegna si butta via e il job parte come
     // turno nuovo (nessun messaggio perso né letto due volte)
-    if (directUserMessage && deliverToRunningTurn(agentId, { jobId: job.id, text, images, ...(readingPage ? { readingPage } : {}) })) {
+    if (directUserMessage && !replacement.test(text.trim()) && deliverToRunningTurn(agentId, { jobId: job.id, text, images, ...(readingPage ? { readingPage } : {}) })) {
       return job
     }
     const waiting = pendingUserMessages(db, agentId)

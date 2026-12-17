@@ -1,3 +1,4 @@
+import { assertAttempt } from './attempt'
 // Coda durevole (tabella jobs): il runtime degli agenti vive nel daemon e il
 // lavoro sopravvive a crash e riavvii (§6.2). Funzioni SQL pure: ricevono la
 // connessione e l'istante corrente, niente timer né effetti nascosti, così i
@@ -123,6 +124,7 @@ export function listJobs(db: DatabaseSync): Job[] {
  * riscrivere il messaggio utente (R1).
  */
 export function setJobEntryId(db: DatabaseSync, jobId: number, entryId: number): void {
+  assertAttempt()
   const job = getJobById(db, jobId)
   if (!job) return
   db.prepare('UPDATE jobs SET payload_json = ? WHERE id = ?').run(JSON.stringify({ ...job.payload, entryId }), jobId)
@@ -212,6 +214,7 @@ export function pendingAgentPairReleaseAt(db: DatabaseSync, a: string, b: string
  * runAt SENZA passare da done/failed — il tentativo non è fallito, aspetta.
  */
 export function postponeJob(db: DatabaseSync, jobId: number, runAt: number): void {
+  assertAttempt()
   db.prepare("UPDATE jobs SET status = 'queued', lease_until = NULL, run_at = ? WHERE id = ?").run(runAt, jobId)
 }
 
@@ -250,17 +253,18 @@ export function requeueAllLeased(db: DatabaseSync): number {
  * figlio che finisce libera il posto per il prossimo. I job NORMALI non sono
  * toccati dal tetto.
  */
-export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, limit = 5, maxSubagentLeases = Number.POSITIVE_INFINITY): Job[] {
+export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, limit = 5, maxSubagentLeases = Number.POSITIVE_INFINITY, busy: string[] = []): Job[] {
   const cap = Math.max(0, Math.floor(maxSubagentLeases))
   const candidates = db.prepare(`
     SELECT id FROM jobs
     WHERE status = 'queued' AND run_at <= ?
+      AND agent_id NOT IN (SELECT value FROM json_each(?))
       AND NOT EXISTS (SELECT 1 FROM team_missions m WHERE m.root=json_extract(jobs.payload_json,'$.missionId') AND m.state='paused')
       AND agent_id NOT IN (SELECT agent_id FROM jobs WHERE status = 'leased')
       AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
     ORDER BY run_at, id
     LIMIT ?
-  `).all(now, cap, limit) as Array<{ id: number }>
+  `).all(now, JSON.stringify(busy), cap, limit) as Array<{ id: number }>
   const claimed: Job[] = []
   for (const c of candidates) {
     const rows = db.prepare(`
@@ -277,9 +281,20 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
 }
 
 /** Rinnova il lease di un job in corso (heartbeat): true se il job era ancora in lease. */
-export function renewLease(db: DatabaseSync, jobId: number, now: number, leaseMs: number): boolean {
-  const r = db.prepare("UPDATE jobs SET lease_until = ? WHERE id = ? AND status = 'leased'").run(now + leaseMs, jobId)
-  return Number(r.changes) > 0
+const owned = "id = ? AND attempts = ? AND status = 'leased' AND lease_until > ?"
+
+export function ownsJob(db: DatabaseSync, job: Job, now: number): boolean {
+  return !!db.prepare(`SELECT 1 FROM jobs WHERE ${owned}`).get(job.id, job.attempts, now)
+}
+
+export function renewLease(db: DatabaseSync, job: Job, now: number, leaseMs: number): boolean {
+  return !!db.prepare(`UPDATE jobs SET lease_until = ? WHERE ${owned}`)
+    .run(now + leaseMs, job.id, job.attempts, now).changes
+}
+
+export function consumeQueuedMessage(db: DatabaseSync, id: number, agent: string): boolean {
+  return !!db.prepare(`UPDATE jobs SET status='done', payload_json='{}'
+    WHERE id=? AND agent_id=? AND kind='user-message' AND status='queued' AND attempts=0`).run(id, agent).changes
 }
 
 /**
@@ -291,13 +306,13 @@ export function renewLease(db: DatabaseSync, jobId: number, now: number, leaseMs
  * può ancora girare, la UI non guarda la tabella jobs). Gli altri kind
  * (routine-run, task-run, …) tengono il payload com'è.
  */
-export function completeJob(db: DatabaseSync, jobId: number): void {
+export function completeJob(db: DatabaseSync, job: Job, now: number): void {
   db.prepare(`
     UPDATE jobs
     SET status = 'done', lease_until = NULL,
         payload_json = CASE WHEN kind = 'user-message' THEN '{}' ELSE payload_json END
-    WHERE id = ?
-  `).run(jobId)
+    WHERE ${owned}
+  `).run(job.id, job.attempts, now)
 }
 
 /** Backoff esponenziale tra i tentativi: 30s · 60s · 120s · 240s dopo i primi 4 fallimenti. */
@@ -313,22 +328,22 @@ export type FailOutcome = 'retry' | 'failed'
  * Registra l'esito negativo di un tentativo: sotto il massimo riprova in
  * coda con backoff esponenziale, altrimenti il job è `failed` per sempre.
  */
-export function failJob(db: DatabaseSync, job: Job, now: number, error: string): FailOutcome {
+export function failJob(db: DatabaseSync, job: Job, now: number, error: string): FailOutcome | undefined {
   if (job.attempts >= MAX_ATTEMPTS) {
     // correzioni 2 (R3): il fallimento DEFINITIVO svuota il payload dei
     // user-message (il retry qui sotto NON li tocca: payload.entryId serve
     // alla ripresa del turno)
-    db.prepare(`
+    const result = db.prepare(`
       UPDATE jobs
       SET status = 'failed', lease_until = NULL, last_error = ?,
           payload_json = CASE WHEN kind = 'user-message' THEN '{}' ELSE payload_json END
-      WHERE id = ?
-    `).run(error, job.id)
-    return 'failed'
+      WHERE ${owned}
+    `).run(error, job.id, job.attempts, now)
+    return result.changes ? 'failed' : undefined
   }
-  db.prepare("UPDATE jobs SET status = 'queued', lease_until = NULL, run_at = ?, last_error = ? WHERE id = ?")
-    .run(now + retryDelayMs(job.attempts), error, job.id)
-  return 'retry'
+  const result = db.prepare(`UPDATE jobs SET status = 'queued', lease_until = NULL, run_at = ?, last_error = ? WHERE ${owned}`)
+    .run(now + retryDelayMs(job.attempts), error, job.id, job.attempts, now)
+  return result.changes ? 'retry' : undefined
 }
 
 /**
@@ -343,13 +358,10 @@ export const HELD_FOR_MODEL_MS = 365 * 24 * 3600 * 1000
  * payload.waitingModel): il messaggio utente è già nel transcript, il turno
  * riprenderà da lì (payload.entryId, resume quiet) appena il modello c'è.
  */
-export function holdJobForModel(db: DatabaseSync, jobId: number, now: number): void {
-  const job = getJobById(db, jobId)
-  if (!job) return
-  db.prepare('UPDATE jobs SET status = ?, lease_until = NULL, run_at = ? WHERE id = ?')
-    .run('queued', now + HELD_FOR_MODEL_MS, jobId)
-  db.prepare('UPDATE jobs SET payload_json = ? WHERE id = ?')
-    .run(JSON.stringify({ ...job.payload, waitingModel: true, heldForModel: true }), jobId)
+export function holdJobForModel(db: DatabaseSync, job: Job, now: number): void {
+  db.prepare(`UPDATE jobs SET status='queued', lease_until=NULL, run_at=?,
+    payload_json=json_set(payload_json,'$.waitingModel',json('true'),'$.heldForModel',json('true'))
+    WHERE ${owned}`).run(now + HELD_FOR_MODEL_MS, job.id, job.attempts, now)
 }
 
 /**

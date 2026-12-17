@@ -13,7 +13,7 @@ import { systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
 import { buildMessages, stampedUserContent, visibleReplyEntries } from '../history'
-import { planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
+import { pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
 import { buildMemorySection } from '../../memory/memory-store'
@@ -41,7 +41,7 @@ import { getSubagent, openSubagentsOf } from '../../store/subagents'
 import { currentUserLanguage } from '../user-language'
 import { ui } from '../../../shared/ui-text'
 import { UI } from '../../../shared/ui-messages'
-import { cooledNotices, uiSystemEntry, setApprovalStatus, hhmmOf, setStatus, emitLastEntry, endTurn } from './shared'
+import { appendSend, cooledNotices, uiSystemEntry, setApprovalStatus, hhmmOf, setStatus, emitLastEntry, endTurn } from './shared'
 
 export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   const { agent, agentId, emit, images, opts, source, userText } = ctx
@@ -101,7 +101,20 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // R1: ripresa dal transcript — il messaggio utente NON viene riscritto;
     // il turno interrotto viene riparato PRIMA di chiamare il modello
     st.turnEntryId = opts.resume.entryId
-    const plan = planResume(scopedEntries(), opts.resume.entryId)
+    const opening = opts.resume.entryId
+    for (const {call,card,missingResult} of pendingDocuments(scopedEntries(),opening)) {
+      const { getLibraryItem } = await import('../../store/library')
+      const item = getLibraryItem(card.id)
+      if (!item || item.kind !== 'document' || item.currentVersion < card.version) continue
+      if (missingResult) {
+        const result = ctx.add({agentId,kind:'tool-result',role:'system',
+          content:'Already saved '+card.id+' v'+card.version+'. Do not write again.',
+          meta:{callId:call.id,libraryCard:card}})
+        emit({type:'entries',agentId,entries:[result]})
+      }
+      appendSend(agentId,call,card,emit,{},opts.taskId)
+    }
+    const plan = planResume(scopedEntries(), opening)
     if (plan.alreadyComplete) {
       // il turno era già concluso: completa senza chiamare il modello
       // (l'evento di fine c'è già, a meno che il crash non precedesse la fase 3)

@@ -1,3 +1,4 @@
+import { acceptChat } from '../../main/store/delivery'
 // Le RPC della sessione di chat e della finestra: invio e interruzione del turno,
 // schermo, terminale, file, attività e widget.
 import * as store from '../../main/store/db'
@@ -31,25 +32,23 @@ function resolveReadingPageForChat(raw: unknown): ReadingPageMeta | undefined {
 export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emit, worker, presence, opts, appendLocalNotice } = ctx
   return {
-    'chat:send': ([agentId, text, images, readingPage]) => {
-      // fase pagine (G2/G6): la pagina aperta mentre l'utente scrive.
-      // Ritocchi (P1): il meta lo risolve il daemon sulla libreria (fonte di
-      // verità) — quello risolto è il meta salvato nell'entry, così la storia
-      // ricostruisce sempre la stessa riga
-      const page = resolveReadingPageForChat(readingPage)
-      // OA4 (fase onboarding-a): un messaggio scritto mentre la card del focus
-      // è APERTA diventa la sua RISPOSTA LIBERA (come BC3 per le ask_user):
-      // la card si chiude e il messaggio è il primo turno vero del bot
-      if (!(images as string[] | undefined)?.length) {
-        const focusCard = answerableOnboardingFocus(store.getEntries(agentId as string))
-        if (focusCard) {
-          const job = enqueueWidgetResponse(db(), agentId as string, focusCard.id, text as string, emit)
-          if (job) worker.poke()
-          return
+    'chat:send': ([agentId, text, images, readingPage, nonce]) => {
+      const agent = agentId as string
+      const events: Parameters<typeof emit>[0][] = []
+      const notify: typeof emit = event => { events.push(event) }
+      let fresh = false
+      const id = acceptChat(db(), agent, nonce, [text, images, readingPage], () => {
+        fresh = true
+        const page = resolveReadingPageForChat(readingPage)
+        if (!(images as string[] | undefined)?.length) {
+          const card = answerableOnboardingFocus(store.getEntries(agent))
+          if (card) return enqueueWidgetResponse(db(), agent, card.id, text as string, notify)
         }
-      }
-      enqueueUserMessage(db(), agentId as string, text as string, images as string[] | undefined, emit, undefined, undefined, undefined, page)
-      worker.poke()
+        return enqueueUserMessage(db(), agent, text as string, images as string[] | undefined, notify, undefined, undefined, undefined, page)
+      })
+      for (const event of events) emit(event)
+      if (fresh && id) worker.poke()
+      if (nonce != null) return id
     },
     'chat:interrupt': ([agentId]) => {
       loop.interrupt(agentId as string)

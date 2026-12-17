@@ -509,13 +509,18 @@ export async function screenRelease(agentId: string, note?: string): Promise<{ o
   const pending = takeovers.get(agentId)
   if (pending) {
     takeovers.delete(agentId)
+    if (deps.now() > pending.expiresAt) {
+      deps.markTakeoverCard(agentId,pending.entryId,'expired')
+      void emitStatus(agentId)
+      return {ok:true}
+    }
     deps.markTakeoverCard(agentId, pending.entryId, 'done')
     const clean = typeof note === 'string' ? note.trim().slice(0, 2000) : ''
     deps.enqueueTurn(
       agentId,
       TAKEOVER_DONE_TEXT + (clean ? `\n\n<nota_utente>\n${clean}\n</nota_utente>` : ''),
       'TAKEOVER_DONE',
-      { ui: ui(UI.takeoverDoneLine) }
+      { ui: ui(UI.takeoverDoneLine), takeoverEntry:pending.entryId }
     )
   }
   void emitStatus(agentId)

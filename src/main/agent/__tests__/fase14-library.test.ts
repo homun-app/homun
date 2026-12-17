@@ -473,3 +473,27 @@ describe('niente contenuto documenti nei settings', () => {
     expect(getSetting('library', null)).toBeNull()
   })
 })
+
+it('recovers a saved version once after interruption before its chat card',async()=>{
+  const {appendEntry,getEntries}=await import('../../store/db')
+  const {pendingDocuments}=await import('../resume')
+  const {appendSend}=await import('../turn/shared')
+  const root=appendEntry({agentId:AGENT,kind:'message',role:'user',content:'Write'})
+  const result=lib.writeDocument(AGENT,{title:'Recovery',content:'Original'})
+  if(!result.ok) throw Error(result.error)
+  const card={type:'document' as const,...result.value}
+  appendEntry({agentId:AGENT,kind:'tool-call',role:'assistant',content:'write_document',
+    meta:{id:'saved',name:'write_document',savedDocument:card}})
+  expect(pendingDocuments(getEntries(AGENT2),root.id)).toEqual([])
+  const pending=()=>pendingDocuments(getEntries(AGENT),root.id)
+  expect(pending()[0]?.missingResult).toBe(true)
+  appendEntry({agentId:AGENT,kind:'tool-result',role:'system',content:'Saved',meta:{callId:'saved',libraryCard:card}})
+  expect(pending()[0]?.missingResult).toBe(false)
+  const next=lib.writeDocument(AGENT,{id:card.id,title:'Recovery',content:'New'})
+  expect(next.ok && next.value.version).toBe(2)
+  for(const entry of pending()) appendSend(AGENT,entry.call,entry.card,()=>{})
+  expect(pending()).toEqual([])
+  const old=lib.readDocument({id:card.id,version:card.version})
+  expect(old.ok && old.value.content).toBe('Original')
+  expect(getLibraryItem(card.id)?.currentVersion).toBe(2)
+})

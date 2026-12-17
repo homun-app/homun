@@ -234,15 +234,24 @@ describe('R1: un\'etichetta sola — «Altre scelte ▾»', () => {
     expect(po('en')).not.toContain('Altre opzioni')
   })
 
+  const site = { ...browserMeta, tool:'browser_click', input:{ref:'e2'}, siteGrant:{domain:'spa.example'} }
+  const eligible = { ...browserEntry(), meta:site }
+  it('a submit with no reusable scope offers no additional grant in either location', () => {
+    for (const rows of [[],[rowOf()]]) {
+      const tree = renderBotChat([browserEntry(),botMessage(2)],rows)
+      expect(consentiButtons(tree)).toHaveLength(1)
+      expect(textOf(tree)).not.toContain('Altre scelte')
+    }
+  })
   it('la card piena (senza riquadro) apre «Altre scelte ▾», non «Altre opzioni»', () => {
-    const tree = renderBotChat([browserEntry(), botMessage(2)], [])
+    const tree = renderBotChat([eligible, botMessage(2)], [])
     const card = findAll(tree, (n) => n.attrs['data-testid'] === 'card-approvazione')[0]!
     expect(textOf(card)).toContain('Altre scelte')
     expect(textOf(card)).not.toContain('Altre opzioni')
   })
 
   it('il riquadro usa la STESSA etichetta «Altre scelte ▾» della card', () => {
-    const tree = renderBotChat([browserEntry(), botMessage(2)], [rowOf()])
+    const tree = renderBotChat([eligible, botMessage(2)], [rowOf({tool:site.tool,meta:site})])
     const box = findAll(tree, (n) => n.attrs['data-testid'] === 'composer-approval-card')[0]!
     expect(textOf(box)).toContain('Altre scelte')
     expect(textOf(box)).not.toContain('Altre opzioni')

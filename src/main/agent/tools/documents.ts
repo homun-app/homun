@@ -127,7 +127,8 @@ export async function writeDocumentTool(
   // fase 14 (punto 2): crea o aggiorna il documento; la card la appende il
   // loop da meta.libraryCard (segue la destinazione dei messaggi del turno)
   const { writeDocument, documentResultText } = await import('../library')
-  const r = writeDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const save = () => writeDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not saved: ${r.error}`, meta: { error: true } }
   return {
     // R8.1: il result riuscito chiude con la regola del messaggio breve
@@ -143,7 +144,8 @@ export async function editDocumentTool(
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
   const { editDocument, documentResultText } = await import('../library')
-  const r = editDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const save = () => editDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not modified: ${r.error}`, meta: { error: true } }
   return {
     // R8.1: come write, con «what you changed» al posto di «the content»

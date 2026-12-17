@@ -7,11 +7,11 @@
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
+import { dialogPassThroughMock, renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
 import { stubApiMethod } from './render-helper-install'
 import type { OnboardingStatus } from '../../../shared/types'
 
-vi.mock('../components/ui/dialog', () => ({} as never))
+vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 
 const { App } = await import('../App')
 const { useStore } = await import('../store')

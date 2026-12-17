@@ -16,7 +16,14 @@ const api: SandbotApi = {
   createAgentFromTemplate: (templateId) => ipcRenderer.invoke('agents:create-from-template', templateId),
   getEntries: (agentId, afterId) => ipcRenderer.invoke('agents:entries', agentId, afterId),
   // fase pagine (G2/G6): readingPage = la pagina aperta mentre l'utente scrive
-  sendMessage: (agentId, text, images, readingPage) => ipcRenderer.invoke('chat:send', agentId, text, images, readingPage),
+  sendMessage: async (agentId, text, images, readingPage) => {
+    const nonce = crypto.randomUUID()
+    const send = () => ipcRenderer.invoke('chat:send', agentId, text, images, readingPage, nonce)
+    try { await send() } catch (error) {
+      if (!/ECONNRESET|EPIPE|disconnected|connection closed|socket hang up/i.test(String(error))) throw error
+      await send()
+    }
+  },
   interrupt: (agentId) => ipcRenderer.invoke('chat:interrupt', agentId),
   widgetRespond: (agentId, entryId, value) => ipcRenderer.invoke('widget:respond', agentId, entryId, value),
   // fase 19a: lo schermo del bot (vista dal vivo, presa di controllo, stato)

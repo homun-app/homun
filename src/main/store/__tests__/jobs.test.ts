@@ -71,10 +71,10 @@ describe('lease: rinnovo, scadenza e ripresa dopo crash', () => {
   it('renewLease estende lease_until solo per job in lease', () => {
     userMsg('a1')
     const [job] = claimDueJobs(db, NOW, LEASE)
-    expect(renewLease(db, job!.id, NOW + 30_000, LEASE)).toBe(true)
+    expect(renewLease(db, job!, NOW + 30_000, LEASE)).toBe(true)
     expect(getJobById(db, job!.id)?.lease_until).toBe(NOW + 30_000 + LEASE)
-    completeJob(db, job!.id)
-    expect(renewLease(db, job!.id, NOW + 60_000, LEASE)).toBe(false)
+    completeJob(db, job!, NOW + 30_000)
+    expect(renewLease(db, job!, NOW + 60_000, LEASE)).toBe(false)
   })
 
   it('i lease scaduti tornano queued al riavvio e il job viene ripreso (attempts cresce)', () => {
@@ -114,7 +114,7 @@ describe('lease: rinnovo, scadenza e ripresa dopo crash', () => {
     const reclaimed = claimDueJobs(db, NOW + 1, LEASE)
     expect(reclaimed.map((j) => j.id).sort()).toEqual(claimed.map((j) => j.id).sort())
     // idempotente: senza leased attivi restituisce 0
-    for (const j of reclaimed) completeJob(db, j.id)
+    for (const j of reclaimed) completeJob(db, j, j.lease_until! - 1)
     expect(requeueAllLeased(db)).toBe(0)
   })
 })
@@ -144,11 +144,11 @@ describe('retry con backoff esponenziale, massimo 5 tentativi', () => {
     userMsg('a1')
     let job = claimDueJobs(db, NOW, LEASE)[0]! // attempts 1
     for (let n = 1; n < MAX_ATTEMPTS; n++) {
-      expect(failJob(db, job, NOW + n * 60_000, `err${n}`)).toBe('retry')
-      job = claimDueJobs(db, NOW + n * 60_000 + 300_000, LEASE)[0]!
+      expect(failJob(db, job, job.lease_until! - 1, `err${n}`)).toBe('retry')
+      job = claimDueJobs(db, job.lease_until! + 300_000, LEASE)[0]!
     }
     expect(job.attempts).toBe(MAX_ATTEMPTS)
-    expect(failJob(db, job, NOW + 9_999_999, 'ultimo')).toBe('failed')
+    expect(failJob(db, job, job.lease_until! - 1, 'ultimo')).toBe('failed')
     const fin = getJobById(db, job.id)!
     expect(fin.status).toBe('failed')
     expect(fin.last_error).toBe('ultimo')
@@ -162,7 +162,7 @@ describe('cancellazione per agente eliminato', () => {
     const j2 = userMsg('a1', NOW + 1, 'due') // resta queued
     const [leased] = claimDueJobs(db, NOW, LEASE)
     expect(leased?.id).toBe(j1.id)
-    completeJob(db, leased!.id)
+    completeJob(db, leased!, NOW)
     cancelAgentJobs(db, 'a1')
     expect(getJobById(db, j2.id)).toBeNull()
     expect(getJobById(db, j1.id)?.status).toBe('done')
@@ -182,7 +182,7 @@ describe('claimDueJobs col tetto maxSubagentLeases', () => {
     // il quarto e il quinto restano in coda anche con tick successivi
     expect(claimDueJobs(db, NOW + 1, LEASE, 5, 3)).toHaveLength(0)
     // uno finisce: libera un posto
-    completeJob(db, first[0]!.id)
+    completeJob(db, first[0]!, NOW + 1)
     const second = claimDueJobs(db, NOW + 2, LEASE, 5, 3)
     expect(second).toHaveLength(1)
     expect(second[0]!.agent_id).toBe('sub_4')
@@ -220,10 +220,11 @@ describe('correzioni 2 R3: il payload del user-message si svuota a fine corsa', 
   it('completeJob svuota il payload dei user-message; gli altri kind lo tengono', () => {
     const um = userMsg('a1')
     const rr = enqueueJob(db, { agentId: 'a2', kind: 'routine-run', payload: { routineId: 7, title: 'Backup', prompt: 'fai il backup' }, runAt: NOW, now: NOW })!
-    completeJob(db, um.id)
+    const [one,two] = claimDueJobs(db, NOW, LEASE)
+    completeJob(db, one!, NOW)
     expect(getJobById(db, um.id)!.status).toBe('done')
     expect(getJobById(db, um.id)!.payload).toEqual({})
-    completeJob(db, rr.id)
+    completeJob(db, two!, NOW)
     expect(getJobById(db, rr.id)!.status).toBe('done')
     expect(getJobById(db, rr.id)!.payload).toEqual({ routineId: 7, title: 'Backup', prompt: 'fai il backup' })
   })
@@ -232,13 +233,13 @@ describe('correzioni 2 R3: il payload del user-message si svuota a fine corsa', 
     userMsg('a1')
     let job = claimDueJobs(db, NOW, LEASE)[0]! // attempts 1
     for (let n = 1; n < MAX_ATTEMPTS; n++) {
-      expect(failJob(db, job, NOW + n * 60_000, `err${n}`)).toBe('retry')
+      expect(failJob(db, job, job.lease_until! - 1, `err${n}`)).toBe('retry')
       // il retry torna queued col payload INTATTO: payload.entryId serve alla ripresa
       const again = getJobById(db, job.id)!
       expect(again.payload.text).toBe('ciao')
-      job = claimDueJobs(db, NOW + n * 60_000 + 300_000, LEASE)[0]!
+      job = claimDueJobs(db, job.lease_until! + 300_000, LEASE)[0]!
     }
-    expect(failJob(db, job, NOW + 9_999_999, 'ultimo')).toBe('failed')
+    expect(failJob(db, job, job.lease_until! - 1, 'ultimo')).toBe('failed')
     const fin = getJobById(db, job.id)!
     expect(fin.status).toBe('failed')
     expect(fin.payload).toEqual({})
@@ -262,4 +263,16 @@ describe('correzioni 2 R3: il payload del user-message si svuota a fine corsa', 
     // idempotente: la seconda corsa non trova niente
     expect(clearUserMessageJobPayloads(db)).toBe(0)
   })
+})
+
+it('only consumes a fresh queued message for its intended agent',async()=>{
+  const {consumeQueuedMessage}=await import('../jobs')
+  const a=userMsg('a1'), b=userMsg('a1')
+  claimDueJobs(db,NOW,LEASE)
+  expect(consumeQueuedMessage(db,a.id,'a1')).toBe(false)
+  expect(consumeQueuedMessage(db,b.id,'a2')).toBe(false)
+  expect(consumeQueuedMessage(db,b.id,'a1')).toBe(true)
+  expect(consumeQueuedMessage(db,b.id,'a1')).toBe(false)
+  expect(getJobById(db,a.id)?.status).toBe('leased')
+  expect(getJobById(db,b.id)?.payload).toEqual({})
 })

@@ -46,3 +46,27 @@ export function planResume(entries: TranscriptEntry[], entryId: number): ResumeP
   )
   return { alreadyComplete, pendingApprovals, interruptedToolCalls }
 }
+
+// The library version and this checkpoint commit together. Recover only
+// the missing transcript records, within the originating turn and task.
+export function pendingDocuments(entries: TranscriptEntry[], opening: number) {
+  const root = entries.find(e=>e.id===opening)
+  if (!root) return []
+  const turn = entries.filter(e=>e.id>opening && e.agentId===root.agentId &&
+    e.meta?.taskId===root.meta?.taskId && e.meta?.missionRoot===root.meta?.missionRoot)
+  const end = turn.find(e=>e.kind==='event' && e.meta?.turnEnd)
+  if (end) return []
+  return turn.flatMap(e=>{
+    const card = e.meta?.savedDocument as {type:'document';id:string;title:string;version:number}|undefined
+    if (e.kind!=='tool-call' || card?.type!=='document' || !card.id || !Number.isInteger(card.version)) return []
+    const call = {id:String(e.meta?.id),name:String(e.meta?.name),arguments:String(e.meta?.arguments ?? '{}')}
+    if (!['write_document','edit_document'].includes(call.name)) return []
+    const delivered = turn.some(x=>{
+      const m=x.meta?.message as typeof card|undefined
+      return x.kind==='send-message' && m?.type==='document' && m.id===card.id && m.version===card.version
+    })
+    if (delivered) return []
+    const missingResult = !turn.some(x=>x.kind==='tool-result' && x.meta?.callId===call.id)
+    return [{call,card,missingResult}]
+  })
+}

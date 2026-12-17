@@ -9,6 +9,8 @@ export interface ToolExecResult {
 
 /** Contesto del turno in cui gira il tool (correzione A5): chi ha aperto il turno. */
 export interface ToolTurnContext {
+  saveDocument?: (write: () => import('../library').LibraryOp<import('../library').DocumentWriteResult>) =>
+    import('../library').LibraryOp<import('../library').DocumentWriteResult>
   turnInitiator?: string
   /** fase cartelle-mac (CM5): le cartelle concesse per questo turno («Solo questa volta»), in memoria: cerca_file e leggi_file le vedono come collegate */
   turnFolders?: string[]

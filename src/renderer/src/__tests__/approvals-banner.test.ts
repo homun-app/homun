@@ -7,10 +7,10 @@
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
-import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll } from './render-helper'
+import { dialogPassThroughMock, renderHtml, setStoreStateForRender, parseHtml, textOf, findAll } from './render-helper'
 import type { ApprovalsCenterRow, TranscriptEntry } from '../../../shared/types'
 
-vi.mock('../components/ui/dialog', () => ({}) as never)
+vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
 vi.mock('../components/PageView', () => ({ PageView: () => null }))
 vi.mock('../components/MemoryPanel', () => ({ MemoryPanel: () => null }))

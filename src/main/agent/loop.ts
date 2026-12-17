@@ -403,7 +403,7 @@ export function supersedeIfPaused(agentId: string): boolean {
   if (!agent || agent.status !== 'paused-for-approval') return false
   run.superseded = true
   for (const e of getEntries(agentId)) {
-    if (e.kind === 'approval' && e.meta?.status === 'pending') {
+    if (e.kind === 'approval' && e.meta?.status === 'pending' && run.approvals.has(String(e.meta.approvalId))) {
       updateEntryMeta(e.id, { ...e.meta, status: 'superseded' })
       run.approvals.get(String(e.meta.approvalId))?.('superseded')
     }

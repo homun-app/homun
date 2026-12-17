@@ -23,8 +23,8 @@ beforeEach(() => {
 describe('OA5 jobs puri: trattenere e rilasciare il job che aspetta il modello', () => {
   it('holdJobForModel: il job torna in coda, lontanissimo, col waitingModel', () => {
     const job = enqueueJob(db, { agentId: 'a_1', kind: 'user-message', payload: { text: 'ciao' }, runAt: 1_000, now: 1_000 })!
-    db.exec("UPDATE jobs SET status = 'leased' WHERE id = " + job.id)
-    holdJobForModel(db, job.id, 1_000)
+    db.exec("UPDATE jobs SET status = 'leased', lease_until=2000 WHERE id = " + job.id)
+    holdJobForModel(db, job, 1_000)
     const [held] = listJobs(db)
     expect(held.status).toBe('queued')
     expect(held.run_at).toBe(1_000 + HELD_FOR_MODEL_MS)

@@ -163,3 +163,15 @@ it('does not borrow price or availability from another appointment',()=>{
   expect(checkOffer(goal,'08:15 disponibile',rows)).toBe('offer')
   expect(checkOffer(goal,'08:15 a 35,00 €',rows)).toBeUndefined()
 })
+
+it('retains the day, quantity and equipment when revising time across turns',async()=>{
+  const {reviseGoal}=await import('../work')
+  const a=entry(1,'Confronta due sale per venerdì alle 9',{work:{root:1,phase:'active'}})
+  const b=entry(2,'Solo con proiettore',{revisionOf:1})
+  const c=entry(3,'Facciamo alle 10',{revisionOf:1})
+  const target=reviseGoal(reviseGoal(a.content,b.content),c.content)
+  for(const field of ['due sale','venerdì','proiettore','alle 10']) expect(target).toContain(field)
+  expect(target).not.toContain('alle 9')
+  expect(workContext([a,b,c],3)?.root).toEqual(a)
+  expect(workContext([{...a,agentId:'other'},b,c],3)?.root).toEqual(c)
+})

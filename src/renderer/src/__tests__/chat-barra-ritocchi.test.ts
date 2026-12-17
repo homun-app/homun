@@ -63,7 +63,9 @@ function forma(root: HtmlNode, etichettaPannello: string) {
   const centro = pillola.parent!
   const riga = centro.parent!
   const i = riga.children.indexOf(centro)
-  const [sinistra, destra] = [riga.children[i - 1]!, riga.children[i + 1]!]
+  const team = etichettaPannello === 'Mostra il pannello dei membri'
+  if (team) expect(riga.children[i+1]?.attrs['aria-label']).toBe('File della chat')
+  const [sinistra, destra] = [riga.children[i - 1]!, riga.children[i + (team ? 2 : 1)]!]
   return { head, pillola, centro, riga, sinistra, destra, etichettaPannello }
 }
 

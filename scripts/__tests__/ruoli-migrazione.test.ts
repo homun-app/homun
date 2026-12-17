@@ -153,14 +153,14 @@ describe('M4a — ruoli.json sul repo vero', () => {
     // App.tsx:82 (era 81), Sidebar.tsx:155 (era 157, prima 1776 — SidebarToggleButton, stesso ruolo 'icona') e Sidebar.tsx:519 (pallino «Da approvare», stesso ruolo 'indicatore': ColorDot a 588 rimosso in fase aspetto A2.2);
     // RightPanel.tsx:1137 (vecchio <button> mascotte grande rimosso in CD1, sostituito da Button del catalogo → ComputerPrepRow.tsx:46 (43 prima di fase aspetto A3.6), stesso ruolo 'area') e RightPanel.tsx:444 (era 438)
     const casi: Array<[string, string]> = [
-      ['components/Sidebar.tsx:155', 'icona'], ['App.tsx:82', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
+      ['components/Sidebar.tsx:155', 'icona'], ['App.tsx:83', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
       // Chat.tsx:774 (era 769, prima 767, 764: la fase chat-eventi ha messo in Chat.tsx il gruppo degli eventi di sistema e i «Dettagli tecnici» delle notice; CC2 della fase chat-carattere ha messo due righe di commento in testa a Chat.tsx; RC2 in Chat.tsx, fase chat-leggera, ne aveva messe tre sulla colonna; prima 750, 749 — l'import di FolderAskCard, fase cartelle-mac CM5, poi BR5 in Chat.tsx, fase barra-ritocchi tappa 2 — hanno spostato la stessa voce)
-      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:74', 'a-mano/colore-bot'], ['Chat.tsx:802', 'sospesa'],
+      ['GuideView.tsx:216', 'tessera'], ['BotDialogs.tsx:75', 'a-mano/colore-bot'], ['Chat.tsx:805', 'sospesa'],
       // DocumentMarkdown.tsx:101 (era 100: CC2 della fase chat-carattere, una riga di commento in più nelle regole del testo reso)
       // RightPanel.tsx:522 (era 520 prima della fase comandi leggibili: due righe di import in più, C7; era 601 prima di G7.1 della fase gerarchia-pannello: via l'elenco di modelli da BotModelPill; prima 495)
       // Chat.tsx:802 (era 785: G7.3 della fase gerarchia-pannello ha messo le righe di sistema nella colonna della risposta)
-      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:521', 'indicatore'], ['components/RightPanel.tsx:522', 'interruttore'],
+      ['DocumentMarkdown.tsx:101', 'codice'], ['components/Sidebar.tsx:521', 'indicatore'], ['components/RightPanel.tsx:524', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso']
     ]
     for (const [dove, ruolo] of casi) {

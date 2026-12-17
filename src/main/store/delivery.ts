@@ -4,6 +4,16 @@ import type { Job } from './jobs'
 
 // Keep receipts independent of job pruning. Neither key nor body is copied here.
 export const DELIVERY_DDL = `
+  CREATE TABLE IF NOT EXISTS chat_receipts (
+    agent TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+    nonce TEXT NOT NULL, fingerprint TEXT NOT NULL, job INTEGER NOT NULL,
+    PRIMARY KEY (agent,nonce)
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS effect_receipts (
+    root INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    operation TEXT NOT NULL, state TEXT NOT NULL,
+    PRIMARY KEY (root,operation)
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS routine_waiting (
     routine_id INTEGER PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE
   );
@@ -56,4 +66,35 @@ export function acceptWebhook(
       .run(routineId, hash, content, now)
     return 'accepted'
   })
+}
+
+export function acceptChat(db: DatabaseSync, agent: string, nonce: unknown, body: unknown[], enqueue: () => Job | null) {
+  // Legacy callers have no retry identity. Never deduplicate by text alone.
+  if (nonce === undefined || nonce === null) return enqueue()?.id
+  if (typeof nonce !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(nonce)) throw Error('Invalid chat receipt')
+  const fingerprint = digest(JSON.stringify(body))
+  return deliveryTransaction(db, () => {
+    const previous = db.prepare('SELECT fingerprint,job FROM chat_receipts WHERE agent=? AND nonce=?').get(agent, nonce)
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw Error('Chat receipt conflict')
+      return Number(previous.job)
+    }
+    const job = enqueue()
+    if (job) db.prepare('INSERT INTO chat_receipts VALUES(?,?,?,?)').run(agent, nonce, fingerprint, job.id)
+    return job?.id
+  })
+}
+
+// A missing response cannot establish non-delivery. Only a readback may
+// confirm an uncertain effect. Do not retain arguments or credentials.
+export function beginEffect(db: DatabaseSync, root: number, operation: string): boolean {
+  return !!db.prepare("INSERT OR IGNORE INTO effect_receipts VALUES(?,?,'uncertain')").run(root, digest(operation)).changes
+}
+
+export function confirmEffect(db: DatabaseSync, root: number, operation: string): void {
+  db.prepare("UPDATE effect_receipts SET state='confirmed' WHERE root=? AND operation=?").run(root, digest(operation))
+}
+
+export function effectState(db: DatabaseSync, root: number, operation: string) {
+  return db.prepare('SELECT state FROM effect_receipts WHERE root=? AND operation=?').get(root, digest(operation))?.state
 }

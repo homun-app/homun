@@ -1,6 +1,9 @@
+import { assertAttempt } from '../../store/attempt'
+import { consumeQueuedMessage } from '../../store/jobs'
+import { beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { correction, reviseGoal, BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -103,13 +106,34 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const work = tracking && st.turnEntryId ? workContext(turnPrep.scopedEntries(), st.turnEntryId, linked?.id) : undefined
   const brief = work?.root.content ?? objective
   let calendar = work && !signup ? lookupDate(brief,work.root.createdAt,turnPrep.sentZone) : undefined
-  const dates = new CalendarContext()
+  let dates = new CalendarContext()
   let target = (calendar?.request ?? brief) + (objective && objective!==brief ? '\n'+objective : '')
   let goal = work && !signup ? direction(objective) ?? direction(brief) : undefined
   let requestedTime = work && !signup ? requestedMinutes(objective) ?? requestedMinutes(brief) : undefined
   const writes = new Map<string,string>()
   let taskClosure: Work | undefined
-  let changed = false
+  let revision = 0
+  const revise = (text:string, stamp:number, id:number) => {
+    revision = id
+    dates = new CalendarContext()
+    const next = lookupDate(text,stamp,turnPrep.sentZone)
+    target = reviseGoal(target,next?.request ?? text)
+    if (next) calendar = next
+    goal = direction(text) ?? goal
+    requestedTime = requestedMinutes(text) ?? requestedTime
+    taskClosure = undefined
+    writes.clear()
+    signupScope = false
+    canLink = false
+  }
+  if (work) {
+    for (const e of turnPrep.scopedEntries()) {
+      if (e.id <= work.root.id || e.role !== 'user' || e.kind !== 'message') continue
+      if (e.meta?.revisionOf === work.root.id || (e.id === work.opening.id && correction.test(e.content.trim()))) {
+        revise(e.content,e.createdAt,e.id)
+      }
+    }
+  }
   let started = false
   const startWork = () => {
     if (!work || started) return
@@ -124,11 +148,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       const trail=entries.filter(e=>e.id>id)
       const end=trail.find(e=>e.kind==='event' && e.meta?.turnEnd)?.meta?.turnEnd
       let record:Work={root:work.root.id,phase:end==='AWAITING_USER'?'waiting':'interrupted'}
-      if (end==='FINISHED' && !changed && !ctx.controller.signal.aborted) {
+      if (end==='FINISHED' && !ctx.controller.signal.aborted) {
         const answer=trail.findLast(e=>e.kind==='send-message' && !e.meta?.held)?.content ?? ''
         const request=entries.filter(e=>e.id>=work.root.id && e.id<=id && e.kind==='message' && e.role==='user' &&
           !e.meta?.initiator && !e.meta?.fromAgentId).map(e=>e.content).join('\n')
-        record=taskClosure ?? verifyWork(calendar ? request.replace(brief,()=>calendar!.request) : request,answer,trail,work.root.id,work.learned)
+        record=taskClosure ?? verifyWork(revision ? target : calendar ? request.replace(brief,()=>calendar!.request) : request,answer,trail.filter(e=>e.id>revision),work.root.id,work.learned)
       }
       updateEntryMeta(id,{...current.meta,work:record})
       if (record.phase==='verified' && record.proof && db()) reclaimObservations(db(),agentId,id,record.proof)
@@ -150,6 +174,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
     if (!work || signup || (!sawBrowser && !sawWeb)) return
+    if (revision && requestedTime !== undefined && /\b(?:disponibil[ei]|available|confirmed)\b/i.test(text)) {
+      const hour = String(Math.floor(requestedTime/60)).padStart(2,'0')
+      const minute = String(requestedTime%60).padStart(2,'0')
+      if (!text.includes(hour+':'+minute) || !observedPage.includes(hour+':'+minute)) return 'offer'
+    }
     return checkOffer(target,text,observedPage)
   }
   let corrections = 0
@@ -163,6 +192,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let registration: { page: string; ref: string; username: string } | undefined
   const checkedText = (text: string) => {
+    if (receipt === 'uncertain' && formState === 'unknown') return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (signup && canLink && unsupportedAccountClaim(text,formState))
       return formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage())
     const issue=checkReport(text)
@@ -172,7 +202,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   st.checkAnswer = checkedText
   let attemptedRegistration = false
   let generated = false
-  let submitted = !!prior
+  let needsObservation = opts.initiator === 'TAKEOVER_DONE'
+  const returnCard = needsObservation ? turnPrep.scopedEntries().find(e=>e.id===opts.extraMeta?.takeoverEntry && e.meta?.takeover==='done') : undefined
+  const effectRoot = typeof returnCard?.meta?.requestRoot === 'number' ? returnCard.meta.requestRoot : work?.root.id ?? rootId
+  const receipt = effectRoot && db() ? effectState(db(),effectRoot,'form') : undefined
+  let submitted = !!prior || !!receipt
+  if (receipt === 'uncertain') turnPrep.messages.push({role:'user',content:'[System status] A previous form submission has an unknown outcome. Check status read-only if permitted. Do not send again.'})
   let passwordRefused = false
   let screenPath = ''
   const verifiedRequest = (tool: string, page: string): boolean => {
@@ -183,40 +218,43 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   for (let step = 0; step < MAX_STEPS; step++) {
     if (ctx.controller.signal.aborted) break
+    assertAttempt()
     // M5 (fase 0.3.1001): consegna al confine di passo — i messaggi utente
     // diretti arrivati mentre il turno lavorava entrano nella storia come
     // entry visibili e la chiamata al modello che sta per partire li vede.
-    // Il job della coda corrispondente si consuma QUI (completeJob): se il
+    // Il job della coda corrispondente si consuma QUI: se il
     // turno fosse finito prima, la consegna sarebbe stata buttata via alla
     // chiusura del turno e il job sarebbe partito come turno nuovo.
     const due = midTurnDeliveries.get(agentId)
     if (due?.length) {
-      signupScope = false
-      canLink = false
-      changed = true
-      calendar = undefined
-      target = due.at(-1)!.text
-      observedPage = ''
-      goal = direction(due.at(-1)!.text)
-      reversed = false
-      requestedTime = undefined
       midTurnDeliveries.delete(agentId)
       for (const d of due) {
-        // T5: anche i messaggi consegnati a metà turno seminano i loro URL
+        const store = db()
+        const append = () => {
+          assertAttempt()
+          if (d.jobId !== null && !consumeQueuedMessage(store,d.jobId,agentId)) return
+          return ctx.add({
+            agentId, kind: 'message', role: 'user', content: d.text,
+            meta: { revisionOf: work?.root.id ?? rootId, ...(d.images?.length ? { images: d.images.length } : {}), ...(d.readingPage ? { readingPage: d.readingPage } : {}) }
+          })
+        }
+        const delivered = store && d.jobId !== null ? deliveryTransaction(store,append) : append()
+        if (!delivered) continue
+        revise(d.text,delivered.createdAt,delivered.id)
+        observedPage = ''
+        reversed = false
+        previousGap = ''
+        registration = undefined
+        formState = 'unknown'
+        st.lastFreeText = ''
+        ctx.run.turnAllows.clear()
+        ctx.run.turnGrantEpoch++
         noteSeenUrls(ctx.run.seenUrls, d.text)
-        const delivered = ctx.add({
-          agentId, kind: 'message', role: 'user', content: d.text,
-          meta: { ...(d.images?.length ? { images: d.images.length } : {}), ...(d.readingPage ? { readingPage: d.readingPage } : {}) }
-        })
         emitLastEntry(agentId, emit)
         // U4: il timbro della SUA entry — identico a quello che buildMessages
         // ricostruirà al turno dopo (prefisso stabile); fase pagine (G2/G6):
         // prima del timbro, la riga della pagina letta
         turnPrep.messages.push({ role: 'user', content: stampedUserContent(d.text, delivered.createdAt, turnPrep.sentZone, d.readingPage ?? null), ...(d.images?.length ? { images: d.images } : {}) })
-        if (d.jobId !== null) {
-          const { completeJob } = await import('../../store/jobs')
-          completeJob(db(), d.jobId)
-        }
       }
     }
     // lo stream ha un abort dedicato: la scadenza ferma SOLO lui, non il turno
@@ -374,6 +412,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     } finally {
       ctx.controller.signal.removeEventListener('abort', onTurnAbort)
     }
+    assertAttempt()
+    const pendingRevision = midTurnDeliveries.get(agentId)
+    if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d=>correction.test(d.text.trim())))) {
+      updateEntryContent(entry.id,'')
+      if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
+      startWork()
+      continue
+    }
     // fase locale (L1.2): RECUPERO DELLE CHIAMATE SCRITTE COME TESTO —
     // quando il provider è locale (isLocalKind) e la risposta non ha
     // chiamate native, i blocchi <tool_call> riconosciuti nel testo
@@ -430,8 +476,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       const gap=reversed ? 'direction' : issue ?? (pending ? 'pending' : incomplete ? (missingComparison(target,text) ? 'comparison' : 'evidence') : '')
       // A failed check is feedback for the current turn, not a new task or grant.
       // No new observation after the same feedback means there is no progress.
-      const key=gap+'\n'+observedPage
-      if (gap && key!==previousGap && !changed && !submitted && !ctx.controller.signal.aborted &&
+      const key='observation:'+observedPage
+      if (gap && key!==previousGap && !submitted && !ctx.controller.signal.aborted &&
           turnPrep.turnTools.length && corrections < 2 && step + 1 < MAX_STEPS && !ctx.run.refusedCalls.size) {
         previousGap=key
         corrections++
@@ -621,6 +667,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     startWork()
     for (let call of final.toolCalls) {
       if (ctx.controller.signal.aborted) break
+      assertAttempt()
+      if (midTurnDeliveries.get(agentId)?.length) {
+        turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Request changed. This action was not executed.'})
+        continue
+      }
       // SV7: la chiamata si registra SUBITO — anche un RIFIUTO di un gate
       // (strumento sconosciuto, lotto troppo grande…) è un risultato che
       // conta nella serie, e arriva prima del vecchio punto di registrazione
@@ -1101,7 +1152,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const reason = String(input.reason ?? '').trim().slice(0, 200) || '(no reason given)'
         // la card con il motivo e il bottone «Apri lo schermo» (già in controllo)
-        const card = appendSend(agentId, call, { type: 'takeover-request', reason }, emit, { takeover: 'pending' }, opts.taskId)
+        const card = appendSend(agentId, call, { type: 'takeover-request', reason }, emit, { takeover: 'pending', requestRoot:effectRoot, revision }, opts.taskId)
         const { markTakeoverPending } = await import('../screen')
         markTakeoverPending(agentId, reason, card.id)
         emitNeedsInput(agentId, card, formatUi(ui(UI.cardTakeover, { reason: reason.slice(0, 80) }), loopUiLanguage()), emit)
@@ -1344,6 +1395,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           input = { ...input, submit: false }
         }
         let risk = guard.browserActionRisk(call.name, input, ref)
+        if (needsObservation && call.name !== 'browser_snapshot') {
+          pushResult('Control returned. Read a fresh browser_snapshot before acting. Discard old references.', {browserDeny:true})
+          continue
+        }
         if (risk.kind === 'ask' && (
           (risk.ask.kind === 'refMissing' && browser.expiredBrowserRef(agentId, String(input.ref))) ||
           (risk.ask.kind === 'enter' && await browser.autocompleteFocused(agentId)))) {
@@ -1604,7 +1659,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               agentId, kind: 'approval', role: 'system',
               content: formatUi(askUi, loopUiLanguage()),
               meta: {
-                approvalId: approval.id, tool: call.name, input, status: 'pending', ui: askUi,
+                approvalId: approval.id, tool: call.name, input, status: 'pending', ui: askUi, requestRoot:effectRoot, revision,
                 // Q1/Q2 (fase squadra): i marcatori per la coda della squadra
                 ...(squad ? { squadId: squad.id } : {}),
                 ...(squadBrowserFixed ? { squadAlwaysAsk: true } : {}),
@@ -1670,9 +1725,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             continue
           }
           ctx.controller.signal.throwIfAborted()
-          if (formSubmit) {
+          assertAttempt()
+          if (midTurnDeliveries.get(agentId)?.length) {
+            pushResult('Request changed. Inspect the new request before acting.', {browserDeny:true})
+            continue
+          }
+          const submitButton = call.name === 'browser_click' && risk.kind === 'ask' && risk.ask.kind === 'commit' &&
+            /^(?:invia|submit|send|registrati|sign up|create account)\b/i.test(label)
+          if (formSubmit || sendKey || submitButton) {
+            if (effectRoot && db() && !beginEffect(db(),effectRoot,'form')) {
+              pushResult('Submission already attempted. Inspect the outcome without retrying.', {browserDeny:true, duplicateSubmit:true})
+              continue
+            }
             submitted = true
-            submissionOrigin = new URL(page).origin
+            submissionOrigin = formSubmit && page && /^https?:/.test(page) ? new URL(page).origin : ''
           }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
@@ -1706,6 +1772,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         if (submissionOrigin && (formSubmit || call.name === 'browser_wait' || call.name === 'browser_snapshot')) {
           formState = await browser.inspectFormState(agentId, submissionOrigin)
+          if (formState === 'registered' && effectRoot && db()) confirmEffect(db(),effectRoot,'form')
           bMeta.formState = formState
           bOutput = 'Submission attempted. Page check: ' + formState + '. ' + formAdvice[formState] + '\n' + bOutput
         }
@@ -1714,6 +1781,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           bOutput = 'For visual inspection use computer_observe if available. Do not read PNG bytes with file or shell tools. show_images displays files to the user only.\n' + bOutput
         }
         if (bMeta.browserPage && !bMeta.browserError) {
+          if (call.name === 'browser_snapshot' && !bMeta.error) needsObservation = false
           // contenuto di pagina → blocco evidenza col tag neutralizzato e
           // CONTAMINAZIONE del turno (come web_fetch): il dato non fidato
           // non sblocca da solo le azioni con effetti
@@ -1787,6 +1855,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
           if (!browser.browserAvailable()) {
           pushResult(browser.BROWSER_UNAVAILABLE, { browserUnavailable: true })
+          continue
+        }
+        if (needsObservation && call.name === 'computer_act') {
+          pushResult('Read a fresh browser_snapshot after manual control.', {denied:true})
           continue
         }
         // H4 a metà turno (V7), come use-app: il modello non può vedere lo
@@ -1905,7 +1977,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               const approvalEntry = ctx.add({
                 agentId, kind: 'approval', role: 'system',
                 content: formatUi(askUi, loopUiLanguage()),
-                meta: { approvalId: approval.id, tool: call.name, input, status: 'pending', ui: askUi, keys: [`${call.name} ${elem}`] }
+                meta: { approvalId: approval.id, tool: call.name, input, status: 'pending', ui: askUi, requestRoot:effectRoot, revision, keys: [`${call.name} ${elem}`] }
               })
               setStatus(agentId, 'paused-for-approval', emit)
               emit({ type: 'entries', agentId, entries: [approvalEntry] })
@@ -2347,6 +2419,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // (origine, ref+tipo, approvazione), poi il DAEMON compila i campi col
       // valore del vault e il result per il modello non contiene MAI i valori
       // (il flusso sta in fill.ts, testabile col MCP finto)
+      if (needsObservation && call.name === 'fill_credential') {
+        turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Read a fresh browser_snapshot after manual control.'})
+        continue
+      }
       if (call.name === 'fill_credential') {
         emit({ type: 'activity', agentId, activity: activityOf(call.name, input) })
         const fillEntry = ctx.add({
@@ -3702,6 +3778,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // task si chiude SOLO quello); fase 14 (punto 6): contaminato e
         // turno utente servono alle scritture in libreria (tainted)
         const toolCtx: ToolTurnContext = {
+          saveDocument: write => {
+            assertAttempt()
+            ctx.controller.signal.throwIfAborted()
+            if (midTurnDeliveries.get(agentId)?.length) return {ok:false,error:'Request changed'}
+            if (!db() || squad || opts.subagent) return write()
+            return deliveryTransaction(db(), () => {
+              const result = write()
+              if (result.ok) {
+                const {id,title,version} = result.value
+                updateEntryMeta(callEntry.id,{...callEntry.meta,savedDocument:{type:'document',id,title,version}})
+              }
+              return result
+            })
+          },
           turnInitiator: opts.initiator,
           // fase cartelle-mac (CM5): le cartelle concesse per il turno («Solo questa volta»)
           turnFolders: [...ctx.run.turnFolders],
@@ -3719,7 +3809,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               : {})
           }
           ctx.controller.signal.throwIfAborted()
-          let executed = await executeTool(agentId, call.name, input, toolCtx)
+          assertAttempt()
+          let executed = midTurnDeliveries.get(agentId)?.length
+            ? {output:'Request changed. Re-evaluate the action.', meta:{denied:true}, images:[]}
+            : await executeTool(agentId, call.name, input, toolCtx)
           // fase cartelle-mac (CM5): cerca_file o leggi_file senza cartelle (o
         // con il percorso fuori da tutte) non falliscono: la CARD DI PERMESSO
         // propone la cartella (quella del bot, o la cartella del file) e la
@@ -3752,7 +3845,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const { output, meta, images } = executed
         if (work && call.name==='update_task' && opts.taskId !== undefined && meta.task===opts.taskId && input.status==='done') {
-          const trail=turnPrep.scopedEntries().filter(e=>e.id>st.turnEntryId)
+          const trail=turnPrep.scopedEntries().filter(e=>e.id>Math.max(revision,st.turnEntryId))
           taskClosure=verifyWork(target,String(input.summary ?? ''),trail,work.root.id,work.learned)
         }
         // Only compare bytes the authorized tools already returned. Never

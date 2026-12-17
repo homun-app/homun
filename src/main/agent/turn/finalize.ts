@@ -1,3 +1,4 @@
+import { assertAttempt } from '../../store/attempt'
 // La chiusura SEMPRE eseguita del turno (era il finally di runTurn): sigilla il
 // lotto dei figli, consegna la risposta collegata, ripulisce le consegne rimaste.
 import { sealTurnBatch } from '../../../daemon/subagent-ops'
@@ -13,6 +14,11 @@ export async function finalizeTurn(ctx: TurnCtx, st: TurnState) {
   // errore): il padre non lancerà altro qui. Subito dopo il controllo — se
   // i figli erano già tutti finiti, il risveglio parte da qui, non dalla
   // prima consegna arrivata a metà turno
+  try { assertAttempt() } catch {
+    running.delete(ctx.agentId)
+    midTurnDeliveries.delete(ctx.agentId)
+    return
+  }
   if (st.turnBatchId) sealTurnBatch(db(), st.turnBatchId, ctx.emit)
 
   // The terminal event is authoritative, even on early exits.

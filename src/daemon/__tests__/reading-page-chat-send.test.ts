@@ -86,3 +86,13 @@ describe('fase pagine · ritocchi (P1): chat:send risolve la pagina sul daemon',
     expect(lastJob().readingPage).toBeUndefined()
   })
 })
+
+it('receipts survive lost replies and distinguish new gestures from conflicting replays', () => {
+  const count = listJobs(db()).length
+  const send = (nonce:string, body='hello') => api['chat:send']!([agentId, body, undefined, undefined, nonce])
+  const id = send('one')
+  expect(send('one')).toBe(id)
+  expect(()=>send('one','changed')).toThrow(/conflict/)
+  expect(send('two')).not.toBe(id)
+  expect(listJobs(db())).toHaveLength(count+2)
+})

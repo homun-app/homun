@@ -16,6 +16,17 @@ const strategies = {
 }
 type Lesson = keyof typeof strategies
 export type Work = { root: number; phase: Phase; proof?: number; lessons?: Lesson[] }
+export const correction = /^(?:solo |facciamo |invece |cambia |aggiungi |correggi |alle |only |instead |make it |change |add )/i
+export const replacement = /^(?:nuovo (?:lavoro|incarico|compito)|altra cosa|new task|start over)\b/i
+
+// Keep the owner's remaining constraints. Put new values first for parsers
+// that use the first explicit date, route or time.
+export function reviseGoal(previous:string, addition:string) {
+  const prior = requestedMinutes(addition) === undefined ? previous :
+    previous.replace(/\b(?:alle|dalle|ore|around|at|from|by)\s+\d{1,2}(?:[:.]\d{2})?\b(?:\s*(?:am|pm|di sera|del pomeriggio))?/ig,'')
+  return addition.trim()+'\n'+prior.trim()
+}
+
 const follow = /^(?:s[iì]|ok|riprova|prenota|continua|procedi|riprendi|voglio che riprovi|yes|try again|continue|book|resume)\b/i
 const owner = (e: Entry) => e.kind === 'message' && e.role === 'user' && !e.meta?.initiator && !e.meta?.fromAgentId
 const state = (e: Entry) => e.meta?.work as Work | undefined
@@ -34,17 +45,17 @@ export function workContext(entries: Entry[], id: number, linkedId?: number) {
   let root = opening
   const history = same.filter(owner)
   const prior = history.at(-2)
-  const explicit = linkedId ?? state(opening)?.root
+  const explicit = linkedId ?? state(opening)?.root ?? opening.meta?.revisionOf
   const continues = owner(opening) && opening.meta?.respondedTo == null &&
-    follow.test(opening.content.trim()) && !direction(opening.content)
+    (follow.test(opening.content.trim()) || correction.test(opening.content.trim())) && !direction(opening.content)
   if (opening.meta?.taskId != null) {
     root = same.find(e=>e.kind==='message' && e.role==='user') ?? opening
   } else if (explicit) {
     const item = history.find(e=>e.id===explicit)
     if (item) root = history.find(e=>e.id===state(item)?.root && e.id<=item.id) ?? item
   } else if (continues && prior && opening.createdAt >= prior.createdAt && opening.createdAt-prior.createdAt <= 45*60_000) {
-    const saved = state(prior)
-    if (saved && saved.phase !== 'verified') root = history.find(e=>e.id===saved.root && e.id<=prior.id) ?? opening
+    const saved = state(prior) ?? (typeof prior.meta?.revisionOf==='number' ? {root:prior.meta.revisionOf,phase:'active'} : undefined)
+    if (saved && (saved.phase !== 'verified' || correction.test(opening.content.trim()))) root = history.find(e=>e.id===saved.root && e.id<=prior.id) ?? opening
     else if (!saved) {
       // Compatibility with transcripts created before task tracking.
       for (const e of history.slice(-9,-1).reverse()) {

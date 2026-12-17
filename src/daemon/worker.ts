@@ -1,3 +1,4 @@
+import { withAttempt } from '../main/store/attempt'
 // Worker della coda durevole: recupera i lease scaduti, prende in lease i job
 // dovuti (al più UN job attivo per agente), li esegue e rinnova il lease a
 // ogni passo del loop dell'agente (heartbeat sugli eventi, con fallback a
@@ -6,7 +7,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { inMission } from '../main/store/mission-context'
 import {
-  recoverExpiredLeases, claimDueJobs, renewLease, completeJob, failJob, agentRemovedForJobs, cancelJob, type Job
+  recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, agentRemovedForJobs, cancelJob, type Job
 } from '../main/store/jobs'
 import { getSetting } from '../main/store/db'
 import { holdJobForModel } from '../main/store/jobs'
@@ -37,6 +38,7 @@ export interface WorkerDeps {
 
 export class JobWorker {
   private timer: NodeJS.Timeout | null = null
+  private readonly busy = new Set<string>()
   private ticking = false
   private readonly inflight = new Map<number, Promise<void>>()
 
@@ -74,9 +76,13 @@ export class JobWorker {
       const now = this.deps.now()
       recoverExpiredLeases(this.db, now)
       const cap = this.deps.maxSubagentLeases?.() ?? getSetting<number>('subagents.maxConcurrent', DEFAULT_SUBAGENT_CONCURRENCY)
-      for (const job of claimDueJobs(this.db, now, this.leaseMs, 5, cap)) {
+      for (const job of claimDueJobs(this.db, now, this.leaseMs, 5, cap, [...this.busy])) {
         // fire-and-forget: più agenti in parallelo, uno per agente
-        const p = this.runOne(job).finally(() => this.inflight.delete(job.id))
+        this.busy.add(job.agent_id)
+        const p = this.runOne(job).finally(() => {
+          this.busy.delete(job.agent_id)
+          this.inflight.delete(job.id)
+        })
         this.inflight.set(job.id, p)
       }
     } finally {
@@ -116,33 +122,35 @@ export class JobWorker {
       const now = this.deps.now()
       if (now - lastBeat < this.heartbeatMinMs) return
       lastBeat = now
-      renewLease(this.db, job.id, now, this.leaseMs)
+      renewLease(this.db, job, now, this.leaseMs)
     }
     const fallback = setInterval(() => {
       const now = this.deps.now()
-      renewLease(this.db, job.id, now, this.leaseMs)
+      renewLease(this.db, job, now, this.leaseMs)
       lastBeat = now
     }, HEARTBEAT_FALLBACK_MS)
     fallback.unref()
+    const current = () => ownsJob(this.db, job, this.deps.now())
     const emitWithBeat = (e: SandbotEvent) => {
+      if (!current()) return
       beat()
       this.emit(e)
     }
     try {
-      const run = () => this.deps.runJob(job, emitWithBeat)
+      const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat))
       await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
-      completeJob(this.db, job.id)
+      completeJob(this.db, job, this.deps.now())
     } catch (e) {
       if (e instanceof TurnHeldForModel) {
         // OA5 (fase onboarding-a): il turno di chat aspetta un modello — il
         // messaggio è già nel transcript; il job si TRATTIENE e riparte da
         // solo quando il modello arriva (releaseJobsHeldForModel)
-        holdJobForModel(this.db, job.id, this.deps.now())
+        holdJobForModel(this.db, job, this.deps.now())
         return
       }
       const error = e instanceof Error ? e.message : String(e)
       const outcome = failJob(this.db, job, this.deps.now(), error)
-      this.deps.onError?.(job, e, outcome)
+      if (outcome) this.deps.onError?.(job, e, outcome)
     } finally {
       clearInterval(fallback)
       if (job.payload.missionId) this.emit({ type: 'groups' })

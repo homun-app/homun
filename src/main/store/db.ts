@@ -1,3 +1,4 @@
+import { assertAttempt } from './attempt'
 // Store persistente: SQLite via node:sqlite (nativo, zero rebuild) — transcript event-sourced
 // come l'originale (CommitTranscriptEntries).
 //
@@ -662,6 +663,7 @@ export interface AppendEntry {
 }
 
 export function appendEntry(e: AppendEntry): TranscriptEntry {
+  assertAttempt()
   const root = currentMission()
   if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
   const now = Date.now()

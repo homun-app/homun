@@ -284,9 +284,10 @@ vi.mock('../../store/jobs', () => ({
     return job
   },
   // M5: il job consumato dalla consegna a metà turno
-  completeJob: (_db: unknown, jobId: number) => {
+  consumeQueuedMessage: (_db: unknown, jobId: number) => {
     const j = h.db.jobs.find((x) => x.id === jobId)
     if (j) j.status = 'done'
+    return !!j
   },
   // fase 10: i job di un agente eliminato si tolgono dalla coda
   cancelAgentJobs: (_db: unknown, agentId: string) => {
@@ -10790,4 +10791,38 @@ it('corrects a dated lookup before execution and returns a failed check to the l
   expect(h.llm.calls[1]?.find(m=>m.role==='tool')?.content).toContain('studio 10/01/2027')
   expect(h.llm.calls[2]?.at(-1)?.content).toContain('primary provider')
   expect(h.llm.calls).toHaveLength(3)
+})
+
+it('rechecks the revised goal when corrections arrive during the closing call',async()=>{
+  setWebSearchProviderForTests({name:'you',label:'You.com',search:async()=>[
+    {title:'Sale',url:'https://sale.example',snippet:'Solo un listino'}
+  ]})
+  h.llm.queue=[
+    {toolCalls:[{id:'room',name:'web_search',arguments:JSON.stringify({query:'sale'})}]},
+    async ()=>{
+      deliverToRunningTurn(AGENT,{jobId:null,text:'Solo con proiettore'})
+      deliverToRunningTurn(AGENT,{jobId:null,text:'Facciamo alle 10'})
+      return {text:'Due sale disponibili alle 09:00 a 30,00 €.'}
+    },
+    {text:'Due sale disponibili alle 10:00 a 30,00 €.'},
+    {text:'Non posso verificare il proiettore.'}
+  ]
+  await runTurn(AGENT,'Cerca due sale per venerdì 15 gennaio 2027 alle 9',emit)
+  expect(h.llm.calls[2]?.map(m=>m.content).join(' ')).toContain('Solo con proiettore')
+  expect(h.llm.calls[3]?.at(-1)?.content).toContain('15/01/2027')
+  expect(h.db.entries.filter(e=>e.kind==='send-message').map(e=>e.content)).toEqual(['Non posso verificare il proiettore.'])
+  expect(h.db.entries.find(e=>e.role==='user')?.meta?.work).toMatchObject({phase:'unverified'})
+})
+
+it('requires a new observation before using a ref returned by manual control',async()=>{
+  browserState.available=true
+  browserState.calls.length=0
+  h.llm.queue=[
+    {toolCalls:[{id:'stale',name:'browser_click',arguments:'{"ref":"e2"}'}]},
+    {toolCalls:[{id:'new',name:'browser_snapshot',arguments:'{}'}]},
+    {text:'ok'}
+  ]
+  await runTurn(AGENT,'Control returned',emit,undefined,{initiator:'TAKEOVER_DONE'})
+  expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot'])
+  expect(h.db.entries.some(e=>e.content.includes('Discard old references'))).toBe(true)
 })

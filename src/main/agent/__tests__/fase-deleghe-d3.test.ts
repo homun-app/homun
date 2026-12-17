@@ -94,8 +94,8 @@ const runJobOf = async (job: { id: number; agent_id: string }): Promise<void> =>
   await runner(row as never, emit)
   // come fa il worker: il job girato è DONE (altrimenti resterebbe «in coda»
   // e i conteggi della sonda conterebbero i fantasmi)
-  const { completeJob } = await import('../../store/jobs')
-  completeJob(store.db(), job.id)
+  const { consumeQueuedMessage } = await import('../../store/jobs')
+  consumeQueuedMessage(store.db(), job.id, job.agent_id)
 }
 
 describe('D3: richiesta → risultato, e il risultato NON genera eco', () => {

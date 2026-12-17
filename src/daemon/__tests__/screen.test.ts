@@ -258,6 +258,7 @@ describe('fase 19a (V9): il ponte dello schermo', () => {
     markTakeoverPending('agent_x', 'login su sito.example', 42)
     expect(takeoverPendingOf('agent_x')).toEqual({ reason: 'login su sito.example' })
     await screenRelease('agent_x', 'ho fatto il login e confermato il 2FA')
+    await screenRelease('agent_x', 'duplicate')
     expect(recorded.turns).toEqual([{
       agentId: 'agent_x',
       text: TAKEOVER_DONE_TEXT + '\n\n<nota_utente>\nho fatto il login e confermato il 2FA\n</nota_utente>',
