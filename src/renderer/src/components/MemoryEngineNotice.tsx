@@ -62,13 +62,6 @@ export function MemoryEngineNotice({ engine }: { engine: MemoryOverview['engine'
       </p>
     )
   }
-  if (engine.reason === 'migration-required') {
-    return (
-      <p className={NOTICE}>
-        <Trans>La memoria è sospesa. Chiudi Homun e aggiorna il registro dei permessi con Engramma prima di riaprire Homun.</Trans>
-      </p>
-    )
-  }
   if (engine.reason === 'schema-too-new') {
     return (
       <p className={NOTICE}>
@@ -78,7 +71,11 @@ export function MemoryEngineNotice({ engine }: { engine: MemoryOverview['engine'
   }
   return (
     <p className={NOTICE}>
-      <Trans>Motore della memoria non disponibile: le memorie non si leggono né si scrivono finché non torna.</Trans>
+      {engine.reason === 'migration-required' ? (
+        <Trans>La memoria è sospesa. Chiudi Homun e aggiorna il registro dei permessi con Engramma prima di riaprire Homun.</Trans>
+      ) : (
+        <Trans>Motore della memoria non disponibile: le memorie non si leggono né si scrivono finché non torna.</Trans>
+      )}
     </p>
   )
 }

@@ -348,8 +348,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
     } catch (err) {
       streamAbort.abort()
-      updateEntryContent(entry.id, turnPrep.access.buffered ? '' : acc)
       await turnPrep.access.check()
+      updateEntryContent(entry.id, acc)
       // fase risposta (R6): lo stream si è rotto — niente bolla appesa
       if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
       // fase 18b (H2.2/H2.3): errore transitorio → l'anello che ha fallito si
@@ -535,6 +535,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // esatto, anche ripetuto o con spazi: nessun messaggio, turno
         // FINISHED come oggi quando non si chiama send_to_user
         if (ctx.sentinelAllowed && isExactNoResponse(text)) {
+          updateEntryContent(entry.id, text)
           turnPrep.finished = true
           break
         }
@@ -551,7 +552,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (reply.trim() && !isPlaceholderText(reply) && !isExactNoResponse(reply)) {
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry
-          ctx.deliverFinalText(reply, entry)
+          await turnPrep.access.check()
+          if (!ctx.deliverFinalText(reply, entry)) updateEntryContent(entry.id, text)
           // Q3 (fase squadra): il testo finale di un turno aperto da un
           // altro bot torna da solo al mittente del filo (a fine turno)
           if (opts.agentMessage?.threadId) st.threadReplyText = reply

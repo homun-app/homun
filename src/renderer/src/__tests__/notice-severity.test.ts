@@ -153,6 +153,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
 
   it('i punti di emissione trovati sono quelli veri (una trentina di id, non uno di più né di meno)', () => {
     expect([...usedIds].sort()).toEqual([
+      'memory.accessChanged',
       'notice.actionUnverified',
       'notice.agentBusyDiscard',
       'notice.agentBusyQueued',

@@ -82,7 +82,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     setStatus(agentId, 'idle', emit)
     return 'exit'
   }
-  const scopedEntries = () => getEntries(agentId).filter(e => e.id > access.floor &&
+  const scopedEntries = () => getEntries(agentId, access.floor).filter(e =>
     e.meta?.taskId === opts.taskId && e.meta?.missionRoot === root)
 
   /**

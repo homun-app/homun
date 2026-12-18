@@ -171,7 +171,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
   }
 
   return (
-    <div className="mx-6 mt-3 rounded-surface border border-border bg-muted/40 px-4 py-3">
+    <div className="mx-6 mt-16 rounded-surface border border-border bg-muted/40 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-body font-medium text-foreground">
           <Brain className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -181,7 +181,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
           variant="ghost"
           size="sm"
           icon
-          aria-label={i18n._(msg`Chiudi la memoria`)}
+          data-testid="memory-close" aria-label={i18n._(msg`Chiudi la memoria`)}
           title={i18n._(msg`Chiudi la memoria`)}
           onClick={onClose}
         >
@@ -235,7 +235,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
         <Text size="small" tone="destructive" shrink={false} className="mt-1"><Trans>Download non riuscito: {memoryProgress.error}</Trans></Text>
       )}
 
-      {/* ricerca — C4: la ricerca è UNA, SearchField (invio cerca come prima) */}
+      {overview?.engine.reason !== 'migration-required' && <>
       <div className="mt-2 flex gap-2">
         <SearchField
           value={query}
@@ -492,6 +492,7 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
           )}
         </div>
       )}
+      </>}
     </div>
   )
 }

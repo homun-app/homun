@@ -36,6 +36,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'notice.agentBusyDiscard': 'warning',
   'notice.queueFull': 'warning',
   'notice.routineSkipped': 'warning',
+  'memory.accessChanged': 'warning',
   'notice.imagesNotSeen': 'warning',
   'notice.ownModelUnavailable': 'warning',
   'notice.routineModelUnavailable': 'warning',

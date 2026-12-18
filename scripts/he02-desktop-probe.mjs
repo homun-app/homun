@@ -28,6 +28,7 @@ const requests=[]
 let engine, grant, mode='start', until
 const server=createServer(async (req,res)=>{
  try{
+  if(req.url.endsWith('/models')){res.setHeader('content-type','application/json');res.end(JSON.stringify({data:[{id:'finto'}]}));return}
   if(!req.url.endsWith('/chat/completions')){res.writeHead(404);res.end();return}
   let raw=''
   for await(const part of req)raw+=part
@@ -71,7 +72,11 @@ try{
  for(const [cell,tag] of [['bot-'+a.id,'Corallo'],['bot-'+b.id,'Olivina'],['utente','Zaffiro']]){
   await allow('homun',cell,['read','write'])
   const c=await engine.cell(cell,{actor:'homun'})
-  await c.put({body:'Colore '+tag,source:'homun',tags:['core'],confidence:'stated'})
+  const note={body:'Colore '+tag,source:'homun',tags:['core'],confidence:'stated'}
+  if(cell==='utente'){
+   const old=await c.put({...note,body:'Prima versione del colore'})
+   await c.put({...note,id:old.id})
+  }else await c.put(note)
  }
  await allow(actor(a),'bot-'+a.id)
  await allow(actor(b),'bot-'+b.id)
@@ -133,7 +138,7 @@ try{
  assert.ok(ownerHits.some(h=>h.body.includes('Zaffiro')))
  const detail=await rpc('memoryNote',a.id,ownerHits.find(h=>h.body.includes('Zaffiro')).id)
  assert.equal(detail.note.body,'Colore Zaffiro')
- assert.ok(detail.history.length>0)
+ assert.ok(detail.history.some(v=>v.note.body==='Prima versione del colore'))
  grant=await allow(actor(a),'utente')
  await turn(a,'renew',true,true)
  await turn(a,'rinnovo',true)

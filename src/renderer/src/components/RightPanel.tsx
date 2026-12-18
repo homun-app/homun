@@ -1339,7 +1339,7 @@ function BotSettingsSheet({ agentId, avatar, onClose }: { agentId: string; avata
   }, [focus])
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-xl" data-testid="bot-sheet">
+      <DialogContent className="max-w-xl" data-testid="bot-sheet" onCloseAutoFocus={focusOpenMemory}>
         <DialogTitle>{i18n.t(msg`Impostazioni del bot`)}</DialogTitle>
         <div ref={contentRef} className="max-h-[70vh] overflow-y-auto scroll-thin pr-1">
           {/* fase design (DS4): il nome è il titolo del foglio (text-title: i
@@ -1854,4 +1854,13 @@ function OverlaySheet({ onClose, children }: { onClose(): void; children: React.
       {children}
     </div>
   )
+}
+
+// Memory opens in chat, outside the settings dialog's focus trap.
+function focusOpenMemory(event: Event): void {
+  if (!useStore.getState().memoryOpen) return
+  const close = document.querySelector<HTMLButtonElement>('[data-testid="memory-close"]')
+  if (!close) return
+  event.preventDefault()
+  close.focus()
 }

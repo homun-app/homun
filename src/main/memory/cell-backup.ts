@@ -234,12 +234,17 @@ function backupsOf(dataDir: string, schema: number): string[] {
 
 /**
  * La copia vale ancora: ogni file delle celle da migrare — col suo -wal e il
- * suo -shm, se ci sono — sta nella copia, byte per byte. Le celle già migrate
+ * suo -shm, escluso il solo indice di un WAL nuovo e vuoto — sta nella copia byte per byte. Le celle già migrate
  * non si guardano: è giusto che differiscano dalla copia.
  */
 async function backupStillValid(backupDir: string, memoryDir: string, older: readonly string[]): Promise<boolean> {
   for (const file of older) {
-    for (const f of [file, walOf(file), shmOf(file)]) {
+    // Engine.open may create an empty WAL and its transient index on a
+    // read-only visit. Neither adds data to a previously standalone backup.
+    const saved = join(backupDir, relative(memoryDir, file))
+    const empty = existsSync(walOf(file)) && statSync(walOf(file)).size === 0 &&
+      !existsSync(walOf(saved)) && !existsSync(shmOf(saved))
+    for (const f of empty ? [file] : [file, walOf(file), shmOf(file)]) {
       if (!existsSync(f)) continue
       if (!(await sameFile(f, join(backupDir, relative(memoryDir, f))))) return false
     }

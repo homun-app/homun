@@ -71,7 +71,7 @@ describe('P3.6: il cablaggio nel main (guardie sul sorgente)', () => {
   })
 
   it('il runtime consegna al daemon il suo server ws (hasUi, callUi) appena è su', () => {
-    const at = RUNTIME.indexOf('const server = await startWsServer({')
+    const at = RUNTIME.indexOf('const server = opts.headlessTransport ?? await startWsServer({')
     expect(at).toBeGreaterThan(-1)
     const after = RUNTIME.slice(at, at + 2500)
     expect(after).toMatch(/opts\.onServer\?\.\(server\)/)

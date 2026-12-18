@@ -1696,7 +1696,7 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase pagine (G4): la finestra App sul dettaglio di quell'app
   setMemoryOpen(v) {
-    set({ memoryOpen: v })
+    set(v ? { memoryOpen: true, botSheetOpen: false, botSheetFocus: null } : { memoryOpen: false })
     // fase chat-limiti (CL7): il pannello si apre senza focus se si chiude
     if (!v) set({ memoryFocusId: null })
   },

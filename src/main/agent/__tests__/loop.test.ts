@@ -134,6 +134,12 @@ vi.mock('../../store/db', () => ({
     h.db.entries.push(row)
     return { ...row }
   },
+  memoryContextFloor: () => 0, // Each test starts with a single, unchanged authorization.
+  promoteReply: (id: number, agent: string, content: string, meta: Record<string, unknown>) => {
+    const row = h.db.entries.find(x => x.id === id && x.agentId === agent && x.kind === 'thinking')
+    if (!row) throw Error('Missing reply entry')
+    Object.assign(row, { content, meta, kind: 'send-message', role: 'assistant' })
+  },
   updateEntryContent: (id: number, content: string) => {
     const r = h.db.entries.find((x) => x.id === id)
     if (r) r.content = content
@@ -887,7 +893,11 @@ async function seedMemory(agentId: string, content: string, tier: 'core' | 'log'
 
 // fase memoria-engramma (M3): come nel demone, il motore è aperto per tutti i
 // turni del file (celle vuote finché un test non semina una memoria)
-beforeAll(openMemoryEngineForTests)
+let bufferedMemory = false
+beforeAll(async () => {
+  await openMemoryEngineForTests()
+  bufferedMemory = !!(await (await import('../../memory/engine')).memoryEngine()).reader
+})
 
 function deferred<T = void>() {
   let resolve!: (v: T) => void
@@ -8431,17 +8441,19 @@ describe('fase velocità (S4): sessionId stabile per conversazione', () => {
     await runTurn(AGENT, 'primo turno', emit)
     const first = h.llm.opts.map((o) => o.sessionId)
     expect(new Set(first).size).toBe(1)
-    expect(first[0]).toBe(`${AGENT}:${AGENT}`)
+    if (bufferedMemory) expect(first[0]).toMatch(/^agent_t:agent_t-[0-9a-f]{64}-0$/)
+    else expect(first[0]).toBe(`${AGENT}:${AGENT}`)
 
     h.llm.queue = [{ text: 'ok' }]
     await runTurn(AGENT, 'secondo turno', emit)
-    expect(h.llm.opts.every((o) => o.sessionId === `${AGENT}:${AGENT}`)).toBe(true)
+    expect(h.llm.opts.every((o) => o.sessionId === first[0])).toBe(true)
 
     const altro = 'agent_altro_chat'
     h.db.agents.set(altro, { id: altro, name: 'Altro', description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 2 })
     h.llm.queue = [{ text: 'ok' }]
     await runTurn(altro, 'altro bot', emit)
-    expect(h.llm.opts.at(-1)!.sessionId).toBe(`${altro}:${altro}`)
+    if (bufferedMemory) expect(h.llm.opts.at(-1)!.sessionId).toMatch(/^agent_altro_chat:agent_altro_chat-[0-9a-f]{64}-0$/)
+    else expect(h.llm.opts.at(-1)!.sessionId).toBe(`${altro}:${altro}`)
     expect(h.llm.opts.at(-1)!.sessionId).not.toBe(first[0])
   })
 })
@@ -8584,11 +8596,18 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
     await runTurn(AGENT, 'ciao', collect)
     const live = events.filter((e) => e.type === 'live-reply') as Array<{ type: 'live-reply'; text: string; entryId: number }>
     // il testo appare con il primo token e la bolla si chiude a fine chiamata
-    expect(live.some((e) => e.text === 'Ecco la risposta che arriva in diretta.')).toBe(true)
+    if (bufferedMemory) {
+      expect(live.map(e => e.text)).toEqual([''])
+      expect(events.some(e => e.type === 'delta')).toBe(false)
+      expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Ecco la risposta che arriva in diretta.'])
+    } else expect(live.some((e) => e.text === 'Ecco la risposta che arriva in diretta.')).toBe(true)
     expect(live.at(-1)!.text).toBe('')
     // la entry promossa è la STESSA che trasmetteva la diretta
     const promoted = h.db.entries.find((e) => e.kind === 'send-message')!
-    expect(live[0]!.entryId).toBe(promoted.id)
+    if (bufferedMemory) {
+      expect(live[0]!.entryId).toBe(0) // clear, no live stream
+      expect(events.filter(e => e.type === 'entries' && e.entries.some(x => x.id === promoted.id && x.kind === 'send-message'))).toHaveLength(1)
+    } else expect(live[0]!.entryId).toBe(promoted.id)
   })
 
   it('R6/R3: chiamata con testo E strumenti: la diretta si chiude, il testo resta thinking (riga di lavoro), niente send', async () => {
@@ -8600,8 +8619,11 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
     ]
     await runTurn(AGENT, 'le mie preferenze?', collect)
     const live = events.filter((e) => e.type === 'live-reply') as Array<{ type: 'live-reply'; text: string }>
-    expect(live[0]!.text).toBe('cerco nelle memorie le preferenze')
-    expect(live[1]!.text).toBe('') // la bolla sparisce: c'erano strumenti
+    if (bufferedMemory) expect(live.map(e => e.text)).toEqual(['', ''])
+    else {
+      expect(live[0]!.text).toBe('cerco nelle memorie le preferenze')
+      expect(live[1]!.text).toBe('')
+    } // la bolla sparisce: c'erano strumenti
     // il testo a metà turno NON è un messaggio: resta thinking
     expect(h.db.entries.some((e) => e.kind === 'thinking' && e.content === 'cerco nelle memorie le preferenze')).toBe(true)
     const sends = h.db.entries.filter((e) => e.kind === 'send-message')

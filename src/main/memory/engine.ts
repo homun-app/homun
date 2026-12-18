@@ -459,7 +459,9 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
     const root = join(opts.dataDir, 'memory')
     function stopBeforeOpen(code: string | null): MemoryEngineStatus {
       const reason = code === 'MIGRATION_REQUIRED' ? 'migration-required' : 'open'
-      const detail = reason === 'open' ? 'Engramma registry check failed' : undefined
+      const detail = code === 'ARCHIVE_BLOCKED'
+        ? 'Incomplete or unreadable archive. Verify the archive offline before checking the cell schema.'
+        : reason === 'open' ? 'Engramma registry check failed' : undefined
       state = { kind: 'failed', reason, detail }
       return unavailable(reason, detail)
     }

@@ -1298,3 +1298,25 @@ export function modelUsageSummary(fromMs?: number, toMs?: number, groupBy: Usage
     agentName: groupBy === 'agent' ? r.agentName : null
   }))
 }
+
+export function promoteReply(id: number, agent: string, text: string, meta: Record<string, unknown>): void {
+  // A restart must never observe a final answer without its metadata.
+  const result = db().prepare(`UPDATE entries SET kind='send-message', role='assistant', content=?, meta=?
+    WHERE id=? AND agent_id=? AND kind='thinking'`).run(text, JSON.stringify(meta), id, agent)
+  if (!result.changes) throw Error('Missing reply entry')
+}
+
+export function memoryContextFloor(agent: string, digest: string, managed: boolean): number {
+  const store = db()
+  store.exec(`CREATE TABLE IF NOT EXISTS memory_context (
+    agent TEXT PRIMARY KEY, digest TEXT NOT NULL, floor INTEGER NOT NULL
+  )`)
+  const prior = store.prepare('SELECT digest, floor FROM memory_context WHERE agent=?').get(agent)
+  let floor = Number(prior?.floor ?? 0)
+  if (prior?.digest !== digest && (digest !== 'offline' || prior)) {
+    if (prior || managed)
+      floor = Number(store.prepare('SELECT coalesce(max(id),0) AS last FROM entries WHERE agent_id=?').get(agent)?.last)
+    store.prepare('INSERT OR REPLACE INTO memory_context VALUES(?,?,?)').run(agent, digest, floor)
+  }
+  return floor
+}
