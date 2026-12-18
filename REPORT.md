@@ -1,3 +1,13 @@
+# HE-02 local desktop integration
+
+18 December 2026. macOS arm64, Node 24.22.1, application revision `14c1c89bf`, Engramma 0.8.0-beta.4 `8414ec2`, schema 24. See [desktop memory access](docs/HE02.md) for reproduction and scope.
+
+The serial check passed in 12 min 17 s. Type checking and build passed. The ordinary suite passed 8,319 tests with 14 skipped. Simulated CI passed 8,315 with 18 skipped. All 194 gallery captures matched. No project Electron processes, daemons or new temporary directories remained.
+
+Three consecutive runs of the staged desktop probe passed, including the serial run. Each used two bots, nine turns, a synthetic managed archive, an independent grant writer and a loopback model. Revocation, replacement of a grant and expiry stopped delivery. A restart preserved the earlier reply once. The owner could still read the note and its prior version. Light and dark captures were reviewed. A separate v1 fixture stayed byte-identical while the migration notice was opened and closed by keyboard.
+
+This is a local single-owner build. External revocation and publication are separate operations. Cross-user sharing remains disabled. The installer dependency is unchanged.
+
 # Mac P1 personal beta 11 and continuity review
 
 17 December 2026. Local offline qualification on macOS arm64, Node 24.22.1, application revision `8a395a362`. The review covered fifteen single-machine workflows. Cross-machine delegation remains outside this scope.
