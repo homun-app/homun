@@ -198,9 +198,13 @@ describe('RW1: ownerWordsOf — SOLO le parole del proprietario, per tipo di tur
   })
 
   it('risvegli di sistema → l\'ultimo messaggio utente della conversazione, anche con un bot dopo', () => {
-    for (const initiator of ['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'LOOK_AROUND', 'ROUTINE']) {
+    for (const initiator of ['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE']) {
       expect(ownerWordsOf({ source: 'user', initiator, userText: 'testo del risveglio, non suo', entries }), initiator).toBe(RULE_WORDS)
     }
+  })
+
+  it('LOOK_AROUND non eredita la richiesta precedente', () => {
+    expect(ownerWordsOf({ source: 'user', initiator: 'LOOK_AROUND', userText: 'wake', entries })).toBe('')
   })
 
   it('mai risultati di strumenti, mai testo di altri bot: il revisore non li vede', () => {

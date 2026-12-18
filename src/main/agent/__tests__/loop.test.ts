@@ -1298,6 +1298,72 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     expect(h.llm.calls[0]!.filter((m) => m.role === 'user' && unstamped(m.content) === 'ciao')).toHaveLength(1) // U4: il timbro in testa
   })
 
+  it('LOOK_AROUND isola la cronologia e lascia i nuovi messaggi al turno umano', async () => {
+    h.db.entries.push(mkEntry(1, 'message', 'user', 'PREVIOUS_TASK'), mkEntry(2, 'summary', 'system', 'OLD_SUMMARY'))
+    h.db.nextId = 3
+    const g = gated('NO_RESPONSE')
+    h.llm.queue = [g.response]
+    const wake = runTurn(AGENT, 'OLD_PROMPT', emit, ['OLD_IMAGE'], { initiator: 'LOOK_AROUND' })
+    await vi.waitFor(() => expect(h.llm.calls).toHaveLength(1))
+    try {
+      expect(deliverToRunningTurn(AGENT, { jobId: 99, text: 'riprendi' })).toBe(false)
+      expect(JSON.stringify(h.llm.calls[0])).not.toMatch(/PREVIOUS_TASK|OLD_/)
+      expect(h.llm.toolsList[0]).toEqual([])
+    } finally {
+      g.resolve()
+      await wake
+    }
+    h.llm.queue = [{ text: 'ok' }]
+    await runTurn(AGENT, 'riprendi', emit)
+    expect(h.llm.opts[1]!.sessionId).not.toBe(h.llm.opts[0]!.sessionId)
+    expect(h.llm.calls[1]!.at(-1)?.content).toContain('riprendi')
+    expect(h.llm.toolsList[1]!.length).toBeGreaterThan(0)
+  })
+
+  it('LOOK_AROUND consente solo letture del catalogo e rifiuta lotti misti prima di eseguirli', async () => {
+    const { setMcpAnnotationsLookup } = await import('../permissions')
+    const name = 'mcp__calendar__list_events'
+    const read = { name, description: 'events', parameters: { type: 'object', properties: {} } }
+    ;(mcpMock as { activeTools: () => Promise<unknown[]> }).activeTools = async () =>
+      [read, { ...read, name: 'mcp__manual__read' }, { ...read, name: 'mcp__other__write' }]
+    setMcpAnnotationsLookup(tool => ({ catalogServer: !tool.includes('manual'), annotations: {
+      readOnlyHint: true, destructiveHint: tool.includes('write')
+    } }))
+    try {
+      const call = { id: 'read1', name, arguments: '{}' }
+      h.llm.queue = [{ toolCalls: [call] }, { text: 'ok' }]
+      await runTurn(AGENT, 'wake', emit, undefined, { initiator: 'LOOK_AROUND' })
+      expect(h.llm.toolsList[0]).toEqual([read])
+      expect(h.mcp.calls).toBe(1)
+      for (const blocked of ['browser', 'run-command', 'list_credentials', 'web_search', 'use_tool', 'mcp__manual__read', 'mcp__other__write']) {
+        h.llm.queue = [{ toolCalls: [call, { ...call, id: 'blocked', name: blocked }] }]
+        await runTurn(AGENT, 'wake', emit, undefined, { initiator: 'LOOK_AROUND' })
+      }
+      expect(h.mcp.calls).toBe(1)
+      expect(h.db.entries.filter(e => e.kind === 'tool-call')).toHaveLength(1)
+      expect(h.db.entries.some(e => e.kind === 'approval')).toBe(false)
+    } finally {
+      setMcpAnnotationsLookup(() => undefined)
+    }
+  })
+
+  it('LOOK_AROUND dopo crash chiude una volta, senza ripetere chiamate o richieste di conferma', async () => {
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'PREVIOUS_TASK'),
+      mkEntry(2, 'message', 'user', 'wake', { initiator: 'LOOK_AROUND' }),
+      mkEntry(3, 'tool-call', 'assistant', 'browser', { id: 'old', name: 'browser' }),
+      mkEntry(4, 'approval', 'system', 'confirm', { approvalId: 'old', status: 'pending' })
+    )
+    h.db.nextId = 5
+    for (let i = 0; i < 2; i++) {
+      await runTurn(AGENT, 'wake', emit, undefined, { initiator: 'LOOK_AROUND', resume: { entryId: 2 } })
+    }
+    expect(h.llm.calls).toHaveLength(0)
+    expect(h.db.entries[3]!.meta?.status).toBe('expired')
+    expect(h.db.entries.filter(e => e.kind === 'tool-result')).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta?.turnEnd)).toEqual(['STOPPED'])
+  })
+
   it('ripresa dopo crash: un solo messaggio utente, tool-result "interrotto da un riavvio", approval expired, tool non rieseguito', async () => {
     // transcript post-crash: messaggio utente, tool-call il cui esito è andato
     // perso (nessun tool-result) e approval rimasta pending

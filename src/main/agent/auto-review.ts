@@ -85,7 +85,7 @@ export interface AutoReviewAction {
  * - routine a orario senza evento esterno → le istruzioni della routine
  *   (le ha scritte lui: arrivano come userText del turno di routine);
  * - risvegli di sistema (SHELL_DONE, SUBAGENTS_DONE, CONNECTOR_CONNECTED,
- *   LOOK_AROUND, ROUTINE) → l'ultimo messaggio role user/kind message della
+ *   ROUTINE) → l'ultimo messaggio role user/kind message della
  *   conversazione di quel bot (un messaggio di un altro bot DOPO non conta);
  * - tutto il resto (gruppi, figli, task, eventi esterni) → vuoto: il
  *   revisore giudica solo sul lavoro del bot.
@@ -96,7 +96,7 @@ export const MAX_OWNER_WORDS_CHARS = 1_000
 export const MAX_BOT_BRIEF_CHARS = 240
 
 /** I risvegli di sistema che guardano l'ultimo messaggio utente della chat. */
-const WAKE_INITIATORS = new Set(['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'LOOK_AROUND', 'ROUTINE'])
+const WAKE_INITIATORS = new Set(['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE'])
 
 export interface OwnerWordsTurn {
   source: 'user' | 'routine' | 'group' | string
@@ -122,6 +122,8 @@ const truncateWords = (text: string, max: number): string => {
 }
 
 export function ownerWordsOf(turn: OwnerWordsTurn): string {
+  // Presence is never an instruction from the owner.
+  if (turn.initiator === 'LOOK_AROUND') return ''
   // i turni che non sono la chat privata del proprietario non portano sue parole
   if (turn.groupTurn !== undefined || turn.subagent !== undefined || turn.taskId !== undefined) return ''
   // turno privato aperto da un SUO messaggio

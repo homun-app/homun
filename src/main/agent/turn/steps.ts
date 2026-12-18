@@ -290,7 +290,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       modelPrices: turnPrep.modelPrices,
       ...(usableAhead ? { maxRetries: 0 } : {}),
       // fase velocità (S1/S4): traccia del turno e sessione stabile
-      sessionId: turnPrep.access.session(sessionId),
+      sessionId: turnPrep.access.session(ctx.run.lookAround ? sessionId + '-presence-' + st.turnEntryId : sessionId),
       trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
     })
     // fase 3: il testo libero è ragionamento interno, non una risposta
@@ -460,6 +460,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           finishReason: 'tool_calls'
         }
       }
+    }
+    // Reject the whole batch before dispatch, including calls recovered from text.
+    if (ctx.run.lookAround && final.toolCalls?.some(call =>
+      !turnPrep.turnTools.some(t => t.name === call.name) || !permissions.isLookAroundRead(call.name) || turnPrep.extSend(call.name)
+    )) {
+      final = { text: 'NO_RESPONSE', toolCalls: [], finishReason: 'stop' }
     }
     // fase risposta (R5): la chiamata di recupero è SENZA strumenti — le
     // eventuali chiamate che il modello inventa lo stesso non si eseguono:
@@ -3474,6 +3480,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
 
+      if (ctx.run.lookAround && (verdict.kind !== 'allow' || !permissions.isLookAroundRead(call.name))) {
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: 'Unavailable during a presence check.' })
+        continue
+      }
       if (verdict.kind === 'ask') {
         // AH4 (fase aiutanti): la STESSA chiamata (stesso tool, stessi
         // argomenti) già RIFIUTATA o SCADUTA in questo turno NON riapre una

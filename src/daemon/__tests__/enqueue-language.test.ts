@@ -43,7 +43,11 @@ describe('fase 17b (A2): enqueueUserMessage', () => {
     // in noteHumanText scriverebbe una lingua — deve restare null
     const text = secondaryPrompts.lookAround()
     expect(detectLanguage(text)).not.toBeNull()
-    enqueueUserMessage(db() as DatabaseSync, agentId, text, undefined, noop, undefined, 'LOOK_AROUND')
+    const idle = createAgent('Idle', 'assistente').id
+    const wake = () => enqueueUserMessage(db() as DatabaseSync, idle, text, undefined, noop, undefined, 'LOOK_AROUND')
+    expect(wake()?.payload.initiator).toBe('LOOK_AROUND')
+    expect(wake()).toBeNull()
+    expect(enqueueUserMessage(db() as DatabaseSync, agentId, text, undefined, noop, undefined, 'LOOK_AROUND')).toBeNull()
     expect(getSetting('agent.userLanguage', null)).toBeNull()
   })
 

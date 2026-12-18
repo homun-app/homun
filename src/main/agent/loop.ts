@@ -28,6 +28,7 @@ import { dedicatedApproval } from '../../shared/approval-scope'
 // FINISHED | STOPPED | SUPERSEDED | AWAITING_USER.
 import { closeTurn } from './turn/close'
 import { runSteps } from './turn/steps'
+import { secondaryPrompts } from './prompts'
 import { prepareTurn } from './turn/prepare'
 import { interrupt, turnGrantKey } from './turn/turn-helpers'
 export { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, STEPS_LIMIT_NUDGE, toolStuckNudge, SPAWN_SIBLINGS_RULE, interrupt, setCheckSubagentWaitForTests } from './turn/turn-helpers'
@@ -130,7 +131,7 @@ export type EmptyReplyWhy = '' | 'reasoning' | 'noOutput'
  */
 export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery): boolean {
   const run = running.get(agentId)
-  if (!run || run.controller.signal.aborted) return false
+  if (!run || run.lookAround || run.controller.signal.aborted) return false
   // fermo su un'approval → NON si consegna: vale la supersede di sempre
   // (il messaggio sostituisce il turno, enqueue.ts lo gestisce)
   if (run.approvals.size > 0) return false
@@ -335,6 +336,11 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
   if (opts.missionAssignment) {
     const { runMissionDelegate } = await import('../../daemon/mission-delegate')
     return runMissionDelegate(agentId, opts.missionAssignment)
+  }
+  // Queued jobs can carry an older version of the check-in prompt.
+  if (opts.initiator === 'LOOK_AROUND') {
+    userText = secondaryPrompts.lookAround()
+    images = undefined
   }
   const source = opts.source ?? 'user'
   // fase velocità (S1): il turno della traccia e l'indice della chiamata nel

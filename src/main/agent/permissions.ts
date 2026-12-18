@@ -74,6 +74,14 @@ export function mcpAnnotationsOf(tool: string): McpAnnotationsLike | undefined {
   return mcpAnnotationsLookup(tool)?.annotations
 }
 
+// A persistent grant or a permissive bot mode cannot expand a presence check.
+export function isLookAroundRead(tool: string): boolean {
+  if (!tool.startsWith('mcp__')) return false
+  const info = mcpAnnotationsLookup(tool)
+  return info?.catalogServer === true && info.annotations?.readOnlyHint === true &&
+    info.annotations.destructiveHint !== true
+}
+
 /**
  * Fase 17c (C2): i verdetti ask portano anche l'UiText del motivo (ui, o uis
  * per run-command che somma più motivi). `reason` resta il testo per il

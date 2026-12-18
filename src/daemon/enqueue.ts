@@ -59,6 +59,12 @@ export function enqueueUserMessage(
     console.log(`[sandbotd] messaggio per ${agentId} rifiutato: bot rimosso (archiviato o eliminato)`)
     return null
   }
+  // Presence must never supersede a pending approval or dismiss a user's card.
+  if (initiator === 'LOOK_AROUND') {
+    if (activeJobForAgent(db, agentId) || pendingUserMessages(db, agentId)) return null
+    const now = Date.now()
+    return enqueueJob(db, { agentId, kind: 'user-message', payload: { text, initiator }, runAt: now, now })
+  }
   // BC3 (fase beta.4 — correzioni): un messaggio scritto nella casella mentre
   // il turno è fermo su AWAITING_USER e l'ultima entry del bot è una card
   // ask_user ancora senza risposta DIVENTA la risposta a quella card, come il

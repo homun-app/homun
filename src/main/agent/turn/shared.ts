@@ -94,6 +94,7 @@ export function approvalStatusOfDecision(decision: 'allow' | 'deny' | 'timeout' 
 }
 
 export interface Running {
+  lookAround?: boolean
   controller: AbortController
   // 'cancelled' = interrupt dell'utente (fase 4 0c): chiude l'approval in attesa
   approvals: Map<string, (decision: 'allow' | 'deny' | 'superseded' | 'cancelled') => void>

@@ -127,7 +127,7 @@ const provider = getProvider(resolved.providerId)
 
 const controller = new AbortController()
 
-const run: Running = { controller, approvals: new Map(), turnAllows: new Set(), turnFolders: new Set(), folderAsks: new Map(), approvalModes: new Map(), turnGrantEpoch: 0, composioTrustedApps: new Set(), composioDenied: [], accessibilityFailures: 0, turnImages: new Map(), webReads: new TurnWebReads(), refusedCalls: new Map(), seenUrls: createSeenUrlState() }
+const run: Running = { lookAround: args.opts.initiator === 'LOOK_AROUND', controller, approvals: new Map(), turnAllows: new Set(), turnFolders: new Set(), folderAsks: new Map(), approvalModes: new Map(), turnGrantEpoch: 0, composioTrustedApps: new Set(), composioDenied: [], accessibilityFailures: 0, turnImages: new Map(), webReads: new TurnWebReads(), refusedCalls: new Map(), seenUrls: createSeenUrlState() }
 
 // T5 (fase web-strategia): gli URL del testo di apertura del turno sono
   // VISTI (il messaggio dell'utente, o il BRIEF del figlio: così il figlio
@@ -194,7 +194,7 @@ running.set(args.agentId, run)
     subagent: args.opts.subagent,
     taskId: args.opts.taskId,
     userText: args.userText,
-    entries: getEntries(args.agentId)
+    entries: run.lookAround ? [] : getEntries(args.agentId)
   })
 
 const botBrief = botBriefOf(agent.name, agent.description)
