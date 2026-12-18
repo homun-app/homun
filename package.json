@@ -18,6 +18,7 @@
     "eval": "node scripts/run-eval.mjs",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:he02": "node scripts/build-he02.mjs",
     "start": "electron-vite preview",
     "dist": "electron-vite build && electron-builder --mac",
     "release:local": "node scripts/prepare-wasm.mjs && node scripts/prepare-engramma.mjs && node scripts/fetch-llama.mjs && electron-vite build && electron-builder --mac --dir --publish never -c.mac.identity=null",

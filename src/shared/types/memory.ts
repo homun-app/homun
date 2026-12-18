@@ -79,7 +79,7 @@ export interface MemoryOverview {
  * 'schema-too-new' (E3) che una cella è stata aggiornata da un Engramma più
  * recente del motore: la memoria non si tocca, l'utente aggiorna Homun.
  */
-engine: { available: boolean; reason?: 'module' | 'open' | 'closed' | 'space' | 'schema-too-new'; error?: string; version?: string; neededBytes?: number }
+engine: { available: boolean; reason?: 'module' | 'open' | 'closed' | 'space' | 'schema-too-new' | 'migration-required'; error?: string; version?: string; neededBytes?: number }
   model: { present: boolean; id?: string; bytes?: number; pulling: boolean }
   counts: { own: number; shared: number; pending: number; deleted: number }
   /** l'indicizzazione iniziale delle conversazioni è fatta? */

@@ -186,7 +186,22 @@ export interface EngrammaCell {
   changesSince(seq: number): Promise<{ head: number; ops: EngrammaOpView[] } | { compacted: true; head: number }>
 }
 
+export interface EngrammaReader {
+  cells(): Promise<string[]>
+  get(cell: string, id: string): Promise<EngrammaNoteView | null>
+  list(cell: string, filter?: EngrammaListFilter): Promise<EngrammaNoteView[]>
+  history(cell: string, id: string): Promise<EngrammaVersionView[]>
+  search(cells: string[], query: EngrammaSearchInput): Promise<EngrammaSearchHit[]>
+}
+
+export interface GrantSnapshot {
+  preset: string
+  grants: Array<{ id: string; subject: string; cell?: string; actions: string[]; inForce: boolean; until?: string }>
+}
+
 export interface EngrammaEngine {
+  reader?(actor: string): EngrammaReader
+  grants?: { of(actor: string, cell: string): Promise<string[]>; list(filter?: { host: string } | { allHosts: boolean }): Promise<GrantSnapshot> }
   cell(name: string, opts?: { create?: boolean; actor?: string }): Promise<EngrammaCell>
   cells(): Promise<string[]>
   /** v0.4.2: oblio di una cella intera (NOT_FOUND su una cella assente) */
@@ -198,6 +213,7 @@ export interface EngrammaEngine {
 }
 
 export interface EngrammaModule {
+  preflight?: (opts: { root: string }) => Promise<{ code: string }>
   Engine: { open(opts: { root: string; modelDir?: string; embedder?: 'builtin' | 'none'; actor: string }): Promise<EngrammaEngine> }
   version(): string
   /** v0.6.10+: di cosa è fatto il modulo. `schema` è lo schema delle celle che sostiene (il v0.4.3 non ha buildInfo). */
@@ -313,6 +329,8 @@ export const USER_CELL = 'utente'
 
 /** L'actor con cui un bot scrive: homun:bot-<id>. */
 export function botActor(agentId: string): string {
+  // A grant belongs to exactly one identifier, including after normalization.
+  if (!/^[a-z0-9_-]{1,64}$/.test(agentId)) throw Error('Non-canonical memory identity')
   return 'homun:' + botCellName(agentId)
 }
 
@@ -334,13 +352,14 @@ export const USER_ACTOR = 'homun:user'
  * it/en a partire da questo CODICE; il testo inglese va al modello e ai log
  * (mai contenuti di note: il motore non ne mette nei suoi errori).
  */
-export type MemoryUnavailableReason = 'module' | 'open' | 'closed' | 'space' | 'schema-too-new'
+export type MemoryUnavailableReason = 'module' | 'open' | 'closed' | 'space' | 'schema-too-new' | 'migration-required'
 
 const REASON_TEXT: Record<MemoryUnavailableReason, string> = {
   module: 'the Engramma native module does not load (vendor/engramma: npm run prepare-engramma)',
   open: 'the Engramma engine did not open',
   closed: 'the memory engine is closed (CLOSED)',
   space: 'there is not enough free disk space to copy the cells of the memory before the engine updates them',
+  'migration-required': 'the Engramma registry requires offline migration before opening (MIGRATION_REQUIRED)',
   'schema-too-new': 'a cell of the memory was updated by a newer Engramma than this engine (SCHEMA_TOO_NEW)'
 }
 
@@ -437,6 +456,23 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
       state = { kind: 'failed', reason: 'module', detail: lastModuleLoadError ?? undefined }
       return unavailable('module', lastModuleLoadError ?? undefined)
     }
+    const root = join(opts.dataDir, 'memory')
+    function stopBeforeOpen(code: string | null): MemoryEngineStatus {
+      const reason = code === 'MIGRATION_REQUIRED' ? 'migration-required' : 'open'
+      const detail = reason === 'open' ? 'Engramma registry check failed' : undefined
+      state = { kind: 'failed', reason, detail }
+      return unavailable(reason, detail)
+    }
+    // Registri e celle hanno versioni indipendenti. Solo i moduli precedenti
+    // al contratto non espongono il controllo.
+    if (mod.preflight !== undefined) {
+      try {
+        const result = await mod.preflight({ root })
+        if (result.code !== 'READY') return stopBeforeOpen(result.code)
+      } catch (error) {
+        return stopBeforeOpen(engineCodeOf(error))
+      }
+    }
     // E1: lo schema che questo motore sostiene (il v0.4.3 non lo dice: niente da copiare)
     const toSchema = typeof mod.buildInfo === 'function' ? mod.buildInfo().schema : null
     let backup: MemoryBackupInfo | undefined
@@ -462,14 +498,21 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
     }
     try {
       const engine = await mod.Engine.open({
-        root: join(opts.dataDir, 'memory'),
+        root,
         modelDir: join(opts.dataDir, 'models'),
         ...(opts.embedder ? { embedder: opts.embedder } : {}),
         actor: 'homun'
       })
-      state = { kind: 'open', engine, root: join(opts.dataDir, 'memory'), version: mod.version(), schema: toSchema, cells: new Map() }
+      // Never use administrative reads when a grant-aware binding is incomplete.
+      if ((mod.preflight || engine.grants || engine.reader) &&
+          (typeof engine.reader !== 'function' || typeof engine.grants?.list !== 'function' || typeof engine.grants?.of !== 'function')) {
+        await engine.close()
+        return stopBeforeOpen(null)
+      }
+      state = { kind: 'open', engine, root, version: mod.version(), schema: toSchema, cells: new Map() }
       return { available: true, version: mod.version(), model: await engine.modelStatus(), ...(backup ? { backup } : {}) }
     } catch (e) {
+      if (engineCodeOf(e) === 'MIGRATION_REQUIRED') return stopBeforeOpen('MIGRATION_REQUIRED')
       // il messaggio del motore non contiene contenuti di note (contratto)
       const detail = e instanceof Error ? e.message : String(e)
       state = { kind: 'failed', reason: 'open', detail }
@@ -625,7 +668,7 @@ export function userCell(writerAgentId: string | null): Promise<EngrammaCell> {
  * conteggi, cercare per id), senza tetto e senza fidarsi di un limite enorme
  * consegnato al motore.
  */
-export async function listAll(cell: EngrammaCell, filter: EngrammaListFilter = {}): Promise<EngrammaNoteView[]> {
+export async function listAll(cell: Pick<EngrammaCell, 'list'>, filter: EngrammaListFilter = {}): Promise<EngrammaNoteView[]> {
   const PAGE = 1000
   const out: EngrammaNoteView[] = []
   let offset = 0

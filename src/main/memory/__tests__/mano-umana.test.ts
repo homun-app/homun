@@ -23,6 +23,10 @@ import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import type { EngrammaCell, EngrammaOpView } from '../engine'
 
+// The pinned 0.6 contract remains covered. Reader deliberately makes
+// inaccessible and inactive IDs indistinguishable to a bot on 0.8.
+const scoped = async () => !!(await (await import('../engine')).memoryEngine()).reader
+
 const ROOT = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-mem-mano-'))
 afterAll(async () => {
   const { closeMemoryEngine } = await import('../engine')
@@ -121,7 +125,7 @@ describe.each<Scope>(SCOPI)('tappa 5: le azioni dell’utente sulla cella %s son
       await rpcMem.memoryDelete(A, n.id)
       await scrittaDallUtente(cell, n.id, da)
     }
-    expect((await locateMemoryNote(A, n.id))?.state).toBe(prepara)
+    expect((await locateMemoryNote(A, n.id, { byUser: true }))?.state).toBe(prepara)
 
     const da = (await registro(cell)).head
     await rpcMem[rpc](A, n.id)
@@ -132,7 +136,7 @@ describe.each<Scope>(SCOPI)('tappa 5: le azioni dell’utente sulla cella %s son
         expect((await rpcMem.memoryList(A, { owner: scope === 'user' ? 'user' : 'bot', status, limit: 1000 })).notes.some((x) => x.id === n.id)).toBe(false)
       }
     } else {
-      expect((await locateMemoryNote(A, n.id))?.state).toBe(dopo)
+      expect((await locateMemoryNote(A, n.id, { byUser: true }))?.state).toBe(dopo)
       expect(await firmataria(cell, n.id)).toEqual(firmata(UTENTE))
     }
     await e.closeMemoryEngine()
@@ -147,13 +151,13 @@ describe.each<Scope>(SCOPI)('tappa 5: le azioni dell’utente sulla cella %s son
     const da = (await registro(cell)).head
     const n = await rpc.memorySave(A, { body: `Scritta dall’interfaccia (${scope}).`, tier: 'log', scope })
     await scrittaDallUtente(cell, n.id, da)
-    expect((await locateMemoryNote(A, n.id))?.state).toBe('active')
+    expect((await locateMemoryNote(A, n.id, { byUser: true }))?.state).toBe('active')
     // la riscrittura: registro e storico
     const diNuovo = (await registro(cell)).head
     await rpc.memorySave(A, { id: n.id, body: 'Cambiata dall’interfaccia.', tier: 'core' })
     await scrittaDallUtente(cell, n.id, diNuovo)
     expect(await firmataria(cell, n.id)).toEqual(firmata(UTENTE))
-    expect((await locateMemoryNote(A, n.id))?.note?.body).toBe('Cambiata dall’interfaccia.')
+    expect((await locateMemoryNote(A, n.id, { byUser: true }))?.note?.body).toBe('Cambiata dall’interfaccia.')
     await e.closeMemoryEngine()
   })
 })
@@ -194,9 +198,9 @@ describe('tappa 5: il bot e la storia restano come sono', () => {
     await rpc.memoryDelete(A, n.id)
     expect(await firmataria(cell, n.id)).toEqual(firmata(UTENTE))
     const z = await executeTool(A, 'update_memory', { action: 'update', id: n.id.slice(-8), content: 'riprovo' })
-    expect(z.output).toMatch(/was deleted/i)
+    expect(z.output).toMatch(await scoped() ? /not found/i : /was deleted/i)
     expect(z.meta.error).toBe(true)
-    expect((await locateMemoryNote(A, n.id))?.state).toBe('deleted')
+    expect((await locateMemoryNote(A, n.id, { byUser: true }))?.state).toBe('deleted')
     expect(await cell.list({ status: ['quarantined'] })).toHaveLength(0)
     expect(await cell.list({ status: ['active'] })).toHaveLength(0)
     await e.closeMemoryEngine()

@@ -8,6 +8,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { join } from 'node:path'
 
+// The pinned 0.6 contract remains covered. Reader deliberately makes
+// inaccessible and inactive IDs indistinguishable to a bot on 0.8.
+const scoped = async () => !!(await (await import('../engine')).memoryEngine()).reader
+
 const ROOT = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-mem-tools-'))
 const DATA = join(ROOT, 'data')
 const AGENT = 'agent_t00l5'
@@ -62,7 +66,7 @@ describe('fase memoria-engramma M3: update_memory sul motore', () => {
     expect(again.output).not.toContain('blu')
     // una lapide non si riscrive: testo chiaro, non un'eccezione grezza
     const z = await exec('update_memory', { action: 'update', id: short, content: 'rosso' })
-    expect(z.output).toMatch(/was deleted/i)
+    expect(z.output).toMatch(await scoped() ? /not found/i : /was deleted/i)
     expect(z.meta.error).toBe(true)
   })
 
@@ -70,7 +74,7 @@ describe('fase memoria-engramma M3: update_memory sul motore', () => {
     const w = await exec('update_memory', { action: 'write', content: 'prezzo letto online: 40 euro', tier: 'log' }, { contaminated: true })
     const short = /id ([0-9A-Z]{8})/.exec(w.output)![1]!
     const u = await exec('update_memory', { action: 'update', id: short, content: 'prezzo: 40 euro, verificato' }, { userTurn: true })
-    expect(u.output).toMatch(/pending the user's confirmation/i)
+    expect(u.output).toMatch(await scoped() ? /not found/i : /pending the user's confirmation/i)
   })
 
   it('fase v0.6.19 (E2): una external CONFERMATA si può riscrivere, e torna in attesa — il result lo dice al modello, mai «was deleted»', async () => {
@@ -80,6 +84,12 @@ describe('fase memoria-engramma M3: update_memory sul motore', () => {
     const { memoryConfirm } = await import('../memory-rpc')
     await memoryConfirm(AGENT, short)
     const u = await exec('update_memory', { action: 'update', id: short, content: 'dal sito il volo è alle 8 di sera' }, { userTurn: true })
+    if (await scoped()) {
+      expect(u.meta.error).toBe(true)
+      expect(u.output).toMatch(/read-only/i)
+      expect((await exec('recall_memory', { query: 'volo' })).output).toContain('alle 7')
+      return
+    }
     expect(u.output).not.toMatch(/deleted/i)
     expect(u.meta.error).toBeUndefined()
     expect(u.output).toMatch(/pending the user's confirmation/i)

@@ -23,9 +23,10 @@
 //
 // Il contenuto delle note non finisce MAI nei log: gli errori portano solo
 // codici e id.
+import { readableCell, searchAsBot } from './reader'
 import type { EngrammaNoteView, EngrammaSearchHit } from './engine'
 import {
-  botCell, botCellByUser, userCell, memoryCell, memoryEngine, ensureSearchCells, USER_CELL, botCellName,
+  botCell, botCellByUser, userCell, memoryEngine, USER_CELL, botCellName,
   enqueueEmbedPending, listAll, MemoryUnavailableError, type EngrammaCell
 } from './engine'
 import { isSafeMemoryId, memorySectionPrompt, estimateTokensOf, type MemoryRecord, type MemoryTier, type MemoryScope } from '../agent/memory'
@@ -60,7 +61,7 @@ export class MemoryNoteError extends Error {
    * testo vuoto e lo scarto di una nota che non aspetta, entrambi INVALID);
    * il modello legge il messaggio e non cambia.
    */
-  constructor(message: string, readonly code: 'NOT_FOUND' | 'CONFLICT' | 'INVALID', readonly reason?: 'deleted' | 'pending' | 'empty' | 'not-pending') {
+  constructor(message: string, readonly code: 'NOT_FOUND' | 'CONFLICT' | 'INVALID', readonly reason?: 'deleted' | 'pending' | 'empty' | 'not-pending' | 'source') {
     super(message)
   }
 }
@@ -129,6 +130,24 @@ export interface LocatedNote {
  */
 export async function locateMemoryNote(agentId: string, id: string, opts: WriterOpts = {}): Promise<LocatedNote | null> {
   if (!isSafeMemoryId(String(id ?? ''))) throw new MemoryNoteError(`Invalid memory id: "${id}"`, 'INVALID')
+  if (!opts.byUser && (await memoryEngine()).reader) {
+    // Reader accepts full identifiers and active notes only. Resolve a short
+    // suffix inside the authorized set, never via an administrative lookup.
+    const found: LocatedNote[] = []
+    for (const scope of ['agent', 'user'] as const) {
+      const cell = await readableCell(agentId, scope === 'agent' ? botCellName(agentId) : USER_CELL)
+      if (!cell) continue
+      const ids = id.length === 8
+        ? (await listAll(cell, { status: ['active'] })).filter(n => n.id.endsWith(id)).map(n => n.id)
+        : id.length === 26 ? [id] : []
+      for (const full of ids) {
+        const note = await cell.get(full)
+        if (note) found.push({ scope, state: 'active', id: full, note })
+      }
+    }
+    if (found.length > 1) throw new MemoryNoteError('Ambiguous memory id.', 'INVALID')
+    return found[0] ?? null
+  }
   const matches = (full: string): boolean => full === id || (id.length === 8 && full.endsWith(id))
   for (const scope of ['agent', 'user'] as const) {
     const cell = await cellFor(agentId, scope, opts.byUser)
@@ -177,6 +196,8 @@ export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteI
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
   if (found.state === 'deleted') throw new MemoryNoteError(deletedMemoryText(found.id), 'CONFLICT')
   const note = found.note!
+  if (note.confidence === 'external' && found.state === 'active' && (await memoryEngine()).reader)
+    throw new MemoryNoteError('Confirmed external sources are read-only. Save a separate note.', 'CONFLICT', 'source')
   const scope = found.scope
   const tier: MemoryTier = input.tier === 'core' || input.tier === 'log' ? input.tier : (note.tags.includes('core') ? 'core' : 'log')
   const nextScope: MemoryScope = input.scope === 'agent' || input.scope === 'user' ? input.scope : scope
@@ -263,10 +284,9 @@ function recodeEngineError(e: unknown, id: string): Error {
 
 /** Ricerca ibrida (o testo+grafo senza modello) sulle celle del bot e condivisa. */
 export async function recallMemories(agentId: string, query: string, k = 10): Promise<EngrammaSearchHit[]> {
-  await ensureSearchCells(agentId)
   const engine = await memoryEngine()
   const model = await engine.modelStatus()
-  return engine.search([botCellName(agentId), USER_CELL], {
+  return searchAsBot(agentId, [botCellName(agentId), USER_CELL], {
     text: query,
     k,
     mode: model.present ? 'hybrid' : 'text',
@@ -320,11 +340,13 @@ function toRecord(n: EngrammaNoteView, scope: MemoryScope): MemoryRecord {
  * conferma dell'utente non entra nel prompt.
  */
 export async function listActiveMemoryRecords(agentId: string): Promise<MemoryRecord[]> {
-  const [bot, user] = [await botCell(agentId), await userCell(agentId)]
+  const [bot, user] = await Promise.all([
+    readableCell(agentId, botCellName(agentId)), readableCell(agentId, USER_CELL)
+  ])
   // correzioni C5: a pagine (listAll) — tutte le attive, oltre ogni tetto
   const [own, shared] = await Promise.all([
-    listAll(bot, { status: ['active'] }),
-    listAll(user, { status: ['active'] })
+    bot ? listAll(bot, { status: ['active'] }) : [],
+    user ? listAll(user, { status: ['active'] }) : []
   ])
   return [...own.map((n) => toRecord(n, 'agent')), ...shared.map((n) => toRecord(n, 'user'))]
 }

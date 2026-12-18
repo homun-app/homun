@@ -415,11 +415,6 @@ msgstr "{count, plural, one {limit of 1 automatic approval per turn reached} oth
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
-msgid "notice.draftUnverified"
-msgstr "Delivery unconfirmed. Check the app before trying again."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
 msgid "notice.routinesResumed"
 msgstr "{count, plural, one {Routine resumed: 1.} other {Routines resumed: #.}}"
 
@@ -4434,6 +4429,11 @@ msgstr "I have my own computer!"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "memory.accessChanged"
+msgstr "I stopped the reply because I can no longer confirm read access. You can try your request again."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "presence.awayPrompt"
 msgstr "I paused your routines while you were away to avoid useless spending. Shall I resume them?"
 
@@ -4520,6 +4520,11 @@ msgstr "Non-urgent routine messages wait for this window."
 #: src/renderer/src/components/Chat.tsx
 msgid "i passaggi del turno"
 msgstr "the steps of the turn"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.reversedResults"
+msgstr "The results show the reverse journey. I stopped before proceeding."
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "I secret servono ai COMANDI dei bot (<0>{SECRET_TEMPLATE}</0>): il valore entra solo nell'env del processo, mai nel transcript."
@@ -4663,6 +4668,11 @@ msgstr "The box did not start, the terminal is unavailable: try again."
 #: src/shared/ui-messages.ts
 msgid "notice.browserBoxNetwork"
 msgstr "The bot computer’s browser cannot reach Homun’s network"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.browserStopped"
+msgstr "The browser could not start. I stopped retrying and cannot verify the result on the site."
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Il cervello dei bot"
@@ -5478,6 +5488,11 @@ msgstr "external send"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.draftUnverified"
+msgstr "Delivery unconfirmed. Check the app before trying again."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "rpc.draftSendError"
 msgstr "Send failed: {error}"
 
@@ -5679,6 +5694,10 @@ msgstr "The library is empty: documents, charts and files your bots prepare end 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "La libreria supera 2 GB: valuta cosa cancellare (nessun blocco automatico)."
 msgstr "The library is over 2 GB: consider deleting something (no automatic blocking)."
+
+#: src/renderer/src/components/MemoryEngineNotice.tsx
+msgid "La memoria è sospesa. Chiudi Homun e aggiorna il registro dei permessi con Engramma prima di riaprire Homun."
+msgstr "Memory is paused. Close Homun and update the permissions registry with Engramma before reopening Homun."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6859,6 +6878,21 @@ msgstr "Not available on this machine."
 msgid "skill.err.notGithub"
 msgstr "This is not a GitHub address: paste an https://github.com/… URL."
 
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.actionUnverified"
+msgstr "I could not verify completion of the requested step."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.offerMissing"
+msgstr "I could not verify availability for this request on the site. Indicative results are insufficient to confirm it."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.comparisonMissing"
+msgstr "I could not verify enough comparable prices to determine the cheapest option."
+
 #. placeholder {0}: message.ignored.join(', ')
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Non importati (non girano in Homun): {0}"
@@ -7978,6 +8012,11 @@ msgstr "This column cannot be emptied."
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
 msgstr "This is a Composio “For You” key (it starts with ck_). Homun uses a Composio project key: on composio.dev open the developer dashboard, create a project and copy its API key from Settings → API Keys (it starts with ak_)."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "memory.sourceReadOnly"
+msgstr "This confirmed external source is read-only. Save your changes in a new note."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Questa fonte serve per"
@@ -10587,28 +10626,3 @@ msgstr "xAI, Mistral, DeepSeek, Groq, Z.ai and OpenAI-compatible ones."
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "ZCode"
 msgstr "ZCode"
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.reversedResults"
-msgstr "The results show the reverse journey. I stopped before proceeding."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.actionUnverified"
-msgstr "I could not verify completion of the requested step."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.browserStopped"
-msgstr "The browser could not start. I stopped retrying and cannot verify the result on the site."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.offerMissing"
-msgstr "I could not verify availability for this request on the site. Indicative results are insufficient to confirm it."
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.comparisonMissing"
-msgstr "I could not verify enough comparable prices to determine the cheapest option."

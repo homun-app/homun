@@ -11,7 +11,7 @@
 // non un duplicato (idempotenza anche dopo un crash a metà coda).
 import { createHash } from 'node:crypto'
 import type { EngrammaSearchHit } from './engine'
-import { memoryCell, memoryEngine, storyCellName, dropCellAndEvict } from './engine'
+import { botActor, memoryCell, memoryEngine, storyCellName, dropCellAndEvict } from './engine'
 import { db, getEntries, deleteSetting, getSetting, setSetting } from '../store/db'
 import { markEmbedDirtyFor } from './embed-dirty'
 
@@ -235,15 +235,16 @@ export async function searchHistory(
   const engine = await memoryEngine()
   const model = await engine.modelStatus()
   const mode = model.present ? 'hybrid' : 'text'
-  const existing = await engine.cells()
+  const source = engine.reader ? engine.reader(botActor(speaking)) : engine
+  const existing = await source.cells()
   if (bot === 'all') {
     const cells = existing.filter((n) => n.startsWith('storia-'))
     if (!cells.length) return []
-    return engine.search(cells, { text: query, k, mode, graphHops: 1 })
+    return source.search(cells, { text: query, k, mode, graphHops: 1 })
   }
   const name = storyCellName(bot ?? speaking)
   if (!existing.includes(name)) return [] // nessuna storia: nessun risultato, non un errore
-  return engine.search([name], { text: query, k, mode, graphHops: 1 })
+  return source.search([name], { text: query, k, mode, graphHops: 1 })
 }
 
 /** La finestra del transcript attorno a un entry id (correzioni 2, R1). */
@@ -265,7 +266,12 @@ export interface HistoryWindow {
  * Correzioni 2 (R1): porta anche la provenienza — basta UNA risposta
  * contaminata nella finestra per rendere tainted tutto ciò che si legge.
  */
-export async function readHistoryWindow(agentId: string, entryId: number, windowSize = 6): Promise<HistoryWindow | null> {
+export async function readHistoryWindow(agentId: string, entryId: number, windowSize = 6, speaking = agentId): Promise<HistoryWindow | null> {
+  const engine = await memoryEngine()
+  if (engine.reader) {
+    const actions = await engine.grants!.of(botActor(speaking), storyCellName(agentId))
+    if (!actions.includes('read')) return null
+  }
   const all = getEntries(agentId)
   const conversation = all.filter((e) => isConversationEntry(e) !== null)
   const at = conversation.findIndex((e) => e.id === entryId)

@@ -1,3 +1,4 @@
+import { beginMemoryTurn } from '../../memory/turn-access'
 // La PREPARAZIONE del turno: contesto del task, ripresa, compattazione, gli
 // strumenti del turno, la catena delle rotte, il prompt di sistema e i
 // messaggi. Era la prima metà del corpo di runTurn.
@@ -75,7 +76,13 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // Keep the durable transcript intact. The model only sees its own scope,
   // including when it resumes after a crash or activates a tool group.
   const root = currentMission()
-  const scopedEntries = () => getEntries(agentId).filter(e =>
+  const access = await beginMemoryTurn(agentId, opts.subagent?.parentId ?? agentId, ctx.controller)
+  if (opts.resume && opts.resume.entryId <= access.floor) {
+    endTurn(agentId, 'STOPPED', emit, opts.taskId, 'interrupt')
+    setStatus(agentId, 'idle', emit)
+    return 'exit'
+  }
+  const scopedEntries = () => getEntries(agentId).filter(e => e.id > access.floor &&
     e.meta?.taskId === opts.taskId && e.meta?.missionRoot === root)
 
   /**
@@ -200,8 +207,13 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (opts.taskId === undefined && root === undefined) {
     await maybeCompactHistory(
       agentId, ctx.provider.id, ctx.resolved.model,
-      (digest) => summarizeWithLlm(ctx.provider, ctx.resolved.model, digest, secondaryPrompts.compaction, agentId),
-      emit
+      async digest => {
+        await access.check()
+        const text = await summarizeWithLlm(ctx.provider, ctx.resolved.model, digest, secondaryPrompts.compaction, agentId)
+        await access.check()
+        return text
+      },
+      emit, access.floor
     )
   }
 
@@ -871,7 +883,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // in QUESTO turno — identico → niente immagine, il result lo dice
   turnPrep.lastScreenHash = null
   return Object.assign(turnPrep, {
-    activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
+    access, activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
     compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
     knownCatalogNames, messages, modelPrices, neverAllow, effectiveMode, route, review, providerById, routeIncompatible,
     scopedEntries, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething

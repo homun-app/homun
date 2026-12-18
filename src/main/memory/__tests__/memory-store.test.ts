@@ -9,6 +9,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { join } from 'node:path'
 
+// The pinned 0.6 contract remains covered. Reader deliberately makes
+// inaccessible and inactive IDs indistinguishable to a bot on 0.8.
+const scoped = async () => !!(await (await import('../engine')).memoryEngine()).reader
+
 const ROOT = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-mem-store-'))
 const DATA = join(ROOT, 'data')
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }))
@@ -111,6 +115,12 @@ describe('fase memoria-engramma M3: update', () => {
     const e = await fresh()
     const { writeMemoryNote, updateMemoryNote } = await import('../memory-store')
     const w = await writeMemoryNote('agent_u1', { content: 'dati dal web', tier: 'log', source: 's', contaminated: true, userTurn: false })
+    if (await scoped()) {
+      await expect(updateMemoryNote('agent_u1', { id: w.id, content: 'changed' })).rejects.toMatchObject({code: 'NOT_FOUND'})
+      expect((await (await e.botCell('agent_u1')).list({status:['quarantined']}))[0].body).toBe('dati dal web')
+      await e.closeMemoryEngine()
+      return
+    }
     // il bot la riscrive come se fosse pulita
     const r = await updateMemoryNote('agent_u1', { id: w.id, content: 'dati dal web, confermati' })
     expect(r.status).toBe('quarantined') // CONSERVATA: solo confirm/setStatus/delete cambiano lo stato
@@ -122,7 +132,7 @@ describe('fase memoria-engramma M3: update', () => {
     const { writeMemoryNote, updateMemoryNote, deleteMemoryNote } = await import('../memory-store')
     const w = await writeMemoryNote('agent_u1', { content: 'condannata', tier: 'log', source: 's', contaminated: false, userTurn: false })
     await deleteMemoryNote('agent_u1', w.id)
-    await expect(updateMemoryNote('agent_u1', { id: w.id, content: 'no' })).rejects.toThrow(/deleted|eliminata/i)
+    await expect(updateMemoryNote('agent_u1', { id: w.id, content: 'no' })).rejects.toThrow(await scoped() ? /not found/i : /deleted|eliminata/i)
     await expect(updateMemoryNote('agent_u1', { id: 'ZZZZZZZZ', content: 'x' })).rejects.toThrow(/not found|inesistente/i)
     await e.closeMemoryEngine()
   })
@@ -315,13 +325,13 @@ describe('fase memoria-engramma · correzioni C4: le lapidi si vedono e si dimen
     await deleteMemoryNote('agent_c4b', w.id)
     // la lapide si TROVA (stato deleted, col corpo): «Dimentica per sempre»
     // e «Ripristina» hanno l'id giusto
-    const found = await locateMemoryNote('agent_c4b', w.id)
+    const found = await locateMemoryNote('agent_c4b', w.id, { byUser: true })
     expect(found?.state).toBe('deleted')
     expect(found?.note?.body).toBe('nota che diventa lapide')
     // anche con l'id CORTO
-    expect((await locateMemoryNote('agent_c4b', w.id.slice(-8)))?.state).toBe('deleted')
+    expect((await locateMemoryNote('agent_c4b', w.id.slice(-8), { byUser: true }))?.state).toBe('deleted')
     // ma verso il MODELLO non cambia: la lapide non si riscrive (testo chiaro)
-    await expect(updateMemoryNote('agent_c4b', { id: w.id, content: 'x' })).rejects.toThrow(/deleted|cannot be rewritten/i)
+    await expect(updateMemoryNote('agent_c4b', { id: w.id, content: 'x' })).rejects.toThrow(await scoped() ? /not found/i : /deleted|cannot be rewritten/i)
     await e.closeMemoryEngine()
   })
 })
@@ -347,7 +357,17 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     await memoryConfirm(A, n.id)
     return n
   }
-  const dove = async (id: string) => (await import('../memory-store')).locateMemoryNote(A, id)
+  async function immutable(id: string, operation: () => Promise<unknown>, fromUI = false) {
+    if (!await scoped()) return false
+    const before = await dove(id)
+    expect(before).toMatchObject({ state: 'active', note: { confidence: 'external' } })
+    if (fromUI) await expect(operation()).rejects.toThrow(/read-only|sola lettura/i)
+    else await expect(operation()).rejects.toMatchObject({ code: 'CONFLICT', reason: 'source' })
+    expect(await dove(id)).toEqual(before)
+    await (await import('../engine')).closeMemoryEngine()
+    return true
+  }
+  const dove = async (id: string) => (await import('../memory-store')).locateMemoryNote(A, id, { byUser: true })
 
   it('dal bot (update_memory): la riscrittura non è «was deleted» — la nota resta external e torna in attesa; l’utente la conferma di nuovo', async () => {
     await fresh()
@@ -355,6 +375,7 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     const { memoryConfirm } = await import('../memory-rpc')
     const n = await conferita('Dalla mail: la cena è il 20.')
     expect(await dove(n.id)).toMatchObject({ state: 'active', note: { confidence: 'external', body: 'Dalla mail: la cena è il 20.' } })
+    if (await immutable(n.id, () => updateMemoryNote(A, { id: n.id, content: 'Dalla mail: la cena è il 21.' }))) return
     const u = await updateMemoryNote(A, { id: n.id, content: 'Dalla mail: la cena è il 21.' })
     expect(u).toMatchObject({ id: n.id, body: 'Dalla mail: la cena è il 21.', confidence: 'external', status: 'quarantined' })
     expect(await dove(n.id)).toMatchObject({ state: 'quarantined', note: { body: 'Dalla mail: la cena è il 21.', confidence: 'external' } })
@@ -369,6 +390,7 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     const { updateMemoryNote } = await import('../memory-store')
     const { memoryConfirm } = await import('../memory-rpc')
     const n = await conferita('Dal web: il museo apre alle 9.')
+    if (await immutable(n.id, () => updateMemoryNote(A, { id: n.id, tier: 'core' }))) return
     const u = await updateMemoryNote(A, { id: n.id, tier: 'core' })
     expect(u).toMatchObject({ body: 'Dal web: il museo apre alle 9.', tags: ['core'], confidence: 'external', status: 'quarantined' })
     await memoryConfirm(A, n.id)
@@ -387,6 +409,7 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     const { memorySave } = await import('../memory-rpc')
     const { botCell } = await import('../engine')
     const n = await conferita('Dal sito: l’ufficio chiude alle 13.')
+    if (await immutable(n.id, () => memorySave(A, { id: n.id, body: 'Dal sito: l’ufficio chiude alle 14.', tier: 'log' }), true)) return
     const u = await memorySave(A, { id: n.id, body: 'Dal sito: l’ufficio chiude alle 14.', tier: 'log' })
     expect(u.id).toBe(n.id)
     expect(u).toMatchObject({ status: 'active', confidence: 'external', body: 'Dal sito: l’ufficio chiude alle 14.' })
@@ -401,6 +424,7 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     await fresh()
     const { updateMemoryNote } = await import('../memory-store')
     const n = await conferita('Dal web: il museo apre alle 9.')
+    if (await immutable(n.id, () => updateMemoryNote(A, { id: n.id, tier: 'core' }, { byUser: true }))) return
     expect(await updateMemoryNote(A, { id: n.id, tier: 'core' }, { byUser: true })).toMatchObject({ body: 'Dal web: il museo apre alle 9.', tags: ['core'], confidence: 'external', status: 'active' })
     expect(await dove(n.id)).toMatchObject({ state: 'active', note: { tags: ['core'] } })
     await (await import('../engine')).closeMemoryEngine()
@@ -410,6 +434,7 @@ describe('fase memoria-engramma v0.6.19 (E2): la nota external confermata si ris
     await fresh()
     const { updateMemoryNote } = await import('../memory-store')
     const n = await conferita('Dal sito: la birreria apre alle 18.')
+    if (await immutable(n.id, () => updateMemoryNote(A, { id: n.id, scope: 'user' }, { byUser: true }))) return
     const moved = await updateMemoryNote(A, { id: n.id, scope: 'user' }, { byUser: true })
     expect(moved.id).not.toBe(n.id)
     expect(moved).toMatchObject({ status: 'active', confidence: 'external', body: 'Dal sito: la birreria apre alle 18.' })

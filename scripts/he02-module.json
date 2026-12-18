@@ -1,0 +1,13 @@
+{
+  "module": "engramma-node",
+  "version": "0.8.0-beta.4",
+  "commit": "8414ec2845ff9db0270864515207c6e0a732b2ce",
+  "schema": 24,
+  "files": {
+    "package.json": "cd8c1bcf272ef159f0fb658f6d4fa59f95fd4849bbc9b193fcce3765fc38f14e",
+    "package-lock.json": "bc4435a1eee6a0b27b583f9f52d98a91f96f21572d2e94201251108f57ff8cd1",
+    "index.js": "053ce381ec3f0d50930ef0ecab0c715fbaa856c03ccb0c40f1988f0c9c9d318e",
+    "index.d.ts": "edbb9910b6c045d319f35a024d45a9222362613cafe0a60ded1fc1e290c0e725",
+    "engramma.darwin-arm64.node": "051605a92a659f42b82bef71be850d7a3d15115eb5f0c01eeb2292300a950283"
+  }
+}

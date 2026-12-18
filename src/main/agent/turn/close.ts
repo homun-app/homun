@@ -33,12 +33,13 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
       turnPrep.messages.push({ role: 'user', content: withSentStamp(SUBAGENT_RECOVERY_NUDGE, Date.now(), turnPrep.sentZone) })
       setStatus(agentId, 'thinking', emit)
       try {
+        await turnPrep.access.check()
         const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
           model: turnPrep.activeRoute.model, source: 'wake' })
         const rstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [wakeParentToolDef], ctx.controller.signal, {
           thinking: turnPrep.turnThinking,
           modelPrices: turnPrep.modelPrices,
-          sessionId,
+          sessionId: turnPrep.access.session(sessionId),
           trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
         })
         let racc = ''
@@ -59,6 +60,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         } finally {
           finishCall(rusage)
         }
+        await turnPrep.access.check()
         if (racc.trim()) st.lastFreeText = racc
         const wake = recoveryCalls.find((c) => c.name === 'wake_parent')
         if (wake && !ctx.controller.signal.aborted) {
@@ -93,6 +95,10 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
   if (turnPrep.awaitingUser) {
     endTurn(agentId, 'AWAITING_USER', emit, opts.taskId)
   } else if (ctx.controller.signal.aborted) {
+    if (ctx.controller.signal.reason?.message === 'MEMORY_ACCESS_CHANGED') {
+      ctx.add(uiSystemEntry(agentId, 'notice', ui(UI.memoryAccessChanged)))
+      emitLastEntry(agentId, emit)
+    }
     endTurn(agentId, ctx.run.superseded ? 'SUPERSEDED' : 'STOPPED', emit, opts.taskId, 'interrupt')
   } else if (!turnPrep.finished) {
     // ---- SV7 (fase schermo-vivo): il turno si ferma (fusibile o protezione
@@ -127,12 +133,13 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
       setStatus(agentId, 'thinking', emit)
       let finaleText = ''
       try {
+        await turnPrep.access.check()
         const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
           model: turnPrep.activeRoute.model, source: 'wake' })
         const fstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [], ctx.controller.signal, {
           thinking: turnPrep.turnThinking,
           modelPrices: turnPrep.modelPrices,
-          sessionId,
+          sessionId: turnPrep.access.session(sessionId),
           trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
         })
         let fUsage: import('../llm').LlmChunk['usage'] | undefined
@@ -150,6 +157,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         } finally {
           finishCall(fUsage)
         }
+        await turnPrep.access.check()
         // le chiamate di strumento inventate nella chiamata finale NON si
         // eseguono: valgono il result del recupero (percorso R5)
         if (fToolCalls.length) {

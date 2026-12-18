@@ -51,7 +51,7 @@ describe('fase memoria-engramma · correzioni C5: con 1500 note in una cella', (
     expect(ov.counts.own).toBe(N)
     expect(ov.counts.pending).toBe(5)
     // la nota in quarantena oltre la millesima si TROVA per id corto
-    const found = await locateMemoryNote(AGENT, quarantinedId.slice(-8))
+    const found = await locateMemoryNote(AGENT, quarantinedId.slice(-8), { byUser: true })
     expect(found?.state).toBe('quarantined')
     expect(found?.id).toBe(quarantinedId)
     // e l'elenco della sezione pagina nel MOTORE: prima pagina 100, «more»

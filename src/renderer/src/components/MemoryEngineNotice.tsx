@@ -62,6 +62,13 @@ export function MemoryEngineNotice({ engine }: { engine: MemoryOverview['engine'
       </p>
     )
   }
+  if (engine.reason === 'migration-required') {
+    return (
+      <p className={NOTICE}>
+        <Trans>La memoria è sospesa. Chiudi Homun e aggiorna il registro dei permessi con Engramma prima di riaprire Homun.</Trans>
+      </p>
+    )
+  }
   if (engine.reason === 'schema-too-new') {
     return (
       <p className={NOTICE}>

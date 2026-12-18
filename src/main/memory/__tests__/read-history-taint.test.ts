@@ -13,7 +13,10 @@ import { join } from 'node:path'
 
 const ROOT = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-mem-readhist-'))
 const DATA = join(ROOT, 'data')
-afterAll(() => rmSync(ROOT, { recursive: true, force: true }))
+afterAll(async () => {
+  await (await import('../engine')).closeMemoryEngine()
+  rmSync(ROOT, { recursive: true, force: true })
+})
 
 const AGENT = 'agent_r1c2'
 
@@ -21,6 +24,8 @@ describe('fase memoria-engramma · correzioni 2 R1: read_history porta la proven
   beforeAll(async () => {
     const { setDataDir } = await import('../../store/db')
     setDataDir(DATA)
+    const { openMemoryEngine } = await import('../engine')
+    expect((await openMemoryEngine({ dataDir: DATA, embedder: 'none' })).available).toBe(true)
   })
 
   it('la finestra con una risposta contaminata è dato esterno; soli messaggi utente e risposte pulite no', async () => {

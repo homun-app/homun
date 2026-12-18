@@ -1,7 +1,7 @@
 // Le chiusure del turno: scrittura del transcript (add/addBase), card in
 // attesa (awaitCard, askFolderAccess) e consegne all'utente (sendToUser,
 // deliverSend, deliverMessageUser, deliverFinalText). Erano dentro runTurn.
-import { appendEntry, db, updateTask, getSetting, getEntries, holdOutboxEntry, updateEntryMeta, updateEntryContent, updateEntryKindRole, type AppendEntry } from '../../store/db'
+import { appendEntry, db, updateTask, getSetting, getEntries, holdOutboxEntry, updateEntryMeta, type AppendEntry } from '../../store/db'
 import { recordPendingApproval } from '../../store/approvals-center'
 import { noteSeenUrls } from '../seen-urls'
 import { toolResultFingerprint, trackToolStreak } from '../loop-guard'
@@ -386,9 +386,7 @@ const taskWorking = (): void => {
     const hold = base.automatic
     // il content è la risposta PULITA (i segnali spaiati tolti, R4.2): lo
     // stream può aver lasciato il testo grezzo
-    updateEntryContent(streamEntry.id, text)
-    updateEntryKindRole(streamEntry.id, 'send-message', 'assistant')
-    updateEntryMeta(streamEntry.id, {
+    const meta = {
       ...(streamEntry.meta ?? {}),
       message: { type: 'text', text },
       final: true,
@@ -396,8 +394,12 @@ const taskWorking = (): void => {
       // un turno contaminato porta il segno, e il job della storia lo rilegge
       ...(st.contaminated ? { contaminated: true } : {}),
       ...(hold ? { held: true } : {})
-    })
-    const promoted = getEntries(base.agentId).find((e) => e.id === streamEntry.id)
+    }
+    // A restart must never observe a final answer without its metadata.
+    const result = db().prepare(`UPDATE entries SET kind='send-message', role='assistant', content=?, meta=?
+      WHERE id=? AND agent_id=? AND kind='thinking'`).run(text, JSON.stringify(meta), streamEntry.id, base.agentId)
+    if (!result.changes) throw Error('Missing reply entry')
+    const promoted = getEntries(base.agentId, streamEntry.id - 1).find((e) => e.id === streamEntry.id)
     if (promoted) base.emit({ type: 'entries', agentId: base.agentId, entries: [promoted] })
     if (hold) holdOutboxEntry(streamEntry.id, base.agentId, streamEntry.createdAt)
     base.deliveredTexts.push(text)

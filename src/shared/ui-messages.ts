@@ -1036,6 +1036,8 @@ export const UI = {
   /** IO: il motore non legge o non scrive le celle */
   memoryErrorIo: msg({ id: 'memory.error.io', message: 'Il motore della memoria non ha potuto leggere o scrivere le celle: riprova.' }),
   /** SCHEMA_TOO_NEW: una cella aggiornata da un Engramma più recente del motore */
+  memoryAccessChanged: msg({ id: 'memory.accessChanged', message: 'Ho interrotto la risposta perché non posso più confermare i permessi di lettura. Puoi ripetere la richiesta.' }),
+  memorySourceReadOnly: msg({ id: 'memory.sourceReadOnly', message: 'Questa fonte esterna confermata è di sola lettura. Salva la modifica in una nuova nota.' }),
   memorySchemaTooNew: msg({ id: 'memory.schemaTooNew', message: 'Questa memoria è stata aggiornata da una versione più recente di Engramma: aggiorna Homun.' }),
   /** MODEL_MISSING: la ricerca col modello che non c'è */
   memoryErrorModelMissing: msg({ id: 'memory.error.modelMissing', message: 'Manca il modello della ricerca: scaricalo dal pulsante della sezione Memoria.' }),

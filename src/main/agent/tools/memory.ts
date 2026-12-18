@@ -263,7 +263,7 @@ export async function readHistoryTool(
   const bot = typeof input.bot === 'string' && input.bot.trim() ? input.bot.trim() : sandbox.boxOwnerOf(agentId)
   try {
     const { readHistoryWindow } = await import('../../memory/history-store')
-    const out = await readHistoryWindow(bot, entryId, windowSize)
+    const out = await readHistoryWindow(bot, entryId, windowSize, sandbox.boxOwnerOf(agentId))
     if (out === null) return { output: `Entry ${entryId} not found in the conversation of bot ${bot} (pass bot with the id from search_history).`, meta: {} }
     // correzioni 2 (R1): una finestra che contiene una risposta nata da
     // dati esterni è essa stessa un DATO ESTERNO — il meta lo dice e il

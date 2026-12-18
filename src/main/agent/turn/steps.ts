@@ -265,7 +265,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // lo stream ha un abort dedicato: la scadenza ferma SOLO lui, non il turno
     const streamAbort = new AbortController()
     const onTurnAbort = (): void => streamAbort.abort()
-    ctx.controller.signal.addEventListener('abort', onTurnAbort)
+
     // fase 18b (K6): se dopo l'anello attivo c'è almeno un anello ancora
     // utilizzabile (i > chainIdx NON raffreddato), niente retry dell'SDK
     // (maxRetries: 0): il passaggio d'anello sostituisce il retry e il turno
@@ -281,6 +281,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const callProvider = turnPrep.activeProvider.kind === 'homun-local'
       ? await ensureLocalTurnProvider(turnPrep.activeProvider)
       : turnPrep.activeProvider
+    await turnPrep.access.check()
+    ctx.controller.signal.addEventListener('abort', onTurnAbort)
     const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
       model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' })
     const stream = llmStream(callProvider, turnPrep.activeRoute.model, turnPrep.messages, turnPrep.turnTools, AbortSignal.any([ctx.controller.signal, streamAbort.signal]), {
@@ -288,7 +290,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       modelPrices: turnPrep.modelPrices,
       ...(usableAhead ? { maxRetries: 0 } : {}),
       // fase velocità (S1/S4): traccia del turno e sessione stabile
-      sessionId,
+      sessionId: turnPrep.access.session(sessionId),
       trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
     })
     // fase 3: il testo libero è ragionamento interno, non una risposta
@@ -319,18 +321,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           firstChunk = true
           if (ch.textDelta) {
             acc += ch.textDelta
-            emit({ type: 'delta', agentId, entryId: entry.id, text: ch.textDelta })
+            if (!turnPrep.access.buffered) emit({ type: 'delta', agentId, entryId: entry.id, text: ch.textDelta })
             // fase risposta (R6): nei turni in chat privata il testo della
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
+            if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
               emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
             }
           }
           if (ch.reasoningDelta) {
             callReasoning += ch.reasoningDelta
-            emit({ type: 'delta', agentId, entryId: entry.id, text: ch.reasoningDelta, reasoning: true })
+            if (!turnPrep.access.buffered) emit({ type: 'delta', agentId, entryId: entry.id, text: ch.reasoningDelta, reasoning: true })
           }
           if (ch.toolCalls) finalToolCalls = ch.toolCalls
           if (ch.finishReason) finalFinish = ch.finishReason
@@ -346,7 +348,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
     } catch (err) {
       streamAbort.abort()
-      updateEntryContent(entry.id, acc)
+      updateEntryContent(entry.id, turnPrep.access.buffered ? '' : acc)
+      await turnPrep.access.check()
       // fase risposta (R6): lo stream si è rotto — niente bolla appesa
       if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
       // fase 18b (H2.2/H2.3): errore transitorio → l'anello che ha fallito si
@@ -420,6 +423,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       ctx.controller.signal.removeEventListener('abort', onTurnAbort)
     }
     assertAttempt()
+    await turnPrep.access.check()
     if (ctx.controller.signal.aborted) {
       updateEntryContent(entry.id,'')
       if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
@@ -515,7 +519,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       if (reversed || pending) text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
       else if (issue) text=checkedText(text)
     }
-    updateEntryContent(entry.id, text)
+    if (!turnPrep.access.buffered || final.toolCalls?.length || !ctx.replyTurn) updateEntryContent(entry.id, text)
     if (text.trim()) st.lastFreeText = text
     // fase risposta (R6): con strumenti la diretta finisce qui — la bolla
     // provvisoria si chiude e il testo va nella riga di lavoro (R3). Senza
@@ -681,6 +685,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
 
     startWork()
     for (let call of final.toolCalls) {
+      await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
       assertAttempt()
       if (midTurnDeliveries.get(agentId)?.length) {
@@ -3824,6 +3829,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
           ctx.controller.signal.throwIfAborted()
           assertAttempt()
+          await turnPrep.access.check()
           let executed = midTurnDeliveries.get(agentId)?.length
             ? {output:'Request changed. Re-evaluate the action.', meta:{denied:true}, images:[]}
             : await executeTool(agentId, call.name, input, toolCtx)
@@ -3857,6 +3863,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }
           }
         }
+        await turnPrep.access.check()
         const { output, meta, images } = executed
         if (work && !meta.error) {
           const card = meta.libraryCard as {type?:string;id:string;version:number} | undefined

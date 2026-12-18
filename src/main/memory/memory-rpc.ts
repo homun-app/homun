@@ -22,7 +22,7 @@
 import type {
   EngrammaNoteView, EngrammaSearchHit, EngrammaCell, EngrammaListFilter
 } from './engine'
-import { botCell, botCellByUser, userCell, memoryEngineStatus, botCellName, USER_CELL, listAll } from './engine'
+import { botCellByUser, userCell, memoryEngineStatus, botCellName, USER_CELL, listAll } from './engine'
 import { locateMemoryNote, writeMemoryNote, updateMemoryNote, MemoryNoteError } from './memory-store'
 import { MemoryUnavailableError, engineCodeOf } from './engine'
 import { uiText } from '../ui-language'
@@ -92,6 +92,7 @@ const DAL_CODE: Record<string, UiMessage> = {
 }
 /** Gli errori di Homun per la memoria (MemoryNoteError): prima il caso (reason), poi il code. */
 const DAL_CASO: Record<NonNullable<MemoryNoteError['reason']>, UiMessage> = {
+  source: UI.memorySourceReadOnly,
   deleted: UI.memoryErrorDeleted,
   pending: UI.memoryErrorPending,
   empty: UI.memoryErrorEmpty,
@@ -105,6 +106,7 @@ const DAL_CODE_DI_HOMUN: Record<MemoryNoteError['code'], UiMessage> = {
 /** Il motore non c'è: dal motivo (l'avviso in cima alla sezione dice il perché). */
 const DAL_MOTIVO: Record<MemoryUnavailableError['reason'], UiMessage> = {
   'schema-too-new': UI.memorySchemaTooNew,
+  'migration-required': UI.memoryErrorUnavailable,
   closed: UI.memoryErrorClosed,
   module: UI.memoryErrorUnavailable,
   open: UI.memoryErrorUnavailable,
@@ -182,7 +184,7 @@ export const memoryList = perLaUi(async function memoryList(agentId: string, opt
 
 /** Il dettaglio: la nota (o la lapide) e lo storico delle versioni. */
 export const memoryNote = perLaUi(async function memoryNote(agentId: string, id: string): Promise<MemoryNoteDetail> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
   const cell = await cellaDellInterfaccia(agentId, found.scope === 'user' ? 'user' : 'bot')
   const versions = await cell.history(found.id)
@@ -225,7 +227,7 @@ export async function memoryOverview(agentId: string, getSetting: <T>(key: strin
       // own/shared = le note vive (attive e in attesa); pending = quelle in
       // attesa di conferma nelle due celle (la sezione le mette in evidenza);
       // deleted = le lapidi (correzioni C4: si vedono e si dimenticano)
-      const bot = await botCell(agentId)
+      const bot = await botCellByUser(agentId)
       const user = await userCell(null)
       // correzioni C5: i conteggi a pagine (listAll) — contano TUTTE le note
       const [own, shared, botDead, userDead] = await Promise.all([
@@ -257,7 +259,7 @@ export async function memoryOverview(agentId: string, getSetting: <T>(key: strin
 
 /** Conferma: la quarantena diventa attiva (l'utente l'ha vista). */
 export const memoryConfirm = perLaUi(async function memoryConfirm(agentId: string, id: string): Promise<void> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
   if (found.state !== 'quarantined') return
   await (await cellaDellInterfaccia(agentId, found.scope === 'user' ? 'user' : 'bot')).confirm(found.id)
@@ -265,7 +267,7 @@ export const memoryConfirm = perLaUi(async function memoryConfirm(agentId: strin
 
 /** Scarta: la quarantena si elimina (lapide). */
 export const memoryDiscard = perLaUi(async function memoryDiscard(agentId: string, id: string): Promise<void> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found || found.state === 'deleted') return
   if (found.state !== 'quarantined') throw new MemoryNoteError(`Memory "${id}" is not pending confirmation.`, 'INVALID', 'not-pending')
   await (await cellaDellInterfaccia(agentId, found.scope === 'user' ? 'user' : 'bot')).delete(found.id)
@@ -273,14 +275,14 @@ export const memoryDiscard = perLaUi(async function memoryDiscard(agentId: strin
 
 /** Elimina: lapide reversibile. */
 export const memoryDelete = perLaUi(async function memoryDelete(agentId: string, id: string): Promise<void> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found || found.state === 'deleted') return
   await (await cellaDellInterfaccia(agentId, found.scope === 'user' ? 'user' : 'bot')).delete(found.id)
 })
 
 /** Ripristino dallo storico: la lapide torna attiva. */
 export const memoryRestore = perLaUi(async function memoryRestore(agentId: string, id: string): Promise<void> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
   if (found.state !== 'deleted') return
   await (await cellaDellInterfaccia(agentId, found.scope === 'user' ? 'user' : 'bot')).setStatus(found.id, 'active')
@@ -292,7 +294,7 @@ export const memoryRestore = perLaUi(async function memoryRestore(agentId: strin
  * finisce alla scrittura successiva, e l'interfaccia lo mostra.
  */
 export const memoryPurge = perLaUi(async function memoryPurge(agentId: string, id: string): Promise<MemoryPurgeResult> {
-  const found = await locateMemoryNote(agentId, id)
+  const found = await locateMemoryNote(agentId, id, { byUser: true })
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
   // vale anche per una lapide (la si dimentica dallo storico) e per una
   // nota in quarantena
