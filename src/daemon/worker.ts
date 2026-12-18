@@ -25,6 +25,8 @@ const HEARTBEAT_FALLBACK_MS = 30_000
 type Emitter = (e: SandbotEvent) => void
 
 export interface WorkerDeps {
+  /** A dedicated runtime can freeze claims and leave leases for trusted cleanup. */
+  workAllowed?(): boolean
   now(): number
   /** Esegue un job (user-message/routine-run); emit è già cablato al heartbeat. */
   runJob(job: Job, emit: Emitter): Promise<void>
@@ -70,7 +72,7 @@ export class JobWorker {
 
   /** Un tick: recovery dei lease scaduti + claim ed esecuzione dei job dovuti. */
   tick(): void {
-    if (this.ticking) return
+    if (this.ticking || this.deps.workAllowed?.() === false) return
     this.ticking = true
     try {
       const now = this.deps.now()
@@ -125,12 +127,13 @@ export class JobWorker {
       renewLease(this.db, job, now, this.leaseMs)
     }
     const fallback = setInterval(() => {
+      if (this.deps.workAllowed?.() === false) return
       const now = this.deps.now()
       renewLease(this.db, job, now, this.leaseMs)
       lastBeat = now
     }, HEARTBEAT_FALLBACK_MS)
     fallback.unref()
-    const current = () => ownsJob(this.db, job, this.deps.now())
+    const current = () => this.deps.workAllowed?.() !== false && ownsJob(this.db, job, this.deps.now())
     const emitWithBeat = (e: SandbotEvent) => {
       if (!current()) return
       beat()
@@ -139,8 +142,9 @@ export class JobWorker {
     try {
       const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat))
       await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
-      completeJob(this.db, job, this.deps.now())
+      if (this.deps.workAllowed?.() !== false) completeJob(this.db, job, this.deps.now())
     } catch (e) {
+      if (this.deps.workAllowed?.() === false) return
       if (e instanceof TurnHeldForModel) {
         // OA5 (fase onboarding-a): il turno di chat aspetta un modello — il
         // messaggio è già nel transcript; il job si TRATTIENE e riparte da

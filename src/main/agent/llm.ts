@@ -8,7 +8,8 @@
 import type { ProviderConfig } from '../../shared/types'
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { dataDir } from '../store/db'
+import { dataDir, getSetting } from '../store/db'
+import { inProfileJob } from '../store/profile-usage'
 import { piLlmStream } from './llm-pi'
 
 // ---- fase 11 (residuo 0a): traccia diagnostica delle chiamate ----
@@ -189,6 +190,10 @@ export function llmStream(
   signal: AbortSignal,
   opts: StreamOptions = {}
 ): LlmStream {
+  // The dedicated worker accounts for each call separately. Never let a
+  // transport retry an uncertain request invisibly, including auxiliary calls.
+  if (inProfileJob()) opts = { ...opts, maxRetries: 0,
+    modelPrices: opts.modelPrices ?? getSetting('providers.modelPrices', {}) }
   return piLlmStream(p, model, messages, tools, signal, opts)
 }
 

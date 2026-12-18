@@ -1,4 +1,4 @@
-import { recordCall } from './call-usage'
+import { beginCall } from './call-usage'
 // Compaction della history (fase 4): quando la storia stimata supera il 70%
 // del budget di contesto del modello (configurabile per provider/modello con
 // il setting contextBudgetTokens["<providerId>/<model>"], default 32k token,
@@ -206,6 +206,7 @@ export async function summarizeWithLlm(
   agentId: string | null = null
 ): Promise<string> {
   const controller = new AbortController()
+  const finishCall = beginCall({ agentId, providerId: provider.id, providerKind: provider.kind, model, source: 'compaction' })
   const stream = llmStream(provider, model, [{ role: 'user', content: compactionPrompt(digest) }], [], controller.signal)
   let acc = ''
   let usage: import('./llm').LlmChunk['usage'] | undefined
@@ -215,7 +216,7 @@ export async function summarizeWithLlm(
       if (ch.usage) usage = ch.usage
     }
   } finally {
-    recordCall({ agentId, providerId: provider.id, providerKind: provider.kind, model, source: 'compaction' }, usage)
+    finishCall(usage)
   }
   return acc
 }

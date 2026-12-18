@@ -9,7 +9,7 @@ import { direction, nestedField, pendingAction, reversedResults, wrongField } fr
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
-import { recordCall } from '../call-usage'
+import { beginCall } from '../call-usage'
 // I PASSI del turno: il ciclo delle chiamate al modello, gli strumenti, le
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
 // Torna 'exit' quando il turno si chiude qui dentro (rifiuto, stop, attesa).
@@ -281,6 +281,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const callProvider = turnPrep.activeProvider.kind === 'homun-local'
       ? await ensureLocalTurnProvider(turnPrep.activeProvider)
       : turnPrep.activeProvider
+    const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+      model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' })
     const stream = llmStream(callProvider, turnPrep.activeRoute.model, turnPrep.messages, turnPrep.turnTools, AbortSignal.any([ctx.controller.signal, streamAbort.signal]), {
       thinking: turnPrep.turnThinking,
       modelPrices: turnPrep.modelPrices,
@@ -340,8 +342,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
         markHealthy(turnPrep.activeRoute)
       } finally {
-        recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
-          model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' }, finalUsage)
+        finishCall(finalUsage)
       }
     } catch (err) {
       streamAbort.abort()

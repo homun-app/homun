@@ -1,3 +1,4 @@
+import { reserveProfileCall } from '../store/profile-usage'
 import { recordModelUsage, type ModelUsageRecord } from '../store/db'
 import { currentMission } from '../store/mission-context'
 import type { LlmChunk, llmStream } from './llm'
@@ -12,13 +13,18 @@ export function recordCall(route: Route, usage: LlmChunk['usage']) {
     cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0, costUsd: usage?.costUsd ?? null })
 }
 
+export function beginCall(route: Route) {
+  return reserveProfileCall(route) ?? ((usage: LlmChunk['usage']) => recordCall(route, usage))
+}
+
 export async function drainMissionCall(route: Route, stream: ReturnType<typeof llmStream>) {
+  const finishCall = beginCall(route)
   let usage: LlmChunk['usage']
   try {
     const response = await stream.drain()
     usage = response.usage
     return response
   } finally {
-    recordCall(route, usage)
+    finishCall(usage)
   }
 }

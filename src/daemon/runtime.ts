@@ -101,6 +101,14 @@ export interface DaemonRuntimeOptions {
    * Node non ne ha — con SANDBOT_TEST_FAKE_SAFESTORAGE subentra il finto.
    */
   safeStorage?: SafeStorageLike | null
+  /** Inherited local channel only. Never publish a UI token for this transport. */
+  headlessTransport?: WsRpcServer & {
+    /** Trusted peer identity for late receipts, captured before each call. */
+    usageSender?: import('../main/store/profile-usage').UsageSender
+    startupUsageRevocations: readonly import('./profile-supervisor').UsageRevocation[]
+    startupRevocation: import('./profile-supervisor').ProfileRevocation | null
+    onWorker?: (worker: Pick<JobWorker, "drain">) => void
+  }
   /**
    * P3.6 (fase primo-avvio): il server ws del daemon (hasUi, callUi), appena
    * è su. Lo usa il daemon in modalità Electron per inoltrare l'activate del
@@ -125,6 +133,23 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   }
 
   const database = db()
+  let runJob = makeJobRunner(database)
+  let workAllowed: (() => boolean) | undefined
+  if (opts.headlessTransport) {
+    const { recoverProfileRevocation, recoverUsageRevocations, profileWorkAllowed } = await import('./profile-channel')
+    try {
+      recoverProfileRevocation(database, opts.headlessTransport.startupRevocation)
+      const { installProfileUsage, runProfileJob } = await import('../main/store/profile-usage')
+      installProfileUsage(database)
+      recoverUsageRevocations(database, opts.headlessTransport.startupUsageRevocations)
+      const runner = runJob
+      runJob = (job, emit) => runProfileJob(database, job, () => runner(job, emit), opts.headlessTransport?.usageSender)
+      workAllowed = profileWorkAllowed(database)
+    } catch (error) {
+      releaseDaemonLock(dataDir())
+      throw error
+    }
+  }
 
   // fase locale (L2.3): l'eventuale orfano di llama-server nel pidfile si
   // spegne SOLO se quel pid è davvero un nostro binario (mai l'Homebrew);
@@ -139,7 +164,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   // (fase box-motore-auto): se la sonda non risponde NON c'è un default —
   // chi usa il box prima della risposta riceve l'errore chiaro (i passi
   // best-effort del boot lo ingoiano e lo scrivono nel log)
-  void import('../main/sandbox/engine')
+  if (!opts.headlessTransport) void import('../main/sandbox/engine')
     .then((m) => m.refreshAutoEngine())
     .catch(() => undefined)
 
@@ -456,7 +481,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     pokeWorker: () => pokeWorker()
   })
 
-  const server = await startWsServer({
+  const server = opts.headlessTransport ?? await startWsServer({
     token,
     // fase 6: i webhook dei trigger sulla stessa porta del ws (spec: porta del daemon)
     httpHandler: (req, res) => handleWebhook(req, res, { db: database, emit: (e) => broadcast(e), now: () => Date.now() }),
@@ -554,7 +579,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   })
   const emit = (e: SandbotEvent): void => {
     server.broadcast(e)
-    if (e.type !== 'agent-notify') return
+    // Dedicated profiles never send content to the host notification service.
+    if (opts.headlessTransport || e.type !== 'agent-notify') return
     const agent = getAgent(e.agentId)
     if (!agent) return
     // A3: la CARD di una richiesta → il raggruppatore (finestra non a fuoco,
@@ -749,7 +775,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     database,
     {
       now: () => Date.now(),
-      runJob: makeJobRunner(database)
+      workAllowed,
+      runJob
     },
     emit
   )
@@ -1041,7 +1068,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     clearInterval(schedulerTimer)
     // fase locale (L2.3): il modello integrato si spegne SEMPRE col daemon
     void import('./local-model').then((m) => m.localModelShutdown()).catch(() => undefined)
-    removeDaemonInfo(dataDir())
+    if (!opts.headlessTransport) removeDaemonInfo(dataDir())
     releaseDaemonLock(dataDir())
     // fase memoria-engramma (M1): close aspetta le operazioni in volo; dopo,
     // ogni chiamata risponde CLOSED e closeMemoryEngine lo rende silenzio
@@ -1196,6 +1223,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   // processo morto — subito in coda, prima che il worker claimi qualsiasi cosa
   const requeued = requeueAllLeased(database)
   if (requeued > 0) console.log(`[sandbotd] ${requeued} job con lease orfano rimessi in coda all'avvio`)
+  opts.headlessTransport?.onWorker?.(worker)
   worker.start()
   // D4 (fase deleghe): alla partenza la bandiera «sporco» per TUTTI — le
   // celle scritte prima (o col modello assente) restano incorporabili: il
@@ -1223,10 +1251,11 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   }
 
   // autodiscovery dei provider locali silenziosa al boot (come faceva l'app)
-  void import('../main/agent/providers').then((p) => p.discoverProviders().catch(() => undefined))
-
-  writeDaemonInfo(dataDir(), { pid: process.pid, port: server.port, token, startedAt: Date.now(), version: opts.getVersion(), build: opts.buildId })
-  console.log(`[sandbotd] attivo: pid ${process.pid}, ws 127.0.0.1:${server.port}, dati ${dataDir()}`)
+  if (!opts.headlessTransport) {
+    void import('../main/agent/providers').then((p) => p.discoverProviders().catch(() => undefined))
+    writeDaemonInfo(dataDir(), { pid: process.pid, port: server.port, token, startedAt: Date.now(), version: opts.getVersion(), build: opts.buildId })
+    console.log(`[sandbotd] attivo: pid ${process.pid}, ws 127.0.0.1:${server.port}, dati ${dataDir()}`)
+  }
 
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)

@@ -1,4 +1,4 @@
-import { recordCall } from '../call-usage'
+import { beginCall } from '../call-usage'
 // La CHIUSURA del turno: la chiusura robusta del figlio, l'esito del turno
 // (in attesa, interrotto, fermato dal fusibile, finito) e il rientro del bot
 // a idle. Era la coda del corpo di runTurn.
@@ -33,6 +33,8 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
       turnPrep.messages.push({ role: 'user', content: withSentStamp(SUBAGENT_RECOVERY_NUDGE, Date.now(), turnPrep.sentZone) })
       setStatus(agentId, 'thinking', emit)
       try {
+        const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+          model: turnPrep.activeRoute.model, source: 'wake' })
         const rstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [wakeParentToolDef], ctx.controller.signal, {
           thinking: turnPrep.turnThinking,
           modelPrices: turnPrep.modelPrices,
@@ -55,8 +57,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
             if (ch.usage) rusage = ch.usage
           }
         } finally {
-          recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
-            model: turnPrep.activeRoute.model, source: 'wake' }, rusage)
+          finishCall(rusage)
         }
         if (racc.trim()) st.lastFreeText = racc
         const wake = recoveryCalls.find((c) => c.name === 'wake_parent')
@@ -126,6 +127,8 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
       setStatus(agentId, 'thinking', emit)
       let finaleText = ''
       try {
+        const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
+          model: turnPrep.activeRoute.model, source: 'wake' })
         const fstream = llmStream(turnPrep.activeProvider, turnPrep.activeRoute.model, turnPrep.messages, [], ctx.controller.signal, {
           thinking: turnPrep.turnThinking,
           modelPrices: turnPrep.modelPrices,
@@ -145,8 +148,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
             if (ch.usage) fUsage = ch.usage
           }
         } finally {
-          recordCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
-            model: turnPrep.activeRoute.model, source: 'wake' }, fUsage)
+          finishCall(fUsage)
         }
         // le chiamate di strumento inventate nella chiamata finale NON si
         // eseguono: valgono il result del recupero (percorso R5)
