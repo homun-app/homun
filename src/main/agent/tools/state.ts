@@ -46,6 +46,16 @@ export const stateDefs: ToolDef[] = [
 ]
 
 /** Azione su una routine (update_state target 'routine'): validazione cron con parseCron del daemon. */
+/** The bot's own routines, one per line: without them it cannot act on one created in another chat. */
+export async function ownRoutines(agentId: string): Promise<string> {
+  const { listRoutines } = await import('../../store/db')
+  const { describeTrigger } = await import('../../../shared/cron-human')
+  const own = listRoutines(agentId).filter(r => r.agent_id === agentId)
+  if (!own.length) return ''
+  const shown = own.slice(0, 20).map(r => `- id ${r.id} "${r.title.replace(/\s+/g, ' ').slice(0, 120)}", ${describeTrigger(r.trigger, r.schedule, 'en')}, ${r.enabled ? 'active' : 'paused'}`)
+  return ['Your routines:', ...shown, ...(own.length > 20 ? [`(${own.length - 20} more in Settings)`] : [])].join('\n')
+}
+
 async function runRoutineAction(agentId: string, input: Record<string, unknown>, ctx: ToolTurnContext = {}): Promise<ToolExecResult> {
   const { parseCron } = await import('../../../daemon/cron')
   const { createRoutine, updateRoutine, getRoutine, deleteRoutine } = await import('../../store/db')
@@ -141,11 +151,11 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
   }
 
   const id = Number(input.id)
-  if (!Number.isInteger(id) || id <= 0) return { output: `Invalid routine id: ${JSON.stringify(input.id)} (the numeric id from creation is required).`, meta: {} }
+  if (!Number.isInteger(id) || id <= 0) return { output: [`Invalid routine id: ${JSON.stringify(input.id)} (the numeric id is required).`, await ownRoutines(agentId)].filter(Boolean).join('\n'), meta: {} }
   const watch = action === 'resume' ? await import('../../../daemon/folder-watch') : undefined
   // Check again after any approval, immediately before the synchronous write.
   const cur = getRoutine(id)
-  if (!cur || cur.agent_id !== agentId) return { output: 'Routine not found for this bot.', meta: {} }
+  if (!cur || cur.agent_id !== agentId) return { output: ['Routine not found for this bot.', await ownRoutines(agentId)].filter(Boolean).join('\n'), meta: {} }
   if (action === 'delete') {
     deleteRoutine(id)
     return { output: `Routine "${cur.title}" (id ${id}) deleted.`, meta: { automation: { action: 'delete', id, name: cur.title } } }

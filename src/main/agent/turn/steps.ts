@@ -30,6 +30,7 @@ import { composioGateway } from '../../connectors/composio-gateway'
 import { deniedRepeatRefusal, repeatsDeniedAction } from '../composio-trust'
 import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
+import { ownRoutines } from '../tools/state'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -92,6 +93,8 @@ function forcedOriginApproval(tool: string): Extract<permissions.Verdict, { kind
     ui: ui(UI.approvalForcedOrigin)
   }
 }
+
+const routinesLine = async (agentId: string) => { const own = await ownRoutines(agentId); return own && own + '\n' }
 
 export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
   const { agent, agentId, emit, images, opts, source, sessionId, squad, traceTurnId, userText } = ctx
@@ -1045,7 +1048,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const shownDef = turnPrep.turnTools.find((t) => t.name === shown) ?? null
           // R8.3: anche l'attivazione per nome chiude con la riga «chiama
           // ora, non annunciare» (come il result di find_tools)
-          const refused = `${shown} is in group ${inactiveGroup.id}, now active. Call it again with: ${turnPrep.compactSignatureOf(shown, shownDef)}\n${GROUP_ACTIVATION_ACT_NOW}`
+          const refused = `${shown} is in group ${inactiveGroup.id}, now active. Call it again with: ${turnPrep.compactSignatureOf(shown, shownDef)}\n${inactiveGroup.id === 'tasks' ? await routinesLine(agentId) : ''}${GROUP_ACTIVATION_ACT_NOW}`
           // fase token ritocchi (R4): anche l'attivazione scrive gli
           // argomenti REDATTI (difesa in profondità)
           const gEntry = ctx.add({
@@ -2681,6 +2684,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           ...(typeof input.group === 'string' ? { group: input.group } : {}),
           ...(typeof input.query === 'string' ? { query: input.query } : {})
         })
+        const mine = act.activated.includes('tasks') ? await routinesLine(agentId) : ''
+        if (mine) act.text = act.text.replace(GROUP_ACTIVATION_ACT_NOW, () => mine + GROUP_ACTIVATION_ACT_NOW)
         const res = ctx.add({
           agentId, kind: 'tool-result', role: 'system', content: act.text,
           // i gruppi attivati restano per TUTTA la conversazione (transcript)

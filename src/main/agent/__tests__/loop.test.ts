@@ -3422,6 +3422,24 @@ function reviewerAllow(rule: string): void {
 }
 
 describe('mission privacy', () => {
+  it('shows a bot its own routines when it opens the tasks tools, so it can act on one from another chat', async () => {
+    h.db.routines.push(
+      { id: 3, agent_id: AGENT, title: 'Fatture', prompt: 'Controlla.', schedule: '0 9 * * 1', enabled: 0 },
+      { id: 4, agent_id: 'altro', title: 'Riservata', prompt: 'x', schedule: '0 9 * * 1', enabled: 1 })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'ft', name: 'find_tools', arguments: '{"group":"tasks"}' }] },
+      { toolCalls: [{ id: 'us', name: 'update_state', arguments: '{"target":"routine","action":"pause"}' }] },
+      { text: 'Fatto' }
+    ]
+    await runTurn(AGENT, 'Ferma il promemoria del lunedì', emit)
+    const reply = (id: string) => h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === id)!.content
+    for (const id of ['ft', 'us']) {
+      expect(reply(id)).toMatch(/id 3 "Fatture".*Monday.*paused/)
+      expect(reply(id)).not.toContain('Riservata')
+    }
+    expect(reply('ft').endsWith('do not announce it.')).toBe(true)
+  })
+
   it.each([false, true])('limits mission connector context to active assignments (gateway %s)', async gateway => {
     const { inMission } = await import('../../store/mission-context')
     const { setActiveComposioGateway } = await import('../../connectors/composio-gateway')
