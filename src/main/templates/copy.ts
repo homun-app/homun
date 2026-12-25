@@ -15,7 +15,7 @@ import type { CopyMade, CopySeen } from '../../shared/types/copy'
 import { parseCron } from '../../daemon/cron'
 import { deliveryTransaction } from '../store/delivery'
 import { createAgent, createRoutine, db, getSetting, listAgents, listRoutines, setSetting, updateAgent } from '../store/db'
-import { createGroup, groupMemberIds, listGroups } from '../store/groups'
+import { createGroup, groupMemberIds, listGroups, updateGroup } from '../store/groups'
 import { allLibraryItems, insertLibraryItem, libraryItemDir, newLibraryId, type LibraryItem } from '../store/library'
 import { DOCUMENT_MAX_BYTES, validateDocumentCharts, validateMermaidSource, validateVegaLiteSpec } from '../agent/charts'
 import { LIBRARY_FILE_MAX_BYTES, chartSourceOf, chartSvgOf, fileOfItem, mimeOf, renderVegaLiteSvg, sanitizeFileName } from '../agent/library'
@@ -24,17 +24,18 @@ import { markEmbedDirtyFor } from '../memory/embed-dirty'
 import { uiLanguage } from '../ui-language'
 import { cleanup, retire, serial, stage } from './personal'
 
-type Note = { body: string; tier: 'core' | 'log'; createdAt: string; validFrom?: string; validTo?: string }
+type Note = { body: string; tier: 'core' | 'log'; confidence: 'stated' | 'inferred' | 'external'; createdAt: string; validFrom?: string; validTo?: string }
 type Process = { title: string; prompt: string; description: string; schedule: string; timezone: string; trigger?: RoutineTrigger }
 type Bot = { key: string; name: string; instructions: string; section: string; avatar?: AgentAvatar; notes: Note[]; routines: Process[] }
 type Squad = { name: string; description: string; coordinator: string; members: string[] }
 type Doc = {
   title: string; kind: LibraryItem['kind']; chart?: 'vega-lite' | 'mermaid'; name?: string; bot?: string
-  file: string; sha256: string; bytes: number; pinned: boolean; archived: boolean; tainted: boolean; createdAt: number; updatedAt: number
+  file: string; sha256: string; bytes: number; pinned: boolean; archived: boolean; createdAt: number; updatedAt: number
 }
 type Manifest = { format: 'homun-copy'; version: 1; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[] }
 
 const MANIFEST = 'homun.json'
+const SOURCE = 'homun:copy-import'
 const MANIFEST_BYTES = 64 * 1024 * 1024
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 
@@ -82,7 +83,8 @@ function checkedProcess(value: unknown): Process {
 }
 
 function toNote(n: EngrammaNoteView): Note {
-  return { body: n.body, tier: n.tags.includes('core') ? 'core' : 'log', createdAt: n.createdAt,
+  return { body: n.body, tier: n.tags.includes('core') ? 'core' : 'log',
+    confidence: n.confidence === 'stated' || n.confidence === 'inferred' ? n.confidence : 'external', createdAt: n.createdAt,
     ...(n.validFrom ? { validFrom: n.validFrom } : {}), ...(n.validTo ? { validTo: n.validTo } : {}) }
 }
 
@@ -150,7 +152,7 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
       const data = await readFile(join(folder, file))
       documents.push({ title, kind: item.kind, ...(item.chartKind ? { chart: item.chartKind } : {}), ...(item.fileName ? { name: item.fileName } : {}),
         ...(keys.has(item.authorAgentId) ? { bot: keys.get(item.authorAgentId)! } : {}), file, sha256: sha(data), bytes: data.length,
-        pinned: item.pinned, archived: item.archived, tainted: item.tainted, createdAt: item.createdAt, updatedAt: item.updatedAt })
+        pinned: item.pinned, archived: item.archived, createdAt: item.createdAt, updatedAt: item.updatedAt })
     }
 
     const lines = (notes: Note[]) => notes.map(n => `- ${n.body.replace(/\n/g, '\n  ')}`).join('\n')
@@ -192,9 +194,9 @@ function checked(raw: string): Manifest {
   fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents'])
   if (m.format !== 'homun-copy' || m.version !== 1) throw Error('Unsupported copy')
   const notes = (v: unknown) => list(v, 100000).map(n => {
-    fields(n, ['body', 'tier', 'createdAt', 'validFrom', 'validTo'])
-    if (n.tier !== 'core' && n.tier !== 'log') throw Error('Invalid note')
-    return { body: text(n.body, 64000), tier: n.tier, createdAt: when(n.createdAt),
+    fields(n, ['body', 'tier', 'confidence', 'createdAt', 'validFrom', 'validTo'])
+    if ((n.tier !== 'core' && n.tier !== 'log') || !['stated', 'inferred', 'external'].includes(n.confidence as string)) throw Error('Invalid note')
+    return { body: text(n.body, 64000), tier: n.tier, confidence: n.confidence, createdAt: when(n.createdAt),
       ...(n.validFrom !== undefined ? { validFrom: when(n.validFrom) } : {}), ...(n.validTo !== undefined ? { validTo: when(n.validTo) } : {}) } as Note
   })
   const optional = (v: unknown, limit: number) => v === '' ? '' : text(v, limit)
@@ -218,14 +220,14 @@ function checked(raw: string): Manifest {
     return { name: text(v.name, 200, true), description: optional(v.description, 16000), coordinator: v.coordinator as string, members }
   })
   const documents = list(m.documents, 100000).map(v => {
-    fields(v, ['title', 'kind', 'chart', 'name', 'bot', 'file', 'sha256', 'bytes', 'pinned', 'archived', 'tainted', 'createdAt', 'updatedAt'])
+    fields(v, ['title', 'kind', 'chart', 'name', 'bot', 'file', 'sha256', 'bytes', 'pinned', 'archived', 'createdAt', 'updatedAt'])
     const parts = typeof v.file === 'string' ? v.file.split('/') : []
     if (parts.length !== 2 || parts.some(p => !p || p.startsWith('.') || /[\\\p{Cc}]/u.test(p))) throw Error('Invalid path')
     if (v.kind !== 'document' && v.kind !== 'chart' && v.kind !== 'file') throw Error('Invalid document')
     if (v.kind === 'chart' ? v.chart !== 'vega-lite' && v.chart !== 'mermaid' : v.chart !== undefined) throw Error('Invalid chart')
     if (v.kind === 'file' ? typeof v.name !== 'string' || sanitizeFileName(v.name) !== v.name || v.name.length > 255 : v.name !== undefined) throw Error('Invalid file name')
     if (typeof v.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(v.sha256) || stamp(v.bytes) > (v.kind === 'file' ? LIBRARY_FILE_MAX_BYTES : DOCUMENT_MAX_BYTES)) throw Error('Invalid document')
-    return { ...v, title: text(v.title, 400, true), pinned: flag(v.pinned), archived: flag(v.archived), tainted: flag(v.tainted),
+    return { ...v, title: text(v.title, 400, true), pinned: flag(v.pinned), archived: flag(v.archived),
       createdAt: stamp(v.createdAt), updatedAt: stamp(v.updatedAt), ...(v.bot !== undefined ? { bot: known(v.bot) } : {}) } as Doc
   })
   return { format: 'homun-copy', version: 1, createdAt: when(m.createdAt), bots, shared: notes(m.shared), squads, documents }
@@ -273,24 +275,35 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
   const m = copy.manifest
   if (already(digest, m.bots)) return { status: 'existing' }
   await cleanup()
-  // The untouched assistant every Homun starts with is already here: reuse it.
+  // The untouched assistant every Homun starts with is already here. One that a team or a
+  // document names is always created anew: a copy never borrows an assistant with its permissions.
   const here = listAgents()
   const own = new Map(m.bots.flatMap(b => {
-    const twin = !b.notes.length && !b.routines.length ? here.find(a => a.name === b.name && a.description.trim() === b.instructions) : undefined
+    const used = m.squads.some(s => s.members.includes(b.key)) || m.documents.some(d => (d.bot ?? m.bots[0]!.key) === b.key)
+    const twin = !used && !b.notes.length && !b.routines.length ? here.find(a => a.name === b.name && a.description.trim() === b.instructions) : undefined
     return twin ? [[b.key, twin.id]] : []
   }))
   const bots = m.bots.filter(b => !own.has(b.key))
   const ids = new Map([...own, ...bots.map(b => [b.key, 'agent_' + randomUUID().replaceAll('-', '')] as const)])
   const folders: string[] = []
-  const remember = (cell: EngrammaCell, n: Note, scope: 'agent' | 'user') => cell.put({ body: n.body, tags: [n.tier], source: 'homun:copy-import', confidence: 'stated',
+  const remember = (cell: EngrammaCell, n: Note, scope: 'agent' | 'user') => cell.put({ body: n.body, tags: [n.tier], source: SOURCE, confidence: n.confidence, status: 'quarantined',
     createdAt: n.createdAt, ...(n.validFrom ? { validFrom: n.validFrom } : {}), ...(n.validTo ? { validTo: n.validTo } : {}),
     extensions: { 'x-homun': { tier: n.tier, scope } } })
+  // Every note is born waiting and becomes active only once everything else is in place.
+  // Those that came from outside keep waiting for the person.
+  const waiting: Array<{ cell: EngrammaCell; id: string }> = []
+  const shared: string[] = []
+  const common = await userCell(null)
   try {
     for (const b of bots) {
       const id = ids.get(b.key)!
       stage(id)
       const cell = await botCellByUser(id)
-      for (const n of b.notes) if ((await remember(cell, n, 'agent')).status !== 'active') throw Error('Note not saved')
+      for (const n of b.notes) {
+        const saved = await remember(cell, n, 'agent')
+        if (saved.body !== n.body) throw Error('Note not saved')
+        if (n.confidence !== 'external') waiting.push({ cell, id: saved.id })
+      }
     }
     const items: LibraryItem[] = []
     for (const d of m.documents) {
@@ -306,13 +319,18 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
         await writeFile(join(dir, 'chart.svg'), await renderVegaLiteSvg(spec.spec), { flag: 'wx' })
       }
       items.push({ id, kind: d.kind, title: d.title, authorAgentId: ids.get(d.bot ?? m.bots[0]!.key)!, createdAt: d.createdAt, updatedAt: d.updatedAt, pinned: d.pinned,
-        tainted: d.tainted, currentVersion: 1, chartKind: d.chart ?? null, fileName: d.name ?? null, fileSha256: d.kind === 'file' ? d.sha256 : null,
+        // The file cannot vouch for itself: its texts count as outside data.
+        tainted: true, currentVersion: 1, chartKind: d.chart ?? null, fileName: d.name ?? null, fileSha256: d.kind === 'file' ? d.sha256 : null,
         fileSize: d.kind === 'file' ? d.bytes : null, fileMime: d.name ? mimeOf(d.name) : null, archived: d.archived })
     }
-    // Shared notes have no bot to stage under: skipping known texts makes a retry safe.
-    const common = await userCell(null)
-    const known = new Set((await listAll(common, { status: ['active'] })).map(n => n.body))
-    for (const n of m.shared) if (!known.has(n.body)) { await remember(common, n, 'user'); known.add(n.body) }
+    const known = new Map((await listAll(common, { status: ['active', 'quarantined'] })).map(n => [n.body, n]))
+    for (const n of m.shared) {
+      const prior = known.get(n.body)
+      const note = prior ?? await remember(common, n, 'user')
+      if (!prior) { shared.push(note.id); known.set(n.body, note) }
+      // Left by an interrupted import: finish it. Anything else waiting stays the person's choice.
+      if (n.confidence !== 'external' && note.status === 'quarantined' && note.source === SOURCE) waiting.push({ cell: common, id: note.id })
+    }
     deliveryTransaction(db(), () => {
       for (const b of bots) {
         const id = ids.get(b.key)!
@@ -325,15 +343,21 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
         markEmbedDirtyFor(db(), id)
         retire(id)
       }
-      for (const s of m.squads) createGroup(s.name, s.description, 'user', s.members.map(k => ids.get(k)!), ids.get(s.coordinator)!)
+      for (const s of m.squads) {
+        const team = createGroup(s.name, s.description, 'user', s.members.map(k => ids.get(k)!), ids.get(s.coordinator)!)
+        updateGroup(team.id, { autonomy: 'ask' })
+      }
       for (const item of items) insertLibraryItem(item)
     })
-    return { status: 'created' }
   } catch (e) {
     for (const dir of folders) rmSync(dir, { recursive: true, force: true })
+    for (const id of shared) await common.purge(id, 'failed copy import')
     await cleanup()
     throw e
   }
+  // From here a crash loses nothing: what is left waits in Memory for a confirmation.
+  for (const n of waiting) await n.cell.confirm(n.id)
+  return { status: 'created' }
 }
 
 export const importCopy = (folder: string, digest: string) => serial(() => install(folder, digest))

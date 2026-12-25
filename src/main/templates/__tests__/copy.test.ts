@@ -86,12 +86,12 @@ it('brings everything back in another profile, paused, asking first, and only on
   expect((await listAll(await botCellByUser(lea.id))).map(n => [n.body, n.tags])).toEqual([['Rossi paga a 60 giorni', ['core']]])
   expect((await listAll(await userCell(null))).map(n => n.body)).toEqual(['Preferisco tabelle brevi'])
   const team = listGroups()[0]!
-  expect(team).toMatchObject({ name: 'Acquisti', coordinator_id: lea.id, autonomy: 'box' })
+  expect(team).toMatchObject({ name: 'Acquisti', coordinator_id: lea.id, autonomy: 'ask' })
   expect(groupMemberIds(team.id).sort()).toEqual([lea.id, ugo.id].sort())
   const items = allLibraryItems()
   const list = items.find(i => i.kind === 'document')!, photo = items.find(i => i.kind === 'file')!
   expect(readDocument({ id: list.id })).toMatchObject({ ok: true, value: { content: '# Listino\n\nVite 0,12' } })
-  expect(list).toMatchObject({ title: 'Listino: Rossi/Bianchi', authorAgentId: lea.id, tainted: false })
+  expect(list).toMatchObject({ title: 'Listino: Rossi/Bianchi', authorAgentId: lea.id, tainted: true })
   expect(photo).toMatchObject({ tainted: true, pinned: true, authorAgentId: ugo.id })
   expect([...readFileSync(fileOfItem(photo)!)]).toEqual([1, 2, 3])
 
@@ -110,6 +110,7 @@ it('leaves nothing behind when the import fails halfway', async () => {
   expect(listAgents()).toEqual([])
   expect(listGroups()).toEqual([])
   expect(readdirSync(join(libraryItemDir('x'), '..'))).toEqual([])
+  expect(await listAll(await userCell(null), { status: ['active', 'quarantined'] })).toEqual([])
   expect(await importCopy(folder, digest)).toEqual({ status: 'created' })
   expect((await listAll(await userCell(null)))).toHaveLength(1)
 })
@@ -142,4 +143,36 @@ it('refuses a changed file, a path outside the copy, a link and a copy swapped a
   writeFileSync(manifest, JSON.stringify(other))
   await expect(importCopy(folder, digest)).rejects.toThrow()
   expect(listAgents()).toEqual([])
+})
+
+it('never lends an assistant already here to the teams and documents of a copy', async () => {
+  const { folder } = await office()
+  await profile()
+  const own = createAgent('Ugo', '')
+  setSetting('approvals.bot.' + own.id, 'never')
+  const { digest } = await previewCopy(folder)
+  await importCopy(folder, digest)
+  const twins = listAgents().filter(b => b.name === 'Ugo')
+  expect(twins).toHaveLength(2)
+  expect(groupMemberIds(listGroups()[0]!.id)).not.toContain(own.id)
+  expect(allLibraryItems().some(i => i.authorAgentId === own.id)).toBe(false)
+})
+
+it('keeps the origin of a memory: what came from outside waits for confirmation again', async () => {
+  const { folder } = await office()
+  await profile()
+  const manifest = join(folder, 'homun.json')
+  const copy = JSON.parse(readFileSync(manifest, 'utf8'))
+  expect(copy.shared[0].confidence).toBe('stated')
+  copy.shared[0].confidence = copy.bots[0].notes[0].confidence = 'external'
+  writeFileSync(manifest, JSON.stringify(copy))
+  await importCopy(folder, (await previewCopy(folder)).digest)
+  const lea = listAgents().find(b => b.name === 'Lea')!
+  for (const cell of [await userCell(null), await botCellByUser(lea.id)]) {
+    expect(await listAll(cell, { status: ['active'] })).toEqual([])
+    expect(await listAll(cell, { status: ['quarantined'] })).toHaveLength(1)
+  }
+  delete copy.shared[0].confidence
+  writeFileSync(manifest, JSON.stringify(copy))
+  await expect(previewCopy(folder)).rejects.toThrow()
 })
