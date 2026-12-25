@@ -44,17 +44,17 @@ and publish it BY HAND. Only then does it enter everyone's feed.
 
 ## Uploading the Engramma assets (once per engine version)
 
-CI takes `engramma.darwin-arm64.node` (51 MB), `index.js` and `index.d.ts`
+CI takes `engramma.darwin-arm64.node` (59 MB), `index.js` and `index.d.ts`
 from the release assets pinned in `vendor/engramma/engramma.lock.json`
 (`release: { repo, tag }` + hashes and sizes: never an unverified file).
 The assets are uploaded BY HAND, with `gh`, from the files in `vendor/engramma`
 (which the lock has already verified):
 
 ```
-gh release create engramma-fase-v0.6.20 \
+gh release create engramma-v0.8.0-beta.6 \
   --repo homun-app/homun-core \
-  --title "Engramma fase-v0.6.20" \
-  --notes "Il motore Engramma agganciato da Homun (lock: fase-v0.6.20, commit 81530c0)." \
+  --title "Engramma v0.8.0-beta.6" \
+  --notes "Il motore Engramma agganciato da Homun (lock: v0.8.0-beta.6, commit 89a3e0e)." \
   vendor/engramma/engramma.darwin-arm64.node \
   vendor/engramma/index.js \
   vendor/engramma/index.d.ts

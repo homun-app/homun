@@ -32,6 +32,9 @@ describe('fase memoria-engramma · correzioni C1: dalla coda alla storia, senza 
   beforeAll(async () => {
     const { setDataDir } = await import('../../store/db')
     setDataDir(DATA)
+    // Load the daemon after selecting the isolated store, before timing individual jobs.
+    await import('../../../daemon/run-job')
+    await import('../../agent/tools')
   })
 
   it('il payload del job è SOLO { entryId }', async () => {

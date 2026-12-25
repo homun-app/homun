@@ -1,20 +1,20 @@
 {
   "module": "engramma-node",
-  "version": "0.6.20-beta.1",
-  "tag": "fase-v0.6.20",
-  "commit": "81530c03c70628bf5d1f31fe8f94dad093b86f08",
+  "version": "0.8.0-beta.6",
+  "tag": "v0.8.0-beta.6",
+  "commit": "89a3e0e18b9030a5e60545f64db5ddd39d9bcd65",
   "files": {
-    "engramma.darwin-arm64.node": "6c6ae78ae19a22de0aae0ffdd04b449b98fa3281bd5eb5eb7ad2a36377c363b9",
-    "index.js": "5c6b9b6a10f14c4e7773a3d538f0ab4d2a5bdc34a7d17e6f29e708cca1782485",
-    "index.d.ts": "b1807110e5330ec08a33f270a8e5d2e2dc5c185b9a62788973bfff8329996b9a"
+    "engramma.darwin-arm64.node": "4f504b97702b1e796ff5d3621b944dffebfc4a0ab65c3b0a7d15a03a6ad63eff",
+    "index.js": "6f671878a141eaf032605005aa7e0227208ac7a86c532ae9ddb47b311df06188",
+    "index.d.ts": "207df1c8b6026a0f5b99d69f2a90306d7d7c17539526680a9d1a61e8f3b7d8d7"
   },
   "sizes": {
-    "engramma.darwin-arm64.node": 51257272,
-    "index.js": 36463,
-    "index.d.ts": 32673
+    "engramma.darwin-arm64.node": 58913976,
+    "index.js": 36548,
+    "index.d.ts": 44964
   },
   "release": {
     "repo": "homun-app/homun-core",
-    "tag": "engramma-fase-v0.6.20"
+    "tag": "engramma-v0.8.0-beta.6"
   }
 }

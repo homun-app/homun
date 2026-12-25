@@ -138,6 +138,17 @@ describe('settling a stopped pre-registry archive', () => {
     expect(inventory(dir)).toEqual(before)
   })
 
+  it('leaves an unreadable cell to the next checks, but settles nothing next to it', async () => {
+    mkdirSync(cells, { recursive: true }); writeFileSync(join(cells, 'rotta.sqlite'), 'not a database')
+    const alone = inventory(dir)
+    expect(await run(dir)).toEqual({ kind: 'none' })
+    expect(inventory(dir)).toEqual(alone)
+    crashedCell(cells, 'utente')
+    const both = inventory(dir)
+    expect(await run(dir)).toMatchObject({ kind: 'failed', error: expect.stringContaining('rotta.sqlite') })
+    expect(inventory(dir)).toEqual(both)
+  })
+
   it('accepts the torn tail of a write that was never committed', async () => {
     const f = crashedCell(cells, 'utente'); rmSync(`${f}-shm`)
     writeFileSync(`${f}-wal`, readFileSync(`${f}-wal`).subarray(0, -100))

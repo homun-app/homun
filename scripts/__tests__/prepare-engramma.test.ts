@@ -191,10 +191,10 @@ describe('fase memoria-engramma M0: prepare-engramma', () => {
     expect(Math.abs(statSync(node).mtimeMs - past.getTime())).toBeLessThan(1000)
   })
 
-  it('il lock nel repo ha modulo, versione, tag fase-v0.6.20 e i tre hash', () => {
+  it('il lock nel repo ha modulo, versione, tag v0.8.0-beta.6 e i tre hash', () => {
     const lock = JSON.parse(readFileSync(join(REPO, 'vendor', 'engramma', 'engramma.lock.json'), 'utf8'))
     expect(lock.module).toBe('engramma-node')
-    expect(lock.tag).toBe('fase-v0.6.20')
+    expect(lock.tag).toBe('v0.8.0-beta.6')
     expect(typeof lock.version).toBe('string')
     expect(Object.keys(lock.files).sort()).toEqual([...ENGRAMMA_FILES].sort())
     for (const h of Object.values(lock.files) as string[]) expect(h).toMatch(/^[0-9a-f]{64}$/)

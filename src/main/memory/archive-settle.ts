@@ -158,18 +158,21 @@ export async function settleStoppedArchive(opts: { dataDir: string; engineSchema
     const found = pendingCells(memoryDir)
     if (!found) return { kind: 'none' }
     let schema = 0
+    let unreadable: string | null = null
     const unborn: string[] = []
     for (const file of found.all) {
       current = relative(dataDir, file)
       const read = readCellSchema(file)
-      if (!read.ok) throw new Error(read.error)
-      if (read.schema === null) unborn.push(file)
+      if (!read.ok) unreadable ??= `${current}: ${read.error}`
+      else if (read.schema === null) unborn.push(file)
       else if (engineSchema !== null && read.schema > engineSchema) return { kind: 'none' }
       else schema = Math.max(schema, read.schema)
     }
     current = ''
     const pending = found.pending.filter((f) => !unborn.includes(f))
+    // an unreadable cell with nothing pending is for the checks that follow, which refuse it and say why
     if (!pending.length && !unborn.length) return { kind: 'none' }
+    if (unreadable) throw new Error(unreadable)
     const freeBytes = freeDiskBytesOf(dataDir)
     const space = enoughSpaceForBackup(freeBytes, dirBytes(memoryDir))
     if (!space.ok) return { kind: 'no-space', neededBytes: space.neededBytes, missingBytes: space.missingBytes, freeBytes }

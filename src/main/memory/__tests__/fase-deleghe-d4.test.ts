@@ -98,7 +98,16 @@ describe('D4: pulizia dei job finiti (done/failed oltre 7 giorni, a blocchi)', (
     expect(JOB_CLEANUP_BATCH).toBe(5_000)
     const a = store.createAgent('Pulizia D4b', '').id
     const ins = store.db().prepare('INSERT INTO jobs(agent_id, kind, payload_json, run_at, status, attempts, created_at) VALUES(?,?,?,?,?,0,?)')
-    for (let i = 0; i < 12_000; i++) ins.run(a, 'memory-embed', '{}', 0, i % 4 === 3 ? 'failed' : 'done', OLD)
+    // Commit the synthetic fixture before exercising the real cleanup batches.
+    store.db().exec('BEGIN')
+    try {
+      for (let i = 0; i < 12_000; i++) ins.run(a, 'memory-embed', '{}', 0, i % 4 === 3 ? 'failed' : 'done', OLD)
+      store.db().exec('COMMIT')
+    } catch (error) {
+      store.db().exec('ROLLBACK')
+      throw error
+    }
+    expect(listJobs(store.db())).toHaveLength(12_000)
     const removed = cleanupFinishedJobs(store.db(), NOW)
     expect(removed).toBe(12_000)
     expect(listJobs(store.db())).toHaveLength(0)

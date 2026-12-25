@@ -211,7 +211,7 @@ describe('E1: la copia delle celle prima della prima apertura col motore nuovo',
     expect(nomi(dir)).toEqual(['memory', COPIA])
   })
 
-  it('una seconda apertura non rifà il backup', async () => {
+  it('una riapertura con celle e registro invariati non rifà il backup', async () => {
     const e = await eng()
     const dir = celleVecchie('seconda-apertura')
     const st1 = await e.openMemoryEngine({ dataDir: dir, now: GIORNO })
@@ -219,6 +219,21 @@ describe('E1: la copia delle celle prima della prima apertura col motore nuovo',
     await e.closeMemoryEngine()
     // la cella resta a schema 12 finché nessuno la apre (migrazione pigra): la copia c'è già
     expect((await cb()).readCellSchema(join(dir, CELL), { mkdtemp: scratchQui })).toEqual({ ok: true, schema: 12 })
+    // Archive-capable engines create the grants registry even before the first lazy cell migration.
+    if ((await e.engrammaModule())!.preflight) {
+      expect(nomi(join(dir, COPIA))).toEqual(['cells'])
+      const registry = sha(join(dir, 'memory', 'grants.db'))
+      const next = join(dir, 'memory-backup-schema12-2026-11-28')
+      const transition = await e.openMemoryEngine({ dataDir: dir, now: new Date('2026-11-28T08:00:00Z') })
+      expect(transition.available).toBe(true)
+      expect(transition.backup?.dir).toBe(next)
+      await e.closeMemoryEngine()
+      expect(sha(join(next, 'grants.db'))).toBe(registry)
+      expect(readFileSync(join(next, 'DO-NOT-RESTORE.txt'), 'utf8')).toContain('Offline')
+      expect(sha(join(next, COPIA_CELL))).toBe(GOLDEN_SHA)
+      expect(sha(join(dir, COPIA, COPIA_CELL))).toBe(GOLDEN_SHA)
+      expect(nomi(join(dir, COPIA))).toEqual(['cells'])
+    }
     const prima = impronta(dir)
     const st2 = await e.openMemoryEngine({ dataDir: dir, now: new Date('2026-11-28T09:00:00Z') })
     expect(st2.available).toBe(true)
