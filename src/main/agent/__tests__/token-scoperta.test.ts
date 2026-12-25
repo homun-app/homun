@@ -11,7 +11,7 @@ vi.mock('../../sandbox', () => ({ sandboxMode: () => mode.v, browserSandboxOk: (
 
 import {
   systemPrompt, subagentSystemPrompt, withLanguage, PROMPT_TOKEN_BUDGET,
-  GROUP_WHEN, groupWhenLine
+  GROUP_WHEN, groupWhenLine, groupWhenBlock
 } from '../prompts'
 import { toolDefs } from '../tools'
 import { TOOL_GROUPS } from '../core-tools'
@@ -100,6 +100,43 @@ describe('fase token·scoperta (R7.1): una riga «quando» per gruppo nel prompt
     expect(line).toContain('- mcp:gw: ')
     expect(line.length).toBeLessThanOrEqual(110)
   })
+})
+
+const servers = (n: number) => Array.from({ length: n }, (_, i) => `mcp:demo${i}`)
+
+it('keeps builtin guidance lines once each, in input order', () => {
+  const ids = [...servers(20), 'credentials', ...servers(40).slice(20), 'tasks']
+  const lines = groupWhenBlock(ids).split('\n')
+  const cred = groupWhenLine('credentials')
+  const task = groupWhenLine('tasks')
+  expect(lines.filter(l => l === cred)).toHaveLength(1)
+  expect(lines.filter(l => l === task)).toHaveLength(1)
+  expect(lines.indexOf(cred)).toBeLessThan(lines.indexOf(task))
+})
+
+it('large catalog repeats no per-server hints and gives one mcp:/find_tools line', () => {
+  const ids = servers(40)
+  const lines = groupWhenBlock(ids).split('\n')
+  for (const id of ids) {
+    expect(lines.filter(l => l === groupWhenLine(id)).length).toBe(0)
+  }
+  expect(new Set(lines).size).toBe(lines.length)
+  expect(lines).toHaveLength(2)
+})
+
+it('server-only catalog keeps mcp: and find_tools hints', () => {
+  const block = groupWhenBlock(servers(40))
+  expect(block).toMatch(/mcp:/)
+  expect(block).toMatch(/find_tools/)
+})
+
+it('keeps the existing guidance with a single connector and preserves child boundaries', () => {
+  expect(groupWhenBlock(['mcp:gw']).split('\n')[1]).toBe(groupWhenLine('mcp:gw'))
+  const child = subagentSystemPrompt(agent, { id: 'sub_x', title: 'prova' }, ['tasks', ...servers(40)])
+  expect(child).toContain(groupWhenLine('tasks'))
+  expect(child).not.toContain(groupWhenLine('credentials'))
+  expect(child).not.toContain('mcp:demo39')
+  expect(child).toContain('mcp:')
 })
 
 describe('fase token·scoperta (R7.2): document passa nel nucleo', () => {

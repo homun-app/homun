@@ -1,3 +1,4 @@
+import { batchOrigin } from './batch-origin'
 // Operazioni sui SOTTOAGENTI nel daemon (fase 12, punti 4 e 5): il controllo
 // del lotto quando un figlio diventa terminale (UN messaggio di risveglio per
 // lotto, atomico), la scadenza al tick dello scheduler e il recupero al boot
@@ -5,9 +6,11 @@
 // L'interrupt del figlio è una dipendenza iniettabile (come group-runner):
 // niente import statici del loop, i test girano con orologio e interrupt finti.
 import type { DatabaseSync } from 'node:sqlite'
+import { deliveryTransaction } from '../main/store/delivery'
+import { inMission } from '../main/store/mission-context'
 import { enqueueJob } from '../main/store/jobs'
 import {
-  getSubagent, closeSubagent, subagentsOfBatch, wakeBatch, sealBatch, unsealedBatches,
+  getSubagent, closeSubagent, wakeBatch, sealBatch, unsealedBatches,
   unwokenBatches, expiredSubagents, type SubagentRow
 } from '../main/store/subagents'
 import { formatSubagentsDone } from '../shared/agent-message'
@@ -61,12 +64,21 @@ export function onSubagentTerminal(db: DatabaseSync, subagentId: string, emit: E
  * insieme non svegliano il padre due volte: il secondo UPDATE non restituisce
  * righe.
  */
-function checkBatch(db: DatabaseSync, batchId: string, emit: Emitter): void {
-  const sibs = subagentsOfBatch(db, batchId)
-  if (sibs.some((s) => s.status === 'queued' || s.status === 'running')) return
-  const woken = wakeBatch(db, batchId)
-  if (!woken.length) return
-  enqueueWakeJob(db, woken, emit)
+function checkBatch(db: DatabaseSync, batchId: string, emit: Emitter): boolean {
+  const parent = deliveryTransaction(db, () => {
+    // Boot and deadlines run outside the originating turn. Never merge scopes.
+    const owners = db.prepare(`SELECT DISTINCT mission_root, parent_id, parent_task_id
+      FROM subagents WHERE batch_id = ?`).all(batchId)
+    if (owners.length !== 1) return
+    const rows = wakeBatch(db, batchId)
+    if (!rows.length) return
+    const root = owners[0]!.mission_root
+    inMission(root == null ? undefined : Number(root), () => enqueueWakeJob(db, rows))
+    return rows[0]!.parent_id
+  })
+  if (!parent) return false
+  subagentsChanged(parent, emit)
+  return true
 }
 
 /**
@@ -91,9 +103,10 @@ export function subagentsDoneText(rows: ReadonlyArray<SubagentRow>): string {
  * del padre), contaminated se UN figlio ha letto contenuti non fidati — il
  * turno del padre parte già contaminato (lift F8 sui tool con effetti).
  */
-function enqueueWakeJob(db: DatabaseSync, rows: ReadonlyArray<SubagentRow>, emit: Emitter): void {
+function enqueueWakeJob(db: DatabaseSync, rows: ReadonlyArray<SubagentRow>): void {
   const first = rows[0]!
   const text = subagentsDoneText(rows)
+  const parentEntryId = batchOrigin(rows)
   const now = Date.now()
   const flags = {
     ...(rows.some((r) => r.untrusted) ? { untrusted: true } : {}),
@@ -116,14 +129,13 @@ function enqueueWakeJob(db: DatabaseSync, rows: ReadonlyArray<SubagentRow>, emit
       payload: {
         text,
         initiator: 'SUBAGENTS_DONE',
-        extraMeta: { subagentBatch: first.batch_id },
+        extraMeta: { subagentBatch: first.batch_id, ...(parentEntryId ? { parentEntryId } : {}) },
         ...flags
       },
       runAt: now,
       now
     })
   }
-  subagentsChanged(first.parent_id, emit)
 }
 
 /**
@@ -152,11 +164,7 @@ export function sealBatchesAtBoot(db: DatabaseSync, emit: Emitter): number {
 export function wakeDueBatchesAtBoot(db: DatabaseSync, emit: Emitter): number {
   let wokenBatches = 0
   for (const batchId of unwokenBatches(db)) {
-    const rows = wakeBatch(db, batchId)
-    if (rows.length) {
-      enqueueWakeJob(db, rows, emit)
-      wokenBatches++
-    }
+    if (checkBatch(db, batchId, emit)) wokenBatches++
   }
   return wokenBatches
 }

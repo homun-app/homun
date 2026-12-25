@@ -14,6 +14,7 @@
 // (cfg.box: codice di terzi MAI sul Mac); i server del registro/plugin/gateway
 // (cfg.source) NON hanno auto-consenso dalle annotazioni (niente catalogId);
 // un server in attesa di chiavi/variabili (needsAuth) non è offerto al modello.
+import { pollOutput } from './poll-output'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 // fase rilascio (A7): docker fuori dal PATH del Terminale
 import { requireBoxEngine } from '../sandbox/engine'
@@ -23,7 +24,7 @@ import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 // X2 (fase sicurezza-beta16): la categoria chiusa degli errori dei server
 import { McpServerError, classifyMcpError, type McpErrorCategory } from './error-category'
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
-import { getSetting, setSetting } from '../store/db'
+import { db, getSetting, setSetting } from '../store/db'
 import { setMcpAnnotationsLookup } from '../agent/permissions'
 // fase Composio OAuth (C3): l'elenco CHIUSO degli strumenti del server Composio
 import { composioToolPolicy } from '../connectors/composio-meta'
@@ -45,9 +46,11 @@ import { NPM_SERVERS_EGRESS_REFUSED } from '../sandbox/box-egress'
 import type { ToolDef } from '../agent/llm'
 // fase 17c (C3/C5): lo stato needs_auth che la UI mostra è nel catalogo UI; trustKind per la vista Installati
 import { uiText } from '../ui-language'
+import { credentialRevision, readDraftServers, needsDraftRevision, assignDraftRevision, invalidateDraftRoute, type DraftRoute } from './draft-route'
 import { UI } from '../../shared/ui-messages'
 
 export interface McpServerConfig {
+  draftRevision?: string
   id: string
   name: string
   transport: 'stdio' | 'http'
@@ -205,7 +208,7 @@ export function offeredMcpTools<T extends { name: string }>(tools: T[]): T[] {
  * altro nome. Senza server collegato vale lo slug storico «composio».
  */
 export function composioServerTools(): { manageConnections: string; waitForConnections: string } {
-  const cfg = listServers().find((s) => s.catalogId === 'composio')
+  const cfg = readDraftServers().find((s) => s.catalogId === 'composio')
   const prefix = `mcp__${cfg ? toolSlugOf(cfg) : 'composio'}`
   return {
     manageConnections: `${prefix}__COMPOSIO_MANAGE_CONNECTIONS`,
@@ -214,8 +217,10 @@ export function composioServerTools(): { manageConnections: string; waitForConne
 }
 
 const CACHE_TTL = 5 * 60_000
-interface Cached { client: Client; tools: McpToolInfo[]; at: number; config: McpServerConfig }
+interface Cached { credentials: string; client: Client; tools: McpToolInfo[]; at: number; config: McpServerConfig }
 const cache = new Map<string, Cached>()
+const pendingDiscovery = new Map<string, Set<symbol>>()
+class DiscoverySuperseded extends Error {}
 
 export interface McpToolInfo {
   serverId: string
@@ -283,11 +288,33 @@ export function boxStdioArgv(cfg: McpServerConfig, stdioEnv?: Record<string, str
 }
 
 export function listServers(): McpServerConfig[] {
-  return getSetting<McpServerConfig[]>('mcp.servers', [])
+  return readDraftServers().map(({ draftRevision: _revision, ...server }) => server)
 }
 
-export function saveServers(s: McpServerConfig[]): void {
-  setSetting('mcp.servers', s)
+// Initialize server identity only. Existing transcript entries are never rebound.
+export function initializeDraftRevisions(): void {
+  if (!readDraftServers().some(needsDraftRevision)) return
+  const database = db()
+  database.exec('SAVEPOINT initialize_draft_revisions')
+  try {
+    const current = readDraftServers()
+    const next = current.map(cfg => needsDraftRevision(cfg) ? assignDraftRevision(cfg) : cfg)
+    if (current.some(needsDraftRevision)) {
+      setSetting('mcp.servers', next)
+      if (JSON.stringify(readDraftServers()) !== JSON.stringify(next)) throw Error('Server revisions not saved')
+    }
+    database.exec('RELEASE initialize_draft_revisions')
+  } catch (error) {
+    database.exec('ROLLBACK TO initialize_draft_revisions; RELEASE initialize_draft_revisions')
+    throw error
+  }
+}
+
+export function saveServers(s: McpServerConfig[], rotateId?: string): void {
+  const previous = new Map(readDraftServers().map(server => [server.id, server]))
+  const next = s.map(cfg => assignDraftRevision(cfg, cfg.id === rotateId ? undefined : previous.get(cfg.id)))
+  setSetting('mcp.servers', next)
+  if (JSON.stringify(readDraftServers()) !== JSON.stringify(next)) throw Error('Server configuration not saved')
 }
 
 // R1: gli slug degli strumenti vivono nel modulo leggero mcp/slug.ts (serve
@@ -366,7 +393,7 @@ function markStateOk(cfg: McpServerConfig): void {
  */
 async function egressEnvOf(cfg: McpServerConfig): Promise<Record<string, string>> {
   const egress = cfg.egress!
-  const installedNow = (): boolean => listServers().find((s) => s.id === cfg.id)?.egress?.installedAt !== undefined
+  const installedNow = (): boolean => readDraftServers().find((s) => s.id === cfg.id)?.egress?.installedAt !== undefined
   const allow = (): readonly string[] => mcpEgressAllowHosts(egress.allowHosts, installedNow())
   const port = await ensureMcpEgressProxy(cfg.id, allow)
   let proxyUrl = `http://host.docker.internal:${port}`
@@ -462,25 +489,62 @@ async function connect(cfg: McpServerConfig): Promise<Client> {
   return client
 }
 
+function waitingForManualEnv(cfg: McpServerConfig): boolean {
+  return cfg.transport === 'stdio' && !cfg.box && !cfg.catalogId && !cfg.source && cfg.needsAuth?.kind === 'env'
+}
+
 async function ensure(cfg: McpServerConfig, force = false): Promise<Cached> {
+  if (needsDraftRevision(cfg)) {
+    initializeDraftRevisions()
+    const current = readDraftServers().find(s => s.id === cfg.id)
+    if (!current || !current.draftRevision) throw new DiscoverySuperseded('Configuration changed')
+    const { draftRevision: _new, ...saved } = current
+    const { draftRevision: _old, ...requested } = cfg
+    if (JSON.stringify(saved) !== JSON.stringify(requested)) throw new DiscoverySuperseded('Configuration changed')
+    cfg = current
+    force = true
+  }
+  // Imported placeholders also block explicit discovery and cached clients.
+  if (waitingForManualEnv(cfg)) {
+    throw new McpServerError(uiText(UI.connServerNeedsSetup, {
+      name: cfg.name, keys: cfg.needsAuth!.keys.join(', ')
+    }), 'startup-error')
+  }
+  const credentials = credentialRevision(cfg.id)
   const hit = cache.get(cfg.id)
-  if (!force && hit && Date.now() - hit.at < CACHE_TTL) return hit
+  if (!force && hit && hit.credentials === credentials && hit.config.draftRevision === cfg.draftRevision && Date.now() - hit.at < CACHE_TTL) return hit
   if (hit) {
     void hit.client.close().catch(() => undefined)
     cache.delete(cfg.id)
   }
-  let client: Client
+  const pending = pendingDiscovery.get(cfg.id) ?? new Set<symbol>()
+  const token = Symbol()
+  pending.add(token)
+  pendingDiscovery.set(cfg.id, pending)
+  let client: Client | undefined
   let res: Awaited<ReturnType<Client['listTools']>>
   try {
     client = await connect(cfg)
+    if (!pending.has(token)) throw new DiscoverySuperseded()
     res = await client.listTools()
+    if (!pending.has(token)) throw new DiscoverySuperseded()
   } catch (e) {
+    // A failed tools/list leaves an initialized client outside the cache.
+    // Close only this attempt. The SDK bounds stdio shutdown internally.
+    if (client) {
+      const closing = client.close().catch(() => undefined)
+      if (cfg.transport === 'stdio') await closing
+    }
+    if (!pending.has(token)) throw new DiscoverySuperseded('Configuration changed')
     // M2: il 401 si scopre OVUNQUE si connetta — anche qui, usato da
     // activeTools all'inizio del turno — non solo in testServer/callTool:
     // altrimenti un token scaduto resterebbe un errore generico ritentato a
     // ogni turno, senza mai il bottone "Riconnetti"
     if (e instanceof UnauthorizedError) markNeedsAuth(cfg, uiText(UI.connTokenExpired))
     throw e
+  } finally {
+    pending.delete(token)
+    if (!pending.size && pendingDiscovery.get(cfg.id) === pending) pendingDiscovery.delete(cfg.id)
   }
   // fase Composio OAuth (C3) + K6 (ritocchi): la tabella degli strumenti di
   // Composio vale PER NOME su OGNI server (come il gate del blocco). Il
@@ -491,7 +555,7 @@ async function ensure(cfg: McpServerConfig, force = false): Promise<Cached> {
   // pacchetto nella cache del box — da questo momento il proxy nega anche
   // registry.npmjs.org (l'aggiornamento di versione è una card NUOVA)
   if (cfg.egress && cfg.egress.installedAt === undefined) {
-    const all = listServers()
+    const all = readDraftServers()
     const i = all.findIndex((x) => x.id === cfg.id)
     if (i !== -1 && all[i]!.egress?.installedAt === undefined) {
       all[i] = { ...all[i]!, egress: { ...all[i]!.egress!, installedAt: Date.now() } }
@@ -502,7 +566,7 @@ async function ensure(cfg: McpServerConfig, force = false): Promise<Cached> {
   // si segna sulla config (firstOkAt) — è la prova che funziona; la
   // migrazione spegne i server http mai connessi rimasti da aggiunte fallite
   if (cfg.transport === 'http' && cfg.firstOkAt === undefined) {
-    const all = listServers()
+    const all = readDraftServers()
     const i = all.findIndex((x) => x.id === cfg.id)
     if (i !== -1 && all[i]!.firstOkAt === undefined) {
       all[i] = { ...all[i]!, firstOkAt: Date.now() }
@@ -521,7 +585,7 @@ async function ensure(cfg: McpServerConfig, force = false): Promise<Cached> {
     },
     ...(t.annotations ? { annotations: t.annotations as McpAnnotations } : {})
   }))
-  const entry: Cached = { client, tools, at: Date.now(), config: cfg }
+  const entry: Cached = { credentials, client, tools, at: Date.now(), config: cfg }
   cache.set(cfg.id, entry)
   return entry
 }
@@ -532,10 +596,11 @@ async function ensure(cfg: McpServerConfig, force = false): Promise<Cached> {
  * alla sorgente) — la nota al bot usa SOLO quella, mai il testo libero.
  */
 export async function testServer(id: string): Promise<{ ok: boolean; error?: string; tools?: string[]; category?: McpErrorCategory }> {
-  const cfg = listServers().find((s) => s.id === id)
+  const cfg = readDraftServers().find((s) => s.id === id)
   if (!cfg) return { ok: false, error: 'server not found', category: 'unknown-error' }
   try {
     const c = await ensure(cfg, true)
+    if (cache.get(id) !== c) return { ok: false, error: 'Configuration changed' }
     // V1 (fase stato-vivo): una prova riuscita pulisce l'eventuale 'error' di
     // prima (il server torna nei tool del turno e nel blocco «Collegamenti
     // ora» non risulta più rotto)
@@ -543,12 +608,13 @@ export async function testServer(id: string): Promise<{ ok: boolean; error?: str
     return { ok: true, tools: c.tools.map((t) => t.def.name) }
   } catch (e) {
     if (e instanceof UnauthorizedError) markNeedsAuth(cfg, uiText(UI.connTokenExpired))
+    if (e instanceof DiscoverySuperseded) return { ok: false, error: e.message }
     // PL3 (fase plugin): l'esito del test si RICORDA anche per i server
     // manuali — la pagina «Plugin» dice «non parte · Vedi perché» con
     // l'evidenza dell'ultima prova (l'errore resta SOLO nella UI, tagliato).
     // V1: anche la CATEGORIA X2 si ricorda (il blocco «Collegamenti ora» del
     // prompt usa solo la frase fissa, mai il testo libero)
-    markStateError(cfg, e instanceof Error ? e.message : String(e), classifyMcpError(e))
+    if (!waitingForManualEnv(cfg)) markStateError(cfg, e instanceof Error ? e.message : String(e), classifyMcpError(e))
     return { ok: false, error: e instanceof Error ? e.message : String(e), category: classifyMcpError(e) }
   }
 }
@@ -559,6 +625,13 @@ export async function testServer(id: string): Promise<{ ok: boolean; error?: str
  * riusa la connessione (e le credenziali) di quello tolto.
  */
 export function disconnectServer(id: string): void {
+  invalidateDraftRoute(id)
+  refreshServerClient(id)
+}
+
+export function refreshServerClient(id: string): void {
+  pendingDiscovery.get(id)?.clear()
+  pendingDiscovery.delete(id)
   const hit = cache.get(id)
   cache.delete(id)
   if (hit) void hit.client.close().catch(() => undefined)
@@ -568,7 +641,7 @@ export function disconnectServer(id: string): void {
 export async function toolsOfServer(id: string): Promise<
   Array<{ name: string; description: string; annotations?: McpAnnotations }>
 > {
-  const cfg = listServers().find((s) => s.id === id)
+  const cfg = readDraftServers().find((s) => s.id === id)
   if (!cfg) throw new Error('server not found')
   const c = await ensure(cfg, true)
   return c.tools.map((t) => ({
@@ -589,7 +662,7 @@ export async function toolsOfServer(id: string): Promise<
 export async function activeTools(agentId?: string): Promise<ToolDef[]> {
   const out: ToolDef[] = []
   const owner = agentId !== undefined ? boxOwnerOf(agentId) : undefined
-  const servers = agentId !== undefined ? serversForAgent(listServers(), agentId, owner) : listServers()
+  const servers = agentId !== undefined ? serversForAgent(readDraftServers(), agentId, owner) : readDraftServers()
   for (const cfg of servers.filter((s) => s.enabled && !skippedByConnectorState(s))) {
     try {
       const c = await ensure(cfg)
@@ -642,7 +715,7 @@ export async function mcpGroupAppsForAgent(mcpToolDefs: ToolDef[]): Promise<Reco
 export async function activeServersForAgent(agentId?: string): Promise<Array<{ id: string; name: string; tools: ToolDef[] }>> {
   const out: Array<{ id: string; name: string; tools: ToolDef[] }> = []
   const owner = agentId !== undefined ? boxOwnerOf(agentId) : undefined
-  const servers = agentId !== undefined ? serversForAgent(listServers(), agentId, owner) : listServers()
+  const servers = agentId !== undefined ? serversForAgent(readDraftServers(), agentId, owner) : readDraftServers()
   for (const cfg of servers.filter((s) => s.enabled && !skippedByConnectorState(s))) {
     try {
       const c = await ensure(cfg)
@@ -672,7 +745,7 @@ export async function activeServersForAgent(agentId?: string): Promise<Array<{ i
  */
 export function failingServersForAgent(agentId?: string): Array<{ id: string; name: string; category: McpErrorCategory }> {
   const owner = agentId !== undefined ? boxOwnerOf(agentId) : undefined
-  const servers = agentId !== undefined ? serversForAgent(listServers(), agentId, owner) : listServers()
+  const servers = agentId !== undefined ? serversForAgent(readDraftServers(), agentId, owner) : readDraftServers()
   const out: Array<{ id: string; name: string; category: McpErrorCategory }> = []
   for (const cfg of servers) {
     if (!cfg.enabled || cfg.needsAuth) continue
@@ -694,7 +767,7 @@ export function failingServersForAgent(agentId?: string): Array<{ id: string; na
  */
 export function offServersForAgent(agentId?: string): Array<{ id: string; name: string }> {
   const owner = agentId !== undefined ? boxOwnerOf(agentId) : undefined
-  const servers = agentId !== undefined ? serversForAgent(listServers(), agentId, owner) : listServers()
+  const servers = agentId !== undefined ? serversForAgent(readDraftServers(), agentId, owner) : readDraftServers()
   return servers.filter((s) => !s.enabled && !s.needsAuth).map((s) => ({ id: s.id, name: s.name }))
 }
 
@@ -706,7 +779,7 @@ export function offServersForAgent(agentId?: string): Array<{ id: string; name: 
 export async function appsForAgent(agentId?: string): Promise<string[]> {
   const names: string[] = []
   const owner = agentId !== undefined ? boxOwnerOf(agentId) : undefined
-  const servers = agentId !== undefined ? serversForAgent(listServers(), agentId, owner) : listServers()
+  const servers = agentId !== undefined ? serversForAgent(readDraftServers(), agentId, owner) : readDraftServers()
   for (const cfg of servers.filter((s) => s.enabled && !skippedByConnectorState(s))) {
     // fase Composio OAuth (C8): per il server Composio si elencano i TOOLKIT
     // collegati («app: Gmail, Slack (tramite Composio)»), non «Composio»
@@ -744,7 +817,7 @@ export class McpNeedsReconnectError extends Error {
  * SEMPRE con sync_response_to_workbench false (l'ultima difesa: la workbench
  * non è offerta).
  */
-export async function callTool(fullName: string, args: Record<string, unknown>, opts?: { timeoutMs?: number }): Promise<string> {
+export async function callTool(fullName: string, args: Record<string, unknown>, opts?: { timeoutMs?: number; pollIdField?: string; draftRoute?: DraftRoute; reserveDraft?: () => void }): Promise<string> {
   // fase app (A5): l'esecuzione passa dal modulo Composio del daemon, con la
   // STESSA versione dello schema mostrato e gli errori ripuliti
   if (fullName.startsWith('composio__')) {
@@ -756,7 +829,8 @@ export async function callTool(fullName: string, args: Record<string, unknown>, 
   const originalName = parts.slice(2).join('__')
   // R1: il routing per toolSlug (mcp__<toolSlug>__…): il primo server
   // abilitato col prefisso GIUSTO — mai più «il primo che slacca per nome»
-  const cfg = serverOfToolName(listServers(), fullName)
+  if (opts?.draftRoute && !opts.draftRoute(fullName)) throw new Error('MCP connection changed before dispatch')
+  const cfg = serverOfToolName(readDraftServers(), fullName)
   if (cfg) {
     // C3 + K6 (ritocchi): uno strumento COMPOSIO_* che non offriamo, chiamato
     // per nome dal modello lo stesso, si rifiuta su OGNI server (per nome,
@@ -786,6 +860,9 @@ export async function callTool(fullName: string, args: Record<string, unknown>, 
       const callArgs = t.originalName === COMPOSIO_MULTI_EXECUTE_TOOL
         ? forceSyncResponseToWorkbenchOff(args)
         : args
+      if (opts?.draftRoute && !opts.draftRoute(fullName, cc.config, cc.credentials)) throw new Error('MCP connection changed before dispatch')
+      // No await between the durable claim and the first attempt.
+      opts?.reserveDraft?.()
       return cc.client.callTool(
         { name: t.originalName, arguments: callArgs },
         undefined,
@@ -796,16 +873,19 @@ export async function callTool(fullName: string, args: Record<string, unknown>, 
       const res = (await callMcpWithRetry({
         server: toolSlugOf(cfg),
         tool: tool.originalName,
-        isRead: mcpCallIsRead(originalName, args),
+        isRead: !opts?.reserveDraft && mcpCallIsRead(originalName, args),
         attempt,
         // il token scaduto non si ripete: ha la sua card di riconnessione
         retryWhen: (e) => !(e instanceof UnauthorizedError)
-      })) as { isError?: boolean; content?: Array<{ type: string; text?: string }> }
+      })) as { isError?: boolean; structuredContent?: unknown; content?: Array<{ type: string; text?: string }> }
       // A transport response can still be a failed operation. Never use
       // untrusted tool output as proof of delivery or as an error message.
       if (res.isError === true) throw new Error('Operation not confirmed')
       const content = res.content as Array<{ type: string; text?: string }> | undefined
       const text = (content ?? []).filter((p) => p.type === 'text').map((p) => p.text ?? '').join('\n')
+      if (opts?.pollIdField && res.structuredContent !== undefined) {
+        return pollOutput(text, res.structuredContent, opts.pollIdField)
+      }
       return text || JSON.stringify(res).slice(0, 4000)
     } catch (e) {
       if (e instanceof UnauthorizedError) {

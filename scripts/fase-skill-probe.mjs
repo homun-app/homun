@@ -24,6 +24,7 @@
 // mai niente e un daemon restava vivo (S10.2 non risolto). Le cartelle
 // temporanee si cancellano SODO DOPO che i daemon sono spariti.
 // Niente Docker, nessun push, mai il Portachiavi vero.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { execSync } from 'node:child_process'
@@ -34,7 +35,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/'
+const TMP_BASE = baseTemporanea() + '/'
 const SHOTS = join(ROOT, 'docs', 'catture', 'skill')
 mkdirSync(SHOTS, { recursive: true })
 
@@ -106,6 +107,7 @@ const launchApp = (userData, debugPort) => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       // userData: la cartella dati del daemon (DB, skills) è <userData>/data
       SANDBOT_TEST_USER_DATA: userData,
@@ -720,7 +722,9 @@ try {
   // ============ 6. l'EXPORT (S4) ============
   const saved = await r.rpc(`skillsSave(${JSON.stringify({ name: 'esporta-prova', description: 'skill temporanea per la prova di esportazione', body: 'istruzioni' })})`)
   check('export: la skill di prova si salva', saved?.ok === true)
-  const exp = await r.rpc('skillsExport("esporta-prova")')
+  const preview = await r.rpc('skillsExportPreview("esporta-prova")')
+  check('export: la sola anteprima non copia', !!preview?.digest && !existsSync(preview.destination))
+  const exp = await r.rpc(`skillsExport("esporta-prova", ${JSON.stringify(preview.digest)})`)
   const expOk = exp?.ok === true && exp.path.startsWith(join(homedir(), 'Downloads', 'Homun', 'skills', 'esporta-prova')) && existsSync(join(exp.path, 'SKILL.md'))
   check('export: la cartella finisce in ~/Downloads/Homun/skills/<name>/ con lo SKILL.md', expOk, exp?.path ?? JSON.stringify(exp))
   if (exp?.path) { try { rmSync(exp.path, { recursive: true, force: true }) } catch { /* già via */ } }

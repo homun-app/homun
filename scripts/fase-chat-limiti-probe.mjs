@@ -31,6 +31,7 @@
 //   catture CDP in docs/catture/chat-limiti/.
 // A FINE SONDA si chiude ANCHE il daemon di sviluppo (pid in daemon.lock
 // dentro la cartella dati temporanea), la cartella viene rimossa, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
@@ -40,7 +41,7 @@ import { join, resolve } from 'node:path'
 
 const ROOT = process.env.SANDBOT_PROBE_ROOT ?? resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-fase-chat-limiti-')
+const TMP = mkdtempSync(baseTemporanea() + '/sandbot-fase-chat-limiti-')
 const DATA = join(TMP, 'data')
 const SHOTS = join(ROOT, 'docs', 'catture', 'chat-limiti')
 mkdirSync(DATA, { recursive: true })
@@ -171,6 +172,7 @@ const app = spawn(ELECTRON, ['.', `--remote-debugging-port=${DEBUG_PORT}`], {
   cwd: ROOT,
   env: {
     HOME: process.env.HOME,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
     SANDBOT_TEST_USER_DATA: DATA,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

@@ -1,6 +1,7 @@
 // Tool del daemon — i bot: elenco, creazione, modifica, eliminazione.
 // tools.ts unisce le definizioni di tutte le famiglie e le chiama dallo switch di executeTool.
 
+import { currentMission } from '../../store/mission-context'
 import type { ToolDef } from '../llm'
 import { coordinatorNowText } from '../group-turns'
 import type { ToolExecResult, ToolTurnContext } from './types'
@@ -100,17 +101,31 @@ export async function listAgentsTool(
   // bot è membro (id, membri, coordinatore) per post_to_group
   const dbMod = await import('../../store/db')
   const groupsMod = await import('../../store/groups')
-  const others = dbMod.listAgents().filter((a) => a.id !== agentId)
+  const root = currentMission()
+  if (root !== undefined) {
+    const groupId = groupsMod.getGroupMessage(root)?.group_id
+    const group = groupsMod.groupsOfMember(agentId).find(g => g.id === groupId)
+    const members = group ? groupsMod.groupMemberIds(group.id, root) : []
+    if (!group || !members.includes(agentId)) return { output: 'Mission team unavailable.', meta: { error: true } }
+    const lines = [`Mission team: ${group.name} (group id ${group.id}). Delegate via post_to_group only.`]
+    for (const id of members) {
+      const member = dbMod.getAgent(id)
+      if (member) lines.push(`- ${member.name} (id ${id})${id === group.coordinator_id ? ' — coordinator' : ''}`)
+    }
+    return { output: lines.join('\n'), meta: {} }
+  }
+  const roster = dbMod.listAgents()
+  const others = roster.filter((a) => a.id !== agentId)
   const lines = others.length
     ? others.map((a) => `- ${a.name} (id ${a.id}) · status: ${a.status}${a.description ? ` · ${a.description}` : ''}`)
     : ['No other bots: you are the user\'s only agent.']
-  const nameOf = (id: string): string => dbMod.listAgents().find((a) => a.id === id)?.name ?? id
+  const names = new Map(roster.map(a => [a.id, a.name]))
   const groups = groupsMod.groupsOfMember(agentId)
   if (groups.length) {
     lines.push('', 'GROUPS you belong to (write with post_to_group; @name calls a member, @all = everyone):')
     for (const g of groups) {
-      const members = groupsMod.groupMemberIds(g.id).map(nameOf)
-      lines.push(`- ${g.name} (group id ${g.id}, members: ${members.join(', ')})${g.coordinator_id ? ` — coordinator: ${nameOf(g.coordinator_id)}` : ''}`)
+      const members = groupsMod.groupMemberIds(g.id).filter(id => names.has(id)).map(id => names.get(id))
+      lines.push(`- ${g.name} (group id ${g.id}, members: ${members.join(', ')})${g.coordinator_id && names.has(g.coordinator_id) ? ` — coordinator: ${names.get(g.coordinator_id)}` : ''}`)
     }
   }
   return { output: lines.join('\n'), meta: {} }
@@ -206,12 +221,14 @@ export async function updateAgentTool(
   // fase 10 (punto 1): senza card solo per i PROPRI bot (il loop bypassa il
   // gate); per gli altri la card è il consenso dell'utente. Il principale mai.
   const dbMod = await import('../../store/db')
+  const { mainAgentOf } = await import('../../../daemon/presence')
   const target = dbMod.getAgent(String(input.agentId ?? ''))
   if (!target) return { output: `Bot not found ("${String(input.agentId ?? '')}"): find the exact id with list_agents.`, meta: {} }
+  if (target.archivedAt != null || target.deletedAt != null) return { output: 'Bot unavailable. Refresh list_agents.', meta: { error: true } }
   // fase 12 (punto 1): un id di FIGLIO non si aggiorna da qui
   const refusal = dbMod.subagentRefusal(target.id)
   if (refusal) return { output: refusal, meta: {} }
-  const main = (await import('../../../daemon/presence')).mainAgentOf(dbMod.listAgents(), dbMod.getSetting<string | null>('mainAgentId', null))
+  const main = mainAgentOf(dbMod.listAgents(), dbMod.getSetting<string | null>('mainAgentId', null))
   if (main?.id === target.id) {
     return { output: 'The main bot cannot be modified from tools: it is the user\'s point of contact.', meta: {} }
   }
@@ -294,9 +311,12 @@ export async function deleteAgentTool(
   // da questo agente — l'esecuzione ricontrolla comunque la proprietà
   const dbMod = await import('../../store/db')
   const { cancelAgentJobs } = await import('../../store/jobs')
+  const { mainAgentOf } = await import('../../../daemon/presence')
+  const loopMod = await import('../loop')
   const target = dbMod.getAgent(String(input.agentId ?? ''))
   if (!target) return { output: `Bot not found ("${String(input.agentId ?? '')}").`, meta: {} }
-  const main = (await import('../../../daemon/presence')).mainAgentOf(dbMod.listAgents(), dbMod.getSetting<string | null>('mainAgentId', null))
+  if (target.archivedAt != null || target.deletedAt != null) return { output: 'Bot unavailable. Refresh list_agents.', meta: { error: true } }
+  const main = mainAgentOf(dbMod.listAgents(), dbMod.getSetting<string | null>('mainAgentId', null))
   if (main?.id === target.id) {
     return { output: 'The main bot cannot be deleted.', meta: {} }
   }
@@ -307,7 +327,6 @@ export async function deleteAgentTool(
     return { output: `"${target.name}" is not a bot you created: you can only delete your own. Talk to the user or the creator.`, meta: {} }
   }
   // come agents:delete della RPC: prima si ferma il turno, poi la coda
-  const loopMod = await import('../loop')
   loopMod.interrupt(target.id)
   cancelAgentJobs(dbMod.db(), target.id)
   const elections = dbMod.deleteAgent(target.id)

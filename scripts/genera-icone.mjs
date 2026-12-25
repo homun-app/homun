@@ -25,13 +25,14 @@
 // icon.svg (i tre <rect> letti e riuniti in un <path> unico evenodd). Se gli
 // occhi a 16 px spariscono, OCCHI_SCALA li allarga in proporzione intorno al
 // centro (il valore usato è nella manifest e nel REPORT).
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const SVG_PATH = join(ROOT, 'build', 'icon.svg')
 
 // Allargamento degli occhi del TRAY (1 = proporzioni esatte dell'SVG).

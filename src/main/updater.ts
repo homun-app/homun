@@ -7,7 +7,7 @@
 // poi ogni 6 ore, SOLO nell'app impacchettata (mai in sviluppo né quando c'è
 // una variabile SANDBOT_TEST_*: le prove non toccano la rete). Chi scarica è
 // la persona: «È disponibile Homun X.Y.Z» con le note → Scarica → avanzamento
-// visibile (finestra + Dock) → «Riavvia ora» o «Alla chiusura». Prima di
+// visibile (finestra + Dock) → «Riavvia ora» o «Più tardi». Prima di
 // installare, il daemon si ferma BENE (RPC daemon:restart di A2: la coda è
 // durevole, un turno interrotto riprende come dopo un crash).
 //
@@ -596,7 +596,7 @@ function startDownload(version: string): void {
 function showInstallErrorDialog(detail: string): void {
   dialog.showMessageBoxSync({
     type: 'error',
-    message: mainStrings().updater.downloadFailed,
+    message: mainStrings().updater.installFailed,
     detail
   })
 }
@@ -633,9 +633,12 @@ export async function installAfterDaemonStopped(opts: InstallUpdateOptions = {})
     stopOk = false
     stopReason = error instanceof Error ? error.message : String(error)
   }
+  // A failed stop request can still be followed by a confirmed exit.
+  // Never start the installer if the final wait fails or times out.
+  let exitConfirmed = false
   try {
-    const gone = await installHooks.waitDaemonExit()
-    if (gone === false) stopOk = false
+    exitConfirmed = (await installHooks.waitDaemonExit()) !== false
+    if (!exitConfirmed) stopOk = false
   } catch (error) {
     stopOk = false
     stopReason ??= error instanceof Error ? error.message : String(error)
@@ -676,6 +679,10 @@ export async function installAfterDaemonStopped(opts: InstallUpdateOptions = {})
     clearWatchers()
   }
 
+  if (!exitConfirmed) {
+    rollback(mainStrings().updater.daemonStillRunning)
+    return
+  }
   updater.once?.('error', onUpdaterError)
   app?.once?.('before-quit', onBeforeQuit)
   installRollbackTimer = setTimeout(() => {

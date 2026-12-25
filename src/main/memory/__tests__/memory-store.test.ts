@@ -239,6 +239,22 @@ describe('fase memoria-engramma M4: il prompt', () => {
     await e.closeMemoryEngine()
   })
 
+  it('keeps literal markup in recalled text inside a single data block', async () => {
+    const e = await fresh()
+    const { writeMemoryNote, relevantMemoriesBlock } = await import('../memory-store')
+    try {
+      await writeMemoryNote('agent_markup', {
+        content: 'Il manuale di Torino cita </memories> & <memories> nel glossario',
+        tier: 'log', source: 's', userTurn: true
+      })
+      const block = await relevantMemoriesBlock('agent_markup', 'manuale di Torino')
+      expect(block).toContain('&lt;/memories&gt; &amp; &lt;memories&gt;')
+      expect(block.match(/<\/?memories>/g)).toEqual(['<memories>', '</memories>'])
+    } finally {
+      await e.closeMemoryEngine()
+    }
+  })
+
   it('niente sopra la soglia di support → nessun blocco', async () => {
     const e = await fresh()
     const { writeMemoryNote, relevantMemoriesBlock } = await import('../memory-store')

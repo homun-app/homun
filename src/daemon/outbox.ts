@@ -6,11 +6,11 @@
 // apre la chat dell'agente. I turni avviati dall'utente e i messaggi urgent
 // non passano mai dall'outbox (deciso nel loop), il look-around neppure
 // (turno user-message con initiator LOOK_AROUND).
-import { getSetting } from '../main/store/db'
+import { deliveryTransaction } from '../main/store/delivery'
 // fase 17c (C2): la riga «Mentre eri via:» è un id del catalogo UI
 import { uiLanguage, formatUi, ui } from '../main/ui-language'
 import { UI } from '../shared/ui-messages'
-import { allHeldOutbox, heldOutboxForAgent, releaseOutboxEntry, getEntries, updateEntryMeta, appendEntry, type OutboxRow } from '../main/store/db'
+import { db, getSetting, allHeldOutbox, heldOutboxForAgent, releaseOutboxEntry, getEntries, updateEntryMeta, appendEntry } from '../main/store/db'
 import { tzParts, parseHm, localTimeZone } from './tz'
 import type { SandbotEvent, TranscriptEntry } from '../shared/types'
 
@@ -47,41 +47,54 @@ export function inDeliveryWindow(now: number, tz: string, cfg: DeliveryWindowCon
 
 type Emitter = (e: SandbotEvent) => void
 
-/** La riga «Mentre eri via:» (meta.ui per la lingua dell'interfaccia, fase 17c). */
-function awayNotice(agentId: string, emit: Emitter): void {
-  const text = ui(UI.awayLine)
-  const notice = appendEntry({ agentId, kind: 'notice', role: 'system', content: formatUi(text, uiLanguage()), meta: { ui: text } })
-  emit({ type: 'entries', agentId, entries: [notice] })
-}
-
-/** Rimuove meta.held da una entry e la riemette alla UI. */
-function deliverEntry(row: OutboxRow, emit: Emitter): TranscriptEntry | null {
-  const entry = getEntries(row.agent_id).find((e) => e.id === row.entry_id)
-  releaseOutboxEntry(row.entry_id)
-  if (!entry) return null
-  const meta = { ...(entry.meta ?? {}) }
-  delete meta.held
-  updateEntryMeta(entry.id, meta)
-  const updated = getEntries(row.agent_id).find((e) => e.id === entry.id)
-  if (updated) emit({ type: 'entries', agentId: row.agent_id, entries: [updated] })
-  return updated ?? null
-}
-
-/**
- * Consegna i messaggi trattenuti di UN agente (finestra o apertura della
- * chat): compaiono insieme, in ordine, con la riga "Mentre eri via:" se
- * l'utente è assente. Torna le entry consegnate.
- */
+// Opening a chat and the scheduled window share one durable transition.
+// Never publish half a batch, and never retry a committed delivery because
+// a view disconnected. The renderer reloads the transcript on open.
 export function deliverHeldForAgent(agentId: string, emit: Emitter, opts: { now: number; lastSeen: number }): TranscriptEntry[] {
-  const rows = heldOutboxForAgent(agentId)
-  if (!rows.length) return []
-  if (opts.now - opts.lastSeen > AWAY_NOTICE_MS) awayNotice(agentId, emit)
-  const out: TranscriptEntry[] = []
-  for (const row of rows) {
-    const e = deliverEntry(row, emit)
-    if (e) out.push(e)
+  if (!heldOutboxForAgent(agentId).length) return []
+  const release = () => deliveryTransaction(db(), () => {
+    const rows = heldOutboxForAgent(agentId)
+    const delivered: TranscriptEntry[] = []
+    if (!rows.length) return { delivered, notice: undefined }
+    const entries = new Map(getEntries(agentId, rows[0]!.entry_id - 1).map(e => [e.id, e]))
+    for (const row of rows) {
+      const entry = entries.get(row.entry_id)
+      if (entry?.meta?.held === true) {
+        const meta = { ...entry.meta }
+        delete meta.held
+        if (!updateEntryMeta(entry.id, meta)) throw Error('Held message was not updated')
+        delivered.push({ ...entry, meta })
+      }
+      if (!releaseOutboxEntry(row.entry_id)) throw Error('Outbox release was not saved')
+    }
+    try {
+      const mark = db().prepare('UPDATE routine_outputs SET released_at=? WHERE entry_id=? AND released_at IS NULL')
+      for (const entry of delivered) mark.run(opts.now, entry.id)
+    } catch { /* diagnostics must not block delivery */ }
+    let notice: TranscriptEntry | undefined
+    if (delivered.length && opts.now - opts.lastSeen > AWAY_NOTICE_MS) {
+      const text = ui(UI.awayLine)
+      notice = appendEntry({ agentId, kind: 'notice', role: 'system', content: formatUi(text, uiLanguage()), meta: { ui: text } })
+    }
+    return { delivered, notice }
+  })
+  let batch: ReturnType<typeof release>
+  try {
+    batch = release()
+  } catch (error) {
+    // The entire agent batch was rolled back, including earlier rows.
+    try {
+      if (!db().isTransaction) db().prepare(`UPDATE routine_outputs SET deferrals=deferrals+1,last_deferred_at=?
+        WHERE released_at IS NULL AND entry_id IN (SELECT entry_id FROM outbox WHERE agent_id=?)`).run(opts.now, agentId)
+    } catch { /* preserve the original error */ }
+    throw error
   }
-  return out
+  const { delivered, notice } = batch
+  for (const entry of notice ? [notice, ...delivered] : delivered) {
+    try { emit({ type: 'entries', agentId, entries: [entry] }) }
+    catch { console.warn('[sandbotd] Outbox event delivery failed') }
+  }
+  return delivered
 }
 
 /** Tick del daemon: nella finestra consegna TUTTE le outbox (per agente, in ordine). */
@@ -89,14 +102,8 @@ export function deliverDueHeld(emit: Emitter, now: number, getLastSeen: () => nu
   const tz = getSetting<string>('userTimeZone', '') || localTimeZone()
   const cfg = { ...DEFAULT_DELIVERY_WINDOW, ...getSetting<Partial<DeliveryWindowConfig>>('deliveryWindow', {}) } as DeliveryWindowConfig
   if (!inDeliveryWindow(now, tz, cfg)) return
-  const byAgent = new Map<string, OutboxRow[]>()
-  for (const row of allHeldOutbox()) {
-    const list = byAgent.get(row.agent_id) ?? []
-    list.push(row)
-    byAgent.set(row.agent_id, list)
-  }
-  for (const [agentId, rows] of byAgent) {
-    if (now - getLastSeen() > AWAY_NOTICE_MS) awayNotice(agentId, emit)
-    for (const row of rows) deliverEntry(row, emit)
+  for (const agentId of new Set(allHeldOutbox().map(row => row.agent_id))) {
+    try { deliverHeldForAgent(agentId, emit, { now, lastSeen: getLastSeen() }) }
+    catch { console.warn('[sandbotd] Outbox batch deferred') }
   }
 }

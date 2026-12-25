@@ -84,7 +84,7 @@ export interface AutoReviewAction {
  * - turno privato aperto da un suo messaggio → quel messaggio (userText);
  * - routine a orario senza evento esterno → le istruzioni della routine
  *   (le ha scritte lui: arrivano come userText del turno di routine);
- * - risvegli di sistema (SHELL_DONE, SUBAGENTS_DONE, CONNECTOR_CONNECTED,
+ * - risvegli di sistema (SHELL_DONE, CONNECTOR_CONNECTED,
  *   ROUTINE) → l'ultimo messaggio role user/kind message della
  *   conversazione di quel bot (un messaggio di un altro bot DOPO non conta);
  * - tutto il resto (gruppi, figli, task, eventi esterni) → vuoto: il
@@ -96,7 +96,7 @@ export const MAX_OWNER_WORDS_CHARS = 1_000
 export const MAX_BOT_BRIEF_CHARS = 240
 
 /** I risvegli di sistema che guardano l'ultimo messaggio utente della chat. */
-const WAKE_INITIATORS = new Set(['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE'])
+const WAKE_INITIATORS = new Set(['SHELL_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE'])
 
 export interface OwnerWordsTurn {
   source: 'user' | 'routine' | 'group' | string
@@ -112,7 +112,8 @@ export interface OwnerWordsTurn {
   /** il testo che apre il turno (il messaggio utente, o le istruzioni della routine) */
   userText: string
   /** la conversazione del bot (per i risvegli di sistema) */
-  entries?: ReadonlyArray<{ role: string; kind: string; content: string }>
+  parentEntryId?: number
+  entries?: ReadonlyArray<{ id?: number; role: string; kind: string; content: string; meta?: Record<string, unknown> | null }>
 }
 
 const truncateWords = (text: string, max: number): string => {
@@ -135,8 +136,13 @@ export function ownerWordsOf(turn: OwnerWordsTurn): string {
     return truncateWords(turn.userText, MAX_OWNER_WORDS_CHARS)
   }
   // risvegli di sistema: l'ultimo messaggio utente della conversazione
-  if (turn.initiator !== undefined && WAKE_INITIATORS.has(turn.initiator)) {
-    const last = [...(turn.entries ?? [])].reverse().find((e) => e.role === 'user' && e.kind === 'message')
+  if (turn.initiator === 'SUBAGENTS_DONE' || (turn.initiator && WAKE_INITIATORS.has(turn.initiator))) {
+    const child = turn.initiator === 'SUBAGENTS_DONE'
+    if (child && (!Number.isSafeInteger(turn.parentEntryId) || !(turn.parentEntryId! > 0))) return ''
+    const last = turn.entries?.findLast(e => e.role === 'user' && e.kind === 'message' &&
+      (!child || e.id === turn.parentEntryId))
+    const meta = last?.meta
+    if (meta && ['initiator', 'taskId', 'missionRoot', 'groupId', 'groupChain', 'fromAgentId', 'routineTitle', 'routineId', 'agentSend', 'held'].some(k => meta[k] != null)) return ''
     return last ? truncateWords(last.content, MAX_OWNER_WORDS_CHARS) : ''
   }
   return ''
@@ -613,7 +619,8 @@ export async function reviewWithConfiguredModel(action: AutoReviewAction, lang: 
         : provider
       if (controller.signal.aborted) throw Error('Review interrupted')
       const { drainMissionCall } = await import('./call-usage')
-      const stream = llmStream(route, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0 })
+      const modelPrices = getSetting<import('../../shared/types').ModelPriceMap>('providers.modelPrices', {})
+      const stream = llmStream(route, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0, modelPrices })
       const drained = await drainMissionCall({
         agentId: null, providerId: provider.id, providerKind: provider.kind, model: reviewerModel, source: 'review'
       }, stream)

@@ -92,7 +92,7 @@ export async function useAppTool(
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
   const { executeUseApp } = await import('../../computeruse')
-  const r = await executeUseApp(input as unknown as Parameters<typeof executeUseApp>[0])
+  const r = await executeUseApp(input as unknown as Parameters<typeof executeUseApp>[0], ctx.localGrantCurrent)
   // fase use-app (U4): la bandierina dell'Accessibilità mancante arriva al
   // loop, che conta gli errori del turno e ferma tutto al secondo
   return { output: r.output, meta: { computerUse: true, error: r.error ?? false, ...(r.accessibilityError ? { accessibilityError: true } : {}) }, images: r.images }

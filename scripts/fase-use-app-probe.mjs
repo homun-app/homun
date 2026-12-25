@@ -33,6 +33,7 @@
 // controllo dall'AMBIENTE dei processi) PRIMA di cancellare le cartelle
 // temporanee. Niente Docker, nessun push, mai il Portachiavi vero. I menu
 // Radix si chiudono con Escape.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
@@ -41,7 +42,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/'
+const TMP_BASE = baseTemporanea() + '/'
 const SHOTS = join(ROOT, 'docs', 'catture', 'use-app')
 mkdirSync(SHOTS, { recursive: true })
 
@@ -117,6 +118,7 @@ const launchApp = (userData, debugPort) => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: userData,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(userData, 'keychain-finta.json'),

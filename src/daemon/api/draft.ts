@@ -1,4 +1,4 @@
-import { claimDraft } from '../../main/store/delivery'
+import { claimDraft, settleManualDraft } from '../../main/store/delivery'
 // Le RPC delle bozze di invio: invio, scarto, aggiornamento del testo.
 import * as store from '../../main/store/db'
 import * as permissions from '../../main/agent/permissions'
@@ -40,23 +40,39 @@ async function sendAppName(tool: string): Promise<string> {
   return ''
 }
 
+import { bindDraft, readDraftServers, reviewRoute, type DraftRoute } from '../../main/mcp/draft-route'
+import { confirmations } from '../confirmations'
+import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+
 export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
+  const challenges = confirmations()
   const { appendLocalNotice, emitUpdatedEntry } = ctx
+  const save = (agent: string, id: number, meta: Record<string, unknown>) => {
+    if (!store.updateEntryMeta(id, meta)) throw uiError(UI.actionUnverified)
+    try { emitUpdatedEntry(agent, id) } catch { /* The edit is already committed. */ }
+    return { ok: true }
+  }
   return {
     // ---- fase 3: azioni sulle bozze (l'invio vero avviene SOLO qui, al click) ----
-    'draft:send': async ([agentId, entryId, body]) => {
+    'draft:send': async ([agentId, entryId, body, expectedBody, token]) => {
       const aid = agentId as string
       const entry = store.getEntries(aid).find((x) => x.id === (entryId as number))
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
+      if (expectedBody != null && message.body !== expectedBody) throw uiError(UI.actionUnverified)
       const meta = entry.meta ?? {}
       const reviewed = JSON.stringify(meta)
       if (meta.status === 'sent' || meta.status === 'discarded') {
         throw uiError(meta.status === 'sent' ? UI.rpcDraftAlreadySent : UI.rpcDraftAlreadyDiscarded)
       }
+      if (meta.dispatchPending) return { ok: false }
       // body modificato inline nella card: persistito prima dell'invio
       // D1: aggiorna anche via.args (l'argomento che verrà davvero inviato)
-      if (typeof body === 'string' && body.trim() && body !== message.body) applyDraftBody(message, body)
+      if (body != null) {
+        if (typeof body !== 'string' || !body.trim() || message.bodyLocked) throw uiError(UI.actionUnverified)
+        if (body !== message.body) applyDraftBody(message, body)
+      }
       const via = message.via
       const notice = (text: UiText): void => {
         appendLocalNotice(aid, text)
@@ -84,64 +100,111 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
       // il click su Invia è il consenso esplicito dell'utente (ha visto tutto il
       // contenuto), ma il gate dei permessi resta in mezzo: una regola blocked
       // nega comunque l'invio
+      let draftRoute: DraftRoute | undefined
+      let route: ReturnType<typeof bindDraft> = {}
+      let connection = ''
+      if (via.tool.startsWith('mcp__')) {
+        const registry = await import('../../main/mcp')
+        const servers = readDraftServers()
+        route = bindDraft(servers, via.tool, aid)
+        draftRoute = reviewRoute(registry, via.tool, aid, store.getAgent(aid)?.parentId ?? undefined)
+        const server = servers.find(s => s.id === route.draftBinding?.server)
+        if (!server || !draftRoute?.(via.tool)) {
+          notice(ui(UI.actionUnverified))
+          return { ok: false }
+        }
+        connection = server.name.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100)
+        if (!connection) return { ok: false }
+      }
       const verdict = await permissions.check(via.tool, via.args, aid)
       if (verdict.kind === 'deny') {
         const app = await sendAppName(via.tool)
         notice(ui(UI.rpcDraftBlocked, { known: app ? 'yes' : 'no', ...(app ? { app } : {}) }))
         return { ok: false }
       }
-      if (!claimDraft(store.db(), entry.id, aid, reviewed, { ...meta, message })) {
+      if (draftRoute) {
+        if (!draftRoute(via.tool)) return { ok: false }
+        if (token !== undefined || !isDeepStrictEqual(meta.draftBinding, route.draftBinding)) {
+          const scope = createHash('sha256').update(JSON.stringify([aid, entry.id, reviewed, message, route, connection])).digest('hex')
+          if (!challenges.consume(token, scope)) {
+            return { ok: false, review: { connection, token: challenges.issue(scope) } }
+          }
+        }
+      }
+      // Audit evidence only, not a grant.
+      const confirmed = { ...meta, ...route, message, manualConfirmedAt: Date.now() }
+      const snapshot = JSON.stringify(confirmed)
+      let reserved = false
+      const reserve = () => {
+        if (reserved || !claimDraft(store.db(), entry.id, aid, reviewed, confirmed)) return false
+        reserved = true
+        return true
+      }
+      if (draftRoute ? !draftRoute(via.tool) : !reserve()) {
         notice(ui(UI.actionUnverified))
         return { ok: false }
       }
+      // Only a rejection from the connector itself can permit another click.
+      let response: Awaited<ReturnType<typeof executeTool>> | undefined
+      let refusal: string | undefined
       try {
-        const { output, meta: result } = await executeTool(aid, via.tool, via.args)
-        if (result.error || result.needsReconnect) {
-          store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: true })
-          emitUpdatedEntry(aid, entry.id)
-          notice(ui(UI.draftUnverified))
-          return { ok: false }
-        }
-        // R2 (ritocchi): l'esito (troncato a 2 KB, ripulito) vive nel meta della
-        // card; NESSUNA notice di conferma — la card è l'unica conferma
-        store.updateEntryMeta(entry.id, {
-          ...meta, message, status: 'sent',
-          sendResult: redactComposioSecrets(output.slice(0, 2048))
-        })
-        emitUpdatedEntry(aid, entry.id)
-        return { ok: true }
+        response = draftRoute
+          ? await executeTool(aid, via.tool, via.args, { draftRoute, reserveDraft: () => {
+              if (!reserve()) throw Error('Draft unavailable')
+            } })
+          : await executeTool(aid, via.tool, via.args)
       } catch (e) {
-        const uncertain = !(e instanceof Error && /\b(quota|rate limit|invalid recipient|unauthorized|forbidden)\b/i.test(e.message))
-        store.updateEntryMeta(entry.id, { ...meta, message, status: 'error', dispatchPending: uncertain })
-        emitUpdatedEntry(aid, entry.id)
-        if (uncertain) notice(ui(UI.draftUnverified))
-        else notice(ui(UI.rpcDraftSendError, { error: redactComposioSecrets(e instanceof Error ? e.message : String(e)) }))
+        // A transport failure can also mention quota or authorization.
+        // Only standalone rejection messages allow another attempt.
+        if (e instanceof Error && /^(?:quota (?:Gmail esaurita|exceeded)|rate limit(?: exceeded)?|invalid recipient|unauthorized|forbidden)[.!]?$/i.test(e.message.trim())) {
+          refusal = e.message
+        }
+      }
+      if (!reserved) {
+        notice(ui(UI.actionUnverified))
         return { ok: false }
       }
+      let ok = false
+      let failure = ui(UI.draftUnverified)
+      try {
+        if (response && !response.meta.error && !response.meta.needsReconnect) {
+          ok = settleManualDraft(store.db(), entry.id, aid, snapshot, {
+            status: 'sent', sendResult: redactComposioSecrets(response.output.slice(0, 2048))
+          })
+        } else if (refusal && settleManualDraft(store.db(), entry.id, aid, snapshot, { status: 'refused' })) {
+          failure = ui(UI.rpcDraftSendError, { error: redactComposioSecrets(refusal) })
+        }
+      } catch { /* The reservation remains locked when settlement fails. */ }
+
+      // Subscribers may disconnect after the commit. The stored card wins.
+      try { emitUpdatedEntry(aid, entry.id) } catch { /* Reloaded on reconnect. */ }
+      if (!ok) {
+        try { notice(failure) } catch { /* A notice cannot change delivery status. */ }
+      }
+      return { ok }
     },
-    'draft:discard': ([agentId, entryId]) => {
+    'draft:discard': ([agentId, entryId, expectedBody]) => {
       const aid = agentId as string
       const entry = store.getEntries(aid).find((x) => x.id === (entryId as number))
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
+      if (expectedBody != null && message.body !== expectedBody) throw uiError(UI.actionUnverified)
       if (entry.meta?.dispatchPending) throw uiError(UI.actionUnverified)
       if (entry.meta?.status === 'sent') throw uiError(UI.rpcDraftAlreadySent)
-      store.updateEntryMeta(entry.id, { ...(entry.meta ?? {}), status: 'discarded' })
-      emitUpdatedEntry(aid, entry.id)
-      return { ok: true }
+      return save(aid, entry.id, { ...entry.meta, status: 'discarded' })
     },
-    'draft:update': ([agentId, entryId, body]) => {
+    'draft:update': ([agentId, entryId, body, expectedBody]) => {
       const aid = agentId as string
       const entry = store.getEntries(aid).find((x) => x.id === (entryId as number))
       const message = entry?.meta?.message as SendMessagePayload | undefined
       if (!entry || entry.kind !== 'send-message' || message?.type !== 'draft') throw uiError(UI.rpcDraftNotFound)
+      if (expectedBody != null && message.body !== expectedBody) throw uiError(UI.actionUnverified)
       if (entry.meta?.status === 'sent' || entry.meta?.status === 'discarded') throw uiError(UI.rpcDraftAlreadyClosed)
       if (entry.meta?.dispatchPending) throw uiError(UI.actionUnverified)
       // D1: il body modificato aggiorna anche via.args (il campo mappato sul corpo)
-      applyDraftBody(message, String(body ?? ''))
-      store.updateEntryMeta(entry.id, { ...(entry.meta ?? {}), message })
-      emitUpdatedEntry(aid, entry.id)
-      return { ok: true }
+      if (typeof body !== 'string' || !body.trim() || message.bodyLocked) throw uiError(UI.actionUnverified)
+      applyDraftBody(message, body)
+      return save(aid, entry.id, { ...entry.meta, message })
     }
   }
 }

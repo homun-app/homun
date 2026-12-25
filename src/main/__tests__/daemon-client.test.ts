@@ -4,7 +4,7 @@
 // nessuna socket reale, nessun processo.
 import { describe, expect, it, afterEach } from 'vitest'
 import { vi } from 'vitest'
-import { DaemonClient, type WsLike } from '../daemon-client'
+import { DaemonClient, ChatRecoveryCancelled, type WsLike } from '../daemon-client'
 import { serializeHelloOk } from '../../daemon/rpc'
 import type { DaemonInfo } from '../../daemon/daemon-files'
 
@@ -81,4 +81,15 @@ describe('residuo 0b: riconnessione della UI', () => {
     expect(events).toEqual([])
     expect(net.sockets).toHaveLength(1)
   })
+})
+
+it('waits for explicit retry after cancelling recovery, even when the renderer requests data', async () => {
+  const ensure = vi.fn(async () => { throw new ChatRecoveryCancelled() })
+  const client = new DaemonClient({ ensure })
+  await expect(client.start()).rejects.toThrow(ChatRecoveryCancelled)
+  await expect(client.call('agents:list')).rejects.toThrow(ChatRecoveryCancelled)
+  expect(ensure).toHaveBeenCalledTimes(1)
+  await expect(client.start()).rejects.toThrow(ChatRecoveryCancelled)
+  expect(ensure).toHaveBeenCalledTimes(2)
+  client.stop()
 })

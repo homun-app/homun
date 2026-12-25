@@ -298,7 +298,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
           {controlOffer === 'done' && (
             <button
               data-testid="bot-screen-done"
-              className={buttonVariants({ size: 'sm', shape: 'control' })}
+              className={buttonVariants({ size: 'sm' })}
               style={{ background: color }}
               title={t`Chiude il controllo e torna alla vista`}
               onClick={() => { void release() }}

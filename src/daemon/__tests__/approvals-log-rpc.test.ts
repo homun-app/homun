@@ -67,6 +67,14 @@ describe('A2: il registro delle approvazioni (tabella approvals)', () => {
     expect(tu.map((c) => c.name)).toContain('allowed_by')
   })
 
+  it('records a bot deletion as one-time even with a stale persistent choice', () => {
+    const a = createAgent('Owner', '')
+    const id = 'one-off-delete'
+    const entryId = pendingCard(a.id, id, 'delete_agent', 'Delete bot')
+    decide(a.id, id, entryId, 'allow', 'always', 'center')
+    expect(approvalLog().find(row => row.approvalId === id)).toMatchObject({ mode: 'once', via: 'center' })
+  })
+
   it('ogni modo di decidere scrive la riga completa: chi, quando, come, da dove', () => {
     const a = createAgent('Turismo', '')
     const modes: Array<[string, string]> = [

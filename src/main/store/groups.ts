@@ -1,17 +1,19 @@
-// Store dei GRUPPI (fase 10, T7): stanza con fino a 6 bot + l'utente. Il gruppo
+// Store dei GRUPPI (fase 10, T7): stanza con fino a 10 bot + l'utente. Il gruppo
 // NON è una riga di agents (scelta motivata nel REPORT): vive in tabelle proprie
 // — gruppi, membri, messaggi (con catena causale root/depth e reply_to),
 // cursori di lettura per membro e registro dei turni (nonce univoco, outcome).
 // La programmazione dei turni è in agent/group-turns.ts (puro): qui c'è la
 // colla che registra, accoda job e scrive le righe di sistema.
 import type { DatabaseSync } from 'node:sqlite'
+import { openChatText } from './chat-protection'
 import { db, getAgent, listAgents, getEntries, addGrant } from './db'
 import type { TranscriptEntry } from '../../shared/types'
 import { collectPendingApprovals, missionGrantAllowed, squadApprovalCategory, missionGrantTarget, missionGrantKey, squadActivityCounters, MISSION_GRANT_MS, type SquadPendingApproval } from '../agent/squad-approvals'
 import { missionRoot } from './mission-context'
-import { enqueueJob } from './jobs'
+import { agentRemovedForJobs, enqueueJob } from './jobs'
+import { deliveryTransaction } from './delivery'
 import {
-  planGroupTurns, GROUP_HOURLY_CAP_TEXT, closingTurnNonce, type GroupPlanResult
+  planGroupTurns, GROUP_HOURLY_CAP_TEXT, closingTurnNonce, shouldScheduleClosingTurn, memberWaitingForUser, type GroupPlanResult
 } from '../agent/group-turns'
 // Q1 (fase squadra): l'autonomia della squadra (pura, per la normalizzazione)
 import { normalizeGroupAutonomy } from '../agent/squad-autonomy'
@@ -162,7 +164,8 @@ function rowToGroup(r: GroupRow): Group {
 function rowToMessage(r: GroupMessageRow): GroupMessage {
   return {
     id: r.id, group_id: r.group_id, author_kind: r.author_kind as GroupMessage['author_kind'],
-    author_id: r.author_id, author_name: r.author_name, text: r.text, reply_to: r.reply_to,
+    author_id: r.author_id, author_name: r.author_name,
+    text: openChatText(db(), 'group_messages', r.group_id, r.id, r.text), reply_to: r.reply_to,
     root_id: r.root_id, depth: r.depth, automatic: r.automatic ?? 0, summary: r.summary ?? 0, created_at: r.created_at
   }
 }
@@ -171,7 +174,7 @@ function rowToMessage(r: GroupMessageRow): GroupMessage {
 
 /**
  * Crea il gruppo con i membri (il creatore è aggiunto se manca; errore oltre i
- * 6 bot). Fase 16b (S1.1): senza coordinatorId esplicito il coordinatore è il
+ * 10 bot per la creazione manuale). Fase 16b (S1.1): senza coordinatorId esplicito il coordinatore è il
  * bot che crea (sempre membro): un gruppo senza coordinatore non esiste più.
  */
 export function createGroup(
@@ -284,6 +287,7 @@ export function groupMemberIds(groupId: number, missionId?: number): string[] {
     // Existing missions without an explicit membership snapshot stay with
     // their coordinator. Rejoining a team does not restore old delegations.
     const members = db().prepare(`SELECT g.agent_id FROM group_members g
+      JOIN agents a ON a.id=g.agent_id AND a.parent_id IS NULL AND a.archived_at IS NULL AND a.deleted_at IS NULL
       JOIN team_missions m ON m.group_id=g.group_id AND m.root=?
       LEFT JOIN mission_specialists s ON s.root=m.root AND s.member=g.agent_id AND s.group_id=g.group_id
       WHERE g.group_id=? AND (g.agent_id=m.coordinator OR s.member IS NOT NULL)
@@ -311,17 +315,21 @@ export function addGroupMember(groupId: number, agentId: string): void {
  * squadra fino alla scadenza NON vale più.
  */
 export function removeGroupMember(groupId: number, agentId: string): { coordinatorChanged: boolean } {
-  db().prepare('DELETE FROM group_members WHERE group_id = ? AND agent_id = ?').run(groupId, agentId)
-  db().prepare('DELETE FROM group_cursors WHERE group_id = ? AND agent_id = ?').run(groupId, agentId)
-  db().prepare('DELETE FROM grants WHERE target LIKE ? AND agent_id = ?').run(`squad:${groupId}|%`, agentId)
-  // i turni PIANIFICATI e non partiti si chiudono: altrimenti resterebbero
-  // "in coda" per sempre e la fusione silenzierebbe il membro ri-aggiunto
-  db().prepare(`
-    UPDATE group_turns SET outcome = 'CANCELLED', ended_at = ?
-    WHERE group_id = ? AND member_id = ? AND started_at IS NULL AND outcome IS NULL
-  `).run(Date.now(), groupId, agentId)
-  const r = ensureGroupCoordinator(groupId)
-  return { coordinatorChanged: r.changed }
+  return deliveryTransaction(db(), () => {
+    db().prepare('DELETE FROM group_members WHERE group_id = ? AND agent_id = ?').run(groupId, agentId)
+    db().prepare('DELETE FROM group_cursors WHERE group_id = ? AND agent_id = ?').run(groupId, agentId)
+    db().prepare('DELETE FROM grants WHERE target LIKE ? AND agent_id = ?').run(`squad:${groupId}|%`, agentId)
+    // i turni PIANIFICATI e non partiti si chiudono: altrimenti resterebbero
+    // "in coda" per sempre e la fusione silenzierebbe il membro ri-aggiunto
+    db().prepare(`
+      UPDATE group_turns SET outcome = 'CANCELLED', ended_at = ?
+      WHERE group_id = ? AND member_id = ? AND started_at IS NULL AND outcome IS NULL
+    `).run(Date.now(), groupId, agentId)
+    const r = ensureGroupCoordinator(groupId)
+    cancelMissionTurns(db(), agentId, Date.now(), groupId)
+    cancelMemberGroupJobs(db(), groupId, agentId)
+    return { coordinatorChanged: r.changed }
+  })
 }
 
 /**
@@ -406,6 +414,26 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
     db().prepare('UPDATE group_messages SET root_id = ? WHERE id = ?').run(id, id)
   }
   return getGroupMessage(id)!
+}
+
+// The caller notifies the team once after commit, including any system notice.
+// Mission commands already own a transaction and schedule their own root.
+export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: number; nonce: string }): GroupMessage {
+  return deliveryTransaction(db(), () => {
+    const message = addGroupMessage(input)
+    // Bind the ordinary post to its exact opening before scheduling peers.
+    // A restart must not infer ownership from text or timestamps.
+    if (opening) {
+      const linked = db().prepare(`UPDATE entries SET meta=json_set(meta,'$.missionPostId',?)
+        WHERE id=? AND agent_id=? AND kind='message' AND role='user'
+        AND json_extract(meta,'$.groupTurnNonce')=? AND json_extract(meta,'$.missionRoot')=?
+        AND json_extract(meta,'$.groupId')=? AND json_type(meta,'$.missionPostId') IS NULL`)
+        .run(message.id, opening.entryId, message.author_id, opening.nonce, message.root_id, message.group_id)
+      if (!linked.changes) throw Error('Mission opening unavailable or already posted')
+    }
+    scheduleTurnsForMessage(message, () => undefined)
+    return message
+  })
 }
 
 // Agent-authored replies and quoted context must never address private files or answers.
@@ -582,27 +610,34 @@ export function scheduleClosingTurn(input: {
   now?: number
 }): boolean {
   const now = input.now ?? Date.now()
-  const missionId = missionRoot(db(), input.groupId, input.rootId)
-  const nonce = closingTurnNonce(input.groupId, input.coordinatorId, input.rootId)
-  if (!registerPlannedTurn({ nonce, groupId: input.groupId, memberId: input.coordinatorId, sourceMessageId: input.sourceMessageId })) {
-    return false
+  const schedule = () => {
+    if (agentRemovedForJobs(db(), input.coordinatorId)) return false
+    const missionId = missionRoot(db(), input.groupId, input.rootId)
+    const nonce = closingTurnNonce(input.groupId, input.coordinatorId, input.rootId)
+    if (!registerPlannedTurn({ nonce, groupId: input.groupId, memberId: input.coordinatorId, sourceMessageId: input.sourceMessageId })) {
+      return false
+    }
+    enqueueJob(db(), {
+      agentId: input.coordinatorId,
+      kind: 'group-turn',
+      payload: {
+        groupId: input.groupId,
+        memberId: input.coordinatorId,
+        nonce,
+        sourceMessageId: input.sourceMessageId,
+        rootId: input.rootId,
+        closing: true,
+        ...(missionId ? { missionId } : {}),
+        ...(input.automatic ? { automatic: true } : {})
+      },
+      runAt: now,
+      now
+    })
+    return true
   }
-  enqueueJob(db(), {
-    agentId: input.coordinatorId,
-    kind: 'group-turn',
-    payload: {
-      groupId: input.groupId,
-      memberId: input.coordinatorId,
-      nonce,
-      sourceMessageId: input.sourceMessageId,
-      rootId: input.rootId,
-      closing: true,
-      ...(missionId ? { missionId } : {}),
-      ...(input.automatic ? { automatic: true } : {})
-    },
-    runAt: now,
-    now
-  })
+  // Agent retirement already owns the transaction and defers the event.
+  const scheduled = db().isTransaction ? schedule() : deliveryTransaction(db(), schedule)
+  if (!scheduled) return false
   input.emit({ type: 'groups' })
   return true
 }
@@ -652,7 +687,7 @@ export interface ScheduledTurns {
  * — quest'ultima una volta sola all'ora). Pura lettura degli agenti per i
  * nomi; il tempo passa da `now` (iniettabile nei test).
  */
-export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type: 'groups' }) => void, now = Date.now()): ScheduledTurns {
+export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type: 'groups' }) => void, now = Date.now(), replacement?: string): ScheduledTurns {
   const group = getGroup(message.group_id)
   const result: ScheduledTurns = { plan: { turns: [], skipped: [], systemNotice: null, capNotice: false }, jobs: [] }
   // K2 (fase team-bot): un team archiviato o eliminato NON sveglia i membri
@@ -673,12 +708,14 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
       id: message.id,
       authorKind: message.author_kind === 'user' ? 'user' : 'agent',
       authorId: message.author_id,
-      text: message.text,
+      // The user's explicit replacement is the sole candidate. Mentions
+      // belong to the immutable original assignment, not this dispatch.
+      text: replacement ? '' : message.text,
       depth: message.depth,
       summary: message.summary === 1
     },
     // The coordinator owns the brief. Specialists receive subsequent delegations.
-    members: missionId === message.id ? members.filter(m => m.id === group.coordinator_id) : members,
+    members: replacement ? members.filter(m => m.id === replacement) : missionId === message.id ? members.filter(m => m.id === group.coordinator_id) : members,
     pendingNonces: scopedTurns(group.id, missionId).filter(t => t.started_at === null).map(t => t.nonce),
     existingNonces: groupTurnNonces(group.id),
     postsLastHour: botPostsLastHour(group.id, now),
@@ -700,6 +737,7 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
     emit({ type: 'groups' })
   }
   for (const t of plan.turns) {
+    if (agentRemovedForJobs(db(), t.memberId)) continue
     if (!registerPlannedTurn({ nonce: t.nonce, groupId: group.id, memberId: t.memberId, sourceMessageId: message.id })) continue
     enqueueJob(db(), {
       agentId: t.memberId,
@@ -1027,4 +1065,76 @@ export function cancelMemberGroupJobs(dbs: DatabaseSync, groupId: number, member
       AND json_extract(payload_json, '$.memberId') = ?
   `).run(groupId, memberId)
   return Number(r.changes)
+}
+
+// Reuse the same decision on recovery. Membership and ownership can change
+// while a specialist is answering, so read both again before scheduling.
+export function closeIfReady(
+  db: DatabaseSync, p: { groupId: number; sourceMessageId: number; automatic?: boolean },
+  chainRootId: number | null, missionId: number | undefined, emit: (event: { type: 'groups' }) => void
+): void {
+  const group = getGroup(p.groupId)
+  if (!group || group.archived_at !== null || group.deleted_at !== null) return
+  if (missionId && !db.prepare(`SELECT 1 FROM team_missions
+    WHERE root=? AND group_id=? AND coordinator=? AND state IN ('open','paused')`)
+    .get(missionId, group.id, group.coordinator_id)) return
+  const memberIds = groupMemberIds(group.id, missionId)
+  // correzione C2: la catena si è SPENTA (nessun turno pianificato o in corso
+  // per il gruppo) → il runner accoda UN turno di chiusura per il
+  // coordinatore, se ha consegne da riportare che non ha già riportato
+  // (rootId nullo = finestra senza messaggi di membri: non è una catena)
+  const coordinatorId = group.coordinator_id
+  if (coordinatorId && memberIds.includes(coordinatorId) && chainRootId !== null) {
+    const lastBotPost = lastBotPostAtInChain(group.id, chainRootId, coordinatorId)
+    const lastSend = coordinatorLastSendAt(group.id, chainRootId, coordinatorId)
+    const decision = shouldScheduleClosingTurn({
+      coordinatorId,
+      chainEnded: scopedTurns(group.id, missionId).length === 0,
+      newsForCoordinator: lastBotPost !== null && lastBotPost > (lastSend ?? 0),
+      // correzione D3: l'attesa conta solo da quando è NATA la catena (il
+      // created_at del suo messaggio root) — un widget di settimane prima mai
+      // risposto non blocca per sempre i turni di chiusura
+      coordinatorWaiting: memberWaitingForUser(getEntries(coordinatorId), getGroupMessage(chainRootId)?.created_at ?? 0),
+      closeTurnExists: groupTurnByNonce(closingTurnNonce(group.id, coordinatorId, chainRootId)) !== null
+    })
+    if (decision.schedule) {
+      scheduleClosingTurn({
+        groupId: group.id,
+        coordinatorId,
+        rootId: chainRootId,
+        sourceMessageId: p.sourceMessageId,
+        ...(p.automatic ? { automatic: true } : {}),
+        emit
+      })
+    }
+  }
+}
+
+// Called inside the retirement or membership transaction, before outstanding jobs
+// disappear. Only reconcile registered turns of their original mission.
+export function cancelMissionTurns(db: DatabaseSync, member: string, now: number, groupId: number | null = null): boolean {
+  const turns = db.prepare(`SELECT t.nonce, t.group_id, t.source_message_id, m.root, m.coordinator, src.automatic
+    FROM jobs j JOIN group_turns t ON t.nonce=json_extract(j.payload_json,'$.nonce') AND t.member_id=j.agent_id
+    JOIN group_messages src ON src.id=t.source_message_id AND src.group_id=t.group_id
+    JOIN team_missions m ON m.root=src.root_id AND m.group_id=t.group_id
+    WHERE j.agent_id=? AND j.kind='group-turn' AND j.status IN ('queued','leased')
+      AND json_extract(j.payload_json,'$.missionId')=m.root AND (? IS NULL OR t.group_id=?)`).all(member, groupId, groupId)
+  for (const t of turns) {
+    db.prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=? AND outcome IS NULL")
+      .run(now, t.nonce)
+    // A revocation before pickup also ends the assignment. Keep its original
+    // message visible so the user can choose another authorized specialist.
+    if (member !== t.coordinator) db.prepare(`INSERT OR IGNORE INTO mission_delegations(root,member,message,expires,status)
+      SELECT ?,?,id,?,'denied' FROM group_messages WHERE id=? AND group_id=? AND root_id=?
+        AND author_kind='agent' AND author_id=? AND summary=0`)
+      .run(t.root, member, now, t.source_message_id, t.group_id, t.root, t.coordinator)
+    db.prepare("UPDATE mission_delegations SET status='denied' WHERE root=? AND member=? AND status='pending'")
+      .run(t.root, member)
+  }
+  for (const t of turns) {
+    if (t.coordinator === member) continue
+    closeIfReady(db, { groupId: Number(t.group_id), sourceMessageId: Number(t.source_message_id),
+      automatic: !!t.automatic }, Number(t.root), Number(t.root), () => undefined)
+  }
+  return turns.length > 0
 }

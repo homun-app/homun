@@ -1,3 +1,4 @@
+import { PageReader } from './PageReader'
 // Fase pagine (G2): la pagina aperta — il documento della libreria letto a
 // tutta larghezza al posto della chat (cattura 14). In alto ✕ (torna da dove
 // era venuta: chat o lista della Libreria), il titolo del documento, a destra
@@ -95,6 +96,9 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
   const [content, setContent] = useState<LibraryContentInfo | null>(initial?.content ?? null)
   const [item, setItem] = useState<LibraryItemInfo | null>(initial?.item ?? null)
   const [err, setErr] = useState(initial?.error ?? '')
+  const [receipt, setReceipt] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const exportRequest = useRef(0)
   const [allHeadings, setAllHeadings] = useState(false)
   // B4: un giro di ricarica in più dopo un'azione del «⋯» (rinomina, pin, ripristino)
   const [reload, setReload] = useState(0)
@@ -107,6 +111,9 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
   useEffect(() => {
     if (!info) return
     let alive = true
+    exportRequest.current++
+    setReceipt('')
+    setExporting(false)
     setContent(null)
     setItem(null)
     setErr('')
@@ -152,6 +159,22 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
   const headings = pageHeadings(markdown)
   const version = content ? Math.max(...content.versions) : item?.currentVersion ?? 1
   const title = item?.title ?? info.id
+  async function exportPage(format: string) {
+    if (!content || !info || exporting) return
+    const request = ++exportRequest.current
+    setExporting(true)
+    setReceipt('')
+    setErr('')
+    try {
+      const result = await api.libraryExport(info.id, format, version)
+      if (!result.ok) throw new Error()
+      if (request === exportRequest.current) setReceipt(result.path)
+    } catch {
+      if (request === exportRequest.current) setErr(t`Esportazione non riuscita. Riprova.`)
+    } finally {
+      if (request === exportRequest.current) setExporting(false)
+    }
+  }
   const back = (): void => {
     if (info.from === 'library') openLibrary('')
     closePage()
@@ -185,14 +208,14 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   {/* no-drag: sta nella fascia che trascina la finestra, o il clic trascinerebbe la finestra */}
-                  <Button variant="secondary" size="sm" className="no-drag" aria-label={t`Esporta`} data-testid="page-export">
+                  <Button variant="secondary" size="sm" className="no-drag" disabled={!content || exporting} aria-label={t`Esporta`} data-testid="page-export">
                     <FileDown className="size-4" aria-hidden="true" />
                     <Trans>Esporta</Trans>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {(['md', 'html', 'pdf'] as const).map((f) => (
-                    <DropdownMenuItem key={f} onClick={() => { void api.libraryExport(info.id, f).catch(() => undefined) }}>
+                    <DropdownMenuItem key={f} onClick={() => { void exportPage(f) }}>
                       {f}
                     </DropdownMenuItem>
                   ))}
@@ -218,7 +241,8 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
       // pt-6: 24 px di aria sotto la riga dei 52 — il titolo comincia dove cominciava prima (a 76 px)
       contentClassName="flex flex-col gap-block pt-6 pb-10"
     >
-      {err && <Text size="small" tone="destructive" shrink={false}>{err}</Text>}
+      {receipt && <Text role="status" size="small" className="break-all" data-testid="page-export-path">{receipt}</Text>}
+      {err && <Text role="alert" size="small"  tone="destructive" shrink={false}>{err}</Text>}
       {!content && !err && <Text size="small" tone="muted" shrink={false}>…</Text>}
       {content && (
         <div ref={scrollRef} className="flex flex-col gap-block">
@@ -301,10 +325,12 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
           {/* P2: il primo `# ` uguale al titolo non si riduplica nel corpo —
               il titolo lo mostra già la pagina; l'indice resta sul Markdown
               intero (un `# ` non c'è mai, gli id non cambiano) */}
+          <PageReader key={info.id + ':' + version} id={info.id} version={version}>
           <DocumentBody
             markdown={pageBody(markdown, title)} headingIds={headings.map((h) => h.id)} typography="page"
             onOpenDoc={(id) => openPage(id, 'library')} docExists={(id) => docIds.has(id)}
           />
+          </PageReader>
         </div>
       )}
     </PageShell>

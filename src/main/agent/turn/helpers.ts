@@ -1,7 +1,7 @@
 // Le chiusure del turno: scrittura del transcript (add/addBase), card in
 // attesa (awaitCard, askFolderAccess) e consegne all'utente (sendToUser,
 // deliverSend, deliverMessageUser, deliverFinalText). Erano dentro runTurn.
-import { promoteReply, appendEntry, db, updateTask, getSetting, getEntries, holdOutboxEntry, updateEntryMeta, type AppendEntry } from '../../store/db'
+import { promoteReply, appendEntry, db, updateTask, getSetting, getEntries, type AppendEntry } from '../../store/db'
 import { recordPendingApproval } from '../../store/approvals-center'
 import { noteSeenUrls } from '../seen-urls'
 import { toolResultFingerprint, trackToolStreak } from '../loop-guard'
@@ -205,18 +205,24 @@ const taskWorking = (): void => {
     return { kind: 'rerun', proposal, linked: linkedNow }
   }
 
+  // The held row and its queue record are already durable. A disconnected
+  // listener must not turn a successful write into a retry of the turn.
+  const notifyHeld: typeof base.emit = (event) => {
+    try { base.emit(event) } catch { /* chat reloads from the store */ }
+  }
+
 /**
    * Un send_to_user con le regole dei turni automatici (residuo 0b + §3bis L4):
    * il primo urgent passa, i successivi diventano non urgenti, e i non urgenti
    * restano in outbox fino alla finestra di consegna o all'apertura della chat.
    * Correzione A3: lo usa anche la chiamata di recupero, così nemmeno quella
-   * svuota l'outbox di una catena automatica. Torna l'entry creata e se è
-   * trattenuta nell'outbox.
+   * svuota l'outbox di una catena automatica.
    */
   const sendToUser = (
     call: { id: string; name: string; arguments: string },
-    input: Record<string, unknown>
-  ): { sent: import('../../../shared/types').TranscriptEntry; hold: boolean } => {
+    input: Record<string, unknown>,
+    truncated = false
+  ): string => {
     let urgent = input.urgent === true
     if (urgent && base.automatic) {
       if (st.urgentUsed) urgent = false
@@ -230,9 +236,11 @@ const taskWorking = (): void => {
     if (base.opts.groupTurn) {
       extra.groupChain = { groupId: base.opts.groupTurn.groupId, rootId: base.opts.groupTurn.rootId ?? null }
     }
-    const sent = appendSend(base.agentId, call, message, base.emit, extra, base.opts.taskId)
-    if (hold) holdOutboxEntry(sent.id, base.agentId, sent.createdAt)
-    return { sent, hold }
+    const result = progressResultText(message.text, { held: hold, truncated })
+    // Persist the receipt before a listener can release the held row.
+    if (call.name === 'message_user') extra.resultText = result
+    appendSend(base.agentId, call, message, hold ? notifyHeld : base.emit, extra, base.opts.taskId)
+    return result
   }
 
 /**
@@ -310,10 +318,10 @@ const taskWorking = (): void => {
         return resultText
       }
     }
-    const { hold } = sendToUser(call, input)
+    const result = sendToUser(call, { ...input, text })
     base.deliveredTexts.push(text)
     st.sendsSinceWork++
-    return deliveredResultText(text, { held: hold })
+    return result
   }
 
 /**
@@ -342,11 +350,9 @@ const taskWorking = (): void => {
       emitLastEntry(base.agentId, base.emit)
       return messageCapResult()
     }
-    const { sent, hold } = sendToUser(call, { ...input, text })
+    const result = sendToUser(call, { ...input, text }, truncated)
     base.deliveredTexts.push(text)
     st.sendsSinceWork++
-    const result = progressResultText(text, { held: hold, truncated })
-    updateEntryMeta(sent.id, { ...(sent.meta ?? {}), resultText: result })
     return result
   }
 
@@ -397,8 +403,7 @@ const taskWorking = (): void => {
     }
     promoteReply(streamEntry.id, base.agentId, text, meta)
     const promoted = getEntries(base.agentId, streamEntry.id - 1).find((e) => e.id === streamEntry.id)
-    if (promoted) base.emit({ type: 'entries', agentId: base.agentId, entries: [promoted] })
-    if (hold) holdOutboxEntry(streamEntry.id, base.agentId, streamEntry.createdAt)
+    if (promoted) (hold ? notifyHeld : base.emit)({ type: 'entries', agentId: base.agentId, entries: [promoted] })
     base.deliveredTexts.push(text)
     // fase memoria-engramma (M5): la RISPOSTA FINALE va nella storia (in coda
     // nel demone). Correzioni C1: la coda porta solo il riferimento — il

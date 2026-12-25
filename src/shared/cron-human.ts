@@ -148,7 +148,15 @@ export function describeEverySchedule(s: EveryScheduleSpec, lang: UiLanguage = '
  */
 export function describeTrigger(t: RoutineTrigger | null | undefined, legacySchedule?: string, lang: UiLanguage = 'it'): string {
   if (!t) return describeCron(legacySchedule ?? '* * * * *', lang)
-  if (t.type === 'schedule') return t.kind === 'cron' ? describeCron(t.cron, lang) : describeEverySchedule(t, lang)
+  if (t.type === 'schedule') {
+    const first = t.kind === 'cron' ? describeCron(t.cron, lang) : describeEverySchedule(t, lang)
+    return t.secondCron ? first + ' · ' + describeCron(t.secondCron, lang) : first
+  }
+  if (t.type === 'folder_watch') {
+    const folder = t.root.split(/[\\/]/).pop()
+    const target = [folder, t.file ?? (t.extension ? '*.' + t.extension : '')].filter(Boolean).join('/')
+    return fmt(UI.triggerFolderWatch, lang, { target, minutes: t.intervalMin })
+  }
   if (t.type === 'webhook') return fmt(UI.triggerWebhook, lang, {})
   if (t.type === 'presence_return') return fmt(UI.triggerPresence, lang, {})
   const query = typeof t.args?.query === 'string' ? t.args.query : ''
@@ -156,5 +164,8 @@ export function describeTrigger(t: RoutineTrigger | null | undefined, legacySche
     return fmt(UI.triggerEmail, lang, { withQuery: query ? 'yes' : 'no', ...(query ? { query } : {}) })
   }
   if (t.preset === 'calendar_event') return fmt(UI.triggerCalendar, lang, { minutes: t.offsetMinutes ?? 0 })
+  if (t.restockWatch && t.stableField) return fmt(UI.triggerRestock, lang, { connector: t.connectorId, field: t.stableField, sku: t.restockWatch.sku })
+  if (t.stableField) return fmt(UI.triggerStable, lang, { connector: t.connectorId, field: t.stableField, idField: t.idField })
+  if (t.priceWatch) return fmt(UI.triggerPrice, lang, { connector: t.connectorId, field: t.idField, price: t.priceWatch.field })
   return fmt(UI.triggerTool, lang, { tool: t.tool, connector: t.connectorId, field: t.idField })
 }

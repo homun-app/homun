@@ -54,7 +54,7 @@ import type { ChatFile } from '../../../shared/attachments'
 //  · il «★» dei fissati e i glifi «⚠» e «↩» diventano icone lucide (DS1:
 //    solo icone lucide nell'interfaccia). I testi perdono il glifo, non il
 //    senso: «⚠ esterno» è l'icona dell'avviso e «esterno».
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
@@ -62,6 +62,7 @@ import { formatDate } from '../lib/i18n'
 import { BarChart3, File as FileIcon, FileText, LayoutGrid, Library, List, MoreHorizontal, Search, Star, TriangleAlert, Undo2, X } from 'lucide-react'
 import { api, useStore } from '../store'
 // fase pagine (G2): il corpo del documento, condiviso con la pagina aperta
+import { PageReader } from './PageReader'
 import { DocumentBody, InlineChart, svgDataUrl } from './DocumentMarkdown'
 // B4: le pure della vista (filtri, ordine, «Archiviati») e della selezione
 import {
@@ -223,7 +224,7 @@ export function LibraryPanel({ initial }: { initial?: LibraryPanelInitial } = {}
   // Electron calcola ignorando lo z-index — senza, la freccia ‹ in alto cade
   // dentro la fascia e il clic trascina la finestra. «» è la lista; un id,
   // la vista di quella voce.
-  return openLibraryId === '' ? <LibraryList initial={initial} /> : <LibraryItemView id={openLibraryId} />
+  return openLibraryId === '' ? <LibraryList initial={initial} /> : <LibraryItemView key={openLibraryId} id={openLibraryId} />
 }
 
 /** Le larghezze delle righe spente dell'anteprima (in %), mentre il testo arriva. */
@@ -528,6 +529,10 @@ function LibraryList({ initial }: { initial?: LibraryPanelInitial }) {
         <FileRows rows={privateFiles.map(privateRow)} act={(row,action)=>{
           const file=privateFiles.find(f=>f.root===row.message&&'index' in row.source&&row.source.index===f.index)
           if(!file)return
+          if (action === 'message') {
+            openGroup(file.group, file.root)
+            return
+          }
           if(currentGroup!==file.group)openGroup(file.group)
           else openLibrary(null)
           useStore.setState({fileIntent:{file,action}})
@@ -687,11 +692,12 @@ const ALERT_ROW = 'rounded-control bg-destructive/10 px-3 py-2 text-small text-d
  * library-menu-content-<where>-<id> il menu, library-menu-<voce>-<id> le voci.
  */
 export function LibraryItemMenu({
-  item, where, onChanged, onError, onDeleted,
+  item, where, onChanged, onError, onDeleted, displayedVersion,
   showOpen = true, showExport = true, className = '',
   initialConfirmDelete = false, initialRename
 }: {
   item: LibraryItemInfo
+  displayedVersion?: number
   /** dove sta il menu: finisce nei data-testid */
   where: 'grid' | 'list' | 'view' | 'page'
   /** dopo un'azione riuscita che cambia la voce (pin, archivia, ripristina, rinomina) */
@@ -789,7 +795,7 @@ export function LibraryItemMenu({
                     <DropdownMenuItem
                       key={f}
                       data-testid={`library-export-${f}-${id}`}
-                      onClick={() => void api.libraryExport(item.id, f).catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))}
+                      onClick={() => void api.libraryExport(item.id, f, displayedVersion ?? item.currentVersion).catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))}
                     >
                       {f}
                     </DropdownMenuItem>
@@ -928,18 +934,23 @@ function LibraryItemView({ id }: { id: string }) {
   // D6 (fase deleghe): gli id dei documenti che esistono, per i link lib_…
   const [docIds, setDocIds] = useState<Set<string>>(new Set())
 
+  const read = useRef(0)
   const refresh = async (v?: number) => {
+    const request = ++read.current
     try {
-      const c = await api.libraryGet(id)
-      setContent(c)
-      setVersion(v ?? Math.max(...c.versions))
+      const c = await api.libraryGet(id, v)
+      if (read.current !== request) return
       // B4: anche tra le archiviate ('all') — una voce archiviata aperta dalla
       // chat (la card di un grafico) tiene titolo, pin e il suo «Ripristina»
       const items = await api.libraryList(undefined, undefined, 'all')
+      if (read.current !== request) return
+      setContent(c)
+      setVersion(v ?? Math.max(...c.versions))
       setDocIds(new Set(items.map((i) => i.id)))
       setItem(items.find((i) => i.id === id) ?? null)
       setErr('')
     } catch (e) {
+      if (read.current !== request) return
       setErr(e instanceof Error ? e.message : String(e))
     }
   }
@@ -977,7 +988,7 @@ function LibraryItemView({ id }: { id: string }) {
             <>
               <Text as="span" size="caption" tone="muted" shrink={false}>{item.id}</Text>
               {/* B4: al posto dei bottoni (Esporta/Fissa/Rinomina/Cancella col confirm del browser) il «⋯» della voce; l'id resta */}
-              <LibraryItemMenu item={item} where="view" showOpen={false} onChanged={() => void refresh(version ?? undefined)} onError={setErr} />
+              <LibraryItemMenu item={item} where="view" displayedVersion={version ?? undefined} showOpen={false} onChanged={() => void refresh(version ?? undefined)} onError={setErr} />
             </>
           ) : undefined}
         />
@@ -1004,7 +1015,6 @@ function LibraryItemView({ id }: { id: string }) {
                       key={v}
                       variant="ghost"
                       size="sm"
-                      shape="pill"
                       className={cn('px-2', v === version && 'bg-card text-foreground hover:text-foreground')}
                       onClick={() => void refresh(v)}
                     >
@@ -1024,10 +1034,12 @@ function LibraryItemView({ id }: { id: string }) {
                   </Button>
                 )}
               </Text>
+              {version != null && <PageReader key={id + ':' + version} id={id} version={version}>
               <DocumentBody
                 markdown={body.content ?? ''}
                 onOpenDoc={(docId) => openPage(docId, 'library')} docExists={(docId) => docIds.has(docId)}
               />
+              </PageReader>}
             </>
           )}
 

@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { X, CornerUpLeft } from 'lucide-react'
 import type RFB from '@novnc/novnc'
+import { followTheme, type UiTheme } from '../theme'
 import { api, useStore } from '../store'
 import { useBotInfo } from '../bot/use-bot'
 import { Bot } from '../bot/Bot'
@@ -49,6 +50,7 @@ export interface PipViewInitial {
 export function PipView({ agentId, initial }: { agentId: string; initial?: PipViewInitial }) {
   const { t } = useLingui()
   const agent = useStore((s) => s.agents.find((a) => a.id === agentId))
+  useEffect(() => followTheme(() => api.settingsGet<UiTheme>('ui.theme', 'system')), [])
   const info = useBotInfo(agentId)
   const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
   const busy = isAgentBusyForControl(agent?.status)
@@ -66,7 +68,10 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
   // stato occupato e mascotte)
   useEffect(() => {
     if (useStore.getState().agents.length === 0) {
-      void api.listAgents().then((agents) => { useStore.setState({ agents }) }).catch(() => undefined)
+      void Promise.all([
+        api.listAgents(),
+        api.settingsGet<string | null>('mainAgentId', null).catch(() => null)
+      ]).then(([agents, mainAgentId]) => { useStore.setState({ agents, mainAgentId }) }).catch(() => undefined)
     }
     void api.screenStatus(agentId).then(setStatus).catch(() => undefined)
   }, [agentId])
@@ -225,7 +230,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         <div className="flex min-w-0 items-center gap-2">
-          {info ? <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={16} label={undefined} /> : null}
+          {info ? <Bot {...info.avatar} state={info.state} size={16} label={undefined} /> : null}
           <Text as="span" size="caption" weight="medium" truncate shrink={false}>{info?.agent.name ?? ''}</Text>
         </div>
         <div className="flex shrink-0 items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
@@ -233,7 +238,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
             <Button
               variant="primary"
               size="sm"
-              shape="control"
               data-testid="pip-done"
               style={{ background: color, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               title={t`Chiude il controllo e torna alla vista`}
@@ -246,7 +250,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
             <Button
               variant="secondary"
               size="sm"
-              shape="control"
               data-testid="pip-take-control"
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               title={t`Interrompe il turno del bot e apre il controllo`}
@@ -259,7 +262,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
             <Button
               variant="secondary"
               size="sm"
-              shape="control"
               data-testid="pip-take-control"
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               onClick={takeControl}
@@ -304,7 +306,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
         {!browserRunning && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
             {info ? (
-              <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={64} label={info.agent.name} />
+              <Bot {...info.avatar} state={info.state} size={64} label={info.agent.name} />
             ) : (
               <div className="h-16 w-16" aria-hidden="true" />
             )}

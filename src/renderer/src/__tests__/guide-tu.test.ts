@@ -85,10 +85,12 @@ describe('G3: il pannello del passo «Tu»', () => {
     }
     // ogni piastrella contiene un Bot (svg) da 62 px
     expect(html.match(/width:62px/g)?.length ?? 0).toBe(BOT_FAMILIES.length)
-    expect(html).toContain('Creatura')
-    expect(html).toContain('Robottino')
-    expect(html).toContain('Gelatina')
-    expect(html).toContain('Pixel')
+    expect(html).toContain('Arco')
+    expect(html).toContain('Capsula')
+    expect(html).toContain('Cerchio')
+    expect(html).toContain('Gemma')
+    expect(html).toContain('Onda')
+    expect(html).toContain('var(--bot-main)')
   })
 
   it('i 7 colori: tondi da 34 px, aria-label col nome, il selezionato col doppio anello', () => {
@@ -96,11 +98,11 @@ describe('G3: il pannello del passo «Tu»', () => {
     for (const c of BOT_COLORS) {
       const btn = byTestId(tree, `guide-color-${c}`)[0]
       expect(btn, `il tondo ${c} dev'esserci`).toBeTruthy()
-      expect(btn!.attrs['aria-pressed']).toBe(c === 'c1' ? 'true' : 'false')
+      expect(btn!.attrs['aria-pressed']).toBe(c === 'c3' ? 'true' : 'false')
       expect(btn!.attrs['aria-label']).toBeTruthy()
     }
-    expect(html).toContain('var(--bot-c1)')
-    // il doppio anello del selezionato (c1 di default)
+    expect(html).toContain('var(--bot-soft-c1)')
+    // il doppio anello del selezionato (c3 di default)
     expect(html).toContain('shadow-[0_0_0_3px_var(--background),0_0_0_5px_var(--foreground)]')
   })
 
@@ -115,7 +117,7 @@ describe('G3: il pannello del passo «Tu»', () => {
 
   it('clic su un colore: il tondo scelto guida la scena (guardia: i colori passano da BOT_COLORS)', () => {
     const { html } = renderWelcome()
-    for (const c of BOT_COLORS) expect(html).toContain(`var(--bot-${c})`)
+    for (const c of BOT_COLORS) expect(html).toContain(`var(--bot-soft-${c})`)
   })
 
   it('«Continua» salva con agents:update: nome normalizzato (guideNameOf) e avatar scelto', () => {

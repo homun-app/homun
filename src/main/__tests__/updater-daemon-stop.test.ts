@@ -234,6 +234,45 @@ describe('AD1/AD3: ordine di installAfterDaemonStopped, righe del registro e rol
     expect(typeof stoppedEntry.fields?.ms).toBe('number')
   })
 
+  it.each(['timeout', 'error'])('blocks installation when daemon exit is unconfirmed (%s) and allows a retry', async failure => {
+    const fake = makeFakeUpdater()
+    const lc = makeFakeLifecycle()
+    setUpdaterLifecycleLog(lc.log)
+    injectUpdaterForTests(() => fake.updater)
+    const resumed: boolean[] = []
+    const errors: string[] = []
+    const opts = { onErrorDialog: (detail: string) => errors.push(detail) }
+    let retry = false
+    setUpdaterDaemonStopper({
+      stopClient: () => undefined,
+      stopDaemon: async () => !retry,
+      waitDaemonExit: async () => {
+        if (retry) return true
+        if (failure === 'error') throw Error('internal fixture detail')
+        return false
+      },
+      resumeClient: () => { resumed.push(isInstallingUpdate()) }
+    })
+
+    await installAfterDaemonStopped(opts)
+    expect(fake.quitAndInstall).not.toHaveBeenCalled()
+    expect(fake.emitter.listenerCount('error')).toBe(0)
+    expect(isInstallingUpdate()).toBe(false)
+    expect(resumed).toEqual([false])
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).not.toContain('internal fixture detail')
+    expect(lc.entries.map(e => e.event)).toEqual([
+      'update-install-start', 'update-daemon-stopped', 'update-install-rollback'
+    ])
+
+    // The stop request can fail even though the subsequent wait confirms exit.
+    retry = true
+    await installAfterDaemonStopped(opts)
+    expect(fake.quitAndInstall).toHaveBeenCalledTimes(1)
+    expect(resumed).toEqual([false])
+    expect(errors).toHaveLength(1)
+  })
+
   it('rollback su timeout: se quitAndInstall non chiude l\'app entro il tempo, esce dallo stato «installo», riconnette il client e mostra l\'errore', async () => {
     vi.useFakeTimers()
     const net = makeFakeNet()

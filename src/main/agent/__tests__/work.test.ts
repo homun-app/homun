@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
 import type { TranscriptEntry } from '../../../shared/types'
 import { nestedField } from '../search-intent'
-import { workContext, verifyWork, supportsSearch, operationalClaim } from '../work'
+import { activeCorrection, workContext, verifyWork, supportsSearch, operationalClaim } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 
 function entry(id:number,content:string,meta:Record<string,unknown>={}):TranscriptEntry {
@@ -215,4 +215,12 @@ it('separates evidence and lessons across task and mission boundaries',()=>{
     expect(context.root.id).toBe(id)
     expect(context.guidance).toBe('')
   }
+})
+
+it('recognizes anzi only at the start of a live correction', () => {
+  expect(activeCorrection('  Anzi venerdì')).toBe(true)
+  expect(activeCorrection('invece lunedì')).toBe(true)
+  for (const text of ['anziché', 'anzi ', 'altra cosa', 'prova anzi venerdì']) expect(activeCorrection(text)).toBe(false)
+  const prior = entry(1, 'Alfa', { work: { root: 1, phase: 'verified' } })
+  expect(workContext([prior, entry(2, 'anzi venerdì')], 2)?.root.id).toBe(2)
 })

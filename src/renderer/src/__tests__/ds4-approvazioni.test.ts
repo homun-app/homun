@@ -274,7 +274,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     for (const g of gruppi) expectHasAll(first(g, (n) => n.tag === 'section'), ['flex', 'flex-col', 'gap-section-head'])
     const apri = first(gruppi[0]!, (n) => n.tag === 'button')
     expect(textOf(apri)).toBe('Apri il team')
-    expectHasAll(apri, ['h-control-sm', 'text-muted-foreground', 'rounded-control'])
+    expectHasAll(apri, ['h-control-sm', 'text-muted-foreground', 'rounded-full'])
     expect(has(first(apri, (n) => n.tag === 'svg'), 'size-4')).toBe(true)
     // il gruppo di un bot non ha l'azione: sulla riga del titolo c'è solo il titolo
     expect(first(gruppi[2]!, (n) => n.tag === 'h2').parent!.children).toHaveLength(1)
@@ -312,10 +312,10 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     expect(withTestid(card, 'approval-altre-scelte')).toHaveLength(0)
     const altre = byTestid(conScelte, 'approval-altre-scelte')
     expect(textOf(altre)).toBe('Altre scelte ▾')
-    expectHasAll(altre, ['h-control', 'rounded-control', 'bg-muted', 'font-medium'])
-    expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-control', 'bg-destructive'])
+    expectHasAll(altre, ['h-control', 'rounded-full', 'bg-muted', 'font-medium'])
+    expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-full', 'bg-destructive'])
     const snooze = byTestid(card, 'approval-snooze')
-    expectHasAll(snooze, ['h-control', 'rounded-control', 'text-muted-foreground'])
+    expectHasAll(snooze, ['h-control', 'rounded-full', 'text-muted-foreground'])
     expect(snooze.attrs.title).toContain('Sparisce da qui')
     // la bozza: Invia primary, Modifica secondary, Rifiuta destructive
     expectHasAll(byTestid(bozza, 'approval-draft-send'), ['rounded-full', 'bg-primary'])
@@ -441,7 +441,7 @@ describe('DS4: il Registro — la tabella unica, per giorno', () => {
     expect(textOf(sezione)).toContain('git status')
     const revoche = withTestid(sezione, 'grant-revoke')
     expect(revoche.map((b) => textOf(b))).toEqual(['Revoca', 'Revoca'])
-    for (const b of revoche) expectHasAll(b, ['h-control-sm', 'text-muted-foreground', 'rounded-control'])
+    for (const b of revoche) expectHasAll(b, ['h-control-sm', 'text-muted-foreground', 'rounded-full'])
     // il gruppo del bot viene prima: la prima Revoca è la sua; poi il registro si ricarica
     ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Revoca').onClick as () => void)()
     expect(callsOf('grantRevoke').slice(-1)[0]!.args).toEqual([8])
@@ -516,12 +516,12 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     expect(textOf(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')))).toBe('2 min · sempre a te')
     expectHasAll(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')), ['text-small', 'text-muted-foreground'])
     expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Consenti una volta'), ['h-control', 'rounded-full', 'bg-primary'])
-    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta'), ['h-control', 'rounded-control', 'bg-destructive'])
+    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta'), ['h-control', 'rounded-full', 'bg-destructive'])
     expect(withTestid(card, 'approval-mission')).toHaveLength(0)
     // la seconda: sito interattivo → la missione c'è, secondaria, col suo titolo
     const missione = withTestid(cards[1]!, 'approval-mission')
     expect(missione).toHaveLength(1)
-    expectHasAll(missione[0]!, ['h-control', 'rounded-control', 'bg-muted'])
+    expectHasAll(missione[0]!, ['h-control', 'rounded-full', 'bg-muted'])
     expect(missione[0]!.attrs.title).toBe('Un consenso di 8 ore per tutto il team, solo per questo')
     // il clic decide con la resolveGroupApproval di oggi
     const sola = renderCoda([pendente()])

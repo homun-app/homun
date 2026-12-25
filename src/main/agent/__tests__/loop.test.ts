@@ -37,6 +37,7 @@ const h = vi.hoisted(() => {
       nextGroupId: 1,
       nextMsgId: 1
     },
+    floor: 0,
     nextId: 1,
     nextRoutineId: 1,
     nextTaskId: 1,
@@ -80,6 +81,8 @@ const h = vi.hoisted(() => {
 
 interface FakeToolCall { id: string; name: string; arguments: string }
 interface FakeResp {
+  lengthLimit?: boolean
+  afterTextError?: Error
   text?: string
   toolCalls?: FakeToolCall[]
   /** fase 8: lo stream non risponde mai (test delle scadenze) */
@@ -127,18 +130,25 @@ vi.mock('../../store/db', () => ({
   // B2 (fase b20-bug): il modello finto può portare l'uso della chiamata —
   // la registrazione è un no-op (nessuna tabella usage nel DB a memoria)
   recordModelUsage: () => undefined,
+  // This suite uses an in-memory transcript double. The durable reservation
+  // and completion paths are exercised with SQLite in mission-ledger.test.
+  reserveMissionCall: () => () => undefined,
   appendEntry: (e: { agentId: string; kind: TranscriptEntry['kind']; role: TranscriptEntry['role']; content: string; meta?: Record<string, unknown> }) => {
     const root = currentMission()
     if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
     const row = { ...e, id: h.db.nextId++, createdAt: Date.now(), meta: e.meta ?? null } as TranscriptEntry & { id: number }
     h.db.entries.push(row)
+    if (row.kind === 'send-message' && row.meta?.held) {
+      h.db.outbox.push({ entry_id: row.id, agent_id: row.agentId, created_at: row.createdAt })
+    }
     return { ...row }
   },
-  memoryContextFloor: () => 0, // Each test starts with a single, unchanged authorization.
+  memoryContextFloor: () => h.db.floor, // Each test starts with a single, unchanged authorization.
   promoteReply: (id: number, agent: string, content: string, meta: Record<string, unknown>) => {
     const row = h.db.entries.find(x => x.id === id && x.agentId === agent && x.kind === 'thinking')
     if (!row) throw Error('Missing reply entry')
     Object.assign(row, { content, meta, kind: 'send-message', role: 'assistant' })
+    if (meta.held) h.db.outbox.push({ entry_id: id, agent_id: agent, created_at: row.createdAt })
   },
   updateEntryContent: (id: number, content: string) => {
     const r = h.db.entries.find((x) => x.id === id)
@@ -188,9 +198,6 @@ vi.mock('../../store/db', () => ({
   db: () => undefined as never,
   setSetting: (key: string, value: unknown) => { h.db.settings.set(key, value) },
   // fase 6: outbox (i messaggi non urgenti dei turni automatici restano trattenuti)
-  holdOutboxEntry: (entryId: number, agentId: string, createdAt: number) => {
-    h.db.outbox.push({ entry_id: entryId, agent_id: agentId, created_at: createdAt })
-  },
   heldOutboxForAgent: (agentId: string) => h.db.outbox.filter((o) => o.agent_id === agentId),
   listGrants: () => h.db.grants.map((g, i) => ({ id: i + 1, tool: g.tool, target: g.target, createdAt: 0, agentId: (g as { agentId?: string | null }).agentId ?? null, expiresAt: (g as { expiresAt?: number | null }).expiresAt ?? null })),
   addGrant: (tool: string, target: string) => { h.db.grants.push({ tool, target }) },
@@ -225,6 +232,8 @@ vi.mock('../../store/db', () => ({
     return { ...t }
   },
   // correzione B2: task aperti (working/needs_input) e tetto per agente
+  openTaskStates: (agentId: string) =>
+    h.db.tasks.filter(t => t.agent_id === agentId && (t.status === 'working' || t.status === 'needs_input')),
   openTasksOf: (agentId: string) =>
     h.db.tasks.filter((t) => t.agent_id === agentId && (t.status === 'working' || t.status === 'needs_input')).length,
   MAX_OPEN_TASKS: 5,
@@ -302,9 +311,6 @@ vi.mock('../../store/jobs', () => ({
   cancelGroupJobs: (_db: unknown, groupId: number) => {
     h.db.jobs = h.db.jobs.filter((j) => !(j.kind === 'group-turn' && j.payload.groupId === groupId))
   },
-  cancelMemberGroupJobs: (_db: unknown, groupId: number, memberId: string) => {
-    h.db.jobs = h.db.jobs.filter((j) => !(j.kind === 'group-turn' && j.payload.groupId === groupId && j.payload.memberId === memberId))
-  },
   // correzione A1: stesso tetto della coda dei messaggi utente (mock del conteggio SQL)
   pendingUserMessages: (_db: unknown, agentId: string) =>
     h.db.jobs.filter((j) => j.agentId === agentId && j.kind === 'user-message' && j.status === 'queued').length,
@@ -336,13 +342,14 @@ vi.mock('../providers', () => ({
   // loop risolve il modello con l'elenco dei provider attivi e i bot di test
   // col proprio modello su 'prov' devono vederlo, come nell'app vera
   listProviders: () => [
-    ...h.db.providers.map((p: { id: string; kind?: string; baseUrl?: string }) =>
-      ({ id: p.id, name: 'test', kind: p.kind ?? 'openai-compatible', baseUrl: p.baseUrl ?? 'http://localhost', apiKey: '', enabled: true })),
+    ...h.db.providers.map(p =>
+      ({ id: p.id, name: 'test', kind: p.kind ?? 'openai-compatible', baseUrl: p.baseUrl ?? 'http://localhost', apiKey: '', enabled: p.enabled })),
     ...(!h.db.providers.some((p: { id: string }) => p.id === 'prov')
       ? [{ id: 'prov', name: 'test', kind: 'openai-compatible' as const, baseUrl: 'http://localhost', apiKey: '', enabled: true }]
       : [])
   ],
   // fase 10: la capability "tools" è data per vera (nessuna rete nei test)
+  listProviderModels: async () => h.db.settings.get('fixture.catalog') ?? [],
   modelSupportsTools: async () => ({ ok: true, checked: false })
 }))
 
@@ -352,7 +359,7 @@ vi.mock('../../store/groups', async () => {
   const pure = await import('../group-turns')
   const st = () => h.db.groupsState
   const curKey = (g: number, a: string): string => `${g}:${a}`
-  return {
+  const groups = {
     createGroup: (name: string, description: string, createdBy: string, memberIds: string[], coordinatorId: string | null = null) => {
       const s = st()
       // fase 16b (S1.1): senza coordinatorId il coordinatore è chi crea
@@ -378,6 +385,7 @@ vi.mock('../../store/groups', async () => {
       const g = s.groups.find((x) => x.id === groupId)
       const wasCoordinator = g?.coordinator_id === agentId
       s.members.set(groupId, (s.members.get(groupId) ?? []).filter((x) => x !== agentId))
+      h.db.jobs = h.db.jobs.filter(j => !(j.kind === 'group-turn' && j.payload.groupId === groupId && j.payload.memberId === agentId))
       // fase 16b (S1.1): chi perde il coordinatore elegge il primo membro rimasto
       if (g && wasCoordinator) {
         const members = s.members.get(groupId) ?? []
@@ -502,6 +510,14 @@ vi.mock('../../store/groups', async () => {
       })
     })
   }
+  return {
+    ...groups,
+    postGroupMessage(input: Parameters<typeof groups.addGroupMessage>[0]) {
+      const message = groups.addGroupMessage(input)
+      groups.scheduleTurnsForMessage(message, () => undefined)
+      return message
+    }
+  }
 })
 
 vi.mock('../llm', () => ({
@@ -566,7 +582,9 @@ vi.mock('../llm', () => ({
         // B2 (fase b20-bug): ragionamento e uso della chiamata, come i provider veri
         if (r.reasoning) yield { reasoningDelta: r.reasoning }
         if (r.text) yield { textDelta: r.text }
-        if (r.toolCalls) yield { toolCalls: r.toolCalls, finishReason: 'tool_calls' }
+        if (r.afterTextError) throw r.afterTextError
+        if (r.lengthLimit) yield { finishReason: 'length', toolCalls: r.toolCalls, usage: r.usage }
+        else if (r.toolCalls) yield { toolCalls: r.toolCalls, finishReason: 'tool_calls' }
         else yield { finishReason: 'stop', ...(r.usage ? { usage: r.usage } : {}) }
       },
       async drain() {
@@ -667,7 +685,7 @@ vi.mock('../../store/subagents', () => {
       const row = {
         id: input.id as string, parent_id: input.parentId as string,
         parent_task_id: (input.parentTaskId as number | null) ?? null,
-        batch_id: input.batchId as string, title: input.title as string, brief: input.brief as string,
+        parent_entry_id: input.parentEntryId, batch_id: input.batchId as string, title: input.title as string, brief: input.brief as string,
         status: 'queued', summary: null, report_path: null,
         contaminated: 0, untrusted: input.untrusted ? 1 : 0, automatic: input.automatic ? 1 : 0, woken: 0, sealed: 0,
         created_at: input.createdAt as number, started_at: null, finished_at: null,
@@ -818,6 +836,7 @@ vi.mock('../shells', async (importOriginal) => {
 // fase 3: il client MCP è finto — conta le chiamate per provare che gli invii
 // esterni NON partono finché l'utente non clicca Invia
 vi.mock('../../mcp', () => ({
+  serversForAgent: (servers: unknown[]) => servers,
   activeTools: async () => [{
     name: 'mcp__gmail__send_message', description: 'invia email', parameters: { type: 'object', properties: {} }
   }],
@@ -938,6 +957,7 @@ beforeEach(() => {
   h.db.groupsState.turns.length = 0
   h.db.groupsState.nextGroupId = 1
   h.db.groupsState.nextMsgId = 1
+  h.db.floor = 0
   h.db.nextId = 1
   h.db.nextRoutineId = 1
   h.db.nextTaskId = 1
@@ -996,7 +1016,9 @@ describe('§5.7 concorrenza: un turno per agente (fase 2: la coda vive nella tab
     const first = runTurn(AGENT, 'lavoro', emit, undefined, { source: 'routine', title: 'Lavoro' })
     await vi.waitFor(() => expect(h.llm.calls).toHaveLength(1))
 
-    await runTurn(AGENT, '[routine] backup', emit, undefined, { source: 'routine', title: 'Backup' })
+    const skipped = vi.fn()
+    await runTurn(AGENT, '[routine] backup', emit, undefined, { source: 'routine', title: 'Backup', onRoutineSkipped: skipped })
+    expect(skipped).toHaveBeenCalledWith('busy')
     const notice = h.db.entries.find((e) => e.kind === 'notice' && e.content.includes('Backup') && e.content.includes('saltata'))
     expect(notice).toBeTruthy()
 
@@ -1041,7 +1063,10 @@ describe('§5.7 concorrenza: un turno per agente (fase 2: la coda vive nella tab
 })
 
 describe('§5.6 segreti: il valore non arriva mai al modello né al transcript', () => {
-  it('run-command con {{secret:API_KEY}}: env al momento dell’esecuzione, output redatto ovunque', async () => {
+  it.each([
+    { size: 'short', rows: 0 },
+    { size: 'long', rows: 4096 }
+  ])('run-command con {{secret:API_KEY}}: env al momento dell’esecuzione, output redatto ovunque ($size)', async ({ rows }) => {
     const SECRET = 'SK-1234-SEGRETO'
     h.db.settings.set('permissions', {
       default: 'needs_approval',
@@ -1058,6 +1083,11 @@ describe('§5.6 segreti: il valore non arriva mai al modello né al transcript',
     ]
     // il comando "echoa" il segreto via env: l'output grezzo lo contiene
     h.sandboxMock.result.stdout = `risposta: ${SECRET}\n`
+    if (rows) {
+      const block = 'Riga di prova con quantità e prezzo.\n'.repeat(rows)
+      h.sandboxMock.result.stdout += `${block}${SECRET}\n${block}${SECRET}\n`
+      h.sandboxMock.result.stderr = `avviso: ${SECRET}\n`
+    }
 
     const turn = runTurn(AGENT, 'chiama la api', emit)
 
@@ -1087,6 +1117,8 @@ describe('§5.6 segreti: il valore non arriva mai al modello né al transcript',
     for (const call of h.llm.calls) {
       for (const m of call) expect(m.content).not.toContain(SECRET)
     }
+    expect(JSON.stringify(h.db.entries)).not.toContain(SECRET)
+    expect(JSON.stringify(h.llm.calls)).not.toContain(SECRET)
     // al modello arriva l'output redatto
     const toolMsg = h.llm.calls[1]!.find((m) => m.role === 'tool')
     expect(toolMsg?.content).toContain('[redacted:API_KEY]')
@@ -1280,6 +1312,245 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     content: string, meta: Record<string, unknown> | null = null
   ): TranscriptEntry & { id: number } => ({ id, agentId: AGENT, kind, role, content, meta, createdAt: 1 })
 
+  it('031: pins [Relevant memories] to the resumed original request, not to summary or correction', async () => {
+    await seedMemory(AGENT, 'per il colazione del sabato comprare i cornetti dal fornaio di via Roma', 'log')
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'old'),
+      mkEntry(2, 'message', 'user', 'che facciamo per la colazione di sabato?'),
+      mkEntry(3, 'message', 'user', 'Anzi venerdi', { revisionOf: 2 }),
+      mkEntry(4, 'summary', 'system', 'SINTESI', { coversUpTo: 1 }),
+    )
+    h.db.nextId = 5
+    h.llm.queue = [{ text: 'ok' }]
+    const stored = h.db.entries.map((e) => [e.id, e.content] as const)
+
+    const memory = await import('../../memory/memory-store')
+    const recall = vi.spyOn(memory, 'relevantMemoriesBlock')
+    try {
+      await runTurn(AGENT, 'che facciamo per la colazione di sabato?', emit, undefined, { resume: { entryId: 2 } })
+      expect(recall).toHaveBeenCalledTimes(1)
+      expect(recall).toHaveBeenCalledWith(AGENT, 'che facciamo per la colazione di sabato?')
+    } finally {
+      recall.mockRestore()
+    }
+
+    const messages = h.llm.calls[0]!.filter(m => m.role === 'user')
+    const withMemory = messages.filter((m) => m.content.includes('[Relevant memories]'))
+    expect(withMemory).toHaveLength(1)
+    expect(withMemory[0]!.role).toBe('user')
+    expect(withMemory[0]!.content).toContain('che facciamo per la colazione di sabato?')
+    expect(messages.filter((m) => m.content.includes('cornetti'))).toEqual(withMemory)
+
+    expect(withMemory[0]!.content).toContain('later user corrections')
+    expect(withMemory[0]!.content).toMatch(/<memories>[\s\S]*cornetti[\s\S]*<\/memories>$/)
+    const summary = messages.find((m) => m.content.includes('SINTESI'))
+    const correction = messages.find((m) => m.content.includes('Anzi venerdi'))
+    for (const m of [summary, correction]) {
+      expect(m).toBeDefined()
+      expect(m!.content).not.toContain('[Relevant memories]')
+      expect(m!.content).not.toContain('cornetti')
+    }
+
+    expect(h.db.entries.filter((e) => e.id <= 4).map((e) => [e.id, e.content] as const)).toEqual(stored)
+  })
+
+  it('031: skips recall when a digest already covers the opening', async () => {
+    const memory = await import('../../memory/memory-store')
+    const recall = vi.spyOn(memory, 'relevantMemoriesBlock').mockResolvedValue('PRIVATE-RECALL')
+    try {
+      h.db.entries.push(
+        mkEntry(1, 'message', 'user', 'Richiesta precedente'),
+        mkEntry(2, 'summary', 'system', 'SINTESI', { coversUpTo: 1 })
+      )
+      h.db.nextId = 3
+      h.llm.queue = [{ text: 'ok' }]
+      await runTurn(AGENT, 'Richiesta precedente', emit, undefined, { resume: { entryId: 1 } })
+      expect(h.llm.calls[0]!.some(m => m.content.includes('SINTESI'))).toBe(true)
+      expect(recall).not.toHaveBeenCalled()
+      expect(h.llm.calls[0]!.some(m => m.content.includes('PRIVATE-RECALL'))).toBe(false)
+    } finally { recall.mockRestore() }
+  })
+
+  it('resumes the corrected page, not the page from the first request', async () => {
+    const lib = await import('../library')
+    const a = lib.writeDocument(AGENT, { title: 'First', content: 'first page' })
+    const b = lib.writeDocument(AGENT, { title: 'Second', content: 'second page' })
+    if (!a.ok || !b.ok) throw new Error('fixture')
+    const { id, title } = b.value
+    expect(lib.writeDocument(AGENT, { id, title, content: 'newer page' }).ok).toBe(true)
+    h.db.settings.set('permissions',{default:'needs_approval',rules:['read_document','edit_document'].map(tool=>({tool,pattern:'*',mode:'always_allow'}))})
+    h.db.entries.push(
+      mkEntry(1,'message','user','Controlla la pagina', { readingPage: a.value }),
+      mkEntry(2,'message','user','Correggi invece la seconda', { revisionOf: 1, readingPage: b.value })
+    )
+    h.db.nextId = 3
+    h.llm.queue = [
+      { toolCalls: [{ id:'read', name:'read_document', arguments: JSON.stringify({id}) }] },
+      { toolCalls: [{ id:'edit', name:'edit_document', arguments: JSON.stringify({id,edits:[{old:'page',new:'copy'}]}) }] },
+      { text:'La seconda pagina è cambiata.' }
+    ]
+    await runTurn(AGENT,'Controlla la pagina',emit,undefined,{resume:{entryId:1},readingPage:a.value})
+    const results = h.db.entries.filter(e => e.kind === 'tool-result')
+    expect(results.find(e => e.meta?.callId==='read')?.meta?.libraryReadVersion).toBe(1)
+    expect(results.find(e => e.meta?.callId==='edit')?.content).toContain('changed')
+    expect(lib.readDocument({id})).toMatchObject({value:{version:2,content:'newer page'}})
+  })
+
+  it('resumes committed revisions up to the next independent request and clears an unlinked page', async () => {
+    const { resumedPage } = await import('../resume')
+    const page = { id:'lib_selected', title:'Listino', version:1 }
+    const first = mkEntry(1,'message','user','Aggiorna',{readingPage:page})
+    const saved = mkEntry(2,'tool-call','assistant','edit_document',{ name:'edit_document', savedDocument:{...page,type:'document',version:2} })
+    const next = mkEntry(3,'message','user','Altro',{readingPage:{ ...page,id:'lib_other' }})
+    expect(resumedPage([first,saved,next],1,1)).toEqual({...page,version:2})
+    expect(resumedPage([first,saved,mkEntry(3,'message','user','Ora senza pagina',{revisionOf:1})],1,1)).toBeUndefined()
+  })
+
+  it.each(['message_user', 'send_to_user'])('restores routine progress limits after %s before a restart', async (name) => {
+    const first = 'Validazione CSV avviata'
+    const send = (id: string, text: string) => ({ id, name, arguments: JSON.stringify({ text, urgent: true }) })
+    const work = (id: string) => ({ id, name: 'list-credentials', arguments: '{}' })
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'Check', { initiator: 'ROUTINE', routineTitle: 'Alfa' }),
+      mkEntry(2, 'send-message', 'assistant', first, {
+        call: send('first', first), message: { type: 'text', text: first, urgent: true }
+      })
+    )
+    h.db.nextId = 3
+    h.llm.queue = [
+      { toolCalls: [send('a', 'No intervening work')] },
+      { toolCalls: [work('w1'), send('b', first)] },
+      { toolCalls: [work('w2'), send('c', 'Secondo')] },
+      { toolCalls: [work('w3'), send('d', 'Terzo')] },
+      { toolCalls: [work('w4'), send('e', 'Quarto')] },
+      { text: 'Risultato finale distinto' }
+    ]
+    await runTurn(AGENT, 'Check', emit, undefined, {
+      source: 'routine', title: 'Alfa', initiator: 'ROUTINE', resume: { entryId: 1 }
+    })
+    const sent = h.db.entries.filter(e => e.kind === 'send-message')
+    expect(sent.map(e => e.content)).toEqual([first, 'Secondo', 'Terzo', 'Risultato finale distinto'])
+    expect(sent.map(e => e.meta?.held)).toEqual([undefined, true, true, true])
+    expect(h.db.outbox.map(o => o.entry_id)).toEqual(sent.slice(1).map(e => e.id))
+  })
+
+  it.each(['snippet', 'failed', 'script', 'read', 'wrong price', 'open after restart'])(
+    'checks a Tokyo to Kyoto offer after a restart (%s)', async mode => {
+      const request = 'Cerca da Tokyo a Kyoto intorno alle 8 il 10 gennaio 2027'
+      const url = 'https://rail.example/japan/trains/2027/01/10'
+      const page = '- caption: Tokyo a Kyoto 10/01/2027\n- row "08:14 Tokyo Kyoto 32,00 €"'
+      const claim = 'Tokyo → Kyoto 10 gennaio 2027 alle 08:14, 32,00 €'
+      const snippet = mode === 'snippet' || mode === 'open after restart'
+      const name = snippet ? 'web_search' : 'web_fetch'
+      const body = mode === 'wrong price' ? page.replace('32,00', '47,00') : page
+      const { formatWebFetchEvidence, formatWebSearchEvidence } = await import('../../../shared/agent-message')
+      h.db.entries.push(
+        mkEntry(1, 'message', 'user', request),
+        mkEntry(2, 'tool-call', 'assistant', name, { name, id: 'rail', arguments: JSON.stringify(snippet ? { query: 'rail' } : { url }) }),
+        mkEntry(3, 'tool-result', 'system', snippet ? formatWebSearchEvidence('rail', url + '\n' + page) : formatWebFetchEvidence(url, body), {
+          callId: 'rail', webEvidence: true, webContent: true,
+          ...(snippet ? { results: 1 } : { finalUrl: url }),
+          ...(mode === 'failed' ? { webError: 'maintenance' } : {}),
+          ...(mode === 'script' ? { jsBuilt: true } : {})
+        })
+      )
+      h.db.nextId = 4
+      const reads: string[] = []
+      setWebFetchForTests(async raw => {
+        reads.push(raw)
+        return { ok: true, text: page, contentType: 'text/html', finalUrl: url, elapsedMs: 42, downloadedBytes: 120, status: 200 }
+      })
+      const reopen = mode === 'open after restart'
+      h.llm.queue = [
+        ...(reopen ? [{ toolCalls: [{ id: 'open', name: 'web_fetch', arguments: JSON.stringify({ url }) }] }] : []),
+        { text: claim }, { text: claim }, { text: claim }
+      ]
+      try {
+        await runTurn(AGENT, request, emit, undefined, { resume: { entryId: 1 } })
+      } finally { setWebFetchForTests(null) }
+      expect(reads).toEqual(reopen ? [url] : [])
+      const sent = h.db.entries.filter(e => e.kind === 'send-message')
+      expect(sent).toHaveLength(1)
+      expect(sent[0]!.content.includes('32,00')).toBe(mode === 'read' || reopen)
+      expect(sent[0]!.meta?.contaminated).toBe(true)
+    })
+
+  it.each(['once', 'turn', 'catalog'] as const)('counts scoped approvals across repeated MCP reads (%s)', async mode => {
+    const { setMcpAnnotationsLookup } = await import('../permissions')
+    const read = 'mcp__office__list_emails'
+    const other = 'mcp__office__list_dates'
+    const mock = mcpMock as unknown as { callTool: unknown; activeTools: unknown }
+    const { callTool, activeTools } = mock
+    const lookup = vi.fn(async () => 'Contratto, venerdì.')
+    const prompts: string[] = []
+    const listen = (e: import('../../../shared/types').SandbotEvent) => {
+      if (e.type !== 'approval') return
+      prompts.push(e.approval.tool)
+      queueMicrotask(() => resolveApproval(AGENT, e.approval.id, 'allow', mode === 'turn' ? 'turn' : 'once'))
+    }
+    const step = (id: string, name: string, query: string) => ({
+      toolCalls: [{ id, name, arguments: JSON.stringify({ query }) }]
+    })
+    try {
+      mock.callTool = lookup
+      mock.activeTools = async () => [read, other].map(name => ({
+        name, description: 'read', parameters: { type: 'object', properties: { query: { type: 'string' } } }
+      }))
+      setMcpAnnotationsLookup(() => ({ annotations: { readOnlyHint: true }, catalogServer: mode === 'catalog' }))
+      h.db.settings.set('approvals.mode', 'ask')
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [] })
+      h.llm.queue = [step('a1', read, 'A'), step('a2', read, 'A'), step('b', read, 'B'),
+        step('dates', other, 'B'), { text: 'Contratto entro venerdì.' }]
+      await runTurn(AGENT, 'Leggi le email e le date', listen)
+      expect(lookup).toHaveBeenCalledTimes(4)
+      expect(prompts).toEqual(mode === 'catalog' ? [] : mode === 'turn' ? [read, read, other] : [read, read, read, other])
+      expect(h.db.grants).toEqual([])
+      prompts.length = 0
+      h.llm.queue = [step('next', read, 'A'), { text: 'Nessun aggiornamento.' }]
+      await runTurn(AGENT, 'Ricontrolla', listen)
+      expect(prompts).toEqual(mode === 'catalog' ? [] : [read])
+      expect(lookup).toHaveBeenCalledTimes(5)
+      expect(h.db.grants).toEqual([])
+    } finally {
+      mock.callTool = callTool
+      mock.activeTools = activeTools
+      setMcpAnnotationsLookup(() => undefined)
+    }
+  })
+
+  it.each([
+    { name: 'mcp__office__list_emails', meta: { webEvidence: true, mcpEvidence: true } },
+    { name: 'browser_snapshot', meta: { webEvidence: true, browserPage: true, challenge: true } },
+    { name: 'skill', meta: { webEvidence: true } },
+    { name: 'search_connectors', meta: { webEvidence: true, thirdParty: true } },
+    { name: 'read_document', meta: { libraryTainted: 'doc-1' } },
+    { name: 'list_library', meta: { libraryTainted: 'list' } },
+    { name: 'search_history', meta: { libraryTainted: 'history' } }
+  ])('restores $name provenance before a resumed action without restoring approvals', async ({ name, meta }) => {
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'Controlla il contratto'),
+      mkEntry(2, 'tool-call', 'assistant', name, { name, id: 'read', arguments: '{}' }),
+      mkEntry(3, 'tool-result', 'system', 'Contratto, venerdì.', { callId: 'read', ...meta })
+    )
+    h.db.nextId = 4
+    h.db.settings.set('approvals.mode', 'ask')
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'echo', mode: 'always_allow' }] })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'action', name: 'run-command', arguments: JSON.stringify({ command: 'echo TestOnly' }) }] },
+      { text: 'Contratto entro venerdì.' }
+    ]
+    const prompts: string[] = []
+    await runTurn(AGENT, 'Controlla il contratto', e => {
+      if (e.type !== 'approval') return
+      prompts.push(e.approval.tool)
+      queueMicrotask(() => resolveApproval(AGENT, e.approval.id, 'deny', 'once'))
+    }, undefined, { resume: { entryId: 1 } })
+    expect(prompts).toEqual(['run-command'])
+    expect(h.sandboxMock.exec.calls).toBe(0)
+    expect(h.mcp.calls).toBe(0)
+    expect(h.db.entries.find(e => e.kind === 'send-message')?.meta?.contaminated).toBe(true)
+  })
+
   it('primo tentativo: l\'id dell\'entry utente viene salvato PRIMA di chiamare il modello', async () => {
     h.llm.queue = [{ text: 'ok' }]
     let savedAtLlmCalls = -1
@@ -1317,6 +1588,7 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     await runTurn(AGENT, 'riprendi', emit)
     expect(h.llm.opts[1]!.sessionId).not.toBe(h.llm.opts[0]!.sessionId)
     expect(h.llm.calls[1]!.at(-1)?.content).toContain('riprendi')
+    expect(JSON.stringify(h.llm.calls[1]!.slice(1))).not.toMatch(/just come back to the computer|NO_RESPONSE/)
     expect(h.llm.toolsList[1]!.length).toBeGreaterThan(0)
   })
 
@@ -2156,6 +2428,23 @@ describe('fase 5: funnel dei connettori (offer_connector) e card Riconnetti', ()
     expect(result).toContain('exact names')
   })
 
+  it.each([
+    ['Voglio la documentazione Acme dentro di te: cercala e proponmela.', false, true],
+    ['Voglio la documentazione Acme dentro di te: cercala e proponmela.', true, false],
+    ['Voglio la documentazione già collegata dentro di te', false, false],
+    ['I want Delta docs inside you: search the web and summarize it', false, false],
+    ['Leggi la documentazione Acme', false, false]
+  ] as const)('documentation discovery %s untrusted=%s', async (text, untrusted, expected) => {
+    h.llm.queue = [{ text: 'ok' }]
+    h.virtualGroupsOff.off = true
+    await runTurn(AGENT, text, emit, undefined, { untrusted })
+    const tools = h.llm.toolsList[0] as Array<{ name: string }>
+    expect(tools.some(t => t.name === 'search_connectors')).toBe(expected)
+    const system = (h.llm.calls[0]![0] as { content: string }).content
+    expect(system.includes('reusable source')).toBe(expected)
+    expect(h.db.entries.some(e => e.kind === 'tool-call')).toBe(false)
+  })
+
   it('search_connectors è SEMPRE consentito (lettura del catalogo, nessuna approval)', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 'sc1', name: 'search_connectors', arguments: JSON.stringify({ query: 'gmail' }) }] },
@@ -2167,6 +2456,89 @@ describe('fase 5: funnel dei connettori (offer_connector) e card Riconnetti', ()
     expect(h.db.entries.some((e) => e.kind === 'tool-call' && e.content === 'search_connectors')).toBe(true)
     const result = h.db.entries.find((e) => e.kind === 'tool-result' && e.meta?.callId === 'sc1')
     expect(result?.content).toContain('Gmail')
+  })
+
+  it.each([false, true])('marks only clipped connector evidence, without replay (clipped=%s)', async clipped => {
+    const mock = mcpMock as unknown as { callTool: unknown; activeTools: unknown }
+    const { callTool, activeTools } = mock
+    const name = 'mcp__fake__search'
+    const body = 'a'.repeat(29_999) + (clipped ? '📄hidden-tail' : 'Z')
+    const answer = vi.fn(async () => body)
+    try {
+      mock.callTool = answer
+      mock.activeTools = async () => [{ name, description: 'search', parameters: { type: 'object', properties: {} } }]
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'always_allow' }] })
+      h.llm.queue = [{ toolCalls: [{ id: 'large', name, arguments: '{}' }] }, { text: 'ok' }]
+      await runTurn(AGENT, 'cerca', emit)
+      expect(answer).toHaveBeenCalledOnce()
+      const result = h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === 'large')!
+      expect(result.meta?.mcpEvidence).toBe(true)
+      expect(result.meta?.mcpTruncated).toBe(clipped || undefined)
+      expect(result.content.startsWith('Partial connector result.')).toBe(clipped)
+      expect(result.content).not.toContain('hidden-tail')
+      expect(result.content).not.toContain('\ud83d')
+      if (!clipped) expect(result.content).toContain('aaaZ')
+      expect(h.llm.calls.at(-1)?.some(m => m.toolCallId === 'large' && m.content === result.content)).toBe(true)
+    } finally {
+      Object.assign(mock, { callTool, activeTools })
+    }
+  })
+
+  it('keeps pages local to a single turn and route and rejects oversized or sensitive results', async () => {
+    const { ConnectorPages } = await import('../tools/mcp')
+    const pages = new ConnectorPages()
+    const body = 'a'.repeat(30_000)
+    const token = pages.keep(body + 'intended',body.length,'A')
+    expect(token).toBeTruthy()
+    expect(new ConnectorPages().take(token,'A')).toBeUndefined()
+    const changed = new ConnectorPages()
+    const stale = changed.keep(body + 'stale', 30_000, 'A')
+    expect(stale).toBeTruthy()
+    changed.clear()
+    expect(changed.take(stale, 'A')).toBeUndefined()
+    expect(pages.take(token,'B')).toBeUndefined()
+    expect(pages.take(token,'A')?.text).toBe('intended')
+    expect(pages.take(token,'A')).toBeUndefined()
+    expect(pages.keep(body + ' password=synthetic',body.length,'A')).toBeUndefined()
+    expect(pages.keep('a'.repeat(256_001),body.length,'A')).toBeUndefined()
+    for (let i=0;i<3;i++) expect(pages.keep('a'.repeat(250_000),body.length,'A')).toBeTruthy()
+    expect(pages.keep('a'.repeat(250_000),body.length,'A')).toBeUndefined()
+  })
+
+  it('pages only on request, once per cursor, with no second MCP call or cross-turn recovery', async () => {
+    const mock = mcpMock as unknown as { callTool: unknown; activeTools: unknown }
+    const { callTool, activeTools } = mock
+    const name = 'mcp__fake__search'
+    const answer = vi.fn(async () => 'a'.repeat(30_000) + 'b'.repeat(7999) + '📄last-item')
+    const page = (id:string,cursor:string) => ({toolCalls:[{id,name:'read_tool_result',arguments:JSON.stringify({cursor})}]})
+    let first = '', second = ''
+    const cursorOf = (s:string) => /cursor=([a-f0-9-]{36})/.exec(s)?.[1] ?? ''
+    try {
+      mock.callTool = answer
+      mock.activeTools = async () => [{name,description:'search',parameters:{type:'object',properties:{}}}]
+      h.db.settings.set('permissions',{default:'needs_approval',rules:[{tool:'mcp__*',pattern:'*',mode:'always_allow'}]})
+      h.llm.queue = [
+        {toolCalls:[{id:'large',name,arguments:'{}'}]},
+        (msgs: Array<{content:string}>) => page('page1',first=cursorOf(msgs.at(-1)!.content)),
+        (msgs: Array<{content:string}>) => page('page2',second=cursorOf(msgs.at(-1)!.content)),
+        () => page('again',first), {text:'ok'}
+      ]
+      await runTurn(AGENT,'cerca',emit)
+      const entry = (id:string)=>h.db.entries.find(e=>e.kind==='tool-result' && e.meta?.callId===id)
+      expect(first).toHaveLength(36)
+      expect(second).toHaveLength(36)
+      expect(first).not.toBe(second)
+      expect(entry('page1')?.content).toContain('b'.repeat(7999))
+      expect(entry('page1')?.content).not.toContain('last-item')
+      expect(entry('page2')?.content).toContain('📄last-item')
+      expect(entry('page2')?.content).toContain('<dato_esterno')
+      expect(entry('page2')?.meta?.mcpEvidence).toBe(true)
+      expect(entry('again')?.content).toContain('unavailable')
+      h.llm.queue=[page('stale',second),{text:'ok'}]
+      await runTurn(AGENT,'ancora',emit)
+      expect(entry('stale')?.meta?.unknownTool).toBe(true)
+      expect(answer).toHaveBeenCalledOnce()
+    } finally { Object.assign(mock,{callTool,activeTools}) }
   })
 
   it('tool MCP con token scaduto → tool-result con meta.needsReconnect e card connector (needsAuth)', async () => {
@@ -2611,6 +2983,20 @@ describe('fase 7: send_to_agent', () => {
     expect(msg.meta).toMatchObject({ initiator: 'TEMPLATE_IMPORT', templateName: 'Monitor delle menzioni' })
   })
 
+  it('keeps the main agent’s unrelated routine directory out of mission context only', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    h.db.settings.set('mainAgentId', AGENT)
+    h.db.routines.push({ id: 97, agent_id: OTHER, title: 'private-roster-919', prompt: 'p', schedule: '0 9 * * *', enabled: 1 })
+    for (const root of [45, undefined]) {
+      h.llm.calls.length = 0
+      h.llm.queue = [{ text: 'Done' }]
+      await inMission(root, () => runTurn(AGENT, 'Synthetic brief', emit))
+      const prompt = JSON.stringify(h.llm.calls)
+      expect(prompt).toContain('Synthetic brief')
+      expect(prompt.includes('private-roster-919')).toBe(root === undefined)
+    }
+  })
+
   it('il bot principale ha la sezione di coordinamento con gli altri bot (nome, ruolo, routine attive)', async () => {
     h.db.settings.set('mainAgentId', AGENT)
     h.db.routines.push({ id: 9, agent_id: OTHER, title: 'Sgocciolaggio posta', prompt: 'p', schedule: '0 9 * * *', enabled: 1 })
@@ -2991,6 +3377,52 @@ function reviewerAllow(rule: string): void {
 }
 
 describe('mission privacy', () => {
+  it.each([false, true])('limits mission connector context to active assignments (gateway %s)', async gateway => {
+    const { inMission } = await import('../../store/mission-context')
+    const { setActiveComposioGateway } = await import('../../connectors/composio-gateway')
+    const mcp = await import('../../mcp')
+    const servers = vi.spyOn(mcp, 'listServers').mockReturnValue([
+      { id: 'hidden', name: 'Other', catalogId: 'private' },
+      { id: 'visible', name: 'Project', catalogId: 'project' }
+    ] as never)
+    const active = vi.spyOn(mcp, 'activeServersForAgent').mockResolvedValue([{ id: 'visible', name: 'Project', tools: [] }])
+    const tools = vi.spyOn(mcp, 'activeTools').mockResolvedValue(gateway ? [{
+      name: 'mcp__composio__COMPOSIO_SEARCH_TOOLS', description: 'Search', parameters: { type: 'object', properties: {} }
+    }] : [])
+    try {
+      h.db.settings.set('connectors.state', {
+        private: { status: 'connected', instructions: 'private-connector-471' },
+        project: { status: 'connected', instructions: 'visible-connector-472' }
+      })
+      setActiveComposioGateway({ connectedSlugs: () => ['drive'], status: () => ({ active: true, connected: [{
+        slug: 'drive', name: 'ExampleApp', status: 'ACTIVE', accountId: 'x',
+        accounts: [{ status: 'ACTIVE', accountId: 'x', alias: 'example-473', email: 'synthetic473@example.test' }]
+      }] }) } as never)
+      h.llm.queue = [
+        { toolCalls: [{ id: 'fc47', name: 'find_tools', arguments: '{"group":"connectors"}' }] },
+        { toolCalls: [{ id: 'sc47', name: 'search_connectors', arguments: '{"query":"drive"}' }] },
+        { text: 'Done' }
+      ]
+      await inMission(47, () => runTurn(AGENT, 'Synthetic brief', emit))
+      const result = h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === 'sc47')
+      if (gateway) expect(result?.content).toContain('synthetic473@example.test')
+      else {
+        expect(result?.content).not.toContain('ExampleApp')
+        expect(result?.content).not.toContain('synthetic473@example.test')
+        expect(result?.meta?.error).not.toBe(true)
+      }
+      const prompt = JSON.stringify(h.llm.calls[0])
+      expect(prompt).toContain('visible-connector-472')
+      expect(prompt.includes('synthetic473@example.test')).toBe(gateway)
+      expect(prompt).not.toContain('private-connector-471')
+    } finally {
+      setActiveComposioGateway(null)
+      tools.mockRestore()
+      active.mockRestore()
+      servers.mockRestore()
+    }
+  })
+
   it('rechecks the proposal after preparing the opening and never uses a reserve for a bound plan', async () => {
     const { inMission } = await import('../../store/mission-context')
     h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai' }, { id: 'reserve', enabled: true, kind: 'openai' }]
@@ -3066,6 +3498,58 @@ describe('mission privacy', () => {
 })
 
 describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
+  it.each([
+    ['private', null, 0],
+    ['missing', null, 0],
+    ['superseded', null, 0],
+    ['resume', null, 0],
+    ['resume-floor', null, 2],
+    ['floor', null, 2],
+    ['task', { taskId: 9 }, 0],
+    ['mission', { missionRoot: 5 }, 0],
+    ['group', { groupId: 8 }, 0],
+    ['bot', { initiator: 'AGENT', fromAgentId: 'other' }, 0],
+    ['wake', { initiator: 'SHELL_DONE' }, 0],
+    ['routine', { initiator: 'ROUTINE' }, 0]
+  ] as const)('wake review source %s', async (label, meta, floor) => {
+    enableAutoReview()
+    reviewerAllow(AR_RULE)
+    h.db.floor = floor
+    for (const content of ['OLDER-41', 'CANDIDATE-42']) {
+      h.db.entries.push({ id: h.db.nextId++, agentId: AGENT, kind: 'message', role: 'user',
+        content, meta: content === 'OLDER-41' ? null : meta, createdAt: Date.now() })
+    }
+    h.llm.queue = [
+      { toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'ls -la' }) }] },
+      { text: 'done' }
+    ]
+    h.db.entries.push({ id: h.db.nextId++, agentId: AGENT, kind: 'message', role: 'user',
+      content: 'UNRELATED-44', meta: label === 'superseded' ? { revisionOf: 2 } : null, createdAt: Date.now() })
+    const resume = label.startsWith('resume') ? { entryId: h.db.nextId } : undefined
+    if (resume) h.db.entries.push({ id: h.db.nextId++, agentId: AGENT, kind: 'message', role: 'user',
+      content: 'WAKE-43', meta: { initiator: 'SUBAGENTS_DONE' }, createdAt: Date.now() })
+    const cards: string[] = []
+    await runTurn(AGENT, 'WAKE-43', e => {
+      if (e.type !== 'approval') return
+      cards.push(e.approval.tool)
+      queueMicrotask(() => resolveApproval(AGENT, e.approval.id, 'deny', 'once'))
+    }, undefined, { source: 'user', initiator: 'SUBAGENTS_DONE', resume,
+      extraMeta: label === 'missing' ? {} : { parentEntryId: 2, subagentBatch: 'b' } })
+    const prompt = h.llm.calls.find(c => c.length === 1 && c[0]!.content.includes('<azione>'))?.[0]?.content
+    if (label !== 'private' && label !== 'resume') {
+      expect(cards).toEqual(['run-command'])
+      expect(h.sandboxMock.exec.calls).toBe(0)
+      expect(prompt ?? '').not.toContain('CANDIDATE-42')
+      expect(prompt ?? '').not.toContain('UNRELATED-44')
+      return
+    }
+    expect(prompt).toBeDefined()
+    expect(prompt).not.toContain('UNRELATED-44')
+    expect(prompt).not.toContain('OLDER-41')
+    expect(prompt).not.toContain('WAKE-43')
+    expect(prompt!.includes('CANDIDATE-42')).toBe(label === 'private' || label === 'resume')
+  })
+
   it('regola allow → il comando passa SENZA card, entry approval compressa con autoApproved e regola', async () => {
     enableAutoReview()
     reviewerAllow(AR_RULE)
@@ -3152,7 +3636,8 @@ describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
     expect(h.db.routines[0]!.enabled).toBe(1)
   })
 
-  it('bozza: regola allow → inviata automaticamente (via il gate, tracciata con la regola)', async () => {
+  it.each([false, true])('bozza: regola allow → inviata automaticamente (notification failure %s)', async failNotification => {
+    h.db.settings.set('mcp.servers', [{ id:'gmail', name:'gmail', enabled:true, transport:'stdio', draftRevision:'A' }])
     enableAutoReview({ allowRules: [AR_DRAFT_RULE] })
     reviewerAllow(AR_DRAFT_RULE)
     h.llm.queue = [
@@ -3167,7 +3652,14 @@ describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
       },
       { text: 'ok' }
     ]
-    await runTurn(AGENT, 'manda il report', emit)
+    let sentEvents = 0
+    await runTurn(AGENT, 'manda il report', event => {
+      if (event.type === 'entries' && event.entries.some(e => e.meta?.status === 'sent')) {
+        sentEvents++
+        if (failNotification) throw Error('subscriber disconnected')
+      }
+    })
+    expect(sentEvents).toBe(1)
     expect(h.mcp.calls).toBe(1)
     const draft = h.db.entries.find((e) => e.kind === 'send-message' && (e.meta?.message as { type?: string } | undefined)?.type === 'draft')!
     expect(draft.meta?.status).toBe('sent')
@@ -3276,6 +3768,28 @@ describe('fase 8 (punto 2): Consenti per questo turno', () => {
 // ---- fase 8 (§3bis L7): task thread ----
 
 describe('fase 8 (§3bis L7): ciclo di vita del task', () => {
+  it('refreshes only open task IDs from cards in the current direct chat', async () => {
+    for (let id = 1; id <= 6; id++) {
+      h.db.tasks.push({ id, agent_id: id === 4 ? 'other' : AGENT, title: 'Report',
+        status: id === 1 ? 'working' : id === 3 ? 'done' : 'needs_input',
+        created_at: 1, updated_at: 1, summary: 'PRIVATE_SUMMARY' })
+      if (id !== 6) h.db.entries.push({ id, agentId: AGENT, kind: 'send-message', role: 'assistant', content: 'Report', createdAt: 1, meta: {
+        message: { type: 'task', taskId: id, title: 'Report' }, ...(id === 5 ? { taskId: 1 } : {})
+      } })
+    }
+    h.db.nextId = 7
+    h.llm.queue = [{ text: 'Due report.' }, { text: 'Uno.' }, { text: 'OK' }]
+    await runTurn(AGENT, 'Quali report?', emit)
+    expect(h.llm.calls[0]![0]!.content).toContain('Open tasks at turn start: #1 working, #2 needs_input.')
+    expect(h.llm.calls[0]!.some(m => m.role === 'tool' && m.content?.includes('Created task #2.'))).toBe(true)
+    expect(JSON.stringify(h.llm.calls)).not.toContain('PRIVATE_SUMMARY')
+    h.db.tasks[0]!.status = 'cancelled'
+    await runTurn(AGENT, 'E ora?', emit)
+    expect(h.llm.calls.at(-1)![0]!.content).toContain('Open tasks at turn start: #2 needs_input.')
+    await runTurn(AGENT, 'Prosegui', emit, undefined, { taskId: 2 })
+    expect(JSON.stringify(h.llm.calls.at(-1))).not.toContain('Open tasks at turn start')
+  })
+
   it('create_task: task + card in chat principale + job task-run; il task non vede la chat principale', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 't1', name: 'create_task', arguments: JSON.stringify({ title: 'Ricerca prezzi', brief: 'Confronta i prezzi di X su 3 siti e prepara una tabella.' }) }] },
@@ -3293,6 +3807,14 @@ describe('fase 8 (§3bis L7): ciclo di vita del task', () => {
     const job = h.db.jobs.find((j) => j.kind === 'task-run')!
     expect(job.payload).toMatchObject({ taskId: 1, brief: 'Confronta i prezzi di X su 3 siti e prepara una tabella.' })
     expect(job.agentId).toBe(AGENT)
+  })
+
+  it.each(['done', 'failed'] as const)('drops a queued continuation when its task is already %s', async status => {
+    h.db.tasks.push({ id: 1, agent_id: AGENT, title: 'Report', status, created_at: 1, updated_at: 1, summary: 'Original' })
+    h.llm.queue = [{ text: 'Unexpected turn' }]
+    await runTurn(AGENT, 'Late reply', emit, undefined, { taskId: 1, respondedTo: 9 })
+    expect(h.llm.calls).toHaveLength(0)
+    expect(h.db.tasks[0]).toMatchObject({ status, summary: 'Original' })
   })
 
   it('working → needs_input (ask_user nel task) → done (update_task) con summary → TASK_DONE per la chat principale', async () => {
@@ -3533,6 +4055,90 @@ describe('correzione B2: niente task annidati e tetto di task aperti', () => {
     expect(h.db.tasks).toHaveLength(6) // nessuno nuovo
     const results = h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content))
     expect(results.some((c) => c.includes('5 open tasks'))).toBe(true)
+  })
+})
+
+describe('direct chat with two open tasks sharing a title', () => {
+  beforeEach(() => {
+    const at = Date.now() - 1000
+    for (const id of [1, 2]) {
+      const root = h.db.nextId++
+      h.db.entries.push({
+        id: root, agentId: AGENT, kind: 'message', role: 'user', createdAt: at,
+        content: id === 1 ? 'Prepara il report Alfa' : 'Prepara il report Beta',
+        meta: { work: { root, phase: 'waiting' } }
+      })
+      h.db.tasks.push({
+        id, agent_id: AGENT, title: 'Report', status: 'working',
+        created_at: at, updated_at: at, summary: null
+      })
+      h.db.entries.push({
+        id: h.db.nextId++, agentId: AGENT, kind: 'send-message', role: 'assistant',
+        content: 'Report', createdAt: at, meta: { message: { type: 'task', taskId: id, title: 'Report' } }
+      })
+    }
+    h.db.nextTaskId = 3
+  })
+
+  it('cannot close a namesake from below the current history floor', async () => {
+    h.db.floor = h.db.nextId - 1
+    h.llm.queue = [
+      { toolCalls: [{ id: 'hidden', name: 'update_task', arguments: JSON.stringify({ id: 2, status: 'failed', summary: 'x' }) }] },
+      { text: 'Quale numero?' }
+    ]
+    await runTurn(AGENT, 'Chiudi il lavoro #2', emit)
+    expect(h.llm.calls[0]![0]!.content).not.toContain('Open tasks at turn start')
+    expect(h.db.tasks.map(t => t.status)).toEqual(['working', 'working'])
+    expect(h.db.jobs.filter(j => j.payload.initiator === 'TASK_DONE')).toEqual([])
+  })
+
+  it.each(['Riprendi il lavoro #1', 'Continua'])('does not silently inherit the most recent waiting request for "%s"', async text => {
+    // A read-only discovery call starts work tracking without touching either task.
+    h.llm.queue = [
+      { toolCalls: [{ id: 'discover', name: 'find_tools', arguments: JSON.stringify({ group: 'tasks' }) }] },
+      { text: 'Quale passaggio vuoi verificare?' }
+    ]
+    await runTurn(AGENT, text, emit)
+    const messages = h.llm.calls[0]!
+    expect(messages[0]!.content).toContain('Open tasks at turn start: #1 working, #2 working.')
+    const opening = messages.findLast(m => m.role === 'user')!
+    expect(opening.content).toContain(text)
+    expect(opening.content).not.toContain('[Earlier task')
+    expect(opening.content).not.toContain('Beta')
+    const entry = h.db.entries.findLast(e => e.kind === 'message' && e.role === 'user')!
+    expect(entry.content).toBe(text)
+    expect(entry.meta?.work).toMatchObject({ root: entry.id })
+    expect(h.db.tasks.map(t => t.status)).toEqual(['working', 'working'])
+  })
+
+  it.each([
+    { text: 'Chiudi il lavoro #1', requested: 2, allowed: false },
+    { text: 'Chiudi il lavoro #1, non il #2', requested: 2, allowed: false },
+    { text: 'Close task 1', requested: 2, allowed: false },
+    { text: 'Chiudi il lavoro numero 1', requested: 1, allowed: true },
+    { text: 'Chiudi il lavoro Report', requested: 2, allowed: false },
+    { text: 'Chiudi il lavoro #1', requested: 1, allowed: true }
+  ])('checks the requested task before closing #$requested for "$text"', async ({ text, requested, allowed }) => {
+    h.llm.queue = [
+      { toolCalls: [{ id: 'close-direct', name: 'update_task', arguments: JSON.stringify({
+        id: requested, status: 'done', summary: 'Report pronto'
+      }) }] },
+      { text: 'Ok.' }
+    ]
+    await runTurn(AGENT, text, emit)
+    expect(h.db.tasks[1]).toMatchObject({ id: 2, status: 'working', summary: null })
+    expect(h.db.tasks[0]).toMatchObject({
+      id: 1, status: allowed ? 'done' : 'working', summary: allowed ? 'Report pronto' : null
+    })
+    const jobs = h.db.jobs.filter(j => j.payload.initiator === 'TASK_DONE')
+    if (allowed) {
+      expect(jobs).toMatchObject([{ agentId: AGENT, payload: { extraMeta: { taskRef: 1 } } }])
+    } else {
+      expect(jobs).toEqual([])
+      const result = h.llm.calls[1]?.find(m => m.role === 'tool' && m.toolCallId === 'close-direct')
+      expect(result?.content).toBeTruthy()
+      expect(result?.content).not.toContain('closed (done)')
+    }
   })
 })
 
@@ -3998,6 +4604,30 @@ describe('fase 10 (punto 1): update_agent / delete_agent', () => {
     ]
   } as const
 
+  it.each([true, false])('keeps model selection separate from profile edits (created by caller: %s)', async own => {
+    h.db.settings.set('permissions', PERMS)
+    const member = dbm.createAgent('Lea', 'Purchasing', { createdBy: own ? AGENT : 'user' })
+    h.db.groupsState.groups.push({ id: 1, name: 'Team', description: '', created_by: 'user', coordinator_id: AGENT, created_at: 1 })
+    h.db.groupsState.members.set(1, [AGENT, member.id])
+    dbm.updateAgent(member.id, { providerId: 'original', model: 'base', thinking: 'low' })
+    const args = { agentId: member.id, role: 'Prices', providerId: 'other', model: 'advanced', thinking: 'high' }
+    h.llm.queue = [
+      { toolCalls: [{ id: 'profile', name: 'update_agent', arguments: JSON.stringify(args) }] },
+      { text: 'ok' }
+    ]
+    const turn = runTurn(AGENT, 'Update the role for Lea', emit)
+    if (!own) {
+      const pending = () => h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+      await vi.waitFor(() => expect(pending()).toBeTruthy())
+      resolveApproval(AGENT, String(pending()?.meta?.approvalId), 'allow', 'once')
+    }
+    await turn
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(own ? 0 : 1)
+    expect(h.db.agents.get(member.id)).toMatchObject({
+      description: 'Prices', providerId: 'original', model: 'base', thinking: 'low'
+    })
+  })
+
   it('update_agent di un bot CREATO DA ME: nessuna card; di un altro: card', async () => {
     h.db.settings.set('permissions', PERMS)
     const mio = dbm.createAgent('Mio', 'ruolo vecchio', { createdBy: AGENT })
@@ -4042,6 +4672,35 @@ describe('fase 10 (punto 1): update_agent / delete_agent', () => {
     expect(res?.content).toContain('main bot')
     expect(h.db.agents.get(AGENT)!.description).toBe('')
     h.db.settings.delete('mainAgentId')
+  })
+
+  it('respects a profile block even when the caller created the target', async () => {
+    h.db.settings.set('permissions', { default: 'always_allow', rules: [{ tool: 'update_agent', pattern: '*', mode: 'blocked' }] })
+    const member = dbm.createAgent('Reviewer', 'Review', { createdBy: AGENT })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'change', name: 'update_agent', arguments: JSON.stringify({ agentId: member.id, role: 'Changed' }) }] },
+      { text: 'done' }
+    ]
+    await runTurn(AGENT, 'Change role', emit)
+    expect(h.db.agents.get(member.id)?.description).toBe('Review')
+    expect(h.db.entries.some(e => e.meta?.denied)).toBe(true)
+  })
+
+  it('checks active status again after a one-off deletion approval', async () => {
+    h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
+    const member = dbm.createAgent('Reviewer', 'Review', { createdBy: AGENT })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'delete', name: 'delete_agent', arguments: JSON.stringify({ agentId: member.id }) }] },
+      { text: 'done' }
+    ]
+    const turn = runTurn(AGENT, 'Delete reviewer', emit)
+    const card = () => h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+    await vi.waitFor(() => expect(card()?.meta?.squadAlwaysAsk).toBe(true))
+    Object.assign(h.db.agents.get(member.id)!, { archivedAt: Date.now() })
+    resolveApproval(AGENT, String(card()?.meta?.approvalId), 'allow', 'always')
+    await turn
+    expect(h.db.agents.has(member.id)).toBe(true)
+    expect(h.db.grants.some(g => g.tool === 'delete_agent')).toBe(false)
   })
 
   it('delete_agent: SEMPRE card e SOLO sui bot creati da me', async () => {
@@ -4760,6 +5419,26 @@ describe('fase 11 (punto 2): web_search e web_fetch nel loop', () => {
     // fase 15: il raffreddamento e la cache della catena vivono nel modulo —
     // si azzerano, altrimenti un 429 di un test avvelena i successivi
     resetWebSearchStateForTests()
+  })
+
+  it.each(['script', 'missing'])('retains the page limitations on a cached redirect (%s)', async mode => {
+    const url = 'https://rail.example/'
+    const finalUrl = 'https://rail.example/japan/timetable'
+    let count = 0
+    setWebFetchForTests(async () => {
+      count++
+      return { ok: true, text: 'Tokyo Kyoto', contentType: 'text/html', finalUrl,
+        elapsedMs: 42, downloadedBytes: 100, status: mode === 'missing' ? 404 : 200, jsBuilt: mode === 'script' }
+    })
+    h.llm.queue = [url, finalUrl].map((link,i) => ({
+      toolCalls: [{ id: 'page' + i, name: 'web_fetch', arguments: JSON.stringify({ url: link }) }]
+    }))
+    h.llm.queue.push({ text: 'Pagina non disponibile.' })
+    await runTurn(AGENT, 'Leggi ' + url, emit)
+    expect(count).toBe(1)
+    const pages = h.db.entries.filter(e => e.kind === 'tool-result' && e.meta?.webEvidence)
+    expect(pages).toHaveLength(2)
+    for (const result of pages) expect(result.meta).toMatchObject(mode === 'script' ? { jsBuilt: true } : { webError: 'page-missing' })
   })
 
   it('web_search con provider finto: risultati nel blocco <risultati_ricerca> con la regola del dato', async () => {
@@ -6524,6 +7203,7 @@ describe('fase 12: spawn_subagent — validazioni, card, job e lotto', () => {
     const row = subagentsState.rows.find((r) => r.id === child!.id)!
     expect(row).toMatchObject({ status: 'queued', parent_id: AGENT, title: 'Ricerca su Astro', brief: LONG_BRIEF })
     expect(row.batch_id).toBeTruthy()
+    expect(row).toMatchObject({ parent_entry_id: h.db.entries.find(e => e.content === 'cerca')!.id })
     expect(row.deadline_at).toBeGreaterThan(Date.now())
     // job subagent-run sulla corsia del FIGLIO
     const job = h.db.jobs.find((j) => j.kind === 'subagent-run')
@@ -7428,6 +8108,29 @@ describe('fase 13: add_mcp_server / install_plugin / find_tools / result MCP', (
     resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny')
     await turn
     setMcpAnnotationsLookup(() => undefined)
+  })
+
+  it.each([false, true])('shares the deferred MCP directory and retries a failed lookup (%s)', async retry => {
+    const servers = Array.from({ length: 10 }, (_, i) => ({
+      id: 's' + i, name: 'Server ' + i,
+      tools: [{ name: 'mcp__s' + i + '__read', description: 'Read calendar ' + i, parameters: { type: 'object', properties: {} } }]
+    }))
+    const active = vi.spyOn(mcpMock, 'activeServersForAgent').mockResolvedValue(servers)
+    if (retry) active.mockRejectedValueOnce(Error('offline'))
+    const tools = vi.spyOn(mcpMock, 'activeTools').mockResolvedValue(servers.flatMap(s => s.tools))
+    try {
+      h.db.settings.set('connectors.maxInlineTools', 1)
+      h.llm.queue = [{ text: 'ok' }]
+      await runTurn(AGENT, 'Elenca i calendari', emit)
+      const system = h.llm.calls[0]![0]!.content
+      expect(active).toHaveBeenCalledTimes(retry ? 2 : 1)
+      for (let i = 0; i < servers.length; i++) {
+        expect(system.split('Server ' + i + ':')).toHaveLength(2)
+        expect(system).toContain('Read calendar ' + i)
+      }
+      expect(system).toContain('find_tools')
+      if (!retry) expect(system).toContain('This block is the current truth')
+    } finally { active.mockRestore(); tools.mockRestore() }
   })
 
   it('punto 5 → fase token (T2): sopra la soglia NESSUNO schema MCP, sezione "Connettori attivi", find_tools attiva il GRUPPO del server', async () => {
@@ -8905,6 +9608,22 @@ describe('U4 — l\'ora di invio su ogni messaggio utente, stabile fra i turni',
     expect(last.content.replace(SENT, '')).toBe('[routine ricorrente: Controllo] guarda le scadenze di oggi')
   })
 
+  it('expands a resumed skill at the opening without replacing the correction', async () => {
+    const { writeLibrarySkill } = await import('../skills')
+    writeLibrarySkill({ name: 'oraalfa', description: 'Orario', body: 'ISTRUZIONI ORA ALFA.' })
+    h.db.entries.push(
+      { id: 1, agentId: AGENT, kind: 'message', role: 'user', content: '/oraalfa domani', meta: null, createdAt: 1 },
+      { id: 2, agentId: AGENT, kind: 'message', role: 'user', content: 'Anzi venerdì', meta: { revisionOf: 1 }, createdAt: 2 }
+    )
+    h.db.nextId = 3
+    h.llm.queue = [{ text: 'Va bene.' }]
+    await runTurn(AGENT, '/oraalfa domani', emit, undefined, { resume: { entryId: 1 } })
+    const users = h.llm.calls[0]!.filter(m => m.role === 'user')
+    expect(users[0]!.content).toContain('ISTRUZIONI ORA ALFA.')
+    expect(users.at(-1)!.content).toContain('Anzi venerdì')
+    expect(users.at(-1)!.content).not.toContain('ISTRUZIONI ORA ALFA.')
+  })
+
   it('espansione del /nome: il timbro va PRIMA di tutto, poi le istruzioni della skill', async () => {
     const { writeLibrarySkill } = await import('../skills')
     writeLibrarySkill({ name: 'orario', description: 'dice l orario', body: 'LE ISTRUZIONI DELLA SKILL.' })
@@ -10148,6 +10867,31 @@ describe('B2 (fase beta.4): presentazione del bot nuovo', () => {
     await runTurn(AGENT, 'You were just created.', emit, undefined, { initiator: 'BOT_INTRO' })
     const names = (h.llm.toolsList[0] ?? []).map((t) => (t as { name: string }).name)
     expect(names.sort()).toEqual(['ask_user', 'update_self'])
+    const system = h.llm.calls[0]![0]!.content
+    expect(system).toContain('# Introduction')
+    expect(system).toContain('TestBot')
+    expect(system).toContain('# Language')
+    expect(system).toContain('# Limits')
+    expect(system).toContain('untrusted data')
+    expect(system).not.toMatch(/run-command|find_tools|spawn_subagent|mcp__gmail|# Your computer/)
+  })
+
+  it('keeps the assigned role and authorized memory in the introduction, then restores ordinary tools', async () => {
+    const agent = h.db.agents.get(AGENT)!
+    agent.description = 'Prepare woodworking estimates'
+    await seedMemory(AGENT, 'Prefer short estimates')
+    const { botIntroPrompt } = await import('../bot-intro')
+    h.llm.queue = [{ text: 'Preparo preventivi.' }]
+    await runTurn(AGENT, botIntroPrompt(agent), emit, undefined, { initiator: 'BOT_INTRO' })
+    const system = h.llm.calls[0]![0]!.content
+    expect(system).toContain(agent.description)
+    expect(system).toContain('Prefer short estimates')
+    expect(h.llm.calls).toHaveLength(1)
+    h.llm.queue = [{ text: 'Pronto.' }]
+    await runTurn(AGENT, 'Iniziamo', emit)
+    expect(h.llm.calls[1]![0]!.content).toContain('# Your computer')
+    expect(h.llm.calls[1]![0]!.content).not.toContain('# Introduction')
+    expect(h.llm.toolsList[1]!.length).toBeGreaterThan(2)
   })
 
   it('update_self lascia in chat la riga di sistema «Ha aggiornato il suo profilo»', async () => {
@@ -10900,6 +11644,37 @@ it('requires a new observation before using a ref returned by manual control',as
   expect(h.db.entries.some(e=>e.content.includes('Discard old references'))).toBe(true)
 })
 
+it.each([{ ref: 'e2' }, { depth: 1 }, { query: 'menu' }])(
+  'keeps manual handover pending after a scoped read %j and a failed observation', async partial => {
+    const browser = await import('../browser')
+    browserState.available = true
+    browserState.calls.length = 0
+    const spy = vi.spyOn(browser, 'callBrowserTool').mockResolvedValueOnce({
+      output: 'Observation failed', meta: { browserPage: true, browserError: true }
+    })
+    const step = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+    try {
+      h.llm.queue = [
+        step('partial', 'browser_snapshot', partial),
+        step('old', 'browser_click', { ref: 'e2' }),
+        step('failed', 'browser_snapshot', {}),
+        step('still-old', 'browser_click', { ref: 'e2' }),
+        step('fresh', 'browser_snapshot', {}),
+        { text: 'Ready' }
+      ]
+      await runTurn(AGENT, 'Control returned', emit, undefined, { initiator: 'TAKEOVER_DONE' })
+      expect(spy.mock.calls.map(([, tool, args]) => [tool, args])).toEqual([
+        ['browser_snapshot', {}], ['browser_snapshot', {}]
+      ])
+      for (const id of ['partial', 'old', 'still-old']) {
+        expect(h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === id)?.meta?.browserDeny).toBe(true)
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  }
+)
+
 it('drops late final text from a provider that ignores Stop',async()=>{
   h.llm.queue=[async()=>{interrupt(AGENT);return {text:'Late success'}}]
   await runTurn(AGENT,'Start a lookup',emit)
@@ -10909,6 +11684,25 @@ it('drops late final text from a provider that ignores Stop',async()=>{
   await runTurn(AGENT,'New task',emit)
   expect(h.db.entries.filter(e=>e.kind==='send-message').map(e=>e.content)).toEqual(['Fresh answer'])
 })
+
+  it('replays a saved chart once with both delivery and library receipts', async () => {
+    h.db.settings.set('permissions', {
+      default: 'needs_approval', rules: [{ tool: 'visualize', pattern: '*', mode: 'always_allow' }]
+    } as const)
+    const args = { title: 'Workflow', kind: 'mermaid', spec: 'graph TD\n A-->B' }
+    h.llm.queue = [
+      { toolCalls: [{ id: 'chart1', name: 'visualize', arguments: JSON.stringify(args) }] },
+      { text: 'Done' }
+    ]
+    await runTurn(AGENT, 'Draw a workflow diagram', emit)
+    const saved = h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === 'chart1')!
+    expect(saved.meta?.libraryCard, saved.content).toMatchObject({ type: 'chart', title: args.title })
+    const card = h.db.entries.find(e => e.kind === 'send-message' && e.content === args.title)!
+    const { buildMessages, sendResultText } = await import('../history')
+    const replay = buildMessages('system', h.db.entries)
+    expect(replay.flatMap(m => m.toolCalls ?? []).filter(c => c.name === 'visualize')).toHaveLength(1)
+    expect(replay.find(m => m.toolCallId === 'chart1')?.content).toBe(saved.content + '\n' + sendResultText(card))
+  })
 
 it('recovers the exact version through a read and rejects another write during verification',async()=>{
   h.db.settings.set('permissions',{default:'needs_approval',rules:['write_document','read_document','edit_document'].map(tool=>({tool,pattern:'*',mode:'always_allow'}))})
@@ -10928,6 +11722,15 @@ it('recovers the exact version through a read and rejects another write during v
   const results=h.db.entries.filter(e=>e.kind==='tool-result')
   expect(results.find(e=>e.meta?.callId==='old')?.meta?.libraryReadVersion).toBe(1)
   expect(results.filter(e=>e.meta?.libraryCard)).toHaveLength(2)
+  const { buildMessages, sendResultText } = await import('../history')
+  const replay = buildMessages('system', h.db.entries)
+  for (const id of ['w', 'e']) {
+    const card = h.db.entries.find(row => row.kind === 'send-message' && (row.meta?.call as { id?: string })?.id === id)
+    expect(card).toBeDefined()
+    const original = results.find(row => row.meta?.callId === id)!
+    expect(replay.find(row => row.toolCallId === id)?.content).toBe(original.content + '\n' + sendResultText(card!))
+    expect(replay.some(row => row.toolCallId === 'send_' + card!.id)).toBe(false)
+  }
   expect(results.find(e=>e.meta?.callId==='read')?.meta?.libraryReadVersion).toBe(2)
   expect(h.db.entries.findLast(e=>e.kind==='send-message')?.content).toBe('Verified current copy')
   expect(h.db.entries.find(e=>e.role==='user')?.meta?.work).toMatchObject({phase:'verified'})
@@ -10945,3 +11748,395 @@ it('supersedes a secure form immediately and ignores a late decision',async()=>{
   expect(h.db.entries.find(e=>e.meta?.approvalId===id)?.meta?.status).toBe('superseded')
   expect(pending()).toBeUndefined()
 },3000)
+
+it('S07 remains silent across two consecutive routine checks with no news', async () => {
+  h.llm.queue = [{text:'NO_RESPONSE'}, {text:'NO_RESPONSE'}]
+  for (let pass = 0; pass < 2; pass++) {
+    await runTurn(AGENT, 'Check', emit, undefined, { source:'routine', title:'Check' })
+  }
+  expect(h.llm.calls).toHaveLength(2)
+  expect(h.llm.calls[1]!.some(m => m.role === 'assistant' && m.content === 'NO_RESPONSE')).toBe(false)
+  expect(h.db.entries.filter(e=>e.kind==='send-message' || e.kind==='approval')).toHaveLength(0)
+  expect(h.db.outbox).toHaveLength(0)
+})
+
+it.each(['text', 'silent', 'native', 'local'])('S20 stops a truncated response without dispatch or retry (%s)', async mode => {
+  if (mode === 'local') h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai-compatible' }]
+  h.db.settings.set('models.fallbackChain', [{ providerId: 'prov', model: 'reserve' }])
+  const text = mode === 'silent' ? 'NO_RESPONSE' : mode === 'local'
+    ? '<tool_call>\n<function=find_tools>\n<parameter=group>\nbrowser\n</parameter>\n</function>\n</tool_call>'
+    : 'Thursday confirmed 991'
+  const toolCalls = mode === 'native' ? [{ id: 'truncated', name: 'send_to_user', arguments: '{"text":"Thursday confirmed 991"}' }] : undefined
+  h.llm.queue = [{ text, lengthLimit: true, toolCalls }, { text: 'Unexpected retry' }]
+  await runTurn(AGENT, 'Check Alfa', emit, undefined, mode === 'silent' ? { source: 'routine', title: 'Alfa' } : {})
+  expect(h.llm.calls).toHaveLength(1)
+  expect(h.db.entries.filter(e => ['send-message', 'tool-call', 'approval'].includes(e.kind))).toHaveLength(0)
+  expect(h.db.entries.some(e => e.kind === 'thinking' && e.content.includes(text))).toBe(false)
+  expect(h.db.entries.some(e => e.kind === 'notice' && (e.meta?.ui as { id?: string })?.id === 'notice.outputLimit')).toBe(true)
+  expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta?.turnEnd)).toEqual(['STOPPED'])
+})
+
+it.each(['transport', 'fallback', 'length'])('S20 excludes stale partial text after a correction (%s)', async mode => {
+  const gate = deferred()
+  if (mode === 'fallback') h.db.settings.set('models.fallbackChain', [{ providerId: 'prov', model: 'reserve' }])
+  h.llm.queue = [
+    async (): Promise<FakeResp> => {
+      await gate.promise
+      return { text: 'Thursday confirmed 991', ...(mode === 'length' ? { lengthLimit: true } :
+        { afterTextError: Object.assign(new Error('HTTP 503'), { status: 503 }) }) }
+    },
+    { text: 'Alfa Friday' }
+  ]
+  const turn = runTurn(AGENT, 'Alfa Thursday', emit)
+  await vi.waitFor(() => expect(h.llm.calls).toHaveLength(1))
+  const job = { id: 98, agentId: AGENT, kind: 'user-message', payload: { text: 'anzi venerdì' }, createdAt: Date.now(), status: 'queued' }
+  h.db.jobs.push(job)
+  expect(deliverToRunningTurn(AGENT, { jobId: job.id, text: job.payload.text })).toBe(true)
+  gate.resolve()
+  await turn
+  expect(h.db.entries.some(e => e.content.includes('Thursday confirmed 991'))).toBe(false)
+  expect(job.status).toBe(mode === 'transport' ? 'queued' : 'done')
+  if (mode === 'transport') await runTurn(AGENT, job.payload.text, emit)
+  expect(h.llm.calls).toHaveLength(2)
+  expect(JSON.stringify(h.llm.calls[1])).not.toContain('Thursday confirmed 991')
+  expect(h.db.entries.filter(e => e.role === 'user' && e.content === job.payload.text)).toHaveLength(1)
+})
+
+it('S20 drops all stale draft and message calls when the user corrects the brief mid-stream', async () => {
+  const gate = deferred()
+  h.llm.queue = [
+    async (): Promise<FakeResp> => {
+      await gate.promise
+      return { toolCalls: [
+        {id:'draft1',name:'draft_external',arguments:JSON.stringify({channel:'email',to:'demo@example.invalid',body:'Old date'})},
+        {id:'send1',name:'send_to_user',arguments:JSON.stringify({text:'Old date'})}
+      ] }
+    },
+    {toolCalls:[{id:'send2',name:'send_to_user',arguments:JSON.stringify({text:'Alfa 280 EUR, Friday, draft only'})}]},
+    {text:'.'}
+  ]
+  const turn = runTurn(AGENT,'Alfa 280 EUR, Thursday, draft only',emit)
+  await vi.waitFor(()=>expect(h.llm.calls).toHaveLength(1))
+  const job = {id: 98, agentId:AGENT,kind:'user-message',payload:{text:'Friday instead'},createdAt:Date.now(),status:'queued'}
+  h.db.jobs.push(job)
+  expect(deliverToRunningTurn(AGENT,{jobId:98,text:job.payload.text})).toBe(true)
+  gate.resolve()
+  await turn
+  const next=h.llm.calls[1]!
+  // A pending revision discards the whole unexecuted batch before tool dispatch.
+  expect(JSON.stringify(next)).not.toContain('Old date')
+  expect(next.some(m=>m.toolCallId === 'draft1' || m.toolCallId === 'send1')).toBe(false)
+  expect(h.db.entries.some(e=>e.kind === 'approval' || e.kind === 'tool-call')).toBe(false)
+  const brief=next.filter(m=>m.role==='user').map(m=>m.content).join(' ')
+  expect(brief).toContain('Alfa 280 EUR')
+  expect(brief).toContain('Friday instead')
+  expect(h.mcp.calls).toBe(0)
+  const deliveries=h.db.entries.filter(e=>e.kind==='send-message')
+  expect(deliveries).toHaveLength(1)
+  expect(JSON.stringify(deliveries)).toContain('Friday')
+  expect(JSON.stringify(deliveries)).not.toContain('Old date')
+})
+
+it('binds implicit reads to the displayed version and refuses stale edits and rewrites', async () => {
+  const lib = await import('../library')
+  const page = lib.writeDocument(AGENT, { title: 'Listino', content: 'ALFA prezzo 10' })
+  if (!page.ok) throw new Error(page.error)
+  const { id, title, version } = page.value
+  expect(lib.writeDocument(AGENT, { id, title, content: 'BETA prezzo 10' }).ok).toBe(true)
+  h.db.settings.set('permissions',{default:'needs_approval',rules:['write_document','read_document','edit_document'].map(tool=>({tool,pattern:'*',mode:'always_allow'}))})
+  const step = (key: string, name: string, args: object) => ({ toolCalls: [{ id: key, name, arguments: JSON.stringify(args) }] })
+  h.llm.queue = [
+    step('visible','read_document',{id}),
+    step('edit','edit_document',{id,edits:[{old:'10',new:'15'}]}),
+    step('rewrite','write_document',{id,title,content:'Replacement'}),
+    step('explicit','read_document',{id,version:2}),
+    {text:'La pagina è cambiata. Riapri la versione aggiornata.'}
+  ]
+  await runTurn(AGENT,'Controlla il prezzo nella pagina',emit,undefined,{readingPage:{ id, title, version }})
+  const result = (key: string) => h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === key)
+  expect(result('visible')?.meta?.libraryReadVersion).toBe(1)
+  expect(result('visible')?.content).toContain('ALFA')
+  for (const key of ['edit','rewrite']) {
+    expect(result(key)?.meta?.error).toBe(true)
+    expect(result(key)?.content).toContain('changed')
+  }
+  expect(result('explicit')?.meta?.libraryReadVersion).toBe(2)
+  expect(lib.readDocument({id})).toMatchObject({value:{version:2,content:'BETA prezzo 10'}})
+})
+
+it('advances the page reference only after a successful edit in the same turn', async () => {
+  const lib = await import('../library')
+  const page = lib.writeDocument(AGENT, { title:'Listino', content:'Prezzo iniziale' })
+  if (!page.ok) throw new Error(page.error)
+  const { id, title, version } = page.value
+  h.db.settings.set('permissions',{default:'needs_approval',rules:['read_document','edit_document'].map(tool=>({tool,pattern:'*',mode:'always_allow'}))})
+  h.llm.queue = [
+    { toolCalls: [{id:'edit',name:'edit_document',arguments:JSON.stringify({id,edits:[{old:'iniziale',new:'finale'}]})}] },
+    { toolCalls: [{id:'read',name:'read_document',arguments:JSON.stringify({id})}] },
+    {text:'Corretto il prezzo.'}
+  ]
+  await runTurn(AGENT,'Correggi il prezzo',emit,undefined,{readingPage:{ id,title,version }})
+  expect(h.db.entries.find(e=>e.meta?.callId==='read' && e.kind==='tool-result')?.meta?.libraryReadVersion).toBe(2)
+  expect(lib.readDocument({id})).toMatchObject({value:{version:2,content:'Prezzo finale'}})
+})
+
+describe('delivery time zone', () => {
+  const request = { target: 'delivery_zone', action: 'update', timezone: 'Asia/Tokyo' }
+  it.each(['allow', 'deny', 'stale', 'blocked', 'automatic', 'untrusted', 'extra'])('limits a direct proposal to one confirmation (%s)', async mode => {
+    h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
+    h.db.settings.set('userTimeZone', 'Europe/Rome')
+    const args = mode === 'extra' ? { ...request, key: 'models.main' } : request
+    h.llm.queue = [
+      { toolCalls: [{ id: 'zone', name: 'update_state', arguments: JSON.stringify(args) }] },
+      { text: 'ok' }
+    ]
+    const turn = runTurn(AGENT, 'Change delivery time zone', emit, undefined,
+      mode === 'automatic' ? { initiator: 'routine' } : mode === 'untrusted' ? { untrusted: true } : {})
+    const card = () => h.db.entries.find(e => e.kind === 'approval')
+    if (!['automatic', 'untrusted', 'extra'].includes(mode)) {
+      await vi.waitFor(() => expect(card()?.meta).toMatchObject({ squadAlwaysAsk: true,
+        ui: { id: 'delivery.zone', values: { before: 'Europe/Rome', after: request.timezone } } }))
+      expect(h.db.settings.get('userTimeZone')).toBe('Europe/Rome')
+      if (mode === 'stale') h.db.settings.set('userTimeZone', 'UTC')
+      if (mode === 'blocked') h.db.settings.set('permissions', { default: 'blocked', rules: [] })
+      resolveApproval(AGENT, String(card()?.meta?.approvalId), mode === 'deny' ? 'deny' : 'allow', 'always')
+    }
+    await turn
+    if (['automatic', 'untrusted', 'extra'].includes(mode)) expect(card()).toBeUndefined()
+    expect(h.db.settings.get('userTimeZone')).toBe(mode === 'allow' ? request.timezone : mode === 'stale' ? 'UTC' : 'Europe/Rome')
+    expect(h.db.grants.some(g => g.tool === 'update_state')).toBe(false)
+  })
+})
+
+describe('delegated scheduled routines', () => {
+  const request = { target: 'routine', action: 'delegate', recipient: 'Lea', name: 'Prices',
+    prompt: 'Summarize price changes', schedule: '0 9 * * 1', timezone: 'Europe/Rome' }
+  const ask = (args = request, team = false) => {
+    h.llm.queue = [
+      { toolCalls: [{ id: 'delegate', name: 'update_state', arguments: JSON.stringify(args) }] },
+      { text: 'ok' }
+    ]
+    return runTurn(AGENT, 'Schedule prices for Lea', emit, undefined, team ? {
+      initiator: 'GROUP_TURN', squadId: 1, untrusted: true, groupTurn: { groupId: 1, readMaxDepth: 0, rootId: 42 }
+    } : {})
+  }
+  beforeEach(() => {
+    h.db.agents.set('lea', { ...h.db.agents.get(AGENT)!, id: 'lea', name: 'Lea' })
+    h.db.groupsState.groups.push({ id: 1, name: 'Purchasing', description: '', created_by: 'user', coordinator_id: AGENT, created_at: 1 })
+    h.db.groupsState.members.set(1, [AGENT, 'lea'])
+  })
+  const pending = async () => {
+    const card = () => h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+    await vi.waitFor(() => expect(card()).toBeTruthy())
+    expect(card()?.meta).toMatchObject({ squadAlwaysAsk: true, ui: { id: 'approval.delegateRoutine',
+      values: { recipient: 'Lea', team: 'Purchasing', prompt: request.prompt, timezone: request.timezone } } })
+    return String(card()?.meta?.approvalId)
+  }
+  it.each(['allow', 'deny', 'removed', 'coordinator changed', 'renamed'])('checks consent and live membership: %s', async mode => {
+    const turn = ask(request, true)
+    const id = await pending()
+    expect(h.db.routines).toHaveLength(0)
+    if (mode === 'removed') h.db.groupsState.members.set(1, [AGENT])
+    if (mode === 'coordinator changed') h.db.groupsState.groups[0]!.coordinator_id = 'lea'
+    if (mode === 'renamed') h.db.agents.get('lea')!.name = 'Renamed'
+    resolveApproval(AGENT, id, mode === 'deny' ? 'deny' : 'allow', 'once')
+    await turn
+    expect(h.db.routines).toHaveLength(mode === 'allow' ? 1 : 0)
+    if (mode === 'allow') expect(h.db.routines[0]).toMatchObject({ agent_id: 'lea', enabled: 1, prompt: request.prompt, timezone: request.timezone })
+  })
+  it('rechecks each direct request and never duplicates work', async () => {
+    for (let i = 0; i < 2; i++) {
+      const turn = ask()
+      resolveApproval(AGENT, await pending(), 'allow', 'once')
+      await turn
+    }
+    expect(h.db.routines).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(2)
+  })
+  it.each(['outside', 'ambiguous', 'not coordinator', 'bad timezone', 'bad schedule', 'impossible'])('does not offer an invalid request: %s', async mode => {
+    if (mode === 'outside') h.db.groupsState.members.set(1, [AGENT])
+    if (mode === 'not coordinator') h.db.groupsState.groups[0]!.coordinator_id = 'lea'
+    if (mode === 'ambiguous') {
+      h.db.agents.set('other', { ...h.db.agents.get('lea')!, id: 'other' })
+      h.db.groupsState.members.set(1, [AGENT, 'lea', 'other'])
+    }
+    await ask({ ...request, ...(mode === 'bad timezone' ? { timezone: 'Unknown/City' } : {}),
+      ...(mode === 'impossible' ? { schedule: '0 9 31 2 *' } : {}),
+      ...(mode === 'bad schedule' ? { schedule: 'invalid' } : {}) })
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(0)
+    expect(h.db.routines).toHaveLength(0)
+  })
+})
+
+describe('team model selection', () => {
+  const request = { target: 'member_model', action: 'change_model', recipient: 'Lea', provider: 'remote', model: 'advanced' }
+  const main = { providerId: 'prov', model: 'shared', thinking: null }
+  const ask = (args: Record<string, unknown> = request) => {
+    h.llm.queue = [
+      { toolCalls: [{ id: 'change', name: 'update_state', arguments: JSON.stringify(args) }] },
+      { text: 'ok' }
+    ]
+    return runTurn(AGENT, 'Change the model for Lea', emit, undefined, {
+      initiator: 'GROUP_TURN', squadId: 1, untrusted: true, groupTurn: { groupId: 1, readMaxDepth: 0, rootId: 42 }
+    })
+  }
+  beforeEach(() => {
+    h.db.settings.set('models.main', main)
+    h.db.settings.set('mainAgentId', AGENT)
+    h.db.settings.set('fixture.catalog', [{ id: 'advanced' }, { id: 'shared' }])
+    h.db.providers.push({ id: 'remote', enabled: true, baseUrl: 'https://service.invalid/v1' })
+    h.db.agents.set('lea', { ...h.db.agents.get(AGENT)!, id: 'lea', name: 'Lea', createdBy: AGENT })
+    h.db.groupsState.groups.push({ id: 1, name: 'Purchasing', description: '', created_by: AGENT, coordinator_id: AGENT, created_at: 1 })
+    h.db.groupsState.members.set(1, [AGENT, 'lea'])
+  })
+  const card = () => h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+  const pending = async () => {
+    await vi.waitFor(() => expect(card()).toBeTruthy())
+    expect(card()?.meta).toMatchObject({ squadAlwaysAsk: true, ui: { id: 'team.memberModel',
+      values: { recipient: 'Lea', team: 'Purchasing' } } })
+    return String(card()?.meta?.approvalId)
+  }
+  it.each(['allow', 'deny', 'member removed', 'provider disabled', 'model removed', 'manual edit', 'price changed', 'permission blocked'])('binds a single consent to the current choice: %s', async mode => {
+    const turn = ask()
+    const id = await pending()
+    expect(h.db.agents.get('lea')?.model).toBe('m1')
+    expect(card()?.content).toContain('advanced')
+    if (mode === 'member removed') h.db.groupsState.members.set(1, [AGENT])
+    if (mode === 'provider disabled') h.db.providers[0]!.enabled = false
+    if (mode === 'model removed') h.db.settings.set('fixture.catalog', [])
+    if (mode === 'manual edit') h.db.agents.get('lea')!.model = 'manual'
+    if (mode === 'price changed') h.db.settings.set('providers.modelPrices', { remote: { advanced: { input: 99, output: 100 } } })
+    if (mode === 'permission blocked') h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'update_agent', pattern: '*', mode: 'blocked' }] })
+    resolveApproval(AGENT, id, mode === 'deny' ? 'deny' : 'allow', 'always')
+    await turn
+    expect(h.db.grants).toHaveLength(0)
+    expect(h.db.agents.get('lea')?.model).toBe(mode === 'allow' ? 'advanced' : mode === 'manual edit' ? 'manual' : 'm1')
+    expect(h.db.agents.get(AGENT)?.model).toBe('m1')
+  })
+  it('requires fresh confirmation to return to the shared model and detects changed defaults', async () => {
+    for (const change of [true, false]) {
+      const turn = ask({ target: 'member_model', action: 'follow_main', recipient: 'Lea' })
+      const id = await pending()
+      if (change) h.db.settings.set('models.main', { ...main, model: 'advanced' })
+      resolveApproval(AGENT, id, 'allow', 'once')
+      await turn
+      expect(h.db.agents.get('lea')?.model).toBe(change ? 'm1' : null)
+    }
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(2)
+  })
+  it.each(['main', 'outsider', 'no coordinator', 'disconnected', 'unknown model', 'unsupported'])('refuses %s before approval', async mode => {
+    if (mode === 'main') h.db.settings.set('mainAgentId', 'lea')
+    if (mode === 'outsider') h.db.groupsState.members.set(1, [AGENT])
+    if (mode === 'no coordinator') h.db.groupsState.groups[0]!.coordinator_id = 'lea'
+    if (mode === 'disconnected') h.db.providers.length = 0
+    if (mode === 'unknown model') h.db.settings.set('fixture.catalog', [])
+    if (mode === 'unsupported') h.db.settings.set('fixture.catalog', [{ id: 'advanced', tools: false }])
+    await ask()
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(0)
+    expect(h.db.agents.get('lea')?.model).toBe('m1')
+  })
+})
+
+describe('dedicated sandbox screen model', () => {
+  const vision = { providerId: 'reader', model: 'gpt-4o' }
+  const route = [ { providerId: 'offline', model: 'down' }, vision ]
+  const observe = (id: string) => ({ toolCalls: [{ id, name: 'computer_observe', arguments: '{}' }] })
+  const pending = async () => {
+    const card = () => h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+    await vi.waitFor(() => expect(card()).toBeTruthy())
+    expect(card()?.meta).toMatchObject({ tool: 'screen_read', screenRoute: vision, squadAlwaysAsk: true })
+    expect(card()?.content).toContain('gpt-4o')
+    return String(card()?.meta?.approvalId)
+  }
+  beforeEach(() => {
+    browserState.available = true
+    h.db.providers.push({ id: 'reader', enabled: true, kind: 'openai', baseUrl: 'https://reader.invalid' })
+    h.db.providers.push({ id: 'prov', enabled: true, kind: 'groq' })
+    h.db.agents.get(AGENT)!.model = 'llama-3.3-70b-versatile'
+    h.db.settings.set('models.screen', route)
+    h.db.settings.set('models.fallbackChain', [{ providerId: 'reader', model: 'generic' }])
+    h.db.settings.set('fixture.catalog', [{ id: 'gpt-4o', vision: true }])
+    h.db.settings.set('approvals.mode', 'never')
+  })
+  afterEach(() => { browserState.available = false })
+
+  it.each([false, true])('repairs a completed action and asks again only for the pinned reader, removed=%s', async removed => {
+    const action = { id: 'a', name: 'computer_act', arguments: '{}', actionReceipt: 'Executed 1 of 1 actions.' }
+    const card = { approvalId: 'old', tool: 'screen_read', screenTurn: 1, screenRoute: vision, status: 'allowed' }
+    h.db.entries.push(
+      { id: 1, agentId: AGENT, kind: 'message', role: 'user', content: 'osserva', createdAt: 1, meta: null },
+      { id: 2, agentId: AGENT, kind: 'tool-call', role: 'assistant', content: 'computer_act', createdAt: 2, meta: action },
+      { id: 3, agentId: AGENT, kind: 'approval', role: 'system', content: 'consent', createdAt: 3, meta: card })
+    h.db.nextId = 4
+    if (removed) h.db.settings.set('models.screen', [])
+    h.llm.queue = [{ toolCalls: [{ id: 'a2', name: 'computer_act', arguments: '{}' }] }, observe('ob3')]
+    const turn = runTurn(AGENT, 'osserva', emit, undefined, { resume: { entryId: 1 } })
+    if (!removed) resolveApproval(AGENT, await pending(), 'deny')
+    await turn
+    expect(h.db.entries.find(e => e.meta?.callId === 'a')?.content).toContain('Executed 1 of 1')
+    expect(h.db.entries.find(e => e.meta?.callId === 'a2')?.meta?.denied).toBe(true)
+    expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(removed ? 1 : 2)
+    expect(h.llm.models).not.toContain(vision.model)
+    expect(h.db.entries.some(e => e.meta?.turnEnd === 'STOPPED')).toBe(true)
+  })
+
+  it('respects manual control acquired while waiting for confirmation', async () => {
+    const screen = await import('../screen')
+    const computer = await import('../computer')
+    const capture = vi.spyOn(computer, 'computerObserve')
+    const manual = vi.spyOn(screen, 'userControlActive').mockReturnValue(false)
+    try {
+      h.llm.queue = [observe('manual')]
+      const turn = runTurn(AGENT, 'osserva', emit)
+      const id = await pending()
+      manual.mockReturnValue(true)
+      resolveApproval(AGENT, id, 'allow')
+      await turn
+      expect(capture).not.toHaveBeenCalled()
+      expect(h.db.entries.some(e => e.meta?.turnEnd === 'STOPPED')).toBe(true)
+    } finally { manual.mockRestore(); capture.mockRestore() }
+  })
+
+  it.each(['allow', 'deny', 'changed', 'removed', 'offline', 'failure', 'interrupt'])('single explicit consent, no pixel fallback: %s', async mode => {
+    const computer = await import('../computer')
+    const capture = vi.spyOn(computer, 'computerObserve').mockResolvedValue({ ok: true, width: 10, height: 10, image: 'QUJD' })
+    try {
+      h.llm.queue = [observe('ob1'), mode === 'failure' ? { error: httpError503() } : { text: 'SYNTHETIC_REPORT' },
+        observe('ob2'), { toolCalls: [{ id: 's1', name: 'send_to_user', arguments: JSON.stringify({ text: 'fatto' }) }] }, { text: 'fine' }]
+      const turn = runTurn(AGENT, 'osserva lo schermo del bot', emit)
+      const id = await pending()
+      expect(capture).not.toHaveBeenCalled()
+      expect(h.llm.models).toHaveLength(1)
+      if (mode === 'changed') h.db.settings.set('models.screen', [])
+      if (mode === 'offline') h.db.settings.set('fixture.catalog', [])
+      if (mode === 'removed') h.db.providers.find(p => p.id === 'reader')!.enabled = false
+      if (mode === 'interrupt') interrupt(AGENT)
+      else resolveApproval(AGENT, id, mode === 'deny' ? 'deny' : 'allow', 'always')
+      await turn
+      const sent = mode === 'allow' || mode === 'failure'
+      expect(h.llm.models.filter(m => m === vision.model)).toHaveLength(sent ? 1 : 0)
+      expect(h.llm.models).not.toContain('generic')
+      expect(h.db.grants).toHaveLength(0)
+      expect(h.db.entries.filter(e => e.kind === 'approval')).toHaveLength(1)
+      expect(h.db.entries.some(e => e.content.includes('QUJD'))).toBe(false)
+      for (const [i, msgs] of h.llm.calls.entries()) {
+        if (h.llm.models[i] === vision.model) {
+          expect(msgs).toHaveLength(2)
+          expect(msgs[1]).toMatchObject({ role: 'user', content: 'osserva lo schermo del bot', images: ['QUJD'] })
+          expect(h.llm.opts[i]?.maxRetries).toBe(0)
+        } else expect(msgs.some(m => m.images?.length)).toBe(false)
+      }
+      if (mode === 'allow') {
+        expect(capture).toHaveBeenCalledTimes(2)
+        expect(h.llm.calls[2]!.some(m => m.role === 'tool' && m.content.includes('SYNTHETIC_REPORT'))).toBe(true)
+        expect(h.db.entries.find(e => e.content.includes('SYNTHETIC_REPORT'))?.meta).toMatchObject({ thirdParty: true, webEvidence: true })
+        h.llm.queue = [observe('again')]
+        const next = runTurn(AGENT, 'osserva ancora', emit)
+        const second = await pending()
+        expect(second).not.toBe(id)
+        resolveApproval(AGENT, second, 'deny')
+        await next
+      } else expect(h.db.entries.some(e => e.meta?.turnEnd === 'STOPPED')).toBe(true)
+    } finally { capture.mockRestore() }
+  })
+})

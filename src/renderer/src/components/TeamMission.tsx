@@ -1,5 +1,5 @@
 import { MissionDelivery } from './MissionDelivery'
-import { MissionComparison } from './MissionComparison'
+import { criterionLabels, MissionComparison } from './MissionComparison'
 import { useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
@@ -233,10 +233,11 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   const rows = useRef<Array<HTMLDivElement | null>>([])
   const [feedback, setFeedback] = useState('')
   const [confirm, setConfirm] = useState(false)
+  const blocked = info.blockedAssignment
   const labels = {
     planning: t`Preparazione del piano`, 'plan-review': t`Piano da confermare`,
     working: t`In corso`, paused: t`In pausa dopo i turni attivi`, cancelled: t`Annullata`,
-    incomplete: info.candidate ? t`Risposta ricevuta` : t`Manca la consegna`, review: t`Da verificare`, accepted: t`Consegna accettata`, revised: t`Correzione richiesta`
+    incomplete: blocked ? t`Delega bloccata` : info.candidate ? t`Risposta ricevuta` : t`Manca la consegna`, review: t`Da verificare`, accepted: t`Consegna accettata`, revised: t`Correzione richiesta`
   }
   const [details, setDetails] = useState(false)
   const money = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 })
@@ -246,6 +247,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   }
   const statuses: Record<string, string> = {
     pending: t`In corso`, delivered: t`Risposta ricevuta`, denied: t`Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio.`,
+    declined: t`Incarico rifiutato dallo specialista`,
     failed: t`Delega non riuscita`, expired: t`Tempo scaduto`, interrupted: t`Delega interrotta`
   }
   const cost = info.cost === null ? t`Costo non disponibile` :
@@ -255,7 +257,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   const issue = (i: number) => !info.decisions.some(d => d.criterion === i) && quality?.checks.some(c => c.criterion === i && c.status === 'issue')
   const flagged = info.criteria.some((_, i) => issue(i))
   const candidate = info.candidate
-  const correcting = correctionsLeft > 0 && reviewing && (editing || (state === 'incomplete' && !candidate))
+  const correcting = correctionsLeft > 0 && reviewing && (editing || (state === 'incomplete' && !candidate && !blocked))
   const missing = (index: number) => issue(index) || info.sources.some(s => s.criterion === index && (s.citationMissing || s.excerptMissing))
   const targets = info.criteria.flatMap((_, i) =>
     correcting && result && (missing(i) || (choices[i] ?? !checked[i])) ? [i] : [])
@@ -356,7 +358,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
           t`Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto.`}
       </Text>}
       {evidence(null)}
-      {info.criteria.map((criterion, index) => (
+      {criterionLabels(info.criteria).map((criterion, index) => (
         <div key={index} ref={node => { rows.current[index] = node }} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Text weight="medium" size="small">{state === 'accepted' ? '✓ ' : ''}{criterion}</Text>
@@ -407,6 +409,20 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       {info.delegations.map(d => <Text key={d.member} size="small" tone={d.status === 'delivered' ? 'muted' : 'waiting'}>
         {memberName(d.member) ?? t`Specialista`} · <Trans>Delega sul messaggio #{d.message}</Trans> · {statuses[d.status] ?? d.status}
       </Text>)}
+      {blocked && !editing && <div className="flex flex-col items-start gap-2">
+        {blocked.replacements.length ? <>
+          <Text size="small"><Trans>Il nuovo specialista riceverà solo il messaggio #{blocked.message}. Le fonti restano nella missione. La risposta riattiverà il coordinatore e può comportare costi.</Trans></Text>
+          <div className="flex flex-wrap gap-2">
+            {blocked.replacements.map(member => {
+              const name = memberName(member)
+              return name && <Button key={member} size="sm" disabled={busy} data-testid="mission-reassign"
+                onClick={() => void submit({ action: 'reassign', root, message: blocked.message, from: blocked.from, member })}>
+                <Trans>Riassegna a {name}</Trans>
+              </Button>
+            })}
+          </div>
+        </> : <Text size="small" tone="muted"><Trans>Nessun altro specialista autorizzato con il modello integrato.</Trans></Text>}
+      </div>}
       {!!info.calls && <div className="flex flex-col items-start gap-2">
         <Button size="sm" variant="ghost" data-testid="mission-ledger" aria-expanded={details} onClick={() => setDetails(v => !v)}>
           {details ? t`Nascondi consuntivo` : t`Consuntivo`}
@@ -414,8 +430,14 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
         {details && <div className="flex max-h-64 w-full flex-col gap-2 overflow-auto" tabIndex={0} data-testid="mission-costs">
           {info.unknown > 0 && <Text size="small" tone="waiting"><Trans>Chiamate senza prezzo: {info.unknown}. Il totale include solo gli importi noti.</Trans></Text>}
           {info.charges.map((c, i) => <div key={i} data-attempt={c.root} className="flex flex-col gap-1 break-words">
-            <Text size="small" weight="medium">#{c.root} · {c.agent && memberName(c.agent) && memberName(c.agent) + ' · '}{sources[c.source] ?? c.source} · {c.cost === null ? t`Costo non disponibile` : money.format(c.cost)}</Text>
-            <Text size="caption" tone="muted"><span title={c.provider}>{providers.find(p => p.id === c.provider)?.name.trim() || c.provider}</span> · {c.model} · <Trans>Chiamate: {c.calls}</Trans></Text>
+            <Text size="small" weight="medium">
+              #{c.root} · {c.agent && memberName(c.agent) && memberName(c.agent) + ' · '}{sources[c.source] ?? c.source} · {c.cost === null ? t`Costo non disponibile` : money.format(c.cost)}
+              {c.unknown > 0 && c.cost !== null && <Trans> · parziale</Trans>}
+            </Text>
+            <Text size="caption" tone="muted">
+              <span title={c.provider}>{providers.find(p => p.id === c.provider)?.name.trim() || c.provider}</span> · {c.model} · <Trans>Chiamate: {c.calls}</Trans>
+              {c.unknown > 0 && c.cost !== null && <Trans> · Senza prezzo: {c.unknown}</Trans>}
+            </Text>
             <Text size="caption" tone="muted">{c.input || c.output || c.cacheRead || c.cacheWrite ? <Trans>Token registrati in ingresso {c.input}, in uscita {c.output}. Cache letta {c.cacheRead}, scritta {c.cacheWrite}.</Trans> : t`Nessun token registrato`}</Text>
           </div>)}
         </div>}
@@ -451,7 +473,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
           {state === 'paused' && <Button size="sm" disabled={busy} onClick={() => void submit({ action: 'resume', root })}><Trans>Riprendi</Trans></Button>}
           {state === 'review' && !editing && <Button size="sm" disabled={busy || info.needsInspection || flagged || info.requiredDecisions.some(Boolean) || uncheckedFile || (!!info.comparison?.needsReview && !compared) || !checked.every(Boolean)}
             onClick={() => void submit({ action: 'approve', root, version, checked, documentTokens, comparedVersion })}><Trans>Accetta consegna</Trans></Button>}
-          {(state === 'review' || candidate) && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
+          {(state === 'review' || candidate || blocked) && correctionsLeft > 0 && !editing && <Button size="sm" variant="secondary" onClick={() => { setConfirm(false); setChoices({}); setEditing(true)
             requestAnimationFrame(() => focusCriterion(next < 0 ? 0 : next)) }}><Trans>Chiedi correzione</Trans></Button>}
           {correcting &&
             <Button size="sm" variant="secondary" disabled={busy || (!selected && !feedback.trim())} onClick={() => void submit({ action: 'revise', root, version, feedback: feedback.trim(), targets: selected ? targets : undefined, checked: checked.map((v, i) => v && !targets.includes(i)), plan: plan.trim() })}>

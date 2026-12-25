@@ -12,6 +12,8 @@ Choose checks by the decision they inform. A task, a commit or a new chat does n
 
 Widen coverage when the change crosses boundaries, such as persistence, permissions, shared UI or startup. Run heavy suites and probes serially across checkouts. Use disposable profiles and offline fixtures. Keep existing guards, thresholds and approved images intact. Never force focus or change a probe to turn a failure green.
 
+For draft editing or dispatch changes, use the `draft-save` probe after the desktop build (`node scripts/draft-save-probe.mjs`). It checks that saving in the approvals center and chat leaves the same draft pending after restart, including after a failed edit. The local stdio recorder must receive zero tool calls.
+
 ## Reusing evidence and stopping
 
 Record the tested revision, environment, scope, outcome and evidence location. Compare the actual diff with the tested revision, including local edits. Reuse a result only when relevant code, fixtures, tools, dependencies and conditions still match. Cite the original revision. A targeted pass cannot certify a candidate. A report-only commit does not invalidate technical results. CI and PR checks tied to a specific head and base still require those exact revisions.

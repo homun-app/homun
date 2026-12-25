@@ -129,3 +129,23 @@ describe('OAC3 widget:respond sul focus: idempotente nel daemon', () => {
     expect(jobCount()).toBe(0)
   })
 })
+
+it.each(['assistant', 'user', 'terminal', 'notices'] as const)(
+  'routes composer text once after focus followed by %s', async boundary => {
+    const id = openFocusCard()
+    if (boundary === 'terminal') {
+      appendEntry({ agentId, kind: 'event', role: 'system', content: 'Waiting', meta: { turnEnd: 'AWAITING_USER' } })
+    } else if (boundary !== 'notices') {
+      appendEntry({ agentId, kind: 'message', role: boundary, content: 'A new turn' })
+    }
+    for (let i = 0; i < 4; i++) appendEntry({ agentId, kind: 'notice', role: 'system', content: 'Empty response' })
+    const args = [agentId, 'Summarize Alfa', undefined, undefined, 'focus-' + id]
+    const job = await api['chat:send']!(args)
+    expect(await api['chat:send']!(args)).toBe(job)
+    expect(pokes).toBe(1)
+    expect(listJobs(db())).toMatchObject([{ id: job, payload: { text: 'Summarize Alfa' } }])
+    const answer = boundary === 'notices'
+    expect(listJobs(db())[0]!.payload.respondedTo).toBe(answer ? id : undefined)
+    expect(getEntries(agentId).find(e => e.id === id)?.meta?.respondedValue).toBe(answer ? args[1] : undefined)
+  }
+)

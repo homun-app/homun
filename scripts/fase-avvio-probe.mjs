@@ -96,6 +96,7 @@ const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 
 const DEBUG_PORT = 9493
 const APP_ENV = {
   HOME: process.env.HOME,
+  ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
   PATH: process.env.PATH,
   SANDBOT_TEST_USER_DATA: DATA,
   SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

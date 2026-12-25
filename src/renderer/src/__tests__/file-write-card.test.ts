@@ -9,7 +9,6 @@ import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll, type HtmlNode } from './render-helper'
 import type { TranscriptEntry } from '../../../shared/types'
 
-vi.mock('../components/ui/dialog', () => ({}) as never)
 vi.mock('../components/ui/dropdown-menu', () => {
   const pass = (tag: string) => ({ children, ...rest }: { children?: unknown } & Record<string, unknown>) => createElement('div', { 'data-mock': tag, ...rest }, children as never)
   return { DropdownMenu: pass('dropdown'), DropdownMenuTrigger: pass('dropdown-trigger'), DropdownMenuContent: pass('dropdown-content'), DropdownMenuItem: pass('dropdown-item') }

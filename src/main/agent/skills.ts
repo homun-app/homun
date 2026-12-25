@@ -10,6 +10,7 @@
 // slugifyBotName. L'I/O file sta in fondo.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, cpSync, statSync, lstatSync, existsSync, renameSync } from 'node:fs'
 import { join, relative, isAbsolute } from 'node:path'
+import { previewSkillTransfer, writeSkillTransfer } from './skill-transfer'
 import { homedir } from 'node:os'
 import { dataDir, getSetting, setSetting } from '../store/db'
 import { boxOwnerOf } from '../sandbox'
@@ -264,7 +265,7 @@ export interface LibrarySkill extends ParsedSkillMd {
  * scritto da altri: tool, `/` ed etichetta la trattano come importata.
  */
 export function isThirdPartySkill(entry: SkillLibraryEntry): boolean {
-  return entry.source === 'github' || entry.origin !== undefined
+  return entry.source === 'github' || entry.source === 'app' || entry.origin !== undefined
 }
 
 /** L'id del bot le cui skill valgono: il padre per un sottoagente (S2.3). */
@@ -290,26 +291,15 @@ export function listLibrarySkills(): LibrarySkill[] {
   for (const [folder, entry] of Object.entries(lib)) {
     if (!entry.linkedPath || dirs.includes(folder) || linkedFolders.includes(folder)) continue
     linkedFolders.push(folder)
-    let text = ''
     try {
-      text = readFileSync(join(entry.linkedPath, 'SKILL.md'), 'utf8')
+      // A linked folder can change after consent. Revalidate it before use.
+      const linked = previewSkillTransfer(folder, entry.linkedPath, join(libraryDir(), folder), 'link')
+      const parsed = parseSkillMd(linked.files.find(f => f.path === 'SKILL.md')!.text)
+      const files = linked.files.map(f => f.path).filter(path => path !== 'SKILL.md')
+      if (parsed.ok) out.push({ folder, ...parsed.skill, entry, usable: true, issues: [], files })
     } catch {
-      continue // la cartella originale è sparita: la voce non si elenca
-    }
-    const parsed = parseSkillMd(text)
-    const { files, issues } = scanSkillFolder(entry.linkedPath)
-    if (parsed.ok && parsed.skill.name === folder) {
-      out.push({ folder, ...parsed.skill, entry, usable: true, issues, files })
-    } else if (parsed.ok) {
-      out.push({
-        folder, ...parsed.skill, entry, usable: false,
-        issues: [{
-          english: `The name in the file (${parsed.skill.name}) is different from the folder (${folder}).`,
-          ui: ui(UI.skillNameFolderMismatch, { name: parsed.skill.name, folder })
-        }, ...issues], files
-      })
-    } else {
-      out.push({ folder, name: folder, description: '', body: '', frontmatter: {}, entry, usable: false, issues: [...parsed.issues, ...issues], files })
+      out.push({ folder, name: folder, description: '', body: '', frontmatter: {}, entry, usable: false,
+        issues: [{ english: 'Linked skill unavailable or invalid.', ui: { id: 'skill.noFrontmatter' } }], files: [] })
     }
   }
   for (const folder of dirs) {
@@ -792,6 +782,10 @@ export function readSkillFileFor(agentId: string, name: string, file: string): {
   const visible = librarySkillsVisibleTo(agentId)
   const mine = visible.find((s) => s.name === name)
   if (mine) {
+    if (mine.entry.linkedPath) {
+      const output = readSupportFile(mine.folder, wanted)
+      return output === null ? null : { output, webContent: true }
+    }
     const dir = join(libraryDir(), mine.folder)
     // il path è nell'elenco => già validato dalla scansione (interno, testo)
     const target = join(dir, wanted)
@@ -858,7 +852,8 @@ export function readSkillMd(folder: string): string {
   const f = assertSkillFolder(folder)
   // PL6: la skill COLLEGATA si legge dalla cartella ORIGINALE (sola lettura)
   const linked = skillsLibrary()[f]?.linkedPath
-  return readFileSync(join(linked ?? join(libraryDir(), f), 'SKILL.md'), 'utf8')
+  if (linked) return previewSkillTransfer(f, linked, join(libraryDir(), f), 'link').files.find(file => file.path === 'SKILL.md')!.text
+  return readFileSync(join(libraryDir(), f, 'SKILL.md'), 'utf8')
 }
 
 /** Le skill dei plugin installati per la finestra (sola lettura, per plugin). */
@@ -875,6 +870,10 @@ export function readSupportFile(folder: string, file: string): string | null {
   const skill = listLibrarySkills().find((s) => s.folder === folder)
   if (!skill || !skill.files.includes(file)) return null
   try {
+    if (skill.entry.linkedPath) {
+      return previewSkillTransfer(folder, skill.entry.linkedPath, join(libraryDir(), folder), 'link')
+        .files.find(f => f.path === file)?.text ?? null
+    }
     return readFileSync(join(libraryDir(), assertSkillFolder(folder), file), 'utf8')
   } catch {
     return null
@@ -882,17 +881,18 @@ export function readSupportFile(folder: string, file: string): string | null {
 }
 
 /** L'esportazione (S4): copia la cartella in ~/Downloads/Homun/skills/<name>/. */
-export function exportSkillFolder(name: string): { ok: boolean; path: string } {
+export function previewSkillExport(name: string) {
   const folder = assertSkillFolder(name)
-  const src = join(libraryDir(), folder)
+  const src = skillsLibrary()[folder]?.linkedPath ?? join(libraryDir(), folder)
   const downloads = join(homedir(), 'Downloads', 'Homun', 'skills')
-  mkdirSync(downloads, { recursive: true })
   let dest = join(downloads, folder)
-  for (let i = 2; existsSync(dest); i++) dest = join(downloads, `${folder}-${i}`)
-  cpSync(src, dest, {
-    recursive: true,
-    // .versions/ NON va nell'export (S5)
-    filter: (p) => p !== join(src, '.versions') && !p.startsWith(join(src, '.versions') + '/')
-  })
-  return { ok: true, path: dest }
+  for (let i = 2; existsSync(dest); i++) dest = join(downloads, folder + '-' + i)
+  return previewSkillTransfer(folder, src, dest, 'export')
+}
+
+export function exportSkillFolder(name: string, digest: string): { ok: boolean; path: string } {
+  const preview = previewSkillExport(name)
+  if (!digest || preview.digest !== digest) throw new Error('Review the skill again before exporting.')
+  writeSkillTransfer(preview)
+  return { ok: true, path: preview.destination }
 }

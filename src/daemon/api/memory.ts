@@ -1,3 +1,4 @@
+import { backupStatus } from '../../main/memory/backup-status'
 // Le RPC della memoria (Engramma): panoramica, elenco, ricerca, note, modello.
 import * as store from '../../main/store/db'
 import { db, dataDir } from '../../main/store/db'
@@ -12,7 +13,11 @@ export function memoryMethods(ctx: ApiContext): Record<string, (params: unknown[
     // fase memoria-engramma (M6): un'interfaccia sul motore Engramma — le
     // scritture dall'interfaccia portano l'actor homun:user (il registro dice
     // chi); gli errori portano codici e id, mai contenuti di note
-    'memory:overview': ([agentId]) => memoryRpc.memoryOverview(agentId as string, store.getSetting),
+    'memory:overview': async ([agentId]) => {
+      const overview = await memoryRpc.memoryOverview(agentId as string, store.getSetting)
+      try { overview.backups = backupStatus(dataDir()) } catch { overview.backups = null }
+      return overview
+    },
     'memory:list': ([agentId, opts]) => memoryRpc.memoryList(agentId as string, (opts ?? {}) as Parameters<typeof memoryRpc.memoryList>[1]),
     'memory:search': ([agentId, query, opts]) => memoryRpc.memorySearch(agentId as string, String(query ?? ''), (opts ?? {}) as { explain?: boolean }),
     'memory:note': ([agentId, id]) => memoryRpc.memoryNote(agentId as string, String(id ?? '')),

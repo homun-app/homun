@@ -157,6 +157,17 @@ describe('nextScheduleRun: routine complete (colonna schedule vs trigger)', () =
     expect(nextScheduleRun(r, Date.UTC(2026, 5, 1, 10, 0))).toBe(Date.UTC(2026, 5, 2, 7, 0))
   })
 
+  it('never promotes an event trigger to a timer through a leftover legacy cron', () => {
+    const source = { id: 1, schedule: '* * * * *', timezone: ROME }
+    for (const trigger of [
+      { type: 'webhook', token: 'test' },
+      { type: 'presence_return' },
+      { type: 'connector_poll', connectorId: 'test', tool: 'read', idField: 'rows[].id', intervalMin: 5 }
+    ] as const) {
+      expect.soft(nextScheduleRun({ ...source, trigger }, Date.UTC(2026, 5, 1))).toBeNull()
+    }
+  })
+
   it('trigger a evento (webhook/presence_return/poll): nessun run pianificato', () => {
     expect(nextScheduleRun({ id: 1, schedule: '', timezone: ROME, trigger: { type: 'webhook', token: 'x' } }, 0)).toBeNull()
     expect(nextScheduleRun({ id: 1, schedule: '', timezone: ROME, trigger: { type: 'presence_return' } }, 0)).toBeNull()

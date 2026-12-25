@@ -1,3 +1,4 @@
+import { prepareDraft } from '../../shared/chat-draft'
 // BC3 (fase beta.4 — correzioni): un messaggio scritto nella casella mentre
 // il turno è fermo su AWAITING_USER e l'ultima entry del bot è una card
 // ask_user ancora senza risposta DIVENTA la risposta a quella card
@@ -66,6 +67,14 @@ describe('BC3: il messaggio scritto nella casella chiude la card ask_user', () =
     expect((updated.meta as { respondedValue?: unknown }).respondedValue).toBe('Le fatture dei miei clienti')
   })
 
+  it('keeps document text out of a pending answer card', () => {
+    appendEntry(widgetEntry())
+    appendEntry(turnEndEntry('AWAITING_USER'))
+    const { text } = prepareDraft('Compare', [{ name: 'list.txt', size: 2, text: '42' }])
+    const job = enqueueUserMessage(db(), AGENT, text, undefined, emit)!
+    expect(job.payload).toEqual({ text })
+  })
+
   it('card GIÀ risposta → il messaggio resta un messaggio normale (niente respondedTo)', () => {
     const card = appendEntry(widgetEntry())
     appendEntry(turnEndEntry('AWAITING_USER'))
@@ -100,4 +109,56 @@ describe('BC3: il messaggio scritto nella casella chiude la card ask_user', () =
     const job = enqueueUserMessage(db(), AGENT, 'dalla chat principale', undefined, emit)!
     expect(job.payload).toEqual({ text: 'dalla chat principale' })
   })
+})
+
+describe('implicit answers stay within the waiting turn', () => {
+  const notices = () => {
+    for (let i = 0; i < 4; i++) {
+      appendEntry({ agentId: AGENT, kind: 'notice', role: 'system', content: 'Empty response' })
+    }
+  }
+
+  it.each(['assistant', 'user', 'prior turn', 'new card', 'approval', 'task'] as const)(
+    'does not attach a new request across %s', boundary => {
+      const card = appendEntry(widgetEntry())
+      appendEntry(turnEndEntry('AWAITING_USER'))
+      if (boundary === 'prior turn') appendEntry(turnEndEntry('AWAITING_USER'))
+      else if (boundary === 'new card') appendEntry(widgetEntry())
+      else if (boundary === 'approval') {
+        appendEntry({ agentId: AGENT, kind: 'approval', role: 'system', content: 'Confirm?' })
+      } else if (boundary === 'task') {
+        appendEntry(widgetEntry())
+        appendEntry({ ...turnEndEntry('AWAITING_USER'), meta: { turnEnd: 'AWAITING_USER', taskId: 7 } })
+      } else appendEntry({ agentId: AGENT, kind: 'message', role: boundary, content: 'Next message' })
+      notices()
+      const job = enqueueUserMessage(db(), AGENT, 'Summarize Alfa', undefined, emit)!
+      expect(job.payload).toEqual({ text: 'Summarize Alfa' })
+      expect(getEntries(AGENT).find(e => e.id === card.id)?.meta).not.toHaveProperty('respondedValue')
+    }
+  )
+
+  it('keeps a current question answerable through diagnostic notices', () => {
+    const card = appendEntry(widgetEntry())
+    appendEntry(turnEndEntry('AWAITING_USER'))
+    notices()
+    expect(enqueueUserMessage(db(), AGENT, 'Friday', undefined, emit)?.payload)
+      .toEqual({ text: 'Friday', respondedTo: card.id })
+  })
+})
+
+it.each(['done', 'failed', 'cancelled'] as const)('rejects late replies to %s while the same-title task stays answerable', async status => {
+  const { createTask, updateTask } = await import('../../main/store/db')
+  const { enqueueWidgetResponse } = await import('../enqueue')
+  const old = createTask(AGENT, 'Report')
+  const active = createTask(AGENT, 'Report')
+  const stale = appendEntry(widgetEntry({ taskId: old.id }))
+  const current = appendEntry(widgetEntry({ taskId: active.id }))
+  updateTask(old.id, { status })
+  updateTask(active.id, { status: 'needs_input' })
+  expect(enqueueWidgetResponse(db(), AGENT, stale.id, 'a', emit)).toBeNull()
+  expect(getEntries(AGENT).find(e => e.id === stale.id)?.meta?.respondedValue).toBeUndefined()
+  expect(events).toHaveLength(0)
+  expect(db().prepare('SELECT count(*) n FROM jobs').get()?.n).toBe(0)
+  expect(enqueueWidgetResponse(db(), AGENT, current.id, 'b', emit)?.payload)
+    .toMatchObject({ taskId: active.id, respondedTo: current.id })
 })

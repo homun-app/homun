@@ -152,3 +152,38 @@ describe('U1 — app = Homun si rifiuta nel loop, prima della card', () => {
     expect(desk.records).toEqual([])
   }, 20_000)
 })
+
+it('stops before typing if the saved grant is revoked during activation', async () => {
+  const agentId = makeAgent('needs_approval')
+  store.addGrant('use-app', 'app:Safari', undefined, Date.now() + 600000, agentId)
+  const grant = store.listGrants()[0]!
+  const exec = desk.io.execFile
+  let revoked = false
+  desk.io.execFile = async (...args) => {
+    const result = await exec(...args)
+    if (args[0] === 'open') {
+      store.removeGrant(grant.id)
+      revoked = true
+    }
+    return result
+  }
+  queue = [useApp({ action: 'type', app: 'Safari', text: 'fixture' }), { text: 'stop' }]
+  await runTurn(agentId, 'test', emit)
+  expect(revoked).toBe(true)
+  expect(desk.records.some(r => r.op === 'osascript' || r.op === 'type')).toBe(false)
+  expect(results(agentId).some(e => e.content.includes('permission changed'))).toBe(true)
+})
+
+it('records unconfirmed activation as an error even with a valid app grant', async () => {
+  const agentId = makeAgent('needs_approval')
+  store.addGrant('use-app', 'app:Safari', undefined, Date.now() + 600000, agentId)
+  desk.state.activates = false
+  desk.state.frontmost = 'Mail'
+  queue = [useApp({ action: 'open_app', app: 'Safari' }), { text: 'stop' }]
+  await runTurn(agentId, 'open Safari', emit)
+  expect(desk.records.filter(r => r.op === 'open')).toHaveLength(1)
+  const entry = results(agentId).find(e => e.content.includes('unconfirmed'))
+  expect(entry?.meta?.error).toBe(true)
+  expect(entry?.content).toContain('Mail')
+  expect(desk.records.some(r => r.op === 'type' || r.op === 'screencapture')).toBe(false)
+})

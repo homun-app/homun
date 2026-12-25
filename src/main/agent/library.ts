@@ -45,6 +45,7 @@ export type LibraryOp<T> = { ok: true; value: T } | { ok: false; error: string }
 // ---- il contesto del turno che scrive (punto 6) ----
 
 export interface LibraryWriteContext {
+  readingPage?: { id: string; version: number }
   /** il turno è contaminato (web, email, MCP letti nel turno) */
   contaminated?: boolean
   /** il turno è nato da un messaggio diretto dell'utente in chat */
@@ -97,6 +98,9 @@ export function writeDocument(agentId: string, input: { title?: unknown; content
     const item = getLibraryItem(id)
     if (!item) return { ok: false, error: `document "${id}" not found in the library: write without an id to create a new one` }
     if (item.kind !== 'document') return { ok: false, error: `"${id}" is not a document (it is ${item.kind === 'chart' ? 'a chart' : 'a file'}): it cannot be rewritten with write_document` }
+    if (ctx.readingPage?.id === id && ctx.readingPage.version !== item.currentVersion) {
+      return { ok: false, error: 'The page changed after it was opened. No changes were saved. Ask the user to reopen the latest version before editing.' }
+    }
     const version = item.currentVersion + 1
     writeFileSync(versionFile(id, version), content)
     updateLibraryItem(id, { currentVersion: version, updatedAt: now, tainted: nextTainted(item.tainted, ctx), ...(title !== item.title ? { title } : {}) })
@@ -124,6 +128,9 @@ export function editDocument(agentId: string, input: { id?: unknown; edits?: unk
   if (!id) return { ok: false, error: 'the document id is required (lib_…)' }
   const item = getLibraryItem(id)
   if (!item || item.kind !== 'document') return { ok: false, error: `document "${id}" not found in the library` }
+  if (ctx.readingPage?.id === id && ctx.readingPage.version !== item.currentVersion) {
+    return { ok: false, error: 'The page changed after it was opened. No changes were saved. Ask the user to reopen the latest version before editing.' }
+  }
   const rawEdits = Array.isArray(input.edits) ? input.edits : []
   const edits: Array<{ old: string; new: string }> = []
   for (const e of rawEdits) {
@@ -461,6 +468,7 @@ export function fileOfItem(item: LibraryItem): string | null {
 export type ExportFormat = 'md' | 'html' | 'pdf' | 'svg' | 'mmd' | 'file'
 
 export interface ExportPlan {
+  version?: number
   id: string
   format: ExportFormat
   /** nome file proposto (non in conflitto lo decide runLibraryExport) */
@@ -491,11 +499,17 @@ export function exportFileName(item: LibraryItem, format: ExportFormat): string 
  * Valida la richiesta di export e calcola il piano per la card (punto 5).
  * La CARD di conferma la costruisce il loop (come copy_from_box).
  */
-export function prepareLibraryExport(input: { id?: unknown; format?: unknown }): LibraryOp<ExportPlan> {
+export function prepareLibraryExport(input: { id?: unknown; format?: unknown }, version?: number): LibraryOp<ExportPlan> {
   const id = String(input.id ?? '').trim()
   if (!id) return { ok: false, error: 'the item id is required (lib_…)' }
-  const item = getLibraryItem(id)
+  let item = getLibraryItem(id)
   if (!item) return { ok: false, error: `item "${id}" not found in the library` }
+  if (version != null) {
+    if (item.kind !== 'document' || !Number.isSafeInteger(version) || version < 1 || version > item.currentVersion) {
+      return { ok: false, error: 'Page version unavailable' }
+    }
+    item = { ...item, currentVersion: version }
+  }
   const rawFormat = String(input.format ?? '').trim()
   const allowed = exportFormatsOf(item)
   // "file" si accetta anche vuoto per le voci file
@@ -519,7 +533,7 @@ export function prepareLibraryExport(input: { id?: unknown; format?: unknown }):
   }
   return {
     ok: true,
-    value: { id, format: fmt, name: exportFileName(item, fmt), bytes, destination: '~/Downloads/Homun/' + exportFileName(item, fmt) }
+    value: { id, ...(item.kind === 'document' ? { version: item.currentVersion } : {}), format: fmt, name: exportFileName(item, fmt), bytes, destination: '~/Downloads/Homun/' + exportFileName(item, fmt) }
   }
 }
 
@@ -538,27 +552,44 @@ export interface ExportRunDeps {
 export async function runLibraryExport(plan: ExportPlan, deps: ExportRunDeps = {}): Promise<{ output: string; finalPath: string }> {
   const { homedir } = await import('node:os')
   const { nonConflictingName } = await import('./file-exchange')
-  const item = getLibraryItem(plan.id)
+  let item = getLibraryItem(plan.id)
   if (!item) throw new Error(`item "${plan.id}" not found`)
+  if (item.kind === 'document') {
+    if (plan.version == null || !Number.isSafeInteger(plan.version) || plan.version < 1 || plan.version > item.currentVersion) {
+      throw new Error('Page version unavailable')
+    }
+    item = { ...item, currentVersion: plan.version }
+  }
   const dir = deps.targetDir ?? join(homedir(), 'Downloads', 'Homun')
   const { mkdirSync: mkdirS } = await import('node:fs')
   mkdirS(dir, { recursive: true })
   const exists = deps.existsSync ?? existsSync
-  const target = nonConflictingName(join(dir, plan.name), exists)
+  let target = nonConflictingName(join(dir, plan.name), exists)
+  const save = (data: string | Buffer) => {
+    // Another export may have finished while the PDF or HTML was rendering.
+    for (;;) {
+      try {
+        writeFileSync(target, data, { flag: 'wx' })
+        return
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        target = nonConflictingName(join(dir, plan.name), p => existsSync(p) || exists(p))
+      }
+    }
+  }
   const { basename: bn } = await import('node:path')
 
   if (plan.format === 'md') {
     const content = readFileSync(join(libraryItemDir(plan.id), `v${item.currentVersion}.md`), 'utf8')
-    writeFileSync(target, content)
+    save(content)
   } else if (plan.format === 'html') {
-    writeFileSync(target, await documentHtmlOf(item))
+    save(await documentHtmlOf(item))
   } else if (plan.format === 'pdf') {
     if (!deps.printToPdf) {
       throw new Error('the PDF is generated by the Homun window: open it and try again, or export as html')
     }
     const pdf = await deps.printToPdf(await documentHtmlOf(item))
-    const { writeFile: wf } = await import('node:fs/promises')
-    await wf(target, pdf)
+    save(pdf)
   } else if (plan.format === 'svg') {
     const svg = chartSvgOf(plan.id)
     if (svg === null) throw new Error('the chart SVG is missing (inconsistent item)')

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { MissionInfo } from '../../../shared/types/groups'
 import { renderHtml, parseHtml, findAll, textOf } from './render-helper'
 
-const { MissionComparison } = await import('../components/MissionComparison')
+const { MissionComparison, criterionLabels } = await import('../components/MissionComparison')
 function render(result: string) {
   const info = { result, state: 'review' } as MissionInfo
   return parseHtml(renderHtml(createElement(MissionComparison, { info, confirmed: false })))
@@ -49,4 +49,23 @@ describe('mission delivery tables', () => {
     expect(findAll(view, n => n.tag === 'table')).toHaveLength(0)
     expect(findAll(view, n => n.attrs.tabindex === '0').map(n => n.text)).toEqual([text])
   })
+})
+
+it('identifies repeated criteria by the same positions as the source selector', () => {
+  const info = {
+    criteria: ['Data', 'Data', '1. Data'], result: 'Draft 29, delivery 27', state: 'review',
+    comparison: { before: 'Draft 27, delivery 29', needsReview: true, preserved: [0],
+      changedEvidence: [1], removedNumbers: [] }
+  } as unknown as MissionInfo
+  const view = parseHtml(renderHtml(createElement(MissionComparison, { info, confirmed: false })))
+  expect(textOf(view)).toContain('Da conservare · 1. Data')
+  expect(textOf(view)).toContain('Riferimento perso · 2. Data')
+})
+
+it('keeps unique labels intact and disambiguates visually identical labels without editing criteria', () => {
+  const criteria = ['Data', 'Consegna']
+  expect(criterionLabels(criteria)).toEqual(criteria)
+  const repeated = ['Data  bozza', 'Data bozza', '1. Data bozza']
+  expect(criterionLabels(repeated)).toEqual(['1. Data  bozza', '2. Data bozza', '3. 1. Data bozza'])
+  expect(repeated[0]).toBe('Data  bozza')
 })

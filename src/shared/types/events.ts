@@ -8,6 +8,9 @@ import type { BoxSetupState, ScreenStatus, BoxRuntime } from './box'
 
 // ---- Eventi main → renderer ----
 export type SandbotEvent =
+  | { type: 'prompt-context'; agentId: string; providerId: string; model: string; input: number | null; limit: number | null }
+  /** End a wait without implying delivery or adding an unread entry. */
+  | { type: 'queue-closed'; agentId: string; jobId: number }
   | { type: 'entries'; agentId: string; entries: TranscriptEntry[] }
   | { type: 'delta'; agentId: string; entryId: number; text: string; reasoning?: boolean }
   // fase risposta (R6): la risposta in diretta dei turni in chat privata — il

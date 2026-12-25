@@ -323,3 +323,19 @@ describe('B4: anche per il bot (list_library) e per le altre RPC', () => {
     }
   })
 })
+
+it('keeps reader annotations out of the document and removes them with the page', async () => {
+  const id = doc('Lista', '- [ ] Spedire')
+  const marks = { note: 'Privato', checks: { '0:0': true } }
+  await call('library:page-marks', id, 1, marks)
+  expect(await call('library:page-marks', id, 1)).toEqual(marks)
+  expect(JSON.stringify(await call('library:get', id))).not.toContain('Privato')
+  expect(JSON.stringify(agentLib.readDocument({ id }))).not.toContain('Privato')
+  await expect(call('library:page-marks', id, 2)).rejects.toThrow()
+  await expect(call('library:page-marks', id, 1, { ...marks, checks: { bad: 1 } })).rejects.toThrow()
+  await expect(call('library:page-marks', id, 1, { ...marks, note: 'x'.repeat(8001) })).rejects.toThrow()
+  await call('library:archive', id, true)
+  expect(await call('library:page-marks', id, 1)).toEqual(marks)
+  await call('library:delete', id)
+  expect(db().prepare('SELECT * FROM page_marks WHERE page=?').get(id)).toBeUndefined()
+})

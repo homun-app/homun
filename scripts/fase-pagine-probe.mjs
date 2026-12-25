@@ -36,6 +36,7 @@
 // I menu Radix si chiudono con Escape. TRE CORSE, 0 daemon dopo ognuna
 // (probe-daemons). Le catture (docs/catture/pagine/) sono fatte in locale e
 // controllate sul DOM.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -45,7 +46,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const PREFIX = 'sandbot-fase-pagine'
 const SHOTS = join(ROOT, 'docs', 'catture', 'pagine')
 mkdirSync(SHOTS, { recursive: true })
@@ -148,6 +149,7 @@ async function runOnce(run, shots) {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: DATA,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

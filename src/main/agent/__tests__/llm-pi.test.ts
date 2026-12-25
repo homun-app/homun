@@ -330,6 +330,27 @@ describe('fase 18a (E2.2): le variabili d\'ambiente NON si usano mai', () => {
     }
   })
 
+  it('keeps output and context limits separate on the wire and leaves the cached model intact', async () => {
+    const provider: ProviderConfig = { id: 'limits', name: 'Local', kind: 'custom', baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: '', enabled: true }
+    const call = (limits?: import('../../../shared/model-limits').ModelLimits, text = 'hello') =>
+      drain(llmStream(provider, 'shared-id', [{ role: 'user', content: text }], [], new AbortController().signal, { limits }))
+    seen.length = 0
+    await call()
+    await call({ contextWindow: 8192, maxTokens: 1024 })
+    await call({ maxTokens: 513 })
+    await expect(call({ contextWindow: 8192, maxTokens: 1024 }, 'x'.repeat(40000))).rejects.toThrow(/configured context/)
+    expect(seen).toHaveLength(3)
+    await call()
+    const output = (i: number) => {
+      const body = seen[i]!.body as Record<string, unknown>
+      return body.max_tokens ?? body.max_completion_tokens
+    }
+    expect(output(1)).toBe(1024)
+    expect(output(2)).toBe(513)
+    expect(output(3)).toEqual(output(0))
+    expect(output(0)).not.toBe(1024)
+  })
+
   it('lo User-Agent è solo "Homun": niente piattaforma né architettura', async () => {
     seen.length = 0
     const local: ProviderConfig = { id: 'ua', name: 'Locale', kind: 'custom', baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: 'sk-test-ua', enabled: true }
@@ -516,6 +537,18 @@ describe('fase 18a (E4): uso registrato (model_usage) — un turno VERO col faux
   })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
   beforeEach(() => store.db().exec('DELETE FROM model_usage'))
+
+  it('applies saved limits even to an auxiliary call without turn options', async () => {
+    const { limitsKey } = await import('../../../shared/model-limits')
+    const { setSetting } = await import('../../store/db')
+    const p: ProviderConfig = { id: FAUX_TEST_PROVIDER_ID, name: 'Faux', kind: 'custom', baseUrl: 'http://127.0.0.1:0', apiKey: '', enabled: true }
+    const key = limitsKey(p.id, 'faux-1')
+    setSetting(key, { contextWindow: 16 })
+    try {
+      await expect(drain(llmStream(p, 'faux-1', [{ role: 'user', content: 'a'.repeat(500) }], [],
+        new AbortController().signal))).rejects.toThrow(/configured context/)
+    } finally { store.db().prepare('DELETE FROM settings WHERE key = ?').run(key) }
+  })
 
   it('un turno col provider faux registra una riga con i token del faux (source turn)', async () => {
     const fauxConfig: ProviderConfig = { id: FAUX_TEST_PROVIDER_ID, name: 'Faux', kind: 'custom', baseUrl: 'http://127.0.0.1:0', apiKey: '', enabled: true }
@@ -1051,5 +1084,34 @@ describe('fase 18b K1: «Spento» NON accende il ragionamento (il body è quello
     // su openai-responses il livello xhigh resta offerto (gpt-5.4 lo sa esprimere)
     const oai: ProviderConfig = { id: 'k1-openai', name: 'OpenAI', kind: 'openai', baseUrl: 'http://127.0.0.1:9', apiKey: 'sk-test-openai', enabled: true }
     expect(modelCapabilities(oai, 'gpt-5.4').thinkingLevels).toContain('xhigh')
+  })
+})
+
+describe('cost on successful responses without measured usage', () => {
+  const receive = async (meta: PiStreamMeta, input = 0, total = 0) => {
+    const models = {
+      async *streamSimple() {
+        yield { type: 'text_delta', delta: 'done' }
+        yield { type: 'done', reason: 'stop', message: { usage: {
+          input, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total }
+        } } }
+      }
+    }
+    const result = await streamPi(models as never, fauxProvider().getModel() as never, meta,
+      [{ role: 'user', content: 'Alfa' }], [], new AbortController().signal).drain()
+    expect(result.text).toBe('done')
+    return result.usage?.costUsd
+  }
+  it('does not present the default catalog total as a confirmed zero', async () => {
+    expect(await receive(CATALOG_META)).toBeNull()
+    expect(await receive(CATALOG_META, 0, 0.02)).toBe(0.02)
+    expect(await receive(CATALOG_META, 10)).toBe(0)
+  })
+  it('does not multiply unreported counters by custom rates', async () => {
+    const meta = { fromCatalog: false, local: false, customPrice: { input: 2, output: 4 } }
+    expect(await receive(meta)).toBeNull()
+    expect(await receive(meta, 10)).toBeCloseTo(0.00002, 10)
+    expect(await receive({ ...meta, customPrice: { input: 0, output: 0 } }, 10)).toBe(0)
+    expect(await receive({ ...meta, local: true }, 10)).toBeNull()
   })
 })

@@ -35,6 +35,7 @@ export interface AgentFolderInfo {
 }
 
 export interface Agent {
+  importedRole?: boolean
   /** A missing override inherits the account's approval mode. */
   approvalMode?: import('./approvals').ApprovalsMode | null
   defaultApprovalMode?: import('./approvals').ApprovalsMode

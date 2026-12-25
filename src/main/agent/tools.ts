@@ -66,6 +66,11 @@ export async function executeTool(
   ctx: ToolTurnContext = {}
 ): Promise<ToolExecResult> {
   switch (tool) {
+    case 'read_api':
+      try {
+        if (ctx.readOnce) return { output: await ctx.readOnce(), meta: { webEvidence: true, thirdParty: true } }
+      } catch { /* Do not leak network or server errors. */ }
+      return { output: 'No verified API data. Do not retry or use another route.', meta: { error: true } }
     case 'run-command': return runCommandTool(agentId, tool, input, ctx)
     case 'await_shell': return awaitShellTool(agentId, tool, input, ctx)
     case 'read-file': return readFileTool(agentId, tool, input, ctx)

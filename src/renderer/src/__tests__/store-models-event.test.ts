@@ -23,6 +23,29 @@ describe('GC6.1: lo store si aggiorna quando models.main o i provider cambiano',
     await useStore.getState().init()
   })
 
+  it('closes only the failed queue notice, including across a stale reconnect snapshot', async () => {
+    const { useStore } = await import('../store')
+    const onEvent = callsOf('onEvent')[0]!.args[0] as (e: SandbotEvent) => void
+    const entries = [1, 2].map(id => ({
+      id, agentId: 'a', kind: 'notice' as const, role: 'system' as const,
+      content: 'waiting', createdAt: 1, meta: { queueJobId: id }
+    }))
+    useStore.setState({ activeId: 'a', entries })
+    const before = useStore.getState()
+    onEvent({ type: 'queue-closed', agentId: 'b', jobId: 1 })
+    expect(useStore.getState().entries).toBe(entries)
+    stubApiMethod('getEntries', () => [...entries])
+    onEvent({ type: 'reconnected' })
+    for (let i = 0; i < 2; i++) onEvent({ type: 'queue-closed', agentId: 'a', jobId: 1 })
+    const result = () => useStore.getState().entries.map(e => e.meta?.queueClosed)
+    expect(result()).toEqual([true, undefined])
+    expect(useStore.getState().entries[0]?.meta?.queueFailed).toBe(true)
+    expect(useStore.getState().agents).toBe(before.agents)
+    expect(useStore.getState().previews).toBe(before.previews)
+    await vi.waitFor(() => expect(callsOf('getEntries').length).toBeGreaterThan(0))
+    expect(result()).toEqual([true, undefined])
+  })
+
   it("l'evento models ricarica provider e modello principale SENZA ricaricare la finestra", async () => {
     const { useStore } = await import('../store')
     expect(useStore.getState().providers).toEqual([])

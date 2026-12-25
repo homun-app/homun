@@ -1,3 +1,7 @@
+import { orientMarkdown } from '../lib/reading-direction'
+import type { Root, RootContent } from 'hast'
+import { MarkdownImage } from './MarkdownImage'
+import { PageChecks } from './PageReader'
 // Fase pagine (G2): il corpo di un documento della libreria — Markdown reso
 // (react-markdown + remark-gfm, come la vista di oggi) con i blocchi
 // ```vega-lite / ```mermaid resi come <img> dagli STESSI renderer e con le
@@ -24,6 +28,7 @@
 // sulle utility: la pagina riusa lo stesso albero con la sua tipografia.
 import { createElement, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { ReadingTable, ReadingCell } from './ui/data-table'
 import { FileCog } from 'lucide-react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -31,7 +36,12 @@ import { renderVegaLiteInRenderer } from '../vega-render'
 import { pageHeadings } from '../lib/page-view'
 import { mapText } from '../lib/mentions'
 import { cn } from '../lib/utils'
+import { Checkbox } from './ui/checkbox'
+import { InlineImage } from './ui/inline-image'
 import { Text } from './ui/text'
+import { markdownDestination } from '../lib/markdown-destination'
+import { Button } from './ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogFooter } from './ui/dialog'
 
 /*
  * LE REGOLE DEL TESTO RESO (DS1). La taglia la decide il contenitore — la
@@ -52,6 +62,17 @@ import { Text } from './ui/text'
  * nel contesto e il <code> figlio lo legge: è l'unico modo affidabile, perché
  * a un componente react-markdown passa il suo nodo, non il padre.
  */
+function markLinkedImages() {
+  return (tree: Root) => {
+    function visit(node: RootContent, linked: boolean) {
+      if (node.type !== 'element') return
+      if (linked && node.tagName === 'img') node.properties.dataLinkedImage = true
+      node.children.forEach(child => visit(child, linked || node.tagName === 'a'))
+    }
+    tree.children.forEach(child => visit(child, false))
+  }
+}
+
 const DentroPre = createContext(false)
 
 /** Le classi dei titoli: le stesse anche al documento che dà loro un id. */
@@ -63,6 +84,45 @@ const TITOLO = {
 
 /** Lo stile di OGNI link del markdown: sottolineatura e primario, dai token (lo stesso per chat e documenti). */
 const LINK = 'text-primary underline underline-offset-2'
+
+// Keyed by href so a streaming edit cannot change an open confirmation.
+function ChatLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const link = useRef<HTMLAnchorElement>(null)
+  const destination = markdownDestination(href)
+  if (!destination) {
+    if (href && /^(?:https?:|[/\\]{2})/i.test(href)) return <>{children}</>
+    return <a className={LINK} href={href}>{children}</a>
+  }
+  return <>
+    <a ref={link} href={href} className={LINK} title={destination.origin}
+      aria-haspopup="dialog" aria-description={destination.origin} data-testid="chat-web-link"
+      onAuxClick={event => event.preventDefault()}
+      onClick={event => {
+        event.preventDefault()
+        if (event.nativeEvent.isTrusted) setOpen(true)
+      }}>{children}</a>
+    {open && <Dialog open onOpenChange={setOpen}>
+      <DialogContent showCloseButton={false} data-testid="link-preview"
+        onCloseAutoFocus={event => { event.preventDefault(); link.current?.focus() }}>
+        <DialogTitle><Trans>Aprire il link nel browser?</Trans></DialogTitle>
+        <DialogDescription asChild>
+          <div dir="ltr" className="max-h-[35dvh] overflow-y-auto scroll-thin text-left wrap-anywhere">
+            <Text as="strong" size="inherit" weight="semibold" className="text-foreground">{destination.origin}</Text>{destination.href.slice(destination.origin.length)}
+          </div>
+        </DialogDescription>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setOpen(false)}><Trans>Annulla</Trans></Button>
+          <Button data-testid="open-chat-link" onClick={event => {
+            if (!event.nativeEvent.isTrusted) return
+            setOpen(false)
+            window.open(destination.href, '_blank', 'noopener,noreferrer')
+          }}><Trans>Apri nel browser</Trans></Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>}
+  </>
+}
 
 /** PROSE: le regole di DS1 per ogni elemento del markdown. L'unico posto. */
 const PROSE: Components = {
@@ -77,7 +137,7 @@ const PROSE: Components = {
   // e colore primario, tutti e due dai token. Prima solo la sottolineatura
   // «col colore del testo», e nei documenti DocLink rimpiazzava anche quella:
   // il link era indistinguibile dal testo (visto in componenti-markdown-1)
-  a: ({ node: _n, ...p }) => <a {...p} className={LINK} />,
+  a: ({ href, children }) => <ChatLink key={href} href={href}>{children}</ChatLink>,
   ul: ({ node: _n, ...p }) => <ul {...p} className="list-disc pl-6" />,
   ol: ({ node: _n, ...p }) => <ol {...p} className="list-decimal pl-6" />,
   // la voce resta una voce di elenco: il pallino vive sul <li>, e su un
@@ -89,11 +149,11 @@ const PROSE: Components = {
   // «larga» (due paragrafi, un elenco dentro) si distanziano con le regole
   // sui figli BLOCCO — solo loro, il testo in riga non prende margini
   li: ({ node: _n, ...p }) => (
-    <li {...p} className="my-1 [&>ol]:mt-1 [&>p+p]:mt-2 [&>ul]:mt-1" />
+    <li {...p} className="my-1 rtl:mr-6 rtl:-ml-6 [&>ol]:mt-1 [&>p+p]:mt-2 [&>ul]:mt-1" />
   ),
-  blockquote: ({ node: _n, ...p }) => <blockquote {...p} className="border-l-2 border-border pl-3" />,
+  blockquote: ({ node: _n, ...p }) => <blockquote {...p} className="border-l-2 border-border pl-3 rtl:border-l-0 rtl:border-r-2 rtl:pr-3 rtl:pl-0" />,
   // i pesi sono tre: il grassetto del browser (700) non esiste nella scala
-  strong: ({ node: _n, ...p }) => <strong {...p} className="font-semibold" />,
+  strong: ({ node: _n, children, ...p }) => <Text as="strong" {...p} size="inherit" weight="semibold" shrink={false}>{children}</Text>,
   code: ({ node: _n, className, children, ...p }) => {
     const blocco = useContext(DentroPre)
     return (
@@ -111,21 +171,15 @@ const PROSE: Components = {
   ),
   // la tabella sta in un contenitore che scorre in orizzontale: se è più
   // larga della colonna scorre lei, mai la pagina
-  table: ({ node: _n, children, ...p }) => (
-    <div className="w-full scroll-thin overflow-x-auto">
-      <table {...p} className="w-full border-collapse text-left">{children}</table>
-    </div>
-  ),
+  table: ({ node: _n, ...p }) => <ReadingTable {...p} />,
   // intestazioni: taglia didascalia, grigie, in tono normale, nessuno sfondo;
   // filetti fra le righe come nelle tabelle dell'interfaccia. La prima
   // colonna parte in linea col testo (niente respiro a sinistra)
   th: ({ node: _n, ...p }) => (
-    <th {...p} className="border-b border-border/50 px-3 py-2 text-left align-middle font-normal whitespace-nowrap text-caption text-muted-foreground first:pl-0" />
+    <th {...p} className="border-b border-border/50 px-3 py-2 text-start align-middle font-normal whitespace-nowrap text-caption text-muted-foreground first:ps-0" />
   ),
-  td: ({ node: _n, ...p }) => (
-    <td {...p} className="border-b border-border/50 px-3 py-2 text-left align-top text-body first:pl-0" />
-  ),
-  img: ({ node: _n, ...p }) => <img {...p} className="max-w-full rounded-surface" />,
+  td: ({ node: _n, ...p }) => <ReadingCell {...p} />,
+  img: ({ node, src, alt }) => <MarkdownImage src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} linked={node?.properties.dataLinkedImage === true} />,
   hr: ({ node: _n, ...p }) => <hr {...p} className="border-t border-border" />
 }
 
@@ -176,16 +230,17 @@ const TAGLIA_RADICE = { chat: 'text-chat', reading: 'text-reading' } as const
  * min-w-0: dentro una bolla (una riga flex) il contenuto lungo non ne impone
  * la larghezza — cedono la tabella e il blocco di codice, che scorrono dentro.
  */
-export function BotMarkdown({ text, components, className, size = 'chat' }: {
+export function BotMarkdown({ text, components, className, checkPart, size = 'chat' }: {
   text: string
   components?: Components
+  checkPart?: number
   className?: string
   /** `chat` (il default): un messaggio, text-chat 15/24 · `reading`: il corpo di un documento, text-reading 16/26 */
   size?: keyof typeof TAGLIA_RADICE
 }): React.ReactNode {
   return (
     <div className={cn('flex min-w-0 flex-col gap-4', TAGLIA_RADICE[size], className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={proseWith(components)}>{text}</ReactMarkdown>
+      <ReactMarkdown rehypePlugins={checkPart === undefined ? [orientMarkdown, markLinkedImages] : [orientMarkdown, markLinkedImages, identifyChecks(checkPart)]} remarkPlugins={[remarkGfm]} components={proseWith(components)}>{text}</ReactMarkdown>
     </div>
   )
 }
@@ -271,11 +326,13 @@ function DocLink({ href, children, onOpenDoc, docExists }: {
     )
   }
   if (target.kind === 'external') {
+    const web = markdownDestination(target.url)
+    if (!web && !/^mailto:/i.test(target.url)) return <>{children}</>
     // mai navigazione: window.open passa dal setWindowOpenHandler del main,
     // che lo manda al browser esterno SOLO dopo canOpenExternally
     return (
       <a
-        href={target.url} target="_blank" rel="noopener noreferrer" className={LINK}
+        href={target.url} title={web?.origin} aria-description={web?.origin} target="_blank" rel="noopener noreferrer" className={LINK}
         onClick={(e) => {
           e.preventDefault()
           window.open(target.url, '_blank', 'noopener')
@@ -350,7 +407,39 @@ export function docPartsOf(markdown: string): DocPart[] {
  * differenze — i titoli col carattere dei documenti — che, non essendo a
  * livelli, vincono sulle utility.
  */
-function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
+// GFM creates disabled inputs without a source offset. Give them a stable
+// position within each Markdown part, independently of chart rendering.
+function identifyChecks(part: number) {
+  return () => (tree: Root) => {
+    let n = 0
+    function label(node: RootContent): string {
+      if (node.type === 'text') return node.value
+      if (node.type !== 'element' || ['ul', 'ol'].includes(node.tagName)) return ''
+      return node.children.map(label).join('')
+    }
+    function visit(node: RootContent, item = '') {
+      if (node.type !== 'element') return
+      if (node.tagName === 'input' && node.properties.type === 'checkbox') {
+        node.properties.name = part + ':' + n++
+        node.properties.ariaLabel = item
+      }
+      if (node.tagName === 'li') item = label(node).trim()
+      node.children.forEach(child => visit(child, item))
+    }
+    tree.children.forEach(child => visit(child))
+  }
+}
+
+const ReaderCheck: NonNullable<Components['input']> = ({ name, checked, 'aria-label': label }) => {
+  const page = useContext(PageChecks)
+  const { t } = useLingui()
+  if (!page || !name) return <Checkbox disabled checked={!!checked} />
+  return <Checkbox data-page-mark="" aria-label={label || t`Spunta personale`}
+    checked={page.checks[name] ?? !!checked} onChange={event => page.toggle(name, event.target.checked)} />
+}
+
+function MarkdownPart({ text, ids, onOpenDoc, docExists, part }: {
+  part: number
   text: string
   ids: string[] | null
   onOpenDoc?: (id: string) => void
@@ -359,6 +448,7 @@ function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
   const queueRef = useRef<string[]>(ids ?? [])
   queueRef.current = ids ?? []
   const components = useMemo(() => proseWith({
+    input: ReaderCheck,
     ...(ids ? {
       h2: ({ node: _n, ...p }) => <h2 {...p} id={queueRef.current.shift() ?? undefined} className={TITOLO.h2} />,
       h3: ({ node: _n, ...p }) => <h3 {...p} id={queueRef.current.shift() ?? undefined} className={TITOLO.h3} />
@@ -370,7 +460,7 @@ function MarkdownPart({ text, ids, onOpenDoc, docExists }: {
   }), [onOpenDoc, docExists])
   // i blocchi di un documento restano a 12 px (il 16 dei messaggi, RC2, è l'aria della lettura in chat) e alla
   // taglia di lettura dei documenti: la chat, da fase chat-carattere, legge a 15/24
-  return <BotMarkdown text={text} components={components} className="gap-3" size="reading" />
+  return <BotMarkdown text={text} checkPart={part} components={components} className="gap-3" size="reading" />
 }
 
 /**
@@ -398,19 +488,21 @@ export function DocumentBody({ markdown, headingIds, typography = 'compact', onO
     const ps = docPartsOf(markdown)
     // gli id delle ancore si spartiscono fra le parti Markdown, in ordine
     let offset = 0
+    let charts = 0
     return ps.map((p) => {
-      if (!headingIds || p.kind !== 'md') return { part: p, ids: null as string[] | null }
+      if (p.kind !== 'md') charts++
+      if (!headingIds || p.kind !== 'md') return { part: p, charts, ids: null as string[] | null }
       const n = pageHeadings(p.text).length
       const ids = headingIds.slice(offset, offset + n)
       offset += n
-      return { part: p, ids }
+      return { part: p, charts, ids }
     })
   }, [markdown, headingIds])
   return (
     <div className={typography === 'page' ? 'page-prose' : 'flex flex-col gap-3 text-foreground'}>
-      {parts.map(({ part: p, ids }, i) =>
+      {parts.map(({ part: p, charts, ids }, i) =>
         p.kind === 'md'
-          ? <MarkdownPart key={i} text={p.text} ids={ids} onOpenDoc={onOpenDoc} docExists={docExists} />
+          ? <MarkdownPart key={i} part={charts} text={p.text} ids={ids} onOpenDoc={onOpenDoc} docExists={docExists} />
           : <InlineChart key={i} lang={p.kind} source={p.kind === 'vega-lite' ? p.spec : p.src} />
       )}
     </div>
@@ -450,6 +542,6 @@ export function InlineChart({ lang, source }: { lang: 'vega-lite' | 'mermaid'; s
     )
   }
   if (!url) return <Text size="small" tone="muted" shrink={false}><Trans>…grafico…</Trans></Text>
-  return <img className="max-w-full rounded-surface border border-border bg-white" src={url} alt={t`grafico ${lang}`} />
+  return <InlineImage diagram src={url} alt={t`grafico ${lang}`} />
 }
 

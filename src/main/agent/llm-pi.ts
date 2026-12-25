@@ -14,6 +14,10 @@
 //   di terzi): z.ai passa da un provider openai-completions sull'API a
 //   consumo https://api.z.ai/api/paas/v4;
 // - niente chiavi in log, trace o errori: traceLlmCall resta solo numeri.
+import { estimateContextTokens, estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate'
+import { boundedLimits, validLimits } from '../../shared/model-limits'
+import { UiError, ui } from '../../shared/ui-text'
+import { UI } from '../../shared/ui-messages'
 import { isLocalProvider } from '../../shared/network-host'
 import {
   createModels,
@@ -684,6 +688,11 @@ function costUsdOf(
   u: AssistantMessage['usage'],
   meta: PiStreamMeta
 ): number | null {
+  // Pi initializes usage even when a successful stream has no receipt.
+  // A zero total alone cannot establish that the call was free.
+  if (!u.input && !u.output && !u.cacheRead && !u.cacheWrite) {
+    return meta.fromCatalog && Number.isFinite(u.cost.total) && u.cost.total > 0 ? u.cost.total : null
+  }
   // il prezzo del catalogo vince sempre; il custom vale solo fuori catalogo
   // e su provider non locali (H1.3); senza nessuno dei due resta null
   if (meta.fromCatalog) {
@@ -848,7 +857,9 @@ export function streamPi(
 ): LlmStream {
   const zai = (model as unknown as { compat?: { thinkingFormat?: string } }).compat?.thinkingFormat === 'zai'
   const chosen = thinkingModelOf(model, opts.thinking, zai && !meta.fromCatalog, meta.ollamaOffered)
-  const streamModel = chosen.model
+  // Never mutate cached models. Reasoning and answer share the output budget.
+  const limits = validLimits(opts.limits) ? boundedLimits(opts.limits, model.contextWindow, model.maxTokens) : null
+  const streamModel = limits ? { ...chosen.model, ...limits } : chosen.model
   const context = toPiContext(messages, tools, { api: streamModel.api, provider: streamModel.provider, model: streamModel.id })
   // K6: il CHIAMANTE decide i retry dell'SDK — il loop passa 0 quando dopo
   // l'anello attivo c'è ancora una riserva utilizzabile (il passaggio d'anello
@@ -863,6 +874,7 @@ export function streamPi(
     signal,
     apiKey: opts.apiKey,
     maxRetries: sdkMaxRetries,
+    ...(limits ? { maxTokens: limits.maxTokens } : {}),
     ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
     ...(chosen.reasoning !== undefined ? { reasoning: chosen.reasoning } : {}),
     ...(opts.sessionId ? { sessionId: opts.sessionId } : {})
@@ -874,7 +886,18 @@ export function streamPi(
   const toolsBytes = JSON.stringify(tools).length
   const sessionHash = opts.sessionId ? createHash('sha256').update(opts.sessionId).digest('hex').slice(0, 8) : null
 
+  let failedUsage: LlmChunk['usage']
+  let settleRetry: ((usage: LlmChunk['usage']) => () => void) | undefined
   async function* iterate(): AsyncIterable<LlmChunk> {
+    if (limits && opts.limits?.contextWindow) {
+      const input = estimateContextTokens(context.messages).tokens +
+        estimateTextTokens(String(context.systemPrompt ?? '')) +
+        (context.tools?.length ? estimateTextTokens(JSON.stringify(context.tools)) : 0)
+      if (input + limits.maxTokens > limits.contextWindow) {
+        throw new UiError('Input and requested output exceed the configured context window.',
+          ui(UI.modelContextExceeded, { model: streamModel.id, window: limits.contextWindow }))
+      }
+    }
     // H1.1: riprova (max 2, backoff 500/1000 ms) SOLO per le api senza retry
     // propri in pi-ai, SOLO prima di qualsiasi evento di contenuto e SOLO su
     // 429/5xx/rete. Dopo il primo evento NON si ritenta mai: il loop ha già
@@ -896,7 +919,7 @@ export function streamPi(
       let sawContent = false
       let firstTokenMs: number | null = null
       let firstTokenWasReasoning = false
-      let retry: { ms: number } | null = null
+      let retry: { ms: number; reserve?: () => void } | null = null
       for await (const ev of eventStream) {
         if (ev.type === 'text_delta') {
           sawContent = true
@@ -955,20 +978,39 @@ export function streamPi(
           })
           yield chunk
         } else if (ev.type === 'error') {
-          if (ev.reason === 'aborted') throw new PiUserAbortError()
-          const err = new LlmProviderError(ev.error.errorMessage ?? 'provider error')
-          const canRetry = !selfRetry && !sawContent && attempt < backoffs.length && retryEligibleError(err)
-          if (canRetry) retry = { ms: backoffs[attempt]! }
-          else throw err
+          const err = ev.reason === 'aborted' ? new PiUserAbortError() : new LlmProviderError(ev.error.errorMessage ?? 'provider error')
+          // Pi initializes usage to zero before any provider receipt. A
+          // positive catalog charge can also arrive without token counters.
+          const u = ev.error.usage
+          let receipt: LlmChunk['usage']
+          if (u) {
+            const counts = [u.input, u.output, u.cacheRead, u.cacheWrite]
+            if (counts.every(n => Number.isSafeInteger(n) && n >= 0)) {
+              const cost = u.cost ? costUsdOf(u, meta) : null
+              const costUsd = cost !== null && Number.isFinite(cost) && cost >= 0 ? cost : null
+              if (counts.some(Boolean) || costUsd) {
+                receipt = { input: u.input, output: u.output, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, costUsd }
+              }
+            }
+          }
+          if (err instanceof LlmProviderError && !selfRetry && !sawContent && attempt < backoffs.length && retryEligibleError(err)) {
+            retry = { ms: backoffs[attempt]!, reserve: settleRetry?.(receipt) }
+          } else {
+            failedUsage = receipt
+            throw err
+          }
         }
       }
       if (!retry) return
       await abortableSleep(retry.ms, signal)
+      retry.reserve?.()
     }
   }
 
   const iterable = iterate()
   return {
+    get failedUsage() { return failedUsage },
+    observeRetries(settle) { settleRetry = settle },
     [Symbol.asyncIterator]: () => iterable[Symbol.asyncIterator](),
     async drain() {
       let text = ''

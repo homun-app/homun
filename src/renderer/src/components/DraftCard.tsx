@@ -13,7 +13,8 @@
 // in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove viene
 // l'aspetto.
 import { UI } from '../../../shared/ui-messages'
-import { useState } from 'react'
+import { DraftConnection } from './DraftConnection'
+import { useDraftActions } from '../lib/use-draft-actions'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { Mail, MessageSquare, Send as SendIcon } from 'lucide-react'
@@ -39,14 +40,11 @@ const CHANNEL_LABEL = { email: 'Email', slack: 'Slack', other: '' } as const
 
 export function DraftCard({ entry }: { entry: TranscriptEntry }) {
   const { t } = useLingui()
-  const send = useStore((s) => s.draftSend)
   const gateway = useStore((s) => s.composioGateway)
-  const discard = useStore((s) => s.draftDiscard)
-  const update = useStore((s) => s.draftUpdate)
   const meta = (entry.meta ?? {}) as Partial<SendMessageMeta>
   const draft = meta.message as Draft | undefined
-  const [editing, setEditing] = useState(false)
-  const [body, setBody] = useState(draft?.body ?? '')
+  const actions = useDraftActions(entry.agentId, entry.id, draft?.body ?? '')
+  const { editing, body, setBody, startEdit, busy } = actions
 
   if (!draft) return null
   const status = meta.status ?? 'pending'
@@ -64,11 +62,6 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
   const viaAccounts = composioVia?.slug ? (gateway?.connected.find((a) => a.slug === composioVia.slug)?.accounts ?? []) : []
   const accountLabel = composioVia?.account ? accountLabelOf(viaAccounts, composioVia.account) : ''
 
-  const startEdit = (): void => {
-    setBody(draft.body)
-    setEditing(true)
-  }
-
   // K4a: lo stato della bozza, contro il bordo destro del titolo
   const uncertain = entry.meta?.dispatchPending === true
   const stato = uncertain ? i18n.t(UI.draftUnverified) : status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
@@ -80,14 +73,14 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
 
   const azioni = (
     <>
-      <Button disabled={noChannel} onClick={() => send(entry.id, editing ? body : undefined)}>
+      <Button disabled={!!actions.connection || noChannel || busy || (editing && !body.trim())} onClick={actions.send}>
         <Trans>Invia</Trans>
       </Button>
-      <Button variant="secondary" surface="card" onClick={() => discard(entry.id)}>
+      <Button variant="secondary" surface="card" disabled={busy} onClick={actions.discard}>
         <Trans>Scarta</Trans>
       </Button>
       {!editing && !bodyLocked && (
-        <Button variant="secondary" surface="card" onClick={startEdit}>
+        <Button variant="secondary" surface="card" disabled={busy} onClick={startEdit}>
           <Trans>Modifica</Trans>
         </Button>
       )}
@@ -139,21 +132,24 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
         <TechDetails testId="draft-details" etichetta={<Trans>Dettagli</Trans>} testo={dettagli} />
       )}
 
+      {actions.connection && !uncertain && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
+      {actions.failed && !uncertain && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
       {editing && !uncertain ? (
         <div className="flex flex-col gap-2">
           {/* in modifica l'incavo del corpo (fondo card) si fa modificabile: è lo stesso blocco */}
           <Textarea
             min="md"
             surface="card"
+            disabled={busy}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={Math.min(10, body.split('\n').length)}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => { update(entry.id, body); setEditing(false) }}>
+            <Button disabled={busy || !body.trim()} onClick={actions.save}>
               <Trans>Salva</Trans>
             </Button>
-            <Button variant="secondary" surface="card" onClick={() => setEditing(false)}>
+            <Button variant="secondary" surface="card" disabled={busy} onClick={actions.cancel}>
               <Trans>Annulla</Trans>
             </Button>
           </div>

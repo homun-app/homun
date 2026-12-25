@@ -6,7 +6,31 @@
 // non viene riscritto e i tool con effetti esterni non vengono rieseguiti
 // alla cieca (al modello arriva un esito "sconosciuto", così decide lui se e
 // come verificare prima di ripetere l'azione).
-import type { TranscriptEntry } from '../../shared/types'
+import type { ReadingPageMeta, TranscriptEntry } from '../../shared/types'
+import { readingPageOf } from './history'
+
+// Only replay page references that belong to this opening, never the latest
+// document in the library or an earlier, independent user request.
+export function resumedPage(entries: TranscriptEntry[], opening: number, root: number, fallback?: ReadingPageMeta) {
+  const start = entries.find(e => e.id === opening)
+  if (!start) return fallback
+  let page = readingPageOf(start) ?? fallback
+  for (const e of entries) {
+    if (e.id <= opening || e.agentId !== start.agentId || e.meta?.taskId !== start.meta?.taskId ||
+        e.meta?.missionRoot !== start.meta?.missionRoot) continue
+    if (e.kind === 'event' && e.meta?.turnEnd) break
+    if (e.kind === 'message' && e.role === 'user') {
+      if (e.meta?.revisionOf !== root || e.meta?.initiator || e.meta?.fromAgentId || e.meta?.queueJobId != null) break
+      page = readingPageOf(e) ?? undefined
+    }
+    const card = e.meta?.savedDocument as { type: string; id: string; version: number } | undefined
+    if (page && e.kind === 'tool-call' && ['write_document', 'edit_document'].includes(String(e.meta?.name)) &&
+        card?.type === 'document' && card.id === page.id && card.version === page.version + 1) {
+      page = { ...page, version: card.version }
+    }
+  }
+  return page
+}
 
 /** Result sintetico per una tool-call il cui esito è andato perso con l'interruzione. */
 export const INTERRUPTED_TOOL_RESULT =
@@ -70,4 +94,94 @@ export function pendingDocuments(entries: TranscriptEntry[], opening: number) {
     const missingResult = !turn.some(x=>x.kind==='tool-result' && x.meta?.callId===call.id)
     return [{call,card,missingResult}]
   })
+}
+
+// A search result can supply a URL to open, never proof of a quoted offer.
+// Replay only complete observations inside this already access-scoped turn.
+export function resumedWeb(entries: TranscriptEntry[], opening: number, revision: number, root = opening,
+  onRead?: (requested: string, final: string, body: string) => void) {
+  const calls = new Map<string, TranscriptEntry>()
+  const links: string[] = []
+  let sawWeb = false
+  let contaminated = false
+  let page = ''
+  const start = entries.findIndex(e => e.id === opening && e.kind === 'message' && e.role === 'user')
+  if (start < 0) return { sawWeb, contaminated, page, links }
+  for (const e of entries.slice(start + 1)) {
+    const m = e.meta
+    if ((e.kind === 'message' && e.role === 'user' && m?.revisionOf !== root) ||
+        (e.kind === 'event' && m?.turnEnd)) break
+    if (e.kind === 'tool-result' && m?.webEvidence && m.webContent) contaminated = true
+    if (e.kind === 'tool-call' && e.role === 'assistant' && typeof m?.id === 'string') {
+      calls.delete(m.id)
+      if (m.name === 'web_search' || m.name === 'web_fetch') {
+        sawWeb = true
+        if (e.id > revision) calls.set(m.id, e)
+        if (m.name === 'web_fetch') page = ''
+      }
+    }
+    if (e.kind !== 'tool-result' || e.role !== 'system' || !m) continue
+    if (m.browserPage || m.browserError) page = ''
+    if (typeof m.callId !== 'string') continue
+    const call = calls.get(m.callId)
+    const name = call?.meta?.name
+    calls.delete(m.callId)
+    if (!name || !m.webEvidence || !m.webContent || m.webError || m.jsBuilt || m.error || m.blocked || m.denied) continue
+    if (name === 'web_search') {
+      links.push(e.content)
+      continue
+    }
+    if (typeof m.finalUrl !== 'string' || !e.content.startsWith('<pagina_web url="')) continue
+    const end = e.content.lastIndexOf('\n</pagina_web>')
+    const header = e.content.indexOf('\n')
+    if (header < 0 || end <= header) continue
+    links.push(e.content)
+    // Older cache hits omitted error and JS flags. Never promote one to proof.
+    const body = e.content.slice(header + 1, end)
+    if (body.startsWith('[already read in this turn:') && !m.cachedRead) continue
+    page = body
+    if (onRead) {
+      let requested = ''
+      try {
+        const input = JSON.parse(String(call?.meta?.arguments))
+        if (typeof input?.url === 'string') requested = input.url
+      } catch { /* an old call can lack its requested URL */ }
+      const text = body.replace(/^\[already read in this turn: same content\]\n/, '')
+        .replace(/^HTTP \d+ · \d+ ms\n/, '').replace(/^\[segment from offset [^\n]+\]\n/, '')
+        .replace(/\n\n\[long page: [^\n]+\]$/, '')
+      if (!text.startsWith('[the page ended:')) onRead(requested, m.finalUrl, text)
+    }
+  }
+  return { sawWeb, contaminated, page, links }
+}
+
+// Restore only provenance. A resumed turn gets fresh grants and cursor state.
+// The caller has already applied the current memory access floor.
+export function resumedExternalEvidence(entries: TranscriptEntry[], opening: number, agentId: string): boolean {
+  const start = entries.findIndex(e => e.id === opening && e.agentId === agentId && e.kind === 'message' && e.role === 'user')
+  if (start < 0) return false
+  const scope = entries[start]!.meta
+  const root = (scope?.work as { root?: unknown } | undefined)?.root ?? opening
+  const skills = new Set<string>()
+  for (let i = start + 1; i < entries.length; i++) {
+    const e = entries[i]!
+    if (e.agentId !== agentId || e.meta?.taskId !== scope?.taskId || e.meta?.missionRoot !== scope?.missionRoot) continue
+    if (e.kind === 'event' && e.meta?.turnEnd) break
+    if (e.kind === 'message' && e.role === 'user' &&
+        (e.meta?.revisionOf !== root || e.meta.queueJobId !== undefined)) break
+    const m = e.meta
+    if (!m) continue
+    // Imported skill results carry only webEvidence, also set on empty
+    // searches and blocked fetches. Match the current call, never its text.
+    if (e.kind === 'tool-call' && e.role === 'assistant' && typeof m.id === 'string') {
+      skills.delete(m.id)
+      if (m.name === 'skill') skills.add(m.id)
+    }
+    if (e.kind !== 'tool-result' || e.role !== 'system') continue
+    const skill = typeof m.callId === 'string' && skills.delete(m.callId)
+    if (m.mcpEvidence === true || m.libraryTainted) return true
+    if (m.webEvidence === true &&
+        (skill || m.thirdParty === true || m.browserPage === true || m.webContent === true)) return true
+  }
+  return false
 }

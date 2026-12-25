@@ -161,3 +161,19 @@ describe('serverRowStatus (M6.1)', () => {
     expect(serverRowStatus({ ...base }, 'connected')).toBe('connected')
   })
 })
+
+it('keeps a past request for input separate from live waits and later successes', () => {
+  const run = { routineId: 1, title: 'Alfa', agentId: 'a', reason: null }
+  const data: GlobalActivityData = { tasks: [], waiting: [], runs: [
+    { ...run, id: 1, startedAt: 1, endedAt: 2, outcome: 'input_requested' },
+    { ...run, id: 2, startedAt: 3, endedAt: 4, outcome: 'ok' }
+  ] }
+  for (const filter of ['all', 'routines'] as const) {
+    expect(activityRows(data, filter, 'Alfa')).toMatchObject([
+      { key: 'run:2', status: 'done' },
+      { key: 'run:1', status: 'input_requested', at: 2, title: 'Alfa', reason: null }
+    ])
+  }
+  expect(activityRows(data, 'failed', '')).toEqual([])
+  expect(activityRows(data, 'mine', '')).toEqual([])
+})

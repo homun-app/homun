@@ -45,18 +45,19 @@ export interface FacadeSpec {
 export const FACADES: Record<string, FacadeSpec> = {
   browser: {
     name: 'browser',
+    rule: 'Use fresh action refs. Recheck incomplete or uncertain pages.',
     actions: {
-      open: { internal: 'browser_open', line: 'open a URL and read the page' },
-      snapshot: { internal: 'browser_snapshot', line: 're-read the page as text with refs' },
-      click: { internal: 'browser_click', line: 'click an element by ref' },
-      type: { internal: 'browser_type', line: 'type text into a field by ref' },
-      select: { internal: 'browser_select', line: 'choose dropdown options by ref' },
-      press_key: { internal: 'browser_press_key', line: 'press a key or combo' },
-      wait: { internal: 'browser_wait', line: 'wait for a text or some seconds' },
-      tabs: { internal: 'browser_tabs', line: 'new/select/close a tab' },
-      back: { internal: 'browser_back', line: 'go back one page' },
-      close: { internal: 'browser_close', line: 'close the page' },
-      screenshot: { internal: 'browser_screenshot', line: 'screenshot of the page' }
+      open: { internal: 'browser_open', line: 'read URL' },
+      snapshot: { internal: 'browser_snapshot', line: 'read refs or find labels' },
+      click: { internal: 'browser_click', line: 'click ref' },
+      type: { internal: 'browser_type', line: 'fill ref' },
+      select: { internal: 'browser_select', line: 'choose by ref' },
+      press_key: { internal: 'browser_press_key', line: 'key or combo' },
+      wait: { internal: 'browser_wait', line: 'text or seconds' },
+      tabs: { internal: 'browser_tabs', line: 'new/select/close' },
+      back: { internal: 'browser_back', line: 'previous page' },
+      close: { internal: 'browser_close', line: 'end page' },
+      screenshot: { internal: 'browser_screenshot', line: 'page or ref' }
     }
   },
   document: {
@@ -64,9 +65,9 @@ export const FACADES: Record<string, FacadeSpec> = {
     // R7.2: document è nel NUCLEO; il testo lungo va qui, in chat un messaggio breve
     rule: 'Reports, notes, plans and anything longer than a short reply go here, not in chat; then send a short message.',
     actions: {
-      write: { internal: 'write_document', line: 'write a new document (markdown)' },
-      read: { internal: 'read_document', line: 'read a saved document' },
-      edit: { internal: 'edit_document', line: 'replace exact text in a document' }
+      write: { internal: 'write_document', line: 'save title and Markdown content' },
+      read: { internal: 'read_document', line: 'read by id' },
+      edit: { internal: 'edit_document', line: 'apply exact edits by id' }
     }
   },
   task: {
@@ -142,11 +143,14 @@ export function buildFacadeDef(facadeName: string, internalDefs: ReadonlyArray<T
   const properties: Record<string, unknown> = {
     action: {
       type: 'string',
-      enum: actions.map(([a]) => a),
-      description: `The action to run (one line per action in the tool description)`
+      enum: actions.map(([a]) => a)
     }
   }
   for (const [p, { schema, actions: used }] of union) {
+    if (facadeName === 'document' && p === 'id' && used.includes('write') && used.includes('read') && used.includes('edit')) {
+      properties[p] = { ...schema, description: 'lib_… required for read and edit. On write, omit to create or supply for a new version.' }
+      continue
+    }
     const base = typeof schema.description === 'string' ? schema.description.replace(/\s+$/, '') : ''
     properties[p] = { ...schema, description: `${base}${base ? ' ' : ''}(${used.join(', ')})`.trim() }
   }

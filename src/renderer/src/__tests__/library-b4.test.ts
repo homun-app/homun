@@ -196,7 +196,7 @@ describe('B4 render: il menu «⋯» di ogni documento', () => {
     await click('library-export-pdf-lib_1')
     renderLibrary({ items: [CHART] })
     await click('library-menu-export-lib_c')
-    expect(exports()).toEqual([['lib_1', 'pdf'], ['lib_c', 'svg']])
+    expect(exports()).toEqual([['lib_1', 'pdf', DOC.currentVersion], ['lib_c', 'svg']])
   })
 
   it('le azioni chiamano le RPC giuste: Apri apre, Archivia archivia (e poi si rilegge la libreria)', async () => {

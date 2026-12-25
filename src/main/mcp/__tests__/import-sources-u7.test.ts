@@ -210,3 +210,42 @@ describe('U7: buildImportedServer — il server con needsAuth «da compilare»',
     expect(built!.cfg).toMatchObject({ name: 'lavoro', transport: 'stdio', command: 'node', args: ['s.js'] })
   })
 })
+
+describe('MCP configuration versus API descriptions', () => {
+  const api = {
+    openapi: '3.1.0',
+    servers: [{ url: 'https://inventory.example.invalid/v1' }],
+    paths: { '/items': { get: { operationId: 'listItems' }, post: { operationId: 'addItem' } } }
+  }
+  const graph = { data: { __schema: {
+    queryType: { name: 'Query' }, mutationType: { name: 'Mutation' },
+    types: [{ name: 'Query', fields: [{ name: 'items' }] }, { name: 'Mutation', fields: [{ name: 'addItem' }] }]
+  } } }
+  const server = { url: 'https://example.invalid/mcp' }
+
+  it('does not turn an OpenAPI servers array into numbered VS Code MCP servers', async () => {
+    const paths = [{ source: 'vscode', path: 'api' }, { source: 'cursor', path: 'graph' },
+      { source: 'zcode', path: 'valid' }] as const
+    const scan = await scanImportedSources({
+      paths: [...paths],
+      readText: async path => JSON.stringify(path === 'api' ? api : path === 'graph' ? graph : { mcp: { servers: { Inventory: server } } })
+    })
+    expect(scan.rows.map(row => row.name)).toEqual(['Inventory'])
+    expect(JSON.stringify(scan)).not.toContain('inventory.example.invalid')
+    const parsed = parseSourceFile('vscode', JSON.stringify(api))
+    expect(parsed && buildImportedServer('vscode', '0', parsed)).toBeNull()
+    // A numeric name in an actual server map remains valid.
+    const real = parseSourceFile('vscode', JSON.stringify({ servers: { '0': server } }))
+    expect(buildImportedServer('vscode', '0', real!)).not.toBeNull()
+  })
+
+  it('skips malformed maps without losing valid project entries', () => {
+    const config = { mcpServers: [server], projects: {
+      bad: null, wrong: { mcpServers: [server] }, good: { mcpServers: { Inventory: server } }
+    } }
+    expect(parseSourceFile('claude-code', JSON.stringify(config))?.entries).toEqual({ Inventory: server })
+    expect(parseSourceFile('cursor', 'null')).toBeNull()
+    expect(parseSourceFile('vscode', '[]')).toBeNull()
+    expect(parseSourceFile('zcode', JSON.stringify({ mcp: { servers: [server] } }))?.entries).toEqual({})
+  })
+})

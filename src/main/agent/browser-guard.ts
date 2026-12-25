@@ -821,3 +821,31 @@ export function errorSection(mcpResultText: string): string {
   }
   return kept.join('\n').trim()
 }
+
+const CONTROL_LABEL = /^- (link|button|textbox|checkbox|radio|combobox|searchbox|slider|spinbutton|switch|tab|menuitem|menuitemcheckbox|menuitemradio|option|listbox|treeitem) "([^"]+)" \[ref=([A-Za-z0-9]+)\](?=\s|:|$)/i
+
+/** A partial view of a redacted snapshot, never a source of permissions or page state. */
+export function controlSnapshot(snapshot: string, query: string): string | undefined {
+  const needle = query.trim().toLowerCase()
+  if (!needle || query.length > 200 || !snapshot.includes('[ref=') ||
+      /^\s*(?:### (?:Error|Modal state)|- (?:alert|dialog|alertdialog)\b)/im.test(snapshot)) return undefined
+  const lines = snapshot.slice(0, 200_000).split('\n')
+  const headers: string[] = []
+  const controls: string[] = []
+  let partial = snapshot.length > 200_000
+  if (partial) lines.pop() // Never show part of a reference.
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (/^(?:- )?Page (URL|Title): /.test(line) && headers.length < 2) {
+      headers.push(line.slice(0, 512))
+      continue
+    }
+    const match = CONTROL_LABEL.exec(line)
+    if (!match || !match[2]!.toLowerCase().includes(needle)) continue
+    if (controls.length >= 20) { partial = true; break }
+    if (match[0].length > 700) { partial = true; continue }
+    controls.push(match[0])
+  }
+  const status = controls.length ? 'Matching controls' : 'No matching controls in the scanned labels'
+  return [...headers, '[' + status + (partial ? ', partial scan' : '') + '. Verify the page before acting.]', ...controls].join('\n')
+}

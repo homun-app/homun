@@ -140,3 +140,38 @@ export interface FinalAfterSpawnInput {
 export function finalHeldAfterSpawn(input: FinalAfterSpawnInput): boolean {
   return input.spawnedThisTurn && input.deliveredThisTurn
 }
+
+// Rebuild only the current direct routine's progress from the scoped transcript.
+// The visible payload already reflects truncation and the one-urgent rule.
+export function routineProgress(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number, title: string) {
+  const start = entries.findIndex(e => e.id === opening && e.kind === 'message' && e.role === 'user' &&
+    e.meta?.initiator === 'ROUTINE' && e.meta.routineTitle === title)
+  if (start < 0) return
+  const texts: string[] = []
+  let urgentUsed = false
+  let sendsSinceWork = 0
+  const work = new Map<string, string>()
+  for (const e of entries.slice(start + 1)) {
+    const m = e.meta
+    if ((e.kind === 'message' && e.role === 'user' && m?.revisionOf !== opening) ||
+        (e.kind === 'event' && m?.turnEnd)) break
+    if (e.kind === 'tool-call' && e.role === 'assistant' && typeof m?.id === 'string' &&
+        typeof m.name === 'string' && isWorkTool(m.name)) work.set(m.id, m.name)
+    // An unanswered call, a refusal or a group activation alone is not evidence of work.
+    if (e.kind === 'tool-result' && typeof m?.callId === 'string') {
+      const tool = work.get(m.callId)
+      work.delete(m.callId)
+      if (tool && !m.error && (!m.activatedGroups || tool === 'find_tools' || m.webEvidence)) sendsSinceWork = 0
+    }
+    if (e.kind !== 'send-message' || e.role !== 'assistant' || !m || m.final || m.groupChain || m.agentSend) continue
+    const name = (m.call as { name?: unknown } | undefined)?.name
+    const message = m.message as { type?: unknown; text?: unknown; urgent?: unknown } | undefined
+    if ((name !== 'message_user' && name !== 'send_to_user') || message?.type !== 'text' ||
+        typeof message.text !== 'string' || !message.text.trim()) continue
+    texts.push(message.text)
+    urgentUsed ||= message.urgent === true
+    work.clear()
+    sendsSinceWork++
+  }
+  return { texts, urgentUsed, sendsSinceWork }
+}

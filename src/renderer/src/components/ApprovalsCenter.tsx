@@ -23,13 +23,15 @@
 // righe a filo (FlatRow), i bottoni Button. Testid, nomi accessibili e testi
 // restano quelli di oggi: li cercano le sonde delle fasi centro e
 // uso-permessi (e li tiene ds4-approvazioni.test.ts).
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { api, useStore } from '../store'
-import type { ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
+import { DraftConnection } from './DraftConnection'
+import { useDraftActions } from '../lib/use-draft-actions'
+import type { SendMessagePayload, ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
 import { visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, registroModel, groupRegistroByDay, REGISTRO_FILTERS, type ApprovalsGroup, type RegistroRow } from '../lib/approvals-center'
 // A1 (fase approvazioni-chiare): il modello UNICO delle scelte, come la card
 import { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, type ApprovalChoice } from '../lib/approval-app'
@@ -87,8 +89,10 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
   const resolveApproval = useStore((s) => s.resolveApproval)
   const refreshSquadData = useStore((s) => s.refreshSquadData)
   const snooze = useStore((s) => s.approvalsSnooze)
-  const [editing, setEditing] = useState(false)
-  const [body, setBody] = useState('')
+  const message = r.meta?.message as SendMessagePayload | undefined
+  const draft = message?.type === 'draft' ? message : undefined
+  const actions = useDraftActions(r.agentId, r.entryId, draft?.body ?? '')
+  const { editing, body, setBody, busy } = actions
   // A1 (fase approvazioni-chiare): le scelte dal modello UNICO della card —
   // il difetto del 22/11 era «In Da approvare ho sempre e solo una volta».
   // Il why 'fisso' della riga vale come il marcatore del meta (stessa fonte)
@@ -168,25 +172,25 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
           {r.preview.origin && r.preview.origin.replace(/^https?:\/\//, '')}
         </Text>
       )}
+      {draft && !editing && !draft.bodyLocked && (
+        <Text as="div" className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words">{draft.body}</Text>
+      )}
+      {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
+      {actions.failed && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
       {editing && (
         <div className="mt-3">
           <textarea
             className="min-h-24 w-full rounded-control bg-muted px-3 py-2 text-body outline-none"
+            disabled={busy}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             aria-label={i18n.t(msg`Il testo della bozza`)}
           />
           <div className="mt-2 flex gap-2">
-            <Button
-              onClick={() => {
-                void api.draftSend(r.agentId, r.entryId, body).catch(() => undefined)
-                setEditing(false)
-                refreshSquadData({ forceBadges: true })
-              }}
-            >
+            <Button disabled={busy || !body.trim()} onClick={actions.save}>
               <Trans>Salva</Trans>
             </Button>
-            <Button variant="ghost" onClick={() => setEditing(false)}>
+            <Button variant="ghost" disabled={busy} onClick={actions.cancel}>
               <Trans>Annulla</Trans>
             </Button>
           </div>
@@ -198,21 +202,24 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
             <>
               <Button
                 data-testid="approval-draft-send"
-                onClick={() => { void api.draftSend(r.agentId, r.entryId, '').catch(() => undefined); refreshSquadData({ forceBadges: true }) }}
+                disabled={!!actions.connection || busy || !draft?.via}
+                onClick={actions.send}
               >
                 <Trans>Invia</Trans>
               </Button>
               <Button
                 variant="secondary"
                 data-testid="approval-draft-edit"
-                onClick={() => { setBody(''); setEditing(true) }}
+                disabled={busy || !draft || draft.bodyLocked}
+                onClick={actions.startEdit}
               >
                 <Trans>Modifica</Trans>
               </Button>
               <Button
                 variant="destructive"
                 data-testid="approval-deny"
-                onClick={() => { void api.draftDiscard(r.agentId, r.entryId).catch(() => undefined); refreshSquadData({ forceBadges: true }) }}
+                disabled={busy}
+                onClick={actions.discard}
               >
                 <Trans>Rifiuta</Trans>
               </Button>
@@ -223,7 +230,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
                 data-testid="approval-allow-once"
                 onClick={() => resolve('allow', 'once')}
               >
-                <Trans>Consenti una volta</Trans>
+                {r.tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans> : r.tool === 'update_state' && (r.meta?.input as { target?: string })?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans> : r.tool === 'update_state' && (r.meta?.input as { target?: string })?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans> : r.tool === 'update_state' && (r.meta?.input as { action?: string })?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti una volta</Trans>}
               </Button>
               {/* A1: le altre scelte nel menu «Altre scelte ▾» — le STESSE
                   della card in chat, dal modello unico approvalChoicesOf.
@@ -359,12 +366,21 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const [log, setLog] = useState<ApprovalLogRow[] | null>(registroInitial?.log ?? null)
   const [grants, setGrants] = useState<GrantLike[] | null>(registroInitial?.grants ?? null)
   const registroCounts = (id: 'all' | 'approve' | 'deny' | 'expired' | 'auto'): number => registroModel(log ?? [], id).length
+  const revision = useRef(0)
+  const [loadFailed, setLoadFailed] = useState(false)
   const reloadRegistro = (): void => {
-    void api.approvalsLog(200).then(setLog).catch(() => setLog([]))
-    void api.grantsList().then(setGrants).catch(() => setGrants([]))
+    const current = ++revision.current
+    setLoadFailed(false)
+    void Promise.all([api.approvalsLog(200), api.grantsList()]).then(([history, active]) => {
+      if (current !== revision.current) return
+      setLog(history)
+      setGrants(active)
+    }).catch(() => {
+      if (current === revision.current) setLoadFailed(true)
+    })
   }
   useEffect(() => {
-    if (approvalsView === 'registro' && log === null) reloadRegistro()
+    if (approvalsView === 'registro' && !registroInitial) reloadRegistro()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approvalsView])
   const now = Date.now()
@@ -445,7 +461,12 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
         contentClassName="flex flex-col gap-section pt-4 pb-6"
       >
         {registro ? (
-          <RegistroView log={log} grants={grants} filter={registroFilter} reload={reloadRegistro} />
+          loadFailed ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2">
+              <Trans>Impossibile caricare il registro e i consensi attivi.</Trans>
+              <Button variant="secondary" size="sm" onClick={reloadRegistro}><Trans>Riprova</Trans></Button>
+            </div>
+          ) : <RegistroView log={log} grants={grants} filter={registroFilter} reload={reloadRegistro} />
         ) : (
           <>
             {grouped.map((g) => <GroupSection key={g.kind === 'squad' ? `s${g.squad!.id}` : `b${g.bot!.botId}`} g={g} now={now} />)}
@@ -473,6 +494,49 @@ function RegistroView({ log, grants, filter, reload }: {
   const { i18n, t } = useLingui()
   const agents = useStore((s) => s.agents)
   const lang = i18n.locale === 'en' ? 'en' : 'it'
+  const [failedGrant, setFailedGrant] = useState<number | null>(null)
+  const revoke = async (id: number): Promise<void> => {
+    setFailedGrant(null)
+    try {
+      const result = await api.grantRevoke(id)
+      if (!result?.ok) setFailedGrant(id)
+    } catch {
+      setFailedGrant(id)
+    } finally {
+      // A lost reply can also follow a successful deletion.
+      reload()
+    }
+  }
+  const category = (tool: string): string => {
+    switch (tool) {
+      case 'command': return t`Comando`
+      case 'app': return t`Applicazione`
+      case 'site': return t`Sito web`
+      case 'login': return t`Login`
+      case 'read': return t`Sola lettura`
+      default: return t`Strumento`
+    }
+  }
+  // The day header refers to the attempt. Consent and resolution can fall
+  // on a different day, so include the date then.
+  const draftTime = (at: number, attempt: number): string => {
+    const date = new Date(at)
+    const sameDay = date.toDateString() === new Date(attempt).toDateString()
+    return date.toLocaleString(lang, {
+      ...(sameDay ? {} : { dateStyle: 'short' as const }),
+      timeStyle: 'short', hour12: false
+    })
+  }
+  const draftBasis = (draft: NonNullable<RegistroRow['draft']>, at: number): string => {
+    switch (draft.basis) {
+      case 'manual': return draft.confirmedAt == null
+        ? t`Consenso manuale`
+        : t`Consenso manuale · ${draftTime(draft.confirmedAt, at)}`
+      case 'rule': return t`Automatica da regola`
+      case 'request': return t`Automatica da richiesta`
+      default: return t`Origine del consenso ignota`
+    }
+  }
   const rows = registroModel(log ?? [], filter)
   const days = groupRegistroByDay(rows, Date.now(), lang)
 
@@ -484,15 +548,42 @@ function RegistroView({ log, grants, filter, reload }: {
   // contenuto) le due fisse e i due minimi ci stanno — 128 + 160 + 160 + 160 —
   // e sotto quella misura la tabella scorre dentro se stessa.
   const columns: ReadonlyArray<DataTableColumn<RegistroRow>> = [
-    { id: 'quando', header: <Trans>Quando</Trans>, cell: (r) => <CellStack primary={r.time} secondary={r.legacy || r.viaLabel === null ? undefined : i18n.t(r.viaLabel)} /> },
-    { id: 'bot', header: <Trans>Bot</Trans>, width: 160, cell: (r) => <Cell>{r.botName}</Cell> },
-    { id: 'cosa', header: <Trans>Cosa</Trans>, grow: true, cell: (r) => <Cell>{r.phrase || r.tool}</Cell> },
+    {
+      id: 'quando', header: <Trans>Quando</Trans>,
+      cell: (r) => <CellStack primary={r.time} secondary={r.kind === 'draft'
+        ? t`Tentativo`
+        : r.legacy || r.viaLabel === null ? undefined : i18n.t(r.viaLabel)} />
+    },
+    {
+      id: 'bot', header: <Trans>Bot</Trans>, width: 160,
+      cell: (r) => <Cell>{r.kind === 'revocation' && !r.agentId ? t`Tutti i bot` : r.botName}</Cell>
+    },
+    {
+      id: 'cosa', header: <Trans>Cosa</Trans>, grow: true,
+      cell: (r) => {
+        if (r.kind !== 'draft') return <Cell>{r.kind === 'revocation' ? category(r.tool) : r.phrase || r.tool}</Cell>
+        const d = r.draft
+        if (!d) return <Cell><Trans>Bozza</Trans></Cell>
+        return <DraftCell
+          primary={d.requestRoot == null ? t`Bozza #${d.entryId}` : t`Bozza #${d.entryId} · Richiesta #${d.requestRoot}`}
+          secondary={draftBasis(d, r.at)}
+        />
+      }
+    },
     {
       id: 'esito',
       header: <Trans>Esito</Trans>,
       grow: true,
       // il rifiutato e lo scaduto sono grigi: non sono scelte che valgono
       cell: (r) => {
+        if (r.kind === 'draft') {
+          const d = r.draft
+          if (!d || d.outcome === 'uncertain') return <Cell><Trans>Esito incerto</Trans></Cell>
+          return <DraftCell
+            primary={d.outcome === 'confirmed' ? t`Confermato dal servizio` : t`Rifiutato dal servizio`}
+            secondary={d.settledAt == null ? undefined : draftTime(d.settledAt, r.at)}
+          />
+        }
         const esito = (
           <CellStack
             primary={r.legacy ? <Trans>decisione precedente al registro</Trans> : r.choice ? i18n.t(r.choice) : r.tool}
@@ -535,14 +626,15 @@ function RegistroView({ log, grants, filter, reload }: {
                 <FlatRow
                   key={g.id}
                   title={<>{grantDisplayName(g, lang)}{g.tool === 'run-command' && <code className="ml-2 rounded-control bg-muted px-2 py-0 font-mono text-caption">{g.target}</code>}</>}
-                  subtitle={
-                    <>
+                  subtitle={failedGrant === g.id
+                    ? <Text as="span" role="alert" size="small" tone="destructive"><Trans>Revoca non confermata. Riprova.</Trans></Text>
+                    : <>
                       {t`dal ${new Date(g.createdAt).toLocaleDateString()}`}
                       {g.expiresAt != null ? <> · {t`scade alle ${new Date(g.expiresAt).toLocaleTimeString()}`}</> : null}
                     </>
                   }
                   trailing={
-                    <Button variant="ghost" size="sm" data-testid="grant-revoke" onClick={() => { void api.grantRevoke(g.id).then(reload).catch(() => undefined) }}>
+                    <Button variant="ghost" size="sm" data-testid="grant-revoke" onClick={() => { void revoke(g.id) }}>
                       <Trans>Revoca</Trans>
                     </Button>
                   }
@@ -573,4 +665,12 @@ function voceDiMenu(c: ApprovalChoice, nome: string): ReactNode {
       <Text as="span" size="caption" tone="muted" shrink={false}>{motivo}</Text>
     </span>
   )
+}
+
+/** Approval references and outcomes must remain readable at narrow widths. */
+function DraftCell({ primary, secondary }: { primary: string; secondary?: string }) {
+  return <span className="block whitespace-normal wrap-anywhere">
+    <Text as="span" className="block" weight="medium" title={primary}>{primary}</Text>
+    {secondary !== undefined && <Text as="span" size="small" tone="muted" className="block" title={secondary}>{secondary}</Text>}
+  </span>
 }

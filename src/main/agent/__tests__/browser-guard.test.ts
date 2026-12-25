@@ -7,7 +7,7 @@
 // pagine costruite in JavaScript. Nessun Docker, nessuna rete, nessun Electron.
 import { describe, expect, it } from 'vitest'
 import {
-  refInfo, browserActionRisk, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl,
+  refInfo, browserActionRisk, controlSnapshot, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl,
   composeBrowserResult, COMMIT_WORDS, CREDENTIAL_FIELD_WORDS, SNAPSHOT_MAX_CHARS,
   CREDENTIAL_DENY_TEXT, INVALID_REF_DENY_TEXT, type BrowserActionRisk
 } from '../browser-guard'
@@ -534,5 +534,34 @@ describe('registration forms', () => {
   })
   it('requires approval for registration in English', () => {
     expect(browserActionRisk('browser_click', { ref: 'e4' }, refInfo(dialog, 'e4')).kind).toBe('ask')
+  })
+})
+
+describe('controlSnapshot', () => {
+  const page = [
+    '- heading "Menu" [ref=e1]', '- link "Vedi il menu" [ref=e2]',
+    '- textbox "Email" [ref=e3]: private', '- button "Menu" [ref=bad-ref]',
+    '- button "Menu.*" [ref=e4]', '- checkbox "Menu" [ref=e5]'
+  ].join('\n')
+
+  it('matches literal labels only and omits textbox values', () => {
+    expect(controlSnapshot(page, 'MENU')?.match(/\[ref=/g)).toHaveLength(3)
+    expect(controlSnapshot(page, '.*')).toContain('[ref=e4]')
+    expect(controlSnapshot(page, '.*')).not.toContain('[ref=e2]')
+    expect(controlSnapshot(page, 'private')).toContain('No matching')
+    expect(controlSnapshot(page, 'Email')).not.toContain('private')
+    expect(controlSnapshot(page, 'e2')).toContain('No matching')
+    expect(controlSnapshot('### Error\n' + page, 'Menu')).toBeUndefined()
+    expect(controlSnapshot('### Modal state\n' + page, 'Menu')).toBeUndefined()
+  })
+
+  it('reaches beyond the normal excerpt but only returns refs tracked by the session', () => {
+    const long = 'x'.repeat(22000) + '\n' + page + '\n' + 'x'.repeat(200000) + '\n- link "Menu" [ref=e999]'
+    const result = controlSnapshot(long, 'menu')!
+    expect(result).toContain('[ref=e2]')
+    expect(result).not.toContain('e999')
+    expect(result).toContain('partial scan')
+    const many = Array.from({ length: 30 }, (_, i) => `- link "Menu" [ref=r${i}]`).join('\n')
+    expect(controlSnapshot(many, 'menu')?.match(/\[ref=/g)).toHaveLength(20)
   })
 })

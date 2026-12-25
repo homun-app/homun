@@ -18,7 +18,11 @@
 // env). Il valore di un segreto non compare mai in un log: qui non se ne
 // scrive uno.
 import { SECRET_KIND, type McpServerSecret } from '../shared/types'
-import type { ConnectorsSecretStore } from '../main/connectors/sealed-store'
+import { isDeepStrictEqual as equal } from 'node:util'
+import * as store from '../main/store/db'
+import type { McpServerConfig } from '../main/mcp'
+import { manual, readDraftServers, sameDraftConfig } from '../main/mcp/draft-route'
+import { createConnectorsSecretStore, type Sealed, type ConnectorsSecretStore } from '../main/connectors/sealed-store'
 import { splitManualServerEnv, type EnvSpecEntry } from '../main/mcp/manual-env'
 import { isMasterKeyUnavailableError } from './master-keys'
 import { uiError, UI } from '../main/ui-language'
@@ -151,4 +155,50 @@ export async function applyServerSecretPlan(
     if (isMasterKeyUnavailableError(e)) throw e
     throw uiError(UI.rpcSecretSaveFailed, { error: e instanceof Error ? e.message : String(e) })
   }
+}
+
+// Prepare asynchronously in memory. Publish both settings in one synchronous savepoint.
+export function stageManual(cfg: McpServerConfig) {
+  if (!manual(cfg)) return
+  const { id } = cfg
+  type Vault = Record<string, Record<string, Sealed>>
+  const vault = () => store.getSetting<Vault>('connectors.secrets', {})
+  const server = () => readDraftServers().find(row => row.id === id)
+  const previous = server()
+  const old = vault()[id]
+  let shadow: Vault = old ? { [id]: old } : {}
+  const sealed = createConnectorsSecretStore({
+    getKey: async () => (await import('./keychain')).getConnectorsKey(),
+    getSetting: <T>() => shadow as T,
+    setSetting: (_, value) => { shadow = value as Vault }
+  })
+  const write = sealed.write
+  sealed.write = async (target, field, value) => {
+    if (!equal(await sealed.read(target, field), value)) await write(target, field, value)
+  }
+  function commit(next: McpServerConfig, registry: Pick<typeof import('../main/mcp'), 'saveServers' | 'listServers'>) {
+    const database = store.db()
+    database.exec('SAVEPOINT manual_server')
+    try {
+      const current = vault()
+      if (!equal(previous, server()) || !equal(old, current[id])) throw Error('Server changed during save')
+      const updated = shadow[id]
+      if (!equal(old, updated)) {
+        if (updated) current[id] = updated
+        else delete current[id]
+        store.setSetting('connectors.secrets', current)
+        if (!equal(vault(), current)) throw Error('Server update failed')
+      }
+      const rotate = !equal(old?.[SECRET_KIND.env], updated?.[SECRET_KIND.env])
+      const rows = registry.listServers()
+      registry.saveServers(previous ? rows.map(row => row.id === id ? next : row) : [...rows, next], rotate ? id : undefined)
+      const equivalent = equal(old, updated) && sameDraftConfig(previous, server())
+      database.exec('RELEASE manual_server')
+      return equivalent
+    } catch (error) {
+      database.exec('ROLLBACK TO manual_server; RELEASE manual_server')
+      throw error
+    }
+  }
+  return { sealed, commit }
 }

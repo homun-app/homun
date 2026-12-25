@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import type { MacSpawner } from '../mac-command'
 import { setDataDir } from '../../store/db'
-import { addAgentFolder } from '../../store/agent-folders'
+import { addAgentFolder, removeAgentFolder, setAgentFolderMode } from '../../store/agent-folders'
 
 const TMP = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-mac-command-'))
 // la base dei vincoli è un symlink (/var → /private/var): la casa finta è QUELLA REALE
@@ -437,4 +437,72 @@ describe('CM6: il caso eBay — una cartella fuori da quelle collegate nell’us
     expect(none.output).not.toMatch(/outside the folders/)
     expect(none.meta).not.toMatchObject({ foldersOutside: true })
   })
+})
+
+describe('folder permissions during command preparation', () => {
+  it.each(['unlink', 'read', 'other bot', 'added'])('checks the prepared write access before launch: %s', async change => {
+    const id = 'pending-' + change
+    addAgentFolder(id, A, 'write')
+    addAgentFolder(id, R, 'read')
+    addAgentFolder(id + '-other', A, 'write')
+    const manager = fakeManager()
+    const wrap = manager.wrapWithSandboxArgv!
+    manager.wrapWithSandboxArgv = async (...args) => {
+      const prepared = await wrap(...args)
+      if (change === 'unlink') removeAgentFolder(id, A)
+      if (change === 'read') setAgentFolderMode(id, A, 'read')
+      if (change === 'other bot') removeAgentFolder(id + '-other', A)
+      if (change === 'added') setAgentFolderMode(id, R, 'write')
+      return prepared
+    }
+    const result = await mac.runMacCommand(id, { command: 'ls ~' }, deps(manager))
+    const profile = manager.wraps[0]!.config as { filesystem: { allowWrite: string[] } }
+    expect(profile.filesystem.allowWrite).toContain(A)
+    expect(profile.filesystem.allowWrite).not.toContain(R)
+    const revoked = change === 'unlink' || change === 'read'
+    expect(SPAWNED).toHaveLength(revoked ? 0 : 1)
+    expect(result.ok).toBe(!revoked)
+    if (revoked) expect(result.meta).toMatchObject({ error: true, foldersChanged: true })
+    expect(readdirSync(SCARTIRAPIDE)).toEqual([])
+  })
+})
+
+it('stops a compound local command when the second grant changes before launch', async () => {
+  const { addGrant, listGrants, removeGrant } = await import('../../store/db')
+  const { check, localGrantCheck } = await import('../permissions')
+  const id = 'compound'
+  const input = { command: 'ls ~ | grep report' }
+  for (const key of ['ls', 'grep']) addGrant('comando_mac', key, undefined, undefined, id)
+  const checkGrant = localGrantCheck(await check('comando_mac', input, id))
+  expect(checkGrant?.()).toBe(true)
+  const manager = fakeManager()
+  const wrap = manager.wrapWithSandboxArgv!
+  manager.wrapWithSandboxArgv = async (...args) => {
+    const prepared = await wrap(...args)
+    const grant = listGrants().find(g => g.agentId === id && g.target === 'grep')!
+    removeGrant(grant.id)
+    addGrant('comando_mac', 'grep', undefined, undefined, id)
+    return prepared
+  }
+  const result = await mac.runMacCommand(id, input, { ...deps(manager), grantCurrent: checkGrant })
+  expect(result.ok).toBe(false)
+  expect(checkGrant?.()).toBe(false)
+  expect(SPAWNED).toHaveLength(0)
+})
+
+it('signals the running sandbox and withholds output after a downgrade', async () => {
+  const id = 'in-progress'
+  addAgentFolder(id, A, 'write')
+  let interrupted = false
+  const result = await mac.runMacCommand(id, { command: 'ls ~' }, {
+    ...deps(fakeManager()),
+    spawn: async (_argv, { signal }) => {
+      setAgentFolderMode(id, A, 'read')
+      interrupted = signal?.aborted === true
+      return { stdout: 'late result', stderr: '', exitCode: 0 }
+    }
+  })
+  expect(interrupted).toBe(true)
+  expect(result.ok).toBe(false)
+  expect(result.output).not.toContain('late result')
 })

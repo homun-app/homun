@@ -26,6 +26,7 @@
 //      dei testi resta nei file — nemmeno in quelli di SQLite (sandbot.db*).
 // Tutto ciò che la sonda stampa finisce nel REPORT. A fine sonda app e
 // demone si fermano e la cartella temporanea si rimuove.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -37,7 +38,7 @@ import { stopProbeDaemons } from './lib/probe-daemons.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const PREFIX = 'sandbot-fase-memoria-correzioni'
-const TMP = mkdtempSync(`/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/${PREFIX}-`)
+const TMP = mkdtempSync(`${baseTemporanea()}/${PREFIX}-`)
 const DATA = join(TMP, 'data')
 const SHOTS = join(ROOT, 'docs', 'catture', 'fase-memoria-engramma-correzioni')
 mkdirSync(DATA, { recursive: true })
@@ -139,6 +140,7 @@ const proc = spawn(ELECTRON, [`--remote-debugging-port=${DEBUG_PORT}`], {
   cwd: ROOT,
   env: {
     HOME: process.env.HOME,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
     SANDBOT_TEST_USER_DATA: DATA,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

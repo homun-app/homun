@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('../../main/agent/permissions', () => ({
+  setMcpAnnotationsLookup: () => undefined,
   check: async () => h.perm.verdict,
   grantStanding: async () => undefined,
   targetKey: (tool: string) => tool,
@@ -26,7 +27,8 @@ vi.mock('../../main/agent/permissions', () => ({
 
 vi.mock('../../main/agent/tools', () => ({
   toolDefs: [],
-  executeTool: async (_agentId: string, tool: string, args: Record<string, unknown>) => {
+  executeTool: async (_agentId: string, tool: string, args: Record<string, unknown>, ctx?: { reserveDraft?: () => void }) => {
+    ctx?.reserveDraft?.()
     h.tools.calls.push({ tool, args })
     if (h.tools.throwWith) throw new Error(h.tools.throwWith)
     return { output: h.tools.output, meta: { mcp: true, error: h.tools.failed } }
@@ -58,10 +60,12 @@ beforeAll(() => {
 afterAll(() => rmSync(dataDir(), { recursive: true, force: true }))
 
 /** Crea una bozza nel transcript e la ritorna. */
-function mkDraft(): TranscriptEntry {
+import { bindDraft, readDraftServers } from '../../main/mcp/draft-route'
+function mkDraft(legacy = false): TranscriptEntry {
   return appendEntry({
     agentId: AGENT, kind: 'send-message', role: 'assistant', content: 'Oggetto di prova',
     meta: {
+      ...(!legacy && bindDraft(readDraftServers(), 'mcp__gmail__send_message', AGENT)),
       message: {
         type: 'draft', channel: 'email', to: 'x@esempio.it', subject: 'Oggetto di prova', body: 'corpo originale',
         via: { tool: 'mcp__gmail__send_message', args: { to: 'x@esempio.it', subject: 'Oggetto di prova', body: 'corpo originale' } }
@@ -72,6 +76,7 @@ function mkDraft(): TranscriptEntry {
 }
 
 beforeEach(() => {
+  setSetting('mcp.servers', ['gmail','ufficio'].map(id => ({ id, name: id, transport: 'stdio', enabled: true, draftRevision: 'initial' })))
   events = []
   h.perm.verdict = { kind: 'allow', via: 'rule' }
   h.perm.annotations = undefined
@@ -169,7 +174,7 @@ describe('D1 (review fase 3): via solo per tool di invio esterno — ciò che ve
     return appendEntry({
       agentId: AGENT, kind: 'send-message', role: 'assistant',
       content: message.type === 'draft' ? (message.subject || message.to || '') : '',
-      meta: { message, status: 'pending' }
+      meta: { message, status: 'pending', ...(message.type === 'draft' && message.via && bindDraft(readDraftServers(), message.via.tool, AGENT)) }
     })
   }
 
@@ -239,7 +244,7 @@ describe('M1 (fase 0.3.1001): il classificatore per nome vale anche per i server
     })
     return appendEntry({
       agentId: AGENT, kind: 'send-message', role: 'assistant', content: 'Ordine',
-      meta: { message, status: 'pending' }
+      meta: { message, status: 'pending', ...(message.type === 'draft' && message.via && bindDraft(readDraftServers(), message.via.tool, AGENT)) }
     })
   }
 
@@ -312,4 +317,231 @@ it('does not repeat a write after losing its transport response',async()=>{
   expect(await api['draft:send']!([AGENT,d.id])).toEqual({ok:false})
   expect(h.tools.calls).toHaveLength(1)
   expect(getEntries(AGENT)[0]?.meta).toMatchObject({status:'error',dispatchPending:true})
+})
+
+describe('manual dispatch after reservation', () => {
+  it.each(['sent', 'refused', 'uncertain'])('keeps %s after a subscriber error', async mode => {
+    const draft = mkDraft()
+    let notifications = 0
+    const broken = buildApiMethods(() => {
+      notifications++
+      throw Error('subscriber quota')
+    }, { poke: () => undefined } as unknown as JobWorker)
+    h.tools.throwWith = mode === 'refused' ? 'invalid recipient' : mode === 'uncertain' ? 'connection lost' : null
+    expect(await broken['draft:send']!([AGENT, draft.id, 'edited'])).toEqual({ ok: mode === 'sent' })
+    expect(notifications).toBeGreaterThan(0)
+    const saved = getEntries(AGENT)[0]?.meta
+    expect(saved).toMatchObject({ status: mode === 'sent' ? 'sent' : 'error', message: { body: 'edited' } })
+    expect(Boolean(saved?.dispatchPending)).toBe(mode === 'uncertain')
+    h.tools.throwWith = null
+    if (mode === 'sent') await expect(api['draft:send']!([AGENT, draft.id])).rejects.toThrow()
+    else expect(await api['draft:send']!([AGENT, draft.id])).toEqual({ ok: mode === 'refused' })
+    expect(h.tools.calls).toHaveLength(mode === 'refused' ? 2 : 1)
+  })
+
+  it.each(['abort', 'ignore', 'changed', 'refusal-write'])('preserves the lock on %s', async mode => {
+    const draft = mkDraft()
+    if (mode === 'refusal-write') h.tools.throwWith = 'invalid recipient'
+    if (mode === 'changed') {
+      db().exec(`CREATE TEMP TRIGGER fail_settle AFTER UPDATE ON entries
+        WHEN json_extract(NEW.meta,'$.dispatchPending')=1 AND json_extract(NEW.meta,'$.revision') IS NULL
+        BEGIN UPDATE entries SET meta=json_set(meta,'$.revision',7) WHERE id=NEW.id; END`)
+    } else {
+      db().exec(`CREATE TEMP TRIGGER fail_settle BEFORE UPDATE ON entries
+        WHEN json_extract(OLD.meta,'$.dispatchPending')=1
+        BEGIN SELECT RAISE(${mode === 'ignore' ? 'IGNORE' : "ABORT,'quota local'"}); END`)
+    }
+    try {
+      expect(await api['draft:send']!([AGENT, draft.id, 'edited'])).toEqual({ ok: false })
+    } finally { db().exec('DROP TRIGGER fail_settle') }
+    const saved = getEntries(AGENT)[0]?.meta
+    expect(saved).toMatchObject({ status: 'error', dispatchPending: true, message: { body: 'edited' } })
+    if (mode === 'changed') expect(saved?.revision).toBe(7)
+    h.tools.throwWith = null
+    expect(await api['draft:send']!([AGENT, draft.id])).toEqual({ ok: false })
+    expect(() => api['draft:update']!([AGENT, draft.id, 'changed'])).toThrow()
+    expect(() => api['draft:discard']!([AGENT, draft.id])).toThrow()
+    expect(h.tools.calls).toHaveLength(1)
+    expect(db().prepare('SELECT count(*) n FROM effect_receipts').get()?.n).toBe(0)
+  })
+})
+
+describe('same request across manual and automatic draft cards', () => {
+  function request() {
+    return appendEntry({ agentId: AGENT, kind: 'message', role: 'user', content: 'Draft for Alfa' }).id
+  }
+  function card(root: number) {
+    const draft = mkDraft()
+    const meta = { ...draft.meta, requestRoot: root }
+    db().prepare('UPDATE entries SET meta=? WHERE id=?').run(JSON.stringify(meta), draft.id)
+    return { id: draft.id, meta }
+  }
+
+  it.each(['sent', 'lost', 'mixed', 'refused', 'ignored-confirm', 'ignored-release', 'ignored-card'])(
+    'keeps one operation across two cards (%s)', async mode => {
+      const root = request()
+      const a = card(root)
+      const b = card(root)
+      if (mode === 'lost') h.tools.throwWith = 'Connection closed'
+      if (mode === 'mixed') h.tools.throwWith = 'Connection closed checking quota after dispatch'
+      if (mode === 'refused' || mode === 'ignored-release') h.tools.throwWith = 'invalid recipient'
+      const fault = mode === 'ignored-confirm' ? 'UPDATE ON effect_receipts'
+        : mode === 'ignored-release' ? 'DELETE ON effect_receipts'
+        : mode === 'ignored-card' ? "UPDATE ON entries WHEN json_extract(OLD.meta,'$.dispatchPending')=1" : null
+      if (fault) db().exec('CREATE TEMP TRIGGER fail_write BEFORE ' + fault + ' BEGIN SELECT RAISE(IGNORE); END')
+      try {
+        expect(await api['draft:send']!([AGENT, a.id, 'edited'])).toEqual({ ok: mode === 'sent' })
+      } finally { if (fault) db().exec('DROP TRIGGER fail_write') }
+      const saved = getEntries(AGENT).find(e => e.id === a.id)!
+      const state = db().prepare('SELECT state FROM effect_receipts WHERE root=?').get(root)?.state
+      expect(state).toBe(mode === 'sent' ? 'confirmed' : mode === 'refused' ? undefined : 'uncertain')
+      expect(!!saved.meta?.dispatchPending).toBe(state === 'uncertain')
+      const { approvalLog } = await import('../../main/store/approvals-center')
+      const attempts = () => approvalLog().filter(row => row.draft?.requestRoot === root)
+      expect(attempts().map(row => row.draft)).toMatchObject([{
+        entryId: a.id, basis: 'manual', confirmedAt: expect.any(Number),
+        outcome: mode === 'refused' ? 'refused' : state
+      }])
+      h.tools.throwWith = null
+      expect(await api['draft:send']!([AGENT, b.id, 'edited'])).toEqual({ ok: mode === 'refused' })
+      expect(h.tools.calls).toHaveLength(mode === 'refused' ? 2 : 1)
+      expect(attempts()).toHaveLength(h.tools.calls.length)
+      expect(await api['draft:send']!([AGENT, card(request()).id, 'edited'])).toEqual({ ok: true })
+      expect(await api['draft:send']!([AGENT, card(root).id, 'different'])).toEqual({ ok: true })
+    }
+  )
+})
+
+describe('saving a draft is not approval', () => {
+  it.each(['', '   '])('rejects a blank edit instead of sending the saved body (%j)', async text => {
+    const d = mkDraft()
+    await expect(api['draft:send']!([AGENT, d.id, text])).rejects.toThrow()
+    expect(() => api['draft:update']!([AGENT, d.id, text])).toThrow()
+    expect(h.tools.calls).toHaveLength(0)
+    expect(getEntries(AGENT)[0]?.meta).toEqual(d.meta)
+  })
+  it.each(['draft:update', 'draft:discard'])('requires a committed write for %s and tolerates a lost event', method => {
+    const d = mkDraft()
+    const args = [AGENT, d.id, ...(method === 'draft:update' ? ['Edited'] : [])]
+    db().exec('CREATE TEMP TRIGGER skip_write BEFORE UPDATE ON entries BEGIN SELECT RAISE(IGNORE); END')
+    try {
+      expect(() => api[method]!(args)).toThrow()
+      expect(getEntries(AGENT)[0]?.meta).toEqual(d.meta)
+    } finally { db().exec('DROP TRIGGER skip_write') }
+    const broken = buildApiMethods(() => { throw Error('subscriber gone') }, {} as JobWorker)
+    expect(broken[method]!(args)).toEqual({ ok: true })
+    expect(getEntries(AGENT)[0]?.meta).toMatchObject(method === 'draft:update'
+      ? { status: 'pending', message: { body: 'Edited', via: { args: { body: 'Edited' } } } }
+      : { status: 'discarded' })
+    expect(h.tools.calls).toHaveLength(0)
+  })
+  it('refuses stale actions from another window', async () => {
+    const d = mkDraft()
+    const before = 'corpo originale'
+    api['draft:update']!([AGENT, d.id, 'Current', before])
+    await expect(api['draft:send']!([AGENT, d.id, undefined, before])).rejects.toThrow()
+    expect(() => api['draft:update']!([AGENT, d.id, 'Old', before])).toThrow()
+    expect(() => api['draft:discard']!([AGENT, d.id, before])).toThrow()
+    expect(getEntries(AGENT)[0]?.meta).toMatchObject({ status: 'pending', message: { body: 'Current' } })
+    expect(h.tools.calls).toHaveLength(0)
+  })
+})
+
+it('commits the refusal, keeps the draft unconfirmed after edit, and sends successfully on retry', async () => {
+  const d = mkDraft();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1797830000000);
+  try {
+    h.tools.throwWith = 'invalid recipient';
+    expect(await api['draft:send']!([AGENT, d.id])).toEqual({ ok: false });
+    let meta = getEntries(AGENT)[0]!.meta!;
+    expect(meta.manualConfirmedAt).toBeUndefined();
+    expect(meta.dispatchPending).toBe(false);
+    await api['draft:update']!([AGENT, d.id, 'new body']);
+    meta = getEntries(AGENT)[0]!.meta!;
+    expect(meta.manualConfirmedAt).toBeUndefined();
+    h.tools.throwWith = null;
+    now.mockReturnValue(1797830010000);
+    expect(await api['draft:send']!([AGENT, d.id])).toMatchObject({ ok: true });
+    meta = getEntries(AGENT)[0]!.meta!;
+    expect(meta.status).toBe('sent');
+    expect(meta.manualConfirmedAt).toBe(1797830010000);
+    expect(h.tools.calls).toHaveLength(2);
+  } finally {
+    h.tools.throwWith = null;
+    now.mockRestore();
+  }
+});
+
+it('keeps the pending mark when the refusal update is rolled back and blocks a second dispatch', async () => {
+  const d = mkDraft();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1797830000000);
+  try {
+    h.tools.throwWith = 'invalid recipient';
+    db().exec("CREATE TEMP TRIGGER fail_mark BEFORE UPDATE ON entries WHEN json_extract(OLD.meta,'$.dispatchPending')=1 BEGIN SELECT RAISE(ABORT,'rollback'); END");
+    try {
+      expect(await api['draft:send']!([AGENT, d.id])).toMatchObject({ ok: false });
+    } finally {
+      db().exec('DROP TRIGGER IF EXISTS temp.fail_mark');
+    }
+    let meta = getEntries(AGENT)[0]!.meta!;
+    expect(meta.dispatchPending).toBe(true);
+    expect(meta.manualConfirmedAt).toBe(1797830000000);
+    h.tools.throwWith = null;
+    now.mockReturnValue(1797830010000);
+    expect(await api['draft:send']!([AGENT, d.id])).toMatchObject({ ok: false });
+    meta = getEntries(AGENT)[0]!.meta!;
+    expect(meta.manualConfirmedAt).toBe(1797830000000);
+    expect(meta.dispatchPending).toBe(true);
+    expect(h.tools.calls).toHaveLength(1);
+  } finally {
+    h.tools.throwWith = null;
+    now.mockRestore();
+  }
+});
+
+it.each([true, false])('requires fresh confirmation after a change or for legacy data (%s)', async legacy => {
+  const d = mkDraft(legacy)
+  const change = (revision: string) => setSetting('mcp.servers', [{ id: 'gmail', name: 'Gmail', enabled: true, transport: 'http', url: 'https://example.invalid', draftRevision: revision }])
+  change('B')
+  const send = async (token?: string, body = 'new text') => await api['draft:send']!([AGENT, d.id, body, 'corpo originale', token]) as {ok: boolean; review: {token:string; connection:string}}
+  const a = await send()
+  expect(a).toMatchObject({ok:false, review:{connection:'Gmail'}})
+  change('C')
+  const b = await send(a.review.token)
+  const c = await send(b.review.token, 'different')
+  expect(c.ok).toBe(false)
+  expect(h.tools.calls).toEqual([])
+  expect(getEntries(AGENT).find(e => e.id === d.id)?.meta?.status).toBe('pending')
+  h.perm.verdict = {kind:'deny'}
+  expect((await send(c.review.token,'different')).ok).toBe(false)
+  expect(h.tools.calls).toEqual([])
+  h.perm.verdict = {kind:'allow'}
+  const fresh = await send()
+  expect((await send(fresh.review.token)).ok).toBe(true)
+  expect(h.tools.calls).toHaveLength(1)
+})
+
+it.each(['mcp.servers','connectors.secrets'])('requires the dedicated writer for %s', key => {
+  expect(() => api['settings:set']!([key, {}])).toThrow()
+})
+
+it('rejects a stale client or changed sealed record on an HTTP connector', async () => {
+  const mcp = await import('../../main/mcp')
+  const { reviewRoute, credentialRevision } = await import('../../main/mcp/draft-route')
+  const tool = 'mcp__office__send_email'
+  const cfg = { id: 'office', name: 'office', transport: 'http' as const, catalogId: 'example',
+    url:'https://example.invalid', enabled:true, enabledFor:[AGENT] }
+  mcp.saveServers([cfg])
+  const server = readDraftServers()[0]!
+  const route = reviewRoute(mcp, tool, AGENT)!
+  const revision = credentialRevision(cfg.id)
+  expect(route(tool, server, revision)).toBe(true)
+  expect(route(tool, {...server, url:'https://another.invalid'}, revision)).toBe(false)
+  expect(reviewRoute(mcp, tool, 'unassigned')!(tool)).toBe(false)
+  setSetting('connectors.secrets',{office:{fake:'sealed fixture'}})
+  try {
+    expect(route(tool)).toBe(false)
+    expect(reviewRoute(mcp, tool, AGENT)!(tool, server, revision)).toBe(false)
+    expect(JSON.stringify(bindDraft([server],tool,AGENT))).not.toContain('sealed fixture')
+  } finally { setSetting('connectors.secrets',{}) }
 })

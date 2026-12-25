@@ -13,6 +13,7 @@ import type { UiText } from '../../shared/types'
 import type { Emitter } from './support'
 
 export interface BuildApiOptions {
+  chatProtection?: (action: unknown) => Promise<string>
   webhookPort?: number
   onboarding?: Onboarding
   marketplaces?: import('../../main/connectors/marketplace-manager').MarketplaceManager

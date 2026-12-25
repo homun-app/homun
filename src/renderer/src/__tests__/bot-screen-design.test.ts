@@ -6,8 +6,8 @@
 //     (prima un sopratitolo di 10 px in maiuscoletto: i maiuscoletti non
 //     esistono più, e due righe grigie da 12 px una sopra l'altra non
 //     avrebbero gerarchia); sotto, lo stato è un metadato: text-caption grigio;
-//   - i comandi sono bottoni da 32 (h-control-sm), text-body, col raggio dei
-//     controlli: «Stacca» e «Prendi il controllo» con Button (secondary), il
+//   - i comandi sono bottoni da 32 (h-control-sm), text-body, con il raggio
+//     comune: «Stacca» e «Prendi il controllo» con Button (secondary), il
 //     «Chiudi» un'icona lucide in un bottone tondo da 32 — prima era il
 //     carattere «✕» al posto di un'icona;
 //   - i campi (la nota per il bot) alti 36, text-body, px-3;
@@ -64,20 +64,20 @@ describe('DS4 barra: la testata dello schermo del bot', () => {
     for (const c of ['text-caption', 'text-muted-foreground']) expect(has(state, c), c).toBe(true)
   })
 
-  it('«Stacca»: un bottone da 32, text-body, col raggio dei controlli e l’icona di 16 — e il testo è sempre quello', () => {
+  it('«Stacca»: un bottone da 32, text-body, con il raggio comune e l’icona di 16 — e il testo è sempre quello', () => {
     const tree = renderScreen('view')
     const detach = byId(tree, 'bot-screen-detach')
     expect(textOf(detach)).toBe('Stacca')
-    for (const c of ['h-control-sm', 'rounded-control', 'text-body', 'font-medium']) expect(has(detach, c), c).toBe(true)
+    for (const c of ['h-control-sm', 'rounded-full', 'text-body', 'font-medium']) expect(has(detach, c), c).toBe(true)
     expect(has(svgIn(detach), 'size-4')).toBe(true)
     expect(detach.attrs['data-slot']).toBe('button')
   })
 
-  it('in controllo «Ho finito» è un bottone da 32, text-body, col raggio dei controlli e il colore del bot', () => {
+  it('in controllo «Ho finito» è un bottone da 32, text-body, con il raggio comune e il colore del bot', () => {
     const tree = renderScreen('control')
     const done = byId(tree, 'bot-screen-done')
     expect(textOf(done)).toBe('Ho finito')
-    for (const c of ['h-control-sm', 'rounded-control', 'text-body', 'font-medium']) expect(has(done, c), c).toBe(true)
+    for (const c of ['h-control-sm', 'rounded-full', 'text-body', 'font-medium']) expect(has(done, c), c).toBe(true)
     expect(String(done.attrs.style ?? '')).toContain('var(--bot-')
   })
 

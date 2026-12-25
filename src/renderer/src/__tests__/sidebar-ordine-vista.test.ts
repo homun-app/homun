@@ -159,10 +159,10 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     expect(byTestid(tree, 'sidebar-section-pins')).toEqual([])
     expect(textOf(tree)).not.toContain('Fissati')
     expect(rowsOf(tree)[0]).toBe('main+')
-    // A2.2: nessuna mascotte nella riga del principale, resta «la tua chat»
+    // A2.2: una mascotte nella riga del principale, resta «la tua chat»
     const main = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
     expect(main.attrs['data-pinned']).toBeUndefined()
-    expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(0)
+    expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(1)
   })
 
   it('con più fissati compare il gruppo Fissati (aria-label, nessuna scritta visibile, SENZA linea separatrice: A2.1); i fissati stanno dopo la navigazione fissa nell\'ordine dell\'array e non anche nella loro sezione', () => {

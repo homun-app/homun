@@ -2,7 +2,7 @@
 // install_plugin sono offerti SOLO nei turni nati da un messaggio diretto
 // dell'utente in chat — regola 9 dell'onboarding di Grok, in CODICE.
 import { describe, expect, it } from 'vitest'
-import { connectorProposalOffered, toolsForTurnSource, CONNECTOR_PROPOSAL_DENIED, CONNECTOR_PROPOSAL_TOOLS } from '../connectors-policy'
+import { requestsDocumentationIntegration, connectorProposalOffered, toolsForTurnSource, CONNECTOR_PROPOSAL_DENIED, CONNECTOR_PROPOSAL_TOOLS } from '../connectors-policy'
 import { toolDefs } from '../tools'
 
 const base = { source: 'user' as const }
@@ -83,5 +83,27 @@ describe('B2: nel turno di presentazione (initiator BOT_INTRO) SOLO ask_user e u
     const normal = toolsForTurnSource(toolDefs, { source: 'user' })
     expect(normal.some((t) => t.name === 'create_agent')).toBe(true)
     expect(normal.some((t) => t.name === 'ask_user')).toBe(true)
+  })
+})
+
+describe('requestsDocumentationIntegration', () => {
+  it('accepts explicit Italian integration requests', () => {
+    expect(requestsDocumentationIntegration('Voglio la documentazione Zephyr dentro di te: cercala e proponmela.')).toBe(true)
+    expect(requestsDocumentationIntegration('Collega la documentazione Nimbus al tuo knowledge base')).toBe(true)
+  })
+  it('accepts explicit English integration requests', () => {
+    expect(requestsDocumentationIntegration('I want Quasar documentation inside you: search for it and propose it to me.')).toBe(true)
+    expect(requestsDocumentationIntegration('Integrate the Lumen docs into your knowledge')).toBe(true)
+  })
+  it('rejects simple lookups, links alone, and how-it-works questions', () => {
+    expect(requestsDocumentationIntegration('Cerca la documentazione di Zephyr sul web')).toBe(false)
+    expect(requestsDocumentationIntegration('https://docs.nimbus.example')).toBe(false)
+    expect(requestsDocumentationIntegration('How does the Lumen integration work?')).toBe(false)
+  })
+  it('rejects negations and quoted requests', () => {
+    expect(requestsDocumentationIntegration('Non voglio la documentazione Quasar dentro di te')).toBe(false)
+    expect(requestsDocumentationIntegration('Do not add Zephyr documentation to your knowledge')).toBe(false)
+    expect(requestsDocumentationIntegration("'Collega la documentazione Nimbus' era solo un esempio")).toBe(false)
+    expect(requestsDocumentationIntegration('He said "integrate the Lumen docs" as a joke')).toBe(false)
   })
 })

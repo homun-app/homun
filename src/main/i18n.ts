@@ -35,6 +35,8 @@ export interface MainStrings {
     later: string
     downloadingTitle: string
     downloadFailed: string
+    installFailed: string
+    daemonStillRunning: string
     readyTitle: string
     readyBody: string
     restartNow: string
@@ -79,7 +81,9 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
       downloadingTitle: 'Download della versione {version}',
       downloadFailed: 'Download non riuscito',
       readyTitle: 'Aggiornamento pronto',
-      readyBody: 'La nuova versione è stata scaricata. Posso chiudere e riavviare Homun adesso per installarla, oppure installarla quando chiudi l\'app.',
+      readyBody: 'La nuova versione è stata scaricata. Vuoi riavviare Homun per installarla?',
+      installFailed: 'Aggiornamento non installato',
+      daemonStillRunning: 'Homun non ha potuto confermare l’arresto del servizio in background. Riprova tra poco.',
       restartNow: 'Riavvia ora',
       onQuit: 'Alla chiusura',
       progressTitle: 'Aggiornamento Homun',
@@ -119,7 +123,9 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
       downloadingTitle: 'Downloading version {version}',
       downloadFailed: 'Download failed',
       readyTitle: 'Update ready',
-      readyBody: 'The new version has been downloaded. Homun can close and restart now to install it, or install it when you quit the app.',
+      readyBody: 'The new version has been downloaded. Restart Homun to install it?',
+      installFailed: 'Update not installed',
+      daemonStillRunning: 'Homun couldn’t confirm that the background service stopped. Try again shortly.',
       restartNow: 'Restart now',
       onQuit: 'On quit',
       progressTitle: 'Homun update',

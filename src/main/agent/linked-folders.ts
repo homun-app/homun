@@ -6,12 +6,12 @@
 // le maiuscole (APFS). Il contesto vero (casa e cartella dati reali) lo
 // costruisce realBoundaryContext; i test ne iniettano uno con una casa finta.
 import { statSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { uiError, UI, type UiMessageDescriptor } from '../ui-language'
 import type { AgentFolderInfo, AgentFolderMode } from '../../shared/types'
-import { expandTilde, resolveMacPath } from './file-exchange'
+import { expandTilde } from './file-exchange'
 import { folderBoundary, realBoundaryContext, shortenHomePath, type BoundaryContext, type BoundaryReason } from './folder-boundary'
-import { addAgentFolder, findAgentFolder, listAgentFolders, removeAgentFolder, setAgentFolderMode, isAgentFolderMode, type AgentFolderRow } from '../store/agent-folders'
+import { FolderChangeError, addAgentFolder, findAgentFolder, listAgentFolders, removeAgentFolder, setAgentFolderMode, isAgentFolderMode, type AgentFolderRow } from '../store/agent-folders'
 import { getAgent } from '../store/db'
 
 /** Il motivo del confine → la frase del catalogo UI. */
@@ -73,19 +73,24 @@ export function linkFolder(agentId: string, rawPath: unknown): AgentFolderInfo {
     isDir = false
   }
   if (!isDir) throw uiError(UI.foldersNotDir, { path: shortenHomePath(b.path, home) })
-  return infoOf(addAgentFolder(agentId, b.path), home)
+  return infoOf(saveFolder(() => addAgentFolder(agentId, b.path)), home)
 }
 
-/**
- * Il percorso come lo scrive l'interfaccia (con ~ e maiuscole qualunque)
- * ridotto a quello che si salva: il realpath del tratto esistente, SENZA il
- * confine — una cartella collegata si deve poter TOGLIERE anche se nel
- * frattempo è diventata una zona (per esempio un link che ora punta in .ssh).
- */
+function saveFolder<T>(change: () => T): T {
+  try {
+    return change()
+  } catch (error) {
+    if (error instanceof FolderChangeError) throw uiError(UI.foldersChangeFailed)
+    throw error
+  }
+}
+
+// The picker returns the stored path. Following a moved folder's new
+// destination here could revoke or change another entry instead.
 const asStored = (rawPath: unknown): string => {
   const ctx = boundaryContext()
   const written = typeof rawPath === 'string' ? rawPath.trim() : ''
-  return written ? resolveMacPath(expandTilde(written, ctx.home), ctx.home, ctx.realpath) : ''
+  return written ? resolve(ctx.home, expandTilde(written, ctx.home)) : ''
 }
 
 /** Toglie una cartella: dev'essere tra quelle del bot. */
@@ -93,7 +98,7 @@ export function unlinkFolder(agentId: string, rawPath: unknown): void {
   const written = asStored(rawPath)
   const row = written ? findAgentFolder(agentId, written) : null
   if (!row) throw uiError(UI.foldersNotLinked, { path: short(written) })
-  removeAgentFolder(agentId, row.path)
+  if (!saveFolder(() => removeAgentFolder(agentId, row.path))) throw uiError(UI.foldersChangeFailed)
 }
 
 /** Cambia il permesso di una cartella del bot. */
@@ -103,5 +108,13 @@ export function setLinkedFolderMode(agentId: string, rawPath: unknown, rawMode: 
   if (!row) throw uiError(UI.foldersNotLinked, { path: short(written) })
   if (!isAgentFolderMode(rawMode)) throw uiError(UI.foldersModeInvalid)
   const home = boundaryContext().home
-  return infoOf(setAgentFolderMode(agentId, row.path, rawMode as AgentFolderMode) ?? row, home)
+  if (rawMode === 'write') {
+    const current = folderBoundary(row.path, boundaryContext())
+    if (!current.ok || current.path !== row.path || !statSync(row.path, { throwIfNoEntry: false })?.isDirectory()) {
+      throw uiError(UI.foldersChangeFailed)
+    }
+  }
+  const saved = saveFolder(() => setAgentFolderMode(agentId, row.path, rawMode))
+  if (!saved) throw uiError(UI.foldersChangeFailed)
+  return infoOf(saved, home)
 }

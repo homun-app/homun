@@ -8,7 +8,7 @@
 // Input dashed con il secondario sulla card, «Conferma» sta nella riga delle
 // azioni in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove
 // viene l'aspetto.
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { useStore, api } from '../store'
@@ -33,21 +33,36 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
   const focus = ((entry.meta ?? {}) as Record<string, unknown>).onboardingFocus === true
   const meta = (entry.meta ?? {}) as Partial<SendMessageMeta>
   const widget = meta.message as Widget | undefined
-  const [selected, setSelected] = useState<string[]>([])
-  const [custom, setCustom] = useState('')
-  const [confirming, setConfirming] = useState(false)
+  const draft = useStore(s => s.widgetDrafts[entry.id])
+  const edit = useStore(s => s.editWidget)
+  const selected = draft?.selected ?? []
+  const custom = draft?.custom ?? ''
+  const confirming = draft?.status === 'sending' || draft?.status === 'unknown'
+  const actions = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    actions.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected.length, draft?.status])
 
   if (!widget) return null
   const responded = meta.respondedValue !== undefined
   const dismissed = !!meta.widgetDismissed
+  const taskClosed = useStore(s => {
+    const id = entry.meta?.taskId
+    if (id == null) return false
+    const task = s.tasks.find(t => t.id === id && t.agentId === entry.agentId)
+    return !task || (task.status !== 'working' && task.status !== 'needs_input')
+  })
+  const closed = responded || dismissed || taskClosed
+  const saved = Array.isArray(meta.respondedValue) ? meta.respondedValue : [meta.respondedValue]
 
   const send = (value: string | string[]): void => {
-    setConfirming(true)
-    respond(entry.id, value)
+    if (closed || confirming) return
+    void respond(entry.id, value)
   }
 
   const toggle = (value: string): void => {
-    setSelected((sel) => (sel.includes(value) ? sel.filter((v) => v !== value) : [...sel, value]))
+    if (closed || confirming) return
+    edit(entry.id, { selected: selected.includes(value) ? selected.filter(v => v !== value) : [...selected, value] })
   }
 
   const letterOf = (value: string): string => LETTERS[widget.options.findIndex((o) => o.value === value)] ?? '·'
@@ -66,19 +81,21 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
             </Button>
           )
         : undefined}
-      azioni={widget.multiSelect && selected.length > 0 && !confirming
+      azioni={!closed && widget.multiSelect && selected.length > 0 && !confirming
         ? (
-            <Button onClick={() => send(selected)}>
-              <Trans>Conferma ({selected.length})</Trans>
-            </Button>
+            <div ref={actions}>
+              <Button onClick={() => send(selected)}>
+                <Trans>Conferma ({selected.length})</Trans>
+              </Button>
+            </div>
           )
         : undefined}
     >
       {widget.helpText && <Text size="small" tone="muted">{widget.helpText}</Text>}
       {widget.options.map((o) => {
-        const chosen = selected.includes(o.value)
+        const chosen = closed ? saved.includes(o.value) : selected.includes(o.value)
         // la risposta raccomandata dal bot è piena solo nelle domande a risposta sola
-        const primaria = o.style === 'primary' && !widget.multiSelect
+        const primaria = !closed && o.style === 'primary' && !widget.multiSelect
         return (
           // una riga-scelta (ChoiceRow): alta quanto un controllo, raggio di
           // controllo, su fondo card; nelle domande a più risposte la scelta
@@ -87,17 +104,17 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
             key={o.value}
             lettera={letterOf(o.value)}
             data-testid={`widget-option-${o.value}`}
-            disabled={confirming}
+            disabled={closed || confirming}
             title={o.description}
             primaria={primaria}
-            scelta={widget.multiSelect ? chosen : undefined}
+            scelta={closed || widget.multiSelect ? chosen : undefined}
             onClick={() => (widget.multiSelect ? toggle(o.value) : send(o.value))}
           >
             {o.label}
           </ChoiceRow>
         )
       })}
-      {widget.allowCustom && !dismissed && (
+      {widget.allowCustom && !closed && (
         <div className="flex gap-2">
           {/* «Scrivi tu…» è tratteggiato: un campo che non è una delle scelte */}
           <Input
@@ -106,13 +123,24 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
             placeholder={t`Scrivi tu…`}
             value={custom}
             disabled={confirming}
-            onChange={(e) => setCustom(e.target.value)}
+            onChange={(e) => edit(entry.id, { custom: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && custom.trim()) send(custom.trim())
             }}
           />
           <Button variant="secondary" surface="card" disabled={confirming || !custom.trim()} onClick={() => send(custom.trim())}>
             <Trans>Invia</Trans>
+          </Button>
+        </div>
+      )}
+      {!closed && draft?.status === 'retry' && (
+        <div role="status"><Text size="small"><Trans>Risposta non registrata. Riprova.</Trans></Text></div>
+      )}
+      {!closed && draft?.status === 'unknown' && (
+        <div role="status" ref={actions} className="flex items-center gap-2">
+          <Text size="small"><Trans>Esito della risposta da verificare.</Trans></Text>
+          <Button variant="secondary" surface="card" onClick={() => void respond(entry.id)}>
+            <Trans>Verifica risposta</Trans>
           </Button>
         </div>
       )}
@@ -131,8 +159,11 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
     )
   }
   if (dismissed) {
+    const label = meta.widgetDismissalReason === 'newer-return'
+      ? msg`C’è una domanda più recente. Routine invariate.`
+      : msg`domanda scavalcata, hai proseguito senza rispondere`
     return (
-      <DecidedRow ok={false} label={i18n.t(msg`domanda scavalcata, hai proseguito senza rispondere`)} at={entry.createdAt}>
+      <DecidedRow ok={false} label={i18n.t(label)} at={entry.createdAt}>
         {body}
       </DecidedRow>
     )

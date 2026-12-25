@@ -166,7 +166,7 @@ describe('K3 (fase conversione-chat): ChatCard — la superficie da sola, il tit
     const { Button } = await import('../components/ui/button')
     expect(Object.keys(await import('../components/ui/button'))).not.toContain('SU_CARD')
     const n = findAll(parseHtml(renderHtml(ce(Button, { variant: 'secondary', surface: 'card' }, 'Rifiuta'))), (x) => x.tag === 'button')[0]!
-    for (const k of ['bg-card', 'hover:bg-card/80', 'h-control', 'rounded-control', 'text-foreground', 'font-medium']) expect(cls(n), k).toContain(k)
+    for (const k of ['bg-card', 'hover:bg-card/80', 'h-control', 'rounded-full', 'text-foreground', 'font-medium']) expect(cls(n), k).toContain(k)
     expect(cls(n)).not.toContain('bg-muted')
   })
 

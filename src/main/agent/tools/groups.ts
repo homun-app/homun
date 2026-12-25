@@ -99,7 +99,7 @@ export async function updateGroupTool(
   const groupsMod = await import('../../store/groups')
   const groupId = Number(input.groupId)
   const group = groupsMod.getGroup(groupId)
-  if (!group) return { output: `Group ${Number.isFinite(groupId) ? groupId : JSON.stringify(input.groupId)} not found.`, meta: {} }
+  if (!group || group.archived_at != null || group.deleted_at != null) return { output: `Group ${Number.isFinite(groupId) ? groupId : JSON.stringify(input.groupId)} not found.`, meta: {} }
   if (group.created_by !== agentId && !groupsMod.isGroupMember(groupId, agentId)) {
     return { output: `You are not a member of the group "${group.name}": you cannot modify it.`, meta: {} }
   }
@@ -110,38 +110,34 @@ export async function updateGroupTool(
   // TUTTE le squadre (anche create dall'utente, dove la regola «il creatore
   // non si toglie» non protegge nessuno): al rifiuto non si applica NIENTE,
   // nemmeno nome e descrizione.
-  const finalMembers = new Set([...groupsMod.groupMemberIds(groupId), ...add].filter((id) => !remove.includes(id)))
-  if (finalMembers.size < 1 || finalMembers.size > MAX_GROUP_MEMBERS) {
+  const currentMembers = groupsMod.groupMemberIds(groupId)
+  const finalMembers = new Set([...currentMembers, ...add].filter((id) => !remove.includes(id)))
+  if (currentMembers.length > MAX_GROUP_MEMBERS && finalMembers.size > MAX_GROUP_MEMBERS && add.some(id => !currentMembers.includes(id))) {
+    return { output: 'Only the user can add members to a team larger than six. Nothing was changed.', meta: { error: true } }
+  }
+  if (finalMembers.size < 1 || finalMembers.size > Math.max(currentMembers.length, MAX_GROUP_MEMBERS)) {
     return { output: `A group needs between 1 and ${MAX_GROUP_MEMBERS} bots: nothing was changed.`, meta: {} }
   }
-  if (input.name !== undefined || input.description !== undefined) {
-    groupsMod.updateGroup(groupId, {
-      ...(input.name !== undefined && String(input.name).trim() ? { name: String(input.name).trim() } : {}),
-      ...(input.description !== undefined && String(input.description).trim() ? { description: String(input.description).trim() } : {})
-    })
-  }
   const agents = dbMod.listAgents()
+  if (remove.some(id => add.includes(id) || !currentMembers.includes(id) || !agents.some(a => a.id === id))) {
+    return { output: 'Remove only active, existing members not being added. Nothing was changed.', meta: { error: true } }
+  }
   if (add.length) {
     // fase 12 (punto 1): un id di figlio non è un bot — messaggio esplicito
     for (const id of add) {
       const refusal = dbMod.subagentRefusal(id)
-      if (refusal) return { output: `Member not added: ${refusal}.`, meta: { groupChanged: groupId } }
+      if (refusal) return { output: `Member not added: ${refusal}.`, meta: { error: true } }
       // X1 (fase sicurezza-beta16): un bot RIMOSSO non entra in un team
       const removedRefusal = removedAgentRefusalOf(dbMod.getAgent(id))
-      if (removedRefusal) return { output: `Member not added: ${removedRefusal}`, meta: { groupChanged: groupId } }
+      if (removedRefusal) return { output: `Member not added: ${removedRefusal}`, meta: { error: true } }
     }
     const missing = add.filter((id) => !agents.some((a) => a.id === id))
     if (missing.length) {
-      return { output: `Members not added: non-existent ids (${missing.join(', ')}). The rest of the update is already applied.`, meta: { groupChanged: groupId } }
+      return { output: `Members not added: non-existent ids (${missing.join(', ')}). Nothing was changed.`, meta: { error: true } }
     }
-    for (const id of add) groupsMod.addGroupMember(groupId, id)
   }
   if (remove.includes(group.created_by)) {
-    return { output: 'The group creator cannot be removed with tools: if needed, talk to the user.', meta: { groupChanged: groupId } }
-  }
-  for (const id of remove) {
-    groupsMod.removeGroupMember(groupId, id)
-    groupsMod.cancelMemberGroupJobs(dbMod.db(), groupId, id)
+    return { output: 'The group creator cannot be removed with tools: if needed, talk to the user.', meta: { error: true } }
   }
   // fase 16b (S1.1): il coordinatore non si TOGLIE, si CAMBIA — senza un
   // nome nuovo il rifiuto spiega la regola; se il coordinatore è uscito
@@ -150,8 +146,38 @@ export async function updateGroupTool(
   if (input.coordinatorId === null && !coordinatorLeft) {
     return {
       output: 'A group always has a coordinator: pass the new coordinatorId (a member). To replace the current one just set coordinatorId; if the coordinator leaves the group, the first remaining member takes over.',
-      meta: { groupChanged: groupId }
+      meta: { error: true }
     }
+  }
+  // Resolve the intended coordinator against the final active roster before
+  // changing even the group name. An ambiguous display name is not an ID.
+  const active = agents.filter(a => finalMembers.has(a.id))
+  let coord: string | undefined
+  if (input.coordinatorId != null) {
+    const requested = String(input.coordinatorId)
+    const matches = active.filter(a => a.name === requested)
+    coord = active.find(a => a.id === requested)?.id ?? (matches.length === 1 ? matches[0]?.id : undefined)
+    if (!coord) {
+      const roster = active.map(a => `${a.id} (${a.name})`).join(', ')
+      return { output: `The coordinator must be a member of the group (pass an active id or a unique exact name). Members: ${roster}.`, meta: { error: true } }
+    }
+    if (coord === group.coordinator_id && coord === agentId) {
+      return { output: 'You already coordinate this team: pass a different coordinatorId (a member) if you want to hand it over.', meta: { error: true } }
+    }
+  } else if (coordinatorLeft) {
+    const ids = new Set(active.map(a => a.id))
+    coord = ids.has(group.created_by) ? group.created_by : [...finalMembers].find(id => ids.has(id))
+    if (!coord) return { output: 'No active coordinator available. Nothing was changed.', meta: { error: true } }
+  }
+  if (input.name !== undefined || input.description !== undefined) {
+    groupsMod.updateGroup(groupId, {
+      ...(input.name !== undefined && String(input.name).trim() ? { name: String(input.name).trim() } : {}),
+      ...(input.description !== undefined && String(input.description).trim() ? { description: String(input.description).trim() } : {})
+    })
+  }
+  for (const id of add) groupsMod.addGroupMember(groupId, id)
+  for (const id of remove) {
+    groupsMod.removeGroupMember(groupId, id)
   }
   let coordinatorNote = ''
   const noteCoordinator = (): void => {
@@ -165,35 +191,8 @@ export async function updateGroupTool(
     })
     coordinatorNote = ` ${coordName} now coordinates the team.`
   }
-  if (input.coordinatorId !== undefined && input.coordinatorId !== null) {
-    let coord = String(input.coordinatorId)
-    // Q7 (fase squadra): il NOME esatto di un membro va bene come l'id
-    if (!groupsMod.isGroupMember(groupId, coord)) {
-      const byName = groupsMod.groupMemberIds(groupId)
-        .map((id: string) => dbMod.getAgent(id))
-        .filter((a): a is NonNullable<typeof a> => !!a)
-        .find((a) => a.name === coord)
-      if (byName) coord = byName.id
-    }
-    if (!groupsMod.isGroupMember(groupId, coord)) {
-      // Q7: l'errore elenca gli ID e i NOMI dei membri
-      const roster = groupsMod.groupMemberIds(groupId)
-        .map((id: string) => dbMod.getAgent(id))
-        .filter((a): a is NonNullable<typeof a> => !!a)
-        .map((a) => `${a.id} (${a.name})`)
-        .join(', ')
-      return { output: `The coordinator must be a member of the group (pass its id or its exact name). Members: ${roster}.`, meta: { groupChanged: groupId } }
-    }
-    // Q7: chi chiama È GIÀ il coordinatore — niente da cambiare
-    if (coord === group.coordinator_id && coord === agentId) {
-      return { output: 'You already coordinate this team: pass a different coordinatorId (a member) if you want to hand it over.', meta: { groupChanged: groupId } }
-    }
-    if (coord !== group.coordinator_id) {
-      groupsMod.updateGroup(groupId, { coordinator_id: coord })
-      noteCoordinator()
-    }
-  } else if (coordinatorLeft) {
-    // removeGroupMember ha già eletto il primo membro rimasto
+  if (coord && coord !== group.coordinator_id) {
+    groupsMod.updateGroup(groupId, { coordinator_id: coord })
     noteCoordinator()
   }
   return { output: `Group "${groupsMod.getGroup(groupId)?.name ?? group.name}" updated.${coordinatorNote}`, meta: { groupChanged: groupId } }

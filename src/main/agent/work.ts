@@ -17,6 +17,11 @@ const strategies = {
 type Lesson = keyof typeof strategies
 export type Work = { root: number; phase: Phase; proof?: number; lessons?: Lesson[] }
 export const correction = /^(?:solo |facciamo |invece |cambia |aggiungi |correggi |alle |only |instead |make it |change |add )/i
+// Only a live turn can be steered this way. Do not reopen completed work.
+export function activeCorrection(text: string) {
+  const request = text.trim()
+  return correction.test(request) || /^anzi\s+\S/i.test(request)
+}
 export const replacement = /^(?:nuovo (?:lavoro|incarico|compito)|altra cosa|new task|start over)\b/i
 
 // Keep the owner's remaining constraints. Put new values first for parsers
@@ -27,11 +32,17 @@ export function reviseGoal(previous:string, addition:string) {
   return addition.trim()+'\n'+prior.trim()
 }
 
+// Only a direct owner message can disambiguate numbered task cards.
+export function taskNumbers(text: string): number[] {
+  const refs = text.matchAll(/(?:#\s*|\b(?:task|lavoro|incarico|compito)\s+(?:(?:n\.?|numero|no\.?)\s*)?)(\d+)\b/gi)
+  return [...new Set(Array.from(refs, match => Number(match[1])))]
+}
+
 const follow = /^(?:s[iì]|ok|riprova|prenota|continua|procedi|riprendi|voglio che riprovi|yes|try again|continue|book|resume)\b/i
 const owner = (e: Entry) => e.kind === 'message' && e.role === 'user' && !e.meta?.initiator && !e.meta?.fromAgentId
 const state = (e: Entry) => e.meta?.work as Work | undefined
 
-export function workContext(entries: Entry[], id: number, linkedId?: number) {
+export function workContext(entries: Entry[], id: number, linkedId?: number, inferPrevious = true) {
   const opening = entries.find(e=>e.id===id)
   if (!opening) return
   const same = entries.filter(e => e.id <= id && e.agentId===opening.agentId &&
@@ -46,7 +57,7 @@ export function workContext(entries: Entry[], id: number, linkedId?: number) {
   const history = same.filter(owner)
   const prior = history.at(-2)
   const explicit = linkedId ?? state(opening)?.root ?? opening.meta?.revisionOf
-  const continues = owner(opening) && opening.meta?.respondedTo == null &&
+  const continues = inferPrevious && owner(opening) && opening.meta?.respondedTo == null &&
     (follow.test(opening.content.trim()) || correction.test(opening.content.trim())) && !direction(opening.content)
   if (opening.meta?.taskId != null) {
     root = same.find(e=>e.kind==='message' && e.role==='user') ?? opening

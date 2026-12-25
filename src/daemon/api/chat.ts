@@ -1,4 +1,5 @@
-import { acceptChat } from '../../main/store/delivery'
+import { splitDraft } from '../../shared/chat-draft'
+import { acceptChat, chatReceipt, deliveryTransaction } from '../../main/store/delivery'
 // Le RPC della sessione di chat e della finestra: invio e interruzione del turno,
 // schermo, terminale, file, attività e widget.
 import * as store from '../../main/store/db'
@@ -31,7 +32,22 @@ function resolveReadingPageForChat(raw: unknown): ReadingPageMeta | undefined {
 
 export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emit, worker, presence, opts, appendLocalNotice } = ctx
+  // Once committed, a disconnected listener or a failed immediate tick must
+  // not turn a durable acceptance into an RPC failure. The worker also polls.
+  const publish: typeof emit = event => {
+    try { emit(event) } catch { console.warn('[sandbotd] Chat event delivery failed') }
+  }
+  const wakeWorker = () => {
+    try { worker.poke() } catch { console.warn('[sandbotd] Immediate queue tick failed') }
+  }
   return {
+    // User initiated, ephemeral. Never grant a tool access to arbitrary image URLs.
+    'chat:load-image': async ([url]) => {
+      if (typeof url !== 'string' || url.length > 8192) return null
+      const { downloadShowImage } = await import('../../main/agent/show-images')
+      const result = await downloadShowImage(url, { sameOriginOnly: true })
+      return result.ok ? 'data:' + result.mime + ';base64,' + result.bytes.toString('base64') : null
+    },
     'chat:send': ([agentId, text, images, readingPage, nonce]) => {
       const agent = agentId as string
       const events: Parameters<typeof emit>[0][] = []
@@ -40,16 +56,17 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
       const id = acceptChat(db(), agent, nonce, [text, images, readingPage], () => {
         fresh = true
         const page = resolveReadingPageForChat(readingPage)
-        if (!(images as string[] | undefined)?.length) {
+        if (!(images as string[] | undefined)?.length && typeof text === 'string' && !splitDraft(text)) {
           const card = answerableOnboardingFocus(store.getEntries(agent))
           if (card) return enqueueWidgetResponse(db(), agent, card.id, text as string, notify)
         }
         return enqueueUserMessage(db(), agent, text as string, images as string[] | undefined, notify, undefined, undefined, undefined, page)
       })
-      for (const event of events) emit(event)
-      if (fresh && id) worker.poke()
+      for (const event of events) publish(event)
+      if (fresh && id) wakeWorker()
       if (nonce != null) return id
     },
+    'chat:receipt': ([agentId, nonce]) => chatReceipt(db(), agentId, nonce),
     'chat:interrupt': ([agentId]) => {
       loop.interrupt(agentId as string)
     },
@@ -146,12 +163,41 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
       // fase 6: risposta alla domanda sulle routine in pausa per assenza —
       // "Riattiva tutte" riprende SOLO quelle con pausedForAway, in modo
       // deterministico (non quelle fermate a mano dall'utente)
-      if (widget?.meta?.awayResume && presence) {
-        const chosen = Array.isArray(value) ? value : [value]
-        if (chosen.includes('resume-away')) {
-          const resumed = presence.resumeAwayPaused()
-          appendLocalNotice(agentId as string, resumed > 0 ? ui(UI.routinesResumed, { count: resumed }) : ui(UI.noRoutinesToResume))
+      if (widget?.meta?.awayResume) {
+        const choices = Array.isArray(value) ? value : [value]
+        const choice = choices[0]
+        if (!presence || choices.length !== 1 || (choice !== 'resume-away' && choice !== 'keep-paused')) {
+          return { ok: false }
         }
+        const events: Parameters<typeof emit>[0][] = []
+        const agent = agentId as string
+        const result = deliveryTransaction(db(), () => {
+          if (store.hasLaterReturnCard(widget.id)) {
+            const current = store.getEntries(agent, widget.id - 1).find(e => e.id === widget.id)
+            if (current?.meta?.awayResume && current.meta.respondedValue === undefined && !current.meta.widgetDismissed) {
+              const meta = { ...current.meta, widgetDismissed: true, widgetDismissalReason: 'newer-return' as const }
+              if (!store.updateEntryMeta(current.id, meta)) throw Error('Could not dismiss old return card')
+              events.push({ type: 'entries', agentId: agent, entries: [{ ...current, meta }] })
+            }
+            return { job: null }
+          }
+          const job = enqueueWidgetResponse(db(), agent, widget.id, value as string | string[], e => events.push(e))
+          if (!job || choice !== 'resume-away') return { job }
+          const resumed = presence.resumeAwayPaused()
+          if (store.listRoutines().some(r => !r.enabled && r.paused_for_away)) {
+            throw Error('Could not resume all away routines')
+          }
+          return { job, resumed }
+        })
+        for (const event of events) publish(event)
+        if (result.resumed !== undefined) {
+          try {
+            appendLocalNotice(agent, result.resumed > 0
+              ? ui(UI.routinesResumed, { count: result.resumed }) : ui(UI.noRoutinesToResume))
+          } catch { console.warn('[sandbotd] Away answer notification failed') }
+        }
+        if (result.job) wakeWorker()
+        return { ok: !!result.job }
       }
       // OA4 (fase onboarding-a): la card del focus è DETERMINISTICA — il clic
       // su una delle 4 opzioni non apre alcun turno del modello (zero token);
@@ -167,12 +213,12 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
         if (meta.respondedValue !== undefined || meta.widgetDismissed) return { ok: false }
         const v = Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
         if (await opts.onboarding.answerFocus(entryId as number, v)) return { ok: true }
-        const freeJob = enqueueWidgetResponse(db(), agentId as string, entryId as number, value as string | string[], emit)
-        if (freeJob) worker.poke()
+        const freeJob = enqueueWidgetResponse(db(), agentId as string, entryId as number, value as string | string[], publish)
+        if (freeJob) wakeWorker()
         return { ok: freeJob !== null }
       }
-      const job = enqueueWidgetResponse(db(), agentId as string, entryId as number, value as string | string[], emit)
-      if (job) worker.poke()
+      const job = enqueueWidgetResponse(db(), agentId as string, entryId as number, value as string | string[], publish)
+      if (job) wakeWorker()
       return { ok: !!job }
     }
   }

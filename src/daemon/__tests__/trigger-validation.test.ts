@@ -129,3 +129,36 @@ describe('validateTrigger: poll su server non del catalogo (residuo 0a)', () => 
     ).rejects.toThrow('espressione cron mancante')
   })
 })
+
+it('rejects unsigned GitHub reviews', async () => {
+  const api = buildApiMethods(() => undefined, fakeWorker)
+  const trigger = { type: 'webhook', onlyWhen: { field: 'github:review', equals: 'docs/guide#42:approved' } }
+  await expect(api['routines:create-trigger']!(['a1', 'Review', 'p', trigger])).rejects.toThrow()
+})
+
+it('protects the GitHub secret across edits and rejects silent removal of verification', async () => {
+  const { setMasterKeyStorage, safeStorageBackendForEnv } = await import('../master-keys')
+  const fake = safeStorageBackendForEnv(null, { SANDBOT_TEST_FAKE_SAFESTORAGE: join(dir, 'simulated') })!
+  setMasterKeyStorage(Object.assign(fake, { getSelectedStorageBackend: () => 'gnome_libsecret' }))
+  const api = buildApiMethods(() => undefined, fakeWorker)
+  const githubInput = 'synthetic-only-'.repeat(3)
+  const trigger = { type: 'webhook', githubSigned: true, githubInput, onlyWhen: { field: 'github:pr', equals: 'docs/guide#42:merged' } }
+  try {
+    const created = await api['routines:create-trigger']!(['a1', 'PR', 'p', trigger]) as { id: number, trigger: { token: string } }
+    const edit = (value: unknown) => api['routines:update-trigger']!([created.id, { trigger: value }])
+    const stored = () => String(db().prepare('SELECT trigger_json FROM routines WHERE id=?').get(created.id)?.trigger_json)
+    expect(stored()).not.toContain(githubInput)
+    expect(stored()).toContain('githubSeal')
+    expect(JSON.stringify(created)).not.toContain('githubSeal')
+    expect(JSON.stringify(await api['routines:list']!(['a1']))).not.toContain('githubSeal')
+    const seal = JSON.parse(stored()).githubSeal
+    expect(JSON.stringify(await edit(created.trigger))).not.toContain('githubSeal')
+    expect(JSON.parse(stored()).githubSeal).toEqual(seal)
+    await expect(edit({ type: 'webhook', token: '' })).rejects.toThrow()
+    await edit({ ...created.trigger, githubInput: githubInput + 'rotate' })
+    expect(JSON.parse(stored()).token).not.toBe(created.trigger.token)
+    expect(JSON.parse(stored()).githubSeal).not.toBe(seal)
+  } finally {
+    setMasterKeyStorage(null)
+  }
+})

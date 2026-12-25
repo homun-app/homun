@@ -497,3 +497,27 @@ it('recovers a saved version once after interruption before its chat card',async
   expect(old.ok && old.value.content).toBe('Original')
   expect(getLibraryItem(card.id)?.currentVersion).toBe(2)
 })
+
+it('exports only the approved revision even after an edit and concurrent renders', async () => {
+  const page = lib.writeDocument(AGENT, { title: 'Revisions', content: 'ALFA' })
+  if (!page.ok) throw new Error(page.error)
+  const id = page.value.id
+  const plan = lib.prepareLibraryExport({ id, format: 'html' })
+  if (!plan.ok) throw new Error(plan.error)
+  expect(plan.value.version).toBe(1)
+  expect(lib.writeDocument(AGENT, { id, title: 'Revisions', content: 'BETA' }).ok).toBe(true)
+  expect(lib.prepareLibraryExport({ id, format: 'md' }, 99).ok).toBe(false)
+  const targetDir = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-export-test-'))
+  try {
+    const files = await Promise.all([1, 2].map(() => lib.runLibraryExport(plan.value, { targetDir })))
+    expect(new Set(files.map(f => f.finalPath)).size).toBe(2)
+    for (const file of files) {
+      const html = readFileSync(file.finalPath, 'utf8')
+      expect(html).toContain('ALFA')
+      expect(html).not.toContain('BETA')
+    }
+    await expect(lib.runLibraryExport({ ...plan.value, version: undefined }, { targetDir })).rejects.toThrow(/version/)
+  } finally {
+    rmSync(targetDir, { recursive: true, force: true })
+  }
+})

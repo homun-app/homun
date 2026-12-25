@@ -110,3 +110,11 @@ describe('B2: maybeEnqueueBotIntro — UNA presentazione, solo col modello', () 
     expect(isConversationEntry({ kind: 'message', role: 'user', meta: { initiator: 'BOT_INTRO' } })).toBeNull()
   })
 })
+
+it('uses a short introduction for an existing profile without replacing it', () => {
+  const opening = botIntroPrompt(agent({ description: 'Makes estimates' }))
+  expect(opening).toContain('introduce your work in one line')
+  expect(opening).toContain('Only if your purpose is unclear')
+  expect(opening).not.toContain('update_self')
+  expect(opening).not.toContain('Makes estimates')
+})

@@ -25,6 +25,7 @@
 // download vero, nessuna rete fuori da 127.0.0.1, mai l'app o il daemon sui
 // dati veri dell'utente. A fine sonda: app E daemon chiusi davvero, la
 // cartella dati rimossa, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -36,7 +37,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
 const PREFIX = 'sandbot-fase-modalita-box-'
-const TMP = mkdtempSync(`/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/${PREFIX}`)
+const TMP = mkdtempSync(`${baseTemporanea()}/${PREFIX}`)
 const SHOTS = join(ROOT, 'docs', 'catture', 'modalita-box')
 mkdirSync(SHOTS, { recursive: true })
 
@@ -198,6 +199,7 @@ const launchApp = () => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: `${OB_BIN}:/usr/bin:/bin:/usr/sbin:/sbin`,
       SANDBOT_TEST_USER_DATA: dataDir,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(dataDir, 'keychain-finta.json'),

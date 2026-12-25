@@ -32,6 +32,8 @@ import { secondaryPrompts } from './prompts'
 import { prepareTurn } from './turn/prepare'
 import { interrupt, turnGrantKey } from './turn/turn-helpers'
 export { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, STEPS_LIMIT_NUDGE, toolStuckNudge, SPAWN_SIBLINGS_RULE, interrupt, setCheckSubagentWaitForTests } from './turn/turn-helpers'
+import type { DatabaseSync } from 'node:sqlite'
+import { afterDeliveryCommit } from '../store/delivery'
 import { getAgent, getEntries, appendEntry, updateEntryMeta, addGrant } from '../store/db'
 // PL3 (fase plugin): l'uso di una skill (/nome) finisce nell'indice tool_use
 // A1 (fase centro-autorizzazioni): l'indice delle richieste pendenti del centro
@@ -129,15 +131,18 @@ export type EmptyReplyWhy = '' | 'reasoning' | 'noOutput'
  * non c'è un turno che può prenderlo (libero, fermo su un'approval, in
  * corse di chiusura): il chiamante lo lascia in coda come oggi.
  */
-export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery): boolean {
+export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery, store?: DatabaseSync): boolean {
   const run = running.get(agentId)
   if (!run || run.lookAround || run.controller.signal.aborted) return false
   // fermo su un'approval → NON si consegna: vale la supersede di sempre
   // (il messaggio sostituisce il turno, enqueue.ts lo gestisce)
   if (run.approvals.size > 0) return false
-  const list = midTurnDeliveries.get(agentId) ?? []
-  list.push(delivery)
-  midTurnDeliveries.set(agentId, list)
+  afterDeliveryCommit(store, () => {
+    if (running.get(agentId) !== run || run.controller.signal.aborted) return
+    const list = midTurnDeliveries.get(agentId) ?? []
+    list.push(delivery)
+    midTurnDeliveries.set(agentId, list)
+  })
   return true
 }
 
@@ -182,6 +187,8 @@ export interface RunTurnOptions {
   }
   /** Primo tentativo: chiamato con l'id dell'entry utente appena aggiunta, PRIMA del modello. */
   onTurnEntry?: (entryId: number) => void
+  /** A handled routine can exit before it has a transcript outcome. */
+  onRoutineSkipped?: (reason: 'no-model' | 'busy' | 'removed') => void
   /** Fase 3: la risposta a un widget ask_user (meta.respondedTo sul messaggio utente). */
   respondedTo?: number
   /** Fase 5: chi ha avviato il turno (es. 'CONNECTOR_CONNECTED' dopo la connessione di un connettore offerto). */
@@ -319,6 +326,7 @@ export interface SubagentToolDeps {
   /** le spawn già passate di qui in questo turno (compresa l'eventuale corrente) */
   spawnsInTurn: number
   /** il lotto del turno corrente (creato alla prima spawn) */
+  parentEntryId?: number
   batchIdOf(): string
 }
 
@@ -354,6 +362,7 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
   // agente; qui la guardia resta come rete di sicurezza: il turno in eccesso
   // viene scartato con notice, non accodato né sovrascritto.
   if (running.has(agentId)) {
+    if (source === 'routine') opts.onRoutineSkipped?.('busy')
     const notice = source === 'routine'
       ? ui(UI.routineSkipped, { title: opts.title ?? userText.slice(0, 40) })
       : ui(UI.agentBusyDiscard)
@@ -405,20 +414,26 @@ export function interruptTask(agentId: string, taskId: number): boolean {
  * 'superseded', il turno termina e il nuovo messaggio parte subito invece di
  * restare in coda. True se il supersede è avvenuto.
  */
-export function supersedeIfPaused(agentId: string): boolean {
+export function supersedeIfPaused(agentId: string, store?: DatabaseSync): boolean {
   const run = running.get(agentId)
   if (!run) return false
   const agent = getAgent(agentId)
   if (!agent || agent.status !== 'paused-for-approval') return false
-  run.superseded = true
+  const ids = new Set<string>()
   for (const e of getEntries(agentId)) {
     if ((e.kind === 'approval' || e.kind === 'send-message') && e.meta?.status === 'pending' && run.approvals.has(String(e.meta.approvalId))) {
-      updateEntryMeta(e.id, { ...e.meta, status: 'superseded' })
-      run.approvals.get(String(e.meta.approvalId))?.('superseded')
+      const saved = updateEntryMeta(e.id, { ...e.meta, status: 'superseded' })
+      if (saved === false) throw Error('Could not supersede approval')
+      ids.add(String(e.meta.approvalId))
     }
   }
-  run.approvals.clear()
-  run.controller.abort()
+  afterDeliveryCommit(store, () => {
+    if (running.get(agentId) !== run) return
+    run.superseded = true
+    for (const id of ids) run.approvals.get(id)?.('superseded')
+    run.approvals.clear()
+    run.controller.abort()
+  })
   return true
 }
 
@@ -462,6 +477,11 @@ export function resolveApproval(
   // Old cards could request an ineffective tool-wide grant. Never infer
   // a broader consent, or retrospectively convert grants stored on disk.
   if ((entry?.meta?.fill as { loginId?: string } | undefined)?.loginId === 'new') mode = 'once'
+  if (entry?.meta?.tool === 'read_api' || entry?.meta?.tool === 'screen_read' || entry?.meta?.tool === 'delete_agent') mode = 'once'
+  if (entry?.meta?.tool === 'update_state') {
+    const args = entry.meta.input as { action?: string; target?: string } | undefined
+    if (args?.action === 'delegate' || args?.target === 'member_model' || args?.target === 'delivery_zone') mode = 'once'
+  }
   if (dedicatedApproval(String(entry?.meta?.tool)) && ['always', 'turn', 'minutes10'].includes(mode)) {
     mode = 'once'
   }

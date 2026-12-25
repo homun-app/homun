@@ -302,6 +302,15 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
     expect(out.map((x) => (x.kind === 'row' ? x.entry.id : -1))).toEqual([1, 2, 3])
   })
 
+  it('keeps a trailing output limit visible without offering another action', () => {
+    const limit = e(6, { content: 'Output cut', meta: { ui: { id: 'notice.outputLimit' } } })
+    const run = [wake(1), modelErr(2), modelErr(3), modelErr(4), modelErr(5), limit]
+    expect(noticeHasAction(limit)).toBe(false)
+    expect(groupChatRows(run)).toMatchObject([{ kind: 'system-group' }, { kind: 'row', entry: { id: 6 } }])
+    expect(groupChatRows([...run, botMsg(7)])).toMatchObject([{ kind: 'system-group' }, { kind: 'row', entry: { id: 7 } }])
+    expect(groupChatRows(run, { working: true })).toMatchObject([{ kind: 'system-group', live: true }])
+  })
+
   it('CE2: un avviso SENZA azione in fondo (es. scartato) va DENTRO il gruppo', () => {
     const out = groupChatRows([botMsg(1), wake(2), discard(3)])
     expect(out.map((x) => x.kind)).toEqual(['row', 'system-group'])
@@ -359,6 +368,43 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
   const queued = (id: number, position: number) =>
     e(id, { content: `Il bot è occupato: messaggio in coda (posizione ${position}).`, meta: { ui: { id: 'notice.agentBusyQueued', values: { position } } } })
 
+  const tracked = (id: number, job: number) => {
+    const row = queued(id, 1)
+    return { ...row, meta: { ...row.meta, queueJobId: job } }
+  }
+
+  it('shows the latest queue result before older errors without losing their counts', () => {
+    const failures = [modelErr(1), modelErr(2), modelErr(3), discard(4), discard(5)]
+    const accepted = groupChatRows([...failures, tracked(6, 51)])[0]!
+    if (accepted.kind !== 'system-group') throw Error('missing summary')
+    expect(accepted.headerCounts[0]).toEqual({ kind: 'queued', count: 1 })
+    expect(accepted.summary).toEqual([
+      { kind: 'modelError', count: 3 }, { kind: 'discarded', count: 2 }, { kind: 'queued', count: 1 }
+    ])
+    expect(accepted.hasMoreTypes).toBe(true)
+    const declined = groupChatRows([...failures, tracked(6, 51), discard(7)])[0]!
+    if (declined.kind !== 'system-group') throw Error('missing summary')
+    expect(declined.headerCounts[0]).toEqual({ kind: 'discarded', count: 3 })
+  })
+
+  it('matches identical sends individually, including a hidden widget answer', () => {
+    const first = tracked(1, 21)
+    const second = tracked(2, 22)
+    const reply = botMsg(3)
+    const start = { ...userMsg(4), meta: { queueJobId: 21, respondedTo: 7 } }
+    const entries = [first, second, reply, start]
+    const rows = groupChatRows([first, second, reply], { transcript: entries })
+    expect(rows.map(r => r.kind === 'row' && r.entry.id)).toEqual([2, 3])
+    const silent = { ...userMsg(5), meta: { queueJobId: 22 } }
+    expect(groupChatRows([second, silent])).toMatchObject([{ kind: 'row', entry: { id: 5 } }])
+    const failed = { ...second, meta: { ...second.meta, queueClosed: true, queueFailed: true } }
+    expect(groupChatRows([discard(1), failed]).at(-1)).toMatchObject({ kind: 'row', entry: { id: 2 } })
+    expect(groupChatRows([failed, silent])).toMatchObject([{ kind: 'row', entry: { id: 5 } }])
+    const cancelled = { ...second, meta: { ...second.meta, queueClosed: true } }
+    expect(groupChatRows([cancelled])).toHaveLength(0)
+    expect(groupChatRows([cancelled], { debugSteps: true })).toHaveLength(1)
+  })
+
   it('CE4: la coda servita (seguita da una risposta del bot) sparisce del tutto, anche da dentro il gruppo', () => {
     const out = groupChatRows([
       botMsg(1),
@@ -402,4 +448,12 @@ describe('CE1 + CE2: gruppo di eventi di sistema e ultimo problema aperto fuori'
     expect(noticeTechDetailOf(e(4, { meta: { ui: { id: 'notice.modelError', values: { message: '   ' } } } }))).toBeNull()
     expect(noticeTechDetailOf(discard(5))).toBeNull()
   })
+})
+
+it('hides exact internal silence signals even in detail view, preserving literal conversation text', () => {
+  const view = { showReasoning: true, debugSteps: true }
+  const row = e(1, { kind: 'thinking', role: 'assistant', content: ' NO_RESPONSE NO_RESPONSE ' })
+  expect(chatRowHidden(row, view)).toBe(true)
+  expect(chatRowHidden({ ...row, content: 'NO_RESPONSE_POLICY' }, view)).toBe(false)
+  expect(chatRowHidden({ ...row, kind: 'message', role: 'user' }, view)).toBe(false)
 })

@@ -3,7 +3,7 @@
 // Fase 10 (residuo 0c): tetto dei send consegnati per turno.
 import { describe, expect, it } from 'vitest'
 import {
-  deliveredResultText, alreadyDeliveredResult, isDuplicateSend,
+  routineProgress, deliveredResultText, alreadyDeliveredResult, isDuplicateSend,
   isWorkTool, messageCapResult, previewOf, DELIVERED_PREVIEW_CHARS,
   turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn
 } from '../turn-sends'
@@ -124,5 +124,41 @@ describe('fase eval-deboli (D3): finalHeldAfterSpawn — il finale dopo una spaw
   it('nessuna spawn → invariato: il testo finale si consegna come sempre', () => {
     expect(finalHeldAfterSpawn({ spawnedThisTurn: false, deliveredThisTurn: true })).toBe(false)
     expect(finalHeldAfterSpawn({ spawnedThisTurn: false, deliveredThisTurn: false })).toBe(false)
+  })
+})
+
+describe('routineProgress on a scoped transcript', () => {
+  const opening = { agentId: 'alfa', createdAt: 1, id: 1, kind: 'message', role: 'user', content: 'check',
+    meta: { initiator: 'ROUTINE', routineTitle: 'Release' } } as const
+  const sent = { ...opening, id: 2, kind: 'send-message', role: 'assistant', content: 'short',
+    meta: { call: { name: 'message_user', arguments: '{"urgent":true}' }, message: { type: 'text', text: 'short' } } } as const
+  const call = { ...sent, id: 3, kind: 'tool-call', meta: { name: 'read', id: 'tool' } } as const
+  const result = { ...opening, id: 4, kind: 'tool-result', role: 'system', meta: { callId: 'tool' } } as const
+  const expected = { texts: ['short'], urgentUsed: false, sendsSinceWork: 1 }
+
+  it('uses the saved payload and stops at the next request or terminal', () => {
+    const next = { ...opening, id: 5 }
+    const terminal = { ...result, id: 5, kind: 'event', meta: { turnEnd: 'FINISHED' } } as const
+    for (const boundary of [next, terminal]) {
+      expect(routineProgress([opening, sent, boundary, { ...sent, id: 6 }], 1, 'Release')).toEqual(expected)
+    }
+    expect(routineProgress([opening, sent, next], 5, 'Release')).toEqual({ texts: [], urgentUsed: false, sendsSinceWork: 0 })
+    expect(routineProgress([opening, sent], 1, 'Other')).toBeUndefined()
+  })
+
+  it('keeps linked revisions and excludes other cards, finals and delegations', () => {
+    const excluded = [{ final: true }, { agentSend: true }, { groupChain: {} }, { message: { type: 'draft' } }]
+    expect(routineProgress([opening, { ...opening, id: 2, meta: { revisionOf: 1 } }, { ...sent, id: 3 },
+      ...excluded.map((extra, i) => ({ ...sent, id: 4 + i, meta: { ...sent.meta, ...extra } }))
+    ], 1, 'Release')).toEqual(expected)
+  })
+
+  it('requires a matching result and ignores a refused activation', () => {
+    const rows = [opening, sent, call]
+    expect(routineProgress(rows, 1, 'Release')).toEqual(expected)
+    for (const extra of [{ error: true }, { activatedGroups: ['files'] }, { callId: 'other' }]) {
+      expect(routineProgress([...rows, { ...result, meta: { ...result.meta, ...extra } }], 1, 'Release')).toEqual(expected)
+    }
+    expect(routineProgress([...rows, result], 1, 'Release')).toEqual({ ...expected, sendsSinceWork: 0 })
   })
 })

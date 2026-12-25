@@ -85,7 +85,7 @@ describe('PL1: la voce «Plugin» nella barra', () => {
 })
 
 describe('PL1: dal menu dell\'account spariscono le tre voci', () => {
-  it('«Collega app», «Skill» e «Server MCP» non ci sono più; restano Impostazioni e Tema', () => {
+  it('«Collega app», «Skill» e «Server MCP» non ci sono più; resta Impostazioni e il tema si sceglie in Aspetto', () => {
     const menu = accountMenuContent()
     expect(menu).not.toContain('<Trans>Collega app</Trans>')
     expect(menu).not.toContain('<Trans>Skill</Trans>')
@@ -94,7 +94,9 @@ describe('PL1: dal menu dell\'account spariscono le tre voci', () => {
     expect(menu).not.toContain('setSkillsOpen')
     expect(menu).not.toContain('setMcpOpen')
     expect(menu).toContain('<Trans>Impostazioni</Trans>')
-    expect(menu).toContain('<Trans>Tema</Trans>')
+    expect(menu).not.toContain('<Trans>Tema</Trans>')
+    const settings = readFileSync(new URL('../components/Settings.tsx', import.meta.url), 'utf8')
+    expect(settings).toMatch(/<SettingsGroup label=\{<Trans>Aspetto<\/Trans>\}>\s*<SettingsRow\s+title=\{<Trans>Tema<\/Trans>\}/)
   })
 })
 

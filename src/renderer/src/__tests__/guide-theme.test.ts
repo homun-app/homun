@@ -137,12 +137,12 @@ describe('GC4: le sbavature viste nelle catture', () => {
   const BOT = fileURLToPath(new URL('../bot/Bot.tsx', import.meta.url))
   const botSrc = readFileSync(BOT, 'utf8')
 
-  it('GC4.1 i puntini di thinking si vedono su ENTRAMBI i temi (muted-foreground, non bot-ink)', () => {
-    // nel tema scuro --bot-ink è quasi nero su fondo scuro: i puntini spariscono.
-    // --muted-foreground si vede sui due temi (chiaro 0.5 / scuro 0.7)
-    const extras = botSrc.slice(botSrc.indexOf('function Extras'), botSrc.indexOf('const JELLY'))
-    expect(extras).toContain('var(--muted-foreground)')
-    expect(extras).not.toContain('var(--bot-ink)')
+  it('A3 thinking animates the high-contrast eyes inside the silhouette', () => {
+    expect(botSrc).toContain('className="bot-eyes"')
+    expect(css).toMatch(/bot--thinking[^{}]+\.bot-eyes\s*\{ animation: bot-look/)
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.bot \*[^}]+animation: none !important/)
+    expect(css).toContain('.bots-paused .bot * { animation-play-state: paused !important; }')
+    expect(botSrc).not.toContain('<animate')
   })
 
   it('GC4.1 l\'ombra sotto la mascotte: nel tema scuro un alone chiaro molto tenue', () => {

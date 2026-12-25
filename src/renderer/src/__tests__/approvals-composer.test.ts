@@ -12,7 +12,6 @@ import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll } from '
 import { callsOf, stubApiMethod } from './render-helper-install'
 import type { ApprovalsCenterRow, TranscriptEntry } from '../../../shared/types'
 
-vi.mock('../components/ui/dialog', () => ({}) as never)
 vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
 vi.mock('../components/PageView', () => ({ PageView: () => null }))
 vi.mock('../components/MemoryPanel', () => ({ MemoryPanel: () => null }))

@@ -99,6 +99,8 @@ export interface InstalledPlugin {
 
 export /** Le proposte di plugin in attesa della decisione (staging vivo). */
 interface PendingPlugin {
+  registration: import('../marketplace-manager').RegisteredMarketplace
+  reviewRef: string
   plugin: MarketplacePlugin
   marketplaceName: string
   marketplaceSource: string

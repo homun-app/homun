@@ -29,7 +29,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
 import {
-  refInfo, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
+  refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
   errorSection, fieldIsCredential, parseEvaluateResult, parseEvaluateJson, SNAPSHOT_BLOCKED_NOTE,
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
@@ -88,7 +88,7 @@ export const browserToolDefs: ToolDef[] = [
     description: 'Opens a URL in the bot\'s browser (http/https only) and returns the page snapshot. It is the step after web_search/web_fetch: for JavaScript-built sites, forms and pages that web_fetch cannot read.',
     parameters: {
       type: 'object',
-      properties: { url: { type: 'string', description: 'http/https URL of the page' } },
+      properties: { url: { type: 'string', description: 'HTTP(S) URL' } },
       required: ['url']
     }
   },
@@ -98,8 +98,9 @@ export const browserToolDefs: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        ref: { type: 'string', description: 'Ref of the element to start from (optional)' },
-        depth: { type: 'number', description: 'Maximum depth of the tree (optional)' }
+        ref: { type: 'string', description: 'Element ref' },
+        depth: { type: 'number', description: 'Max tree depth' },
+        query: { type: 'string', maxLength: 200, description: 'Find controls by visible label only, without ref or depth. Never include private data.' }
       },
       required: []
     }
@@ -143,7 +144,7 @@ export const browserToolDefs: ToolDef[] = [
     description: 'Presses a key on the page (e.g. "Enter", "Tab", "Escape").',
     parameters: {
       type: 'object',
-      properties: { key: { type: 'string', description: 'Key or combo (e.g. Enter, Control+a)' } },
+      properties: { key: { type: 'string', description: 'E.g. Enter, Control+a' } },
       required: ['key']
     }
   },
@@ -159,7 +160,7 @@ export const browserToolDefs: ToolDef[] = [
       type: 'object',
       properties: {
         text: { type: 'string', description: 'Text to wait for (optional)' },
-        seconds: { type: 'number', description: 'Seconds to wait (optional, maximum 30)' }
+        seconds: { type: 'number', description: 'Wait up to 30s' }
       },
       required: []
     }
@@ -171,7 +172,7 @@ export const browserToolDefs: ToolDef[] = [
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['new', 'select', 'close'], description: 'Action on the tab' },
-        index: { type: 'number', description: 'Index of the tab (for select/close)' },
+        index: { type: 'number', description: 'Tab index for select/close' },
         url: { type: 'string', description: 'URL of the new tab (for new)' }
       },
       required: ['action']
@@ -1065,6 +1066,11 @@ export async function autocompleteFocused(agentId: string): Promise<boolean> {
 }
 
 async function runBrowserTool(agentId: string, tool: string, input: Record<string, unknown>): Promise<BrowserToolResult> {
+  const query = tool === 'browser_snapshot' ? input.query : undefined
+  if (query !== undefined && (typeof query !== 'string' || query.length > 200 ||
+      (query.trim() && (input.ref !== undefined || input.depth !== undefined)))) {
+    return { output: 'Use a control label up to 200 characters without ref or depth.', meta: { browserError: true } }
+  }
   const session = await getBrowserSession(agentId)
   const ref = String(input.ref ?? '')
   let mcpName: string
@@ -1244,10 +1250,15 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   const redacted = redactBrowserSecrets(agentId, composed)
   const challenge = snapshotChallenge(redacted)
   const focused = !challenge && SNAPSHOT_AFTER_ACTIONS.has(tool) ? focusFormDialog(redacted) : redacted
-  const truncated = truncateSnapshot(focused)
   // fase 19a (correzioni 3, M5.3): con la sfida vince la nota della sfida; la
   // nota del login va in fondo DOPO una riga vuota, come quella della sfida
   const loginNote = challenge ? null : await loginNoteFor(agentId, session, tool)
+  // Only narrow the model view. Page checks, credentials, refs and approval
+  // decisions continue to use the full redacted page for this session.
+  const filtered = typeof query === 'string' && query.trim() && !challenge && !res.isError &&
+    !selection && !loginNote && !menu && session.loginNoteUrl !== session.url.split('#')[0] &&
+    !userControlActive(agentId) ? controlSnapshot(redacted, query) : undefined
+  const truncated = truncateSnapshot(filtered ?? focused)
   let output = challenge ? `${truncated.text}\n\n${SNAPSHOT_BLOCKED_NOTE}` : truncated.text
   if (loginNote) output = `${output}\n\n${loginNote.text}`
   // T4: le opzioni della combobox ci sono → la riga che dice la mossa giusta
@@ -1285,6 +1296,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     meta: {
       browserPage: true,
       url: session.url,
+      ...(filtered !== undefined ? { snapshotFiltered: true } : {}),
       ...(truncated.truncated || focused !== redacted ? { snapshotTruncated: true } : {}),
       ...(challenge ? { challenge: true } : {}),
       ...(loginNote ? { loginForm: loginNote.kind } : {}),

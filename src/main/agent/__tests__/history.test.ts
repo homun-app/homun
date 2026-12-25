@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMessages, visibleReplyEntries, sendResultText } from '../history'
+import { buildMessages, buildTurnMessages, visibleReplyEntries, sendResultText } from '../history'
 import { deliveredResultText } from '../turn-sends'
 import type { TranscriptEntry } from '../../../shared/types'
 
@@ -521,4 +521,170 @@ describe('U4 — buildMessages: il timbro [Sent: …] dal createdAt salvato', ()
     expect(JSON.stringify(entries)).toBe(copy)
     expect(entries[0]!.content).toBe('ciao')
   })
+})
+
+describe('context after a quiet presence check', () => {
+  const opening = () => mk('message', 'user', 'CHECK_IN_INTERNAL', { initiator: 'LOOK_AROUND' })
+  const end = () => mk('event', 'system', 'Done', { turnEnd: 'FINISHED' })
+  it('omits a completed silent check from the model and the compaction input without deleting evidence', async () => {
+    const { effectiveEntries } = await import('../history')
+    const { entriesToDigest } = await import('../compaction')
+    const rows = [
+      mk('message', 'user', 'INV-42'), opening(),
+      mk('thinking', 'assistant', 'transient'),
+      mk('tool-call', 'assistant', 'read', { name: 'calendar', id: 'call1', arguments: '{}' }),
+      mk('tool-result', 'system', 'TRANSIENT_READING', { callId: 'call1' }),
+      mk('thinking', 'assistant', 'NO_RESPONSE'), end(),
+      opening(), mk('thinking', 'assistant', 'NO_RESPONSE NO_RESPONSE'), end(),
+      mk('message', 'user', 'Novità?')
+    ]
+    const saved = JSON.stringify(rows)
+    expect(effectiveEntries(rows)).toEqual([rows[0], rows.at(-1)])
+    for (const text of [JSON.stringify(buildMessages(sys, rows)), entriesToDigest(effectiveEntries(rows))]) {
+      expect(text).toContain('INV-42')
+      expect(text).toContain('Novità?')
+      expect(text).not.toMatch(/CHECK_IN_INTERNAL|NO_RESPONSE|TRANSIENT_READING|transient/)
+    }
+    expect(JSON.stringify(rows)).toBe(saved)
+  })
+  it('never folds an unmatched call, approval, summary or task into a quiet check', async () => {
+    const { effectiveEntries } = await import('../history')
+    for (const extra of [
+      mk('tool-call', 'assistant', 'read', { id: 'unmatched' }),
+      mk('approval', 'system', 'Review'),
+      mk('summary', 'system', 'Preserve'),
+      mk('thinking', 'assistant', 'Separate', { taskId: 7 })
+    ]) {
+      const rows = [opening(), extra, mk('thinking', 'assistant', 'NO_RESPONSE'), end()]
+      expect(effectiveEntries(rows)).toEqual([rows[0], extra, rows[3]])
+    }
+  })
+  it('keeps visible reports, in-flight work, subsequent human openings and routine evidence', async () => {
+    const { effectiveEntries } = await import('../history')
+    const rows = [
+      opening(), mk('send-message', 'assistant', 'Friday', { message: { type: 'text', text: 'Friday' } }), end(),
+      opening(), mk('message', 'user', 'Human request'), mk('thinking', 'assistant', 'NO_RESPONSE_POLICY'), end(),
+      mk('message', 'user', 'Check releases', { initiator: 'ROUTINE' }),
+      mk('tool-result', 'system', '2.1.0'), mk('thinking', 'assistant', 'NO_RESPONSE'), end(),
+      opening(), mk('tool-result', 'system', 'ongoing')
+    ]
+    expect(effectiveEntries(rows)).toEqual(rows.filter(e => e.content !== 'NO_RESPONSE'))
+  })
+})
+
+describe('turn identity after compaction', () => {
+  function history() {
+    const old = mk('message', 'user', 'Old request')
+    const request = mk('message', 'user', 'Write draft')
+    const correction = mk('message', 'user', 'Shorter', { revisionOf: request.id })
+    const summary = mk('summary', 'system', '/fictional-consent', { coversUpTo: old.id })
+    return { old, request, correction, summary, rows: [old, request, correction, summary] }
+  }
+
+  it('keeps the original opening for expansion and attachments across a correction', () => {
+    const { rows, request } = history()
+    const { opening, messages } = buildTurnMessages(sys, rows, ['fresh'], { openingId: request.id, timeZone: 'UTC' })
+    expect(messages[1]?.content).toContain('/fictional-consent')
+    expect(messages[2]?.content).toContain('Write draft')
+    expect(messages[3]?.content).toContain('Shorter')
+    expect(opening).toBe(messages[2])
+    expect(messages.map(m => m.images)).toEqual([undefined, undefined, ['fresh'], undefined])
+  })
+
+  it('never substitutes historical context or an in-turn correction for a missing opening', () => {
+    const { old, request, correction, summary, rows } = history()
+    for (const [entries, openingId, maxMessages] of [
+      [rows, old.id, 40], [rows, summary.id, 40], [rows, correction.id, 40],
+      [rows, request.id, 1], [[old, summary], undefined, 40]
+    ] as const) {
+      const result = buildTurnMessages(sys, [...entries], ['fresh'], { openingId, maxMessages, timeZone: 'UTC' })
+      expect(result.opening).toBeUndefined()
+      expect(result.messages.every(m => !m.images?.length)).toBe(true)
+    }
+  })
+})
+
+describe('Library document receipts in model history', () => {
+  function documentRows(name = 'write_document') {
+    const call = { id: 'aa', name, arguments: JSON.stringify({ title: 'Report', content: 'x'.repeat(8192) }) }
+    const card = { type: 'document', id: 'lib_1', title: 'Report', version: 1 }
+    const request = mk('message', 'user', 'write')
+    const action = mk('tool-call', 'assistant', name, { ...call })
+    const saved = mk('tool-result', 'system', 'saved', { callId: call.id, libraryCard: { ...card } })
+    const sent = mk('send-message', 'assistant', card.title, { call, message: card })
+    return { request, action, saved, sent, card, call }
+  }
+
+  it.each(['write_document', 'edit_document'])('sends %s once with both receipts', name => {
+    const { request, action, saved, sent, call } = documentRows(name)
+    const entries = [request, action, saved, sent]
+    const before = JSON.stringify(entries)
+    const out = buildMessages(sys, entries)
+    expect(out).toHaveLength(4)
+    expect(out[2]).toMatchObject({ role: 'assistant', toolCalls: [call] })
+    expect(out[3]).toEqual({ role: 'tool', toolCallId: 'aa', content: 'saved\n' + sendResultText(sent) })
+    expect(JSON.stringify(entries)).toBe(before)
+    expect(visibleReplyEntries(entries, request.id)).toContain(sent)
+  })
+
+  it.each(['version', 'id', 'title', 'arguments', 'error', 'held', 'separated', 'task', 'callId', 'other'])(
+    'retains a distinct card for %s', reason => {
+      const { request, action, saved, sent, card, call } = documentRows(reason === 'other' ? 'unknown' : undefined)
+      if (reason === 'version') card.version++
+      if (reason === 'id') card.id = 'lib_2'
+      if (reason === 'title') card.title = 'Another'
+      if (reason === 'arguments') call.arguments = '{}'
+      if (reason === 'error') saved.meta!.error = true
+      if (reason === 'held') sent.meta!.held = true
+      if (reason === 'task') sent.meta!.taskId = 12
+      if (reason === 'callId') call.id = 'bb'
+      const between = reason === 'separated' ? [mk('event', 'system', 'boundary')] : []
+      const out = buildMessages(sys, [request, action, saved, ...between, sent])
+      expect(out.flatMap(m => m.toolCalls ?? [])).toHaveLength(2)
+      expect(out.at(-1)?.content).toBe(sendResultText(sent))
+    }
+  )
+})
+
+describe('Chart receipts in model history', () => {
+  function chartRows() {
+    const card = { type: 'chart', id: 'k1', title: 'Flow' }
+    const args = { kind: 'mermaid', title: card.title, spec: 'graph TD;A-->B' }
+    const call = { id: 'c1', name: 'visualize', arguments: JSON.stringify(args) }
+    const request = mk('message', 'user', 'draw')
+    const action = mk('tool-call', 'assistant', call.name, { ...call })
+    const saved = mk('tool-result', 'system', 'saved', { callId: call.id, libraryCard: { ...card } })
+    const sent = mk('send-message', 'assistant', card.title, { call, message: card })
+    return { request, action, saved, sent, card, call }
+  }
+
+  it('keeps the original call and both receipts without changing the transcript', () => {
+    const { request, action, saved, sent, call } = chartRows()
+    const rows = [request, action, saved, sent]
+    const before = JSON.stringify(rows)
+    const out = buildMessages(sys, rows)
+    expect(out.flatMap(m => m.toolCalls ?? [])).toEqual([call])
+    expect(out.at(-1)?.content).toBe('saved\n' + sendResultText(sent))
+    expect(JSON.stringify(rows)).toBe(before)
+    expect(visibleReplyEntries(rows, request.id)).toContain(sent)
+  })
+
+  it.each(['task', 'agent', 'type', 'id', 'title', 'arguments', 'held', 'separated', 'error', 'name'])(
+    'keeps two calls for %s', reason => {
+      const { request, action, saved, sent, card, call } = chartRows()
+      if (reason === 'task') sent.meta!.taskId = 2
+      if (reason === 'agent') saved.agentId = 'other'
+      if (reason === 'type') saved.meta!.libraryCard = { ...card, type: 'document' }
+      if (reason === 'id') card.id = 'k2'
+      if (reason === 'title') card.title = 'New'
+      if (reason === 'arguments') action.meta!.arguments = '{}'
+      if (reason === 'held') sent.meta!.held = true
+      if (reason === 'error') saved.meta!.error = true
+      if (reason === 'name') action.meta!.name = call.name = 'write_document'
+      const between = reason === 'separated' ? [mk('event', 'system', 'boundary')] : []
+      const out = buildMessages(sys, [request, action, saved, ...between, sent])
+      expect(out.flatMap(m => m.toolCalls ?? [])).toHaveLength(2)
+      expect(out.at(-1)?.content).toBe(sendResultText(sent))
+    }
+  )
 })

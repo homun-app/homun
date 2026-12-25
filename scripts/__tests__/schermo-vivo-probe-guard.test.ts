@@ -4,6 +4,7 @@
 // NESSUN container/docker/osascript/sudo/apertura vera, rete solo su
 // 127.0.0.1, temporanei SOLO con mkdtemp nella cartella di fase, pulizia dei
 // daemon a fine corsa. Come le guardie delle altre sonde.
+import { DEV_TMP } from '../lib/base-temporanea.mjs'
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -51,7 +52,10 @@ describe('guardia sonda fase-schermo-vivo', () => {
     // il percorso lo si costruisce a pezzi: nel codice dei TEST non può esserci
     // il letterale (guardia ci-beta5)
     const tmpBase = ['var', 'folders', 'nb', 'r6fbsdsn3z58bkbb9w55nn780000gn', 'T'].join('/')
-    expect(src).toContain(`const TMP_BASE = '/${tmpBase}'`)
+    expect(DEV_TMP).toBe(`/${tmpBase}`)
+    expect(src).toContain("import { baseTemporanea } from './lib/base-temporanea.mjs'")
+    expect(src).toContain('const TMP_BASE = baseTemporanea()')
+    expect(src).toContain('TMPDIR: process.env.SANDBOT_TEST_TMP_BASE')
     expect(src.match(/mkdtempSync\(join\(TMP_BASE/g)?.length).toBeGreaterThanOrEqual(2)
     // K4: la cancellazione passa dall'helper condiviso cleanupProbeRun (attesa
     // dei pid, rmSync, CONTROLLO che non esistano più, secondo tentativo)

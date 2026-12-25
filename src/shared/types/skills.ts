@@ -72,6 +72,14 @@ export interface SkillLibraryItem {
 }
 
 /** PL6 (fase plugin): una skill trovata nelle altre app (Cursor, Codex, ZCode, Claude Code). */
+export interface SkillTransferPreview {
+  name: string
+  source: string
+  destination: string
+  files: Array<{ path: string; text: string }>
+  digest: string
+}
+
 export interface SkillImportRowRpc {
   name: string
   description: string

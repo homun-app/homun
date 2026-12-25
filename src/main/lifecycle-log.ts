@@ -11,6 +11,7 @@
 // (daemon-connect-start / connected / connect-failed).
 // MAI dati dell'utente: solo pid, flag, conteggi e durate. Un errore del fs
 // NON si propaga mai (il registro non deve fermare l'app).
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, mkdirSync, existsSync, statSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -107,5 +108,35 @@ export function createLifecycleLog(
       }
     },
     sinceBoot: () => Math.max(0, d.now() - bootAt)
+  }
+}
+
+
+// Never retain an arbitrary OS error, path or endpoint as a connection reason.
+export function connectionFailure(reason: unknown, startupTimeout?: string): string {
+  if (startupTimeout && reason === startupTimeout) return 'startup-timeout'
+  switch (reason) {
+    case 'token rifiutato dal daemon': return 'rejected'
+    case 'daemon handshake timed out': return 'handshake-timeout'
+    default: return 'unavailable'
+  }
+}
+
+// A second UI instance can interleave boot and lock-denied with the owner.
+// Stamp each process independently, including lines written after rotation.
+export function withSession(sink: LifecycleLine, startupTimeout?: string): LifecycleLine {
+  const session = randomUUID()
+  return {
+    sinceBoot: sink.sinceBoot,
+    line(event, fields = {}) {
+      if (event === 'daemon-connect-failed' || event === 'daemon-activate-failed') {
+        fields = { ms: fields.ms, took: fields.took, reason: connectionFailure(fields.reason, startupTimeout) }
+      } else if (event === 'did-fail-load') {
+        fields = { ms: fields.ms, code: typeof fields.code === 'number' ? fields.code : undefined, main: fields.main }
+      } else if (event === 'render-process-gone') {
+        fields = { ms: fields.ms, exit: typeof fields.exit === 'number' ? fields.exit : undefined }
+      }
+      sink.line(event, { ...fields, session })
+    }
   }
 }

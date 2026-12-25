@@ -15,6 +15,7 @@ import {
   ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, APP_REQUIRED_RESULT, isAccessibilityError,
   KEYBOARD_MOUSE_ACTIONS
 } from '../../computeruse'
+import { useAppTool } from '../tools/computer'
 import { createFakeComputerUseIO, type FakeDesktop } from '../../computeruse/fake'
 
 let desk: FakeDesktop
@@ -209,7 +210,39 @@ describe('U5 — il risultato dice dove è finita l’azione', () => {
     desk.state.activates = false
     desk.state.frontmost = 'Mail'
     const r2 = await executeUseApp({ action: 'open_app', app: 'Safari' })
-    expect(r2.output).toBe('App "Safari" activated; the app in front is now Mail')
+    expect(r2.error).toBe(true)
+    expect(r2.output).toContain('Safari')
+    expect(r2.output).toContain('Mail')
+    expect(r2.output).not.toContain('activated')
+    expect(desk.records.filter(x => x.op === 'open')).toHaveLength(2)
+  })
+
+  it('reports an unconfirmed launch to the tool when focus is unknown or belongs to Homun', async () => {
+    desk.state.activates = false
+    for (const front of ['', 'Homun', 'Safari']) {
+      desk.state.frontmost = front
+      desk.state.pids = { Safari: 4242 }
+      const result = await useAppTool('fixture', 'use-app', { action: 'open_app', app: 'Safari' }, {})
+      expect(result.meta.error).toBe(true)
+      expect(result.output).not.toContain('activated')
+      expect(result.images).toEqual([])
+    }
+  })
+
+  it('recognizes the localized app that was actually selected and case variants', async () => {
+    for (const [app, expected] of [['Calcolatrice', 'Calculator'], ['safari.app', 'Safari']] as const) {
+      const result = await executeUseApp({ action: 'open_app', app })
+      expect(result.error).toBeFalsy()
+      expect(result.output).toContain('now ' + expected)
+    }
+  })
+
+  it('stops after opening if consent changes before the foreground check', async () => {
+    const result = await useAppTool('fixture', 'use-app', { action: 'open_app', app: 'Safari' },
+      { localGrantCurrent: () => desk.records.length === 0 })
+    expect(result.meta.error).toBe(true)
+    expect(result.output).toContain('permission changed')
+    expect(desk.records.map(r => r.op)).toEqual(['open'])
   })
 })
 

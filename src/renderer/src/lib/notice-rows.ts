@@ -125,6 +125,8 @@ export type ChatTimelineItem<T extends TranscriptEntry = TranscriptEntry> =
     }
 
 export interface GroupChatRowsOpts {
+  /** Full transcript before hidden user openings are filtered out. */
+  transcript?: readonly TranscriptEntry[]
   /** True mentre il bot sta lavorando e non ha ancora iniziato la risposta in diretta. */
   working?: boolean
   /** True quando «passaggi di debug» è attivo (Impostazioni › Generali): rimette visibili gli avvisi di coda serviti (CE4). */
@@ -195,7 +197,7 @@ export function noticeHasAction(entry: Pick<TranscriptEntry, 'kind' | 'meta'>): 
  * riepilogo…» e le righe di approvazione/decisione presa sono contenuti.
  */
 export function isSystemChatRow(entry: Pick<TranscriptEntry, 'kind' | 'role' | 'meta'>): boolean {
-  if (entry.kind === 'notice') return true
+  if (entry.kind === 'notice') return entry.meta?.queueFailed !== true
   if (entry.kind === 'message') return isAutomaticOpening(entry)
   if (entry.kind === 'event') {
     if (entry.meta?.summaryMessageId !== undefined && typeof entry.meta?.groupId === 'number') return false
@@ -206,6 +208,7 @@ export function isSystemChatRow(entry: Pick<TranscriptEntry, 'kind' | 'role' | '
 }
 
 const MODEL_ERROR_IDS = new Set([
+  'notice.outputLimit',
   'notice.modelError',
   'notice.modelNotResponding',
   'notice.modelEmpty',
@@ -314,7 +317,7 @@ export function groupChatRows<T extends TranscriptEntry>(
 ): ChatTimelineItem<T>[] {
   const working = opts.working === true
   // CE4: gli avvisi della coda seguiti da una risposta del bot spariscono (salvo debugSteps)
-  const visible = filterServedQueueNotices(entries, { debugSteps: opts.debugSteps === true })
+  const visible = filterServedQueueNotices(entries, { debugSteps: opts.debugSteps === true }, opts.transcript)
   const out: ChatTimelineItem<T>[] = []
   let i = 0
   while (i < visible.length) {
@@ -351,19 +354,26 @@ export function groupChatRows<T extends TranscriptEntry>(
       }
     }
 
-    // CE2: se l'ultima riga in fondo è un avviso con azione e il bot è fermo, resta fuori sotto
-    let trailingAction: SystemRowItem<T> | null = null
-    if (isTrailing && !working && expanded.length > 0 && noticeHasAction(expanded[expanded.length - 1]!.entry)) {
+    // A cut-off reply also needs a visible explanation, without a retry button.
+    let trailingNotice: SystemRowItem<T> | null = null
+    const tail = expanded.at(-1)?.entry
+    if (isTrailing && !working && tail && (noticeHasAction(tail) || noticeUiId(tail) === 'notice.outputLimit')) {
       const last = expanded.pop()!
-      trailingAction = { entry: last.entry, repeat: last.repeat }
+      trailingNotice = { entry: last.entry, repeat: last.repeat }
     }
 
     if (expanded.length === 1) {
       out.push({ kind: 'row', entry: expanded[0]!.entry, repeat: expanded[0]!.repeat })
     } else if (expanded.length > 1) {
       const summary = summarizeRows(expanded)
+      // Keep the latest queue outcome visible even after repeated older errors.
+      // Full counts and the order of the expanded rows stay unchanged.
+      const last = expanded[expanded.length - 1]!.counts.at(-1)?.kind
+      const priority = isTrailing && !trailingNotice && (last === 'queued' || last === 'discarded')
+        ? summary.find(c => c.kind === last) : undefined
+      const headerCounts = priority ? [priority, ...summary.filter(c => c !== priority)] : summary
       const rows = expanded.map(({ entry, repeat }) => ({ entry, repeat }))
-      const live = isTrailing && working && trailingAction === null
+      const live = isTrailing && working && trailingNotice === null
       const hiddenBefore = live ? Math.max(0, rows.length - LIVE_SYSTEM_GROUP_LIMIT) : 0
       const visibleRows = hiddenBefore > 0 ? rows.slice(-LIVE_SYSTEM_GROUP_LIMIT) : rows
       out.push({
@@ -373,14 +383,14 @@ export function groupChatRows<T extends TranscriptEntry>(
         visibleRows,
         hiddenBefore,
         summary,
-        headerCounts: summary.slice(0, 2),
+        headerCounts: headerCounts.slice(0, 2),
         hasMoreTypes: summary.length > 2,
         live
       })
     }
 
-    if (trailingAction !== null) {
-      out.push({ kind: 'row', entry: trailingAction.entry, repeat: trailingAction.repeat })
+    if (trailingNotice !== null) {
+      out.push({ kind: 'row', entry: trailingNotice.entry, repeat: trailingNotice.repeat })
     }
   }
   return out

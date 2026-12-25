@@ -1,3 +1,4 @@
+import { openChatText, openChatMeta, chatConfig, attachChatKey } from './chat-protection'
 import { assertAttempt } from './attempt'
 // Store persistente: SQLite via node:sqlite (nativo, zero rebuild) — transcript event-sourced
 // come l'originale (CommitTranscriptEntries).
@@ -5,18 +6,19 @@ import { assertAttempt } from './attempt'
 // Fase 2: nessuna dipendenza da electron.app — il path dei dati arriva
 // dall'esterno (arg --data del daemon, env SANDBOT_DATA_DIR, o setDataDir
 // chiamato dal main Electron), così lo stesso store serve app e daemon.
+import { checkRevocations, trackRevocations } from './revocation-checkpoint'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { currentMission, linkUsage } from './mission-context'
-import { DELIVERY_DDL } from './delivery'
+import { DeliveryWriteError, DELIVERY_DDL, deliveryTransaction, routineSourceKey, pollHistoryKey, pollReferenceKey, preserveCalendarArgs, reconcileCalendar } from './delivery'
 import { JOBS_DDL } from './jobs'
 // X1 (fase sicurezza-beta16): le pure dei bot rimossi (il modulo resta leggero
 // e mockabile a parte: il loop lo usa dove lo store è mockato nei test)
 import { agentRemoved, removedAgentRefusalOf } from './removed'
 // fase 16c (C5): lo storico delle esecuzioni delle routine (Attività globale)
-import { ROUTINE_RUNS_DDL } from './routine-runs'
+import { linkHeldOutput, ROUTINE_RUNS_DDL } from './routine-runs'
 import { GROUPS_DDL, migrateGroupCoordinators, migrateGroupAutonomy, ensureGroupCoordinator, groupsOfMember } from './groups'
 // S1 (fase squadra-sicurezza): la durata del grant di missione (8 ore) per
 // riconoscere alla migrazione i grant del formato vecchio
@@ -34,9 +36,11 @@ import { ui } from '../../shared/ui-text'
 import { UI } from '../../shared/ui-messages'
 
 let _dir: string | null = null
+let profileDir: string | undefined
 
 /** Sostituisce la directory dati (main Electron: userData/data). */
-export function setDataDir(dir: string): void {
+export function setDataDir(dir: string, profile?: string): void {
+  profileDir = profile
   _dir = dir
 }
 
@@ -46,19 +50,42 @@ export function dataDir(): string {
   return dir
 }
 
-function open(): DatabaseSync {
+function open(unlocked?: {config:string, key:Buffer}): DatabaseSync {
   const db = new DatabaseSync(join(dataDir(), 'sandbot.db'))
+  try {
+    db.exec('PRAGMA busy_timeout = 5000')
+    const config = chatConfig(db)
+    if (config !== null) {
+      if (!unlocked || config !== unlocked.config) throw Error('Chat locked')
+      attachChatKey(db, unlocked.key)
+    }
+    checkRevocations(db, dataDir(), profileDir)
+  } catch (error) {
+    db.close()
+    throw error
+  }
   // fase 16b (S1.1): la connessione si registra SUBITO — le migrazioni in
   // fondo a open() chiamano funzioni di store che usano db() (per esempio
   // migrateGroupCoordinators): senza questo, quella chiamata riaprirebbe
   // open() su una SECONDA connessione, in ricorsione
   _db = db
+  try {
+    initializeStore(db)
+    trackRevocations(db, profileDir !== undefined)
+    return db
+  } catch (error) {
+    _db = null
+    db.close()
+    throw error
+  }
+}
+
+function initializeStore(db: DatabaseSync): void {
   // fase 16c correzioni (R2.1): secure_delete su OGNI connessione — il DB tiene
   // dati sensibili (chiavi API prima della migrazione, segreti del vault) e
   // senza di lui SQLite lascia i byte cancellati nelle pagine e nel WAL
   db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
+    PRAGMA main.journal_mode = WAL;
     PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS agents (
       id TEXT PRIMARY KEY,
@@ -91,6 +118,12 @@ function open(): DatabaseSync {
       created_at INTEGER,
       scope TEXT,
       agent_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS grant_revocations (
+      grant_id INTEGER PRIMARY KEY,
+      agent_id TEXT,
+      category TEXT NOT NULL,
+      at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS approvals (
       id TEXT PRIMARY KEY,
@@ -150,6 +183,18 @@ function open(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_model_usage_at ON model_usage(at);
     ${JOBS_DDL}
     ${ROUTINE_RUNS_DDL}
+    CREATE TABLE IF NOT EXISTS routine_outputs (
+      entry_id INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+      attempt INTEGER NOT NULL,
+      run_id INTEGER NOT NULL REFERENCES routine_runs(id) ON DELETE CASCADE,
+      held_at INTEGER NOT NULL,
+      released_at INTEGER,
+      deferrals INTEGER NOT NULL DEFAULT 0,
+      last_deferred_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_output_job ON routine_outputs(job_id);
+    CREATE INDEX IF NOT EXISTS idx_output_run ON routine_outputs(run_id);
     ${GROUPS_DDL}
     ${SHELL_JOBS_DDL}
     ${SUBAGENTS_DDL}
@@ -216,6 +261,7 @@ function open(): DatabaseSync {
   for (const [col, ddl] of [
     ['created_by', "ALTER TABLE agents ADD COLUMN created_by TEXT"],
     ['section', "ALTER TABLE agents ADD COLUMN section TEXT DEFAULT ''"],
+    ['role_key', 'ALTER TABLE agents ADD COLUMN role_key TEXT'],
     ['parent_id', "ALTER TABLE agents ADD COLUMN parent_id TEXT"],
     ['avatar', "ALTER TABLE agents ADD COLUMN avatar TEXT"],
     // B2 (fase beta.4): il nome scritto nel dialogo «Nuovo» — update_self può
@@ -227,10 +273,32 @@ function open(): DatabaseSync {
   ] as const) {
     if (!agentPresent.has(col)) db.exec(ddl)
   }
+  // Snapshot all writers, including bot tools, in the same statement as the change.
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS imported_role ON agents(role_key) WHERE role_key IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS instruction_history (
+      revision INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT NOT NULL,
+      body TEXT NOT NULL, replaced_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS instruction_history_bot ON instruction_history(agent_id, revision);
+    CREATE TRIGGER IF NOT EXISTS instructions_changed AFTER UPDATE OF description ON agents
+    WHEN OLD.parent_id IS NULL AND OLD.description IS NOT NEW.description BEGIN
+      INSERT INTO instruction_history(agent_id, body, replaced_at)
+      VALUES (OLD.id, coalesce(OLD.description, ''), CAST(unixepoch('subsec') * 1000 AS INTEGER));
+      DELETE FROM instruction_history WHERE agent_id = OLD.id AND revision IN (
+        SELECT revision FROM instruction_history WHERE agent_id = OLD.id ORDER BY revision DESC LIMIT -1 OFFSET 20
+      );
+    END;
+    CREATE TRIGGER IF NOT EXISTS instructions_removed AFTER DELETE ON agents BEGIN
+      DELETE FROM instruction_history WHERE agent_id = OLD.id;
+    END;
+  `)
   // fase 12 (correzione J2): la colonna del SIGILLO del lotto — il lotto si
   // sveglia solo quando anche il turno del padre che l'ha creato è finito
   const subCols = db.prepare("SELECT name FROM pragma_table_info('subagents')").all() as Array<{ name: string }>
   if (!subCols.some((c) => c.name === 'sealed')) db.exec('ALTER TABLE subagents ADD COLUMN sealed INTEGER DEFAULT 0')
+  if (!subCols.some((c) => c.name === 'parent_entry_id')) db.exec('ALTER TABLE subagents ADD COLUMN parent_entry_id INTEGER')
+  if (!subCols.some((c) => c.name === 'mission_root')) db.exec('ALTER TABLE subagents ADD COLUMN mission_root INTEGER')
   // fase 18b (H3): il livello di ragionamento del bot ('default' = la 18a)
   if (!agentPresent.has('thinking')) db.exec("ALTER TABLE agents ADD COLUMN thinking TEXT DEFAULT 'default'")
   // fase 18b (H7): il modello PROPRIo della routine (null = quello del bot)
@@ -299,6 +367,12 @@ function open(): DatabaseSync {
   const toolUseCols = db.prepare("SELECT name FROM pragma_table_info('tool_use')").all() as Array<{ name: string }>
   if (!toolUseCols.some((c) => c.name === 'allowed_by')) db.exec('ALTER TABLE tool_use ADD COLUMN allowed_by TEXT')
   db.exec('CREATE INDEX IF NOT EXISTS idx_tool_use_allowed ON tool_use(allowed_by, at)')
+  // Keep the same effective date and tie breakers as the bounded approval log.
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_approvals_log
+    ON approvals(COALESCE(decided_at, created_at) DESC, id DESC)
+    WHERE status IN ('allowed', 'denied', 'expired') OR decision IS NOT NULL`)
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_tool_use_log
+    ON tool_use(at DESC, entry_id DESC) WHERE allowed_by IS NOT NULL`)
   // K2 (fase team-bot): le colonne dell'archiviazione/eliminazione morbide
   // dei team, per i DB esistenti
   const groupCols = db.prepare("SELECT name FROM pragma_table_info('groups')").all() as Array<{ name: string }>
@@ -324,16 +398,20 @@ function open(): DatabaseSync {
   // fase 16b (S1.1, migrazione): ogni gruppo esistente ha un coordinatore
   // (created_by se è ancora membro, altrimenti il primo membro); idempotente
   migrateGroupCoordinators()
-  return db
 }
 
 let _db: DatabaseSync | null = null
-export function db(): DatabaseSync {
-  if (!_db) _db = open()
+export function db(unlocked?: {config:string, key:Buffer}): DatabaseSync {
+  if (!_db) _db = open(unlocked)
   return _db
 }
 
 // ---- settings ----
+// Standalone model diagnostics must never open the user's profile.
+export function getSettingIfOpen<T>(key: string, fallback: T): T {
+  return _db ? getSetting(key, fallback) : fallback
+}
+
 export function getSetting<T>(key: string, fallback: T): T {
   const row = db().prepare('SELECT value FROM settings WHERE key = ?').get(key) as
     | { value: string }
@@ -341,10 +419,19 @@ export function getSetting<T>(key: string, fallback: T): T {
   return row ? (JSON.parse(row.value) as T) : fallback
 }
 
-export function setSetting(key: string, value: unknown): void {
-  db()
+function writeSetting(key: string, value: unknown): boolean {
+  return db()
     .prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .run(key, JSON.stringify(value))
+    .run(key, JSON.stringify(value)).changes === 1
+}
+
+export function setSetting(key: string, value: unknown): void {
+  writeSetting(key, value)
+}
+
+// A queued event and the snapshot that consumes it must commit together.
+export function savePollState(key: string, value: unknown): void {
+  if (!writeSetting(key, value)) throw Error('Poll state was not saved')
 }
 
 /** Rimuove un setting (fase 6: migrazione della chiave del vault elimina il vecchio). */
@@ -358,6 +445,7 @@ interface AgentRow {
   model: string | null; status: string; unread: number; created_at: number
   created_by?: string | null; section?: string | null
   /** fase 12: il padre, se questa riga è un sottoagente (bot figlio nascosto) */
+  role_key?: string | null
   parent_id?: string | null
   /** fase 16: l'aspetto della mascotte (JSON {"family":"…","color":"…"}, NULL = predefinito) */
   avatar?: string | null
@@ -390,6 +478,7 @@ function rowToAgent(r: AgentRow): Agent {
     id: r.id, name: r.name, description: r.description, providerId: r.provider_id,
     model: r.model, status: r.status as Agent['status'], unread: r.unread, createdAt: r.created_at,
     createdBy: r.created_by ?? null, section: r.section ?? null,
+    ...(r.role_key ? { importedRole: true } : {}),
     parentId: r.parent_id ?? null, avatar: parseAvatar(r.avatar),
     thinking: (r.thinking as Agent['thinking']) ?? 'default',
     birthName: r.birth_name ?? null,
@@ -470,6 +559,20 @@ export function createAgent(name: string, description = '', opts: CreateAgentOpt
   }
 }
 
+export function instructionHistory(id: string) {
+  return db().prepare(`SELECT revision, body, replaced_at AS replacedAt FROM instruction_history
+    JOIN agents ON agents.id = agent_id WHERE agent_id = ? AND parent_id IS NULL
+    AND archived_at IS NULL AND deleted_at IS NULL ORDER BY revision DESC`).all(id) as Array<{
+      revision: number; body: string; replacedAt: number
+    }>
+}
+
+export function saveInstructions(id: string, expected: string, value: string): boolean {
+  if ([id, expected, value].some(v => typeof v !== 'string')) return false
+  return db().prepare(`UPDATE agents SET description=? WHERE id=? AND description=?
+    AND parent_id IS NULL AND archived_at IS NULL AND deleted_at IS NULL`).run(value, id, expected).changes === 1
+}
+
 export function updateAgent(
   id: string,
   patch: Partial<Pick<Agent, 'name' | 'description' | 'providerId' | 'model' | 'status' | 'unread' | 'section' | 'avatar' | 'thinking'>>
@@ -513,7 +616,16 @@ export function setAgentDeleted(id: string, at: number | null): void {
  * riaccende da sola quando l'utente torna.)
  */
 export function pauseRoutinesOfAgent(agentId: string): void {
-  db().prepare('UPDATE routines SET enabled = 0 WHERE agent_id = ?').run(agentId)
+  // Retiring a bot is an explicit pause even for routines already suspended
+  // for absence. A later bulk resume must not override this decision.
+  const active = db().prepare(`SELECT id, json_extract(trigger_json,'$.stableField') AS stable
+    FROM routines WHERE agent_id=? AND enabled=1 AND json_valid(trigger_json)
+      AND json_extract(trigger_json,'$.type') IN ('connector_poll','folder_watch')`).all(agentId)
+  for (const row of active) {
+    invalidatePoll(Number(row.id), !!row.stable)
+    deleteSetting('trigger.folder.' + row.id)
+  }
+  db().prepare('UPDATE routines SET enabled = 0, paused_for_away = 0 WHERE agent_id = ?').run(agentId)
 }
 
 /**
@@ -571,7 +683,7 @@ export function deleteAgent(id: string): Array<{ groupId: number; coordinatorId:
   // routine (con i loro setting trigger.seen.<id>, altrimenti orfani nei
   // settings) e le righe outbox trattenute; le entry muoiono col DELETE sotto
   for (const r of db().prepare('SELECT id FROM routines WHERE agent_id = ?').all(id) as Array<{ id: number }>) {
-    db().prepare('DELETE FROM settings WHERE key = ?').run(`trigger.seen.${r.id}`)
+    clearRoutineSettings(r.id)
   }
   // fase memoria-engramma · correzioni 2 (R2): anche TUTTI i job del bot, in
   // OGNI stato — cancelAgentJobs (chiamata prima, da agents:delete e dal tool
@@ -664,12 +776,46 @@ export interface AppendEntry {
 
 export function appendEntry(e: AppendEntry): TranscriptEntry {
   assertAttempt()
+  if (e.kind !== 'send-message' || e.meta?.held !== true) return insertEntry(e)
+  return saveHeld(() => insertEntry(e))
+}
+
+// A hidden message must always have a delivery path, even after a crash.
+function saveHeld<T extends Pick<TranscriptEntry, 'id' | 'agentId' | 'createdAt'>>(write: () => T): T {
+  const persist = () => {
+    const row = write()
+    holdOutboxEntry(row.id, row.agentId, row.createdAt)
+    // Diagnostics are optional. Never retry a model call for a missing trace.
+    try { linkHeldOutput(db(), row.id, row.agentId) } catch { /* leave unlinked */ }
+    return row
+  }
+  return db().isTransaction ? persist() : deliveryTransaction(db(), persist)
+}
+
+function insertEntry(e: AppendEntry): TranscriptEntry {
   const root = currentMission()
   if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
   const now = Date.now()
   const r = db()
     .prepare('INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)')
     .run(e.agentId, e.kind, e.role, e.content, e.meta ? JSON.stringify(e.meta) : null, now)
+  if (e.kind === 'summary' && r.changes !== 1) throw Error('Summary was not saved')
+  if (e.kind === 'send-message' && e.meta?.held === true && r.changes !== 1) {
+    throw Error('Held message was not saved')
+  }
+  if (e.kind === 'message' && e.meta?.initiator === 'ROUTINE' && r.changes !== 1) {
+    throw Error('Routine opening was not saved')
+  }
+  if (e.kind === 'message' && e.role === 'user' && e.meta?.revisionOf != null && r.changes !== 1) {
+    throw Error('Correction was not saved')
+  }
+  if (e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.awayLine' && r.changes !== 1) {
+    throw Error('Away notice was not saved')
+  }
+  if (e.kind === 'notice' && r.changes !== 1) {
+    const notice = (e.meta?.ui as { id?: string } | undefined)?.id
+    if (notice === 'notice.routineWaiting' || notice === 'notice.routineSkipped') throw new DeliveryWriteError('Routine notice was not saved')
+  }
   const id = Number(r.lastInsertRowid)
   // PL3 (fase plugin): ogni tool-call finisce anche nell'INDICE dell'uso
   // (la tabella «Collegati» legge solo quello, mai i transcript); un errore
@@ -688,7 +834,7 @@ export function getEntries(agentId: string, afterId = 0): TranscriptEntry[] {
     .all(agentId, afterId) as Array<{ id: number; agent_id: string; kind: string; role: string; content: string; meta: string | null; created_at: number }>
   return rows.map((r) => ({
     id: r.id, agentId: r.agent_id, kind: r.kind as TranscriptEntry['kind'], role: r.role as TranscriptEntry['role'],
-    content: r.content, meta: r.meta ? JSON.parse(r.meta) : null, createdAt: r.created_at
+    content: openChatText(db(), 'entries', r.agent_id, r.id, r.content), meta: r.meta ? JSON.parse(openChatMeta(db(), r.agent_id, r.id, r.meta)) : null, createdAt: r.created_at
   }))
 }
 
@@ -696,8 +842,16 @@ export function updateEntryContent(id: number, content: string): void {
   db().prepare('UPDATE entries SET content = ? WHERE id = ?').run(content, id)
 }
 
-export function updateEntryMeta(id: number, meta: Record<string, unknown>): void {
-  db().prepare('UPDATE entries SET meta = ? WHERE id = ?').run(JSON.stringify(meta), id)
+// Return cards control all routines. A later one supersedes this one even
+// if the main bot changed or the newer question was already answered.
+export function hasLaterReturnCard(id: number): boolean {
+  return !!db().prepare(`SELECT 1 FROM entries WHERE id > ?
+    AND kind='send-message' AND role='assistant'
+    AND json_extract(meta, '$.awayResume')=1 LIMIT 1`).get(id)
+}
+
+export function updateEntryMeta(id: number, meta: Record<string, unknown>): boolean {
+  return db().prepare('UPDATE entries SET meta = ? WHERE id = ?').run(JSON.stringify(meta), id).changes === 1
 }
 
 /**
@@ -850,7 +1004,27 @@ export function addGrant(tool: string, target: string, scope?: 'readOnly', expir
 }
 
 export function removeGrant(id: number): void {
-  db().prepare('DELETE FROM grants WHERE id=?').run(id)
+  const r = db()
+  const at = Date.now()
+  r.exec('SAVEPOINT manual_revoke')
+  try {
+    const row = r.prepare('DELETE FROM grants WHERE id=? RETURNING agent_id, tool, scope, expires_at').get(id) as
+      { agent_id: string | null; tool: string; scope: string | null; expires_at: number | null } | undefined
+    if (row && (row.expires_at == null || row.expires_at > at)) {
+      // Only a fixed category survives. Never log targets or dynamic tool names.
+      const category = row.scope === 'readOnly' ? 'read'
+        : row.tool === 'run-command' || row.tool === 'comando_mac' ? 'command'
+        : row.tool === 'use-app' ? 'app' : row.tool === 'browser-site' ? 'site'
+        : row.tool === 'fill_credential' ? 'login' : 'tool'
+      r.prepare('INSERT INTO grant_revocations(grant_id, agent_id, category, at) VALUES (?, ?, ?, ?)')
+        .run(id, row.agent_id, category, at)
+      r.exec('DELETE FROM grant_revocations WHERE grant_id IN (SELECT grant_id FROM grant_revocations ORDER BY at DESC, grant_id DESC LIMIT -1 OFFSET 200)')
+    }
+    r.exec('RELEASE manual_revoke')
+  } catch (error) {
+    r.exec('ROLLBACK TO manual_revoke; RELEASE manual_revoke')
+    throw error
+  }
 }
 
 // ---- permissions ----
@@ -1047,13 +1221,79 @@ export function createRoutine(agentId: string, title: string, prompt: string, sc
   }
 }
 
+type StableSnapshot = Array<[string, string, string | null]>
+const confirmedOnly = (rows: StableSnapshot): StableSnapshot => rows.map(([id, base]) => [id, base, null])
+
+export function resetPollConfirmation(id: number): void {
+  const field = 'trigger.stable.' + id
+  const prior = getSetting<StableSnapshot>(field, [])
+  if (!prior.some(row => row[2] !== null)) return
+  // A missed reset must not let an old candidate survive an error or pause.
+  if (!writeSetting(field, confirmedOnly(prior))) savePollState('trigger.stableReset.' + id, true)
+}
+
+// Called inside the transaction that replaces the snapshot. A rollback
+// must restore the reset marker as well as the previous confirmed values.
+export function takePollSnapshot(id: number): StableSnapshot {
+  const prior = getSetting<StableSnapshot>('trigger.stable.' + id, [])
+  const reset = 'trigger.stableReset.' + id
+  if (!getSetting(reset, false)) return prior
+  if (!db().prepare('DELETE FROM settings WHERE key=?').run(reset).changes) throw Error('Poll reset was not consumed')
+  return confirmedOnly(prior)
+}
+
+// Invalidate outstanding reads even if the previous configuration is
+// restored before the connector finishes. Retain the last confirmed value.
+function invalidatePoll(id: number, resetConfirmation: boolean): void {
+  const key = 'trigger.revision.' + id
+  savePollState(key, getSetting<number>(key, 0) + 1)
+  if (resetConfirmation) resetPollConfirmation(id)
+}
+
 export function updateRoutine(
   id: number,
   patch: Partial<Pick<Routine, 'enabled' | 'schedule' | 'title' | 'prompt' | 'description' | 'timezone' | 'provenance' | 'trigger' | 'paused_for_away' | 'providerId' | 'model' | 'thinking'>>
 ): void {
+  const store = db()
+  const write = () => writeRoutineUpdate(id, patch)
+  if (patch.trigger !== undefined && !store.isTransaction) deliveryTransaction(store, write)
+  else write()
+}
+
+function writeRoutineUpdate(id: number, patch: Parameters<typeof updateRoutine>[1]): void {
   const row = db().prepare('SELECT * FROM routines WHERE id = ?').get(id) as RoutineRow | undefined
   if (!row) return
   const cur = rowToRoutine(row)
+  if (patch.trigger !== undefined) {
+    patch = { ...patch, trigger: preserveCalendarArgs(cur.trigger, patch.trigger) }
+  }
+  const changed = patch.trigger !== undefined && JSON.stringify(cur.trigger) !== JSON.stringify(patch.trigger)
+  const newWatch = patch.trigger !== undefined && routineSourceKey(cur) !== routineSourceKey({ ...cur, trigger: patch.trigger })
+  if (cur.trigger?.type === 'folder_watch' && (newWatch || (cur.enabled && patch.enabled === 0))) {
+    invalidatePoll(id, false)
+    deleteSetting('trigger.folder.' + id)
+  }
+  if (cur.trigger?.type === 'connector_poll' && (changed || (cur.enabled && patch.enabled === 0))) {
+    invalidatePoll(id, patch.enabled === 0 && !!cur.trigger.stableField)
+  }
+  if ((patch.enabled && !cur.enabled) || newWatch) deleteSetting('trigger.unreadable.' + id)
+  if ((patch.enabled && !cur.enabled) || changed) {
+    db().prepare('DELETE FROM settings WHERE key = ?').run('trigger.fail.' + id)
+  }
+  if (patch.trigger !== undefined) {
+    if (changed) reconcileCalendar(db(), id, cur.trigger, patch.trigger)
+    for (const kind of ['stable', 'price'] as const) {
+      if (pollReferenceKey(cur.trigger, kind) !== pollReferenceKey(patch.trigger, kind)) {
+        db().prepare('DELETE FROM settings WHERE key = ?').run(`trigger.${kind}.${id}`)
+        if (kind === 'stable') deleteSetting('trigger.stableReset.' + id)
+      }
+    }
+    // Changing the dataset invalidates the first snapshot. An interval
+    // change alone must not swallow a new item in the next response.
+    if (pollHistoryKey(cur.trigger) !== pollHistoryKey(patch.trigger)) {
+      db().prepare('DELETE FROM settings WHERE key = ?').run('trigger.seen.' + id)
+    }
+  }
   db()
     .prepare('UPDATE routines SET enabled=?, schedule=?, title=?, prompt=?, description=?, timezone=?, provenance=?, trigger_json=?, paused_for_away=?, provider_id=?, model=?, thinking=? WHERE id=?')
     .run(
@@ -1070,15 +1310,29 @@ export function updateRoutine(
 }
 
 export function touchRoutineRun(id: number, at = Date.now()): void {
-  db().prepare('UPDATE routines SET last_run = ? WHERE id = ?').run(at, id)
+  if (db().prepare('UPDATE routines SET last_run = ? WHERE id = ?').run(at, id).changes !== 1) {
+    throw new DeliveryWriteError('Routine occurrence was not saved')
+  }
 }
 
 /** Registra l'ultimo poll di un trigger connector_poll (il claim del poll). */
-export function touchRoutinePoll(id: number, at: number): void {
-  db().prepare('UPDATE routines SET last_poll = ? WHERE id = ?').run(at, id)
+export function claimRoutinePoll(id: number, previous: number | null, at: number): boolean {
+  const result = db().prepare(
+    'UPDATE routines SET last_poll = ? WHERE id = ? AND enabled = 1 AND last_poll IS ?'
+  ).run(at, id, previous)
+  return result.changes === 1
+}
+
+function clearRoutineSettings(id: number): void {
+  deleteSetting('trigger.unreadable.' + id)
+  deleteSetting('trigger.folder.' + id)
+  db().prepare('DELETE FROM settings WHERE key IN (?,?,?,?,?)').run(
+    'trigger.stableReset.' + id, 'trigger.fail.' + id, 'trigger.stable.' + id, 'trigger.revision.' + id, 'trigger.seen.' + id)
+  db().prepare('DELETE FROM settings WHERE key = ?').run(`trigger.price.${id}`)
 }
 
 export function deleteRoutine(id: number): void {
+  clearRoutineSettings(id)
   db().prepare('DELETE FROM routines WHERE id=?').run(id)
 }
 
@@ -1092,7 +1346,8 @@ export interface OutboxRow {
 
 /** Trattiene l'entry di un messaggio send_to_user (consegnato alla prossima finestra). */
 export function holdOutboxEntry(entryId: number, agentId: string, createdAt: number): void {
-  db().prepare('INSERT OR REPLACE INTO outbox(entry_id, agent_id, created_at) VALUES(?,?,?)').run(entryId, agentId, createdAt)
+  const result = db().prepare('INSERT INTO outbox(entry_id, agent_id, created_at) VALUES(?,?,?)').run(entryId, agentId, createdAt)
+  if (result.changes !== 1) throw Error('Delivery was not queued')
 }
 
 /** Le entry trattenute di un agente, in ordine. */
@@ -1106,8 +1361,8 @@ export function allHeldOutbox(): OutboxRow[] {
 }
 
 /** Segna consegnata (rimuove dalla outbox). */
-export function releaseOutboxEntry(entryId: number): void {
-  db().prepare('DELETE FROM outbox WHERE entry_id = ?').run(entryId)
+export function releaseOutboxEntry(entryId: number): boolean {
+  return db().prepare('DELETE FROM outbox WHERE entry_id = ?').run(entryId).changes === 1
 }
 
 // ---- task thread (fase 8, §3bis L7) ----
@@ -1180,6 +1435,11 @@ export function listTasks(agentId?: string): Task[] {
  */
 export const MAX_OPEN_TASKS = 5
 
+export function openTaskStates(agentId: string): Array<Pick<Task, 'id' | 'status'>> {
+  return db().prepare("SELECT id, status FROM tasks WHERE agent_id = ? AND status IN ('working', 'needs_input') ORDER BY id")
+    .all(agentId) as Array<Pick<Task, 'id' | 'status'>>
+}
+
 export function openTasksOf(agentId: string): number {
   const r = db()
     .prepare("SELECT COUNT(*) AS n FROM tasks WHERE agent_id = ? AND status IN ('working', 'needs_input')")
@@ -1189,15 +1449,13 @@ export function openTasksOf(agentId: string): number {
 
 /** Aggiorna stato/summary (touch di updated_at); stato finale solo transizioni valide. */
 export function updateTask(id: number, patch: Partial<Pick<Task, 'status' | 'summary'>>): Task | null {
-  const cur = getTask(id)
-  if (!cur) return null
-  // i task chiusi non riaprono: done/failed/cancelled sono finali
-  const nextStatus = patch.status ?? cur.status
-  const closed = cur.status === 'done' || cur.status === 'failed' || cur.status === 'cancelled'
-  const status = closed ? cur.status : nextStatus
+  // Check the transition in the write itself. A rejected transition must
+  // leave the original summary and timestamp intact as well.
   db()
-    .prepare('UPDATE tasks SET status = ?, summary = ?, updated_at = ? WHERE id = ?')
-    .run(status, patch.summary ?? cur.summary, Date.now(), id)
+    .prepare(`UPDATE tasks
+      SET status = COALESCE(?, status), summary = COALESCE(?, summary), updated_at = ?
+      WHERE id = ? AND (status IN ('working', 'needs_input') OR status = COALESCE(?, status))`)
+    .run(patch.status ?? null, patch.summary ?? null, Date.now(), id, patch.status ?? null)
   return getTask(id)
 }
 
@@ -1224,6 +1482,11 @@ export interface ModelUsageRecord {
  * chiamata si registra solo per le missioni, con prezzo sconosciuto.
  */
 export function recordModelUsage(rec: ModelUsageRecord): void {
+  if (currentMission() && !db().isTransaction) deliveryTransaction(db(), () => insertUsage(rec))
+  else insertUsage(rec)
+}
+
+function insertUsage(rec: ModelUsageRecord, required = false) {
   const row = db()
     .prepare(
       `INSERT INTO model_usage(at, agent_id, provider_id, provider_kind, model, source, input, output, cache_read, cache_write, cost_usd)
@@ -1233,7 +1496,48 @@ export function recordModelUsage(rec: ModelUsageRecord): void {
       rec.at ?? Date.now(), rec.agentId, rec.providerId, rec.providerKind, rec.model, rec.source,
       rec.input, rec.output, rec.cacheRead ?? 0, rec.cacheWrite ?? 0, rec.costUsd
     )
+  // An ignored INSERT still returns the previous lastInsertRowid.
+  if (!row.changes && (required || currentMission())) {
+    throw new Error(currentMission() ? 'Mission usage was not recorded' : 'Review usage was not recorded')
+  }
   linkUsage(db(), row.lastInsertRowid)
+  return row.lastInsertRowid
+}
+
+// A crash between dispatch and the provider response must leave a durable
+// unknown cost. Finalize only the original row, even across a scope change.
+export function reserveMissionCall(route: Pick<ModelUsageRecord, 'agentId' | 'providerId' | 'providerKind' | 'model' | 'source'>) {
+  const root = currentMission()
+  if (!root && route.source !== 'review') return
+  const store = db()
+  const id = deliveryTransaction(store, () => insertUsage({ ...route, input: 0, output: 0, costUsd: null }, true))
+  const scope = root
+    ? 'EXISTS (SELECT 1 FROM mission_usage WHERE usage_id=? AND root=?)'
+    : "source='review' AND NOT EXISTS (SELECT 1 FROM mission_usage WHERE usage_id=?)"
+  let recorded = false
+  let priced = false
+  return (usage?: Pick<ModelUsageRecord,'input'|'output'|'cacheRead'|'cacheWrite'|'costUsd'>) => {
+    if (!usage || priced) return
+    const counters = [usage.input, usage.output, usage.cacheRead ?? 0, usage.cacheWrite ?? 0]
+    const cost = usage.costUsd ?? null
+    // A malformed receipt must not lock out a later valid one. Empty SDK
+    // counters alone cannot confirm a free call, but an explicit fee can.
+    if (!counters.every(n => Number.isSafeInteger(n) && n >= 0)) return
+    if (cost !== null && (!Number.isFinite(cost) || cost < 0)) return
+    if (!counters.some(Boolean) && !cost) return
+    if (recorded && cost === null) return
+    // A later receipt can fill in a missing price, never revise the first
+    // counters or replace an actual price (including zero). Mark success
+    // only after SQLite accepts the write.
+    const result = store.prepare(`UPDATE model_usage SET input=?, output=?, cache_read=?, cache_write=?, cost_usd=?
+      WHERE id=? AND cost_usd IS NULL AND ${scope}
+      AND (input=? AND output=? AND cache_read=? AND cache_write=?)`)
+      .run(...counters, cost, id, id, ...(root ? [root] : []), ...(recorded ? counters : [0, 0, 0, 0]))
+    if (result.changes) {
+      recorded = true
+      priced = cost !== null
+    }
+  }
 }
 
 /** La chiave di raggruppamento di usage:summary (fase 18b, H6.1). */
@@ -1301,9 +1605,14 @@ export function modelUsageSummary(fromMs?: number, toMs?: number, groupBy: Usage
 
 export function promoteReply(id: number, agent: string, text: string, meta: Record<string, unknown>): void {
   // A restart must never observe a final answer without its metadata.
-  const result = db().prepare(`UPDATE entries SET kind='send-message', role='assistant', content=?, meta=?
-    WHERE id=? AND agent_id=? AND kind='thinking'`).run(text, JSON.stringify(meta), id, agent)
-  if (!result.changes) throw Error('Missing reply entry')
+  const promote = () => {
+    const row = db().prepare(`UPDATE entries SET kind='send-message', role='assistant', content=?, meta=?
+      WHERE id=? AND agent_id=? AND kind='thinking' RETURNING created_at`).get(text, JSON.stringify(meta), id, agent)
+    if (!row) throw Error('Missing reply entry')
+    return { id, agentId: agent, createdAt: Number(row.created_at) }
+  }
+  if (meta.held === true) saveHeld(promote)
+  else promote()
 }
 
 export function memoryContextFloor(agent: string, digest: string, managed: boolean): number {

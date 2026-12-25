@@ -54,7 +54,8 @@ export function approvalsMethods(ctx: ApiContext): Record<string, (params: unkno
       )
       if (entry && entry.meta?.status !== 'pending') return
       if (entry) {
-        store.updateEntryMeta(entry.id, { ...entry.meta, resolutionMode: m, resolvedVia: v })
+        store.updateEntryMeta(entry.id, { ...entry.meta, resolutionMode: entry.meta?.tool === 'read_api' || entry.meta?.tool === 'screen_read' || entry.meta?.tool === 'delete_agent' ||
+          (entry.meta?.tool === 'update_state' && (entry.meta.input as { target?: string })?.target === 'delivery_zone') ? 'once' : m, resolvedVia: v })
         const updated = store.getEntries(aid).find((e) => e.id === entry.id)
         if (updated) emit({ type: 'entries', agentId: aid, entries: [updated] })
       }

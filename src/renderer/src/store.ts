@@ -1,3 +1,5 @@
+import { visibleText } from './lib/message-search'
+import { restoreSnapshot, type RestoreIssue } from './lib/restore-snapshot'
 // State renderer: agenti, transcript dell'agente attivo, eventi dal main.
 import { useMemo } from 'react'
 import { create } from 'zustand'
@@ -34,7 +36,7 @@ export type PluginPoint =
   | { kind: 'server'; serverId: string; tab?: PluginCardTab }
 
 import type { UiTheme } from './theme'
-import { applyTheme, watchSystemTheme } from './theme'
+import { applyTheme, publishTheme, watchSystemTheme } from './theme'
 import { previewOf, type SidebarPreview } from './sidebar-utils'
 import { collectDelegationJobs } from './lib/delegation-status'
 import { activateUiLanguage } from './lib/i18n'
@@ -215,6 +217,26 @@ function lastTurnEndOf(entries: TranscriptEntry[]): { value: TurnEnd; sendAt: nu
   return turn ? { value: turn.value, sendAt } : null
 }
 
+interface WidgetDraft {
+  custom?: string
+  selected?: string[]
+  status?: 'sending' | 'retry' | 'unknown'
+}
+
+function widgetClosed(entry: TranscriptEntry): boolean {
+  return entry.meta?.respondedValue !== undefined || !!entry.meta?.widgetDismissed
+}
+
+// A snapshot requested before a decision may arrive after its live event.
+function keepClosedEntries(snapshot: TranscriptEntry[], current: TranscriptEntry[]) {
+  if (!Array.isArray(snapshot)) return current
+  const closed = (e: TranscriptEntry) => widgetClosed(e) || e.meta?.queueClosed === true
+  const decisions = new Map(current.filter(closed).map(e => [e.id, e]))
+  return snapshot.map(e => closed(e) ? e : decisions.get(e.id) ?? e)
+}
+
+let chatSelection = 0
+
 interface Store {
   agents: Agent[]
   /**
@@ -240,6 +262,7 @@ interface Store {
   boxSetupPlan: BoxSetupRowId[] | null
   activeId: string | null
   entries: TranscriptEntry[]
+  promptContexts: Record<string, Extract<SandbotEvent, { type: 'prompt-context' }>>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate — jobId →
    * queued/delivered/gone — per la riga di stato in chat (una chiamata per
    * passata del refresh coalescente, solo se ci sono deleghe in vista) */
@@ -323,6 +346,9 @@ interface Store {
   approvalsBannerCollapsed: boolean
   /** fase 10: messaggi del gruppo aperto */
   groupMessages: GroupMessageInfo[]
+  entryJump?: { agentId: string; entryId: number; state: 'loading' | 'ready' | 'shown' | 'missing' | 'failed' }
+  messageJump?: { group: number; post: number; state: 'loading' | 'ready' | 'missing' | 'failed' }
+  refreshGroupMessages(group: number): void
   /** fase 12: sottoagenti dell'agente attivo (card in chat + stato live) */
   subagents: SubagentInfo[]
   /** fase 12: figlio aperto nella vista del suo transcript */
@@ -447,31 +473,33 @@ interface Store {
    * «Eliminato · Annulla» (10 s) e il recupero in «Archiviati › Eliminati».
    */
   archiveAgent(id: string): Promise<void>
-  unarchiveAgent(id: string): Promise<void>
-  restoreAgent(id: string): Promise<void>
+  unarchiveAgent(id: string, refreshOnly?: boolean): Promise<RestoreIssue>
+  restoreAgent(id: string, refreshOnly?: boolean): Promise<RestoreIssue>
   deleteAgentWithUndo(id: string): Promise<void>
   groupArchive(groupId: number): Promise<void>
-  groupUnarchive(groupId: number): Promise<void>
-  groupRestore(groupId: number): Promise<void>
+  groupUnarchive(groupId: number, refreshOnly?: boolean): Promise<RestoreIssue>
+  groupRestore(groupId: number, refreshOnly?: boolean): Promise<RestoreIssue>
   groupDeleteWithUndo(groupId: number, alsoDeleteMembers?: boolean): Promise<void>
   undoRemoved(): Promise<void>
   setSidebarArchivedOpen(v: boolean): void
   /** K2: dopo archivia/elimina, se il bot attivo non è più vivo si seleziona il primo vivo */
   selectFallbackAlive(): void
   init(): Promise<void>
-  select(agentId: string): Promise<void>
+  select(agentId: string, entryId?: number): Promise<void>
   /**
    * fase pagine (G2/G6): readingPage = la pagina aperta mentre l'utente
    * scrive. Ritocchi (P1): solo l'identità (id, version) — il titolo lo
    * risolve il daemon dalla libreria
    */
-  send(text: string, images?: string[], readingPage?: ReadingPageRef): Promise<void>
+  send(text: string, images?: string[], readingPage?: ReadingPageRef, nonce?: string): Promise<number | undefined>
   interrupt(): void
   // fase 3: risposta a un widget e azioni sulle bozze
-  widgetRespond(entryId: number, value: string | string[]): void
-  draftSend(entryId: number, body?: string): void
-  draftDiscard(entryId: number): void
-  draftUpdate(entryId: number, body: string): void
+  widgetDrafts: Record<number, WidgetDraft>
+  editWidget(entryId: number, draft: Pick<WidgetDraft, 'custom' | 'selected'>): void
+  widgetRespond(entryId: number, value?: string | string[]): Promise<void>
+  draftSend(agent: string, entryId: number, expected: string, body?: string, token?: string): Promise<{ok:boolean; review?:{connection:string; token:string}}>
+  draftDiscard(agent: string, entryId: number, expected: string): Promise<boolean>
+  draftUpdate(agent: string, entryId: number, expected: string, body: string): Promise<boolean>
   /**
    * fase 8: mode 'once' | 'always' | 'turn' (fino a fine turno); fase use-app: anche 'minutes10'.
    * AH1 (fase aiutanti): la RPC va all'agente a cui appartiene la CARD
@@ -526,7 +554,7 @@ interface Store {
   /** fase 8 (§3bis L7): interrompe un task dal bottone sulla card */
   cancelTask(taskId: number): void
   /** fase 10: apre la vista di un gruppo (o torna alla chat) */
-  openGroup(id: number | null): void
+  openGroup(id: number | null, post?: number): void
   /**
    * C3 (fase squadra-correzioni): l'UNICO refresh della squadra, coalescente
    * (debounce ~200 ms trailing): lista, messaggi, card, overview, pendenti e
@@ -679,6 +707,8 @@ interface Store {
   setSummaryGroupCollapsed(group: SummaryGroupId, collapsed: boolean): void
 }
 
+let messageRead = 0
+
 export const useStore = create<Store>((set, get) => ({
   agents: [],
   onboarding: null,
@@ -686,6 +716,8 @@ export const useStore = create<Store>((set, get) => ({
   boxSetupPlan: null,
   activeId: null,
   entries: [],
+  promptContexts: {},
+  widgetDrafts: {},
   delegationStatuses: {},
   reasoning: {},
   liveReply: {},
@@ -886,7 +918,8 @@ export const useStore = create<Store>((set, get) => ({
     const uiLanguage = await api.settingsGet<UiLanguageSetting>('ui.language', 'system').catch(() => 'system' as UiLanguageSetting)
     set({ uiLanguage, activeLanguage: resolveUiLanguage(uiLanguage, navigator.languages) })
     if (activeId) {
-      set({ entries: await api.getEntries(activeId) })
+      const entries = await api.getEntries(activeId)
+      if (get().activeId === activeId) set({ entries: keepClosedEntries(entries, get().entries) })
     }
     // fase 16 (U4): anteprima, turnEnd e happy di ogni bot per la sidebar
     // (una lettura a avvio; poi li aggiornano gli eventi 'entries')
@@ -934,7 +967,10 @@ export const useStore = create<Store>((set, get) => ({
           // si ricaricano agenti e transcript dell'agente selezionato
           void api.listAgents().then(async (agents2) => {
             set({ agents: agents2 })
-            if (s.activeId) set({ entries: await api.getEntries(s.activeId) })
+            if (s.activeId) {
+              const entries = await api.getEntries(s.activeId)
+              if (get().activeId === s.activeId) set({ entries: keepClosedEntries(entries, get().entries) })
+            }
           })
           break
         }
@@ -989,10 +1025,28 @@ export const useStore = create<Store>((set, get) => ({
           set({ agents: s.agents.map((a) => (a.id === e.agentId ? { ...a, status: e.status } : a)) })
           break
         }
+        case 'queue-closed': {
+          if (e.agentId !== s.activeId) break
+          const index = s.entries.findIndex(en => en.kind === 'notice' && en.meta?.queueJobId === e.jobId)
+          if (index < 0 || s.entries[index]!.meta?.queueClosed) break
+          const entries = [...s.entries]
+          const notice = entries[index]!
+          entries[index] = { ...notice, meta: { ...notice.meta, queueClosed: true, queueFailed: true } }
+          set({ entries })
+          break
+        }
+        case 'prompt-context':
+          set({ promptContexts: { ...s.promptContexts, [e.agentId]: e } })
+          break
         case 'entries': {
           // fase 16 (U4/U3): anteprima, turnEnd e happy della sidebar valgono
           // per OGNI agente, non solo per quello aperto
           const batch = e.entries
+          if (batch.some(en => s.widgetDrafts[en.id] && widgetClosed(en))) {
+            const widgetDrafts = { ...s.widgetDrafts }
+            for (const en of batch) if (widgetClosed(en)) delete widgetDrafts[en.id]
+            set({ widgetDrafts })
+          }
           const hasSend = batch.some((en) => en.kind === 'send-message' && !(en.meta as { held?: boolean } | null)?.held)
           const te = lastTurnEndOf(batch)
           const now = Date.now()
@@ -1157,29 +1211,46 @@ export const useStore = create<Store>((set, get) => ({
     })
   },
 
-  async select(agentId) {
+  async select(agentId, entryId) {
+    const jump = entryId == null ? undefined : { agentId, entryId, state: 'loading' as const }
+    const selection = ++chatSelection
+    const current = () => selection === chatSelection && get().activeId === agentId
     // fase 16: cambiando bot cambia anche il composer (il typing non resta appeso).
     // fase 16b (S5): la squadra aperta lascia il posto alla chat del bot
     // verifica impostazioni (navigazione): scegliere un bot riporta alla sua
     // chat — Attività e Libreria si chiudono (prima restavano sopra la chat)
-    set({ activeId: agentId, entries: [], openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
-    set({ entries: await api.getEntries(agentId) })
+    set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
+    let entries: TranscriptEntry[]
+    try {
+      entries = await api.getEntries(agentId)
+    } catch (error) {
+      if (!jump) throw error
+      if (current() && get().entryJump === jump) set({ entryJump: { ...jump, state: 'failed' } })
+      return
+    }
+    if (!current()) return
+    const merged = keepClosedEntries(entries, get().entries)
+    if (jump && get().entryJump === jump) {
+      const found = merged.some(e => e.id === entryId && e.agentId === agentId && visibleText(e))
+      set({ entries: merged, entryJump: { ...jump, state: found ? 'ready' : 'missing' } })
+    } else set({ entries: merged })
     // fase 12: i sottoagenti dell'agente scelto
-    api.listSubagents(agentId).then((subagents) => set({ subagents })).catch(() => undefined)
+    api.listSubagents(agentId).then((subagents) => { if (current()) set({ subagents }) }).catch(() => undefined)
     await api.updateAgent(agentId, {})
+    if (!current()) return
     // fase 6: l'utente sta guardando questa chat → notifiche soppresse per
     // questo agente e la sua outbox si consegna subito (finestra bypassata)
     void api.presenceViewing(agentId).catch(() => undefined)
     void api.outboxOpened(agentId)
       .then(() => api.getEntries(agentId))
-      .then((entries) => set({ entries }))
+      .then((entries) => { if (current()) set({ entries: keepClosedEntries(entries, get().entries) }) })
       .catch(() => undefined)
   },
 
-  async send(text, images, readingPage) {
+  async send(text, images, readingPage, nonce) {
     const id = get().activeId
     if (!id || !text.trim()) return
-    await api.sendMessage(id, text.trim(), images, readingPage)
+    return api.sendMessage(id, text.trim(), images, readingPage, nonce)
   },
 
   interrupt() {
@@ -1187,51 +1258,78 @@ export const useStore = create<Store>((set, get) => ({
     if (id) api.interrupt(id)
   },
 
-  // fase 3: ottimistico sull'entry locale; il daemon rimanda l'entry aggiornata
-  widgetRespond(entryId, value) {
-    const id = get().activeId
-    if (!id) return
-    const s = get()
-    set({
-      entries: s.entries.map((en) =>
-        en.id === entryId ? { ...en, meta: { ...en.meta!, respondedValue: value } } : en
-      )
-    })
-    void api.widgetRespond(id, entryId, value)
+  editWidget(entryId, draft) {
+    const drafts = get().widgetDrafts
+    if (drafts[entryId]?.status === 'sending' || drafts[entryId]?.status === 'unknown') return
+    set({ widgetDrafts: { ...drafts, [entryId]: { ...drafts[entryId], ...draft } } })
   },
 
-  draftSend(entryId, body) {
-    const id = get().activeId
-    if (!id) return
-    void api.draftSend(id, entryId, body).catch((err: unknown) =>
-      console.error('draftSend:', err instanceof Error ? err.message : err)
-    )
+  async widgetRespond(entryId, value) {
+    const { activeId, entries, widgetDrafts } = get()
+    const card = entries.find(e => e.id === entryId && e.agentId === activeId)
+    const draft = widgetDrafts[entryId]
+    if (!activeId || !card || widgetClosed(card) || draft?.status === 'sending') return
+    const checking = value === undefined
+    if (checking ? draft?.status !== 'unknown' : draft?.status === 'unknown') return
+    const pending: WidgetDraft = { ...draft, status: 'sending' }
+    set({ widgetDrafts: { ...widgetDrafts, [entryId]: pending } })
+    let confirmed: TranscriptEntry | undefined
+    if (value !== undefined) {
+      try {
+        const result = await api.widgetRespond(activeId, entryId, value)
+        if (result?.ok) confirmed = { ...card, meta: { ...card.meta, respondedValue: value } }
+      } catch { /* The reply may have been lost after commit. Read before retrying. */ }
+    }
+    if (get().widgetDrafts[entryId] !== pending) return
+    if (!confirmed) {
+      try {
+        const rows = await api.getEntries(activeId, entryId - 1)
+        confirmed = rows.find(e => e.id === entryId && e.agentId === activeId)
+      } catch { /* Leave the draft locked until verification succeeds. */ }
+    }
+    const state = get()
+    if (state.widgetDrafts[entryId] !== pending) return
+    const drafts = { ...state.widgetDrafts }
+    const visible = state.activeId === activeId && state.entries.find(e => e.id === entryId)
+    if (visible && widgetClosed(visible)) {
+      delete drafts[entryId]
+    } else if (confirmed && widgetClosed(confirmed)) {
+      delete drafts[entryId]
+      if (visible) {
+        const decision = confirmed
+        set({ widgetDrafts: drafts, entries: state.entries.map(e => e.id === entryId ? decision : e) })
+        return
+      }
+    } else {
+      drafts[entryId] = { ...draft, status: confirmed ? 'retry' : 'unknown' }
+    }
+    set({ widgetDrafts: drafts })
   },
 
-  draftDiscard(entryId) {
-    const id = get().activeId
-    if (!id) return
-    const s = get()
-    set({
-      entries: s.entries.map((en) =>
-        en.id === entryId ? { ...en, meta: { ...en.meta!, status: 'discarded' } } : en
-      )
-    })
-    void api.draftDiscard(id, entryId)
+  async draftSend(agent, entryId, expected, body, token) {
+    return api.draftSend(agent, entryId, body, expected, token)
+
   },
 
-  draftUpdate(entryId, body) {
-    const id = get().activeId
-    if (!id) return
-    const s = get()
-    set({
-      entries: s.entries.map((en) =>
-        en.id === entryId && en.meta?.message
-          ? { ...en, meta: { ...en.meta, message: { ...(en.meta.message as Record<string, unknown>), body } } }
-          : en
-      )
-    })
-    void api.draftUpdate(id, entryId, body)
+  async draftDiscard(agent, entryId, expected) {
+    const original = get().entries.find(e => e.id === entryId)
+    if (!(await api.draftDiscard(agent, entryId, expected)).ok) return false
+    // A disconnected subscriber may miss the event. Never overwrite newer data.
+    if (original && get().activeId === agent) set(s => ({
+      entries: s.entries.map(e => e === original ? { ...e, meta: { ...e.meta, status: 'discarded' } } : e)
+    }))
+    return true
+  },
+
+  async draftUpdate(agent, entryId, expected, body) {
+    const original = get().entries.find(e => e.id === entryId)
+    if (!(await api.draftUpdate(agent, entryId, body, expected)).ok) return false
+    if (original && get().activeId === agent) set(s => ({
+      entries: s.entries.map(e => e === original && e.meta?.message
+        ? { ...e, meta: { ...e.meta, message: { ...(e.meta.message as Record<string, unknown>), body } } }
+        : e)
+    }))
+    return true
   },
 
   resolveApproval(agentId, approvalId, decision, mode, via, scope) {
@@ -1420,6 +1518,17 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase 8 (§3bis L7): vista del sotto-transcript di un task
   openTask(id) {
+    const s = get()
+    if (id !== null) {
+      if (s.botSheetOpen) s.closeBotSheet()
+      if (s.rightPanel && layoutFor({
+        windowWidth: s.windowWidth,
+        sidebarCollapsedByUser: s.sidebarCollapsed,
+        sidebarWidthPref: s.sidebarWidth,
+        panelOpen: true,
+        panelTab: s.panelTab
+      }).panel === 'overlay') s.setRightPanel(false)
+    }
     set({ openTaskId: id })
   },
 
@@ -1432,14 +1541,37 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase 10: vista gruppo — i messaggi del gruppo, l'utente scrive con le
   // @menzioni (le legge il daemon quando pianifica i turni)
-  openGroup(id) {
+  refreshGroupMessages(group) {
+    // All reads share the same ordering, including refreshes while opening a link.
+    const read = ++messageRead
+    const current = () => read === messageRead && get().openGroupId === group
+    void api.groupMessages(group).then(groupMessages => {
+      if (!current()) return
+      const jump = get().messageJump
+      if (jump?.state === 'loading' && jump.group === group) {
+        const found = groupMessages.some(m => m.groupId === group && m.id === jump.post)
+        set({ groupMessages, messageJump: { ...jump, state: found ? 'ready' : 'missing' } })
+      } else if (JSON.stringify(get().groupMessages) !== JSON.stringify(groupMessages)) {
+        set({ groupMessages })
+      }
+    }).catch(() => {
+      const jump = get().messageJump
+      if (current() && jump?.state === 'loading') set({ messageJump: { ...jump, state: 'failed' } })
+    })
+  },
+
+  openGroup(id, post) {
     // verifica impostazioni (navigazione): aprire una squadra riporta alla
     // chat; chiuderla (null) non tocca Attività né Libreria
-    set(id !== null ? { openGroupId: id, groupMessages: [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
+    if (get().openGroupId !== id) set({ groupPending: [], groupCards: [], groupOverview: { members: [], produced: [] },
+      groupActivity: [], groupReviewerPassed: [] })
+    set(id !== null ? { openGroupId: id, entryJump: undefined,
+      fileIntent: undefined, messageJump: post == null ? undefined : { group: id, post, state: 'loading' },
+      groupMessages: post != null && id === get().openGroupId ? get().groupMessages : [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
     if (id !== null) {
-      void api.groupMessages(id).then((groupMessages) => get().openGroupId === id && set({ groupMessages })).catch(() => undefined)
-      void api.groupApprovalCards(id).then((groupCards) => set({ groupCards })).catch(() => undefined)
-      void api.groupOverview(id).then((groupOverview) => set({ groupOverview })).catch(() => undefined)
+      get().refreshGroupMessages(id)
+      void api.groupApprovalCards(id).then((groupCards) => get().openGroupId === id && set({ groupCards })).catch(() => undefined)
+      void api.groupOverview(id).then((groupOverview) => get().openGroupId === id && set({ groupOverview })).catch(() => undefined)
       // Q2 (fase squadra) · C3: la coda della squadra parte col numero giusto
       // (i badge SUBITO: è un'azione dell'utente)
       get().refreshSquadData({ forceBadges: true })
@@ -1464,7 +1596,7 @@ export const useStore = create<Store>((set, get) => ({
   openLibrary(id) {
     // A2: aprire la Libreria chiude il centro «Da approvare» (come Attività);
     // PL1 (fase plugin): chiude anche la pagina Plugin — una vista centrale
-    set(id !== null ? { openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id, sidebarDrawerOpen: false })
+    set(id !== null ? { messageJump: undefined, openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id, sidebarDrawerOpen: false })
   },
 
   // PL1 (fase plugin): la pagina Plugin — apre CHIUDENDO le altre viste
@@ -1598,6 +1730,7 @@ export const useStore = create<Store>((set, get) => ({
   setTheme(t) {
     set({ theme: t })
     applyTheme(t)
+    publishTheme(t)
     void api.settingsSet('ui.theme', t).catch(() => undefined)
   },
 
@@ -1807,11 +1940,12 @@ export const useStore = create<Store>((set, get) => ({
         })
         .catch(() => undefined)
       if (gid !== null) {
-        void api.groupMessages(gid).then((groupMessages) => get().openGroupId === gid && apply('groupMessages', groupMessages)).catch(() => undefined)
-        void api.groupApprovalCards(gid).then((groupCards) => apply('groupCards', groupCards)).catch(() => undefined)
-        void api.groupOverview(gid).then((groupOverview) => apply('groupOverview', groupOverview)).catch(() => undefined)
+        get().refreshGroupMessages(gid)
+        void api.groupApprovalCards(gid).then((groupCards) => get().openGroupId === gid && apply('groupCards', groupCards)).catch(() => undefined)
+        void api.groupOverview(gid).then((groupOverview) => get().openGroupId === gid && apply('groupOverview', groupOverview)).catch(() => undefined)
         void api.groupPendingApprovals(gid)
           .then((r) => {
+            if (get().openGroupId !== gid) return
             apply('groupPending', r.pending)
             apply('groupActivity', r.activity)
             apply('groupReviewerPassed', r.reviewerPassed)
@@ -1901,7 +2035,7 @@ export const useStore = create<Store>((set, get) => ({
     const groups = await api.listGroups().catch(() => get().groups)
     set({ groups })
     if (get().openGroupId === groupId) {
-      api.groupMessages(groupId).then((groupMessages) => get().openGroupId === groupId && set({ groupMessages })).catch(() => undefined)
+      get().refreshGroupMessages(groupId)
     }
   },
 
@@ -1909,7 +2043,7 @@ export const useStore = create<Store>((set, get) => ({
     await api.groupDelete(groupId)
     const groups = await api.listGroups().catch(() => get().groups)
     // la squadra aperta, se è lei, si chiude
-    set({ groups, ...(get().openGroupId === groupId ? { openGroupId: null, groupMessages: [] } : {}) })
+    set({ groups, ...(get().openGroupId === groupId ? { openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [] } : {}) })
   },
 
   // ---- K2 (fase team-bot): archiviare, eliminare, ripristinare ----
@@ -1934,16 +2068,24 @@ export const useStore = create<Store>((set, get) => ({
     get().selectFallbackAlive()
   },
 
-  async unarchiveAgent(id) {
-    await api.unarchiveAgent(id).catch((e) => console.error('unarchiveAgent:', e instanceof Error ? e.message : e))
-    const agents = (await api.listAgents().catch(() => null)) ?? get().agents
-    set({ agents })
+  async unarchiveAgent(id, refreshOnly) {
+    const result = await restoreSnapshot(
+      () => refreshOnly ? Promise.resolve() : api.unarchiveAgent(id),
+      () => api.listAgents(),
+      row => row.id === id && row.archivedAt == null
+    )
+    if (result.rows) set({ agents: result.rows })
+    return result.issue
   },
 
-  async restoreAgent(id) {
-    await api.restoreAgent(id).catch((e) => console.error('restoreAgent:', e instanceof Error ? e.message : e))
-    const agents = (await api.listAgents().catch(() => null)) ?? get().agents
-    set({ agents })
+  async restoreAgent(id, refreshOnly) {
+    const result = await restoreSnapshot(
+      () => refreshOnly ? Promise.resolve() : api.restoreAgent(id),
+      () => api.listAgents(),
+      row => row.id === id && row.deletedAt == null
+    )
+    if (result.rows) set({ agents: result.rows })
+    return result.issue
   },
 
   async deleteAgentWithUndo(id) {
@@ -1959,19 +2101,27 @@ export const useStore = create<Store>((set, get) => ({
   async groupArchive(groupId) {
     await api.groupArchive(groupId).catch((e) => console.error('groupArchive:', e instanceof Error ? e.message : e))
     const groups = (await api.listGroups().catch(() => null)) ?? get().groups
-    set({ groups, ...(get().openGroupId === groupId ? { openGroupId: null, groupMessages: [] } : {}) })
+    set({ groups, ...(get().openGroupId === groupId ? { openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [] } : {}) })
   },
 
-  async groupUnarchive(groupId) {
-    await api.groupUnarchive(groupId).catch((e) => console.error('groupUnarchive:', e instanceof Error ? e.message : e))
-    const groups = (await api.listGroups().catch(() => null)) ?? get().groups
-    set({ groups })
+  async groupUnarchive(groupId, refreshOnly) {
+    const result = await restoreSnapshot(
+      () => refreshOnly ? Promise.resolve() : api.groupUnarchive(groupId),
+      () => api.listGroups(),
+      row => row.id === groupId && row.archivedAt == null
+    )
+    if (result.rows) set({ groups: result.rows })
+    return result.issue
   },
 
-  async groupRestore(groupId) {
-    await api.groupRestore(groupId).catch((e) => console.error('groupRestore:', e instanceof Error ? e.message : e))
-    const groups = (await api.listGroups().catch(() => null)) ?? get().groups
-    set({ groups })
+  async groupRestore(groupId, refreshOnly) {
+    const result = await restoreSnapshot(
+      () => refreshOnly ? Promise.resolve() : api.groupRestore(groupId),
+      () => api.listGroups(),
+      row => row.id === groupId && row.deletedAt == null
+    )
+    if (result.rows) set({ groups: result.rows })
+    return result.issue
   },
 
   async groupDeleteWithUndo(groupId, alsoDeleteMembers = false) {
@@ -1981,7 +2131,7 @@ export const useStore = create<Store>((set, get) => ({
       api.listGroups().catch(() => null),
       api.listAgents().catch(() => null)
     ])
-    set({ groups: groups ?? get().groups, agents: agents ?? get().agents, ...(get().openGroupId === groupId ? { openGroupId: null, groupMessages: [] } : {}) })
+    set({ groups: groups ?? get().groups, agents: agents ?? get().agents, ...(get().openGroupId === groupId ? { openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [] } : {}) })
     armRemovedUndo({ kind: 'team', id: String(groupId), name, expiresAt: Date.now() + 10_000 })
     get().selectFallbackAlive()
   },

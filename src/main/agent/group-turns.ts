@@ -5,7 +5,18 @@
 // del daemon o dello store: i test girano in nodo puro.
 import { neutralizeClosingTag } from '../../shared/agent-message'
 
-/** Fino a 6 bot per gruppo (T7/T8: l'utente è sempre membro, fuori dal conto). */
+/** Manual roster capacity is independent of the existing tool and dispatch limits. */
+export const MANUAL_TEAM_LIMIT = 10
+export const GROUP_RECIPIENT_LIMIT = 6
+export const GROUP_RECIPIENT_NOTICE = 'Choose up to six recipients per message, including the coordinator.'
+export function tooManyRecipients(count: number, coordinator: string | null, mentions: MentionParse) {
+  if (count <= GROUP_RECIPIENT_LIMIT) return false
+  const targets = new Set(mentions.ids)
+  if (coordinator) targets.add(coordinator)
+  return mentions.all || targets.size > GROUP_RECIPIENT_LIMIT
+}
+
+/** Bot-created groups remain capped independently. */
 export const MAX_GROUP_MEMBERS = 6
 
 /** Da questa profondità di catena i turni partono con windingDown (chiusura). */
@@ -229,7 +240,7 @@ export function groupTurnNonce(groupId: number, memberId: string, messageId: num
  * 1. candidati = membri bot tranne l'autore;
  * 2. @menzioni → solo i menzionati + il coordinatore (se c'è e non è l'autore);
  *    C4: il post di uno SPECIALISTA senza @menzioni va solo al coordinatore
- *    (l'utente e il coordinatore senza menzioni restano a tutti);
+ *    (oltre sei membri, senza menzioni risponde solo il coordinatore se non è autore);
  * 3. fusione: un membro con un turno PIANIFICATO per lo stesso gruppo non ne
  *    riceve un altro (quando partirà leggerà tutto ciò che segue il cursore);
  * 4. catena: depth ≥ 4 → windingDown; depth ≥ 6 → la catena si chiude (nessun
@@ -275,10 +286,13 @@ export function planGroupTurns(input: GroupPlanInput): GroupPlanResult {
     const mentioned = new Set(mentions.ids)
     targets = candidates.filter((m) => mentioned.has(m.id)).map((m) => m.id)
     if (coordinator && !targets.includes(coordinator)) targets.push(coordinator)
-  } else if (specialistPost) {
+  } else if (specialistPost || members.length > GROUP_RECIPIENT_LIMIT) {
     targets = coordinator !== null ? [coordinator] : []
   } else {
     targets = candidates.map((m) => m.id)
+  }
+  if (targets.length > GROUP_RECIPIENT_LIMIT) {
+    return { turns: [], skipped: [], systemNotice: GROUP_RECIPIENT_NOTICE, capNotice: false }
   }
   const pendingMembers = new Set(
     input.pendingNonces

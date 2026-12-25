@@ -12,8 +12,8 @@ import { beginCall } from './call-usage'
 // (lettura entry, LLM, append) riceve la chiamata LLM iniettata.
 import { getEntries, appendEntry, getSetting } from '../store/db'
 import { llmStream } from './llm'
-import { effectiveEntries } from './history'
-import type { ProviderConfig, SandbotEvent, TranscriptEntry } from '../../shared/types'
+import { effectiveEntries, firstTurnFittingSummary, historyScope, turnOpenings } from './history'
+import type { ModelPriceMap, ProviderConfig, SandbotEvent, TranscriptEntry } from '../../shared/types'
 
 export const DEFAULT_CONTEXT_TOKENS = 32_000
 /**
@@ -62,8 +62,13 @@ export function planCompaction(entries: TranscriptEntry[], budgetTokens: number,
   const startLimit = Math.floor(budgetTokens * start)
   const targetLimit = Math.floor(budgetTokens * target)
   if (estimateHistoryTokens(entries) <= startLimit) return null
-  const userIds = entries.filter((e) => e.kind === 'message' && e.role === 'user').map((e) => e.id)
-  if (userIds.length < 2) return null // un solo turno: niente da riassumere
+  const openings = turnOpenings(entries)
+  if (openings.length < 2) return null
+  // Only after the token threshold is crossed, reserve a slot for the new
+  // summary. Never skip a turn or start a second call to fill the window.
+  const first = firstTurnFittingSummary(entries, openings)
+  if (first === undefined) return null // the live turn alone needs the window
+  const userIds = openings.map(e => e.id).filter(id => id >= first)
   // confine di turno = un messaggio utente: il prefix è TUTTO ciò che sta
   // prima (turni completi, mai un tool-call a metà; il SUMMARY non si
   // ri-assume — il suo contenuto viaggia nel digest come riassunto
@@ -73,7 +78,7 @@ export function planCompaction(entries: TranscriptEntry[], budgetTokens: number,
   for (const u of userIds) {
     const covered = entries.filter((e) => e.id < u && e.kind !== 'summary')
     if (!covered.length) continue
-    const suffix = entries.filter((e) => e.id >= u)
+    const suffix = entries.filter((e) => e.id >= u && e.kind !== 'summary')
     if (estimateHistoryTokens(suffix) <= targetLimit) {
       return { coversUpTo: covered[covered.length - 1]!.id, covered }
     }
@@ -95,7 +100,7 @@ export function planCompaction(entries: TranscriptEntry[], budgetTokens: number,
  * fatti, non gli output integrali. D5: i tagli sono PARAMETRICI (il tetto
  * del digest li stringe prima di toccare qualunque altra cosa).
  */
-export function entriesToDigest(entries: TranscriptEntry[], cuts: { message?: number; reasoning?: number; tool?: number; result?: number } = {}): string {
+export function entriesToDigest(entries: TranscriptEntry[], cuts: { userCapacity?: number; message?: number; reasoning?: number; tool?: number; result?: number } = {}): string {
   const msgCut = cuts.message ?? 2000
   const reasonCut = cuts.reasoning ?? 800
   const toolCut = cuts.tool ?? 500
@@ -105,7 +110,12 @@ export function entriesToDigest(entries: TranscriptEntry[], cuts: { message?: nu
   for (const e of entries) {
     // fase 18a (E0): le etichette sono ENGLESI — le legge il modello e con le
     // vecchie etichette italiane la compaction tendeva a riassumere in italiano
-    if (e.kind === 'message') lines.push(`${e.role === 'user' ? 'USER' : 'ASSISTANT'}: ${cut(e.content, msgCut)}`)
+    if (e.kind === 'message' && e.role === 'user') {
+      // Preserve whole instructions under pressure. For a single oversized
+      // request keep the existing bounded fallback, including its ellipsis.
+      const fits = cuts.userCapacity !== undefined && e.content.length <= cuts.userCapacity
+      lines.push(`USER: ${fits ? e.content : cut(e.content, msgCut)}`)
+    } else if (e.kind === 'message') lines.push(`ASSISTANT: ${cut(e.content, msgCut)}`)
     else if (e.kind === 'send-message') lines.push(`BOT→USER: ${cut(e.content, msgCut)}`)
     else if (e.kind === 'thinking') lines.push(`(reasoning) ${cut(e.content, reasonCut)}`)
     else if (e.kind === 'summary') lines.push(`(previous summary) ${cut(e.content, msgCut)}`)
@@ -122,38 +132,72 @@ export function entriesToDigest(entries: TranscriptEntry[], cuts: { message?: nu
  * COMPACT_DIGEST_CAP del budget si stringono PRIMA i tagli degli output
  * lunghi (risultati degli strumenti, ragionamento) e, se non basta, si
  * lasciano fuori i RESULT più vecchi — il riassunto precedente non si tocca
- * mai (puro).
+ * mai. Se il contenuto nuovo non entra, restituisce null senza avanzare il cursore.
  */
 export function incrementalDigest(
   prevSummary: string | null,
   covered: TranscriptEntry[],
   budgetTokens: number
-): string {
+): string | null {
   const capChars = Math.floor(budgetTokens * COMPACT_DIGEST_CAP) * 4
   const summaryLine = prevSummary?.trim() ? `(previous summary) ${prevSummary.trim()}` : null
   const head = summaryLine ? `${summaryLine}\n` : ''
+  if (head.length >= capChars) return null
   // si stringono prima i tagli degli output lunghi, poi si lasciano fuori i
   // RESULT vecchi, e ULTIMO ricorso si stringono anche i messaggi — il
   // riassunto precedente non si tocca MAI
   let resultCut = 500
   let reasoningCut = 800
   let msgCut = 2000
-  const build = (): string => head + entriesToDigest(covered, { result: resultCut, reasoning: reasoningCut, message: msgCut })
+  const userCapacity = capChars - head.length - 'USER: '.length
+  const build = (rows = covered): string => head + entriesToDigest(rows, {
+    userCapacity, result: resultCut, reasoning: reasoningCut, message: msgCut
+  })
   let body = build()
   while (body.length > capChars && (resultCut > 60 || reasoningCut > 60)) {
     resultCut = Math.max(60, Math.floor(resultCut / 2))
     reasoningCut = Math.max(60, Math.floor(reasoningCut / 2))
     body = build()
   }
-  if (body.length <= capChars) return body
+  if (body.length <= capChars) return body.length > head.length ? body : null
   // ancora sopra: i RESULT escono dal digest, dal più vecchio, finché basta
   const entries = covered.filter((e) => e.kind !== 'tool-result')
-  body = head + entriesToDigest(entries, { result: resultCut, reasoning: reasoningCut, message: msgCut })
-  while (body.length > capChars && msgCut > 60) {
-    msgCut = Math.max(60, Math.floor(msgCut / 2))
-    body = head + entriesToDigest(entries, { result: resultCut, reasoning: reasoningCut, message: msgCut })
+  body = build(entries)
+  // Keep the historical 60-character floor for oversized requests. For
+  // whole instructions allow shorter assistant excerpts before dropping turns.
+  const oversized = entries.some(e => e.kind === 'message' && e.role === 'user' && e.content.length > userCapacity)
+  const minMessage = oversized ? 60 : 12
+  while (body.length > capChars && msgCut > minMessage) {
+    msgCut = Math.max(minMessage, Math.floor(msgCut / 2))
+    body = build(entries)
   }
-  return body
+  // Never claim coverage for a sliced transcript or the previous summary alone.
+  return body.length > head.length && body.length <= capChars ? body : null
+}
+
+// When the planned prefix cannot fit, keep the longest complete prefix
+// that does. The remaining turns stay visible, even above the 45% target.
+function fitDigest(previous: string | null, plan: CompactionPlan, budget: number) {
+  const full = incrementalDigest(previous, plan.covered, budget)
+  if (full !== null) return { digest: full, coversUpTo: plan.coversUpTo }
+
+  const starts = turnOpenings(plan.covered)
+  let low = 1
+  let high = starts.length - 1
+  let best: { digest: string; coversUpTo: number } | null = null
+  // After the minimum cuts, adding a whole turn always adds a user line.
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const prefix = plan.covered.slice(0, plan.covered.indexOf(starts[mid]!))
+    const digest = incrementalDigest(previous, prefix, budget)
+    if (digest === null) {
+      high = mid - 1
+    } else {
+      best = { digest, coversUpTo: prefix.at(-1)!.id }
+      low = mid + 1
+    }
+  }
+  return best
 }
 
 /**
@@ -174,7 +218,7 @@ export async function maybeCompactHistory(
   emit: (e: SandbotEvent) => void,
   floor = 0
 ): Promise<boolean> {
-  const entries = getEntries(agentId).filter(e => e.id > floor && e.meta?.missionRoot === undefined)
+  const entries = historyScope(getEntries(agentId, floor))
   const budgets = getSetting<Record<string, number>>('contextBudgetTokens', {})
   const budget = budgets[`${providerId}/${model}`] ?? DEFAULT_CONTEXT_TOKENS
   const visible = effectiveEntries(entries)
@@ -184,10 +228,17 @@ export async function maybeCompactHistory(
   // entry del visible) più le SOLE entry nuove da coprire
   const prev = visible.find((e) => e.kind === 'summary')
   try {
-    const summary = (await runLlm(incrementalDigest(prev?.content ?? null, plan.covered, budget))).trim()
+    const fit = fitDigest(prev?.content ?? null, plan, budget)
+    if (!fit) return false
+    const summary = (await runLlm(fit.digest)).trim()
     if (!summary) return false
-    appendEntry({ agentId, kind: 'summary', role: 'system', content: summary, meta: { coversUpTo: plan.coversUpTo } })
-    emit({ type: 'entries', agentId, entries: getEntries(agentId).slice(-1) })
+    const entry = appendEntry({ agentId, kind: 'summary', role: 'system', content: summary, meta: { coversUpTo: fit.coversUpTo } })
+    try {
+      emit({ type: 'entries', agentId, entries: [entry] })
+    } catch {
+      // The summary is durable. A reconnect reads it from the transcript.
+      console.warn('[compaction] Summary notification failed')
+    }
     return true
   } catch (e) {
     // D5: il fallimento si vede — una riga con la categoria, mai testo del
@@ -207,17 +258,25 @@ export async function summarizeWithLlm(
   agentId: string | null = null
 ): Promise<string> {
   const controller = new AbortController()
+  const modelPrices = getSetting<ModelPriceMap>('providers.modelPrices', {})
   const finishCall = beginCall({ agentId, providerId: provider.id, providerKind: provider.kind, model, source: 'compaction' })
-  const stream = llmStream(provider, model, [{ role: 'user', content: compactionPrompt(digest) }], [], controller.signal)
+  const stream = llmStream(provider, model, [{ role: 'user', content: compactionPrompt(digest) }], [], controller.signal, { modelPrices })
   let acc = ''
+  let stopped = false
+  let incomplete = false
+  finishCall.observe(stream)
   let usage: import('./llm').LlmChunk['usage'] | undefined
   try {
     for await (const ch of stream) {
+      if (stopped || ch.toolCalls?.length || (ch.finishReason && ch.finishReason !== 'stop')) incomplete = true
+      if (ch.finishReason === 'stop') stopped = true
       if (ch.textDelta) acc += ch.textDelta
       if (ch.usage) usage = ch.usage
     }
   } finally {
-    finishCall(usage)
+    finishCall(usage, stream)
   }
+  // Partial text cannot replace earlier turns, even when it looks complete.
+  if (!stopped || incomplete) throw Error('Incomplete compaction response')
   return acc
 }

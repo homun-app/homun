@@ -13,7 +13,7 @@ Everything is in the data folder, `~/Library/Application Support/sandbot/data/`:
 | Folder | What it is |
 |---|---|
 | `memory/` | the engine's memory. Inside, `cells/` with the cells: `bot-<id>.sqlite` (a bot's memories), `storia-<id>.sqlite` (its indexed conversations), `utente.sqlite` (the memories shared by all bots). Next to a `.sqlite` there may be `-wal` and `-shm`: they are part of the cell, do not touch or delete them by hand. |
-| `memory-backup-schema<Number>-<date>` | the copy of `memory/` Homun made before a newer engine updated the cells (below). It has the same files as `memory/`. |
+| `memory-backup-schema<Number>-<date>` | the copy of `memory/` Homun made before a newer engine updated the cells (below). It preserves the files of `memory/`. Registry copies also carry an offline warning. |
 | `memory-migrata-<date>` | the updated memory, set aside by a rollback (below). |
 | `memory-legacy-<date>` | the old memory files (phase 4), moved here when they became engine notes: a safety copy. |
 
@@ -33,7 +33,7 @@ The update **does not go back**: the copy is the only way to find the cells as
 they were.
 
 - **It happens only once.** At later boots Homun does not redo it, as long as
-  the cells stay as they were in the copy. If a cell changes before being
+  the cells and permissions registry match the copy. If a cell changes before being
   updated, it makes another one next to it (with `-2` in the name) and does
   not touch the one already made.
 - **Without space nothing is updated.** To copy and update the cells you need
@@ -54,7 +54,49 @@ they were.
 - **It does not delete itself.** The copy can be deleted by hand only when you
   are sure you will not have to go back.
 
+## Recovering a bot without restoring old access
+
+With a working current profile, import a previously exported Homun personal
+bot file in Settings. Review the instructions and choose the notes and routines
+you want. A newly imported bot requires approval. Imported routines start
+paused. The file cannot restore grants, connections or queued work. Importing
+an identical bot again leaves the existing bot and its policy unchanged.
+
+Keep `permissions-checkpoint.sqlite` with the current `sandbot.db`. Homun
+compares their revisions before migrations and workers start. Removing a
+grant, unlinking a folder, reducing write access, pausing a routine or changing
+the approval policy advances the revision. The checkpoint stores no paths or
+conversation content. If the files disagree or one is missing on an initialized
+profile, stop. Keep both versions offline, including SQLite side files. Do not
+delete the checkpoint or replace either database independently.
+
+Desktop profiles also store an opaque revision in `permissions-profile.sqlite`
+beside the `data` folder. This check can detect replacement of both databases
+in `data` after a revocation. Keep that file with its own profile. A missing
+or conflicting revision stops startup. Initial enrollment cannot detect
+a rollback that happened before enrollment. Restoring the entire profile
+can still restore all revisions together. Custom standalone data directories
+do not get a desktop profile file.
+
+New memory backups containing a permissions registry include
+`DO-NOT-RESTORE.txt`. Homun refuses to start with such a copy in place of
+the current memory folder. Keep the warning in place. Older backups can lack
+this warning. A matching pair of old databases cannot prove that later
+revocations never happened. Neither check makes whole-profile rollback safe.
+
 ## Going back: the rollback
+
+**Use the steps below only for legacy cell migrations without a permissions
+registry.** If the live folder or the backup contains `grants.db`, permissions
+changed after the copy, or you are unsure, stop here. Keep both versions
+intact and offline. Restoring an old registry can give a bot access that was
+revoked later. An older engine may also ignore permissions entirely.
+
+Keep the current authorization records and the current application database
+(`sandbot.db`). Replacing that database can also reactivate revoked folder
+access and queued routines. A safe recovery in this case requires an
+independent check of current permissions before any bot or worker starts.
+This guide provides no automatic reconciliation for those records.
 
 You need it when you go back to a previous Homun version after the cells have
 been updated. **Do not open it on the updated cells first**: an older Homun

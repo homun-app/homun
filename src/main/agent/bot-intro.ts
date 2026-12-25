@@ -21,13 +21,20 @@ export const BOT_INTRO_INITIATOR = 'BOT_INTRO'
  * risposta libera c'è sempre. Se il profilo dice già a cosa serve, lo dice in
  * una riga invece di chiedere. Poi update_self e si parte.
  */
-export function botIntroPrompt(agent: Pick<Agent, 'name'>): string {
+export function botIntroPrompt(agent: Pick<Agent, 'name'> & Partial<Pick<Agent, 'description'>>): string {
+  if (agent.description?.trim()) {
+    return [
+      `You were just created. The user named you "${agent.name}".`,
+      'Read your profile. If it already makes your purpose clear, introduce your work in one line and stop. Do not ask for your role or rewrite an existing profile.',
+      'Only if your purpose is unclear, call ask_user with two to four relevant options and allow a custom answer. Greet without a name unless you know the user’s first name from memory.'
+    ].join('\n')
+  }
   return [
     `You were just created. The user named you "${agent.name}".`,
-    'Call ask_user right away, with no text before it. Its question greets them by first name in a few words (if you know it from your memory) and asks what they want you for, with two to four short options that fit your name, anything your profile already says and what you know about them — never a stock list. They can also type their own answer. If what they want seems to need multiple roles, one option (or a follow-up after their answer) may be a team.',
-    'If your profile already makes that clear, say in one line what you will do instead of asking.',
+    'Call ask_user right away, with no text before it. Its question begins with a brief greeting without a name unless the user’s first name is explicit in memory. Never use your own name as theirs. Ask what they want you for, with two to four short options that fit your name, anything your profile already says and what you know about them — never a stock list. They can also type their own answer. If what they want seems to need multiple roles, one option (or a follow-up after their answer) may be a team.',
+    'If your profile already makes that clear, skip ask_user. Say in one line what you will do instead of asking.',
     'Once you know what you are for, use update_self to set what is already clear: a one-line description of what you do and your instructions on how you do it. Leave anything vague unset to fill in later, and keep your name and look unless they ask for a different name.',
-    'Then get started, asking one follow-up only if you cannot start without it.'
+    'Then get started, asking one follow-up only if you cannot start without it. For now, return the ask_user tool call only. Begin its prompt field with a greeting in the user’s language ("Ciao!" in Italian, "Hello!" in English), then the question.'
   ].join('\n')
 }
 

@@ -5,6 +5,7 @@
 // contano per raccogliere l'avviso che torna dopo ogni apertura automatica
 // (notice-rows) — e EntryRow deve restituire null esattamente per queste.
 // Funzione PURA: la stessa decide per il rendering e per il raggruppamento.
+import { isExactNoResponse } from '../../../shared/silence'
 import { hidesUserBubble, openingRowFor } from './opening-rows'
 import type { TranscriptEntry } from '../../../shared/types'
 
@@ -24,6 +25,7 @@ export interface ChatRowView {
 export function chatRowHidden(entry: TranscriptEntry, view: ChatRowView): boolean {
   switch (entry.kind) {
     case 'thinking':
+      return !view.showReasoning || (entry.role === 'assistant' && isExactNoResponse(entry.content))
     case 'summary':
       return !view.showReasoning
     case 'tool-call':
@@ -55,13 +57,13 @@ export function isBotReplyEntry(entry: Pick<TranscriptEntry, 'kind' | 'role' | '
 
 /**
  * CE4 (fase chat-eventi): le notice «messaggio in coda» (`notice.agentBusyQueued`)
- * servono solo finché il messaggio aspetta. Quando dopo quella riga il bot ha
- * risposto, spariscono del tutto (nemmeno dentro il gruppo). La voce di debug
- * (`debugSteps: true`, Impostazioni › Generali) le rimette visibili.
+ * restano fino all'apertura del turno. Il fallimento prima dell'apertura
+ * resta visibile. Il debug conserva tutte le righe originali.
  */
 export function filterServedQueueNotices<T extends TranscriptEntry>(
   entries: readonly T[],
-  view: Pick<ChatRowView, 'debugSteps'>
+  view: Pick<ChatRowView, 'debugSteps'>,
+  transcript: readonly TranscriptEntry[] = entries
 ): T[] {
   if (view.debugSteps) return [...entries]
   let lastReply = -1
@@ -71,11 +73,20 @@ export function filterServedQueueNotices<T extends TranscriptEntry>(
       break
     }
   }
-  if (lastReply < 0) return [...entries]
+  // A reply from the previous turn does not consume any later sends.
+  // Include hidden openings such as an answer attached to an existing card.
+  const started = new Set<number>()
+  for (const row of transcript) {
+    if (row.kind === 'message' && row.role === 'user' && typeof row.meta?.queueJobId === 'number') {
+      started.add(row.meta.queueJobId)
+    }
+  }
   return entries.filter((entry, idx) => {
-    if (idx >= lastReply) return true
     if (entry.kind !== 'notice') return true
     const uiId = (entry.meta as { ui?: { id?: unknown } } | null)?.ui?.id
-    return uiId !== 'notice.agentBusyQueued'
+    if (uiId !== 'notice.agentBusyQueued') return true
+    const job = entry.meta?.queueJobId
+    if (typeof job !== 'number') return idx >= lastReply // legacy CE4
+    return !started.has(job) && (!entry.meta?.queueClosed || entry.meta.queueFailed === true)
   })
 }

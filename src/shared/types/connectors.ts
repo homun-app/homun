@@ -170,7 +170,7 @@ export interface WebSearchStatusRpc {
 // ---- fase 16c: attività globale (C5) e ricerca del registro (C4) ----
 
 /** Fase 16c (C5): il motivo di un fallimento, in CODICE — la UI lo traduce, mai il testo grezzo del provider. */
-export type ActivityFailReason = 'credit' | 'not-responding' | 'rate-limit' | 'cancelled' | 'other'
+export type ActivityFailReason = 'credit' | 'not-responding' | 'rate-limit' | 'cancelled' | 'unverified' | 'other'
 
 /** Fase 16c (C5): i dati grezzi di activity:global (l'ordine e i filtri li fa la funzione pura del renderer). */
 export interface GlobalActivityData {
@@ -191,7 +191,7 @@ export interface GlobalActivityData {
     title: string
     startedAt: number
     endedAt: number | null
-    outcome: 'ok' | 'failed' | 'cancelled'
+    outcome: 'ok' | 'failed' | 'cancelled' | 'input_requested'
     reason: ActivityFailReason | null
   }>
   /** i bot che aspettano te (approvazione o card in sospeso): i loro id */

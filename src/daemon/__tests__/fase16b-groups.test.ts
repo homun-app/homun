@@ -169,7 +169,7 @@ describe('S1.2: il riepilogo NON genera turni', () => {
 })
 
 describe('S1.3: RPC groups:create / groups:update / groups:delete', () => {
-  it('create: validazioni — nome, membri esistenti, coordinatore obbligatorio e membro, tetto 6', async () => {
+  it('create: validazioni — nome, membri esistenti, coordinatore obbligatorio e membro, tetto 10', async () => {
     const { a, b } = threeBots()
     const e1 = await errOf(() => api['groups:create']!( ['', [b], a] ))
     expect((e1 as Error).message).toContain('name')
@@ -180,10 +180,10 @@ describe('S1.3: RPC groups:create / groups:update / groups:delete', () => {
     const e4 = await errOf(() => api['groups:create']!(['Bella squadra', [b], a]))
     expect((e4 as Error).message).toContain('member')
     const { c } = threeBots()
-    // sette bot VERI: vale il tetto dei 6 (prima degli id inesistenti, il range)
-    const more = [createAgent('D', ''), createAgent('E', ''), createAgent('E2', ''), createAgent('F', '')].map((x) => x.id)
+    // Eleven distinct bots exceed the manual roster limit.
+    const more = Array.from({ length: 8 }, (_, i) => createAgent('Extra' + i, '').id)
     const e5 = await errOf(() => api['groups:create']!(['Troppo', [a, b, c, ...more], a]))
-    expect((e5 as Error).message).toContain('6')
+    expect((e5 as Error).message).toContain('10')
   })
 
   it('create: created_by utente, niente card, coordinatore membro', async () => {
@@ -254,11 +254,45 @@ describe('S1.3: RPC groups:create / groups:update / groups:delete', () => {
 // ---- fase 16b correzioni: P4 (una squadra non resta senza bot) e P1 ----
 
 describe('fase 16b correzioni (P4): i membri finali si validano PRIMA di modificare', () => {
+  it('caps roster at 10 distinct members and swaps one in a single patch', async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => createAgent(`Member ${i}`, '').id)
+    const withDupes = [...ids, ids[0], ids[4], ids[7], ids[0]]
+    const roster = () => [...storeGroups.groupMemberIds(g.id)].sort()
+    const baseline = () => [...ids].sort()
+
+    const g = await api['groups:create']!(['Team', withDupes, ids[0]]) as GroupInfo
+    expect(storeGroups.getGroup(g.id)?.name).toBe('Team')
+    expect(roster()).toEqual(baseline())
+
+    await api['groups:update']!([g.id, { name: 'Changed', addMemberIds: withDupes }])
+    expect(storeGroups.getGroup(g.id)?.name).toBe('Changed')
+    expect(roster()).toEqual(baseline())
+
+    const rejected = await errOf(() => api['groups:send-user']!([g.id, '@tutti']))
+    expect((rejected as Error).message).toContain('six recipients')
+    expect(storeGroups.groupMessages(g.id)).toHaveLength(0)
+    const extra = createAgent('Extra', '').id
+    const err = await errOf(() => api['groups:update']!([g.id, { name: 'Nope', addMemberIds: [extra] }]))
+    expect(err).toBeInstanceOf(Error)
+    expect(storeGroups.getGroup(g.id)?.name).toBe('Changed')
+    expect(roster()).toEqual(baseline())
+
+    const { executeTool } = await vi.importActual<typeof import('../../main/agent/tools')>('../../main/agent/tools')
+    const blocked = await executeTool(ids[0]!, 'update_group', { groupId: g.id, removeMemberIds: [ids[3]], addMemberIds: [extra] })
+    expect(blocked.output).toContain('Only the user')
+    expect(roster()).toEqual(baseline())
+    const replacement = createAgent('Replacement', '').id
+    await api['groups:update']!([g.id, { removeMemberIds: [ids[3]], addMemberIds: [replacement] }])
+    expect(storeGroups.getGroup(g.id)?.name).toBe('Changed')
+    expect(storeGroups.groupMemberIds(g.id)).toHaveLength(10)
+    expect(roster()).toEqual([...ids.filter(id => id !== ids[3]), replacement].sort())
+  })
+
   it('RPC: togliere TUTTI i bot → rifiuto, squadra intatta (membri, nome e coordinatore)', async () => {
     const { a, b } = threeBots()
     const g = await api['groups:create']!(['Ricerca', [a, b], a, 'descrizione iniziale']) as GroupInfo
     const e = await errOf(() => api['groups:update']!([g.id, { removeMemberIds: [a, b], name: 'Nome nuovo' }]))
-    expect((e as Error).message).toContain('1 to 6')
+    expect((e as Error).message).toContain('1 to 10')
     // niente è stato toccato: membri, nome, descrizione e coordinatore
     expect(storeGroups.groupMemberIds(g.id).sort()).toEqual([a, b].sort())
     expect(storeGroups.getGroup(g.id)?.name).toBe('Ricerca')

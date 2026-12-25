@@ -18,6 +18,7 @@
 // uscita coprono SIGINT, SIGTERM, le eccezioni; la VEDUTTA qui sotto copre
 // i modi di morire che NESSUN gestore può prendere (SIGKILL alla sonda,
 // kill del padre che si porta via la catena).
+import { baseTemporanea } from './base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,7 +28,7 @@ import { cleanupProbeRun, countProbeDirs } from './probe-rm.mjs'
 import { TENTATIVI_SCATTO, leggiHover, scattoConHoverFermo } from './galleria-ferma.mjs'
 
 export const ROOT = join(import.meta.dirname, '..', '..')
-export const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+export const TMP_BASE = baseTemporanea()
 const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -266,6 +267,7 @@ export async function avviaSonda({
   const fileScena = join(tmp, 'scena-corrente.txt')
   const env = {
     HOME: home,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: process.env.PATH,
     // gli spill dei sort di SQLite (file -shm/-wal nella temporanea di sistema)
     // finiscono DENTRO la cartella della sonda, che la pulizia si cancella

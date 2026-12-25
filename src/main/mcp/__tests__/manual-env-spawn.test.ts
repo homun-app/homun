@@ -5,11 +5,11 @@
 // quella non segreta (dalla config) arrivano, i nomi dei tool le contengono.
 // E il comando semplice «npx» si risolve dal PATH con una SHIM finta.
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, existsSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setDataDir } from '../../store/db'
-import { saveServers, testServer, disconnectServer, setMcpAuthResolver, listServers } from '../index'
+import { activeTools, saveServers, testServer, toolsOfServer, disconnectServer, setMcpAuthResolver, listServers } from '../index'
 import { setCommandLookupForTests } from '../command-path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 
@@ -94,4 +94,93 @@ describe('E1: il processo stdio riceve le variabili del server manuale', () => {
     expect((r.tools ?? []).some((t) => t.includes('url_via-npx.example'))).toBe(true)
     disconnectServer(id)
   })
+})
+
+describe('manual stdio discovery and recovery', () => {
+  it('waits for the missing values before starting the process, including manual checks', async () => {
+    const id = 'mcp_wait'
+    const marker = join(dir, 'started')
+    const script = join(dir, 'wait.mjs')
+    writeFileSync(script, "import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], 'yes');\n" + FAKE_SERVER)
+    const cfg = {
+      id, name: 'waiting', transport: 'stdio' as const, command: process.execPath,
+      args: [script, marker], enabled: true, enabledFor: ['alfa'],
+      envValues: { MATTERMOST_URL: 'mm.example' }
+    }
+    saveServers([{ ...cfg, needsAuth: { kind: 'env', keys: ['MATTERMOST_TOKEN', 'MATTERMOST_URL'] } }])
+    try {
+      expect((await testServer(id)).ok).toBe(false)
+      await expect(toolsOfServer(id)).rejects.toThrow()
+      expect(existsSync(marker)).toBe(false)
+      expect(listServers()[0]).toMatchObject(cfg)
+      setMcpAuthResolver(() => ({ stdioEnv: { ...cfg.envValues, MATTERMOST_TOKEN: 'synthetic' } }))
+      saveServers([cfg])
+      expect((await testServer(id)).tools).toContain('mcp__waiting__tok_synthetic')
+      expect(existsSync(marker)).toBe(true)
+    } finally {
+      disconnectServer(id)
+    }
+  })
+
+  it('closes the failed process when initialize succeeds but tools/list fails, then reconnects', async () => {
+    const id = 'mcp_retry'
+    const closed = join(dir, 'closed')
+    const script = join(dir, 'fail.mjs')
+    writeFileSync(script, [
+      "import { writeFileSync } from 'node:fs'",
+      "process.stdin.on('end', () => writeFileSync(process.argv[2], 'closed'))",
+      FAKE_SERVER.replace('if (m.method === "initialize")', [
+        'if (m.method === "tools/list") {',
+        '  send({ jsonrpc: "2.0", id: m.id, error: { code: -32603, message: "offline fixture" } })',
+        '  continue',
+        '}',
+        'if (m.method === "initialize")'
+      ].join('\n'))
+    ].join('\n'))
+    const cfg = { id, name: 'retry', transport: 'stdio' as const, command: process.execPath, enabled: true }
+    saveServers([{ ...cfg, args: [script, closed] }])
+    try {
+      expect(await testServer(id)).toMatchObject({ ok: false, error: expect.stringContaining('offline fixture') })
+      expect(existsSync(closed)).toBe(true)
+      saveServers([{ ...cfg, args: [fakeServerPath] }])
+      expect((await testServer(id)).ok).toBe(true)
+    } finally {
+      disconnectServer(id)
+    }
+  })
+})
+
+it('discards late discovery after a manual replacement or deletion', async () => {
+  const id = 'late'
+  const cfg = { id, name: 'late', transport: 'stdio' as const, command: process.execPath, args: [fakeServerPath], enabled: true }
+  for (const deleted of [false, true]) {
+    saveServers([cfg])
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => { release = resolve })
+    let entered!: () => void
+    const ready = new Promise<void>((resolve) => { entered = resolve })
+    setMcpAuthResolver(async () => {
+      entered()
+      await blocked
+      return { stdioEnv: { MATTERMOST_URL: 'obsolete' } }
+    })
+    const late = testServer(id)
+    try {
+      await ready
+      disconnectServer(id)
+      setMcpAuthResolver(() => ({ stdioEnv: { MATTERMOST_URL: 'current' } }))
+      saveServers(deleted ? [] : [cfg])
+      if (!deleted) expect((await testServer(id)).ok).toBe(true)
+      release()
+      expect((await late).ok).toBe(false)
+      if (deleted) saveServers([cfg])
+      const names = (await activeTools()).map((tool) => tool.name)
+      expect(names).toContain('mcp__late__url_current')
+      expect(names).not.toContain('mcp__late__url_obsolete')
+    } finally {
+      release()
+      await late
+      disconnectServer(id)
+    }
+  }
 })

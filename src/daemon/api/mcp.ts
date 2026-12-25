@@ -8,20 +8,26 @@ import { SECRET_KIND } from '../../shared/types'
 import { uiError } from '../../main/ui-language'
 // K1.8 (fase rilascio — correzioni): l'errore tipizzato delle chiavi master
 // PP2 (fase plugin-pulita): la scrittura del segreto di un server — la funzione PURA condivisa da mcp:save e mcp:replace-secret
-import { planServerSecret, applyServerSecretPlan, needsAuthAfterSecret, type ServerSecretOld } from '../server-secret'
+import { stageManual, planServerSecret, applyServerSecretPlan, needsAuthAfterSecret, type ServerSecretOld } from '../server-secret'
 import { UI } from '../../shared/ui-messages'
 import { notifyMcpServerState } from './notify'
 import type { ApiContext } from './context'
 
 export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emit, worker, mcp } = ctx
+  // The automatic row indicator observes the same probe that updates the bots.
+  // Never reuse it for an explicit click or across a configuration change.
+  type Check = { ok: boolean; tools?: string[]; error?: string }
+  const savedChecks = new Map<string, Promise<Check>>()
   return {
     // ---- MCP ----
+    'api-reads:edit': async ([edit]) => (await import('../../main/api-reads')).editReads(edit as import('../../shared/api-reads').ReadEdit),
     'mcp:list': () => mcp().then((x) => x.listServers()),
     'mcp:save': async ([s, secret]) => {
       const x = await mcp()
       // R1: anche il server manuale ha un toolSlug STABILE (se non ce l'ha già)
       const incoming = s as Parameters<typeof x.saveServers>[0][number]
+      const stage = stageManual(incoming)
       if (!incoming.toolSlug) {
         const { toolSlugKeeping } = await import('../../main/mcp/slug')
         incoming.toolSlug = toolSlugKeeping(x.listServers(), incoming.id, incoming.name)
@@ -33,7 +39,7 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       const storeMod = await import('../../main/connectors/sealed-store')
       const { createConnectorsSecretStore } = storeMod
       const { getConnectorsKey } = await import('../keychain')
-      const sealed = createConnectorsSecretStore({
+      const sealed = stage?.sealed ?? createConnectorsSecretStore({
         getKey: () => getConnectorsKey(),
         getSetting: store.getSetting,
         setSetting: store.setSetting
@@ -48,7 +54,7 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       // token del form)
       const envForm = incoming.transport === 'stdio' && Boolean(incoming.envSpec?.length || incoming.envValues || incoming.needsAuth)
       const plan = planServerSecret(sec, {
-        env: envForm ? ((await sealed.read<Record<string, string>>(incoming.id, SECRET_KIND.env).catch(() => null)) ?? {}) : {}
+        env: envForm ? ((await sealed.read<Record<string, string>>(incoming.id, SECRET_KIND.env).catch(error => { if (stage) throw error; return null })) ?? {}) : {}
       }, {
         mode: 'save',
         transport: incoming.transport,
@@ -63,7 +69,11 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       }
       await applyServerSecretPlan(sealed, incoming.id, plan)
       if (plan.auth) incoming.auth = plan.auth
-      x.saveServers([...x.listServers().filter((y) => y.id !== incoming.id), incoming])
+      const equivalent = stage?.commit(incoming, x)
+      if (!stage) x.saveServers([...x.listServers().filter((y) => y.id !== incoming.id), incoming])
+      savedChecks.delete(incoming.id)
+      if (equivalent) x.refreshServerClient(incoming.id)
+      else x.disconnectServer(incoming.id)
       // U5 (fase mcp-ui): dopo ogni aggiunta, modifica o riaccensione il test
       // di connessione parte DA SOLO e i bot abilitati ricevono la nota di
       // sistema («Server MCP collegato: <nome> (N strumenti)» / «non parte:
@@ -71,23 +81,32 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       // U7: i server «da compilare» (needsAuth) non si testano: non devono
       // ancora funzionare, aspettano i valori dell'utente
       if (incoming.enabled && !incoming.needsAuth) {
-        void (async () => {
-          let test: { ok: boolean; tools?: string[]; error?: string }
-          try {
-            test = await x.testServer(incoming.id)
-          } catch (e) {
-            test = { ok: false, error: e instanceof Error ? e.message : String(e) }
-          }
+        const check = x.testServer(incoming.id).catch((e: unknown) =>
+          ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
+        savedChecks.set(incoming.id, check)
+        void check.then(async (test) => {
+          if (savedChecks.get(incoming.id) !== check) return
           await notifyMcpServerState(incoming, test, emit, worker).catch(() => undefined)
-        })()
+        })
       }
       return x.listServers()
     },
     'mcp:delete': async ([id]) => {
       const x = await mcp()
       x.saveServers(x.listServers().filter((y) => y.id !== id))
+      savedChecks.delete(id as string)
+      x.disconnectServer(id as string)
     },
-    'mcp:test': ([id]) => mcp().then((x) => x.testServer(id as string)),
+    'mcp:test': ([id, origin]) => {
+      if (origin === 'save') {
+        const check = savedChecks.get(id as string)
+        if (!check) return { ok: false, error: 'Check superseded' }
+        return check.finally(() => {
+          if (savedChecks.get(id as string) === check) savedChecks.delete(id as string)
+        })
+      }
+      return mcp().then((x) => x.testServer(id as string))
+    },
     // PP2 (fase plugin-pulita): il token di un server si cambia DOVE VIVE il
     // server. RPC stretta: scrive SOLO il segreto cifrato (la funzione
     // condivisa con mcp:save), non tocca nient'altro della config; aggiorna
@@ -102,21 +121,22 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       const servers = x.listServers()
       const cfg = servers.find((s) => s.id === id)
       if (!cfg) throw uiError(UI.rpcServerNotFound, { id: String(id) })
+      const stage = stageManual(cfg)
       const sec = (secret ?? {}) as McpServerSecret
       if (!sec.bearerToken && Object.keys(sec.headers ?? {}).length === 0 && Object.keys(sec.env ?? {}).length === 0) {
         throw uiError(UI.rpcInvalidValueType, { kind: 'secret' })
       }
       const storeMod = await import('../../main/connectors/sealed-store')
       const { getConnectorsKey } = await import('../keychain')
-      const sealed = storeMod.createConnectorsSecretStore({
+      const sealed = stage?.sealed ?? storeMod.createConnectorsSecretStore({
         getKey: () => getConnectorsKey(),
         getSetting: store.getSetting,
         setSetting: store.setSetting
       })
       // i segreti vecchi si rileggono SOLO per ciò che si sostituisce (si fondono, una chiave per volta)
       const old: ServerSecretOld = {}
-      if (!sec.bearerToken && sec.headers) old.headers = (await sealed.read<Record<string, string>>(cfg.id, SECRET_KIND.headers).catch(() => null)) ?? {}
-      if (cfg.transport === 'stdio' && sec.env) old.env = (await sealed.read<Record<string, string>>(cfg.id, SECRET_KIND.env).catch(() => null)) ?? {}
+      if (!sec.bearerToken && sec.headers) old.headers = (await sealed.read<Record<string, string>>(cfg.id, SECRET_KIND.headers).catch(error => { if (stage) throw error; return null })) ?? {}
+      if (cfg.transport === 'stdio' && sec.env) old.env = (await sealed.read<Record<string, string>>(cfg.id, SECRET_KIND.env).catch(error => { if (stage) throw error; return null })) ?? {}
       const plan = planServerSecret(sec, old, { mode: 'replace', transport: cfg.transport })
       await applyServerSecretPlan(sealed, cfg.id, plan)
       // la config: SOLO auth.kind, needsAuth e needsReauth — e solo se cambiano
@@ -135,6 +155,7 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
         else delete changed.needsAuth
         configChanged = true
       }
+      const equivalent = stage?.commit(changed, x)
       // needsReauth lo dice la pagina da connectors.state (stato «needs_auth»
       // dell'ultima prova): l'ultima prova fallita — errore o token scaduto —
       // si dimentica, e il test che parte adesso la riscrive se il nuovo
@@ -145,16 +166,20 @@ export function mcpMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
         delete rest[cfg.id]
         store.setSetting('connectors.state', rest)
       }
-      if (configChanged) x.saveServers(servers.map((s) => (s.id === cfg.id ? changed : s)))
+      savedChecks.delete(cfg.id)
+      if (equivalent) x.refreshServerClient(cfg.id)
+      else x.disconnectServer(cfg.id)
+      if (!stage && configChanged) x.saveServers(servers.map((s) => (s.id === cfg.id ? changed : s)))
       emit({ type: 'connectors' })
       // U5, come mcp:save — mai per gli spenti e per chi aspetta ancora dei valori
       let test: { ok: boolean; tools?: string[]; error?: string } | null = null
       if (changed.enabled && !needsAuth) {
-        try {
-          test = await x.testServer(cfg.id)
-        } catch (e) {
-          test = { ok: false, error: e instanceof Error ? e.message : String(e) }
-        }
+        const check = x.testServer(cfg.id).catch((e: unknown) =>
+          ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
+        savedChecks.set(cfg.id, check)
+        test = await check
+        if (savedChecks.get(cfg.id) !== check) return { ok: true, test: null }
+        savedChecks.delete(cfg.id)
         await notifyMcpServerState(changed, test, emit, worker).catch(() => undefined)
       }
       return { ok: true, test }

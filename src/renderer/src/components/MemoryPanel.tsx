@@ -194,6 +194,21 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
 
       {/* motore e modello: l'avviso del motore (E1) dice anche quanto spazio liberare quando manca */}
       {overview && <MemoryEngineNotice engine={overview.engine} />}
+      {overview?.backups === null && <p role="status"><Trans>Elenco delle copie non disponibile.</Trans></p>}
+      {!!overview?.backups?.length && (
+        <details data-testid="memory-backups" className="mt-3">
+          <summary className="cursor-pointer"><Text as="span" weight="medium"><Trans>Copie recenti della memoria</Trans></Text></summary>
+          <Text className="my-2" size="caption" tone="muted"><Trans>Fino a cinque copie precedenti agli aggiornamenti. Il ripristino è bloccato perché potrebbe riattivare permessi revocati.</Trans></Text>
+          <ul className="max-h-36 overflow-y-auto flex flex-col gap-3">
+            {overview.backups.map((copy, i) => <li key={i} className="flex flex-wrap justify-between gap-2">
+              <span>{copy.date} · <Trans>Schema {copy.schema}</Trans></span>
+              <Text as="span" tone="muted">{copy.state === 'registry'
+                ? <Trans>Include permessi precedenti</Trans> : copy.state === 'incomplete'
+                  ? <Trans>Copia incompleta o illeggibile</Trans> : <Trans>Compatibilità sconosciuta</Trans>}</Text>
+            </li>)}
+          </ul>
+        </details>
+      )}
       {overview?.engine.available && (
         <Text as="div" size="caption" tone="muted" shrink={false} className="mt-2 flex flex-wrap items-center gap-2">
           <span className={cn(TAG, 'bg-muted')}><Trans>motore {overview.engine.version}</Trans></span>
@@ -220,12 +235,12 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
           )}
           {/* i due conteggi sono le vie brevi ai filtri sotto: gli stessi bottoni dei filtri */}
           {overview.counts.pending > 0 && (
-            <Button variant="ghost" size="sm" shape="pill" onClick={() => setStatus('quarantined')}>
+            <Button variant="ghost" size="sm" onClick={() => setStatus('quarantined')}>
               <Trans>{overview.counts.pending} in attesa di conferma</Trans>
             </Button>
           )}
           {overview.counts.deleted > 0 && (
-            <Button variant="ghost" size="sm" shape="pill" onClick={() => setStatus('deleted')}>
+            <Button variant="ghost" size="sm" onClick={() => setStatus('deleted')}>
               <Trans>{overview.counts.deleted} eliminate</Trans>
             </Button>
           )}
@@ -293,17 +308,17 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
               <button> col solo testo: le sonde di fase memoria li cercano per
               testo esatto fra i «button» («eliminate») */}
           <div className="mt-2 flex flex-wrap items-center gap-1">
-            <Button variant={owner === 'bot' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setOwner('bot')}><Trans>del bot</Trans></Button>
-            <Button variant={owner === 'user' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setOwner('user')}><Trans>condivise</Trans></Button>
+            <Button variant={owner === 'bot' ? 'secondary' : 'ghost'} size="sm" onClick={() => setOwner('bot')}><Trans>del bot</Trans></Button>
+            <Button variant={owner === 'user' ? 'secondary' : 'ghost'} size="sm" onClick={() => setOwner('user')}><Trans>condivise</Trans></Button>
             <span className="mx-1 text-border" aria-hidden="true">|</span>
-            <Button variant={tier === 'all' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setTier('all')}><Trans>tutte</Trans></Button>
-            <Button variant={tier === 'core' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setTier('core')}><Trans>core</Trans></Button>
-            <Button variant={tier === 'log' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setTier('log')}><Trans>log</Trans></Button>
+            <Button variant={tier === 'all' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('all')}><Trans>tutte</Trans></Button>
+            <Button variant={tier === 'core' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('core')}><Trans>core</Trans></Button>
+            <Button variant={tier === 'log' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('log')}><Trans>log</Trans></Button>
             <span className="mx-1 text-border" aria-hidden="true">|</span>
-            <Button variant={status === 'active' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setStatus('active')}><Trans>attive</Trans></Button>
-            <Button variant={status === 'quarantined' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setStatus('quarantined')}><Trans>in attesa di conferma</Trans></Button>
+            <Button variant={status === 'active' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('active')}><Trans>attive</Trans></Button>
+            <Button variant={status === 'quarantined' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('quarantined')}><Trans>in attesa di conferma</Trans></Button>
             {/* correzioni C4: le lapidi si vedono (e si dimenticano per davvero) */}
-            <Button variant={status === 'deleted' ? 'secondary' : 'ghost'} size="sm" shape="pill" onClick={() => setStatus('deleted')}><Trans>eliminate</Trans></Button>
+            <Button variant={status === 'deleted' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('deleted')}><Trans>eliminate</Trans></Button>
           </div>
 
           <MemoryNotice notice={notice} />

@@ -10,7 +10,7 @@ import { TEST_TMP_BASE } from '../../test-tmp'
 import { join } from 'node:path'
 
 const { setDataDir, dataDir, db, appendEntry, setSetting, getSetting, updateEntryMeta } = await import('../../main/store/db')
-const { holdOutboxEntry, heldOutboxForAgent, allHeldOutbox, releaseOutboxEntry } = await import('../../main/store/db')
+const { promoteReply, getEntries, heldOutboxForAgent, allHeldOutbox, releaseOutboxEntry } = await import('../../main/store/db')
 const { inDeliveryWindow, deliverHeldForAgent, deliverDueHeld, DEFAULT_DELIVERY_WINDOW, AWAY_NOTICE_MS } = await import('../outbox')
 import type { SandbotEvent, TranscriptEntry } from '../../shared/types'
 
@@ -22,7 +22,6 @@ function mkHeld(text: string): TranscriptEntry {
     agentId: AGENT, kind: 'send-message', role: 'assistant', content: text,
     meta: { message: { type: 'text', text }, held: true }
   })
-  holdOutboxEntry(e.id, AGENT, e.createdAt)
   return e
 }
 
@@ -47,6 +46,33 @@ beforeEach(() => {
   d.exec('DELETE FROM settings')
   // fase 17c: la lingua dei testi del daemon è l'italiano (come prima)
   setSetting('ui.activeLanguage', 'it')
+})
+
+describe('durable hold', () => {
+  it.each(['IGNORE', "ABORT, 'offline'"])('rolls back both paths on outbox %s', (failure) => {
+    const stream = appendEntry({ agentId: AGENT, kind: 'thinking', role: 'assistant', content: 'partial' })
+    db().exec(`CREATE TEMP TRIGGER block_hold BEFORE INSERT ON outbox BEGIN SELECT RAISE(${failure}); END`)
+    try {
+      expect(() => mkHeld('progress')).toThrow()
+      expect(() => promoteReply(stream.id, AGENT, 'final', { held: true, final: true })).toThrow()
+      expect(getEntries(AGENT)).toEqual([stream])
+      expect(allHeldOutbox()).toEqual([])
+    } finally { db().exec('DROP TRIGGER block_hold') }
+    promoteReply(stream.id, AGENT, 'final', { held: true, final: true })
+    const progress = mkHeld('progress')
+    expect(allHeldOutbox()).toEqual([stream, progress].map(e => ({
+      entry_id: e.id, agent_id: AGENT, created_at: e.createdAt
+    })))
+  })
+
+  it('never queues the previous row when a held insert is ignored', () => {
+    appendEntry({ agentId: AGENT, kind: 'thinking', role: 'assistant', content: 'prior' })
+    db().exec('CREATE TEMP TRIGGER skip_held BEFORE INSERT ON entries BEGIN SELECT RAISE(IGNORE); END')
+    try {
+      expect(() => mkHeld('lost')).toThrow()
+      expect(allHeldOutbox()).toEqual([])
+    } finally { db().exec('DROP TRIGGER skip_held') }
+  })
 })
 
 describe('inDeliveryWindow (puro)', () => {
@@ -139,4 +165,64 @@ describe('consegna a finestra (tick del daemon)', () => {
     expect(allHeldOutbox()).toHaveLength(0)
     expect(getSetting('presence.lastSeen', 0)).toBe(0) // nessun side effect strano
   })
+})
+
+describe('durable release of a held batch', () => {
+  const now = Date.UTC(2026, 9, 26, 7, 45)
+  const open = () => deliverHeldForAgent(AGENT, emit, { now, lastSeen: 0 })
+  const persisted = () => db().prepare("SELECT content FROM entries WHERE json_extract(meta,'$.held')=1 ORDER BY id").all().map(row => row.content)
+  it.each(['entry', 'release', 'notice'])('retries the whole batch after an ignored %s write', target => {
+    mkHeld('first')
+    const last = mkHeld('second')
+    const fault = target === 'entry' ? 'UPDATE ON entries WHEN OLD.id=' + last.id
+      : target === 'release' ? 'DELETE ON outbox WHEN OLD.entry_id=' + last.id
+      : "INSERT ON entries WHEN NEW.kind='notice'"
+    db().exec('CREATE TEMP TRIGGER fail_release BEFORE ' + fault + ' BEGIN SELECT RAISE(IGNORE); END')
+    try {
+      expect(open).toThrow()
+      expect(heldOutboxForAgent(AGENT)).toHaveLength(2)
+      expect(persisted()).toEqual(['first', 'second'])
+      expect(db().prepare("SELECT count(*) n FROM entries WHERE kind='notice'").get()?.n).toBe(0)
+      expect(events).toHaveLength(0)
+    } finally { db().exec('DROP TRIGGER fail_release') }
+    setSetting('userTimeZone', 'Europe/Rome')
+    deliverDueHeld(emit, now, () => 0)
+    expect(open()).toEqual([])
+    expect(persisted()).toEqual([])
+    expect(events.flatMap(e => e.type === 'entries' ? e.entries.map(x => x.content) : []))
+      .toEqual(['Mentre eri via:', 'first', 'second'])
+  })
+  it('commits before notifying and does not replay after a subscriber disconnects', () => {
+    mkHeld('first')
+    mkHeld('second')
+    const pending: number[] = []
+    const delivered = deliverHeldForAgent(AGENT, () => {
+      pending.push(heldOutboxForAgent(AGENT).length)
+      throw Error('subscriber gone')
+    }, { now, lastSeen: 0 })
+    expect(pending).toEqual([0, 0, 0])
+    expect(delivered.map(e => e.content)).toEqual(['first', 'second'])
+    expect(open()).toEqual([])
+    expect(persisted()).toEqual([])
+  })
+  it('cleans stale outbox rows without another delivery or an away notice', () => {
+    const row = mkHeld('already visible')
+    updateEntryMeta(row.id, { message: { type: 'text', text: row.content } })
+    expect(open()).toEqual([])
+    expect(allHeldOutbox()).toHaveLength(0)
+    expect(events).toHaveLength(0)
+  })
+})
+
+it('a failed scheduled release does not starve other agents', () => {
+  const first = mkHeld('first')
+  appendEntry({ agentId: 'other', kind: 'send-message', role: 'assistant', content: 'second', meta: { held: true } })
+  setSetting('userTimeZone', 'Europe/Rome')
+  const now = Date.UTC(2026, 9, 26, 7, 45)
+  db().exec('CREATE TEMP TRIGGER fail_one BEFORE UPDATE ON entries WHEN OLD.id=' + first.id + ' BEGIN SELECT RAISE(IGNORE); END')
+  try {
+    deliverDueHeld(emit, now, () => now)
+    expect(allHeldOutbox().map(row => row.entry_id)).toEqual([first.id])
+    expect(events.map(e => e.type === 'entries' && e.agentId)).toEqual(['other'])
+  } finally { db().exec('DROP TRIGGER fail_one') }
 })

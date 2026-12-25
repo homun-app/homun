@@ -615,6 +615,9 @@ describe('missioni locali', () => {
     const older = mkdtempSync(join(dir, 'older-'))
     const file = join(older, 'sandbot.db')
     db().prepare('VACUUM INTO ?').run(file)
+    // Snapshot the matching witness with no intervening writes. The missing
+    // witness rejection has its own integration test in revocation-checkpoint.
+    db().prepare('VACUUM checkpoint INTO ?').run(join(older, 'permissions-checkpoint.sqlite'))
     const snapshot = new DatabaseSync(file)
     try {
       snapshot.exec('ALTER TABLE team_missions DROP COLUMN proposal_route; ALTER TABLE team_missions DROP COLUMN plan; ALTER TABLE team_missions DROP COLUMN citation; ALTER TABLE team_missions DROP COLUMN excerpt; ALTER TABLE team_missions DROP COLUMN document; ALTER TABLE team_missions DROP COLUMN sources; ALTER TABLE team_missions DROP COLUMN revision_targets')
@@ -655,6 +658,40 @@ describe('missioni locali', () => {
 
 describe('independent delivery review', () => {
   const finish = (root: number) => db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+  it.each(['INSERT ON mission_quality', 'INSERT ON jobs', 'UPDATE ON mission_quality', 'INSERT ON mission_decisions'])(
+    'does not acknowledge an ignored review change: %s', operation => {
+      const { id, start, summary, info } = team()
+      const root = start('Alfa', ['Delivery'])
+      const version = summary(root, 'Delivery in June').id
+      finish(root)
+      const inspect = { action: 'inspect' as const, root, version }
+      const decision = { action: 'resolve-check' as const, root, version, criterion: 0, evidence: 'June', reason: 'Confirmed' }
+      const requesting = operation === 'INSERT ON mission_quality' || operation === 'INSERT ON jobs'
+      if (!requesting) {
+        missionCommand(id, inspect)
+        finish(root)
+      }
+      db().exec('CREATE TEMP TRIGGER skip_review BEFORE ' + operation + ' BEGIN SELECT RAISE(IGNORE); END')
+      try {
+        expect(() => missionCommand(id, requesting ? inspect : decision)).toThrow()
+      } finally {
+        db().exec('DROP TRIGGER skip_review')
+      }
+      expect(info(root).decisions).toEqual([])
+      const row = db().prepare('SELECT report FROM mission_quality WHERE root=?').get(root)
+      if (requesting) {
+        expect(row).toBeUndefined()
+        expect(listJobs(db()).some(j => j.payload.missionId === root && j.kind === 'mission-quality')).toBe(false)
+        missionCommand(id, inspect)
+        finish(root)
+      } else {
+        expect(row?.report).toBeNull()
+      }
+      missionCommand(id, decision)
+      expect(info(root).decisions).toHaveLength(1)
+    }
+  )
+
   it.each(['issue', 'failed', 'uncertain', 'interrupted'])('requires version-bound human evidence after %s', async mode => {
     const { reviewDelivery } = await import('../mission-quality')
     const { id, start, summary, info } = team()
@@ -707,6 +744,73 @@ describe('independent delivery review', () => {
     finish(root)
     expect(info(root)).toMatchObject({ quality: { mode: 'failed', checks: [{status:'issue'}] }, requiredDecisions:[null] })
     expect(() => missionCommand(id, {action:'approve', root, version, checked:[true]})).toThrow()
+  })
+
+  it('reviews only the current explicit correction and keeps checking the entire new draft', async () => {
+    const { reviewDelivery } = await import('../mission-quality')
+    const { id, info, summary } = team()
+    const objective = 'Alfa by December 23'
+    const criteria = ['Date', 'Date']
+    let root = missionCommand(id, { action: 'start', objective, criteria })
+    let version = summary(root, 'Private earlier draft').id
+    finish(root)
+    for (const [feedback, targets, delivery, expected] of [
+      ['Move to December 27', [1], 'December 27', { correction: 'Move to December 27', revisionTargets: [{ index: 1, criterion: 'Date' }] }],
+      ['', [0], 'December 25 and 27', { correction: null, revisionTargets: [{ index: 0, criterion: 'Date' }] }]
+    ] as const) {
+      root = missionCommand(id, { action: 'revise', root, version, feedback, targets: [...targets] })
+      version = summary(root, delivery).id
+      finish(root)
+      missionCommand(id, { action: 'inspect', root, version })
+      const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+      let received
+      await reviewDelivery(db(), job, async input => {
+        received = JSON.parse(input)
+        return JSON.stringify(criteria.map((_, criterion) => ({ criterion, status: 'supported', evidence: delivery, reason: 'OK' })))
+      })
+      expect(received).toEqual({ objective, criteria, ...expected, delivery })
+      finish(root)
+      expect(info(root)).toMatchObject({ state: 'review', quality: { mode: 'model' } })
+    }
+  })
+
+  it('counts explicit correction text toward the review limit without truncating the draft', async () => {
+    const { reviewDelivery } = await import('../mission-quality')
+    const { id, info, summary } = team()
+    const first = missionCommand(id, { action: 'start', objective: 'Alfa', criteria: ['Date'] })
+    const prior = summary(first, 'Earlier draft').id
+    finish(first)
+    const root = missionCommand(id, { action: 'revise', root: first, version: prior, feedback: 'X'.repeat(1000) })
+    const version = summary(root, 'A'.repeat(23000)).id
+    finish(root)
+    missionCommand(id, { action: 'inspect', root, version })
+    const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+    let called = false
+    await reviewDelivery(db(), job, async () => { called = true; return null })
+    expect(called).toBe(false)
+    finish(root)
+    expect(info(root).quality?.mode).toBe('failed')
+  })
+
+  it.each(['supported', 'offline', 'lost'])('allows targeted repair of the wrong cited line with reviewer %s', async mode => {
+    const { reviewDelivery } = await import('../mission-quality')
+    const { id, info, summary } = team()
+    const sources = ['100 ore a 40 euro', '100 pezzi a 40 euro'].map((excerpt, criterion) =>
+      ({ criterion, excerpt, citation: criterion ? 'B' : 'A' }))
+    const root = missionCommand(id, { action: 'start', objective: 'Alfa', criteria: ['Hours', 'Parts'], sources })
+    const version = summary(root, '«100 ore a 40 euro» [A] 100 × 40 = 4000\n«100 pezzi a 40 euro» [B] 100 × 40 = 4100').id
+    finish(root)
+    missionCommand(id, { action: 'inspect', root, version })
+    const job = listJobs(db()).find(j => j.payload.missionId === root && j.kind === 'mission-quality')!
+    if (mode !== 'lost') await reviewDelivery(db(), job, async () => mode === 'offline' ? null :
+      JSON.stringify(['4000', '4100'].map((evidence, criterion) => ({ criterion, evidence, status: 'supported', reason: 'OK' }))))
+    finish(root)
+    expect(info(root).quality?.checks.filter(c => c.status === 'issue').map(c => c.criterion)).toEqual([1])
+    expect(() => missionCommand(id, { action: 'approve', root, version, checked: [true, true] })).toThrow()
+    const revise = { action: 'revise' as const, root, version, feedback: '' }
+    expect(() => missionCommand(id, { ...revise, targets: [0] })).toThrow()
+    const next = missionCommand(id, { ...revise, targets: [1] })
+    expect(info(next).criteria).toEqual(['Hours', 'Parts'])
   })
 
   it('pins evidence, rejects a bad calculation despite model support and enforces the family limit', async () => {
@@ -890,4 +994,50 @@ describe('recovering a coordinator post', () => {
     expect(read().state).toBe('revised')
     expect(() => recover(message)).toThrow()
   })
+})
+
+it.each(['family', 'coordinator', 'state', 'legacy', 'empty', 'ambiguous', 'missing-version'])(
+  'keeps unverified previous drafts out of the correction and comparison (%s)', async mode => {
+    const { id, start, summary, info } = team()
+    const first = start('Alfa')
+    db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(first)
+    if (mode !== 'empty') summary(first, 'Unverified-991')
+    const root = missionCommand(id, { action: 'revise', root: first, version: info(first).version,
+      feedback: 'Correct the date' })
+    const late = summary(first, 'Late-992')
+    if (mode === 'ambiguous') db().prepare(`INSERT INTO mission_reviews(root,version,decision,checks,reviewed_at)
+      SELECT root,?,decision,checks,reviewed_at FROM mission_reviews WHERE root=?`).run(late.id, first)
+    if (mode === 'missing-version') db().prepare('UPDATE mission_reviews SET version=? WHERE root=?').run(root, first)
+    if (mode === 'legacy') db().prepare('DELETE FROM mission_reviews WHERE root=?').run(first)
+    if (mode === 'family') db().prepare('UPDATE team_missions SET family=? WHERE root=?').run(root, first)
+    if (mode === 'state') db().prepare("UPDATE team_missions SET state='open' WHERE root=?").run(first)
+    if (mode === 'coordinator') {
+      const other = createAgent('Other', 'Other')
+      db().prepare('UPDATE team_missions SET coordinator=? WHERE root=?').run(other.id, first)
+      db().prepare('UPDATE group_messages SET author_id=? WHERE root_id=? AND summary=1').run(other.id, first)
+    }
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    let prompt = ''
+    await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+      runTurn: async (_, opening) => { prompt = opening; summary(root, 'Corrected') }
+    }, job, () => {})
+    db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+    expect(prompt).toContain('Correct the date')
+    expect(prompt).not.toMatch(/Unverified-991|Late-992/)
+    if (mode === 'empty') expect(prompt).toContain('"missingDelivery":true')
+    else expect(prompt).not.toContain('"previousReview":')
+    expect(info(root).comparison).toBeNull()
+  })
+
+it.each([
+  ['prices.csv', 'XP,212,0\nP,212,0', 2],
+  ['prices.CSV', 'XP,212,0\r\nP,212,0\r\nP,212,0\r\n', 2],
+  ['prices.csv', 'P,212,0\nXP,212,0', 1],
+  ['prices.csv', 'heading\nXP,212,0', 2],
+  ['prices.txt', 'XP,212,0\nP,212,0', 1]
+] as const)('locates the quoted physical line in %s with %j', async (name, body, position) => {
+  const { extractDocument } = await import('../../main/agent/file-extract')
+  const result = await inspectMissionDocument(1, name, Buffer.from(body).toString('base64'),
+    'V2', 'P,212,0', 0, 0, extractDocument)
+  expect(result).toMatchObject({ document: { unit: 'line', position } })
 })

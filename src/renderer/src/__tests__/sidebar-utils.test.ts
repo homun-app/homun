@@ -3,7 +3,7 @@
 // E dell'anteprima dell'ultimo messaggio visibile.
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@lingui/core'
-import { matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, teamOpenState, type SidebarPreview } from '../sidebar-utils'
+import { uniqueSidebarMatch, matchingMembers, matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, teamOpenState, type SidebarPreview } from '../sidebar-utils'
 import type { Agent, GroupInfo, TranscriptEntry } from '../../../shared/types'
 import { itCatalogEntries } from './po-helper'
 
@@ -234,4 +234,21 @@ describe('B3: plainPreview — via il markdown dall\'anteprima della barra', () 
     const tu = previewOf([entry({ id: 2, kind: 'message', role: 'user', content: 'bravo, _proprio_ bravo' })])
     expect(resolve(tu)).toBe('Tu: bravo, proprio bravo')
   })
+})
+
+it('opens only one live search target, even across pinned and closed teams', () => {
+  const members = [agent('main','Home'), agent('a','Specialist'), agent('b','Specialist East'),
+    { ...agent('c','Specialist West'), archivedAt: 123 }]
+  const teams = [1,2].map(n => group(n,'Office ' + n, members.map(a => ({
+    agentId: a.id, name: a.name, coordinator: a.id === 'a'
+  })), 'a'))
+  const search = (q: string) => buildSidebarModel(members, teams, 'main', q)
+  const match = (q: string) => uniqueSidebarMatch(search(q), q)
+  expect(match('')).toBeUndefined()
+  expect(match('Specialist')).toBeUndefined()
+  expect(match('East')).toEqual({ agent: 'b' })
+  expect(match('West')).toBeUndefined()
+  expect(match('Office 2')).toEqual({ team: 2 })
+  expect(match('Home')).toEqual({ agent: 'main' })
+  expect(matchingMembers(search('Specialist').teams[0]!, 'Specialist').map(a=>a.id)).toEqual(['a','b'])
 })

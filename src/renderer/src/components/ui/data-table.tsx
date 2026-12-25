@@ -32,7 +32,11 @@
 // Dove stanno insieme una dimensione di testo e un colore si usa clsx, che
 // concatena e basta: qui non c'è nulla da fondere. (cn, in lib/utils, conosce
 // i token di DS1 dal commit 626750e2: il motivo era un cn che non li conosceva.)
-import type { ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { Maximize2 } from 'lucide-react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { Dialog, DialogTrigger, DialogContent, DialogTitle } from './dialog'
+import { Button } from './button'
 import { clsx } from 'clsx'
 import { cn } from '../../lib/utils'
 
@@ -192,5 +196,49 @@ export function CellStack({ primary, secondary, secondaryTitle, leading }: {
       <span className={SLOT}>{leading}</span>
       {lines}
     </span>
+  )
+}
+
+// Keep the table local to the bubble. Offer the wider reader only when needed.
+export function ReadingTable({ children, ...props }: React.ComponentPropsWithoutRef<'table'>) {
+  const { t } = useLingui()
+  const box = useRef<HTMLDivElement>(null)
+  const [wide, setWide] = useState(false)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    // Compare against the full row, including the space occupied by the trigger.
+    // Measuring only the scroller would keep the button visible after a resize.
+    const row = el.parentElement!
+    const resize = new ResizeObserver(() => setWide(el.scrollWidth > row.clientWidth))
+    resize.observe(row)
+    resize.observe(el.querySelector('table')!)
+    return () => resize.disconnect()
+  }, [])
+  const table = <table {...props} className="w-full border-collapse text-start">{children}</table>
+  return <div className="flex w-full min-w-0 items-start">
+    {(wide || open) && <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button icon variant="ghost" size="sm" className="order-last ms-1 text-muted-foreground" data-testid="expand-markdown-table"
+          aria-label={t`Schermo intero`} title={t`Schermo intero`}>
+          <Maximize2 className="size-4" aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] w-[95vw] max-w-[95vw] flex-col overflow-hidden">
+        <DialogTitle className="sr-only"><Trans>Schermo intero</Trans></DialogTitle>
+        <div dir={props.dir} tabIndex={0}
+          className="scroll-thin mt-8 min-h-0 overflow-auto scroll-pt-12 [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-background [&_thead]:shadow-[0_1px_var(--border)]">
+          {table}
+        </div>
+      </DialogContent>
+    </Dialog>}
+    <div ref={box} dir={props.dir} tabIndex={wide ? 0 : undefined} className="min-w-0 flex-1 scroll-thin overflow-x-auto">{table}</div>
+  </div>
+}
+
+export function ReadingCell(p: React.ComponentPropsWithoutRef<'td'>) {
+  return (
+    <td {...p} className="border-b border-border/50 px-3 py-2 text-start align-top text-body first:ps-0 min-w-[14ch] max-w-[32ch] wrap-break-word" />
   )
 }

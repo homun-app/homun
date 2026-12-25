@@ -400,7 +400,7 @@ describe('DS4 Impostazioni: Generali', () => {
     const controlla = dentro('Controlla aggiornamenti')
     expect(has(controlla, 'h-control-sm', 'rounded-full', 'bg-primary', 'text-primary-foreground')).toBe(true)
     const rifai = dentro('Rifai da capo')
-    expect(has(rifai, 'h-control-sm', 'rounded-control', 'bg-muted', 'text-foreground')).toBe(true)
+    expect(has(rifai, 'h-control-sm', 'rounded-full', 'bg-muted', 'text-foreground')).toBe(true)
     const riprendi = dentro('Riprendi')
     expect(has(riprendi, 'h-control-sm', 'rounded-full', 'bg-primary')).toBe(true)
     // la riga della versione porta LEI il testid (prima un div intorno: la riga era il primo figlio di quel div, e sopra non c'era il filetto)
@@ -450,11 +450,28 @@ describe('DS4 Impostazioni: Generali', () => {
 })
 
 describe('DS4 Impostazioni: Routine', () => {
-  it('«Suggerisci dal transcript»: l\u2019icona Sparkles al posto dell\u2019emoji, in un bottone secondario da 36; il testo non ha più l\u2019emoji', () => {
+  it('senza un bot disponibile il selettore rimane e non si analizza il transcript', () => {
+    setStoreStateForRender(useStore, { agents: [], activeId: null, mainAgentId: null, openGroupId: null })
+    const root = settingsScroller(renderTab('routine'))
+    expect(byTestId(root, 'routine-owner')).toHaveLength(1)
+    expect(textOf(root)).not.toContain('Suggerisci dal transcript')
+  })
+
+  it('con un bot selezionato mostra la creazione secondaria e il suggerimento ghost con Sparkles', () => {
+    setStoreStateForRender(useStore, {
+      agents: [{ id: 'a_1', name: 'Bot', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }],
+      activeId: 'a_1', mainAgentId: 'a_1', openGroupId: null
+    } as never)
     const root = renderTab('routine')
-    const bottone = byTag(settingsScroller(root), 'button').filter((b) => textOf(b) === 'Suggerisci dal transcript')[0]
-    expect(bottone, 'il bottone degli suggerimenti').toBeTruthy()
-    expect(has(bottone!, 'h-control', 'rounded-control', 'bg-muted', 'text-foreground')).toBe(true)
+    const page = settingsScroller(root)
+    const owner = byTestId(page, 'routine-owner')[0]!
+    expect(byTag(owner, 'option').find(n => n.attrs.value === 'a_1')?.attrs).toHaveProperty('selected')
+    const buttons = byTag(page, 'button')
+    const create = buttons.find(b => textOf(b) === '+ Nuova routine')!
+    expect(has(create, 'h-control', 'rounded-full', 'bg-muted', 'text-foreground')).toBe(true)
+    const bottone = buttons.find(b => textOf(b) === 'Suggerisci dal transcript')
+    expect(bottone).toBeTruthy()
+    expect(has(bottone!, 'h-control', 'rounded-full', 'text-muted-foreground', 'hover:bg-muted', 'hover:text-foreground')).toBe(true)
     const svg = byTag(bottone!, 'svg')[0]!
     expect(has(svg, 'size-4')).toBe(true)
     expect(classes(svg).some((c) => c.includes('sparkles'))).toBe(true)
@@ -646,7 +663,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     expect(has(svg!.parent!.parent!, 'min-h-row', 'py-row-pad')).toBe(true)
     const elimina = byTag(root, 'button').filter((b) => textOf(b) === 'elimina')[0]!
     // com'era: grigia a riposo, rossa solo al passaggio — e mai un fondo rosso (non è una conferma)
-    expect(has(elimina, 'h-control-sm', 'rounded-control', 'text-muted-foreground', 'hover:text-destructive')).toBe(true)
+    expect(has(elimina, 'h-control-sm', 'rounded-full', 'text-muted-foreground', 'hover:text-destructive')).toBe(true)
     expect(has(elimina, 'bg-destructive', 'text-destructive'), 'quieta: non è una conferma').toBe(false)
     for (const campo of byTag(root, 'input')) expect(has(campo, 'h-control', 'rounded-control', 'text-body'), campo.attrs.placeholder ?? '').toBe(true)
     const salva = byTag(root, 'button').filter((b) => textOf(b) === 'Salva')[0]!
@@ -657,7 +674,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
   it('le azioni della scheda (Aggiungi, Annulla, Salva) sono Button; i segni + restano nel testo, dove li cercano le sonde', () => {
     const root = htmlOf(createElement(VaultTab))
     const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === '+ Aggiungi login')[0]!
-    expect(has(aggiungi, 'h-control', 'rounded-control', 'bg-muted', 'w-full')).toBe(true)
+    expect(has(aggiungi, 'h-control', 'rounded-full', 'bg-muted', 'w-full')).toBe(true)
     expect(byTag(aggiungi, 'svg')).toEqual([])
     const contatti = htmlOf(createElement(VaultTab, { initial: { tab: 'contatti' } }))
     expect(byTag(contatti, 'button').map((b) => textOf(b))).toContain('+ Aggiungi contatto')
@@ -716,7 +733,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     // «Aggiungi» della regola: secondario, da 32
     const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === 'Aggiungi')
     expect(aggiungi).toHaveLength(2)
-    for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-control', 'bg-muted')).toBe(true)
+    for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-full', 'bg-muted')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
@@ -740,7 +757,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     const revoca = byTag(root, 'button').filter((b) => textOf(b) === 'Revoca')
     expect(revoca).toHaveLength(2)
     for (const b of revoca) {
-      expect(has(b, 'h-control-sm', 'rounded-control', 'text-muted-foreground'), 'quieta: grigia finché non ci si passa sopra').toBe(true)
+      expect(has(b, 'h-control-sm', 'rounded-full', 'text-muted-foreground'), 'quieta: grigia finché non ci si passa sopra').toBe(true)
       expect(has(b, 'hover:text-destructive')).toBe(true)
     }
     // i nomi tecnici in monospazio, alla misura dei dettagli (il gruppo «Tutti i bot» viene per ultimo)

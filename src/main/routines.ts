@@ -1,3 +1,5 @@
+import { auxiliaryHistory } from './agent/auxiliary-history'
+import { auxiliaryTurn } from './agent/auxiliary-turn'
 // Routines: attività ricorrenti per agente + suggestion engine con il prompt
 // originale "repeated user behaviors" trovato nel client Grok Bot.
 // Fase 2: niente più node-cron in-process — la pianificazione la calcola lo
@@ -12,7 +14,7 @@ import { currentUserLanguage } from './agent/user-language'
 // fase 18a (E0): gli errori della suggestion sono per la UI — catalogo UI
 import { uiError } from './ui-language'
 import { UI } from '../shared/ui-messages'
-import type { MainModel } from '../shared/types'
+import type { MainModel, ModelPriceMap } from '../shared/types'
 
 export interface RoutineSuggestion {
   title: string
@@ -26,23 +28,21 @@ export async function suggestRoutines(agentId: string): Promise<RoutineSuggestio
   // fase 16c (C3.3): il modello risolto — anche per i bot «Come gli altri»
   const resolved = agent ? resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null)) : null
   // fase 18a (E0): errori della UI dal catalogo, non testo cablato
-  if (!resolved) throw uiError(UI.rpcConfigureProvider)
+  if (!agent || !resolved) throw uiError(UI.rpcConfigureProvider)
   const provider = getProvider(resolved.providerId)
   if (!provider) throw uiError(UI.rpcProviderNotFound)
   const model = resolved.model
 
-  const transcript = getEntries(agentId)
-    .slice(-40)
-    .filter((e) => e.kind === 'message' || e.kind === 'tool-call')
-    // fase 18a (E0): etichette inglesi, le legge il modello
+  const access = await auxiliaryTurn(agent)
+  const transcript = auxiliaryHistory(getEntries(agent.id, access.floor), 'routine')
     .map((e) => `${e.role === 'user' ? 'USER' : e.role === 'assistant' ? 'BOT' : 'TOOL'}: ${e.content.slice(0, 300)}`)
     .join('\n')
   if (!transcript.trim()) return []
 
   const prompt = secondaryPrompts.routinesSuggestion(transcript, currentUserLanguage())
-  const controller = new AbortController()
-  const stream = llmStream(provider, model, [{ role: 'user', content: prompt }], [], controller.signal)
-  const { text } = await (async () => {
+  const text = await access.run(async signal => {
+    const modelPrices = getSetting<ModelPriceMap>('providers.modelPrices', {})
+    const stream = llmStream(provider, model, [{ role: 'user', content: prompt }], [], signal, { modelPrices })
     let acc = ''
     let usage: import('./agent/llm').LlmChunk['usage'] | undefined
     for await (const ch of stream) {
@@ -64,8 +64,8 @@ export async function suggestRoutines(agentId: string): Promise<RoutineSuggestio
         costUsd: usage.costUsd ?? null
       })
     }
-    return { text: acc }
-  })()
+    return acc
+  })
 
   const jsonMatch = text.match(/\[[\s\S]*\]/)
   if (!jsonMatch) return []

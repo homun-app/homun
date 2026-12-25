@@ -6,12 +6,13 @@
 // del motore senza download (testo+grafo), come al primo avvio.
 //
 // Uso: npx tsx scripts/misura-memoria-engramma.ts
+import { TEST_TMP_BASE } from '../src/test-tmp'
 import { register } from 'node:module'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 register(new URL('./lib/lingui-macro-hook.mjs', import.meta.url))
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-misura-memoria-')
+const TMP = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-misura-memoria-'))
 const DATA = join(TMP, 'data')
 const { setDataDir, createAgent, appendEntry } = await import('../src/main/store/db')
 setDataDir(DATA)

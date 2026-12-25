@@ -5,7 +5,7 @@
 // rifiuto del daemon; e SOLO catalogo ui/: in BotFolders.tsx il tetto è zero
 // (nessun tag a mano, nessuna classe visiva).
 import './render-helper-install'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +13,7 @@ import { renderHtml, parseHtml, findAll, textOf, accessibleName, type HtmlNode }
 import { violazioniDi } from '../../../__tests__/guardie/tetto-regole'
 import type { BotFoldersProps } from '../components/BotFolders'
 
-const { BotFoldersSection } = await import('../components/BotFolders')
+const { BotFoldersSection, createFolderSession } = await import('../components/BotFolders')
 
 const FOLDERS: NonNullable<BotFoldersProps['folders']> = [
   { path: '/Users/test/Documenti/Fatture', name: 'Fatture', shortPath: '~/Documenti/Fatture', mode: 'read', addedAt: 1 },
@@ -92,5 +92,70 @@ describe('CM1: la sezione «Cartelle» del foglio «Impostazioni del bot»', () 
     expect(src).toMatch(/from '\.\/ui\/flat-list'/)
     expect(src).toMatch(/from '\.\/ui\/button'/)
     expect(src).not.toMatch(/className="[^"]*size-/)
+  })
+})
+
+describe('folder settings lifecycle', () => {
+  const mock = () => ({
+    listAgentFolders: vi.fn(async (_id: string) => FOLDERS),
+    pickFolder: vi.fn(async (): Promise<string | null> => null),
+    addAgentFolder: vi.fn(async () => FOLDERS[0]!),
+    removeAgentFolder: vi.fn(async () => ({ ok: true as const })),
+    setAgentFolderMode: vi.fn(async () => FOLDERS[0]!)
+  })
+
+  it('distinguishes an unavailable list from loading and confirmed empty', () => {
+    const tree = render({ folders: null, unavailable: true, onRetry: noop })
+    expect(textOf(tree)).toContain('Impossibile verificare le cartelle collegate.')
+    expect(textOf(tree)).not.toContain('caricamento')
+    expect(byTestid(tree, 'bot-folders-empty')).toHaveLength(0)
+    expect(byTestid(tree, 'bot-folders-retry')[0]?.tag).toBe('button')
+    expect(byTestid(tree, 'bot-folder-add')).toHaveLength(0)
+  })
+
+  it('retries only the read and preserves the failed change notice', async () => {
+    const client = mock()
+    const publish = vi.fn()
+    const session = createFolderSession('A', client, publish)
+    client.listAgentFolders.mockRejectedValueOnce(new Error('offline'))
+    await session.refresh()
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ unavailable: true, folders: null }))
+    await session.refresh()
+    client.removeAgentFolder.mockRejectedValueOnce(new Error("Error invoking remote method 'agent-folders:remove': Error: Not confirmed"))
+    client.listAgentFolders.mockRejectedValueOnce(new Error('offline'))
+    await session.remove('path')
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ unavailable: true, folders: null, error: 'Not confirmed' }))
+    await session.refresh()
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ unavailable: false, folders: FOLDERS, error: 'Not confirmed' }))
+    expect(client.removeAgentFolder).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops late picker results and overlapping edits even if the same bot reopens', async () => {
+    const client = mock()
+    const publish = vi.fn()
+    const first = createFolderSession('A', client, publish)
+    await first.refresh()
+    client.pickFolder.mockResolvedValueOnce('picked')
+    const pending = first.link()
+    const duplicate = first.remove('path')
+    first.close()
+    await duplicate
+    await createFolderSession('A', client, publish).refresh()
+    await pending
+    expect(client.addAgentFolder).not.toHaveBeenCalled()
+    expect(client.removeAgentFolder).not.toHaveBeenCalled()
+  })
+
+  it('drops a pending refresh when the bot changes', async () => {
+    const client = mock()
+    const publish = vi.fn()
+    const first = createFolderSession('A', client, publish)
+    await first.refresh()
+    const pending = first.remove('path')
+    await Promise.resolve()
+    first.close()
+    publish.mockClear()
+    await pending
+    expect(publish).not.toHaveBeenCalled()
   })
 })

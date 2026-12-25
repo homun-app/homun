@@ -323,6 +323,7 @@ try {
   await rfbControl.ready()
   env = {
     HOME: home,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: process.env.PATH,
     SQLITE_TMPDIR: tmp,
     SANDBOT_TEST_USER_DATA: data,

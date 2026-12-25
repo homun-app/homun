@@ -36,6 +36,91 @@ const assembleUser = (over: Partial<Parameters<typeof assembleTurnTools>[0]> = {
     mcpToolDefs: [], maxInlineTools: 30, activatedGroups: [], ...over
   })
 
+it('indexes deferred servers once each while keeping app and service names searchable', () => {
+  const r = assembleUser({
+    mcpToolDefs: Array.from({ length: 40 }, (_, i) => ({
+      name: `mcp__demo${i}__read`, description: 'Read', parameters: { type: 'object', properties: {} }
+    })),
+    mcpGroupApps: { 'mcp:demo39': ['Invoices'] },
+    mcpGroupServers: { 'mcp:demo39': 'Accounting' }
+  })
+  const index = r.tools.find(t => t.name === 'find_tools')!.description
+  expect(index.match(/mcp:demo\d+/g)).toHaveLength(40)
+  expect(index).toContain('Use ONE field')
+  expect(index).toContain('connectors is for setup')
+  expect(index).toContain('Accounting')
+  expect(index).toContain('Invoices')
+  expect(activateGroupsResult(r.deferredIndex, [], { query: 'Invoices' }).activated).toContain('mcp:demo39')
+})
+
+it('does not advertise setup to bots without the connectors group', () => {
+  const turn = assembleUser({
+    builtins: [], maxInlineTools: 0,
+    mcpToolDefs: ['north','south'].map(id => ({
+      name: `mcp__${id}__read`, description: 'Read', parameters: { type: 'object', properties: {} }
+    }))
+  })
+  const index = turn.tools.find(t => t.name === 'find_tools')!.description
+  expect(index).not.toContain('connectors is for setup')
+  expect(index).toContain('mcp:north')
+  expect(index).toContain('mcp:south')
+  expect(activateGroupsResult(turn.deferredIndex, [], { group: 'connectors' }).activated).toEqual([])
+})
+
+it('reduces repeated built-in labels in the tool discovery index', () => {
+  const { tools, deferredIndex } = assembleUser({ browserAvailable: true, browserDefs: allBrowser })
+
+  // Full descriptions remain for ranking
+  for (const { id, description } of TOOL_GROUPS) {
+    expect(deferredIndex.find((d) => d.id === id)?.description).toBe(description)
+  }
+
+  // find_tools lists each id with its indexLabel or full description
+  const findTools = tools.find((t) => t.name === 'find_tools')!
+  for (const d of deferredIndex) {
+    expect(findTools.description.split('\n')).toContain(`${d.id}: ${d.indexLabel ?? d.description}`)
+  }
+
+  // Browser and connectors retain full labels
+  for (const d of deferredIndex.filter((d) => ['browser', 'connectors'].includes(d.id))) {
+    expect(d.indexLabel).toBeUndefined()
+    expect(findTools.description).toContain(d.description)
+  }
+
+  // Total saving over 430 characters
+  const saved = deferredIndex.reduce((sum, d) => sum + (d.indexLabel ? d.description.length - d.indexLabel.length : 0), 0)
+  expect(saved).toBeGreaterThan(430)
+})
+
+it('keeps the mixed catalog and setup index unchanged', () => {
+  for (const turn of [
+    assembleUser({ activatedGroups: ['connectors'] }),
+    assembleUser({ maxInlineTools: 0, mcpToolDefs: [
+      { name: 'mcp__office__read', description: 'Read', parameters: { type: 'object', properties: {} } }
+    ] })
+  ]) {
+    const index = turn.tools.find(t => t.name === 'find_tools')!.description
+    for (const group of turn.deferredIndex.filter(g => !g.id.startsWith('mcp:'))) {
+      expect(index).toContain(group.id + ': ' + group.description)
+    }
+  }
+})
+
+it('advertises only mission delegation routes and preserves document requirements', () => {
+  const r = assembleUser({
+    mission: true,
+    builtins: groupBuiltin.filter(t => !['send_to_agent', 'message_subagent', 'create_task'].includes(t.name))
+  })
+  const find = r.tools.find(t => t.name === 'find_tools')!
+  expect(find.description).not.toContain('spawn is a base tool')
+  expect(find.description).not.toContain('message them')
+  const bots = r.deferredIndex.find(g => g.id === 'bots')!
+  expect(bots.guide).toContain('post_to_group')
+  expect(bots.guide).not.toContain('send_to_agent')
+  const doc = r.tools.find(t => t.name === 'document')!
+  expect(doc.parameters).toHaveProperty('properties.id.description', expect.stringContaining('required for read and edit'))
+})
+
 describe('fase token (T1): il nucleo sempre caricato', () => {
   it('bot normale senza browser: SOLO il nucleo — niente browser, charts/libreria, task, credenziali, bot…', () => {
     const r = assembleUser()
@@ -191,4 +276,56 @@ describe('fase token (T2): i gruppi, l\'indice e l\'attivazione', () => {
     const k = before.tools.length
     expect(after.tools.slice(0, k).map((t) => t.name)).toEqual(before.tools.map((t) => t.name))
   })
+})
+
+it('resolves an exact exposed name without loading unrelated groups and ignores punctuation', () => {
+  const { deferredIndex } = assembleUser()
+  expect(activateGroupsResult(deferredIndex,[],{query:' CREATE_AGENT '}).activated).toEqual(['bots'])
+  expect(activateGroupsResult(deferredIndex,[],{query:'...'}).activated).toEqual([])
+})
+
+it('activates only a connector offering the requested Italian operation, not a combination across tools', () => {
+  const group=(id:string,names:string[])=>({id,description:'',internalNames:names,guide:'',
+    tools:names.map(name=>({name:'mcp__'+id+'__'+name,description:'',parameters:{type:'object',properties:{}}}))})
+  const catalog=[group('archive',['delete_orders','list_events','delete_list_orders']),group('shop',['list_orders'])]
+  expect(activateGroupsResult(catalog,[],{query:'elenca ordini'}).activated).toEqual(['shop'])
+  expect(activateGroupsResult(catalog.slice(0,1),[],{query:'elenca ordini'}).activated).toEqual([])
+})
+
+it('does not open a write group just because it shares a noun with an Italian read or prohibition', () => {
+  const group = (id: string, operation: string) => ({
+    id, description: '', internalNames: [operation], guide: '',
+    tools: [{ name: 'mcp__' + id + '__' + operation, description: '', parameters: { type: 'object', properties: {} } }]
+  })
+  const writes = [group('bin', 'delete_file'), group('inventory', 'adjust_stock')]
+  const catalog = [...writes, group('drive', 'read_file')]
+  const lookup = (query: string) => activateGroupsResult(catalog, [], { query }).activated
+  expect(lookup('leggi un file')).toEqual(['drive'])
+  expect(activateGroupsResult(writes, [], { query: 'leggi un file' }).activated).toEqual([])
+  for (const q of ['non aggiornare lo stock', 'evita di eliminare un file', 'do not delete file', "don't adjust stock"])
+    expect(lookup(q)).toEqual([])
+  for (const query of ['Per favore leggi il file.', 'leggi un file senza cancellarlo', 'Read file, not delete file',
+    'Leggi il file e basta', 'Mi puoi leggere il file senza cancellarlo?']) {
+    expect(lookup(query),query).toEqual(['drive'])
+    expect(activateGroupsResult(writes, [], { query }).activated,query).toEqual([])
+  }
+  for (const q of ['Ti prego di non eliminare il file','Please never delete file','Evita: delete_file'])
+    expect(lookup(q),q).toEqual([])
+  expect(lookup('mcp__bin__delete_file')).toEqual(['bin'])
+})
+
+it('only suggests available connector discovery after a missed Italian catalog search', () => {
+  const { deferredIndex } = assembleUser({
+    mcpToolDefs: [{ name:'mcp__office__read', description:'Read', parameters: {type:'object', properties:{}} }],
+    mcpGroupApps:{ 'mcp:office':['ScorteAlfa'] }, maxInlineTools:0
+  })
+  const find = (query:string, catalog = deferredIndex) => activateGroupsResult(catalog, [], { query }).activated
+  expect(find('Calendario Delta connettore')).toEqual(['connectors'])
+  expect(find('ScorteAlfa connettore')).toEqual(['mcp:office'])
+  expect(find('xyzzy')).toEqual([])
+  expect(find('non installare un connettore')).toEqual([])
+  // Existing keyword ranking finds leggi_file. Preserve that match.
+  expect(find('leggi tramite il connettore')).toEqual(['mac'])
+  expect(find('leggi tramite il connettore',deferredIndex.filter(g=>g.id !== 'mac'))).toEqual([])
+  expect(find('Calendario Delta connettore',deferredIndex.filter(g=>g.id !== 'connectors'))).toEqual([])
 })

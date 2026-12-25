@@ -113,6 +113,21 @@ describe('verdetto (puro)', () => {
 })
 
 describe('esecuzione (store reale)', () => {
+  it.each(['pause', 'resume', 'update', 'delete'])('limits %s to the bot that owns the routine', async (action) => {
+    const { check } = await import('../permissions')
+    const other = createRoutine('specialist', 'Specialist only', 'Private summary', '0 9 * * *', {
+      enabled: action === 'resume' ? 0 : 1
+    })
+    const input = { target: 'routine', action, id: other.id, prompt: 'Revised summary' }
+    const verdict = await check('update_state', input, AGENT)
+    expect(verdict.kind).toBe('deny')
+    expect(verdict).toEqual(await check('update_state', { ...input, id: other.id + 10000 }, AGENT))
+    const result = await executeTool(AGENT, 'update_state', input)
+    expect(result.output).toContain('not found')
+    expect(result.meta.automation).toBeUndefined()
+    expect(getRoutine(other.id)).toEqual(other)
+  })
+
   it('create → routine in PAUSA con provenance agent + meta.automation per l\'evento', async () => {
     const { output, meta } = await executeTool(AGENT, 'update_state', {
       target: 'routine', action: 'create',
@@ -121,6 +136,7 @@ describe('esecuzione (store reale)', () => {
     })
     expect(output).toContain('PAUSED')
     const r = getRoutine((meta.automation as { id: number }).id)!
+    expect(r.agent_id).toBe(AGENT)
     expect(r.enabled).toBe(0)
     expect(r.provenance).toBe('agent')
     expect(r.title).toBe('Monitor menzioni')
@@ -354,4 +370,24 @@ describe('fase 5 — residui (M1, M3, 0d) con store reale', () => {
     // id inesistente: no-op senza errori
     deleteAgent('agent_inesistente')
   })
+})
+
+it('prepares an inert, per-bot connector draft from a direct turn only, without carrying permissions', async () => {
+  const { getSetting, listRoutines } = await import('../../store/db')
+  const before = listRoutines(AGENT)
+  const trigger = {type:'connector_poll',connectorId:'demo',tool:'mcp__demo__search',intervalMin:5,idField:'items[].id'}
+  const draft = {target:'routine',action:'draft_poll',name:'Changes',prompt:'Check',trigger}
+  const key = 'routine.draft.' + AGENT
+  const direct = {routineActivateOk:true}
+  for (const ctx of [{}, {...direct,contaminated:true}]) {
+    expect((await executeTool(AGENT,'update_state',draft,ctx)).output).toContain('No draft')
+  }
+  for(const extra of [{userConfirmedReadOnly:true},{args:{query:'private'}},{tool:'mcp__other__search'},{intervalMin:0}]) {
+    await executeTool(AGENT,'update_state',{...draft,trigger:{...trigger,...extra}},direct)
+    expect(getSetting(key,null)).toBeNull()
+  }
+  expect((await executeTool(AGENT,'update_state',draft,direct)).output).toContain('Draft saved only')
+  await executeTool(AGENT,'update_state',{...draft,name:'Overwrite'},direct)
+  expect(getSetting(key,null)).toEqual({title:'Changes',prompt:'Check',trigger})
+  expect(listRoutines(AGENT)).toEqual(before)
 })

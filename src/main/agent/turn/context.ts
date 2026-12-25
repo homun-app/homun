@@ -12,7 +12,7 @@ import { UI } from '../../../shared/ui-messages'
 import { TurnHeldForModel } from '../turn-held'
 import { TurnWebReads } from '../web-tools'
 import { createSeenUrlState, noteSeenUrls } from '../seen-urls'
-import { ownerWordsOf, botBriefOf } from '../auto-review'
+import { botBriefOf } from '../auto-review'
 import { getGroup } from '../../store/groups'
 import { normalizeGroupAutonomy } from '../squad-autonomy'
 import { initialToolStreakState, type ToolStreakState, type ToolStreakStop } from '../loop-guard'
@@ -39,6 +39,7 @@ export function openTurnContext(args: {
   // quieto con log: il worker ha già annullato il job, questa è la rete di
   // sicurezza per le chiamate dirette (kickstart, tool, test).
   if (agentRemoved(agent, getAgent)) {
+    if (args.source === 'routine') args.opts.onRoutineSkipped?.('removed')
     console.log(`[sandbotd] turno di ${args.agentId} rifiutato: bot rimosso (archiviato o eliminato)`)
     return { kind: 'handled' as const }
   }
@@ -96,6 +97,7 @@ if (!resolved) {
       }
       throw new TurnHeldForModel()
     }
+    if (args.source === 'routine') args.opts.onRoutineSkipped?.('no-model')
     appendEntry(uiSystemEntry(args.agentId, 'notice', ui(UI.configureProviderFirst)))
     emitLastEntry(args.agentId, args.emit)
     return { kind: 'handled' as const }
@@ -180,22 +182,6 @@ running.set(args.agentId, run)
   // anche per l'origine propagata dai turni di task e dal TASK_DONE
   const untrustedTurn =
     args.opts.agentMessage !== undefined || args.opts.initiator === 'AGENT' || args.opts.externalEvent === true || args.opts.untrusted === true
-
-// RW (fase revisore sulla richiesta): le parole del PROPRIETARIO e il breve
-  // del bot per il revisore — solo ciò che ha scritto lui (ownerWordsOf),
-  // mai risultati di strumenti né testo di altri bot; nei turni senza suo
-  // testo il revisore giudica solo sul lavoro del bot
-  const ownerWords = ownerWordsOf({
-    source: args.source,
-    initiator: args.opts.initiator,
-    agentMessage: args.opts.agentMessage,
-    externalEvent: args.opts.externalEvent,
-    groupTurn: args.opts.groupTurn,
-    subagent: args.opts.subagent,
-    taskId: args.opts.taskId,
-    userText: args.userText,
-    entries: run.lookAround ? [] : getEntries(args.agentId)
-  })
 
 const botBrief = botBriefOf(agent.name, agent.description)
 
@@ -331,7 +317,7 @@ let stepsWarningDone = false
     source: args.source, traceTurnId: args.traceTurnId, sessionId: args.sessionId,
     agent, resolved, provider, controller, run,
     automatic, replyTurn, sentinelAllowed, privateHumanTurn, userDelegationTurn, liveReplyTurn,
-    untrustedTurn, ownerWords, botBrief, sentToAgentIds, deliveredTexts, trackedCalls,
+    untrustedTurn, ownerWords: '', botBrief, sentToAgentIds, deliveredTexts, trackedCalls,
     frameFingerprint, squad
   }
   return { kind: 'open' as const, base, st }

@@ -96,3 +96,15 @@ it('receipts survive lost replies and distinguish new gestures from conflicting 
   expect(send('two')).not.toBe(id)
   expect(listJobs(db())).toHaveLength(count+2)
 })
+
+it('checks an acceptance by origin and nonce without creating another message', () => {
+  const count = listJobs(db()).length
+  const check = (agent: string) => api['chat:receipt']!([agent, 'check-receipt'])
+  expect(check(agentId)).toBeNull()
+  const id = api['chat:send']!([agentId, 'Test', undefined, { id: docId, version: 1 }, 'check-receipt'])
+  expect(id).toEqual(expect.any(Number))
+  expect(check(agentId)).toBe(id)
+  expect(check('other')).toBeNull()
+  expect(() => api['chat:receipt']!([agentId, ''])).toThrow()
+  expect(listJobs(db())).toHaveLength(count + 1)
+})

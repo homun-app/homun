@@ -1,3 +1,15 @@
+import { deliverDirect, newDirectDraft, type DirectDraft } from '../../lib/direct-delivery'
+export { newDirectDraft, type DirectDraft }
+import { contextUsage } from '../../../../shared/contextUsage'
+import { Popover } from 'radix-ui'
+import { Paperclip, FolderPlus, Puzzle, Slash, ShieldCheck } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
+import { splitDraft, draftExtensions, pictures, fitsDraft, maxText } from '../../../../shared/chat-draft'
+import { readDraft } from '../../lib/direct-draft'
+import { useStore, useResolvedModel } from '../../store'
+import { SavedBotAutonomy } from '../BotAutonomy'
+import type { Agent, LibraryItemInfo, ReadingPageRef } from '../../../../shared/types'
+
 import { useStore as useComposer } from 'zustand'
 import { newComposer, type Composer } from '../../lib/team-drafts'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
@@ -10,7 +22,7 @@ import {
   Minimize2,
   Library,
   LockKeyhole,
-  Paperclip,
+  Plus,
   X
 } from 'lucide-react'
 import { CHAT_MIN } from '../../layout'
@@ -754,31 +766,17 @@ export function useDraftSheets(
             e.target.value = ''
           }}
         />
-        <Button
-          disabled={busy}
-          ref={trigger}
-          type="button"
-          variant="ghost"
-          icon
-          aria-label={t`Apri file locali`}
-          title={t`Apri file locali`}
-          onClick={() => input.current?.click()}
-        >
-          <Paperclip className="size-4" />
-        </Button>
-        {recipient && (
-          <Button
-            type="button"
-            variant="ghost"
-            icon
-            disabled={busy}
-            title={t`Allega dalla Libreria`}
-            aria-label={t`Allega dalla Libreria`}
-            onClick={() => browse('library')}
-          >
-            <Library className="size-4" />
-          </Button>
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button disabled={busy} ref={trigger} type="button" variant="ghost" size="sm" icon aria-label={t`Aggiungi file o immagini`} title={t`Aggiungi file o immagini`}>
+              <Plus className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start">
+            <DropdownMenuItem onSelect={() => input.current?.click()}><Paperclip className="size-4" />{t`Apri file locali`}</DropdownMenuItem>
+            {recipient && <DropdownMenuItem onSelect={() => browse('library')}><Library className="size-4" />{t`Allega dalla Libreria`}</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </>
     ),
     tray: (
@@ -892,4 +890,179 @@ export function useDraftSheets(
     ),
     panel: active ? <Panel key={active.id} draft={active} show={show} close={close} /> : null
   }
+}
+
+export function PromptAccess({ agent }: { agent: Agent }) {
+  const { t } = useLingui()
+  const mode = agent.approvalMode ?? agent.defaultApprovalMode ?? 'ask'
+  const label = mode === 'ask' ? t`Richiedi approvazione` : mode === 'auto' ? t`Approva per me` : t`Accesso completo`
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [offset, setOffset] = useState(10)
+  return <Popover.Root open={open} onOpenChange={next => {
+    const button = trigger.current
+    const form = button?.closest('form')
+    if (next && button && form) {
+      const top = form.getBoundingClientRect().top
+      setOffset(top > 320 ? button.getBoundingClientRect().top - top + 8 : 10)
+    }
+    setOpen(next)
+  }}>
+    <Popover.Trigger asChild>
+      <Button ref={trigger} variant="ghost" size="sm" data-prompt-hint={t`Modifica autorizzazioni`} aria-label={label} data-access={mode} className="min-w-0 max-w-44 gap-1 px-2">
+        <ShieldCheck className="hidden size-4 shrink-0 @max-pill:block" /><span className="truncate @max-pill:hidden">{label}</span>
+      </Button>
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content side="top" align="start" sideOffset={offset} collisionPadding={12}
+        className="z-50 w-[min(30rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-surface border border-border bg-card p-2 shadow-soft">
+        <SavedBotAutonomy key={agent.id} agent={agent} onSaved={() => setOpen(false)} />
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>
+}
+
+export function useDirectDraft(id: string | null, drafts?: Map<string, DirectDraft>) {
+  const { t } = useLingui()
+  const [session] = useState(() => {
+    const draft = (id && drafts?.get(id)) || newDirectDraft(id)
+    if (id && drafts) drafts.set(id, draft)
+    return draft
+  })
+  const { files, busy, issue, text, edit } = useComposer(session)
+  const [review, show] = useState(false)
+  const [library, list] = useState<LibraryItemInfo[]>()
+  const input = useRef<HTMLInputElement>(null)
+  const route = useStore(s => s.agents.find(a => a.id === id))
+  const resolved = useResolvedModel(id)
+  const model = resolved?.model
+  const name = route?.name
+  const provider = resolved?.providerId
+  async function add(items: File[]) {
+    if (!items.length || session.getState().busy) return
+    const next = [...session.getState().files]
+    session.setState({ busy: true, issue: undefined })
+    let fileName = ''
+    try {
+      if (!fitsDraft([...next, ...items])) {
+        session.setState({ issue: t`Massimo 8 file non vuoti, 5 MB ciascuno e 10 MB in totale.` })
+        return
+      }
+      for (const file of items) {
+        fileName = file.name
+        next.push(await readDraft(file))
+      }
+      if (next.reduce((n, d) => n + ('text' in d ? d.text.length : 0), 0) > maxText) throw Error()
+      session.getState().replaceFiles(next)
+    } catch {
+      session.setState({ issue: t`Selezione non aggiunta. Controlla ${fileName}. Servono testo leggibile, un solo foglio e massimo 24.000 caratteri in totale.` })
+    } finally { session.setState({ busy: false }) }
+  }
+  async function browse() {
+    try { list((await api.libraryList()).filter(x => x.kind === 'document' && !x.archived && !x.tainted)) }
+    catch { session.setState({ issue: t`Libreria non disponibile` }) }
+  }
+  async function choose(item: LibraryItemInfo) {
+    list(undefined)
+    try {
+      const row = await api.libraryGet(item.id, item.currentVersion)
+      if (!row.content || row.kind !== 'document') throw Error()
+      await add([new File([row.content], item.title + ' v' + item.currentVersion + '.md')])
+    } catch { session.setState({ issue: t`Documento non disponibile` }) }
+  }
+  async function deliver(page: ReadingPageRef | undefined, send: Parameters<typeof deliverDirect>[2], confirmed = false) {
+    const current = session.getState()
+    if (!id || current.busy || useStore.getState().activeId !== id || !text.trim() ||
+        current.text !== text || current.files !== files) return false
+    if (!confirmed && files.some(f => 'text' in f)) { show(true); return false }
+    const outcome = await deliverDirect(session, page, send, nonce => api.chatReceipt(id, nonce))
+    show(false)
+    if (outcome === 'accepted') return !session.getState().text
+    if (session.getState().revision === current.revision) {
+      session.setState({ issue: outcome === 'refused' ? t`Invio non riuscito. Riprova.`
+        : t`Invio non confermato. Controlla la chat prima di riprovare.` })
+    }
+    return false
+  }
+  return {
+    text, setText: edit, busy, add, deliver, count: files.length,
+    input: <input ref={input} hidden type="file" multiple accept={[...pictures, ...draftExtensions].map(e => '.' + e).join(',')}
+      onChange={e => { void add(Array.from(e.target.files ?? [])); e.target.value = '' }} />,
+    menu: (command?: () => void) => <DropdownMenuContent side="top" align="start" className="w-72">
+      <DropdownMenuItem onSelect={() => input.current?.click()}><Paperclip className="size-4" />{t`Aggiungi file o immagini`}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={browse}><Library className="size-4" />{t`Dalla Libreria`}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => useStore.getState().openBotSheet('folders')}><FolderPlus className="size-4" />{t`Collega una cartella`}</DropdownMenuItem>
+      {command && <DropdownMenuItem onSelect={command}><Slash className="size-4" />{t`Comandi`}</DropdownMenuItem>}
+      <DropdownMenuItem onSelect={() => useStore.getState().openPlugin()}><Puzzle className="size-4" />{t`Plugin`}</DropdownMenuItem>
+    </DropdownMenuContent>,
+    tray: (prompt: string, confirm: () => void) => <>
+      {(files.length > 0 || busy || issue) && <div className="order-first flex min-w-0 basis-full flex-wrap items-center gap-2">
+        {files.map((f, i) => <Button key={i} size="sm" disabled={busy} variant="secondary" className="max-w-48"
+          title={f.name} aria-label={t`Rimuovi ${f.name}`} onClick={() => session.getState().replaceFiles(files.filter((_, n) => n !== i))}>
+          {'image' in f ? <img alt="" className="size-6 rounded-control object-cover" src={'data:image/png;base64,' + f.image} /> : <Paperclip className="size-4" />}
+          <span className="truncate">{f.name}</span><X className="size-4 shrink-0" />
+        </Button>)}
+        {!!files.length && <span className="basis-full text-caption text-muted-foreground">{t`Destinatario · ${name}. Gli allegati restano in memoria fino all’invio o alla chiusura.`}</span>}
+        {busy && <span role="status">{t`Attendi…`}</span>}
+        {issue && <span role="alert" className="break-all text-small text-destructive">{issue}</span>}
+      </div>}
+      <Dialog open={!!library} onOpenChange={open => { if (!open) list(undefined) }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t`Dalla Libreria`}</DialogTitle><DialogDescription>{t`Aggiungi il testo di un documento alla bozza.`}</DialogDescription></DialogHeader>
+          <div className="max-h-64 overflow-auto">
+            {library?.length === 0 && t`Nessun documento disponibile`}
+            {library?.map(item => <Button key={item.id} variant="ghost" className="w-full justify-start" onClick={() => choose(item)}>
+              <span className="truncate">{item.title}</span> v{item.currentVersion}
+            </Button>)}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={review} onOpenChange={show}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t`Invia a ${name}`}</DialogTitle>
+            <DialogDescription>{t`Il contenuto qui sotto entrerà nella chat. Il modello può usare strumenti secondo i permessi del bot. Verifica dati e istruzioni prima di inviare.`}</DialogDescription>
+          </DialogHeader>
+          <div className="break-all text-small">{provider} · {model}</div>
+          <div className="max-h-64 overflow-auto text-small whitespace-pre-wrap wrap-anywhere">
+            {prompt}
+            {files.map((f, index) => <div key={index} className="mt-3">
+              <strong>{f.name}</strong>
+              {'text' in f ? <div>{f.text}</div> : <img alt={f.name} className="max-h-32" src={'data:image/png;base64,' + f.image} />}
+            </div>)}
+          </div>
+          <Button disabled={busy || !model} onClick={confirm}>{t`Conferma invio`}</Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  }
+}
+
+export function SentDocuments({ value }: { value: NonNullable<ReturnType<typeof splitDraft>> }) {
+  return <div>{value.prompt}{value.docs.map((d, index) => <details className="mt-2 text-small" key={index}>
+    <summary className="cursor-pointer">{d.name}</summary>
+    <div className="max-h-64 overflow-auto">{d.text}</div>
+  </details>)}</div>
+}
+
+export function PromptContext({ agentId }: { agentId: string }) {
+  const { t, i18n } = useLingui()
+  const model = useResolvedModel(agentId)
+  const last = useStore(s => s.promptContexts[agentId])
+  if (!last?.input || last.model !== model?.model || last.providerId !== model.providerId) return null
+  const usage = contextUsage(last.input, last.limit)
+  const used = last.input.toLocaleString(i18n.locale)
+  const limit = last.limit?.toLocaleString(i18n.locale)
+  const percent = usage?.percent
+  const remaining = usage?.remainingPercent
+  const label = usage
+    ? t`Contesto dell’ultima richiesta: ${used} di ${limit} token (${percent}% utilizzato, ${remaining}% libero)`
+    : t`Ultima richiesta: ${used} token in ingresso. Capacità non disponibile.`
+  return <button type="button" aria-label={label} data-testid="prompt-context" data-prompt-hint={label}
+    className="grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+    <svg viewBox="0 0 20 20" className="size-4 -rotate-90" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" opacity=".3" />
+      {usage ? <circle cx="10" cy="10" r="7" pathLength={100} strokeDasharray={usage.percent + ' 100'} />
+        : <circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" />}
+    </svg>
+  </button>
 }

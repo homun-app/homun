@@ -45,6 +45,7 @@
 // K1: le catture sono precedute da visibleOnTop e due PNG con nomi diversi
 // non possono avere lo stesso hash. A FINE SONDA si chiude ANCHE il daemon di
 // sviluppo (probe-daemons), la cartella temporanea viene rimossa, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
@@ -54,7 +55,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-fase-pulizia-')
+const TMP = mkdtempSync(baseTemporanea() + '/sandbot-fase-pulizia-')
 const DATA = join(TMP, 'data')
 const SHOTS = join(ROOT, 'docs', 'catture', 'pulizia')
 mkdirSync(DATA, { recursive: true })
@@ -333,6 +334,7 @@ const launchApp = () => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: DATA,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

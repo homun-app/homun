@@ -1,5 +1,5 @@
 // C1 (fase linguaggio): FilterChips — LE pillole di filtro della barra, in
-// tre varianti chiuse (niente più FilterPill né Button shape="pill" usati
+// tre varianti chiuse (niente più FilterPill né Button usati
 // come filtro, e i <select> di Libreria diventano pillole-menu):
 //   · scelta  — la scelta SINGOLA con il conteggio («Tutte · 12»);
 //   · menu    — la pillola che apre un menu («Bot: tutti ▾»);
@@ -30,7 +30,6 @@ export function FilterChipsScelta({ active, count, variant = 'default', onSelect
   return (
     <Button
       variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
-      shape="pill"
       size="sm"
       className={quiet ? 'h-7 px-row-inset text-small' : 'text-caption'}
       aria-pressed={active}
@@ -114,7 +113,6 @@ export function FilterChipsInterruttore({ active, count, onToggle, children, tes
   return (
     <Button
       variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
-      shape="pill"
       size="sm"
       className={cn(quiet ? 'h-7 px-row-inset text-small' : 'text-caption', className)}
       aria-pressed={active}

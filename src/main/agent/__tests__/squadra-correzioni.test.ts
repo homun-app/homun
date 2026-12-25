@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import * as store from '../../store/db'
 import { executeTool } from '../tools'
 import { formatSubagentBrief } from '../../../shared/agent-message'
-import { createGroup, getGroup } from '../../store/groups'
+import { createGroup, getGroup, groupMemberIds, setGroupArchived } from '../../store/groups'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 
 let dir: string
@@ -43,6 +43,39 @@ describe('Q7: update_group con coordinatorId', () => {
     const g = createGroup('Weekend', '', capo.id, [treni.id, alloggio.id], capo.id)
     return { gid: g.id, capo: capo.id, treni: treni.id, alloggio: alloggio.id }
   }
+
+  it('requires an active, unambiguous coordinator before applying other edits', async () => {
+    const { gid, capo, treni, alloggio } = makeGroup()
+    store.updateAgent(alloggio, { name: 'Treni' })
+    const tryChange = (coordinatorId: string) => run(capo, 'update_group', { groupId: gid, name: 'Changed', coordinatorId })
+    await tryChange('Treni')
+    expect(getGroup(gid)).toMatchObject({ name: 'Weekend', coordinator_id: capo })
+    store.setAgentArchived(treni, Date.now())
+    const refusal = await tryChange(treni)
+    expect(refusal.output).not.toContain(treni)
+    expect(getGroup(gid)).toMatchObject({ name: 'Weekend', coordinator_id: capo })
+    await run(capo, 'update_group', { groupId: gid, name: 'Changed', addMemberIds: [treni] })
+    expect(getGroup(gid)?.name).toBe('Weekend')
+    await tryChange(alloggio)
+    expect(getGroup(gid)).toMatchObject({ name: 'Changed', coordinator_id: alloggio })
+  })
+
+  it('preserves inactive membership and hands off to an active member only', async () => {
+    const { gid, capo, treni, alloggio } = makeGroup()
+    const change = (patch: Record<string, unknown>) => run(capo, 'update_group', { groupId: gid, ...patch })
+    await change({ coordinatorId: treni })
+    store.setAgentArchived(alloggio, Date.now())
+    await change({ removeMemberIds: [alloggio], name: 'Changed' })
+    expect(groupMemberIds(gid)).toContain(alloggio)
+    expect(getGroup(gid)?.name).toBe('Weekend')
+    await change({ removeMemberIds: [treni] })
+    expect(getGroup(gid)?.coordinator_id).toBe(capo)
+    expect(groupMemberIds(gid)).not.toContain(treni)
+    setGroupArchived(gid, Date.now())
+    await change({ addMemberIds: [treni], name: 'Changed' })
+    expect(groupMemberIds(gid)).not.toContain(treni)
+    expect(getGroup(gid)?.name).toBe('Weekend')
+  })
 
   it('il NOME esatto di un membro va bene: diventa coordinatore', async () => {
     const { gid, capo, treni } = makeGroup()

@@ -5,10 +5,12 @@
 // dello stream, riserva, cicli, gate) restano nel loop. Qui vivono anche la
 // traccia diagnostica (solo numeri, mai contenuti né chiavi) e
 // mergeToolCallDeltas, che i test usano ancora.
+import { limitsKey } from '../../shared/model-limits'
 import type { ProviderConfig } from '../../shared/types'
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { dataDir, getSetting } from '../store/db'
+import { dataDir, getSetting, getSettingIfOpen } from '../store/db'
+import { currentMission } from '../store/mission-context'
 import { inProfileJob } from '../store/profile-usage'
 import { piLlmStream } from './llm-pi'
 
@@ -98,6 +100,10 @@ export interface LlmChunk {
 }
 
 export interface LlmStream extends AsyncIterable<LlmChunk> {
+  /** Counters on a terminal provider error. Never a completed response. */
+  readonly failedUsage?: LlmChunk['usage']
+  /** Settle before adapter backoff. The returned function runs only on actual retry. */
+  observeRetries?(settle: (usage: LlmChunk['usage']) => () => void): void
   // consuma tutto e restituisce il testo completo + tool calls
   // (fase 18a: anche l'usage dell'ultima chiamata, per l'uso registrato)
   drain(): Promise<{ text: string; toolCalls: ToolCall[]; finishReason: string; usage?: LlmChunk['usage'] }>
@@ -142,6 +148,7 @@ export function mergeToolCallDeltas(
 
 /** Opzioni facoltative dello stream (fase 8: temperatura 0 per il revisore delle approvazioni). */
 export interface StreamOptions {
+  limits?: import('../../shared/model-limits').ModelLimits
   temperature?: number
   /**
    * Fase 18b (H3): livello di ragionamento del bot/routine. 'default' o
@@ -194,6 +201,14 @@ export function llmStream(
   // transport retry an uncertain request invisibly, including auxiliary calls.
   if (inProfileJob()) opts = { ...opts, maxRetries: 0,
     modelPrices: opts.modelPrices ?? getSetting('providers.modelPrices', {}) }
+  // Auxiliary mission calls (e.g. compaction) may lack the turn's price map.
+  // An explicit snapshot, even an empty one, takes precedence.
+  else if (currentMission() !== undefined && opts.modelPrices === undefined) {
+    opts = { ...opts, modelPrices: getSetting('providers.modelPrices', {}) }
+  }
+  if (opts.limits === undefined) {
+    opts = { ...opts, limits: getSettingIfOpen(limitsKey(p.id, model), undefined) }
+  }
   return piLlmStream(p, model, messages, tools, signal, opts)
 }
 

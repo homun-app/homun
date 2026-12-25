@@ -102,9 +102,11 @@ export function nextEveryRun(routineId: number, spec: EveryScheduleSpec, from: n
 export function nextScheduleRun(r: RoutineTiming, from: number): number | null {
   const zone = routineTimeZone(r.timezone)
   const t = r.trigger
-  if (!t || t.type !== 'schedule') return nextCronRun(r.schedule, from, zone)
-  if (t.kind === 'cron') return nextCronRun(t.cron, from, zone)
-  return nextEveryRun(r.id, t, from, zone)
+  if (!t) return nextCronRun(r.schedule, from, zone)
+  if (t.type !== 'schedule') return null
+  const first = t.kind === 'cron' ? nextCronRun(t.cron, from, zone) : nextEveryRun(r.id, t, from, zone)
+  const second = t.secondCron ? nextCronRun(t.secondCron, from, zone) : null
+  return second === null ? first : first === null ? second : Math.min(first, second)
 }
 
 /** Prossimo poll di un trigger connector_poll: ultimo poll (o creazione) + intervallo. */

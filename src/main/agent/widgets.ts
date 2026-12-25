@@ -38,26 +38,25 @@ export function findDismissibleWidgets(entries: TranscriptEntry[]): TranscriptEn
  * nella vista del task, non dalla casella della chat). Null negli altri casi.
  */
 export function answerableAskUser(entries: TranscriptEntry[]): TranscriptEntry | null {
-  // l'ultimo esito di turno dev'essere AWAITING_USER (il turno è fermo lì)
+  // The card and its terminal must belong to the same personal turn.
+  // Never look past a newer opening, visible reply or approval.
   let awaiting = false
   for (let i = entries.length - 1; i >= 0; i--) {
-    const turnEnd = (entries[i]!.meta as { turnEnd?: string } | null)?.turnEnd
-    if (turnEnd !== undefined) {
-      if (turnEnd !== 'AWAITING_USER') return null
-      awaiting = true
-      break
-    }
-  }
-  if (!awaiting) return null
-  // l'ultima entry del bot: deve essere PROPRIO la card, ancora aperta
-  for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!
-    if (e.kind !== 'send-message' || e.role !== 'assistant') continue
+    if (e.kind === 'message' || e.kind === 'approval') return null
+    if (e.kind !== 'event' && e.kind !== 'send-message') continue
+    if (e.meta?.taskId != null || e.meta?.missionRoot != null) return null
+    if (e.kind === 'event') {
+      if (e.meta?.turnEnd === undefined) continue
+      if (awaiting || e.meta.turnEnd !== 'AWAITING_USER') return null
+      awaiting = true
+      continue
+    }
+    if (!awaiting || e.role !== 'assistant' || e.meta?.onboardingFocus === true) return null
     const w = widgetPayload(e)
     if (!w) return null
     const m = e.meta as Partial<SendMessageMeta>
     if (m.respondedValue !== undefined || m.widgetDismissed) return null
-    if (m.taskId !== undefined) return null
     return e
   }
   return null

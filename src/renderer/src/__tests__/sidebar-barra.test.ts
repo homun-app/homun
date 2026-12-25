@@ -249,9 +249,9 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     expect(main).toBeGreaterThan(idx('Libreria'))
   })
 
-  it('A2.2 (fase aspetto): NESSUNA mascotte nelle righe — né il principale né le squadre: sono solo testo', () => {
+  it('A2.2 (fase aspetto): ritratti per i bot, freccia per le squadre', () => {
     const tree = renderSidebar(layoutFull)
-    expect(mascots(tree)).toHaveLength(0)
+    expect(mascots(tree)).toHaveLength(5)
     expect(findAll(tree, (n) => (n.attrs.class ?? '').split(/\s+/).includes('side-robot'))).toHaveLength(0)
   })
 
@@ -263,7 +263,7 @@ describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerim
     expect(String(row.attrs.title ?? '')).toContain('Sto cercando…')
   })
 
-  it('A2.2: bot e membri SENZA pallino del colore e senza mascotte: solo il nome (row-name) e la casella dello stato', () => {
+  it('A2.2: bot e membri SENZA pallino del colore con ritratto, il nome (row-name) e la casella dello stato', () => {
     const tree = renderSidebar(layoutFull)
     const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Ricerche')[0]!
     expect(findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')).toHaveLength(0)

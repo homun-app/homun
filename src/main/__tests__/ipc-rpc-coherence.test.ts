@@ -152,7 +152,17 @@ function spreadFactories(code: string): string[] {
 
 describe('fase 16c correzioni (R1): coerenza preload → ipc.ts → daemon', () => {
   const preload = preloadInvokeChannels(read('src/preload/index.ts'))
-  const { forwarded, local } = ipcRegisteredChannels(read('src/main/ipc.ts'))
+  const { forwarded, local: standard } = ipcRegisteredChannels(read('src/main/ipc.ts'))
+  const quick = ipcRegisteredChannels(read('src/main/codex/ipc.ts'))
+  const local = [...standard, ...quick.local]
+  it('registers the local quick session only on the main window channel', () => {
+    const main = read('src/main/index.ts')
+    expect(main).toContain("import { registerQuick } from './codex/ipc'")
+    expect(main).toContain('registerQuick(getMainWindow)')
+    expect(quick.local).toEqual(['codex:quick'])
+    expect(forwarded).not.toContain('codex:quick')
+    expect(new Set(local).size).toBe(local.length)
+  })
   // i metodi RPC sono divisi per namespace nei moduli di src/daemon/api
   const api = read('src/daemon/api.ts')
   const moduli = readdirSync(join(ROOT, 'src/daemon/api'))

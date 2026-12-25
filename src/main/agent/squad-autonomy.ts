@@ -166,6 +166,7 @@ export function composioActsOutward(tool: string, input: Record<string, unknown>
  * la card offre solo «Consenti una volta».
  */
 export function squadAlwaysAsks(tool: string, input: Record<string, unknown> | undefined, opts: SquadAlwaysAsksOpts = {}): boolean {
+  if (tool === 'update_state' && (input?.action === 'delegate' || input?.target === 'member_model')) return true
   if (SQUAD_ALWAYS_ASK_TOOLS.has(tool)) return true
   // C2: le azioni Composio verso fuori (email, messaggi e post)
   if (composioActsOutward(tool, input)) return true

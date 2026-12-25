@@ -101,13 +101,13 @@ describe('PP1 → DS4: lista, viste e scheda montano PageShell', () => {
     expect(code(CARD)).not.toContain('absolute inset-0')
     expect(PANEL).toMatch(/import \{ PageShell \} from '\.\/ui\/page-shell'/)
     expect(CARD).toMatch(/import \{ PageShell \} from '\.\/ui\/page-shell'/)
-    // le quattro viste della pagina e la scheda
-    expect((code(PANEL).match(/<PageShell\b/g) ?? []).length).toBe(4)
+    // le cinque viste della pagina e la scheda
+    expect((code(PANEL).match(/<PageShell\b/g) ?? []).length).toBe(5)
     expect((code(CARD).match(/<PageShell\b/g) ?? []).length).toBe(1)
     // e la testata è quella di sistema, non una riga scritta qui
     expect(PANEL).toMatch(/import \{ PageHeader \} from '\.\/ui\/page-header'/)
     expect(CARD).toMatch(/import \{ PageHeader \} from '\.\/ui\/page-header'/)
-    expect((code(PANEL).match(/<PageHeader\b/g) ?? []).length).toBe(4)
+    expect((code(PANEL).match(/<PageHeader\b/g) ?? []).length).toBe(5)
     expect((code(CARD).match(/<PageHeader\b/g) ?? []).length).toBe(1)
     // PluginShell non c'è più (DS5): nessuno lo importa (i commenti lo citano: raccontano com'era)
     expect(code(PANEL)).not.toMatch(/\bPluginShell\b/)
@@ -134,13 +134,14 @@ describe('PP1 → DS4: lista, viste e scheda montano PageShell', () => {
   const widthsOf = (root: HtmlNode, testId: string): Array<string | undefined> =>
     findAll(findAll(root, (n) => n.attrs['data-testid'] === testId)[0]!, isContent).map((n) => n.attrs.style)
 
-  it('la lista e le tre viste interne (mcp, skill-import, skill-new) hanno il corpo che scorre figlio diretto della radice, la riga dei 52 in cima, e sono larghe quanto la pagina (wide, C2: una sola)', async () => {
+  it('la lista e le quattro viste interne (api-reads, mcp, skill-import, skill-new) hanno il corpo che scorre figlio diretto della radice, la riga dei 52 in cima, e sono larghe quanto la pagina (wide, C2: una sola)', async () => {
     await quiet()
     const { PluginPanel } = await import('../components/PluginPanel')
     // quante colonne di contenuto ha la vista: una per ciascuno degli slot fermi (testata, descrizione, barra) più quella del corpo
     // C2/C3: la descrizione non c'è più: una colonna in meno per «all»
     const views: Array<[string, Record<string, unknown>, number]> = [
       ['all', {}, 3],
+      ['api-reads', { view: 'api-reads' }, 2],
       ['mcp', { view: 'mcp' }, 2],
       ['skill-import', { view: 'skill-import', importRows: [{ name: 'lavoro', description: 'Riassume le email', sources: ['claude'], valid: true, existing: false, files: ['a.txt'] }] }, 3],
       ['skill-new', { view: 'skill-new' }, 2]

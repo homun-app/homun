@@ -45,6 +45,7 @@ let db: DatabaseSync
 beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(JOBS_DDL)
+  db.exec('CREATE TABLE entries(agent_id TEXT, kind TEXT, role TEXT, meta TEXT)')
 })
 
 describe('worker: esecuzione e lease', () => {
@@ -121,8 +122,9 @@ describe('worker: retry e crash', () => {
   it('un run che fallisce rimette in coda con backoff; al 5° tentativo failed', async () => {
     const clock = fakeClock()
     const runner = makeRunner()
+    const publish = vi.fn()
     const errors: Array<{ job: Job; outcome: string }> = []
-    const w = new JobWorker(db, { now: clock.now, runJob: runner.runJob, onError: (_j, _e, o) => errors.push({ job: _j, outcome: o }), ...MAX_SUBLEASES }, () => undefined, LEASE, 0)
+    const w = new JobWorker(db, { now: clock.now, runJob: runner.runJob, onError: (_j, _e, o) => errors.push({ job: _j, outcome: o }), ...MAX_SUBLEASES }, publish, LEASE, 0)
     enqueueJob(db, { agentId: 'a1', kind: 'user-message', payload: { text: 'x' }, runAt: clock.now(), now: clock.now() })
 
     // 5 tentativi, tutti in errore
@@ -132,6 +134,7 @@ describe('worker: retry e crash', () => {
       await w.drain()
       const j = getJobById(db, 1)!
       if (n < 5) {
+        expect(publish).not.toHaveBeenCalled()
         expect(j.status, `tentativo ${n}`).toBe('queued')
         expect(j.run_at).toBe(clock.now() + 30_000 * 2 ** (n - 1))
         clock.set(j.run_at) // il backoff passa
@@ -141,7 +144,23 @@ describe('worker: retry e crash', () => {
       }
     }
     expect(runner.state.seen).toHaveLength(5)
+    expect(publish.mock.calls).toEqual([[{ type: 'queue-closed', agentId: 'a1', jobId: 1 }]])
     expect(errors.map((e) => e.outcome)).toEqual(['retry', 'retry', 'retry', 'retry', 'failed'])
+  })
+
+  it('does not report non-delivery after an opening during the last attempt', async () => {
+    const clock = fakeClock()
+    const publish = vi.fn()
+    const job = enqueueJob(db, { agentId: 'a', kind: 'user-message', payload: {}, now: clock.now(), runAt: clock.now() })!
+    db.exec('UPDATE jobs SET attempts=4')
+    const worker = new JobWorker(db, { ...MAX_SUBLEASES, now: clock.now, runJob: async () => {
+      db.prepare("INSERT INTO entries VALUES ('a','message','user',?)").run(JSON.stringify({ queueJobId: job.id }))
+      throw Error('after opening')
+    } }, publish)
+    worker.tick()
+    await worker.drain()
+    expect(getJobById(db, job.id)?.status).toBe('failed')
+    expect(publish).not.toHaveBeenCalled()
   })
 
   it('crash simulato: lease scaduto → il job riprende dal punto di coda (attempts=2)', async () => {

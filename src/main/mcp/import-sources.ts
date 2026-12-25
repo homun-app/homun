@@ -233,7 +233,9 @@ export interface ParsedSourceFile {
 
 /** Le voci server secondo la forma LASSA dell'app (mcpServers / mcp.servers / servers). */
 function mcpServersOfJson(json: ImportedFileJson): Record<string, Record<string, unknown>> {
-  return json.mcpServers ?? json.mcp?.servers ?? {}
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return {}
+  const entries = json.mcpServers ?? json.mcp?.servers
+  return entries && typeof entries === 'object' && !Array.isArray(entries) ? entries : {}
 }
 
 /**
@@ -250,6 +252,7 @@ export function parseSourceFile(source: ImportSource, text: string | null): Pars
     const toml = parseTomlSubset(text)
     raw = (toml?.mcp_servers as Record<string, unknown> | undefined) ?? null
     if (!toml) return null
+    raw ??= {}
   } else {
     try {
       raw = JSON.parse(text) as Record<string, unknown>
@@ -257,11 +260,16 @@ export function parseSourceFile(source: ImportSource, text: string | null): Pars
       return null
     }
   }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   let entries: Record<string, Record<string, unknown>> = {}
   if (source === 'codex') {
     entries = raw as Record<string, Record<string, unknown>>
   } else if (source === 'vscode') {
-    entries = ((raw as ImportedFileJson).servers as Record<string, Record<string, unknown>> | undefined) ?? {}
+    // VS Code uses a map keyed by server name. OpenAPI uses an array of
+    // URLs under the same key. Array indexes are not MCP server names.
+    const servers = raw.servers ?? {}
+    if (typeof servers !== 'object' || Array.isArray(servers)) return null
+    entries = servers as Record<string, Record<string, unknown>>
   } else if (source === 'claude-code') {
     // le voci dell'utente, poi quelle di OGNI progetto (le prime vincono)
     const json = raw as ImportedFileJson

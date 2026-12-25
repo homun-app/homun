@@ -325,7 +325,9 @@ export async function stagePlugin(
         if (co.code !== 0) return { ok: false, error: `checkout of sha ${source.sha} failed` }
       } else if (source.ref) {
         const fe = await run(['fetch', '--depth', '1', 'origin', source.ref], { cwd: staging, timeoutMs: PLUGIN_TIMEOUT_MS })
-        if (fe.code === 0) await run(['checkout', 'FETCH_HEAD'], { cwd: staging })
+        if (fe.code !== 0) return { ok: false, error: 'requested plugin revision unavailable' }
+        const checkout = await run(['checkout', 'FETCH_HEAD'], { cwd: staging })
+        if (checkout.code !== 0) return { ok: false, error: 'requested plugin revision not checked out' }
       }
     }
     if (source.kind === 'git-subdir') {

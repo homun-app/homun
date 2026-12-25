@@ -12,13 +12,14 @@
 // docs/catture/fase-plugin/. Nessuna rete fuori da 127.0.0.1, nessun Docker,
 // mai i file VERI delle altre app (solo la HOME finta). Verde in 3 corse:
 // node scripts/fase-plugin-probe.mjs --run 1|2|3
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
 
 const ROOT = join(import.meta.dirname, '..')
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-fase-plugin-')
+const TMP = mkdtempSync(baseTemporanea() + '/sandbot-fase-plugin-')
 const DATA = join(TMP, 'data')
 const FAKE_HOME = join(TMP, 'home')
 const SHOTS = join(ROOT, 'docs', 'catture', 'fase-plugin')
@@ -122,6 +123,7 @@ const startApp = () => {
     cwd: ROOT,
     env: {
       HOME: FAKE_HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: process.env.PATH,
       SANDBOT_TEST_USER_DATA: DATA,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),
@@ -478,7 +480,10 @@ try {
     if (cb) { cb.click() }
     return !!cb
   `)
-  check('PL6: il bottone Importa applica la copia e torna alle skill', await clickTestid(cdp, 'plugin-skill-import-apply') && await waitDom(cdp, `document.querySelector('[data-testid="plugin-skills"]')`, 5_000))
+  check('PL6: Importa apre la revisione', await clickTestid(cdp, 'plugin-skill-import-apply') && await waitDom(cdp, `document.querySelector('[data-testid="skill-transfer-confirm"]:not(:disabled)')`, 5_000))
+  check('PL6: annulla senza importare', await clickTestid(cdp, 'skill-transfer-cancel') && await waitDom(cdp, `!document.querySelector('[data-testid="skill-transfer-preview"]') && document.querySelector('[data-testid="plugin-skill-import"]')`, 5_000))
+  check('PL6: riapri e conferma', await clickTestid(cdp, 'plugin-skill-import-apply') && await waitDom(cdp, `document.querySelector('[data-testid="skill-transfer-confirm"]:not(:disabled)')`, 5_000))
+  check('PL6: confermare applica la copia e torna alle skill', await clickTestid(cdp, 'skill-transfer-confirm') && await waitDom(cdp, `document.querySelector('[data-testid="plugin-skills"]')`, 5_000))
   const skillRow = await withTimeout((async () => {
     for (let i = 0; i < 20; i++) {
       const t = await pageEval(cdp, `return [...document.querySelectorAll('[data-testid^="plugin-row-skill:"]')].map((r) => r.textContent).join('\\n')`)

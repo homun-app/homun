@@ -72,9 +72,11 @@ import { Section } from './ui/section'
 import { Button } from './ui/button'
 // PL2 (fase plugin): la scheda del plugin (tavola 9) — clic su una riga
 import { PluginCard } from './PluginCard'
+import { ApiReads } from './plugin/api-reads'
 import { ManualServers } from './plugin/manual-servers'
 // PL5 → C0 (fase linguaggio): l'editor, il dettaglio delle skill di plugin e
 // l'anteprima del catalogo — riusati, ognuno nel suo file di plugin/
+import { SkillTransferDialog } from './plugin/skill-transfer-preview'
 import { SkillEditor } from './plugin/skill-editor'
 import { PluginDetail } from './plugin/plugin-detail'
 import { CatalogPreview } from './plugin/catalog-preview'
@@ -89,7 +91,7 @@ function uiLang(): 'it' | 'en' {
 }
 
 /** La vista interna della pagina: l'elenco, i server MCP, l'editor di una skill. */
-type PluginView = 'list' | 'mcp' | 'skill-new' | 'skill-import'
+type PluginView = 'list' | 'api-reads' | 'mcp' | 'skill-new' | 'skill-import'
 
 /** I dati iniziali (per i test senza effect; nel prodotto si caricano dall'api). */
 export interface PluginPanelInitial {
@@ -229,6 +231,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
   // PL6: l'import delle skill dalle altre app — la scansione parte SOLO al
   // clic del bottone (mai all'avvio); il clic del menù chiama la scan
   const [importRows, setImportRows] = useState<Array<{ name: string; description: string; sources: string[]; valid: boolean; existing: boolean; files: string[] }> | null>(initial?.importRows ?? null)
+  const [reviewImport, setReviewImport] = useState(false)
   const [importPicks, setImportPicks] = useState<Record<string, boolean>>({})
   const [importMode, setImportMode] = useState<'copy' | 'link'>('copy')
   const [importDirs, setImportDirs] = useState<Array<{ source: string; dir: string }>>([])
@@ -424,6 +427,12 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
   // ---- le viste interne: i server MCP (form e import di oggi), l'editor ----
   // Fase design: tutte nello stesso guscio della pagina (PageShell), alla
   // larghezza di pagina: la riga dei 52 in cima è quella di ogni colonna.
+  if (view === 'api-reads') {
+    return <PageShell width="wide" testId="plugin-page" z={20}
+      header={<PageHeader back={backToList} title={<Trans>API di lettura</Trans>} />}>
+      <ApiReads />
+    </PageShell>
+  }
   if (view === 'mcp') {
     return (
       <PageShell
@@ -440,6 +449,11 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
   if (view === 'skill-import') {
     const rows = importRows ?? []
     const picked = rows.filter((r) => !r.existing && r.valid && importPicks[r.name] === true)
+    const payload = {
+      picks: picked.map(({ name, sources }) => ({ name, sources })),
+      mode: importMode,
+      ...(importDirs.length ? { extraDirs: importDirs } : {})
+    }
     return (
       <PageShell
         width="wide"
@@ -515,23 +529,43 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
             <Button
               disabled={picked.length === 0}
               data-testid="plugin-skill-import-apply"
-              onClick={async () => {
-                const out = await api.skillsImportApply({
-                  picks: picked.map((r) => ({ sources: r.sources, name: r.name })),
-                  mode: importMode,
-                  ...(importDirs.length ? { extraDirs: importDirs } : {})
-                }).catch(() => [])
-                void out
-                setImportRows(null)
-                setImportDirs([])
-                reloadSkills()
-                setView('list')
-                setSeg('skills')
-              }}
+              onClick={() => setReviewImport(true)}
             >
               {t`Importa ${picked.length}`}
             </Button>
           </div>
+          {reviewImport && (
+            <SkillTransferDialog
+              mode={importMode}
+              names={picked.map(r => r.name)}
+              localNames={picked.filter(r => r.sources.includes('folder')).map(r => r.name)}
+              load={() => api.skillsImportPreview(payload)}
+              confirm={async items => {
+                const expected = importMode === 'copy' ? 'created' : 'linked'
+                const picks = payload.picks.map(pick => ({
+                  ...pick, digest: items.find(item => item.name === pick.name)!.digest
+                }))
+                try {
+                  const out = await api.skillsImportApply({ ...payload, picks })
+                  const failed = picks.filter(pick => !out.some(row => row.name === pick.name && row.outcome === expected))
+                  if (failed.length) {
+                    const names = failed.map(pick => pick.name).join(', ')
+                    throw new Error(t`Importazione non completata per ${names}. Controlla la libreria prima di riprovare.`)
+                  }
+                } catch (error) {
+                  void runImportScan()
+                  throw error
+                } finally {
+                  reloadSkills()
+                }
+                setImportRows(null)
+                setImportDirs([])
+                setView('list')
+                setSeg('skills')
+              }}
+              close={() => setReviewImport(false)}
+            />
+          )}
         </div>
       </PageShell>
     )
@@ -588,9 +622,12 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
                   <span className="block"><Trans>Importa da altre app</Trans></span>
                   <Text as="span" size="small" tone="muted" shrink={false} className="block"><Trans>Cursor, Codex, ZCode…</Trans></Text>
                 </button>
-                <button className={MENU_ITEM} data-testid="plugin-add-mcp" onClick={() => { setAddOpen(false); setView('mcp') }}>
-                  <Trans>Server MCP personalizzato</Trans>
-                </button>
+                {([
+                  ['api-reads', 'plugin-add-api', t`API di lettura`],
+                  ['mcp', 'plugin-add-mcp', t`Server MCP personalizzato`]
+                ] as const).map(([target, testId, label]) => <button key={target} className={MENU_ITEM} data-testid={testId}
+                  onClick={() => { setAddOpen(false); setView(target) }}>{label}</button>
+                )}
                 <button className={MENU_ITEM} data-testid="plugin-add-skill-import" onClick={() => { setAddOpen(false); setView('skill-import'); void runImportScan() }}>
                   <span className="block"><Trans>Importa skill</Trans></span>
                   <Text as="span" size="small" tone="muted" shrink={false} className="block"><Trans>Cursor, Codex, ZCode, Claude Code…</Trans></Text>

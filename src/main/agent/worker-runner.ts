@@ -24,6 +24,7 @@ export class ExtractionError extends Error {
 }
 
 export interface RunWorkerOptions {
+  signal?: AbortSignal
   /** il tempo massimo prima di uccidere il worker (default 30 s) */
   timeoutMs?: number
   /** il tetto dell'heap del worker, in MB (default 512) */
@@ -57,6 +58,7 @@ export function runExtraction<T, R>(script: string, payload: T, opts: RunWorkerO
   const timeoutMs = opts.timeoutMs ?? EXTRACT_TIMEOUT_MS
   const memoryMb = opts.memoryMb ?? EXTRACT_MEMORY_MB
   return new Promise<R>((resolve, reject) => {
+    opts.signal?.throwIfAborted()
     const worker = new Worker(script, {
       workerData: payload,
       resourceLimits: { maxOldGenerationSizeMb: memoryMb, maxYoungGenerationSizeMb: Math.min(64, memoryMb), stackSizeMb: 4 }
@@ -66,6 +68,7 @@ export function runExtraction<T, R>(script: string, payload: T, opts: RunWorkerO
     const finish = (fn: () => void): void => {
       if (done) return
       done = true
+      opts.signal?.removeEventListener('abort', abort)
       clearTimeout(timer)
       fn()
     }
@@ -75,6 +78,12 @@ export function runExtraction<T, R>(script: string, payload: T, opts: RunWorkerO
         reject(new ExtractionError('timeout', `the extraction did not finish within ${Math.round(timeoutMs / 1000)} s: the worker was stopped`))
       })
     }, timeoutMs)
+    const abort = () => finish(() => {
+      void worker.terminate()
+      reject(new ExtractionError('worker-error', 'Folder access changed'))
+    })
+    if (opts.signal?.aborted) abort()
+    else opts.signal?.addEventListener('abort', abort, { once: true })
     worker.once('message', (m: WorkerReply<R>) =>
       finish(() => {
         if (m && m.ok) resolve(m.result as R)

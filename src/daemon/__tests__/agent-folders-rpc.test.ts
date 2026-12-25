@@ -3,7 +3,7 @@
 // togli, cambia il permesso. Store reale su una temporanea e una casa FINTA
 // iniettata nel confine: mai la casa vera, nessuno spawn, nessuna rete.
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, renameSync, mkdirSync, rmSync, symlinkSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { setDataDir, dataDir, db, createAgent, deleteAgent, setSetting } from '../../main/store/db'
@@ -137,6 +137,55 @@ describe('CM1: le RPC agent-folders:* — aggiungi, elenco, permesso, togli', ()
     expect(await remove(a.id, '~/Documenti')).toEqual({ ok: true })
     expect(await list(a.id)).toEqual([])
     await expect(remove(a.id, '~/Documenti')).rejects.toThrow(/non è collegata a questo bot/)
+  })
+
+  it.each(['INSERT', 'UPDATE', 'DELETE'])('reports an ignored %s and leaves the actual permission visible', async operation => {
+    const a = createAgent('Alfa', '')
+    if (operation !== 'INSERT') {
+      await add(a.id, PROJECTS)
+      await setMode(a.id, PROJECTS, 'write')
+    }
+    const before = await list(a.id)
+    db().exec('CREATE TEMP TRIGGER skip_folder BEFORE ' + operation + ' ON agent_folders BEGIN SELECT RAISE(IGNORE); END')
+    try {
+      const change = operation === 'INSERT' ? add(a.id, PROJECTS)
+        : operation === 'UPDATE' ? setMode(a.id, PROJECTS, 'read') : remove(a.id, PROJECTS)
+      await expect(change).rejects.toThrow(/Modifica della cartella non confermata/)
+      expect(await list(a.id)).toEqual(before)
+    } finally {
+      db().exec('DROP TRIGGER skip_folder')
+    }
+  })
+
+  it('updates and removes only the selected entry when a folder was moved', async () => {
+    const a = createAgent('Alfa', '')
+    const first = join(HOME, 'First')
+    const second = join(HOME, 'Second')
+    for (const dir of [first, second]) {
+      mkdirSync(dir)
+      await add(a.id, dir)
+      await setMode(a.id, dir, 'write')
+    }
+    renameSync(first, join(HOME, 'Moved'))
+    symlinkSync(second, first)
+    await setMode(a.id, first, 'read')
+    expect(await list(a.id)).toEqual([{ path: first, mode: 'read' }, { path: second, mode: 'write' }])
+    await expect(setMode(a.id, first, 'write')).rejects.toThrow(/Modifica della cartella non confermata/)
+    await remove(a.id, first)
+    await expect(remove(a.id, first)).rejects.toThrow(/non è collegata/)
+    expect(await list(a.id)).toEqual([{ path: second, mode: 'write' }])
+  })
+
+  it('rolls back a mode change if the stored row differs from the requested state', async () => {
+    const a = createAgent('Alfa', '')
+    await add(a.id, PROJECTS)
+    db().exec("CREATE TEMP TRIGGER undo_mode AFTER UPDATE ON agent_folders BEGIN DELETE FROM agent_folders WHERE agent_id = NEW.agent_id; END")
+    try {
+      await expect(setMode(a.id, PROJECTS, 'write')).rejects.toThrow(/Modifica della cartella non confermata/)
+      expect(await list(a.id)).toEqual([{ path: PROJECTS, mode: 'read' }])
+    } finally {
+      db().exec('DROP TRIGGER undo_mode')
+    }
   })
 
   it('le cartelle sono del bot: un altro bot non le vede; la stessa cartella si collega a due bot con permessi diversi', async () => {

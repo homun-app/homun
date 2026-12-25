@@ -24,6 +24,7 @@
 // probe-daemons, dall'ambiente), la cartella viene rimossa. Mai il Portachiavi
 // vero, mai la cartella dati vera (env SANDBOT_TEST_*), niente Docker, rete
 // solo su 127.0.0.1, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, rmSync, readFileSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
@@ -34,7 +35,7 @@ import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
 const PREFIX = 'sandbot-fase-beta-4-'
-const TMP = mkdtempSync(`/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/${PREFIX}`)
+const TMP = mkdtempSync(`${baseTemporanea()}/${PREFIX}`)
 const DATA = join(TMP, 'data')
 const SHOTS = join(ROOT, 'docs', 'catture', 'beta-4')
 mkdirSync(DATA, { recursive: true })
@@ -108,6 +109,7 @@ const launchApp = () => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: DATA,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),
@@ -301,8 +303,8 @@ try {
   check('B2a «+» apre SUBITO il dialogo «Nuovo» (nessun menu bot/squadra)',
     plusClicked?.ok === true && plusClicked?.dialog === true && (plusClicked?.menuItems ?? []).length === 0,
     JSON.stringify(plusClicked))
-  check('B2a il dialogo NON ha «Cosa farà?» e ha il link «Parti da un modello»',
-    plusClicked?.hasCosaFara === false && plusClicked?.hasTemplateLink === true,
+  check('B2a il dialogo NON ha «Cosa farà?» né il link «Parti da un modello»',
+    plusClicked?.hasCosaFara === false && plusClicked?.hasTemplateLink === false,
     `cosaFarà=${plusClicked?.hasCosaFara} link=${plusClicked?.hasTemplateLink}`)
 
   // B2b: nome «Prova» → Crea; la presentazione parte da sola e il provider
@@ -324,9 +326,15 @@ try {
     set.call(name, 'Prova')
     name.dispatchEvent(new Event('input', { bubbles: true }))
     await new Promise((r) => setTimeout(r, 200))
-    // NB: «Creatura» (la famiglia) inizia per «Crea»: il bottone giusto è
-    // quello che dice «Crea » con lo spazio (Crea Prova / Crea il bot)
-    const crea = [...dlg.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Crea '))
+    const purpose = dlg.querySelector('[data-testid=bot-purpose]')
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(purpose, 'Aiutami a definire il lavoro.')
+    purpose.dispatchEvent(new Event('input', { bubbles: true }))
+    for (const selector of ['shuffle-look', 'bot-role']) {
+      dlg.querySelector('[data-testid=bot-next]').click()
+      await new Promise((r) => setTimeout(r, 200))
+      if (!dlg.querySelector('[data-testid=' + selector + ']')) return { ok: false, why: selector }
+    }
+    const crea = dlg.querySelector('[data-testid=bot-next]')
     if (!crea) return { ok: false, why: 'bottone Crea non trovato' }
     if (crea.disabled) return { ok: false, why: 'Crea DISABILITATO col nome scritto' }
     crea.click()

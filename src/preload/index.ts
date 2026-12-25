@@ -1,9 +1,28 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SandbotApi, SandbotEvent } from '../shared/types'
 
+import { cspCategory, firstCspBlock } from '../shared/csp-diagnostics'
+
+if (process.isMainFrame && location.protocol === 'homun:' && location.host === 'app') {
+  const first = firstCspBlock()
+  document.addEventListener('securitypolicyviolation', event => {
+    if (!event.isTrusted || event.disposition !== 'enforce') return
+    const category = cspCategory(event.effectiveDirective)
+    if (first(category)) ipcRenderer.send('diagnostics:csp-block', category)
+  }, true)
+}
+
 const api: SandbotApi = {
   listAgents: () => ipcRenderer.invoke('agents:list'),
+  createConfiguredAgent: (name, description, avatar, approvalMode, confirmed) =>
+    ipcRenderer.invoke('agents:create-configured', name, description, avatar, approvalMode, confirmed),
   createAgent: (name, description) => ipcRenderer.invoke('agents:create', name, description),
+  savePersonal: raw => ipcRenderer.invoke('dialog:save-personal', raw),
+  importPersonal: raw => ipcRenderer.invoke('agents:import-personal', raw),
+  saveRole: raw => ipcRenderer.invoke('dialog:save-role', raw),
+  importRole: raw => ipcRenderer.invoke('agents:import-role', raw),
+  instructionHistory: id => ipcRenderer.invoke('agents:instruction-history', id),
+  saveInstructions: (id, expected, value) => ipcRenderer.invoke('agents:save-instructions', id, expected, value),
   updateAgent: (id, patch) => ipcRenderer.invoke('agents:update', id, patch),
   deleteAgent: (id) => ipcRenderer.invoke('agents:delete', id),
   // K2 (fase team-bot): archivia/ripristina dal menu «⋯» della barra
@@ -16,12 +35,13 @@ const api: SandbotApi = {
   createAgentFromTemplate: (templateId) => ipcRenderer.invoke('agents:create-from-template', templateId),
   getEntries: (agentId, afterId) => ipcRenderer.invoke('agents:entries', agentId, afterId),
   // fase pagine (G2/G6): readingPage = la pagina aperta mentre l'utente scrive
-  sendMessage: async (agentId, text, images, readingPage) => {
-    const nonce = crypto.randomUUID()
+  chatReceipt: (agentId, nonce) => ipcRenderer.invoke('chat:receipt', agentId, nonce),
+  loadChatImage: url => ipcRenderer.invoke('chat:load-image', url),
+  sendMessage: async (agentId, text, images, readingPage, nonce = crypto.randomUUID()) => {
     const send = () => ipcRenderer.invoke('chat:send', agentId, text, images, readingPage, nonce)
-    try { await send() } catch (error) {
+    try { return await send() } catch (error) {
       if (!/ECONNRESET|EPIPE|disconnected|connection closed|socket hang up/i.test(String(error))) throw error
-      await send()
+      return send()
     }
   },
   interrupt: (agentId) => ipcRenderer.invoke('chat:interrupt', agentId),
@@ -65,9 +85,9 @@ const api: SandbotApi = {
   // fase 16c (C5): il feed globale Attività; (C4) la ricerca nel registro MCP
   activityGlobal: (limit) => ipcRenderer.invoke('activity:global', limit),
   connectorsSearchRegistry: (query) => ipcRenderer.invoke('connectors:search-registry', query),
-  draftSend: (agentId, entryId, body) => ipcRenderer.invoke('draft:send', agentId, entryId, body),
-  draftDiscard: (agentId, entryId) => ipcRenderer.invoke('draft:discard', agentId, entryId),
-  draftUpdate: (agentId, entryId, body) => ipcRenderer.invoke('draft:update', agentId, entryId, body),
+  draftSend: (agentId, entryId, body, expectedBody, token) => ipcRenderer.invoke('draft:send', agentId, entryId, body, expectedBody, token),
+  draftDiscard: (agentId, entryId, expectedBody) => ipcRenderer.invoke('draft:discard', agentId, entryId, expectedBody),
+  draftUpdate: (agentId, entryId, body, expectedBody) => ipcRenderer.invoke('draft:update', agentId, entryId, body, expectedBody),
   // fase 8: mode 'once' | 'always' | 'turn' (fino a fine turno); fase use-app: anche 'minutes10';
   // A2 (fase approvazioni-chiare): via 'chat' | 'center' | 'notification' — finisce nel registro
   // fase comandi-mac (CM-B): scope = l'ambito di «Consenti sempre» ('bot' | 'all'), solo con mode 'always'
@@ -92,6 +112,7 @@ const api: SandbotApi = {
   saveProvider: (p) => ipcRenderer.invoke('providers:save', p),
   deleteProvider: (id) => ipcRenderer.invoke('providers:delete', id),
   discoverProviders: () => ipcRenderer.invoke('providers:discover'),
+  codexQuick: (action, text) => ipcRenderer.invoke('codex:quick', action, text),
   testProvider: (id) => ipcRenderer.invoke('providers:test', id),
   // fase 16c (C3.4): la prova di una configurazione NON salvata (la chiave va
   // solo in questa direzione e non torna mai indietro)
@@ -129,6 +150,7 @@ const api: SandbotApi = {
   onboardingFocusDismiss: (entryId) => ipcRenderer.invoke('onboarding:focus-dismiss', entryId) as Promise<{ ok: boolean }>,
   settingsSet: (key, value) => ipcRenderer.invoke('settings:set', key, value),
   quickAsk: (agentId, question) => ipcRenderer.invoke('quickask', agentId, question),
+  draftText: (ext, bytes) => ipcRenderer.invoke('draft:text', ext, bytes),
   pickImage: () => ipcRenderer.invoke('dialog:pick-image'),
   // fase cartelle-mac (CM1): la finestra di sistema per scegliere una cartella (null = annullato)
   pickFolder: () => ipcRenderer.invoke('dialog:pick-folder'),
@@ -205,7 +227,8 @@ const api: SandbotApi = {
   skillsReadFile: (folder, file) => ipcRenderer.invoke('skills:read-file', folder, file),
   skillsVersions: (name) => ipcRenderer.invoke('skills:versions', name),
   skillsRestoreVersion: (name, file) => ipcRenderer.invoke('skills:restore-version', name, file),
-  skillsExport: (name) => ipcRenderer.invoke('skills:export', name),
+  skillsExportPreview: (name) => ipcRenderer.invoke('skills:export-preview', name),
+  skillsExport: (name, digest) => ipcRenderer.invoke('skills:export', name, digest),
   skillsShowInFinder: (name) => ipcRenderer.invoke('skills:show-in-finder', name),
   skillsGithubPreview: (url) => ipcRenderer.invoke('skills:github-preview', url),
   skillsGithubAdd: (id, choices, enabledFor) => ipcRenderer.invoke('skills:github-add', id, choices, enabledFor),
@@ -215,10 +238,11 @@ const api: SandbotApi = {
   skillsCatalog: () => ipcRenderer.invoke('skills:catalog'),
   skillsCatalogPreview: (id) => ipcRenderer.invoke('skills:catalog-preview', id),
   skillsCatalogInstall: (previewId, enabledFor) => ipcRenderer.invoke('skills:catalog-install', previewId, enabledFor),
+  apiReads: edit => ipcRenderer.invoke('api-reads:edit', edit),
   mcpList: () => ipcRenderer.invoke('mcp:list'),
   mcpSave: (s, secret) => ipcRenderer.invoke('mcp:save', s, secret),
   mcpDelete: (id) => ipcRenderer.invoke('mcp:delete', id),
-  mcpTest: (id) => ipcRenderer.invoke('mcp:test', id),
+  mcpTest: (id, origin) => ipcRenderer.invoke('mcp:test', id, origin),
   // PP2 (fase plugin-pulita): «Cambia token» nella scheda del plugin — solo il segreto, poi il test da solo
   mcpReplaceSecret: (id, secret) => ipcRenderer.invoke('mcp:replace-secret', id, secret),
   // PP2: i nomi dei segreti salvati (mai i valori) — la riga Account e la Cassaforte «Dei plugin»
@@ -231,6 +255,7 @@ const api: SandbotApi = {
   // PL6 (fase plugin): «Importa skill» — la scansione parte SOLO al clic
   skillsImportScan: (extraDirs) => ipcRenderer.invoke('skills-import:scan', extraDirs),
   skillsImportPickFolder: () => ipcRenderer.invoke('skills-import:pick-folder'),
+  skillsImportPreview: (payload) => ipcRenderer.invoke('skills-import:preview', payload),
   skillsImportApply: (payload) => ipcRenderer.invoke('skills-import:apply', payload),
   /**
    * E2 (fase mcp-env): «Importa da Cursor, Claude o ZCode» — la scansione e
@@ -290,6 +315,7 @@ const api: SandbotApi = {
   marketplaceList: () => ipcRenderer.invoke('marketplace:list'),
   marketplaceAdd: (source) => ipcRenderer.invoke('marketplace:add', source),
   marketplaceRemove: (source) => ipcRenderer.invoke('marketplace:remove', source),
+  chatProtection: action => ipcRenderer.invoke('vault:chats', action),
   vaultList: () => ipcRenderer.invoke('vault:list'),
   vaultStore: (name, value) => ipcRenderer.invoke('vault:store', name, value),
   vaultDelete: (name) => ipcRenderer.invoke('vault:delete', name),
@@ -310,7 +336,8 @@ const api: SandbotApi = {
   libraryRename: (id, title) => ipcRenderer.invoke('library:rename', id, title),
   libraryPin: (id, pinned) => ipcRenderer.invoke('library:pin', id, pinned),
   libraryArchive: (id, archived) => ipcRenderer.invoke('library:archive', id, archived),
-  libraryExport: (id, format) => ipcRenderer.invoke('library:export', id, format),
+  pageMarks: (id, version, marks) => ipcRenderer.invoke('library:page-marks', id, version, marks),
+  libraryExport: (id, format, version) => ipcRenderer.invoke('library:export', id, format, version),
   // fase pagine (G2): il SVG di un blocco vega-lite lo produce il daemon (CSP)
   renderChartSpec: (spec) => ipcRenderer.invoke('library:render-chart', spec),
   libraryStats: () => ipcRenderer.invoke('library:stats'),

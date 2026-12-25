@@ -23,7 +23,6 @@ import type { ApprovalsCenterRow, TranscriptEntry } from '../../../shared/types'
 import { UI } from '../../../shared/ui-messages'
 import { ui, formatUi } from '../../../shared/ui-text'
 
-vi.mock('../components/ui/dialog', () => ({}) as never)
 vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
 vi.mock('../components/PageView', () => ({ PageView: () => null }))
 vi.mock('../components/MemoryPanel', () => ({ MemoryPanel: () => null }))
@@ -166,6 +165,14 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     const card = findAll(treeCard, (n) => n.attrs['data-testid'] === 'card-approvazione')[0]
     expect(card).toBeTruthy()
     expect(textOf(box)).toBe(textOf(card))
+    expect(box.attrs.class?.split(' ')).toContain('max-w-full')
+    expect(box.attrs.class?.split(' ')).not.toContain('max-w-[85%]')
+    expect(card.attrs.class?.split(' ')).toContain('max-w-[85%]')
+    const actions = findAll(box, (n) => n.tag === 'button' && ['Consenti', 'Rifiuta'].includes(textOf(n)))
+    expect(actions.map(textOf)).toEqual(['Consenti', 'Rifiuta'])
+    for (const action of actions) {
+      expect(action.attrs.class?.split(' ').filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+    }
   })
 
   it('dopo «Consenti» la riga torna card con l\'esito, e il riquadro sparisce', () => {

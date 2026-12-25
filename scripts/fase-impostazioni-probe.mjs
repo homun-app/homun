@@ -28,6 +28,7 @@
 // A FINE SONDA si chiude ANCHE il daemon di sviluppo: il pid sta in
 // daemon.lock dentro la cartella dati temporanea (mai il Portachiavi vero,
 // mai la cartella dati vera: env SANDBOT_TEST_*), niente Docker, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
@@ -36,7 +37,7 @@ import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/'
+const TMP_BASE = baseTemporanea() + '/'
 const TMP = mkdtempSync(TMP_BASE + 'sandbot-fase-impostazioni-')
 const DATA = join(TMP, 'data')
 const FIXTURE = join(TMP, 'fixture')
@@ -154,6 +155,7 @@ const launchApp = (dataDir, debugPort) => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: dataDir,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(dataDir, 'keychain-finta.json'),

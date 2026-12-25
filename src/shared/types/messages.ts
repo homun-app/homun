@@ -218,6 +218,8 @@ export type SendMessagePayload =
       repoUrl?: string
       /** i primi 12 caratteri dello sha effettivo */
       sha12: string
+      /** Local review identity. Older cards require a fresh proposal. */
+      reviewRef?: string
       skills: string[]
       /** fase 17c (C5): codice del runtime del server (la UI traduce); runtimeDetail = host o comando */
       servers: Array<{ name: string; runtimeKind: 'unsupported' | 'remote' | 'box'; runtimeDetail: string; runtimeLabel?: string }>
@@ -342,6 +344,7 @@ export interface SendMessageMeta {
   message: SendMessagePayload
   respondedValue?: string | string[]
   widgetDismissed?: boolean
+  widgetDismissalReason?: 'newer-return'
   status?: 'pending' | 'sent' | 'discarded' | 'error'
   fallback?: boolean
   /** fase 6: true finché il messaggio è trattenuto nell'outbox (consegna alla finestra) */

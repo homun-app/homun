@@ -1,5 +1,6 @@
 // Le RPC delle routine e dei loro trigger, con la validazione completa del
 // trigger e del modello proprio.
+import { bindFolderWatch } from '../folder-watch'
 import { routineProgress } from '../../main/store/routine-runs'
 import * as store from '../../main/store/db'
 import * as providers from '../../main/agent/providers'
@@ -8,6 +9,7 @@ import { parseCron } from '../cron'
 import { isValidTimeZone } from '../tz'
 import { nextScheduleRun, nextPollAt } from '../triggers'
 import { triggerShapeErrors, manualServerPollError } from '../../shared/triggers'
+import { protectGithubSecret } from '../master-keys'
 import { generateWebhookToken } from '../webhooks'
 import type { RoutineInfo, RoutineTrigger, ThinkingSetting } from '../../shared/types'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
@@ -16,6 +18,31 @@ import type { RoutineInfo, RoutineTrigger, ThinkingSetting } from '../../shared/
 import { uiLanguage, uiText, formatUi, uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 import type { ApiContext } from './context'
+
+async function prepareWebhook(t: Extract<RoutineTrigger, { type: 'webhook' }>, previous?: RoutineTrigger | null) {
+  const old = previous?.type === 'webhook' ? previous : undefined
+  const { githubInput } = t as typeof t & { githubInput?: unknown }
+  const clean: typeof t = { type: 'webhook', token: t.token,
+    ...(t.githubSigned !== undefined ? { githubSigned: t.githubSigned } : {}),
+    ...(t.onlyWhen ? { onlyWhen: { field: t.onlyWhen.field, equals: t.onlyWhen.equals } } : {}) }
+  if (!t.githubSigned) {
+    if (old?.githubSigned || githubInput !== undefined) throw uiError(UI.trigHookInvalid)
+    return clean
+  }
+  if (githubInput === undefined && old?.githubSigned && old.githubSeal) {
+    return { ...clean, token: old.token, githubSeal: old.githubSeal }
+  }
+  if (typeof githubInput !== 'string' || !/^[!-~]{32,128}$/.test(githubInput) ||
+      githubInput === old?.token || githubInput === t.token) throw uiError(UI.trigHookInvalid)
+  const githubSeal = await protectGithubSecret(githubInput)
+  return { ...clean, token: generateWebhookToken(), githubSeal }
+}
+
+function forDisplay(row: store.Routine): store.Routine {
+  if (row.trigger?.type !== 'webhook' || !row.trigger.githubSeal) return row
+  const { githubSeal: _seal, ...trigger } = row.trigger
+  return { ...row, trigger }
+}
 
 export function routinesMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { opts, mcp } = ctx
@@ -40,8 +67,11 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
     if (!t || typeof t !== 'object' || typeof t.type !== 'string') throw uiError(UI.rpcTriggerInvalidObject)
     // fase 17c/18a (E0): gli errori di forma sono UiText, si formattano qui
     // nella lingua dell'interfaccia (il result del modello in tools.ts è 'en')
+    if ('githubInput' in t || (t.type !== 'webhook' && ('githubSeal' in t || 'githubSigned' in t))) throw uiError(UI.trigHookInvalid)
     const lang = uiLanguage()
     const errors = triggerShapeErrors(t).map((e) => formatUi(e, lang))
+    if (t.type === 'schedule' && t.secondCron !== undefined &&
+      (typeof t.secondCron !== 'string' || t.secondCron.length > 128 || !parseCron(t.secondCron))) throw uiError(UI.rpcScheduleInvalid)
     if (t.type === 'schedule' && t.kind === 'cron' && !parseCron(t.cron)) {
       errors.unshift(uiText(UI.rpcCronInvalid, { cron: t.cron }))
     }
@@ -102,13 +132,17 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
       const now = Date.now()
       const progress = routineProgress(store.db(), agentId as string | undefined)
       return store.listRoutines(agentId as string | undefined).map((r): RoutineInfo => {
-        const next = r.trigger?.type === 'connector_poll'
+        const next = r.trigger?.type === 'connector_poll' || r.trigger?.type === 'folder_watch'
           ? nextPollAt(r.last_poll ?? null, r.created_at, r.trigger.intervalMin)
           : r.trigger?.type === 'webhook' || r.trigger?.type === 'presence_return'
             ? null
             : nextScheduleRun(r, now)
         const url = webhookUrl(r)
-        return { ...r, ...progress.get(r.id), next_run: next, ...(url ? { webhook_url: url } : {}) }
+        const status = r.trigger?.type === 'connector_poll' && r.trigger.priceWatch
+          ? { priceIssues: store.getSetting<{ issues: number }>(`trigger.price.${r.id}`, { issues: 0 }).issues } : {}
+        const failure = r.trigger?.type === 'folder_watch' || (r.trigger?.type === 'connector_poll' && r.trigger.pauseOnErrors)
+          ? { pollFailures: store.getSetting<number>('trigger.fail.' + r.id, 0) } : {}
+        return { ...forDisplay(r), ...failure, ...status, ...progress.get(r.id), next_run: next, ...(url ? { webhook_url: url } : {}) }
       })
     },
     'routines:create': ([agentId, title, prompt, schedule, model]) => {
@@ -132,7 +166,9 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
       // il webhook nasce col token generato dal server (prima della validazione:
       // il client non lo manda, la UI lo copia dopo la creazione)
       if (t?.type === 'webhook' && !t.token) t = { ...t, token: generateWebhookToken() }
+      if (t?.type === 'webhook') t = await prepareWebhook(t)
       t = await validateTrigger(t)
+      if (t.type === 'folder_watch') t = bindFolderWatch(String(agentId), t)
       const tz = timezone ? String(timezone) : ''
       if (tz && !isValidTimeZone(tz)) throw uiError(UI.rpcTzInvalid, { tz })
       const created = store.createRoutine(agentId as string, title as string, prompt as string, cronOfTrigger(t), {
@@ -142,7 +178,7 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
         ...(model != null ? routineModelPatch(model as Parameters<typeof routineModelPatch>[0]) : {})
       })
       const url = webhookUrl(created)
-      return { ...created, ...(url ? { webhook_url: url } : {}) }
+      return { ...forDisplay(created), ...(url ? { webhook_url: url } : {}) }
     },
     'routines:update-trigger': async ([id, patch]) => {
       const p = (patch ?? {}) as { title?: string; prompt?: string; enabled?: number; paused_for_away?: number; trigger?: RoutineTrigger | null; timezone?: string; providerId?: string | null; model?: string | null; thinking?: string | null }
@@ -159,8 +195,19 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
             const old = cur.trigger?.type === 'webhook' ? cur.trigger.token : ''
             incoming = { ...incoming, token: old || generateWebhookToken() }
           }
+          if (incoming.type === 'webhook') incoming = await prepareWebhook(incoming, cur.trigger)
           final = await validateTrigger(incoming)
+          if (final.type === 'folder_watch') {
+            const previous = cur.trigger
+            const sameGrant = previous?.type === 'folder_watch' && previous.root === final.root && previous.addedAt === final.addedAt
+            final = sameGrant
+              ? bindFolderWatch(cur.agent_id, { ...final, identity: previous.identity }, true)
+              : bindFolderWatch(cur.agent_id, final)
+          }
         }
+      }
+      if (p.enabled && final === undefined && cur.trigger?.type === 'folder_watch') {
+        bindFolderWatch(cur.agent_id, cur.trigger, true)
       }
       if (p.timezone !== undefined && p.timezone && !isValidTimeZone(p.timezone)) {
         throw uiError(UI.rpcTzInvalid, { tz: p.timezone })
@@ -174,6 +221,10 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
             thinking: p.thinking !== undefined ? p.thinking : cur.thinking
           })
         : null
+      if (cur.trigger?.type === 'webhook' && cur.trigger.githubSigned && final !== undefined &&
+          (final?.type !== 'webhook' || !final.githubSigned)) throw uiError(UI.trigHookInvalid)
+      if (final !== undefined &&
+          JSON.stringify(store.getRoutine(cur.id)?.trigger) !== JSON.stringify(cur.trigger)) throw uiError(UI.trigHookInvalid)
       store.updateRoutine(id as number, {
         ...(p.title !== undefined ? { title: p.title } : {}),
         ...(p.prompt !== undefined ? { prompt: p.prompt } : {}),
@@ -185,13 +236,23 @@ export function routinesMethods(ctx: ApiContext): Record<string, (params: unknow
       })
       const updated = store.getRoutine(id as number)
       const url = updated ? webhookUrl(updated) : undefined
-      return updated ? { ...updated, ...(url ? { webhook_url: url } : {}) } : null
+      return updated ? { ...forDisplay(updated), ...(url ? { webhook_url: url } : {}) } : null
     },
     'routines:update': ([id, patch]) => {
       if (patch && typeof patch === 'object' && 'schedule' in (patch as Record<string, unknown>) && !parseCron(String((patch as Record<string, unknown>).schedule))) {
         throw uiError(UI.rpcScheduleInvalid)
       }
-      store.updateRoutine(id as number, patch as Parameters<typeof store.updateRoutine>[1])
+      const edit = patch as Parameters<typeof store.updateRoutine>[1]
+      if (edit?.trigger !== undefined) {
+        const previous = store.getRoutine(id as number)?.trigger
+        if ((edit.trigger && ('githubInput' in edit.trigger || 'githubSeal' in edit.trigger || 'githubSigned' in edit.trigger)) || (previous?.type === 'webhook' && previous.githubSigned)) throw uiError(UI.trigHookInvalid)
+      }
+      if (edit?.trigger?.type === 'folder_watch') throw uiError(UI.rpcTriggerInvalidObject)
+      if (edit?.enabled) {
+        const cur = store.getRoutine(id as number)
+        if (cur?.trigger?.type === 'folder_watch') bindFolderWatch(cur.agent_id, cur.trigger, true)
+      }
+      store.updateRoutine(id as number, edit)
     },
     'routines:delete': ([id]) => {
       store.deleteRoutine(id as number)

@@ -14,11 +14,12 @@
 import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
 import { existsSync, appendFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { registerQuick } from './codex/ipc'
 import { registerIpc } from './ipc'
 import { setDataDir, dataDir } from './store/db'
 import { initMainLanguage, applyStartupLanguage } from './i18n'
-import { DaemonClient } from './daemon-client'
+import { DaemonClient, DAEMON_STARTUP_TIMEOUT } from './daemon-client'
 import { setDaemonSpawnContext } from './daemon-context'
 import { userDataDir } from './paths'
 import {
@@ -26,6 +27,8 @@ import {
   registersProtocolClient, resolveDataDirArgv, uiRelaunchSpec
 } from './mode'
 import type { WsRpcServer } from '../daemon/ws-server'
+import { ChatLocked } from '../daemon/chat-keys'
+import { chatDialogs, chatDialogOpen, restoreChatFocus } from './chat-dialogs'
 import { runDaemonRuntime } from '../daemon/runtime'
 import { APP_BUILD_ID } from './build-id'
 import { createRendererHandler, realFs, RENDERER_CSP } from './protocol'
@@ -36,7 +39,7 @@ import { findLegacyHomun2Dir, legacyNoticeMarkerPath } from './legacy-homun2'
 import { initUpdater, setUpdaterDaemonStopper, setUpdaterLifecycleLog, shouldAutoCheckUpdates, hasUpdateConfig, openTestUpdateWindowIfRequested } from './updater'
 // RV1 (fase beta.2): l'app fuori da Applicazioni o translocata (sola lettura)
 import { appLocationAction, proposeMoveToApplications, setAppNeedsMove, appNeedsMove } from './app-location'
-import { stopRunningDaemon, setDaemonRestartListener } from './daemon-client'
+import { stopRunningDaemon, setDaemonRestartListener, setRecoveryFinishedListener } from './daemon-client'
 // SV4 (fase schermo-vivo): la finestra PiP
 import { PipManager, type PipWindowHandle } from './pip'
 // W1 (fase avvio-finestra): la porta UNICA della finestra principale
@@ -49,7 +52,8 @@ import { TRAFFIC_LIGHT_POSITION } from '../shared/window-frame'
 import { safeStorageBackendForEnv } from '../daemon/master-keys'
 // U6 (fase mcp-ui): il registro del ciclo di vita e la decisione del
 // second-instance mentre l'app sta uscendo (relaunch)
-import { createLifecycleLog, mainLogDir } from './lifecycle-log'
+import { firstCspBlock } from '../shared/csp-diagnostics'
+import { createLifecycleLog, mainLogDir, withSession } from './lifecycle-log'
 // P1 (fase primo-avvio): il registro della finestra (caricamento, primo paint,
 // fotografia a 5 s) e gli orari nel daemon.log
 import { watchWindow, type DisplayLike, type Rect, type WatchDeps, type WindowWatch } from './window-lifecycle'
@@ -109,7 +113,7 @@ if (isDaemonMode(process.argv)) {
   // P1: ogni riga [sandbotd] con l'orario ISO — PRIMA di qualunque riga
   installDaemonLogTimestamps()
   // U6: anche il daemon scrive la sua riga di boot nello stesso registro
-  const daemonLog = createLifecycleLog(mainLogDir(() => app.getPath('logs')))
+  const daemonLog = withSession(createLifecycleLog(mainLogDir(() => app.getPath('logs'))), DAEMON_STARTUP_TIMEOUT)
   daemonLog.line('boot', { pid: process.pid, version: app.getVersion(), mode: 'daemon' })
   if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   // P3.6 (fase primo-avvio): UI e daemon sono due processi dello stesso
@@ -144,17 +148,22 @@ if (isDaemonMode(process.argv)) {
   }
   const forwardOnActivate = createActivateForwarder(forwardActivate)
   app.on('activate', () => {
+    if (chatDialogOpen()) return
     daemonLog.line('daemon-activate')
     forwardOnActivate()
   })
   app.whenReady().then(() => {
     const argDir = resolveDataDirArgv(process.argv) ?? process.env.SANDBOT_DATA_DIR
-    setDataDir(argDir ?? join(app.getPath('userData'), 'data'))
+    const profile = app.getPath('userData')
+    const desktopData = join(profile, 'data')
+    const dir = argDir ?? desktopData
     // il backend safeStorage del daemon è quello VERO di Electron, salvo il
     // finto dei test (SANDBOT_TEST_FAKE_SAFESTORAGE): mai il Portachiavi vero
     // in una prova
     void runDaemonRuntime({
-      dataDir: argDir ?? join(app.getPath('userData'), 'data'),
+      dataDir: dir,
+      chatDialogs: chatDialogs(dir),
+      profileDir: resolve(dir) === resolve(desktopData) ? profile : undefined,
       getVersion: () => app.getVersion(),
       buildId: APP_BUILD_ID,
       safeStorage: safeStorageBackendForEnv(safeStorage),
@@ -162,7 +171,7 @@ if (isDaemonMode(process.argv)) {
       onServer: (server) => { ui = server }
     }).catch((e) => {
       console.error('[sandbotd] avvio fallito:', e)
-      app.exit(1)
+      app.exit(e instanceof ChatLocked ? 78 : 1)
     })
   })
   // niente lock d'istanza (quello è della UI), niente tray, niente Dock:
@@ -172,7 +181,8 @@ if (isDaemonMode(process.argv)) {
   // U6 (fase mcp-ui): il registro del ciclo di vita del main, sempre attivo
   // e leggero (con SANDBOT_TEST_USER_DATA finisce nei dati temporanei delle
   // prove, MAI nel ~/Library/Logs/Homun vero)
-  const lifecycle = createLifecycleLog(mainLogDir(() => app.getPath('logs')))
+  const lifecycle = withSession(createLifecycleLog(mainLogDir(() => app.getPath('logs'))), DAEMON_STARTUP_TIMEOUT)
+  const firstBlock = firstCspBlock()
   lifecycle.line('boot', { pid: process.pid, version: app.getVersion(), mode: 'ui' })
   // U6: il flag d'uscita — imposto in before-quit, letto da second-instance
   let quitting = false
@@ -395,6 +405,11 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
       })
       // P1 (fase primo-avvio): la finestra entra nel registro del ciclo di
       // vita — caricamento della pagina, primo paint, fotografia dopo ogni show
+      win.webContents.ipc.on('diagnostics:csp-block', (event, category: unknown) => {
+        const frame = event.senderFrame
+        if (!frame || frame !== win.webContents.mainFrame || !frame.url.startsWith('homun://app/')) return
+        if (firstBlock(category)) lifecycle.line('csp-block', { category })
+      })
       const watch = watchWindow(win, lifecycle, windowWatchDeps, {
         // P3.4: al cane da guardia del renderer
         didFinishLoad: () => watchdog.onDidFinishLoad(),
@@ -464,7 +479,7 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
       initMainLanguage()
       // il path dati è quello storico dell'app (userData/data): app e daemon
       // condividono lo stesso store
-      setDataDir(join(app.getPath('userData'), 'data'))
+      setDataDir(join(app.getPath('userData'), 'data'), app.getPath('userData'))
 
       // A5: permessi del browser — tutto negato salvo ciò che l'app usa
       // davvero (la copia del testo negli appunti). Il microfono non serve a
@@ -491,6 +506,7 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
       // motore…» quando il daemon si fa sostituire per versione, e «Riprova»
       // che rifà la connessione riavviando il daemon se non c'è
       const boot = new BootStatusTracker(client)
+      setRecoveryFinishedListener(() => restoreChatFocus(getMainWindow()))
       setDaemonRestartListener((reason) => boot.handleRestart(reason))
       client.registerHost('host.screen.scaleFactor', () => screen.getPrimaryDisplay().scaleFactor || 1)
       // P3.6 (fase primo-avvio): il Dock ha attivato il daemon (l'app, per
@@ -568,8 +584,10 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
         const all = BrowserWindow.getAllWindows()
         return main ? [main, ...all.filter((w) => w !== main)] : all
       }
+      registerQuick(getMainWindow)
       registerIpc(client, windowsForIpc, pip, boot, {
         // P1: il primo paint di una finestra va al SUO registro (renderer-ready); P3.4: e al cane da guardia
+        mainWindow: getMainWindow,
         firstPaint: firstPaintOf
       })
       // A8: prima di installare un aggiornamento il daemon si ferma BENE.

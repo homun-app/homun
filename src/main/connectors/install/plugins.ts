@@ -2,7 +2,8 @@
 // install.ts riesporta i nomi pubblici di tutti i moduli.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { join } from 'node:path'
 import { SECRET_KIND } from '../../../shared/types'
 import type { McpServerConfig } from '../../mcp'
@@ -24,6 +25,15 @@ export function installedPlugins(deps: { getSetting<T>(key: string, fallback: T)
 }
 
 const pendingPlugins = new Map<string, PendingPlugin>()
+
+// Bind the reviewed contents to the full revision and exact source, including
+// the subdirectory. Do not copy catalog configuration into the transcript.
+function reviewRef(card: PluginCard, pending: PendingPlugin): string {
+  const { registration: reg, plugin, sha } = pending
+  const fields = [reg.name, reg.source, reg.kind, reg.official, reg.addedAt, plugin.name, plugin.source, sha,
+    card.id, card.name, card.marketplace, card.official, card.repoUrl, card.skills, card.servers, card.settings, card.ignored]
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex')
+}
 
 /** L7: una proposta non decisa si tiene al massimo 30 minuti, poi lo staging si cancella. */
 export const PENDING_PLUGIN_TTL_MS = 30 * 60_000
@@ -102,7 +112,10 @@ export async function buildPluginCard(
     }
   }
   const staged = await stagePlugin(plugin.source, cloneDir, cloneDeps)
-  if (!staged.ok) return { ok: false, error: `plugin download failed: ${staged.error}` }
+  if (!staged.ok) {
+    for (const dir of extraDirs) rmSync(dir, { recursive: true, force: true })
+    return { ok: false, error: `plugin download failed: ${staged.error}` }
+  }
   const inspection = inspectPlugin(staged.dir)
   if (inspection.errors.length) {
     dropStaging(staged.root, extraDirs)
@@ -112,7 +125,9 @@ export async function buildPluginCard(
   // staging della vecchia si cancella subito (niente orfani in $TMPDIR)
   const previous = pendingPlugins.get(id)
   if (previous) dropStaging(previous.stagingRoot, previous.extraDirs)
-  pendingPlugins.set(id, {
+  const pending: PendingPlugin = {
+    registration: { ...found.reg },
+    reviewRef: '',
     plugin,
     marketplaceName,
     marketplaceSource: found.reg.source,
@@ -123,7 +138,7 @@ export async function buildPluginCard(
     sha12: staged.sha12,
     inspection,
     createdAt: (deps.now ?? Date.now)()
-  })
+  }
   // M3: le impostazioni della card sono il userConfig del MANIFEST più le
   // chiavi OBBLIGATORIE usate dai server (${user_config.K} e ${VAR} senza
   // default) che il manifest non dichiara: github usa
@@ -150,6 +165,9 @@ export async function buildPluginCard(
     ignored: inspection.ignored,
     ...(reason ? { reason } : {})
   }
+  pending.reviewRef = reviewRef(card, pending)
+  card.reviewRef = pending.reviewRef
+  pendingPlugins.set(id, pending)
   return { ok: true, card }
 }
 
@@ -212,7 +230,8 @@ export async function installPlugin(
     // daemon riavviato (o proposta vecchia): si ri-scarica lo stesso plugin
     const rebuilt = await buildPluginCard(card.id, '', deps, cloneDeps)
     if (!rebuilt.ok) return { ok: false, error: `plugin re-download failed: ${rebuilt.error}` }
-    pending = pendingPlugins.get(card.id)!
+    pending = pendingPlugins.get(card.id)
+    if (!pending) return { ok: false, error: 'plugin proposal unavailable: ask for a new proposal' }
   }
   // L6: l'utente ha approvato la card con QUESTO sha12; se il marketplace nel
   // frattempo è andato avanti, niente installazione silenziosa di altro codice
@@ -221,6 +240,12 @@ export async function installPlugin(
     dropStaging(pending.stagingRoot, pending.extraDirs)
     pendingPlugins.delete(card.id)
     return { ok: false, error }
+  }
+  const registration = pending.registration
+  if (!deps.marketplaces.list().some(reg => isDeepStrictEqual(reg, registration)) ||
+      card.reviewRef !== pending.reviewRef || reviewRef(card, pending) !== pending.reviewRef) {
+    discardPluginProposal(card.id)
+    return { ok: false, error: 'plugin source or preview changed: ask for a new proposal' }
   }
   const dest = join(deps.dataDir(), 'plugins', pending.marketplaceName, pending.plugin.name, pending.sha12)
   mkdirSync(dest, { recursive: true })

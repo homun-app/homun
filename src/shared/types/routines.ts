@@ -2,6 +2,12 @@
 
 import type { ThinkingSetting } from './models'
 
+export interface PollDraft {
+  title: string
+  prompt: string
+  trigger: ConnectorPollTrigger
+}
+
 export interface RoutineInfo {
   id: number
   agent_id: string
@@ -12,6 +18,8 @@ export interface RoutineInfo {
   last_run: number | null
   lastSuccess?: number | null
   waitingForBot?: boolean
+  priceIssues?: number
+  pollFailures?: number
   created_at: number
   /** fase 4: provenance 'agent' = creata dal bot via update_state (nasce in pausa); fase 7: 'template' = importata dal kickstart */
   provenance?: 'user' | 'agent' | 'template'
@@ -59,7 +67,7 @@ export interface EveryScheduleSpec {
   mode: 'at' | 'around'
 }
 
-export type ScheduleTrigger = { recoverWhenBusy?: boolean } & (
+export type ScheduleTrigger = { recoverWhenBusy?: boolean; secondCron?: string } & (
   | { type: 'schedule'; kind: 'cron'; cron: string }
   | ({ type: 'schedule'; kind: 'every' } & EveryScheduleSpec))
 
@@ -76,6 +84,13 @@ export interface ConnectorPollTrigger {
   args?: Record<string, unknown>
   intervalMin: number
   idField: string
+  /** Explicit opt-in. Absent for the original new-ID poll and all presets. */
+  pauseOnErrors?: boolean
+  onlyWhen?: { field: string; equals: string }
+  stableField?: string
+  /** Exact item ID and explicit scalar mapping for a confirmed return to stock. */
+  restockWatch?: { sku: string; unavailable: string; available: string }
+  priceWatch?: { field: string; country?: string; urgentOnly?: boolean }
   preset?: 'email' | 'calendar_event'
   /** solo preset calendar_event: il job parte N minuti prima dell'evento */
   offsetMinutes?: number
@@ -90,6 +105,10 @@ export interface ConnectorPollTrigger {
 /** Webhook: POST http://127.0.0.1:<porta daemon>/hooks/<routineId> con Bearer <token>. */
 export interface WebhookTrigger {
   type: 'webhook'
+  githubSigned?: true
+  /** Protected by desktop storage. Only the daemon may populate this field. */
+  githubSeal?: string
+  onlyWhen?: ConnectorPollTrigger['onlyWhen']
   token: string
 }
 
@@ -98,17 +117,28 @@ export interface PresenceReturnTrigger {
   type: 'presence_return'
 }
 
-export type RoutineTrigger = ScheduleTrigger | ConnectorPollTrigger | WebhookTrigger | PresenceReturnTrigger
+export interface FolderWatchTrigger {
+  type: 'folder_watch'
+  root: string
+  addedAt: number
+  intervalMin: number
+  file?: string
+  extension?: string
+  /** Set by the daemon from the selected root, never trusted from the form. */
+  identity?: string
+}
+
+export type RoutineTrigger = FolderWatchTrigger | ScheduleTrigger | ConnectorPollTrigger | WebhookTrigger | PresenceReturnTrigger
 
 /** L'evento che ha fatto scattare un job routine-run (entra nel prompt come <evento>). */
 export interface TriggerEventPayload {
-  source: 'connector_poll' | 'webhook' | 'presence_return' | 'calendar_event'
+  source: 'folder_watch' | 'connector_poll' | 'webhook' | 'presence_return' | 'calendar_event'
   /**
    * Fase 17c correzioni (D1): il codice del tipo di evento, per il titolo
    * della bolla UI (open.triggerEvent). I job già in coda col payload vecchio
    * non ce l'hanno: l'apertura mostra il content com'è.
    */
-  kind?: 'newEmail' | 'newItem' | 'calendarSoon' | 'webhook' | 'presenceReturn'
+  kind?: 'filesChanged' | 'newEmail' | 'newItem' | 'priceChange' | 'fieldChange' | 'calendarSoon' | 'webhook' | 'presenceReturn'
   /** Riga sintetica INGLESE per il modello ("New email: x", "Webhook received") */
   title: string
   /** Il titolo dell'elemento (o "id <id>"): dato esterno, resta com'è */

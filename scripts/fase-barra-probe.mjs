@@ -24,6 +24,7 @@
 // Attese dei click UI ≤ 5 s; ogni attesa che riguarda il prodotto è un check.
 // Pulizia K4: 0 cartelle sandbot-fase-barra-*, 0 daemon della sonda,
 // 0 llama-server della corsa rimasti vivi.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, chmodSync, readdirSync } from 'node:fs'
@@ -35,7 +36,7 @@ import { cleanupProbeRun, countProbeDirs } from './lib/probe-rm.mjs'
 const runArg = process.argv.find((a) => /^--?run/.test(a))
 const run = runArg ? (Number(runArg.split('=')[1] ?? process.argv[process.argv.indexOf(runArg) + 1]) || 1) : 1
 const ROOT = resolve(import.meta.dirname, '..')
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const PREFIX = 'sandbot-fase-barra'
 const SHOTS = join(ROOT, 'docs', 'catture', 'fase-barra')
 mkdirSync(SHOTS, { recursive: true })
@@ -136,6 +137,7 @@ const app = spawn(ELECTRON, ['.', `--remote-debugging-port=${DEBUG_PORT}`, '--la
   cwd: ROOT,
   env: {
     HOME: process.env.HOME,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: process.env.PATH,
     SANDBOT_TEST_USER_DATA: DATA,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),

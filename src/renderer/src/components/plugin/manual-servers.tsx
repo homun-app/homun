@@ -19,7 +19,7 @@
 //    maiuscoletto): «stdio», «http», nel testo dei badge.
 //  - L'IMPORT è un pannello (racchiude ciò che è stato TROVATO e si sceglie)
 //    con gruppi a filo: il logo dell'app a 32, poi le righe.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { PlugZap, Pencil, Trash2, X } from 'lucide-react'
 import { api, useStore } from '../../store'
@@ -56,8 +56,9 @@ const FIELD = 'h-control min-w-0 rounded-control bg-card px-3 text-body outline-
  * Fase design (DS4): è un Button ghost solo-icona — tondo, 32 px, il
  * controllo piccolo di righe e fasce. Il colore lo porta la variante ghost.
  */
-function IconButton({ label, danger, testid, onClick, children }: {
+function IconButton({ label, disabled, danger, testid, onClick, children }: {
   label: string
+  disabled?: boolean
   danger?: boolean
   testid?: string
   onClick(): void
@@ -68,6 +69,7 @@ function IconButton({ label, danger, testid, onClick, children }: {
       variant="ghost"
       size="sm"
       icon
+      disabled={disabled}
       aria-label={label}
       title={label}
       {...(testid ? { 'data-testid': testid } : {})}
@@ -136,9 +138,21 @@ export function ManualServers() {
    * dopo ogni import/aggiunta/modifica e anche dal bottone icona (U1); la
    * riga mostra il pallino «in corso» finché non risponde.
    */
-  const runTest = async (id: string) => {
+  const latest = useRef(new Map<string, symbol>())
+  const clearTest = (id: string) => {
+    latest.current.delete(id)
+    setTests((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+  const runTest = async (id: string, origin?: 'save') => {
+    const token = Symbol()
+    latest.current.set(id, token)
     setTests((p) => ({ ...p, [id]: { ok: true, pending: true } }))
-    const r = await api.mcpTest(id).catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
+    const r = await api.mcpTest(id, origin).catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
+    if (latest.current.get(id) !== token) return
     setTests((p) => ({ ...p, [id]: r as { ok: boolean; error?: string; tools?: string[] } }))
   }
 
@@ -165,7 +179,7 @@ export function ManualServers() {
       const created = list.find((s) => s.name === o.name)
       // U7: i server «da compilare» (needsAuth) non si testano: aspettano i
       // valori dell'utente (lo stesso vale per la nota del daemon)
-      if (created && !created.needsAuth) void runTest(created.id)
+      if (created && !created.needsAuth) void runTest(created.id, 'save')
     }
     return outcomes
   }
@@ -219,13 +233,13 @@ export function ManualServers() {
                   {/* U1: il risultato del test come PALLINO nella riga (U5: parte da solo) */}
                   {tests[s.id] && <RowTestStatus test={tests[s.id]!} />}
                   {/* U1: test, modifica ed elimina come ICONE (niente testo visibile) */}
-                  <IconButton label={t`Test della connessione`} testid="mcp-test-button" onClick={() => { void runTest(s.id) }}>
+                  <IconButton label={t`Test della connessione`} testid="mcp-test-button" disabled={!!s.needsAuth} onClick={() => { void runTest(s.id) }}>
                     <PlugZap className="size-4" />
                   </IconButton>
                   <IconButton label={t`Modifica il server`} testid="mcp-edit-button" onClick={() => { setEdit(s); setEditBearer(''); setEnvRows(envRowsFromServer(s)) }}>
                     <Pencil className="size-4" />
                   </IconButton>
-                  <IconButton label={t`Elimina il server`} testid="mcp-delete-button" danger onClick={async () => { await api.mcpDelete(s.id); await refresh() }}>
+                  <IconButton label={t`Elimina il server`} testid="mcp-delete-button" danger onClick={async () => { await api.mcpDelete(s.id); clearTest(s.id); await refresh() }}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 </>
@@ -339,12 +353,13 @@ export function ManualServers() {
                   ? { bearerToken: editBearer.trim() }
                   : edit.transport === 'stdio' && Object.keys(env.envSecrets).length ? { env: env.envSecrets } : undefined
                 const id = edit.id || 'mcp_' + Date.now()
-                await api.mcpSave({ ...withEnv, id }, secret)
+                const list = await api.mcpSave({ ...withEnv, id }, secret)
+                const saved = list.find((server) => server.id === id)
+                clearTest(id)
+                setServers(list)
                 setEdit(null); setEditBearer(''); setEnvRows([])
-                await refresh()
-                // U5: dopo l'aggiunta (o la modifica) il test parte da solo
-                // (U7: mai per i server «da compilare»)
-                if (edit.enabled && !edit.needsAuth) void runTest(id)
+                // The daemon recomputes needsAuth and starts the check on save.
+                if (saved?.enabled && !saved.needsAuth) void runTest(id, 'save')
               }}
             >
               <Trans>Salva</Trans>

@@ -171,9 +171,16 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--scrollbar-thumb-rest` | color-mix(in oklch, var(--muted-foreground) 30%, transparent) | the scrollbar thumb at rest, in every scrolling container: the muted text color at 30%, on a transparent track (it follows the theme) |
 | `--scrollbar-thumb` | var(--scrollbar-thumb-rest) | the thumb the scrollbar reads: at rest the value above; the three `:hover` rules of styles.css switch it to the next one under the pointer |
 | `--scrollbar-thumb-hover` | color-mix(in oklch, var(--muted-foreground) 55%, transparent) | the same thumb under the pointer: over the scrolling container, over the thumb, or while dragging it |
-| `--bot-ink` | oklch(0.16 0.01 80) | the mascot: ink |
-| `--bot-screen` | oklch(0.2 0.01 80) | the mascot: screen |
-| `--bot-blush` | oklch(0.75 0.15 15) | the mascot: blush |
+| `--bot-ink` | #15282A | bot eyes |
+| `--bot-main` | #157A6E | primary bot |
+| `--bot-main-ink` | #FFFDFC | primary bot eyes |
+| `--bot-soft-c1` | #F4AC7B | peach |
+| `--bot-soft-c2` | #ECA1B2 | rose |
+| `--bot-soft-c3` | #72C7AD | mint |
+| `--bot-soft-c4` | #91B5EA | blue |
+| `--bot-soft-c5` | #F1CC84 | gold |
+| `--bot-soft-c6` | #7ACBC2 | teal |
+| `--bot-soft-c7` | #BEA5DF | lilac |
 | `--bot-c1` | oklch(0.68 0.2 45) | the mascot palette (large shapes) |
 | `--bot-c2` | oklch(0.65 0.24 355) | the mascot palette |
 | `--bot-c3` | oklch(0.72 0.17 155) | the mascot palette |
@@ -281,7 +288,7 @@ The model selector per provider: a closed row with the name and the grey provide
 Gallery: impostazioni-modelli, chat-pannello.
 
 ### button
-The single button of the interface: primary/secondary/ghost/destructive, heights md 36 and sm 32, pill shape for main actions and for the icon-only ghost (round), control for the rest; `icon` for icon-only buttons (with aria-label); `asChild` to dress a link. `link` is the WORDS button: an action inside a sentence (“— close”, “· See why”) or a link in text (“repository”) — no box, no height, no padding; the size and weight are those of the text it sits in, the color that of links, underlined on hover (with `asChild` it dresses an `<a>`). `destructive` is for actions that reject or remove (Reject, Delete): in an approval it is ALWAYS solid red, in the chat card as in the center and in the team queue (K3: one rule). `surface="card"` (K4a) is the closed variant of secondary INSIDE a chat card: on the page secondary is one step darker than the background, on the muted card (already `bg-muted`) it would disappear, so it goes one step lighter (card background); it is added to `variant="secondary"` and does not touch the other variants. The standalone classes used to be called `SU_CARD` (K3) and were added by hand: they are gone. Do not use it for clickable rows of a list (FlatRow), menu items (dropdown-menu) or to write pills by hand.
+The single button of the interface: primary/secondary/ghost/destructive, heights md 36 and sm 32, one pill radius for all action variants (round for icon-only buttons), independent of color or surface; `icon` for icon-only buttons (with aria-label); `asChild` to dress a link. `link` is the WORDS button: an action inside a sentence (“— close”, “· See why”) or a link in text (“repository”) — no box, no height, no padding; the size and weight are those of the text it sits in, the color that of links, underlined on hover (with `asChild` it dresses an `<a>`). `destructive` is for actions that reject or remove (Reject, Delete): in an approval it is ALWAYS solid red, in the chat card as in the center and in the team queue (K3: one rule). `surface="card"` (K4a) is the closed variant of secondary INSIDE a chat card: on the page secondary is one step darker than the background, on the muted card (already `bg-muted`) it would disappear, so it goes one step lighter (card background); it is added to `variant="secondary"` and does not touch the other variants. The standalone classes used to be called `SU_CARD` (K3) and were added by hand: they are gone. Do not use it for clickable rows of a list (FlatRow), menu items (dropdown-menu) or to write pills by hand.
 Gallery: da-approvare (Allow pill, destructive Reject), dialogo-nuovo, card-in-chat (link), scelta (the secondary on the card: surface="card").
 
 ### column-head
@@ -305,11 +312,13 @@ The catalog surface: ONE shape only — rounded-surface, theme border, card back
 Gallery: superfici.
 
 ### filter-chips
-The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit in `default` toolbar style; `variant="quiet"` for the side panel — 28 px `h-7`, `text-small` weight 500, 8 px inset `px-row-inset`, muted `secondary` when active, `ghost` muted without background when inactive, inside `FilterChipsRow` with `gap-1` and `bleed` `-ml-row-inset` so the first pill text sits on L — shared by Library filters and Computer sub-tabs) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”; `variant="quiet"` puts it in the side-panel pill row with the same measure as the quiet choice — Computer › Commands “Errors · N”, right-aligned with its right edge on R and shown only in that tab with at least one failed item, in place of a third pill row). They replace FilterPill and Button shape="pill" used as a filter. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
+The filter pills of the toolbar, in THREE closed variants: `Scelta` (single choice with the count, fully lit in `default` toolbar style; `variant="quiet"` for the side panel — 28 px `h-7`, `text-small` weight 500, 8 px inset `px-row-inset`, muted `secondary` when active, `ghost` muted without background when inactive, inside `FilterChipsRow` with `gap-1` and `bleed` `-ml-row-inset` so the first pill text sits on L — shared by Library filters and Computer sub-tabs) · `Menu` (the menu pill “Bot: all ▾”, which replaces the Library filter `<select>`s) · `Interruttore` (the pill that turns a filter on, “Archived”; `variant="quiet"` puts it in the side-panel pill row with the same measure as the quiet choice — Computer › Commands “Errors · N”, right-aligned with its right edge on R and shown only in that tab with at least one failed item, in place of a third pill row). They replace FilterPill and individual buttons used as filters. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
 Gallery: ricerca.
 
 ### chat-card
-THE SHELL OF EVERY CHAT CARD. The surface is one: surface radius, 16 padding, no border, at most 85% of the column wide, long text wraps INSIDE; `tone` decides the background (muted, the default · waiting · error). Inside, the rhythm is closed: notice on top · header (the 32 mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in medium weight · grey `sottotitolo` that truncates · `nota` against the right edge) · the body, blocks at 8 px (Text, Stack) · `azioni` at the bottom, at 16, buttons in a row. Cards carry only the body and the clicks: whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). K3: `titoloGrande` makes the title the SENTENCE you read before deciding (approval cards: text-title, weight 600, which wraps by itself); `CardBlock` is the recess inside the card (card background, control radius, 12 padding: the arguments of an action, the details of a routine — rows with Text; K4a: `tone="waiting"` turns it into a WAITING STRIP, the same amber as the card tone instead of the card background — the request of whoever is waiting for you); `ChatSurface` is the surface alone, and only the shells above not yet converted use it (K4, K5). Do not use it for the bordered surfaces of pages (that is card).
+The approval docked above the composer matches the full input width, with 8 px above and below. Transcript cards retain their original width.
+
+THE SHELL OF EVERY CHAT CARD. The surface is one: surface radius, 16 padding, no border, at most 85% of the column wide in the transcript, long text wraps INSIDE; `tone` decides the background (muted, the default · waiting · error). Inside, the rhythm is closed: notice on top · header (the 32 mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in medium weight · grey `sottotitolo` that truncates · `nota` against the right edge) · the body, blocks at 8 px (Text, Stack) · `azioni` at the bottom, at 16, buttons in a row. Cards carry only the body and the clicks: whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). K3: `titoloGrande` makes the title the SENTENCE you read before deciding (approval cards: text-title, weight 600, which wraps by itself); `CardBlock` is the recess inside the card (card background, control radius, 12 padding: the arguments of an action, the details of a routine — rows with Text; K4a: `tone="waiting"` turns it into a WAITING STRIP, the same amber as the card tone instead of the card background — the request of whoever is waiting for you); `ChatSurface` is the surface alone, and only the shells above not yet converted use it (K4, K5). Do not use it for the bordered surfaces of pages (that is card).
 Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
 
 ### proposal-card
@@ -340,7 +349,17 @@ Gallery: scelta.
 The page toolbar, FIXED above the body: `ricerca` (SearchField) on the left · `pillole` (FilterChips) next to it · `vista` on the right (the tabs, the representation switch — ml-auto). The row is at least 40 high (min-h-10). The page fills it, it does not draw it: the wrapper with the margin comes from PageShell, the toolbar comes from this.
 Gallery: ricerca.
 
+### team-board
+
+The team header centres the Chat and Map switch between two flexible columns. The team name takes priority over secondary information. The map shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
+
+Both composers keep the writing area above the command row. The model selector changes the bot’s saved model. A specialist selection starts a separate draft and adds a mention on send. The conversation remains visible to the team. Local attachments stay in the coordinator draft. Leaving a team still discards remote copies.
+
+The component gallery includes the team-board scene in both themes.
+
 ### search-field
+The compact variant uses the standard 32 px input inside the settings navigation. Enter opens the first matching section or bot.
+
 THE ONLY search of the app: the lens and the field in a 36 house (h-control), muted background, control radius, width 72 by default (whoever uses it widens it with className). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
 Gallery: ricerca.
 
@@ -439,6 +458,26 @@ Show one local PDF page or raster image on a canvas. Fit, rotate and zoom withou
 ### text-preview
 
 Show inert Markdown and Word content, numbered source lines or plain text. Large documents use blocks with absolute line or paragraph numbers. Preserve the draft during navigation and expose a retry action on read errors.
+
+### checkbox
+
+Keep the native checkbox inside its label. Show the checked and disabled states independently and preserve keyboard activation.
+
+### floating-search
+
+Place the search field, result count and previous, next and close buttons inside one search region. Keep focus in the field while navigating matches.
+
+### inline-image
+
+Respect the width of the document. Use a white background for diagrams and preserve transparency for ordinary images. The caller handles consent before loading remote content.
+
+### review
+
+Use a labelled dialog for transfer previews. Keep the heading focusable, show source and destination together and allow keyboard access to each file. Display file contents as plain text.
+
+### settings-block
+
+Group related fields with the same horizontal spacing as a settings row. Give each control its own accessible label and let long content wrap.
 
 ## Page templates
 

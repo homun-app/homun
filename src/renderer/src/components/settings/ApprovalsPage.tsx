@@ -17,7 +17,8 @@
 // con tre bottoni su questa pagina, i testid dei gruppi, i <code> dei nomi
 // tecnici. `initial` sono i dati di partenza, per i test senza effect (nel
 // prodotto si carica dall'api, come prima).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { checkGrants } from '../../lib/grant-check'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
@@ -83,7 +84,7 @@ function GrantBotHeader({ agentId }: { agentId: string | null }) {
   }
   return (
     <p className="flex items-center gap-2 px-4 pb-1 pt-3 text-caption font-medium text-muted-foreground">
-      {info ? <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={16} label={undefined} /> : null}
+      {info ? <Bot {...info.avatar} state={info.state} size={16} label={undefined} /> : null}
       {agents.find((a) => a.id === agentId)?.name ?? agentId}
     </p>
   )
@@ -109,10 +110,22 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   const [newBlock, setNewBlock] = useState('')
   const [grants, setGrants] = useState<GrantRow[] | null>(initial?.grants ?? null)
 
-  const loadGrants = (): void => {
-    void api.grantsList().then(setGrants).catch(() => setGrants([]))
+  const [grantError, setGrantError] = useState<'load' | 'revoke' | null>(null)
+  const [checking, setChecking] = useState(false)
+  const request = useRef(0)
+  const loadGrants = async (id?: number) => {
+    const current = ++request.current
+    setChecking(true)
+    const result = await checkGrants(api, id)
+    if (request.current !== current) return
+    setGrants(result.rows)
+    setGrantError(result.error)
+    setChecking(false)
   }
-  useEffect(() => { loadGrants() }, [])
+  useEffect(() => {
+    void loadGrants()
+    return () => { request.current++ }
+  }, [])
   useEffect(() => {
     void Promise.all([
       api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW),
@@ -222,7 +235,19 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
         label={<Trans>Consensi salvati</Trans>}
         footer={<Trans>«Consenti sempre» dati nelle card. Le letture di un server valgono solo per i tool che restano dichiarati in sola lettura.</Trans>}
       >
-        {grants === null && <div className="flex min-h-row items-center px-4 text-body text-muted-foreground">…</div>}
+        <div data-testid="grants-state" aria-busy={checking}>
+          {grantError && <div className="flex items-center justify-between gap-2 px-4 py-2">
+            <Text tone="destructive" role="alert" size="small" testId={grantError === 'revoke' ? 'revoke-error' : 'grants-error'}>
+              {grantError === 'load'
+                ? <Trans id="grants.loadError">Impossibile verificare i consensi salvati.</Trans>
+                : <Trans id="grants.revokeError">Revoca non confermata. Controlla i consensi ancora presenti.</Trans>}
+            </Text>
+            <Button size="sm" variant="ghost" data-testid="grant-retry" disabled={checking} onClick={() => void loadGrants()}>
+              <Trans id="grants.reload">Ricarica</Trans>
+            </Button>
+          </div>}
+        </div>
+        {grants === null && !grantError && <Text as="div" tone="muted" className="flex min-h-row items-center px-4">…</Text>}
         {grants?.length === 0 && <div className="flex min-h-row items-center px-4 text-body text-muted-foreground"><Trans>(nessun consenso salvato)</Trans></div>}
         {/* U7 (fase prima-release): i consensi raggruppati per BOT (nome e
             mascotte), col gruppo «Tutti i bot» per quelli di oggi (NULL) */}
@@ -251,7 +276,9 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
                     variant="ghost"
                     size="sm"
                     className={cn('bg-card', ROSSA_AL_PASSAGGIO)}
-                    onClick={() => { void api.grantRevoke(g.id).then(loadGrants).catch(() => undefined) }}
+                    disabled={checking}
+                    data-testid="settings-revoke"
+                    onClick={() => void loadGrants(g.id)}
                   >
                     <Trans>Revoca</Trans>
                   </Button>

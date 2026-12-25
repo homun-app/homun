@@ -11,7 +11,7 @@
 // per chiudere — la coda è durevole — ed esce con 0) e poi lo rilancia.
 // Riconnette automaticamente.
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
-import { openSync, closeSync } from 'node:fs'
+import { openSync, closeSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { WsClient } from './ws-client'
 import { readDaemonInfo, removeDaemonInfo, pidAlive, releaseDaemonLock, daemonMatchesBuild, type DaemonInfo, type DaemonBuild } from '../daemon/daemon-files'
@@ -21,7 +21,9 @@ import { daemonSpawnContext } from './daemon-context'
 import { dataDir } from './store/db'
 import type { SandbotEvent } from '../shared/types'
 // P1 (fase primo-avvio): le connessioni al daemon nel registro del ciclo di vita
-import type { LifecycleLine } from './lifecycle-log'
+import { connectionFailure, type LifecycleLine } from './lifecycle-log'
+
+export const DAEMON_STARTUP_TIMEOUT = 'il daemon non ha scritto daemon.json entro il timeout (vedi data/daemon.log)'
 
 const RECONNECT_DELAY_MS = 2000
 const SPAWN_TIMEOUT_MS = 15_000
@@ -137,6 +139,9 @@ export interface EnsureDaemonDeps {
  */
 export type DaemonRestartReason = 'legacy' | 'update' | 'path'
 
+let recoveryFinished: (() => void) | undefined
+export function setRecoveryFinishedListener(listener: () => void) { recoveryFinished = listener }
+
 let daemonRestartListener: ((reason: DaemonRestartReason) => void) | null = null
 
 /** Chi vuole sapere dei riavvii del daemon (il main UI per boot:status). */
@@ -212,11 +217,12 @@ export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDa
   if (installingUpdate) throw new Error('daemon spawn bloccato: aggiornamento in corso')
 
   const startedAt = Date.now()
+  let child: ChildProcess
   const out = openSync(logPath, 'a')
   try {
     const ctx = daemonSpawnContext()
     const spec = daemonSpawnSpec({ execPath, isPackaged: ctx.isPackaged, appPath: ctx.appPath, env: process.env })
-    const child: ChildProcess = spawnIt(spec.command, spec.args, {
+    child = spawnIt(spec.command, spec.args, {
       env: spec.env,
       detached: true,
       stdio: ['ignore', out, out]
@@ -226,10 +232,15 @@ export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDa
     closeSync(out)
   }
 
-  const deadline = Date.now() + SPAWN_TIMEOUT_MS
+  let deadline = Date.now() + SPAWN_TIMEOUT_MS
+  const recoveryLimit = deadline + 300_000
+  let recovering = false
   for (;;) {
     await doSleep(200)
     if (installingUpdate) throw new Error('daemon spawn bloccato: aggiornamento in corso')
+    const pending = existsSync(join(dir, 'chat-recovery.pending'))
+    if (recovering && !pending) recoveryFinished?.()
+    recovering = pending
     const info = readDaemonInfo(dir)
     if (info && info.startedAt >= startedAt) {
       if (expected && !daemonMatchesBuild(info, expected)) {
@@ -243,7 +254,10 @@ export async function ensureDaemonRunning(expected?: DaemonBuild, deps: EnsureDa
       }
       return info
     }
-    if (Date.now() > deadline) throw new Error('il daemon non ha scritto daemon.json entro il timeout (vedi data/daemon.log)')
+    if (child.exitCode === 78) throw new ChatRecoveryCancelled()
+    const now = Date.now()
+    if (now < recoveryLimit && pending) deadline = now + SPAWN_TIMEOUT_MS
+    if (now > deadline) throw new Error(DAEMON_STARTUP_TIMEOUT)
   }
 }
 
@@ -281,7 +295,12 @@ export interface DaemonClientDeps {
  * dell'agente selezionato, altrimenti resterebbe ferma al contenuto di
  * prima della disconnessione finché non riselezioni l'agente.
  */
+export class ChatRecoveryCancelled extends Error {
+  constructor() { super('Chat recovery cancelled') }
+}
+
 export class DaemonClient {
+  private chatLocked = false
   private ws: WsLike | null = null
   private nextId = 1
   private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>()
@@ -318,6 +337,7 @@ export class DaemonClient {
 
   /** Prima connessione (avvia il daemon se serve); le successive sono automatiche. */
   start(): Promise<void> {
+    this.chatLocked = false
     return this.ensureConnected()
   }
 
@@ -350,6 +370,7 @@ export class DaemonClient {
   }
 
   private ensureConnected(): Promise<void> {
+    if (this.chatLocked) return Promise.reject(new ChatRecoveryCancelled())
     if (this.stopped || installingUpdate) {
       return Promise.reject(new Error(installingUpdate ? 'aggiornamento in corso' : 'client fermato'))
     }
@@ -380,7 +401,11 @@ export class DaemonClient {
           took: Date.now() - attemptAt,
           reason: e instanceof Error ? e.message : String(e)
         })
-        console.error('[sandbot] connessione al daemon fallita:', e instanceof Error ? e.message : e)
+        console.error('[sandbot] connessione al daemon fallita:', connectionFailure(e instanceof Error ? e.message : e, DAEMON_STARTUP_TIMEOUT))
+        if (e instanceof ChatRecoveryCancelled) {
+          this.chatLocked = true
+          throw e
+        }
         if (this.stopped || installingUpdate) break
         await sleep(RECONNECT_DELAY_MS)
       }
@@ -495,7 +520,7 @@ export class DaemonClient {
           const timer = setTimeout(() => {
             this.pending.delete(id)
             reject(new Error(`RPC ${method} scaduta`))
-          }, 120_000)
+          }, method === 'vault:chats' ? 600_000 : 120_000)
           this.pending.set(id, { resolve, reject, timer })
           try {
             this.ws!.send(serializeRpcRequest(id, method, params))

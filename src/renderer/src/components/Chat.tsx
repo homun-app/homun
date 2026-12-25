@@ -1,3 +1,10 @@
+import { ChatSurface } from './ui/chat-card'
+import { CodexQuestion } from './CodexQuick'
+import { ChatFind } from './ChatFind'
+import { taskTitle } from '../lib/task-list'
+import { splitDraft } from '../../../shared/chat-draft'
+import { SentDocuments, useDirectDraft, PromptAccess, PromptContext, type DirectDraft } from './ui/draft-sheets'
+import { Portrait, Reply, PromptPicker } from './BotControls'
 // Chat (fase 16b, S3): niente testata. Al centro in alto un'etichetta sospesa
 // (mascotte 24 px + nome); in alto a destra il bottone tondo del pannello del
 // bot. I chip di oggi escono dalla testata: Memoria e Skill nel Profilo del
@@ -25,7 +32,7 @@ import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import {
-  Paperclip, PanelRight, ArrowUp, Square, Copy, Check, Brain, ScrollText,
+  Plus, PanelRight, ArrowUp, Square, Copy, Check, Brain, ScrollText,
   X, Circle, CircleAlert, TriangleAlert, Info, Wrench, History, Cpu, LayoutTemplate, FileText, ChevronRight,
   type LucideIcon
 } from 'lucide-react'
@@ -91,13 +98,15 @@ import { activityPhrase, stepsOfTurn, stepsDurationLabel, type StepGroup } from 
 import { narrationStatusLine } from '../../../shared/narration'
 // P6 (fase pulizia): il layout (pannello docked/overlay) per il limite dei menu
 import type { LayoutResult } from '../layout'
-import { THINKING_LABELS } from './ui/ModelPicker'
+import { shortModelName } from './RightPanel'
+import { THINKING_LABELS, PromptLevels } from './ui/ModelPicker'
 // M1 (fase beta12-correzioni): il layout a più righe del composer (la misura
 // del textarea e l'isteresi). Il suo raggio dinamico non c'è più: fra i tre
 // raggi di DS1 il campo di scrittura è una superficie, sempre (lib/composer.ts)
-import { composerMultiFromMeasure, composerLayout, nextComposerMulti, CHAT_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
+import { composerMultiFromMeasure, composerLayout, CHAT_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 // fase design (DS4): i pezzi del sistema
+import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown } from './DocumentMarkdown'
 import { PageColumn } from './ui/page-shell'
 import { Notice } from './ui/notice'
@@ -117,7 +126,7 @@ import { Text } from './ui/text'
  * min-w-0: in una riga flex il contenuto lungo non impone la sua larghezza
  * (una tabella o un blocco di codice larghi scorrono dentro, non allargano).
  */
-const BOLLA_BOT = 'min-w-0 bg-transparent px-0 py-2 text-chat'
+const BOLLA_BOT = 'min-w-0 rounded-surface bg-muted px-4 py-3 text-chat'
 /** La bolla in una riga flex: quanto il testo, fino all'85% della colonna. */
 const BOLLA_BOT_LARGA = 'max-w-[85%]'
 
@@ -284,8 +293,7 @@ function ActivityRow({ agentId }: { agentId: string }) {
           onMouseLeave={() => setOpen(false)}
         >
           <Bot
-            family={info.avatar.family}
-            color={info.avatar.color}
+            {...info.avatar}
             state={info.state === 'thinking' ? 'thinking' : info.state === 'waiting' ? 'waiting' : 'speaking'}
             size={34}
             track={false}
@@ -317,11 +325,7 @@ function LiveReplyBubble({ agentId }: { agentId: string }) {
   const live = useStore((s) => s.liveReply[agentId])
   if (!live?.text) return null
   return (
-    <div className="flex justify-start">
-      <div className={cn(BOLLA_BOT, BOLLA_BOT_LARGA)}>
-        <BotMarkdown text={live.text} />
-      </div>
-    </div>
+    <Reply id={agentId}><BotMarkdown text={live.text} /></Reply>
   )
 }
 
@@ -357,7 +361,7 @@ function MessageActions({ entry }: { entry: TranscriptEntry }) {
   )
 }
 
-export function Chat({ layout }: { layout?: LayoutResult }) {
+export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDrafts?: Map<string, DirectDraft> }) {
   const { t, i18n } = useLingui()
   const agents = useStore((s) => s.agents)
   const activeId = useStore((s) => s.activeId)
@@ -390,8 +394,12 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
   // il menu «Ragiona» non deve coprire il pannello del profilo. Col pannello
   // in OVERLAY la colonna VISIBILE finisce dove comincia il pannello: la
   // sentinella qui sotto copre esattamente quell'area
+  const findBarRef = useRef<HTMLDivElement>(null)
   const chatColumnRef = useRef<HTMLElement>(null)
   const chatVisibleRef = useRef<HTMLDivElement>(null)
+  const [choosing, choose] = useState<string | null>(null)
+  const modelButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => choose(null), [activeId])
   const reasonMenuRef = useRef<HTMLDivElement>(null)
 
   const agent = agents.find((a) => a.id === activeId)
@@ -413,22 +421,24 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
   const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
   const liveReplyActive = Boolean(useStore((s) => (activeId ? s.liveReply?.[activeId]?.text : '')))
   const working = busy && !liveReplyActive
-  const [text, setText] = useState('')
-  const [images, setImages] = useState<string[]>([])
-  // M1 (fase beta12-correzioni): da due righe in su la pillola del composer
-  // diventa un riquadro arrotondato — lo decide la MISURA del textarea
-  // (scrollHeight contro l'altezza della riga unica), così il testo lungo
-  // che va a capo da solo conta come lo \n esplicito
-  // con l'isteresi di nextComposerMulti: il campo a tutta larghezza non deve
-  // riportare indietro il layout appena il testo ci sta su una riga
-  const [multiState, setMultiState] = useState({ multi: false, enteredAt: 0 })
-  const multiRow = multiState.multi
-  useEffect(() => {
-    const ta = composerRef.current
-    const measured = ta ? composerMultiFromMeasure(ta.scrollHeight, CHAT_COMPOSER_SINGLE_ROW_PX) : false
-    setMultiState((prev) => nextComposerMulti(prev, text, measured))
+  const draft = useDirectDraft(activeId, imageDrafts)
+  const { text, setText } = draft
+  // Keep the command row stable while the writing area grows with wrapped text.
+  const layoutCls = composerLayout(true)
+  useLayoutEffect(() => {
+    const field = composerRef.current
+    if (!field) return
+    const resize = () => {
+      field.style.height = 'auto'
+      const height = field.scrollHeight
+      if (composerMultiFromMeasure(height, CHAT_COMPOSER_SINGLE_ROW_PX)) field.style.height = height + 'px'
+    }
+    resize()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(resize)
+    observer.observe(field)
+    return () => observer.disconnect()
   }, [text])
-  const layoutCls = composerLayout(multiRow)
   // fase skill (S7): le skill visibili a QUESTO bot (libreria + plugin) per
   // l'elenco `/` del compositore; il highlight della selezione.
   // K2 (fase skill ritocchi): l'elenco arriva dal RPC skills:invocable — la
@@ -470,6 +480,20 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
   const [quickQ, setQuickQ] = useState('')
   const [quickA, setQuickA] = useState('')
   const [quickBusy, setQuickBusy] = useState(false)
+  const quickRequest = useRef(0)
+  useLayoutEffect(() => {
+    quickRequest.current++
+    setQuickQ('')
+    setQuickA('')
+    setQuickOpen(false)
+    setQuickBusy(false)
+  }, [activeId])
+  useLayoutEffect(() => {
+    if (!quickOpen) {
+      quickRequest.current++
+      setQuickBusy(false)
+    }
+  }, [quickOpen])
   // fase 3 (§3bis L2): il ragionamento è nascosto di default; il toggle vive
   // nel menu «Ragiona» del composer (16b, S3.1/S3.4)
   const [showReasoning, setShowReasoning] = useState(false)
@@ -508,19 +532,23 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
   useEffect(() => {
     setNoVision(false)
     if (!visionProviderId || !visionModel) return
+    let current = true
     void api.modelCapabilities(visionProviderId, visionModel)
-      .then((caps) => setNoVision(caps.vision === false))
-      .catch(() => setNoVision(false))
+      .then(caps => { if (current) setNoVision(caps.vision === false) })
+      .catch(() => undefined)
+    return () => { current = false }
   }, [visionProviderId, visionModel])
   // i livelli di ragionamento del modello risolto (S3.4)
   const [levels, setLevels] = useState<ThinkingSetting[]>([])
   useEffect(() => {
     setLevels([])
-    if (!resolvedModel) return
-    void api.listModels(resolvedModel.providerId)
-      .then((ms) => setLevels(ms.find((m) => m.id === resolvedModel.model)?.thinkingLevels ?? []))
-      .catch(() => setLevels([]))
-  }, [resolvedModel])
+    if (!visionProviderId || !visionModel) return
+    let current = true
+    void api.listModels(visionProviderId)
+      .then(ms => { if (current) setLevels(ms.find(m => m.id === visionModel)?.thinkingLevels ?? []) })
+      .catch(() => undefined)
+    return () => { current = false }
+  }, [visionProviderId, visionModel])
 
   // Chiedi al volo con ⌘K (S3.1): la finestra è quella di oggi
   useEffect(() => {
@@ -535,20 +563,9 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // draft recovery: il testo non inviato sopravvive al cambio agente/riavvio
-  const draftKey = activeId ? `sandbot:draft:${activeId}` : null
   useEffect(() => {
-    if (!draftKey) return
-    const saved = localStorage.getItem(draftKey) ?? ''
-    setText(saved)
-    setTyping(saved ? activeId : null)
-  }, [draftKey, activeId, setTyping])
-  useEffect(() => {
-    if (draftKey) {
-      if (text) localStorage.setItem(draftKey, text)
-      else localStorage.removeItem(draftKey)
-    }
-  }, [draftKey, text])
+    setTyping(text ? activeId : null)
+  }, [activeId, !!text, setTyping])
 
   // fase pagine (G4): la precompilazione del compositore (il suggerimento
   // «Crea una routine» scrive la richiesta nel campo, pronta da inviare)
@@ -560,12 +577,57 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
     composerRef.current?.focus()
   }, [composerPrefill, setComposerPrefill, activeId, setTyping])
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [entries])
+  // Remember the reader's position before a resize changes the bottom gap.
+  // Leave older messages in place when the reader has scrolled back.
+  const transcriptReady = !!agent && !!info
+  useLayoutEffect(() => {
+    const view = scrollRef.current
+    if (!view || typeof ResizeObserver === 'undefined') return
+    const atEnd = () => view.scrollHeight - view.clientHeight - view.scrollTop <= 2
+    let following = atEnd()
+    const remember = () => { following = atEnd() }
+    const observer = new ResizeObserver(() => {
+      if (following && !findBarRef.current && !useStore.getState().entryJump) view.scrollTop = view.scrollHeight
+      remember()
+    })
+    view.addEventListener('scroll', remember, { passive: true })
+    observer.observe(view)
+    if (view.firstElementChild) observer.observe(view.firstElementChild)
+    return () => {
+      observer.disconnect()
+      view.removeEventListener('scroll', remember)
+    }
+  }, [activeId, transcriptReady])
 
-  const sendNow = () => {
-    if (!text.trim()) return
+  const jumpedAboveEnd = useRef(false)
+  const jump = useStore(s => s.entryJump?.agentId === s.activeId ? s.entryJump : undefined)
+  useLayoutEffect(() => {
+    if (!transcriptReady || jump?.state !== 'ready') return
+    const frame = requestAnimationFrame(() => {
+      const store = useStore.getState()
+      if (store.entryJump !== jump || store.activeId !== jump.agentId || store.openGroupId !== null) return
+      const row = scrollRef.current?.querySelector<HTMLElement>('[data-entry-id="' + jump.entryId + '"]')
+      if (!row) {
+        useStore.setState({ entryJump: { ...jump, state: 'missing' } })
+        return
+      }
+      row.scrollIntoView({ block: 'center' })
+      row.focus({ preventScroll: true })
+      const view = scrollRef.current!
+      jumpedAboveEnd.current = view.scrollHeight - view.clientHeight - view.scrollTop >= 3
+      useStore.setState({ entryJump: { ...jump, state: 'shown' } })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, transcriptReady])
+
+  useEffect(() => {
+    // A second snapshot arrives after opening the outbox. Preserve the result.
+    if (findBarRef.current || jump) return
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
+  }, [entries, jump])
+
+  const sendNow = async (confirmed = false) => {
+    if (!text.trim() || draft.busy) return
     // fase pagine (G2/G6): scritto dalla pagina aperta → al modello arriva
     // la riga di contesto (il testo in chat resta questo). Ritocchi (P1): si
     // manda SOLO l'identità — il titolo lo risolve il daemon sulla libreria
@@ -573,9 +635,9 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
     const readingPage = page && page.version > 0
       ? { id: page.id, version: page.version }
       : undefined
-    void send(text, images.length ? images : undefined, readingPage)
-    setText('')
-    setImages([])
+    const sent = await draft.deliver(readingPage, (body, images, nonce) => send(body, images, readingPage, nonce), confirmed)
+    if (!sent || useStore.getState().activeId !== activeId) return
+    if (jump && useStore.getState().entryJump === jump) useStore.setState({ entryJump: undefined })
     setTyping(null)
   }
 
@@ -585,14 +647,15 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
   // B2: cosa si vede in chat — decide sia le righe nascoste sia il raggruppamento degli avvisi
   const rowView: ChatRowView = { showReasoning, debugSteps }
 
-  // fase 16b correzioni 2 (Q2): il testo del selettore «Ragiona» — calcolato
-  // una volta, resta l'etichetta (e il tooltip) anche quando il trigger
-  // mostra solo l'icona
+  const modelLabel = visionModel ? shortModelName(visionModel) : t`Nessun modello`
   const levelLabel = THINKING_LABELS[agent.thinking ?? 'default']
-  const reasonLabel = i18n.t(msg`Ragiona: ${levelLabel ? i18n.t(levelLabel) : (agent.thinking ?? 'default')}`)
+  const reasonLabel = agent.thinking && agent.thinking !== 'default' && levelLabel ? i18n.t(levelLabel) : ''
+  const modelCaption = <><span className="truncate">{modelLabel}</span>
+    {reasonLabel && <span className="shrink-0 @max-pill:hidden">{reasonLabel}</span>}</>
 
   return (
     <main ref={chatColumnRef} className="relative flex min-w-0 flex-1 flex-col">
+      <ChatFind key={activeId} bar={findBarRef} view={scrollRef} composer={composerRef} />
       {/* P6: il limite VISIBLE dei menu del compositore (v. chatVisibleRef) */}
       <div
         ref={chatVisibleRef}
@@ -637,7 +700,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             >
               {/* A4 (fase aspetto): la mascotte del titolo è piccola (16 px) e ferma */}
               <span ref={mascotRef} className="bot-ferma inline-flex">
-                <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={16} track={false} dimmed={info.dimmed} />
+                <Bot {...info.avatar} state="idle" size={16} track={false} dimmed={info.dimmed} />
               </span>
               <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
             </button>
@@ -671,6 +734,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
       {quickOpen && (
         <div className="absolute inset-x-6 top-16 z-10 flex justify-center">
           <div className="w-144 max-w-full rounded-surface bg-card p-4 shadow-soft">
+            <CodexQuestion close={() => { setQuickOpen(false); setQuickA('') }}>
             <div className="flex items-center gap-2">
               <input
                 autoFocus
@@ -679,11 +743,16 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                 value={quickQ}
                 onChange={(e) => setQuickQ(e.target.value)}
                 onKeyDown={async (e) => {
-                  if (e.key === 'Enter' && quickQ.trim() && activeId) {
+                  if (e.key === 'Enter' && quickQ.trim() && activeId && !quickBusy) {
+                    const request = ++quickRequest.current
                     setQuickBusy(true); setQuickA('')
-                    try { setQuickA(await api.quickAsk(activeId, quickQ.trim())) }
-                    catch (err) { setQuickA(t`Errore: ${err instanceof Error ? err.message : String(err)}`) }
-                    setQuickBusy(false)
+                    try {
+                      const reply = await api.quickAsk(activeId, quickQ.trim())
+                      if (quickRequest.current === request) setQuickA(reply)
+                    } catch (err) {
+                      if (quickRequest.current === request) setQuickA(t`Errore: ${err instanceof Error ? err.message : String(err)}`)
+                    }
+                    if (quickRequest.current === request) setQuickBusy(false)
                   }
                 }}
               />
@@ -693,6 +762,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             </div>
             {quickBusy && <Text size="small" tone="muted" shrink={false} className="mt-2"><Trans>pensando…</Trans></Text>}
             {quickA && <Text shrink={false} className="mt-2 whitespace-pre-wrap">{quickA}</Text>}
+            </CodexQuestion>
           </div>
         </div>
       )}
@@ -705,6 +775,13 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
             bot o squadre, ridotte («+N altrove») — quella di QUESTO bot sta
             sopra il campo di scrittura, dove guarda l'utente */}
         <ApprovalsBannerElsewhere excludeBotId={agent.id} />
+        {jump && (jump.state === 'missing' || jump.state === 'failed') && (
+          <div role="alert" data-testid="entry-jump-error" className="mx-4 mt-16">
+            <Notice fill action={<Button size="sm" variant="ghost" onClick={() => useStore.setState({ entryJump: undefined })}><Trans>Chiudi</Trans></Button>}>
+              {jump.state === 'missing' ? <Trans>Messaggio non più disponibile in questa chat.</Trans> : <Trans>Non riesco a caricare il messaggio.</Trans>}
+            </Notice>
+          </div>
+        )}
         {/* Fase design (DS4): LA COLONNA DI LETTURA, fatta a mano come fa
             PageShell (qui il guscio non si usa: la testata della chat è
             sospesa sul transcript, non in flusso sopra).
@@ -728,7 +805,13 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
         <div className="@container flex min-h-0 flex-1 flex-col">
           <div
             ref={scrollRef}
-            className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
+            onScroll={e => {
+              if (jump?.state !== 'shown') return
+              const view = e.currentTarget
+              if (view.scrollHeight - view.clientHeight - view.scrollTop >= 3) jumpedAboveEnd.current = true
+              else if (jumpedAboveEnd.current) useStore.setState({ entryJump: undefined })
+            }}
+            className="chat-transcript scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
           >
             {/* pt-16 = 64: la testata sospesa (52, col-head) + il respiro di 12
                 (row-pad) fra lei e la prima riga; pb-4: 16 prima del campo.
@@ -752,12 +835,16 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                   resta fuori sotto, da solo */}
               {groupDecisions(groupChatRows(
                 entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
-                { working, debugSteps }
+                { working, debugSteps, transcript: entries }
               )).map((item) =>
                 item.kind === 'decisions' ? (
                   <DecisionHistory key={`decisions-${agent.id}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
                 ) : item.kind === 'system-group' ? (
                   <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
+                ) : jump && (jump.state === 'ready' || jump.state === 'shown') && jump.entryId === item.entry.id && jump.agentId === item.entry.agentId ? (
+                  <div key={item.entry.id} data-entry-id={item.entry.id} tabIndex={-1} className="min-w-0">
+                    <ChatSurface tone="match"><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} /></ChatSurface>
+                  </div>
                 ) : rigaDiSistema(item.entry) ? (
                   // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
                   <div key={item.entry.id} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
@@ -778,7 +865,7 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
       </div>
 
       {/* fase 8 (§3bis L7): vista del sotto-transcript del task aperto */}
-      {openTaskId !== null && <TaskPanel onClose={() => setOpenTask(null)} />}
+      {openTaskId !== null && <TaskPanel key={openTaskId} onClose={() => setOpenTask(null)} />}
 
       {/* fase 12 (punto 7): vista del transcript del sottoagente aperto */}
       <SubagentPanel />
@@ -830,44 +917,47 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                 il LAYOUT a più righe. I controlli sono quelli del sistema:
                 l'icona (graffetta) in un bottone da 32, le azioni da 36 */}
             <form
-              className={`flex items-end gap-2 rounded-surface border border-border bg-card p-2 shadow-soft ${layoutCls.form}`}
-              onSubmit={(e) => { e.preventDefault(); sendNow() }}
+              className={`chat-composer flex items-end gap-1 rounded-surface border border-border bg-card p-3 shadow-soft ${layoutCls.form}`}
+              onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
+              onDrop={e => {
+                if (!e.dataTransfer.files.length) return
+                e.preventDefault()
+                void draft.add(Array.from(e.dataTransfer.files))
+              }}
+              onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) sendNow() }}
             >
-              <div className="relative shrink-0"><Button
-                type="button"
-                  variant="ghost"
-                  size="sm"
-                  icon
-                  aria-label={noVision ? t`Allega immagine — questo modello non vede le immagini` : t`Allega immagine`}
-                  title={noVision ? t`Allega immagine — questo modello non vede le immagini` : t`Allega immagine`}
-                  onClick={async () => {
-                    const img = await api.pickImage()
-                    if (img) setImages([...images, img])
-                  }}
-                >
-                  <Paperclip className="size-4" />
-                </Button>
-                {images.length > 0 && (
-                  // il conteggio delle immagini allegate: un badge (text-caption) sull'angolo
-                  <span className="pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-foreground text-caption text-background">{images.length}</span>
-                )}
-              </div>
-              {/* fase sfoglia veloce (V3): a UNA riga il campo è alto quanto i
-                  bottoni (36 px: py-2 attorno a una riga da 20 px — l'interlinea
-                  che text-body porta con sé), così testo e segnaposto stanno
-                  sulla linea centrale di graffetta, Ragiona e Invia; a capo
-                  cresce verso l'alto (il form resta items-end) */}
-              <textarea
+              {draft.tray(text, () => void sendNow(true))}
+              {draft.input}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" icon disabled={draft.busy} aria-label={t`Aggiungi file o immagini`} data-prompt-hint={t`Aggiungi file o immagini`}>
+                    <Plus className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                {draft.menu(botSkills.length && !text ? () => {
+                  setText('/')
+                  requestAnimationFrame(() => composerRef.current?.focus())
+                } : undefined)}
+              </DropdownMenu>
+              <PromptAccess agent={agent} />
+              <textarea dir={readingDirection(text)}
                 ref={composerRef}
+                disabled={draft.busy}
+                onPaste={e => {
+                  if (!e.clipboardData.files.length) return
+                  e.preventDefault()
+                  void draft.add(Array.from(e.clipboardData.files))
+                }}
                 className={`max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground ${layoutCls.field}`}
                 placeholder={t`Scrivi a ${agent.name}`}
-                rows={Math.min(6, text.split('\n').length)}
+                rows={1}
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value)
                   setTyping(e.target.value ? agent.id : null)
                 }}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return
                   // fase skill (S7.1): l'elenco `/` si attraversa con le frecce,
                   // Invio SCEGLIE e Esc chiude — solo finché è aperto
                   if (slashOpen && slashOptions.length > 0) {
@@ -898,32 +988,35 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                   }
                 }}
               />
-              {/* Ragiona: <livello> — il selettore che stava nel chip (S3.4).
-                  Q2: sotto i 560 px di contenitore resta solo l'icona (Brain), il
-                  testo vive in aria-label e tooltip; il menu è identico.
-                  Fase design (DS4): le classi sono quelle di Button (ghost, 36) */}
-              <DropdownMenu onOpenChange={(open) => { if (open) clampReasonMenuSoon() }}>
+              <span className={layoutCls.push} />
+              <PromptContext agentId={agent.id} />
+              {choosing === agent.id ? <PromptPicker agent={agent} close={() => {
+                choose(null)
+                requestAnimationFrame(() => {
+                  if (document.activeElement === document.body) modelButton.current?.focus()
+                })
+              }}>{modelCaption}</PromptPicker>
+              : <DropdownMenu key={'model-' + agent.id} modal={false} onOpenChange={open => { if (open) clampReasonMenuSoon() }}>
                 <DropdownMenuTrigger
-                  className={cn(buttonVariants({ variant: 'ghost', size: 'md' }), layoutCls.push)}
+                  ref={modelButton}
+                  className={cn(buttonVariants({ variant: 'ghost', size: 'md' }), 'prompt-model')}
                   aria-label={t`Livello di ragionamento`}
-                  title={reasonLabel}
+                  aria-description={modelLabel + ' ' + reasonLabel}
+                  data-prompt-hint={t`Seleziona modello`}
                 >
-                  <span className="@max-pill:hidden">{reasonLabel}</span>
-                  <Brain className="hidden size-4 @max-pill:block" aria-hidden="true" />
+                  {modelCaption}
                 </DropdownMenuTrigger>
                 {/* P6: il menu resta DENTRO la colonna VISIBILE della chat — a
                     900 px col pannello in overlay non lo copre, a 1100 docked resta
                     nella colonna */}
                 <DropdownMenuContent
+                  side="top" sideOffset={8}
                   ref={reasonMenuRef}
                   align="end"
                   collisionBoundary={chatVisibleRef.current ?? chatColumnRef.current}
                 >
-                  {(['default', ...levels] as ThinkingSetting[]).map((l) => (
-                    <DropdownMenuItem key={l} onClick={() => { void api.updateAgent(agent.id, { thinking: l }).catch(() => undefined) }}>
-                      {i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
-                    </DropdownMenuItem>
-                  ))}
+                  <PromptLevels model={modelLabel} selectModel={() => choose(agent.id)} options={levels} value={agent.thinking ?? 'default'}
+                    apply={thinking => { void api.updateAgent(agent.id, { thinking }).catch(() => undefined) }} />
                   {/* la spunta sta nello spazio che la voce riserva a sinistra
                       (pl-8): la voce non si sposta quando è scelta */}
                   <DropdownMenuItem onClick={() => setShowReasoning(!showReasoning)}>
@@ -933,13 +1026,13 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
                     {i18n.t(msg`Mostra il ragionamento in chat`)}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu>
+              </DropdownMenu>}
               {busy ? (
                 <Button type="button" icon aria-label={t`Ferma`} title={t`Ferma`} onClick={interrupt}>
                   <Square className="size-4" />
                 </Button>
               ) : (
-                <Button type="submit" icon aria-label={t`Invia`} title={t`Invia`} disabled={!text.trim()}>
+                <Button type="submit" icon aria-label={t`Invia`} title={t`Invia`} disabled={!text.trim() || draft.busy}>
                   <ArrowUp className="size-4" />
                 </Button>
               )}
@@ -959,6 +1052,8 @@ export function Chat({ layout }: { layout?: LayoutResult }) {
 /** fase skill (S7.2): il corpo della bolla utente — con l'etichetta compatta
  *  /nome quando il messaggio invoca una skill, poi il resto del testo. */
 function UserBubbleBody({ entry }: { entry: TranscriptEntry }): React.ReactNode {
+  const value = splitDraft(entry.content)
+  if (value) return <SentDocuments value={value} />
   const invoked = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:[ \t\n]+([\s\S]*))?$/.exec(entry.content)
   if (!invoked) return uiTextOf(entry)
   return (
@@ -986,7 +1081,7 @@ function BotToBotRow({ name, content, testid }: { name: string; content: string;
       <Text size="small" tone="muted" shrink={false} className="mb-1">
         <Trans>Da {name}</Trans>
       </Text>
-      <div className={BOLLA_BOT}>
+      <div data-chat-text="" className={BOLLA_BOT}>
         <BotMarkdown text={agentMessageDisplay(content)} />
       </div>
     </div>
@@ -1084,6 +1179,9 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       if (opening.kind === 'system') {
         // B2 (fase b20-bug): l'icona è lucide (mai emoji); la riga è Notice (DS4)
         const Icon = opening.icon
+        if (entry.meta?.initiator === 'LOOK_AROUND') {
+          return <Notice icon={<Icon className="size-4" />}>{i18n.t(opening.label)}</Notice>
+        }
         return (
           <details>
             <SystemRow icon={Icon}>{i18n.t(opening.label)}</SystemRow>
@@ -1120,7 +1218,7 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
         // fisso della chat, mai il colore del bot (che resta a mascotte,
         // pillola e avatar); si ritocca dai token --bubble-user in styles.css
         <div className="flex justify-end">
-          <div className="min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-2 text-chat wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap">
+          <div className="min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-3 text-chat wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap" data-chat-text="" dir={readingDirection(entry.content)}>
             {/* fase skill (S7.2): un messaggio che comincia con /nome mostra
                 l'etichetta compatta della skill, poi il resto del testo */}
             <UserBubbleBody entry={entry} />
@@ -1128,9 +1226,7 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
         </div>
       ) : (
         // messaggi assistant pre-fase 3 (transcript storici)
-        <div className={cn(BOLLA_BOT, BOLLA_BOT_LARGA)}>
-          <BotMarkdown text={entry.content || '…'} />
-        </div>
+        <Reply id={entry.agentId}><BotMarkdown text={entry.content || '…'} /></Reply>
       )
     }
     case 'thinking': {
@@ -1192,11 +1288,11 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       return (
         // la bolla del bot (DS4: BOLLA_BOT), azioni al passaggio (S3.2)
         <div className="group flex items-end gap-2">
-          <div className={cn(BOLLA_BOT, BOLLA_BOT_LARGA)}>
+          <Reply id={entry.agentId}>
             <BotMarkdown text={entry.content} />
             {meta.fallback && <Text size="small" tone="muted" shrink={false} className="mt-2"><Trans>risposta di ripiego</Trans></Text>}
             {message?.type === 'text' && message.urgent && <Text size="small" tone="destructive" shrink={false} className="mt-2"><Trans>urgente</Trans></Text>}
-          </div>
+          </Reply>
           <MessageActions entry={entry} />
         </div>
       )
@@ -1222,6 +1318,13 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
     case 'approval':
       return <ApprovalCard entry={entry} />
     case 'notice':
+      if (entry.meta?.queueFailed === true) {
+        return (
+          <Notice icon={<TriangleAlert className="size-4" />} testId="queue-failed">
+            <Trans>Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo.</Trans>
+          </Notice>
+        )
+      }
       // fase 16b (S6): gli errori del modello con una via d'uscita portano il
       // bottone che li risolve; le notice informative restano righe (CE6: dentro il gruppo niente bottoni)
       return <NoticeRow entry={entry} repeat={repeat} inGroup={inGroup} />
@@ -1637,7 +1740,8 @@ function TaskPanel({ onClose }: { onClose: () => void }) {
   const debugSteps = useStore((s) => s.debugSteps)
   const [showReasoning, setShowReasoning] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const task = tasks.find((t) => t.id === openTaskId)
+  const activeId = useStore(s => s.activeId)
+  const task = tasks.find((t) => t.id === openTaskId && t.agentId === activeId)
   const taskEntries = entries.filter((e) => e.meta?.taskId === openTaskId)
 
   useEffect(() => {
@@ -1650,7 +1754,7 @@ function TaskPanel({ onClose }: { onClose: () => void }) {
   return (
     <PanelFrame
       label={<Trans>Task</Trans>}
-      title={task?.title ?? `#${openTaskId}`}
+      title={task ? taskTitle(task, tasks) : `#${openTaskId}`}
       scrollRef={scrollRef}
       actions={
         <>

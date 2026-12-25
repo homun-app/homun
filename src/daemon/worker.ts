@@ -5,9 +5,10 @@ import { withAttempt } from '../main/store/attempt'
 // timer). I fallimenti ripartono in coda con backoff esponenziale, massimo 5
 // tentativi. Tutto il ritmo passa da deps.now(): nei test il tempo è finto.
 import type { DatabaseSync } from 'node:sqlite'
+import { deliveryTransaction } from '../main/store/delivery'
 import { inMission } from '../main/store/mission-context'
 import {
-  recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, agentRemovedForJobs, cancelJob, type Job
+  failedBeforeOpening, recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, failTerminalRoutine, type RoutineTerminalFailure, agentRemovedForJobs, cancelJob, type Job
 } from '../main/store/jobs'
 import { getSetting } from '../main/store/db'
 import { holdJobForModel } from '../main/store/jobs'
@@ -17,6 +18,7 @@ import type { SandbotEvent } from '../shared/types'
 
 const DEFAULT_LEASE_MS = 2 * 60_000
 const DEFAULT_TICK_MS = 1000
+const STALE_AFTER_MS = 90_000
 /** Rinnovo del lease: a ogni evento dell'agente, comunque non più spesso di così. */
 const HEARTBEAT_MIN_INTERVAL_MS = 10_000
 /** Fallback se il turno non emette nulla (modello silenzioso, attesa lunga). */
@@ -29,7 +31,7 @@ export interface WorkerDeps {
   workAllowed?(): boolean
   now(): number
   /** Esegue un job (user-message/routine-run); emit è già cablato al heartbeat. */
-  runJob(job: Job, emit: Emitter): Promise<void>
+  runJob(job: Job, emit: Emitter, finishRoutine?: (record: () => void, reason?: RoutineTerminalFailure) => void): Promise<void>
   onError?(job: Job, err: unknown, outcome: 'retry' | 'failed'): void
   /**
    * Fase 12 (punto 4): il tetto dei subagent-run in lease contemporaneamente
@@ -42,6 +44,21 @@ export class JobWorker {
   private timer: NodeJS.Timeout | null = null
   private readonly busy = new Set<string>()
   private ticking = false
+  private stopped = false
+  private cycle: 'starting' | 'paused' | 'ready' | 'failed' = 'starting'
+  private lastCycle: number | null = null
+
+  // Passive signal for ping. Neither the age of a queued job nor a busy
+  // specialist indicates that the claim loop itself stopped.
+  queueHealth() {
+    const age = this.lastCycle === null ? null : this.deps.now() - this.lastCycle
+    const stale = age === null || !Number.isFinite(age) || age < 0 || age > STALE_AFTER_MS
+    return {
+      state: this.stopped ? 'stopped' : this.cycle === 'ready' && stale ? 'stale' : this.cycle,
+      lastCycleAgoMs: age !== null && Number.isFinite(age) && age >= 0 ? age : null
+    }
+  }
+
   private readonly inflight = new Map<number, Promise<void>>()
 
   constructor(
@@ -55,6 +72,7 @@ export class JobWorker {
 
   start(intervalMs = DEFAULT_TICK_MS): void {
     if (this.timer) return
+    this.stopped = false
     this.timer = setInterval(() => this.tick(), intervalMs)
     this.timer.unref()
     this.tick()
@@ -63,6 +81,7 @@ export class JobWorker {
   stop(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
+    this.stopped = true
   }
 
   /** Tick immediato (dopo un enqueue, per far partire il job subito). */
@@ -72,7 +91,11 @@ export class JobWorker {
 
   /** Un tick: recovery dei lease scaduti + claim ed esecuzione dei job dovuti. */
   tick(): void {
-    if (this.ticking || this.deps.workAllowed?.() === false) return
+    if (this.ticking) return
+    if (this.deps.workAllowed?.() === false) {
+      this.cycle = 'paused'
+      return
+    }
     this.ticking = true
     try {
       const now = this.deps.now()
@@ -87,6 +110,11 @@ export class JobWorker {
         })
         this.inflight.set(job.id, p)
       }
+      this.lastCycle = now
+      this.cycle = 'ready'
+    } catch (error) {
+      this.cycle = 'failed'
+      throw error
     } finally {
       this.ticking = false
     }
@@ -140,9 +168,22 @@ export class JobWorker {
       this.emit(e)
     }
     try {
-      const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat))
+      // Keep the activity result and the acknowledgement in one commit.
+      // A restart between the two would otherwise repeat a successful turn.
+      let completed = false
+      const finishRoutine = job.kind === 'routine-run' ? (record: () => void, reason?: RoutineTerminalFailure) => {
+        deliveryTransaction(this.db, () => {
+          const now = this.deps.now()
+          if (this.deps.workAllowed?.() === false || !ownsJob(this.db, job, now)) throw Error('Job lease lost')
+          record()
+          if (reason) failTerminalRoutine(this.db, job, now, reason)
+          else if (!completeJob(this.db, job, now)) throw Error('Routine job was not acknowledged')
+        })
+        completed = true
+      } : undefined
+      const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat, finishRoutine))
       await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
-      if (this.deps.workAllowed?.() !== false) completeJob(this.db, job, this.deps.now())
+      if (!completed && this.deps.workAllowed?.() !== false) completeJob(this.db, job, this.deps.now())
     } catch (e) {
       if (this.deps.workAllowed?.() === false) return
       if (e instanceof TurnHeldForModel) {
@@ -154,6 +195,14 @@ export class JobWorker {
       }
       const error = e instanceof Error ? e.message : String(e)
       const outcome = failJob(this.db, job, this.deps.now(), error)
+      if (outcome === 'failed' && job.kind === 'user-message' && job.payload.initiator === undefined && !job.payload.entryId) {
+        // failJob has committed and released the lease. No new transcript row.
+        try {
+          if (failedBeforeOpening(this.db, job.agent_id).has(job.id)) {
+            this.emit({ type: 'queue-closed', agentId: job.agent_id, jobId: job.id })
+          }
+        } catch { /* agents:entries reconciles the wait on reconnect. */ }
+      }
       if (outcome) this.deps.onError?.(job, e, outcome)
     } finally {
       clearInterval(fallback)

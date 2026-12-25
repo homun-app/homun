@@ -172,6 +172,15 @@ describe('CL3: downloadShowImage — le guardie di web_fetch (nessuna rete reale
     }
   })
 
+  it('keeps an explicit reader click bound to the displayed origin', async () => {
+    const f = fakeTransport(() => ({ status: 302, headers: { location: 'https://other.example.test/a.jpg' } }))
+    const r = await downloadShowImage('https://cdn.example.test/a.jpg', {
+      sameOriginOnly: true, transport: f.transport, lookup: async () => ['93.184.216.34']
+    })
+    expect(r).toEqual({ ok: false, error: 'different image origin' })
+    expect(f.connections).toEqual(['cdn.example.test'])
+  })
+
   it('un REDIRECT verso un host privato è rifiutato (il redirect si ricontrolla da capo)', async () => {
     const saved = process.env.SANDBOT_WEB_FETCH_ALLOW_LOOPBACK
     delete process.env.SANDBOT_WEB_FETCH_ALLOW_LOOPBACK

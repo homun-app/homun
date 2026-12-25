@@ -1,6 +1,7 @@
 // Fase 16c (C5): le righe dell'Attività globale come FUNZIONE PURA (tavola 4,
 // sinistra): task di tutti i bot, esecuzioni delle routine e i bot che
 // aspettano te. L'ordine mette in cima chi lavora e chi aspetta, poi la data.
+import { taskTitle } from './task-list'
 import type { GlobalActivityData, ActivityFailReason } from '../../../shared/types'
 
 /** I filtri a pillola della vista Attività. */
@@ -14,7 +15,7 @@ export interface ActivityRow {
   agentId: string
   title: string
   /** lo stato della riga, già deciso (il colore lo sceglie la vista) */
-  status: 'running' | 'waiting' | 'done' | 'failed' | 'cancelled'
+  status: 'running' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'input_requested'
   /** task: quando è stato toccato; routine: quando è finita (o è iniziata se in corso) */
   at: number
   /** il summary troncato del task finito */
@@ -51,7 +52,7 @@ export function activityRows(data: GlobalActivityData, filter: ActivityFilter, q
       key: `task:${t.id}`,
       kind: 'task',
       agentId: t.agentId,
-      title: t.title,
+      title: taskTitle(t, data.tasks),
       status,
       at: t.updatedAt,
       summary: t.summary ? t.summary.slice(0, MAX_SUMMARY) : null,
@@ -62,7 +63,7 @@ export function activityRows(data: GlobalActivityData, filter: ActivityFilter, q
   }
   for (const r of data.runs) {
     const status: ActivityRow['status'] =
-      r.endedAt === null ? 'running' : r.outcome === 'ok' ? 'done' : r.outcome === 'cancelled' ? 'cancelled' : 'failed'
+      r.endedAt === null ? 'running' : r.outcome === 'ok' ? 'done' : r.outcome
     rows.push({
       key: `run:${r.id}`,
       kind: 'routine',

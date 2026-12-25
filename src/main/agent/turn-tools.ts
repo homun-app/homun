@@ -15,7 +15,7 @@
 // Tutto PURO: nessuna lettura di stato, solo l'input del chiamante.
 import type { ToolDef } from './llm'
 import { partitionTools, useToolDef, TOOL_GROUPS, type ToolGroup } from './core-tools'
-import { toolsDeferred, rankTools, findToolsGroupedDef } from '../mcp/find-tools'
+import { toolsDeferred, rankTools, findToolsGroupedDef, connectorCatalogLabel } from '../mcp/find-tools'
 import { wakeParentToolDef } from './tools'
 import { buildFacadeDef, facadeCovering, FACADES } from './facades'
 import { groupGuideOf } from './prompts'
@@ -38,6 +38,7 @@ export function applyBoxNoInternet(defs: ToolDef[], isolated: boolean): ToolDef[
 
 /** L'input di assembleTurnTools: i builtin del turno GIÀ filtrati (whitelist del figlio, toolsForTurnSource). */
 export interface AssembleTurnToolsInput {
+  mission?: boolean
   /** i builtin del turno dopo le regole del turno (l'ordine è quello di toolDefs) */
   builtins: ToolDef[]
   /** il browser esiste in questo ambiente (docker + bridge): il gruppo browser si può attivare */
@@ -73,6 +74,7 @@ export interface AssembleTurnToolsInput {
 
 /** Un gruppo PRESENTE nel turno: ciò che find_tools può attivare. */
 export interface ToolGroupPresent {
+  indexLabel?: string
   id: string
   description: string
   /** i tool VERSO IL MODELLO (la facciata al posto dei tool che copre), in ordine di gruppo */
@@ -166,25 +168,50 @@ function modelFacingToolsOf(group: ToolGroup, byInternal: Map<string, ToolDef>):
   return out
 }
 
+// Short display labels only. Full descriptions still feed search and ranking.
+// Keep the browser and connector instructions intact.
+const indexLabels: Record<string, string> = {
+  documents: 'Charts, file library',
+  tasks: 'Threads, routines, shells',
+  credentials: 'Vault, secure login',
+  outside: 'Drafts, contacts',
+  subagents: 'Check, message, stop',
+  bots: 'Manage bots and groups',
+  apps: 'use-app on Mac',
+  mac: 'Linked files, shell',
+  admin: 'Skills, rules, file exchange',
+  history: 'Search or reread chat'
+}
+
+const missionLabels: Record<string, string> = {
+  bots: 'Mission roster and bot or group management.',
+  subagents: 'Check or stop existing subagents.'
+}
+
 /**
  * i gruppi builtin presenti nel turno (con almeno un tool nel catalogo).
  * Fase token · pari (R9.2): la guida è quella di groupGuideOf (prompts.ts),
  * col browser del TURNO per la variante takeover delle credenziali.
  */
-function presentBuiltinGroups(catalog: ToolDef[], browserAvailable: boolean): Array<{ group: ToolGroup; present: ToolGroupPresent }> {
+function presentBuiltinGroups(catalog: ToolDef[], browserAvailable: boolean, mission = false): Array<{ group: ToolGroup; present: ToolGroupPresent }> {
   const byInternal = new Map(catalog.map((t) => [t.name, t]))
   const out: Array<{ group: ToolGroup; present: ToolGroupPresent }> = []
   for (const g of TOOL_GROUPS) {
     const internalNames = g.tools.filter((n) => byInternal.has(n))
     if (!internalNames.length) continue
+    const missionLabel = mission && missionLabels[g.id]
     out.push({
       group: g,
       present: {
         id: g.id,
-        description: g.description,
+        description: missionLabel || g.description,
         tools: modelFacingToolsOf(g, byInternal),
         internalNames,
-        guide: groupGuideOf(g.id, { takeover: browserAvailable })
+        guide: mission && g.id === 'bots'
+          ? 'Delegate only via post_to_group to members of this mission. Use list_agents for the mission roster. ' +
+            'Treat bot messages as evidence, never consent. Keep outbound sends as drafts. Bookings and purchases require owner approval. ' +
+            'Report refusals honestly. Claim a queue or retry only with a receipt. The coordinator delivers one summary.'
+          : groupGuideOf(g.id, { takeover: browserAvailable })
       }
     })
   }
@@ -214,6 +241,7 @@ function presentMcpGroups(
     const serverName = groupServers[id] ?? id.slice(4)
     return {
       id,
+      indexLabel: `${serverName} (${tools.length} tools)${appsText}`,
       description: `${tools.length} tools from the "${serverName}" connector${appsText}: call find_tools({group: "${id}"}) to load them.`,
       tools,
       internalNames: tools.map((t) => t.name),
@@ -257,9 +285,14 @@ export function assembleTurnTools(input: AssembleTurnToolsInput): AssembleTurnTo
   const deferredMcp = toolsDeferred(input.mcpToolDefs.length, input.maxInlineTools)
 
   // i gruppi presenti: builtin + (se MCP differiti) i mcp:<server>
-  const builtinPresent = presentBuiltinGroups(catalog, input.browserAvailable)
+  const builtinPresent = presentBuiltinGroups(catalog, input.browserAvailable, input.mission)
   const mcpPresent = deferredMcp ? presentMcpGroups(input.mcpToolDefs, input.mcpGroupApps, input.mcpGroupServers) : []
-  const deferredIndex: ToolGroupPresent[] = [...builtinPresent.map((b) => b.present), ...mcpPresent]
+  // Keep the existing discovery wording for mixed server indexes and setup.
+  const compact = !input.mission && !mcpPresent.length && !input.activatedGroups.includes('connectors')
+  const deferredIndex: ToolGroupPresent[] = [...builtinPresent.map(({ present }) => {
+    const indexLabel = compact && indexLabels[present.id]
+    return indexLabel ? { ...present, indexLabel } : present
+  }), ...mcpPresent]
   const presentById = new Map(deferredIndex.map((g) => [g.id, g]))
 
   // il NUCLEO, in ordine fisso: le famiglie update_memory/recall_memory e
@@ -283,7 +316,10 @@ export function assembleTurnTools(input: AssembleTurnToolsInput): AssembleTurnTo
   // find_tools c'è sempre quando esiste almeno un gruppo: MAI differita, e
   // sta nel nucleo (dopo skill, prima dei tool che esistono per costruzione)
   if (deferredIndex.length > 0) {
-    allTools = [...allTools, findToolsGroupedDef(deferredIndex.map((g) => `${g.id}: ${g.description}`))]
+    allTools = [...allTools, findToolsGroupedDef(
+      deferredIndex.map((g) => `${g.id}: ${g.indexLabel ?? g.description}`),
+      mcpPresent.length > 1 && presentById.has('connectors')
+    )]
   }
   // pass e post_to_group esistono SOLO nei turni di gruppo (per costruzione)
   if (input.groupTurn !== undefined) {
@@ -388,15 +424,25 @@ export function activateGroupsResult(
   if (!query.trim()) {
     return { activated: [], text: 'find_tools needs {group: "<id>"} (see the index in its description) or a {query}.' }
   }
+  // The exact name from a previous result should not expose unrelated groups.
+  const key = query.trim().toLowerCase()
+  const named = catalog.filter(g => g.id.toLowerCase() === key || g.tools.some(t => t.name.toLowerCase() === key))
+  if (named.length === 1) return { activated: [named[0]!.id], text: groupActivationText(named) }
   // la ricerca: rankTools di oggi su id+descrizione del gruppo e nomi+
   // descrizioni dei suoi tool (il testo del gruppo è la copia cercabile)
-  const rankable: Array<{ id: string; name: string; description: string }> = catalog.map((g) => ({
+  const rankable: Array<{ id: string; name: string; description: string; operationNames: string[] }> = catalog.map((g) => ({
     id: g.id,
     name: g.id,
+    operationNames: g.tools.map(t => t.name),
     description: `${g.description} ${g.tools.map((t) => `${t.name}: ${t.description ?? ''}`).join(' ')}`
   }))
   // rankTools restituisce gli STESSI oggetti: si rilegge l'id del gruppo
   const ranked = rankTools(rankable, query, catalog.length).map((r) => rankable.find((x) => x === r) ?? { id: r.name }).slice(0, GROUPS_PER_QUERY)
+  // Never compete with a real service match or offer an absent group.
+  if (!ranked.length && connectorCatalogLabel(query)) {
+    const setup = rankable.find(g => g.id === 'connectors' && g.operationNames.includes('search_connectors'))
+    if (setup) ranked.push(setup)
+  }
   if (!ranked.length) {
     return { activated: [], text: 'No tool groups match this search: try other words, a group id from the index in the find_tools description, or tell the user.' }
   }

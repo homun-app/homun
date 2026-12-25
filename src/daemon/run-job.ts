@@ -5,8 +5,12 @@
 // `resume`, così il turno riprende dal transcript invece di ripetere.
 // Fase 6: le routine scattate da un trigger portano l'evento nel payload:
 // entra nel prompt nel blocco <evento> come evidenza (dato, non istruzione).
+import { afterDeliveryCommit, calendarWatchKey, routineSourceKey } from '../main/store/delivery'
+import { guessEventStart } from '../shared/triggers'
+import { currentMission } from '../main/store/mission-context'
+import { assertAttempt } from '../main/store/attempt'
 import type { DatabaseSync } from 'node:sqlite'
-import { setJobEntryId, type Job } from '../main/store/jobs'
+import { setJobEntryId, type Job, type RoutineTerminalFailure } from '../main/store/jobs'
 import { runTurn, interrupt, type RunTurnOptions } from '../main/agent/loop'
 import { runGroupTurnJob, defaultArmTimeout } from './group-runner'
 import { formatTriggerEvent } from '../shared/triggers'
@@ -25,9 +29,44 @@ export function routineOpening(title: string, prompt: string): string {
   return `[recurring routine: ${title}] ${prompt}`
 }
 
+import { currentFolderWatch } from './folder-watch'
+
+function routineStillCurrent(db: DatabaseSync, job: Job, event: TriggerEventPayload | undefined, now: number): boolean {
+  const { routineId, prompt, calendarWatch, routineSource } = job.payload
+  // Older payloads and direct runs have no automatic source binding.
+  if (event?.source !== 'calendar_event' && event?.source !== 'webhook' && routineSource === undefined) return event?.source !== 'folder_watch'
+  if (typeof routineId !== 'number') return false
+  const row = db.prepare(`SELECT prompt, trigger_json, schedule, timezone FROM routines
+    WHERE id=? AND agent_id=? AND enabled=1`).get(routineId, job.agent_id)
+  if (!row || row.prompt !== prompt) return false
+  try {
+    const trigger = typeof row.trigger_json === 'string' ? JSON.parse(row.trigger_json) : null
+    if (event?.source === 'webhook' && routineSource === undefined) {
+      return trigger?.type === 'webhook' && !trigger.githubSigned
+    }
+    if (event?.source === 'folder_watch' || trigger?.type === 'folder_watch') {
+      if (event?.source !== 'folder_watch' || trigger?.type !== 'folder_watch' ||
+          !currentFolderWatch(job.agent_id, routineId, trigger, job.payload.folderRevision)) return false
+    }
+    if (event?.source !== 'calendar_event') {
+      return routineSource === routineSourceKey({ trigger, schedule: String(row.schedule), timezone: String(row.timezone ?? '') })
+    }
+    const start = event.at ?? guessEventStart(event.data)
+    if (typeof start !== 'number' || !Number.isFinite(start)) return false
+    const key = calendarWatchKey(trigger)
+    // Older queued reminders have no source fingerprint.
+    if (!key || (calendarWatch !== undefined && key !== calendarWatch)) return false
+    // A zero-minute reminder is due at the start, so allow that minute
+    // for the worker tick. Advance reminders expire when the event begins.
+    return now < start + (trigger.offsetMinutes === 0 ? 60000 : 0)
+  } catch {
+    return false
+  }
+}
+
 /** Runner dei job per il worker (runTurn iniettabile nei test). */
 export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) {
-  return async (job: Job, emit: Emitter): Promise<void> => {
+  return async (job: Job, emit: Emitter, finishRoutine?: (record: () => void, reason?: RoutineTerminalFailure) => void): Promise<void> => {
     if (job.kind === 'mission-quality') {
       if (job.attempts === 1) {
         const { reviewDelivery } = await import('./mission-quality')
@@ -129,7 +168,9 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
         ...(p.automatic ? { automatic: true } : {}),
         ...(p.untrusted ? { untrusted: true } : {}),
         ...(p.contaminated ? { contaminated: true } : {}),
-        ...(p.extraMeta ? { extraMeta: p.extraMeta } : {}),
+        ...(p.initiator === undefined
+          ? { extraMeta: { ...p.extraMeta, queueJobId: job.id } }
+          : p.extraMeta ? { extraMeta: p.extraMeta } : {}),
         ...(p.readingPage ? { readingPage: p.readingPage } : {}),
         ...(p.squadId !== undefined ? { squadId: p.squadId } : {})
       })
@@ -176,10 +217,9 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // scadenza arrivati prima del job) non parte.
     if (job.kind === 'subagent-run') {
       const p = job.payload as { subagentId: string; first?: boolean; message?: string; entryId?: number; squadId?: number; language?: 'it' | 'en' }
-      const { getSubagent, updateSubagent } = await import('../main/store/subagents')
-      const row = getSubagent(db, p.subagentId)
-      if (!row) return
-      if (row.status === 'done' || row.status === 'failed' || row.status === 'stopped' || row.status === 'expired') return
+      const { getSubagent, updateSubagent, isTerminalStatus } = await import('../main/store/subagents')
+      const row = getSubagent(db, p.subagentId, currentMission() ?? null)
+      if (!row || row.id !== job.agent_id || isTerminalStatus(row.status)) return
       if (row.status === 'queued') {
         updateSubagent(db, row.id, { status: 'running', started_at: Date.now() })
         const { subagentsChanged } = await import('./subagent-ops')
@@ -298,8 +338,8 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     const p = job.payload as { routineId: number; title: string; prompt: string; event?: TriggerEventPayload }
     // fase 16c (C5): la riga di routine_runs si apre quando il job parte e si
     // chiude con l'esito — il feed Attività legge da lì, non dai job
-    const { startRoutineRun, endRoutineRun, routineFailReason } = await import('../main/store/routine-runs')
-    const runId = startRoutineRun(db, {
+    const { withRoutineOutput, startRoutineRun, openRoutineAttempt, endRoutineRun, routineFailReason, routineTurnOutcome } = await import('../main/store/routine-runs')
+    const runId = finishRoutine ? openRoutineAttempt(db, job, Date.now()) : startRoutineRun(db, {
       routineId: p.routineId,
       agentId: job.agent_id,
       title: p.title,
@@ -351,19 +391,54 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
           ...(p.event.item ? { item: p.event.item, withItem: 'yes' } : { withItem: 'no' })
         })
         : null
+    // A recorded attempt is not evidence that the remote action failed.
+    // Stop this occurrence before a resumed turn can issue a different write.
+    let entry = job.payload.entryId
+    // A resumed turn normally has no new opening, so only an explicit
+    // skip from the loop can classify an early exit without a terminal.
+    let skipped: 'other' | 'cancelled' | null = null
+    const turnOutcome = () => (finishRoutine && typeof entry === 'number'
+      ? routineTurnOutcome(db, job, entry) : null) ?? skipped
+    const settleTurn = (outcome: ReturnType<typeof turnOutcome>) => {
+      if (!finishRoutine || !outcome) return false
+      if (outcome === 'ok' || outcome === 'input_requested') {
+        finishRoutine(() => endRoutineRun(db, runId, outcome, null, Date.now()))
+      } else if (outcome === 'cancelled') finishRoutine(() => endRoutineRun(db, runId, 'cancelled', 'cancelled', Date.now()))
+      else finishRoutine(() => endRoutineRun(db, runId, 'failed', outcome, Date.now()), outcome)
+      return true
+    }
+    // A later pause or edit can stop pending work, but cannot undo a
+    // recorded outcome whose worker acknowledgement was interrupted.
+    if (settleTurn(turnOutcome())) return
+    if (!routineStillCurrent(db, job, p.event, Date.now())) {
+      const cancel = () => endRoutineRun(db, runId, 'cancelled', 'cancelled', Date.now())
+      if (finishRoutine) finishRoutine(cancel)
+      else cancel()
+      return
+    }
     try {
-      await runTurnFn(job.agent_id, text, emit, undefined, {
-        source: 'routine', title: p.title, initiator: 'ROUTINE', ...opts, onTurnEntry,
+      await withRoutineOutput(job, runId, () => runTurnFn(job.agent_id, text, emit, undefined, {
+        source: 'routine', title: p.title, initiator: 'ROUTINE', ...opts,
+        onTurnEntry: id => {
+          onTurnEntry(id)
+          afterDeliveryCommit(db, () => { entry = id })
+        },
+        onRoutineSkipped: reason => { skipped = reason === 'no-model' ? 'other' : 'cancelled' },
         ...(p.event ? { externalEvent: true } : {}),
         extraMeta: { ...(openingUi ? { ui: openingUi } : {}), routineTitle: p.title },
         ...(route ? { route } : {})
-      })
-      endRoutineRun(db, runId, 'ok', null, Date.now())
+      }))
     } catch (e) {
       // il motivo è un CODICE: mai il testo grezzo del provider nello storico
+      if (settleTurn(turnOutcome())) return
+      assertAttempt()
       const reason = routineFailReason(e)
       endRoutineRun(db, runId, reason === 'cancelled' ? 'cancelled' : 'failed', reason, Date.now())
       throw e
     }
+    if (settleTurn(turnOutcome())) return
+    const record = () => endRoutineRun(db, runId, 'ok', null, Date.now())
+    if (finishRoutine) finishRoutine(record)
+    else record()
   }
 }

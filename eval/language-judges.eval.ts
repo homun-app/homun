@@ -342,6 +342,15 @@ describe('fase eval-deboli (D6): i result simulati di default non parlano di un 
     expect(re!.test('ls -la && cat package.json')).toBe(false)
   })
 
+  it('keeps registry content external and a proposed server pending', async () => {
+    const { simulatedResult } = await loadEval('it')
+    const result = simulatedResult('search_connectors', { query: 'Microsoft' })
+    expect(result).toContain('<dato_esterno fonte="search_connectors">')
+    const id = 'registry:com.microsoft/microsoft-learn-mcp'
+    expect(result).toContain(id)
+    expect(simulatedResult('add_mcp_server', { id })).toBe('proposal shown to the user; when they accept it you receive a system message')
+  })
+
   it('run=it: offer_connector finto = testi VERI del loop (D5 per registry:, errore per id sconosciuto, catalogo per il suo id)', async () => {
     const { simulatedResult } = await loadEval('it')
     const id = 'registry:com.microsoft/microsoft-learn-mcp'

@@ -17,6 +17,7 @@ export function vaultMethods(ctx: ApiContext): Record<string, (params: unknown[]
 
   return {
     // ---- vault credenziali ----
+    'vault:chats': ([action]) => ctx.opts.chatProtection?.(action) ?? 'unavailable',
     'vault:list': () => vault().then((x) => x.listSecretNames()),
     'vault:store': ([name, value]) => vault().then((x) => x.storeSecret(name as string, value as string)),
     'vault:delete': ([name]) => vault().then((x) => x.deleteSecret(name as string)),

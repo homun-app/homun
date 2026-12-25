@@ -87,6 +87,12 @@ export async function readAccountName(tools: AccountNameTools = {}): Promise<str
     }
   }
   const env = tools.env ?? process.env
-  if (env.SANDBOT_TEST_USER_DATA && typeof env[ENV_TEST_ACCOUNT_NAME] === 'string') return resolveAccountName(env[ENV_TEST_ACCOUNT_NAME], fallback())
-  return resolveAccountName(await readFullName(tools), fallback())
+  if (env.SANDBOT_TEST_USER_DATA) {
+    // An isolated profile must never consult the host account, even without
+    // a fixture. Only an explicitly injected test double can supply a short name.
+    const fixture = env[ENV_TEST_ACCOUNT_NAME]
+    if (fixture === undefined) return 'Alex Demo'
+    return clean(fixture) || (tools.user ? clean(fallback()) : 'Alex Demo')
+  }
+  return clean(await readFullName(tools)) || clean(fallback())
 }

@@ -1,9 +1,12 @@
+import { reviewRoute } from '../../mcp/draft-route'
+import { chooseScreen, readScreen, screenMessage, screenCurrent, screenRoutes } from '../screen-reader'
+import { ConnectorPages, readResultTool } from '../tools/mcp'
 import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
-import { draftOperation, claimDraft, beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
+import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { correction, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -14,6 +17,8 @@ import { beginCall } from '../call-usage'
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
 // Torna 'exit' quando il turno si chiude qui dentro (rifiuto, stop, attesa).
 import type { TurnCtx, TurnState, Prepared } from './types'
+import type { ZoneCommit } from '../delivery-zone'
+import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
 import { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
@@ -43,6 +48,8 @@ import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
 import { resolveBoxPath, readBoxBytesRel } from '../computer-files'
 import { SHOW_IMAGE_MAX_BYTES } from '../../../shared/web-limits'
 import { type ChatGalleryImage } from '../../../shared/chat-images'
+import { citationGap, requestedSources } from '../web-citations'
+import { resumedWeb, resumedPage } from '../resume'
 import { ALREADY_READ_PREFIX } from '../web-tools'
 import { withNoInternetNote } from '../../sandbox/box-egress'
 import { nextWithDeadline, StreamDeadlineError } from '../stream-deadline'
@@ -52,8 +59,10 @@ import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStray
 import { nextRoute, fallbackEligible } from '../model-fallback'
 import { coolDown, isCooled, markHealthy } from '../route-health'
 import { modelCapabilities } from '../llm-pi'
+import { requestInput } from '../../../shared/contextUsage'
+import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
-import { getGroup, publicGroupMessage, isGroupMember, addGroupMessage, scheduleTurnsForMessage, groupsOfMember } from '../../store/groups'
+import { getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
 import { nextPostDepth, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
@@ -72,13 +81,29 @@ import { type Approval, type SendMessagePayload } from '../../../shared/types'
 import { subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
 import { closeSubagent, newSubagentBatchId } from '../../store/subagents'
 import { onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
-import { formatUi, ui } from '../../../shared/ui-text'
+import { formatUi, ui, UiError } from '../../../shared/ui-text'
 import { UI } from '../../../shared/ui-messages'
 import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setApprovalStatus, approvalStatusOfDecision, setStatus, emitLastEntry, endTurn, appendSend, emitNeedsInput } from './shared'
 
+function forcedOriginApproval(tool: string): Extract<permissions.Verdict, { kind: 'ask' }> {
+  return {
+    kind: 'ask',
+    reason: `${tool}: the turn is not the user's — creating bots or groups requires their approval`,
+    ui: ui(UI.approvalForcedOrigin)
+  }
+}
+
 export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
   const { agent, agentId, emit, images, opts, source, sessionId, squad, traceTurnId, userText } = ctx
+  // The viewed revision is turn-local. Only a successful save of that same
+  // document advances the baseline for subsequent tools in this turn.
+  let reading = opts.readingPage
+  const displayedVersion = (id: unknown) => reading && reading.id === String(id ?? '').trim() ? reading.version : undefined
   const direct = ctx.userDelegationTurn && !squad && !ctx.untrustedTurn && !opts.resume && !agent.parentId && !currentMission()
+  const pages = direct && source === 'user' && !ctx.automatic && !opts.groupTurn && !opts.subagent && !opts.taskId
+    ? new ConnectorPages() : undefined
+  const pageRoute = () => JSON.stringify([turnPrep.activeRoute.providerId, turnPrep.activeRoute.model])
+  const pageHint = (cursor: string) => 'Continue with read_tool_result cursor=' + cursor + '.'
   const linked = direct && opts.respondedTo !== undefined
     ? linkedRequest(turnPrep.scopedEntries(), st.turnEntryId, opts.respondedTo, agentId, Date.now()) : undefined
   const rootId = linked?.id ?? st.turnEntryId
@@ -102,7 +127,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (system?.role === 'system') system.content += '\n' + signupGuide + (prior ? ' A submission was already attempted. Inspect the result, do not repeat it.' : '')
   }
   const tracking = !squad && !ctx.untrustedTurn && !agent.parentId && (ctx.userDelegationTurn || opts.taskId !== undefined || !!opts.resume)
-  const work = tracking && st.turnEntryId ? workContext(turnPrep.scopedEntries(), st.turnEntryId, linked?.id) : undefined
+  // The last chat objective is not necessarily the numbered background task.
+  // Never guess a target for a bare continuation with multiple open cards.
+  const request = opts.resume ? turnPrep.scopedEntries().findLast(e =>
+    e.id >= st.turnEntryId && e.kind === 'message' && e.role === 'user' && !e.meta?.initiator &&
+    !e.meta?.fromAgentId && (e.id === st.turnEntryId || e.meta?.revisionOf === st.turnEntryId))?.content ?? '' : userText
+  const choice = turnPrep.visibleTasks && { visible: turnPrep.visibleTasks, requested: taskNumbers(request) }
+  const inferPrevious = !choice || (!choice.requested.length &&
+    !(choice.visible.length > 1 && /^(?:continua|prosegui|riprendi|procedi|resume|continue|go on)\b/i.test(request.trim())))
+  const work = tracking && st.turnEntryId ? workContext(turnPrep.scopedEntries(), st.turnEntryId, linked?.id, inferPrevious) : undefined
   const brief = work?.root.content ?? objective
   let calendar = work && !signup ? lookupDate(brief,work.root.createdAt,turnPrep.sentZone) : undefined
   let dates = new CalendarContext()
@@ -114,6 +147,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let saved: {id:string;version:number} | undefined
   let wrongVersion = false
   let checkingDocument = false
+  if (opts.resume) reading = resumedPage(turnPrep.scopedEntries(), st.turnEntryId, work?.root.id ?? rootId, reading)
   let revision = 0
   const revise = (text:string, stamp:number, id:number) => {
     revision = id
@@ -172,8 +206,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let reversed = false
   let sawBrowser = false
-  let sawWeb = false
-  let observedPage = ''
+  const priorWeb = opts.resume && work ? resumedWeb(turnPrep.scopedEntries(), work.opening.id, revision, work.root.id) : undefined
+  let sawWeb = priorWeb?.sawWeb ?? false
+  let observedPage = priorWeb?.page ?? ''
+  if (priorWeb?.contaminated) st.contaminated = true
+  for (const result of priorWeb?.links ?? []) noteSeenUrls(ctx.run.seenUrls, result)
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
     if (wrongVersion) return 'version'
@@ -205,6 +242,23 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
   }
   st.checkAnswer = checkedText
+  // Local feedback only. Never feed source gaps into the retry or permission paths.
+  const reportSources = (reply: string) => {
+    if (!work || !ctx.userDelegationTurn || ctx.automatic || opts.respondedTo !== undefined ||
+        currentMission() || !sawWeb || sawBrowser || work.root.id !== work.opening.id) return
+    const goal = requestedSources(revision ? target : brief)
+    if (!goal) return
+    const entries = turnPrep.scopedEntries()
+    if (entries.some(e => e.id > st.turnEntryId && e.kind === 'tool-call' &&
+        !['web_search', 'web_fetch', 'find_tools'].includes(String(e.meta?.name)))) return
+    const gap = citationGap(goal, reply, entries, st.turnEntryId, revision)
+    if (!gap) return
+    const counts = { found: gap.found, total: gap.total }
+    ctx.add(uiSystemEntry(agentId, 'notice', gap.kind === 'links'
+      ? ui(UI.sourcePagesMissing, counts)
+      : ui(UI.sourceQuotesMissing, counts)))
+    emitLastEntry(agentId, emit)
+  }
   let attemptedRegistration = false
   let generated = false
   let needsObservation = opts.initiator === 'TAKEOVER_DONE'
@@ -215,6 +269,48 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   if (receipt === 'uncertain') turnPrep.messages.push({role:'user',content:'[System status] A previous form submission has an unknown outcome. Check status read-only if permitted. Do not send again.'})
   let passwordRefused = false
   let screenPath = ''
+  let reader: Awaited<ReturnType<typeof chooseScreen>>
+  let approvedGoal = ''
+  let approvedRevision = -1
+  let needsFreshFrame = !!turnPrep.screenPin
+  const screenStop = (denied = false) => {
+    ctx.add(uiSystemEntry(agentId, 'notice', denied ? ui(UI.screenDenied) : ui(UI.screenStopped)))
+    emitLastEntry(agentId, emit)
+    endTurn(agentId, 'STOPPED', emit, opts.taskId, denied ? 'interrupt' : 'model-error')
+    setStatus(agentId, 'idle', emit)
+    return 'exit' as const
+  }
+  const screenAllowed = () => reader && screenCurrent(turnPrep.screenChoices, reader) &&
+    approvedRevision === revision && !ctx.controller.signal.aborted && !midTurnDeliveries.get(agentId)?.length
+  const askReader = async () => {
+    const goal = (revision ? target : objective).trim().slice(0, 500)
+    if (!goal || ctx.untrustedTurn || midTurnDeliveries.get(agentId)?.length) return 'unavailable'
+    const choice = await interruptible(() => chooseScreen(turnPrep.screenChoices, turnPrep.screenPin))
+    if (!choice || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length) return 'unavailable'
+    const message = screenMessage(choice, goal, choice.route !== turnPrep.screenChoices[0])
+    const approval: Approval = { id: randomUUID(), agentId, tool: 'screen_read', input: { ...choice.route },
+      status: 'pending', createdAt: Date.now() }
+    const card = ctx.add({ agentId, kind: 'approval', role: 'system', content: formatUi(message, loopUiLanguage()),
+      meta: { approvalId: approval.id, tool: approval.tool, input: approval.input, status: 'pending', ui: message,
+        screenRoute: choice.route, screenTurn: st.turnEntryId, requestRoot: effectRoot, revision, squadAlwaysAsk: true } })
+    const answer = new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>(resolve => {
+      const timer = setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 300000))
+      ctx.run.approvals.set(approval.id, d => { clearTimeout(timer); resolve(d) })
+    })
+    setStatus(agentId, 'paused-for-approval', emit)
+    emit({ type: 'entries', agentId, entries: [card] })
+    emit({ type: 'approval', agentId, approval })
+    emitNeedsInput(agentId, card, card.content.slice(0, 80), emit)
+    const decision = await answer
+    ctx.run.approvals.delete(approval.id)
+    setApprovalStatus(agentId, card.id, approvalStatusOfDecision(decision), emit)
+    setStatus(agentId, 'thinking', emit)
+    if (decision !== 'allow') return 'denied'
+    reader = choice
+    approvedGoal = goal
+    approvedRevision = revision
+    return screenAllowed() ? 'ok' : 'unavailable'
+  }
   const verifiedRequest = (tool: string, page: string): boolean => {
     if (!signupScope || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length || !requestedSignup(objective, page)) return false
     return turnPrep.route({ tool, neverAuto: false, untrustedTurn: ctx.untrustedTurn, contaminated: st.contaminated }, {
@@ -245,6 +341,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const delivered = store && d.jobId !== null ? deliveryTransaction(store,append) : append()
         if (!delivered) continue
+        reading = d.readingPage
+        pages?.clear()
+        if (pages) turnPrep.turnTools = turnPrep.turnTools.filter(t => t !== readResultTool)
+        if (choice) choice.requested = taskNumbers(d.text)
         revise(d.text,delivered.createdAt,delivered.id)
         observedPage = ''
         reversed = false
@@ -285,6 +385,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     ctx.controller.signal.addEventListener('abort', onTurnAbort)
     const finishCall = beginCall({ agentId, providerId: turnPrep.activeProvider.id, providerKind: turnPrep.activeProvider.kind,
       model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' })
+    // Snapshot the route and effective window before a possible fallback.
+    const requestModel = turnPrep.activeRoute.model
+    const measurePrompt = ctx.replyTurn && !ctx.automatic && !opts.taskId && !ctx.run.lookAround && !currentMission()
+    const windowLimit = measurePrompt ? (() => {
+      const caps = modelCapabilities(callProvider, requestModel)
+      const limits = getSetting<unknown>(limitsKey(callProvider.id, requestModel), null)
+      if (validLimits(limits) && limits.contextWindow) return Math.min(caps.contextWindow, limits.contextWindow)
+      return caps.fromCatalog ? caps.contextWindow : null
+    })() : null
     const stream = llmStream(callProvider, turnPrep.activeRoute.model, turnPrep.messages, turnPrep.turnTools, AbortSignal.any([ctx.controller.signal, streamAbort.signal]), {
       thinking: turnPrep.turnThinking,
       modelPrices: turnPrep.modelPrices,
@@ -293,6 +402,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       sessionId: turnPrep.access.session(ctx.run.lookAround ? sessionId + '-presence-' + st.turnEntryId : sessionId),
       trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
     })
+    finishCall.observe(stream)
     // fase 3: il testo libero è ragionamento interno, non una risposta
     const entry = ctx.add({ agentId, kind: 'thinking', role: 'assistant', content: '' })
     emit({ type: 'entries', agentId, entries: [entry] })
@@ -341,15 +451,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         final = { text: acc, toolCalls: finalToolCalls, finishReason: finalFinish }
         st.lastCallReasoning = callReasoning
         st.lastCallOutputTokens = finalUsage?.output
+        if (measurePrompt && !ctx.controller.signal.aborted) {
+          emit({ type: 'prompt-context', agentId, providerId: callProvider.id, model: requestModel,
+            input: requestInput(finalUsage), limit: windowLimit })
+        }
         // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
         markHealthy(turnPrep.activeRoute)
       } finally {
-        finishCall(finalUsage)
+        finishCall(finalUsage, stream)
       }
     } catch (err) {
       streamAbort.abort()
       await turnPrep.access.check()
-      updateEntryContent(entry.id, acc)
+      // A superseded fragment must not become assistant history for the correction.
+      updateEntryContent(entry.id, midTurnDeliveries.get(agentId)?.length ? '' : acc)
       // fase risposta (R6): lo stream si è rotto — niente bolla appesa
       if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
       // fase 18b (H2.2/H2.3): errore transitorio → l'anello che ha fallito si
@@ -409,7 +524,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         return 'exit'
       }
       const msg = err instanceof Error ? err.message : String(err)
-        ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.modelError, { message: msg })) })
+        ctx.add({ ...uiSystemEntry(agentId, 'notice', err instanceof UiError ? err.uiText : ui(UI.modelError, { message: msg })) })
       emitLastEntry(agentId, emit)
       // fase 12 (punto 3): errore del modello → il figlio chiude failed col motivo
       // (fase 17c correzioni D2: inglese — il summary arriva al PADRE)
@@ -430,11 +545,23 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       break
     }
     const pendingRevision = midTurnDeliveries.get(agentId)
-    if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d=>correction.test(d.text.trim())))) {
+    if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
       updateEntryContent(entry.id,'')
       if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
       startWork()
       continue
+    }
+    // A provider can report a token limit alongside apparently complete
+    // calls. Do not execute any part of that batch, including local text tools.
+    if (final.finishReason === 'length') {
+      updateEntryContent(entry.id, '')
+      if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+      ctx.add(uiSystemEntry(agentId, 'notice', ui(UI.outputLimit)))
+      emitLastEntry(agentId, emit)
+      ctx.failSubagent('model output limit reached')
+      endTurn(agentId, 'STOPPED', emit, opts.taskId, 'model-error')
+      setStatus(agentId, 'idle', emit)
+      return 'exit'
     }
     // fase locale (L1.2): RECUPERO DELLE CHIAMATE SCRITTE COME TESTO —
     // quando il provider è locale (isLocalKind) e la risposta non ha
@@ -559,7 +686,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry
           await turnPrep.access.check()
-          if (!ctx.deliverFinalText(reply, entry)) updateEntryContent(entry.id, text)
+          if (ctx.deliverFinalText(reply, entry)) reportSources(reply)
+          else updateEntryContent(entry.id, text)
           // Q3 (fase squadra): il testo finale di un turno aperto da un
           // altro bot torna da solo al mittente del filo (a fine turno)
           if (opts.agentMessage?.threadId) st.threadReplyText = reply
@@ -590,6 +718,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             meta: { message: { type: 'text', text: fallback }, fallback: true }
           })
           emitLastEntry(agentId, emit)
+          reportSources(fallback)
           if (opts.agentMessage?.threadId) st.threadReplyText = fallback
           turnPrep.finished = true
           break
@@ -1044,6 +1173,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           candidates: turnPrep.sendCandidates
         })
         const via = prepared.message.via
+        const draftRoute = via?.tool.startsWith('mcp__')
+          ? reviewRoute(await import('../../mcp'), via.tool, agentId, agent.parentId ?? undefined)
+          : undefined
         const operation = via && draftOperation(via.tool, via.args)
         if (operation && effectRoot && db() && effectState(db(),effectRoot,operation)) {
           turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Delivery already attempted. Check the existing receipt. Do not retry.'})
@@ -1077,37 +1209,57 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 autoSend = { ok: false, error: 'send blocked by permissions' }
               } else if (ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length) {
                 autoSend = { ok: false, error: 'Request changed' }
+              } else if (draftRoute && !draftRoute(via.tool)) {
+                autoSend = { ok: false, error: 'MCP connection changed before dispatch. Do not retry.' }
               } else {
                 assertAttempt()
-                if (db() && !claimDraft(db(),draft.id,agentId,JSON.stringify(draft.meta),draft.meta ?? {},
-                    {root:effectRoot, operation})) {
+                const store = db()
+                const original = JSON.stringify(draft.meta)
+                let reserved = false
+                const reserve = () => {
+                  assertAttempt()
+                  if (reserved || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length) return false
+                  if (store && !claimDraft(store, draft.id, agentId, original, draft.meta ?? {},
+                    { root: effectRoot, operation, basis: decision.basis })) return false
+                  reserved = true
+                  st.autoApprovals++
+                  return true
+                }
+                const reserveDraft = draftRoute && store ? () => {
+                  if (!reserve()) throw Error('Draft changed before dispatch')
+                } : undefined
+                if (!reserveDraft && !reserve()) {
                   turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Draft changed or already attempted. Check existing status. Do not retry.'})
                   continue
                 }
-                st.autoApprovals++
                 try {
-                  const { output, meta: result } = await executeTool(agentId, via.tool, via.args, { turnInitiator: opts.initiator })
-                  if (result.error || result.needsReconnect) throw Error('Delivery unverified')
-                  if (db()) confirmEffect(db(),effectRoot,operation)
-                  // R2 (fase app — ritocchi): anche l'invio automatico NON
-                  // fa notice (la card dice «Inviata automaticamente dalla
-                  // regola»): l'esito, ripulito e troncato, vive nel meta
-                  updateEntryMeta(draft.id, {
-                    ...draft.meta, status: 'sent',
-                    autoApproved: true, autoBasis: decision.basis,
+                  const { output, meta: result } = await executeTool(agentId, via.tool, via.args, {
+                    turnInitiator: opts.initiator, draftRoute, reserveDraft
+                  })
+                  if (!reserved || result.error || result.needsReconnect) throw Error('Delivery unverified')
+                  const details = {
+                    autoBasis: decision.basis,
                     ...(decision.basis === 'rule' && decision.ruleMatched ? { ruleMatched: decision.ruleMatched } : {}),
                     ...(decision.reason ? { reason: decision.reason } : {}),
                     sendResult: redactComposioSecrets(output.slice(0, 2048))
-                  })
-                  const updated = getEntries(agentId).find((e) => e.id === draft.id)
-                  if (updated) emit({ type: 'entries', agentId, entries: [updated] })
+                  }
+                  if (store) completeAutomaticDraft(store, draft.id, agentId, draft.meta ?? {}, operation, details)
+                  else updateEntryMeta(draft.id, { ...draft.meta, ...details, status: 'sent', autoApproved: true })
                   autoSend = { ok: true, basis: decision.basis, ...(decision.basis === 'rule' && decision.ruleMatched ? { ruleMatched: decision.ruleMatched } : {}), ...(decision.reason ? { reason: decision.reason } : {}) }
                 } catch {
-                  updateEntryMeta(draft.id, { ...draft.meta, status: 'error', dispatchPending:true })
-                  const updated = getEntries(agentId).find((e) => e.id === draft.id)
-                  if (updated) emit({ type: 'entries', agentId, entries: [updated] })
-                  autoSend = { ok: false, error: 'Delivery unverified. Do not retry.' }
+                  assertAttempt()
+                  if (!reserved) {
+                    autoSend = { ok: false, error: 'Not dispatched. Check the draft and connection. Do not retry.' }
+                  } else {
+                    if (!store) updateEntryMeta(draft.id, { ...draft.meta, status: 'error', dispatchPending: true })
+                    autoSend = { ok: false, error: 'Delivery unverified. Do not retry.' }
+                  }
                 }
+                // A disconnected subscriber cannot reverse a committed delivery.
+                try {
+                  const updated = getEntries(agentId, draft.id - 1).find(e => e.id === draft.id)
+                  if (updated) emit({ type: 'entries', agentId, entries: [updated] })
+                } catch { /* The transcript is authoritative on reconnect. */ }
                 }
               }
             }
@@ -1233,7 +1385,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const unseen = call.name === 'web_fetch' ? seenUrlDecision(ctx.run.seenUrls, String(input.url ?? '')) : { allow: true as const }
         if (cachedRead) {
           output = `${ALREADY_READ_PREFIX}\n${cachedRead.output}`
-          meta = { webContent: true, finalUrl: cachedRead.finalUrl }
+          meta = { webContent: true, finalUrl: cachedRead.finalUrl, cachedRead: true, ...cachedRead.limitations }
         } else if (!unseen.allow) {
           output = unseen.line
           meta = { unseenUrl: true }
@@ -1246,10 +1398,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             output = `Error: ${e instanceof Error ? e.message : String(e)}`
             meta = { error: true }
           }
-          if (call.name === 'web_fetch' && meta.webContent && !meta.webError && !meta.jsBuilt) observedPage=output
           if (call.name === 'web_fetch' && meta.webContent && typeof meta.finalUrl === 'string') {
-            ctx.run.webReads.remember(String(input.url ?? ''), wfOffset, { output, finalUrl: String(meta.finalUrl) })
+            ctx.run.webReads.remember(String(input.url ?? ''), wfOffset, {
+              output, finalUrl: meta.finalUrl, limitations: { webError: meta.webError, jsBuilt: meta.jsBuilt }
+            })
           }
+        }
+        if (call.name === 'web_fetch') {
+          observedPage = meta.webContent && !meta.webError && !meta.jsBuilt && !meta.error
+            ? cachedRead?.output ?? output : ''
         }
         if (meta.webContent) {
           // F8: i grant "per questo turno" dati PRIMA della lettura web non
@@ -1444,6 +1601,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let risk = guard.browserActionRisk(call.name, input, ref)
         if (needsObservation && call.name !== 'browser_snapshot') {
           pushResult('Control returned. Read a fresh browser_snapshot before acting. Discard old references.', {browserDeny:true})
+          continue
+        }
+        // A scoped read cannot confirm a handover or a submission. Do not silently
+        // widen it or let it clear the requirement for a fresh observation.
+        if (call.name === 'browser_snapshot' && (needsObservation || submitted || submissionOrigin) &&
+            (input.query !== undefined || input.ref !== undefined || input.depth !== undefined)) {
+          pushResult('Verification requires a fresh browser_snapshot without query, ref or depth. Do not repeat the action.', { browserDeny: true })
           continue
         }
         if (risk.kind === 'refresh' || (risk.kind === 'ask' && risk.ask.kind === 'enter' &&
@@ -1887,15 +2051,29 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult('Read a fresh browser_snapshot after manual control.', {denied:true})
           continue
         }
-        // H4 a metà turno (V7), come use-app: il modello non può vedere lo
-        // screenshot che riceverebbe
-          if (modelCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model).vision === false) {
+        const dedicated = turnPrep.separateScreen
+        if (turnPrep.screenChat && !dedicated && screenRoutes().length) return screenStop()
+        if (dedicated) {
+          if (screen.userControlActive(agentId) || permissions.actionBlocked(call.name, input)) {
+            pushResult('Screen access unavailable.', { denied: true })
+            continue
+          }
+          if (needsFreshFrame && call.name === 'computer_act') {
+            pushResult('Observe the screen again after resuming. Never repeat an earlier action.', { denied: true })
+            continue
+          }
+          const state = reader ? (screenAllowed() ? 'ok' : 'unavailable') : await askReader()
+          if (state !== 'ok' || screen.userControlActive(agentId) || permissions.actionBlocked(call.name, input)) {
+            pushResult('No permission to use the screen reader. Stop.', { denied: true })
+            return screenStop(state === 'denied')
+          }
+        } else if (modelCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model).vision === false) {
           pushResult(`${call.name} needs a vision model; the current model cannot see images`, { error: true })
             continue
           }
           // la cattura con dedup: lo schermo IDENTICO a quello già mandato in
           // questo turno non si rimanda (il result lo dice, come Rakazo)
-        const pushScreen = (prefix: string, image: string | null, meta: Record<string, unknown> = {}): void => {
+        const pushScreen = async (prefix: string, image: string | null, meta: Record<string, unknown> = {}) => {
           if (!image) {
             pushResult(`${prefix}\nScreenshot not available.`, { ...meta, error: true })
             return
@@ -1905,7 +2083,33 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult(`${prefix}\nThe screen is unchanged since your last screenshot.`, { ...meta, screenUnchanged: true })
             return
           }
-            turnPrep.lastScreenHash = hash
+          if (dedicated) {
+            if (!reader || !screenAllowed()) return false
+            try {
+              const report = await interruptible(() => readScreen(agentId, turnPrep.screenChoices, reader!,
+                approvedGoal, image, ctx.controller.signal, async () => {
+                  await turnPrep.access.check()
+                  if (!screenAllowed() || screen.userControlActive(agentId) || permissions.actionBlocked(call.name, input))
+                    throw Error('Screen access changed')
+                }))
+              if (!screenAllowed()) return false
+              turnPrep.lastScreenHash = hash
+              ctx.frameFingerprint.hash = hash
+              needsFreshFrame = false
+              if (!st.contaminated) {
+                for (const key of ctx.run.turnAllows) if (!key.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(key)
+                ctx.run.turnGrantEpoch++
+              }
+              st.contaminated = true
+              pushResult(prefix + '\n' + formatExternalDataEvidence('screen', report),
+                { ...meta, webEvidence: true, thirdParty: true })
+              return true
+            } catch {
+              pushResult(prefix + '\nScreen report unavailable. Do not retry.', { ...meta, error: true })
+              return false
+            }
+          }
+          turnPrep.lastScreenHash = hash
           ctx.frameFingerprint.hash = hash // SV7: l'impronta del result è il FRAME
           pushResult(`${prefix}\nThe screenshot follows (the coordinates you want to click are in pixels of THAT image).`, meta)
           turnPrep.messages.push({
@@ -1917,7 +2121,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (call.name === 'computer_observe') {
           const r = await interruptible(() => computer.computerObserve(agentId))
           if (!r.ok) pushResult(r.error, { error: true })
-          else pushScreen(`Screen: ${r.width}x${r.height}.`, r.image, { computerScreen: true })
+          else if (await pushScreen(`Screen: ${r.width}x${r.height}.`, r.image, { computerScreen: true }) === false) return screenStop()
           continue
         }
         if (submitted) {
@@ -2026,6 +2230,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }
           }
           if (ctx.controller.signal.aborted) break
+          if (dedicated && (!screenAllowed() || screen.userControlActive(agentId) || permissions.actionBlocked(call.name, input))) {
+            pushResult('Stopped after ' + executed + ' actions.', { computerAct: true, denied: true })
+            return screenStop()
+          }
           const err = await interruptible(() => computer.computerExecAction(agentId, info, action))
           if (err) {
             refused = { index: i, kind: action.kind, reason: err }
@@ -2038,8 +2246,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (ctx.controller.signal.aborted || input.observe === false) {
           pushResult(summary, { computerAct: true })
         } else {
+          // Keep the receipt even if capture or the separate reader is interrupted.
+          if (dedicated) {
+            updateEntryMeta(cEntry.id, { ...cEntry.meta, executed, actionReceipt: summary })
+            if (!screenAllowed() || screen.userControlActive(agentId)) {
+              pushResult(summary, { computerAct: true, denied: true })
+              return screenStop()
+            }
+          }
           const img = await interruptible(() => computer.captureScreen(info))
-          pushScreen(summary, img, { computerAct: true })
+          if (await pushScreen(summary, img, { computerAct: true }) === false) return screenStop()
         }
         continue
       }
@@ -2274,7 +2490,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let output = ''
         let thirdParty = false
         try {
-          const r = await executeTool(agentId, call.name, input, { turnInitiator: opts.initiator })
+          const r = await executeTool(agentId, call.name, input, { turnInitiator: opts.initiator, connectorCatalog: turnPrep.catalogDefs })
           output = r.output
           thirdParty = r.meta.thirdParty === true
         } catch (e) {
@@ -2371,6 +2587,23 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // riga, porta la GUIDA del gruppo (T4) e chiude con l'istruzione di
       // chiamarli per nome dal passo dopo. La stessa funzione pura la usa
       // il simulatore dell'eval (T7).
+      if (call.name === readResultTool.name && pages && turnPrep.turnTools.includes(readResultTool)) {
+        ctx.controller.signal.throwIfAborted()
+        assertAttempt()
+        await turnPrep.access.check()
+        const page = !midTurnDeliveries.get(agentId)?.length && Object.keys(input).length === 1
+          ? pages.take(input.cursor, pageRoute()) : undefined
+        const content = page
+          ? (page.next ? pageHint(page.next) : 'End of connector result.') + '\n' + formatExternalDataEvidence('mcp:continued', page.text)
+          : 'Result unavailable in this turn. Do not retry a write.'
+        const entry = ctx.add({ agentId, kind:'tool-call', role:'assistant', content:call.name,
+          meta:{ id:call.id, name:call.name, arguments: JSON.stringify(page ? {cursor:input.cursor} : {}) } })
+        const result = ctx.add({ agentId, kind:'tool-result', role:'system', content,
+          meta:{ callId:call.id, webEvidence:true, mcpEvidence:true, ...(page ? {} : {error:true}) } })
+        emit({type:'entries',agentId,entries:[entry,result]})
+        turnPrep.messages.push({role:'tool',toolCallId:call.id,content})
+        continue
+      }
       if (call.name === 'find_tools') {
         const fEntry = ctx.add({
           agentId, kind: 'tool-call', role: 'assistant', content: 'find_tools',
@@ -2407,7 +2640,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         })
         emit({ type: 'entries', agentId, entries: [xEntry] })
         const { prepareLibraryExport, runLibraryExport } = await import('../library')
-        const pre = prepareLibraryExport(input)
+        const pre = prepareLibraryExport(input, displayedVersion(input.id))
         if (!pre.ok) {
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: pre.error })
           const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: pre.error, meta: { callId: call.id, error: true } })
@@ -2921,6 +3154,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           language: turnPrep.userLang,
           // il tetto conta le spawn già passate di qui nel turno (compresa questa)
           spawnsInTurn: turnPrep.executedCalls.filter((c) => c.name === 'spawn_subagent').length,
+          parentEntryId: ctx.userDelegationTurn && !ctx.untrustedTurn && !ctx.automatic &&
+            !squad && !agent.parentId && !currentMission() ? st.turnEntryId : undefined,
           batchIdOf: () => {
             if (!st.turnBatchId) st.turnBatchId = newSubagentBatchId()
             return st.turnBatchId
@@ -2979,6 +3214,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const task = createTask(agentId, title, { untrusted: ctx.untrustedTurn, automatic: ctx.automatic })
         // card nella chat principale (entry SENZA taskId: è il punto d'ingresso)
         appendSend(agentId, call, { type: 'task', taskId: task.id, title }, emit)
+        choice?.visible.push(task.id)
         const { enqueueJob } = await import('../../store/jobs')
         const now = Date.now()
         enqueueJob(db(), {
@@ -3258,15 +3494,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const depth = opts.groupTurn ? nextPostDepth(opts.groupTurn.readMaxDepth) : 0
             const finalDraft = !!currentMission() && currentMission() === opts.groupTurn?.rootId &&
               g.coordinator_id === agentId && /^FINAL:\s*\S/.test(text)
-            const msg = addGroupMessage({
+            const bindPost = !finalDraft && currentMission() && currentMission() === opts.groupTurn?.rootId &&
+              g.coordinator_id === agentId && typeof opts.extraMeta?.groupTurnNonce === 'string'
+              ? { entryId: st.turnEntryId, nonce: opts.extraMeta.groupTurnNonce } : undefined
+            postGroupMessage({
               groupId: g.id, authorKind: 'agent', authorId: agentId, authorName: agent.name,
               text: finalDraft ? text.replace(/^FINAL:\s*/, '') : text, replyTo, summary: finalDraft,
               rootId: depth === 0 ? null : opts.groupTurn?.rootId ?? null,
               depth,
               automatic: ctx.automatic
-            })
+            }, bindPost)
             st.groupPosted = true
-            scheduleTurnsForMessage(msg, emit)
             emit({ type: 'groups' })
             result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". The other members will receive it in their turn (those not called may stay silent).`
           }
@@ -3434,13 +3672,19 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         ? getAgent(String(input.agentId ?? ''))
         : null
       const ownGroup = call.name === 'update_group' ? getGroup(Number(input.groupId)) : null
+      let approvedRead: import('../../api-reads').ReadCommit | undefined
+      let approvedZone: ZoneCommit | undefined
+      let approvedModel: ModelCommit | undefined
+      let approvedRoutine: import('../delegated-routine').RoutineProposal | undefined
       let verdict: import('../permissions').Verdict
-      if (forcedOriginAsk) {
-        verdict = {
-          kind: 'ask',
-          reason: `${call.name}: the turn is not the user's — creating bots or groups requires their approval`,
-          ui: ui(UI.approvalForcedOrigin)
-        }
+      if (call.name === 'read_api' && (forcedOriginAsk || opts.groupTurn || opts.subagent ||
+          opts.taskId !== undefined || opts.resume || !ctx.userDelegationTurn ||
+          !turnPrep.turnTools.some(t => t.name === 'read_api'))) {
+        verdict = { kind: 'deny', reason: 'Direct chat only.' }
+      } else if ((ownTarget || ownGroup || forcedOriginAsk) && permissions.actionBlocked(call.name, input)) {
+        verdict = { kind: 'deny', reason: 'Command blocked by permissions configuration' }
+      } else if (forcedOriginAsk) {
+        verdict = forcedOriginApproval(call.name)
       } else if (ownTarget && ownTarget.createdBy === agentId) {
         verdict = { kind: 'allow', via: 'rule' }
       } else if (ownGroup && ownGroup.created_by === agentId) {
@@ -3453,7 +3697,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const userDirectTurn =
           source === 'user' && opts.initiator === undefined && !ctx.automatic && !ctx.untrustedTurn && !st.contaminated
         verdict = await permissions.check(call.name, input, agentId, {
-          ...(userDirectTurn ? { userDirectTurn: true } : {}),
+          ...(turnPrep.teamScope ? { teamScope: turnPrep.teamScope } : {}),
+          ...(userDirectTurn && (input.target !== 'delivery_zone' ||
+            (!opts.subagent && !opts.groupTurn && opts.taskId === undefined)) ? { userDirectTurn: true } : {}),
           // C4: la fiducia per app del turno (toolkit usati/approvati + contaminazione)
           composioTrust: { tainted: st.contaminated, trustedApps: [...ctx.run.composioTrustedApps] },
           // Q1 (fase squadra): l'autonomia del gruppo e l'insieme fisso
@@ -3476,7 +3722,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           meta: { ui: ui(UI.deniedByPermissions, { tool: call.name }), callId: call.id, denied: true }
         })
         emit({ type: 'entries', agentId, entries: [denied] })
-        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: 'Command blocked by permissions configuration' })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: input.target === 'member_model' || input.target === 'delivery_zone' ? verdict.reason : 'Command blocked by permissions configuration' })
         continue
       }
 
@@ -3523,7 +3769,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           : verdict.macAlways !== undefined && !(verdict.macAlways.offered && verdict.macAlways.readOnly)
         // Q1 (fase squadra): l'insieme FISSO chiede SEMPRE — niente
         // auto-review, niente grant di turno: solo «Consenti una volta»
-        const squadFixedAsk = squad
+        const squadFixedAsk = verdict.readCommit || verdict.zoneCommit || verdict.proposal || verdict.modelCommit || call.name === 'delete_agent' ? true : squad
           ? squadAlwaysAsks(call.name, input, { callerAgentId: agentId, createdByOf: (id) => getAgent(id)?.createdBy ?? null })
           : false
         // S1 (fase squadra-sicurezza): il grant di missione degli ALTRI
@@ -3616,7 +3862,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const reasonText = verdictReasonText(verdict)
           const approvalEntry = ctx.add({
             agentId, kind: 'approval', role: 'system',
-            content: `${call.name}: ${reasonText}`,
+            content: verdict.readCommit || verdict.zoneCommit || verdict.proposal || verdict.modelCommit ? reasonText : `${call.name}: ${reasonText}`,
             // C4: la card mostra i nomi dei segreti usati dal comando.
             // Fase 17c (C2): meta.ui (id+valori) per la lingua dell'interfaccia
             meta: {
@@ -3723,6 +3969,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             paused = true
             continue
           }
+          approvedRead = verdict.readCommit
+          approvedZone = verdict.zoneCommit
+          approvedModel = verdict.modelCommit
+          approvedRoutine = verdict.proposal
           // allow: la standing grant la registra il resolver se "always"
           setStatus(agentId, 'thinking', emit)
         }
@@ -3808,7 +4058,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // correzione B3: il task corrente serve a update_task (dentro un
         // task si chiude SOLO quello); fase 14 (punto 6): contaminato e
         // turno utente servono alle scritture in libreria (tainted)
+        let continuation: string | undefined
         const toolCtx: ToolTurnContext = {
+          ...((call.name === 'use-app' || call.name === 'comando_mac') && verdict.kind === 'allow' && verdict.via === 'grant'
+            ? { localGrantCurrent: permissions.localGrantCheck(verdict) } : {}),
+          readingPage: reading,
+          keepConnectorText: (text, start) => { continuation = pages?.keep(text, start, pageRoute()) },
           saveDocument: write => {
             assertAttempt()
             ctx.controller.signal.throwIfAborted()
@@ -3832,8 +4087,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // M8: gli strumenti della storia ci sono solo nei turni privati
           ...(opts.groupTurn === undefined && opts.subagent === undefined ? { historyTools: true } : {}),
           ...(opts.taskId !== undefined ? { taskId: opts.taskId } : {}),
+          ...(choice && call.name === 'update_task' ? { taskChoice: choice } : {}),
           ...(st.contaminated ? { contaminated: true } : {}),
           ...(source === 'user' && !ctx.automatic && !ctx.untrustedTurn ? { userTurn: true } : {}),
+          ...(approvedRead ? { readOnce: () => approvedRead!(agentId, input, ctx.controller.signal, () => {
+            assertAttempt()
+            if (st.contaminated || midTurnDeliveries.get(agentId)?.length) throw Error('Changed request')
+          }) } : {}),
+          ...(approvedZone ? { applyDeliveryZone: (owner: string, args: Record<string, unknown>) => approvedZone!(owner, args, () => {
+            assertAttempt()
+            ctx.controller.signal.throwIfAborted()
+            if (st.contaminated || midTurnDeliveries.get(owner)?.length) throw new Error('Request changed.')
+          }) } : {}),
+          ...(approvedModel ? { applyMemberModel: (owner: string, args: Record<string, unknown>) => approvedModel!(owner, args, () => {
+            assertAttempt()
+            ctx.controller.signal.throwIfAborted()
+            if (midTurnDeliveries.get(owner)?.length) throw new Error('Request changed.')
+          }) } : {}),
+          ...(approvedRoutine ? { approvedRoutine } : {}),
           // M3: activate on update_state create only in the user's direct turn
           ...(source === 'user' && opts.initiator === undefined && !ctx.automatic && !ctx.untrustedTurn && !st.contaminated
               ? { routineActivateOk: true }
@@ -3877,9 +4148,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         await turnPrep.access.check()
         const { output, meta, images } = executed
+        if (approvedZone) {
+          ctx.add(uiSystemEntry(agentId, 'notice', meta.deliveryZoneChanged ? ui(UI.deliverySaved) : ui(UI.deliveryStale)))
+          emitLastEntry(agentId, emit)
+        }
+        if (approvedModel) {
+          const recipient = String(input.recipient)
+          ctx.add(uiSystemEntry(agentId, 'notice', meta.memberModelChanged
+            ? ui(UI.memberSaved, { recipient })
+            : ui(UI.memberStale, { recipient })))
+          emitLastEntry(agentId, emit)
+          if (meta.memberModelChanged) emit({ type: 'agents' })
+        }
+        const committed = meta.libraryCard as { type?: string; id: string; version: number } | undefined
+        if (!meta.error && reading && committed?.type === 'document' && committed.id === reading.id) {
+          reading = { ...reading, version: committed.version }
+        }
         if (work && !meta.error) {
-          const card = meta.libraryCard as {type?:string;id:string;version:number} | undefined
-          if (card?.type === 'document') { saved = card; wrongVersion = false }
+          if (committed?.type === 'document') { saved = committed; wrongVersion = false }
           if (saved && meta.libraryRead) wrongVersion = meta.libraryRead !== saved.id || meta.libraryReadVersion !== saved.version
         }
         if (work && call.name==='update_task' && opts.taskId !== undefined && meta.task===opts.taskId && input.status==='done') {
@@ -3971,6 +4257,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // NOME prima delle richieste grezze, dopo i dati e fuori dal blocco
             finalOutput = appendSearchToolsNote(originalName, finalOutput)
           }
+          if (meta.mcpTruncated === true) {
+            if (continuation && !turnPrep.turnTools.includes(readResultTool)) {
+              turnPrep.turnTools = [...turnPrep.turnTools, readResultTool]
+            }
+            const action = continuation ? pageHint(continuation) : 'For reads, narrow or paginate if supported.'
+            finalOutput = 'Partial connector result. Do not infer completeness. ' + action +
+              ' Never repeat a write to recover output.\n' + finalOutput
+          }
           // fase Composio OAuth (C5 punto 1): il risultato `add` di
           // MANAGE_CONNECTIONS NON passa il link nel testo libero — sta
           // nella card di collegamento, il modello aspetta la conferma
@@ -4005,6 +4299,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // un DATO ESTERNO (fonte libreria:<id>) e contamina il turno che
         // legge — un'istruzione iniettata in una pagina, copiata in un
         // report, non diventa "fidata" quando un altro bot legge il report
+        if (call.name === 'read_api') {
+          finalOutput = formatExternalDataEvidence('read_api', finalOutput)
+          ctx.run.turnAllows.clear()
+          ctx.run.turnGrantEpoch++
+          st.contaminated = true
+        }
         if (meta.libraryTainted) {
           const source14 = meta.libraryTainted === 'list'
             ? 'search_connectors'
@@ -4112,14 +4412,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // update_self — una riga di sistema dice COSA è cambiato
         if (meta.selfUpdate && typeof meta.selfUpdate === 'object') {
           const fields = (meta.selfUpdate as { fields?: unknown }).fields
-          const uiText = ui(UI.eventSelfProfileUpdated, {
+          ctx.add(uiSystemEntry(agentId, 'event', ui(UI.eventSelfProfileUpdated, {
             fields: selfProfileFieldsText(Array.isArray(fields) ? fields.map(String) : [], loopUiLanguage())
-          })
-          ctx.add({
-            agentId, kind: 'event', role: 'system',
-            content: formatUi(uiText, loopUiLanguage()),
-            meta: { selfUpdate: meta.selfUpdate, ui: uiText }
-          })
+          }), { selfUpdate: meta.selfUpdate }))
           emitLastEntry(agentId, emit)
         }
         // fase 10: il gruppo è cambiato (creato, membri, descrizione) — la

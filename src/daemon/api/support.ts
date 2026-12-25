@@ -1,6 +1,8 @@
 // Lo stato di modulo e gli aiutanti condivisi dai metodi RPC del daemon: il
 // percorso di eliminazione dura dei bot, la pulizia dei rimossi e il
 // checkpoint del WAL dopo un oblio.
+import { deliveryTransaction } from '../../main/store/delivery'
+import { cancelMissionTurns } from '../../main/store/groups'
 import { cancelAgentJobs } from '../../main/store/jobs'
 // fase prove-rilascio (A): il checkpoint del WAL con l'esito letto (dopo l'oblio)
 import { checkpointTruncate, type CheckpointResult } from '../../main/store/checkpoint'
@@ -10,6 +12,23 @@ import * as loop from '../../main/agent/loop'
 import type { SandbotEvent } from '../../shared/types'
 
 export type Emitter = (e: SandbotEvent) => void
+
+// Keep mission outcomes, outstanding work and the reversible agent flag
+// consistent. Interrupting the loop and notifying clients wait for commit.
+export function retireAgent(id: string, mode: 'archive' | 'delete', emit: Emitter): void {
+  const database = db()
+  const changed = deliveryTransaction(database, () => {
+    const now = Date.now()
+    if (mode === 'archive') store.setAgentArchived(id, now)
+    else store.setAgentDeleted(id, now)
+    store.pauseRoutinesOfAgent(id)
+    const affected = cancelMissionTurns(database, id, now)
+    cancelAgentJobs(database, id)
+    return affected
+  })
+  loop.interrupt(id)
+  if (changed) emit({ type: 'groups' })
+}
 
 /**
  * K2 (fase team-bot): il percorso di eliminazione DURA di un bot — righe,

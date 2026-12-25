@@ -397,7 +397,7 @@ describe('DS4 Libreria: i dialoghi', () => {
     expect(dialogTitle).toBeDefined()
     expect(dialogTitle.attrs.class ?? '').not.toMatch(/\b(font-display|text-(?:page|title))\b/)
     // Annulla è secondario, Elimina distruttivo (pieno: è l'azione che non si annulla)
-    hasAll(byId(conferma, 'library-delete-confirm-cancel')[0]!, ['h-control', 'rounded-control', 'bg-muted'])
+    hasAll(byId(conferma, 'library-delete-confirm-cancel')[0]!, ['h-control', 'rounded-full', 'bg-muted'])
     hasAll(byId(conferma, 'library-delete-confirm-ok')[0]!, ['h-control', 'bg-destructive', 'text-destructive-foreground'])
 
     const rinomina = renderLibrary({ items: [DOC], rename: { id: 'lib_1', title: 'Pastiera della domenica' } }).root

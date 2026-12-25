@@ -22,6 +22,30 @@ export function matchesQuery(name: string, query: string): boolean {
   return tokens.every((t) => n.includes(t))
 }
 
+export function matchingMembers(team: SidebarTeam, query: string): Agent[] {
+  if (!query.trim()) return []
+  const roster = team.coordinator ? [team.coordinator, ...team.members] : team.members
+  return roster.filter(a => !a.archivedAt && !a.deletedAt && matchesQuery(a.name, query))
+}
+
+// A team found through a member is context, not a second destination.
+// The same bot can occur in multiple teams, and as the pinned main bot.
+export function uniqueSidebarMatch(model: SidebarModel, query: string) {
+  if (!query.trim()) return
+  const hits = new Map<string, { agent: string } | { team: number }>()
+  const addAgent = (a: Agent) => {
+    if (matchesQuery(a.name, query)) hits.set(agentKey(a.id), { agent: a.id })
+  }
+  const addTeam = (t: SidebarTeam) => {
+    if (matchesQuery(t.group.name, query)) hits.set(groupKey(t.group.id), { team: t.group.id })
+    matchingMembers(t, query).forEach(addAgent)
+  }
+  for (const pin of model.pins) pin.kind === 'agent' ? addAgent(pin.bot.agent) : addTeam(pin.team)
+  model.teams.forEach(addTeam)
+  model.bots.forEach(b => addAgent(b.agent))
+  return hits.size === 1 ? hits.values().next().value : undefined
+}
+
 /** La lista dei bot e dei gruppi che passano la ricerca per nome. */
 export function filterSidebar(agents: Agent[], groups: GroupInfo[], query: string): { agents: Agent[]; groups: GroupInfo[] } {
   if (!query.trim()) return { agents, groups }
@@ -216,8 +240,7 @@ export function buildSidebarModel(
   const mainWaiting = main !== null && waitingOnChildren.has(main.id)
   const matchTeam = (t: SidebarTeam): boolean =>
     matchesQuery(t.group.name, q) ||
-    (t.coordinator !== null && matchesQuery(t.coordinator.name, q)) ||
-    t.members.some((m) => matchesQuery(m.name, q))
+    matchingMembers(t, q).length > 0
   if (!q) return { main, mainWaiting, pins, teams: shownTeams, bots: shownBots, removed }
   return {
     main,

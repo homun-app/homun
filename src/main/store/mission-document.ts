@@ -31,7 +31,21 @@ export async function inspectMissionDocument(group: number, name: string, data: 
   try {
     const result = await read(bytes, ext)
     const quote = excerpt.trim().normalize('NFC')
-    const index = result.parts.findIndex(part => part.text.normalize('NFC').includes(quote))
+    // A complete CSV line is more specific than an earlier substring (P vs XP).
+    // Keep partial excerpts valid, including for previously recorded missions.
+    const csv = ext === '.csv'
+    let index = -1
+    for (const [i, part] of result.parts.entries()) {
+      const text = part.text.normalize('NFC')
+      if (csv && text.trim() === quote) {
+        index = i
+        break
+      }
+      if (index < 0 && text.includes(quote)) {
+        index = i
+        if (!csv) break
+      }
+    }
     if (index < 0) return { error: 'missing' }
     const document: MissionDocument = { name, sha256, unit: result.unit === 'pagine' ? 'page' : 'line', position: result.first + index }
     const token = randomUUID()

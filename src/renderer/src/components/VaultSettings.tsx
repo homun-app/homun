@@ -21,8 +21,6 @@
 //   - i campi sono Input (components/ui) alla misura dei controlli di una
 //     pagina (36), le azioni Button. I testi che cominciano con «+» («+
 //     Aggiungi login») restano IDENTICI: è così che li cercano le sonde.
-// I testid non cambiano (vault-tabs, vault-plugins, vault-plugin-*): li
-// leggono i test e la sonda di plugin-pulita.
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { KeyRound, User } from 'lucide-react'
@@ -41,6 +39,7 @@ import { FIELD_PAGE_CLS, ROSSA_AL_PASSAGGIO } from './settings/SettingsRow'
 const SECRET_TEMPLATE = '{{secret:NOME}}'
 import type { VaultItemInfoUi, FillGrantInfo } from '../../../shared/types'
 import { Text } from './ui/text'
+import { ChatProtection } from './ChatProtection'
 
 type Scheda = 'login' | 'segreti' | 'plugins' | 'contatti' | 'concessioni'
 
@@ -58,6 +57,7 @@ export function VaultTab({ initial }: { initial?: VaultTabInitial }) {
   const [scheda, setScheda] = useState<Scheda>(initial?.tab ?? 'login')
   return (
     <div className="flex flex-col gap-block">
+      <ChatProtection />
       <Text size="small" tone="muted" shrink={false}>
         <Trans>Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <code>list-credentials</code> e i login si compilano con <code>fill_credential</code>, sempre col tuo consenso.</Trans>
       </Text>

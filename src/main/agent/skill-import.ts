@@ -6,9 +6,10 @@
 // libreria di Homun oppure la COLLEGA in sola lettura quando l'utente sceglie
 // «Usa la cartella originale». MAI script eseguiti all'import: si leggono e
 // si copiano SOLO file di testo (scanSkillFolder li valida così).
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { parseSkillMd } from '../../shared/skill-md'
+import { previewSkillTransfer, writeSkillTransfer } from './skill-transfer'
+import { existsSync, readFileSync, readdirSync, lstatSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseSkillMd, SKILL_MD_MAX, isValidSkillName } from '../../shared/skill-md'
 import { libraryDir, saveSkillsLibrary, scanSkillFolder, skillsLibrary } from './skills'
 
 /** Le quattro app di oggi (i nomi propri non si traducono). */
@@ -49,7 +50,7 @@ export function skillImportAppOf(source: SkillImportSourceId): string {
 export function scanSkillFolderImport(source: SkillImportSourceId, dir: string, existingNames: ReadonlySet<string> = new Set()): { rows: SkillImportRow[]; skipped: string[] } {
   const rows: SkillImportRow[] = []
   const skipped: string[] = []
-  if (!existsSync(dir)) return { rows, skipped }
+  if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return { rows, skipped }
   // la cartella SCELTA può essere ESSA stessa una skill (SKILL.md diretto):
   // allora è UNA riga col NOME del frontmatter (non il nome della cartella)
   if (existsSync(join(dir, 'SKILL.md'))) {
@@ -112,6 +113,8 @@ function scanOneSkillDir(source: SkillImportSourceId, skillDir: string, folderNa
 
 function readFileOr(dir: string, file: string): string {
   try {
+    const stat = lstatSync(join(dir, file))
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > SKILL_MD_MAX * 4 + 3) return ''
     return readFileSync(join(dir, file), 'utf8')
   } catch {
     return ''
@@ -136,8 +139,12 @@ export function scanSkillsImport(home: string, extraDirs: Array<{ source: SkillI
       const hit = byName.get(row.name)
       if (hit) {
         // doppione: si unisce (le fonti si sommano, i file di quella certa)
-        hit.sources = [...new Set([...hit.sources, ...row.sources])]
-        hit.paths = { ...hit.paths, ...row.paths }
+        const paths = { ...hit.paths, ...row.paths }
+        const sources = [...new Set([...hit.sources, ...row.sources])]
+        // An explicitly selected folder takes precedence over auto-discovery.
+        if (source === 'folder') Object.assign(hit, row)
+        hit.sources = sources
+        hit.paths = paths
       } else {
         byName.set(row.name, row)
       }
@@ -149,48 +156,56 @@ export function scanSkillsImport(home: string, extraDirs: Array<{ source: SkillI
 export interface SkillImportPick {
   sources: SkillImportSourceId[]
   name: string
+  digest?: string
 }
 
 export type SkillImportOutcome = { name: string; outcome: 'created' | 'linked' | 'duplicate' | 'invalid' | 'missing' }
+type ExtraDirs = Array<{ source: SkillImportSourceId; dir: string }>
 
-/**
- * L'import vero: COPIA la skill nella libreria (file di testo, mai eseguiti)
- * oppure la COLLEGA in sola lettura (l'entry punta alla cartella originale).
- * I doppioni non si sovrascrivono, le non valide non entrano.
- */
-export function applySkillsImport(home: string, picks: SkillImportPick[], mode: 'copy' | 'link', extraDirs: Array<{ source: SkillImportSourceId; dir: string }> = []): SkillImportOutcome[] {
-  const scan = scanSkillsImport(home, extraDirs)
-  const lib = skillsLibrary()
-  const out: SkillImportOutcome[] = []
-  for (const pick of picks) {
-    const row = scan.rows.find((r) => r.name === pick.name)
-    if (!row) { out.push({ name: pick.name, outcome: 'missing' }); continue }
-    if (!row.valid) { out.push({ name: pick.name, outcome: 'invalid' }); continue }
-    if (row.existing || existsSync(join(libraryDir(), row.name)) || lib[row.name]) {
-      out.push({ name: row.name, outcome: 'duplicate' }); continue
-    }
-    // la fonte che esiste davvero, tra quelle chieste
-    const source = pick.sources.find((s) => row.paths[s]) ?? row.sources.find((s) => row.paths[s])
-    const skillDir = source ? row.paths[source] : undefined
-    if (!skillDir) { out.push({ name: row.name, outcome: 'missing' }); continue }
-    const app = skillImportAppOf(source!)
-    const now = Date.now()
-    if (mode === 'copy') {
-      const dest = join(libraryDir(), row.name)
-      mkdirSync(dest, { recursive: true })
-      copyFileSync(join(skillDir, 'SKILL.md'), join(dest, 'SKILL.md'))
-      for (const f of row.files) {
-        mkdirSync(dirname(join(dest, f)), { recursive: true })
-        copyFileSync(join(skillDir, f), join(dest, f))
-      }
-      lib[row.name] = { enabledFor: ['*'], source: 'app', importedFromApp: app, createdAt: now, updatedAt: now }
-      out.push({ name: row.name, outcome: 'created' })
-    } else {
-      lib[row.name] = { enabledFor: ['*'], source: 'app', importedFromApp: app, linkedPath: skillDir, createdAt: now, updatedAt: now }
-      out.push({ name: row.name, outcome: 'linked' })
-    }
-  }
-  saveSkillsLibrary(lib)
-  return out
+function preparePick(rows: SkillImportRow[], pick: SkillImportPick, mode: 'copy' | 'link') {
+  if (!isValidSkillName(pick.name) || (mode !== 'copy' && mode !== 'link')) throw new Error('Invalid skill selection')
+  const row = rows.find(r => r.name === pick.name)
+  const source = pick.sources.includes('folder') ? 'folder' : pick.sources[0]
+  const path = source && row?.paths[source]
+  if (!row || !source || !path || !row.sources.includes(source)) throw new Error('Skill source unavailable')
+  const destination = join(libraryDir(), pick.name)
+  if (row.existing || existsSync(destination)) throw new Error('Skill already present')
+  return { source, preview: previewSkillTransfer(pick.name, path, destination, mode) }
 }
 
+export function previewSkillsImport(home: string, picks: SkillImportPick[], mode: 'copy' | 'link', extraDirs: ExtraDirs = []) {
+  const { rows } = scanSkillsImport(home, extraDirs)
+  return picks.map(pick => preparePick(rows, pick, mode).preview)
+}
+
+export function applySkillsImport(home: string, picks: SkillImportPick[], mode: 'copy' | 'link', extraDirs: ExtraDirs = []): SkillImportOutcome[] {
+  const { rows } = scanSkillsImport(home, extraDirs)
+  const lib = skillsLibrary()
+  return picks.map((pick): SkillImportOutcome => {
+    const { name } = pick
+    if (!rows.some(r => r.name === name)) return { name, outcome: 'missing' }
+    if (!isValidSkillName(name) || !pick.digest) return { name, outcome: 'invalid' }
+    if (lib[name] || existsSync(join(libraryDir(), name))) return { name, outcome: 'duplicate' }
+    try {
+      const { source, preview } = preparePick(rows, pick, mode)
+      if (preview.digest !== pick.digest) return { name, outcome: 'invalid' }
+      const now = Date.now()
+      // Persist disabled scope first. A folder without metadata defaults to all bots.
+      lib[name] = {
+        enabled: false, enabledFor: [], source: 'app', importedFromApp: skillImportAppOf(source),
+        ...(source === 'folder' ? { invocation: 'user' as const } : {}),
+        ...(mode === 'link' ? { linkedPath: preview.source } : {}),
+        createdAt: now, updatedAt: now
+      }
+      saveSkillsLibrary(lib)
+      if (mode === 'copy') writeSkillTransfer(preview)
+      return { name, outcome: mode === 'copy' ? 'created' : 'linked' }
+    } catch {
+      if (Object.hasOwn(lib, name)) {
+        delete lib[name]
+        saveSkillsLibrary(lib)
+      }
+      return { name, outcome: 'invalid' }
+    }
+  })
+}

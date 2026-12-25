@@ -317,15 +317,16 @@ describe('BR4 — in fondo l’UTENTE, senza il modello', () => {
     for (const vietato of ['ollama', 'modello-finto', 'nessun modello', 'nessun bot']) expect(textOf(trigger!), vietato).not.toContain(vietato)
   })
 
-  it('il menu resta quello di oggi: Impostazioni e Tema (Sistema, Chiaro, Scuro)', () => {
+  it('il tema è in Generali, senza comandi duplicati nel menu account o in fondo alla barra', () => {
     const tree = renderSidebar()
     // il menu dell'ACCOUNT è quello in fondo (prima vengono i menu delle righe)
     const menu = findAll(tree, (n) => n.attrs['data-mock'] === 'dropdown-content').filter((c) => textOf(c).includes('Impostazioni'))
     expect(menu).toHaveLength(1)
     const contenuto = menu[0]!
     expect(findAll(contenuto, (n) => n.attrs['data-mock'] === 'dropdown-item').map(textOf)).toEqual(['Impostazioni'])
-    expect(findAll(contenuto, (n) => n.attrs['data-mock'] === 'dropdown-sub-trigger').map(textOf)).toEqual(['Tema'])
-    expect(findAll(contenuto, (n) => n.attrs['data-mock'] === 'dropdown-radio-item').map(textOf)).toEqual(['Sistema', 'Chiaro', 'Scuro'])
+    expect(findAll(contenuto, (n) => n.attrs['data-mock'] === 'dropdown-sub-trigger')).toHaveLength(0)
+    expect(findAll(contenuto, (n) => n.attrs['data-mock'] === 'dropdown-radio-item')).toHaveLength(0)
+    expect(findAll(tree, (n) => n.attrs['aria-label'] === 'Tema')).toHaveLength(0)
   })
 
   it('col nome dal main: il cerchio con l’INIZIALE e il nome, una riga sola; niente «ollama», niente il modello finto, niente il nome del bot', async () => {
@@ -497,7 +498,7 @@ describe('BR1 + A2 — una misura, un peso, un solo accento', () => {
   const nameOf = (row: HtmlNode): HtmlNode => findAll(row, (n) => has(n, 'truncate'))[0]!
   const weights = (n: HtmlNode): string[] => cls(n).filter((c) => ['font-medium', 'font-semibold', 'font-bold'].includes(c))
 
-  it('UNA sola misura per le icone svg delle righe: 16 (size-4), nello slot da 16 o nel bottone «⋯» da 24; nessuna mascotte nelle righe (A2.2)', () => {
+  it('UNA sola misura per le icone svg delle righe: 16 (size-4), nello slot da 16 o nel bottone «⋯» da 24; un ritratto per bot', () => {
     const tree = renderSidebar()
     const icone = rowsOf(tree).flatMap(iconsOf)
     expect(icone.length).toBeGreaterThanOrEqual(9)
@@ -506,8 +507,8 @@ describe('BR1 + A2 — una misura, un peso, un solo accento', () => {
       const dove = ancestorOf(svg, (a) => has(a, 'size-4') || has(a, 'size-6'))
       expect(dove, `l'icona ${cls(svg).join(' ')} sta nello slot (16) o in un bottone da 24`).toBeTruthy()
     }
-    // A2.2: nessuna mascotte nel principale né robottino nelle squadre
-    expect(rowsOf(tree).flatMap(iconsOf).filter((s) => has(s, 'bot-svg'))).toHaveLength(0)
+    // A2.2: ritratto nel principale né robottino nelle squadre
+    expect(rowsOf(tree).flatMap(iconsOf).filter((s) => has(s, 'bot-svg'))).toHaveLength(findAll(tree, n => has(n, 'row-portrait')).length)
   })
 
   it('un solo peso per i nomi delle righe NON attive (regolare); la riga attiva: lo sfondo muted e nome medium in primary (A2.6)', () => {

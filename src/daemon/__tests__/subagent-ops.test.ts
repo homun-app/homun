@@ -70,6 +70,13 @@ describe('fase 12 (punto 5): il risveglio del padre, UNO per lotto', () => {
     expect(String((wakes[0]!.payload as { text: string }).text)).toContain('sub_j3')
   })
 
+  it('preserves the original request id in the durable wake after boot', () => {
+    const a = seed({ id: 'sub_origin', batchId: 'origin', parentEntryId: 42 })
+    closeSubagent(store.db(), a.id, { status: 'done', summary: 'done', finishedAt: 2000 })
+    sealBatchesAtBoot(store.db(), emit)
+    expect(listJobs(store.db()).some(j => (j.payload as { extraMeta?: { parentEntryId?: number } }).extraMeta?.parentEntryId === 42)).toBe(true)
+  })
+
   it('lotto incompleto → NESSUN risveglio; ultimo terminale → UN job SUBAGENTS_DONE', () => {
     const a = seed({ id: 'sub_w1', batchId: 'bw1' })
     const b = seed({ id: 'sub_w2', batchId: 'bw1' })
@@ -184,5 +191,55 @@ describe('fase 12 (punto 5): il recupero dei lotti al boot', () => {
     expect(listJobs(store.db()).filter((j) => (j.payload as { extraMeta?: { subagentBatch?: string } }).extraMeta?.subagentBatch === 'bb2')).toEqual([])
     // l'evento di cambio stato è partito per il padre
     expect(events.some((e) => e.type === 'subagents' && e.parentId === parent.id)).toBe(true)
+  })
+})
+
+describe('durable wake ownership', () => {
+  const wakes = (batch: string) => listJobs(store.db()).filter(j =>
+    (j.payload.extraMeta as { subagentBatch?: string } | undefined)?.subagentBatch === batch)
+
+  it('recovers the originating scope at boot, independently of the caller', async () => {
+    const { inMission } = await import('../../main/store/mission-context')
+    const db = store.db()
+    for (const [batch, root] of [['owned-A', 91], ['owned-B', 92], ['ordinary', undefined]] as const) {
+      const row = inMission(root, () => seed({ batchId: batch }))
+      closeSubagent(db, row.id, { status: 'done', summary: batch, finishedAt: 1 })
+      sealBatch(db, batch)
+    }
+    inMission(93, () => wakeDueBatchesAtBoot(db, emit))
+    wakeDueBatchesAtBoot(db, emit)
+    expect(wakes('owned-A').map(j => j.payload.missionId)).toEqual([91])
+    expect(wakes('owned-B').map(j => j.payload.missionId)).toEqual([92])
+    expect(wakes('ordinary').map(j => j.payload.missionId)).toEqual([undefined])
+  })
+
+  it('keeps mixed scopes pending without sending a combined report', async () => {
+    const { inMission } = await import('../../main/store/mission-context')
+    const db = store.db()
+    for (const root of [91, undefined]) {
+      const row = inMission(root, () => seed({ batchId: 'mixed' }))
+      closeSubagent(db, row.id, { status: 'done', summary: 'private', finishedAt: 1 })
+    }
+    sealBatch(db, 'mixed')
+    wakeDueBatchesAtBoot(db, emit)
+    expect(wakes('mixed')).toHaveLength(0)
+    expect(db.prepare("SELECT COUNT(*) AS n FROM subagents WHERE batch_id='mixed' AND woken=0").get()?.n).toBe(2)
+  })
+
+  it('does not consume the batch or notify before a failed enqueue commits', () => {
+    const db = store.db()
+    const row = seed({ batchId: 'disk-full' })
+    closeSubagent(db, row.id, { status: 'done', summary: 'ok', finishedAt: 1 })
+    sealBatch(db, row.batch_id)
+    const prior = events.length
+    db.exec("CREATE TEMP TRIGGER fail_wake BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+    try {
+      expect(() => wakeDueBatchesAtBoot(db, emit)).toThrow('disk full')
+    } finally { db.exec('DROP TRIGGER fail_wake') }
+    expect(events.length).toBe(prior)
+    expect(getSubagent(db, row.id)?.woken).toBe(0)
+    wakeDueBatchesAtBoot(db, emit)
+    wakeDueBatchesAtBoot(db, emit)
+    expect(wakes(row.batch_id)).toHaveLength(1)
   })
 })

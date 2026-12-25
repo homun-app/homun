@@ -40,7 +40,8 @@
 // memoria di pochi MB l'utente restava senza memoria. La memoria risulta non
 // disponibile col motivo «space» e il resto di Homun funziona.
 import { createHash } from 'node:crypto'
-import { copyFileSync, cpSync, createReadStream, existsSync, readdirSync, renameSync, rmSync, statSync, mkdtempSync } from 'node:fs'
+import { BACKUP_MESSAGE, BACKUP_WARNING, assertLiveProfile } from './recovery-guard'
+import { writeFileSync, copyFileSync, cpSync, createReadStream, existsSync, readdirSync, renameSync, rmSync, statSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -295,6 +296,9 @@ export async function backupCellsBeforeMigration(opts: BackupOpts): Promise<Back
   const { dataDir, engineSchema } = opts
   const memoryDir = join(dataDir, MEMORY_DIR)
   if (!existsSync(dataDir)) return { kind: 'none' }
+  try { assertLiveProfile(dataDir) } catch (error) {
+    return { kind: 'failed', error: String(error) }
+  }
   // la mezza copia di una corsa morta non è una copia: via, prima di guardare il resto
   for (const name of readdirSync(dataDir)) {
     if (name.startsWith(PARTIAL_PREFIX)) rmSync(join(dataDir, name), { recursive: true, force: true })
@@ -318,8 +322,18 @@ export async function backupCellsBeforeMigration(opts: BackupOpts): Promise<Back
   }
   if (tooNew) return { kind: 'too-new', file: tooNew.file, schema: tooNew.schema }
   if (!older.length) return { kind: 'none' }
+  // A legacy backup without a registry remains compatible with the legacy
+  // rollback. Never reuse an unmarked registry or a different registry state.
+  const registryFiles = (dir: string) => readdirSync(dir).filter(name => /^grants\.db($|-)/i.test(name)).sort()
+  const registry = registryFiles(memoryDir)
   // una volta sola: la copia fatta per questo schema vale finché quelle celle restano com'erano
   for (const dir of backupsOf(dataDir, fromSchema)) {
+    try {
+      if (JSON.stringify(registryFiles(dir)) !== JSON.stringify(registry)) continue
+      if (registry.length && !existsSync(join(dir, BACKUP_WARNING))) continue
+      const matches = await Promise.all(registry.map(name => sameFile(join(dir, name), join(memoryDir, name))))
+      if (!matches.every(Boolean)) continue
+    } catch { continue }
     if (await backupStillValid(dir, memoryDir, older)) return { kind: 'skipped', dir, fromSchema }
   }
   // lo spazio: DUE volte la cartella più il margine fisso (bytesNeededForBackup) — la copia e la migrazione
@@ -334,6 +348,9 @@ export async function backupCellsBeforeMigration(opts: BackupOpts): Promise<Back
     const copied = filesUnder(memoryDir)
     for (const rel of copied) {
       if (!(await sameFile(join(memoryDir, rel), join(partial, rel)))) throw new Error(`${rel} in the copy is not the file of the folder`)
+    }
+    if (registry.length || registryFiles(partial).length) {
+      writeFileSync(join(partial, BACKUP_WARNING), BACKUP_MESSAGE, { flag: 'wx', mode: 0o600 })
     }
     const dir = join(dataDir, backupDirName(fromSchema, dayOf(opts.now ?? new Date()), (name) => existsSync(join(dataDir, name))))
     renameSync(partial, dir)

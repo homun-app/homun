@@ -31,10 +31,88 @@ export const SERVER_DESC_CHARS = 80
  * «create agent».
  */
 function tokens(s: string): string[] {
-  return (s.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}]*/gu) ?? []).filter((t) => t.length > 1 || /\d/.test(t))
+  // Keep the original token too, so liststock still finds a listStock connector.
+  const raw = s.match(/[\p{L}\p{N}]+/gu) ?? []
+  return raw.flatMap(word => {
+    const parts = word.split(/(?<=\p{Ll})(?=\p{Lu}\p{Ll})/u)
+    return parts.length > 1 ? [word, ...parts] : parts
+  }).map(word => word.toLowerCase()).filter(t => t.length > 1 || /\d/.test(t))
+}
+
+const italianObjects = new Map(Object.entries({
+  ordini: 'orders', eventi: 'events', messaggi: 'messages', bozza: 'draft', bozze: 'drafts',
+  prezzo: 'price', prezzi: 'prices', disponibilità: 'stock', giacenze: 'stock', stock: 'stock',
+  file: 'file', prodotti: 'products', fatture: 'invoices', documenti: 'documents',
+  contatti: 'contacts', progetti: 'projects', calendari: 'calendars'
+}))
+
+// Only expand a small set of explicit lookups. A prohibition can narrow
+// discovery but must never add a write or match on the shared noun alone.
+const lookupVerbs = new Map(Object.entries({
+  leggi: 'read', leggere: 'read', leggimi: 'read', read: 'read',
+  mostra: 'list', mostrare: 'list', mostrami: 'list', elenca: 'list', elencare: 'list',
+  visualizza: 'list', visualizzare: 'list', controlla: 'list', controllare: 'list', list: 'list',
+  cerca: 'search', cercare: 'search', search: 'search'
+}))
+const exclusion = /(?:^|[^\p{L}\p{N}_])(?:non|mai|senza|evita|vietato|vietata|not|don['’]t|never|avoid|without)(?![\p{L}\p{N}_])/u
+
+// null means abstain, undefined means keep ordinary keyword ranking.
+function requestedOperation(query: string): string[] | null | undefined {
+  const clean = query.trim().toLowerCase().replace(/\s+/g, ' ')
+  const negative = exclusion.exec(clean)
+  let request = clean
+  let denied = ''
+  if (negative) {
+    // Accept a complete lookup before the restriction, or a separate
+    // affirmative request after a semicolon. Leave ambiguous prose alone.
+    const clauses = clean.split(';')
+    if (clauses.length > 2) return null
+    if (clauses.length === 2 && !exclusion.test(clauses[1]!)) {
+      request = clauses[1]!
+      denied = clauses[0]!
+    } else {
+      request = clean.slice(0, negative.index).replace(/ (?:ma|e|but|and|do|but do|and do)$/u, '')
+      denied = clean.slice(negative.index)
+    }
+  }
+  // Strip only presentation and simple time qualifiers. Keep the action
+  // and object together, and never apply these expansions to writes.
+  let phrase = request.trim()
+  let end = phrase.length
+  while (end && /[,.:!?;–—-]/u.test(phrase[end - 1]!)) end--
+  phrase = phrase.slice(0, end).trim()
+    .replace(/^(?:per favore|per cortesia|please),? /u, '')
+    .replace(/^puoi |^mi puoi /u, '').replace(/^fammi vedere /u, 'mostra ')
+    .replace(/,? (?:e basta|per favore|per cortesia|please|di ieri|di oggi|di domani)$/u, '')
+  const pair = /^(\p{L}+) (?:(?:il|la|lo|i|gli|le|una|un|the) )?(\p{L}+)$/u.exec(phrase)
+  if (pair) {
+    const action = pair[1]!
+    const noun = pair[2]!
+    const verb = lookupVerbs.get(action)
+    const english = action === 'read' || action === 'list' || action === 'search'
+    const object = english ? noun : italianObjects.get(noun)
+    if (verb && object && (!english || negative)) {
+      if (tokens(denied).some(word => lookupVerbs.get(word.replace(/r(?:lo|la|li|le)$/u, 're')) === verb)) return null
+      return [verb, object]
+    }
+    // Preserve the original exact grammar for save/watch only.
+    if (phrase === clean && object && noun !== 'stock' && !phrase.includes(' the ')) {
+      if (action === 'salva') return ['save', object]
+      if (action === 'monitora') return ['watch', object]
+    }
+  }
+  return negative ? null : undefined
+}
+
+// A short Italian catalog label, never a request to operate on an account.
+export function connectorCatalogLabel(query: string): boolean {
+  const key = query.trim().toLowerCase()
+  return /^(?:[\p{L}\p{N}-]+\s+){0,3}connettor[ei]$/u.test(key) &&
+    !exclusion.test(key) && !tokens(key).some(word => lookupVerbs.has(word))
 }
 
 export interface RankableTool {
+  operationNames?: string[]
   name: string
   description?: string
   /** nomi dei parametri obbligatori (contano nel punteggio) */
@@ -48,7 +126,10 @@ export interface RankableTool {
  * La query vuota restituisce i primi 8 in ordine alfabetico.
  */
 export function rankTools(tools: RankableTool[], query: string, limit = FIND_TOOLS_LIMIT): RankableTool[] {
+  const operation = requestedOperation(query)
+  if (operation === null) return []
   const q = tokens(query)
+  const exact = query.trim().toLowerCase()
   const fields = tools.map((t) => ({
     t,
     name: tokens(t.name),
@@ -62,17 +143,34 @@ export function rankTools(tools: RankableTool[], query: string, limit = FIND_TOO
   }
   const n = fields.length || 1
   const scored = fields.map((f) => {
+    if (exact && f.t.name.toLowerCase() === exact) return { t:f.t, score:Number.MAX_SAFE_INTEGER }
+    if (q.length > 1 && q.length === f.name.length && q.every((word,i) => f.name[i] === word)) {
+      return { t:f.t, score:Number.MAX_SAFE_INTEGER - 1 }
+    }
+    if (operation && (f.t.operationNames ?? [f.t.name]).some(name => {
+      const action = name.split('__').at(-1)!.toLowerCase()
+      return action === operation.join('_') || action === operation.join('') || action === operation.join('-')
+    })) return { t:f.t, score:Number.MAX_SAFE_INTEGER - 2 }
+    // A recognized request such as "leggi file" must not also expose
+    // delete_file, even when the requested operation is unavailable.
+    if (operation) return { t: f.t, score: 0 }
     let score = 0
     for (const tok of q) {
       const idf = Math.log(1 + n / (1 + (df.get(tok) ?? 0)))
       const tf = 3 * f.name.filter((x) => x === tok).length + 2 * f.params.filter((x) => x === tok).length + f.desc.filter((x) => x === tok).length
       if (tf > 0) score += idf * (tf / (tf + 2))
+      // If no exact token exists anywhere, try a conservative prefix.
+      else if (tok.length >= 4 && !df.has(tok)) {
+        const weight = f.name.some(x => x.startsWith(tok)) ? 3 : f.params.some(x => x.startsWith(tok)) ? 2 :
+          f.desc.some(x => x.startsWith(tok)) ? 1 : 0
+        score += idf * weight / 12
+      }
     }
     return { t: f.t, score }
   })
   // con una query i punteggi a ZERO non si restituiscono: find_tools attiva
   // solo ciò che MATCHA (altrimenti attiverebbe tutto il catalogo)
-  const onlyMatching = q.length > 0
+  const onlyMatching = exact.length > 0
   return scored
     .filter((x) => (onlyMatching ? x.score > 0 : true))
     .sort((a, b) => (b.score - a.score) || a.t.name.localeCompare(b.t.name))
@@ -135,18 +233,19 @@ export function connectorsActiveSection(servers: Array<{ name: string; toolCount
  * primi risultati. Puro: le righe dell'indice le costruisce il chiamante
  * (turn-tools.ts) dai gruppi presenti nel turno.
  */
-export function findToolsGroupedDef(indexLines: string[]): ToolDef {
+export function findToolsGroupedDef(indexLines: string[], distinguishSetup = false): ToolDef {
   return {
     name: 'find_tools',
     description:
-      'Finds and ACTIVATES the tool groups that are not in your tool list: their tools become callable by name from the next step. ' +
-      'Groups available in this turn:\n' +
+      (distinguishSetup
+        ? 'ACTIVATES groups for the next step. Use ONE field. For connected apps use query by name or group by exact mcp: id. connectors is for setup.\n'
+        : 'ACTIVATES groups. Call their tools by name from the next step. Available groups\n') +
       indexLines.join('\n'),
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Keywords of what you need: activates the matching groups (max 2)' },
-        group: { type: 'string', description: 'Exact group id from the index above: activates that group' }
+        query: { type: 'string', description: 'Keywords (up to 2 groups)' },
+        group: { type: 'string', description: 'Exact group id above' }
       }
     }
   }

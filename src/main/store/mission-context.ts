@@ -1,3 +1,4 @@
+import { openChatText } from './chat-protection'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -11,6 +12,11 @@ export const missionPrivateTool = (name: string) =>
 
 const scope = new AsyncLocalStorage<number>()
 export const currentMission = (): number | undefined => scope.getStore()
+
+// Only expose gateway account details when its tools belong to this mission turn.
+export const includeGatewayAccounts = (tools: readonly { name: string }[] = []) =>
+  currentMission() === undefined || tools.some(t => t.name.startsWith('mcp__composio__'))
+
 export function inMission<T>(root: number | undefined, work: () => T): T {
   return root === undefined ? scope.exit(work) : scope.run(root, work)
 }
@@ -43,6 +49,14 @@ export const MISSION_DDL = `
     expires INTEGER NOT NULL,
     status TEXT NOT NULL,
     PRIMARY KEY (root, member)
+  );
+  CREATE TABLE IF NOT EXISTS mission_reassignments (
+    root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+    message INTEGER NOT NULL,
+    previous TEXT NOT NULL,
+    member TEXT NOT NULL,
+    PRIMARY KEY (root, member),
+    UNIQUE (root, previous)
   );
   CREATE TABLE IF NOT EXISTS mission_quality (
     root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
@@ -91,5 +105,28 @@ export function missionRoot(db: DatabaseSync, group: number, root: number | null
 
 export function linkUsage(db: DatabaseSync, id: number | bigint): void {
   const root = currentMission()
-  if (root) db.prepare('INSERT INTO mission_usage SELECT ?, root FROM team_missions WHERE root=?').run(id, root)
+  if (!root) return
+  const link = db.prepare('INSERT INTO mission_usage SELECT ?, root FROM team_missions WHERE root=?').run(id, root)
+  if (!link.changes) throw new Error('Mission usage could not be attributed')
+}
+
+// Both the model and the comparison must use the exact version reviewed.
+// Version zero records a correction requested without a delivery. A legacy
+// link alone cannot identify the draft, even if only one summary remains.
+export function previousMissionReview(db: DatabaseSync, root: number) {
+  const reviews = db.prepare(`SELECT r.checks, r.version, msg.group_id, msg.text, q.report,
+      (SELECT json_group_array(criterion) FROM mission_decisions WHERE root=r.root AND version=r.version) AS resolved
+    FROM team_missions current
+    JOIN team_missions p ON p.root=current.previous AND p.root<current.root AND p.state='revised'
+      AND p.group_id=current.group_id AND p.coordinator=current.coordinator AND p.family=current.family
+    JOIN mission_reviews r ON r.root=p.root AND r.decision='revised'
+    LEFT JOIN mission_quality q ON q.root=r.root AND q.version=r.version
+    LEFT JOIN group_messages msg ON msg.id=r.version AND msg.group_id=p.group_id AND msg.root_id=p.root
+      AND msg.summary=1 AND msg.author_kind='agent' AND msg.author_id=p.coordinator
+    WHERE current.root=? LIMIT 2`).all(root)
+  const review = reviews[0]
+  if (reviews.length !== 1 || (review.version !== 0 && review.text == null)) return null
+  const { group_id, ...previous } = review
+  if (previous.text != null) previous.text = openChatText(db, 'group_messages', Number(group_id), Number(previous.version), previous.text)
+  return previous
 }

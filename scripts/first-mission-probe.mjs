@@ -43,6 +43,12 @@ try {
   await s.attendiTestid('guide-probe-ok')
   await shot('model')
   await guide('continue')
+  // The computer step is optional. This offline journey never prepares a VM.
+  await s.attendi('!!document.querySelector("[data-testid=guide-step-computer], [data-testid=guide-step-approvals]")')
+  if (await s.eval('return !!document.querySelector("[data-testid=guide-step-computer]")')) {
+    await guide('skip')
+  }
+  await s.attendiTestid('guide-step-approvals')
   await guide('approvals-ask')
   await s.attendi('document.querySelector("[data-testid=guide-continue]").disabled === false')
   await guide('continue')
@@ -52,7 +58,12 @@ try {
   await s.clic('focus-dismiss')
   await s.clicAria('Nuovo')
   await s.scrivi('#sandbot-new-bot-name', 'Luna')
-  await s.clicTesto('Crea Luna')
+  await s.scrivi('[data-testid=bot-purpose]', 'Organizza il lavoro del team.')
+  await s.clic('bot-next')
+  await s.attendiTestid('shuffle-look')
+  await s.clic('bot-next')
+  await s.attendiTestid('bot-role')
+  await s.clic('bot-next')
   await s.attendiTesto('private-chat-314')
   const agents = await s.rpc('listAgents()')
   assert.equal(agents.length, 2)

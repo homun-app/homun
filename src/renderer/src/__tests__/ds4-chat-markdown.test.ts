@@ -145,7 +145,7 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
       expect(classes(c).some((x) => x.startsWith('bg-'))).toBe(false)
     }
     for (const c of td) {
-      for (const cls of ['text-body', 'border-border/50']) expect(has(c, cls), cls).toBe(true)
+      for (const cls of ['text-body', 'border-border/50', 'wrap-break-word', 'min-w-[14ch]', 'max-w-[32ch]']) expect(has(c, cls), cls).toBe(true)
     }
   })
 
@@ -343,5 +343,33 @@ describe('DS4: .page-prose (il documento aperto) — solo le differenze della pa
     for (const v of ['--text-reading', '--text-reading--line-height', '--text-page', '--text-page--line-height', '--text-title', '--spacing-section-head', '--font-display']) {
       expect(out, `${v} nel CSS compilato`).toMatch(new RegExp(`${v.replace(/-/g, '\\-')}\\s*:`))
     }
+  })
+})
+
+it('waits for the reader, identifies only the origin and never nests buttons inside links', () => {
+  const html = renderHtml(createElement(BotMarkdown, {
+    text: '![Profile](https://img.example.test:8443/path?q=hidden) [![Linked](https://cdn.example.test/img)](https://docs.example.test/) ![Other](//other.example.test/a.jpg)'
+  }))
+  expect(html).toContain('img.example.test:8443')
+  expect(html).not.toContain('hidden')
+  expect(html).not.toContain('cdn.example.test')
+  expect(html).not.toContain('other.example.test')
+  expect(html).toContain('Linked')
+  expect(html.match(/data-testid="remote-load"/g)).toHaveLength(1)
+  expect(html).not.toContain('<img')
+})
+
+describe('reading direction in mixed-language messages', () => {
+  it('keeps paragraphs independent and excludes code from the vote', () => {
+    const root = render('API — **مرحبا بالعالم**\n\nOrdine ١٢٣\n\nשלום `veryLongIdentifier`\n\n~~~\nשלום\n~~~')
+    expect(findAll(root, n => n.tag === 'p').map(n => n.attrs.dir)).toEqual(['rtl', 'auto', 'rtl'])
+    expect(first(root, n => n.tag === 'pre').attrs.dir).toBe('ltr')
+    expect(first(root, n => n.tag === 'code').attrs.dir).toBe('ltr')
+  })
+
+  it('uses the first label, falling back through numeric rows without reordering text', () => {
+    const root = render('| ١ | ٢ |\n|---|---|\n| 3 | 4 |\n| שלום | ABC |\n\n| SKU | سعر |\n|---|---|\n| X | 5 |\n\n| 1 |\n|---|\n| 2 |')
+    expect(findAll(root, n => n.tag === 'table').map(n => n.attrs.dir)).toEqual(['rtl', 'ltr', 'ltr'])
+    expect(findAll(root, n => n.tag === 'td').map(textOf)).toEqual(['3','4','שלום','ABC','X','5','2'])
   })
 })

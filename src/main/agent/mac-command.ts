@@ -1,3 +1,4 @@
+import { folderSignal } from '../store/agent-folders'
 // fase cartelle-mac (CM6): comando_mac — comandi veri sul Mac, dentro la
 // sandbox. Il comando gira SEMPRE dentro sandbox-runtime (host-engines.ts:
 // la libreria come libreria, SandboxManager iniettabile nei test). Il profilo:
@@ -276,14 +277,15 @@ export function macCommandVerdict(a: ShellAnalysis, grants: readonly string[]): 
 
 export interface MacSpawnerResult { stdout: string; stderr: string; exitCode: number; timedOut?: boolean }
 export interface MacSpawner {
-  (argv: string[], opts: { env: NodeJS.ProcessEnv; cwd?: string; timeoutMs: number }): Promise<MacSpawnerResult>
+  (argv: string[], opts: { env: NodeJS.ProcessEnv; cwd?: string; timeoutMs: number; signal?: AbortSignal; grantCurrent?: () => boolean }): Promise<MacSpawnerResult>
 }
 
 /** L'uscita oltre questa si taglia (e il processo si ferma). */
 const MAX_STDOUT = 8 * 1024 * 1024
 
 /** Il lancio vero: argv puro (la shell e sandbox-exec li ha messi la libreria), ucciso al tempo scaduto — con tutto il suo gruppo. */
-export const spawnMac: MacSpawner = (argv, { env, cwd, timeoutMs }) => new Promise((resolve, reject) => {
+export const spawnMac: MacSpawner = (argv, { env, cwd, timeoutMs, signal, grantCurrent }) => new Promise((resolve, reject) => {
+  signal?.throwIfAborted()
   const p = spawn(argv[0]!, argv.slice(1), { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   let stdout = ''
   let stderr = ''
@@ -296,6 +298,17 @@ export const spawnMac: MacSpawner = (argv, { env, cwd, timeoutMs }) => new Promi
     }
   }
   const timer = setTimeout(() => { timedOut = true; stop() }, timeoutMs)
+  signal?.addEventListener('abort', stop, { once: true })
+  const monitor = grantCurrent && setInterval(() => {
+    try { if (!grantCurrent()) stop() }
+    catch { stop() }
+  }, 250)
+  const cleanup = () => {
+    clearTimeout(timer)
+    clearInterval(monitor)
+    signal?.removeEventListener('abort', stop)
+  }
+  p.once('exit', cleanup)
   p.stdout?.setEncoding('utf8')
   p.stderr?.setEncoding('utf8')
   p.stdout?.on('data', (d: string) => {
@@ -306,11 +319,12 @@ export const spawnMac: MacSpawner = (argv, { env, cwd, timeoutMs }) => new Promi
     stderr += d
     if (stderr.length > MAX_STDOUT) stop()
   })
-  p.on('error', (e) => { clearTimeout(timer); reject(e) })
-  p.on('close', (code) => { clearTimeout(timer); resolve({ stdout, stderr, exitCode: code ?? -1, ...(timedOut ? { timedOut: true } : {}) }) })
+  p.on('error', (e) => { cleanup(); reject(e) })
+  p.on('close', (code) => { cleanup(); resolve({ stdout, stderr, exitCode: code ?? -1, ...(timedOut ? { timedOut: true } : {}) }) })
 })
 
 export interface MacCommandDeps {
+  grantCurrent?: () => boolean
   /** le cartelle collegate col permesso (default: quelle del bot, dallo store) */
   folders?: Array<{ path: string; mode: string }>
   /** le cartelle concesse per il turno (CM5): lette, mai in scrittura */
@@ -401,6 +415,8 @@ export async function runMacCommand(agentId: string, input: Record<string, unkno
   if (!command) return refuse('comando_mac: command is required (the shell line to run on the Mac).')
   if (command.length > MAC_COMMAND_MAX_LENGTH) return refuse(`comando_mac: the command is too long (max ${MAC_COMMAND_MAX_LENGTH} characters).`)
   const linked = await import('./linked-folders')
+  const signal = folderSignal(agentId)
+  const revoked = () => signal.aborted
   const ctx = deps.ctx ?? linked.boundaryContext()
   const folders = deps.folders ?? linked.linkedFolderModes(agentId)
   const writeFolders = folders.filter((f) => f.mode === 'write').map((f) => f.path)
@@ -429,13 +445,28 @@ export async function runMacCommand(agentId: string, input: Record<string, unkno
       TMPDIR: tmp, TMP: tmp, TEMP: tmp,
       ...(rgDir ? { PATH: `${rgDir}${delimiter}${wrapped.env.PATH ?? ''}` } : {})
     }
+    // Analysis and wrapping both yield. Keep the original profile, but
+    // never launch it if any of its write permissions has since been lost.
+    if (revoked() || deps.grantCurrent?.() === false) {
+      return refuse('comando_mac: permission changed before launch. The command did not run.', { foldersChanged: true })
+    }
+    if (writeFolders.length) {
+      const current = deps.folders ?? linked.linkedFolderModes(agentId)
+      const writable = new Set(current.filter(f => f.mode === 'write').map(f => f.path))
+      if (writeFolders.some(path => !writable.has(path))) {
+        return refuse('comando_mac: folder permissions changed during preparation. The command did not run.', { foldersChanged: true })
+      }
+    }
     try {
-      r = await spawner(wrapped.argv, { env, cwd: ctx.home, timeoutMs })
+      r = await spawner(wrapped.argv, { env, cwd: ctx.home, timeoutMs, signal, grantCurrent: deps.grantCurrent })
     } catch (e) {
       return refuse(`comando_mac: the command could not start (${e instanceof Error ? e.message : String(e)}).`)
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true })
+  }
+  if (revoked() || deps.grantCurrent?.() === false) {
+    return refuse('comando_mac: permission changed after launch. Effects may have occurred. Output withheld.')
   }
   const stderr = r.stderr.trim()
   const body = [r.stdout, stderr ? `\n[stderr]\n${engine.annotate ? engine.annotate(command, stderr) : stderr}` : ''].join('')

@@ -90,10 +90,13 @@ function noticeUiKeys(code: string): Set<string> {
     })
     return out
   }
-  // prima passata: le const (anche quelle che si riferiscono ad altre const)
+  // A conditional reassignment can select another notice on an error path.
   visit(ast, (n) => {
-    if (n.type !== 'VariableDeclarator' || !n.id?.name || !n.init) return
-    consts.set(n.id.name, uiKeysOf(n.init))
+    if (n.type === 'VariableDeclarator' && n.id?.name && n.init) consts.set(n.id.name, uiKeysOf(n.init))
+    if (n.type === 'AssignmentExpression' && n.operator === '=' && n.left?.type === 'Identifier') {
+      const keys = consts.get(n.left.name)
+      if (keys) for (const key of uiKeysOf(n.right)) keys.add(key)
+    }
   })
   // seconda passata: i punti di emissione via chiamata
   const used = new Set<string>()
@@ -153,6 +156,8 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
 
   it('i punti di emissione trovati sono quelli veri (una trentina di id, non uno di più né di meno)', () => {
     expect([...usedIds].sort()).toEqual([
+      'delivery.saved',
+      'delivery.stale',
       'memory.accessChanged',
       'notice.actionUnverified',
       'notice.agentBusyDiscard',
@@ -176,6 +181,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.modelRouteCooled',
       'notice.needModel',
       'notice.noRoutinesToResume',
+      'notice.outputLimit',
       'notice.ownModelUnavailable',
       'notice.queueFull',
       'notice.resume',
@@ -183,6 +189,8 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.routineSkipped',
       'notice.routineWaiting',
       'notice.routinesResumed',
+      'notice.sourcePagesMissing',
+      'notice.sourceQuotesMissing',
       'notice.stepsLimit',
       'notice.taskCancelled',
       'notice.toolLoop',
@@ -190,7 +198,14 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'rpc.draftBlocked',
       'rpc.draftNoVia',
       'rpc.draftSendError',
-      'rpc.draftViaRejected'
+      'rpc.draftViaRejected',
+      'screen.screenDenied',
+      'screen.screenStopped',
+      'team.memberSaved',
+      'team.memberStale',
+      'trigger.folderPaused',
+      'trigger.pollPaused',
+      'trigger.restockUnreadable'
     ])
   })
 
@@ -199,6 +214,18 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
     expect(noticeSeverity('notice.agentBusyQueued')).toBe('info')
     expect(noticeSeverity('notice.boxMigrated')).toBe('info')
     expect(noticeSeverity('notice.boxMigratedFailed')).toBe('info')
+  })
+
+  it('distingue gli aggiornamenti riusciti dalle proposte scadute e dalle operazioni incomplete', () => {
+    expect(noticeSeverity('delivery.saved')).toBe('info')
+    expect(noticeSeverity('team.memberSaved')).toBe('info')
+    expect(noticeSeverity('delivery.stale')).toBe('warning')
+    expect(noticeSeverity('notice.sourcePagesMissing')).toBe('warning')
+    expect(noticeSeverity('notice.sourceQuotesMissing')).toBe('warning')
+    expect(noticeSeverity('screen.screenDenied')).toBe('warning')
+    expect(noticeSeverity('screen.screenStopped')).toBe('warning')
+    expect(noticeSeverity('team.memberStale')).toBe('warning')
+    expect(noticeSeverity('trigger.folderPaused')).toBe('warning')
   })
 
   it('senza id, o con id fuori tabella → info (mai rosso per default)', () => {

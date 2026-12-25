@@ -42,6 +42,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
           sessionId: turnPrep.access.session(sessionId),
           trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
         })
+        finishCall.observe(rstream)
         let racc = ''
         let recoveryCalls: ToolCall[] = []
         let rusage: import('../llm').LlmChunk['usage'] | undefined
@@ -58,7 +59,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
             if (ch.usage) rusage = ch.usage
           }
         } finally {
-          finishCall(rusage)
+          finishCall(rusage, rstream)
         }
         await turnPrep.access.check()
         if (racc.trim()) st.lastFreeText = racc
@@ -142,6 +143,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
           sessionId: turnPrep.access.session(sessionId),
           trace: { turnId: traceTurnId, callIndex: st.traceCallIndex++ }
         })
+        finishCall.observe(fstream)
         let fUsage: import('../llm').LlmChunk['usage'] | undefined
         let fToolCalls: ToolCall[] = []
         try {
@@ -155,7 +157,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
             if (ch.usage) fUsage = ch.usage
           }
         } finally {
-          finishCall(fUsage)
+          finishCall(fUsage, fstream)
         }
         await turnPrep.access.check()
         // le chiamate di strumento inventate nella chiamata finale NON si

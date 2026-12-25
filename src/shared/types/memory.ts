@@ -71,7 +71,14 @@ export interface MemorySearchHitInfo {
 }
 
 /** Lo stato della memoria per l'interfaccia: motore, modello, conteggi. */
+export interface MemoryBackupStatus {
+  date: string
+  schema: number
+  state: 'registry' | 'unknown' | 'incomplete'
+}
+
 export interface MemoryOverview {
+  backups?: MemoryBackupStatus[] | null
   /**
  * Lo stato del motore per l'interfaccia. `reason` è un CODICE del catalogo:
  * 'space' (fase memoria-engramma v0.6.19, E1) dice che non c'è lo spazio

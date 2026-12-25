@@ -1,3 +1,4 @@
+import { CodexSubscription } from '../CodexQuick'
 // Fase impostazioni (I2): la pagina Modelli rifatta sul modello di Rakazo —
 // TRE GRUPPI, nient'altro: «Modello dei bot» (principale + riserve come righe,
 // «Aggiungi riserva»), «Modello delle approvazioni» (una riga, «Nessuno»
@@ -44,6 +45,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from '../ui/button'
 import { FlatList, FlatRow } from '../ui/flat-list'
 import { Input } from '../ui/input'
+import { ScreenModels } from './ScreenModels'
+import { ModelLimitsEditor } from './ModelLimits'
 import { SettingsPage } from './SettingsPage'
 import { SettingsGroup } from './SettingsGroup'
 import { AddProviderSheet, ProviderMark } from './AddProviderSheet'
@@ -248,6 +251,11 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
           </AddRow>
         )}
         {chain === null && <div className={`px-4 py-row-pad text-body text-muted-foreground ${FILETTO}`}>…</div>}
+        <ModelLimitsEditor initial={mainModel?.model ? mainModel : null} />
+      </SettingsGroup>
+
+      <SettingsGroup label={<Trans id="screen.title">Schermo del bot</Trans>}>
+        <ScreenModels />
       </SettingsGroup>
 
       {/* ---- I2.2 · Modello delle approvazioni ---- */}
@@ -331,6 +339,7 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
               />
             )
           )}
+          <CodexSubscription />
         </FlatList>
         <AddRow onClick={() => setAddOpen(true)}>
           <Trans>Aggiungi provider</Trans>

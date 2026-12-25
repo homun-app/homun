@@ -36,6 +36,8 @@ export function targetKey(tool: string, input: Record<string, unknown>): string 
     return `skill ${String(input.name ?? '')}`
   }
   if (tool === 'update_state') {
+    if (input.target === 'delivery_zone') return 'delivery_zone'
+    if (input.target === 'member_model') return 'member_model'
     return input.target === 'routine' ? `routine ${String(input.id ?? '')}` : 'memory'
   }
   // S3 (fase squadra-sicurezza-2): il grant di missione di update_group e

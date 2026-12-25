@@ -117,13 +117,14 @@ describe('A2.3 (fase aspetto): lo stato nella casella di sinistra delle righe de
     expect(findAll(signU!, (n) => hasCls(n, 'state-slot-dot--done'))).toHaveLength(1)
   })
 
-  it('fermo → casella di sinistra vuota; il tempo resta a destra in TUTTI gli stati', () => {
+  it('fermo → solo ritratto a sinistra; il tempo resta a destra in TUTTI gli stati', () => {
     const tree = renderBar(layoutFull)
     let row: HtmlNode | null | undefined = rowOf(tree, 'Fermo')
     while (row && !(row.tag === 'div' && (row.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) row = row.parent
     expect(row).toBeTruthy()
     expect(findAll(row!, (n) => n.attrs['data-testid'] === 'row-state')).toHaveLength(0)
-    expect(rowOf(tree, 'Fermo')!.children[0]!.children).toHaveLength(0)
+    expect(rowOf(tree, 'Fermo')!.children[0]!.children).toHaveLength(1)
+    expect(findAll(rowOf(tree, 'Fermo')!, n => hasCls(n, 'bot-svg'))).toHaveLength(1)
     expect(textOf(row!)).toMatch(/m$|h$|g$|adesso/)
     // A2.4: anche la riga che lavora e quella che aspetta hanno il tempo a destra
     for (const nome of ['Lavora', 'Aspetta']) {
@@ -173,10 +174,10 @@ describe('A2.2 + A2.8: la riga della squadra è solo testo con la freccetta nell
     ], 'w', Date.now() - 60_000)
   ]
 
-  it('nessun side-robot né bot-svg nelle righe della barra; la squadra porta la freccetta nella casella di sinistra', () => {
+  it('tre ritratti e nessun side-robot nelle righe della barra; la squadra porta la freccetta nella casella di sinistra', () => {
     const tree = renderBar(layoutFull, { groups: teams(true) })
     expect(findAll(tree, (n) => hasCls(n, 'side-robot'))).toHaveLength(0)
-    expect(findAll(tree, (n) => hasCls(n, 'bot-svg'))).toHaveLength(0)
+    expect(findAll(tree, (n) => hasCls(n, 'bot-svg'))).toHaveLength(3)
     const chevrons = findAll(tree, (n) => n.tag === 'button' && /^(Apri|Chiudi) i membri di /.test(String(n.attrs['aria-label'] ?? '')))
     expect(chevrons.length).toBe(2)
   })

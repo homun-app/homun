@@ -63,9 +63,7 @@ function forma(root: HtmlNode, etichettaPannello: string) {
   const centro = pillola.parent!
   const riga = centro.parent!
   const i = riga.children.indexOf(centro)
-  const team = etichettaPannello === 'Mostra il pannello dei membri'
-  if (team) expect(riga.children[i+1]?.attrs['aria-label']).toBe('File della chat')
-  const [sinistra, destra] = [riga.children[i - 1]!, riga.children[i + (team ? 2 : 1)]!]
+  const [sinistra, destra] = [riga.children[i - 1]!, riga.children[i + 1]!]
   return { head, pillola, centro, riga, sinistra, destra, etichettaPannello }
 }
 
@@ -108,12 +106,35 @@ describe('BR5 — la pillola del bot al centro, fra due spazi laterali uguali', 
     expect((destra.attrs.class ?? '').split(/\s+/).filter(Boolean).sort()).toEqual((sinistra.attrs.class ?? '').split(/\s+/).filter(Boolean).sort())
   })
 
-  it('TeamChat segue la stessa regola (la aveva già, Q3): la pillola della squadra in un contenitore centrato, lo spazio a sinistra, il bottone o il suo posto a destra', () => {
+  it('TeamChat centres the view switch between equal columns and reserves the panel slot', () => {
     for (const aperto of [false, true]) {
-      const { destra } = forma(renderTeamChat(aperto), 'Mostra il pannello dei membri')
-      controlla(renderTeamChat(aperto), 'Mostra il pannello dei membri', 'w-8')
-      if (!aperto) expect(destra.attrs['aria-label']).toBe('Mostra il pannello dei membri')
-      else expect(destra.attrs['aria-hidden']).toBe('true')
+      const head = first(renderTeamChat(aperto), n => n.attrs['data-col-head'] === 'chat')
+      const row = head.children[0]!
+      for (const c of ['w-full', 'h-full', 'flex', 'items-center']) expect(has(row, c)).toBe(true)
+      expect(row.children).toHaveLength(3)
+      const [left, centre, right] = row.children
+      for (const part of [left!, centre!, right!]) {
+        for (const c of ['flex', 'min-w-0', 'flex-1']) expect(has(part, c)).toBe(true)
+      }
+      const team = first(left!, n => n.tag === 'button')
+      expect(team.attrs['aria-expanded']).toBe(String(aperto))
+      expect(team.attrs['aria-label'] ?? '').not.toContain('Mostra il pannello')
+      for (const c of ['min-w-0', 'max-w-full', 'h-control-sm']) expect(has(team, c)).toBe(true)
+      expect(findAll(team, n => has(n, 'truncate')).length).toBeGreaterThan(0)
+      expect(has(centre!, 'justify-center')).toBe(true)
+      expect(findAll(centre!, n => n.tag === 'button').map(n => [n.attrs['aria-label'], n.attrs['aria-pressed']]))
+        .toEqual([['Chat', 'true'], ['Mappa', 'false']])
+      expect(has(right!, 'justify-end')).toBe(true)
+      const [file, settings, panel] = right!.children
+      expect(file!.attrs['aria-label']).toBe('File della chat')
+      expect(settings!.attrs['aria-label']).toBe('Impostazioni')
+      if (!aperto) {
+        expect(panel!.attrs['aria-label']).toBe('Mostra il pannello dei membri')
+        expect(has(panel!, 'w-control-sm')).toBe(true)
+      } else {
+        expect(panel!.attrs['aria-hidden']).toBe('true')
+        expect(has(panel!, 'w-8') && has(panel!, 'shrink-0')).toBe(true)
+      }
     }
   })
 

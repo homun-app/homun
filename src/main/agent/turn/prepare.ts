@@ -1,20 +1,26 @@
+import { ownerWordsOf } from '../auto-review'
+import { screenRoutes } from '../screen-reader'
+import { boundedLimits, limitsKey, validLimits } from '../../../shared/model-limits'
+import { hasQueuedCorrection } from '../../store/jobs'
+import { deliveryTransaction } from '../../store/delivery'
 import { beginMemoryTurn } from '../../memory/turn-access'
 // La PREPARAZIONE del turno: contesto del task, ripresa, compattazione, gli
 // strumenti del turno, la catena delle rotte, il prompt di sistema e i
 // messaggi. Era la prima metà del corpo di runTurn.
 // Torna 'exit' quando il turno si è già chiuso qui dentro (task annullato,
 // ripresa già completa).
-import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
+import { currentMission, includeGatewayAccounts, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import type { TurnCtx, TurnState } from './types'
 import { boxRunCommandIsolated } from './turn-helpers'
-import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, updateTask } from '../../store/db'
+import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, openTaskStates, updateTask } from '../../store/db'
 import { recordToolUse } from '../../store/tool-use'
 import { type ChatMessage } from '../llm'
-import { systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE_SILENT_REPLY_GUIDANCE, macFoldersBlock, subagentSystemPrompt } from '../prompts'
+import { introSystemPrompt, systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE_SILENT_REPLY_GUIDANCE, macFoldersBlock, subagentSystemPrompt } from '../prompts'
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
-import { buildMessages, stampedUserContent, visibleReplyEntries } from '../history'
-import { pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
+import { buildTurnMessages, historyScope, stampedUserContent, visibleReplyEntries } from '../history'
+import { routineProgress } from '../turn-sends'
+import { resumedExternalEvidence, pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
 import { buildMemorySection } from '../../memory/memory-store'
@@ -31,7 +37,7 @@ import { isCooled, cooledUntil } from '../route-health'
 import { modelCapabilities, routeModelCaps } from '../llm-pi'
 import { readOllamaCapabilities } from '../live-models'
 import { type ThinkingSetting, type AgentFolderInfo, type ProviderConfig } from '../../../shared/types'
-import { toolsForTurnSource, isBotIntroTurn } from '../connectors-policy'
+import { documentationConnectorHint, toolsForTurnSource, isBotIntroTurn } from '../connectors-policy'
 import { connectionsNowSection } from '../connected-apps'
 import { toolsDeferred, connectorsActiveSection, DEFAULT_MAX_INLINE_TOOLS } from '../../mcp/find-tools'
 import { assembleTurnTools, offeredMcpOf, toolDefsOfGroups, activeGroupsFromTranscript, applyBoxNoInternet, mcpGroupOf, type ToolGroupPresent } from '../turn-tools'
@@ -62,6 +68,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // mentre era in coda non parte; ogni avvio di job del task lo riporta working
   if (opts.taskId !== undefined) {
     const t = getTask(opts.taskId)
+    if (t && (t.agent_id !== agentId || t.status === 'done' || t.status === 'failed')) return 'exit'
     if (!t || t.status === 'cancelled') {
       appendEntry(uiSystemEntry(agentId, 'notice', ui(UI.taskCancelled, { id: opts.taskId })))
       emitLastEntry(agentId, emit)
@@ -82,9 +89,27 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     setStatus(agentId, 'idle', emit)
     return 'exit'
   }
+  // The queued batch carries only a reference. Resolve it in the parent's
+  // authorized history, including on resume, never in the child result.
+  const wake = opts.initiator === 'SUBAGENTS_DONE'
+  const origin = opts.extraMeta?.parentEntryId
+  const parentEntryId = wake && typeof origin === 'number' && origin > access.floor &&
+    origin < (opts.resume?.entryId ?? Infinity) && !root && !ctx.untrustedTurn ? origin : undefined
+  ctx.ownerWords = ownerWordsOf({
+    source, userText, initiator: opts.initiator, agentMessage: opts.agentMessage,
+    externalEvent: opts.externalEvent, groupTurn: opts.groupTurn, parentEntryId,
+    subagent: opts.subagent, taskId: opts.taskId,
+    get entries() {
+      const rows = getEntries(agentId, parentEntryId ? parentEntryId - 1 : access.floor)
+      if (wake && rows.some(e => e.meta?.revisionOf === parentEntryId)) return []
+      return opts.resume ? rows.filter(e => e.id < opts.resume!.entryId) : rows
+    }
+  })
+  if (wake && !ctx.ownerWords) ctx.untrustedTurn = true
   const lookAround = ctx.run.lookAround
-  const scopedEntries = () => getEntries(agentId, lookAround ? Math.max(access.floor, st.turnEntryId - 1) : access.floor).filter(e =>
-    e.meta?.taskId === opts.taskId && e.meta?.missionRoot === root)
+  const scopedEntries = () => historyScope(
+    getEntries(agentId, lookAround ? Math.max(access.floor, st.turnEntryId - 1) : access.floor), opts.taskId, root
+  )
 
   /**
    * Fase risposta (R5): l'utente ha VISTO qualcosa nel turno? Una risposta
@@ -110,7 +135,20 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // il turno interrotto viene riparato PRIMA di chiamare il modello
     st.turnEntryId = opts.resume.entryId
     const opening = opts.resume.entryId
-    for (const {call,card,missingResult} of lookAround ? [] : pendingDocuments(scopedEntries(),opening)) {
+    const history = scopedEntries()
+    st.contaminated ||= resumedExternalEvidence(history, opening, agentId)
+    const direct = ctx.userDelegationTurn && opts.respondedTo === undefined && root === undefined &&
+      history.some(e => e.id === opening && e.kind === 'message' && e.role === 'user' &&
+        !e.meta?.initiator && !e.meta?.fromAgentId && typeof e.meta?.queueJobId === 'number' &&
+        e.meta.queueJobId === opts.extraMeta?.queueJobId)
+    // A linked correction may have started its own job during the original's
+    // retry delay. Its approvals, calls and terminal belong to that newer job.
+    if (direct && history.some(e => e.id > opening && e.kind === 'message' && e.role === 'user' &&
+        e.meta?.revisionOf === opening && typeof e.meta.queueJobId === 'number')) {
+      setStatus(agentId, 'idle', emit)
+      return 'exit'
+    }
+    for (const {call,card,missingResult} of lookAround ? [] : pendingDocuments(history,opening)) {
       const { getLibraryItem } = await import('../../store/library')
       const item = getLibraryItem(card.id)
       if (!item || item.kind !== 'document' || item.currentVersion < card.version) continue
@@ -140,16 +178,34 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     }
     for (const call of plan.interruptedToolCalls) {
       const res = ctx.add({
-        agentId, kind: 'tool-result', role: 'system', content: INTERRUPTED_TOOL_RESULT,
+        agentId, kind: 'tool-result', role: 'system', content: call.meta?.name === 'computer_act' && typeof call.meta.actionReceipt === 'string'
+          ? call.meta.actionReceipt + ' Screen report interrupted. Do not repeat actions. Observe again.'
+          : INTERRUPTED_TOOL_RESULT,
         meta: { callId: String(call.meta?.id ?? call.id) }
       })
       emit({ type: 'entries', agentId, entries: [res] })
+    }
+    // In-memory deliveries disappear on restart. Leave the correction and
+    // its attachments on their own job, after repairing the interrupted turn.
+    if (direct && hasQueuedCorrection(db(), agentId, opening)) {
+      endTurn(agentId, 'SUPERSEDED', emit, opts.taskId, 'interrupt')
+      setStatus(agentId, 'idle', emit)
+      return 'exit'
     }
     // A check-in is transient. Repair dangling records, never replay its work.
     if (lookAround) {
       endTurn(agentId, 'STOPPED', emit, opts.taskId, 'interrupt')
       setStatus(agentId, 'idle', emit)
       return 'exit'
+    }
+    if (source === 'routine' && opts.taskId === undefined && root === undefined && !opts.groupTurn &&
+        !opts.subagent && typeof opts.title === 'string') {
+      const prior = routineProgress(history, opening, opts.title)
+      if (prior) {
+        ctx.deliveredTexts.push(...prior.texts)
+        st.urgentUsed = prior.urgentUsed
+        st.sendsSinceWork = prior.sendsSinceWork
+      }
     }
     // OA5: la ripresa di un messaggio trattenuto per il modello è QUIET
     if (!opts.resume.quiet) {
@@ -160,17 +216,17 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // SC1 (fase sveglie-connettori): eventuali cambi di stato dei server MCP
     // abilitati per questo bot entrano come riga di contesto nel meta dell'entry
     // (stesso meccanismo di readingPage G2/G6: visibili al modello, mai in chat).
-    let mcpStateNotes: string[] = []
+    let consumeNotes: (() => string[]) | undefined
     if (!lookAround && opts.subagent === undefined) {
       try {
         const { listServers, serverToolsPrefix } = await import('../../mcp')
         const { consumeMcpServerStateNotes } = await import('../../../daemon/mcp-state-sync')
-        mcpStateNotes = consumeMcpServerStateNotes(agentId, listServers(), serverToolsPrefix)
+        consumeNotes = () => consumeMcpServerStateNotes(agentId, listServers(), serverToolsPrefix)
       } catch {
         // lo stato MCP non deve mai rompere il turno
       }
     }
-    const entry = ctx.add({
+    const opening = (mcpStateNotes: string[]) => ctx.add({
       agentId, kind: 'message', role: 'user', content: userText,
       meta: {
         ...(opts.respondedTo !== undefined ? { respondedTo: opts.respondedTo } : {}),
@@ -191,11 +247,23 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
         ...(images?.length ? { images: images.length } : {})
       }
     })
-    emitLastEntry(agentId, emit)
+    const addOpening = () => {
+      let notes: string[] = []
+      try { notes = consumeNotes?.() ?? [] } catch { /* Optional context. */ }
+      return opening(notes)
+    }
+    // A routine must be resumable before its first effect. Commit the
+    // opening, its job link and any consumed server notes together.
+    const link = source === 'routine' ? opts.onTurnEntry : undefined
+    const entry = link ? deliveryTransaction(db(), () => {
+      const row = addOpening()
+      link(row.id)
+      return row
+    }) : addOpening()
+    if (link) emit({ type: 'entries', agentId, entries: [entry] })
+    else emitLastEntry(agentId, emit)
     st.turnEntryId = entry.id
-    // R1: l'id dell'entry che apre il turno finisce nel payload del job,
-    // PRIMA di chiamare il modello, per poter riprendere dopo un crash
-    opts.onTurnEntry?.(entry.id)
+    if (!link) opts.onTurnEntry?.(entry.id)
     // fase memoria-engramma (M5): il messaggio DELL'UTENTE va nella storia
     // (in coda nel demone, dopo il turno) — non i risvegli di sistema, non
     // i messaggi di altri bot, non i task, i gruppi o i figli. Correzioni
@@ -290,6 +358,13 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // lista bianca esclude, e i tool di proposta restano nei soli turni
   // dell'utente
   let builtins: import('../llm').ToolDef[] = toolDefs
+  const teamTurn = opts.groupTurn && !opts.groupTurn.closing && opts.initiator === 'GROUP_TURN' &&
+    ctx.squad?.id === opts.groupTurn.groupId
+  const scope = { groupId: opts.groupTurn?.groupId, mission: currentMission() }
+  const eligible = !lookAround && !ctx.automatic && !opts.subagent && !opts.taskId && !opts.agentMessage &&
+    (teamTurn || (ctx.userDelegationTurn && !ctx.untrustedTurn && !ctx.squad && !scope.mission))
+  const teamScope = eligible && (await import('../team-member')).coordinatedTeams(agentId, scope).length ? scope : undefined
+  if (teamScope) builtins = builtins.map((await import('../tools/state')).offerTeamActions)
   if (opts.subagent) {
     // fase 12 (punto 3): nel FIGLIO solo i tool della whitelist (run-command,
     // file, web, browser, memoria/skill in LETTURA, connettori via gate) più
@@ -297,7 +372,13 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     builtins = builtins.filter((t) => subagentToolDenyReason(t.name) === null)
     browserDefs = browserDefs.filter((t) => subagentToolDenyReason(t.name) === null)
   }
-  if (currentMission()) builtins = builtins.filter(tool => !missionDispatchBlocked(tool.name) && !missionPrivateTool(tool.name))
+  if (currentMission()) {
+    builtins = builtins
+      .filter(tool => !missionDispatchBlocked(tool.name) && !missionPrivateTool(tool.name))
+      .map(tool => tool.name === 'list_agents'
+        ? { ...tool, description: 'List current mission members and coordinator by name and id.' }
+        : tool)
+  }
   builtins = toolsForTurnSource(builtins, {
     source,
     groupTurn: opts.groupTurn,
@@ -333,35 +414,37 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // nel testo cercabile del gruppo (find_tools per nome del server/servizio)
   let mcpGroupServers: Record<string, string> = {}
   // U5: i server ATTIVI del bot (nome + strumenti) per la sezione del prompt
-  let activeMcpServers: Array<{ name: string; tools: Array<{ name: string }> }> = []
-  try {
-    const { activeTools } = await import('../../mcp')
-    mcpToolDefs = await activeTools(agentId)
-  } catch {
-    // MCP non disponibile: prosegue coi tool base
-  }
-  try {
-    // fase chat-limiti (CL6): le app collegate per gruppo mcp — find_tools
-    // col NOME dell'app trova i suoi strumenti (import a parte: un modulo
-    // che non la esporta non deve togliere i tool del turno)
-    const { mcpGroupAppsForAgent } = await import('../../mcp')
-    mcpGroupApps = await mcpGroupAppsForAgent(mcpToolDefs)
-  } catch {
-    // niente app collegate note: l'indice di find_tools resta com'era
-  }
-  try {
-    const { activeServersForAgent } = await import('../../mcp')
-    activeMcpServers = (await activeServersForAgent(agentId)) as Array<{ name: string; tools: Array<{ name: string }> }>
-    for (const s of activeMcpServers) {
-      const g = s.tools[0] ? mcpGroupOf(s.tools[0].name) : null
-      if (g && !mcpGroupServers[g]) mcpGroupServers[g] = s.name
+  let activeMcpServers: Awaited<ReturnType<typeof import('../../mcp').activeServersForAgent>> = []
+  let hasServerSnapshot = false
+  const intro = isBotIntroTurn(opts.initiator)
+  if (!intro) {
+    try {
+      const { activeTools } = await import('../../mcp')
+      mcpToolDefs = await activeTools(agentId)
+    } catch {
+      // MCP non disponibile: prosegue coi tool base
     }
-  } catch {
-    // elenco non disponibile: l'indice resta con gli slug
+    try {
+      // fase chat-limiti (CL6): le app collegate per gruppo mcp — find_tools
+      // col NOME dell'app trova i suoi strumenti (import a parte: un modulo
+      // che non la esporta non deve togliere i tool del turno)
+      const { mcpGroupAppsForAgent } = await import('../../mcp')
+      mcpGroupApps = await mcpGroupAppsForAgent(mcpToolDefs)
+    } catch {
+      // niente app collegate note: l'indice di find_tools resta com'era
+    }
+    try {
+      const { activeServersForAgent } = await import('../../mcp')
+      activeMcpServers = await activeServersForAgent(agentId)
+      hasServerSnapshot = true
+      for (const s of activeMcpServers) {
+        const g = s.tools[0] ? mcpGroupOf(s.tools[0].name) : null
+        if (g && !mcpGroupServers[g]) mcpGroupServers[g] = s.name
+      }
+    } catch {
+      // elenco non disponibile: l'indice resta con gli slug
+    }
   }
-  // B2 (fase beta.4): il turno di presentazione usa SOLO la domanda e il
-  // proprio profilo (come il trigger «created» di Rakazo): niente MCP
-  if (isBotIntroTurn(opts.initiator)) mcpToolDefs = []
   const maxInlineTools = getSetting<number>('connectors.maxInlineTools', DEFAULT_MAX_INLINE_TOOLS)
   const deferredMcp = toolsDeferred(mcpToolDefs.length, maxInlineTools)
 
@@ -498,9 +581,18 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // fase 19a (V7): computer_observe e computer_act restituiscono IMMAGINI
   // dello schermo del bot → stessa regola di use-app; request_takeover è
   // testuale e resta per TUTTI i modelli
+  // The reader is scoped to direct user chats. Automated work retains its own routing.
+  const screenChat = ctx.userDelegationTurn && !ctx.automatic && !ctx.squad && !agent.parentId && !currentMission()
+  const screenPin = opts.resume && screenChat ? scopedEntries().findLast(e =>
+    e.kind === 'approval' && e.meta?.screenTurn === st.turnEntryId)?.meta?.screenRoute as import('../../../shared/types').FallbackRoute | undefined : undefined
+  const screenChoices = screenChat ? screenRoutes() : []
+  const separateScreen = !!screenPin || screenChoices.length > 0
+  if (separateScreen) browserDefs = browserDefs.map(t =>
+    t.name === 'computer_observe' || t.name === 'computer_act'
+      ? { ...t, description: t.description + ' A separate vision model reads the sandbox screen with explicit user approval. You receive text and pixel coordinates only.' } : t)
   if (modelCapabilities(turnPrep.activeProvider, turnPrep.activeRoute.model).vision === false) {
     builtins = builtins.filter((t) => t.name !== 'use-app')
-    browserDefs = browserDefs.filter((t) => t.name !== 'computer_observe' && t.name !== 'computer_act')
+    if (!separateScreen) browserDefs = browserDefs.filter((t) => t.name !== 'computer_observe' && t.name !== 'computer_act')
   }
   // fase cartelle-mac (CM7): le cartelle collegate al bot. Con almeno una
   // il gruppo «mac» si attiva DA SOLO (gli strumenti dei file stanno
@@ -522,6 +614,10 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // (T7) e che misura scripts/turn-tokens.ts: nucleo T1, find_tools con
   // l'indice dei gruppi, i gruppi attivati in conversazione in coda, MCP
   // inline o per server, wake_parent nel figlio.
+  const documentationHint = ctx.userDelegationTurn && !ctx.automatic && !ctx.untrustedTurn &&
+    !ctx.squad && !st.contaminated && !currentMission() && !lookAround &&
+    opts.respondedTo === undefined && !opts.resume && !images?.length
+    ? documentationConnectorHint(userText, builtins) : ''
   const {
     tools: assembledTools,
     deferredIndex: turnCatalog,
@@ -536,6 +632,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       : isBotIntroTurn(opts.initiator)
       ? { tools: builtins, deferredIndex: [], activeGroups: [] }
       : assembleTurnTools({
+          mission: currentMission() !== undefined,
           builtins,
           browserAvailable: browserOn,
           browserDefs,
@@ -551,8 +648,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
           // senza find_tools. Mai nel figlio (lì il gruppo non è nemmeno presente)
           activatedGroups: (() => {
             const groups = activeGroupsFromTranscript(scopedEntries())
+            if (documentationHint && !groups.includes('connectors')) groups.push('connectors')
             if (opts.subagent === undefined && !groups.includes('subagents') &&
-                (opts.initiator === 'SUBAGENTS_DONE' || openSubagentsOf(db(), agentId) > 0)) {
+                (opts.initiator === 'SUBAGENTS_DONE' || openSubagentsOf(db(), agentId, currentMission() ?? null) > 0)) {
               groups.push('subagents')
             }
             // fase cartelle-mac (CM7): con le cartelle collegate gli strumenti dei file servono subito
@@ -575,6 +673,18 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // funzionanti, server accesi che non partono (categoria X2) e app
   // Composio attive, ricalcolato a OGNI turno; vale più dei riassunti
   let connectionsNow = ''
+  let directory = ''
+  if (!lookAround && deferredMcp && !opts.subagent) {
+    try {
+      // Reuse the turn's own directory. Retry only if discovery failed.
+      const servers = hasServerSnapshot ? activeMcpServers : await (await import('../../mcp')).activeServersForAgent(agentId)
+      directory = connectorsActiveSection(servers.map(server => ({
+        name: server.name,
+        toolCount: server.tools.length,
+        description: (server.tools[0]?.description ?? '').replace(/^\[MCP:[^\]]*\]\s*/, '')
+      })))
+    } catch { /* Live status and discovery can still work independently. */ }
+  }
   // fase velocità (S5): le sezioni VARIABILI vanno in FONDO al sistema,
   // dopo la parte fissa e in ordine di frequenza (memoria per ultima: è
   // quella che cambia più spesso, a ogni update_memory); la sezione
@@ -591,21 +701,27 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // ~450 token): identità da sottoagente, come lavorare, chiusura col
     // wake_parent. Memoria e skill sono quelle del PADRE (sola lettura:
     // update_memory/update_skill non sono nella whitelist del figlio)
-    const subRow = getSubagent(db(), opts.subagent.id)
+    const subRow = getSubagent(db(), opts.subagent.id, currentMission() ?? null)
     const parent = getAgent(opts.subagent.parentId)
     // correzione J1: anche il ripiego porta l'id — il path del report nel
     // prompt è sempre quello VERO del figlio; R7.1: le righe «quando» dei
     // gruppi che la whitelist lascia presenti nel turno del figlio
     systemText = subagentSystemPrompt(parent ?? agent, subRow ?? { id: opts.subagent.id, title: '' }, turnCatalog.map((g) => g.id)) +
       buildSkillsSection(opts.subagent.parentId) + await buildMemorySection(opts.subagent.parentId)
+  } else if (intro && !currentMission() && opts.groupTurn === undefined) {
+    // The creation turn can only ask a question or update this bot's profile.
+    systemText = introSystemPrompt(agent) + await buildMemorySection(agentId)
   } else {
     // BC2 (fase beta.4 — correzioni): il bot PRINCIPALE tiene la riga di
     // identità di oggi; gli altri, senza descrizione, portano la regola
     // update_self in OGNI turno (identitySection)
     let isMain = false
+    // The global directory includes unrelated roles and active routine
+    // titles. A mission gets its team from the scoped group opening.
+    const mission = currentMission() !== undefined
     try {
-      const agents = listAgents()
-      if (mainAgentOf(agents, getSetting<string | null>('mainAgentId', null))?.id === agentId) {
+      const agents = mission ? [] : listAgents()
+      if (!mission && mainAgentOf(agents, getSetting<string | null>('mainAgentId', null))?.id === agentId) {
         isMain = true
         mainSection = mainAgentSection(
           agents
@@ -623,8 +739,10 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     try {
       const { connectorInstructionsFromSettings } = await import('../../connectors')
       const { listServers } = await import('../../mcp')
+      // A mission may use the coordinator's active connectors only.
+      const servers = listServers()
       connectorsSection = connectorInstructionsFromSettings(
-        listServers(),
+        mission ? servers.filter(s => activeMcpServers.some(active => active.id === s.id)) : servers,
         getSetting<Record<string, import('../../connectors').ConnectorState>>('connectors.state', {})
       )
     } catch {
@@ -637,7 +755,8 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     let composioAppFacts: import('../connected-apps').ConnectedAppFacts[] = []
     try {
       const { composioGateway } = await import('../../connectors/composio-gateway')
-      composioAppFacts = (composioGateway()?.status().connected ?? [])
+      const includeGateway = includeGatewayAccounts(mcpToolDefs)
+      composioAppFacts = (includeGateway ? composioGateway()?.status().connected ?? [] : [])
         .filter((a) => a.status === 'ACTIVE')
         .map((a) => ({
           name: a.name,
@@ -662,6 +781,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     try {
       const { failingServersForAgent, offServersForAgent } = await import('../../mcp')
       connectionsNow = connectionsNowSection({
+        hasActiveDirectory: !!directory && hasServerSnapshot,
         working: activeMcpServers.map((s) => ({ name: s.name, toolCount: s.tools.length })),
         failing: failingServersForAgent(agentId),
         // V4: anche i server SPENTI — il bot sa che lo strumento esiste
@@ -679,7 +799,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
     // del bot NORMALE (spawn_subagent sta nel suo nucleo)
     // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
-    systemText = systemPrompt(agent, { main: isMain, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+    systemText = systemPrompt(agent, { main: isMain, mission, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +
@@ -687,47 +807,51 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       (currentMission() ? '' : await buildMemorySection(agentId))
   }
 
-  // fase 13 (punto 5): in modalità differita il prompt porta la sezione
-  // "Connettori attivi" al posto degli schemi MCP (una riga per server)
-  if (!lookAround && deferredMcp && !opts.subagent) {
-    try {
-      const { activeServersForAgent } = await import('../../mcp')
-      const servers = await activeServersForAgent(agentId)
-      systemText +=
-        '\n' + connectorsActiveSection(servers.map((x) => ({
-          name: x.name,
-          toolCount: x.tools.length,
-          description: (x.tools[0]?.description ?? '').replace(/^\[MCP:[^\]]*\]\s*/, '')
-        })))
-    } catch {
-      // MCP non disponibile: nessuna sezione
-    }
-  }
+  if (directory) systemText += '\n' + directory
   // fase risposta (R4.1): nei turni dove il silenzio esplicito è ammesso
   // (automatici e risvegli di sistema, mai gruppi e figli) la frase del
   // NO_RESPONSE va in coda al sistema, prima della sezione Language
   if (ctx.sentinelAllowed && opts.groupTurn === undefined && opts.subagent === undefined) {
     systemText += '\n\n' + ROUTINE_SILENT_REPLY_GUIDANCE
   }
+  const turnEntries = lookAround ? [] : scopedEntries()
+  let visibleTasks: number[] | undefined
+  if (currentMission() === undefined && ctx.userDelegationTurn && !ctx.automatic && !lookAround) {
+    // Use only cards visible above the current history floor. Titles and
+    // briefs never enter the system prompt. Card results retain the IDs.
+    const visible = new Set<number>()
+    for (const entry of turnEntries) {
+      if (entry.kind !== 'send-message' || entry.meta?.groupId != null) continue
+      const card = entry.meta?.message as { type?: string; taskId?: number } | undefined
+      if (card?.type === 'task' && typeof card.taskId === 'number') visible.add(card.taskId)
+    }
+    visibleTasks = []
+    if (visible.size) {
+      const open = openTaskStates(agentId).filter(t => visible.has(t.id))
+      const tasks = open.map(t => `#${t.id} ${t.status}`)
+      visibleTasks = open.map(t => t.id)
+      systemText += `\n\nOpen tasks at turn start: ${tasks.join(', ') || 'none visible'}. Use current IDs. If unclear, ask which number before acting.`
+    }
+  }
   // fase 17b (A3): la sezione Language è l'ULTIMA cosa del systemText, in
   // tutte e tre le varianti (bot normale, turno di gruppo, figlio) e DOPO
   // memoria, skill, bot principale, connettori e sezione connettori attivi
-  systemText = withLanguage(systemText, userLang)
+  if (teamScope) systemText += '\nAs coordinator, to schedule a teammate use tasks → update_state target routine action delegate, exact recipient name, name, prompt, schedule and timezone only. Ask for clarification if ambiguous. Only user confirmation creates an active routine for that teammate. Never substitute your own routine. To change a teammate model only use update_state target member_model with recipient and action change_model (exact connected provider and model) or follow_main (no provider or model). Ask for missing names. Never claim a change without a saved result.'
+  systemText = withLanguage(systemText + documentationHint, userLang)
   // U4: il fuso dei timbri [Sent: …] del turno — lo stesso per i messaggi
   // ricostruiti dalle entry e per quelli che il loop costruisce
   const sentZone = systemTimeZone()
-  const messages: ChatMessage[] = lookAround
-    ? [{ role: 'system', content: systemText }, { role: 'user', content: stampedUserContent(userText, Date.now(), sentZone, null) }]
-    : buildMessages(systemText, scopedEntries(), images, { timeZone: sentZone })
+  const { messages, opening }: { messages: ChatMessage[]; opening?: ChatMessage } = lookAround
+    ? { messages: [{ role: 'system', content: systemText }, { role: 'user', content: stampedUserContent(userText, Date.now(), sentZone, null) }] }
+    : buildTurnMessages(systemText, turnEntries, images, { timeZone: sentZone, openingId: st.turnEntryId })
 
   // fase skill (S7.3): il `/nome` all'inizio del messaggio dell'utente (o
   // del prompt di una routine) porta le istruzioni DENTRO il turno. Il
   // testo nel transcript resta quello dell'utente; qui si trasforma SOLO
-  // il contenuto per il modello (l'ultimo messaggio utente è quello che
-  // apre il turno). Una skill importata contamina il turno (decisione 3).
+  // il contenuto dell'apertura per il modello. Una skill importata contamina il turno (decisione 3).
   // Nei gruppi niente `/` per ora (fuori da questa fase). Su ripresa dopo
   // un crash vale il testo dell'entry che ha aperto il turno.
-  if (!lookAround && opts.groupTurn === undefined && opts.subagent === undefined) {
+  if (opening && opts.groupTurn === undefined && opts.subagent === undefined) {
     const openingText = opts.resume
       ? String(scopedEntries().find((e) => e.id === opts.resume!.entryId)?.content ?? '')
       : userText
@@ -748,12 +872,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
           const openingMcpNotes = Array.isArray(openingEntry?.meta?.mcpStateNotes)
             ? (openingEntry!.meta!.mcpStateNotes as unknown[]).filter((l): l is string => typeof l === 'string' && l.length > 0)
             : []
-          for (let i = messages.length - 1; i >= 0; i--) {
-            if (messages[i]!.role === 'user') {
-              messages[i] = { ...messages[i]!, content: stampedUserContent(inv.content, openedAt, sentZone, opts.readingPage ?? null, openingMcpNotes) }
-              break
-            }
-          }
+          opening.content = stampedUserContent(inv.content, openedAt, sentZone, opts.readingPage ?? null, openingMcpNotes)
           if (inv.imported && !st.contaminated) {
             // RW: il grant «Per questo turno» delle letture grezze PROXY
             // sopravvive: copre solo GET/HEAD dello stesso toolkit fino a fine turno
@@ -770,35 +889,29 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     }
   }
 
-  // fase memoria-engramma (M4): le memorie PERTINENTI al messaggio stanno
-  // NEL TURNO, accodate all'ultimo messaggio utente (dopo l'eventuale
-  // espansione della skill) — il system prompt resta uguale e la sua cache
-  // non si rompe. Le core sono già nel system: qui arrivono le log attinent
-  // (k 5, ≤600 token, sopra la soglia di support); la quarantena non esce.
-  // Nel transcript non cambia nulla: il testo resta quello dell'utente.
-  if (!lookAround) {
-    const openingForSearch = opts.resume
-      ? String(scopedEntries().find((e) => e.id === opts.resume!.entryId)?.content ?? '')
+  // The lookup belongs to the opening that supplied the query. A later
+  // correction or a digest can also have role=user, but neither owns it.
+  if (opening && !lookAround && !currentMission() && opts.groupTurn === undefined && opts.subagent === undefined) {
+    const query = opts.resume
+      ? String(turnEntries.find(e => e.id === st.turnEntryId)?.content ?? '')
       : userText
-    if (!currentMission() && openingForSearch.trim() && opts.groupTurn === undefined && opts.subagent === undefined) {
+    if (query.trim()) {
       try {
         const { relevantMemoriesBlock } = await import('../../memory/memory-store')
-        const block = await relevantMemoriesBlock(agentId, openingForSearch)
-        if (block) {
-          for (let i = messages.length - 1; i >= 0; i--) {
-            if (messages[i]!.role === 'user') {
-              messages[i] = { ...messages[i]!, content: messages[i]!.content + '\n\n' + block }
-              break
-            }
-          }
-        }
+        const block = await relevantMemoriesBlock(agentId, query)
+        if (block) opening.content += '\n\n' + block
       } catch {
-        // la memoria non deve mai rompere il turno
+        // A failed lookup must not interrupt the turn.
       }
     }
   }
 
   let allTools: import('../llm').ToolDef[] = assembledTools
+  if (screenChat && source === 'user' && !lookAround && !opts.resume && !opts.initiator &&
+      !opts.groupTurn && !opts.subagent && opts.taskId === undefined && !ctx.untrustedTurn && !st.contaminated) {
+    const read = (await import('../../api-reads')).readTool(agentId)
+    if (read) allTools = [...allTools, read]
+  }
   // gli MCP offerti in QUESTO turno (inline, o attivati in conversazione):
   // derivati dall'elenco — servono ai sendCandidates qui sotto
   const offeredMcpDefs = offeredMcpOf(allTools)
@@ -887,7 +1000,12 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       inputTokens: messages.reduce((n, m) => n + estimateTokensOf(m.content), 0),
       needsImages: messages.some((m) => m.role === 'user' && (m.images?.length ?? 0) > 0)
     }
-    const reason = routeIncompatibility(routeModelCaps(rp, r.model), need)
+    const caps = routeModelCaps(rp, r.model)
+    const limits = getSetting<unknown>(limitsKey(r.providerId, r.model), null)
+    const reason = routeIncompatibility(validLimits(limits) ? {
+      ...caps, ...boundedLimits(limits, caps.contextWindow, caps.maxTokens ?? 16384),
+      configuredWindow: !!limits.contextWindow
+    } : caps, need)
       if (reason) console.log(`[sandbot] fallback skipped (incompatible): ${r.providerId}/${r.model}: ${reason}`)
     return reason
   }
@@ -902,9 +1020,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // in QUESTO turno — identico → niente immagine, il result lo dice
   turnPrep.lastScreenHash = null
   return Object.assign(turnPrep, {
-    access, activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
+    screenChat, screenPin, screenChoices, separateScreen, teamScope, access, activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
     compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
     knownCatalogNames, messages, modelPrices, neverAllow, effectiveMode, route, review, providerById, routeIncompatible,
-    scopedEntries, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
+    scopedEntries, visibleTasks, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
   })
 }

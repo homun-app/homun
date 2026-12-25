@@ -6,13 +6,14 @@
 // SOLO SANDBOT_TEST_USER_DATA, Portachiavi e SafeStorage FINTI, la CLI
 // `container` FINTA, niente osascript/sudo/docker, la lista delle finestre
 // dal di fuori con CGWindowListCopyWindowInfo, pulizia nel finally.
+import { DEV_TMP } from '../lib/base-temporanea.mjs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TEST_TMP_BASE } from '../../src/test-tmp'
 import {
-  resolveTestApp, onScreenWindow, coveredByWindowsInFront, parseLogLine, uiBootSince, lastUiBoot, msOf
+  TMP_BASE, resolveTestApp, onScreenWindow, coveredByWindowsInFront, parseLogLine, uiBootSince, lastUiBoot, msOf
 } from '../lib/primo-avvio.mjs'
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
@@ -40,7 +41,11 @@ describe('fase primo-avvio: guardie della riproduzione (P2) e della sonda', () =
     // il percorso lo si costruisce a pezzi: nel codice dei TEST non può esserci
     // il letterale (guardia ci-beta5)
     const tmpBase = ['var', 'folders', 'nb', 'r6fbsdsn3z58bkbb9w55nn780000gn', 'T'].join('/')
-    expect(LIB).toContain(`export const TMP_BASE = '/${tmpBase}'`)
+    expect(TMP_BASE).toBe(TEST_TMP_BASE)
+    expect(DEV_TMP).toBe(`/${tmpBase}`)
+    expect(LIB).toContain("import { baseTemporanea } from './base-temporanea.mjs'")
+    expect(LIB).toContain('const TMP_BASE = baseTemporanea()')
+    expect(LIB).toContain('TMPDIR: process.env.SANDBOT_TEST_TMP_BASE')
     expect(LIB).toContain('SANDBOT_TEST_USER_DATA: dataDir')
     expect(LIB).toContain("SANDBOT_TEST_FAKE_KEYCHAIN: join(dataDir, 'keychain-finta.json')")
     expect(LIB).toContain("SANDBOT_TEST_FAKE_SAFESTORAGE: join(dataDir, 'safestorage-finta.json')")

@@ -1,3 +1,5 @@
+import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT } from '../../../main/agent/group-turns'
+import { InstructionEditor } from './InstructionEditor'
 // Pannello destro (fase 16b, S4 → fase pagine G3): il pannello del BOT a Due
 // schede — Attività · Libreria (catture 12 e 13). In cima la mascotte grande
 // SOSPESA e il nome: cliccandoli si apre il foglio «Impostazioni del bot» con
@@ -43,6 +45,7 @@
 // regola dei data-side-block (styles.css), come nella barra. Righe a 32
 // (FlatRow compact). Il pannello della squadra (Membri) usa le stesse righe
 // e gli stessi titoli.
+import { recentTasks, taskTitle } from '../lib/task-list'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -163,7 +166,7 @@ function MascotteFerma({ avatar, dimmed }: { avatar: AgentAvatar; dimmed: boolea
   }, [avatar.family])
   return (
     <span ref={ref} className="bot-ferma panel-mascot inline-flex">
-      <Bot family={avatar.family} color={avatar.color} state="idle" size={20} track={false} dimmed={dimmed} />
+      <Bot {...avatar} state="idle" size={20} track={false} dimmed={dimmed} />
     </span>
   )
 }
@@ -249,7 +252,7 @@ function ProfileTab({ onAvatar }: { onAvatar(): void }) {
   if (!agent) return null
   const effectiveMain = mainAgentId ?? agents[0]?.id ?? null
   const coordinates = groups.filter((g) => g.coordinatorId === agent.id)
-  const recent = tasks.filter((tk) => tk.agentId === agent.id).slice(-5).reverse()
+  const recent = recentTasks(tasks, agent.id)
   return (
     <div className="flex flex-col gap-4">
       <p className="text-body text-foreground/80">{agent.description || <Trans>Nessuna descrizione.</Trans>}</p>
@@ -297,7 +300,7 @@ function ProfileTab({ onAvatar }: { onAvatar(): void }) {
             {recent.map((tk) => (
               <RowButton key={tk.id} onClick={() => openTask(tk.id)}>
                 <FlatRow
-                  title={tk.title}
+                  title={taskTitle(tk, tasks)}
                   trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(TASK_LABEL[tk.status] ?? msg`${tk.status}`)}</Text>}
                 />
               </RowButton>
@@ -372,7 +375,8 @@ function RoutinesTab() {
  * stesso popover ancorato alla pillola). Nessun secondo selettore, nessuna
  * logica di patch duplicata, nessun elenco di modelli scritto qui.
  */
-function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, popoverClassName }: {
+export function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, popoverClassName, separateThinking }: {
+  separateThinking?: boolean
   agentId: string
   defaultOpen?: boolean
   trigger?: ModelSelectProps['trigger']
@@ -386,12 +390,14 @@ function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, pop
   // fase 16c correzioni (R4): il modello risolto dal selettore UNICO;
   // followsMain vale anche per il provider proprio sparito (R3.6)
   const resolved = useResolvedModel(agentId)
+  const [failed, setFailed] = useState(false)
   if (!agent) return null
   const followsMain = resolved?.followsMain === true
   const patch = (p: Partial<Agent>): void => {
-    void api.updateAgent(agent.id, p).catch((e) => console.error('updateAgent:', e instanceof Error ? e.message : e))
+    setFailed(false)
+    void api.updateAgent(agent.id, p).catch(() => setFailed(true))
   }
-  return (
+  return <>
     <ModelSelect
       value={followsMain || !agent.providerId || !agent.model
         ? null
@@ -399,7 +405,7 @@ function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, pop
       onChange={(r) => patch(r ? { providerId: r.providerId, model: r.model } : { providerId: null, model: null })}
       allowFollowMain
       thinking={agent.thinking ?? 'default'}
-      onThinking={(level) => patch({ thinking: level })}
+      onThinking={separateThinking ? undefined : (level) => patch({ thinking: level })}
       // «Come gli altri»: i livelli del ragionamento vengono dal modello
       // principale risolto (il ⋯ resta offerto anche seguendo)
       followModel={followsMain && resolved ? { providerId: resolved.providerId, model: resolved.model } : null}
@@ -410,7 +416,8 @@ function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, pop
       onOpenChange={onOpenChange}
       popoverClassName={popoverClassName}
     />
-  )
+    {failed && <Text size="caption" role="alert" tone="destructive"><Trans>Salvataggio non riuscito. Riprova.</Trans></Text>}
+  </>
 }
 
 /** CD1: nome corto del modello senza prefisso provider né suffissi :cloud/:latest. */
@@ -458,7 +465,6 @@ function BotModelPill({ agentId }: { agentId: string }) {
         <Button
           variant="secondary"
           size="sm"
-          shape="pill"
           className="no-drag shrink-0 gap-1"
           data-testid="bot-model-pill"
           title={tooltip}
@@ -538,13 +544,7 @@ function AdvancedTab() {
       </Section>
 
       <Section title={<Trans>Istruzioni</Trans>}>
-        <textarea
-          data-testid="bot-instructions"
-          className={cn(FIELD, 'min-h-24')}
-          placeholder={t`Descrizione / ruolo del bot (va nel system prompt)`}
-          defaultValue={agent.description}
-          onBlur={(e) => { if (e.target.value !== agent.description) patch({ description: e.target.value }) }}
-        />
+        <InstructionEditor key={agent.id} agent={agent} autoSave />
       </Section>
 
       <Section title={<Trans>Sezione</Trans>}>
@@ -797,7 +797,7 @@ function formatTimeHHMM(at: number, locale: string): string {
 const STATUS_BOX = '-mx-row-inset rounded-control bg-muted/50 px-row-inset py-3'
 
 /** CD3.1: il riquadro di stato in cima al Riepilogo. */
-function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivityAt: number | null }) {
+function BotStatusBox({ agentId, lastActivityAt, pendingTask }: { agentId: string; lastActivityAt: number | null; pendingTask?: 'working' | 'needs_input' }) {
   const { i18n } = useLingui()
   const info = useBotInfo(agentId)
   const turnEnd = useStore((s) => s.turnEnds[agentId])
@@ -810,7 +810,8 @@ function BotStatusBox({ agentId, lastActivityAt }: { agentId: string; lastActivi
   const updatedAt = lastDeltaAt ?? turnEnd?.sendAt ?? lastActivityAt ?? lastEntryAt ?? Date.now()
   // riga 1 — COSA SUCCEDE: il testo di stato di oggi se lavora o aspetta; se
   // è fermo, una frase sola (mai «Online» o «Fermo» da soli)
-  const line = waiting || working ? i18n.t(info.statusText) : i18n.t(msg`In pausa — nessun lavoro in corso`)
+  const line = waiting || working ? i18n.t(info.statusText)
+    : pendingTask ? i18n.t(TASK_LABEL[pendingTask]!) : i18n.t(msg`In pausa — nessun lavoro in corso`)
   // riga 2 — L'ORA: da quando aspetta, l'ultimo lavoro se è fermo e ha lavorato, altrimenti l'aggiornamento
   const time = waiting
     ? i18n.t(msg`da ${formatTimeHHMM(updatedAt, i18n.locale)}`)
@@ -1040,17 +1041,18 @@ function ActivityTab({ agentId }: { agentId: string }) {
     .sort((a, b) => (a.next_run ?? 0) - (b.next_run ?? 0))
     .slice(0, 3)
   const hasRoutineSoon = next3.some((r) => (r.next_run ?? Infinity) - now <= 24 * 60 * 60 * 1000)
-  const todayTasks = tasks.filter((t) => t.agentId === agentId && dayKeyOf(t.createdAt) === today).slice(-5).reverse()
+  const todayTasks = recentTasks(tasks, agentId, at => dayKeyOf(at) === today)
   // A3.5: una sezione è VUOTA quando non ha righe da mostrare — il riassunto sta sulla riga del titolo
   const noCommands = recentCommands.length === 0
   const noTasks = todayTasks.length === 0
-  const lastActivityAt = todayTasks[0]?.updatedAt ?? commands[0]?.startedAt ?? null
+  const lastActivityAt = Math.max(commands[0]?.startedAt ?? 0, ...todayTasks.map(t => t.updatedAt)) || null
   const effectiveMain = mainAgentId ?? agents[0]?.id ?? null
 
   // A3.5: le sezioni si seguono senza gap — lo spazio sopra un titolo lo decide la regola dei data-side-block (styles.css)
   return (
     <div className="flex flex-col" data-testid="riepilogo-root">
-      <BotStatusBox agentId={agentId} lastActivityAt={lastActivityAt} />
+      <BotStatusBox agentId={agentId} lastActivityAt={lastActivityAt}
+        pendingTask={todayTasks[0]?.status === 'needs_input' || todayTasks[0]?.status === 'working' ? todayTasks[0].status : undefined} />
       <SuggestionsBlock agentId={agentId} />
 
       {todaySubagents.length > 0 && (
@@ -1156,7 +1158,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
         )}
       </SummaryGroup>
 
-      <SummaryGroup id="tasks" title={<Trans>Lavori di oggi</Trans>} count={todayTasks.length} summary={noTasks ? <Trans>ancora niente</Trans> : undefined}>
+      <SummaryGroup id="tasks" title={todayTasks.some(t => dayKeyOf(t.updatedAt) !== today) ? <Trans>Ultimi lavori</Trans> : <Trans>Lavori di oggi</Trans>} count={todayTasks.length} summary={noTasks ? <Trans>ancora niente</Trans> : undefined}>
         {!noTasks && (
           <FlatList bleed>
             {todayTasks.map((tk) => (
@@ -1167,7 +1169,7 @@ function ActivityTab({ agentId }: { agentId: string }) {
                 testId="cd-group-row"
                 clickable
                 onClick={() => openTask(tk.id)}
-                title={tk.title}
+                title={taskTitle(tk, tasks)}
                 trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(TASK_LABEL[tk.status] ?? msg`${tk.status}`)}</Text>}
               />
             ))}
@@ -1351,7 +1353,7 @@ function BotSettingsSheet({ agentId, avatar, onClose }: { agentId: string; avata
               <ProfileTab onAvatar={() => setAvatarOpen(true)} />
             </Section>
             {/* fase cartelle-mac (CM1): le cartelle del Mac collegate al bot, col permesso */}
-            <BotFolders />
+            <BotFolders key={agentId} agentId={agentId} />
             <Section title={<Trans>Routine</Trans>} testId="bot-sheet-routines" className="scroll-mt-4">
               <RoutinesTab />
             </Section>
@@ -1677,6 +1679,9 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
             </FlatList>
           </PanelSection>
           <PanelSection title={<Trans>Chi risponde</Trans>}>
+            {group.members.length > GROUP_RECIPIENT_LIMIT && (
+              <Text size="small" tone="muted"><Trans>Senza menzioni risponde il coordinatore. Puoi coinvolgere fino a cinque altri bot per messaggio.</Trans></Text>
+            )}
             <select
               className={FIELD}
               value={group.coordinatorId ?? ''}
@@ -1689,7 +1694,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               ))}
             </select>
           </PanelSection>
-          {notIn.length > 0 && group.members.length < 6 && (
+          {notIn.length > 0 && group.members.length < MANUAL_TEAM_LIMIT && (
             <div data-side-block="open">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -1790,7 +1795,7 @@ export function RightPanel({ layout }: { layout: LayoutResult }) {
   useEffect(() => {
     if (layout.panel !== 'overlay') return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !e.defaultPrevented) close()
+      if (e.key === 'Escape' && !e.defaultPrevented && !useStore.getState().activityOpen) close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

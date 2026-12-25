@@ -1,6 +1,7 @@
 // Tool del daemon — i connettori, i server MCP e i plugin.
 // tools.ts unisce le definizioni di tutte le famiglie e le chiama dallo switch di executeTool.
 
+import { includeGatewayAccounts } from '../../store/mission-context'
 import type { ToolDef } from '../llm'
 import type { ToolExecResult, ToolTurnContext } from './types'
 
@@ -116,7 +117,8 @@ export async function searchConnectorsTool(
   let alreadyConnectedPrefixText: string | null = null
   try {
     const { composioGateway } = await import('../../connectors/composio-gateway')
-    const connected = (composioGateway()?.status().connected ?? [])
+    const includeGateway = includeGatewayAccounts(ctx.connectorCatalog)
+    const connected = (includeGateway ? composioGateway()?.status().connected ?? [] : [])
       .filter((a) => a.status === 'ACTIVE')
       .map((a) => ({
         slug: a.slug,

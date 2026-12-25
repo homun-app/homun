@@ -33,6 +33,13 @@ export const LIBRARY_DDL = `
       file_mime TEXT,
       archived INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS page_marks (
+      page TEXT NOT NULL, version INTEGER NOT NULL, marks TEXT NOT NULL,
+      PRIMARY KEY(page,version)
+    );
+    CREATE TRIGGER IF NOT EXISTS delete_page_marks AFTER DELETE ON library_items BEGIN
+      DELETE FROM page_marks WHERE page = OLD.id;
+    END;
     CREATE INDEX IF NOT EXISTS idx_library_updated ON library_items(updated_at DESC);`
 
 export type LibraryKind = 'document' | 'chart' | 'file'

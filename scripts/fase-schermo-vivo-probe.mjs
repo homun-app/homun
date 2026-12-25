@@ -26,6 +26,7 @@
 // Misura anche i byte al secondo del ponte con lo schermo FERMO e CHE CAMBIA
 // (per il REPORT di SV3). Catture CDP in docs/catture/schermo-vivo/. TRE
 // corse (PROBE_RUNS=1 per il debug), 0 daemon dopo ognuna (probe-daemons).
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
@@ -37,7 +38,7 @@ import { cleanupProbeRun } from './lib/probe-rm.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const PREFIX = 'sandbot-fase-schermo-vivo'
 const SHOTS = join(ROOT, 'docs', 'catture', 'schermo-vivo')
 mkdirSync(SHOTS, { recursive: true })
@@ -346,6 +347,7 @@ async function runOnce(run) {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       // il PATH VERO: il daemon spawna `node` per il finto MCP del browser
       // (con il PATH spogliato spawn node ENOENT); nessuna rete comunque
       PATH: process.env.PATH,

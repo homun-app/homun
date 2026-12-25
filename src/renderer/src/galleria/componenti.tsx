@@ -41,7 +41,7 @@ import { i18n, activateUiLanguage } from '../lib/i18n'
 // inietta a runtime (è un sovrainsieme identico del foglio dell'app: i token
 // e le utility, già deduplicati per nome)
 import '../styles.css'
-import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ScrollText, Wrench } from 'lucide-react'
+import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Stack } from '../components/ui/stack'
 import { Row } from '../components/ui/row'
@@ -59,11 +59,17 @@ import { Field } from '../components/ui/field'
 import { Textarea } from '../components/ui/textarea'
 import { Switch } from '../components/ui/switch'
 import { Segmented } from '../components/ui/segmented'
+import { FaceFrame, TeamBoard, TeamViews, SegmentBar } from '../components/ui/team-board'
+import { Checkbox } from '../components/ui/checkbox'
+import { FloatingSearch } from '../components/ui/floating-search'
+import { InlineImage } from '../components/ui/inline-image'
+import { ReviewDetails, ReviewDialogContent, ReviewFiles, ReviewHeading, ReviewList } from '../components/ui/review'
+import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
 import { ProposalCard } from '../components/ui/proposal-card'
-import { ChatCard, CardBlock } from '../components/ui/chat-card'
+import { ChatCard, CardBlock, ReplySurface } from '../components/ui/chat-card'
 import { Tag } from '../components/ui/tag'
 // K4a (fase conversione-chat): la riga-scelta di una domanda in chat
 import { ChoiceRow } from '../components/ui/choice-row'
@@ -178,11 +184,15 @@ export const SEZIONI = [
   { id: 'identita', titolo: 'app-logo, bot-dot e avatar — identità', componenti: ['app-logo', 'bot-dot', 'avatar'] },
   { id: 'bottoni', titolo: 'button', componenti: ['button'] },
   { id: 'campi', titolo: 'input e select', componenti: ['input', 'select'] },
+  { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
+  { id: 'revisione', titolo: 'Revisione del bot', componenti: ['review', 'checkbox'] },
+  { id: 'revisione-file', titolo: 'Revisione dei file', componenti: ['review'] },
   { id: 'modulo', titolo: 'field, textarea, switch e segmented', componenti: ['field', 'textarea', 'switch', 'segmented'] },
   { id: 'avvisi', titolo: 'notice', componenti: ['notice'] },
   { id: 'tabella', titolo: 'data-table', componenti: ['data-table'] },
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
   { id: 'testate', titolo: 'section, page-header, column-head', componenti: ['section', 'page-header', 'column-head'] },
+  { id: 'team-board', titolo: 'Mappa del team', componenti: ['team-board'] },
   { id: 'ricerca', titolo: 'search-field, filter-chips e page-toolbar', componenti: ['search-field', 'filter-chips', 'page-toolbar'] },
   { id: 'proposta', titolo: 'proposal-card — il bot propone, tu clicchi', componenti: ['proposal-card'] },
   // K2 (fase conversione-chat): il guscio di ogni card in chat (su di lui sta ProposalCard) e l'etichetta di stato
@@ -223,6 +233,76 @@ export const SEZIONI = [
   { id: 'card-presa', titolo: 'Card in chat — ImageGalleryCard e TakeoverCard', componenti: [] },
   { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] }
 ] as const
+
+function ControlliLocali() {
+  const colors = getComputedStyle(document.documentElement)
+  const img = 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="136" height="56"><path stroke="${colors.getPropertyValue("--muted-foreground")}" stroke-width="3" d="M28 28H108"/><circle cx="28" cy="28" r="16" fill="${colors.getPropertyValue("--bot-dot-c1")}"/><circle cx="108" cy="28" r="16" fill="${colors.getPropertyValue("--primary")}"/></svg>`
+  )
+  return <>
+    <SettingsBlock testId="galleria-impostazioni">
+      <Text weight="medium">Contenuti da copiare</Text>
+      <div className="flex flex-wrap gap-4">
+        <label><Checkbox /> Note</label>
+        <label><Checkbox defaultChecked /> Istruzioni</label>
+        <label><Checkbox disabled /> Cronologia</label>
+        <label><Checkbox defaultChecked disabled /> Nome</label>
+      </div>
+    </SettingsBlock>
+    <Riga label="Immagine su sfondo trasparente e diagramma su sfondo bianco">
+      <InlineImage src={img} width={136} height={56} alt="Due nodi collegati" />
+      <InlineImage diagram src={img} width={136} height={56} alt="Schema di collegamento" />
+    </Riga>
+    {['', 'orario', 'riunione'].map((query, index) => (
+      <div className="relative h-16" key={query} data-testid="galleria-row">
+        <FloatingSearch className="top-0" aria-label={['Ricerca vuota', 'Nessun risultato', 'Risultati presenti'][index]}>
+          <SearchField compact value={query} onChange={() => undefined} className="min-w-0 w-48"
+            placeholder="Cerca nella chat" ariaLabel="Cerca nella chat" />
+          <Text as="span" size="small" tone="muted" className="mx-1 tabular-nums">{['', '0/0', '1/3'][index]}</Text>
+          <Button variant="ghost" size="sm" icon aria-label="Precedente" disabled={index !== 2}><ChevronUp className="size-4" /></Button>
+          <Button variant="ghost" size="sm" icon aria-label="Successivo" disabled={index !== 2}><ChevronDown className="size-4" /></Button>
+          <Button variant="ghost" size="sm" icon aria-label="Chiudi"><X className="size-4" /></Button>
+        </FloatingSearch>
+      </div>
+    ))}
+  </>
+}
+
+function Revisione({ file }: { file: boolean }) {
+  return (
+    <Dialog open onOpenChange={() => undefined}>
+      <ReviewDialogContent wide={file} showCloseButton={!file}>
+        <DialogHeader>
+          <DialogTitle><ReviewHeading id="galleria-revisione">{file ? 'Importa skill' : 'Copia personale'}</ReviewHeading></DialogTitle>
+          <DialogDescription>{file ? 'Controlla i file prima di copiarli.' : 'Scegli le note e le routine da includere.'}</DialogDescription>
+        </DialogHeader>
+        {file ? (
+          <ReviewList>
+            <ReviewDetails rows={[
+              { label: 'Origine', value: 'Raccolta/riunioni' },
+              { label: 'Destinazione', value: 'Libreria/riunioni' }
+            ]} />
+            <div ref={node => { node?.querySelector('details')?.setAttribute('open', '') }}>
+              <ReviewFiles files={[
+                { path: 'SKILL.md', text: '# Riunioni\nSintetizza gli appunti in tre punti.' },
+                { path: 'modelli/verbale.md', text: 'Partecipanti e prossimi passi' }
+              ]} />
+            </div>
+          </ReviewList>
+        ) : (
+          <Stack gap="tight">
+            <label><Checkbox defaultChecked /> Nota sulle riunioni</label>
+            <label><Checkbox /> Riepilogo del venerdì · in pausa</label>
+          </Stack>
+        )}
+        <DialogFooter>
+          <Button variant="ghost">Annulla</Button>
+          <Button>{file ? 'Conferma importazione' : 'Esporta copia'}</Button>
+        </DialogFooter>
+      </ReviewDialogContent>
+    </Dialog>
+  )
+}
 
 function Anteprime() {
   const draft = useDraftSheets(1, () => undefined)
@@ -276,6 +356,8 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {isSezioneCard(id) && <CardInChat id={id} />}
 
       {id === 'anteprime' && <Anteprime />}
+      {id === 'controlli-locali' && <ControlliLocali />}
+      {(id === 'revisione' || id === 'revisione-file') && <Revisione file={id === 'revisione-file'} />}
       {id === 'modulo' && (
         <Section title="field, textarea, switch e segmented — il modulo" testId="galleria-section-modulo">
           <Riga label="field — etichetta · campo · aiuto · errore">
@@ -315,13 +397,13 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           <Riga label="primary">
             <Button variant="primary">Aggiungi</Button>
             <Button variant="primary" size="sm">Piccolo</Button>
-            <Button variant="primary" shape="control">Controllo</Button>
+            <Button variant="primary">Controllo</Button>
             <Button variant="primary" disabled>Disattivato</Button>
             <Button variant="primary" disabled aria-busy="true"><Loader2 className="size-4" />In caricamento</Button>
           </Riga>
           <Riga label="secondary">
             <Button variant="secondary">Secondario</Button>
-            <Button variant="secondary" size="sm" shape="control">Controllo piccolo</Button>
+            <Button variant="secondary" size="sm">Controllo piccolo</Button>
             <Button variant="secondary" disabled>Disattivato</Button>
           </Riga>
           <Riga label="ghost">
@@ -330,7 +412,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           </Riga>
           <Riga label="destructive">
             <Button variant="destructive">Elimina</Button>
-            <Button variant="destructive" size="sm" shape="control">Piccolo</Button>
+            <Button variant="destructive" size="sm">Piccolo</Button>
           </Riga>
           <Riga label="solo icona (aria-label)">
             <Button variant="ghost" icon aria-label="Aggiungi qualcosa"><Plus className="size-4" /></Button>
@@ -403,7 +485,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             <Etichetta>flat-list (il pezzo di prima, finché le pagine non convertono)</Etichetta>
           </div>
           <FlatList testId="galleria-flat-list">
-            <FlatRow title="La prima riga" subtitle="con un sottotitolo" trailing={<Button variant="ghost" size="sm" shape="control">Apri</Button>} />
+            <FlatRow title="La prima riga" subtitle="con un sottotitolo" trailing={<Button variant="ghost" size="sm">Apri</Button>} />
             <FlatRow title="La seconda riga" subtitle="cliccabile" clickable onClick={() => undefined} />
           </FlatList>
         </Section>
@@ -438,9 +520,30 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'team-board' && <Section title="Team" testId="galleria-team-board">
+        <Riga label="Chat e mappa">
+          <ul className="flex flex-wrap gap-3">
+            <li aria-label="Chat attiva"><TeamViews map={false} disabled={false} choose={() => undefined} /></li>
+            <li aria-label="Mappa attiva"><TeamViews map disabled={false} choose={() => undefined} /></li>
+            <li aria-label="Mappa non disponibile"><TeamViews map={false} disabled choose={() => undefined} /></li>
+          </ul>
+          <SegmentBar><Button size="sm">Medio</Button><Button size="sm" variant="ghost">Alto</Button></SegmentBar>
+        </Riga>
+        <div className="flex h-112 flex-col">
+          <TeamBoard coordinatorId="0" mission="Controlla i listini" total={1} pending={1} draft=""
+            members={['Coordina', 'Aspetta te', 'In corso', 'Completato', 'Fermo', 'Stato non disponibile'].map((status, i) => ({
+              name: ['Nora', 'Prezzi', 'Disponibilità', 'Anomalie', 'Analisi', 'Report'][i]!, agentId: String(i),
+              role: i ? 'Specialista' : 'Coordinatore', status, completed: i === 3, waiting: i === 1,
+              task: 'Controllo dei listini', face: <FaceFrame>{i + 1}</FaceFrame>, instructions: 'Controlla le fonti',
+              requests: i === 1 ? [<span key="1">Richiesta di prova</span>] : []
+            }))} write={() => undefined} change={() => undefined} queue={() => undefined}
+            openPreferences={() => undefined} send={async () => undefined} />
+        </div>
+      </Section>}
       {id === 'ricerca' && (
         <Section title="search-field — l'unica ricerca dell'app" testId="galleria-section-search">
           <Riga label="vuota, piena, e più larga (chi la usa lo decide)">
+            <SearchField compact value="" onChange={() => undefined} placeholder="Cerca impostazioni" />
             <SearchField value="" onChange={() => undefined} placeholder="Cerca tra plugin e skill" ariaLabel="Cerca tra plugin e skill" testId="galleria-search" />
             <SearchField value="mater" onChange={() => undefined} placeholder="Cerca tra i documenti" ariaLabel="Cerca tra i documenti" />
             <SearchField value="" onChange={() => undefined} className="w-96" placeholder="Cerca in tutte le attività" ariaLabel="Cerca in tutte le attività" />
@@ -731,6 +834,11 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {/* K2 (fase conversione-chat): il guscio di ogni card in chat — la superficie, i toni, la testata nei suoi tre segni, l'avviso in cima, la riga delle azioni */}
       {id === 'card-in-chat' && (
         <Section title="chat-card — il guscio di ogni card in chat" testId="galleria-section-chat-card">
+          <div className="flex flex-wrap gap-2">
+            <ReplySurface name="Nora" portrait={<FaceFrame>N</FaceFrame>}>Ho aperto il file.</ReplySurface>
+            <ReplySurface name="Lia" role="Specialista" portrait={<FaceFrame>L</FaceFrame>}>Tre righe.</ReplySurface>
+            <ReplySurface>Storico</ReplySurface>
+          </div>
           <div className="flex flex-col gap-6">
             <div>
               <Etichetta>la testata: il file del logo · l’iniziale · il segno di un collegamento</Etichetta>

@@ -1,5 +1,10 @@
+import { ChatFind } from './ChatFind'
 import { useStore as useComposer } from 'zustand'
-import { newComposer, type Composer } from '../lib/team-drafts'
+import { parseMentions, tooManyRecipients } from '../../../main/agent/group-turns'
+import { Reply, BotFace, ReasoningControl } from './BotControls'
+import { TeamMap, openPreferences } from './TeamMap'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { addressedDraft, newComposer, type Composer } from '../lib/team-drafts'
 import { ChatFiles, type FileAction } from './ui/chat-files'
 import { conversationFiles, libraryFilesForChat, readable, privateRow, type FileRow } from '../lib/chat-files'
 // Fase 16b (S5): la squadra è una vista di prima classe — la selezioni nella
@@ -21,7 +26,8 @@ import { conversationFiles, libraryFilesForChat, readable, privateRow, type File
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { Files, ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
+import { TeamViews } from './ui/team-board'
+import { ChevronDown, Settings, Files, ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
 import { api } from '../store'
 import { useStore } from '../store'
 import { avatarOf } from '../../../shared/avatar'
@@ -44,7 +50,8 @@ import { PageView } from './PageView'
 // fase design (DS4): il campo di scrittura è una superficie a una riga come a
 // dieci (niente più il raggio dinamico di M1: i raggi sono tre); resta il
 // LAYOUT a più righe, con la MISURA del textarea
-import { composerMultiFromMeasure, composerLayout, nextComposerMulti, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
+import { composerMultiFromMeasure, composerLayout, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
+import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'
 import { useDraftSheets } from './ui/draft-sheets'
@@ -83,23 +90,13 @@ function MentionPill({ text, members, agents, effectiveMain }: {
   return (
     <span
       className="rounded-full px-2 font-medium"
-      style={av ? { background: `var(--bot-dot-${av.color})`, color: 'var(--bot-ink)' } : { background: 'var(--muted)' }}
+      style={av ? { background: `color-mix(in oklab, var(--bot-dot-${av.color}) 14%, var(--muted))`, boxShadow: `inset 0 -2px var(--bot-dot-${av.color})` } : { background: 'var(--muted)' }}
     >
       {text}
     </span>
   )
 }
 
-/** La bolla di ogni messaggio di bot: la stessa della chat (superficie, testo della chat). */
-const BOLLA_BOT = 'min-w-0 rounded-surface bg-muted px-4 py-2 text-chat'
-/**
- * La riga di un messaggio: mascotte e testo, larga quanto il testo fino all'85% della colonna.
- * Porta la taglia della chat (text-chat): il riepilogo del coordinatore la chiede al padre (Text
- * size="inherit"), perché è un testo piano, non markdown — e non c'è una bolla a dichiararla.
- */
-const RIGA_BOT = 'flex w-fit max-w-[85%] gap-3 text-chat'
-
-/** Il messaggio di un bot: mascotte, nome nel suo colore, il testo come markdown (con le menzioni). */
 function TeamBotMessage({ m, group, links }: { m: GroupMessageInfo; group: GroupInfo; links?: ReactNode }) {
   const agents = useStore((s) => s.agents)
   const mainAgentId = useStore((s) => s.mainAgentId)
@@ -114,36 +111,14 @@ function TeamBotMessage({ m, group, links }: { m: GroupMessageInfo; group: Group
   const components = useMemo(() => proseWithText(pill), [pill])
   const agent = agents.find((a) => a.id === m.authorId)
   if (!agent) return null
-  const av = avatarOf(agent, agents, effectiveMain)
-  const color = `var(--bot-${av.color})`
-  const isCoord = group.coordinatorId === m.authorId
-  // il riepilogo di chiusura (S1.2): bolla tenue tinta col colore del
-  // coordinatore (12% sul fondo), titolo «<Coordinatore> · riepilogo per te».
-  // È testo piano, a capo compresi (non markdown): le menzioni ci sono lo stesso
-  if (m.summary) {
-    return (
-      <div className={RIGA_BOT}>
-        {info && <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={34} track={false} />}
-        <div className="min-w-0 rounded-surface px-4 py-3" style={{ background: `color-mix(in oklab, ${color} 12%, var(--muted))` }}>
-          <Text size="caption" weight="medium" shrink={false} style={{ color }}>{m.authorName} · <Trans>riepilogo per te</Trans></Text>
-          <Text size="inherit" shrink={false} className="mt-1 whitespace-pre-wrap">{mapText(m.text, pill)}</Text>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div className={RIGA_BOT}>
-      {info && <Bot family={info.avatar.family} color={info.avatar.color} state={info.state} size={34} track={false} dimmed={info.dimmed} />}
-      <div className="min-w-0">
-        <Text size="small" weight="medium" shrink={false} className="mb-1" style={{ color }}>
-          {m.authorName}{isCoord ? <span className="ml-1 text-caption font-normal text-muted-foreground">· <Trans>coordinatore</Trans></span> : null}
-        </Text>
-        <div className={BOLLA_BOT}>
-          {m.privateReply ? <Text size="inherit" className="whitespace-pre-wrap">{m.text}</Text> : <BotMarkdown text={m.text} components={components} />}{links}
-        </div>
-      </div>
-    </div>
-  )
+  const role = m.summary ? <Trans>riepilogo per te</Trans> : group.coordinatorId === m.authorId
+    ? <Trans>coordinatore</Trans> : <Trans>Specialista</Trans>
+  return <Reply id={agent.id} name={m.authorName} role={role}>
+    {m.summary || m.privateReply
+      ? <Text size="inherit" className="whitespace-pre-wrap">{m.summary ? mapText(m.text, pill) : m.text}</Text>
+      : <BotMarkdown text={m.text} components={components} />}
+    {links}
+  </Reply>
 }
 
 /** Q4: il payload JSON delle righe di sola visualizzazione (difensivo). */
@@ -158,7 +133,7 @@ function RelayRow({ m }: { m: GroupMessageInfo }) {
     <Text size="small" tone="muted" shrink={false} className="flex items-center gap-row-gap" data-testid="relay-row">
       <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true"><ArrowRight className="size-4" /></span>
       <span className="min-w-0 truncate">
-        <Text as="span" size="inherit" weight="medium" shrink={false}>{m.authorName}</Text> → <Text as="span" size="inherit" weight="medium" shrink={false}>{p.toName ?? '…'}</Text>: {p.text}
+        <Text as="span" size="inherit" weight="medium" shrink={false}>{m.authorName}</Text> → <Text as="span" size="inherit" weight="medium" shrink={false}>{p.toName ?? '…'}</Text>: <span data-chat-text="">{p.text}</span>
       </span>
     </Text>
   )
@@ -174,7 +149,7 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
   const info = useBotInfo(m.authorId ?? null)
   return (
     <div className="flex max-w-[85%] items-center gap-3 rounded-surface bg-muted/60 px-4 py-2">
-      {info && <Bot family={info.avatar.family} color={info.avatar.color} state="idle" size={28} track={false} />}
+      {info && <Bot {...info.avatar} state="idle" size={28} track={false} />}
       <div className="min-w-0">
         <button
           className="flex min-w-0 items-center gap-2 text-left text-body font-medium underline-offset-2 transition hover:underline"
@@ -198,17 +173,17 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
 }
 
 /** Q2/Q4: la card di approvazione dentro la timeline, nel punto in cui è nata. */
-function TimelineApprovalCard({ c }: { c: { agentId: string; agentName: string; approvalId: string; phrase: string; pending: boolean; fixed: boolean } }) {
+function TimelineApprovalCard({ c, compact }: { compact?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; pending: boolean; fixed: boolean } }) {
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
   return (
     // K3, difetto (f): la card è una VOCE della lista della timeline (role="listitem" — riga per R2)
-    <div role="listitem" className="w-fit max-w-[85%] rounded-surface bg-card px-4 py-3 shadow-soft" data-testid="timeline-approval">
+    <div role="listitem" className={cn('rounded-surface px-4 py-3 shadow-soft', compact ? 'bg-muted wrap-anywhere' : 'w-fit max-w-[85%] bg-waiting/10')} data-testid="timeline-approval">
       <Text size="caption" tone="muted" shrink={false}>
         {c.agentName} · <Trans>chiede a te</Trans>{c.fixed ? <> · <Trans>sempre a te</Trans></> : null}
       </Text>
       <Text size="reading" shrink={false} className="mt-1">{c.phrase}</Text>
       {c.pending ? (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'allow', 'once')}>
             <Trans>Consenti una volta</Trans>
           </Button>
@@ -231,7 +206,7 @@ function MemberActivity({ agentId }: { agentId: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="flex flex-col items-center">
-        <Bot family={info.avatar.family} color={info.avatar.color} state={info.state === 'thinking' ? 'thinking' : 'speaking'} size={34} track={false} />
+        <Bot {...info.avatar} state={info.state === 'thinking' ? 'thinking' : 'speaking'} size={34} track={false} />
         <span aria-hidden="true" className="mt-1 h-1.5 w-7 rounded-full bg-foreground/10" />
       </span>
       <Text as="span" tone="muted" shrink={false} aria-live="polite">
@@ -262,22 +237,34 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     if (panelFocusRestore > 0) panelBtnRef.current?.focus()
   }, [panelFocusRestore])
   const [fallback] = useState(newComposer)
-  const session = composer ?? fallback
+  const root = composer ?? fallback
+  const [target, setTarget] = useState<string | null>(null)
+  const [mapOpen, showMap] = useState(false)
+  const mapDraft = useComposer(root, s => s.mapText)
+  const session = addressedDraft(root, target)
   const text = useComposer(session, state => state.text)
   const setText = (value: string) => session.setState({ text: value, error: '' })
-  // M1 (fase beta12-correzioni): come Chat — da due righe in su il campo va a
-  // tutta larghezza, deciso dalla misura del textarea (fase design: il raggio
-  // non cambia più, è sempre quello delle superfici)
-  const [multiState, setMultiState] = useState({ multi: false, enteredAt: 0 })
-  const multiRow = multiState.multi
-  useEffect(() => {
-    const ta = taRef.current
-    const measured = ta ? composerMultiFromMeasure(ta.scrollHeight, TEAM_COMPOSER_SINGLE_ROW_PX) : false
-    setMultiState((prev) => nextComposerMulti(prev, text, measured))
-  }, [text])
-  const layoutCls = composerLayout(multiRow)
+  // Keep the command row stable while the writing area grows with wrapped text.
+  const layoutCls = composerLayout(true)
+  useLayoutEffect(() => {
+    const field = taRef.current
+    if (!field) return
+    const resize = () => {
+      field.style.height = 'auto'
+      const height = field.scrollHeight
+      if (composerMultiFromMeasure(height, TEAM_COMPOSER_SINGLE_ROW_PX)) field.style.height = height + 'px'
+    }
+    resize()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(resize)
+    observer.observe(field)
+    return () => observer.disconnect()
+  }, [text, mapOpen, target])
   const [mentionIdx, setMentionIdx] = useState(0)
+  const [dismissed, dismiss] = useState<string>()
+  const findBarRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const readingPosition = useRef<number | null>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const group = groups.find((g) => g.id === openGroupId)
   const sheets = useDraftSheets(group?.id ?? null, (value) => {
@@ -295,6 +282,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const fileButton = useRef<HTMLButtonElement>(null)
   const browser = sheets.panel ? undefined : sheets.browser
   const files = useMemo(() => conversationFiles(groupMessages, items), [groupMessages, items])
+  const jump = useStore(s => s.messageJump)
+  const [linkedPost, setLinkedPost] = useState<number>()
   const fileIntent = useStore((s) => s.fileIntent)
   const rightPanel = membersRequested && !sheets.panel && !browser
   const previewGroup = sheets.panel || browser ? openGroupId : null
@@ -331,9 +320,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   function act(row: FileRow, action: FileAction) {
     if (action === 'message') {
       showFiles(undefined)
-      const target = document.getElementById('post-' + row.message)
-      target?.scrollIntoView({ block: 'center' })
-      target?.focus({ preventScroll: true })
+      if (row.message != null) useStore.getState().openGroup(openGroupId, row.message)
       return
     }
     const reuse = action === 'reuse'
@@ -345,13 +332,13 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   }
   useEffect(() => {
     if (!fileIntent) return
+    if (mapOpen || target) { showMap(false); setTarget(null); return }
     if (fileIntent.file.group === openGroupId) {
-      if (fileIntent.action === 'message' && !groupMessages.length) return
       if (sheets.busy) return
       act(privateRow(fileIntent.file), fileIntent.action)
     }
     useStore.setState({ fileIntent: undefined })
-  }, [fileIntent, openGroupId, groupMessages, sheets.busy])
+  }, [fileIntent, openGroupId, groupMessages, sheets.busy, mapOpen, target])
   const libraryFiles = useMemo(
     () => libraryFilesForChat(files, items, new Map(agents.map((a) => [a.id, a.name])), t`Bot`),
     [files, items, agents, t]
@@ -362,19 +349,43 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     return () => onPreview(null)
   }, [onPreview, previewGroup])
   function toggleMembers(): void {
+    showMap(false)
     if (sheets.panel) sheets.close()
     sheets.browse(undefined)
     setRightPanel(!rightPanel)
   }
 
+  useLayoutEffect(() => {
+    if (!jump || jump.group !== openGroupId) return
+    setLinkedPost(undefined)
+    if (mapOpen || target) { showMap(false); setTarget(null); return }
+    if (jump.state !== 'ready' || browser) return
+    const frame = requestAnimationFrame(() => {
+      const store = useStore.getState()
+      if (store.messageJump !== jump || store.openGroupId !== jump.group) return
+      const row = scrollRef.current?.querySelector<HTMLElement>('#post-' + jump.post)
+      if (!row || !store.groupMessages.some(m => m.groupId === jump.group && m.id === jump.post)) {
+        useStore.setState({ messageJump: { ...jump, state: 'missing' } })
+        return
+      }
+      row.scrollIntoView({ block: 'center' })
+      row.focus({ preventScroll: true })
+      setLinkedPost(jump.post)
+      useStore.setState({ messageJump: undefined })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, openGroupId, mapOpen, target, browser])
+
   useEffect(() => {
-    if (fileIntent?.action === 'message') return
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [groupMessages.length])
+    if (!scrollRef.current || findBarRef.current || jump || linkedPost != null) return
+    scrollRef.current.scrollTo({ top: readingPosition.current ?? scrollRef.current.scrollHeight })
+    readingPosition.current = null
+  }, [groupMessages.length, mapOpen])
 
   // autocompletamento @: i membri il cui nome inizia col testo dopo la @
   const memberAgent = (id: string): Agent | undefined => agents.find((a) => a.id === id)
   const mentionQuery = (() => {
+    if (mapOpen || dismissed === text) return null
     const el = taRef.current
     if (!el) return null
     const upto = text.slice(0, el.selectionStart ?? text.length)
@@ -394,19 +405,44 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     el?.focus()
   }
 
+  function chooseView(next: boolean) {
+    if (next) {
+      const view = scrollRef.current
+      if (view && view.scrollHeight - view.clientHeight - view.scrollTop > 8) readingPosition.current = view.scrollTop
+      if (browser || sheets.panel) showFiles(undefined)
+      setRightPanel(false)
+    }
+    showMap(next)
+  }
   if (openGroupId === null) return null
   if (!group) {
     const openGroup = useStore.getState().openGroup
     return (
       <main className="flex flex-1 items-center justify-center text-muted-foreground">
-        <button className="text-body transition hover:text-foreground" onClick={() => openGroup(null)}>
+        <Button variant="ghost" onClick={() => openGroup(null)}>
           <Trans>Team non più disponibile — chiudi</Trans>
-        </button>
+        </Button>
       </main>
     )
   }
 
   const coordinator = memberAgent(group.coordinatorId ?? '')
+  const recipient = target ? memberAgent(target) : coordinator
+  const write = (id: string) => {
+    if (sheets.busy) return
+    readingPosition.current = null
+    setTarget(id === group.coordinatorId ? null : id)
+    setMentionIdx(0)
+    showMap(false)
+    requestAnimationFrame(() => taRef.current?.focus())
+  }
+  const addressed = target && recipient ? '@' + recipient.name.trim() + ' ' + text : text
+  const mentions = parseMentions(addressed, group.members.map(m => ({ id: m.agentId, name: m.name })))
+  const overLimit = tooManyRecipients(group.members.length, group.coordinatorId, mentions)
+  const conflict = overLimit || (target ? (!recipient || mentions.all || mentions.ids.length !== 1 || mentions.ids[0] !== target)
+    : sheets.count > 0 && (mentions.all || mentions.ids.some(id => id !== group.coordinatorId)))
+  const explicit = !target && (mentions.all || mentions.ids.length > 1)
+  const responding = conflict ? recipient : explicit ? undefined : mentions.ids.length ? memberAgent(mentions.ids[0]!) : recipient
   // chi lavora adesso: i membri in turno (max 3, uno per mascotte)
   const working = group.members
     .map((m) => memberAgent(m.agentId))
@@ -417,44 +453,35 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     : i18n.t(msg`Scrivi al team (@ per un bot)`)
 
   const sendNow = (): void => {
-    if (!text.trim()) return
+    if (!text.trim() || conflict || session.getState().sending || useStore.getState().openGroupId !== group.id) return
     if (sheets.busy) return
+    setLinkedPost(undefined)
     if (sheets.count) {
       void sheets.send(text.trim(), () => setText(''))
       return
     }
     session.setState({ sending: true, error: '' })
-    void sendGroupMessage(text).then(() => setText('')).catch(() => {
+    void sendGroupMessage(addressed).then(() => setText('')).catch(() => {
       session.setState({ error: t`Operazione non riuscita. Controlla lo stato del team e riprova.` })
     }).finally(() => session.setState({ sending: false }))
   }
 
   return (
     <>
-    <main className="relative flex min-w-0 flex-1 flex-col" {...sheets.events}>
+    <main className="relative flex min-w-0 flex-1 flex-col" {...(!target && !mapOpen ? sheets.events : {})}>
       {/* Q6 (fase squadra): PageView copre la timeline quando una pagina è
           aperta (dalla Libreria, dalle card della timeline e da «Prodotto
           dalla squadra») — lo stesso componente della chat uno-a-uno */}
       <PageView />
-      {/* fase 16b correzioni 2 (Q3): la pillola della squadra (nome + chi
-          risponde, che tronca) sulla riga in cima e bottone del pannello a
-          destra. Fase design (DS3): alta 52 come la testata di OGNI colonna
-          (h-col-head, letta dalla sonda), i controlli da 32 (size-control-sm).
-          G3 (fase 0.3.1001 grafica): la pillola è un BOTTONE che apre/chiude
-          il pannello dei membri (no-drag; attorno resta il trascinamento).
-          G2: a pannello APERTO il bottone PanelRight sparisce — resta la ✕ —
-          ma il posto w-8 resta occupato, così la pillola non salta.
-          La riga interna è larga quanto la testata (w-full): la testata è un
-          flex in RIGA e una figlia è larga quanto il suo contenuto — senza, lo
-          spazio che centra la pillola non c'è e la pillola resta a sinistra */}
+      {/* The equal side columns keep Chat / Map centred with or without the members panel. */}
       {/* R2 (b20-ritocchi): col-head-velo — il corpo della squadra scorre SOTTO la fascia */}
-      <div data-col-head="chat" className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head">
+      <div data-col-head="chat" className="@container col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head">
         <div className="flex h-full w-full min-w-0 items-center gap-3 px-4">
-          <span className="w-8 shrink-0" aria-hidden="true" />
-          <span className="flex min-w-0 flex-1 justify-center">
+          <span className="flex min-w-0 flex-1 @max-[440px]:hidden">
             <button
               type="button"
-              className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-full bg-card/95 px-4 text-left shadow-soft transition hover:bg-card"
+              title={[group.name, coordinator?.name, autonomyShortLabel(group.autonomy, i18n)].filter(Boolean).join(' · ')}
+              className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-full px-2 text-left transition hover:bg-card"
               aria-expanded={rightPanel}
               /* R2 (fase linguaggio-ritocchi): il nome accessibile della pillola
                  è il NOME DELLA SQUADRA che mostra; «Mostra il pannello dei
@@ -462,35 +489,41 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                  stesso nome li prende il controllo dei duplicati della galleria */
               onClick={toggleMembers}
             >
-              <Text as="span" weight="medium" truncate shrink={false}>{group.name}</Text>
+              <Text as="span" weight="semibold" truncate shrink={false} className="max-w-full shrink-0">{group.name}</Text>
               {coordinator && (
-                <Text as="span" size="small" tone="muted" truncate shrink={false}>· <Trans>Risponde {coordinator.name}</Trans></Text>
+                <Text as="span" size="small" tone="muted" truncate shrink={false} className="@max-[1280px]:hidden">· <Trans>Risponde {coordinator.name}</Trans></Text>
               )}
               {/* Q1 (fase squadra): l'autonomia della squadra, come nel disegno */}
-              <Text as="span" size="small" tone="muted" truncate shrink={false} className="shrink-0">· <Trans>Autonomia:</Trans> {autonomyShortLabel(group.autonomy, i18n)}</Text>
+              <Text as="span" size="small" tone="muted" truncate shrink={false} className="@max-[1100px]:hidden">· <Trans>Autonomia:</Trans> {autonomyShortLabel(group.autonomy, i18n)}</Text>
             </button>
           </span>
-          <Button ref={fileButton} variant="ghost" size="sm" className="no-drag"
-            aria-label={t`File della chat`} aria-expanded={!!browser}
-            onClick={()=>showFiles(browser?undefined:'chat')}>
-            <Files className="size-4"/>{t`File`}{files.length>0&&' · '+files.length}
-          </Button>
-          {rightPanel ? (
-            <span className="w-8 shrink-0" aria-hidden="true" />
-          ) : (
-            <Button
-              ref={panelBtnRef}
-              variant="ghost"
-              size="sm"
-              icon
-              className="no-drag"
-              aria-label={t`Mostra il pannello dei membri`}
-              title={t`Mostra il pannello dei membri`}
-              onClick={toggleMembers}
-            >
-              <PanelRight className="size-4" />
+          <TeamViews map={mapOpen} disabled={sheets.busy} choose={chooseView} />
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+            <Button ref={fileButton} variant="ghost" size="sm" className="no-drag"
+              aria-label={t`File della chat`} aria-expanded={!!browser}
+              onClick={() => { showMap(false); setTarget(null); showFiles(browser ? undefined : 'chat') }}>
+              <Files className="size-4"/><span className="@max-[650px]:hidden">{t`File`}{files.length>0&&' · '+files.length}</span>
             </Button>
-          )}
+            <Button size="sm" variant="ghost" icon className="no-drag" aria-label={t`Impostazioni`} onClick={() => openPreferences()}>
+              <Settings className="size-4" />
+            </Button>
+            {rightPanel ? (
+              <span className="w-8 shrink-0" aria-hidden="true" />
+            ) : (
+              <Button
+                ref={panelBtnRef}
+                variant="ghost"
+                size="sm"
+                icon
+                className="no-drag"
+                aria-label={t`Mostra il pannello dei membri`}
+                title={t`Mostra il pannello dei membri`}
+                onClick={toggleMembers}
+              >
+                <PanelRight className="size-4" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -498,6 +531,18 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           ridotto («+N altrove»), solo per richieste di altre squadre o bot —
           la barra della squadra è quella di Q2, dentro la colonna */}
       <ApprovalsBannerElsewhere />
+      {jump && (jump.state === 'missing' || jump.state === 'failed') && (
+        <div role="alert" data-testid="message-jump-error" className="mx-4 mt-16">
+          <Notice fill action={<Button size="sm" variant="ghost" onClick={() => useStore.setState({ messageJump: undefined })}><Trans>Chiudi</Trans></Button>}>
+            {jump.state === 'missing' ? <Trans>Messaggio non più disponibile in questa chat.</Trans> : <Trans>Non riesco a caricare il messaggio.</Trans>}
+          </Notice>
+        </div>
+      )}
+      {!mapOpen && !browser && !sheets.panel && <ChatFind key={openGroupId} bar={findBarRef} view={scrollRef} composer={taRef} />}
+      {mapOpen ? <TeamMap group={group} write={write} back={() => { readingPosition.current = null; showMap(false) }} draft={mapDraft}
+        change={value => root.setState({ mapText: value })}
+        approval={request => <TimelineApprovalCard key={request.approvalId} compact
+          c={{ ...request, pending: true, fixed: request.why === 'fisso' }} />} /> : <>
       {/* Fase design (DS4): LA COLONNA DI LETTURA, come nella chat (fatta a
           mano come fa PageShell: qui la testata è sospesa sul transcript). Il
           contenitore che scorre è largo quanto l'AREA (niente respiro
@@ -511,7 +556,11 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
       <div className="@container flex min-h-0 flex-1 flex-col">
         <div
           ref={scrollRef}
-          className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
+          onScroll={e => {
+            const view = e.currentTarget
+            if (linkedPost != null && view.scrollHeight - view.clientHeight - view.scrollTop < 3) setLinkedPost(undefined)
+          }}
+          className="chat-transcript scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
         >
           {/* pt-16 = 64: la testata sospesa (52) + il respiro di 12; pb-4: 16 prima del campo.
               gap-6 (CC3, fase chat-carattere): 24 px fra le righe, come la chat uno-a-uno
@@ -531,7 +580,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               </div>
             )}
             {groupMessages.length === 0 && (
-              <p className="mt-16 text-center text-small text-muted-foreground"><Trans>Nessun messaggio nel team.</Trans></p>
+              <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nel team.</Trans></Text>
             )}
             {/* Q4 (fase squadra): la timeline fonde i messaggi e le card di
                 approvazione nate nei turni della squadra, nel punto in cui sono
@@ -557,7 +606,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                           token --bubble-user della chat uno-a-uno. Fase design
                           (DS4): la taglia della chat (text-chat, come i messaggi del bot), al massimo l'85% della colonna,
                           il raggio delle superfici (prima 75% e l'angolo stretto) */}
-                      <div className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-2 text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
+                      <div data-chat-text="" dir={readingDirection(m.text)} className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-3 text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
                         {m.text}
                       </div>
                       {m.packet && sheets.sent(m.id, m.packet)}
@@ -583,7 +632,9 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               // una sua voce (role="listitem"): per il controllo dei doppioni della
               // galleria (R2) è una riga — due approvazioni con gli stessi bottoni non
               // sono un difetto. `contents`: il ritmo resta quello della colonna (gap-6)
-              const lista = rows.map((r) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}>{r.node}</div>)
+              const lista = rows.map((r) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}
+                className={r.key === 'm' + linkedPost ? 'rounded-surface bg-primary/10' : undefined}
+              >{r.node}</div>)
               return rows.length > 0 ? <div role="list" className="contents">{lista}</div> : null
             })()}
             {working.length > 0 && (
@@ -623,42 +674,59 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   ))}
                 </div>
               )}
-              {sheets.tray}
+              {target && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat del team. Anche il coordinatore riceve la menzione.</Trans></Text>}
+              {conflict && <Text role="alert" size="small" tone="destructive">{overLimit ? i18n._('rpc.groupRecipients') : <Trans>Controlla il destinatario e le menzioni prima di inviare.</Trans>}</Text>}
               <form
-                className={cn('flex items-end gap-2 rounded-surface bg-card py-2 pl-3 pr-2 shadow-soft', layoutCls.form)}
-                onSubmit={(e) => { e.preventDefault(); sendNow() }}
+                className={cn('chat-composer flex items-end gap-1 rounded-surface border border-border bg-card p-3 shadow-soft', layoutCls.form)}
+                onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) sendNow() }}
               >
-                {sheets.picker}
-                <textarea
+                <div className="order-first min-w-0 basis-full empty:hidden">{sheets.tray}</div>
+                {!target && sheets.picker}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button disabled={sheets.busy} variant="ghost" size="sm" className="max-w-36 gap-1 @max-pill:max-w-24" aria-label={t`Destinatario`}>
+                      {responding && <BotFace id={responding.id} />}
+                      <span className="truncate">{responding?.name ?? group.name}</span><ChevronDown className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" onCloseAutoFocus={e => { e.preventDefault(); taRef.current?.focus() }}>
+                    {group.members.map(m => <DropdownMenuItem key={m.agentId} onSelect={() => write(m.agentId)}>
+                      <BotFace id={m.agentId} /> {m.name} {m.coordinator && <Trans>· coordinatore</Trans>}
+                    </DropdownMenuItem>)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <textarea dir={readingDirection(text)}
                   disabled={sheets.busy}
-                  onPaste={sheets.onPaste}
+                  onPaste={target ? undefined : sheets.onPaste}
                   ref={taRef}
                   className={cn('max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground', layoutCls.field)}
-                  placeholder={sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi al team` : placeholder}
-                  rows={Math.min(4, text.split('\n').length)}
+                  placeholder={target && recipient ? t`Scrivi a ${recipient.name}` : sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi al team` : placeholder}
+                  rows={1}
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => { dismiss(undefined); setMentionIdx(0); setText(e.target.value) }}
                   onKeyDown={(e) => {
                     if (mentionOptions.length > 0 && ['ArrowDown', 'ArrowUp', 'Escape', 'Tab'].includes(e.key)) {
                       e.preventDefault()
-                      if (e.key === 'Escape' || e.key === 'Tab') { setMentionIdx(0); setText(text) }
+                      if (e.key === 'Escape' || e.key === 'Tab') { setMentionIdx(0); dismiss(text) }
                       else setMentionIdx((i) => (e.key === 'ArrowDown' ? (i + 1) % mentionOptions.length : (i - 1 + mentionOptions.length) % mentionOptions.length))
                       return
                     }
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault()
-                      if (mentionOptions.length > 0) pickMention(mentionOptions[mentionIdx]!.name)
+                      if (mentionOptions.length > 0) pickMention((mentionOptions[mentionIdx] ?? mentionOptions[0]!).name)
                       else sendNow()
                     }
                   }}
                 />
-                {!sheets.count && !sheets.busy && text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
+                {!target && !sheets.count && !sheets.busy && text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
+                <span className={layoutCls.push} />
+                {responding && <ReasoningControl key={'reason-' + responding.id} agent={responding} />}
                 <Button
                   type="submit"
                   aria-label={sheets.sendLabel}
                   title={sheets.sendLabel}
-                  disabled={!text.trim() || sheets.disabled}
-                  className={layoutCls.push}
+                  disabled={!text.trim() || !!conflict || sheets.disabled}
+                  icon
                 >
                   <ArrowUp className="size-4" />
                 </Button>
@@ -667,6 +735,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           </PageColumn>
         </div>
       </footer>
+      </>}
     </main>
     {browser && (
       <ChatFiles

@@ -1,11 +1,10 @@
 // Le RPC dei team (gruppi): elenco, messaggi, creazione, membri, approvazioni.
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import type { MissionCommand } from '../../shared/types/groups'
-import { cancelAgentJobs } from '../../main/store/jobs'
+import { retireAgent } from './support'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
-import * as loop from '../../main/agent/loop'
-import { MAX_GROUP_MEMBERS } from '../../main/agent/group-turns'
+import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT, parseMentions, tooManyRecipients } from '../../main/agent/group-turns'
 import { noteHumanText } from '../../main/agent/user-language'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
@@ -66,14 +65,17 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         worker.poke()
         return {ok:true,id}
       }
+      if (groups.groupMemberIds(g.id).length > GROUP_RECIPIENT_LIMIT) {
+        const members = groups.groupWithMembers(g).members.map(m => ({ id: m.agentId, name: m.name }))
+        if (tooManyRecipients(members.length, g.coordinator_id, parseMentions(t, members))) throw uiError(UI.rpcGroupRecipients)
+      }
       // fase 17b (A2): il post dell'utente nel gruppo è testo di una persona
       noteHumanText(t)
-      const msg = groups.addGroupMessage({
+      const msg = groups.postGroupMessage({
         // fase 17c correzioni (D2): authorName inglese — il MODELLO lo legge
         // come "[user] user: …"; la UI non mostra il nome dell'utente (bolla a destra)
         groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: t, depth: 0
       })
-      groups.scheduleTurnsForMessage(msg, emit)
       emit({ type: 'groups' })
       worker.poke()
       return { ok: true, id: msg.id }
@@ -97,7 +99,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const coord = String(coordinatorId ?? '')
       if (!coord) throw uiError(UI.rpcGroupCoordinatorRequired)
       if (!members.includes(coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
-      if (members.length < 1 || members.length > MAX_GROUP_MEMBERS) throw uiError(UI.rpcGroupMembersRange)
+      if (members.length < 1 || members.length > MANUAL_TEAM_LIMIT) throw uiError(UI.rpcGroupMembersRange)
       // created_by 'user': la crea l'utente — niente card di approvazione
       const group = groups.createGroup(n, String(description ?? '').trim(), 'user', members, coord)
       emit({ type: 'groups' })
@@ -113,11 +115,11 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const add = [...new Set(Array.isArray(p.addMemberIds) ? p.addMemberIds.map((m) => String(m)) : [])]
       const remove = [...new Set(Array.isArray(p.removeMemberIds) ? p.removeMemberIds.map((m) => String(m)) : [])]
       // fase 16b correzioni (P4): l'ESITO si valida PRIMA di modificare —
-      // membri finali = (attuali + aggiunte − rimozioni), 1 ≤ n ≤ 6: una
+      // membri finali = (attuali + aggiunte − rimozioni), 1 ≤ n ≤ 10: una
       // squadra non può restare senza bot né scavalcare il tetto. Rifiuto
       // senza toccare nulla (nome e descrizione compresi).
       const finalMembers = new Set([...groups.groupMemberIds(gid), ...add].filter((id) => !remove.includes(id)))
-      if (finalMembers.size < 1 || finalMembers.size > MAX_GROUP_MEMBERS) throw uiError(UI.rpcGroupMembersRange)
+      if (finalMembers.size < 1 || finalMembers.size > MANUAL_TEAM_LIMIT) throw uiError(UI.rpcGroupMembersRange)
       // seconda regola: se la patch porta un coordinatorId, il nuovo
       // coordinatore deve stare fra i membri FINALI
       if (p.coordinatorId !== undefined) {
@@ -141,7 +143,6 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         // S1.1: se il coordinatore lascia, il primo membro rimasto prende il
         // posto (removeGroupMember elegge da sé) e la riga di sistema lo dice
         const r = groups.removeGroupMember(gid, id)
-        groups.cancelMemberGroupJobs(db(), gid, id)
         if (r.coordinatorChanged) coordinatorChanged = true
       }
       if (p.coordinatorId !== undefined) {
@@ -212,10 +213,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         for (const mid of memberIds) {
           const a = store.getAgent(mid)
           if (a && !a.parentId && a.createdBy && memberSet.has(a.createdBy)) {
-            loop.interrupt(mid)
-            cancelAgentJobs(db(), mid)
-            store.pauseRoutinesOfAgent(mid)
-            store.setAgentDeleted(mid, Date.now())
+            retireAgent(mid, 'delete', emit)
           }
         }
         emit({ type: 'agents' })

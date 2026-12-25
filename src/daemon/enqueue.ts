@@ -1,5 +1,6 @@
+import { splitDraft } from '../shared/chat-draft'
 import { deliveryTransaction } from '../main/store/delivery'
-import { correction, replacement } from '../main/agent/work'
+import { activeCorrection, replacement } from '../main/agent/work'
 // Policy di accodamento sulla coda durevole, con la stessa semantica della
 // coda in memoria della fase 1: i messaggi utente vengono accodati con una
 // notice di posizione (tetto 10, poi scartati con notice "Coda piena"); le
@@ -11,7 +12,7 @@ import { correction, replacement } from '../main/agent/work'
 // restare in coda; un messaggio che non risponde a un widget scarta i widget
 // pendenti con dismissOnMoveOn.
 import type { DatabaseSync } from 'node:sqlite'
-import { appendEntry, getEntries, updateAgent, updateEntryMeta, agentIsRemoved } from '../main/store/db'
+import { appendEntry, getEntries, getTask, updateAgent, updateEntryMeta, agentIsRemoved } from '../main/store/db'
 import { activeJobForAgent, pendingUserMessages, enqueueJob, MAX_USER_MESSAGE_QUEUE, type Job } from '../main/store/jobs'
 import { emitLastEntry, supersedeIfPaused, dismissPendingWidgets, deliverToRunningTurn } from '../main/agent/loop'
 import { noteHumanText } from '../main/agent/user-language'
@@ -72,7 +73,8 @@ export function enqueueUserMessage(
   // nessuna bola doppia, il modello la riceve come risposta). Un punto solo,
   // qui dove chat:send accoda — vale anche per i messaggi da altri canali.
   // Le card dei task non si collegano (si rispondono nella vista del task).
-  if (respondedTo === undefined && initiator === undefined && !images?.length) {
+  const documents = splitDraft(text)
+  if (respondedTo === undefined && initiator === undefined && !images?.length && !documents) {
     const card = answerableAskUser(getEntries(agentId))
     if (card && !replacement.test(text.trim())) return enqueueWidgetResponse(db, agentId, card.id, text, emit)
   }
@@ -80,7 +82,7 @@ export function enqueueUserMessage(
   // solo i messaggi diretti (senza initiator: i [sistema] non contano) e non
   // le risposte ai widget (le etichette delle opzioni sono nella lingua del
   // bot; il testo libero lo registra enqueueWidgetResponse)
-  if (initiator === undefined && respondedTo === undefined) noteHumanText(text)
+  if (initiator === undefined && respondedTo === undefined) noteHumanText(documents?.prompt ?? text)
   updateAgent(agentId, { unread: 0 })
   // un messaggio che NON risponde a un widget scarta i widget "muoviti oltre"
   if (respondedTo === undefined && findDismissibleWidgets(getEntries(agentId)).length) {
@@ -95,12 +97,12 @@ export function enqueueUserMessage(
   const active = activeJobForAgent(db, agentId)
   if (active) {
     if (!initiator && !respondedTo && active.kind === 'user-message' && !active.payload.initiator &&
-        typeof active.payload.entryId === 'number' && correction.test(text.trim())) {
+        typeof active.payload.entryId === 'number' && activeCorrection(text)) {
       extraMeta = { ...extraMeta, revisionOf: active.payload.entryId }
     }
     // fase 3: l'agente è fermo su un'approval → il nuovo messaggio sostituisce
     // il turno (SUPERSEDED) e parte subito, non in coda
-    if (supersedeIfPaused(agentId)) {
+    if (supersedeIfPaused(agentId, db)) {
       // il job in corso completa da solo (il controller è abortato): il
       // nuovo job viene reclamato al tick successivo del worker
     } else {
@@ -138,12 +140,12 @@ export function enqueueUserMessage(
     // M5: il job si consuma al confine di passo del turno in corso; se il
     // turno finisse prima, la consegna si butta via e il job parte come
     // turno nuovo (nessun messaggio perso né letto due volte)
-    if (directUserMessage && !replacement.test(text.trim()) && deliverToRunningTurn(agentId, { jobId: job.id, text, images, ...(readingPage ? { readingPage } : {}) })) {
+    if (directUserMessage && !replacement.test(text.trim()) && deliverToRunningTurn(agentId, { jobId: job.id, text, images, ...(readingPage ? { readingPage } : {}) }, db)) {
       return job
     }
     const waiting = pendingUserMessages(db, agentId)
     const queued = ui(UI.agentBusyQueued, { position: waiting })
-    appendEntry({ agentId, kind: 'notice', role: 'system', content: formatUi(queued, uiLanguage()), meta: { ui: queued } })
+    appendEntry({ agentId, kind: 'notice', role: 'system', content: formatUi(queued, uiLanguage()), meta: { ui: queued, ...(initiator === undefined ? { queueJobId: job.id } : {}) } })
     emitLastEntry(agentId, emit)
   }
   return job
@@ -178,6 +180,11 @@ function storeWidgetResponse(
   if (!widget || !payload) return null
   const meta = widget.meta ?? {}
   if (meta.respondedValue !== undefined || meta.widgetDismissed) return null
+  if (meta.taskId != null) {
+    if (typeof meta.taskId !== 'number' || !Number.isSafeInteger(meta.taskId) || meta.taskId <= 0) return null
+    const task = getTask(meta.taskId)
+    if (!task || task.agent_id !== agentId || (task.status !== 'working' && task.status !== 'needs_input')) return null
+  }
   // il widget salva la risposta; il testo del messaggio utente è leggibile:
   // le etichette delle opzioni scelte (o il testo libero per allowCustom)
   // fase 17b (A2): solo il TESTO LIBERO aggiorna la lingua — i clic sulle
@@ -194,8 +201,11 @@ function storeWidgetResponse(
       })
     : enqueueUserMessage(db, agentId, brief, undefined, emit, entryId)
   if (!job) return null
-  updateEntryMeta(entryId, { ...meta, respondedValue: value })
+  if (!updateEntryMeta(entryId, { ...meta, respondedValue: value })) {
+    throw Error('Widget answer was not saved')
+  }
   const updated = getEntries(agentId).find(e => e.id === entryId)
-  if (updated) emit({ type: 'entries', agentId, entries: [updated] })
+  if (!updated || updated.meta?.respondedValue === undefined) throw Error('Missing widget answer')
+  emit({ type: 'entries', agentId, entries: [updated] })
   return job
 }

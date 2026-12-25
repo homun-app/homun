@@ -1,3 +1,4 @@
+import { folderSignal } from '../store/agent-folders'
 // fase cartelle-mac (CM3): leggi_file — la LETTURA dei file delle CARTELLE
 // COLLEGATE al bot (CM1). Il percorso passa dal confine (folderBoundary:
 // symlink risolti, «..», zone segrete, .env) e deve stare in una cartella
@@ -149,6 +150,8 @@ export async function readMacFile(agentId: string, input: Record<string, unknown
     return refuse(e instanceof Error ? e.message : String(e))
   }
   const linked = await import('./linked-folders')
+  const signal = folderSignal(agentId)
+  const revoked = () => signal.aborted
   const ctx = deps.ctx ?? linked.boundaryContext()
   const folders = deps.folders ?? [...linked.linkedFolderPaths(agentId), ...(deps.turnFolders ?? [])]
   if (folders.length === 0) return refuse(NO_FOLDERS_READ_OUTPUT, { noFolders: true })
@@ -200,10 +203,12 @@ export async function readMacFile(agentId: string, input: Record<string, unknown
     const runner = deps.textutil ?? spawnRunner('/usr/bin/textutil')
     let r: Awaited<ReturnType<Runner>>
     try {
-      r = await runner(['-convert', 'txt', '-stdout', b.path], { timeoutMs: deps.timeoutMs ?? FILE_READ_TIMEOUT_MS })
+      r = await runner(['-convert', 'txt', '-stdout', b.path], { timeoutMs: deps.timeoutMs ?? FILE_READ_TIMEOUT_MS, signal })
     } catch (e) {
+      if (revoked()) return refuse('Folder access changed during the read. Result withheld.')
       return refuse(`"${short(b.path)}" could not be converted from rtf (${e instanceof Error ? e.message : String(e)}).`)
     }
+    if (revoked()) return refuse('Folder access changed during the read. Result withheld.')
     if (r.timedOut) return refuse(`"${short(b.path)}" took too long to convert from rtf: nothing was read.`, { timeout: true })
     if (r.exitCode !== 0) return refuse(`"${short(b.path)}" could not be converted from rtf (textutil exit ${r.exitCode}).`)
     const text = r.stdout
@@ -219,12 +224,13 @@ export async function readMacFile(agentId: string, input: Record<string, unknown
   }
 
   // l'estrazione nel worker (o in quella iniettata)
-  const extract: ExtractFn = deps.extract ?? ((buffer, extension, o) => runExtraction(workerScriptPath(), { buf: new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength), ext: extension, opts: o }, { timeoutMs: deps.timeoutMs ?? FILE_READ_TIMEOUT_MS }))
+  const extract: ExtractFn = deps.extract ?? ((buffer, extension, o) => runExtraction(workerScriptPath(), { buf: new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength), ext: extension, opts: o }, { timeoutMs: deps.timeoutMs ?? FILE_READ_TIMEOUT_MS, signal }))
   let result: ExtractResult
   try {
     result = await extract(buf, ext, opts)
   } catch (e) {
     const msg = (e instanceof Error ? e.message : String(e)).replace(/^ExtractError: /, '')
+    if (revoked()) return refuse('Folder access changed during the read. Result withheld.')
     if (e instanceof ExtractionError && e.code === 'timeout') {
       return refuse(`"${short(b.path)}" did not finish in time: the reading was stopped after ${Math.max(1, Math.round((deps.timeoutMs ?? FILE_READ_TIMEOUT_MS) / 1000))} s and nothing was read. The file may be malformed or too complex: try a smaller range (pagine, righe, da/a) or another file.`, { timeout: true })
     }
@@ -232,6 +238,7 @@ export async function readMacFile(agentId: string, input: Record<string, unknown
     return refuse(`"${short(b.path)}" could not be read: ${msg}`)
   }
 
+  if (revoked()) return refuse('Folder access changed during the read. Result withheld.')
   const fit = fitParts(result)
   return outcome(true, `${formatFileEvidence(short(b.path), fit.content)}\n${summaryOf(result, fit, ext, size)}`, { formato: ext.slice(1), ...(fit.cut ? { cut: true } : {}) })
 }

@@ -1,3 +1,4 @@
+import { chatLengthExpression } from './chat-protection'
 import type { DatabaseSync } from 'node:sqlite'
 
 // Only expendable, daemon-tagged observations in the verified turn. Preserve
@@ -7,7 +8,7 @@ export function reclaimObservations(db:DatabaseSync, agent:string, turn:number, 
   const marker = '[Transient browser observation released after verification. Read the current page before acting.]'
   const result = db.prepare(
     "UPDATE entries SET content=? WHERE agent_id=? AND id>? AND id<? AND kind='tool-result' AND role='system' " +
-    "AND length(content)>2048 AND json_extract(meta,'$.transientObservation')=? " +
+    "AND " + chatLengthExpression(db) + ">2048 AND json_extract(meta,'$.transientObservation')=? " +
     "AND json_extract(meta,'$.browserPage')=1 AND json_extract(meta,'$.webEvidence')=1 " +
     "AND NOT EXISTS (SELECT 1 FROM json_each(entries.meta) WHERE key NOT IN " +
     "('callId','transientObservation','browserPage','url','snapshotTruncated','webEvidence','taskId','missionRoot')) " +

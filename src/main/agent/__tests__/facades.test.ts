@@ -19,6 +19,7 @@ describe('fase token (T3): lo schema della facciata', () => {
   it('browser: action enum con le 11 azioni, unione dei parametri, tutti facoltativi tranne action', () => {
     const def = buildFacadeDef('browser', [...browserToolDefs])!
     const params = def.parameters as { properties: Record<string, { type?: string; enum?: string[] }>; required: string[] }
+    expect(params.properties.query).toMatchObject({ type: 'string', maxLength: 200 })
     expect(params.required).toEqual(['action'])
     expect(params.properties.action!.enum).toEqual([
       'open', 'snapshot', 'click', 'type', 'select', 'press_key', 'wait', 'tabs', 'back', 'close', 'screenshot'
@@ -77,6 +78,9 @@ describe('fase token (T3): expandFacadeCall', () => {
     let r = expand('browser', { action: 'open', url: 'https://x.test' })
     expect(r).toMatchObject({ ok: true, name: 'browser_open' })
     expect(argsOf(r)).toEqual({ url: 'https://x.test' })
+    r = expand('browser', { action: 'snapshot', query: 'Menu' })
+    expect(r).toMatchObject({ ok: true, name: 'browser_snapshot' })
+    expect(argsOf(r)).toEqual({ query: 'Menu' })
     r = expand('browser', { action: 'click', ref: 'e3' })
     expect(r).toMatchObject({ ok: true, name: 'browser_click' })
     expect(argsOf(r)).toEqual({ ref: 'e3' })

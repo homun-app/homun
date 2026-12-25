@@ -12,7 +12,7 @@ import type { OnboardingStatus, OnboardingStepId } from './onboarding'
 import type { RoutineInfo, RoutineModelPatch, RoutineTrigger, RoutineSuggestion } from './routines'
 import type { TaskInfo, SubagentInfo } from './tasks'
 import type { MemoryOverview, MemoryNoteInfo, MemorySearchHitInfo, MemoryNoteDetail, MemoryPurgeResult } from './memory'
-import type { SkillLibraryItem, PluginSkillGroup, SkillVersion, SkillGithubPreview, SkillGithubUpdatePreview, SkillCatalogPreview, SkillImportRowRpc } from './skills'
+import type { SkillLibraryItem, PluginSkillGroup, SkillVersion, SkillGithubPreview, SkillGithubUpdatePreview, SkillCatalogPreview, SkillTransferPreview, SkillImportRowRpc } from './skills'
 import type { SkillCatalogEntry } from '../skill-catalog'
 import type { McpServerInfo, McpServerSecret, McpServerSetupSpec, McpServerConnectResult } from './mcp'
 import type { SecretKind } from './secrets'
@@ -24,7 +24,15 @@ import type { SandbotEvent } from './events'
 export interface SandbotApi {
   // agenti e transcript
   listAgents(): Promise<Agent[]>
+  createConfiguredAgent(name: string, description: string, avatar: import('./agent').AgentAvatar,
+    approvalMode: import('./approvals').ApprovalsMode, confirmed: boolean): Promise<Agent>
   createAgent(name: string, description?: string): Promise<Agent>
+  savePersonal(raw: string): Promise<boolean>
+  importPersonal(raw: string): Promise<{ id: string; status: 'existing' | 'created' | 'removed' }>
+  saveRole(raw: string): Promise<boolean>
+  importRole(raw: string): Promise<{ id: string; status: 'existing' | 'created' | 'removed' }>
+  instructionHistory(id: string): Promise<Array<{ revision: number; body: string; replacedAt: number }>>
+  saveInstructions(id: string, expected: string, value: string): Promise<boolean>
   updateAgent(id: string, patch: Partial<Pick<Agent, 'name' | 'description' | 'providerId' | 'model' | 'avatar' | 'thinking' | 'section' | 'approvalMode'>>): Promise<void>
   deleteAgent(id: string): Promise<void>
   /** K2 (fase team-bot): archivia il bot (turni fermi, routine in pausa, nessun dato perso) */
@@ -46,14 +54,16 @@ export interface SandbotApi {
    * contesto, in chat non si vede mai). Ritocchi (P1): solo l'identità —
    * titolo e versione li risolve il daemon sulla libreria.
    */
-  sendMessage(agentId: string, text: string, images?: string[], readingPage?: ReadingPageRef): Promise<void>
+  loadChatImage(url: string): Promise<string | null>
+  sendMessage(agentId: string, text: string, images?: string[], readingPage?: ReadingPageRef, nonce?: string): Promise<number | undefined>
+  chatReceipt(agentId: string, nonce: string): Promise<number | null>
   interrupt(agentId: string): Promise<void>
   // risposta a un widget ask_user (click su un'opzione o testo libero se allowCustom)
-  widgetRespond(agentId: string, entryId: number, value: string | string[]): Promise<void>
+  widgetRespond(agentId: string, entryId: number, value: string | string[]): Promise<{ ok: boolean }>
   // azioni sulla bozza: Invia (esegue via.tool passando dal gate), Scarta, Modifica (persiste il body)
-  draftSend(agentId: string, entryId: number, body?: string): Promise<void>
-  draftDiscard(agentId: string, entryId: number): Promise<void>
-  draftUpdate(agentId: string, entryId: number, body: string): Promise<void>
+  draftSend(agentId: string, entryId: number, body?: string, expectedBody?: string, token?: string): Promise<{ ok: boolean; review?: { connection: string; token: string } }>
+  draftDiscard(agentId: string, entryId: number, expectedBody?: string): Promise<{ ok: boolean }>
+  draftUpdate(agentId: string, entryId: number, body: string, expectedBody?: string): Promise<{ ok: boolean }>
   // approvazioni
   /** fase 8: mode 'once' (una volta), 'always' (standing grant), 'turn' (fino a fine turno, in memoria) */
   /** mode: 'link' = la card di permesso di una cartella (CM5): la cartella la collega la card con l'RPC di CM1, qui si ricorda il modo */
@@ -74,6 +84,7 @@ export interface SandbotApi {
   saveProvider(p: ProviderSaveInput): Promise<void>
   deleteProvider(id: string): Promise<void>
   discoverProviders(): Promise<ProviderPublic[]>
+  codexQuick(action: import('../codex-quick').QuickAction, text?: string): Promise<import('../codex-quick').QuickReply>
   testProvider(id: string): Promise<{ ok: boolean; error?: string; models?: ModelInfo[] }>
   /**
    * Fase 16c (C3.4): prova una configurazione NON salvata (stessa logica di
@@ -142,6 +153,7 @@ export interface SandbotApi {
   // quick-ask (domanda effimera)
   quickAsk(agentId: string, question: string): Promise<string>
   // allegati
+  draftText(ext: string, bytes: Uint8Array): Promise<string>
   pickImage(): Promise<string | null>
   /** fase cartelle-mac (CM1): la finestra di sistema «solo cartelle» (null = annullato) */
   pickFolder(): Promise<string | null>
@@ -355,7 +367,8 @@ export interface SandbotApi {
   skillsReadFile(folder: string, file: string): Promise<string | null>
   skillsVersions(name: string): Promise<SkillVersion[]>
   skillsRestoreVersion(name: string, file: string): Promise<void>
-  skillsExport(name: string): Promise<{ ok: boolean; path: string }>
+  skillsExportPreview(name: string): Promise<SkillTransferPreview>
+  skillsExport(name: string, digest: string): Promise<{ ok: boolean; path: string }>
   skillsShowInFinder(name: string): Promise<boolean>
   skillsGithubPreview(url: string): Promise<{ id: string; preview: SkillGithubPreview }>
   skillsGithubAdd(id: string, choices: Array<{ path: string; name?: string }>, enabledFor: string[]): Promise<Array<{ name?: string; path: string; error?: { english: string; uiId: string; values?: Record<string, string | number> } }>>
@@ -368,6 +381,7 @@ export interface SandbotApi {
   skillsCatalogPreview(id: string): Promise<{ previewId: string; preview: SkillCatalogPreview }>
   skillsCatalogInstall(previewId: string, enabledFor: string[]): Promise<{ ok: true; name: string }>
   // MCP
+  apiReads(edit: import('../api-reads').ReadEdit): Promise<import('../api-reads').ReadResult>
   mcpList(): Promise<McpServerInfo[]>
   mcpSave(s: McpServerInfo, secret?: McpServerSecret): Promise<McpServerInfo[]>
   /**
@@ -386,7 +400,7 @@ export interface SandbotApi {
   }>
   mcpImportApply(picks: Array<{ source: string; name: string }>): Promise<Array<{ name: string; outcome: 'created' | 'duplicate' | 'missing' }>>
   mcpDelete(id: string): Promise<void>
-  mcpTest(id: string): Promise<{ ok: boolean; error?: string; tools?: string[] }>
+  mcpTest(id: string, origin?: 'save'): Promise<{ ok: boolean; error?: string; tools?: string[] }>
   /**
    * PP2 (fase plugin-pulita): sostituisce il segreto di un server DOVE VIVE il
    * server (mcp:replace-secret): solo il segreto cifrato, il resto della
@@ -407,7 +421,8 @@ export interface SandbotApi {
   /** PL6 (fase plugin): «Importa skill» — la scansione delle altre app (solo al clic) */
   skillsImportScan(extraDirs?: Array<{ source: string; dir: string }>): Promise<{ rows: SkillImportRowRpc[] }>
   skillsImportPickFolder(): Promise<string | null>
-  skillsImportApply(payload: { picks: Array<{ sources: string[]; name: string }>; mode: 'copy' | 'link'; extraDirs?: Array<{ source: string; dir: string }> }): Promise<Array<{ name: string; outcome: 'created' | 'linked' | 'duplicate' | 'invalid' | 'missing' }>>
+  skillsImportPreview(payload: { picks: Array<{ sources: string[]; name: string }>; mode: 'copy' | 'link'; extraDirs?: Array<{ source: string; dir: string }> }): Promise<SkillTransferPreview[]>
+  skillsImportApply(payload: { picks: Array<{ sources: string[]; name: string; digest: string }>; mode: 'copy' | 'link'; extraDirs?: Array<{ source: string; dir: string }> }): Promise<Array<{ name: string; outcome: 'created' | 'linked' | 'duplicate' | 'invalid' | 'missing' }>>
   // fase 5: connettori del catalogo ("Connetti app")
   connectorsList(): Promise<ConnectorInfo[]>
   connectorsConnect(id: string): Promise<{ started: boolean; status: string; message?: string; conflict?: 'composio-key' }>
@@ -471,6 +486,7 @@ export interface SandbotApi {
   marketplaceAdd(source: string): Promise<{ name: string; source: string }>
   marketplaceRemove(source: string): Promise<{ ok: boolean }>
   // vault
+  chatProtection(action: 'status' | 'enable'): Promise<'active' | 'busy' | 'off' | 'failed' | 'location' | 'cancelled' | 'unavailable'>
   vaultList(): Promise<string[]>
   vaultStore(name: string, value: string): Promise<void>
   vaultDelete(name: string): Promise<void>
@@ -497,7 +513,8 @@ export interface SandbotApi {
   libraryPin(id: string, pinned: boolean): Promise<{ ok: boolean }>
   /** B4 (fase b20-bug): archivia (`archived` true) o ripristina (false) una voce; non cancella niente */
   libraryArchive(id: string, archived: boolean): Promise<{ ok: boolean }>
-  libraryExport(id: string, format: string): Promise<{ ok: boolean; path: string; output: string }>
+  pageMarks(id: string, version: number, marks?: import('./library').PageMarks): Promise<import('./library').PageMarks>
+  libraryExport(id: string, format: string, version?: number): Promise<{ ok: boolean; path: string; output: string }>
   /** fase pagine (G2): il SVG di una spec Vega-Lite (difese di charts.ts, lato daemon) */
   renderChartSpec(spec: string): Promise<{ svg: string }>
   libraryRestoreVersion(id: string, version: number): Promise<{ ok: boolean; version: number }>

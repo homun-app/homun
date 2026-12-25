@@ -30,6 +30,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
 import { enqueueJob } from '../store/jobs'
+import { assertLiveProfile } from './recovery-guard'
 import { backupCellsBeforeMigration, CELLS_DIR, readCellSchema } from './cell-backup'
 
 // ---- il contratto (docs/node.md e index.d.ts di engramma-node v0.4.1) ----
@@ -467,6 +468,7 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
     }
     // Registri e celle hanno versioni indipendenti. Solo i moduli precedenti
     // al contratto non espongono il controllo.
+    try { assertLiveProfile(opts.dataDir) } catch { return stopBeforeOpen('ARCHIVE_BLOCKED') }
     if (mod.preflight !== undefined) {
       try {
         const result = await mod.preflight({ root })

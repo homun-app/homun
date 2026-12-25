@@ -58,6 +58,7 @@ const CASES: Array<{ name: string; tool: string; meta: Record<string, unknown>; 
   { name: 'sito interattivo', tool: 'browser_type', meta: { tool: 'browser_type', input: { ref: 'e4', text: 'x', submit: true }, siteGrant: { domain: 'lefrecce.it' } }, opts: {}, kinds: ['site'] },
   { name: 'MCP in lettura', tool: 'mcp__ufficio__get_calendario', meta: { tool: 'mcp__ufficio__get_calendario', mcpServerRead: { slug: 'ufficio', name: 'Ufficio' } }, opts: {}, kinds: ['turn', 'always', 'server-reads'] },
   { name: 'invio (bozza)', tool: 'draft_external', meta: { message: { type: 'draft', to: 'a@b.example' } }, opts: { isDraft: true }, kinds: [] },
+  { name: 'eliminazione bot', tool: 'delete_agent', meta: { tool: 'delete_agent', squadAlwaysAsk: true, input: { agentId: 'agent_review' } }, opts: {}, kinds: [] },
   { name: 'insieme fisso', tool: 'fill_credential', meta: { tool: 'fill_credential', squadAlwaysAsk: true, input: { origin: 'https://spa.example' } }, opts: { category: 'dati-tuoi' }, kinds: [] },
   { name: 'squadra', tool: 'send_to_agent', meta: { tool: 'send_to_agent', squadId: 3, input: { to: 'Turismo' } }, opts: { squad: true, category: 'squadra' }, kinds: ['turn', 'always', 'mission'] }
 ]

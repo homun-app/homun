@@ -276,3 +276,19 @@ it('only consumes a fresh queued message for its intended agent',async()=>{
   expect(getJobById(db,a.id)?.status).toBe('leased')
   expect(getJobById(db,b.id)?.payload).toEqual({})
 })
+
+it('only treats a fresh linked correction for the same agent as pending steering', async () => {
+  const { hasQueuedCorrection, consumeQueuedMessage } = await import('../jobs')
+  const payload = { text: 'Anzi venerdì', extraMeta: { revisionOf: 44 } }
+  for (const extra of [{ initiator: 'AGENT' }, { respondedTo: 4 }, { entryId: 55 }, { missionId: 99 }, { fromAgentId: 'b' }]) {
+    enqueueJob(db, { agentId: 'a', kind: 'user-message', runAt: NOW, now: NOW, payload: { ...payload, ...extra } })
+  }
+  userMsg('a')
+  expect(hasQueuedCorrection(db, 'a', 44)).toBe(false)
+  const job = enqueueJob(db, { agentId: 'a', kind: 'user-message', runAt: NOW, now: NOW, payload })!
+  expect(hasQueuedCorrection(db, 'a', 44)).toBe(true)
+  expect(hasQueuedCorrection(db, 'a', 45)).toBe(false)
+  expect(hasQueuedCorrection(db, 'b', 44)).toBe(false)
+  expect(consumeQueuedMessage(db, job.id, 'a')).toBe(true)
+  expect(hasQueuedCorrection(db, 'a', 44)).toBe(false)
+})

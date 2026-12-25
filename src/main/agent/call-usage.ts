@@ -1,6 +1,6 @@
 import { reserveProfileCall } from '../store/profile-usage'
-import { recordModelUsage, type ModelUsageRecord } from '../store/db'
-import { currentMission } from '../store/mission-context'
+import { reserveMissionCall, recordModelUsage, type ModelUsageRecord } from '../store/db'
+import { currentMission, inMission } from '../store/mission-context'
 import type { LlmChunk, llmStream } from './llm'
 
 type Route = Pick<ModelUsageRecord, 'agentId' | 'providerId' | 'providerKind' | 'model' | 'source'>
@@ -14,17 +14,39 @@ export function recordCall(route: Route, usage: LlmChunk['usage']) {
 }
 
 export function beginCall(route: Route) {
-  return reserveProfileCall(route) ?? ((usage: LlmChunk['usage']) => recordCall(route, usage))
+  const profile = reserveProfileCall(route)
+  const root = profile ? undefined : currentMission()
+  // Dedicated profiles own their receipt. Personal reviews share the
+  // mission reservation lifecycle without creating a mission link.
+  const tracked = !profile && (root !== undefined || route.source === 'review')
+  let reservation = tracked ? reserveMissionCall(route) : undefined
+  function finish(usage: LlmChunk['usage'], stream?: ReturnType<typeof llmStream>) {
+    if (profile) profile(usage)
+    else if (tracked) reservation?.(usage ?? stream?.failedUsage)
+    else recordCall(route, usage)
+  }
+  finish.observe = (stream: ReturnType<typeof llmStream>) => {
+    if (!tracked) return
+    stream.observeRetries?.(receipt => {
+      reservation?.(receipt)
+      reservation = undefined
+      // An interrupted backoff must not create another charge. A failed
+      // reservation stops dispatch and cannot reuse the previous receipt.
+      return () => { reservation = inMission(root, () => reserveMissionCall(route)) }
+    })
+  }
+  return finish
 }
 
 export async function drainMissionCall(route: Route, stream: ReturnType<typeof llmStream>) {
   const finishCall = beginCall(route)
+  finishCall.observe(stream)
   let usage: LlmChunk['usage']
   try {
     const response = await stream.drain()
     usage = response.usage
     return response
   } finally {
-    finishCall(usage)
+    finishCall(usage, stream)
   }
 }

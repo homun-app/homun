@@ -18,10 +18,11 @@ import { AppLogo } from './app-logo'
 import { Icon } from './icon'
 import { Text } from './text'
 
-export type ChatCardTone = 'muted' | 'waiting' | 'error'
+export type ChatCardTone = 'match' | 'muted' | 'waiting' | 'error'
 
 /** Il fondo, per tono: tenue (il default) · l'attesa (ambra) · l'errore (rosso). */
 const TONE: Record<ChatCardTone, string> = {
+  match: 'bg-primary/10',
   muted: 'bg-muted',
   waiting: 'bg-waiting/10',
   error: 'bg-destructive/10'
@@ -44,7 +45,7 @@ export function ChatSurface({ tone = 'muted', className, testId, children }: {
 }): ReactNode {
   return (
     <div
-      className={cn('max-w-[85%] min-w-0 rounded-surface p-4 wrap-anywhere', TONE[tone], className)}
+      className={cn(tone === 'match' ? 'min-w-0 rounded-surface' : 'max-w-[85%] min-w-0 rounded-surface p-4 wrap-anywhere', TONE[tone], className)}
       {...(testId ? { 'data-testid': testId } : {})}
     >
       {children}
@@ -137,4 +138,18 @@ export function CardBlock({ tone = 'card', className, testId, children }: {
       {children}
     </div>
   )
+}
+
+export function ReplySurface({ name, role, portrait, children }: {
+  name?: string; role?: ReactNode; portrait?: ReactNode; children: ReactNode
+}) {
+  return <div className="flex w-fit min-w-0 max-w-[85%] items-start gap-3 text-chat" data-testid="chat-reply">
+    {portrait}
+    <div className="min-w-0">
+      {name && <Text size="small" weight="semibold" className="mb-1 wrap-anywhere">
+        {name}{role && <span className="ml-1 font-normal text-muted-foreground">· {role}</span>}
+      </Text>}
+      <div data-chat-text="" className="min-w-0 rounded-surface bg-muted px-4 py-3 text-chat wrap-anywhere">{children}</div>
+    </div>
+  </div>
 }

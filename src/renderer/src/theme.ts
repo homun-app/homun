@@ -23,3 +23,41 @@ export function watchSystemTheme(onChange: () => void): () => void {
   mq.addEventListener('change', listener)
   return () => mq.removeEventListener('change', listener)
 }
+
+// The floating window has its own renderer and never runs the main store's init.
+const channelName = 'homun-ui-theme'
+
+export function publishTheme(theme: UiTheme): void {
+  if (typeof window.BroadcastChannel !== 'function') return
+  const channel = new window.BroadcastChannel(channelName)
+  channel.postMessage(theme)
+  channel.close()
+}
+
+export function followTheme(read: () => Promise<UiTheme>): () => void {
+  let active = true
+  let received = false
+  let current: UiTheme = 'system'
+  const refresh = () => applyTheme(current)
+  const stop = watchSystemTheme(refresh)
+  const channel = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel(channelName) : null
+  if (channel) {
+    channel.onmessage = ({ data }) => {
+      if (data !== 'light' && data !== 'dark' && data !== 'system') return
+      received = true
+      current = data
+      refresh()
+    }
+  }
+  void read().catch(() => 'system' as const).then(theme => {
+    // A user choice made while the initial read was pending takes precedence.
+    if (!active || received) return
+    current = theme
+    refresh()
+  })
+  return () => {
+    active = false
+    stop()
+    channel?.close()
+  }
+}

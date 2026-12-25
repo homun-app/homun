@@ -22,7 +22,7 @@
 // convertite usano ChatCard e i pezzi di components/ui/ direttamente (l'incavo
 // è CardBlock del catalogo, il secondario sulla card è Button
 // surface="card"); questo nome sparisce con l'ultima.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import { Check, X } from 'lucide-react'
 import { formatTime } from '../lib/i18n'
@@ -80,6 +80,10 @@ export function DecidedRow({
 }) {
   const { t } = useLingui()
   const [open, setOpen] = useState(false)
+  const details = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open) details.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
   return (
     <div>
       {/* G6: Disclosure non ha sfondo né padding orizzontale (px-0), quindi la
@@ -93,7 +97,7 @@ export function DecidedRow({
         apribile={children !== undefined}
         onClick={() => children && setOpen((v) => !v)}
       />
-      {open && <div className="mt-2">{children}</div>}
+      {open && <div ref={details} className="mt-2">{children}</div>}
       {!open && <span className="sr-only">{t`riapri in sola lettura`}</span>}
     </div>
   )

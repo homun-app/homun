@@ -17,6 +17,7 @@ import { SettingsGroup } from '../settings/SettingsGroup'
 import { SettingsRow } from '../settings/SettingsRow'
 import { Toggle } from '../Settings'
 import { Button } from '../ui/button'
+import { SkillTransferDialog } from './skill-transfer-preview'
 import { BACK, issueText } from './skill-bits'
 import { Text } from '../ui/text'
 
@@ -47,6 +48,9 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
   const [meta, setMeta] = useState<SkillLibraryItem | null>(null)
   const [issues, setIssues] = useState<Array<{ english: string; uiId: string; values?: Record<string, string | number> }>>([])
   const [note, setNote] = useState('')
+  const [reviewExport, setReviewExport] = useState(false)
+  const [saved, setSaved] = useState<{name: string; description: string; body: string} | null>(null)
+  const dirty = !saved || saved.name !== name || saved.description !== description || saved.body !== body
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [preview, setPreview] = useState(false)
   const [versions, setVersions] = useState<SkillVersion[] | null>(null)
@@ -62,6 +66,8 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
 
   useEffect(() => {
     if (folder === null) return
+    setReviewExport(false)
+    setSaved(null)
     setLoading(true)
     void Promise.all([api.skillsGet(folder), api.skillsLibrary(), api.skillsVersions(folder)])
       .then(([text, lib, vers]) => {
@@ -75,6 +81,7 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
         setIssues(item && !item.valid ? item.issues : [])
         const parsed = parseSkillMd(text)
         if (parsed.ok) {
+          setSaved(parsed.skill)
           setName(parsed.skill.name)
           setDescription(parsed.skill.description)
           setBody(parsed.skill.body)
@@ -108,6 +115,7 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
       return
     }
     setIssues([])
+    setSaved({ name, description, body })
     setNote(t`salvata`)
     onDone()
     if (folder === null) {
@@ -122,13 +130,14 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
   const toggleBot = (agentId: string, on: boolean): void => {
     const others = agents.map((a) => a.id).filter((id) => id !== agentId)
     if (allBots) {
-      void api.skillsSetEnabledFor(folder!, on ? ['*'] : others).then(onDone)
+      setEnabledFor(others)
+      void api.skillsSetEnabledFor(folder!, others).then(onDone)
       return
     }
+    // Only the explicit all-bots switch can include future bots.
     const next = on ? [...new Set([...enabledFor, agentId])] : enabledFor.filter((id) => id !== agentId)
-    const final = next.length === agents.length ? ['*'] : next
-    setEnabledFor(final)
-    void api.skillsSetEnabledFor(folder!, final).then(onDone)
+    setEnabledFor(next)
+    void api.skillsSetEnabledFor(folder!, next).then(onDone)
   }
 
   const openFile = (f: string): void => {
@@ -284,13 +293,30 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
                   <Trans>Apri</Trans>
                 </Button>
               } />
-              <SettingsRow title={<Trans>Esporta</Trans>} description={<Trans>Copia la cartella in ~/Downloads/Homun/skills/</Trans>} control={
-                <Button variant="ghost" size="sm" data-testid="skill-export" onClick={() => {
-                  void api.skillsExport(folder).then((r) => setNote(r.path))
+              <SettingsRow title={<Trans>Esporta</Trans>} description={dirty
+                ? <Trans>Salva le modifiche prima di esportare.</Trans>
+                : <Trans>Copia la cartella in ~/Downloads/Homun/skills/</Trans>} control={
+                <Button variant="ghost" size="sm" data-testid="skill-export" disabled={dirty} onClick={() => {
+                  setNote('')
+                  setReviewExport(true)
                 }}>
                   <Trans>Esporta</Trans>
                 </Button>
               } />
+              {reviewExport && !dirty && (
+                <SkillTransferDialog
+                  key={folder}
+                  mode="export"
+                  names={[folder]}
+                  load={async () => [await api.skillsExportPreview(folder)]}
+                  confirm={async ([item]) => {
+                    const result = await api.skillsExport(folder, item!.digest)
+                    if (!result.ok) throw new Error(t`Esportazione non completata. Riapri l’anteprima.`)
+                    setNote(result.path)
+                  }}
+                  close={() => setReviewExport(false)}
+                />
+              )}
             </SettingsGroup>
 
             {/* Versioni precedenti (S5): data e origine, con Ripristina */}
@@ -319,6 +345,7 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
                               setMd(text)
                               const parsed = parseSkillMd(text)
                               if (parsed.ok) {
+                                setSaved(parsed.skill)
                                 setName(parsed.skill.name)
                                 setDescription(parsed.skill.description)
                                 setBody(parsed.skill.body)

@@ -1,5 +1,7 @@
 // Le RPC dei permessi, delle concessioni, delle deleghe, del rinvio del turno
 // e delle impostazioni.
+import { screenKey, validScreenRoutes } from '../../shared/screen-model'
+import { limitsPrefix, validLimits } from '../../shared/model-limits'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
 import { releaseJobsHeldForModel } from '../../main/store/jobs'
@@ -36,8 +38,10 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
     // vedono e si revocano da Impostazioni → Approvazioni
     'grants:list': () => store.listGrants(),
     'grants:revoke': ([id]) => {
-      store.removeGrant(Number(id))
-      return { ok: true }
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) return { ok: false }
+      store.removeGrant(id)
+      // An ignored DELETE is not a successful revocation. Already absent is idempotent.
+      return { ok: !db().prepare('SELECT 1 FROM grants WHERE id=?').get(id) }
     },
     // D2 (fase deleghe): lo stato dei job delle deleghe accodate (per la riga
     // di stato in chat: «in coda» finché il job è queued, «consegnato» quando
@@ -84,7 +88,15 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
     },
     'settings:get': ([key, fallback]) => store.getSetting(key as string, fallback),
     'settings:set': ([key, value]) => {
+      if (typeof key !== 'string' || key === 'mcp.servers' || key === 'connectors.secrets') throw uiError(UI.actionUnverified)
       if (String(key).startsWith('approvals.bot.')) throw Error('Use agents:update')
+      if (key === screenKey && !validScreenRoutes(value)) throw uiError(UI.screenInvalid)
+      if (typeof key === 'string' && key.startsWith(limitsPrefix)) {
+        if (value === null) store.deleteSetting(key)
+        else if (validLimits(value)) store.setSetting(key, value)
+        else throw uiError(UI.invalidModelLimits)
+        return
+      }
       store.setSetting(key as string, value)
       if (key === 'approvals.mode' || key === 'autoReview') emit({ type: 'agents' })
       // OA3/OA5 (fase onboarding-a): il modello principale scelto (la UI lo

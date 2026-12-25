@@ -198,9 +198,22 @@ describe('RW1: ownerWordsOf — SOLO le parole del proprietario, per tipo di tur
   })
 
   it('risvegli di sistema → l\'ultimo messaggio utente della conversazione, anche con un bot dopo', () => {
-    for (const initiator of ['SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE']) {
+    for (const initiator of ['SHELL_DONE', 'CONNECTOR_CONNECTED', 'ROUTINE']) {
       expect(ownerWordsOf({ source: 'user', initiator, userText: 'testo del risveglio, non suo', entries }), initiator).toBe(RULE_WORDS)
     }
+  })
+
+  it('requires an exact origin for a subagent wake, even with a newer private request', () => {
+    const wake = { source: 'user', initiator: 'SUBAGENTS_DONE', userText: 'wake',
+      entries: [{ id: 8, role: 'user', kind: 'message', content: RULE_WORDS }, { id: 10, role: 'user', kind: 'message', content: 'different' }] }
+    expect(ownerWordsOf(wake)).toBe('')
+    expect(ownerWordsOf({ ...wake, parentEntryId: 7 })).toBe('')
+    expect(ownerWordsOf({ ...wake, parentEntryId: 8 })).toBe(RULE_WORDS)
+  })
+
+  it('a later wake cannot attribute a presence prompt or an older request to the owner', () => {
+    const history = [...entries, { role: 'user', kind: 'message', content: 'check-in', meta: { initiator: 'LOOK_AROUND' } }]
+    expect(ownerWordsOf({ source: 'user', initiator: 'SHELL_DONE', userText: 'wake', entries: history })).toBe('')
   })
 
   it('LOOK_AROUND non eredita la richiesta precedente', () => {

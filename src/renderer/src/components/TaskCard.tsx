@@ -4,6 +4,7 @@
 // (aggiornata via eventi), non dal testo del modello.
 // Fase design (DS4): ai token di DS1 — le misure di testo, le distanze e i
 // bottoni del sistema; la logica non cambia.
+import { taskTitle } from '../lib/task-list'
 import { useStore } from '../store'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -75,7 +76,7 @@ export function TaskCard({ entry }: { entry: TranscriptEntry }) {
           {i18n.t(STATUS_LABEL[status])}
         </span>
       </div>
-      <p className="mt-2 text-body font-medium text-foreground">{message.title}</p>
+      <p className="mt-2 text-body font-medium text-foreground">{task ? taskTitle(task, tasks) : message.title}</p>
       {task && (
         <Text size="small" tone="muted" shrink={false}>
           <Trans>ultima attività {i18n.t(fmtAgo(task.updatedAt, now))}{status === 'needs_input' ? t` — rispondi dalla vista del task (Apri)` : ''}</Trans>

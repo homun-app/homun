@@ -1,3 +1,4 @@
+import { openChatText, openChatMeta } from './chat-protection'
 // A1 (fase centro-autorizzazioni): il centro «Da approvare» — tutte le
 // richieste che spettano all'utente, in un posto. La tabella approvals è
 // l'INDICE delle richieste pendenti (status = 'pending', con indice): la
@@ -64,8 +65,8 @@ export function recordAutoAllow(
 /**
  * A2: il registro — le decisioni (dalla tabella approvals, anche le righe
  * vecchie coi campi vuoti) e le chiamate passate da sole (dall'indice
- * tool_use con allowed_by), dal più recente. Query indicizzate (decided_at;
- * allowed_by, at) con tetto in righe: il costo è del limite, non della
+ * tool_use con allowed_by), dal più recente. Query indicizzate per data
+ * effettiva e identificativo con tetto in righe: il costo è del limite, non della
  * storia. La frase si rilegge dall'entry della card (una lettura per riga).
  */
 export function approvalLog(limit = 200): ApprovalLogRow[] {
@@ -75,13 +76,13 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
             COALESCE(decided_at, created_at) AS at
      FROM approvals
      WHERE status IN ('allowed', 'denied', 'expired') OR decision IS NOT NULL
-     ORDER BY decided_at DESC LIMIT ?`
+     ORDER BY COALESCE(decided_at, created_at) DESC, id DESC LIMIT ?`
   ).all(limit) as Array<{
     id: string; agent_id: string; tool: string; entry_id: number | null; status: string
     decision: string | null; mode: string | null; decided_via: string | null; at: number
   }>
   const autos = r.prepare(
-    'SELECT entry_id, tool, agent_id, at, allowed_by FROM tool_use WHERE allowed_by IS NOT NULL ORDER BY at DESC LIMIT ?'
+    'SELECT entry_id, tool, agent_id, at, allowed_by FROM tool_use WHERE allowed_by IS NOT NULL ORDER BY at DESC, entry_id DESC LIMIT ?'
   ).all(limit) as Array<{ entry_id: number; tool: string; agent_id: string; at: number; allowed_by: string }>
   // i nomi dei bot (il PADRE per i sottoagenti, come nel centro)
   const agents = new Map<string, { name: string; parentId: string | null }>()
@@ -95,8 +96,8 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
   }
   const phraseOf = (entryId: number | null): string => {
     if (entryId == null) return ''
-    const e = r.prepare('SELECT content FROM entries WHERE id = ?').get(entryId) as { content: string } | undefined
-    return e?.content ?? ''
+    const e = r.prepare('SELECT agent_id,content FROM entries WHERE id = ?').get(entryId) as { agent_id:string, content: string } | undefined
+    return e ? openChatText(r, 'entries', e.agent_id, entryId, e.content) : ''
   }
   const out: ApprovalLogRow[] = []
   for (const row of decided) {
@@ -133,6 +134,30 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
       legacy: false
     })
   }
+  const attempts = r.prepare(`
+    SELECT d.id, e.agent_id, d.entry_id AS entryId, d.request_root AS requestRoot,
+           d.basis, d.confirmed_at AS confirmedAt, d.at, d.outcome, d.settled_at AS settledAt
+    FROM draft_attempts d JOIN entries e ON e.id=d.entry_id
+    ORDER BY d.at DESC, d.id DESC LIMIT ?
+  `).all(limit) as Array<NonNullable<ApprovalLogRow['draft']> & { id: number; agent_id: string; at: number }>
+  for (const { id, agent_id, at, ...draft } of attempts) {
+    out.push({
+      key: `draft-${id}`, kind: 'draft', draft, decision: null,
+      agentId: agent_id, botName: botNameOf(agent_id), at, tool: 'draft_external',
+      phrase: '', legacy: false, approvalId: null, via: null, mode: null, allowedBy: null
+    })
+  }
+  const revoked = r.prepare(
+    'SELECT grant_id, agent_id, category, at FROM grant_revocations ORDER BY at DESC, grant_id DESC LIMIT ?'
+  ).all(limit) as Array<{ grant_id: number; agent_id: string | null; category: string; at: number }>
+  for (const row of revoked) {
+    out.push({
+      key: `revoked-${row.grant_id}`, kind: 'revocation', decision: 'revoked',
+      agentId: row.agent_id ?? '', botName: row.agent_id ? botNameOf(row.agent_id) : '',
+      at: Number(row.at), tool: row.category, phrase: '', legacy: false,
+      approvalId: null, via: null, mode: null, allowedBy: null
+    })
+  }
   return out.sort((a, b) => b.at - a.at).slice(0, limit)
 }
 
@@ -144,7 +169,7 @@ function entryById(id: number): TranscriptEntry | null {
   if (!r) return null
   return {
     id: r.id, agentId: r.agent_id, kind: r.kind as TranscriptEntry['kind'], role: r.role as TranscriptEntry['role'],
-    content: r.content, meta: r.meta ? JSON.parse(r.meta) : null, createdAt: r.created_at
+    content: openChatText(db(), 'entries', r.agent_id, r.id, r.content), meta: r.meta ? JSON.parse(openChatMeta(db(), r.agent_id, r.id, r.meta)) : null, createdAt: r.created_at
   }
 }
 

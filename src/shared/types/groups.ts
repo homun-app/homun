@@ -19,7 +19,7 @@ export type GroupAuthorKind = 'user' | 'agent' | 'system' | 'relay' | 'artifact'
 export type GroupAutonomy = 'ask' | 'box' | 'box_review'
 
 /**
- * Un gruppo di bot con l'utente (fase 10): stanza di chat con fino a 6 bot;
+ * Un gruppo di bot con l'utente (fase 10): stanza di chat con fino a 10 bot;
  * l'utente ne è sempre membro. Il coordinatore (obbligatorio dalla 16b, S1.1)
  * è uno dei bot.
  */
@@ -49,6 +49,8 @@ export interface GroupInfo {
  * chiede (contaminato, revisore in dubbio, insieme fisso).
  */
 export interface SquadPendingApprovalInfo {
+  memberModel?: boolean
+  delegatedRoutine?: boolean
   agentId: string
   agentName: string
   approvalId: string
@@ -105,8 +107,16 @@ export interface ApprovalsCenterRow {
  * da sola per una grant o una regola (kind 'auto', con allowedBy).
  */
 export interface ApprovalLogRow {
-  kind: 'decision' | 'auto'
-  /** univoco per la riga (l'id della richiesta, o auto-<entry>) */
+  kind: 'decision' | 'auto' | 'revocation' | 'draft'
+  draft?: {
+    entryId: number
+    requestRoot: number | null
+    basis: 'manual' | 'rule' | 'request' | 'unknown'
+    confirmedAt: number | null
+    outcome: 'uncertain' | 'confirmed' | 'refused'
+    settledAt: number | null
+  }
+  /** Request id, auto-<entry> or revoked-<grant>. Revocations use an empty agentId for all bots. */
   key: string
   approvalId: string | null
   agentId: string
@@ -115,7 +125,7 @@ export interface ApprovalLogRow {
   phrase: string
   tool: string
   /** allow | deny | expired per le decisioni; 'auto' per le passate da sole; null = riga vecchia */
-  decision: 'allow' | 'deny' | 'expired' | 'auto' | null
+  decision: 'allow' | 'deny' | 'expired' | 'auto' | 'revoked' | null
   mode: 'once' | 'turn' | 'always' | 'site' | 'server-reads' | 'mission' | 'minutes10' | null
   /** chat | center | notification | expired; null per le righe vecchie */
   via: string | null
@@ -185,6 +195,7 @@ export interface MissionDecision {
 }
 
 export type MissionCommand =
+  | { action: 'reassign'; root: number; message: number; from: string; member: string }
   | { action: 'recover'; root: number; message: number }
   | { action: 'resolve-check'; root: number; version: number; criterion: number; evidence: string; reason: string }
   | { action: 'inspect'; root: number; version: number }
@@ -212,6 +223,7 @@ export interface MissionCharge {
 
 export interface MissionInfo {
   charges: MissionCharge[]
+  blockedAssignment?: { message: number; from: string; replacements: string[] }
   delegations: { member: string; status: string; expires: number; message: number }[]
   decisions: MissionDecision[]
   requiredDecisions: ('manual' | 'dispute' | null)[]

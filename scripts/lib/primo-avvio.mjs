@@ -11,12 +11,13 @@
 //     legge e si divide per avvio;
 //   - le finestre si guardano dal DI FUORI con window-list (Swift, sola
 //     lettura, CGWindowListCopyWindowInfo): mai osascript.
+import { baseTemporanea } from './base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer as createHttpServer } from 'node:http'
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-export const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+export const TMP_BASE = baseTemporanea()
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -139,6 +140,7 @@ export function writeFakeContainer(dir) {
 export function appEnv(dataDir, fakeContainer) {
   return {
     HOME: process.env.HOME,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     PATH: process.env.PATH,
     SANDBOT_TEST_USER_DATA: dataDir,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(dataDir, 'keychain-finta.json'),

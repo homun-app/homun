@@ -301,7 +301,9 @@ describe('DS4 (fase design): la pagina è nel guscio di sistema', () => {
     const menu = byId(root, 'plugin-add-menu')[0]!
     for (const cls of ['rounded-surface', 'p-1', 'bg-card']) expect(has(menu, cls)).toBe(true)
     const items = findAll(menu, (n) => n.tag === 'button')
-    expect(items.length).toBe(6)
+    expect(items.length).toBe(7)
+    expect(textOf(byId(menu, 'plugin-add-api')[0]!)).toBe('API di lettura')
+    expect(textOf(byId(menu, 'plugin-add-mcp')[0]!)).toBe('Server MCP personalizzato')
     for (const item of items) {
       expect(has(item, 'text-body')).toBe(true)
       expect(has(item, 'rounded-control')).toBe(true)

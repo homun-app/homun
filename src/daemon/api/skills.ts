@@ -3,7 +3,7 @@
 // fase skill: la libreria unica (finestra «Skill»), le versioni e l'import
 import {
   libraryItemsForUi, pluginSkillGroups, readSkillMd, deleteLibrarySkill, setSkillEnabledFor, setSkillEnabled,
-  readSupportFile, listSkillVersions, restoreSkillVersion, exportSkillFolder, libraryDir, skillsLibrary,
+  readSupportFile, listSkillVersions, restoreSkillVersion, previewSkillExport, exportSkillFolder, libraryDir, skillsLibrary,
   writeLibrarySkill, saveSkillVersion, assertSkillFolder, invocableSkillList, renameLibraryFolder
 } from '../../main/agent/skills'
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../main/agent/skill-github'
 // fase skill · catalogo (K2/K3): il catalogo attivo (repo, o finto nei test)
 import { activeSkillCatalog } from '../../main/agent/skill-catalog'
-import { applySkillsImport } from '../../main/agent/skill-import'
+import { applySkillsImport, previewSkillsImport } from '../../main/agent/skill-import'
 import { skillMdIssues, isValidSkillName, parseSkillMd } from '../../shared/skill-md'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
@@ -87,6 +87,13 @@ export function skillsMethods(ctx: ApiContext): Record<string, (params: unknown[
     'skills:invocable': ([agentId]) => invocableSkillList(String(agentId)),
     // PL6 (fase plugin): «Importa skill» — l'APPLY copia o collega (la HOME
     // arriva dal main, che legge le cartelle al clic dell'utente)
+    'skills-import:preview': ([payload]) => {
+      const { home, picks, mode, extraDirs } = payload as {
+        home: string; picks: Parameters<typeof previewSkillsImport>[1]
+        mode: 'copy' | 'link'; extraDirs?: Parameters<typeof previewSkillsImport>[3]
+      }
+      return previewSkillsImport(home, picks, mode, extraDirs)
+    },
     'skills-import:apply': ([payload]) => applySkillsImport(
       String((payload as { home: string }).home),
       (payload as { picks: never[] }).picks,
@@ -152,7 +159,8 @@ export function skillsMethods(ctx: ApiContext): Record<string, (params: unknown[
     'skills:restore-version': ([name, file]) => {
       if (!restoreSkillVersion(assertSkillFolder(String(name)), String(file))) throw uiError(UI.skillErrNotFound)
     },
-    'skills:export': ([name]) => exportSkillFolder(assertSkillFolder(String(name))),
+    'skills:export-preview': ([name]) => previewSkillExport(assertSkillFolder(String(name))),
+    'skills:export': ([name, digest]) => exportSkillFolder(assertSkillFolder(String(name)), String(digest ?? '')),
     // ---- l'import da GitHub (S6): l'anteprima NON salva niente; lo staging
     // resta vivo finché l'utente decide (o scade dopo 10 minuti) ----
     'skills:github-preview': async ([url]) => {

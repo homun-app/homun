@@ -91,7 +91,29 @@ export function createPresence(deps: PresenceDeps) {
   let windowFocused = true
 
   /** Le routine attive che verrebbero messe in pausa per assenza lunga. */
-  const pausableRoutines = (): Routine[] => deps.listRoutines().filter((r) => r.enabled)
+  const pauseActiveRoutines = (): number => {
+    const active = deps.listRoutines().filter(r => r.enabled)
+    for (const r of active) deps.updateRoutine(r.id, { enabled: 0, paused_for_away: 1 })
+    if (active.length && deps.listRoutines().some(r => r.enabled)) {
+      throw new Error('Could not pause all routines after absence')
+    }
+    return active.length
+  }
+
+  function askAboutPausedRoutines(agentId: string): void {
+    if (deps.listRoutines().some(r => !r.enabled && r.paused_for_away)) {
+      const lang = currentUserLanguage()
+      const options: WidgetOption[] = [
+        { label: formatUi(ui(UI.presenceResumeAll), lang), value: 'resume-away', style: 'primary' },
+        { label: formatUi(ui(UI.presenceKeepPaused), lang), value: 'keep-paused' }
+      ]
+      deps.appendSystemSend(agentId, {
+        type: 'widget',
+        prompt: formatUi(ui(UI.presenceAwayPrompt), lang),
+        options
+      }, { awayResume: true })
+    }
+  }
 
   return {
     /** Ultimo istante di presenza persistito. */
@@ -141,14 +163,22 @@ export function createPresence(deps: PresenceDeps) {
      */
     onSignal(kind: 'active' | 'typing'): void {
       const now = deps.now()
-      if (kind === 'active') {
-        if (now - lastActiveAccepted < ACTIVE_SIGNAL_MIN_MS) return
-        lastActiveAccepted = now
-      }
+      if (kind === 'active' && now - lastActiveAccepted < ACTIVE_SIGNAL_MIN_MS) return
       const prev = this.lastSeen()
+      // A wake signal can arrive before the first scheduler tick after sleep.
+      // Keep the old timestamp until pausing succeeds, so a retry is possible.
+      const { minAwayHours, awayPauseDays } = settings()
+      const away = isAwayForDays(prev, now, awayPauseDays)
+      if (away) pauseActiveRoutines()
       deps.setSetting(LAST_SEEN_SETTING, now)
-      if (!isLongReturn(prev, now, settings().minAwayHours)) return
-      this.handleReturn(now)
+      if (kind === 'active') lastActiveAccepted = now
+      const qualified = isLongReturn(prev, now, minAwayHours)
+      if (qualified) this.handleReturn(now)
+      else if (away) {
+        // A shorter pause threshold needs a local question without a model turn.
+        const main = mainAgentOf(deps.listAgents(), deps.getSetting<string | null>('mainAgentId', null))
+        if (main) askAboutPausedRoutines(main.id)
+      }
     },
 
     /**
@@ -176,20 +206,7 @@ export function createPresence(deps: PresenceDeps) {
       const lang = currentUserLanguage()
       // 1. send-message FISSA (non generata dal modello), nella lingua dell'utente
       deps.appendSystemSend(main.id, { type: 'text', text: formatUi(ui(UI.lookaroundOpening), lang) })
-      // 2. se ci sono routine in pausa per assenza: la domanda fissa con
-      //    ask_user (la risposta riprende SOLO quelle, in modo deterministico)
-      const pausedAway = deps.listRoutines().filter((r) => !r.enabled && r.paused_for_away)
-      if (pausedAway.length) {
-        const options: WidgetOption[] = [
-          { label: formatUi(ui(UI.presenceResumeAll), lang), value: 'resume-away', style: 'primary' },
-          { label: formatUi(ui(UI.presenceKeepPaused), lang), value: 'keep-paused' }
-        ]
-        deps.appendSystemSend(main.id, {
-          type: 'widget',
-          prompt: formatUi(ui(UI.presenceAwayPrompt), lang),
-          options
-        }, { awayResume: true })
-      }
+      askAboutPausedRoutines(main.id)
       // 3. il turno look-around vero e proprio
       deps.enqueueLookaround(main.id)
       deps.pokeWorker()
@@ -203,12 +220,7 @@ export function createPresence(deps: PresenceDeps) {
       const now = deps.now()
       const lastSeen = this.lastSeen()
       if (!isAwayForDays(lastSeen, now, settings().awayPauseDays)) return 0
-      let paused = 0
-      for (const r of pausableRoutines()) {
-        deps.updateRoutine(r.id, { enabled: 0, paused_for_away: 1 })
-        paused++
-      }
-      return paused
+      return pauseActiveRoutines()
     },
 
     /**

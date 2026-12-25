@@ -27,9 +27,11 @@ import {
 import { requeueAllLeased, releaseJobsHeldForModel } from '../main/store/jobs'
 import { acquireDaemonLock, releaseDaemonLock, writeDaemonInfo, removeDaemonInfo } from './daemon-files'
 import { startWsServer, generateToken, type WsRpcServer } from './ws-server'
+import { unlockChats, chatProtection, type ChatDialogs } from './chat-keys'
 import { buildApiMethods, notifyComposioAppConnected, purgeRemoved } from './api'
 import { JobWorker } from './worker'
-import { tickScheduler, tickConnectorPolls, enqueueRoutineRun } from './scheduler'
+import { tickFolderWatches } from './folder-watch'
+import { runSchedulerCheck, tickConnectorPolls, enqueueRoutineRun } from './scheduler'
 import { attachHostBridge } from './host-bridge'
 import { makeJobRunner } from './run-job'
 import { wireConnectors } from '../main/connectors/wiring'
@@ -77,6 +79,7 @@ import { freeDiskBytesOf } from '../main/sandbox/disk-space'
 import { containerCliPath } from '../main/sandbox/apple-container-engine'
 // fase memoria-engramma (M1): il motore Engramma vive solo qui, nel demone
 import { openMemoryEngine, closeMemoryEngine } from '../main/memory/engine'
+import { assertLiveProfile } from '../main/memory/recovery-guard'
 import { backupLogLine } from '../main/memory/cell-backup'
 
 /** Tempo massimo di attesa dei turni in corso durante un riavvio pulito (A2). */
@@ -92,6 +95,8 @@ export const MCP_STATE_SYNC_MS = 10 * 60_000
 export interface DaemonRuntimeOptions {
   /** Directory dati, GIÀ risolta dal chiamante (UI rule: userData/data; entry Node: --data/env). */
   dataDir: string
+  profileDir?: string
+  chatDialogs?: ChatDialogs
   /** Versione dell'app (A2: scritta in daemon.json). */
   getVersion(): string
   /** Id di build del bundle (A2: scritto in daemon.json). */
@@ -118,7 +123,8 @@ export interface DaemonRuntimeOptions {
 }
 
 export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void> {
-  setDataDir(opts.dataDir)
+  assertLiveProfile(opts.dataDir)
+  setDataDir(opts.dataDir, opts.profileDir)
   // A6: il backend delle chiavi master si registra PRIMA delle migrazioni che
   // ne hanno bisogno (providers, vault); nei test mai il Portachiavi vero
   setMasterKeyStorage(safeStorageBackendForEnv(opts.safeStorage ?? null))
@@ -132,7 +138,13 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     process.exit(1)
   }
 
-  const database = db()
+  let database: ReturnType<typeof db>
+  try {
+    database = db(await unlockChats(opts.dataDir, opts.chatDialogs))
+  } catch (error) {
+    releaseDaemonLock(dataDir())
+    throw error
+  }
   let runJob = makeJobRunner(database)
   let workAllowed: (() => boolean) | undefined
   if (opts.headlessTransport) {
@@ -769,6 +781,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     const mcpMod = await import('../main/mcp')
     const migrated = mcpMod.migrateEnabledFor(mcpMod.listServers())
     if (migrated.changed) mcpMod.saveServers(migrated.servers)
+    mcpMod.initializeDraftRevisions()
   }
 
   const worker = new JobWorker(
@@ -1090,7 +1103,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   }
 
   server.methods = {
-    ...buildApiMethods(emit, worker, connectors, presence, { webhookPort: server.port, onboarding, marketplaces, composio, composioGateway: composioGatewayManager, boxSetup }),
+    ...buildApiMethods(emit, worker, connectors, presence, { chatProtection: action => chatProtection(database, opts.profileDir ?? opts.dataDir, action, opts.chatDialogs), webhookPort: server.port, onboarding, marketplaces, composio, composioGateway: composioGatewayManager, boxSetup }),
     // fase rilascio (A2): la UI chiede CHI sei (versione/build) e di uscire bene
     'daemon:describe': () => ({ pid: process.pid, version: opts.getVersion(), build: opts.buildId }),
     'daemon:restart': async () => {
@@ -1106,8 +1119,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     void (async () => {
     const now = Date.now()
     try {
-      tickScheduler(database, emit, now)
       const paused = presence.maybePauseForAway()
+      runSchedulerCheck(database, emit, now)
       if (paused > 0) console.log(`[sandbotd] utente assente: ${paused} routine in pausa (pausedForAway)`)
       deliverDueHeld(emit, now, () => presence.lastSeen())
       // fase 19a (V3/V5): le scadenze dello schermo — capability non usate e
@@ -1204,6 +1217,9 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     } catch (e) {
       console.error('[sandbotd] scheduler:', e)
     }
+    void tickFolderWatches({ db: database, emit }, Date.now())
+      .then(() => worker.poke())
+      .catch(() => console.error('[sandbotd] folder watch failed'))
     void tickConnectorPolls({ db: database, emit, now: () => Date.now(), callMcpTool: pollMcpTool }, Date.now())
       .then(() => worker.poke())
       .catch((e) => console.error('[sandbotd] poll connettori:', e))
@@ -1217,8 +1233,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   }, 30_000)
   schedulerTimer.unref()
   // tick immediato all'avvio: recupera anche le routine scadute mentre era giù
-  tickScheduler(database, emit, Date.now())
   presence.maybePauseForAway()
+  runSchedulerCheck(database, emit, Date.now())
   // residuo fase 2b: il lock garantisce che ogni job 'leased' appartenga a un
   // processo morto — subito in coda, prima che il worker claimi qualsiasi cosa
   const requeued = requeueAllLeased(database)
@@ -1262,7 +1278,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
 }
 
 /** Chiama un tool MCP per i poll dei trigger (nome completo mcp__…). */
-async function pollMcpTool(tool: string, args: Record<string, unknown>): Promise<string> {
+async function pollMcpTool(tool: string, args: Record<string, unknown>, pollIdField: string): Promise<string> {
   const { callTool } = await import('../main/mcp')
-  return callTool(tool, args)
+  return callTool(tool, args, { pollIdField })
 }

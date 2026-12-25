@@ -42,41 +42,12 @@ const RIF = process.env.SANDBOT_TEST_PERCORSO_FISSO_REF
 type Dichiarazione = { file: string; perché: string }
 type Portatore = { file: string; righe: number[] }
 
-/**
- * Chi porta il percorso e la guardia NON guarda, col perché. La suite non li
- * lancia: girano solo sul Mac, dove quella cartella c'è. Da sistemare nella
- * 0.3.2 (l'elenco sta nel REPORT della fase). `*` vale per un nome solo.
- */
+// Only assertions on the developer default may still name the fixed path.
 const FUORI_DALLA_GUARDIA: ReadonlyArray<Dichiarazione> = [
-  {
-    file: 'scripts/*-probe.mjs',
-    perché: "le sonde delle fasi: le lancia fatto.mjs (--sonde) o a mano, sul Mac. La suite non le lancia né le importa: i test *-probe-guard ne leggono il sorgente"
-  },
-  {
-    file: 'scripts/fatto.mjs',
-    perché: 'la corsa di fine fase (docs/FATTO.md): si lancia a mano, mai dalla suite. La suite importa solo la sua aiutante, scripts/lib/temporanei-fatto.mjs'
-  },
-  {
-    file: 'scripts/genera-icone.mjs',
-    perché: "genera le icone dell'app con l'Electron del repo: si lancia a mano quando cambia build/icon.svg. La suite controlla i file generati, non lo script"
-  },
-  {
-    file: 'scripts/misura-memoria-engramma.ts',
-    perché: 'la misura della memoria di Engramma su un utente simulato: si lancia a mano. Nessun test lo nomina'
-  },
-  // dentro la guardia per regola (scripts/lib/**); fuori perché la suite li carica per le funzioni PURE e non usa la loro T/ del Mac
-  {
-    file: 'scripts/lib/sonda.mjs',
-    perché: 'il motore delle sonde. Lo importa llama-server-della-corsa.test.ts, per classificaLlamaServer e le altre funzioni pure; TMP_BASE lo usano le sonde e la galleria, sul Mac'
-  },
-  {
-    file: 'scripts/lib/primo-avvio.mjs',
-    perché: "l'aiutante della riproduzione e della sonda di primo-avvio. Lo importa primo-avvio-probe-guard.test.ts, per resolveTestApp e le altre funzioni pure; TMP_BASE lo usano la riproduzione e la sonda, sul Mac"
-  },
   // dentro la guardia perché la suite li carica (sono test); fuori perché il pezzo di percorso è il VALORE ATTESO di un'asserzione, mai una base in cui scrivere
   {
     file: 'scripts/__tests__/primo-avvio-probe-guard.test.ts',
-    perché: "la guardia della sonda di primo-avvio controlla CHE la sonda usi la T/ del Mac: il pezzo di percorso è il valore atteso di quell'asserzione (scritto a pezzi per CB1). Cambia con la sonda"
+    perché: "la guardia verifica la T/ predefinita del Mac e l'uso della base configurabile"
   },
   {
     file: 'scripts/__tests__/schermo-vivo-probe-guard.test.ts',

@@ -109,6 +109,42 @@ describe('parseMcpServerId e i testi fissi delle card', () => {
 // ---- buildMcpServerCard (punto 2) ----
 
 describe('buildMcpServerCard (pura a deps iniettati)', () => {
+  it.each(['Server MCP certificato', 'Certified MCP server'])('omits unsupported certification claims: %s', async reason => {
+    const result = await buildMcpServerCard('registry:com.notion/mcp', reason, makeDeps())
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.card.reason).toBeUndefined()
+    expect(result.card.trustKind).toBe('verified-domain')
+    expect(result.card.trustDetail).toBe('notion.com')
+    expect(result.card.runtime).toEqual({ kind: 'remote', host: 'mcp.notion.com' })
+  })
+
+  it('keeps the publisher and destination separate on a documentation proposal', async () => {
+    const [entry] = parseRegistryResponse({ servers: [{
+      server: {
+        name: 'com.microsoft/microsoft-learn-mcp', description: 'Microsoft Learn documentation', version: '1.0.0',
+        remotes: [{ type: 'streamable-http', url: 'https://learn.microsoft.com/api/mcp' }]
+      },
+      _meta: { 'io.modelcontextprotocol.registry/official': { status: 'active', isLatest: true } }
+    }] })
+    const deps = makeDeps({ findRegistryEntry: async () => entry })
+    const result = await buildMcpServerCard('registry:com.microsoft/microsoft-learn-mcp',
+      'Accesso alla documentazione ufficiale Microsoft Learn tramite un server MCP certificato', deps)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.card.reason).toBeUndefined()
+    expect(result.card.publisher).toBe('com.microsoft')
+    expect(result.card.trustDetail).toBe('microsoft.com')
+    expect(result.card.runtime).toEqual({ kind: 'remote', host: 'learn.microsoft.com' })
+    expect(deps.listServers()).toEqual([])
+  })
+
+  it('keeps a functional reason about a TLS certificate', async () => {
+    const reason = 'Leggere la guida sul certificato TLS'
+    const result = await buildMcpServerCard('registry:com.notion/mcp', reason, makeDeps())
+    expect(result.ok && result.card.reason).toBe(reason)
+  })
+
   it('remoto senza header: card remoto OAuth con host, fiducia dominio verificato, NESSUN avviso terzi, NOME UMANO (M2)', async () => {
     const r = await buildMcpServerCard('registry:com.notion/mcp', 'per leggere le pagine', makeDeps())
     expect(r.ok).toBe(true)
@@ -786,6 +822,54 @@ describe('plugin: card, installazione, disinstallazione', () => {
     expect(installedPlugins({ getSetting: (k, f) => (settings.get(k) as never) ?? f })).toEqual([])
   })
 
+  it.each(['removed', 'replaced', 'legacy', 'preview changed', 'same commit, new source'])(
+    'asks for a fresh plugin review when provenance changes (%s)', async mode => {
+      const id = 'plugin:demo-plugin@mp-di-test'
+      const original = await buildPluginCard(id, '', deps, cloneDeps(STG))
+      if (!original.ok) throw Error(original.error)
+      const card = JSON.parse(JSON.stringify(original.card))
+      const [registered] = deps.marketplaces.list()
+      if (mode === 'removed') deps.marketplaces.list = () => []
+      if (mode === 'replaced') deps.marketplaces.list = () => [{ ...registered!, addedAt: 2 }]
+      if (mode === 'legacy') delete card.reviewRef
+      if (mode === 'preview changed') card.servers = []
+      if (mode === 'same commit, new source') {
+        discardPluginProposal(id)
+        const found = await deps.marketplaces.findPlugin(id)
+        const reg = { ...registered!, source: 'other-catalog' }
+        deps.marketplaces.findPlugin = async () => ({ reg, plugin: found!.plugin })
+        deps.marketplaces.list = () => [reg]
+      }
+      const result = await installPlugin(card, 'agent_alice', deps, (k, v) => settings.set(k, v),
+        (k, f) => (settings.get(k) as never) ?? f, cloneDeps(STG))
+      expect(result.ok).toBe(false)
+      expect(deps.listServers()).toEqual([])
+      expect(settings.size).toBe(0)
+      expect(readdirSync(STG)).toEqual([])
+    }
+  )
+
+  it('does not silently preview the default branch when the requested ref is unavailable', async () => {
+    const id = 'plugin:demo-plugin@mp-di-test'
+    const found = await deps.marketplaces.findPlugin(id)
+    deps.marketplaces.findPlugin = async () => ({ reg: found!.reg, plugin: { name: 'demo-plugin',
+      source: { kind: 'url', url: `file://${REPO}`, ref: 'missing-release' } } })
+    const result = await buildPluginCard(id, '', deps, cloneDeps(STG))
+    expect(result.ok).toBe(false)
+    expect(readdirSync(STG)).toEqual([])
+  })
+
+  it('rebuilds the exact reviewed plugin after losing the in-memory proposal', async () => {
+    const id = 'plugin:demo-plugin@mp-di-test'
+    const original = await buildPluginCard(id, 'review', deps, cloneDeps(STG))
+    if (!original.ok) throw Error(original.error)
+    discardPluginProposal(id)
+    const result = await installPlugin(JSON.parse(JSON.stringify(original.card)), 'agent_alice', deps,
+      (k, v) => settings.set(k, v), (k, f) => (settings.get(k) as never) ?? f, cloneDeps(STG))
+    expect(result.ok).toBe(true)
+    expect(deps.listServers()).toHaveLength(1)
+  })
+
   it('L7: il "No" cancella lo staging della proposta', async () => {
     const card = await buildPluginCard('plugin:demo-plugin@mp-di-test', '', deps, cloneDeps(STG))
     if (!card.ok) throw new Error('card')
@@ -963,7 +1047,7 @@ describe('L5: copia del plugin nel box — sequenza, esiti, ripristino', () => {
           ? { reg: { name: 'mp-box', source: REPO, kind: 'git' as const, official: false, addedAt: 1 }, plugin: { name: 'box-plugin', source: { kind: 'url' as const, url: `file://${REPO}`, sha } } }
           : null,
         cloneOf: () => null,
-        list: () => []
+        list: () => [{ name: 'mp-box', source: REPO, kind: 'git', official: false, addedAt: 1 }]
       },
       findRegistryEntry: async () => null,
       listServers: () => servers,
@@ -1060,6 +1144,7 @@ describe('L5: copia del plugin nel box — sequenza, esiti, ripristino', () => {
         if (argv[0] === 'cp') return { code: 1, stdout: '', stderr: 'no space left on device' }
         return { code: 0, stdout: '', stderr: '' }
       })
+      deps.marketplaces.list = () => [{ name: 'mp-box', source: skillOnly, kind: 'git', official: false, addedAt: 1 }]
       deps.marketplaces.findPlugin = async (id) => id === 'plugin:skill-plugin@mp-box'
         ? { reg: { name: 'mp-box', source: skillOnly, kind: 'git' as const, official: false, addedAt: 1 }, plugin: { name: 'skill-plugin', source: { kind: 'url' as const, url: `file://${skillOnly}`, sha: skillSha } } }
         : null
@@ -1123,7 +1208,7 @@ describe('M1/M2/M3: linear, github, terraform — i .mcp.json veri del marketpla
       marketplaces: {
         findPlugin: async () => ({ reg: { name: 'claude-plugins-official', source: repo, kind: 'git' as const, official: true, addedAt: 1 }, plugin: { name: 'probe', source: { kind: 'url' as const, url: `file://${repo}`, sha } } }),
         cloneOf: () => null,
-        list: () => []
+        list: () => [{ name: 'claude-plugins-official', source: repo, kind: 'git', official: true, addedAt: 1 }]
       },
       findRegistryEntry: async () => null,
       listServers: () => servers,

@@ -61,7 +61,7 @@ export const documentsDefs: ToolDef[] = [
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Document id (lib_…)' },
-        version: { type: 'number', description: 'Specific version (optional: default the latest)' }
+        version: { type: 'number', description: 'Specific version (defaults to the open page revision, otherwise the latest)' }
       },
       required: ['id']
     }
@@ -127,7 +127,7 @@ export async function writeDocumentTool(
   // fase 14 (punto 2): crea o aggiorna il documento; la card la appende il
   // loop da meta.libraryCard (segue la destinazione dei messaggi del turno)
   const { writeDocument, documentResultText } = await import('../library')
-  const save = () => writeDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const save = () => writeDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn, readingPage: ctx.readingPage })
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not saved: ${r.error}`, meta: { error: true } }
   return {
@@ -144,7 +144,7 @@ export async function editDocumentTool(
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
   const { editDocument, documentResultText } = await import('../library')
-  const save = () => editDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn })
+  const save = () => editDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn, readingPage: ctx.readingPage })
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not modified: ${r.error}`, meta: { error: true } }
   return {
@@ -163,7 +163,10 @@ export async function readDocumentTool(
   // fase 14 (punti 2 e 6): il contenuto; se la voce è tainted il meta lo
   // dice e il loop lo incarta nel blocco dato esterno (+ contaminazione)
   const { readDocument } = await import('../library')
-  const r = readDocument(input)
+  const page = ctx.readingPage
+  const r = readDocument(page && page.id === String(input.id ?? '').trim() && input.version == null
+    ? { ...input, version: page.version }
+    : input)
   if (!r.ok) return { output: r.error, meta: { error: true } }
   const v = r.value
   const header = `# ${v.title}\n(version ${v.version} by ${v.authorName}${v.versions.length > 1 ? `, versions: ${v.versions.join(', ')}` : ''})\n\n`

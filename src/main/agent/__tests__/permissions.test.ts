@@ -19,7 +19,7 @@ const state = {
   sandboxMode: 'host' as 'host' | 'docker',
   rules: DEFAULT_RULES.map((r) => ({ ...r })),
   grants: [] as Array<{ tool: string; target: string; expiresAt?: number | null; agentId?: string | null }>,
-  routines: [] as Array<{ id: number; title: string; prompt: string; schedule: string; enabled: number }>,
+  routines: [] as Array<{ agent_id: string; id: number; title: string; prompt: string; schedule: string; enabled: number }>,
   agents: [] as Array<{ id: string; parentId: string | null }>
 }
 
@@ -161,17 +161,18 @@ describe('fase 4: memoria, skill e update_state', () => {
   })
 
   it('update_state routine: create/pause/delete allow; resume ask con nome e schedule; update su attiva solo se tocca schedule/prompt', async () => {
-    state.routines = [{ id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 0 }]
+    state.routines = [{ agent_id: 'owner', id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 0 }]
     expect(await check('update_state', { target: 'routine', action: 'create', name: 'X' })).toMatchObject({ kind: 'allow', via: 'rule' })
-    expect(await check('update_state', { target: 'routine', action: 'pause', id: 7 })).toMatchObject({ kind: 'allow', via: 'rule' })
-    expect(await check('update_state', { target: 'routine', action: 'delete', id: 7 })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'pause', id: 7 }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'delete', id: 7 }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
     expect(await check('update_state', { target: 'memory', action: 'write', content: 'x', tier: 'core' })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'pause', id: 7 })).toMatchObject({ kind: 'deny' })
     // in pausa: update di schedule allow
-    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, schedule: '0 9 * * *' })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, schedule: '0 9 * * *' }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
 
     // ATTIVA: resume → ask; update con schedule → ask
-    state.routines = [{ id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
-    const resume = await check('update_state', { target: 'routine', action: 'resume', id: 7 })
+    state.routines = [{ agent_id: 'owner', id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
+    const resume = await check('update_state', { target: 'routine', action: 'resume', id: 7 }, 'owner')
     expect(resume.kind).toBe('ask')
     if (resume.kind === 'ask') {
       // fase 17c (C2): reason inglese per il modello (cron in en), ui per la card
@@ -179,32 +180,32 @@ describe('fase 4: memoria, skill e update_state', () => {
       expect(resume.reason).toContain('on weekdays')
       expect(resume.ui?.id).toBe('approval.usResume')
     }
-    const upd = await check('update_state', { target: 'routine', action: 'update', id: 7, schedule: '0 9 * * *' })
+    const upd = await check('update_state', { target: 'routine', action: 'update', id: 7, schedule: '0 9 * * *' }, 'owner')
     expect(upd.kind).toBe('ask')
     // attiva ma solo il nome: allow
-    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, name: 'Altro' })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, name: 'Altro' }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
   })
 
   it('update_state resume: fase 5 (M1) "Consenti sempre" NON salva grant e le grant vecchie non coprono più', async () => {
-    state.routines = [{ id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
+    state.routines = [{ agent_id: 'owner', id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
     await grantStanding('update_state', { target: 'routine', action: 'resume', id: 7 })
     expect(state.grants).toEqual([])
     // una grant "routine 7" salvata prima della fase 5 resta nel DB ma è ignorata
     state.grants = [{ tool: 'update_state', target: 'routine 7' }]
-    expect(await check('update_state', { target: 'routine', action: 'resume', id: 7 })).toMatchObject({ kind: 'ask' })
+    expect(await check('update_state', { target: 'routine', action: 'resume', id: 7 }, 'owner')).toMatchObject({ kind: 'ask' })
   })
 
   it('fase 5 (M1): pausa → update del prompt → resume chiede SEMPRE la card sul resume', async () => {
-    state.routines = [{ id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
+    state.routines = [{ agent_id: 'owner', id: 7, title: 'Riepilogo', prompt: 'p', schedule: '30 8 * * 1-5', enabled: 1 }]
     state.grants = [{ tool: 'update_state', target: 'routine 7' }]
     // pausa: allow
-    expect(await check('update_state', { target: 'routine', action: 'pause', id: 7 })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'pause', id: 7 }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
     // in pausa il update del prompt non tocca un'esecuzione attiva: allow
     state.routines[0]!.enabled = 0
-    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, prompt: 'prompt manipolato' })).toMatchObject({ kind: 'allow', via: 'rule' })
+    expect(await check('update_state', { target: 'routine', action: 'update', id: 7, prompt: 'prompt manipolato' }, 'owner')).toMatchObject({ kind: 'allow', via: 'rule' })
     state.routines[0]!.enabled = 0
     // il resume riattiva la routine col prompt cambiato: card SEMPRE, grant o no
-    const v = await check('update_state', { target: 'routine', action: 'resume', id: 7 })
+    const v = await check('update_state', { target: 'routine', action: 'resume', id: 7 }, 'owner')
     expect(v.kind).toBe('ask')
     if (v.kind === 'ask') expect(v.reason).toContain('activate the routine "Riepilogo"')
   })

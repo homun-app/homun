@@ -1,3 +1,7 @@
+import { restoreChatFocus } from './chat-dialogs'
+import { runExtraction, workerScriptPath } from './agent/worker-runner'
+import type { ExtractResult } from './agent/file-extract'
+import { draftExtensions, maxText } from '../shared/chat-draft'
 // IPC main ↔ renderer: la UI è un client sottile del daemon — i canali RPC
 // vengono inoltrati così come sono (stessi nomi e argomenti posizionali di
 // fase 1), gli eventi push del daemon arrivano sul canale 'sandbot:event'.
@@ -6,7 +10,9 @@
 import { ipcMain, BrowserWindow, Notification, dialog, app, shell } from 'electron'
 // A3 (fase approvazioni-chiare): il testo del badge del Dock (puro)
 import { dockBadgeOf } from './dock-badge'
-import { readFile } from 'node:fs/promises'
+import { checkedPersonal } from './templates/personal'
+import { checkedRole } from './templates/portable'
+import { readFile, open, unlink } from 'node:fs/promises'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { refreshTray } from './tray'
@@ -37,10 +43,10 @@ import { readAccountName } from './account-name'
 
 /** Canali inoltrati 1:1 al daemon (nomi = metodi RPC). */
 export const DAEMON_RPC_CHANNELS = [
-  'agents:list', 'agents:create', 'agents:update', 'agents:delete', 'agents:set-main',
+  'agents:import-personal', 'agents:import-role', 'agents:list', 'agents:create', 'agents:create-configured', 'agents:instruction-history', 'agents:save-instructions', 'agents:update', 'agents:delete', 'agents:set-main',
   // K2 (fase team-bot): archiviazione ed eliminazione morbide (menu «⋯»)
   'agents:archive', 'agents:unarchive', 'agents:restore',
-  'agents:entries', 'chat:send', 'chat:interrupt',
+  'agents:entries', 'chat:load-image', 'chat:send', 'chat:receipt', 'chat:interrupt',
   // fase 19a: lo schermo del bot (vista dal vivo e presa di controllo)
   'screen:open', 'screen:release', 'screen:status',
   // fase 19b: terminale, file e attività del computer del bot. files:export e
@@ -74,13 +80,13 @@ export const DAEMON_RPC_CHANNELS = [
   // versioni, abilitazione per bot, import e aggiornamento da GitHub;
   // K2 (ritocchi): skills:invocable per l'elenco `/` del compositore
   'skills:library', 'skills:invocable', 'skills:get', 'skills:save', 'skills:delete', 'skills:set-enabled-for', 'skills:set-enabled',
-  'skills:read-file', 'skills:versions', 'skills:restore-version', 'skills:export',
+  'skills:read-file', 'skills:versions', 'skills:restore-version', 'skills:export-preview', 'skills:export',
   'skills:github-preview', 'skills:github-add',
   'skills:github-update-preview', 'skills:github-update-apply',
   // fase skill · catalogo (K2/K3): il catalogo curato del repo e l'aggiunta
   // di una voce (staging al commit fissato, senza card in chat)
   'skills:catalog', 'skills:catalog-preview', 'skills:catalog-install',
-  'mcp:list', 'mcp:save', 'mcp:delete', 'mcp:test', 'mcp:replace-secret', 'mcp:tools', 'mcp:secret-names', 'plugins:usage',
+  'api-reads:edit', 'mcp:list', 'mcp:save', 'mcp:delete', 'mcp:test', 'mcp:replace-secret', 'mcp:tools', 'mcp:secret-names', 'plugins:usage',
   'connectors:list', 'connectors:connect', 'connectors:disconnect',
   'connectors:set-tools', 'connectors:set-instructions', 'connectors:save-static',
   // fase 13: connettori su larga scala (registro, plugin, gateway)
@@ -90,13 +96,13 @@ export const DAEMON_RPC_CHANNELS = [
   'connectors:gateway-presets', 'connectors:set-client-metadata-url',
   'plugins:resolve', 'plugins:uninstall', 'plugins:enable',
   'marketplace:list', 'marketplace:add', 'marketplace:remove',
-  'vault:list', 'vault:store', 'vault:delete',
+  'vault:chats', 'vault:list', 'vault:store', 'vault:delete',
   // fase 14: vault esteso (login, contatti, concessioni fill) e modulo sicuro
   'vault:items', 'vault:save-login', 'vault:save-contact', 'vault:delete-item', 'vault:get-contact',
   'fills:grants', 'fills:revoke', 'secureinput:submit',
   // fase 14: la libreria (documenti, grafici, file; esportazione anche da UI)
   // B4 (fase b20-bug): library:archive — archivia/ripristina una voce
-  'library:list', 'library:get', 'library:delete', 'library:rename', 'library:pin', 'library:archive', 'library:export', 'library:stats', 'library:restore-version', 'library:render-chart',
+  'library:list', 'library:get', 'library:delete', 'library:rename', 'library:pin', 'library:archive', 'library:export', 'library:stats', 'library:restore-version', 'library:page-marks', 'library:render-chart',
   'approvals:resolve', 'approvals:resolve-latest', 'approvals:pending-all', 'approvals:log',
   // D2 (fase deleghe): lo stato dei job delle deleghe accodate e l'Annulla
   'delegations:status', 'delegations:cancel',
@@ -178,12 +184,21 @@ export function registerIpc(
   // P1 (fase primo-avvio): il registro delle finestre — il primo paint del
   // renderer va al registro della finestra che l'ha mandato
   lifecycle?: {
+    mainWindow?: () => BrowserWindow | undefined
     firstPaint(win: BrowserWindow, framed: boolean): void
   }
 ): void {
   // ---- inoltro RPC al daemon ----
   for (const ch of DAEMON_RPC_CHANNELS) {
-    ipcMain.handle(ch, (_e, ...args: unknown[]) => client.call(ch, args))
+    ipcMain.handle(ch, (event, ...args: unknown[]) => {
+      if (ch === 'vault:chats' && (event.sender !== lifecycle?.mainWindow?.()?.webContents ||
+          event.senderFrame !== event.sender.mainFrame)) throw Error('Main window required')
+      const result = client.call(ch, args)
+      if (ch === 'vault:chats' && args[0] === 'enable') {
+        return result.finally(() => restoreChatFocus(lifecycle?.mainWindow?.()))
+      }
+      return result
+    })
   }
 
   // ---- API locali (finestre/dialoghi/sistema) ----
@@ -293,19 +308,32 @@ export function registerIpc(
   // PL6 (fase plugin): «Importa skill» da altre app — i file delle altre app
   // si legano SOLO qui, al CLIC del bottone (come l'import MCP); l'APPLY sta
   // nel daemon (scrive la libreria), la HOME passa esplicita
-  ipcMain.handle('skills-import:scan', async (_e, extraDirs?: Array<{ source: string; dir: string }>) => {
+  type SkillDir = { source: string; dir: string }
+  const pickedSkillDirs = new WeakMap<Electron.WebContents, Set<string>>()
+  const checkedDirs = (sender: Electron.WebContents, dirs: SkillDir[] = []) => dirs.map(({ source, dir }) => {
+    if (source !== 'folder' || !pickedSkillDirs.get(sender)?.has(dir)) throw new Error('Choose the skill folder again.')
+    return { source: 'folder' as const, dir }
+  })
+  ipcMain.handle('skills-import:scan', async (event, extraDirs?: SkillDir[]) => {
     const { scanSkillsImport } = await import('./agent/skill-import')
     const { homedir } = await import('node:os')
-    return scanSkillsImport(homedir(), (extraDirs ?? []).map((d) => ({ source: d.source as never, dir: d.dir })))
+    return scanSkillsImport(homedir(), checkedDirs(event.sender, extraDirs))
   })
-  ipcMain.handle('skills-import:pick-folder', async () => {
+  ipcMain.handle('skills-import:pick-folder', async (event) => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'treatPackageAsDirectory'] })
-    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+    if (r.canceled || !r.filePaths[0]) return null
+    const dirs = pickedSkillDirs.get(event.sender) ?? new Set<string>()
+    dirs.add(r.filePaths[0])
+    pickedSkillDirs.set(event.sender, dirs)
+    return r.filePaths[0]
   })
-  ipcMain.handle('skills-import:apply', async (_e, payload: { picks: Array<{ sources: string[]; name: string }>; mode: 'copy' | 'link'; extraDirs?: Array<{ source: string; dir: string }> }) => {
-    const { homedir } = await import('node:os')
-    return client.call('skills-import:apply', [{ ...payload, home: homedir() }])
-  })
+  const skillImportHandler = (channel: 'skills-import:preview' | 'skills-import:apply') =>
+    async (event: Electron.IpcMainInvokeEvent, payload: { extraDirs?: SkillDir[] }) => {
+      const { homedir } = await import('node:os')
+      return client.call(channel, [{ ...payload, extraDirs: checkedDirs(event.sender, payload.extraDirs), home: homedir() }])
+    }
+  ipcMain.handle('skills-import:preview', skillImportHandler('skills-import:preview'))
+  ipcMain.handle('skills-import:apply', skillImportHandler('skills-import:apply'))
   // fase skill (S4): «Mostra nel Finder» — apre la cartella della skill nella
   // libreria (shell è di Electron, sta qui e non nel daemon RPC)
   ipcMain.handle('skills:show-in-finder', (_e, name: string) => {
@@ -313,6 +341,22 @@ export function registerIpc(
     if (!existsSync(dir)) throw new Error('skill not found')
     void shell.openPath(dir)
     return true
+  })
+
+  // The renderer supplies bytes only. No path, filesystem grant or model call.
+  let readingDraft = false
+  ipcMain.handle('draft:text', async (_, ext, bytes) => {
+    if (readingDraft || !draftExtensions.includes(ext) || !(bytes instanceof Uint8Array)
+      || !bytes.length || bytes.length > 5000000) throw Error('Invalid attachment')
+    readingDraft = true
+    try {
+      const result = await runExtraction<unknown, ExtractResult>(workerScriptPath(),
+        { buf: bytes, ext: '.' + ext, opts: {} })
+      const text = result.parts.map(p => p.text).join('\n')
+      if (!text.trim() || text.length > maxText || result.parts.length < result.total
+        || (result.sheets?.length ?? 0) > 1) throw Error('Incomplete attachment')
+      return text
+    } finally { readingDraft = false }
   })
 
   ipcMain.handle('dialog:pick-image', async () => {
@@ -325,6 +369,23 @@ export function registerIpc(
     if (buf.length > 5_000_000) throw new Error(mainStrings().dialogs.imageTooLarge)
     return buf.toString('base64')
   })
+
+  ipcMain.handle('dialog:save-role', (_event, raw: string) => saveTemplate(checkedRole(raw), 'role.homun.json'))
+  ipcMain.handle('dialog:save-personal', (_event, raw: string) => saveTemplate(checkedPersonal(raw), 'personal.homun.json'))
+  async function saveTemplate(role: object, defaultPath: string) {
+    const r = await dialog.showSaveDialog(getWindows()[0]!, {
+      title: mainStrings().dialogs.saveFile, defaultPath, filters: [{ name: 'Homun', extensions: ['json'] }]
+    })
+    if (r.canceled || !r.filePath) return false
+    const handle = await open(r.filePath, 'wx', 0o600)
+    try {
+      await handle.writeFile(JSON.stringify(role, null, 2))
+    } catch (error) {
+      await unlink(r.filePath).catch(() => undefined)
+      throw error
+    } finally { await handle.close() }
+    return true
+  }
 
   // fase cartelle-mac (CM1): la finestra di sistema per collegare al bot una
   // cartella del Mac (solo cartelle). Il percorso lo sceglie SEMPRE l'utente

@@ -264,6 +264,8 @@ async function corsa(n, precedente) {
   check(id('hello accettato (il token non si stampa)'), true, `+${Date.now() - t0} ms`)
   const pong = await entro(client.call('ping'), TETTO.rpc, 'RPC ping')
   check(id('RPC ping'), pong?.pong === true && pong.pid === p.pid, `pong ${pong?.pong}, pid ${pong?.pid}`)
+  check(id('Queue cycle observed'), pong?.queue?.state === 'ready' && Number.isFinite(pong.queue.lastCycleAgoMs),
+    `queue ${pong?.queue?.state}, age ${pong?.queue?.lastCycleAgoMs} ms`)
   const chi = await entro(client.call('daemon:describe'), TETTO.rpc, 'RPC daemon:describe')
   check(id('RPC daemon:describe'), chi?.pid === p.pid && chi.version === VERSIONE && chi.build === info.build, `version ${chi?.version}, build ${chi?.build}`)
 

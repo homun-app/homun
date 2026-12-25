@@ -1,10 +1,17 @@
+import { openChatText } from './chat-protection'
+import { previousMissionReview } from './mission-context'
 import { coordinatorRoute } from './mission-route'
 import { productErrors } from './mission-quality'
 import { compareDelivery } from './mission-comparison'
 import { checkedDocument } from './mission-document'
 import { checkSources, storedSources } from './mission-sources'
 import type { MissionCommand, MissionCharge, MissionInfo, MissionSource, MissionSourceInput } from '../../shared/types/groups'
-import { db } from './db'
+import { db, getAgent, getSetting } from './db'
+import { closingTurnNonce, parseMentions } from '../agent/group-turns'
+import { resolveAgentModel } from '../../shared/agent-model'
+import type { MainModel } from '../../shared/types'
+import { LOCAL_MODEL_CATALOG } from '../agent/local-catalog'
+import { getProvider } from '../agent/providers'
 import { enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
 import { groupMemberIds, addGroupMessage, getGroup, getGroupMessage, scheduleTurnsForMessage } from './groups'
@@ -42,7 +49,7 @@ function draftCandidate(m: MissionRow, sources: MissionSource[], delegations: Mi
     ORDER BY id DESC LIMIT 1`).get(m.group_id, m.root)
   if (!post || post.author_kind !== 'agent' || post.author_id !== m.coordinator || post.summary ||
       post.automatic || !post.depth || delegations.some(d => d.message === post.id)) return
-  const text = String(post.text)
+  const text = openChatText(db(), 'group_messages', Number(post.group_id), Number(post.id), post.text)
   if (/(?:^|\s)@\S/u.test(text) || !containsContent(text, sources)) return
   if (post.reply_to !== null) {
     const parent = getGroupMessage(Number(post.reply_to))
@@ -58,15 +65,47 @@ function draftCandidate(m: MissionRow, sources: MissionSource[], delegations: Mi
   return { message: Number(post.id), text }
 }
 
+// A shared request has no single owner. Never guess which part to forward.
+// Follow only explicit replacements, including turns cancelled before reservation.
+function blockedAssignment(m: MissionRow, attempts: MissionInfo['delegations']): MissionInfo['blockedAssignment'] {
+  if (!attempts.length || attempts.some(d => d.status === 'delivered')) return
+  const source = getGroupMessage(attempts[0]!.message)
+  if (!source || source.group_id !== m.group_id || source.root_id !== m.root || source.summary ||
+      source.author_kind !== 'agent' || source.author_id !== m.coordinator || source.text.length > 4000 ||
+      attempts.some(d => d.message !== source.id) || getGroup(m.group_id)?.coordinator_id !== m.coordinator ||
+      (m.proposal_route && m.proposal_route !== coordinatorRoute(m.coordinator))) return
+  const members = groupMemberIds(m.group_id, m.root)
+  if (!members.includes(m.coordinator)) return
+  const store = db()
+  if (store.prepare('SELECT 1 FROM group_turns WHERE nonce=?').get(closingTurnNonce(m.group_id, m.coordinator, m.root))) return
+  const turns = store.prepare(`SELECT t.member_id, r.previous FROM group_turns t
+    LEFT JOIN mission_reassignments r ON r.root=? AND r.message=t.source_message_id AND r.member=t.member_id
+    WHERE t.group_id=? AND t.source_message_id=? ORDER BY t.rowid`).all(m.root, m.group_id, source.id)
+  if (!turns.length || turns.some((t,i) => i ? t.previous !== turns[i-1]!.member_id : t.previous !== null)) return
+  const recipients = parseMentions(source.text, members.map(id => ({ id, name: getAgent(id)?.name ?? id })))
+  if (recipients.all || recipients.ids.length > 1 || (recipients.ids.length && recipients.ids[0] !== turns[0]!.member_id)) return
+  const main = getSetting<MainModel | null>('models.main', null)
+  const local = getProvider('homun-local')
+  const replacements = members.filter(id => {
+    if (id === m.coordinator || turns.some(t => t.member_id === id) || attempts.some(d => d.member === id)) return false
+    const agent = getAgent(id)
+    const route = agent && resolveAgentModel(agent, main)
+    return local?.kind === 'homun-local' && local.enabled !== false &&
+      route?.providerId === 'homun-local' && route.model === LOCAL_MODEL_CATALOG[0]!.id
+  })
+  return { message: source.id, from: String(turns.at(-1)!.member_id), replacements }
+}
+
 function describe(m: MissionRow): MissionInfo {
   // A correction must keep pointing to the draft actually reviewed, even if a
   // delayed summary arrives later. Legacy attempts have no review record.
   const revision = m.state === 'revised' ? db().prepare(
     "SELECT version, checks FROM mission_reviews WHERE root=? AND decision='revised'"
   ).get(m.root) : undefined
-  const result = db().prepare(`SELECT id, text FROM group_messages WHERE group_id=? AND root_id=?
+  const result = db().prepare(`SELECT id, group_id, text FROM group_messages WHERE group_id=? AND root_id=?
     AND author_kind='agent' AND author_id=? AND summary=1 AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1`)
     .get(m.group_id, m.root, m.coordinator, revision?.version ?? null, revision?.version ?? null)
+  if (result) result.text = openChatText(db(), 'group_messages', Number(result.group_id), Number(result.id), result.text)
   const work = db().prepare(`SELECT count(*) AS pending FROM jobs WHERE status IN ('queued','leased')
     AND json_extract(payload_json,'$.missionId')=?`).get(m.root)!
   // The unique usage_id link is the accounting boundary. Never infer
@@ -106,12 +145,8 @@ function describe(m: MissionRow): MissionInfo {
   })
   const revisionTargets: number[] | null = m.revision_targets ? JSON.parse(m.revision_targets) : null
   // Pin both sides to their reviewed message IDs. Do not substitute late summaries.
-  const prior = m.previous && result ? db().prepare(`SELECT r.version, r.checks, msg.text
-    FROM team_missions p JOIN mission_reviews r ON r.root=p.root AND r.decision='revised'
-    JOIN group_messages msg ON msg.id=r.version AND msg.root_id=p.root AND msg.group_id=p.group_id
-      AND msg.summary=1 AND msg.author_kind='agent' AND msg.author_id=p.coordinator
-    WHERE p.root=? AND p.group_id=? AND p.family=?`).get(m.previous, m.group_id, m.family) : null
-  const comparison = prior ? { version: Number(prior.version),
+  const prior = m.previous && result ? previousMissionReview(db(), m.root) : null
+  const comparison = prior?.text != null ? { version: Number(prior.version),
     ...compareDelivery(String(prior.text), String(result!.text), sources, JSON.parse(String(prior.checks)), revisionTargets) } : null
   const state = m.state === 'accepted' && m.approved_message !== version ? 'open' : m.state
   return {
@@ -127,6 +162,7 @@ function describe(m: MissionRow): MissionInfo {
     plan: m.plan, feedback: m.feedback, root: m.root, coordinator: m.coordinator, criteria, decisions, requiredDecisions, previous: m.previous,
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && hasContent && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
+    blockedAssignment: m.state === 'open' && !work.pending && !result ? blockedAssignment(m, delegations) : undefined,
     charges, delegations,
     calls: charges.reduce((sum,c) => sum + c.calls, 0),
     unknown: charges.reduce((sum,c) => sum + c.unknown, 0),
@@ -218,7 +254,15 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
         .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
     }
     const issues = info.quality?.checks.filter(c => c.status === 'issue' && !info.decisions.some(d => d.criterion === c.criterion)) ?? []
-    if (cmd.action === 'recover' && info.candidate && info.candidate.message === cmd.message) {
+    if (cmd.action === 'reassign') {
+      const blocked = info.blockedAssignment
+      if (!blocked || blocked.message !== cmd.message || blocked.from !== cmd.from ||
+          !blocked.replacements.includes(cmd.member)) throw Error('Assignment changed')
+      db().prepare('INSERT INTO mission_reassignments(root,message,previous,member) VALUES(?,?,?,?)')
+        .run(row.root, cmd.message, cmd.from, cmd.member)
+      const scheduled = scheduleTurnsForMessage(getGroupMessage(cmd.message)!, () => undefined, Date.now(), cmd.member)
+      if (scheduled.jobs.length !== 1 || scheduled.jobs[0]!.agentId !== cmd.member) throw Error('Assignment unavailable')
+    } else if (cmd.action === 'recover' && info.candidate && info.candidate.message === cmd.message) {
       // describe() revalidated the preview under BEGIN IMMEDIATE. Keep the
       // immutable message ID as the version, without posting or scheduling.
       const saved = db().prepare(`UPDATE group_messages SET summary=1 WHERE id=? AND group_id=? AND root_id=?
@@ -229,14 +273,18 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       const evidence = required(cmd.evidence, 300)
       if (!info.result?.includes(evidence)) throw Error('Quote the current delivery')
       // Seal an interrupted job before recording the manual decision. Late results cannot replace it.
-      db().prepare('UPDATE mission_quality SET report=? WHERE root=? AND version=? AND report IS NULL')
+      const sealed = db().prepare('UPDATE mission_quality SET report=? WHERE root=? AND version=? AND report IS NULL')
         .run(JSON.stringify(info.quality), row.root, info.version)
-      db().prepare(`INSERT INTO mission_decisions(root,version,criterion,kind,evidence,reason,decided_at)
+      if (!sealed.changes && !db().prepare('SELECT 1 FROM mission_quality WHERE root=? AND version=? AND report IS NOT NULL')
+        .get(row.root, info.version)) throw Error('Review was not saved')
+      const decision = db().prepare(`INSERT INTO mission_decisions(root,version,criterion,kind,evidence,reason,decided_at)
         VALUES(?,?,?,?,?,?,?)`).run(row.root, info.version, cmd.criterion, info.requiredDecisions[cmd.criterion]!,
           evidence, required(cmd.reason, 400), Date.now())
+      if (decision.changes !== 1) throw Error('Review decision was not saved')
     } else if (cmd.action === 'inspect' && info.state === 'review' && cmd.version === info.version &&
         !info.quality && row.coordinator === team.coordinator_id) {
-      db().prepare('INSERT INTO mission_quality(root, version) VALUES(?,?)').run(row.root, info.version)
+      const requested = db().prepare('INSERT INTO mission_quality(root, version) VALUES(?,?)').run(row.root, info.version)
+      if (requested.changes !== 1) throw Error('Reviewer unavailable')
       const now = Date.now()
       if (!enqueueJob(db(), { kind: 'mission-quality', agentId: row.coordinator, now, runAt: now,
         payload: { missionId: row.root, version: info.version } })) throw Error('Reviewer unavailable')

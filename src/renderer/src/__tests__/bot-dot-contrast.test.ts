@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import './render-helper-install'
 import { createElement } from 'react'
-import { renderHtml, parseHtml, findAll, textOf, type HtmlNode } from './render-helper'
+import { renderHtml, parseHtml, findAll, type HtmlNode } from './render-helper'
 import { setStoreStateForRender } from './render-helper'
 
 // DropdownMenu passante così il render statico ispeziona il cerchio 22 px dentro il riquadro di attenzione (BC10)
@@ -102,8 +102,8 @@ describe('R5 (b20-ritocchi): i puntini dei bot si vedono — contrasto ≥ 3:1 s
     }
   })
 
-  it('la TINTA è quella del bot (stessa cromatità della mascotte), cambia solo la luminosità', () => {
-    // la palette della mascotte (--bot-c*) sta solo in :root: il tema scuro
+  it('la TINTA è quella del bot (stessa cromatità della palette di base), cambia solo la luminosità', () => {
+    // la palette di base (--bot-c*) sta solo in :root: il tema scuro
     // la eredita — la tinta del puntino si confronta con quella
     const base = varsOf(':root')
     for (const tema of [':root', '.dark'] as const) {
@@ -126,7 +126,7 @@ const agentC7 = {
 } as never
 
 describe('R5: i componenti usano la palette dei puntini', () => {
-  it('il cerchio del gruppo di attenzione usa var(--bot-dot-…), mai la palette della mascotte (A2.2: nella barra aperta non ci sono più pallini colorati)', async () => {
+  it('A3 preserves the portrait at 22 px and a separate attention signal', async () => {
     const { Sidebar, SidebarAttentionGroup } = await import('../components/Sidebar')
     const { useStore } = await import('../store')
     const layoutFull = { sidebar: 'full' as const, sidebarWidth: 264, panel: 'hidden' as const, panelWidth: 0 }
@@ -144,13 +144,33 @@ describe('R5: i componenti usano la palette dei puntini', () => {
 
     const layoutHidden = { sidebar: 'hidden' as const, sidebarWidth: 0, panel: 'hidden' as const, panelWidth: 0 }
     const attn = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: layoutHidden })))
-    const circle = findAll(attn, (n) => n.attrs['data-size'] === '22' && textOf(n) === 'S')[0]!
-    expect(circle.attrs.style).toContain('background:var(--bot-dot-c7)')
+    const portraits = findAll(attn, n => n.attrs.class?.includes('bot-still') ?? false)
+    expect(portraits).toHaveLength(1)
+    expect(portraits[0]!.attrs.style).toContain('width:22px')
+    expect(findAll(portraits[0]!, n => n.attrs.fill === 'var(--bot-soft-c7)')).toHaveLength(1)
+    expect(findAll(attn, n => n.attrs['data-testid'] === 'attention-sign')).toHaveLength(2) // summary and portrait
   })
 
-  it('il disco del nome in squadra (il membro che parla): var(--bot-dot-…)', async () => {
+  it('la menzione usa il colore accessibile del bot per la linea e una tinta tenue per il fondo', () => {
     const src = readFileSync(fileURLToPath(new URL('../components/TeamChat.tsx', import.meta.url)), 'utf8')
-    expect(src).toContain('background: `var(--bot-dot-${av.color})`')
+    expect(src).toContain('boxShadow: `inset 0 -2px var(--bot-dot-${av.color})`')
+    expect(src).toContain('background: `color-mix(in oklab, var(--bot-dot-${av.color}) 14%, var(--muted))`')
     expect(src).not.toContain('background: `var(--bot-${av.color})`')
+    expect(src).not.toContain('var(--bot-ink)')
+  })
+
+  it('il testo delle menzioni ha contrasto almeno 4,5:1 su tutti i fondi miscelati', () => {
+    const lab = ([l, c, h]: [number, number, number]) => [l, c * Math.cos(h * Math.PI / 180), c * Math.sin(h * Math.PI / 180)]
+    const linear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    for (const theme of [':root', '.dark']) {
+      const vars = varsOf(theme)
+      const muted = lab(vars.muted!)
+      const ink = oklchToSrgb(...vars.foreground!).map(linear)
+      for (const color of COLORS) {
+        const [l, a, b] = lab(vars[`bot-dot-${color}`]!).map((value, i) => 0.14 * value + 0.86 * muted[i]!)
+        const background = oklchToSrgb(l!, Math.hypot(a!, b!), Math.atan2(b!, a!) * 180 / Math.PI)
+        expect(contrasto(ink, background.map(linear)), theme + color).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 })

@@ -1,3 +1,4 @@
+import { openChatText } from '../main/store/chat-protection'
 import { routeKey } from '../main/store/mission-route'
 import { ensureLocalTurnProvider } from './local-model'
 import { drainMissionCall } from '../main/agent/call-usage'
@@ -14,7 +15,7 @@ import { llmStream } from '../main/agent/llm'
 // may schedule group turns. Missing output leaves the plan editable.
 export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = llmStream): Promise<void> {
   const root = Number(job.payload.missionId)
-  const brief = db.prepare(`SELECT m.proposal_route, m.criteria, m.citation, m.excerpt, m.sources, g.text FROM team_missions m
+  const brief = db.prepare(`SELECT m.proposal_route, m.criteria, m.citation, m.excerpt, m.sources, g.group_id, g.text FROM team_missions m
     JOIN group_messages g ON g.id=m.root AND g.group_id=m.group_id
     WHERE m.root=? AND m.coordinator=? AND m.state='planning' AND m.plan IS NULL`).get(root, job.agent_id)
   if (!brief) return
@@ -26,12 +27,13 @@ export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = ll
   if (!provider || provider.enabled === false) return
   try {
     // The integrated server assigns its endpoint and key at startup, never in settings.
+    const objective = openChatText(db, 'group_messages', Number(brief.group_id), root, brief.text)
     const active = await ensureLocalTurnProvider(provider)
     const response = await drainMissionCall({
       agentId: agent.id, providerId: provider.id, providerKind: provider.kind, model: resolved.model, source: 'mission-plan'
     }, stream(active, resolved.model, [
       { role: 'system', content: 'Propose a short numbered work plan in the language of the objective. Only plan. Never claim to have acted. Identify sources, checks for each criterion and any action needing approval. Use plain text under 1500 characters.' },
-      { role: 'user', content: JSON.stringify({ objective: brief.text, criteria: JSON.parse(String(brief.criteria)), ...sourceBrief(brief) }) }
+      { role: 'user', content: JSON.stringify({ objective, criteria: JSON.parse(String(brief.criteria)), ...sourceBrief(brief) }) }
     ], [], AbortSignal.timeout(60000), {
       maxRetries: 0, modelPrices: getSetting<ModelPriceMap>('providers.modelPrices', {})
     }))

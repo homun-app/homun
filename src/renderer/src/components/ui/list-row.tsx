@@ -16,12 +16,13 @@ import { cn } from '../../lib/utils'
  * alla stessa ascissa del titolo (il motivo per esteso di un collegamento
 // che non è partito, il conflitto da decidere).
  */
-export function ListRow({ segno, titolo, sottotitolo, metadato, azione, below, onClick, clickable, testId, className }: {
+export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione, below, onClick, clickable, testId, className }: {
   /** il segno che precede il titolo: un'icona, un logo, un puntino, la mascotte */
   segno?: ReactNode
   titolo: ReactNode
   /** la riga grigia sotto il titolo */
   sottotitolo?: ReactNode
+  preview?: boolean
   /** il dato grigio a destra, prima dell'azione (la data, il conteggio) */
   metadato?: ReactNode
   /** l'azione a destra: Button secondary sm, Switch, o chi per lei */
@@ -40,7 +41,7 @@ export function ListRow({ segno, titolo, sottotitolo, metadato, azione, below, o
       {conSegno && <span className="grid size-8 shrink-0 place-items-center">{segno}</span>}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-medium">{titolo}</span>
-        {sottotitolo !== undefined && <span className="block truncate text-small text-muted-foreground">{sottotitolo}</span>}
+        {sottotitolo !== undefined && <span className={preview ? "line-clamp-2 text-caption text-muted-foreground wrap-anywhere" : "block truncate text-small text-muted-foreground"}>{sottotitolo}</span>}
       </span>
       {metadato !== undefined && <span className="hidden shrink-0 text-caption text-muted-foreground sm:block">{metadato}</span>}
       {azione !== undefined && <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">{azione}</span>}

@@ -112,6 +112,8 @@ export type ShowImageDownload =
   | { ok: false; error: string }
 
 export interface ShowImageDeps extends WebFetchDeps {
+  /** A reader click authorizes only the displayed origin. */
+  sameOriginOnly?: boolean
   transport?: HttpTransport
 }
 
@@ -177,6 +179,7 @@ export async function downloadShowImage(rawUrl: string, deps: ShowImageDeps = {}
       }
       const nc = checkUrl(next.toString())
       if (!nc.ok) return { ok: false, error: `redirect not allowed: ${nc.reason}` }
+      if (deps.sameOriginOnly && next.origin !== check.url.origin) return { ok: false, error: 'different image origin' }
       const nd = await checkHost(next.hostname)
       if (nd) return { ok: false, error: `redirect not allowed: ${nd}` }
       current = next

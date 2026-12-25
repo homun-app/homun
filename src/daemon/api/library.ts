@@ -101,11 +101,32 @@ export function libraryMethods(ctx: ApiContext): Record<string, (params: unknown
       if (!r.ok) throw new Error(r.error)
       return { ok: true, version: r.value.version }
     },
-    'library:export': async ([id, format]) => {
+    // Only the reader UI receives these values. They are never appended to Markdown.
+    'library:page-marks': async ([id, version, marks]) => {
+      const library = await import('../../main/store/library')
+      const item = typeof id === 'string' && library.getLibraryItem(id)
+      if (!item || item.kind !== 'document' || typeof version !== 'number' ||
+          !Number.isSafeInteger(version) || version < 1 || version > item.currentVersion) throw uiError(UI.rpcItemNotFound)
+      const db = store.db()
+      if (marks === undefined || marks === null) {
+        const row = db.prepare('SELECT marks FROM page_marks WHERE page=? AND version=?').get(item.id, version)
+        return row ? JSON.parse(String(row.marks)) : { note: '', checks: {} }
+      }
+      const { note, checks } = marks as import('../../shared/types/library').PageMarks
+      if (typeof note !== 'string' || note.length > 8000 || !checks || Array.isArray(checks) ||
+          typeof checks !== 'object' || Object.keys(checks).length > 4096 ||
+          Object.entries(checks).some(([key, value]) => !/^\d{1,8}:\d{1,8}$/.test(key) || typeof value !== 'boolean')) {
+        throw new Error('Invalid page annotations')
+      }
+      db.prepare('INSERT OR REPLACE INTO page_marks(page,version,marks) VALUES(?,?,?)')
+        .run(item.id, version, JSON.stringify({ note, checks }))
+      return { note, checks }
+    },
+    'library:export': async ([id, format, version]) => {
       // il bottone Esporta della UI: stessa strada dell'export del bot, SENZA
       // la card (l'ha già cliccata l'utente qui); l'esito torna alla UI
       const lib = await import('../../main/agent/library')
-      const pre = lib.prepareLibraryExport({ id, format })
+      const pre = lib.prepareLibraryExport({ id, format }, version == null ? undefined : typeof version === 'number' ? version : NaN)
       if (!pre.ok) throw new Error(pre.error)
       const { getPrintToPdf } = await import('../host-bridge')
       const fn = getPrintToPdf()

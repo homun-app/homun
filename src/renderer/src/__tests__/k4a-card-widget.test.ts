@@ -92,6 +92,8 @@ describe('K4a: WidgetCard — la domanda con le scelte: stessi dati, testi, azio
     const scavalcata = domanda('Con chi preparo il preventivo?', { allowCustom: true }, { widgetDismissed: true })
     expect(textOf(bottoni(scavalcata)[0]!)).toContain('domanda scavalcata, hai proseguito senza rispondere')
     expect(conId(scavalcata, 'widget-custom-input')).toBeUndefined()
+    const previous = domanda('Riattivo?', {}, { widgetDismissed: true, widgetDismissalReason: 'newer-return' })
+    expect(textOf(bottoni(previous)[0]!)).toContain('C’è una domanda più recente. Routine invariate.')
   })
 
   it('la card è il GUSCIO di ChatCard: la colonna dei blocchi a 8 px intorno alle scelte', () => {

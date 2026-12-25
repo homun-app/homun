@@ -127,10 +127,10 @@ export interface RouteNeed {
  *    (l'adattatore lo fa già); una riserva senza ragionamento gira spenta.
  */
 export function routeIncompatibility(
-  caps: { fromCatalog: boolean; contextWindow: number; vision: boolean | null; maxTokens?: number },
+  caps: { fromCatalog: boolean; contextWindow: number; vision: boolean | null; maxTokens?: number; configuredWindow?: boolean },
   need: RouteNeed
 ): string | null {
-  if (caps.fromCatalog) {
+  if (caps.fromCatalog || caps.configuredWindow) {
     const outputReserve = Math.min(caps.maxTokens ?? 8192, 8192)
     const margin = Math.max(256, Math.ceil(need.inputTokens * 0.1))
     if (caps.contextWindow <= need.inputTokens + outputReserve + margin) {

@@ -68,7 +68,11 @@ export function setComputerUseIO(io: ComputerUseIO | null): void {
 }
 
 /** L'I/O attivo: quello iniettato, altrimenti quello vero (o il finto della sonda). */
-function io(): ComputerUseIO {
+type GrantCheck = (() => boolean) | undefined
+class ConsentChanged extends Error {}
+
+function io(current?: GrantCheck): ComputerUseIO {
+  if (current && !current()) throw new ConsentChanged()
   if (injectedIO) return injectedIO
   if (!autoIO) {
     // SANDBOT_TEST_FAKE_COMPUTERUSE vale SOLO insieme a SANDBOT_TEST_USER_DATA:
@@ -114,8 +118,8 @@ export interface UseAppInput {
 /** Le azioni di tastiera e mouse: richiedono `app` e la verifica del primo piano. */
 export const KEYBOARD_MOUSE_ACTIONS = ['type', 'key', 'click', 'double_click', 'right_click'] as const
 
-function sh(script: string, timeoutMs = 10_000): Promise<ExecResult> {
-  return io().osascript(script, timeoutMs)
+function sh(current: GrantCheck, script: string, timeoutMs = 10_000): Promise<ExecResult> {
+  return io(current).osascript(script, timeoutMs)
 }
 
 /** Converte coordinate immagine (pixel, retina 2x) in punti schermo. */
@@ -176,11 +180,11 @@ function frontMismatchName(stderr: string): string | null {
   return m ? m[1]!.trim() : null
 }
 
-async function screenshot(): Promise<{ output: string; images: string[] }> {
+async function screenshot(current: GrantCheck): Promise<{ output: string; images: string[] }> {
   const file = join(tmpdir(), `sandbot-shot-${Date.now()}.png`)
-  await io().execFile('screencapture', ['-x', '-m', file], 15_000)
+  await io(current).execFile('screencapture', ['-x', '-m', file], 15_000)
   try {
-    const buf = await io().readFileBytes(file)
+    const buf = await io(current).readFileBytes(file)
     if (buf.length < 2000) {
       return { output: 'Screenshot empty or blocked: this app is probably missing the Screen Recording permission (System Settings → Privacy → Screen Recording).', images: [] }
     }
@@ -262,12 +266,12 @@ function normalizedAppNameKey(name: string): string {
  * `lsappinfo front` dà l'ASN; `lsappinfo info -only name -only pid <asn>` dà
  * nome e pid. null se il sistema non risponde.
  */
-async function frontmostApp(): Promise<{ name: string; pid: number | null } | null> {
-  const front = await io().execFile('lsappinfo', ['front'], 5_000)
+async function frontmostApp(current: GrantCheck): Promise<{ name: string; pid: number | null } | null> {
+  const front = await io(current).execFile('lsappinfo', ['front'], 5_000)
   if (front.code !== 0) return null
   const asn = front.stdout.trim().split('\n')[0]?.trim().replace(/:+$/, '')
   if (!asn) return null
-  const info = await io().execFile('lsappinfo', ['info', '-only', 'name', '-only', 'pid', asn], 5_000)
+  const info = await io(current).execFile('lsappinfo', ['info', '-only', 'name', '-only', 'pid', asn], 5_000)
   if (info.code !== 0) return null
   const name = /^"([^"]*)"/m.exec(info.stdout)?.[1] ?? ''
   const pidRaw = Number(/pid\s*=\s*(\d+)/.exec(info.stdout)?.[1] ?? NaN)
@@ -283,9 +287,9 @@ function isHomunFront(f: { name: string; pid: number | null }): boolean {
 
 /**
  * U1 (punto 1): attiva l'app come `open_app` (nome inglese, nomi localizzati
- * comuni, fallback Spotlight). Ritorna false se non è stata trovata.
+ * comuni, fallback Spotlight). Restituisce il nome richiesto al sistema, oppure null.
  */
-async function activateApp(input: string): Promise<boolean> {
+async function activateApp(input: string, current: GrantCheck): Promise<string | null> {
   const raw = input.replace(/"/g, '').trim()
   const localized: Record<string, string> = {
     calcolatrice: 'Calculator', calculatrice: 'Calculator', rechner: 'Calculator',
@@ -296,17 +300,17 @@ async function activateApp(input: string): Promise<boolean> {
   }
   const candidates = [raw, localized[raw.toLowerCase()] ?? ''].filter(Boolean)
   for (const c of candidates) {
-    const r = await io().execFile('open', ['-a', c], 10_000)
-    if (r.code === 0) return true
+    const r = await io(current).execFile('open', ['-a', c], 10_000)
+    if (r.code === 0) return c
   }
   // fallback Spotlight: cerca il bundle per nome visualizzato e apri per percorso
-  const found = await io().execFile('mdfind', [`kMDItemContentType == 'com.apple.application-bundle' && kMDItemDisplayName == '*${raw}*'cd`], 10_000)
+  const found = await io(current).execFile('mdfind', [`kMDItemContentType == 'com.apple.application-bundle' && kMDItemDisplayName == '*${raw}*'cd`], 10_000)
   const first = found.code === 0 ? found.stdout.split('\n').find((l) => l.trim().endsWith('.app')) : undefined
   if (first) {
-    const r = await io().execFile('open', [first.trim()], 10_000)
-    if (r.code === 0) return true
+    const r = await io(current).execFile('open', [first.trim()], 10_000)
+    if (r.code === 0) return raw
   }
-  return false
+  return null
 }
 
 /**
@@ -316,15 +320,15 @@ async function activateApp(input: string): Promise<boolean> {
  * R2 (ritocchi): ok porta anche il PID che lsappinfo ha appena visto davanti
  * per l'app giusta — la guardia dello script di tastiera/mouse lo ricontrolla.
  */
-async function ensureAppInFront(appName: string): Promise<{ ok: true; name: string; pid: number | null } | { ok: false; result: ComputerUseResult }> {
+async function ensureAppInFront(appName: string, current: GrantCheck): Promise<{ ok: true; name: string; pid: number | null } | { ok: false; result: ComputerUseResult }> {
   if (isHomunName(appName)) return { ok: false, result: { output: HOMUN_SELF_RESULT, images: [], error: true } }
-  if (!(await activateApp(appName))) {
+  if (!(await activateApp(appName, current))) {
     return { ok: false, result: { output: `App "${appName}" not found (try the English name, e.g. Calculator, Notes). Nothing was executed.`, images: [], error: true } }
   }
   const deadline = Date.now() + 2_000
   let front: { name: string; pid: number | null } | null = null
   for (;;) {
-    front = await frontmostApp()
+    front = await frontmostApp(current)
     if (front) {
       if (isHomunFront(front)) return { ok: false, result: { output: HOMUN_SELF_RESULT, images: [], error: true } }
       if (front.name && sameApp(front.name, appName)) return { ok: true, name: front.name, pid: front.pid }
@@ -349,10 +353,22 @@ function errTail(r: ExecResult): string {
   return r.stderr.trim().split('\n').pop() ?? ''
 }
 
-export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResult> {
+// Recheck before each native operation and before handing back an image.
+// Cleanup in screenshot() deliberately remains possible after revocation.
+export async function executeUseApp(input: UseAppInput, current?: GrantCheck): Promise<ComputerUseResult> {
+  try {
+    const result = await performUseApp(input, current)
+    if (!current || current()) return result
+  } catch (error) {
+    if (!(error instanceof ConsentChanged)) throw error
+  }
+  return { output: 'Local permission changed. Further steps stopped. Earlier actions may have completed.', images: [], error: true }
+}
+
+async function performUseApp(input: UseAppInput, current: GrantCheck): Promise<ComputerUseResult> {
   switch (input.action) {
     case 'screenshot':
-      return screenshot()
+      return screenshot(current)
     case 'open_url': {
       const raw = String(input.url ?? '')
       let u: URL
@@ -374,7 +390,7 @@ export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResu
         return { output: OPEN_URL_BROWSER_ONLY_RESULT, images: [], error: true }
       }
       const args = app ? ['-a', app, href] : [href]
-      const r = await io().execFile('open', args, 10_000)
+      const r = await io(current).execFile('open', args, 10_000)
       if (r.code !== 0) {
         return { output: `open_url failed: ${errTail(r)}`, images: [], error: true }
       }
@@ -389,7 +405,7 @@ export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResu
       // capita in primo piano (il difetto del turno Sora del 6/11)
       const appName = input.app !== undefined ? String(input.app) : ''
       if (!appName.trim()) return { output: APP_REQUIRED_RESULT, images: [], error: true }
-      const front = await ensureAppInFront(normalizedName(appName))
+      const front = await ensureAppInFront(normalizedName(appName), current)
       if (!front.ok) return front.result
       // U5: l'app che riceve l'azione, col nome vero restituito da lsappinfo
       const target = front.name
@@ -405,7 +421,7 @@ export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResu
           script = combo.script
         }
         // R2: controllo del primo piano e tasto nello STESSO script
-        const r = await sh(guardedSystemEvents(script, front.pid))
+        const r = await sh(current, guardedSystemEvents(script, front.pid))
         if (r.code !== 0) {
           const changed = frontMismatchName(r.stderr)
           if (changed) return { output: `Not executed: the app in front changed to ${changed} just before the action. Nothing was typed.`, images: [], error: true }
@@ -421,7 +437,7 @@ export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResu
       if (!p) return { output: 'x and y are required (image pixel coordinates)', images: [], error: true }
       const btn = input.action === 'right_click' ? 'right click' : input.action === 'double_click' ? 'double click' : 'click'
       // R2: la stessa guardia del primo piano, con «Nothing was clicked.»
-      const r = await sh(guardedSystemEvents(`${btn} at {${p.x}, ${p.y}}`, front.pid))
+      const r = await sh(current, guardedSystemEvents(`${btn} at {${p.x}, ${p.y}}`, front.pid))
       if (r.code !== 0) {
         const changed = frontMismatchName(r.stderr)
         if (changed) return { output: `Not executed: the app in front changed to ${changed} just before the action. Nothing was clicked.`, images: [], error: true }
@@ -435,14 +451,22 @@ export async function executeUseApp(input: UseAppInput): Promise<ComputerUseResu
       if (!raw.trim()) return { output: 'Missing app', images: [], error: true }
       // U1: mai attivare Homun stesso (la card dell'analisi è finita proprio lì)
       if (isHomunName(raw)) return { output: HOMUN_SELF_RESULT, images: [], error: true }
-      if (!(await activateApp(raw))) {
+      const requested = await activateApp(raw, current)
+      if (!requested) {
         return { output: `App "${input.app}" not found (try the English name, e.g. Calculator, Notes)`, images: [], error: true }
       }
       await new Promise((res) => setTimeout(res, 800))
       // U5: chi c'è DAVVERO in primo piano dopo l'apertura
-      const front = await frontmostApp()
-      const inFront = front?.name && !isHomunFront(front) ? front.name : 'unknown'
-      return { output: `App "${input.app}" activated; the app in front is now ${inFront}`, images: [] }
+      const front = await frontmostApp(current)
+      // A successful launch request alone does not confirm foreground focus.
+      if (!front?.name || isHomunFront(front) || !sameApp(front.name, requested)) {
+        const observed = front?.name && !isHomunFront(front) ? front.name : 'unknown'
+        return {
+          output: `Activation of "${raw}" unconfirmed. Foreground app: ${observed}. The app may have opened in the background.`,
+          images: [], error: true
+        }
+      }
+      return { output: `App "${input.app}" activated; the app in front is now ${front.name}`, images: [] }
     }
     default:
       return { output: `Unknown action: ${input.action} (usage: screenshot, click, double_click, right_click, type, key, open_app, open_url)`, images: [], error: true }

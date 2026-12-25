@@ -93,6 +93,35 @@ describe('K2: agents:archive — fermo tutto, nessun dato perso, mai il principa
     expect(listRoutines().find((x) => x.id === r.id)?.enabled).toBe(0)
   })
 
+  it('unarchiving preserves current files and never rolls back the shared workspace', async () => {
+    const { readFileInBox, writeFileInBox, sandboxMode, boxDir } = await import('../../main/sandbox')
+    const { checkpointTruncate } = await import('../../main/store/checkpoint')
+    const { unlinkSync } = await import('node:fs')
+    expect(sandboxMode()).toBe('host')
+    const a = createAgent('Studio A').id
+    const b = createAgent('Studio B').id
+    const routine = createRoutine(a, 'Report', 'Report', '0 9 * * *')
+    const shared = '/workspace/report.csv'
+    await writeFileInBox(a, 'draft.txt', 'first')
+    await writeFileInBox(a, 'obsolete.txt', 'retired')
+    await writeFileInBox(b, 'draft.txt', 'independent')
+    await writeFileInBox(a, shared, 'first')
+    expect(checkpointTruncate(db()).ok).toBe(true)
+    await writeFileInBox(a, 'draft.txt', 'second')
+    unlinkSync(join(boxDir(a), 'obsolete.txt'))
+    await writeFileInBox(a, 'new.txt', 'added')
+    await call('agents:archive', a)
+    await writeFileInBox(b, shared, 'updated by B')
+    await call('agents:unarchive', a)
+    expect(agentById(a)?.archivedAt).toBeNull()
+    expect(listRoutines().find(r => r.id === routine.id)?.enabled).toBe(0)
+    expect(await readFileInBox(a, 'draft.txt')).toBe('second')
+    expect(await readFileInBox(a, 'new.txt')).toBe('added')
+    await expect(readFileInBox(a, 'obsolete.txt')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFileInBox(b, 'draft.txt')).toBe('independent')
+    expect(await readFileInBox(a, shared)).toBe('updated by B')
+  })
+
   it('il bot principale si rifiuta (archivia ed elimina)', async () => {
     const main = createAgent('Principale', '')
     setSetting('mainAgentId', main.id)
@@ -261,4 +290,25 @@ describe('K2: groups:archive/delete — il team archiviato dorme', () => {
     // il bot resta
     expect(agentById(a.id)).toBeDefined()
   })
+})
+
+it.each([['archive','unarchive'],['delete','restore']])('keeps restored routines out of bulk away resumption after %s', async (action, restore) => {
+  const { updateRoutine } = await import('../../main/store/db')
+  const a = createAgent('Paused', '')
+  const b = createAgent('Away', '')
+  for (const agent of [a,b]) {
+    const r = createRoutine(agent.id, 'Prices', 'Check', '0 9 * * *')
+    updateRoutine(r.id, { enabled:0, paused_for_away:1 })
+  }
+  await call('agents:'+action,a.id)
+  await call('agents:'+restore,a.id)
+  expect(listRoutines(a.id)).toMatchObject([{enabled:0,paused_for_away:0}])
+  expect(listRoutines(b.id)).toMatchObject([{enabled:0,paused_for_away:1}])
+  const { createPresence } = await import('../presence')
+  const presence = createPresence({ now: Date.now, getSetting, setSetting, emit,
+    listAgents: listAgentsIncludingRemoved, listRoutines, updateRoutine,
+    appendSystemSend:vi.fn(), enqueueLookaround:vi.fn(), enqueueRoutineRun:vi.fn(), pokeWorker:vi.fn() })
+  presence.resumeAwayPaused()
+  expect(listRoutines(a.id)[0]?.enabled).toBe(0)
+  expect(listRoutines(b.id)[0]?.enabled).toBe(1)
 })

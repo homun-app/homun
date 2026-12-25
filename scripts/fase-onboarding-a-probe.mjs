@@ -28,6 +28,7 @@
 // docs/catture/onboarding-a/.
 // Catture guida-v2-* e oac-* in docs/catture/onboarding-a/. A FINE SONDA si
 // chiude ANCHE il daemon di sviluppo, la cartella viene rimossa, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs'
@@ -38,7 +39,7 @@ import { leggiTentativiLocali, messaggioTentativiLocali, llamaServerDellaCorsa }
 
 const ROOT = resolve(import.meta.dirname, '..')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-fase-onboarding-a-')
+const TMP = mkdtempSync(baseTemporanea() + '/sandbot-fase-onboarding-a-')
 const SHOTS = join(ROOT, 'docs', 'catture', 'onboarding-a')
 mkdirSync(SHOTS, { recursive: true })
 
@@ -188,6 +189,7 @@ const launchApp = (dataDir, extraEnv = {}) => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: dataDir,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(dataDir, 'keychain-finta.json'),

@@ -13,7 +13,7 @@ const {
   writeLibrarySkill, writeSkillFromBot, deleteLibrarySkill, listLibrarySkills, librarySkillsVisibleTo,
   buildSkillsSection, skillsSectionPrompt, readSkillFor, readSkillFileFor, setSkillEnabledFor,
   libraryDir, skillsLibrary, scanSkillFolder, saveSkillVersion, listSkillVersions, restoreSkillVersion,
-  exportSkillFolder, skillInvocationExpansion, invocableSkillsOf, slugifyBotName, SKILLS_PROMPT_MAX, setSkillEnabled,
+  previewSkillExport, exportSkillFolder, skillInvocationExpansion, invocableSkillsOf, slugifyBotName, SKILLS_PROMPT_MAX, setSkillEnabled,
   libraryItemsForUi, invocableSkillList, isThirdPartySkill
 } = await import('../skills')
 
@@ -299,12 +299,12 @@ describe('S4: esportazione', () => {
       writeLibrarySkill({ name, description: 'd', body: 'b' })
       mkdirSync(join(libraryDir(), name, '.versions'), { recursive: true })
       writeFileSync(join(libraryDir(), name, '.versions', '2020-01-01T00-00-00-000Z.md'), 'vecchia')
-      const r1 = exportSkillFolder(name)
+      const r1 = exportSkillFolder(name, previewSkillExport(name).digest)
       expect(r1.ok).toBe(true)
       expect(existsSync(join(r1.path, 'SKILL.md'))).toBe(true)
       expect(existsSync(join(r1.path, '.versions'))).toBe(false)
       // la seconda esportazione NON sovrascrive: <name>-2
-      const r2 = exportSkillFolder(name)
+      const r2 = exportSkillFolder(name, previewSkillExport(name).digest)
       expect(r2.path.endsWith(`${name}-2`)).toBe(true)
     } finally {
       process.env.HOME = oldHome

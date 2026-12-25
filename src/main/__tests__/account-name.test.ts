@@ -109,6 +109,24 @@ describe('BR4: la lettura — id -F con execFile, senza shell, col tetto di temp
     expect(ENV_TEST_ACCOUNT_NAME).toBe('SANDBOT_TEST_ACCOUNT_NAME')
   })
 
+  it('uses a synthetic account when a probe omits the name and never consults the Mac', async () => {
+    const { exec, calls } = fakeExec(() => [null, 'Host Name'])
+    let reads = 0
+    const username = () => { reads++; return user('host') }
+    const env = { SANDBOT_TEST_USER_DATA: '/fixture' }
+    expect(await readAccountName({ exec, user: username, env })).toBe('Alex Demo')
+    expect(await readAccountName({ exec, user: username, env: { ...env, [ENV_TEST_ACCOUNT_NAME]: ' Ada  Demo ' } })).toBe('Ada Demo')
+    expect(calls).toEqual([])
+    expect(reads).toBe(0)
+  })
+
+  it('does not request the short name when a complete display name is available', async () => {
+    const { exec } = fakeExec(() => [null, 'Test Name'])
+    let reads = 0
+    expect(await readAccountName({ exec, user: () => { reads++; return user('short') }, env: {} })).toBe('Test Name')
+    expect(reads).toBe(0)
+  })
+
   it('fuori dalle prove la variabile delle sonde NON conta: il nome è quello del Mac', async () => {
     const { exec, calls } = fakeExec(() => [null, 'Persona Vera'])
     expect(await readAccountName({ exec, user: () => user('persona'), env: { [ENV_TEST_ACCOUNT_NAME]: 'Fabio Finto' } })).toBe('Persona Vera')

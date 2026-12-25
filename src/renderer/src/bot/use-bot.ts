@@ -7,9 +7,19 @@ import type { MessageDescriptor } from '@lingui/core'
 import type { Agent, AgentAvatar } from '../../../shared/types'
 import { botStateFor, botStatusText, isStreaming, type BotState } from './bot-state'
 
+export function appearance(agent: Agent, agents: Agent[], mainId: string | null) {
+  const avatar = avatarOf(agent, agents, mainId)
+  const primary = agent.id === mainId
+  return {
+    ...avatar,
+    color: primary && !agent.avatar ? 'c3' as const : avatar.color,
+    primary
+  }
+}
+
 export interface BotInfo {
   agent: Agent
-  avatar: AgentAvatar
+  avatar: AgentAvatar & { primary: boolean }
   state: BotState
   dimmed: boolean
   /** fase 17a: descriptor — lo traduce chi lo mostra (i18n._) */
@@ -39,7 +49,7 @@ export function useBotInfo(agentId: string | null | undefined): BotInfo | null {
   }
   return {
     agent,
-    avatar: avatarOf(agent, agents, effectiveMain),
+    avatar: appearance(agent, agents, effectiveMain),
     state: botStateFor(input),
     dimmed: agent.status === 'offline',
     statusText: botStatusText({ ...input, activityTool: activity?.tool ?? null })

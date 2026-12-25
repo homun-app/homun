@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupInfo } from '../../../shared/types'
-import { TeamDrafts, draftKey } from '../lib/team-drafts'
+import { addressedDraft, TeamDrafts, draftKey } from '../lib/team-drafts'
 
 const team: GroupInfo = {
   id: 1, createdAt: 42, coordinatorId: 'lia', name: 'Team', description: '', createdBy: 'user',
@@ -24,4 +24,21 @@ describe('in-memory team drafts', () => {
     drafts.prune([{ ...team, ...change }])
     expect(drafts.get(key).getState().text).toBe('')
   })
+})
+
+it('keeps recipient drafts, files, map and send state isolated across navigation and pruning', () => {
+  const drafts = new TeamDrafts()
+  const key = draftKey(team)
+  const root = drafts.get(key)
+  root.setState({ text: 'report', mapText: 'status', files: [{ name: 'local.xlsx' } as never] })
+  const first = addressedDraft(root, 'a')
+  expect(first.getState().files).toEqual([])
+  first.setState({ text: 'check', sending: true })
+  expect(addressedDraft(root, 'b').getState().text).toBe('')
+  expect(addressedDraft(root, null).getState()).toMatchObject({
+    text: 'report', mapText: 'status', files: [{ name: 'local.xlsx' }], sending: false
+  })
+  expect(addressedDraft(drafts.get(key), 'a').getState().text).toBe('check')
+  drafts.prune([])
+  expect(addressedDraft(drafts.get(key), 'a').getState().text).toBe('')
 })

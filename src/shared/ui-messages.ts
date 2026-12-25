@@ -15,6 +15,15 @@
 import { msg } from '@lingui/core/macro'
 
 export const UI = {
+  chatKeySave: msg({ id: 'chatKey.save', message: 'Salva la chiave su un supporto separato' }),
+  chatKeyUnlock: msg({ id: 'chatKey.unlock', message: 'Sblocca le chat con la chiave di recupero' }),
+  chatKeyVerify: msg({ id: 'chatKey.verify', message: 'Verifica la chiave appena salvata' }),
+  chatKeyInvalid: msg({ id: 'chatKey.invalid', message: 'Chiave non valida per queste chat.' }),
+  chatKeyConfirm: msg({ id: 'chatKey.confirm', message: 'Chiave verificata. Cifrare anche i messaggi precedenti?' }),
+  chatKeyDetails: msg({ id: 'chatKey.details', message: 'Conserva la chiave separatamente. Senza la chiave e l’accesso al dispositivo perderai le chat. Le versioni precedenti non potranno usare questo profilo. Allegati, copie, attività e memoria restano esclusi.' }),
+  chatKeyCancel: msg({ id: 'chatKey.cancel', message: 'Annulla' }),
+  chatKeyEnable: msg({ id: 'chatKey.enable', message: 'Cifra i messaggi' }),
+
   // ---- notice di sistema (entry kind 'notice', C2) ----
   // fase chat-eventi (CE5): in chat si dice «bot», mai «agente» (nome interno)
   queueFull: msg({ id: 'notice.queueFull', message: 'Coda piena: messaggio scartato.' }),
@@ -73,6 +82,7 @@ export const UI = {
     message: 'serve anche il modello quando scegli un provider per la routine'
   }),
   modelNotResponding: msg({ id: 'notice.modelNotResponding', message: 'Il modello non ha risposto in tempo e il bot si è fermato.' }),
+  outputLimit: msg({ id: 'notice.outputLimit', message: 'Il modello ha raggiunto il limite di risposta. Il turno si è interrotto. Verifica le azioni già svolte prima di continuare.' }),
   modelError: msg({ id: 'notice.modelError', message: 'Il modello ha restituito un errore.' }),
   // B2 (fase b20-bug): la riga è corta («Risposta vuota») e porta il MOTIVO
   // quando lo si conosce (select sul codice scritto dal loop: reasoning =
@@ -164,6 +174,8 @@ export const UI = {
   offerMissing: msg({ id: 'notice.offerMissing', message: 'Non ho potuto verificare la disponibilità per la richiesta sul sito. I risultati indicativi non bastano per confermarla.' }),
   comparisonMissing: msg({ id: 'notice.comparisonMissing', message: 'Non ho trovato abbastanza prezzi confrontabili per stabilire quale opzione costi meno.' }),
   draftUnverified: msg({ id: 'notice.draftUnverified', message: 'Invio non confermato. Controlla nell’app prima di riprovare.' }),
+  sourcePagesMissing: msg({ id: 'notice.sourcePagesMissing', message: 'Pagine citate che ho potuto leggere: {found} su {total} richieste.' }),
+  sourceQuotesMissing: msg({ id: 'notice.sourceQuotesMissing', message: 'Fonti in cui ho ritrovato la citazione abbinata: {found} su {total}.' }),
   actionUnverified: msg({ id: 'notice.actionUnverified', message: 'Non ho potuto verificare il completamento del passaggio richiesto.' }),
   signupUnknown: msg({ id: 'notice.signupUnknown', message: 'Il sito non ha confermato la registrazione. Non posso stabilire se esista già un account. Ho evitato un secondo invio.' }),
   signupCheckEmail: msg({ id: 'notice.signupCheckEmail', message: 'Il sito chiede di verificare l’email. La registrazione non è ancora confermata.' }),
@@ -270,6 +282,29 @@ export const UI = {
   approvalUsResume: msg({ id: 'approval.usResume', message: 'attivare la routine "{title}" — prompt: {preview}' }),
   // M3 (fase 0.3.1001): la routine chiesta dall'utente nasce con UN solo
   // consenso informato — la card dice che partirà da sola
+  invalidModelLimits: msg({ id: 'limits.invalid', message: 'Usa interi positivi. La risposta deve essere più piccola del contesto.' }),
+  modelContextExceeded: msg({ id: 'limits.exceeded', message: 'La richiesta e lo spazio per la risposta superano il contesto di {model} ({window} token). Riduci il testo o modifica i limiti in Impostazioni → Modelli.' }),
+  screenConsent: msg({ id: 'screen.screenConsent', message: 'Usare {model} solo per questo incarico? {backup}{destination} Riceverà le schermate del computer isolato, inclusi eventuali dati personali visibili, e questo obiettivo «{goal}». Il bot riceve un resoconto testuale che può contenere dati letti sullo schermo. {price} Le immagini incidono sul costo. In caso di errore il lavoro si ferma.' }),
+  screenBackup: msg({ id: 'screen.screenBackup', message: 'Modello di riserva. ' }),
+  screenInvalid: msg({ id: 'screen.screenInvalid', message: 'Scegli due modelli diversi.' }),
+  screenDenied: msg({ id: 'screen.screenDenied', message: 'Lettura dello schermo non autorizzata. Incarico interrotto.' }),
+  screenStopped: msg({ id: 'screen.screenStopped', message: 'Lettura dello schermo interrotta. Verifica le azioni già eseguite e il modello in Impostazioni → Modelli prima di riprovare.' }),
+  deliveryLocal: msg({ id: 'delivery.local', message: 'fuso del Mac ({zone})' }),
+  readAuthorizedApi: msg({ id: 'api.readAuthorized', message: 'Inviare il token Bearer a {destination} per una sola lettura? Corpo inviato: {body}. Il modello del bot, anche cloud, vedrà la risposta. Verifica dominio e costi.' }),
+  readPublicApi: msg({ id: 'api.readOnce', message: 'Contattare {destination} una volta? Corpo inviato: {body}. La risposta sarà visibile al modello del bot. Verifica servizio e possibili costi.' }),
+  deliveryZone: msg({ id: 'delivery.zone', message: 'Cambiare il fuso di consegna da {before} a {after}? Vale per i messaggi non urgenti di tutti i bot, anche quelli in attesa. Gli orari di esecuzione delle routine restano invariati.' }),
+  deliverySaved: msg({ id: 'delivery.saved', message: 'Fuso di consegna aggiornato. Puoi cambiarlo in Impostazioni → Generali.' }),
+  deliveryStale: msg({ id: 'delivery.stale', message: 'Fuso di consegna invariato. Controlla le impostazioni prima di riprovare.' }),
+  memberModel: msg({ id: 'team.memberModel', message: 'Cambiare il modello di {recipient} nel team {team}? Da {before} a {after}. {destination} Dal prossimo incarico, anche nelle routine che seguono il bot, il servizio può ricevere istruzioni, messaggi ed estratti di documenti. {cost}' }),
+  memberMac: msg({ id: 'team.memberMac', message: 'Servizio su questo Mac.' }),
+  memberNetwork: msg({ id: 'team.memberNetwork', message: 'Servizio sulla rete locale.' }),
+  memberCloud: msg({ id: 'team.memberCloud', message: 'Servizio cloud su Internet.' }),
+  memberPrice: msg({ id: 'team.memberPrice', message: 'USD per milione di token in ingresso {input}, in uscita {output}. Il totale dipende dall’uso.' }),
+  memberUnknown: msg({ id: 'team.memberUnknown', message: 'Tariffa non disponibile. Il costo può cambiare.' }),
+  memberFollow: msg({ id: 'team.memberFollow', message: 'Come gli altri' }),
+  memberSaved: msg({ id: 'team.memberSaved', message: 'Modello di {recipient} aggiornato.' }),
+  memberStale: msg({ id: 'team.memberStale', message: 'Modello di {recipient} invariato. La proposta è scaduta o il modello non è disponibile.' }),
+  approvalDelegateRoutine: msg({ id: 'approval.delegateRoutine', message: 'Attivare «{title}» per {recipient} nel team {team}? {recipient} la eseguirà {schedule} ({timezone}) con i propri permessi finché non la sospendi. Ogni esecuzione può avere un costo. Istruzioni — {prompt}' }),
   approvalUsCreateActive: msg({
     id: 'approval.usCreateActive',
     message: 'creare la routine "{title}" ATTIVA: partirà da sola alla sua schedule — prompt: {preview}'
@@ -355,7 +390,7 @@ export const UI = {
   openTriggerEvent: msg({
     id: 'open.triggerEvent',
     message:
-      'Routine "{title}" avviata: {kind, select, newEmail {nuova email} newItem {nuovo elemento} calendarSoon {evento del calendario in arrivo} webhook {webhook ricevuto} presenceReturn {l’utente è appena tornato al computer} other {evento scatenante}}{withItem, select, yes { — {item}} other {}}'
+      'Routine "{title}" avviata: {kind, select, newEmail {nuova email} newItem {nuovo elemento} priceChange {variazione di prezzo} fieldChange {campo modificato} filesChanged {file modificati} calendarSoon {evento del calendario in arrivo} webhook {webhook ricevuto} presenceReturn {l’utente è appena tornato al computer} other {evento scatenante}}{withItem, select, yes { — {item}} other {}}'
   }),
   openTask: msg({
     id: 'open.task',
@@ -525,6 +560,16 @@ export const UI = {
   trigModeInvalid: msg({ id: 'trigger.modeInvalid', message: 'schedule: mode non valido ("{value}")' }),
   trigConnectorMissing: msg({ id: 'trigger.connectorMissing', message: 'connector_poll: connettore mancante' }),
   trigToolMissing: msg({ id: 'trigger.toolMissing', message: 'connector_poll: tool mancante' }),
+  trigHookInvalid: msg({ id: 'trigger.hookInvalid', message: 'Indica un campo JSON e il valore da cercare, oppure svuota entrambi per togliere il filtro.' }),
+  trigFilterInvalid: msg({ id: 'trigger.filterInvalid', message: 'Controlla il percorso degli ID, il campo da osservare e il valore del filtro.' }),
+  triggerFolderWatch: msg({ id: 'trigger.folderWatch', message: '{target} · ogni {minutes} min' }),
+  triggerFolderMissing: msg({ id: 'trigger.folderMissing', message: 'Scegli una cartella ancora collegata a questo bot.' }),
+  triggerFolderPaused: msg({ id: 'trigger.folderPaused', message: 'Routine “{title}” in pausa. Controlla la cartella e il collegamento al bot prima di riprendere.' }),
+  trigPollPaused: msg({ id: 'trigger.pollPaused', message: 'Routine “{title}” in pausa dopo 5 errori di lettura consecutivi. Controlla il connettore prima di riattivarla.' }),
+  trigRestockUnreadable: msg({ id: 'trigger.restockUnreadable', message: 'Routine “{title}” attiva. Dopo tre controlli la disponibilità è ancora sconosciuta. Verifica il codice articolo, il campo e i valori.' }),
+  trigRestockInvalid: msg({ id: 'trigger.restockInvalid', message: 'Indica un codice articolo, un campo disponibilità e due valori distinti per esaurito e disponibile.' }),
+  triggerRestock: msg({ id: 'trigger.restock', message: 'Di nuovo disponibile · {sku} · {connector} · {field}' }),
+  trigPriceInvalid: msg({ id: 'trigger.priceInvalid', message: 'Controlla il percorso degli articoli, il campo prezzo e il codice paese di due lettere.' }),
   trigIdFieldInvalid: msg({
     id: 'trigger.idFieldInvalid',
     message: 'connector_poll: idField non valido ("{value}", es. "messages[].id")'
@@ -541,7 +586,8 @@ export const UI = {
   rpcGroupNotFound: msg({ id: 'rpc.groupNotFound', message: 'Gruppo non trovato' }),
   // fase 16b (S1.3): validazioni delle RPC delle squadre (UiError inglese + id)
   rpcGroupNameMissing: msg({ id: 'rpc.groupNameMissing', message: 'Serve il nome del team.' }),
-  rpcGroupMembersRange: msg({ id: 'rpc.groupMembersRange', message: 'Un team ha da 1 a 6 bot.' }),
+  rpcGroupRecipients: msg({ id: 'rpc.groupRecipients', message: 'Scegli al massimo sei destinatari per messaggio, coordinatore incluso.' }),
+  rpcGroupMembersRange: msg({ id: 'rpc.groupMembersRange', message: 'Un team ha da 1 a 10 bot.' }),
   rpcGroupCoordinatorRequired: msg({ id: 'rpc.groupCoordinatorRequired', message: 'Scegli il coordinatore: deve essere uno dei membri.' }),
   rpcGroupCoordinatorNotMember: msg({ id: 'rpc.groupCoordinatorNotMember', message: 'Il coordinatore deve essere un membro del team.' }),
   rpcGroupMemberUnknown: msg({ id: 'rpc.groupMemberUnknown', message: 'Questi id non sono bot: {ids}.' }),
@@ -560,6 +606,7 @@ export const UI = {
   foldersIsSecretFile: msg({ id: 'folders.isSecretFile', message: 'I file .env contengono segreti e non si collegano.' }),
   foldersHasDotDot: msg({ id: 'folders.hasDotDot', message: 'Il percorso contiene «..»: scrivilo dalla cartella in poi.' }),
   foldersNotLinked: msg({ id: 'folders.notLinked', message: '«{path}» non è collegata a questo bot.' }),
+  foldersChangeFailed: msg({ id: 'folders.changeFailed', message: 'Modifica della cartella non confermata. Controlla il percorso e i permessi.' }),
   foldersModeInvalid: msg({ id: 'folders.modeInvalid', message: 'Il permesso di una cartella è «read» (sola lettura) oppure «write» (lettura e scrittura).' }),
   rpcTextMissing: msg({ id: 'rpc.textMissing', message: 'Testo mancante' }),
   rpcSecretSaveFailed: msg({
@@ -913,6 +960,8 @@ export const UI = {
     message: 'quando arriva un’email{withQuery, select, yes { che corrisponde a "{query}"} other {}}'
   }),
   triggerCalendar: msg({ id: 'trigger.calendar', message: '{minutes} minuti prima di ogni evento del calendario' }),
+  triggerStable: msg({ id: 'trigger.stable', message: 'Modifica di {field} confermata da due letture · {connector} · {idField}' }),
+  triggerPrice: msg({ id: 'trigger.price', message: 'Variazione di prezzo · {connector} · {field} · {price}' }),
   triggerTool: msg({
     id: 'trigger.tool',
     message: 'quando il tool {tool} del connettore {connector} vede un nuovo elemento ({field})'

@@ -437,3 +437,79 @@ describe('PP2 — la funzione condivisa da mcp:save e mcp:replace-secret', () =>
     expect(whole).toBe(mk)
   })
 })
+
+it('observes a failed save probe without a second request, but retries on explicit click', async () => {
+  const id = 'observe-save'
+  await save([{ id, name: 'observe', transport: 'http', url: `http://127.0.0.1:${httpPort}/mcp`, enabled: true }, { bearerToken: VECCHIO }])
+  const calls = seen.length
+  expect(calls).toBeGreaterThan(0)
+  expect(await api['mcp:test']!([id, 'save'])).toMatchObject({ ok: false })
+  expect(seen).toHaveLength(calls)
+  expect(await api['mcp:test']!([id])).toMatchObject({ ok: false })
+  expect(seen.length).toBeGreaterThan(calls)
+})
+
+describe('manual stdio draft revision', () => {
+  const id = 'revision-office'
+  const config: McpServerInfo = { id, name: 'office', enabled: false, transport: 'stdio',
+    command: process.execPath, envSpec: [{name:'AREA',secret:true}] }
+  const revision = () => getSetting<Array<{id:string;draftRevision:string}>>('mcp.servers',[]).find(s=>s.id===id)!.draftRevision
+  const initial = async () => {
+    await save([{...config},{env:{AREA:'one'}}])
+    expect(revision()).toEqual(expect.any(String))
+    return revision()
+  }
+  it.each(['save','replace','values'])('rotates on effective env change only via %s', async mode => {
+    const {setInstallDeps}=await import('../../main/connectors/install-bridge')
+    const before=await initial()
+    setInstallDeps({store:sealed,onChange:()=>{}} as unknown as Parameters<typeof setInstallDeps>[0])
+    try {
+      const change = (AREA:string) => mode==='save' ? save([{...config},{env:{AREA}}])
+        : mode==='replace' ? replace(id,{env:{AREA}})
+        : api['connectors:save-server-values']!([id,'env',{AREA}])
+      await change('one')
+      expect(revision()).toBe(before)
+      await change('two')
+      expect(revision()).not.toBe(before)
+      expect(await sealed.read(id,SECRET_KIND.env)).toEqual({AREA:'two'})
+      expect(server(id)).not.toHaveProperty('draftRevision')
+    } finally {setInstallDeps(null)}
+  })
+  it.each(['connectors.secrets','mcp.servers'])('rolls back both settings if SQLite ignores %s',async key=>{
+    const before=await initial()
+    const previous=secretsSetting()
+    db().exec(`CREATE TEMP TRIGGER ignore_field BEFORE UPDATE ON settings WHEN NEW.key='${key}' BEGIN SELECT RAISE(IGNORE); END`)
+    try {
+      await expect(replace(id,{env:{AREA:'two'}})).rejects.toThrow()
+    } finally {db().exec('DROP TRIGGER ignore_field')}
+    expect(secretsSetting()===previous).toBe(true)
+    expect(revision()).toBe(before)
+  })
+
+  it('rejects a stale change while keeping the winner', async () => {
+    await initial()
+    const { stageManual } = await import('../server-secret')
+    const row = mcp.listServers().find(s => s.id === id)!
+    const pending = stageManual(row)!
+    await pending.sealed.write(id, SECRET_KIND.env, { AREA: 'late' })
+    await replace(id, { env: { AREA: 'winner' } })
+    const winner = revision()
+    expect(() => pending.commit(row, mcp)).toThrow('Server changed')
+    expect(revision()).toBe(winner)
+    expect(await sealed.read(id, SECRET_KIND.env)).toEqual({ AREA: 'winner' })
+  })
+
+  it('retains a concurrent update to another server during removal', async () => {
+    const before = await initial()
+    const { stageManual } = await import('../server-secret')
+    const row = mcp.listServers().find(s => s.id === id)!
+    const pending = stageManual(row)!
+    await pending.sealed.remove(id, [SECRET_KIND.env])
+    await save([{ ...config, id: 'other' }, { env: { AREA: 'other' } }])
+    pending.commit(row, mcp)
+    expect(revision()).not.toBe(before)
+    expect(await sealed.read(id, SECRET_KIND.env)).toBeUndefined()
+    expect(await sealed.read('other', SECRET_KIND.env)).toEqual({ AREA: 'other' })
+    expect(mcp.listServers().map(s => s.id)).toContain('other')
+  })
+})

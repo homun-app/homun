@@ -72,6 +72,8 @@ beforeAll(() => {
     files[name] = p
     return p
   }
+  put('no-eol.csv', 'sku,stock\nA,2\nB,1\nC,4\nD,0')
+  put('stock.csv', 'sku,stock\nA,2\nB,1\nC,4\nD,0\n')
   put('fattura.pdf', pdf(['Fattura pagina uno', 'Fattura pagina due', 'Fattura pagina tre', 'Fattura pagina quattro']))
   put('lettera.docx', zip({
     '[Content_Types].xml': CT.replace('</Types>', '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
@@ -115,6 +117,19 @@ const leggi = (name: string, input: Record<string, unknown> = {}, extra: Record<
   pure.readMacFile('bot', { percorso: files[name] ?? name, ...input }, deps(extra))
 
 describe('CM3: leggi_file — un file per formato (creato nel test)', () => {
+  it.each(['stock.csv', 'no-eol.csv'])('rejects a CSV range starting past EOF without repeating the last product in %s', async name => {
+    const last = await leggi(name, { da: 5, a: 8 })
+    expect(last.ok).toBe(true)
+    expect(last.output).toContain('D,0')
+    expect(last.output).toContain('lines 5–5 of 5')
+    for (const range of [{ da: 6, a: 8 }, { da: 6 }]) {
+      const result = await leggi(name, range)
+      expect(result.output).not.toContain('D,0')
+      expect(result.ok).toBe(false)
+      expect(result.output).toContain('5 lines')
+    }
+  })
+
   it('testo: le righe da/a e il pezzo successivo', async () => {
     const r = await leggi('note.txt', { da: 10, a: 12 })
     expect(r.ok).toBe(true)

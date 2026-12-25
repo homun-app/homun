@@ -101,6 +101,7 @@ export interface RegistroRow extends ApprovalLogRow {
 /** la scelta in parole dal verdetto del registro (PURA). */
 export function registroChoiceOf(r: ApprovalLogRow): { choice: MessageDescriptor | null; domain: string | null } {
   if (r.legacy || r.decision == null) return { choice: null, domain: null }
+  if (r.decision === 'revoked') return { choice: msg`Consenso revocato`, domain: null }
   if (r.decision === 'deny') return { choice: msg`Rifiutato`, domain: null }
   if (r.decision === 'expired') return { choice: msg`Scaduto`, domain: null }
   if (r.decision === 'auto') return { choice: msg`Passata da sola`, domain: r.allowedBy }
@@ -135,8 +136,10 @@ export function registroViaLabelOf(r: ApprovalLogRow): MessageDescriptor | null 
 export function registroModel(rows: readonly ApprovalLogRow[], filter: 'all' | 'approve' | 'deny' | 'expired' | 'auto' = 'all'): RegistroRow[] {
   const wanted = (r: ApprovalLogRow): boolean => {
     if (filter === 'all') return true
-    if (filter === 'auto') return r.kind === 'auto'
-    if (filter === 'approve') return r.kind === 'decision' && r.decision === 'allow'
+    if (filter === 'auto') return r.kind === 'auto' ||
+      (r.kind === 'draft' && (r.draft?.basis === 'request' || r.draft?.basis === 'rule'))
+    if (filter === 'approve') return (r.kind === 'decision' && r.decision === 'allow') ||
+      (r.kind === 'draft' && r.draft?.basis === 'manual')
     if (filter === 'deny') return r.kind === 'decision' && r.decision === 'deny'
     return r.kind === 'decision' && r.decision === 'expired'
   }

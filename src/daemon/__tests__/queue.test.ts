@@ -1,3 +1,6 @@
+import { DatabaseSync } from 'node:sqlite'
+import { makeJobRunner } from '../run-job'
+import { JobWorker } from '../worker'
 // Test di scheduler (prossimo run_at → job 'routine-run') e policy di
 // accodamento (notice "in coda"/"Coda piena", routine scartata se occupato)
 // sullo store reale in una directory dati temporanea: senza Electron perché
@@ -8,9 +11,9 @@ import { TEST_TMP_BASE } from '../../test-tmp'
 import { join } from 'node:path'
 import { setDataDir, dataDir, db, createAgent, createRoutine, updateRoutine, listRoutines, getEntries, appendEntry, createTask, type Routine , setSetting } from '../../main/store/db'
 import { routineProgress, startRoutineRun, endRoutineRun } from '../../main/store/routine-runs'
-import { claimDueJobs, activeJobForAgent, enqueueJob, pendingAgentPairJobs, pendingUserMessages } from '../../main/store/jobs'
+import { getJobById, claimDueJobs, activeJobForAgent, enqueueJob, pendingAgentPairJobs, pendingUserMessages } from '../../main/store/jobs'
 import { enqueueUserMessage, enqueueWidgetResponse } from '../enqueue'
-import { dueRoutines, tickScheduler } from '../scheduler'
+import { dueRoutines, tickScheduler, runSchedulerCheck } from '../scheduler'
 import { nextCronRun } from '../cron'
 import type { SandbotEvent } from '../../shared/types'
 
@@ -40,6 +43,29 @@ beforeEach(() => {
 })
 
 describe('fase 17c (C2): le notice portano meta.ui e il content nella lingua dell’interfaccia', () => {
+  it('reconciles queued notices with durable jobs without changing the transcript', async () => {
+    const { buildApiMethods } = await import('../api')
+    const api = buildApiMethods(() => {}, { poke() {} } as JobWorker)
+    const agentId = createAgent('Queue', '').id
+    const now = Date.now()
+    enqueueJob(db(), { agentId, kind: 'user-message', payload: { text: 'busy' }, runAt: now, now })
+    claimDueJobs(db(), now, 120000)
+    const submit = () => enqueueUserMessage(db(), agentId, 'same', undefined, () => {})!
+    const first = submit()
+    const second = submit()
+    const read = () => api['agents:entries']!([agentId])
+    expect(read()).toMatchObject([{ meta: { queueJobId: first.id } }, { meta: { queueJobId: second.id } }])
+    db().prepare('DELETE FROM jobs WHERE id=?').run(first.id)
+    expect(read()).toMatchObject([{ meta: { queueClosed: true } }, { meta: { queueJobId: second.id } }])
+    expect(JSON.stringify(read()).match(/queueClosed/g)).toHaveLength(1)
+    db().prepare("UPDATE jobs SET status='failed' WHERE id=?").run(second.id)
+    expect(read()).toMatchObject([{ meta: { queueClosed: true } }, { meta: { queueClosed: true } }])
+    expect(read()).toMatchObject([{ meta: { queueClosed: true } }, { meta: { queueFailed: true } }])
+    appendEntry({ agentId, kind: 'message', role: 'user', content: 'same', meta: { queueJobId: second.id } })
+    expect(JSON.stringify(read())).not.toContain('queueFailed')
+    expect(getEntries(agentId).every(e => !e.meta?.queueClosed)).toBe(true)
+  })
+
   it('agente occupato → notice con content italiano E meta.ui (id+valori)', () => {
     const a = createAgent('Occupato', '')
     // job attivo sull'agente (lease del worker): enqueue accoda e scrive la notice
@@ -353,6 +379,24 @@ describe('recupero esplicito delle scadenze', () => {
     return { now, r }
   }
 
+  it('does not execute new instructions for an old waiting occurrence', () => {
+    const { now, r } = prepare()
+    tickScheduler(db(), emit, now)
+    updateRoutine(r.id, { prompt: 'New instructions' })
+    db().exec("UPDATE jobs SET status='done'")
+    expect(tickScheduler(db(), emit, now + 1)).toHaveLength(0)
+    expect(tickScheduler(db(), emit, now + 120000)).toHaveLength(1)
+  })
+
+  it('does not fold a new occurrence into a stale queued one', () => {
+    const { now, r } = prepare()
+    db().exec("UPDATE jobs SET status='done'")
+    expect(tickScheduler(db(), emit, now)).toHaveLength(1)
+    updateRoutine(r.id, { prompt: 'New instructions' })
+    expect(tickScheduler(db(), emit, now + 120000)).toHaveLength(1)
+    expect(tickScheduler(db(), emit, now + 240000)).toHaveLength(0)
+  })
+
   it('una sola attesa e un solo recupero anche dopo più scadenze', () => {
     const { now } = prepare()
     expect(tickScheduler(db(), emit, now)).toHaveLength(0)
@@ -403,6 +447,137 @@ describe('recupero esplicito delle scadenze', () => {
     expect(tickScheduler(db(), emit, now)).toHaveLength(0)
   })
 
+  it.each([
+    ['stamp', 'UPDATE OF last_run ON routines'],
+    ['wait', 'INSERT ON routine_waiting'],
+    ['consume', 'DELETE ON routine_waiting'],
+    ['notice', "INSERT ON entries WHEN NEW.kind='notice'"],
+    ['skip', "INSERT ON entries WHEN NEW.kind='notice'"]
+  ])('rolls back an ignored scheduler write (%s)', (mode, operation) => {
+    const { now, r } = prepare()
+    if (mode === 'skip') updateRoutine(r.id, { trigger: { type: 'schedule', kind: 'cron', cron: '* * * * *' } })
+    if (mode === 'consume') tickScheduler(db(), emit, now)
+    if (mode === 'stamp' || mode === 'consume') db().exec("UPDATE jobs SET status='done'")
+    const state = () => ({
+      last: listRoutines(AGENT)[0]!.last_run,
+      waiting: db().prepare('SELECT * FROM routine_waiting').all(),
+      jobs: db().prepare("SELECT id FROM jobs WHERE kind='routine-run'").all(),
+      notices: getEntries(AGENT).filter(e => e.kind === 'notice'),
+      emitted: events.length
+    })
+    const before = state()
+    db().exec(`CREATE TEMP TRIGGER ignore_timer BEFORE ${operation} BEGIN SELECT RAISE(IGNORE); END`)
+    try {
+      expect(() => tickScheduler(db(), emit, now + 1)).toThrow()
+      expect(state()).toEqual(before)
+    } finally {
+      db().exec('DROP TRIGGER ignore_timer')
+    }
+    tickScheduler(db(), emit, now + 2)
+    db().exec("UPDATE jobs SET status='done'")
+    tickScheduler(db(), emit, now + 3)
+    expect(state().jobs).toHaveLength(mode === 'skip' ? 0 : 1)
+    expect(state().waiting).toHaveLength(0)
+    expect(state().notices).toHaveLength(mode === 'stamp' ? 0 : 1)
+  })
+
+  it.each(['pause', 'claimed', 'remove', 'archive'])('rechecks a scheduled occurrence after a concurrent %s', mode => {
+    const { now } = prepare()
+    const second = createRoutine(createAgent('Other', '').id, 'Second', 'summary', '* * * * *')
+    db().prepare('UPDATE routines SET created_at=? WHERE id=?').run(now - 120_000, second.id)
+    const other = new DatabaseSync(join(dataDir(), 'sandbot.db'))
+    try {
+      const notify = vi.fn(() => {
+        if (mode === 'archive') other.prepare('UPDATE agents SET archived_at=? WHERE id=?').run(now, second.agent_id)
+        if (mode === 'pause') other.prepare('UPDATE routines SET enabled=0 WHERE id=?').run(second.id)
+        if (mode === 'claimed') other.prepare('UPDATE routines SET last_run=? WHERE id=?').run(now, second.id)
+        if (mode === 'remove') other.prepare('DELETE FROM routines WHERE id=?').run(second.id)
+      })
+      expect(tickScheduler(db(), notify, now)).toEqual([])
+      expect(notify).toHaveBeenCalledOnce()
+      if (mode === 'archive') expect(listRoutines(second.agent_id)[0]!.last_run).toBeNull()
+      expect(db().prepare("SELECT id FROM jobs WHERE kind='routine-run'").all()).toEqual([])
+    } finally {
+      other.close()
+    }
+  })
+
+  it('keeps startup available after a failed timer check and retries on the next tick', () => {
+    const { now } = prepare()
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {})
+    db().exec('CREATE TEMP TRIGGER fail_wait BEFORE INSERT ON routine_waiting BEGIN SELECT RAISE(IGNORE); END')
+    try {
+      runSchedulerCheck(db(), emit, now)
+      expect(warning).toHaveBeenCalledOnce()
+      expect(listRoutines(AGENT)[0]!.last_run).toBeNull()
+    } finally {
+      warning.mockRestore()
+      db().exec('DROP TRIGGER fail_wait')
+    }
+    runSchedulerCheck(db(), emit, now + 1)
+    expect(getEntries(AGENT).filter(e => e.kind === 'notice')).toHaveLength(1)
+  })
+
+  function duePair() {
+    const { now, r } = prepare()
+    db().exec("UPDATE jobs SET status='done'")
+    const second = createRoutine(createAgent('Second', '').id, 'Report', 'summary', '* * * * *')
+    db().prepare('UPDATE routines SET created_at=? WHERE id=?').run(now - 120_000, second.id)
+    const queued = () => db().prepare("SELECT agent_id FROM jobs WHERE kind='routine-run' ORDER BY id").all()
+      .map(row => row.agent_id)
+    return { now, r, second, queued }
+  }
+
+  it.each(['IGNORE', 'ABORT'])('keeps a second timer running after a persistent row failure (%s)', mode => {
+    const { now, r, second, queued } = duePair()
+    const failure = mode === 'IGNORE' ? 'IGNORE' : "ABORT, 'timer refused'"
+    db().exec(`CREATE TEMP TRIGGER reject_one BEFORE INSERT ON jobs WHEN NEW.agent_id='agent_q'
+      BEGIN SELECT RAISE(${failure}); END`)
+    try {
+      for (const tick of [now, now + 1]) {
+        expect(() => tickScheduler(db(), emit, tick)).toThrow(mode === 'IGNORE' ? 'Job was not queued' : 'timer refused')
+        expect(queued()).toEqual([second.agent_id])
+        expect(listRoutines(r.agent_id)[0]!.last_run).toBeNull()
+        expect(db().isTransaction).toBe(false)
+      }
+    } finally {
+      db().exec('DROP TRIGGER reject_one')
+    }
+    expect(tickScheduler(db(), emit, now + 2)).toHaveLength(1)
+    expect(queued()).toEqual([second.agent_id, r.agent_id])
+  })
+
+  it('stops scanning when another connection holds the write lock', () => {
+    const { now, queued } = duePair()
+    const other = new DatabaseSync(join(dataDir(), 'sandbot.db'))
+    const timeout = Number(db().prepare('PRAGMA busy_timeout').get()!.timeout)
+    const exec = vi.spyOn(db(), 'exec')
+    try {
+      db().exec('PRAGMA busy_timeout=1')
+      other.exec('BEGIN IMMEDIATE')
+      expect(() => tickScheduler(db(), emit, now)).toThrow(/locked/)
+      expect(exec.mock.calls.filter(([sql]) => sql === 'BEGIN IMMEDIATE')).toHaveLength(1)
+      expect(queued()).toEqual([])
+    } finally {
+      exec.mockRestore()
+      other.close()
+      db().exec('PRAGMA busy_timeout=' + timeout)
+    }
+    expect(tickScheduler(db(), emit, now + 1)).toHaveLength(2)
+  })
+
+  it('stops scanning if the transaction cannot confirm its rollback', () => {
+    const { now, queued } = duePair()
+    db().exec("CREATE TEMP TRIGGER rollback_one BEFORE INSERT ON jobs WHEN NEW.agent_id='agent_q' BEGIN SELECT RAISE(ROLLBACK, 'rollback'); END")
+    try {
+      expect(() => tickScheduler(db(), emit, now)).toThrow()
+      expect(queued()).toEqual([])
+    } finally {
+      db().exec('DROP TRIGGER rollback_one')
+    }
+    expect(tickScheduler(db(), emit, now + 1)).toHaveLength(2)
+  })
+
   it('se la coda fallisce la scadenza rimane recuperabile', () => {
     const { now } = prepare()
     db().exec("UPDATE jobs SET status='done'")
@@ -415,4 +590,50 @@ describe('recupero esplicito delle scadenze', () => {
     }
     expect(tickScheduler(db(), emit, now)).toHaveLength(1)
   })
+})
+
+it.each(['fresh', 'resumed'])('does not count a routine without a model as successful (%s)', async mode => {
+  const agentId = createAgent('Offline', '').id
+  const { id } = createRoutine(agentId, 'Alfa', 'Test', '0 0 1 1 *')
+  const entryId = mode === 'resumed' ? appendEntry({ agentId, kind: 'message', role: 'user',
+    content: 'Test', meta: { initiator: 'ROUTINE', routineTitle: 'Alfa' } }).id : undefined
+  const job = enqueueJob(db(), { agentId, kind: 'routine-run', payload: {
+    routineId: id, title: 'Alfa', prompt: 'Test', entryId
+  }, runAt: 0, now: 0 })!
+  const worker = new JobWorker(db(), { now: Date.now, runJob: makeJobRunner(db()) }, emit)
+  worker.tick()
+  await worker.drain()
+  expect(getEntries(agentId).filter(e => e.kind === 'notice')).toHaveLength(1)
+  expect(getEntries(agentId).filter(e => e.kind === 'message')).toHaveLength(entryId ? 1 : 0)
+  expect(routineProgress(db()).get(id)?.lastSuccess).toBeNull()
+  expect(db().prepare('SELECT outcome,reason FROM routine_runs WHERE routine_id=?').all(id))
+    .toEqual([{ outcome: 'failed', reason: 'other' }])
+  expect(getJobById(db(), job.id)).toMatchObject({ status: 'failed', attempts: 1, last_error: 'other' })
+})
+
+it.each(['entry', 'job'])('retains a queued correction when SQLite ignores its %s write', async target => {
+  const { deliveryTransaction } = await import('../../main/store/delivery')
+  const { consumeQueuedMessage } = await import('../../main/store/jobs')
+  const d = db()
+  const agentId = createAgent('Alfa', '').id
+  const opening = appendEntry({ agentId, kind: 'message', role: 'user', content: 'Thursday' })
+  const content = 'Anzi venerdì'
+  const job = enqueueJob(d, { agentId, kind: 'user-message', runAt: 1, now: 1, payload: {
+    text: content, extraMeta: { revisionOf: opening.id }
+  } })!
+  const apply = () => deliveryTransaction(d, () => {
+    if (!consumeQueuedMessage(d, job.id, agentId)) return
+    return appendEntry({ agentId, kind: 'message', role: 'user', content, meta: { revisionOf: opening.id } })
+  })
+  const write = target === 'entry' ? 'INSERT ON entries' : 'UPDATE ON jobs'
+  d.exec(`CREATE TEMP TRIGGER ignore_revision BEFORE ${write} BEGIN SELECT RAISE(IGNORE); END`)
+  try {
+    expect(apply).toThrow()
+    expect(getJobById(d, job.id)).toMatchObject({ status: 'queued', payload: { text: content } })
+    expect(getEntries(agentId)).toHaveLength(1)
+  } finally { d.exec('DROP TRIGGER ignore_revision') }
+  expect(apply()?.id).toBeGreaterThan(opening.id)
+  expect(apply()).toBeUndefined()
+  expect(getEntries(agentId).map(e => e.content)).toEqual(['Thursday', content])
+  expect(getJobById(d, job.id)).toMatchObject({ status: 'done', payload: {} })
 })

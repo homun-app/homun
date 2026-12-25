@@ -171,6 +171,7 @@ export function watchWindow(
   hooks: WindowHooks = {}
 ): WindowWatch {
   let everReady = false
+  let awaitingRemount = false
   let disposed = false
   let timer: unknown = null
 
@@ -196,7 +197,10 @@ export function watchWindow(
   }
 
   const wc = win.webContents
-  wc.on('did-start-loading', () => line('did-start-loading'))
+  wc.on('did-start-loading', () => {
+    awaitingRemount = everReady
+    line('did-start-loading')
+  })
   wc.on('dom-ready', () => line('dom-ready'))
   wc.on('did-finish-load', () => {
     line('did-finish-load')
@@ -240,7 +244,12 @@ export function watchWindow(
   return {
     rendererReady: () => everReady,
     firstPaint(framed = true): void {
-      if (disposed || everReady) return
+      if (disposed) return
+      if (everReady) {
+        if (awaitingRemount) line('renderer-remounted', framed ? {} : { frame: 0 })
+        awaitingRemount = false
+        return
+      }
       everReady = true
       line('renderer-ready', framed ? {} : { frame: 0 })
       checkVisibility()

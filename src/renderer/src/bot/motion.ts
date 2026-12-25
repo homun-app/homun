@@ -19,29 +19,18 @@ export function useReducedMotion(): boolean {
   return reduced
 }
 
-type VisibilityListener = (hidden: boolean) => void
+let subscribers = 0
 
-const visibilityListeners = new Set<VisibilityListener>()
-let visibilityInstalled = false
+function syncVisibility() {
+  document.documentElement.classList.toggle('bots-paused', document.hidden)
+}
 
-/**
- * Fase 16 (U1): con document.hidden (finestra minimizzata o in un altro
- * spazio) le animazioni si fermano — classe 'bots-paused' su <html> per le
- * animazioni CSS, un avviso ai componenti per pauseAnimations() dello SMIL.
- * Un'app che resta aperta tutto il giorno non deve consumare CPU per
- * animare cose che nessuno vede.
- */
-export function onBotsVisibility(fn: VisibilityListener): () => void {
-  visibilityListeners.add(fn)
-  if (!visibilityInstalled && typeof document !== 'undefined') {
-    visibilityInstalled = true
-    document.addEventListener('visibilitychange', () => {
-      const hidden = document.hidden
-      document.documentElement.classList.toggle('bots-paused', hidden)
-      for (const l of visibilityListeners) l(hidden)
-    })
+export function onBotsVisibility() {
+  if (++subscribers === 1) {
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
   }
   return () => {
-    visibilityListeners.delete(fn)
+    if (--subscribers === 0) document.removeEventListener('visibilitychange', syncVisibility)
   }
 }

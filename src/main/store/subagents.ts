@@ -7,6 +7,7 @@
 // ciò che il padre e l'utente devono vedere di lui. Funzioni SQL pure: la
 // connessione arriva da fuori, i test girano su un :memory:.
 import type { DatabaseSync } from 'node:sqlite'
+import { currentMission } from './mission-context'
 import { randomUUID } from 'node:crypto'
 
 /**
@@ -21,6 +22,7 @@ export interface SubagentRow {
   parent_id: string
   parent_task_id: number | null
   batch_id: string
+  parent_entry_id?: number | null
   title: string
   brief: string
   status: SubagentStatus
@@ -45,6 +47,7 @@ export interface SubagentRow {
 }
 
 interface SubagentDbRow {
+  parent_entry_id: number | null
   id: string; parent_id: string; parent_task_id: number | null; batch_id: string
   title: string; brief: string; status: string; summary: string | null; report_path: string | null
   contaminated: number; untrusted: number; automatic: number; woken: number; sealed: number
@@ -53,7 +56,7 @@ interface SubagentDbRow {
 
 function rowToSubagent(r: SubagentDbRow): SubagentRow {
   return {
-    id: r.id, parent_id: r.parent_id, parent_task_id: r.parent_task_id, batch_id: r.batch_id,
+    id: r.id, parent_id: r.parent_id, parent_task_id: r.parent_task_id, batch_id: r.batch_id, parent_entry_id: r.parent_entry_id,
     title: r.title, brief: r.brief, status: r.status as SubagentStatus,
     summary: r.summary, report_path: r.report_path,
     contaminated: r.contaminated, untrusted: r.untrusted, automatic: r.automatic, woken: r.woken,
@@ -69,6 +72,7 @@ export const SUBAGENTS_DDL = `
       parent_id TEXT NOT NULL,
       parent_task_id INTEGER,
       batch_id TEXT NOT NULL,
+      parent_entry_id INTEGER,
       title TEXT NOT NULL,
       brief TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'queued',
@@ -79,6 +83,7 @@ export const SUBAGENTS_DDL = `
       automatic INTEGER DEFAULT 0,
       woken INTEGER DEFAULT 0,
       sealed INTEGER DEFAULT 0,
+      mission_root INTEGER,
       created_at INTEGER NOT NULL,
       started_at INTEGER,
       finished_at INTEGER,
@@ -107,6 +112,7 @@ export function isTerminalStatus(s: SubagentStatus): boolean {
 export interface InsertSubagentInput {
   id: string
   parentId: string
+  parentEntryId?: number
   parentTaskId: number | null
   batchId: string
   title: string
@@ -119,17 +125,21 @@ export interface InsertSubagentInput {
 
 export function insertSubagent(db: DatabaseSync, input: InsertSubagentInput): SubagentRow {
   db.prepare(`
-    INSERT INTO subagents(id, parent_id, parent_task_id, batch_id, title, brief, status, untrusted, automatic, created_at, deadline_at)
-    VALUES(?,?,?,?,?,?, 'queued', ?, ?, ?, ?)
+    INSERT INTO subagents(id, parent_id, parent_task_id, batch_id, title, brief, status, untrusted, automatic, created_at, deadline_at, mission_root, parent_entry_id)
+    VALUES(?,?,?,?,?,?, 'queued', ?, ?, ?, ?, ?, ?)
   `).run(
     input.id, input.parentId, input.parentTaskId, input.batchId, input.title, input.brief,
-    input.untrusted ? 1 : 0, input.automatic ? 1 : 0, input.createdAt, input.deadlineAt
+    input.untrusted ? 1 : 0, input.automatic ? 1 : 0, input.createdAt, input.deadlineAt, currentMission() ?? null, input.parentEntryId ?? null
   )
   return getSubagent(db, input.id)!
 }
 
-export function getSubagent(db: DatabaseSync, id: string): SubagentRow | null {
-  const r = db.prepare('SELECT * FROM subagents WHERE id = ?').get(id) as SubagentDbRow | undefined
+// An omitted root is for lifecycle operations. Explicit null selects ordinary chat.
+export function getSubagent(db: DatabaseSync, id: string, root?: number | null): SubagentRow | null {
+  const r = (root === undefined
+    ? db.prepare('SELECT * FROM subagents WHERE id = ?').get(id)
+    : db.prepare('SELECT * FROM subagents WHERE id = ? AND mission_root IS ?').get(id, root)
+  ) as SubagentDbRow | undefined
   return r ? rowToSubagent(r) : null
 }
 
@@ -140,9 +150,11 @@ export function listSubagentsOf(db: DatabaseSync, parentId: string): SubagentRow
 }
 
 /** I figli APERTI (queued o running) di un padre: il tetto delle spawn. */
-export function openSubagentsOf(db: DatabaseSync, parentId: string): number {
-  const r = db.prepare("SELECT COUNT(*) AS n FROM subagents WHERE parent_id = ? AND status IN ('queued','running')").get(parentId) as { n: number }
-  return r.n
+export function openSubagentsOf(db: DatabaseSync, parentId: string, root?: number | null): number {
+  // The spawn limit covers all work. Tool activation sees only the current scope.
+  const sql = "SELECT COUNT(*) AS n FROM subagents WHERE parent_id = ? AND status IN ('queued','running')"
+  const row = root === undefined ? db.prepare(sql).get(parentId) : db.prepare(sql + ' AND mission_root IS ?').get(parentId, root)
+  return Number(row!.n)
 }
 
 export interface SubagentPatch {
@@ -156,6 +168,7 @@ export interface SubagentPatch {
   started_at?: number
   finished_at?: number
   deadline_at?: number
+  parent_entry_id?: number
   batch_id?: string
 }
 
@@ -170,7 +183,7 @@ export function updateSubagent(db: DatabaseSync, id: string, patch: SubagentPatc
   db.prepare(`
     UPDATE subagents SET
       status = ?, summary = ?, report_path = ?, contaminated = ?, woken = ?, sealed = ?,
-      started_at = ?, finished_at = ?, deadline_at = ?, batch_id = ?
+      started_at = ?, finished_at = ?, deadline_at = ?, batch_id = ?, parent_entry_id = ?
     WHERE id = ?
   `).run(
     patch.status ?? cur.status,
@@ -185,6 +198,7 @@ export function updateSubagent(db: DatabaseSync, id: string, patch: SubagentPatc
     patch.finished_at !== undefined ? patch.finished_at : cur.finished_at,
     patch.deadline_at !== undefined ? patch.deadline_at : cur.deadline_at,
     patch.batch_id ?? cur.batch_id,
+    patch.batch_id === undefined ? cur.parent_entry_id ?? null : patch.parent_entry_id ?? null,
     id
   )
   return getSubagent(db, id)

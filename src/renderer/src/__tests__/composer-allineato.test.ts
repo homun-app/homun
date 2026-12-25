@@ -1,6 +1,6 @@
 // Fase SFOGLIA VELOCE (V3): il compositore allineato — il testo e il
 // segnaposto del textarea stanno sulla stessa linea centrale dei bottoni
-// (graffetta, Ragiona, Invia) quando il campo è di una riga; col testo a
+// (aggiunta, Ragiona, Invia) quando il campo è di una riga; col testo a
 // capo il campo cresce verso l'alto e i bottoni restano in basso (il form
 // resta items-end). Senza DOM: si legge il sorgente; la misura VERA (≤ 2 px
 // sul centro) la fa la sonda scripts/fase-skill-sfoglia-probe.mjs.
@@ -40,11 +40,11 @@ describe('V3: il compositore allineato', () => {
   })
 
   // Fase design (DS4): i controlli sono quelli del sistema (Button), non più <button> scritti a mano con
-  // size-9 e size-10: la graffetta è un Button solo-icona da 32; «Ragiona» (il bottone del suo menu) e
+  // size-9 e size-10: la aggiunta è un Button solo-icona da 32; «Ragiona» (il bottone del suo menu) e
   // Invia/Ferma portano le classi di Button da 36 (md), altezza del campo a una riga
-  it('i bottoni sono quelli del sistema: graffetta da 32 (Button sm, solo icona), Ragiona e Invia/Ferma da 36 (Button md)', () => {
+  it('i bottoni sono quelli del sistema: aggiunta da 32 (Button sm, solo icona), Ragiona e Invia/Ferma da 36 (Button md)', () => {
     const block = composerBlock()
-    expect(block).toContain('<Paperclip className="size-4" />')                                   // graffetta: un Button solo-icona da 32
+    expect(block).toContain('<Plus className="size-4" />')                                   // aggiunta: un Button solo-icona da 32
     expect(block).toMatch(/<Button\s+type="button"\s+variant="ghost"\s+size="sm"\s+icon/)
     expect(block).toMatch(/aria-label=\{t`Livello di ragionamento`\}/)                           // Ragiona: il bottone del suo menu
     expect(block).toContain("buttonVariants({ variant: 'ghost', size: 'md' })")                  // Ragiona: le classi di Button da 36

@@ -5,6 +5,10 @@
 // variazione 'around' deterministica, formattazione dell'evento <evento> che
 // entra nel prompt del turno come evidenza.
 import type { EveryScheduleSpec, RoutineTrigger, TriggerEventPayload, UiText } from './types'
+import { GITHUB_REVIEW_FIELD, gitReviewTarget } from './github-review'
+import { GITHUB_PR_FIELD, gitPrTarget } from './github-pr'
+import { GITHUB_PUSH_FIELD, gitPushTarget } from './github-push'
+import { GITHUB_CI_FIELD, gitCiTarget } from './github-ci'
 import { neutralizeClosingTag } from './agent-message'
 // fase 17c (C3) / fase 18a (E0): i testi d'errore dei trigger nel catalogo UI
 import { ui } from './ui-text'
@@ -57,7 +61,7 @@ function seg(part: string): { key: string; array: boolean } | null {
  * segmenti separati da '.', '[]' itera un array ("messages[].id" → l'id di
  * ogni elemento di messages). Torna [] se il percorso non matcha nulla.
  */
-export function extractByPath(value: unknown, path: string): unknown[] {
+export function extractByPath(value: unknown, path: string, options?: { requireAllBranches: boolean }): unknown[] {
   const parts = path.split('.').filter(Boolean)
   const walk = (v: unknown, i: number, out: unknown[]): void => {
     if (i >= parts.length) {
@@ -65,11 +69,15 @@ export function extractByPath(value: unknown, path: string): unknown[] {
       return
     }
     const s = seg(parts[i]!)
+    if (options?.requireAllBranches && (!s || typeof v !== 'object' || v === null || !Object.hasOwn(v, s.key))) {
+      throw Error('Incomplete connector poll path')
+    }
     if (!s || typeof v !== 'object' || v === null) return
     const cur = (v as Record<string, unknown>)[s.key]
     if (cur === undefined) return // chiave assente: nessun match su questo ramo
     if (s.array) {
       if (Array.isArray(cur)) for (const el of cur) walk(el, i + 1, out)
+      else if (options?.requireAllBranches) throw Error('Invalid connector poll list')
       return
     }
     walk(cur, i + 1, out)
@@ -213,6 +221,9 @@ export function manualServerPollError(
  */
 export function triggerShapeErrors(t: RoutineTrigger): UiText[] {
   const errors: UiText[] = []
+  const field = (x: unknown) => typeof x === 'string' && /^[\w-]{1,64}(?:\.[\w-]{1,64}){0,7}$/.test(x)
+  const invalidFilter = (f: { field: string; equals: string } | undefined) =>
+    f !== undefined && (!f || !field(f.field) || typeof f.equals !== 'string' || !f.equals.trim() || f.equals.length > 256)
   if (t.type === 'schedule') {
     if (t.kind === 'cron') {
       if (!t.cron?.trim()) errors.push(ui(UI.trigCronMissing))
@@ -225,13 +236,48 @@ export function triggerShapeErrors(t: RoutineTrigger): UiText[] {
       if (spec.every === 'month' && (spec.monthDay === undefined || spec.monthDay < 1 || spec.monthDay > 31)) errors.push(ui(UI.trigEveryMonthDay))
       if (spec.mode !== 'at' && spec.mode !== 'around') errors.push(ui(UI.trigModeInvalid, { value: String(spec.mode) }))
     }
+  } else if (t.type === 'folder_watch') {
+    if (typeof t.root !== 'string' || !t.root || !Number.isSafeInteger(t.addedAt) || t.addedAt < 0 ||
+        !Number.isInteger(t.intervalMin) || t.intervalMin < 5 || t.intervalMin > 1440 ||
+        (t.extension !== undefined && (typeof t.extension !== 'string' || !/^[a-z0-9]{1,16}$/i.test(t.extension))) ||
+        (t.file !== undefined && (t.extension !== undefined || typeof t.file !== 'string' || !t.file.trim() ||
+          t.file.length > 512 || /[\\:\x00-\x1f]/.test(t.file) || t.file.split('/').some(s => !s || s.startsWith('.'))))) {
+      errors.push(ui(UI.rpcTriggerInvalidObject))
+    }
   } else if (t.type === 'connector_poll') {
     if (!t.connectorId?.trim()) errors.push(ui(UI.trigConnectorMissing))
     if (!t.tool?.trim()) errors.push(ui(UI.trigToolMissing))
     if (!t.idField?.trim() || !splitIdField(t.idField)) errors.push(ui(UI.trigIdFieldInvalid, { value: String(t.idField) }))
+    if (t.pauseOnErrors !== undefined && (t.preset || typeof t.pauseOnErrors !== 'boolean')) errors.push(ui(UI.rpcTriggerInvalidObject))
+    if (t.onlyWhen !== undefined || t.stableField !== undefined) {
+      if (t.preset !== undefined || t.priceWatch !== undefined || !/^(?:[\w-]+(?:\[\])?\.)*[\w-]+\[\]\.[\w-]+$/.test(t.idField)
+        || (t.stableField !== undefined && (!field(t.stableField) || t.stableField === splitIdField(t.idField)?.idKey))
+        || invalidFilter(t.onlyWhen)) errors.push(ui(UI.trigFilterInvalid))
+    }
+    if (t.restockWatch !== undefined) {
+      const w = t.restockWatch
+      const valid = (v: unknown) => typeof v === 'string' && !!v && v === v.trim() && v.length <= 256 && !/[\x00-\x1f\x7f]/.test(v)
+      if (!field(t.stableField) || t.onlyWhen !== undefined || !w || !valid(w.sku)
+        || !valid(w.unavailable) || !valid(w.available) || w.available === w.unavailable) errors.push(ui(UI.trigRestockInvalid))
+    }
+    if (t.priceWatch !== undefined) {
+      const w = t.priceWatch
+      if (t.preset !== undefined || !w || typeof w.field !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(w.field)
+        || !/^(?:[\w-]+(?:\[\])?\.)*[\w-]+\[\]\.[\w-]+$/.test(t.idField)
+        || w.field === splitIdField(t.idField)?.idKey
+        || (w.country !== undefined && (typeof w.country !== 'string' || !/^[A-Z]{2}$/.test(w.country)))
+        || (w.urgentOnly !== undefined && typeof w.urgentOnly !== 'boolean')) errors.push(ui(UI.trigPriceInvalid))
+    }
     if (!Number.isFinite(t.intervalMin) || t.intervalMin < 2) errors.push(ui(UI.trigIntervalMin))
     if (t.preset === 'calendar_event' && (t.offsetMinutes === undefined || t.offsetMinutes < 0)) errors.push(ui(UI.trigOffsetMissing))
   } else if (t.type === 'webhook') {
+    const filter = t.onlyWhen
+    const invalid = filter?.field === GITHUB_REVIEW_FIELD ? t.githubSigned !== true || !gitReviewTarget(filter.equals)
+      : filter?.field === GITHUB_PR_FIELD ? !gitPrTarget(filter.equals)
+      : filter?.field === GITHUB_PUSH_FIELD ? !gitPushTarget(filter.equals)
+      : filter?.field === GITHUB_CI_FIELD ? !gitCiTarget(filter.equals) : invalidFilter(filter)
+    if (invalid || (t.githubSigned !== undefined && (t.githubSigned !== true ||
+        ![GITHUB_REVIEW_FIELD, GITHUB_PR_FIELD, GITHUB_PUSH_FIELD, GITHUB_CI_FIELD].includes(filter?.field ?? '')))) errors.push(ui(UI.trigHookInvalid))
     if (!t.token?.trim()) errors.push(ui(UI.trigTokenMissing))
   }
   return errors
@@ -251,6 +297,9 @@ export type TriggerEventKind = NonNullable<TriggerEventPayload['kind']>
 export function triggerEventTitle(kind: TriggerEventKind, item?: string): string {
   switch (kind) {
     case 'newEmail': return `New email${item ? `: ${item}` : ''}`
+    case 'filesChanged': return 'Files changed'
+    case 'fieldChange': return 'Field changed'
+    case 'priceChange': return 'Price changed'
     case 'newItem': return `New item${item ? `: ${item}` : ''}`
     case 'calendarSoon': return `Upcoming calendar event${item ? `: ${item}` : ''}`
     case 'webhook': return 'Webhook received'

@@ -142,3 +142,50 @@ describe('migrateEnabledFor (pura)', () => {
     expect(migrateEnabledFor([server('a', ['*'])]).changed).toBe(false)
   })
 })
+
+it('prefers a complete name, supports prefixes only for missing words and keeps noise out',()=>{
+  const catalog = [{name:'list_projects'},{name:'list_projects_projects',description:'list list projects'},{name:'list_product'}]
+  expect(rankTools(catalog,' LIST_PROJECTS ')[0]).toBe(catalog[0])
+  expect(rankTools(catalog,'proje')).toHaveLength(2)
+  expect(rankTools(catalog,'pro')).toHaveLength(0)
+  expect(rankTools(catalog,'...?')).toHaveLength(0)
+})
+
+it('matches camel case across connectors and keeps exact names first', () => {
+  const catalog = [{ name: 'mcp__drive__trash_file' }, { name: 'mcp__drive__read_file' },
+    { name: 'mcp__store__listStock' }, { name: 'mcp__store__adjust_stock' }]
+  expect(rankTools(catalog, 'readFile', 1)).toEqual([catalog[1]])
+  expect(rankTools(catalog, 'list stock', 1)).toEqual([catalog[2]])
+  expect(rankTools(catalog, 'liststock', 1)).toEqual([catalog[2]])
+  expect(rankTools(catalog, 'ListStock', 1)).toEqual([catalog[2]])
+  expect(rankTools([...catalog, {name: 'readFile'}], 'readFile', 1)).toEqual([{name: 'readFile'}])
+  expect(rankTools(catalog, 'mcp__drive__read_file', 1)).toEqual([catalog[1]])
+})
+
+it('matches Italian requests to English operations without guessing writes from a status', () => {
+  const catalog = ['trash_file','read_file','send_message','save_draft','adjust_stock','list_stock',
+    'list_orders','delete_order','list_events','update_price','watch_price'].map(name=>({name:'mcp__shop__'+name}))
+  for (const [q, target] of [
+    ['leggi il file','read_file'], ['salva una bozza','save_draft'], ['controlla disponibilità','list_stock'],
+    ['visualizza ordini','list_orders'], ['elenca eventi','list_events'], ['monitora il prezzo','watch_price']
+  ]) expect(rankTools(catalog,q,1)[0]?.name).toBe('mcp__shop__'+target)
+  for (const q of ['prezzo aggiornato','disponibilità','mai inviare','ordini']) expect(rankTools(catalog,q)).toEqual([])
+  expect(rankTools([...catalog,{name:'salva_bozza'}],'salva bozza',1)).toEqual([{name:'salva_bozza'}])
+})
+
+it('separates simple lookups from exclusions without treating negated keywords as requests', () => {
+  const tools = ['list_messages','send_messages','listStock','adjust_stock','read_file','delete_file','save_draft']
+    .map(name => ({ name:'mcp__test__'+name }))
+  for (const [q, index] of [
+    ['Per favore, mostrami i messaggi senza inviarli.',0],
+    ['Controlla la disponibilità, non aggiornare lo stock!',2],
+    ['Leggi un file?',4],
+    ['Non eliminare il file; leggi il file.',4],
+    ['Read file but never delete file',4], ['Read the file but do not delete it',4]
+  ] as const) expect(rankTools(tools,q),q).toEqual([tools[index]])
+  for (const q of ['Per favore, evita di usare delete_file','Assolutamente non toccare il file',
+    'Save draft? No, do not save draft','Non leggere il file, non cancellarlo','Senza modificare lo stock',
+    'Leggi un file ma non leggere file', 'Leggi file non leggi file', 'Leggi file, ma non leggerlo',
+    'Salva bozza senza inviarla', 'Please avoid adjust_stock'])
+    expect(rankTools(tools,q),q).toEqual([])
+})

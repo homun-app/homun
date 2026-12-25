@@ -146,3 +146,24 @@ export function offerConnectorMcpGuidance(id: string): string {
 export function offerConnectorMissingText(id: string): string {
   return `Connector "${id}" does not exist: find the right one with search_connectors.`
 }
+
+// An optional discovery hint for short direct requests. Never an authorization.
+// Ambiguous text, quoted material and one-off lookups keep normal discovery.
+export function requestsDocumentationIntegration(text: string): boolean {
+  if (!text || text.length > 200 || /[^\p{L}\d .+!:-]/u.test(text)) return false
+  if (/(?:^|[^\p{L}\d])(?:non|no|not|never|senza|without|invece|but|solo|only|già|already|esempio|example|link|file|pagina|page)(?=$|[^\p{L}\d])/iu.test(text)) return false
+  const [action = '', followUp, ...extra] = text.trim().replace(/[.!]$/, '').split(/:\s*/)
+  if (extra.length || (followUp !== undefined &&
+      !/^(?:cerca(?:la)? e propon(?:ila|imela|mela)|search(?: for it)? and propose(?: it)?(?: to me)?)$/i.test(followUp))) return false
+  return /^voglio la documentazione [\p{L}\d][\p{L}\d .+-]* dentro di te$/iu.test(action) ||
+    /^i want [\p{L}\d][\p{L}\d .+-]* (?:documentation|docs) inside you$/iu.test(action) ||
+    /^(?:collega|integra) la documentazione (?:di )?[\p{L}\d][\p{L}\d.+-]*(?: al tuo knowledge base)?$/iu.test(action) ||
+    /^(?:connect|integrate) [\p{L}\d][\p{L}\d .+-]* (?:docs|documentation)(?: into your knowledge)?$/iu.test(action)
+}
+
+export function documentationConnectorHint(text: string, offered: readonly ToolDef[]): string {
+  if (!requestsDocumentationIntegration(text) ||
+      !offered.some(t => t.name === 'search_connectors') ||
+      !offered.some(t => t.name === 'add_mcp_server')) return ''
+  return '\n\nThe user wants to add documentation as a reusable source. Call search_connectors first with the product name. Prefer trusted catalog apps (offer_connector). For a matching registry: ID with verified domain use add_mcp_server with that exact ID. Describe only what it does, never claim certification or installation. Stop for user approval. Never request keys.'
+}

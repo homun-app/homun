@@ -221,6 +221,14 @@ export function App() {
   // il pannello in overlay la radice resta relative e overflow-hidden: per
   // costruzione niente sporge
   const openGroupId = useStore((s) => s.openGroupId)
+  const [images] = useState(() => new Map<string, import('./components/ui/draft-sheets').DirectDraft>())
+  const activeBot = useStore(s => s.activeId)
+  const agentsForDrafts = useStore(s => s.agents)
+  useEffect(() => {
+    for (const id of images.keys()) {
+      if (!agentsForDrafts.some(a => a.id === id && !a.deletedAt && !a.archivedAt)) images.delete(id)
+    }
+  }, [agentsForDrafts, images])
   const [drafts] = useState(() => new TeamDrafts())
   const teams = useStore(s => s.groups)
   const currentTeam = teams.find(team => team.id === openGroupId)
@@ -233,6 +241,7 @@ export function App() {
   const sidebarWidth = useStore((s) => s.sidebarWidth)
   const [previewGroup, setPreviewGroup] = useState<number | null>(null)
   const showPreview = openGroupId !== null && openGroupId === previewGroup
+  const activityOpen = useStore(s => s.activityOpen)
   const rightPanel = useStore((s) => s.rightPanel) && !showPreview
   // «members» quando la squadra è aperta: il pannello non è mai wide
   const panelTab = useStore((s) => (s.openGroupId !== null ? ('members' as const) : s.panelTab))
@@ -278,7 +287,7 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
       <div className="relative flex min-w-0 flex-1">
-        {openGroupId === null ? <Chat layout={layout} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
+        {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
         {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO
@@ -294,7 +303,8 @@ export function App() {
         {/* la riga UNA VOLTA del passaggio da Homun 2: sospesa in alto a destra dell'area principale */}
         <LegacyHomun2Notice />
       </div>
-      {!showPreview && <RightPanel layout={layout} />}
+      {/* Keep unsaved panel edits mounted while viewing the global activity feed. */}
+      {!showPreview && <div className={activityOpen ? 'hidden' : 'contents'}><RightPanel layout={layout} /></div>}
       {settingsOpen && <Settings />}
       {/* U2/BC2/BC3/FC1: fascia sospesa in alto a sinistra quando la barra non
           occupa colonna — DEVE stare DOPO la colonna centrale nel documento

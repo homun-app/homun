@@ -21,6 +21,7 @@
 // e la cache del provider tiene. Il riassunto della compattazione non lo
 // riceve; le entry non cambiano (il timbro vive solo nel contenuto per il
 // modello, mai nella storia salvata né in chat).
+import { isExactNoResponse } from '../../shared/silence'
 import type { ChatMessage } from './llm'
 import type { TranscriptEntry, SendMessageMeta, SendMessagePayload, ReadingPageMeta } from '../../shared/types'
 // fase 9 (punto 0b): il result di una send di testo riporta l'inizio del testo
@@ -33,7 +34,7 @@ import { systemTimeZone, withSentStamp } from './current-time'
  */
 export type { ReadingPageMeta }
 
-function readingPageOf(e: TranscriptEntry): ReadingPageMeta | null {
+export function readingPageOf(e: TranscriptEntry): ReadingPageMeta | null {
   const p = (e.meta as { readingPage?: unknown } | null)?.readingPage
   if (!p || typeof p !== 'object') return null
   const r = p as { id?: unknown; title?: unknown; version?: unknown }
@@ -142,6 +143,7 @@ export function sendResultText(e: TranscriptEntry): string {
   if (m?.agentSend) {
     return `message queued for ${m.toAgentName ?? 'another bot'} (hop ${m.hop ?? 1}): the other bot does not see this conversation`
   }
+  if (p?.type === 'task' && Number.isSafeInteger(p.taskId)) return `Created task #${p.taskId}.`
   if (m && p?.type === 'widget') {
     if (m.respondedValue !== undefined) return `the user answered: ${JSON.stringify(m.respondedValue)}`
     if (m.widgetDismissed) return "widget shown to the user, then dismissed: the user moved on without answering"
@@ -179,10 +181,41 @@ function summaryEventOf(e: TranscriptEntry): { call: { name: string; arguments: 
   return { call: { name: c.name, arguments: c.arguments }, resultText: e.meta.resultText }
 }
 
+// A successful library write also emits a card. Keep its exact delivery
+// receipt, but only replay the document body or chart spec once. The stored entries and
+// the digest remain unchanged. Ambiguous or standalone cards keep both pairs.
+function foldLibraryReceipt(entries: TranscriptEntry[], i: number, messages: ChatMessage[]): boolean {
+  const sent = entries[i]!
+  const meta = payloadOf(sent)
+  const card = meta?.message
+  const call = meta?.call
+  if (!call?.id || !call.arguments || !card || (card.type !== 'document' && card.type !== 'chart')) return false
+  if (card.type === 'chart') {
+    if (call.name !== 'visualize') return false
+  } else if (!['write_document', 'edit_document'].includes(call.name) ||
+      !Number.isSafeInteger(card.version) || card.version < 1) return false
+  if (!card.id || !card.title || card.title !== sent.content ||
+      Object.keys(sent.meta ?? {}).some(k => !['call', 'message', 'taskId'].includes(k))) return false
+  const result = entries[i - 1]
+  const action = entries[i - 2]
+  if (action?.kind !== 'tool-call' || result?.kind !== 'tool-result' || result.meta?.error ||
+      !result.content || action.meta?.id !== call.id || result.meta?.callId !== call.id ||
+      action.meta?.name !== call.name || action.meta?.arguments !== call.arguments ||
+      action.agentId !== sent.agentId || result.agentId !== sent.agentId ||
+      action.meta?.taskId !== sent.meta?.taskId || result.meta?.taskId !== sent.meta?.taskId) return false
+  const saved = result.meta.libraryCard as Partial<typeof card> | undefined
+  if (saved?.type !== card.type || saved.id !== card.id || saved.title !== card.title) return false
+  if (card.type === 'document' && (saved.type !== 'document' || saved.version !== card.version)) return false
+  const last = messages.at(-1)
+  if (last?.role !== 'tool' || last.toolCallId !== call.id || last.content !== result.content) return false
+  last.content += '\n' + sendResultText(sent)
+  return true
+}
+
 /** entries → messaggi: i tool-call si aggregano al messaggio assistant, i result diventano messaggi tool. */
-function toMessages(entries: TranscriptEntry[], timeZone: string): ChatMessage[] {
+function toMessages(entries: TranscriptEntry[], timeZone: string, users: Map<TranscriptEntry, ChatMessage>): ChatMessage[] {
   const msgs: ChatMessage[] = []
-  for (const e of entries) {
+  for (const [index, e] of entries.entries()) {
     if (e.kind === 'message') {
       // residuo fase 2a: un assistant vuoto (stream interrotto da crash/errore
       // prima di qualsiasi token) non deve mai arrivare al modello — Anthropic
@@ -193,14 +226,17 @@ function toMessages(entries: TranscriptEntry[], timeZone: string): ChatMessage[]
       // U4: utente, [sistema], messaggi da altri bot e aperture delle routine
       // portano l'ora di invio della LORO entry, sempre la stessa; fase pagine
       // (G2/G6): chi scrive dalla pagina aperta porta prima la riga di contesto
-      msgs.push(e.role === 'user'
-        ? { role: 'user', content: userContentForModel(e, timeZone) }
-        : { role: 'assistant', content: e.content })
+      if (e.role === 'user') {
+        const message: ChatMessage = { role: 'user', content: userContentForModel(e, timeZone) }
+        users.set(e, message)
+        msgs.push(message)
+      } else msgs.push({ role: 'assistant', content: e.content })
     } else if (e.kind === 'thinking') {
       // fase 3: il testo libero del modello è ragionamento interno — resta
       // contenuto assistant per il modello, MAI visibile all'utente in chat
       if (e.content.trim()) msgs.push({ role: 'assistant', content: e.content })
     } else if (e.kind === 'send-message') {
+      if (foldLibraryReceipt(entries, index, msgs)) continue
       // fase 3 (§3bis L2) → fase risposta (R9): le send di TESTO tornano al
       // modello come TESTO assistant (la risposta finale, i ripieghi e le
       // vecchie send_to_user delle chat private: il modello non vede mai lo
@@ -256,11 +292,11 @@ function toMessages(entries: TranscriptEntry[], timeZone: string): ChatMessage[]
 }
 
 /** Taglia rispettando i confini di turno: il suffix conservato parte da un messaggio utente. */
-function trimToTurnBoundary(msgs: ChatMessage[], max: number): ChatMessage[] {
+function trimToTurnBoundary(msgs: ChatMessage[], max: number, openings: Set<ChatMessage>): ChatMessage[] {
   if (msgs.length <= max) return msgs
   const firstAllowed = msgs.length - max
   for (let i = firstAllowed; i < msgs.length; i++) {
-    if (msgs[i].role === 'user') return msgs.slice(i)
+    if (openings.has(msgs[i]!)) return msgs.slice(i)
   }
   // nessun confine disponibile nel budget: mantiene il budget, il repair sotto
   // sistemera' gli orfani eventuali
@@ -319,25 +355,71 @@ export function buildMessages(
   currentImages?: string[],
   opts: BuildMessagesOptions = {}
 ): ChatMessage[] {
+  return buildTurnMessages(system, entries, currentImages, opts).messages
+}
+
+// Filter before estimating, selecting a previous digest or building the prompt.
+export function historyScope(entries: TranscriptEntry[], taskId?: number, missionRoot?: number): TranscriptEntry[] {
+  return entries.filter(e => e.meta?.taskId === taskId && e.meta?.missionRoot === missionRoot)
+}
+
+// A correction delivered within the active turn shares its opening. A queued
+// job, a terminal event or a different scope starts an independent turn.
+export function turnOpenings(entries: TranscriptEntry[]): TranscriptEntry[] {
+  const openings: TranscriptEntry[] = []
+  let active: TranscriptEntry | undefined
+  for (const e of entries) {
+    if (e.kind === 'event' && e.meta?.turnEnd) active = undefined
+    if (e.kind !== 'message' || e.role !== 'user') continue
+    const revision = e.meta?.revisionOf
+    const root = (active?.meta?.work as { root?: number } | undefined)?.root ?? active?.meta?.revisionOf
+    if (active && typeof revision === 'number' && (revision === active.id || revision === root) &&
+        e.meta?.queueJobId === undefined && e.agentId === active.agentId &&
+        e.meta?.taskId === active.meta?.taskId && e.meta?.missionRoot === active.meta?.missionRoot) continue
+    openings.push(e)
+    active = e
+  }
+  return openings
+}
+
+// An already scheduled compaction needs one history slot for its summary.
+// Count the same messages as the actual turn, including repaired tool pairs.
+// A suffix starts at an opening, never at an in-turn correction.
+export function firstTurnFittingSummary(entries: TranscriptEntry[], openings: TranscriptEntry[]): number | undefined {
+  // Each opening takes at least one slot. Only render the last possible turns.
+  const recent = openings.slice(1 - DEFAULT_MAX_MESSAGES)
+  if (!recent.length) return undefined
+  const suffix = entries.slice(entries.indexOf(recent[0]!))
+  const users = new Map<TranscriptEntry, ChatMessage>()
+  const messages = toMessages(suffix, 'UTC', users)
+  const byMessage = new Map(recent.map(e => [users.get(e)!, e.id]))
+  for (let i = Math.max(0, messages.length - DEFAULT_MAX_MESSAGES + 1); i < messages.length; i++) {
+    const id = byMessage.get(messages[i]!)
+    if (id !== undefined && repairToolPairs(messages.slice(i)).length < DEFAULT_MAX_MESSAGES) return id
+  }
+  return undefined
+}
+
+export function buildTurnMessages(
+  system: string,
+  entries: TranscriptEntry[],
+  currentImages?: string[],
+  opts: BuildMessagesOptions & { openingId?: number } = {}
+): { messages: ChatMessage[]; opening?: ChatMessage } {
   const max = opts.maxMessages ?? DEFAULT_MAX_MESSAGES
   const timeZone = opts.timeZone === undefined ? systemTimeZone() : (opts.timeZone ?? 'UTC')
-  // fase 4: l'entry summary più recente SOSTITUISCE i turni che copre
-  // (meta.coversUpTo) — le entry restano nel DB, ma al modello non arrivano.
-  // D5 (fase deleghe): il criterio è la funzione UNICA effectiveEntries — la
-  // compattazione stima e pianifica sulla STESSA vista del modello
-  let msgs = toMessages(effectiveEntries(entries), timeZone)
-  msgs = trimToTurnBoundary(msgs, max)
-  msgs = repairToolPairs(msgs)
-  // le immagini vanno all'ULTIMO messaggio utente (quello corrente)
-  if (currentImages?.length) {
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].role === 'user') {
-        msgs[i] = { ...msgs[i], images: [...(msgs[i].images ?? []), ...currentImages] }
-        break
-      }
-    }
-  }
-  return [{ role: 'system', content: system }, ...msgs]
+  const visible = effectiveEntries(entries)
+  const users = new Map<TranscriptEntry, ChatMessage>()
+  const messages = toMessages(visible, timeZone, users)
+  const starts = turnOpenings(visible)
+  const target = opts.openingId === undefined ? starts.at(-1) : starts.find(e => e.id === opts.openingId)
+  const trimmed = trimToTurnBoundary(messages, max, new Set(starts.map(e => users.get(e)!)))
+  const kept = repairToolPairs(trimmed)
+  const opening = target && users.get(target)
+  const result: ChatMessage[] = [{ role: 'system', content: system }, ...kept]
+  if (!opening || !kept.includes(opening)) return { messages: result }
+  if (currentImages?.length) opening.images = [...(opening.images ?? []), ...currentImages]
+  return { messages: result, opening }
 }
 
 /**
@@ -348,13 +430,50 @@ export function buildMessages(
  * storia intera).
  */
 export function effectiveEntries(entries: TranscriptEntry[]): TranscriptEntry[] {
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const s = entries[i]!
-    if (s.kind === 'summary' && typeof s.meta?.coversUpTo === 'number') {
-      return entries.filter((e) => e.id > (s.meta!.coversUpTo as number) || e.id === s.id)
+  const summary = entries.findLast(e => e.kind === 'summary' && typeof e.meta?.coversUpTo === 'number')
+  // A digest is written after the current request but represents its prefix.
+  // Its insertion ID must never make it the current user or revive an older digest.
+  const cursor = summary?.meta?.coversUpTo as number | undefined
+  const visible = summary && cursor !== undefined
+    ? [summary, ...entries.filter(e => e.id > cursor &&
+      !(e.kind === 'summary' && typeof e.meta?.coversUpTo === 'number'))]
+    : entries
+  const out: TranscriptEntry[] = []
+  for (let i = 0; i < visible.length; i++) {
+    const e = visible[i]!
+    if (e.kind === 'message' && e.role === 'user' && e.meta?.initiator === 'LOOK_AROUND') {
+      const end = silentCheckEnd(visible, i)
+      if (end !== null) {
+        i = end
+        continue
+      }
     }
+    if (e.kind === 'thinking' && e.role === 'assistant' && isExactNoResponse(e.content)) continue
+    out.push(e)
   }
-  return entries
+  return out
+}
+
+// Only a complete, isolated check-in with an explicit silence marker can
+// disappear from subsequent model context. Keep the durable transcript intact.
+function silentCheckEnd(entries: TranscriptEntry[], start: number): number | null {
+  const first = entries[start]!
+  const calls = new Set<string>()
+  for (let i = start; i < entries.length; i++) {
+    const e = entries[i]!
+    if (e.agentId !== first.agentId || e.meta?.taskId != null || e.meta?.missionRoot != null || e.meta?.groupId != null) return null
+    if (i === start) continue
+    if (e.kind === 'thinking' && e.role === 'assistant') continue
+    if (e.kind === 'tool-call' && typeof e.meta?.id === 'string' && !calls.has(e.meta.id)) {
+      calls.add(e.meta.id)
+      continue
+    }
+    if (e.kind === 'tool-result' && typeof e.meta?.callId === 'string' && calls.delete(e.meta.callId)) continue
+    const last = entries[i - 1]!
+    return e.kind === 'event' && e.meta?.turnEnd === 'FINISHED' && !calls.size &&
+      last.kind === 'thinking' && isExactNoResponse(last.content) ? i : null
+  }
+  return null
 }
 
 /**

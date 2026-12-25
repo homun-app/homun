@@ -32,7 +32,7 @@ export type CheckpointResult = {
 export type CheckpointDb = { prepare(sql: string): { get(): unknown } }
 
 export function checkpointTruncate(db: CheckpointDb): CheckpointResult {
-  const row = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as Record<string, unknown> | undefined
+  const row = db.prepare('PRAGMA main.wal_checkpoint(TRUNCATE)').get() as Record<string, unknown> | undefined
   const esito = [row?.busy, row?.log, row?.checkpointed]
   if (!row || !esito.every((n) => typeof n === 'number' && Number.isInteger(n))) {
     // senza il verdetto di SQLite non si può dire «fatto»: si lancia, e il

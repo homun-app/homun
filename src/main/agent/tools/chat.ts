@@ -34,29 +34,29 @@ export const chatDefs: ToolDef[] = [
   },
   {
     name: 'ask_user',
-    description: 'Asks the user a question with clickable choices: creates a widget in chat and ENDS the turn (the answer arrives as a new message). Prefer options over free text.',
+    description: 'Ask one question. Prefer clickable choices. ENDS the turn. The reply starts a new turn.',
     parameters: {
       type: 'object',
       properties: {
-        prompt: { type: 'string', description: 'The question to show' },
-        helpText: { type: 'string', description: 'Brief explanation of why you are asking (optional)' },
+        prompt: { type: 'string', description: 'Question' },
+        helpText: { type: 'string', description: 'Why you ask' },
         options: {
           type: 'array',
-          description: 'The clickable options (2-4)',
+          description: '2-4 choices',
           items: {
             type: 'object',
             properties: {
               label: { type: 'string', description: 'Button label' },
-              value: { type: 'string', description: 'Associated value (default: label)' },
-              description: { type: 'string', description: 'Short description (optional)' },
-              style: { type: 'string', enum: ['primary', 'default'], description: '"primary" for the recommended action (optional)' }
+              value: { type: 'string', description: 'Defaults to label' },
+              description: { type: 'string', description: 'Short hint' },
+              style: { type: 'string', enum: ['primary', 'default'], description: 'primary recommends this option' }
             },
             required: ['label']
           }
         },
-        multiSelect: { type: 'boolean', description: 'True to allow multiple selections with confirmation (optional)' },
-        allowCustom: { type: 'boolean', description: 'True to add a free-text field (optional)' },
-        dismissOnMoveOn: { type: 'boolean', description: 'True if the widget may be bypassed when the user writes something else (optional)' }
+        multiSelect: { type: 'boolean', description: 'Confirm multiple choices' },
+        allowCustom: { type: 'boolean', description: 'Allow free text' },
+        dismissOnMoveOn: { type: 'boolean', description: 'Dismiss if the user changes topic' }
       },
       required: ['prompt']
     }

@@ -5,10 +5,16 @@
 // 'routine-run' con l'evento nel payload (entra nel turno nel blocco
 // <evento>, come dato e non come istruzione). Il corpo non scade mai nella
 // coda: un webhook ricevuto a agente occupato viene eseguito appena libero.
-import { timingSafeEqual, randomBytes } from 'node:crypto'
+import { githubSecret } from './master-keys'
+import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
-import { acceptWebhook } from '../main/store/delivery'
+import { GITHUB_REVIEW_FIELD, gitReviewEvent } from '../shared/github-review'
+import { GITHUB_PR_FIELD, gitPrEvent } from '../shared/github-pr'
+import { GITHUB_PUSH_FIELD, gitPushTarget, matchesGitPush } from '../shared/github-push'
+import { GITHUB_CI_FIELD, gitCiTarget, matchesGitCi } from '../shared/github-ci'
+import { acceptsItem } from './field-watch'
+import { acceptWebhook, routineSourceKey } from '../main/store/delivery'
 import { getRoutine } from '../main/store/db'
 import { enqueueJob } from '../main/store/jobs'
 import { triggerEventTitle } from '../shared/triggers'
@@ -95,24 +101,56 @@ export async function handleWebhook(req: IncomingMessage, res: ServerResponse, d
     send(res, 401, { ok: false, error: 'invalid token' })
     return true
   }
+  if (!routine.enabled) {
+    send(res, 404, { ok: false, error: 'routine is paused' })
+    return true
+  }
   const body = await readBody(req, WEBHOOK_MAX_BODY)
   if (body === null) {
     send(res, 413, { ok: false, error: `body over ${WEBHOOK_MAX_BODY} bytes` })
     return true
   }
+  if (trigger.onlyWhen?.field === GITHUB_REVIEW_FIELD && !trigger.githubSigned) {
+    send(res, 401, { ok: false, error: 'signature required' })
+    return true
+  }
+  if (trigger.githubSigned) {
+    const signatures = req.headersDistinct['x-hub-signature-256']
+    const signature = signatures?.[0]
+    if (!trigger.githubSeal || signatures?.length !== 1 || !signature || !/^sha256=[a-f0-9]{64}$/.test(signature)) {
+      send(res, 401, { ok: false, error: 'signature required' })
+      return true
+    }
+    try {
+      const expected = createHmac('sha256', await githubSecret(trigger.githubSeal)).update(body).digest()
+      if (!timingSafeEqual(expected, Buffer.from(signature.slice(7), 'hex'))) {
+        send(res, 401, { ok: false, error: 'invalid signature' })
+        return true
+      }
+    } catch {
+      send(res, 503, { ok: false, error: 'verification unavailable' })
+      return true
+    }
+  }
   // The token or the enabled state may have changed during the upload.
   const current = getRoutine(id)
-  if (!current?.enabled || current.trigger?.type !== 'webhook' || current.trigger.token !== trigger.token) {
+  if (!current?.enabled || current.trigger?.type !== 'webhook' || current.trigger.token !== trigger.token ||
+      ((trigger.githubSigned || current.trigger.githubSigned) && routineSourceKey(current) !== routineSourceKey(routine))) {
     send(res, 404, { ok: false, error: 'routine is paused' })
     return true
   }
   const keys = req.headersDistinct['idempotency-key']
-  const key = keys?.[0]
-  if (keys && (keys.length !== 1 || !key || key.length > 256)) {
+  // Only the raw body is covered by the signature. Delivery headers can change on retry.
+  const key = trigger.githubSigned ? 'signed-github:' + createHash('sha256').update(body).digest('hex') : keys?.[0]
+  if (!trigger.githubSigned && keys && (keys.length !== 1 || !key || key.length > 256)) {
     send(res, 400, { ok: false, error: 'expected one Idempotency-Key of 1–256 bytes' })
     return true
   }
   const text = body.toString('utf8')
+  if (trigger.githubSigned && !Buffer.from(text).equals(body)) {
+    send(res, 400, { ok: false, error: 'invalid UTF-8' })
+    return true
+  }
   let data: unknown = text
   try {
     data = JSON.parse(text)
@@ -128,12 +166,33 @@ export async function handleWebhook(req: IncomingMessage, res: ServerResponse, d
     data,
     at: now
   }
+  // Keep the receipt even for a non-match. A retry after an edit must
+  // not turn a previously acknowledged delivery into a new job.
+  const filter = current.trigger.onlyWhen
+  let matches: boolean
+  if (filter?.field === GITHUB_REVIEW_FIELD) {
+    const review = trigger.githubSigned && current.trigger.githubSigned ? gitReviewEvent(data, filter.equals) : undefined
+    matches = !!review
+    if (review) event.data = review
+  } else if (filter?.field === GITHUB_PR_FIELD) {
+    const pr = gitPrEvent(data, filter.equals)
+    matches = !!pr
+    if (pr) event.data = pr
+  } else if (filter?.field === GITHUB_PUSH_FIELD) {
+    matches = matchesGitPush(data, filter.equals)
+    if (matches && trigger.githubSigned) event.data = { event: 'push', ...gitPushTarget(filter.equals), after: (data as { after: string }).after }
+  } else if (filter?.field === GITHUB_CI_FIELD) {
+    matches = matchesGitCi(data, filter.equals)
+    if (matches && trigger.githubSigned) event.data = { event: 'ci', ...gitCiTarget(filter.equals) }
+  } else {
+    matches = !trigger.githubSigned && acceptsItem(data, filter)
+  }
   let result: ReturnType<typeof acceptWebhook>
   try {
-    result = acceptWebhook(deps.db, id, key, body, now, () => enqueueJob(deps.db, {
+    result = acceptWebhook(deps.db, id, key, body, now, () => !matches ? 'filtered' : enqueueJob(deps.db, {
       agentId: current.agent_id,
       kind: 'routine-run',
-      payload: { routineId: current.id, title: current.title, prompt: current.prompt, event },
+      payload: { routineId: current.id, title: current.title, prompt: current.prompt, event, routineSource: routineSourceKey(current) },
       runAt: now,
       now
     }))

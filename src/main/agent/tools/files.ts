@@ -220,6 +220,6 @@ export async function comandoMacTool(
   // in host-engines.ts, iniettabile); senza sandbox non gira e lo dice
   const { runMacCommand } = await import('../mac-command')
   const { toolTurnFolders } = await import('../folder-ask')
-  const r = await runMacCommand(agentId, input, toolTurnFolders(ctx))
+  const r = await runMacCommand(agentId, input, { ...toolTurnFolders(ctx), grantCurrent: ctx.localGrantCurrent })
   return { output: r.output, meta: r.meta }
 }

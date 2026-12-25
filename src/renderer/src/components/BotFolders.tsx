@@ -6,11 +6,12 @@
 // Composta SOLO con il catalogo ui/ (Section, FlatList, FlatRow, Icon, Select,
 // Button, Text): il tetto non sale. I rifiuti del confine (casa intera,
 // radice, zone segrete) arrivano come testo dal daemon, nel catalogo UI.
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { Folder, FolderPlus, X } from 'lucide-react'
-import { api, useStore } from '../store'
+import { api } from '../store'
+import { ipcErrorMessage } from '../lib/ipc-error'
 import type { AgentFolderInfo, AgentFolderMode } from '../../../shared/types'
 import { Button } from './ui/button'
 import { FlatList, FlatRow } from './ui/flat-list'
@@ -24,25 +25,36 @@ export interface BotFoldersProps {
   folders: AgentFolderInfo[] | null
   /** il rifiuto del daemon in parole (o null) */
   error?: string | null
+  busy?: boolean
+  unavailable?: boolean
+  onRetry?(): void
   onLink(): void
   onRemove(path: string): void
   onMode(path: string, mode: AgentFolderMode): void
 }
 
 /** La sezione, PURA: i dati e le mosse entrano dalle prop. */
-export function BotFoldersSection({ folders, error, onLink, onRemove, onMode }: BotFoldersProps) {
+export function BotFoldersSection({ folders, error, busy, unavailable, onRetry, onLink, onRemove, onMode }: BotFoldersProps) {
   const { i18n } = useLingui()
   return (
     <Section
       title={<Trans>Cartelle</Trans>}
       testId="bot-sheet-folders"
-      action={(
-        <Button variant="ghost" size="sm" onClick={onLink} data-testid="bot-folder-add">
+      action={unavailable ? (
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onRetry} data-testid="bot-folders-retry">
+          <Trans>Riprova</Trans>
+        </Button>
+      ) : (
+        <Button variant="ghost" size="sm" disabled={busy || folders === null} onClick={onLink} data-testid="bot-folder-add">
           <Icon icon={FolderPlus} /> <Trans>Collega una cartella</Trans>
         </Button>
       )}
     >
-      {folders === null ? (
+      {unavailable ? (
+        <Text role="alert" size="small" tone="destructive" shrink={false}>
+          <Trans>Impossibile verificare le cartelle collegate.</Trans>
+        </Text>
+      ) : folders === null ? (
         <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
       ) : folders.length === 0 ? (
         <Text size="small" tone="muted" shrink={false} testId="bot-folders-empty">
@@ -61,6 +73,7 @@ export function BotFoldersSection({ folders, error, onLink, onRemove, onMode }: 
                 <>
                   <Select
                     aria-label={i18n.t(msg`Il permesso su ${f.name}`)}
+                    disabled={busy}
                     value={f.mode}
                     onChange={(e) => onMode(f.path, e.target.value as AgentFolderMode)}
                     className="w-auto"
@@ -74,6 +87,7 @@ export function BotFoldersSection({ folders, error, onLink, onRemove, onMode }: 
                     size="sm"
                     icon
                     aria-label={i18n.t(msg`Togli ${f.name}`)}
+                    disabled={busy}
                     onClick={() => onRemove(f.path)}
                     data-testid="bot-folder-remove"
                   >
@@ -86,53 +100,80 @@ export function BotFoldersSection({ folders, error, onLink, onRemove, onMode }: 
         </FlatList>
       )}
       {error ? (
-        <Text size="small" tone="destructive" shrink={false} testId="bot-folder-error">{error}</Text>
+        <Text role="alert" size="small" tone="destructive" shrink={false} testId="bot-folder-error">{error}</Text>
       ) : null}
     </Section>
   )
 }
 
-/** La sezione COLLEGATA al bot attivo: legge e scrive con le RPC del daemon. */
-export function BotFolders() {
-  const activeId = useStore((s) => s.activeId)
-  const [folders, setFolders] = useState<AgentFolderInfo[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    setFolders(null)
-    setError(null)
-    if (!activeId) {
-      setFolders([])
-      return
-    }
-    api.listAgentFolders(activeId)
-      .then((f) => { if (alive) setFolders(f) })
-      .catch(() => { if (alive) setFolders([]) })
-    return () => { alive = false }
-  }, [activeId])
-  if (!activeId) return null
-  /** Una mossa del daemon: il rifiuto (se c'è) si mostra, poi si rilegge. */
-  const run = async (call: Promise<unknown>): Promise<void> => {
+type FolderClient = Pick<typeof api, 'listAgentFolders' | 'pickFolder' | 'addAgentFolder' | 'removeAgentFolder' | 'setAgentFolderMode'>
+type FolderState = Pick<BotFoldersProps, 'folders' | 'error' | 'unavailable' | 'busy'>
+
+// One instance per open settings sheet. Closing it invalidates pending
+// callbacks, even when the next sheet belongs to the same bot.
+export function createFolderSession(agentId: string, client: FolderClient, publish: (state: FolderState) => void) {
+  let closed = false
+  let state: FolderState = { folders: null }
+  const update = (patch: Partial<FolderState>) => {
+    if (closed) return
+    state = { ...state, ...patch }
+    publish(state)
+  }
+  const read = async () => {
+    if (closed) return
     try {
-      await call
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const folders = await client.listAgentFolders(agentId)
+      update({ folders, unavailable: false, busy: false })
+    } catch {
+      update({ folders: null, unavailable: true, busy: false })
     }
-    setFolders(await api.listAgentFolders(activeId).catch(() => []))
   }
-  const link = async (): Promise<void> => {
-    // il percorso lo sceglie l'utente nella finestra di sistema; null = annullato
-    const picked = await api.pickFolder().catch(() => null)
-    if (picked) await run(api.addAgentFolder(activeId, picked))
+  const change = async (action: () => Promise<unknown>) => {
+    if (closed || state.busy || !state.folders) return
+    update({ busy: true })
+    try {
+      if (await action() === null) {
+        update({ busy: false })
+        return
+      }
+      update({ error: null })
+    } catch (e) {
+      update({ error: ipcErrorMessage(e) })
+    }
+    await read()
   }
+  return {
+    close: () => { closed = true },
+    refresh: async () => {
+      if (closed || state.busy) return
+      update({ busy: true })
+      await read()
+    },
+    link: () => change(async () => {
+      const picked = await client.pickFolder()
+      return picked && !closed ? client.addAgentFolder(agentId, picked) : null
+    }),
+    remove: (path: string) => change(() => client.removeAgentFolder(agentId, path)),
+    mode: (path: string, mode: AgentFolderMode) => change(() => client.setAgentFolderMode(agentId, path, mode))
+  }
+}
+
+export function BotFolders({ agentId }: { agentId: string }) {
+  const [state, setState] = useState<FolderState>({ folders: null })
+  const session = useRef<ReturnType<typeof createFolderSession> | null>(null)
+  useLayoutEffect(() => {
+    const current = createFolderSession(agentId, api, setState)
+    session.current = current
+    void current.refresh()
+    return current.close
+  }, [agentId])
   return (
     <BotFoldersSection
-      folders={folders}
-      error={error}
-      onLink={() => void link()}
-      onRemove={(path) => void run(api.removeAgentFolder(activeId, path))}
-      onMode={(path, mode) => void run(api.setAgentFolderMode(activeId, path, mode))}
+      {...state}
+      onRetry={() => void session.current?.refresh()}
+      onLink={() => void session.current?.link()}
+      onRemove={(path) => void session.current?.remove(path)}
+      onMode={(path, mode) => void session.current?.mode(path, mode)}
     />
   )
 }

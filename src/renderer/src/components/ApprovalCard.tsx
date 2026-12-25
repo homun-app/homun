@@ -20,7 +20,7 @@
 // (text-title: è la frase che si legge prima di decidere), le righe sotto
 // sono text-small grigie, i blocchi (comando, argomenti, dettagli) hanno il
 // raggio di controllo su fondo card (CardBlock), i bottoni sono quelli del
-// sistema: Consenti è la pillola, Rifiuta è secondario su fondo card, «Altre
+// sistema: Consenti e Rifiuta hanno lo stesso raggio, «Altre
 // scelte» è testo. La riga compatta è la riga di sistema che apre (come
 // quelle di DecidedRow). La logica NON cambia: stesse RPC, stessi testid.
 //
@@ -106,6 +106,7 @@ export function ApprovalRequestContent({
   fromSubagent = false,
   readOnly = false,
   squad = false,
+  docked = false,
   testId
 }: {
   entry: TranscriptEntry
@@ -116,6 +117,7 @@ export function ApprovalRequestContent({
   /** il riquadro lo sa dalla riga del centro (r.squad): vale come meta.squadId
    *  per le scelte del modello unico (la missione) */
   squad?: boolean
+  docked?: boolean
   /** K3: il testid del guscio (la card dei messaggi: «card-approvazione»; il riquadro: «composer-approval-card») */
   testId?: string
 }) {
@@ -264,8 +266,13 @@ export function ApprovalRequestContent({
   return (
     <ChatCard
       tone="waiting"
+      className={docked ? 'max-w-full' : undefined}
       titoloGrande
-      titolo={useApp?.kind === 'url' && useApp.host
+      titolo={tool === 'screen_read' ? <Trans id="screen.title">Schermo del bot</Trans> : tool === 'update_state' && st?.target === 'delivery_zone'
+        ? <Trans id="delivery.title">Fuso di consegna</Trans>
+        : tool === 'update_state' && st?.target === 'member_model'
+        ? <Trans id="team.modelProposal">{agentName} propone un cambio di modello</Trans>
+        : useApp?.kind === 'url' && useApp.host
         // U2: l'host in evidenza — «Aprire sora.chatgpt.com nel tuo browser»
         ? <Trans>Aprire <b>{useApp.host}</b> nel tuo browser</Trans>
         : useApp?.kind === 'app' && useApp.app
@@ -286,7 +293,7 @@ export function ApprovalRequestContent({
                     data-testid="approval-allow"
                     onClick={() => { resolve(entry.agentId, approvalId!, 'allow', 'once', 'chat'); refreshSquadData({ forceBadges: true }) }}
                   >
-                    <Trans>Consenti</Trans>
+                    {tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans> : tool === 'update_state' && st?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans> : tool === 'update_state' && st?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans> : isRoutine && st?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti</Trans>}
                   </Button>
                   {/* K3, difetto (e): una regola sola, quella del catalogo — «Rifiuta» è destructive (Button), come nel centro «Da approvare» e nella coda della squadra */}
                   <Button

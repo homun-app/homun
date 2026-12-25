@@ -42,6 +42,7 @@ export interface FailingServerFacts {
 
 /** I fatti del blocco «Collegamenti ora»: ricalcolati a ogni turno. */
 export interface ConnectionsNowFacts {
+  hasActiveDirectory?: boolean
   /** i server MCP funzionanti del bot (nome + numero di strumenti) */
   working: ReadonlyArray<{ name: string; toolCount: number }>
   /** i server ACCESI che non partono, con la categoria X2 dell'ultima prova */
@@ -73,10 +74,14 @@ export function connectionsNowSection(facts: ConnectionsNowFacts): string {
   })
   if (!working.length && !facts.failing.length && !facts.off.length && !facts.composioApps.length) return ''
   const lines: string[] = []
-  const shown = working.slice(0, CONNECTIONS_NOW_MAX_SERVERS)
-  for (const s of shown) lines.push(`- ${s.name}: ${s.toolCount} tools`)
-  const overWorking = working.length - shown.length
-  if (overWorking > 0) lines.push(`- and ${overWorking} more`)
+  if (facts.hasActiveDirectory && working.length) {
+    lines.push('- MCP servers listed under Active connectors below')
+  } else {
+    const shown = working.slice(0, CONNECTIONS_NOW_MAX_SERVERS)
+    for (const s of shown) lines.push(`- ${s.name}: ${s.toolCount} tools`)
+    const overWorking = working.length - shown.length
+    if (overWorking > 0) lines.push(`- and ${overWorking} more`)
+  }
   const failShown = facts.failing.slice(0, CONNECTIONS_NOW_MAX_FAILING)
   for (const s of failShown) lines.push(`- ${s.name}: does not start (${mcpErrorCategoryText(s.category)})`)
   const overFailing = facts.failing.length - failShown.length

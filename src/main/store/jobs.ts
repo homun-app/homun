@@ -1,3 +1,5 @@
+import { DeliveryWriteError } from './delivery'
+import { openJobPayload } from './chat-protection'
 import { assertAttempt } from './attempt'
 // Coda durevole (tabella jobs): il runtime degli agenti vive nel daemon e il
 // lavoro sopravvive a crash e riavvii (§6.2). Funzioni SQL pure: ricevono la
@@ -27,9 +29,9 @@ interface JobRow {
   status: string; lease_until: number | null; attempts: number; last_error: string | null; created_at: number
 }
 
-function rowToJob(r: JobRow): Job {
+function rowToJob(db: DatabaseSync, r: JobRow): Job {
   return {
-    id: r.id, agent_id: r.agent_id, kind: r.kind as JobKind, payload: JSON.parse(r.payload_json) as Record<string, unknown>,
+    id: r.id, agent_id: r.agent_id, kind: r.kind as JobKind, payload: openJobPayload(db, r.agent_id, r.id, r.payload_json),
     run_at: r.run_at, status: r.status as JobStatus, lease_until: r.lease_until,
     attempts: r.attempts, last_error: r.last_error, created_at: r.created_at
   }
@@ -102,20 +104,22 @@ export function enqueueJob(db: DatabaseSync, input: EnqueueInput): Job | null {
     (input.kind === 'user-message' && ['AGENT', 'SUBAGENTS_DONE', 'TASK_DONE'].includes(String(input.payload.initiator)))
   const root = descendant ? currentMission() : undefined
   const payload = root ? { ...input.payload, missionId: root } : input.payload
-  db.prepare('INSERT INTO jobs(agent_id, kind, payload_json, run_at, status, attempts, created_at) VALUES(?,?,?,?,?,0,?)')
+  const inserted = db.prepare('INSERT INTO jobs(agent_id, kind, payload_json, run_at, status, attempts, created_at) VALUES(?,?,?,?,?,0,?)')
     .run(input.agentId, input.kind, JSON.stringify(payload), input.runAt, 'queued', input.now)
-  const id = Number((db.prepare('SELECT last_insert_rowid() AS id').get() as { id: number }).id)
-  return getJobById(db, id)!
+  if (inserted.changes !== 1) throw new DeliveryWriteError('Job was not queued')
+  const job = getJobById(db, Number(inserted.lastInsertRowid))
+  if (!job) throw Error('Queued job missing')
+  return job
 }
 
 export function getJobById(db: DatabaseSync, id: number): Job | null {
   const r = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined
-  return r ? rowToJob(r) : null
+  return r ? rowToJob(db, r) : null
 }
 
 /** Tutti i job (debug/test). */
 export function listJobs(db: DatabaseSync): Job[] {
-  return (db.prepare('SELECT * FROM jobs ORDER BY id').all() as unknown as JobRow[]).map(rowToJob)
+  return (db.prepare('SELECT * FROM jobs ORDER BY id').all() as unknown as JobRow[]).map(r => rowToJob(db, r))
 }
 
 /**
@@ -127,13 +131,14 @@ export function setJobEntryId(db: DatabaseSync, jobId: number, entryId: number):
   assertAttempt()
   const job = getJobById(db, jobId)
   if (!job) return
-  db.prepare('UPDATE jobs SET payload_json = ? WHERE id = ?').run(JSON.stringify({ ...job.payload, entryId }), jobId)
+  const result = db.prepare('UPDATE jobs SET payload_json = ? WHERE id = ?').run(JSON.stringify({ ...job.payload, entryId }), jobId)
+  if (job.kind === 'routine-run' && result.changes !== 1) throw Error('Routine opening was not linked')
 }
 
 /** Job in lease (attivo) per un agente: al più UN job attivo per agente. */
 export function activeJobForAgent(db: DatabaseSync, agentId: string): Job | null {
   const r = db.prepare("SELECT * FROM jobs WHERE agent_id = ? AND status = 'leased'").get(agentId) as JobRow | undefined
-  return r ? rowToJob(r) : null
+  return r ? rowToJob(db, r) : null
 }
 
 /** Tetto della coda dei messaggi utente per agente (fase 1/2; correzione A1: vale anche per send_to_agent). */
@@ -275,7 +280,7 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
         AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
       RETURNING *
     `).all(now + leaseMs, c.id, cap) as unknown as JobRow[]
-    if (rows[0]) claimed.push(rowToJob(rows[0]))
+    if (rows[0]) claimed.push(rowToJob(db, rows[0]))
   }
   return claimed
 }
@@ -292,9 +297,24 @@ export function renewLease(db: DatabaseSync, job: Job, now: number, leaseMs: num
     .run(now + leaseMs, job.id, job.attempts, now).changes
 }
 
+const freshMessage = "agent_id=? AND kind='user-message' AND status='queued' AND attempts=0"
+
 export function consumeQueuedMessage(db: DatabaseSync, id: number, agent: string): boolean {
-  return !!db.prepare(`UPDATE jobs SET status='done', payload_json='{}'
-    WHERE id=? AND agent_id=? AND kind='user-message' AND status='queued' AND attempts=0`).run(id, agent).changes
+  const match = 'id=? AND ' + freshMessage
+  if (db.prepare(`UPDATE jobs SET status='done', payload_json='{}' WHERE ${match}`).run(id, agent).changes) return true
+  // A stale delivery can be ignored. A failed write must stop the old turn.
+  if (db.prepare(`SELECT 1 FROM jobs WHERE ${match}`).get(id, agent)) throw Error('Correction was not claimed')
+  return false
+}
+
+export function hasQueuedCorrection(db: DatabaseSync, agent: string, opening: number): boolean {
+  return !!db.prepare(`SELECT 1 FROM jobs WHERE ${freshMessage}
+    AND json_extract(payload_json,'$.extraMeta.revisionOf')=?
+    AND json_extract(payload_json,'$.initiator') IS NULL
+    AND json_extract(payload_json,'$.respondedTo') IS NULL
+    AND json_extract(payload_json,'$.entryId') IS NULL
+    AND json_extract(payload_json,'$.fromAgentId') IS NULL
+    AND json_extract(payload_json,'$.missionId') IS NULL LIMIT 1`).get(agent, opening)
 }
 
 /**
@@ -306,13 +326,13 @@ export function consumeQueuedMessage(db: DatabaseSync, id: number, agent: string
  * può ancora girare, la UI non guarda la tabella jobs). Gli altri kind
  * (routine-run, task-run, …) tengono il payload com'è.
  */
-export function completeJob(db: DatabaseSync, job: Job, now: number): void {
-  db.prepare(`
+export function completeJob(db: DatabaseSync, job: Job, now: number): boolean {
+  return db.prepare(`
     UPDATE jobs
     SET status = 'done', lease_until = NULL,
         payload_json = CASE WHEN kind = 'user-message' THEN '{}' ELSE payload_json END
     WHERE ${owned}
-  `).run(job.id, job.attempts, now)
+  `).run(job.id, job.attempts, now).changes === 1
 }
 
 /** Backoff esponenziale tra i tentativi: 30s · 60s · 120s · 240s dopo i primi 4 fallimenti. */
@@ -322,7 +342,30 @@ export function retryDelayMs(attempts: number): number {
 
 export const MAX_ATTEMPTS = 5
 
+// A terminal failure clears the job payload. Only the transcript can tell
+// whether this send had already started, including hidden card answers.
+export function failedBeforeOpening(db: DatabaseSync, agentId: string): Set<number> {
+  const failed = db.prepare("SELECT id FROM jobs WHERE agent_id=? AND kind='user-message' AND status='failed'").all(agentId)
+  const ids = new Set(failed.map(row => Number(row.id)))
+  if (ids.size) {
+    const openings = db.prepare(`SELECT json_extract(meta, '$.queueJobId') AS job
+      FROM entries WHERE agent_id=? AND kind='message' AND role='user' AND meta IS NOT NULL`)
+    for (const row of openings.iterate(agentId)) {
+      if (typeof row.job === 'number') ids.delete(row.job)
+    }
+  }
+  return ids
+}
+
 export type FailOutcome = 'retry' | 'failed'
+
+export type RoutineTerminalFailure = 'unverified' | 'rate-limit' | 'other'
+
+export function failTerminalRoutine(db: DatabaseSync, job: Job, now: number, reason: RoutineTerminalFailure): void {
+  const result = db.prepare(`UPDATE jobs SET status='failed', lease_until=NULL, last_error=?
+    WHERE kind='routine-run' AND ${owned}`).run(reason, job.id, job.attempts, now)
+  if (!result.changes) throw Error('Job lease lost')
+}
 
 /**
  * Registra l'esito negativo di un tentativo: sotto il massimo riprova in

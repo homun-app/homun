@@ -15,7 +15,8 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { useStore, api } from '../store'
 import type { AutoReviewSettings, MainModel } from '../../../shared/types'
 import { DEFAULT_AUTO_REVIEW } from '../../../shared/types'
-import { avatarOf, BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
+import { appearance } from '../bot/use-bot'
+import { BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
 import type { BotFamily, BotColor } from '../../../shared/types'
 import { guideNameOf, GUIDE_NAME_MAX } from '../lib/guide-identity'
 import type { UiLanguageSetting } from '../../../shared/ui-language'
@@ -50,7 +51,7 @@ function SceneColumn({ phrase, bubbleKey, mood, avatar, displayName, width, masc
   phrase: string
   bubbleKey: string
   mood: ReturnType<typeof guideMood>
-  avatar: { family: ReturnType<typeof avatarOf>['family']; color: ReturnType<typeof avatarOf>['color'] }
+  avatar: { family: ReturnType<typeof appearance>['family']; color: ReturnType<typeof appearance>['color'] }
   displayName: string
   width: number
   mascotSize: number
@@ -60,7 +61,7 @@ function SceneColumn({ phrase, bubbleKey, mood, avatar, displayName, width, masc
   // GC1: l'umore è leggibile anche da fuori (data-mood), per la sonda
   const mascot = (
     <div className="guide-float" data-mood={mood}>
-      <Bot family={avatar.family} color={avatar.color} state={mood} size={mascotSize} label={displayName} />
+      <Bot primary family={avatar.family} color={avatar.color} state={mood} size={mascotSize} label={displayName} />
     </div>
   )
   const shadow = (
@@ -180,14 +181,14 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
 }) {
   const { t } = useLingui()
   const familyLabels: Record<BotFamily, string> = {
-    'h-creature': t`Creatura`,
-    'h-robo': t`Robottino`,
-    'h-device': t`Tech`,
-    jelly: t`Gelatina`,
-    pixel: t`Pixel`
+    'h-creature': t`Arco`,
+    'h-robo': t`Capsula`,
+    'h-device': t`Onda`,
+    jelly: t`Cerchio`,
+    pixel: t`Gemma`
   }
   const colorLabels: Record<BotColor, string> = {
-    c1: t`Arancio`, c2: t`Rosa`, c3: t`Verde`, c4: t`Blu`, c5: t`Giallo`, c6: t`Turchese`, c7: t`Grafite`
+    c1: t`Arancio`, c2: t`Rosa`, c3: t`Verde`, c4: t`Blu`, c5: t`Giallo`, c6: t`Turchese`, c7: t`Lavanda`
   }
   return (
     <StepPanel stepKey="welcome" testId="guide-step-welcome">
@@ -222,12 +223,12 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
               className={`flex min-h-[44px] flex-col items-center gap-2 rounded-surface px-2 pb-2 pt-3 transition ${family === f ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'hover:bg-accent/60'}`}
               onClick={() => onPickFamily(f)}
             >
-              <Bot family={f} color={color} state="idle" size={62} track={false} />
+              <Bot primary family={f} color={color} state="idle" size={62} track={false} />
               <Text as="span" size="caption" shrink={false}>{familyLabels[f]}</Text>
             </button>
           ))}
         </div>
-        <div className="mt-2 flex gap-2">
+        <div className="bot-primary-swatches mt-2 flex gap-2">
           {BOT_COLORS.map((c) => (
             <button
               key={c}
@@ -241,7 +242,7 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
               {/* il tondo visibile è da 34 px (mockup), il bersaglio del clic 44 */}
               <span
                 className={`size-[34px] rounded-full ${color === c ? 'shadow-[0_0_0_3px_var(--background),0_0_0_5px_var(--foreground)]' : ''}`}
-                style={{ background: `var(--bot-${c})` }}
+                style={{ background: `var(--bot-soft-${c})` }}
               />
             </button>
           ))}
@@ -338,7 +339,7 @@ function ReadyStep({ modelReady, chosen, computer }: { modelReady: boolean; chos
   const mainAgentId = useStore((st) => st.mainAgentId)
   const providers = useStore((st) => st.providers)
   const main = agents.find((a) => a.id === mainAgentId) ?? null
-  const avatar = main ? avatarOf(main, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c1' as const }
+  const avatar = main ? appearance(main, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c3' as const }
   useEffect(() => {
     let alive = true
     void (async () => {
@@ -352,16 +353,16 @@ function ReadyStep({ modelReady, chosen, computer }: { modelReady: boolean; chos
     })()
     return () => { alive = false }
   }, [chosen, modelReady, providers, t])
-  const familyLabel = avatar.family === 'h-creature' ? t`Creatura`
-    : avatar.family === 'h-robo' ? t`Robottino`
-      : avatar.family === 'h-device' ? t`Tech`
-        : avatar.family === 'jelly' ? t`Gelatina` : t`Pixel`
+  const familyLabel = avatar.family === 'h-creature' ? t`Arco`
+    : avatar.family === 'h-robo' ? t`Capsula`
+      : avatar.family === 'h-device' ? t`Onda`
+        : avatar.family === 'jelly' ? t`Cerchio` : t`Gemma`
   const colorLabel = avatar.color === 'c1' ? t`Arancio`
     : avatar.color === 'c2' ? t`Rosa`
       : avatar.color === 'c3' ? t`Verde`
         : avatar.color === 'c4' ? t`Blu`
           : avatar.color === 'c5' ? t`Giallo`
-            : avatar.color === 'c6' ? t`Turchese` : t`Grafite`
+            : avatar.color === 'c6' ? t`Turchese` : t`Lavanda`
   const rows: Array<{ test: string; k: string; v: string; ok: boolean }> = [
     { test: 'guide-summary-bot', k: t`Il tuo bot`, v: `${main?.name ?? 'Bot'} · ${familyLabel}, ${colorLabel.toLowerCase()}`, ok: true },
     // OB2: la riga «Computer» c'è quando il passo c'è — pronto, in
@@ -453,7 +454,7 @@ export function GuideView() {
   }, [state?.step, paths])
 
   const mainAgent = agents.find((a) => a.id === mainAgentId) ?? null
-  const savedAvatar = mainAgent ? avatarOf(mainAgent, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c1' as const }
+  const savedAvatar = mainAgent ? appearance(mainAgent, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c3' as const }
   if (!state || state.step === 'chat') return null
   const daemonStep = state.step
 

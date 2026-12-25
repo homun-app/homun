@@ -85,9 +85,9 @@ function positiveInt(v: unknown, name: string): number | undefined {
 function sliceLines(lines: string[], opts: ExtractOptions): { parts: ExtractPart[]; first: number } {
   const da = positiveInt(opts.da, 'da') ?? 1
   const a = positiveInt(opts.a, 'a') ?? lines.length
+  if (da > lines.length) throw new ExtractError('range', `da (${da}) is past the end of the file (${lines.length} lines).`)
   if (a < da) throw new ExtractError('range', `a (${a}) is before da (${da}).`)
-  const first = Math.min(da, Math.max(lines.length, 1))
-  return { parts: lines.slice(first - 1, a).map((text) => ({ label: null, text })), first }
+  return { parts: lines.slice(da - 1, a).map((text) => ({ label: null, text })), first: da }
 }
 
 // ---- testo e codice ----

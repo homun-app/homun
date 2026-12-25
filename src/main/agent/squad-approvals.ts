@@ -25,7 +25,7 @@ export function squadApprovalCategory(entry: {
   const tool = String(meta.tool ?? '')
   const input = (meta.input ?? {}) as Record<string, unknown>
   const browserAsk = (meta.browserAsk ?? null) as { kind?: string; name?: string } | null
-  if (tool === 'fill_credential' || tool === 'save_contact') return 'dati-tuoi'
+  if (tool === 'screen_read' || tool === 'fill_credential' || tool === 'save_contact') return 'dati-tuoi'
   if (tool === 'browser_type' && (browserAsk?.kind === 'probe')) return 'dati-tuoi'
   // i pagamenti del browser: il clic di conferma con parole di pagamento
   if ((tool === 'browser_click' || tool === 'browser_type' || tool === 'browser_select' || tool === 'browser_press_key') &&
@@ -128,6 +128,8 @@ export function missionGrantKey(squadId: number, target: string): string {
 // ---- la raccolta delle card pendenti della squadra ----
 
 export interface SquadPendingApproval {
+  memberModel?: boolean
+  delegatedRoutine?: boolean
   agentId: string
   agentName: string
   approvalId: string
@@ -163,6 +165,8 @@ export function collectPendingApprovals(
         approvalId: meta.approvalId,
         tool: String(meta.tool ?? ''),
         phrase: e.content,
+        ...(meta.tool === 'update_state' && (meta.input as { target?: string })?.target === 'member_model' ? { memberModel: true } : {}),
+        ...(meta.tool === 'update_state' && (meta.input as { action?: string })?.action === 'delegate' ? { delegatedRoutine: true } : {}),
         category: squadApprovalCategory(e),
         why: squadApprovalWhy(meta),
         when: e.createdAt,

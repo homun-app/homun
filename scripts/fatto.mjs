@@ -15,13 +15,14 @@
 // VUOTA e poi si cancella. Conta anche i processi Electron e --homun-daemon
 // DEL REPO per eseguibile (ps -axo pid=,comm=). Non fa commit, non tagga e
 // non tocca il REPORT. Esce con 1 se un passo è rosso.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { openSync, closeSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PREFISSI_REPO, filtraRepo, nuoveDelRepo, residuiRadice } from './lib/temporanei-fatto.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const USCITE = join(ROOT, 'fatto-uscite') // in .gitignore: i log restano leggibili dopo la corsa
 const ESITO = join(ROOT, 'fatto-esito.md') // in .gitignore
 const argv = process.argv.slice(2)

@@ -1,6 +1,7 @@
 // Stato di modulo e funzioni di supporto condivise dalle fasi del turno
 // (apertura, preparazione, passi, chiusura). Stavano tutte in loop.ts: vivono
 // qui perché ogni fase le usa SENZA importare loop.ts (niente cicli).
+import { bindDraft, readDraftServers } from '../../mcp/draft-route'
 import {
   getAgent, getEntries, updateAgent, appendEntry, updateEntryMeta, getSetting,
   type AppendEntry
@@ -327,7 +328,9 @@ export function appendSend(
     meta: {
       call: { id: call.id, name: call.name, arguments: call.arguments }, message,
       ...(cardUi ? { ui: cardUi } : {}),
-      ...extra, ...(taskId !== undefined ? { taskId } : {})
+      ...extra, ...(taskId !== undefined ? { taskId } : {}),
+      ...(message.type === 'draft' && message.via?.tool.startsWith('mcp__')
+        ? bindDraft(readDraftServers(), message.via.tool, agentId) : {})
     }
   })
   // A1 (fase centro-autorizzazioni): anche la BOZZA d'invio in attesa entra

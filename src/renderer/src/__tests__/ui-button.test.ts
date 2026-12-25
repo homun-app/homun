@@ -1,7 +1,7 @@
 // Fase design (DS2): Button — il bottone UNICO dell'interfaccia, al posto delle
 // pillole scritte a mano pagina per pagina («Aggiungi», «Riprova», le icone
-// delle testate). Quattro varianti, due altezze (32 / 36 px), due forme
-// (pillola o rettangolo) scelte UNA volta per tipo, il solo-icona quadrato.
+// delle testate). Quattro varianti, due altezze (32 / 36 px), una forma
+// con lo stesso raggio per tutti i ruoli, il solo-icona quadrato.
 // Qui si prova la vista resa in node: classi dei token di DS1 (e, col CSS
 // compilato da styles.css, nessuna classe morta), l'anello del fuoco solo da
 // tastiera, le prop che passano, il clic VERO (capture.els, come
@@ -88,8 +88,8 @@ describe('DS2: Button — le varianti', () => {
     for (const variant of VARIANTI) {
       for (const size of ['sm', 'md']) {
         for (const icon of [false, true]) {
-          for (const shape of [undefined, 'pill', 'control']) {
-            const cls = of({ variant, size, icon, shape, 'aria-label': 'x' }, ...(icon ? [createElement(X)] : ['x']))
+          for (const surface of ['card', 'page']) {
+            const cls = of({ variant, size, icon, surface, 'aria-label': 'x' }, ...(icon ? [createElement(X)] : ['x']))
             for (const c of cls) tutte.add(c)
           }
         }
@@ -120,24 +120,22 @@ describe('DS2: Button — taglia e forma', () => {
     expect(sm.concat(of({}, 'x')).filter((c) => /^py-|^pt-|^pb-/.test(c))).toEqual([])
   })
 
-  it('la forma si decide UNA volta per tipo: primary è una pillola (rounded-full), secondary, ghost e destructive sono rettangolari (rounded-control)', () => {
-    for (const props of [{}, { variant: 'primary' }]) {
-      expect(of(props, 'x')).toContain('rounded-full')
-      expect(of(props, 'x')).not.toContain('rounded-control')
-    }
-    for (const variant of ['secondary', 'ghost', 'destructive']) {
-      expect(of({ variant }, 'x')).toContain('rounded-control')
-      expect(of({ variant }, 'x')).not.toContain('rounded-full')
+  it('tutte le azioni mantengono lo stesso raggio a ogni taglia e su ogni superficie', () => {
+    for (const variant of VARIANTI) {
+      for (const size of ['sm', 'md']) {
+        for (const surface of ['page', 'card']) {
+          const cls = of({ variant, size, surface }, 'x')
+          expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+        }
+      }
     }
   })
 
-  it('la forma data da fuori vince sulla scelta di tipo: resta una classe di raggio sola', () => {
-    const piatto = of({ shape: 'control' }, 'x')
-    expect(piatto).toContain('rounded-control')
-    expect(piatto).not.toContain('rounded-full')
-    const pillola = of({ variant: 'secondary', shape: 'pill' }, 'x')
-    expect(pillola).toContain('rounded-full')
-    expect(pillola).not.toContain('rounded-control')
+  it('il raggio resta identico anche in attesa o con azione disabilitata', () => {
+    for (const variant of VARIANTI) {
+      const cls = of({ variant, disabled: true, 'aria-busy': true }, 'x')
+      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+    }
   })
 
   it('solo icona: quadrato quanto alto (w- = h-), nessun respiro laterale; sm è 32 per 32', () => {
@@ -154,18 +152,11 @@ describe('DS2: Button — taglia e forma', () => {
     expect(sm).not.toContain('w-control')
   })
 
-  it('solo icona: ghost è tondo come le icone delle testate; primary resta la pillola; secondary e destructive restano rettangolari', () => {
-    const icona = (props: Record<string, unknown>): string[] => of({ icon: true, ...props }, createElement(X))
-    expect(icona({ variant: 'ghost' })).toContain('rounded-full')
-    expect(icona({ variant: 'ghost' })).not.toContain('rounded-control')
-    expect(icona({})).toContain('rounded-full')
-    for (const variant of ['secondary', 'destructive']) {
-      expect(icona({ variant })).toContain('rounded-control')
-      expect(icona({ variant })).not.toContain('rounded-full')
+  it('solo icona: ogni ruolo ha lo stesso bordo circolare', () => {
+    for (const variant of VARIANTI) {
+      const cls = of({ variant, icon: true, 'aria-label': 'Chiudi' }, createElement(X))
+      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
     }
-    // e anche qui la forma data vince
-    expect(icona({ variant: 'ghost', shape: 'control' })).toContain('rounded-control')
-    expect(icona({ variant: 'ghost', shape: 'control' })).not.toContain('rounded-full')
   })
 })
 
@@ -252,12 +243,12 @@ describe('DS2: Button — asChild e className', () => {
     expect(cls).toContain('text-primary-foreground')
   })
 
-  it('buttonVariants da solo dà le classi del bottone, con la forma di tipo e quella data', () => {
+  it('buttonVariants da solo dà le classi del bottone, con il raggio comune', () => {
     const variantOf = (props: Record<string, unknown>): string[] => (buttonVariants(props as never) ?? '').split(/\s+/)
     expect(variantOf({ variant: 'primary' })).toContain('rounded-full')
-    expect(variantOf({ variant: 'secondary' })).toContain('rounded-control')
+    expect(variantOf({ variant: 'secondary' })).toContain('rounded-full')
     expect(variantOf({ variant: 'ghost', icon: true })).toContain('rounded-full')
-    expect(variantOf({ variant: 'primary', shape: 'control' })).toContain('rounded-control')
+    expect(variantOf({ variant: 'destructive', surface: 'card' })).toContain('rounded-full')
     expect(variantOf({ variant: 'secondary', size: 'sm' })).toContain('h-control-sm')
     expect(variantOf({ className: 'mt-2' })).toContain('mt-2')
   })
@@ -300,7 +291,7 @@ describe('K2 (fase conversione-chat): Button link — il bottone di PAROLE', () 
 describe('K4a (fase conversione-chat): Button surface="card" — il secondario DENTRO una card in chat', () => {
   it('il secondario sulla card è un passo più CHIARO (fondo card), non più quello di fabbrica che ci sparirebbe dentro; il resto del bottone non cambia', () => {
     const cls = of({ variant: 'secondary', surface: 'card' }, 'Scarta')
-    for (const k of ['bg-card', 'hover:bg-card/80', 'text-foreground', 'h-control', 'rounded-control', 'text-body', 'font-medium']) expect(cls, k).toContain(k)
+    for (const k of ['bg-card', 'hover:bg-card/80', 'text-foreground', 'h-control', 'rounded-full', 'text-body', 'font-medium']) expect(cls, k).toContain(k)
     for (const k of ['bg-muted', 'hover:bg-muted/70']) expect(cls, k).not.toContain(k)
     expect(cls.filter((c) => c.startsWith('bg-'))).toEqual(['bg-card'])
   })

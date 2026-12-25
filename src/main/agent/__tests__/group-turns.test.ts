@@ -44,6 +44,18 @@ function plan(over: Partial<Parameters<typeof planGroupTurns>[0]> = {}) {
 }
 
 describe('parseMentions (puro)', () => {
+  it('routes large teams without implicit fan-out or partial broadcasts', () => {
+    const members = [...MEMBERS, ...Array.from({ length: 6 }, (_, i) => ({ id: 'x'+i, name: 'X'+i }))]
+    expect(plan({ members }).turns.map(t => t.memberId)).toEqual(['agent_coord'])
+    const send = (text: string) => plan({ members, message: { id: 11, authorKind: 'user', authorId: null, text, depth: 0 } })
+    expect(send('@X0 @X1 @X2 @X3 @X4').turns).toHaveLength(6)
+    for (const text of ['@tutti', '@X0 @X1 @X2 @X3 @X4 @X5']) {
+      expect(send(text).turns).toEqual([])
+      expect(send(text).systemNotice).toContain('six recipients')
+    }
+    expect(plan({ members, message: { id: 12, authorKind: 'agent', authorId: 'agent_coord', text: 'ok', depth: 1 } }).turns).toEqual([])
+  })
+
   it('nessuna menzione', () => {
     const r = parseMentions('ciao a tutti, come state?', MEMBERS)
     expect(r).toEqual({ all: false, ids: [] })

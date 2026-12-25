@@ -51,6 +51,7 @@ export interface ModelSelectProps {
   value: FallbackRoute | null
   onChange(route: FallbackRoute | null): void
   /** revisore (I1.3): prima voce «Nessuno» — salva null */
+  visionOnly?: boolean
   allowNone?: boolean
   /** pannello del bot (I1.3): prima voce «Come gli altri · <modello principale>» */
   allowFollowMain?: boolean
@@ -112,7 +113,7 @@ function ThinkingLevels({ levels, thinking, onThinking }: { levels: ThinkingSett
 }
 
 export function ModelSelect({
-  value, onChange, allowNone, allowFollowMain, thinking, onThinking, followModel,
+  value, onChange, visionOnly, allowNone, allowFollowMain, thinking, onThinking, followModel,
   placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName
 }: ModelSelectProps) {
   const { t } = useLingui()
@@ -180,11 +181,12 @@ export function ModelSelect({
     () => modelEntries(active, Object.fromEntries(
       active.map((p) => {
         const st = modelsBy[p.id]
-        return [p.id, st && st.state === 'ok' ? st.models : []]
+        const list = st && st.state === 'ok' ? st.models : []
+        return [p.id, visionOnly ? list.filter(m => m.vision === true) : list]
       })
     ) as Record<string, ModelInfo[]>),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [providers, modelsBy]
+    [providers, modelsBy, visionOnly]
   )
   const filtered = useMemo(() => filterModelEntries(entries, query), [entries, query])
 
@@ -345,6 +347,7 @@ export function ModelSelect({
                 modello già scelto: servono per TORNARE indietro) */}
             {allowFollowMain && (
               <button
+                type="button"
                 role="option"
                 aria-selected={!value || !value.model}
                 className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
@@ -358,6 +361,7 @@ export function ModelSelect({
             )}
             {allowNone && (
               <button
+                type="button"
                 role="option"
                 aria-selected={!value}
                 className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
@@ -383,6 +387,7 @@ export function ModelSelect({
                       <p className="flex h-row-side items-center gap-2 px-row-inset text-small">
                         <span className="text-destructive">{t`Non risponde`}</span>
                         <button
+                          type="button"
                           className="rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
                           onClick={() => { setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'loading' } })); void api.listModels(p.id).then((ms) => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } }))).catch(() => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } }))) }}
                         >
@@ -419,6 +424,7 @@ export function ModelSelect({
                       const selected = !!value && value.providerId === e.providerId && value.model === e.model.id
                       return (
                         <button
+                          type="button"
                           key={e.key}
                           id={`${listId}-${abs}`}
                           role="option"
@@ -456,6 +462,7 @@ export function ModelSelect({
                     <ProviderMark kind={kind} name={KIND_LABELS[kind] ?? kind} size="sm" />
                     <span className="min-w-0 flex-1 truncate text-body">{KIND_LABELS[kind] ?? kind}</span>
                     <button
+                      type="button"
                       className="shrink-0 rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
                       onClick={() => setConnectKind(kind)}
                     >

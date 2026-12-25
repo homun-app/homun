@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { missionLatency } from './lib/mission-latency.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda } from './lib/sonda.mjs'
@@ -59,12 +61,29 @@ try {
   await shot('brief')
   model.requests.length = 0
   answer('Bozza per Alfa. 10 ore × 40 € = 410 €. «10 ore a 40 euro» [Brief A].')
-  const started = Date.now()
+  const proposal = missionLatency(text => text.includes('10 ore × 40 € = 400 €') &&
+    text.includes('«10 ore a 40 euro» [Brief A]') && text.includes('«Solo bozza» [Contratto B]'))
+  const observe = async observer => {
+    const row = (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1)
+    let acceptance
+    if (row.mission.state === 'accepted') {
+      const profile = new DatabaseSync(s.db, { readOnly:true })
+      try {
+        acceptance = profile.prepare(`SELECT r.root, r.version, r.reviewed_at AS at
+          FROM mission_reviews r JOIN team_missions m ON m.root=r.root AND m.approved_message=r.version
+          WHERE r.root=? AND r.decision='accepted' AND m.state='accepted'`).get(row.id)
+      } finally { profile.close() }
+    }
+    return observer.observe(row, Date.now(), acceptance)
+  }
   await s.clicTesto('Avvia missione')
   await s.attendiTestid('team-mission')
   const last = `[...document.querySelectorAll('[data-testid="team-mission"]')].at(-1)`
   const review = () => s.attendi(`${last}?.innerText.includes('Da verificare')`, { entro: 20000, motivo: 'consegna verificabile' })
   await s.attendi(`${last}?.innerText.includes('Manca la citazione')`, { entro: 20000 })
+  const incomplete = await observe(proposal)
+  assert.equal(incomplete.state, 'incomplete')
+  assert.equal(incomplete.validMs, null)
   assert.ok(await s.eval(`return !${last}.innerText.includes('Accetta consegna')`))
   await s.clicTesto('Vai al prossimo criterio')
   assert.equal(await s.eval("return document.activeElement.getAttribute('aria-label')"), 'Indica il totale in euro')
@@ -80,7 +99,6 @@ try {
   assert.match(await coverage(1), /Riferimenti presenti 0\/1[\s\S]*Manca la citazione/)
   assert.ok(await s.eval(`return ${last}.innerText.includes('Criteri confermati 1/2')`))
   await shot('missing')
-  const proposalMs = Date.now() - started
   assert.ok(model.requests.some(r => r.lastUser.includes('Cita il brief')))
   assert.ok(model.requests.some(r => r.lastUser.includes('calcola il totale')))
   await s.attendiTestid('mission-plan')
@@ -92,6 +110,7 @@ try {
   await s.clicTesto('Invia correzione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 2`)
   await review()
+  assert.ok((await observe(proposal)).validMs > incomplete.firstResponseMs)
   assert.ok(model.requests.some(r => r.lastUser.includes('Aggiungi il riferimento')))
   await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
   assert.ok(await s.eval(`return [...${last}.querySelectorAll('[role="switch"]')].length === 3 && [...${last}.querySelectorAll('[role="switch"]')].every(x => x.getAttribute('aria-checked') === 'false')`))
@@ -125,6 +144,8 @@ try {
   await shot('dark')
   await s.clicTesto('Accetta consegna')
   await s.attendiTesto('Consegna accettata')
+  const accepted = await observe(proposal)
+  assert.ok(accepted.closedMs >= accepted.validMs && accepted.closedMs !== null)
   const messages = await s.rpc(`groupMessages(${ctx.group.id})`)
   const missions = messages.filter(m => m.mission).map(m => m.mission)
   assert.deepEqual(missions[1].revisionTargets, [1])
@@ -147,10 +168,15 @@ try {
   await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
   model.script.length = 0
   answer('{"above":["A"],"atLimit":["B"],"unchanged":["C"],"added":["D"],"removed":["E"],"zeroBase":["F"],"ambiguous":[]}')
-  const listStart = Date.now()
+  const price = missionLatency(text => {
+    assert.deepEqual(JSON.parse(text), expected)
+    return true
+  })
   await s.clicTesto('Avvia missione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 3`)
   await review()
+  const open = await observe(price)
+  assert.ok(open.validMs !== null && open.closedMs === null)
   assert.ok(await s.eval(`return ${last}.innerText.includes("Verifica manuale")`))
   await s.clicTesto('Chiedi correzione')
   await s.attendiTesto('Criteri da correggere 2/2')
@@ -159,7 +185,6 @@ try {
   await shot('selective')
   await s.clicTesto('Indietro')
   await s.attendiTesto('Accetta consegna')
-  const priceMs = Date.now() - listStart
   const data = await s.rpc(`groupMessages(${ctx.group.id})`)
   const lastResult = data.filter(m => m.mission).at(-1).mission
   assert.deepEqual(JSON.parse(lastResult.result), expected)
@@ -214,6 +239,8 @@ try {
   assert.ok(planned.calls >= 2)
   console.log('Planning, user edit and execution OK')
   // A correct quotation cannot establish a correct conclusion.
+  const calculation = missionLatency(text => text.includes('10 ore × 40 € = 400 €') &&
+    text.includes('«10 ore a 40 euro» [Brief Alfa]'))
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Solo bozza.')
   await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il compenso')
@@ -225,6 +252,8 @@ try {
   await s.clicTesto('Avvia missione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 5`)
   await review()
+  const wrong = await observe(calculation)
+  assert.ok(wrong.reviewMs !== null && wrong.validMs === null)
   const clickLast = text => s.eval(`const b = [...${last}.querySelectorAll('button')].find(x => x.innerText === ${JSON.stringify(text)})
     if (!b || b.disabled) throw Error('Action unavailable')
     b.click(); return true`)
@@ -245,6 +274,7 @@ try {
   await clickLast('Invia correzione')
   await s.attendi(`document.querySelectorAll('[data-testid="team-mission"]').length === 6`)
   await review()
+  assert.ok((await observe(calculation)).validMs > wrong.reviewMs)
   assert.ok(model.requests.some(r => r.lastUser.includes('flaggedCriteria')))
   await clickLast('Verifica bozza in locale')
   await s.attendi(`${last}.innerText.includes('Controllo limitato')`, { entro: 20000 })
@@ -253,6 +283,8 @@ try {
   await s.clicAria('Calcola il compenso')
   await clickLast('Accetta consegna')
   await s.attendi(`${last}.innerText.includes('Consegna accettata')`)
+  const corrected = await observe(calculation)
+  assert.ok(corrected.closedMs !== null && corrected.closedMs >= corrected.validMs)
   const ledger = `${last}.querySelector('[data-testid="mission-ledger"]')`
   await s.eval(`${ledger}.click();return true`)
   await s.attendi(`${ledger}.getAttribute('aria-expanded') === 'true'`)
@@ -307,7 +339,7 @@ try {
   }
   console.log('Disputed and failed checks require evidence before a separate confirmation')
   console.log('Independent calculation and human decision OK')
-  console.log('First draft ms', { proposalMs, priceMs })
+  console.log('Mission latency ms', JSON.stringify({proposal:accepted,price:open,calculation:corrected}))
   console.log('P1 OK', missions.map(m => ({ state: m.state, calls: m.calls })))
 } catch (e) {
   console.error(await s.eval('return document.body.innerText.slice(-650)').catch(() => 'no page'))

@@ -109,9 +109,8 @@ describe('G1: i componenti usano i token, non il colore del bot', () => {
     // Chat.tsx non ha più alcun var(--bot- (prima ce l'aveva per la bolla)
     expect(chat).not.toContain('var(--bot-')
     // TeamChat.tsx lo conserva SOLO per l'identità: la pillola @menzione
-    // (colore del bot menzionato + --bot-ink per il testo su di essa) e il
-    // nome/riepilogo del bot — 3 occorrenze, nessuna per l'utente
+    // (colore del bot menzionato + --bot-ink per il testo su di essa) — 2 occorrenze, nessuna per l'utente
     const botUses = team.split('var(--bot-').length - 1
-    expect(botUses).toBe(3)
+    expect(botUses).toBe(2)
   })
 })

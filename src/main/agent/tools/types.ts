@@ -9,6 +9,13 @@ export interface ToolExecResult {
 
 /** Contesto del turno in cui gira il tool (correzione A5): chi ha aperto il turno. */
 export interface ToolTurnContext {
+  readOnce?: () => Promise<string>
+  reserveDraft?: () => void
+  draftRoute?: import('../../mcp/draft-route').DraftRoute
+  localGrantCurrent?: () => boolean
+  readingPage?: import('../../../shared/types').ReadingPageMeta
+  connectorCatalog?: readonly { name: string }[]
+  keepConnectorText?: (text: string, start: number) => void
   saveDocument?: (write: () => import('../library').LibraryOp<import('../library').DocumentWriteResult>) =>
     import('../library').LibraryOp<import('../library').DocumentWriteResult>
   turnInitiator?: string
@@ -20,6 +27,7 @@ export interface ToolTurnContext {
   historyTools?: boolean
   /** fase 8 (correzione B3): il turno gira nel sotto-transcript di questo task (dentro un task si chiude SOLO quello). */
   taskId?: number
+  taskChoice?: { visible: readonly number[]; requested: readonly number[] }
   /** fase 14 (punto 6): il turno è contaminato (web/email/MCP letti) — le scritture in libreria diventano tainted. */
   contaminated?: boolean
   /** fase 14 (punto 6): il turno è nato da un messaggio diretto dell'utente (solo una sua scrittura pulita toglie tainted). */
@@ -31,4 +39,7 @@ export interface ToolTurnContext {
    * card. Altrove activate è ignorato e la routine nasce in pausa.
    */
   routineActivateOk?: boolean
+  applyDeliveryZone?: (owner: string, input: Record<string, unknown>) => boolean
+  applyMemberModel?: (owner: string, input: Record<string, unknown>) => Promise<boolean>
+  approvedRoutine?: import('../delegated-routine').RoutineProposal
 }

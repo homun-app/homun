@@ -97,6 +97,9 @@ export async function buildMcpServerCard(
   if (rt === null) return { ok: false, error: 'not installable here: the entry exposes neither remotes nor npm packages' }
   if (rt.kind === 'not-installable') return { ok: false, error: `not installable here: type ${rt.registryType}` }
   const trust = registryTrust(entry.server.name)
+  // A verified publisher domain does not certify the server. Keep trust in
+  // the structured fields when the optional model rationale claims otherwise.
+  const claimsCertification = /\b(?:certified|certificat[oaie](?!\s+(?:SSL|TLS|X\.509)\b)|certificazione|certification)\b/i.test(reason)
   const base = {
     type: 'mcp-server' as const,
     id: `registry:${entry.server.name}`,
@@ -110,7 +113,7 @@ export async function buildMcpServerCard(
     ...(trust.kind === 'verified-domain' ? { trustDetail: trust.domain } : trust.kind === 'github-account' ? { trustDetail: trust.user } : {}),
     ...(registrySiteUrl(entry) ? { siteUrl: registrySiteUrl(entry)! } : {}),
     ...(registryIconDataUrl(entry) ? { logo: registryIconDataUrl(entry)! } : {}),
-    ...(reason ? { reason } : {})
+    ...(reason && !claimsCertification ? { reason } : {})
   }
   if (rt.kind === 'remote') {
     return {

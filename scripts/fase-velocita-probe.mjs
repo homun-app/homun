@@ -19,6 +19,7 @@
 // solo un turno normale e i NUMERI degli strumenti offerti in JSON.
 // A FINE SONDA si chiude ANCHE il daemon di sviluppo (pid in daemon.lock
 // dentro la cartella dati temporanea), la cartella viene rimossa, nessun push.
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
@@ -29,7 +30,7 @@ import { join, resolve } from 'node:path'
 const ROOT = process.env.SANDBOT_PROBE_ROOT ?? resolve(import.meta.dirname, '..')
 const BASELINE = process.argv.includes('--baseline')
 // Vincoli della fase: temporanei SOLO con mkdtemp nella cartella indicata
-const TMP = mkdtempSync('/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T/sandbot-fase-velocita-')
+const TMP = mkdtempSync(baseTemporanea() + '/sandbot-fase-velocita-')
 const DATA = join(TMP, 'data')
 const SHOTS = join(ROOT, 'docs', 'catture', 'fase-velocita')
 mkdirSync(DATA, { recursive: true })
@@ -120,6 +121,7 @@ const launchApp = () => {
     cwd: ROOT,
     env: {
       HOME: process.env.HOME,
+      ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
       SANDBOT_TEST_USER_DATA: DATA,
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),
@@ -245,6 +247,11 @@ try {
   // ---- setup: provider finto + il bot principale ----
   log('configuro provider finto e il bot…')
   await rpc(`saveProvider(${JSON.stringify({ id: 'finto', name: 'Finto (locale)', kind: 'openai-compatible', baseUrl: `http://127.0.0.1:${providerPort}/v1`, apiKey: 'chiave-finta-di-prova', enabled: true })})`)
+  await rpc("settingsSet('models.main', {providerId:'finto',model:'finto',thinking:null})")
+  await rpc("settingsSet('ui.language','it')")
+  for (const step of ['welcome', 'model', 'computer', 'approvals']) {
+    await rpc(`onboardingAdvance('${step}', 'skipped')`)
+  }
   const agents0 = await rpc('listAgents()')
   const bot = agents0[0]
   if (!bot) throw new Error('nessun bot (onboarding?)')
@@ -392,8 +399,17 @@ try {
       b.click()
       return 'menu aperto'
     `)
-    check('S2 il menu offre Predefinito/Spento/Basso/Medio/Alto',
-      await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Spento' && x.offsetParent !== null)`, 8_000))
+    const slider = '[role="slider"][aria-label="Livello di ragionamento"]'
+    const level = () => pageEval(`return document.querySelector('${slider}')?.getAttribute('aria-valuetext')`)
+    const step = async (key, code, expected) => {
+      await pageEval(`document.querySelector('${slider}').focus()`)
+      for (const type of ['keyDown', 'keyUp']) {
+        await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code })
+      }
+      check('S2 livello ' + expected, await waitDom(`document.querySelector('${slider}')?.getAttribute('aria-valuetext') === '${expected}'`, 8000), await level())
+    }
+    check('S2 il cursore parte da Predefinito e offre cinque livelli',
+      await waitDom(`document.querySelector('${slider}')?.getAttribute('aria-valuemax') === '4' && document.querySelector('${slider}').getAttribute('aria-valuetext') === 'Predefinito'`, 8000))
     await sleep(400)
     await shot('selettore-ragionamento-1440-chiaro.png')
     await setDark(true)
@@ -406,13 +422,10 @@ try {
     await setDark(false)
     await setWindowWidth(1440)
     // si mette «Spento» DAL MENU e la richiesta seguente porta "none"
-    await pageEval(`
-      const item = [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.offsetParent !== null && x.textContent.trim() === 'Spento')
-      if (!item) throw new Error('voce Spento non trovata: ' + [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim()).join(', '))
-      item.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
-      item.click()
-      return 'spento'
-    `)
+    for (const name of ['Spento', 'Basso', 'Medio', 'Alto']) await step('ArrowRight', 39, name)
+    await step('Home', 36, 'Predefinito')
+    await step('ArrowRight', 39, 'Spento')
+    for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(800)
     pushText('Risposta spenta.')
     await uiSend('Ora senza ragionare.')

@@ -8,7 +8,7 @@ import { scheduleTurnsForMessage, createGroup, addGroupMessage, addGroupMember, 
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import { currentMission, inMission, missionDispatchBlocked } from '../../main/store/mission-context'
 import { enqueueJob } from '../../main/store/jobs'
-import { insertSubagent, getSubagent, newSubagentId, newSubagentBatchId } from '../../main/store/subagents'
+import { openSubagentsOf, insertSubagent, getSubagent, newSubagentId, newSubagentBatchId } from '../../main/store/subagents'
 import { summarizeWithLlm } from '../../main/agent/compaction'
 import { JobWorker } from '../worker'
 import { makeJobRunner } from '../run-job'
@@ -41,7 +41,7 @@ const dir = mkdtempSync(join(TEST_TMP_BASE,'sandbot-consuntivo-'))
 setDataDir(dir)
 afterAll(() => { db().close(); rmSync(dir,{recursive:true,force:true}) })
 
-function fixture() {
+function fixture(withPeer = false) {
   setSetting('providers',[local,fake])
   const lead = createAgent('Ada','Lead')
   const member = createAgent('Max','Private role')
@@ -49,6 +49,11 @@ function fixture() {
   updateAgent(member.id,{providerId:local.id, model})
   const {id} = createGroup('Studio','',lead.id,[],lead.id)
   addGroupMember(id, member.id)
+  if (withPeer) {
+    const peer = createAgent('Peer','Secondary')
+    updateAgent(peer.id,{providerId:local.id, model})
+    addGroupMember(id,peer.id)
+  }
   const root = missionCommand(id,{ action:'start', objective:'Private brief', criteria:['Review'] })
   const info = () => teamMissions(id).get(root)!
   const post = (text:string, summary=false) => addGroupMessage({groupId:id,rootId:root,authorKind:'agent',
@@ -57,6 +62,73 @@ function fixture() {
     db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
   }}
 }
+
+it('limits list_agents to the current mission and rechecks membership on every call', async () => {
+  const { id, root, lead, member, close } = fixture()
+  try {
+    const { listAgentsTool } = await import('../../main/agent/tools/agents')
+    const list = (agent = lead.id) => listAgentsTool(agent, 'list_agents', {}, {}).then(r => r.output)
+    const late = createAgent('LateJoiner', 'Private description')
+    addGroupMember(id, late.id)
+    createGroup('OtherProject', '', lead.id, [], lead.id)
+    expect(await list()).toContain('OtherProject')
+    expect(await list()).toContain('LateJoiner')
+    await inMission(root, async () => {
+      const first = await list()
+      expect(first).toContain('Studio')
+      expect(first).toContain('Max')
+      expect(first).not.toContain('OtherProject')
+      expect(first).not.toContain('LateJoiner')
+      expect(await list(late.id)).not.toContain('Max')
+      db().prepare('UPDATE agents SET archived_at = ? WHERE id = ?').run(Date.now(), member.id)
+      expect(await list()).not.toContain('Max')
+      expect(await list(member.id)).not.toContain('Studio')
+      db().prepare('UPDATE agents SET archived_at = NULL WHERE id = ?').run(member.id)
+      removeGroupMember(id, member.id)
+      addGroupMember(id, member.id)
+      expect(await list()).not.toContain('Max')
+    })
+    expect(await inMission(-1, () => list())).not.toContain('OtherProject')
+  } finally { close() }
+})
+
+it.each([[null, 615], [615, null], [615, 616]] as const)(
+  'keeps child results and controls in their originating scope (%s vs %s)', async (owner, other) => {
+    const { runSubagentTool } = await import('../../main/agent/turn/turn-helpers')
+    const parent = createAgent('Owner', '')
+    const id = newSubagentId()
+    const batchId = newSubagentBatchId()
+    const now = Date.now()
+    const tool = (scope: number | null, name: string) => inMission(scope ?? undefined, () =>
+      runSubagentTool(parent.id, { name }, { id, text: 'Follow up' }, {
+        emit: () => {}, inGroupTurn: scope !== null, inSubagent: false, untrustedTurn: false,
+        automatic: false, spawnsInTurn: 0, batchIdOf: newSubagentBatchId
+      }))
+    inMission(owner ?? undefined, () => insertSubagent(db(), {
+      id, parentId: parent.id, parentTaskId: null, batchId, title: 'Private child', brief: 'Details',
+      createdAt: now, deadlineAt: now + 60000
+    }))
+    try {
+      expect(openSubagentsOf(db(), parent.id)).toBe(1)
+      expect(openSubagentsOf(db(), parent.id, owner)).toBe(1)
+      expect.soft(openSubagentsOf(db(), parent.id, other)).toBe(0)
+      expect.soft((await tool(other, 'stop_subagent')).output).toContain('Subagent not found')
+      expect.soft(getSubagent(db(), id)?.status).toBe('queued')
+      db().prepare("UPDATE subagents SET status='done',summary='private-result-615' WHERE id=?").run(id)
+      expect((await tool(owner, 'check_subagent')).output).toContain('private-result-615')
+      expect.soft((await tool(other, 'check_subagent')).output).toContain('Subagent not found')
+      expect.soft((await tool(other, 'message_subagent')).output).toContain('Subagent not found')
+      expect(getSubagent(db(), id)?.status).toBe('done')
+      db().prepare("UPDATE subagents SET status='stopped-loop' WHERE id=?").run(id)
+      expect((await tool(owner, 'check_subagent')).output).toContain('private-result-615')
+      expect((await tool(owner, 'message_subagent')).output).toContain('does not reopen')
+      expect(db().prepare('SELECT id FROM jobs WHERE agent_id=?').get(id)).toBeUndefined()
+    } finally {
+      db().prepare('DELETE FROM jobs WHERE agent_id=?').run(id)
+      db().prepare('DELETE FROM subagents WHERE id=?').run(id)
+    }
+  }
+)
 
 it('links compaction, a real queued child, recovery and local inspection once across wake-up', async () => {
   const {id,root,lead,info,post,close} = fixture()
@@ -135,6 +207,7 @@ it.each(['expired','revoked','cloud','oversize','late'])('rejects %s assignments
 
 it('returns the local reply to exactly one closing coordinator turn', async () => {
   const {root,member,lead,info,post,close} = fixture()
+  const apps = vi.spyOn(await import('../../main/mcp'), 'appsForAgent').mockResolvedValue(['PRIVATE_PEER_APP'])
   try {
     const real = makeJobRunner(db())
     const ran: string[] = []
@@ -147,6 +220,7 @@ it('returns the local reply to exactly one closing coordinator turn', async () =
           if (!job.payload.closing) scheduleTurnsForMessage(post('@Max verify'),emit)
           else {
             expect(opening).toContain('Local finding')
+            expect(opening).not.toContain('"unreturnedSpecialists":')
             post('Verified',true)
           }
         }
@@ -154,7 +228,33 @@ it('returns the local reply to exactly one closing coordinator turn', async () =
     }},()=>{})
     for (let i=0;i<4;i++) { worker.tick(); await worker.drain() }
     expect(ran).toEqual([lead.id,member.id,lead.id])
+    expect(apps).not.toHaveBeenCalled()
     expect(info()).toMatchObject({root,calls:1,charges:[{source:'mission-delegate'}],state:'review',result:'Verified'})
+  } finally { apps.mockRestore(); close() }
+})
+
+it.each([false,true])('keeps failure private and reports the gap when another specialist replied (%s)', async partial => {
+  const {lead,info,post,close} = fixture(partial)
+  try {
+    const real = makeJobRunner(db())
+    reply.mockRejectedValueOnce(Error('private diagnostic'))
+    const worker = new JobWorker(db(),{now:Date.now, runJob:async (job, emit) => {
+      if (job.agent_id !== lead.id) return real(job,emit)
+      await runGroupTurnJob(db(),{
+        now:Date.now, interrupt:()=>{}, armTimeout:()=>()=>{},
+        runTurn:async (_,opening) => {
+          if (!job.payload.closing) scheduleTurnsForMessage(post(partial ? '@Max @Peer verify' : '@Max verify'),emit)
+          else {
+            expect(opening).toContain('"unreturnedSpecialists":1')
+            expect(opening).not.toContain('private diagnostic')
+            post('Not verified',true)
+          }
+        }
+      },job,emit)
+    }},()=>{})
+    for (let i=0;i<4;i++) { worker.tick(); await worker.drain() }
+    expect(info().delegations.map(d=>d.status).sort()).toEqual(partial ? ['delivered','failed'] : ['failed'])
+    expect(info()).toMatchObject({calls:partial?2:1,state:partial?'review':'incomplete',result:partial?'Not verified':null})
   } finally { close() }
 })
 
@@ -188,4 +288,570 @@ it('records an interrupted local action review as one unpriced call without losi
     setSetting('autoReview', null)
     close()
   }
+})
+
+it.each(['direct','shared'])('collects three Competitoor findings in one version after worker replacement (%s)', async mode => {
+  setSetting('providers',[local,fake])
+  const lead = createAgent('Chief','Coordinator')
+  updateAgent(lead.id,{providerId:'offline',model:'fixture'})
+  const {id} = createGroup('Catalog','',lead.id,[],lead.id)
+  const roles = ['Prices','Stock','Issues']
+  const specialists = roles.map(name => {
+    const member = createAgent(name,name)
+    updateAgent(member.id,{providerId:local.id, model})
+    addGroupMember(id,member.id)
+    return member
+  })
+  vi.mocked(llmStream).mockClear()
+  const acquire = vi.fn(() => 'SKU1 100->106 EUR, stock 0, SKU2 conflicting prices')
+  const data = acquire()
+  const root = missionCommand(id,{action:'start',objective:'Review catalog',criteria:['Price','Stock','Issues']})
+  const post = (text:string, summary=false) => addGroupMessage({groupId:id,rootId:root,authorKind:'agent',
+    authorId:lead.id,authorName:lead.name,text,summary,depth:1})
+  const real = makeJobRunner(db())
+  const findings = ['SKU1 +6 EUR','SKU1 unavailable','SKU2 conflict']
+  const sources: number[] = []
+  const report = findings.join(' / ')
+  const makeWorker = () => new JobWorker(db(),{now:Date.now, runJob:async (job,emit) => {
+    if (job.agent_id !== lead.id) {
+      const index = specialists.findIndex(m=>m.id===job.agent_id)
+      reply.mockResolvedValueOnce({text:findings[index], finishReason:'stop',toolCalls:[],usage:{input:10,output:2,costUsd:0}})
+      return real(job,emit)
+    }
+    await runGroupTurnJob(db(),{now:Date.now,interrupt:()=>{},armTimeout:()=>()=>{},
+      runTurn:async (_,opening) => {
+        if (job.payload.closing) {
+          expect(opening).toContain('"specialistTurnsAllowed":false')
+          expect(opening).toContain('using send_to_user once')
+          expect(opening).not.toContain('Delegate via post_to_group')
+          if (findings.every(f=>opening.includes(f))) post(report,true)
+          return
+        }
+        expect(opening).toContain('"specialistTurnsAllowed":true')
+        expect(opening).toContain('one shared post')
+        const addresses = roles.map(name=>'@'+name)
+        for (const address of mode==='shared' ? [addresses.join(' ')] : addresses) {
+          const message = post(address+' '+data)
+          sources.push(message.id)
+          scheduleTurnsForMessage(message,emit)
+          scheduleTurnsForMessage(message,emit)
+        }
+      }
+    },job,emit)
+  }},()=>{})
+  try {
+    for(let i=0;i<8;i++) { const worker=makeWorker(); worker.tick(); await worker.drain() }
+    const result = teamMissions(id).get(root)!
+    expect(acquire).toHaveBeenCalledOnce()
+    const prompts = vi.mocked(llmStream).mock.calls.map(call=>String(call[2][0]?.content))
+    expect(prompts).toHaveLength(3)
+    if (mode === 'shared') {
+      for (const n of [1,2,3]) expect(prompts.filter(s=>s.includes('recipient '+n+' of 3'))).toHaveLength(1)
+    } else {
+      expect(prompts.some(s=>s.includes('recipient '))).toBe(false)
+    }
+    expect(result.delegations.map(d=>d.status)).toEqual(['delivered','delivered','delivered'])
+    expect(result).toMatchObject({state:'review',result:report,calls:3,unknown:0,cost:0})
+    const messages = groupMessages(id).filter(m=>m.root_id===root)
+    expect(messages.filter(m=>m.summary)).toHaveLength(1)
+    for (const finding of findings) {
+      const replyTo = messages.find(m=>m.text===finding)?.reply_to
+      expect(sources).toContain(replyTo)
+      expect(messages.find(m=>m.id===replyTo)?.text).toContain(data)
+    }
+  } finally {
+    db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(root)
+  }
+})
+
+it('retains the cost gap before an interrupted completion and finalizes another attempt once',async()=>{
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const {root,lead,info,close} = fixture()
+  try {
+    const route = {agentId:lead.id,providerId:'offline',providerKind:'openai',model:'test',source:'review'}
+    inMission(root,()=>beginCall(route))
+    const finish = inMission(root,()=>beginCall(route))
+    expect(info()).toMatchObject({calls:2,unknown:2,cost:null})
+    finish({input:10,output:2,cacheRead:3,cacheWrite:4,costUsd:0.03})
+    finish({input:20,output:4,costUsd:0.06})
+    expect(info()).toMatchObject({calls:2,unknown:1,cost:0.03,charges:[{input:10,output:2,cacheRead:3,cacheWrite:4}]})
+  } finally { close() }
+})
+
+it('rolls back the post, both turn records and all jobs when the second assignment fails', async () => {
+  const { postGroupMessage, scopedTurns } = await import('../../main/store/groups')
+  const { id, root, lead, close } = fixture(true)
+  try {
+    const post = () => postGroupMessage({ groupId:id, rootId:root, authorKind:'agent', authorId:lead.id,
+      authorName:'Ada', text:'@Max @Peer verify', depth:1 })
+    const pending = () => db().prepare("SELECT id FROM jobs WHERE json_extract(payload_json,'$.missionId')=?").all(root)
+    const before = [groupMessages(id), scopedTurns(id, root), pending()]
+    db().exec(`CREATE TEMP TRIGGER fail_second BEFORE INSERT ON jobs WHEN NEW.kind='group-turn'
+      AND (SELECT COUNT(*) FROM jobs WHERE json_extract(payload_json,'$.sourceMessageId') =
+        json_extract(NEW.payload_json,'$.sourceMessageId'))=1
+      BEGIN SELECT RAISE(ABORT,'second job rejected'); END`)
+    try { expect(post).toThrow('second job rejected') } finally { db().exec('DROP TRIGGER fail_second') }
+    expect([groupMessages(id), scopedTurns(id,root), pending()]).toEqual(before)
+    post()
+    expect(groupMessages(id)).toHaveLength(2)
+    expect(scopedTurns(id,root)).toHaveLength(3)
+    expect(pending()).toHaveLength(3)
+  } finally { close() }
+})
+
+it('allows exactly one closing turn after a failed queue write without a premature notification', async () => {
+  const { scheduleClosingTurn, scopedTurns } = await import('../../main/store/groups')
+  const { id, root, lead, post, close } = fixture()
+  try {
+    const sourceMessageId = post('@Max verify').id
+    const emit = vi.fn()
+    const schedule = () => scheduleClosingTurn({groupId:id, coordinatorId:lead.id, rootId:root, sourceMessageId, emit})
+    const before = scopedTurns(id,root)
+    db().exec("CREATE TEMP TRIGGER fail_close BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT,'closing rejected'); END")
+    try { expect(schedule).toThrow('closing rejected') } finally { db().exec('DROP TRIGGER fail_close') }
+    expect(emit).not.toHaveBeenCalled()
+    expect(scopedTurns(id,root)).toEqual(before)
+    expect(schedule()).toBe(true)
+    expect(schedule()).toBe(false)
+    expect(emit).toHaveBeenCalledOnce()
+  } finally { close() }
+})
+
+it.each(['removed', 'queue-error', 'completed', 'published', 'provider-removed', 'recorded-error'])('reconciles the last specialist once after %s', async mode => {
+  const { id, root, lead, member, post, info, close } = fixture(true)
+  const { listJobs } = await import('../../main/store/jobs')
+  const { groupTurnByNonce } = await import('../../main/store/groups')
+  const real = makeJobRunner(db())
+  const openings: string[] = []
+  let now = Date.now()+1000
+  const worker = new JobWorker(db(), { now:()=>now, runJob:async (job,emit) => {
+    if (job.agent_id !== lead.id) return real(job,emit)
+    await runGroupTurnJob(db(),{
+      now:Date.now, interrupt:()=>{}, armTimeout:()=>()=>{},
+      runTurn:async (_,opening) => {
+        if (!job.payload.closing) scheduleTurnsForMessage(post('@Max @Peer verify'),emit)
+        else { openings.push(opening); post('Report',true) }
+      }
+    },job,emit)
+  }},()=>{})
+  const run = async () => { worker.tick(); await worker.drain() }
+  const jobs = () => listJobs(db()).filter(j=>j.payload.missionId===root)
+  try {
+    await run()
+    const peer = jobs().find(j=>j.agent_id!==lead.id && j.agent_id!==member.id)!
+    db().prepare('UPDATE jobs SET run_at=? WHERE id=?').run(now+5000,peer.id)
+    await run()
+    expect(info().calls).toBe(1)
+    expect(jobs().some(j=>j.payload.closing)).toBe(false)
+    now += 5000
+    if (mode==='removed') removeGroupMember(id,peer.agent_id)
+    if (mode==='queue-error') db().exec(`CREATE TEMP TRIGGER fail_last BEFORE INSERT ON jobs
+      WHEN json_extract(NEW.payload_json,'$.closing')=1 BEGIN SELECT RAISE(ABORT,'no space'); END`)
+    try { await run() } finally { db().exec('DROP TRIGGER IF EXISTS fail_last') }
+    if (mode==='queue-error') {
+      expect(jobs().find(j=>j.id===peer.id)?.last_error).toContain('no space')
+      now += 30000
+      await run()
+    }
+    await run()
+    const closing = jobs().filter(j=>j.payload.closing)
+    expect(closing).toHaveLength(1)
+    if (closing.length && mode !== 'removed' && mode !== 'queue-error') {
+      // The daemon died after the summary, before or after recording SENT.
+      if (mode==='published' || mode==='provider-removed') db().prepare('UPDATE group_turns SET outcome=NULL, ended_at=NULL WHERE nonce=?')
+        .run(String(closing[0]!.payload.nonce))
+      if (mode==='provider-removed') setSetting('providers', [])
+      if (mode==='recorded-error') db().prepare("UPDATE group_turns SET outcome='ERROR' WHERE nonce=?")
+        .run(String(closing[0]!.payload.nonce))
+      db().prepare("UPDATE jobs SET status='queued' WHERE id=?").run(closing[0]!.id)
+      await run()
+      expect(groupTurnByNonce(String(closing[0]!.payload.nonce))?.outcome).toBe(mode==='recorded-error' ? 'ERROR' : 'SENT')
+    }
+    expect(openings).toHaveLength(1)
+    expect(openings[0]).toContain('Local finding')
+    expect(openings[0]!.includes('"unreturnedSpecialists":1')).toBe(mode==='removed')
+    expect(groupTurnByNonce(String(peer.payload.nonce))?.outcome).toBe(mode==='removed'?'CANCELLED':'SENT')
+    expect(info()).toMatchObject({state:'review',calls:mode==='removed'?1:2})
+    expect(groupMessages(id).filter(m=>m.summary)).toHaveLength(1)
+  } finally { close() }
+})
+
+it.each(['archive','delete','paused','restored','rollback','group'])('finishes a partial mission once after a specialist is retired (%s)', async mode => {
+  const { agentsMethods } = await import('../api/agents')
+  const { listJobs } = await import('../../main/store/jobs')
+  const { groupTurnByNonce } = await import('../../main/store/groups')
+  const { id, root, lead, member, post, info, close } = fixture(true)
+  const real = makeJobRunner(db())
+  const openings: string[] = []
+  let now = Date.now()+1000
+  const worker = new JobWorker(db(), { now:()=>now, runJob:async (job,emit) => {
+    if (job.agent_id !== lead.id) return real(job,emit)
+    await runGroupTurnJob(db(),{
+      now:Date.now, interrupt:()=>{}, armTimeout:()=>()=>{},
+      runTurn:async (_,opening) => {
+        if (!job.payload.closing) scheduleTurnsForMessage(post('@Max @Peer verify'),emit)
+        else { openings.push(opening); post('Partial report',true) }
+      }
+    },job,emit)
+  }},()=>{})
+  const emit = vi.fn()
+  const { createApiContext } = await import('../api/context')
+  const context = createApiContext(emit,worker)
+  const api = agentsMethods(context)
+  const run = async () => { worker.tick(); await worker.drain() }
+  const jobs = () => listJobs(db()).filter(j=>j.payload.missionId===root)
+  try {
+    await run()
+    const peer = jobs().find(j=>j.agent_id!==lead.id && j.agent_id!==member.id)!
+    db().prepare('UPDATE jobs SET run_at=? WHERE id=?').run(now+5000,peer.id)
+    await run()
+    expect(info().calls).toBe(1)
+    now += 5000
+    const retire = () => api[mode==='delete'?'agents:delete':'agents:archive']!([peer.agent_id])
+    if (mode==='paused') missionCommand(id,{action:'pause',root})
+    if (mode==='rollback') {
+      db().exec("CREATE TEMP TRIGGER fail_archive BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT,'no space'); END")
+      try { expect(retire).toThrow('no space') } finally { db().exec('DROP TRIGGER fail_archive') }
+      expect(emit).not.toHaveBeenCalled()
+      expect(jobs().find(j=>j.id===peer.id)?.status).toBe('queued')
+      expect(groupTurnByNonce(String(peer.payload.nonce))?.outcome).toBeNull()
+      expect(db().prepare('SELECT archived_at FROM agents WHERE id=?').get(peer.agent_id)?.archived_at).toBeNull()
+    }
+    if (mode==='restored') {
+      reply.mockImplementationOnce(async()=>{
+        retire()
+        api['agents:unarchive']!([peer.agent_id])
+        return {text:'Stale response',finishReason:'stop',toolCalls:[],usage:{input:7,output:1,costUsd:0}}
+      })
+      await run()
+      expect(groupMessages(id).some(m=>m.text==='Stale response')).toBe(false)
+      expect(info().delegations.find(d=>d.member===peer.agent_id)?.status).toBe('denied')
+    } else if (mode==='group') {
+      const { groupsMethods } = await import('../api/groups')
+      await groupsMethods(context)['groups:update']!([id,{removeMemberIds:[peer.agent_id]}])
+    } else await retire()
+    expect(groupTurnByNonce(String(peer.payload.nonce))?.outcome).toBe('CANCELLED')
+    expect(jobs().some(j=>j.agent_id===peer.agent_id)).toBe(false)
+    if (mode==='paused') {
+      await run()
+      expect(openings).toHaveLength(0)
+      missionCommand(id,{action:'resume',root})
+    }
+    await run()
+    await run()
+    expect(openings).toHaveLength(1)
+    expect(openings[0]).toContain('"unreturnedSpecialists":1')
+    expect(openings[0]).not.toContain('Stale response')
+    expect(info()).toMatchObject({state:'review',calls:mode==='restored'?2:1,unknown:0})
+  } finally { close() }
+})
+
+it('accepts a late mission cost only on the reserved call with matching counters', async () => {
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const { root, lead, info, close } = fixture()
+  try {
+    const route = { agentId: lead.id, providerId: 'offline', providerKind: 'openai', model: 'test', source: 'review' }
+    const finish = inMission(root, () => beginCall(route))
+    const counts = { input: 10, output: 2, cacheRead: 3, cacheWrite: 4 }
+    finish({ ...counts, costUsd: null })
+    for (const key of Object.keys(counts)) finish({ ...counts, [key]: 99, costUsd: 0.90 })
+    expect(info()).toMatchObject({ calls: 1, unknown: 1, cost: null })
+    finish({ ...counts, costUsd: 0.03 })
+    finish({ ...counts, costUsd: 0.90 })
+    finish({ ...counts, costUsd: null })
+    expect(info()).toMatchObject({ calls: 1, unknown: 0, cost: 0.03, charges: [counts] })
+  } finally { close() }
+})
+
+it('keeps an absent receipt open and preserves a confirmed zero after retrying a failed write', async () => {
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const { root, lead, info, close } = fixture()
+  try {
+    const finish = inMission(root, () => beginCall({ agentId: lead.id, providerId: 'offline',
+      providerKind: 'openai', model: 'test', source: 'review' }))
+    finish(undefined)
+    expect(info()).toMatchObject({ calls: 1, unknown: 1, cost: null })
+    const receipt = { input: 2, output: 1, costUsd: 0 }
+    db().exec("CREATE TEMP TRIGGER fail_cost BEFORE UPDATE ON model_usage BEGIN SELECT RAISE(ABORT,'write failure'); END")
+    try { expect(() => finish(receipt)).toThrow('write failure') }
+    finally { db().exec('DROP TRIGGER fail_cost') }
+    finish(receipt)
+    finish({ ...receipt, costUsd: 0.08 })
+    expect(info()).toMatchObject({ calls: 1, unknown: 0, cost: 0 })
+  } finally { close() }
+})
+
+it.each(['error', 'aborted'] as const)('retains terminal Pi counters on %s without accepting a partial answer', async reason => {
+  const { fauxProvider } = await import('@earendil-works/pi-ai')
+  const { streamPi, LlmProviderError, PiUserAbortError } = await import('../../main/agent/llm-pi')
+  const { drainMissionCall, beginCall } = await import('../../main/agent/call-usage')
+  const { root, lead, info, close } = fixture()
+  const route = { agentId: lead.id, providerId: 'offline', providerKind: 'openai', model: 'test', source: 'review' }
+  const model = fauxProvider().getModel()
+  const failed = (input: number) => streamPi({
+    async *streamSimple() {
+      yield { type: 'text_delta', delta: 'partial' }
+      yield { type: 'error', reason, error: { errorMessage: '503 interrupted',
+        usage: { input, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } } } }
+    }
+  } as never, model as never, { fromCatalog: false, local: false, customPrice: { input: 2, output: 3 } },
+  [{ role: 'user', content: 'Alfa' }], [], new AbortController().signal)
+  const error = reason === 'error' ? LlmProviderError : PiUserAbortError
+  try {
+    await inMission(root, async () => {
+      await expect(drainMissionCall(route, failed(10))).rejects.toBeInstanceOf(error)
+      await expect(drainMissionCall(route, failed(0))).rejects.toBeInstanceOf(error)
+      const stream = failed(20)
+      const finish = beginCall(route)
+      const chunks: unknown[] = []
+      try {
+        await expect((async () => { for await (const chunk of stream) chunks.push(chunk) })()).rejects.toBeInstanceOf(error)
+      } finally { finish(undefined, stream) }
+      expect(chunks).toEqual([{ textDelta: 'partial' }])
+    })
+    expect(info()).toMatchObject({ calls: 3, unknown: 1, charges: [{ input: 30, output: 0 }] })
+    expect(info().cost).toBeCloseTo(0.00006, 10)
+  } finally { close() }
+})
+
+it.each(['finished', 'offline', 'changed', 'ERROR', 'TIMEOUT', 'SKIPPED', 'pending', 'unclosed', 'stopped', 'later-opening', 'other-root'])(
+  'checks the original mission post before replaying a coordinator turn (%s)', async mode => {
+    const { appendEntry } = await import('../../main/store/db')
+    const { postGroupMessage, groupTurnByNonce, startGroupTurn } = await import('../../main/store/groups')
+    const { listJobs, setJobEntryId, getJobById } = await import('../../main/store/jobs')
+    const { root, id, lead, member, info, close } = fixture()
+    if (mode !== 'pending') removeGroupMember(id, member.id)
+    try {
+      const job = listJobs(db()).find(j => j.payload.missionId === root)!
+      const nonce = String(job.payload.nonce)
+      startGroupTurn(nonce, Date.now())
+      const post = inMission(root, () => {
+        const opening = () => appendEntry({ agentId: lead.id, kind: 'message', role: 'user', content: 'Alfa',
+          meta: { groupId: id, groupTurnNonce: nonce } })
+        const entry = opening()
+        setJobEntryId(db(), job.id, entry.id)
+        const message = postGroupMessage({ groupId: id, rootId: root, authorKind: 'agent', authorId: lead.id,
+          authorName: 'Ada', text: 'Proposta Alfa 400 EUR', depth: 1 }, { entryId: entry.id, nonce })
+        if (mode === 'later-opening') opening()
+        const end = () => appendEntry({ agentId: lead.id, kind: 'event', role: 'system', content: '',
+          meta: { turnEnd: mode === 'stopped' ? 'STOPPED' : 'FINISHED' } })
+        if (mode === 'other-root') inMission(root + 100, end)
+        else if (mode !== 'unclosed') end()
+        return message
+      })
+      if (mode === 'offline') setSetting('providers', [])
+      const previous = ['ERROR', 'TIMEOUT', 'SKIPPED'].includes(mode)
+      if (previous) db().prepare("UPDATE group_turns SET outcome=?, reason='original' WHERE nonce=?").run(mode, nonce)
+      if (mode === 'changed' || previous) {
+        const { coordinatorRoute } = await import('../../main/store/mission-route')
+        const route = coordinatorRoute(lead.id)
+        expect(route).toBeTruthy()
+        db().prepare('UPDATE team_missions SET proposal_route=? WHERE root=?').run(route, root)
+        updateAgent(lead.id, { model: 'replacement' })
+      }
+      const complete = ['finished', 'offline', 'changed'].includes(mode)
+      const runTurn = vi.fn(async () => {})
+      await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {}, runTurn },
+        getJobById(db(), job.id)!, () => {})
+      expect(runTurn).not.toHaveBeenCalled()
+      if (previous) expect(groupTurnByNonce(nonce)).toMatchObject({ outcome: mode, reason: 'original' })
+      else expect(groupTurnByNonce(nonce)?.outcome).toBe(complete || mode === 'pending' ? 'SENT' : 'CANCELLED')
+      db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+      if (mode === 'pending') expect(info().state).toBe('working')
+      expect(info().candidate?.message).toBe(complete ? post.id : undefined)
+      expect(info().result).toBeNull()
+      expect(groupMessages(id).filter(m => m.author_id === lead.id)).toHaveLength(1)
+    } finally { close() }
+  })
+
+it('rolls back mission posts that cannot be bound to the exact opening', async () => {
+  const { appendEntry } = await import('../../main/store/db')
+  const { postGroupMessage } = await import('../../main/store/groups')
+  const { listJobs } = await import('../../main/store/jobs')
+  const { root, id, lead, close } = fixture()
+  try {
+    const job = listJobs(db()).find(j => j.payload.missionId === root)!
+    const nonce = String(job.payload.nonce)
+    const entry = inMission(root, () => appendEntry({ agentId: lead.id, kind: 'message', role: 'user',
+      content: 'Alfa', meta: { groupId: id, groupTurnNonce: nonce } }))
+    const publish = (key: string) => postGroupMessage({ groupId: id, rootId: root, authorKind: 'agent',
+      authorId: lead.id, authorName: 'Ada', text: 'Alfa', depth: 1 }, { entryId: entry.id, nonce: key })
+    expect(() => publish('other')).toThrow('Mission opening')
+    expect(groupMessages(id)).toHaveLength(1)
+    publish(nonce)
+    const jobs = listJobs(db()).length
+    expect(() => publish(nonce)).toThrow('Mission opening')
+    expect(groupMessages(id)).toHaveLength(2)
+    expect(listJobs(db())).toHaveLength(jobs)
+  } finally { close() }
+})
+
+it.each(['delivered', 'wrong-parent', 'wrong-root', 'wrong-author', 'pending', 'summary'])(
+  'reconciles only a committed specialist reply for this exact assignment (%s)', async mode => {
+    const { groupTurnByNonce, startGroupTurn } = await import('../../main/store/groups')
+    const { listJobs } = await import('../../main/store/jobs')
+    const { id, root, lead, member, post, close } = fixture()
+    try {
+      const source = post('@Max inspect')
+      scheduleTurnsForMessage(source, () => {})
+      const job = listJobs(db()).find(j => j.payload.missionId === root && j.agent_id === member.id)!
+      const nonce = String(job.payload.nonce)
+      startGroupTurn(nonce, Date.now())
+      db().prepare('INSERT INTO mission_delegations(root,member,message,expires,status) VALUES(?,?,?,?,?)')
+        .run(root, member.id, source.id, Date.now() + 60000, mode === 'pending' ? 'pending' : 'delivered')
+      addGroupMessage({ groupId: id, rootId: mode === 'wrong-root' ? root + 999 : root,
+        authorKind: 'agent', authorId: mode === 'wrong-author' ? lead.id : member.id, authorName: 'Max',
+        text: 'Local finding', replyTo: mode === 'wrong-parent' ? root : source.id,
+        depth: source.depth + 1, summary: mode === 'summary' })
+      const runTurn = vi.fn(async () => {})
+      const resume = () => runGroupTurnJob(db(), { now: Date.now, interrupt: () => {},
+        armTimeout: () => () => {}, runTurn }, job, () => {})
+      await resume()
+      await resume()
+      expect(groupTurnByNonce(nonce)?.outcome).toBe(mode === 'delivered' ? 'SENT' : 'PASS')
+      if (mode === 'delivered') expect(runTurn).not.toHaveBeenCalled()
+      expect(groupMessages(id).filter(m => m.text === 'Local finding')).toHaveLength(1)
+    } finally { close() }
+  })
+
+it.each(['model_usage', 'mission_usage'])('blocks dispatch when SQLite silently skips %s', async table => {
+  const { drainMissionCall } = await import('../../main/agent/call-usage')
+  const { recordModelUsage } = await import('../../main/store/db')
+  const { root, lead, info, close } = fixture()
+  const route = { agentId: lead.id, providerId: 'offline', providerKind: 'openai', model: 'test', source: 'review' }
+  const count = () => db().prepare('SELECT count(*) AS n FROM model_usage').get()!.n
+  // Leave an unrelated lastInsertRowid that could otherwise be attributed to this mission.
+  recordModelUsage({ ...route, input: 1, output: 1, costUsd: 9 })
+  const before = count()
+  const calls = reply.mock.calls.length
+  db().exec(`CREATE TEMP TRIGGER skip_usage BEFORE INSERT ON ${table} BEGIN SELECT RAISE(IGNORE); END`)
+  try {
+    const stream = llmStream(fake, model, [], [], new AbortController().signal)
+    await expect(inMission(root, () => drainMissionCall(route, stream))).rejects.toThrow(/mission usage/i)
+    expect(reply.mock.calls).toHaveLength(calls)
+    expect(count()).toBe(before)
+    expect(info()).toMatchObject({ calls: 0, unknown: 0 })
+  } finally {
+    db().exec('DROP TRIGGER skip_usage')
+    close()
+  }
+})
+
+it.each([
+  { costUsd: -0.5 }, { costUsd: Infinity }, { costUsd: NaN }, { input: -1 }, { output: 1.5 },
+  { cacheRead: Number.MAX_SAFE_INTEGER + 1 }, { cacheWrite: -2 },
+  { input: 0, output: 0, costUsd: 0 }, { input: 0, output: 0, costUsd: null }
+])('leaves a mission call open after an invalid or empty receipt %j', async patch => {
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const { root, lead, info, close } = fixture()
+  try {
+    const finish = inMission(root, () => beginCall({ agentId: lead.id, providerId: 'offline',
+      providerKind: 'openai', model: 'test', source: 'review' }))
+    finish({ input: 1, output: 2, costUsd: 0.1, ...patch })
+    expect(info()).toMatchObject({ calls: 1, unknown: 1, cost: null, charges: [{ input: 0, output: 0 }] })
+    finish({ input: 8, output: 4, costUsd: 0.03 })
+    finish({ input: 8, output: 4, costUsd: 0.04 })
+    expect(info()).toMatchObject({ calls: 1, unknown: 0, cost: 0.03, charges: [{ input: 8, output: 4 }] })
+  } finally { close() }
+})
+
+it('preserves a positive catalog charge without token counters', async () => {
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const { root, lead, info, close } = fixture()
+  try {
+    const finish = inMission(root, () => beginCall({ agentId: lead.id, providerId: 'offline',
+      providerKind: 'openai', model: 'test', source: 'review' }))
+    finish({ input: 0, output: 0, costUsd: 0.02 })
+    expect(info()).toMatchObject({ calls: 1, unknown: 0, cost: 0.02 })
+  } finally { close() }
+})
+
+it('rolls back both reservation and direct usage when the mission no longer exists', async () => {
+  const { beginCall } = await import('../../main/agent/call-usage')
+  const { recordModelUsage } = await import('../../main/store/db')
+  const { root, lead, close } = fixture()
+  try {
+    const route = { agentId: lead.id, providerId: 'offline', providerKind: 'openai', model: 'test', source: 'review' }
+    const count = () => db().prepare('SELECT count(*) AS n FROM model_usage').get()!.n
+    const before = count()
+    db().prepare('DELETE FROM team_missions WHERE root=?').run(root)
+    expect(() => inMission(root, () => beginCall(route))).toThrow(/mission usage/i)
+    expect(() => inMission(root, () => recordModelUsage({ ...route, input: 1, output: 1, costUsd: 1 }))).toThrow(/mission usage/i)
+    expect(count()).toBe(before)
+    expect(db().isTransaction).toBe(false)
+  } finally { close() }
+})
+
+it.each(['priced', 'missing', 'abort', 'terminal', 'blocked'] as const)(
+  'accounts for observable Pi attempts before any content (%s)', async mode => {
+    const { fauxProvider } = await import('@earendil-works/pi-ai')
+    const { streamPi, LlmProviderError, PiUserAbortError } = await import('../../main/agent/llm-pi')
+    const { drainMissionCall } = await import('../../main/agent/call-usage')
+    const { root, lead, info, close } = fixture()
+    const signal = new AbortController()
+    const route = { agentId: lead.id, providerId: 'offline', providerKind: 'mistral', model: 'test', source: 'group' }
+    let attempts = 0
+    const stream = streamPi({
+      async *streamSimple() {
+        attempts++
+        if (attempts === 1) {
+          if (mode === 'blocked') db().exec("CREATE TEMP TRIGGER no_retry BEFORE INSERT ON mission_usage BEGIN SELECT RAISE(IGNORE); END")
+          yield { type: 'error', reason: 'error', error: { errorMessage: '503 unavailable',
+            usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: mode === 'missing' ? 0 : 0.02 } } } }
+          if (mode === 'abort') queueMicrotask(() => signal.abort())
+          return
+        }
+        yield { type: 'done', reason: 'stop', message: { usage: {
+          input: 10, output: 2, cacheRead: 0, cacheWrite: 0, cost: { total: 0.03 }
+        } } }
+      }
+    } as never, { ...fauxProvider().getModel(), api: 'mistral-conversations' } as never,
+    { fromCatalog: true, local: false }, [{ role: 'user', content: 'Alfa' }], [], signal.signal,
+    mode === 'terminal' ? { maxRetries: 0 } : {})
+    try {
+      const result = inMission(root, () => drainMissionCall(route, stream))
+      if (mode === 'terminal') await expect(result).rejects.toBeInstanceOf(LlmProviderError)
+      else if (mode === 'abort') await expect(result).rejects.toBeInstanceOf(PiUserAbortError)
+      else if (mode === 'blocked') await expect(result).rejects.toThrow(/mission usage/i)
+      else await expect(result).resolves.toMatchObject({ usage: { input: 10, costUsd: 0.03 } })
+      const success = mode === 'priced' || mode === 'missing'
+      expect(attempts).toBe(success ? 2 : 1)
+      expect(info()).toMatchObject({ calls: attempts, unknown: mode === 'missing' ? 1 : 0,
+        cost: !success ? 0.02 : mode === 'missing' ? 0.03 : 0.05 })
+    } finally {
+      db().exec('DROP TRIGGER IF EXISTS no_retry')
+      close()
+    }
+  })
+
+it.each(['before', 'during', 'truncated'])('limits local checks to the current draft: %s', async mode => {
+  const { id, root, post, info, close } = fixture()
+  try {
+    post('Alfa in June', true)
+    close()
+    const version = info().version
+    missionCommand(id, { action: 'inspect', root, version })
+    if (mode === 'before') post('Alfa in July', true)
+    vi.mocked(llmStream).mockClear()
+    reply.mockImplementationOnce(async () => {
+      if (mode === 'during') post('Alfa in July', true)
+      return { text: '[{"criterion":0,"status":"supported","evidence":"June","reason":"OK"}]',
+        finishReason: mode === 'truncated' ? 'length' : 'stop', toolCalls: [], usage: { input: 10, output: 3, costUsd: 0 } }
+    })
+    const worker = new JobWorker(db(), { now: () => Date.now() + 1000, runJob: makeJobRunner(db()) }, () => {})
+    for (let i = 0; i < 2; i++) { worker.tick(); await worker.drain() }
+    const calls = mode === 'before' ? 0 : 1
+    expect(llmStream).toHaveBeenCalledTimes(calls)
+    expect(info().calls).toBe(calls)
+    if (calls) {
+      expect(info().charges).toMatchObject([{ source: 'mission-quality', calls: 1, cost: 0, unknown: 0 }])
+      expect(vi.mocked(llmStream).mock.calls[0]![5]).toMatchObject({ maxRetries: 0 })
+    }
+    if (mode === 'truncated') {
+      expect(info()).toMatchObject({ quality: { mode: 'failed' }, requiredDecisions: ['manual'] })
+    } else {
+      expect(info()).toMatchObject({ result: 'Alfa in July', quality: null, needsInspection: true })
+      expect(db().prepare('SELECT report FROM mission_quality WHERE root=? AND version=?').get(root, version)?.report).toBeNull()
+    }
+  } finally { reply.mockReset(); close() }
 })

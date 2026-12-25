@@ -1,3 +1,4 @@
+import { stageManual } from '../server-secret'
 // Le RPC dei connettori: catalogo, collegamento, server MCP risolti, gateway.
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
@@ -196,6 +197,19 @@ export function connectorsMethods(ctx: ApiContext): Record<string, (params: unkn
       const kindStr = String(kind) as keyof typeof SECRET_KIND
       if (!(kindStr in SECRET_KIND)) throw uiError(UI.rpcInvalidValueType, { kind: String(kind) })
       const storeKey = SECRET_KIND[kindStr]
+      if (kindStr === 'env') {
+        const registry = await mcp()
+        const server = registry.listServers().find(row => row.id === serverId)
+        const stage = server && stageManual(server)
+        if (stage && server) {
+          await stage.sealed.write(server.id, storeKey, v)
+          if (server.needsAuth?.keys.every(key => v[key])) server.needsAuth = undefined
+          if (stage.commit(server, registry)) registry.refreshServerClient(server.id)
+          else registry.disconnectServer(server.id)
+          deps.onChange()
+          return { ok: true }
+        }
+      }
       if (kindStr === 'bearer') await deps.store.write(String(serverId), storeKey, v.token ?? '')
       else await deps.store.write(String(serverId), storeKey, v)
       // needsAuth si pulisce solo quando TUTTE le chiavi attese sono arrivate

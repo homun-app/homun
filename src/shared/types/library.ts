@@ -27,6 +27,11 @@ export interface LibraryItemInfo {
 }
 
 /** Il contenuto di una voce (documento: markdown della versione; grafico: sorgente; file: base64 per le immagini). */
+export interface PageMarks {
+  note: string
+  checks: Record<string, boolean>
+}
+
 export interface LibraryContentInfo {
   kind: 'document' | 'chart' | 'file'
   /** document: il markdown; chart: spec/diagramma; file: null (si usa fileData) */

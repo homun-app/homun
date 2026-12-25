@@ -54,10 +54,18 @@ export async function updateTaskTool(
   // manderebbe il summary nella SUA chat, senza le protezioni di
   // send_to_agent) e, dentro un task, solo quello CORRENTE
   if (t.agent_id !== agentId) {
-    return { output: `The task "${t.title}" (id ${id}) is not yours: you cannot close it. If needed, talk to the user or the bot that opened it.`, meta: {} }
+    return { output: `Task #${id} is not yours: you cannot close it. If needed, talk to the user or the bot that opened it.`, meta: {} }
   }
   if (ctx.taskId !== undefined && ctx.taskId !== id) {
     return { output: `You are in task no. ${ctx.taskId}: from here you can close ONLY that one (update_task with id ${ctx.taskId}).`, meta: {} }
+  }
+  if (ctx.taskChoice && ctx.taskId === undefined) {
+    const { visible, requested } = ctx.taskChoice
+    const namesake = !requested.length && visible.some(other => other !== id &&
+      getTask(other)?.title.trim().normalize('NFC').toLowerCase() === t.title.trim().normalize('NFC').toLowerCase())
+    if (!visible.includes(id) || namesake || requested.length > 1 || (requested.length === 1 && requested[0] !== id)) {
+      return { output: 'No task changed. Ask the user for one visible open task number (#ID) before closing it.', meta: { denied: true } }
+    }
   }
   if (t.status === 'done' || t.status === 'failed' || t.status === 'cancelled') {
     return { output: `Task "${t.title}" is already ${t.status}: it does not reopen.`, meta: {} }

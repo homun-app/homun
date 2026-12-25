@@ -1,13 +1,15 @@
 // Le RPC dei bot: elenco, creazione (anche da template), modifica, archivio,
 // eliminazione con ripristino e cartelle del Mac collegate.
+import { deliveryTransaction } from '../../main/store/delivery'
 import { approvalsMode } from '../../main/agent/auto-review'
-import { cancelAgentJobs } from '../../main/store/jobs'
+import { retireAgent } from './support'
+import { importPersonal } from '../../main/templates/personal'
+import { importRole } from '../../main/templates/portable'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
-import * as loop from '../../main/agent/loop'
 import * as providers from '../../main/agent/providers'
 import { avatarValidationError } from '../../shared/avatar'
-import { enqueueJob } from '../../main/store/jobs'
+import { enqueueJob, failedBeforeOpening } from '../../main/store/jobs'
 import { currentUserLanguage } from '../../main/agent/user-language'
 import { loadTemplates, templateById, buildKickstartMessage } from '../../main/templates'
 // B2 (fase beta.4): il turno di presentazione del bot creato dal dialogo
@@ -27,6 +29,19 @@ function refuseMainAgent(id: string): void {
   if (store.getSetting<string | null>('mainAgentId', null) === id) throw uiError(UI.rpcAgentIsMain)
 }
 
+function queueIntro(id: string): boolean {
+  return maybeEnqueueBotIntro(id, {
+    getAgent: (id) => store.getAgent(id) ?? undefined,
+    getEntries: store.getEntries,
+    listProviders: store.listProviders,
+    getSetting: store.getSetting,
+    enqueue: (job) => {
+      if (!enqueueJob(db(), job)) throw Error('Introduction was not queued')
+    },
+    now: () => Date.now()
+  })
+}
+
 export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emit, worker } = ctx
   return {
@@ -38,22 +53,42 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
       return store.listAgentsIncludingRemoved().map(agent => ({ ...agent, defaultApprovalMode }))
     },
     'agents:create': ([name, description]) => {
-      // B2 (fase beta.4): il dialogo «Nuovo» passa di qui — il nome scritto
-      // resta (birthName: update_self potrà cambiarlo solo finché è ancora
-      // questo) e il bot SI PRESENTA da solo (un turno BOT_INTRO, solo se c'è
-      // un modello utilizzabile). create_agent e i modelli NON passano di qui.
       const a = store.createAgent(name as string, (description as string) ?? '', { birthName: String(name ?? '') })
-      const intro = maybeEnqueueBotIntro(a.id, {
-        getAgent: (id) => store.getAgent(id) ?? undefined,
-        getEntries: store.getEntries,
-        listProviders: store.listProviders,
-        getSetting: store.getSetting,
-        enqueue: (job) => enqueueJob(db(), job),
-        now: () => Date.now()
+      if (queueIntro(a.id)) worker.poke()
+      emit({ type: 'agents' })
+      return a
+    },
+    // A distinct method prevents an older daemon silently dropping the selected permissions.
+    'agents:create-configured': ([name, description, avatar, mode, confirmed]) => {
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 40 ||
+          typeof description !== 'string' || description.length > 2000) throw Error('Invalid bot profile')
+      if (mode !== 'ask' && mode !== 'auto' && mode !== 'never') throw Error('Invalid approval mode')
+      if (mode === 'never' && confirmed !== true) throw Error('Full access requires confirmation')
+      const err = avatarValidationError(avatar)
+      if (err) throw new Error(formatUi(err, uiLanguage()))
+      if (!avatar) throw Error('Missing avatar')
+      const { family, color } = avatar as import('../../shared/types').AgentAvatar
+      const role = description.trim()
+      const { agent, intro } = deliveryTransaction(db(), () => {
+        const { id } = store.createAgent(name.trim(), role, { birthName: name.trim() })
+        store.updateAgent(id, { avatar: { family, color } })
+        const key = 'approvals.bot.' + id
+        store.setSetting(key, mode)
+        const agent = store.getAgent(id)
+        if (store.getSetting<string | null>(key, null) !== mode ||
+            agent?.avatar?.family !== family || agent.avatar.color !== color) throw Error('Incomplete bot settings')
+        // An intentionally generic bot starts with an empty chat.
+        return { agent, intro: !!role && queueIntro(id) }
       })
       if (intro) worker.poke()
       emit({ type: 'agents' })
-      return a
+      return agent
+    },
+    'agents:instruction-history': async ([id]) => store.instructionHistory(id as string),
+    'agents:save-instructions': async ([id, expected, value]) => {
+      const saved = store.saveInstructions(id as string, expected as string, value as string)
+      if (saved) emit({ type: 'agents' })
+      return saved
     },
     'agents:update': async ([id, patch]) => {
       const p = patch as { approvalMode?: unknown; providerId?: string | null; model?: string | null; avatar?: unknown }
@@ -96,10 +131,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // percorso duro (hardDeleteAgent). Mai sul bot principale.
     'agents:delete': async ([id]) => {
       refuseMainAgent(id as string)
-      loop.interrupt(id as string)
-      cancelAgentJobs(db(), id as string)
-      store.pauseRoutinesOfAgent(id as string)
-      store.setAgentDeleted(id as string, Date.now())
+      retireAgent(id as string, 'delete', emit)
       emit({ type: 'agents' })
     },
     // K2: archivia — stesso fermo (turni e routine) ma NIENTE si perde e il
@@ -107,10 +139,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // l'utente se riaccenderle)
     'agents:archive': ([id]) => {
       refuseMainAgent(id as string)
-      loop.interrupt(id as string)
-      cancelAgentJobs(db(), id as string)
-      store.pauseRoutinesOfAgent(id as string)
-      store.setAgentArchived(id as string, Date.now())
+      retireAgent(id as string, 'archive', emit)
       emit({ type: 'agents' })
       return { ok: true }
     },
@@ -135,6 +164,16 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     },
 
     // ---- fase 7: template dei bot + kickstart ----
+    'agents:import-personal': async ([raw]) => {
+      const result = await importPersonal(raw as string)
+      if (result.status === 'created') emit({ type: 'agents' })
+      return result
+    },
+    'agents:import-role': ([raw]) => {
+      const result = importRole(raw as string)
+      if (result.status === 'created') emit({ type: 'agents' })
+      return result
+    },
     'templates:list': () => loadTemplates(),
     'agents:create-from-template': async ([templateId]) => {
       const t = templateById(String(templateId))
@@ -179,7 +218,23 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     },
 
     // ---- transcript ----
-    'agents:entries': ([agentId, afterId]) => store.getEntries(agentId as string, (afterId as number) ?? 0),
+    'agents:entries': ([agentId, afterId]) => {
+      const entries = store.getEntries(agentId as string, (afterId as number) ?? 0)
+      // A cancelled or failed job may never have produced a turn opening.
+      // Reconcile on read without rewriting history or changing model input.
+      const notices = entries.filter(e => e.kind === 'notice' && typeof e.meta?.queueJobId === 'number')
+      if (notices.length) {
+        const pending = new Set(db().prepare(`SELECT id FROM jobs
+          WHERE agent_id=? AND kind='user-message' AND status IN ('queued','leased')
+            AND json_extract(payload_json, '$.entryId') IS NULL`).all(agentId as string).map(r => r.id))
+        const failed = failedBeforeOpening(db(), agentId as string)
+        for (const notice of notices) {
+          const id = notice.meta!.queueJobId as number
+          if (!pending.has(id)) notice.meta = { ...notice.meta, queueClosed: true, ...(failed.has(id) ? { queueFailed: true } : {}) }
+        }
+      }
+      return entries
+    },
     // ---- fase cartelle-mac (CM1): le cartelle del Mac collegate al bot ----
     // elenco, aggiungi (il confine rifiuta la casa intera, la radice e le zone
     // segrete, in parole), togli, cambia il permesso. Il percorso lo sceglie

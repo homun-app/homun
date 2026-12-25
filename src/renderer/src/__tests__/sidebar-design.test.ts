@@ -169,13 +169,13 @@ describe('DS4 barra: le righe — anatomia, altezze, testo', () => {
     }
   })
 
-  it('il principale: solo testo (niente mascotte, A2.2), casella da 16; nome text-body 500 in primary da attiva (A2.6); «la tua chat» è un metadato', () => {
+  it('il principale: ritratto del bot, casella da 16; nome text-body 500 in primary da attiva (A2.6); «la tua chat» è un metadato', () => {
     const tree = renderSidebar(layoutFull)
     const row = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
     expect(has(row, 'h-row-side')).toBe(true)
     const slot = row.children[0]!
     expect(has(slot, 'size-4')).toBe(true)
-    expect(findAll(slot, (n) => (n.attrs.class ?? '').includes('bot-svg'))).toHaveLength(0)
+    expect(findAll(slot, (n) => (n.attrs.class ?? '').includes('bot-svg'))).toHaveLength(1)
     const name = findAll(row, (n) => n.tag === 'span' && n.children.length === 0 && textOf(n) === 'Bot')[0]!
     expect(has(name, 'font-medium'), 'il principale non attivo: regolare').toBe(false)
     expect(has(name, 'font-semibold')).toBe(false)
@@ -421,7 +421,7 @@ describe('DS4 + A2.5 barra: i titoli di sezione', () => {
     expect(restores).toHaveLength(2)
     for (const r of restores) {
       expect(has(r, 'h-control-sm'), 'Ripristina').toBe(true)
-      expect(has(r, 'rounded-control')).toBe(true)
+      expect(has(r, 'rounded-full')).toBe(true)
       expect(has(r, 'text-body')).toBe(true)
       expect(has(r.parent!, 'h-row-side'), 'la riga dell’archiviato è alta come le voci della barra').toBe(true)
       expect(has(r.parent!.parent!, 'pl-8'), 'le righe rientrate sotto il testo del titolo').toBe(true)

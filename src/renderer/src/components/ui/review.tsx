@@ -1,0 +1,41 @@
+import type { ComponentProps, ReactNode } from 'react'
+import { DialogContent } from './dialog'
+
+/** DialogContent keeps the viewport gutter and vertical scrolling at small sizes. */
+export function ReviewDialogContent({ wide, ...props }: Omit<ComponentProps<typeof DialogContent>, 'className'> & {
+  wide?: boolean
+}) {
+  return <DialogContent {...props} className={wide
+    ? 'max-w-[min(42rem,calc(100%-2rem))]'
+    : 'max-w-[min(36rem,calc(100%-2rem))]'} />
+}
+
+/** Static starting point for focus when reviewing a long document. */
+export function ReviewHeading({ id, children }: { id: string; children: ReactNode }) {
+  return <span id={id} tabIndex={-1} className="break-all outline-none">{children}</span>
+}
+
+export function ReviewList({ children }: { children: ReactNode }) {
+  return <div className="max-h-[50dvh] space-y-4 overflow-y-auto scroll-thin">{children}</div>
+}
+
+export function ReviewDetails({ rows }: { rows: { label: ReactNode; value: string }[] }) {
+  return <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+    {rows.map(({ label, value }, i) => <div key={i} className="contents">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd dir="auto">{value}</dd>
+    </div>)}
+  </dl>
+}
+
+/** Render file contents as plain text, with each scroll area reachable by keyboard. */
+export function ReviewFiles({ files }: { files: readonly { path: string; text: string }[] }) {
+  return <div className="divide-y divide-border/60 rounded-control bg-muted">
+    {files.map(file => (
+      <details key={file.path}>
+        <summary className="cursor-pointer px-3 py-2"><bdi>{file.path}</bdi></summary>
+        <pre tabIndex={0} className="max-h-60 overflow-auto whitespace-pre-wrap break-all px-3 pb-3 font-mono text-small">{file.text}</pre>
+      </details>
+    ))}
+  </div>
+}

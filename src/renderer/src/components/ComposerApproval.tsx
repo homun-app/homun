@@ -62,7 +62,7 @@ export function ComposerApproval({ botId }: { botId: string }): React.ReactNode 
     // DS4: larghezza e centro sono quelli della colonna del campo (la PageColumn
     // del footer in cui sta); qui solo la distanza e il fuoco portato dal clic
     <div
-      className="mb-2 outline-none"
+      className="my-2 outline-none"
       data-testid="composer-approval"
       tabIndex={-1}
     >
@@ -93,7 +93,7 @@ export function ComposerApproval({ botId }: { botId: string }): React.ReactNode 
           </Button>
         </div>
       )}
-      <ApprovalRequestContent entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} squad={r.squad !== null} testId="composer-approval-card" />
+      <ApprovalRequestContent docked entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} squad={r.squad !== null} testId="composer-approval-card" />
     </div>
   )
 }

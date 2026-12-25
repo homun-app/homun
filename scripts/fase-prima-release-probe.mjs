@@ -20,6 +20,7 @@
 // Catture CDP in docs/catture/prima-release/ (guida e Impostazioni › Modelli
 // nei due temi incluse). Rete solo su 127.0.0.1. VERDE in TRE corse di fila:
 // node scripts/fase-prima-release-probe.mjs --run 1|2|3
+import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
@@ -35,7 +36,7 @@ import { cleanupProbeRun } from './lib/probe-rm.mjs'
 
 const run = Number(new URLSearchParams(process.argv.slice(2).join('&')).get('run') ?? 1)
 const ROOT = resolve(import.meta.dirname, '..')
-const TMP_BASE = '/var/folders/nb/r6fbsdsn3z58bkbb9w55nn780000gn/T'
+const TMP_BASE = baseTemporanea()
 const PREFIX = 'sandbot-fase-prima-release'
 const SHOTS = join(ROOT, 'docs', 'catture', 'prima-release')
 mkdirSync(SHOTS, { recursive: true })
@@ -293,6 +294,7 @@ const app = spawn(ELECTRON, argvDellApp(DEBUG_PORT), {
   cwd: ROOT,
   env: {
     HOME: process.env.HOME,
+    ...(process.env.SANDBOT_TEST_TMP_BASE ? { TMPDIR: process.env.SANDBOT_TEST_TMP_BASE } : {}),
     // il PATH VERO: il daemon spawna `node` per il finto MCP del browser
     PATH: process.env.PATH,
     SANDBOT_TEST_USER_DATA: DATA,

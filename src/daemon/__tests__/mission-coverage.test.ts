@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { checkSources, evidenceGaps } from '../../main/store/mission-sources'
+import { checkSources, evidenceGaps, sourceBrief } from '../../main/store/mission-sources'
 
 const row = { criteria: JSON.stringify(['Totale', 'Data', 'Lingua']), sources: JSON.stringify([
   { criterion: 0, citation: 'A', excerpt: 'caffè' },
@@ -19,4 +19,12 @@ it('reports an absent draft separately and recomputes gaps for each delivery', (
   expect(checkSources(row, null).some(s => s.citationMissing || s.excerptMissing)).toBe(false)
   expect(evidenceGaps(row, '«caffè» [A] «10 euro» [B] [C] [D]')).toEqual({})
   expect(evidenceGaps(row, '[B] [C] [D]').missingEvidence).toHaveLength(2)
+})
+
+it('disambiguates identical criterion names in both the brief and the correction', () => {
+  const duplicate = { ...row, criteria: JSON.stringify(['Verifica', 'Verifica', 'Lingua']) }
+  for (const sources of [sourceBrief(duplicate).sources, evidenceGaps(duplicate, '').missingEvidence]) {
+    expect(sources?.map(s => 'criterionIndex' in s ? s.criterionIndex : null)).toEqual([0, 0, 1, null])
+    expect(JSON.stringify(sources)).not.toContain('private')
+  }
 })

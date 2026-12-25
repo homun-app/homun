@@ -88,7 +88,11 @@ export function focusCardIn(entries: readonly TranscriptEntry[]): TranscriptEntr
 export function answerableOnboardingFocus(entries: readonly TranscriptEntry[]): TranscriptEntry | null {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!
-    if (e.kind !== 'send-message' || e.role !== 'assistant') continue
+    // The initial focus has no turn terminal. Once another interaction
+    // starts, only an explicit click may still answer this card.
+    if (e.kind === 'message' || e.kind === 'approval' || e.meta?.turnEnd != null) return null
+    if (e.kind !== 'send-message') continue
+    if (e.role !== 'assistant' || e.meta?.taskId != null || e.meta?.missionRoot != null) return null
     if (e.meta?.onboardingFocus !== true) return null
     if (e.meta.respondedValue !== undefined || e.meta.widgetDismissed) return null
     return e

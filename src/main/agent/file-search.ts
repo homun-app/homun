@@ -1,3 +1,4 @@
+import { folderSignal } from '../store/agent-folders'
 // fase cartelle-mac (CM2): cerca_file — la ricerca nei file delle CARTELLE
 // COLLEGATE al bot (CM1). I motori (rg, mdfind, mdls) entrano INIETTATI da
 // `deps`: nei test sono finti e registrano l'argv, mai quelli veri sulla casa.
@@ -34,7 +35,7 @@ export interface RunnerResult {
   timedOut?: boolean
 }
 export interface Runner {
-  (argv: string[], opts: { timeoutMs: number }): Promise<RunnerResult>
+  (argv: string[], opts: { timeoutMs: number; signal?: AbortSignal }): Promise<RunnerResult>
 }
 
 export interface FileSearchDeps {
@@ -85,8 +86,8 @@ export const escapeGlob = (s: string): string => s.replace(/[\\*?[\]]/g, (c) => 
 export const escapeMdfind = (s: string): string => s.replace(/[\\"]/g, (c) => `\\${c}`)
 
 /** I motori veri: un processo, argv puro (mai una shell), ucciso al tempo scaduto. */
-export const spawnRunner = (bin: string): Runner => (argv, { timeoutMs }) => new Promise<RunnerResult>((resolve, reject) => {
-  const p = spawn(bin, argv, { stdio: ['ignore', 'pipe', 'pipe'] })
+export const spawnRunner = (bin: string): Runner => (argv, { timeoutMs, signal }) => new Promise<RunnerResult>((resolve, reject) => {
+  const p = spawn(bin, argv, { signal, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] })
   let stdout = ''
   let timedOut = false
   const stop = (): void => { p.kill('SIGKILL') }
@@ -114,6 +115,8 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
   const tipo = input.tipo === undefined || input.tipo === null ? 'nome' : String(input.tipo)
   if (tipo !== 'nome' && tipo !== 'contenuto') return refuse(`cerca_file: tipo must be nome (file names, the default) or contenuto (text inside files), not "${tipo}".`)
   const linked = await import('./linked-folders')
+  const signal = folderSignal(agentId)
+  const revoked = () => signal.aborted
   const ctx = deps.ctx ?? linked.boundaryContext()
   const folders = [...new Set([...(deps.folders ?? linked.linkedFolderPaths(agentId)), ...(deps.turnFolders ?? [])])]
   if (folders.length === 0) return noFoldersOutcome()
@@ -140,9 +143,12 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
   /** Una corsa di un motore col tempo che resta; a tempo scaduto non parte e dice timedOut. */
   const run = async (runner: Runner, argv: string[]): Promise<RunnerResult> => {
     const left = remaining()
+    if (revoked()) throw Error('Folder access changed')
     if (left <= 0) return { stdout: '', exitCode: -1, timedOut: true }
     try {
-      return await runner(argv, { timeoutMs: left })
+      const result = await runner(argv, { timeoutMs: left, signal })
+      if (revoked()) throw Error('Folder access changed')
+      return result
     } catch (e) {
       if (remaining() <= 0) return { stdout: '', exitCode: -1, timedOut: true }
       throw e
@@ -235,7 +241,7 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
 
   const g = escapeGlob(query)
   for (const folder of chosen) {
-    if (stopped) break
+    if (stopped || revoked()) break
     if (tipo === 'nome') {
       await rgLines(['--files', '--iglob', `**/*${g}*/**`, '--iglob', `*${g}*`, '--', folder], folder)
     } else {
@@ -243,6 +249,7 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
       if (!stopped) await spotlight(folder)
     }
   }
+  if (revoked()) return refuse('Folder access changed during the search. Results withheld.')
   if (stopped) notes.push(`The search was stopped after ${Math.round(timeoutMs / 1000)} s: the results may be incomplete.`)
 
   const sorted = [...accepted].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0))

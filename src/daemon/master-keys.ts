@@ -414,3 +414,44 @@ export async function saveMasterKey(service: string, key: Buffer, deps: MasterKe
     }
   })
 }
+
+// A webhook secret is supplied by the user. Never create a replacement
+// when the desktop key store is unavailable.
+async function protectedStorage(service = 'github') {
+  const storage = backend as (SafeStorageLike & { getSelectedStorageBackend?(): string }) | null
+  if (!storage || !(await storageAvailable(storage)) ||
+      (process.platform === 'linux' && !['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(storage.getSelectedStorageBackend?.() ?? ''))) {
+    throw new MasterKeyUnavailableError(service, 'storage-unavailable')
+  }
+  return storage
+}
+
+export async function protectGithubSecret(secret: string): Promise<string> {
+  const storage = await protectedStorage()
+  const value = Buffer.from('github-webhook-v1:' + secret)
+  const sealed = await sealKey(storage, value)
+  if (!(await unsealKey(storage, sealed)).equals(value)) throw new MasterKeyUnavailableError('github', 'write-failed')
+  return sealed
+}
+
+export async function githubSecret(sealed: string): Promise<string> {
+  const value = (await unsealKey(await protectedStorage(), sealed)).toString()
+  const prefix = 'github-webhook-v1:'
+  if (!value.startsWith(prefix) || value.length < prefix.length + 32) throw new MasterKeyUnavailableError('github', 'entry-unreadable')
+  return value.slice(prefix.length)
+}
+
+const chatPrefix = Buffer.from('homun-chat-v1:')
+export async function protectChatKey(key: Buffer): Promise<string> {
+  const storage = await protectedStorage('chat')
+  const value = Buffer.concat([chatPrefix, key])
+  const sealed = await sealKey(storage, value)
+  if (!(await unsealKey(storage, sealed)).equals(value)) throw Error('Cannot store chat key')
+  return sealed
+}
+
+export async function loadChatKey(sealed: string): Promise<Buffer> {
+  const value = await unsealKey(await protectedStorage('chat'), sealed)
+  if (value.length !== chatPrefix.length + 32 || !value.subarray(0, chatPrefix.length).equals(chatPrefix)) throw Error('Chat locked')
+  return value.subarray(chatPrefix.length)
+}

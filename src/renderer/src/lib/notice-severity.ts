@@ -15,6 +15,8 @@ export type NoticeSeverity = 'info' | 'warning' | 'error'
  *  Esportata per il test di copertura (scansione dei sorgenti). */
 export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   // ---- info: righe grigie, centrate (come gli eventi) ----
+  'delivery.saved': 'info',
+  'team.memberSaved': 'info',
   'notice.agentBusyQueued': 'info',
   'notice.routineWaiting': 'info',
   'notice.routinesResumed': 'info',
@@ -35,6 +37,15 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'notice.draftUnverified': 'warning',
   'notice.agentBusyDiscard': 'warning',
   'notice.queueFull': 'warning',
+  'delivery.stale': 'warning',
+  'notice.sourcePagesMissing': 'warning',
+  'notice.sourceQuotesMissing': 'warning',
+  'screen.screenDenied': 'warning',
+  'screen.screenStopped': 'warning',
+  'team.memberStale': 'warning',
+  'trigger.folderPaused': 'warning',
+  'trigger.pollPaused': 'warning',
+  'trigger.restockUnreadable': 'warning',
   'notice.routineSkipped': 'warning',
   'memory.accessChanged': 'warning',
   'notice.imagesNotSeen': 'warning',
@@ -49,6 +60,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'notice.modelRouteCooled': 'warning',
   // ---- error: rossa come oggi ----
   'notice.modelError': 'error',
+  'notice.outputLimit': 'error',
   'notice.modelNotResponding': 'error',
   'notice.configureProviderFirst': 'error',
   // OA5 (fase onboarding-a): la riga dell'attesa del modello — informazione, non errore

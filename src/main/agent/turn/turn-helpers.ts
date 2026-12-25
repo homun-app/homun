@@ -1,3 +1,4 @@
+import { currentMission } from '../../store/mission-context'
 // Le funzioni e le costanti di supporto del turno (testi dei solleciti, chiavi
 // pure, helper dei risultati): erano in loop.ts e servono a più fasi. Stanno
 // qui perché le fasi non dipendano da loop.ts (niente cicli tra i moduli).
@@ -216,7 +217,7 @@ export async function runSubagentTool(
     createAgent(`${parent?.name ?? agentId} · ${title}`, title, { parentId: agentId, id: childId })
     updateAgent(childId, { providerId: parent?.providerId ?? null, model: parent?.model ?? null })
     insertSubagent(database, {
-      id: childId, parentId: agentId, parentTaskId: deps.parentTaskId ?? null, batchId, title, brief,
+      id: childId, parentId: agentId, parentTaskId: deps.parentTaskId ?? null, parentEntryId: deps.parentEntryId, batchId, title, brief,
       deadlineAt: now + deadlineMin * 60_000, createdAt: now,
       untrusted: deps.untrustedTurn, automatic: deps.automatic
     })
@@ -241,7 +242,8 @@ export async function runSubagentTool(
   }
 
   const id = String(input.id ?? '')
-  const row = getSubagent(database, id)
+  const root = currentMission() ?? null
+  const row = getSubagent(database, id, root)
   // solo figli PROPRI: il registro lo dice, non serve listAgents
   if (!row || row.parent_id !== agentId) {
     return { output: `Subagent not found ("${id}"): the ids are the sub_… returned by spawn_subagent, and only YOUR own children.` }
@@ -255,7 +257,7 @@ export async function runSubagentTool(
     // senza novità → il result dice di CHIUDERE il turno: il figlio sveglia
     // da solo con wake_parent.
     const snapshot = (): SubagentCheckSnapshot => {
-      const r = getSubagent(database, row.id) ?? row
+      const r = getSubagent(database, row.id, root) ?? row
       return {
         status: r.status,
         steps: getEntries(r.id).filter((e) => e.kind === 'tool-call').length,
@@ -263,7 +265,7 @@ export async function runSubagentTool(
       }
     }
     const render = (): string => {
-      const fresh = getSubagent(database, row.id) ?? row
+      const fresh = getSubagent(database, row.id, root) ?? row
       const entries = getEntries(fresh.id)
       const steps = entries.filter((e) => e.kind === 'tool-call').length
       const lastCall = [...entries].reverse().find((e) => e.kind === 'tool-call' && e.meta?.name)
@@ -285,7 +287,7 @@ export async function runSubagentTool(
         `Subagent "${fresh.title}" (id ${fresh.id}): status ${fresh.status}${waiting}.`,
         `Time: ${elapsed} min elapsed, deadline in ${left} min. Steps: ${steps}. Last activity: ${activity}.`
       ]
-      if (fresh.status === 'done' || fresh.status === 'failed' || fresh.status === 'stopped' || fresh.status === 'expired') {
+      if (!subagentInProgress(fresh.status)) {
         lines.push(`Summary: ${fresh.summary ?? '(none)'}`)
         if (fresh.report_path) lines.push(`Report: ${fresh.report_path}`)
       }
@@ -319,8 +321,8 @@ export async function runSubagentTool(
   if (call.name === 'message_subagent') {
     const text = String(input.text ?? '').trim()
     if (!text) return { output: 'Missing text: write the message in the text field.' }
-    if (row.status === 'stopped' || row.status === 'expired') {
-      return { output: `"${row.title}" is ${row.status === 'stopped' ? 'stopped' : 'expired'}: it does not reopen with a message (a new spawn_subagent is needed).` }
+    if (row.status === 'stopped' || row.status === 'stopped-loop' || row.status === 'expired') {
+      return { output: `"${row.title}" is ${row.status}: it does not reopen with a message (a new spawn_subagent is needed).` }
     }
     const now = Date.now()
     // done/failed → RIAPRE sul LOTTO DEL TURNO CORRENTE (lo stesso delle
@@ -330,7 +332,7 @@ export async function runSubagentTool(
     const reopened = row.status === 'done' || row.status === 'failed'
     if (reopened) {
       updateSubagent(database, row.id, {
-        status: 'queued', batch_id: deps.batchIdOf(), woken: false, sealed: false,
+        status: 'queued', batch_id: deps.batchIdOf(), parent_entry_id: deps.parentEntryId, woken: false, sealed: false,
         deadline_at: now + deadlineMin * 60_000
       })
     }

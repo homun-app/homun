@@ -1,12 +1,16 @@
+import type { ReadCommit } from '../api-reads'
 // Sistema permessi — replica del modello verificato nell'originale:
 // always_allow | needs_approval | blocked, con standing grants persistenti.
 // Dal gate §5.1: run-command passa dall'analisi shell (tree-sitter), le grant
 // fanno match per chiave ESATTA ("name" o "name sub"), mai per prefisso.
 import { realpathSync } from 'node:fs'
+import { grantsCurrent } from './local-consent'
 import { getPermissions, listGrants, addGrant, getRoutine, getSetting, getAgent } from '../store/db'
 import { sandboxMode, boxRoot, boxDir, boxShellEgressOf } from '../sandbox'
 import { resolveBoxPath } from '../sandbox/box-paths'
 import type { PermissionMode } from '../../shared/types'
+import type { ZoneCommit } from './delivery-zone'
+import type { ModelCommit } from './member-model'
 import { targetKey, runCommandVerdict, commandKey, commandRuleMatches, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
 import { botMode } from './autonomy'
 // fase app (A6): la classificazione delle azioni di Composio (pura)
@@ -27,7 +31,8 @@ import { analyzeCommand } from './shell-ast'
 import { macAlwaysOf, macCommandClass, macCommandVerdict, type MacAlwaysDecision } from './mac-command'
 import { updateStateVerdict, memoryScopeVerdict, type UpdateStateArgs } from './update-state'
 // fase 17c (C2): l'UiText accanto a reason — la card mostra la lingua dell'utente
-import { ui } from '../ui-language'
+import { ui, uiLanguage } from '../ui-language'
+import { describeCron } from '../../shared/cron-human'
 import { UI } from '../../shared/ui-messages'
 import type { UiText } from '../../shared/types'
 
@@ -99,10 +104,15 @@ export type Verdict =
        * innocue sempre consentite non lo portano: loro non si registrano.
        */
       grantId?: number
+      localGrantIds?: number[]
       ruleTool?: string
     }
   | {
       kind: 'ask'
+      readCommit?: ReadCommit
+      zoneCommit?: ZoneCommit
+      modelCommit?: ModelCommit
+      proposal?: import('./delegated-routine').RoutineProposal
       reason: string
       keys?: string[]
       secretRefs?: string[]
@@ -235,6 +245,12 @@ function ownerAgentIdOf(agentId: string | undefined): string | null {
   return getAgent(agentId)?.parentId ?? agentId
 }
 
+export function localGrantCheck(verdict: Verdict): (() => boolean) | undefined {
+  if (verdict.kind !== 'allow' || verdict.via !== 'grant') return undefined
+  const ids = verdict.localGrantIds ?? (verdict.grantId == null ? [] : [verdict.grantId])
+  return () => grantsCurrent(ids, listGrants(), Date.now())
+}
+
 /** U7: la concessione vale per il bot (o per tutti, quando agent_id è NULL). */
 function grantForAgent(g: { agentId?: string | null }, owner: string | null): boolean {
   return g.agentId == null || g.agentId === owner
@@ -264,7 +280,7 @@ export async function check(
   tool: string,
   input: Record<string, unknown>,
   agentId?: string,
-  turn: { userDirectTurn?: boolean; composioTrust?: ComposioTurnTrust; squad?: SquadTurnInfo } = {}
+  turn: { teamScope?: import('./team-member').TeamScope; userDirectTurn?: boolean; composioTrust?: ComposioTurnTrust; squad?: SquadTurnInfo } = {}
 ): Promise<Verdict> {
   const cfg = getPermissions()
   // U7 (fase prima-release): le concessioni salvate valgono per il BOT del
@@ -276,6 +292,12 @@ export async function check(
   // delle regole perché non ha effetti fuori dai file del bot)
   // fase memoria-engramma (M5): anche la storia delle conversazioni è una
   // lettura (search_history/read_history)
+  if (tool === 'read_api') {
+    const proposal = agentId && turn.userDirectTurn && !turn.squad && turn.teamScope?.groupId === undefined && turn.teamScope?.mission === undefined
+      ? (await import('../api-reads')).proposeRead(agentId, input) : null
+    if (!proposal) return { kind: 'deny', reason: 'No eligible API read.' }
+    return { kind:'ask', reason:'Confirm API read', ui:proposal.message, readCommit:proposal.commit }
+  }
   if (tool === 'recall_memory' || tool === 'search_history' || tool === 'read_history' || tool === 'skill') {
     return { kind: 'allow', via: 'rule' }
   }
@@ -323,8 +345,8 @@ export async function check(
           ui: ui(UI.approvalContaminated, { tool }), keys: d.keys, macAlways: d.always
         }
       }
-      const grantId = cmdGrants.find((g) => d.keys.includes(g.target))?.id
-      return { kind: 'allow', via: 'grant', ...(grantId !== undefined ? { grantId } : {}) }
+      const localGrantIds = d.keys.map(key => cmdGrants.find(g => g.target === key)!.id)
+      return { kind: 'allow', via: 'grant', grantId: localGrantIds[0], localGrantIds }
     }
     return {
       kind: 'ask',
@@ -374,15 +396,42 @@ export async function check(
     const target = targetKey(tool, input)
     const mode = matchRule(tool, target, cfg.rules) ?? cfg.default
     if (mode === 'blocked') return { kind: 'deny', reason: 'Command blocked by permissions configuration' }
+    if (input.target === 'delivery_zone') {
+      const proposed = turn.userDirectTurn && !turn.squad && agentId
+        ? (await import('./delivery-zone')).proposeDeliveryZone(agentId, input) : null
+      if (!proposed) return { kind: 'deny', reason: 'No eligible delivery zone change. Use a direct chat and a new IANA zone or local.' }
+      return { kind: 'ask', reason: 'Confirm delivery time zone', ui: proposed.message, zoneCommit: proposed.commit }
+    }
+    if (input.target === 'member_model') {
+      const proposed = turn.teamScope && agentId
+        ? await (await import('./member-model')).proposeModel(agentId, input, turn.teamScope) : null
+      if (!proposed) return { kind: 'deny', reason: 'No eligible member or verified model change. Check the exact teammate, provider and model.' }
+      return { kind: 'ask', reason: 'Confirm model change', ui: proposed.message, modelCommit: proposed.commit }
+    }
     if (input.target !== 'routine') {
       // target memory: stesso verdetto di update_memory (M3)
       const v = memoryScopeVerdict(input as UpdateStateArgs, await currentMemoryScope(agentId, input.id))
       if (v.kind === 'ask') return v
       return { kind: 'allow', via: 'rule' }
     }
-    const routine = Number.isInteger(Number(input.id)) && Number(input.id) > 0
-      ? getRoutine(Number(input.id))
-      : null
+    if (input.action === 'delegate') {
+      const proposal = agentId && turn.teamScope
+        ? (await import('./delegated-routine')).routineProposal(agentId, input, turn.teamScope) : null
+      if (!proposal) return { kind: 'deny', reason: 'Invalid team routine request.' }
+      const { team, recipient, title, schedule, timezone, prompt } = proposal
+      const simple = /^(?:\*|\d+) (?:\*|\d+) \* \* (?:\*|[0-7](?:-[0-7])?)$/.test(schedule)
+      const when = simple ? describeCron(schedule, uiLanguage()) : schedule
+      return { kind: 'ask', proposal, reason: 'Confirm scheduled work for ' + recipient,
+        ui: ui(UI.approvalDelegateRoutine, { team, recipient, title, schedule: when, timezone, prompt }) }
+    }
+    if ('recipient' in input) return { kind: 'deny', reason: 'Delegation requires explicit approval.' }
+    const id = Number(input.id)
+    const needsRoutine = input.action !== 'create' && input.action !== 'draft_poll' && Number.isInteger(id) && id > 0
+    const routine = needsRoutine ? getRoutine(id) : null
+    // Keep another bot's title and prompt out of the approval preview.
+    if (needsRoutine && (!agentId || !routine || routine.agent_id !== agentId)) {
+      return { kind: 'deny', reason: 'Routine not found for this bot.' }
+    }
     const v = updateStateVerdict(input as UpdateStateArgs, routine, { userDirectTurn: turn.userDirectTurn === true })
     if (v.kind === 'ask') return { kind: 'ask', reason: v.reason, ui: v.ui }
     return { kind: 'allow', via: 'rule' }
@@ -658,6 +707,11 @@ export async function check(
   const matched = matchRuleEntry(tool, target, cfg.rules)
   const mode = matched?.mode ?? cfg.default
   if (mode === 'blocked') return { kind: 'deny', reason: 'Command blocked by permissions configuration' }
+
+  // The direct bot deletion contract requires a fresh decision too.
+  if (tool === 'delete_agent' && !turn.squad) {
+    return { kind: 'ask', reason: 'Deleting a bot requires approval', ui: ui(UI.approvalToolRequires, { tool }), keys: [tool] }
+  }
 
   // Q1 (fase squadra): l'insieme FISSO chiede SEMPRE nell'autonomia di una
   // squadra — nemmeno le regole always_allow e le standing grant

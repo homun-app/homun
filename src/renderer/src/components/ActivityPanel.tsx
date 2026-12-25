@@ -51,19 +51,20 @@ const REASON_LABELS: Record<string, MessageDescriptor> = {
   'not-responding': msg`modello che non risponde`,
   'rate-limit': msg`limite d'uso`,
   cancelled: msg`annullato`,
+  unverified: msg`esito da verificare`,
   other: msg`non riuscito`
 }
 
-/** L'ora breve di una riga finita (9:00 · ieri · 2 giorni fa). */
-function relativeDay(at: number, lang: 'it' | 'en'): string {
-  if (!at) return ''
-  const d = new Date(at)
-  const now = new Date()
-  const days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86_400_000)
-  const time = d.toLocaleTimeString(lang === 'en' ? 'en' : 'it', { hour: '2-digit', minute: '2-digit' })
-  if (days === 0) return time
-  if (days === 1) return lang === 'en' ? `yesterday ${time}` : `ieri ${time}`
-  return `${days} d`
+function activityTime(at: number, locale: string): string {
+  if (!at || at === Number.MAX_SAFE_INTEGER) return ''
+  const date = new Date(at)
+  const today = new Date()
+  const sameDay = today.toDateString() === date.toDateString()
+  return new Intl.DateTimeFormat(locale, {
+    ...(sameDay ? {} : { day: 'numeric', month: 'short' }),
+    ...(today.getFullYear() === date.getFullYear() ? {} : { year: 'numeric' }),
+    hour: '2-digit', minute: '2-digit'
+  }).format(date)
 }
 
 /** Una riga dell'Attività: mascotte (viva se lavora), nome, stato, titolo, esito. */
@@ -80,8 +81,9 @@ function ActivityListRow({ row, onOpen }: { row: ActivityRow; onOpen(row: Activi
   const statusText: string = (() => {
     switch (row.status) {
       case 'running': return i18n._(msg`in corso`)
+      case 'input_requested': return i18n._(msg`ha chiesto il tuo intervento`)
       case 'waiting': return i18n._(msg`aspetta te`)
-      case 'done': return `${relativeDay(row.at, lang)} ✓`
+      case 'done': return `${i18n._(msg`Completato`)} · ${activityTime(row.at, lang)} ✓`
       case 'failed': return i18n.t(REASON_LABELS[row.reason ?? 'other']!)
       case 'cancelled': return i18n._(msg`annullato`)
     }
@@ -102,13 +104,14 @@ function ActivityListRow({ row, onOpen }: { row: ActivityRow; onOpen(row: Activi
     >
       {/* -mt-1.5: lo slot (32) centrato sul rigo del nome (20), non sul blocco */}
       <span className="-mt-1.5 grid size-8 shrink-0 place-items-center">
-        <Bot family={info.avatar.family} color={info.avatar.color} state={alive ? state : 'idle'} size={32} track={false} dimmed={info.dimmed} />
+        <Bot {...info.avatar} state={alive ? state : 'idle'} size={32} track={false} dimmed={info.dimmed} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {/* C3 (fase linguaggio): il nome del bot nel COLORE DEL TESTO — il colore del bot sta nel puntino (BotDot, la palette --bot-dot-*) */}
           <BotDot color={info.avatar.color} />
           <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
+          {row.kind !== 'waiting' && row.status !== 'done' && <Text as="span" size="caption" tone="muted">{activityTime(row.at, lang)}</Text>}
           {row.routine && <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0">· <Trans>routine</Trans></Text>}
           <span className="flex-1" />
           {/* lo stato non va a capo: cede il nome */}
@@ -116,6 +119,11 @@ function ActivityListRow({ row, onOpen }: { row: ActivityRow; onOpen(row: Activi
         </span>
         {conTitolo && (
           <Text as="span" truncate shrink={false} className="block">{row.kind === 'waiting' ? <Trans>ha bisogno di te</Trans> : row.title}</Text>
+        )}
+        {row.reason === 'unverified' && (
+          <Text as="span" size="small" tone="muted" shrink={false} className="block">
+            <Trans>L’azione potrebbe essere già avvenuta. Verifica prima di ripeterla.</Trans>
+          </Text>
         )}
         {row.status === 'done' && row.summary && (
           <Text as="span" size="small" tone="muted" truncate shrink={false} className="block">{row.summary}</Text>
@@ -147,14 +155,22 @@ export function ActivityPanel({ activityInitial }: { activityInitial?: GlobalAct
     return () => clearInterval(timer)
   }, [activityOpen])
 
+  const agents = useStore(s => s.agents)
   if (!activityOpen) return null
-  const rows = data ? activityRows(data, filter, query) : []
+  const visibleAgents = new Set(agents.map(agent => agent.id))
+  const rows = data ? activityRows(data, filter, query).filter(row => visibleAgents.has(row.agentId)) : []
 
   const open = (row: ActivityRow): void => {
     void select(row.agentId)
     if (row.taskId !== null) openTask(row.taskId)
     setActivityOpen(false)
   }
+
+  const groups = [
+    { label: t`In attesa di te`, items: rows.filter(r => r.status === 'waiting') },
+    { label: t`In corso`, items: rows.filter(r => r.status === 'running') },
+    { label: t`Cronologia`, items: rows.filter(r => r.status !== 'running' && r.status !== 'waiting') }
+  ]
 
   // il guscio è no-drag (PageShell): la vista sta SOPRA la fascia di
   // trascinamento della chat, che Electron calcola ignorando lo z-index —
@@ -206,9 +222,14 @@ export function ActivityPanel({ activityInitial }: { activityInitial?: GlobalAct
           <Trans>Nessun lavoro qui: i compiti dei bot e le loro routine finiscono in questo elenco.</Trans>
         </p>
       ) : data !== null ? (
-        <FlatList>
-          {rows.map((row) => <ActivityListRow key={row.key} row={row} onOpen={open} />)}
-        </FlatList>
+        groups.map(({ label, items }) => items.length > 0 && (
+          <section key={label}>
+            <Text as="h3" weight="medium" size="small" tone="muted" className="mb-2">{label} · {items.length}</Text>
+            <FlatList>
+              {items.map(row => <ActivityListRow key={row.key} row={row} onOpen={open} />)}
+            </FlatList>
+          </section>
+        ))
       ) : null}
     </PageShell>
   )

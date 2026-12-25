@@ -7,7 +7,7 @@ export function draftKey(group: GroupInfo) {
 }
 
 export function newComposer() {
-  return createStore(() => ({ text: '', files: [] as Draft[], sending: false, error: '' }))
+  return createStore(() => ({ mapText: '', text: '', files: [] as Draft[], sending: false, error: '' }))
 }
 
 export type Composer = ReturnType<typeof newComposer>
@@ -27,4 +27,15 @@ export class TeamDrafts {
     const live = new Set(groups.filter(g => !g.deletedAt && !g.archivedAt).map(draftKey))
     for (const key of this.sessions.keys()) if (!live.has(key)) this.sessions.delete(key)
   }
+}
+
+// Secondary drafts share the lifetime of the team (including membership changes).
+const recipients = new WeakMap<Composer, Map<string, Composer>>()
+export function addressedDraft(team: Composer, specialist: string | null) {
+  if (!specialist) return team
+  const stores = recipients.get(team) ?? new Map<string, Composer>()
+  recipients.set(team, stores)
+  const draft = stores.get(specialist) ?? newComposer()
+  stores.set(specialist, draft)
+  return draft
 }

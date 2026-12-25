@@ -401,3 +401,30 @@ it('cancels the initial handshake and does not publish an aborted session',async
   expect(next.output).toContain('Offerte del weekend')
   await closeBrowser(id)
 })
+
+it('filters a fresh snapshot by control label without changing the full reference state or hiding a challenge', async () => {
+  const agent = 'agent_filtered'
+  try {
+    await callBrowserTool(agent, 'browser_open', { url: 'https://spa.example/offerte' })
+    const full = lastSnapshotOf(agent)
+    const result = await callBrowserTool(agent, 'browser_snapshot', { query: ' MENU ' })
+    expect(result.meta).toMatchObject({ browserPage: true, snapshotFiltered: true, url: 'https://spa.example/offerte' })
+    expect(result.output).toContain('Vedi il menu')
+    expect(result.output).toContain('[ref=e2]')
+    expect(result.output).not.toContain('WEEKEND20')
+    expect(lastSnapshotOf(agent)).toBe(full)
+    expect(refInfoOf(agent, 'e1')?.role).toBe('heading')
+    const empty = await callBrowserTool(agent, 'browser_snapshot', { query: 'PRIVATE-QUERY' })
+    expect(empty.output).not.toContain('PRIVATE-QUERY')
+    expect(empty.output).toContain('No matching')
+    expect((await callBrowserTool(agent, 'browser_snapshot', { query: ' ' })).output).toContain('WEEKEND20')
+    for (const input of [{ query: 'a', ref: 'e2' }, { query: 'a', depth: 2 }, { query: 1 }, { query: 'x'.repeat(201) }]) {
+      expect((await callBrowserTool(agent, 'browser_snapshot', input)).meta.browserError).toBe(true)
+    }
+    await callBrowserTool(agent, 'browser_open', { url: 'https://protetto.example/login' })
+    const blocked = await callBrowserTool(agent, 'browser_snapshot', { query: 'Email' })
+    expect(blocked.meta.challenge).toBe(true)
+    expect(blocked.meta.snapshotFiltered).toBeUndefined()
+    expect(blocked.output).toContain('Verify you are human')
+  } finally { await closeBrowser(agent) }
+})

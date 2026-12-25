@@ -210,6 +210,19 @@ describe('Q1: l\'insieme FISSO nel gate — nemmeno le regole e le grant lo tolg
     expect(v2.kind).toBe('ask')
   })
 
+  it('requires confirmation for each direct deletion and preserves explicit blocks', async () => {
+    state.defaultRules = false
+    const tool = 'delete_agent'
+    const request = () => check(tool, { agentId: 'agent_y' }, 'agent_x')
+    state.rules = [{ tool, pattern: '*', mode: 'always_allow' }]
+    expect((await request()).kind).toBe('ask')
+    state.grants = [{ tool, target: '*' }]
+    state.rules = defaultRules()
+    expect((await request()).kind).toBe('ask')
+    state.rules = [{ tool, pattern: '*', mode: 'blocked' }]
+    expect((await request()).kind).toBe('deny')
+  })
+
   it('senza squadra la regola always_allow dell\'utente vale come oggi (GUARDIA)', async () => {
     state.defaultRules = false
     state.rules = [...defaultRules(), { tool: 'use-app', pattern: 'app:S', mode: 'always_allow' }]

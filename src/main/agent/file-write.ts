@@ -1,3 +1,4 @@
+import { folderRevision } from '../store/agent-folders'
 // fase cartelle-mac (CM4): scrivi_file — la scrittura di TESTO nelle cartelle
 // collegate al bot in SCRITTURA. Due tempi, come lo scambio file col box:
 //   · prepareFileWrite: PRIMA della card — il percorso passa dal confine
@@ -27,6 +28,7 @@ export const FILE_WRITE_MAX_BYTES = 1024 * 1024
 export const TRASH_TIMEOUT_MS = 20_000
 
 export interface WritePlan {
+  folderRevision?: number
   /** il percorso REALE e canonico */
   path: string
   /** il percorso breve (con ~) per la card e per il modello */
@@ -118,7 +120,7 @@ export async function prepareFileWrite(agentId: string, input: Record<string, un
   const folder = withinFolders(b.path, writes)!
   return {
     ok: true,
-    plan: { path: b.path, shortPath: short(b.path), folder, folderShort: short(folder), ext, size, preview: previewOf(content), replacing }
+    plan: { folderRevision: folderRevision(agentId), path: b.path, shortPath: short(b.path), folder, folderShort: short(folder), ext, size, preview: previewOf(content), replacing }
   }
 }
 
@@ -139,6 +141,8 @@ export async function runFileWrite(agentId: string, plan: WritePlan, input: Reco
   const linked = await import('./linked-folders')
   const ctx = deps.ctx ?? linked.boundaryContext()
   const short = (p: string): string => shortenHomePath(p, ctx.home)
+  const changed = () => plan.folderRevision !== undefined && plan.folderRevision !== folderRevision(agentId)
+  if (changed()) return { written: false, output: 'Folder access changed. Nothing was written.' }
   if (now.replacing) {
     const trash = deps.trash ?? spawnRunner('/usr/bin/trash')
     let r: Awaited<ReturnType<Runner>>
@@ -152,6 +156,7 @@ export async function runFileWrite(agentId: string, plan: WritePlan, input: Reco
     }
   }
   try {
+    if (changed()) return { written: false, output: 'Folder access changed. The previous file moved to Trash. No replacement was written.' }
     // 'wx': O_EXCL — non scrive sopra un link (o un file) comparso dopo il ricontrollo
     writeFileSync(now.path, content, { flag: 'wx', mode: 0o644 })
   } catch (e) {

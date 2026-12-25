@@ -161,7 +161,7 @@ export function ApprovalsQueue() {
                       <Button
                         onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'allow', 'once')}
                       >
-                        <Trans>Consenti una volta</Trans>
+                        {r.memberModel ? <Trans id="team.changeModel">Cambia modello</Trans> : r.delegatedRoutine ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti una volta</Trans>}
                       </Button>
                       {missionOffered(r.category, r.tool) && (
                         <Button

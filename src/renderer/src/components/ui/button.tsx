@@ -1,12 +1,4 @@
-// Fase design (DS2): Button — il bottone UNICO dell'interfaccia, al posto delle
-// pillole scritte a mano pagina per pagina («Aggiungi», «Riprova», le icone
-// delle testate), ognuna con le sue misure. Quattro varianti, due altezze
-// (32 px: toolbar e righe · 36 px: il default delle azioni), due forme.
-// La forma si decide UNA volta per tipo — le azioni principali delle pagine
-// sono PILLOLE (primary), ciò che sta dentro una riga o accanto a un titolo è
-// RETTANGOLARE (gli altri) — e non bottone per bottone: `shape` serve ai casi
-// veri, che sono pochi. Un'eccezione viene dall'app di oggi: il ghost
-// solo-icona è tondo come le icone delle testate.
+// Shared actions use a single radius across roles, sizes and surfaces.
 // `icon` fa un quadrato (largo quanto alto, senza respiro laterale): è per i
 // bottoni con la sola icona, che hanno un nome accessibile (aria-label).
 // Colori: solo token che l'app usa già (foreground, background, muted,
@@ -23,15 +15,12 @@ import { cn } from '../../lib/utils'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'link'
 export type ButtonSize = 'sm' | 'md'
-/** pill: rotonda (rounded-full) · control: rettangolare (rounded-control) */
-export type ButtonShape = 'pill' | 'control'
 /** K4a (fase conversione-chat): dove STA il bottone — sulla pagina (il default) · dentro una card in chat (ChatCard) */
 export type ButtonSurface = 'page' | 'card'
 
 export interface ButtonVariantProps {
   variant?: ButtonVariant
   size?: ButtonSize
-  shape?: ButtonShape
   /** K4a: `page` (il default) · `card`, dentro una card in chat: il secondario si fa un passo più chiaro */
   surface?: ButtonSurface
   /** solo icona: quadrato quanto alto, nessun respiro laterale; l'icona dentro è 16 px */
@@ -40,7 +29,7 @@ export interface ButtonVariantProps {
 
 const buttonClasses = cva(
   [
-    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-medium transition',
+    'inline-flex rounded-full shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-medium transition',
     'disabled:pointer-events-none disabled:opacity-50',
     // le icone sono 16 px, qualunque taglia portino; il testo è il default
     // dell'interfaccia (14/20) per le QUATTRO varianti a riquadro — il
@@ -62,7 +51,6 @@ const buttonClasses = cva(
       },
       // l'altezza è la misura (h-), non padding + testo: due bottoni affiancati si allineano sempre
       size: { sm: 'h-control-sm', md: 'h-control' },
-      shape: { pill: 'rounded-full', control: 'rounded-control' },
       // K4a: dove sta il bottone — da solo non disegna niente: agisce solo composto con la variante (qui sotto)
       surface: { page: '', card: '' },
       icon: { true: '', false: '' }
@@ -88,27 +76,14 @@ const buttonClasses = cva(
   }
 )
 
-/**
- * La forma quando non è data, decisa una volta per tipo: primary è una pillola;
- * il ghost solo-icona è tondo (le icone delle testate); tutto il resto è
- * rettangolare.
- */
-const shapeOf = (variant: ButtonVariant, icon: boolean): ButtonShape =>
-  variant === 'primary' || (variant === 'ghost' && icon) ? 'pill' : 'control'
-
-/**
-/**
- * Le classi del bottone, da sole (per esempio su un link reso a mano): le
- * stesse di <Button>, forma di tipo compresa.
- */
-export function buttonVariants({ variant = 'primary', size = 'md', icon = false, shape, surface = 'page', className }: ButtonVariantProps & { className?: string } = {}): string {
-  return cn(buttonClasses({ variant, size, icon, surface, shape: shape ?? shapeOf(variant, icon) }), className)
+/** Shared classes for buttons and links rendered as actions. */
+export function buttonVariants({ variant = 'primary', size = 'md', icon = false, surface = 'page', className }: ButtonVariantProps & { className?: string } = {}): string {
+  return cn(buttonClasses({ variant, size, icon, surface }), className)
 }
 
 export function Button({
   variant = 'primary',
   size = 'md',
-  shape,
   icon = false,
   surface = 'page',
   asChild = false,
@@ -132,7 +107,7 @@ export function Button({
     <Comp
       data-slot="button"
       type={type ?? (isButton ? 'button' : undefined)}
-      className={cn(buttonVariants({ variant, size, shape, icon, surface }), className)}
+      className={cn(buttonVariants({ variant, size, icon, surface }), className)}
       {...props}
     >
       {children}

@@ -272,7 +272,6 @@ export function TextPreview({ file, view, messages }: { file: File; view: View; 
           <>
             <Button
               size="sm"
-              shape="control"
               variant={plain ? 'ghost' : 'secondary'}
               aria-pressed={!plain}
               onClick={() => change({ plain: false })}
@@ -281,7 +280,6 @@ export function TextPreview({ file, view, messages }: { file: File; view: View; 
             </Button>
             <Button
               size="sm"
-              shape="control"
               variant={plain ? 'secondary' : 'ghost'}
               aria-pressed={plain}
               onClick={() => change({ plain: true })}

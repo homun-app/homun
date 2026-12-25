@@ -27,7 +27,7 @@ vi.mock('../../main/agent/providers', () => ({
   modelSupportsTools: async () => ({ ok: true, checked: true })
 }))
 
-const { setDataDir, db, listAgents, getAgent, saveProviders, setSetting } = await import('../../main/store/db')
+const { setDataDir, db, listAgents, getAgent, getSetting, saveProviders, setSetting } = await import('../../main/store/db')
 const { buildApiMethods } = await import('../api')
 import type { JobWorker } from '../worker'
 
@@ -86,5 +86,48 @@ describe('B2: agents:create (dialogo) accoda UNA presentazione', () => {
       .map((r) => JSON.parse((r as { payload_json: string }).payload_json) as Record<string, unknown>)
       .filter((p) => p.initiator === 'TEMPLATE_IMPORT')
     expect(kickstart).toHaveLength(1)
+  })
+})
+
+describe('configured bot creation', () => {
+  const avatar = { family: 'pixel', color: 'c7' }
+  const create = (...args: unknown[]) => api['agents:create-configured']!(args) as import('../../shared/types').Agent
+  it('creates a generic bot with no model turn even with a provider connected', () => {
+    setSetting('models.main', { providerId: 'ollama', model: 'test' })
+    const agent = create('  Ada  ', '   ', avatar, 'ask', false)
+    expect(agent).toMatchObject({ name: 'Ada', description: '', avatar })
+    expect(getSetting('approvals.bot.' + agent.id, null)).toBe('ask')
+    expect(introJobsOf(agent.id)).toHaveLength(0)
+  })
+  it('commits permissions and a reviewed role before waking the worker', () => {
+    setSetting('models.main', { providerId: 'ollama', model: 'test' })
+    const wake = vi.spyOn(fakeWorker, 'poke').mockImplementationOnce(() => {
+      const agent = listAgents().find(a => a.name === 'Lilla')!
+      expect(getSetting('approvals.bot.' + agent.id, null)).toBe('never')
+      expect(agent).toMatchObject({ description: 'Compare prices', avatar })
+      expect(introJobsOf(agent.id)).toHaveLength(1)
+    })
+    try {
+      create('Lilla', ' Compare prices ', avatar, 'never', true)
+      expect(wake).toHaveBeenCalledOnce()
+    } finally { wake.mockRestore() }
+  })
+  it('leaves nothing behind on invalid input or a failed settings write', () => {
+    const before = listAgents()
+    expect(() => create('  ', '', avatar, 'ask', false)).toThrow()
+    expect(() => create('Ana', '', avatar, 'never', false)).toThrow()
+    expect(() => create('Ana', '', avatar, 'other', true)).toThrow()
+    expect(() => create('Ana', '', { ...avatar, color: 'bad' }, 'auto', false)).toThrow()
+    db().exec("CREATE TEMP TRIGGER fail_bot BEFORE INSERT ON settings WHEN NEW.key LIKE 'approvals.bot.%' BEGIN SELECT RAISE(IGNORE); END")
+    try { expect(() => create('Ana', '', avatar, 'auto', false)).toThrow('Incomplete bot settings') }
+    finally { db().exec('DROP TRIGGER fail_bot') }
+    setSetting('models.main', { providerId: 'ollama', model: 'test' })
+    const count = () => db().prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'approvals.bot.%'").get()
+    const previous = count()
+    db().exec("CREATE TEMP TRIGGER fail_intro BEFORE INSERT ON jobs BEGIN SELECT RAISE(IGNORE); END")
+    try { expect(() => create('Ana', 'Compare', avatar, 'auto', false)).toThrow() }
+    finally { db().exec('DROP TRIGGER fail_intro') }
+    expect(count()).toEqual(previous)
+    expect(listAgents()).toEqual(before)
   })
 })

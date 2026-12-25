@@ -27,11 +27,13 @@ import { createPortal } from 'react-dom'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { Plus, Search, Library as LibraryIcon, LayoutGrid, ChevronRight, Activity as ActivityIcon, PanelLeftClose, PanelLeftOpen, ShieldCheck, MoreHorizontal, Puzzle } from 'lucide-react'
+import { Settings, Plus, Search, Library as LibraryIcon, LayoutGrid, ChevronRight, Activity as ActivityIcon, PanelLeftClose, PanelLeftOpen, ShieldCheck, MoreHorizontal, Puzzle } from 'lucide-react'
+import { sources } from '../lib/message-search'
+import { MessageSearch } from './MessageSearch'
 import { useStore, api } from '../store'
 import { Input } from './ui/input'
 import {
-  buildSidebarModel, attentionSummary, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
+  buildSidebarModel, matchingMembers, uniqueSidebarMatch, attentionSummary, teamOpenState, teamAutoOpens, orderRows, cutRows, memberCut,
   timeAgoShort, rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
   agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
   type SidebarModel, type SidebarTeam, type SidebarBot, type AttentionState,
@@ -43,22 +45,21 @@ import { StateSign, rowStateName } from './StateSign'
 import { sidebarMaxFor, SIDEBAR_MIN, layoutFor, type LayoutResult } from '../layout'
 // fase design (DS3): la cornice — lo spazio dei semafori (SIDEBAR_HEAD_PAD) e l'altezza della riga in cima alla colonna (h-col-head)
 import { SIDEBAR_HEAD_PAD } from '../../../shared/window-frame'
-import { avatarOf } from '../../../shared/avatar'
 import type { Agent } from '../../../shared/types'
 import { Bot } from '../bot/Bot'
+import { Portrait } from './BotControls'
 import { useBotInfo } from '../bot/use-bot'
 import { botStateFor, isStreaming, type BotState } from '../bot/bot-state'
 import { i18n } from '../lib/i18n'
 // fase design (DS4): la fusione delle classi che conosce i token di DS1 (l'ultima vince)
 import { cn } from '../lib/utils'
-import type { UiTheme } from '../theme'
 import { NewBotDialog } from './BotDialogs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog'
 // fase design (DS4): il bottone UNICO dell'interfaccia (i comandi con un'etichetta: «Ripristina», quelli del dialogo)
 import { Button } from './ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger
 } from './ui/dropdown-menu'
 import { Text } from './ui/text'
 
@@ -554,7 +555,7 @@ function TeamRobot({ team, size = 16 }: { team: SidebarTeam; size?: number }) {
     team.state === 'aspetta-te' ? 'waiting' : team.state === 'finito' ? 'happy' : 'idle'
   return (
     <span className={`side-robot side-robot--${team.state}`} role="img" aria-label={i18n.t(rowStateName(team.state))}>
-      <Bot family={coordInfo.avatar.family} color={coordInfo.avatar.color} state={botState} size={size} track={false} dimmed={coordInfo.dimmed} />
+      <Bot {...coordInfo.avatar} state={botState} size={size} track={false} dimmed={coordInfo.dimmed} />
       {team.state === 'lavora' && (
         <span className="side-robot-dots" aria-hidden="true">
           <span className="side-robot-dot" style={{ animationDelay: '0s' }} />
@@ -629,7 +630,7 @@ function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; previ
   const active = agent.id === activeId && openGroupId === null
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere quando non è aperta)
   const rs = rowStateOf(state, childWaiting, !active && agent.unread > 0)
-  const tip = [preview || i18n.t(info.statusText), i18n.t(rowStateName(rs))].filter(Boolean).join(' · ')
+  const tip = [agent.name, preview || i18n.t(info.statusText), i18n.t(rowStateName(rs))].filter(Boolean).join(' · ')
   const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null }, creating)
   return (
     // l'involucro non è la riga: la riga è il bottone del nome, com'è sempre stata (lo sfondo attivo è suo, BR1); qui sopra ci sta il «⋯»
@@ -650,8 +651,8 @@ function MainRow({ bot, preview, pin, sections, drag }: { bot: SidebarBot; previ
         ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
         : (
           <button ref={rowBtnRef} onClick={() => void select(agent.id)} className={`${ROW} ${active ? 'bg-muted' : 'hover:bg-muted/60'}`} title={tip}>
-            <span className={SLOT}>
-              <StateSign state={rs} variant="slot" testid="row-state" />
+            <span className={cn(SLOT, 'row-portrait')}>
+              <Portrait agent={agent} size={16} /><StateSign state={rs} variant="slot" testid="row-state" className="side-badge" />
             </span>
             <NameLine time={<span className={cn(META, 'group-hover:invisible group-focus-within/tail:invisible', menuOpen && 'invisible')}><Trans>la tua chat</Trans></span>}>
               <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} tone={active ? 'primary' : 'normal'} truncate className="flex-1" data-testid="row-name">{agent.name}</Text>
@@ -1140,16 +1141,21 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
  * aspetto): la riga è SOLO testo — niente robottino — e la freccetta dei
  * membri sta nella casella di sinistra; il tempo sta sempre nella coda.
  */
-function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; now: number; pin?: Pin | null; drag?: SidebarDrag }) {
+function TeamRows({ team, states, lastSendAt, now, pin = null, drag, query }: { query: string; team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; now: number; pin?: Pin | null; drag?: SidebarDrag }) {
   const { i18n } = useLingui()
   const openGroupId = useStore((s) => s.openGroupId)
   const openGroup = useStore((s) => s.openGroup)
   // R1: le squadre sono CHIUSE di default — si aprono da sole solo l'attiva
   // o quella che aspetta te; l'utente comanda col suo stato salvato
-  const [open, setOpen] = useState(() => teamOpenState(readLS(`${TEAM_OPEN_PREFIX}${team.group.id}`), teamAutoOpens(team, openGroupId)))
+  const [savedOpen, setOpen] = useState(() => teamOpenState(readLS(`${TEAM_OPEN_PREFIX}${team.group.id}`), teamAutoOpens(team, openGroupId)))
   const [allMembers, setAllMembers] = useState(() => readLS(`${SECTION_OPEN_PREFIX}members.${team.group.id}`) === '1')
+  const matches = matchingMembers(team, query)
+  const [collapsedQuery, collapse] = useState<string>()
+  useEffect(() => { collapse(undefined) }, [query])
+  const searchingMembers = matches.length > 0
+  const open = searchingMembers ? collapsedQuery !== query : savedOpen
   const members = orderRows(
-    team.members.map((m) => ({
+    (searchingMembers ? matches : team.members).map((m) => ({
       // S3 (fase isolamento-suite): nome e id, per l'ordine fisso a parità
       id: m.id,
       name: m.name,
@@ -1177,13 +1183,14 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
     }
     restoreRowFocus(true)
   }
-  const cut = memberCut(members, allMembers)
+  const cut = memberCut(members, searchingMembers || allMembers)
   const tip = team.group.description
     ? `${team.group.name} · ${team.group.description}`
     : team.group.name
   const d = drag?.item({ kind: 'group', id: team.group.id, pinned: pin !== null }, renaming)
   /** A2.8: la freccetta nella casella di sinistra apre e chiude i membri (lo stato si salva come oggi: sandbot:sidebar.teamOpen.<id>). */
   const toggleMembers = (): void => {
+    if (searchingMembers) return collapse(open ? query : undefined)
     const next = !open
     setOpen(next)
     writeLS(`${TEAM_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
@@ -1208,7 +1215,7 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
             dentro un bottone); il bottone resta fermo e ruota SOLO lo
             `span.side-chevron`, come nei titoli di sezione */}
         <span className={cn(SLOT, 'mr-2')}>
-          {team.members.length > 0 && (
+          {members.length > 0 && (
             <button
               className={ROW_BUTTON}
               aria-expanded={open}
@@ -1289,7 +1296,7 @@ function TeamRows({ team, states, lastSendAt, now, pin = null, drag }: { team: S
           {cut.visible.map(({ member }) => (
             <MemberRow key={member.id} member={member} state={states[member.id] ?? 'idle'} lastAt={lastSendAt[member.id] ?? member.createdAt} now={now} />
           ))}
-          {members.length > TEAM_MEMBER_LIMIT && (
+          {!searchingMembers && members.length > TEAM_MEMBER_LIMIT && (
             <button
               className={ROW_TEXT}
               aria-expanded={allMembers}
@@ -1328,7 +1335,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
   const preview = previews[member.id]
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere)
   const rs = rowStateOf(state, false, member.unread > 0)
-  const tip = [typeof preview === 'string' ? preview : preview ? i18n.t(preview) : '', i18n.t(rowStateName(rs))].filter(Boolean).join(' · ')
+  const tip = [member.name, typeof preview === 'string' ? preview : preview ? i18n.t(preview) : '', i18n.t(rowStateName(rs))].filter(Boolean).join(' · ')
   const commitRename = (v: string): void => {
     setRenaming(false)
     if (v && v !== member.name) {
@@ -1345,7 +1352,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
       <div className={ROW_WRAP}>
         {renaming ? (
           <span className={ROW_BODY}>
-            <span className={SLOT}><StateSign state={rs} variant="slot" testid="row-state" /></span>
+            <span className={cn(SLOT, 'row-portrait')}><Portrait agent={member} size={16} /><StateSign state={rs} variant="slot" testid="row-state" className="side-badge" /></span>
             <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
           </span>
         ) : (
@@ -1356,7 +1363,7 @@ function MemberRow({ member, state, lastAt, now }: { member: Agent; state: BotSt
             title={tip || member.name}
           >
             {/* A2.2/A2.3: niente pallino; lo stato sta nella casella di sinistra, e c'è solo quando succede qualcosa */}
-            <span className={SLOT}><StateSign state={rs} variant="slot" testid="row-state" /></span>
+            <span className={cn(SLOT, 'row-portrait')}><Portrait agent={member} size={16} /><StateSign state={rs} variant="slot" testid="row-state" className="side-badge" /></span>
             <NameLine>
               <span className="min-w-0 flex-1 truncate" data-testid="row-name" onDoubleClick={() => setRenaming(true)}>{member.name}</span>
             </NameLine>
@@ -1406,7 +1413,7 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
   const preview = previews[bot.agent.id]
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere quando non è aperta)
   const rs = rowStateOf(bot.state, bot.childWaiting, !active && bot.agent.unread > 0)
-  const tip = [
+  const tip = [bot.agent.name,
     typeof preview === 'string' ? preview : preview ? i18n.t(preview) : i18n.t(info.statusText),
     i18n.t(rowStateName(rs))
   ].filter(Boolean).join(' · ')
@@ -1436,7 +1443,7 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
       <div className={ROW_WRAP}>
         {creating || renaming ? (
           <span className={ROW_BODY}>
-            <span className={SLOT}><StateSign state={rs} variant="slot" testid="row-state" /></span>
+            <span className={cn(SLOT, 'row-portrait')}><Portrait agent={bot.agent} size={16} /><StateSign state={rs} variant="slot" testid="row-state" className="side-badge" /></span>
             {creating
               ? <InlineName name="" testid="bot-new-section" placeholder={i18n.t(msg`Nome della sezione`)} ariaLabel={i18n.t(msg`Nome della sezione`)} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(bot.agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
               : <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />}
@@ -1449,7 +1456,7 @@ function BotRow({ bot, now, pin = null, sections = [], drag }: { bot: SidebarBot
             title={tip}
           >
             {/* A2.2/A2.3: niente pallino; lo stato sta nella casella di sinistra, e c'è solo quando succede qualcosa */}
-            <span className={SLOT}><StateSign state={rs} variant="slot" testid="row-state" /></span>
+            <span className={cn(SLOT, 'row-portrait')}><Portrait agent={bot.agent} size={16} /><StateSign state={rs} variant="slot" testid="row-state" className="side-badge" /></span>
             <NameLine>
               <Text as="span" size="inherit" weight={active ? 'medium' : 'normal'} tone={active ? 'primary' : 'normal'} truncate className="flex-1" data-testid="row-name" onDoubleClick={() => setRenaming(true)}>{bot.agent.name}</Text>
             </NameLine>
@@ -1517,9 +1524,28 @@ function ShowAllRow({ hidden, feminine, expanded, onToggle }: { hidden: number; 
 function ArchivedSection({ model }: { model: SidebarModel }) {
   const open = useStore((s) => s.sidebarArchivedOpen)
   const setOpen = useStore((s) => s.setSidebarArchivedOpen)
+  const { t } = useLingui()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<{
+    issue: 'restore' | 'refresh' | 'unknown'
+    kind: 'agent' | 'group'
+    id: string | number
+    name: string
+    deleted: boolean
+  } | null>(null)
+  async function restore(kind: 'agent' | 'group', id: string | number, name: string, deleted: boolean, readOnly = false) {
+    if (busy) return
+    setBusy(true)
+    const s = useStore.getState()
+    const issue = kind === 'group'
+      ? await (deleted ? s.groupRestore(Number(id), readOnly) : s.groupUnarchive(Number(id), readOnly))
+      : await (deleted ? s.restoreAgent(String(id), readOnly) : s.unarchiveAgent(String(id), readOnly))
+    setProblem(issue ? { kind, id, name, deleted, issue: readOnly && issue === 'refresh' ? problem?.issue ?? 'unknown' : issue } : null)
+    setBusy(false)
+  }
   const r = model.removed
   const total = r.archivedTeams.length + r.archivedBots.length + r.deletedTeams.length + r.deletedBots.length
-  if (total === 0) return null
+  if (total === 0 && !problem) return null
   // fase design (DS4): le righe di «Archiviati» sono di solo testo (32), col
   // nome dove comincia il testo del titolo sotto cui stanno (rientro della
   // riga più l'indentazione dell'elenco)
@@ -1527,11 +1553,9 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
     <div key={`${kind}-${id}`} className="flex h-row-side items-center gap-2 rounded-control px-row-inset text-left text-body text-muted-foreground">
       <span className="min-w-0 flex-1 truncate">{name}</span>
       <Button variant="ghost" size="sm" data-testid={`archived-restore-${kind}-${id}`}
-        onClick={() => {
-          const s = useStore.getState()
-          if (kind === 'group') void (deleted ? s.groupRestore(Number(id)) : s.groupUnarchive(Number(id)))
-          else void (deleted ? s.restoreAgent(String(id)) : s.unarchiveAgent(String(id)))
-        }}
+        disabled={busy || (problem?.id === id && problem.issue !== 'restore')}
+        aria-label={t({ id: 'archive.restoreNamed', message: `Ripristina ${name}` })}
+        onClick={() => void restore(kind, id, name, deleted)}
       >
         <Trans>Ripristina</Trans>
       </Button>
@@ -1551,10 +1575,23 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
       </Title>
       {open && (
         <div className="flex flex-col pl-8">
+          {problem && <div role="alert" data-testid="archive-error" className="mx-row-inset my-2 space-y-1">
+            <Text size="small" tone="destructive" className="break-words">
+              <bdi>{problem.name}</bdi> · {problem.issue === 'restore'
+                ? <Trans id="archive.failed">Ripristino non riuscito. Riprova.</Trans>
+                : problem.issue === 'refresh'
+                  ? <Trans id="archive.refresh">Ripristino eseguito. Aggiorna l’elenco.</Trans>
+                  : <Trans id="archive.unknown">Ripristino da verificare. Aggiorna l’elenco.</Trans>}
+            </Text>
+            {problem.issue !== 'restore' && <Button size="sm" variant="ghost" disabled={busy}
+              onClick={() => void restore(problem.kind, problem.id, problem.name, problem.deleted, true)}>
+              <Trans id="archive.reload">Aggiorna elenco</Trans>
+            </Button>}
+          </div>}
           {r.archivedTeams.map((t) => restoreRow('group', t.id, t.name, false))}
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
-            <p className="flex h-control-sm items-center px-2 text-caption font-medium text-muted-foreground"><Trans>Eliminati</Trans></p>
+            <Text size="caption" weight="medium" tone="muted" className="flex h-control-sm items-center px-2"><Trans>Eliminati</Trans></Text>
           )}
           {r.deletedTeams.map((t) => restoreRow('group', t.id, t.name, true))}
           {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true))}
@@ -1662,8 +1699,6 @@ export function accountInitial(name: string): string {
 
 function AccountMenu() {
   const { t } = useLingui()
-  const theme = useStore((s) => s.theme)
-  const setTheme = useStore((s) => s.setTheme)
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   const name = useAccountName()
   const initial = accountInitial(name)
@@ -1687,40 +1722,15 @@ function AccountMenu() {
         onCloseAutoFocus={(e) => { if (openedWindow.current) { openedWindow.current = false; e.preventDefault() } }}
       >
         <DropdownMenuItem onClick={() => { openedWindow.current = true; setSettingsOpen(true) }}><Trans>Impostazioni</Trans></DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger><Trans>Tema</Trans></DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as UiTheme)}>
-              <DropdownMenuRadioItem value="system"><Trans>Sistema</Trans></DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="light"><Trans>Chiaro</Trans></DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark"><Trans>Scuro</Trans></DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
-/**
- * BC3 (fase barra-ordine): il cerchio 22 px del bot nel gruppo di attenzione
- * in alto — colore del bot + iniziale + mini-segno di stato (`attention-sign`).
- */
 function AttentionBotCircle({ agent, status }: { agent: Agent; status: AttentionState }) {
-  const agents = useStore((s) => s.agents)
-  const mainAgentId = useStore((s) => s.mainAgentId)
-  const av = avatarOf(agent, agents, mainAgentId ?? agents[0]?.id ?? null)
   return (
     <span className="relative grid shrink-0 place-items-center">
-      <span
-        data-size="22"
-        className="grid shrink-0 place-items-center rounded-full text-caption font-semibold text-background"
-        style={{ width: 22, height: 22, background: `var(--bot-dot-${av.color})` }}
-        aria-hidden="true"
-      >
-        {agent.name.slice(0, 1).toUpperCase()}
-      </span>
+      <Portrait agent={agent} size={22} />
       <StateSign state={status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
     </span>
   )
@@ -1808,7 +1818,6 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
           <Button
             variant="secondary"
             size="sm"
-            shape="pill"
             data-testid="attention-pill"
             className="no-drag gap-2"
             aria-label={pillLabel}
@@ -2129,12 +2138,33 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   }
   const lastSendAtMap: Record<string, number> = lastSendAt
   const model = buildSidebarModel(agents, groups, mainAgentId, query, waitingOnChildren, { states, lastSendAt: lastSendAtMap, pins: sidebarPins })
+  const searchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter' && !e.repeat) {
+      const match = uniqueSidebarMatch(model, query)
+      if (!match) return
+      e.preventDefault()
+      e.stopPropagation()
+      const store = useStore.getState()
+      if ('team' in match) store.openGroup(match.team)
+      else {
+        store.openGroup(null)
+        void store.select(match.agent)
+      }
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      setQuery('')
+      setSearchOpen(false)
+    }
+  }
   const orderedBots = orderRows(model.bots)
-  const noSection = cutRows(orderedBots.filter((b) => !b.section), sectionOpen('bots'))
+  const noSection = cutRows(orderedBots.filter((b) => !b.section), searching || sectionOpen('bots'))
   // fase barra-ordine (BO2): le sezioni nell'ordine STABILE — mai più per attività o per arrivo
   const sectionsOrder = visibleSectionOrder(model, sidebarSectionOrder)
   const namedSections = sectionsOrder.map(sectionOfKey).filter((s): s is string => !!s)
-  const teamsCut = cutRows(model.teams, sectionOpen('teams'))
+  const teamsCut = cutRows(model.teams, searching || sectionOpen('teams'))
   // BR3: chi aspetta te DENTRO un gruppo — lo dice il titolo quando il gruppo è chiuso
   const teamsWaiting = model.teams.reduce((n, t) => n + t.waitingCount, 0)
   const botsWaiting = model.bots.filter((b) => !b.section && b.waiting).length
@@ -2230,10 +2260,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
       ? <MainRow key={b.agent.id} bot={b} preview={mainPreviewText} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
       : <BotRow key={b.agent.id} bot={b} now={now} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
 
-  if (!visible) {
-    return newBotOpen ? <NewBotDialog onClose={() => setNewBotOpen(false)} /> : null
-  }
-
   const asideWidth = isDrawer ? Math.max(0, Math.min(sidebarWidthPref, windowWidth - 48)) : layout.sidebarWidth
   const aside = (
     <aside
@@ -2298,18 +2324,15 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                setQuery('')
-                setSearchOpen(false)
-              }
-            }}
+            onKeyDown={searchKey}
             placeholder={t`Cerca bot e team`}
             aria-label={t`Cerca bot e team`}
             className="no-drag"
           />
+          {visible && searching && <MessageSearch
+            key={JSON.stringify([query, sources(agents, groups).map(s => s.id).sort()])}
+            query={query.trim()} back={() => searchInputRef.current?.focus()}
+            close={() => { setQuery(''); setSearchOpen(false) }} />}
         </div>
       )}
 
@@ -2383,7 +2406,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 >
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows query={query} key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -2393,7 +2416,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 <div data-side-block="open" className="space-y-px">
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows query={query} key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} preview={mainPreviewText} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} now={now} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -2427,9 +2450,9 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     {groupShown('teams') && (
                       <>
                         {teamsCut.visible.map((team) => (
-                          <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(groupKey(team.group.id))} drag={drag} />
+                          <TeamRows query={query} key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} now={now} pin={pinOf(groupKey(team.group.id))} drag={drag} />
                         ))}
-                        {model.teams.length > SIDEBAR_ROW_LIMIT && (
+                        {!searching && model.teams.length > SIDEBAR_ROW_LIMIT && (
                           <ShowAllRow hidden={teamsCut.hidden} feminine expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
                         )}
                       </>
@@ -2455,7 +2478,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     {groupShown('bots') && (
                       <>
                         {noSection.visible.map((b) => botRow(b))}
-                        {orderedBots.filter((b) => !b.section).length > SIDEBAR_ROW_LIMIT && (
+                        {!searching && orderedBots.filter((b) => !b.section).length > SIDEBAR_ROW_LIMIT && (
                           <ShowAllRow hidden={noSection.hidden} feminine={false} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
                         )}
                       </>
@@ -2467,7 +2490,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               if (sec === null) return null
               const skey = `section.${sec}`
               const rows = orderRows(model.bots.filter((b) => b.section === sec))
-              const cut = cutRows(rows, sectionOpen(skey))
+              const cut = cutRows(rows, searching || sectionOpen(skey))
               const openSec = groupShown(skey) && cut.visible.length > 0
               return (
                 <div key={key} data-section={key} data-side-block={openSec ? 'open' : 'closed'} className="space-y-px">
@@ -2485,7 +2508,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                   {groupShown(skey) && (
                     <>
                       {cut.visible.map((b) => botRow(b))}
-                      {rows.length > SIDEBAR_ROW_LIMIT && (
+                      {!searching && rows.length > SIDEBAR_ROW_LIMIT && (
                         <ShowAllRow hidden={cut.hidden} feminine={false} expanded={sectionOpen(skey)} onToggle={() => toggleSection(skey)} />
                       )}
                     </>
@@ -2504,8 +2527,10 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               (DS4): alta come la testata (h-col-head), l'ultima riga della
               griglia dei 52. A2.7 (fase aspetto): niente linea sopra, basta
               lo spazio */}
-      <div className="flex h-col-head shrink-0 items-center px-side-pad py-2">
+      <div className="desktop-account flex h-col-head shrink-0 items-center px-side-pad py-2">
         <AccountMenu />
+        <Button icon size="sm" variant="ghost" aria-label={t`Impostazioni` + " · Homun"} title={t`Impostazioni`}
+          onClick={() => useStore.getState().setSettingsOpen(true)}><Settings className="size-4" /></Button>
       </div>
 
       {/* K2 (fase team-bot): l'avviso «Eliminato · Annulla» (10 secondi) */}
@@ -2513,20 +2538,14 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     </aside>
   )
 
-  if (isDrawer) {
-    return (
-      <>
+  // The dialog keeps the same React position across sidebar breakpoints.
+  return (
+    <>
+      {!visible ? null : isDrawer ? (
         <SidebarDrawerSheet onClose={closeDrawer} autoFocusSearch={searchOpen}>
           {aside}
         </SidebarDrawerSheet>
-        {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
-      </>
-    )
-  }
-
-  return (
-    <>
-      {aside}
+      ) : aside}
       {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
     </>
   )

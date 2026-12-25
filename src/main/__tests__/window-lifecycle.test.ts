@@ -466,6 +466,9 @@ describe('P1: watchWindow — il primo segnale dal renderer', () => {
     l.advance(10)
     win.webContents.emit('did-start-loading')
     expect(watch.rendererReady()).toBe(true)
+    watch.firstPaint()
+    watch.firstPaint()
+    expect(l.lines).toEqual(['renderer-ready ms=0', 'did-start-loading ms=10', 'renderer-remounted ms=10'])
   })
 
   it('un\'altra finestra ha il SUO stato: il paint di una non segna l\'altra', () => {

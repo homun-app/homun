@@ -990,6 +990,7 @@ export function webFetchWindowOutput(text: string, offset: number | undefined): 
 export const ALREADY_READ_PREFIX = '[already read in this turn: same content]'
 
 export interface TurnWebRead {
+  limitations?: Pick<Record<string, unknown>, 'webError' | 'jsBuilt'>
   output: string
   finalUrl: string
 }
