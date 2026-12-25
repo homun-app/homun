@@ -75,6 +75,9 @@ export const UNREAD_DOCUMENT_NUDGE =
 export const FIRST_SILENCE_NUDGE =
   'This is the first report of this routine: the user has received nothing from it yet, and what was said while preparing it does not count. ' +
   'Look again at what you just read. If any of it is covered by the request, write the report now. If there is really nothing, answer NO_RESPONSE again.'
+export const FIRST_SILENCE_AFTER_SETUP_NUDGE =
+  'This is the first run of this routine. What your message while preparing it stated in full has been told: do not repeat it. ' +
+  'Look again at what you just read. If the request covers anything that message left out, write only that now. Otherwise answer NO_RESPONSE again.'
 export const SOURCE_NUDGE =
   'This run has not read its source yet. What earlier runs read is out of date. Read it again now with a tool, then answer from what you find.'
 

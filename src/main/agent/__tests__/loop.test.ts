@@ -1854,6 +1854,26 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     } finally { browserState.available = false }
   })
 
+  it('what the user was told while the routine was prepared is not repeated, what was only seen is', async () => {
+    browserState.available = true
+    h.db.entries.push(
+      { id: h.db.nextId++, agentId: AGENT, kind: 'event', role: 'system', content: 'Routine creata', createdAt: 1, meta: { automation: { action: 'create', id: 1, name: 'Usato' } } },
+      { id: h.db.nextId++, agentId: AGENT, kind: 'send-message', role: 'assistant', content: 'Attiva. Oggi: A102, 98 €', createdAt: 2, meta: { message: { type: 'text', text: 'Attiva. Oggi: A102, 98 €' } } },
+      { id: h.db.nextId++, agentId: AGENT, kind: 'event', role: 'system', content: 'Fine', createdAt: 3, meta: { turnEnd: 'FINISHED' } })
+    try {
+      h.llm.queue = [{ toolCalls: [{ id: 'f1', name: 'browser_open', arguments: '{"url":"https://spa.example/prenota"}' }] }, { text: 'NO_RESPONSE' }, { text: 'NO_RESPONSE' }]
+      await runTurn(AGENT, '[recurring routine: Usato] cerca su https://spa.example/prenota', emit, undefined, {
+        source: 'routine', title: 'Usato', initiator: 'ROUTINE', extraMeta: { routineTitle: 'Usato' }
+      })
+      const opening = String(h.llm.calls[0]!.at(-1)!.content), again = String(h.llm.calls[2]!.at(-1)!.content)
+      expect(opening).toContain('A102, 98 €')
+      for (const text of [opening, again]) {
+        expect(text).toContain('do not repeat it')
+        expect(text).not.toMatch(/does not count|is not a report/)
+      }
+    } finally { browserState.available = false }
+  })
+
   it('a recurring check that skips the source it read before is sent back to it once', async () => {
     browserState.available = true
     const run = () => runTurn(AGENT, '[recurring routine: Usato] cerca novità su https://spa.example/prenota', emit, undefined, {

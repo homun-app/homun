@@ -269,9 +269,12 @@ export const FIRST_REPORT = '[System context, not from the user] This routine ha
 const evidence = (reports: { at: number; text: string }[]) =>
   formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
 
+/** The setup message can already hold the first findings: they were told. What the bot saw and left out was not. */
 export function firstReportBlock(setup: { at: number; text: string }[]): string {
-  return FIRST_REPORT + (setup.length ? '\nWhile preparing it you told the user the following. It is background, not a report. ' +
-    'If the request compares with a starting point, take it from here:\n' + evidence(setup) : '')
+  return setup.length ? '[System context, not from the user] This is the first run of this routine. While preparing it you told the user the message below. ' +
+    'What it states in full has been told: do not repeat it. What you only saw, counted or saved while preparing has not been told, even if you noted it as a starting point: ' +
+    'report it now if the request covers it, including the period just before the routine began (the last day for a daily one). ' +
+    'Stay silent if nothing is left to tell.\n' + evidence(setup) : FIRST_REPORT
 }
 
 export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
