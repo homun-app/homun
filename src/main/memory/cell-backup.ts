@@ -173,7 +173,7 @@ export function cellFilesOf(memoryDir: string): string[] {
 }
 
 /** I file sotto una cartella, percorsi relativi ad essa, in ordine. */
-function filesUnder(dir: string, prefix = ''): string[] {
+export function filesUnder(dir: string, prefix = ''): string[] {
   if (!existsSync(dir)) return []
   const out: string[] = []
   for (const d of readdirSync(dir, { withFileTypes: true })) {
@@ -197,7 +197,7 @@ async function sha256Of(file: string): Promise<string> {
 }
 
 /** Due file uguali, byte per byte (a stream): prima la dimensione, poi l'hash. */
-async function sameFile(a: string, b: string): Promise<boolean> {
+export async function sameFile(a: string, b: string): Promise<boolean> {
   try {
     if (statSync(a).size !== statSync(b).size) return false
   } catch {
@@ -223,7 +223,7 @@ export function backupDirName(schema: number, day: string, taken: (name: string)
 }
 
 /** Le copie già fatte per quello schema, dalla più nuova (per nome). */
-function backupsOf(dataDir: string, schema: number): string[] {
+export function backupsOf(dataDir: string, schema: number): string[] {
   const prefix = `${BACKUP_PREFIX}${schema}-`
   if (!existsSync(dataDir)) return []
   return readdirSync(dataDir, { withFileTypes: true })

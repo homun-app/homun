@@ -54,6 +54,29 @@ they were.
 - **It does not delete itself.** The copy can be deleted by hand only when you
   are sure you will not have to go back.
 
+## Writes left behind by an interruption
+
+If Homun is interrupted (a crash, a forced quit, a power cut), the last writes
+of a cell stay in its `-wal` file until that cell is opened again. A bot that
+is no longer used can keep one for months. An engine with a permissions
+registry does not accept an older archive in that state, so before opening it
+Homun:
+
+1. copies `memory/` and checks every file of the copy;
+2. rehearses on a second copy: SQLite merges the pending writes and checks the
+   integrity of the cell;
+3. keeps the first copy, untouched, as `memory-backup-schema<Number>-<date>`;
+4. merges the real cells and compares them with the rehearsal.
+
+`memory/` is never moved or replaced, so a new interruption at any point is
+safe: the next start picks up from there. It needs the same free space as the
+copy above. If a cell or the header of its `-wal` is damaged, nothing changes
+and the memory stays unavailable. If a power cut made only the last writes
+unreadable, Homun keeps everything before them, the daemon log says so, and the
+copy keeps the unread part. Archives that already have a permissions registry
+are left to the engine. A cell interrupted while it was being created has no
+tables and no notes: it leaves `memory/` and stays only in the copy.
+
 ## Recovering a bot without restoring old access
 
 With a working current profile, import a previously exported Homun personal

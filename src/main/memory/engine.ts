@@ -32,6 +32,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { enqueueJob } from '../store/jobs'
 import { assertLiveProfile } from './recovery-guard'
 import { backupCellsBeforeMigration, CELLS_DIR, readCellSchema } from './cell-backup'
+import { settleLogLine, settleStoppedArchive } from './archive-settle'
 
 // ---- il contratto (docs/node.md e index.d.ts di engramma-node v0.4.1) ----
 
@@ -427,6 +428,8 @@ export interface MemoryEngineStatus {
   model: EngrammaModelStatus
   /** E1: la copia fatta in questa apertura (non c'è se non serviva, o se c'era già) */
   backup?: MemoryBackupInfo
+  /** the pending writes of an interrupted Homun merged in this opening, and where the original is */
+  settled?: { dir: string; cells: number; incomplete?: true }
 }
 
 function unavailable(reason: MemoryUnavailableReason, detail?: string, neededBytes?: number): MemoryEngineStatus {
@@ -469,7 +472,27 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
     // Registri e celle hanno versioni indipendenti. Solo i moduli precedenti
     // al contratto non espongono il controllo.
     try { assertLiveProfile(opts.dataDir) } catch { return stopBeforeOpen('ARCHIVE_BLOCKED') }
+    // E1: lo schema che questo motore sostiene (il v0.4.3 non lo dice: niente da copiare)
+    const toSchema = typeof mod.buildInfo === 'function' ? mod.buildInfo().schema : null
+    let settled: MemoryEngineStatus['settled']
     if (mod.preflight !== undefined) {
+      // This engine refuses the -wal files an interrupted Homun leaves behind.
+      const done = await settleStoppedArchive({ dataDir: opts.dataDir, engineSchema: toSchema, ...(opts.now ? { now: opts.now } : {}) })
+      if (done.kind === 'no-space') {
+        const detail = `the writes left pending by an interruption must be merged first, and the copy that must come before needs ${done.neededBytes} bytes free (${done.freeBytes ?? 'unknown'} free now)`
+        state = { kind: 'failed', reason: 'space', detail, neededBytes: done.missingBytes }
+        return unavailable('space', detail, done.missingBytes)
+      }
+      if (done.kind === 'failed') {
+        const detail = `the writes left pending by an interruption could not be merged, so the engine stays closed: ${done.error}`
+        state = { kind: 'failed', reason: 'open', detail }
+        return unavailable('open', detail)
+      }
+      if (done.kind === 'done') {
+        settled = { dir: done.dir, cells: done.cells, ...(done.incomplete ? { incomplete: true as const } : {}) }
+        // now, not after the opening: the next start would have nothing left to report
+        console.log(settleLogLine(settled))
+      }
       try {
         const result = await mod.preflight({ root })
         if (result.code !== 'READY') return stopBeforeOpen(result.code)
@@ -477,8 +500,6 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
         return stopBeforeOpen(engineCodeOf(error))
       }
     }
-    // E1: lo schema che questo motore sostiene (il v0.4.3 non lo dice: niente da copiare)
-    const toSchema = typeof mod.buildInfo === 'function' ? mod.buildInfo().schema : null
     let backup: MemoryBackupInfo | undefined
     if (toSchema !== null) {
       const copy = await backupCellsBeforeMigration({ dataDir: opts.dataDir, engineSchema: toSchema, ...(opts.now ? { now: opts.now } : {}) })
@@ -514,7 +535,7 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
         return stopBeforeOpen(null)
       }
       state = { kind: 'open', engine, root, version: mod.version(), schema: toSchema, cells: new Map() }
-      return { available: true, version: mod.version(), model: await engine.modelStatus(), ...(backup ? { backup } : {}) }
+      return { available: true, version: mod.version(), model: await engine.modelStatus(), ...(backup ? { backup } : {}), ...(settled ? { settled } : {}) }
     } catch (e) {
       if (engineCodeOf(e) === 'MIGRATION_REQUIRED') return stopBeforeOpen('MIGRATION_REQUIRED')
       // il messaggio del motore non contiene contenuti di note (contratto)
