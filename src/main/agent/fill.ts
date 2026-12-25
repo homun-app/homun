@@ -40,8 +40,10 @@ export interface FillDeps {
     label: string
     username(ref: string, origin: string): Promise<string | null>
     create(origin: string, username: string, options?: { maxLength?: number }): Promise<string>
-    /** New password for the login the site just refused. Null when nothing was refused. */
-    replace?(origin: string, username: string, maxLength?: number): Promise<string | null>
+    /** The login created in this turn, when the site refused the form that used it. */
+    refused?(origin: string, username: string): string | null
+    /** Prepares that login for another attempt. False when it must not be used. */
+    replace?(origin: string, username: string, maxLength?: number): Promise<boolean>
     retry?(origin: string, username: string): Promise<{ id: string; label: string } | null>
     exists(origin: string, username: string): Promise<boolean>
   }
@@ -199,8 +201,8 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
     if (!await valid()) return denied
     const username = await reg.username(user.ref, origin)
     if (!username) return denied
-    // Already approved for this account: the site refused only the value.
-    const replaced = await reg.replace?.(origin, username, maxLength) ?? null
+    // Already approved for this account: the site refused the form, not the person.
+    const replaced = reg.refused?.(origin, username) ?? null
     const existing = !replaced && await reg.exists(origin, username)
     const retry = existing ? await reg.retry?.(origin, username) : null
     if (existing && !retry) return {
@@ -211,6 +213,7 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
     if (decision !== 'allow-turn') return { denied: true, output: 'Registration password not approved. Do not retry.' }
     if (!await valid() || await reg.username(user.ref, origin) !== username) return denied
     if (retry && (await reg.retry?.(origin, username))?.id !== retry.id) return denied
+    if (replaced && !await reg.replace?.(origin, username, maxLength)) return denied
     const id = replaced ?? retry?.id ?? await reg.create(origin, username, { maxLength })
     saved = true
     const login = await deps.getLogin(id)
@@ -222,7 +225,7 @@ async function register(input: Record<string, unknown>, deps: FillDeps): Promise
           current.info.autocomplete.includes('current-password')) throw Error()
       if (!(await deps.typeInto(ref, login.password)).ok) throw Error()
     }
-    if (replaced) return { filled: { password: true }, output: 'The site refused the previous password. A new one is saved in the vault and filled. Not submitted yet.' }
+    if (replaced) return { filled: { password: true }, output: 'Password for the refused registration saved in the vault and filled. Not submitted yet.' }
     if (retry) return { reused: true, filled: { password: true }, output: 'Previous registration password filled from vault. No submission yet.' }
     return { filled: { password: true }, output: 'New password saved in the vault and filled. Registration has not been submitted.' }
   } catch {

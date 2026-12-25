@@ -136,6 +136,104 @@ export function formStateProbe(origin: string): string {
   }`
 }
 
+const refusalText = /non (?:è |sono )?(?:valid|corrett|coincid|consentit|ammess)|obbligator|richiest|manca|compila|troppo|almeno|errat|invalid|not (?:valid|allowed|match)|incorrect|required|missing|must |too (?:short|long|weak)|at least/i
+const acceptedText = /complet|creat|benvenut|welcome|success|inviat|sent\b|controlla|check your|codice|\bcode\b/i
+
+// What the person approved, reduced to hashes: no text or value leaves the page.
+export interface RegistrationForm {
+  /** Destination, choices, terms, prices and every other word of the form. */
+  base: string
+  /** Fields other than passwords. Fixed ones identify the account. */
+  fields: { hash: string; fixed: boolean; reported: boolean }[]
+  alerts: string
+  /** A visible alert says that the data was refused, and nothing says it was accepted. */
+  refusal: boolean
+  /** The browser itself refused to send the form. */
+  blocked: boolean
+  /** The refusal concerns the password, or the site cleared it. */
+  password: boolean
+}
+
+export function registrationFormProbe(origin: string): string {
+  return String.raw`(el) => {
+    if (window !== top || location.origin !== ${JSON.stringify(origin)}) return null
+    const visible = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible'
+    const secrets = Array.from(document.querySelectorAll('input[type=password]')).filter(visible)
+    const forms = new Set(secrets.map(p => p.form))
+    const form = secrets[0]?.form
+    if (!form || forms.size !== 1 || (el && el.closest('form') !== form && el.form !== form)) return null
+    const hash = text => {
+      let a = 0xdeadbeef, b = 0x41c6ce57
+      for (const c of text) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677) }
+      a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+      b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+      return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+    }
+    const alertBox = '[role=alert],[aria-live=assertive],.error,.invalid-feedback,[data-error]'
+    const context = form.closest('dialog,[role=dialog],main') || document.body
+    const lines = (root, keep) => {
+      const out = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const p = n.parentElement, text = n.data.replace(/\s+/g, ' ').trim()
+        if (text && p && !p.closest('script,style,option') && visible(p) && keep(p, text)) out.push(text)
+      }
+      return out
+    }
+    const alerts = lines(context, p => !!p.closest(alertBox)).join(' ')
+    const terms = t => ${paid}.test(t) || ${contract}.test(t) || ${optionalPurpose}.test(t) || ${recurring}.test(t)
+    const label = c => [...Array.from(c.labels || [], l => l.innerText), c.getAttribute('aria-label') || ''].join(' ').replace(/\s+/g, ' ').trim()
+    const controls = Array.from(form.elements).filter(c => !c.matches('fieldset,output,object'))
+    const isChoice = c => c.matches('input[type=checkbox],input[type=radio]')
+    const isButton = c => c.matches('button,input[type=submit],input[type=button],input[type=reset],input[type=image]')
+    const values = controls.filter(c => !isChoice(c) && !isButton(c) && !c.matches('input[type=password]'))
+    const base = JSON.stringify([
+      form.action, form.method, form.target, secrets.length,
+      controls.filter(isButton).map(c => [c.name, c.value, c.innerText, c.getAttribute('formaction'), c.getAttribute('formmethod')]),
+      controls.filter(isChoice).map(c => [c.name, c.value, c.checked, label(c)]),
+      Array.from(form.querySelectorAll('[role=checkbox],[role=switch],[role=radio]'), c => [c.innerText, label(c), c.getAttribute('aria-checked')]),
+      Array.from(form.querySelectorAll('iframe'), f => f.src),
+      lines(form, p => !p.closest(alertBox)),
+      lines(context, (p, t) => !form.contains(p) && !p.closest(alertBox) && terms(t)),
+      ${paid}.test(alerts) ? alerts : ''
+    ])
+    const invalid = c => c.getAttribute('aria-invalid') === 'true' || c.validity?.valid === false
+    const said = alerts.toLowerCase()
+    const reported = c => { const name = label(c).toLowerCase().replace(/[*:]/g, '').trim(); return invalid(c) || (name.length > 3 && said.includes(name)) }
+    const headings = Array.from(document.querySelectorAll('h1,h2,[role=heading],[role=status]')).filter(visible).map(e => e.innerText).join(' ')
+    const accepted = ${conflict}.test(alerts) || ${verifyEmail}.test(alerts + ' ' + headings) || ${acceptedText}.test(alerts) || ${success}.test(headings.trim())
+    // After a success many pages reset the form, which leaves required fields invalid.
+    const filled = values.some(c => c.type !== 'hidden' && !c.matches('select') && c.value)
+    return JSON.stringify({
+      base: hash(base), alerts: hash(alerts),
+      fields: values.map(c => ({ hash: hash(JSON.stringify([c.name, c.type, c.value])),
+        fixed: c.type === 'hidden' || c.type === 'email' || /email|username/.test(c.autocomplete || '') || /e-?mail|username|utente/i.test(c.name + ' ' + label(c)),
+        reported: reported(c) })),
+      refusal: filled && !accepted && ${refusalText}.test(alerts),
+      blocked: filled && !accepted && !form.noValidate && !form.checkValidity(),
+      password: /password/i.test(alerts) || secrets.some(p => !p.value || invalid(p))
+    })
+  }`
+}
+
+export function parseRegistrationForm(value: unknown): RegistrationForm | null {
+  const form = typeof value === 'string' ? JSON.parse(value) as RegistrationForm | null : null
+  return form && typeof form.base === 'string' && typeof form.alerts === 'string' && Array.isArray(form.fields) ? form : null
+}
+
+export function refusedForm(before: RegistrationForm | null, after: RegistrationForm | null): boolean {
+  return !!before && !!after && ((after.refusal === true && after.alerts !== before.alerts) || after.blocked === true)
+}
+
+// An approval covers the form the person saw. Only passwords and the fields
+// the site reported may differ, never the account, the choices or the terms.
+export function sameRegistration(approved: RegistrationForm | null, refused: RegistrationForm | null, now: RegistrationForm | null): boolean {
+  if (!approved || !refused || !now || approved.base !== now.base || approved.fields.length !== now.fields.length) return false
+  return now.fields.every((field, i) => {
+    const seen = approved.fields[i]!
+    return field.hash === seen.hash || (!field.fixed && !seen.fixed && refused.fields[i]?.reported === true)
+  })
+}
+
 export const signupGuide = 'Stay on the official form, one tab. Ask once for missing non-secret fields only. For new accounts generate inside the vault via fill_credential id=new with filled username_ref and password_ref. Only include confirm_password_ref if a distinct confirmation field exists. Never request a password. A vault entry, generic error or reset flow cannot prove an account exists. No recovery unless explicitly requested. Decline all marketing, sharing and profiling, including prechecked options. Only acknowledge mandatory privacy notices. Stop for contractual terms, payment or mandatory marketing. Inspect before and after the single explicit submit. No Enter, blind retry or alternate clicks. Distinguish account creation, email verification and card issuance. Report one verified result or the precise blocker.'
 
 export const formAdvice: Record<FormState, string> = {

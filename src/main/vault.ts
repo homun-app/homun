@@ -458,19 +458,20 @@ export function registrationPassword(maxLength = 0, preferred = 20): string {
   return password
 }
 
-// The site refused the password it was just offered, so no account uses it.
-// Shorter this time: a hidden length limit is the usual remaining reason.
-export async function replaceRegistrationPassword(origin: string, username: string, registrationAgent: string, maxLength = 0): Promise<string | null> {
+// The site refused the password it was just offered. The old value stays sealed
+// in the entry, in case the site had accepted it after all. Shorter this time:
+// a hidden length limit is the usual remaining reason.
+export async function replaceRegistrationPassword(id: string, origin: string, username: string, registrationAgent: string, maxLength = 0): Promise<boolean> {
   const key = await getMasterKey()
   const list = logins()
   const matches = list.filter(item => sameAccount(key, item, origin, username))
   const item = matches[0]
-  if (!item || matches.length !== 1 || item.createdAt !== item.updatedAt || item.origins.length !== 1) return null
+  if (!item || item.id !== id || matches.length !== 1 || item.createdAt !== item.updatedAt || item.origins.length !== 1) return false
   const data = JSON.parse(unseal(key, item.sealed))
-  if (data.totp || data.registrationAgent !== registrationAgent) return null
-  item.sealed = seal(key, JSON.stringify({ ...data, password: registrationPassword(maxLength, 16) }))
+  if (data.totp || data.registrationAgent !== registrationAgent) return false
+  item.sealed = seal(key, JSON.stringify({ ...data, password: registrationPassword(maxLength, 16), refused: [...(data.refused ?? []), data.password] }))
   setSetting('vault.logins', list)
-  return item.id
+  return true
 }
 
 export async function createRegistrationLogin(origin: string, username: string, { agent, maxLength }: { agent?: string; maxLength?: number } = {}): Promise<string> {

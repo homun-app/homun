@@ -1,7 +1,7 @@
 import { interruptible, toolSignal } from './turn/cancellation'
 import { pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
-import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck } from './registration'
+import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck, registrationFormProbe, parseRegistrationForm, type RegistrationForm } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
 // Transport con command 'docker' e argv PURI (wrapper COSTANTE che scrive il
@@ -1403,6 +1403,18 @@ export async function inspectFormState(agentId: string, origin: string): Promise
     const state = parseEvaluateJson(mcpText(result))
     return formStates.find(x => x === state) ?? 'unknown'
   } catch { return 'unknown' }
+}
+
+// Without a ref it reads the only visible form that asks for a password.
+export async function inspectRegistrationForm(agentId: string, page: string, ref?: string): Promise<RegistrationForm | null> {
+  const s = sessions.get(agentId)
+  if (!s || s.url !== page || !page.startsWith('https://') || userControlActive(agentId)) return null
+  try {
+    const result = await browserCall(agentId, s, {
+      name: 'browser_evaluate', arguments: { function: registrationFormProbe(new URL(page).origin), ...(ref ? { target: ref } : {}) }
+    })
+    return result.isError || s.url !== page || userControlActive(agentId) ? null : parseRegistrationForm(parseEvaluateJson(mcpText(result)))
+  } catch { return null }
 }
 
 export async function localPicker(agentId: string, ref: string, page: string): Promise<boolean> {

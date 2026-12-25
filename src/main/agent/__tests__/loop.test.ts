@@ -6194,10 +6194,15 @@ describe('fase 11b: il browser del bot nel loop', () => {
   // A natural request with a custom button name, as people actually write it.
   it.each([
     { name: 'corrects a refused password without asking again', states: ['error', 'registered'], edit: true, clicks: 2, cards: 1, replaced: 1 },
+    { name: 'asks again when the consents changed after the approval', states: ['error', 'registered'], edit: true, clicks: 2, cards: 2, replaced: 1, later: { base: 'more consents' } },
+    { name: 'asks again when the form can no longer be read', states: ['error', 'registered'], edit: true, clicks: 2, cards: 2, replaced: 1, later: null },
+    { name: 'keeps the password when the site refused another field', states: ['error', 'registered'], edit: true, clicks: 2, cards: 1, replaced: 0, refusal: { password: false } },
+    { name: 'does not unlock on an alert that was already there', states: ['error', 'error'], edit: true, clicks: 2, cards: 2, replaced: 0, refusal: { alerts: 'none' } },
     { name: 'does not resend an unchanged form', states: ['error', 'registered'], edit: false, clicks: 1, cards: 1, replaced: 0 },
     { name: 'asks the person again when the outcome is unknown', states: ['unknown', 'unknown'], edit: true, clicks: 2, cards: 2, replaced: 0 },
     { name: 'asks the person again when the account exists', states: ['conflict', 'conflict'], edit: true, clicks: 2, cards: 2, replaced: 0 }
-  ] as const)('signup refused by the site: $name', async ({ states, edit, clicks, cards, replaced }) => {
+  ] as { name: string; states: string[]; edit: boolean; clicks: number; cards: number; replaced: number; later?: object | null; refusal?: object }[])(
+    'signup refused by the site: $name', async ({ states, edit, clicks, cards, replaced, later = {}, refusal }) => {
     h.db.settings.set('approvals.bot.' + AGENT, 'never')
     const browser = await import('../browser')
     const vault = await import('../../vault')
@@ -6219,11 +6224,16 @@ describe('fase 11b: il browser del bot nel loop', () => {
       })),
       vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
       vi.spyOn(browser, 'inspectSignup').mockResolvedValue('review'),
-      vi.spyOn(browser, 'inspectFormState').mockImplementation(async () => states[Math.min(sent, 2) - 1] ?? 'present'),
+      vi.spyOn(browser, 'inspectFormState').mockImplementation(async () => (states[Math.min(sent, 2) - 1] ?? 'present') as never),
+      vi.spyOn(browser, 'inspectRegistrationForm').mockImplementation(async (_, __, ref) => {
+        const form = { base: 'form', fields: [{ hash: 'ada', fixed: true, reported: false }], alerts: 'none', refusal: false, blocked: false, password: false }
+        if (!ref) return { ...form, alerts: 'bad password', refusal: true, password: true, ...refusal }
+        return sent ? later && { ...form, ...later } : form
+      }),
       vi.spyOn(browser, 'typeIntoFieldForFill').mockResolvedValue({ ok: true as const }),
       vi.spyOn(vault, 'registrationExists').mockImplementation(async () => vi.mocked(vault.createRegistrationLogin).mock.calls.length > 0),
       vi.spyOn(vault, 'createRegistrationLogin').mockResolvedValue('login_club'),
-      vi.spyOn(vault, 'replaceRegistrationPassword').mockResolvedValue('login_club'),
+      vi.spyOn(vault, 'replaceRegistrationPassword').mockResolvedValue(true),
       vi.spyOn(vault, 'getLoginForFill').mockResolvedValue({
         id: 'login_club', username: 'ada@example.test', password: 'Synthetic-vault-only-333', label: 'Club', origins: [origin]
       }),

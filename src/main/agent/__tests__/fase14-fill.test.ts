@@ -632,10 +632,11 @@ describe('new registration via the vault', () => {
     const site = 'https://refused.example'
     const id = await vault.createRegistrationLogin(site, 'ada', { agent: AGENT })
     const before = (await vault.getLoginForFill(id)).password
-    expect(await vault.replaceRegistrationPassword(site, 'ada', 'another-bot')).toBeNull()
-    expect(await vault.replaceRegistrationPassword(site, 'bob', AGENT)).toBeNull()
+    expect(await vault.replaceRegistrationPassword(id, site, 'ada', 'another-bot')).toBe(false)
+    expect(await vault.replaceRegistrationPassword(id, site, 'bob', AGENT)).toBe(false)
+    expect(await vault.replaceRegistrationPassword('login_other', site, 'ada', AGENT)).toBe(false)
     expect((await vault.getLoginForFill(id)).password).toBe(before)
-    expect(await vault.replaceRegistrationPassword(site, 'ada', AGENT)).toBe(id)
+    expect(await vault.replaceRegistrationPassword(id, site, 'ada', AGENT)).toBe(true)
     const after = (await vault.getLoginForFill(id)).password
     expect(after).not.toBe(before)
     expect(after).toHaveLength(16)

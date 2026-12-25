@@ -11,7 +11,7 @@ import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
-import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState } from '../registration'
+import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
 import { beginCall } from '../call-usage'
 // I PASSI del turno: il ciclo delle chiamate al modello, gli strumenti, le
 // approvazioni, i recuperi e le consegne. Era il cuore di runTurn.
@@ -233,9 +233,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let registration: { page: string; ref: string; username: string } | undefined
   // A form the site explicitly refused may be corrected, at most twice. The
-  // approval given for the same button on the same page still covers it.
-  let sentForm: { page: string; label: string; approved: boolean } | undefined
-  let correction: { page: string; label: string; approved: boolean; edited: boolean; password: boolean } | undefined
+  // approval given for the same button on the same page still covers it, but
+  // only while the form is the one the person saw, apart from refused fields.
+  let sentForm: { page: string; label: string; approved: boolean; seen: RegistrationForm | null } | undefined
+  let correction: { page: string; label: string; approved: boolean; seen: RegistrationForm | null; refused: RegistrationForm; edited: boolean; password: boolean } | undefined
+  let createdLogin: string | undefined
   let formRetries = 0
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -362,6 +364,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         registration = undefined
         sentForm = undefined
         correction = undefined
+        createdLogin = undefined
         formState = 'unknown'
         st.lastFreeText = ''
         ctx.run.turnAllows.clear()
@@ -1719,8 +1722,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (verifiedClick) risk = { kind: 'free' }
         }
         // Same button, same page, same turn: the person already said yes to this.
-        let approvedByPerson = resend && correction!.approved && !squad && risk.kind === 'ask' && risk.ask.kind === 'commit'
-        if (approvedByPerson) risk = { kind: 'free' }
+        const sending = !!registration && call.name === 'browser_click' && ref?.role === 'button' &&
+          (formSubmit || resend || (risk.kind === 'ask' && risk.ask.kind === 'commit'))
+        const seenForm = sending ? await browser.inspectRegistrationForm(agentId, page, String(input.ref)) : null
+        const covered = resend && correction!.approved && !squad && risk.kind === 'ask' && risk.ask.kind === 'commit' &&
+          sameRegistration(correction!.seen, correction!.refused, seenForm)
+        let approvedByPerson = covered
+        if (covered) risk = { kind: 'free' }
         // fase 12 (0a, correzione J3, giro K1): per browser_type col ref
         // valido e presente nello snapshot il daemon verifica INTERNAMENTE
         // il campo con browser_evaluate (mai esposto al modello). I segnali
@@ -1925,7 +1933,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('Picker or permissions changed. Inspect the search again.', { browserError: true })
             continue
           }
-          if (!verifiedClick && inspectConsent && call.name === 'browser_click' && risk.kind === 'ask' && ref &&
+          if (!verifiedClick && inspectConsent && call.name === 'browser_click' && (risk.kind === 'ask' || covered) && ref &&
               (browser.lastUrlOf(agentId) !== page || await browser.inspectSignup(agentId, String(input.ref), page) === 'optional')) {
             pushResult('The page or consent choices changed. Recheck the form. Do not opt in to optional purposes.', { browserDeny: true })
             continue
@@ -1940,7 +1948,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('Request changed. Inspect the new request before acting.', {browserDeny:true})
             continue
           }
-          const submitButton = call.name === 'browser_click' && risk.kind === 'ask' && risk.ask.kind === 'commit' &&
+          const submitButton = call.name === 'browser_click' && (covered || (risk.kind === 'ask' && risk.ask.kind === 'commit')) &&
             /^(?:invia|submit|send|registrati|sign up|create account)\b/i.test(label)
           if (formSubmit || sendKey || submitButton) {
             if (effectRoot && db() && !beginEffect(db(),effectRoot,'form')) {
@@ -1952,9 +1960,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             submissionOrigin = formSubmit && page && /^https?:/.test(page) ? new URL(page).origin : ''
           }
           if (call.name !== 'browser_screenshot') observedPage = ''
-          if (registration && call.name === 'browser_click' && ref?.role === 'button' &&
-              (formSubmit || resend || (risk.kind === 'ask' && risk.ask.kind === 'commit'))) {
-            sentForm = { page, label, approved: approvedByPerson }
+          if (sending) {
+            sentForm = { page, label, approved: approvedByPerson, seen: seenForm }
             correction = undefined
           } else if (correction && (call.name === 'browser_type' || (call.name === 'browser_click' && ref && !/^(button|link)$/.test(ref.role)))) {
             correction.edited = true
@@ -1997,17 +2004,19 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         if (sentForm && !bMeta.error && (call.name === 'browser_click' || call.name === 'browser_wait' || call.name === 'browser_snapshot')) {
           const outcome = submissionOrigin ? formState : await browser.inspectFormState(agentId, new URL(sentForm.page).origin)
-          if ((outcome === 'error' || outcome === 'invalid') && formRetries < 2 && browser.lastUrlOf(agentId) === sentForm.page) {
+          const refused = (outcome === 'error' || outcome === 'invalid') && formRetries < 2 && browser.lastUrlOf(agentId) === sentForm.page
+            ? await browser.inspectRegistrationForm(agentId, sentForm.page) : null
+          if (refused && refusedForm(sentForm.seen, refused)) {
             formRetries++
-            correction = { ...sentForm, edited: false, password: true }
+            correction = { ...sentForm, refused, edited: false, password: refused.password }
+            sentForm = undefined
             submitted = false
             if (effectRoot && db()) {
               refuseEffect(db(),effectRoot,'form')
               receipt = effectState(db(),effectRoot,'form')
             }
-            bOutput = 'The site refused the form. Correct only what it reports, then submit once more. If the password was refused or cleared, call fill_credential id=new again to generate another one.\n' + bOutput
-          }
-          if (outcome !== 'present' && outcome !== 'unknown') sentForm = undefined
+            bOutput = 'The site refused the form. Correct only what it reports, then submit once more. If the password was refused or cleared, call fill_credential id=new again.\n' + bOutput
+          } else if (outcome === 'conflict' || outcome === 'registered' || outcome === 'verify-email' || outcome === 'challenge') sentForm = undefined
         }
         if (call.name === 'browser_screenshot' && typeof bMeta.screenshot === 'string') {
           screenPath = bMeta.screenshot
@@ -2745,7 +2754,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         if (input.id === 'new') {
-          if (passwordRefused || (!correction?.password && (submitted || generated))) {
+          if (passwordRefused || (!(correction && createdLogin && !squad) && (submitted || generated))) {
             pushResult('A registration was already attempted. Do not generate another password or submit again.', { fillDenied: true })
             continue
           }
@@ -2774,15 +2783,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               return { id: candidate.id, label: formatUi(ui(UI.vaultRetry), loopUiLanguage()) }
             } : undefined,
             username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
+            refused: (_, username) => correction && !squad && registration?.page === signupPage && registration.username === username
+              ? createdLogin ?? null : null,
             replace: async (origin, username, maxLength) => {
-              if (!correction?.password || !registration || registration.page !== signupPage || registration.username !== username) return null
+              if (!correction || !createdLogin) return false
+              // Another field was refused: the same password is still good.
+              if (!correction.password) return true
               correction.password = false
-              return vault.replaceRegistrationPassword(origin, username, agentId, maxLength)
+              return vault.replaceRegistrationPassword(createdLogin, origin, username, agentId, maxLength)
             },
             create: async (origin, username, { maxLength } = {}) => {
               if (autoPassword && (!verifiedRequest(call.name, signupPage) || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
               const id = await vault.createRegistrationLogin(origin, username, { agent: agentId, maxLength })
               generated = true
+              createdLogin = id
               newAccount = username
               return id
             },
