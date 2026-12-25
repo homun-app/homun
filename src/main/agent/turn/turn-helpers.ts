@@ -68,6 +68,10 @@ export const RECOVERY_NUDGE =
 export const CONTINUE_NUDGE =
   'Your reply was empty. If the request is not finished, continue it now with a tool call. If it is finished, write the answer as plain text.'
 export const MAX_CONTINUE_NUDGES = 3
+export const UNREAD_DOCUMENT_NUDGE =
+  'The document you tried to open was not found, so you have not read any document in this turn. ' +
+  'If one of the listed items is the right one, open it now with read_document and its id, then answer from its text. ' +
+  'Otherwise tell the user that you did not find it. Never state contents you have not read.'
 export const FIRST_SILENCE_NUDGE =
   'This is the first report of this routine: the user has received nothing from it yet, and what was said while preparing it does not count. ' +
   'Look again at what you just read. If any of it is covered by the request, write the report now. If there is really nothing, answer NO_RESPONSE again.'

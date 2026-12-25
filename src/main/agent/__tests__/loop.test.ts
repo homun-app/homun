@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, FIRST_SILENCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, UNREAD_DOCUMENT_NUDGE, FIRST_SILENCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1869,6 +1869,34 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect(nudged()).toBe(2)
     expect(h.db.entries.findLast(e => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
     browserState.available = false
+  })
+
+  it('a tool name typed in the terminal is refused without asking the user, and real commands are not', async () => {
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [] })
+    h.db.settings.set('permissions.timeoutMs', 30)
+    const run = (id: string, command: string) => ({ toolCalls: [{ id, name: 'run-command', arguments: JSON.stringify({ command }) }] })
+    h.llm.queue = [run('t1', 'recall_memory query: fatture'), run('t2', 'bash -c "recall_memory query"'), { text: 'fine' }]
+    await runTurn(AGENT, 'cerca nella memoria', emit)
+    expect(h.db.entries.some(e => e.kind === 'approval')).toBe(false)
+    const refused = h.db.entries.filter(e => e.kind === 'tool-result' && /is a tool, not a command/.test(e.content))
+    expect(refused).toHaveLength(2)
+    h.llm.queue = [run('t3', 'echo recall_memory'), { text: 'fine' }]
+    await runTurn(AGENT, 'scrivi la parola', emit)
+    expect(h.db.entries.some(e => e.kind === 'approval')).toBe(true)
+  })
+
+  it('a document that was not found cannot be quoted: the bot is sent back to open the right one, once', async () => {
+    h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
+    const asked = () => h.llm.calls.filter(c => String(c.at(-1)!.content).includes(UNREAD_DOCUMENT_NUDGE)).length
+    const read = (id: string, doc: string) => ({ toolCalls: [{ id, name: 'read_document', arguments: JSON.stringify({ id: doc }) }] })
+    h.llm.queue = [read('d1', 'Acquisti ufficio'), { text: 'Il documento dice 1.200 euro' }, { text: 'Non ho trovato il documento' }]
+    await runTurn(AGENT, 'cosa dice il documento?', emit)
+    expect(asked()).toBe(1)
+    expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Non ho trovato il documento'])
+    // Nothing was looked for: no question asked.
+    h.llm.queue = [{ text: 'Ciao' }]
+    await runTurn(AGENT, 'ciao', emit)
+    expect(asked()).toBe(1)
   })
 
   it('an empty reply in the middle of the work continues with the tools instead of ending on a promise', async () => {

@@ -12,6 +12,7 @@
 // consegnato (il modello può VERIFICARE), i duplicati non vengono riconsegnati
 // e più messaggi di fila senza lavoro in mezzo non diventano chat.
 
+import { facadeCovering } from './facades'
 import { formatExternalDataEvidence } from '../../shared/agent-message'
 
 /** Quanti caratteri del testo consegnato tornano al modello nel tool result. */
@@ -229,6 +230,27 @@ export function routineSkippedSource(entries: readonly import('../../shared/type
     } else if (e.id < opening && e.kind === 'tool-result' && typeof m?.callId === 'string' && calls.has(m.callId) && !m.error) before = true
   }
   return before
+}
+
+/** The turn looked for a document, did not find it and opened no other: whatever it says about its contents is invented. */
+export function documentStillUnread(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number): boolean {
+  const calls = new Set<string>()
+  let missing = false
+  for (const e of entries) {
+    if (e.id <= opening) continue
+    if (e.kind === 'tool-call' && e.meta?.name === 'read_document' && typeof e.meta.id === 'string') calls.add(e.meta.id)
+    else if (e.kind === 'tool-result' && typeof e.meta?.callId === 'string' && calls.has(e.meta.callId)) {
+      if (!/not found in the library/.test(e.content.slice(0, 400))) return false
+      missing = true
+    }
+  }
+  return missing
+}
+
+/** The Homun tool a command line starts with, if any. Only names with an underscore: the others can be real programs. */
+export function toolTypedAsCommand(command: string, tools: readonly { name: string }[]): string | undefined {
+  const name = /^\s*(?:(?:ba|z)?sh\s+-l?c\s+["']\s*)?([a-z][a-z0-9]*(?:_+[a-z0-9]+)+)(?=[\s(:"']|$)/i.exec(command)?.[1]
+  return name && (facadeCovering(name) || tools.some(t => t.name === name)) ? name : undefined
 }
 
 /** Without it a first run trusts the starting point the bot chose while preparing the routine, and says nothing. */

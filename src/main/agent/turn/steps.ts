@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -54,7 +54,7 @@ import { resumedWeb, resumedPage } from '../resume'
 import { ALREADY_READ_PREFIX } from '../web-tools'
 import { withNoInternetNote } from '../../sandbox/box-egress'
 import { nextWithDeadline, StreamDeadlineError } from '../stream-deadline'
-import { isWorkTool, earlierRoutineReports, routineSkippedSource } from '../turn-sends'
+import { isWorkTool, documentStillUnread, earlierRoutineReports, routineSkippedSource, toolTypedAsCommand } from '../turn-sends'
 import { coerceToolArgs } from '../tool-args'
 import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStrayNoResponse } from '../silent-reply'
 import { nextRoute, fallbackEligible } from '../model-fallback'
@@ -246,6 +246,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let sourceNudged = false
   let firstSilenceNudged = false
   let closingPassRefused = false
+  let unreadNudged = false
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -695,6 +696,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
           turnPrep.messages.push({ role: 'assistant', content: text },
             { role: 'user', content: withSentStamp(SOURCE_NUDGE, Date.now(), turnPrep.sentZone) })
+          continue
+        }
+        if (!unreadNudged && text.trim() && turnPrep.turnTools.length && step + 1 < MAX_STEPS &&
+            documentStillUnread(turnPrep.scopedEntries(), st.turnEntryId)) {
+          unreadNudged = true
+          updateEntryContent(entry.id, text)
+          if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+          turnPrep.messages.push({ role: 'assistant', content: text },
+            { role: 'user', content: withSentStamp(UNREAD_DOCUMENT_NUDGE, Date.now(), turnPrep.sentZone) })
           continue
         }
         // R4.1: il silenzio esplicito dei turni automatici — il segnale
@@ -3695,6 +3705,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         meta: { id: call.id, name: call.name, arguments: call.arguments, ...(facadeOf ? { facade: facadeOf } : {}) }
       })
       emit({ type: 'entries', agentId, entries: [callEntry] })
+
+      // A tool name typed in the terminal can only fail: no approval card for it.
+      const typedTool = call.name === 'run-command' ? toolTypedAsCommand(String(input.command ?? ''), turnPrep.allTools) : undefined
+      if (typedTool) {
+        const refused = `${typedTool} is a tool, not a command: the terminal does not know it. Call ${typedTool} directly, as a tool call with its own arguments.`
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: refused })
+        const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: refused, meta: { callId: call.id, error: true } })
+        emit({ type: 'entries', agentId, entries: [res] })
+        continue
+      }
 
       // ---- fase Composio OAuth: il blocco e le connessioni, PRIMA del gate ----
 
