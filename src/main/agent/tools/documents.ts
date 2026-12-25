@@ -60,7 +60,7 @@ export const documentsDefs: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'Document id (lib_…)' },
+        id: { type: 'string', description: 'Document id (lib_…) or title' },
         version: { type: 'number', description: 'Specific version (defaults to the open page revision, otherwise the latest)' }
       },
       required: ['id']
@@ -162,12 +162,15 @@ export async function readDocumentTool(
 ): Promise<ToolExecResult> {
   // fase 14 (punti 2 e 6): il contenuto; se la voce è tainted il meta lo
   // dice e il loop lo incarta nel blocco dato esterno (+ contaminazione)
-  const { readDocument } = await import('../library')
+  const { readDocument, listLibrary, formatLibraryRows } = await import('../library')
   const page = ctx.readingPage
   const r = readDocument(page && page.id === String(input.id ?? '').trim() && input.version == null
     ? { ...input, version: page.version }
     : input)
-  if (!r.ok) return { output: r.error, meta: { error: true } }
+  if (!r.ok) {
+    const { rows, anyTainted } = listLibrary({ kind: 'document' })
+    return { output: `${r.error}\n${formatLibraryRows(rows)}`, meta: { error: true, ...(anyTainted ? { libraryTainted: 'list' } : {}) } }
+  }
   const v = r.value
   const header = `# ${v.title}\n(version ${v.version} by ${v.authorName}${v.versions.length > 1 ? `, versions: ${v.versions.join(', ')}` : ''})\n\n`
   return {

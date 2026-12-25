@@ -8874,6 +8874,76 @@ msgstr "Restore v{version} as a new version"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "copyFile.bots"
+msgstr "assistants"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.docs"
+msgstr "documents"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.shared"
+msgstr "shared memory"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.readme"
+msgstr "README"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.instructions"
+msgstr "Instructions"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.processes"
+msgstr "Processes"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.memory"
+msgstr "Memory"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.main"
+msgstr "main assistant"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.team"
+msgstr "Teams"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.coordinator"
+msgstr "coordinates"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.left"
+msgstr "Left out because it looks like it holds a key or a password, does not run on a schedule, or is too large"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.intro"
+msgstr "This is the copy of your Homun. It is plain text: anyone with the folder can read it. The texts open in any program."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.back"
+msgstr "To find everything on another computer: Homun, Settings, General, \"Open a copy\". The file homun.json is for that: do not edit it."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.out"
+msgstr "Left out: conversations, files on the assistants' computers, permissions, keys, connections and chosen models."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "memory.pullFailed"
 msgstr "try again"
 

@@ -21,7 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, createRe
 import { readFile, writeFile } from 'node:fs/promises'
 import { getAgent, dataDir } from '../store/db'
 import {
-  getLibraryItem, insertLibraryItem, updateLibraryItem, listLibraryItems, libraryItemDir, newLibraryId,
+  getLibraryItem, insertLibraryItem, updateLibraryItem, listLibraryItems, allLibraryItems, libraryItemDir, newLibraryId,
   type LibraryItem, type LibraryKind
 } from '../store/library'
 import {
@@ -167,12 +167,25 @@ export interface DocumentReadResult {
   versions: number[]
 }
 
+// People name a document, they never see its id. Only one match counts:
+// between two the assistant has to choose, not Homun.
+function documentTitled(asked: string): LibraryItem | null {
+  const words = (s: string) => s.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const wanted = words(asked)
+  if (!wanted.length) return null
+  const docs = allLibraryItems().filter(i => i.kind === 'document' && !i.archived)
+  const same = docs.filter(i => words(i.title).join(' ') === wanted.join(' '))
+  const near = same.length ? same : docs.filter(i => { const title = new Set(words(i.title)); return wanted.every(w => title.has(w)) })
+  return near.length === 1 ? near[0]! : null
+}
+
 /** read_document (punto 2): il Markdown con title, versione e autore. */
 export function readDocument(input: { id?: unknown; version?: unknown }): LibraryOp<DocumentReadResult> {
-  const id = String(input.id ?? '').trim()
-  if (!id) return { ok: false, error: 'the document id is required (lib_…)' }
-  const item = getLibraryItem(id)
-  if (!item || item.kind !== 'document') return { ok: false, error: `document "${id}" not found in the library (see list_library)` }
+  const asked = String(input.id ?? '').trim()
+  if (!asked) return { ok: false, error: 'the document id or title is required' }
+  const item = getLibraryItem(asked) ?? documentTitled(asked)
+  if (!item || item.kind !== 'document') return { ok: false, error: `document "${asked}" not found in the library` }
+  const id = item.id
   const wanted = input.version !== undefined && input.version !== null ? Number(input.version) : item.currentVersion
   if (!Number.isInteger(wanted) || wanted < 1 || wanted > item.currentVersion) {
     return { ok: false, error: `invalid version ${String(input.version)}: the document has versions from 1 to ${item.currentVersion}` }

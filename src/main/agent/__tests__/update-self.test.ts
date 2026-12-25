@@ -126,5 +126,6 @@ describe('BC2: la descrizione di update_self dice di scriversi il profilo (come 
     expect(def).toBeTruthy()
     expect(def!.description).toContain('When you have no role yet and your job becomes clear, set your description and instructions yourself')
     expect(def!.description).toContain('Change your name only if the user asks')
+    expect(def!.description).toContain('What the user asks you to remember goes in memory')
   })
 })

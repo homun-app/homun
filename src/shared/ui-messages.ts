@@ -1098,7 +1098,22 @@ export const UI = {
   /** il download del modello non riuscito: completano «Download non riuscito: » */
   memoryPullFailedIo: msg({ id: 'memory.pullFailed.io', message: 'controlla la connessione e lo spazio su disco, poi riprova' }),
   memoryPullFailedUnavailable: msg({ id: 'memory.pullFailed.unavailable', message: 'il motore della memoria non è disponibile (riavvia Homun)' }),
-  memoryPullFailed: msg({ id: 'memory.pullFailed', message: 'riprova' })
+  memoryPullFailed: msg({ id: 'memory.pullFailed', message: 'riprova' }),
+  /** the readable files inside a saved copy */
+  copyFileBots: msg({ id: 'copyFile.bots', message: 'assistenti' }),
+  copyFileDocs: msg({ id: 'copyFile.docs', message: 'documenti' }),
+  copyFileShared: msg({ id: 'copyFile.shared', message: 'memoria comune' }),
+  copyFileReadme: msg({ id: 'copyFile.readme', message: 'LEGGIMI' }),
+  copyFileInstructions: msg({ id: 'copyFile.instructions', message: 'Istruzioni' }),
+  copyFileProcesses: msg({ id: 'copyFile.processes', message: 'Processi' }),
+  copyFileMemory: msg({ id: 'copyFile.memory', message: 'Memoria' }),
+  copyFileMain: msg({ id: 'copyFile.main', message: 'assistente principale' }),
+  copyFileTeam: msg({ id: 'copyFile.team', message: 'Team' }),
+  copyFileCoordinator: msg({ id: 'copyFile.coordinator', message: 'coordina' }),
+  copyFileLeft: msg({ id: 'copyFile.left', message: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande' }),
+  copyFileIntro: msg({ id: 'copyFile.intro', message: 'Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma.' }),
+  copyFileBack: msg({ id: 'copyFile.back', message: 'Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali, «Apri una copia». Il file homun.json serve a quello: non modificarlo.' }),
+  copyFileOut: msg({ id: 'copyFile.out', message: 'Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti.' })
 } as const
 
 export type UiMessage = (typeof UI)[keyof typeof UI]

@@ -21,7 +21,8 @@ import { DOCUMENT_MAX_BYTES, validateDocumentCharts, validateMermaidSource, vali
 import { LIBRARY_FILE_MAX_BYTES, chartSourceOf, chartSvgOf, fileOfItem, mimeOf, renderVegaLiteSvg, sanitizeFileName } from '../agent/library'
 import { botCellByUser, listAll, userCell, type EngrammaCell, type EngrammaNoteView } from '../memory/engine'
 import { markEmbedDirtyFor } from '../memory/embed-dirty'
-import { uiLanguage } from '../ui-language'
+import { UI } from '../../shared/ui-messages'
+import { uiLanguage, uiText } from '../ui-language'
 import { cleanup, retire, serial, stage } from './personal'
 
 type Note = { body: string; tier: 'core' | 'log'; confidence: 'stated' | 'inferred' | 'external'; createdAt: string; validFrom?: string; validTo?: string }
@@ -39,18 +40,22 @@ const SOURCE = 'homun:copy-import'
 const MANIFEST_BYTES = 64 * 1024 * 1024
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 
-const WORDS = {
-  it: { bots: 'assistenti', docs: 'documenti', shared: 'memoria comune', readme: 'LEGGIMI', instructions: 'Istruzioni', processes: 'Processi',
-    memory: 'Memoria', main: 'assistente principale', team: 'Team', coordinator: 'coordina', left: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande',
-    intro: 'Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma.',
-    back: 'Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali, «Apri una copia». Il file homun.json serve a quello: non modificarlo.',
-    out: 'Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti.' },
-  en: { bots: 'assistants', docs: 'documents', shared: 'shared memory', readme: 'README', instructions: 'Instructions', processes: 'Processes',
-    memory: 'Memory', main: 'main assistant', team: 'Teams', coordinator: 'coordinates', left: 'Left out because it looks like it holds a key or a password, does not run on a schedule, or is too large',
-    intro: 'This is the copy of your Homun. It is plain text: anyone with the folder can read it. The texts open in any program.',
-    back: 'To find everything on another computer: Homun, Settings, General, "Open a copy". The file homun.json is for that: do not edit it.',
-    out: 'Left out: conversations, files on the assistants\' computers, permissions, keys, connections and chosen models.' }
-}
+const words = () => ({
+  bots: uiText(UI.copyFileBots),
+  docs: uiText(UI.copyFileDocs),
+  shared: uiText(UI.copyFileShared),
+  readme: uiText(UI.copyFileReadme),
+  instructions: uiText(UI.copyFileInstructions),
+  processes: uiText(UI.copyFileProcesses),
+  memory: uiText(UI.copyFileMemory),
+  main: uiText(UI.copyFileMain),
+  team: uiText(UI.copyFileTeam),
+  coordinator: uiText(UI.copyFileCoordinator),
+  left: uiText(UI.copyFileLeft),
+  intro: uiText(UI.copyFileIntro),
+  back: uiText(UI.copyFileBack),
+  out: uiText(UI.copyFileOut),
+})
 
 // A portable, readable file name; the counter keeps same-titled items apart.
 function namer() {
@@ -89,7 +94,7 @@ function toNote(n: EngrammaNoteView): Note {
 }
 
 export async function exportCopy(parent: string): Promise<CopyMade> {
-  const w = WORDS[uiLanguage()]
+  const w = words()
   const left: string[] = []
   const now = new Date()
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')

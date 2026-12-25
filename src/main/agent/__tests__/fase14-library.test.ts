@@ -521,3 +521,30 @@ it('exports only the approved revision even after an edit and concurrent renders
     rmSync(targetDir, { recursive: true, force: true })
   }
 })
+
+describe('a document can be read by the title a person uses', () => {
+  const read = async (id: string) => (await import('../tools/documents')).readDocumentTool(AGENT, 'read_document', { id }, {} as never)
+  const make = (title: string) => { const r = lib.writeDocument(AGENT, { title, content: 'corpo di ' + title }); return r.ok ? r.value.id : '' }
+
+  it('finds one document from its title or the words of it', async () => {
+    const id = make('Regole per ordinare una scrivania')
+    expect((await read('regole per ordinare una scrivania')).meta).toMatchObject({ libraryRead: id })
+    expect((await read('regole scrivania')).output).toContain('corpo di Regole')
+  })
+
+  it('never guesses: with several matches or none it shows the documents to choose from', async () => {
+    const a = make('Listino Verdi 2026'), b = make('Listino Verdi 2027')
+    for (const wanted of ['listino verdi', 'documento che non esiste', '']) {
+      const r = await read(wanted)
+      expect(r.meta).toMatchObject({ error: true })
+      expect(r.output).toContain(a)
+      expect(r.output).toContain(b)
+    }
+  })
+
+  it('marks the list as outside data when one title comes from outside', async () => {
+    const r = lib.writeDocument(AGENT, { title: 'Titolo dal web', content: 'x' }, { contaminated: true })
+    expect(r.ok).toBe(true)
+    expect((await read('zzz')).meta).toMatchObject({ libraryTainted: 'list' })
+  })
+})

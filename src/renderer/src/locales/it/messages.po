@@ -8874,6 +8874,76 @@ msgstr "Ripristina v{version} come nuova versione"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "copyFile.bots"
+msgstr "assistenti"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.docs"
+msgstr "documenti"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.shared"
+msgstr "memoria comune"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.readme"
+msgstr "LEGGIMI"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.instructions"
+msgstr "Istruzioni"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.processes"
+msgstr "Processi"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.memory"
+msgstr "Memoria"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.main"
+msgstr "assistente principale"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.team"
+msgstr "Team"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.coordinator"
+msgstr "coordina"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.left"
+msgstr "Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.intro"
+msgstr "Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.back"
+msgstr "Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali, «Apri una copia». Il file homun.json serve a quello: non modificarlo."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.out"
+msgstr "Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "memory.pullFailed"
 msgstr "riprova"
 
