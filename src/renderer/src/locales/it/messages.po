@@ -12645,3 +12645,107 @@ msgstr "Una singola revisione con stato approved o changes_requested. Firma obbl
 #: src/renderer/src/components/Settings.tsx
 msgid "Repository, numero della PR e stato in minuscolo"
 msgstr "Repository, numero della PR e stato in minuscolo"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{bots, plural, one {# assistente} other {# assistenti}}"
+msgstr "{bots, plural, one {# assistente} other {# assistenti}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{notes, plural, one {# ricordo} other {# ricordi}}"
+msgstr "{notes, plural, one {# ricordo} other {# ricordi}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{routines, plural, one {# processo} other {# processi}}"
+msgstr "{routines, plural, one {# processo} other {# processi}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{squads, plural, one {# team} other {# team}}"
+msgstr "{squads, plural, one {# team} other {# team}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{documents, plural, one {# documento} other {# documenti}}"
+msgstr "{documents, plural, one {# documento} other {# documenti}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
+msgstr "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia non salvata. Controlla lo spazio e la cartella, poi riprova."
+msgstr "Copia non salvata. Controlla lo spazio e la cartella, poi riprova."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
+msgstr "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia aperta. Trovi gli assistenti nella barra laterale."
+msgstr "Copia aperta. Trovi gli assistenti nella barra laterale."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa copia è già stata aperta qui."
+msgstr "Questa copia è già stata aperta qui."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia non aperta. Qui non è cambiato niente, riprova."
+msgstr "Copia non aperta. Qui non è cambiato niente, riprova."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Il tuo Homun, sempre tuo"
+msgstr "Il tuo Homun, sempre tuo"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Salva tutto in una cartella"
+msgstr "Salva tutto in una cartella"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato."
+msgstr "Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Salvo…"
+msgstr "Salvo…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Scegli dove"
+msgstr "Scegli dove"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri una copia"
+msgstr "Apri una copia"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Ritrova qui il lavoro fatto su un altro computer. Si aggiunge a quello che c’è già."
+msgstr "Ritrova qui il lavoro fatto su un altro computer. Si aggiunge a quello che c’è già."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Controllo…"
+msgstr "Controllo…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Scegli cartella"
+msgstr "Scegli cartella"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia salvata"
+msgstr "Copia salvata"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri questa copia?"
+msgstr "Apri questa copia?"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti."
+msgstr "Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia."
+msgstr "I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apro…"
+msgstr "Apro…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri la copia"
+msgstr "Apri la copia"

@@ -27,6 +27,10 @@ export interface SandbotApi {
   createConfiguredAgent(name: string, description: string, avatar: import('./agent').AgentAvatar,
     approvalMode: import('./approvals').ApprovalsMode, confirmed: boolean): Promise<Agent>
   createAgent(name: string, description?: string): Promise<Agent>
+  /** The whole Homun in a readable folder; null when the person cancels the dialog. */
+  copySave(): Promise<import('./copy').CopyMade | null>
+  copyReview(): Promise<import('./copy').CopySeen | null>
+  copyOpen(): Promise<{ status: 'created' | 'existing' }>
   savePersonal(raw: string): Promise<boolean>
   importPersonal(raw: string): Promise<{ id: string; status: 'existing' | 'created' | 'removed' }>
   saveRole(raw: string): Promise<boolean>

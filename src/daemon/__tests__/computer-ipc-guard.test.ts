@@ -37,6 +37,17 @@ describe('fase 19b (T6): files:export e files:import SOLO dal main, mai inoltrat
     expect(channels).not.toContain('files:import')
   })
 
+  it('the whole copy: folders come only from the system dialog, never from the window', () => {
+    for (const method of ['copy:export', 'copy:preview', 'copy:import']) {
+      expect(daemonRpcChannels(ipc)).not.toContain(method)
+      expect(ipc).not.toContain(`ipcMain.handle('${method}'`)
+      expect(ipc.split(`client.call('${method}'`)).toHaveLength(2)
+    }
+    expect(preload).toMatch(/copySave: \(\) => ipcRenderer\.invoke\('copy:save'\)/)
+    expect(preload).toMatch(/copyReview: \(\) => ipcRenderer\.invoke\('copy:review'\)/)
+    expect(preload).toMatch(/copyOpen: \(\) => ipcRenderer\.invoke\('copy:open'\)/)
+  })
+
   it('il main chiama files:export/files:import SOLO dentro gli handler dei DIALOG (files:download / files:upload) e del trascinamento', () => {
     // le uniche chiamate ai metodi delicati sono nelle finestre del Mac
     const callSites = ipc.split("client.call('files:export'").length - 1

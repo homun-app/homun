@@ -12645,3 +12645,107 @@ msgstr "A single review with status approved or changes_requested. Signature req
 #: src/renderer/src/components/Settings.tsx
 msgid "Repository, numero della PR e stato in minuscolo"
 msgstr "Repository, PR number and lowercase review state"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{bots, plural, one {# assistente} other {# assistenti}}"
+msgstr "{bots, plural, one {# assistant} other {# assistants}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{notes, plural, one {# ricordo} other {# ricordi}}"
+msgstr "{notes, plural, one {# memory} other {# memories}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{routines, plural, one {# processo} other {# processi}}"
+msgstr "{routines, plural, one {# process} other {# processes}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{squads, plural, one {# team} other {# team}}"
+msgstr "{squads, plural, one {# team} other {# teams}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{documents, plural, one {# documento} other {# documenti}}"
+msgstr "{documents, plural, one {# document} other {# documents}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
+msgstr "{0, plural, one {# item left out, listed in the README file.} other {# items left out, listed in the README file.}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia non salvata. Controlla lo spazio e la cartella, poi riprova."
+msgstr "Copy not saved. Check the space and the folder, then try again."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
+msgstr "This folder is not a copy of Homun, or it is incomplete or modified."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia aperta. Trovi gli assistenti nella barra laterale."
+msgstr "Copy opened. The assistants are in the sidebar."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa copia è già stata aperta qui."
+msgstr "This copy has already been opened here."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia non aperta. Qui non è cambiato niente, riprova."
+msgstr "Copy not opened. Nothing changed here, try again."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Il tuo Homun, sempre tuo"
+msgstr "Your Homun, always yours"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Salva tutto in una cartella"
+msgstr "Save everything to a folder"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato."
+msgstr "Assistants, memory, processes and documents as texts any program can open. They are not encrypted: keep the folder somewhere private."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Salvo…"
+msgstr "Saving…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Scegli dove"
+msgstr "Choose where"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri una copia"
+msgstr "Open a copy"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Ritrova qui il lavoro fatto su un altro computer. Si aggiunge a quello che c’è già."
+msgstr "Find the work you did on another computer here. It is added to what is already there."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Controllo…"
+msgstr "Checking…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Scegli cartella"
+msgstr "Choose folder"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia salvata"
+msgstr "Copy saved"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri questa copia?"
+msgstr "Open this copy?"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti."
+msgstr "Only open a copy you made: its memories will guide the assistants."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia."
+msgstr "Processes arrive paused and every assistant asks before acting. Permissions, keys, connections, models and conversations are not part of the copy."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apro…"
+msgstr "Opening…"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Apri la copia"
+msgstr "Open the copy"

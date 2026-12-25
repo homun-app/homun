@@ -520,7 +520,7 @@ export class DaemonClient {
           const timer = setTimeout(() => {
             this.pending.delete(id)
             reject(new Error(`RPC ${method} scaduta`))
-          }, method === 'vault:chats' ? 600_000 : 120_000)
+          }, method.startsWith('copy:') ? 1_800_000 : method === 'vault:chats' ? 600_000 : 120_000)
           this.pending.set(id, { resolve, reject, timer })
           try {
             this.ws!.send(serializeRpcRequest(id, method, params))

@@ -11,13 +11,13 @@ export type PortableRole = {
 
 export const ROLE_BYTES = 128 * 1024
 
-function fields(value: unknown, keys: string[]): asserts value is Record<string, unknown> {
+export function fields(value: unknown, keys: string[]): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
     Object.keys(value).some(k => !keys.includes(k))) throw Error('Invalid role fields')
 }
 
 // Free text still needs human review. Reject common embedded credentials and hidden overrides.
-function text(value: unknown, limit: number, single = false): string {
+export function text(value: unknown, limit: number, single = false): string {
   if (typeof value !== 'string' || !value.trim() || value.length > limit ||
     /[\p{Bidi_Control}\u200b\ufeff]/u.test(value) ||
     /\p{Cc}/u.test(single ? value : value.replace(/[\t\n\r]/g, '')) ||

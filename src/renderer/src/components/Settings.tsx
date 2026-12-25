@@ -78,6 +78,7 @@ import { SettingsGroup } from './settings/SettingsGroup'
 import { SettingsRow, SettingsSegments, FIELD_ROW_CLS, FIELD_PAGE_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './settings/SettingsRow'
 import { SettingsAdvanced } from './settings/SettingsAdvanced'
 // fase box-container (BX3/BX4): «Spazio su disco» e il motore in Generali
+import { OfficeCopy } from './settings/OfficeCopy'
 import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
 import { EngineSection } from './settings/EngineSection'
@@ -649,6 +650,7 @@ function GeneralTab() {
       </SettingsAdvanced>
       {/* fase box-container (BX4): il motore del computer dei bot (Apple
           container o Docker, o l'Automatico che sceglie) */}
+      <OfficeCopy />
       <PersonalTransfer />
       <EngineSection />
       {/* fase box-container (BX3): quanto occupa ogni cosa, e l'azione per

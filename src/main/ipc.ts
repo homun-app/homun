@@ -28,6 +28,7 @@ import { findLegacyHomun2Dir, legacyNoticeMarkerPath } from './legacy-homun2'
 import { daemonSpawnContext } from './daemon-context'
 import { DAEMON_FLAG } from './mode'
 import type { DaemonClient } from './daemon-client'
+import type { CopySeen } from '../shared/types/copy'
 import { setUpdateChannel, checkNow, hasUpdateConfig } from './updater'
 // W2 (fase avvio-finestra): lo stato del caricamento mentre il daemon si avvia
 import type { BootStatusInfo } from './boot-status'
@@ -372,6 +373,30 @@ export function registerIpc(
 
   ipcMain.handle('dialog:save-role', (_event, raw: string) => saveTemplate(checkedRole(raw), 'role.homun.json'))
   ipcMain.handle('dialog:save-personal', (_event, raw: string) => saveTemplate(checkedPersonal(raw), 'personal.homun.json'))
+  // The whole copy: the window gets counts and names, and never picks a path. The
+  // folder reviewed is the one opened, and its fingerprint must still match.
+  let reviewed: { folder: string; digest: string } | null = null
+  const pickFolder = async (create: boolean) => {
+    const r = await dialog.showOpenDialog(getWindows()[0]!, { properties: create ? ['openDirectory', 'createDirectory'] : ['openDirectory'] })
+    return r.canceled ? null : r.filePaths[0] ?? null
+  }
+  ipcMain.handle('copy:save', async () => {
+    const parent = await pickFolder(true)
+    return parent && client.call('copy:export', [parent])
+  })
+  ipcMain.handle('copy:review', async () => {
+    reviewed = null
+    const folder = await pickFolder(false)
+    if (!folder) return null
+    const seen = (await client.call('copy:preview', [folder])) as CopySeen
+    reviewed = { folder, digest: seen.digest }
+    return seen
+  })
+  ipcMain.handle('copy:open', () => {
+    if (!reviewed) throw new Error('No copy reviewed')
+    const { folder, digest } = reviewed
+    return client.call('copy:import', [folder, digest])
+  })
   async function saveTemplate(role: object, defaultPath: string) {
     const r = await dialog.showSaveDialog(getWindows()[0]!, {
       title: mainStrings().dialogs.saveFile, defaultPath, filters: [{ name: 'Homun', extensions: ['json'] }]

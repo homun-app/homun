@@ -4,6 +4,7 @@ import { deliveryTransaction } from '../../main/store/delivery'
 import { approvalsMode } from '../../main/agent/auto-review'
 import { retireAgent } from './support'
 import { importPersonal } from '../../main/templates/personal'
+import { exportCopy, importCopy, previewCopy } from '../../main/templates/copy'
 import { importRole } from '../../main/templates/portable'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
@@ -167,6 +168,18 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     'agents:import-personal': async ([raw]) => {
       const result = await importPersonal(raw as string)
       if (result.status === 'created') emit({ type: 'agents' })
+      return result
+    },
+    // Not channels of the window: only main calls them, with the folder the person
+    // picked in the system dialog.
+    'copy:export': ([folder]) => exportCopy(String(folder)),
+    'copy:preview': ([folder]) => previewCopy(String(folder)),
+    'copy:import': async ([folder, digest]) => {
+      const result = await importCopy(String(folder), String(digest))
+      if (result.status === 'created') {
+        emit({ type: 'agents' })
+        emit({ type: 'groups' })
+      }
       return result
     },
     'agents:import-role': ([raw]) => {

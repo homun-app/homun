@@ -1,0 +1,339 @@
+// The whole office in one folder: Markdown a person can read with any program,
+// plus homun.json to open it in another Homun. Permissions, keys, connections,
+// models and chats never travel. What arrives is paused and asks first.
+import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
+import { copyFile, lstat, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdirSync, rmSync } from 'node:fs'
+import { dirname, extname, join, sep } from 'node:path'
+import { fields, text } from '../../shared/portable-role'
+import { triggerShapeErrors } from '../../shared/triggers'
+import { describeTrigger } from '../../shared/cron-human'
+import { BOT_COLORS, BOT_FAMILIES } from '../../shared/avatar'
+import type { AgentAvatar, RoutineTrigger } from '../../shared/types'
+import type { CopyMade, CopySeen } from '../../shared/types/copy'
+import { parseCron } from '../../daemon/cron'
+import { deliveryTransaction } from '../store/delivery'
+import { createAgent, createRoutine, db, getSetting, listAgents, listRoutines, setSetting, updateAgent } from '../store/db'
+import { createGroup, groupMemberIds, listGroups } from '../store/groups'
+import { allLibraryItems, insertLibraryItem, libraryItemDir, newLibraryId, type LibraryItem } from '../store/library'
+import { DOCUMENT_MAX_BYTES, validateDocumentCharts, validateMermaidSource, validateVegaLiteSpec } from '../agent/charts'
+import { LIBRARY_FILE_MAX_BYTES, chartSourceOf, chartSvgOf, fileOfItem, mimeOf, renderVegaLiteSvg, sanitizeFileName } from '../agent/library'
+import { botCellByUser, listAll, userCell, type EngrammaCell, type EngrammaNoteView } from '../memory/engine'
+import { markEmbedDirtyFor } from '../memory/embed-dirty'
+import { uiLanguage } from '../ui-language'
+import { cleanup, retire, serial, stage } from './personal'
+
+type Note = { body: string; tier: 'core' | 'log'; createdAt: string; validFrom?: string; validTo?: string }
+type Process = { title: string; prompt: string; description: string; schedule: string; timezone: string; trigger?: RoutineTrigger }
+type Bot = { key: string; name: string; instructions: string; section: string; avatar?: AgentAvatar; notes: Note[]; routines: Process[] }
+type Squad = { name: string; description: string; coordinator: string; members: string[] }
+type Doc = {
+  title: string; kind: LibraryItem['kind']; chart?: 'vega-lite' | 'mermaid'; name?: string; bot?: string
+  file: string; sha256: string; bytes: number; pinned: boolean; archived: boolean; tainted: boolean; createdAt: number; updatedAt: number
+}
+type Manifest = { format: 'homun-copy'; version: 1; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[] }
+
+const MANIFEST = 'homun.json'
+const MANIFEST_BYTES = 64 * 1024 * 1024
+const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
+
+const WORDS = {
+  it: { bots: 'assistenti', docs: 'documenti', shared: 'memoria comune', readme: 'LEGGIMI', instructions: 'Istruzioni', processes: 'Processi',
+    memory: 'Memoria', main: 'assistente principale', team: 'Team', coordinator: 'coordina', left: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande',
+    intro: 'Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma.',
+    back: 'Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali, «Apri una copia». Il file homun.json serve a quello: non modificarlo.',
+    out: 'Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti.' },
+  en: { bots: 'assistants', docs: 'documents', shared: 'shared memory', readme: 'README', instructions: 'Instructions', processes: 'Processes',
+    memory: 'Memory', main: 'main assistant', team: 'Teams', coordinator: 'coordinates', left: 'Left out because it looks like it holds a key or a password, does not run on a schedule, or is too large',
+    intro: 'This is the copy of your Homun. It is plain text: anyone with the folder can read it. The texts open in any program.',
+    back: 'To find everything on another computer: Homun, Settings, General, "Open a copy". The file homun.json is for that: do not edit it.',
+    out: 'Left out: conversations, files on the assistants\' computers, permissions, keys, connections and chosen models.' }
+}
+
+// A portable, readable file name; the counter keeps same-titled items apart.
+function namer() {
+  const used = new Set<string>()
+  return (raw: string, ext = '') => {
+    const base = raw.normalize('NFC').replace(/[/\\:*?"<>|\p{Cc}]+/gu, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80).trim() || 'Homun'
+    let name = base + ext
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}${ext}`
+    used.add(name.toLowerCase())
+    return name
+  }
+}
+
+const passes = (value: string, limit: number, single = false) => {
+  try { return text(value, limit, single) === value.trim() } catch { return false }
+}
+
+function checkedProcess(value: unknown): Process {
+  fields(value, ['title', 'prompt', 'description', 'schedule', 'timezone', 'trigger'])
+  const r = value as Process
+  const optional = (v: unknown, limit: number) => v === '' ? '' : text(v, limit)
+  const trigger = r.trigger
+  if (trigger !== undefined && (trigger?.type !== 'schedule' || triggerShapeErrors(trigger).length ||
+    (trigger.kind === 'cron' && !parseCron(trigger.cron)) || (trigger.secondCron !== undefined && !parseCron(trigger.secondCron)))) throw Error('Invalid trigger')
+  if (typeof r.schedule !== 'string' || r.schedule.length > 120 || (trigger ? r.schedule !== '' && !parseCron(r.schedule) : !parseCron(r.schedule))) throw Error('Invalid schedule')
+  if (typeof r.timezone !== 'string') throw Error('Invalid timezone')
+  if (r.timezone) new Intl.DateTimeFormat('en', { timeZone: r.timezone })
+  return { title: text(r.title, 200, true), prompt: text(r.prompt, 64000), description: optional(r.description, 4000),
+    schedule: r.schedule, timezone: r.timezone, ...(trigger ? { trigger } : {}) }
+}
+
+function toNote(n: EngrammaNoteView): Note {
+  return { body: n.body, tier: n.tags.includes('core') ? 'core' : 'log', createdAt: n.createdAt,
+    ...(n.validFrom ? { validFrom: n.validFrom } : {}), ...(n.validTo ? { validTo: n.validTo } : {}) }
+}
+
+export async function exportCopy(parent: string): Promise<CopyMade> {
+  const w = WORDS[uiLanguage()]
+  const left: string[] = []
+  const now = new Date()
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+  let folder = ''
+  for (let n = 1; !folder; n++) {
+    const wanted = join(parent, `Homun ${day}${n > 1 ? ` ${n}` : ''}`)
+    try { await mkdir(wanted, { mode: 0o700 }); folder = wanted }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n > 999) throw e }
+  }
+  const put = (path: string, data: string) => writeFile(join(folder, path), data, { flag: 'wx', mode: 0o600 })
+  try {
+    const keepNotes = async (cell: EngrammaCell, owner: string) => {
+      const all = (await listAll(cell, { status: ['active'] })).map(toNote)
+      const kept = all.filter(n => passes(n.body, 64000))
+      if (kept.length < all.length) left.push(`${owner}: ${w.memory} (${all.length - kept.length})`)
+      return kept
+    }
+    const agents = listAgents()
+    const keys = new Map(agents.map((a, i) => [a.id, 'b' + (i + 1)]))
+    const bots: Bot[] = []
+    for (const a of agents) {
+      const routines: Process[] = []
+      for (const r of listRoutines(a.id).filter(r => r.agent_id === a.id)) {
+        try {
+          routines.push(checkedProcess({ title: r.title, prompt: r.prompt, description: r.description ?? '', schedule: r.schedule, timezone: r.timezone ?? '',
+            ...(r.trigger ? { trigger: r.trigger } : {}) }))
+        } catch { left.push(`${a.name}: ${w.processes}, ${passes(r.title, 200, true) ? r.title : '—'}`) }
+      }
+      const readable = !a.description || passes(a.description, 64000)
+      if (!readable) left.push(`${a.name}: ${w.instructions}`)
+      bots.push({ key: keys.get(a.id)!, name: passes(a.name, 200, true) ? a.name : 'Homun', instructions: readable ? a.description.trim() : '',
+        section: a.section && passes(a.section, 200, true) ? a.section : '',
+        ...(a.avatar ? { avatar: { family: a.avatar.family, color: a.avatar.color } } : {}), notes: await keepNotes(await botCellByUser(a.id), a.name), routines })
+    }
+    const shared = await keepNotes(await userCell(null), w.shared)
+    const squads: Squad[] = []
+    for (const g of listGroups().filter(g => !g.archived_at && !g.deleted_at)) {
+      const members = groupMemberIds(g.id).flatMap(id => keys.get(id) ?? [])
+      if (!members.length || !passes(g.name, 200, true) || (g.description && !passes(g.description, 16000))) { left.push(w.team); continue }
+      squads.push({ name: g.name, description: g.description, members, coordinator: keys.get(g.coordinator_id ?? '') ?? members[0]! })
+    }
+
+    await mkdir(join(folder, w.docs), { mode: 0o700 })
+    await mkdir(join(folder, w.bots), { mode: 0o700 })
+    const documents: Doc[] = []
+    const docName = namer()
+    for (const item of allLibraryItems()) {
+      const title = passes(item.title, 400, true) ? item.title.trim() : null
+      const source = item.kind === 'document' ? join(libraryItemDir(item.id), `v${item.currentVersion}.md`) : item.kind === 'file' ? fileOfItem(item) : null
+      const spec = item.kind === 'chart' ? chartSourceOf(item.id) : null
+      const limit = item.kind === 'file' ? LIBRARY_FILE_MAX_BYTES : DOCUMENT_MAX_BYTES
+      const size = source ? await lstat(source).then(s => s.isFile() ? s.size : Infinity, () => Infinity) : spec === null ? Infinity : Buffer.byteLength(spec)
+      if (!title || size > limit) { left.push(`${w.docs}: ${title ?? '—'}`); continue }
+      const ext = item.kind === 'document' ? '.md' : item.kind === 'file' ? extname(item.fileName!) : item.chartKind === 'mermaid' ? '.mmd' : '.json'
+      const file = `${w.docs}/${docName(item.kind === 'file' ? item.fileName!.slice(0, item.fileName!.length - ext.length) : title, ext)}`
+      if (source) await copyFile(source, join(folder, file), constants.COPYFILE_EXCL)
+      else await put(file, spec!)
+      const svg = item.kind === 'chart' ? chartSvgOf(item.id) : null
+      if (svg) await put(`${w.docs}/${docName(title, '.svg')}`, svg)
+      const data = await readFile(join(folder, file))
+      documents.push({ title, kind: item.kind, ...(item.chartKind ? { chart: item.chartKind } : {}), ...(item.fileName ? { name: item.fileName } : {}),
+        ...(keys.has(item.authorAgentId) ? { bot: keys.get(item.authorAgentId)! } : {}), file, sha256: sha(data), bytes: data.length,
+        pinned: item.pinned, archived: item.archived, tainted: item.tainted, createdAt: item.createdAt, updatedAt: item.updatedAt })
+    }
+
+    const lines = (notes: Note[]) => notes.map(n => `- ${n.body.replace(/\n/g, '\n  ')}`).join('\n')
+    const botName = namer()
+    const main = keys.get(getSetting('mainAgentId', ''))
+    for (const b of bots) {
+      await put(`${w.bots}/${botName(b.name, '.md')}`, [`# ${b.name}`, b.key === main ? `*${w.main}*` : '', `## ${w.instructions}`, b.instructions || '—',
+        `## ${w.processes}`, b.routines.map(r => `### ${r.title}\n\n${describeTrigger(r.trigger, r.schedule, uiLanguage())}\n\n${r.prompt}`).join('\n\n') || '—',
+        `## ${w.memory}`, lines(b.notes) || '—'].filter(Boolean).join('\n\n') + '\n')
+    }
+    if (shared.length) await put(`${w.shared}.md`, `# ${w.shared}\n\n${lines(shared)}\n`)
+    const nameOf = (key: string) => bots.find(b => b.key === key)!.name
+    await put(`${w.readme}.md`, [`# Homun, ${day}`, w.intro, w.back, w.out,
+      squads.length ? `## ${w.team}\n\n` + squads.map(s => `- ${s.name}: ${s.members.map(nameOf).join(', ')} (${w.coordinator} ${nameOf(s.coordinator)})`).join('\n') : '',
+      left.length ? `## ${w.left}\n\n` + left.map(l => `- ${l}`).join('\n') : ''].filter(Boolean).join('\n\n') + '\n')
+    const manifest: Manifest = { format: 'homun-copy', version: 1, createdAt: now.toISOString(), bots, shared, squads, documents }
+    const raw = JSON.stringify(manifest, null, 2)
+    if (Buffer.byteLength(raw) > MANIFEST_BYTES) throw Error('Copy too large')
+    // Last on purpose: a copy that stopped halfway cannot be opened as if it were whole.
+    await put(MANIFEST, raw)
+    return { folder, bots: bots.length, notes: shared.length + bots.reduce((n, b) => n + b.notes.length, 0),
+      routines: bots.reduce((n, b) => n + b.routines.length, 0), squads: squads.length, documents: documents.length, skipped: left.length }
+  } catch (e) {
+    await rm(folder, { recursive: true, force: true })
+    throw e
+  }
+}
+
+function list(value: unknown, limit: number): unknown[] {
+  if (!Array.isArray(value) || value.length > limit) throw Error('Invalid list')
+  return value
+}
+const flag = (v: unknown) => { if (typeof v !== 'boolean') throw Error('Invalid flag'); return v }
+const when = (v: unknown) => { if (typeof v !== 'string' || !Number.isFinite(Date.parse(v))) throw Error('Invalid date'); return new Date(v).toISOString() }
+const stamp = (v: unknown) => { if (!Number.isSafeInteger(v) || (v as number) < 0) throw Error('Invalid date'); return v as number }
+
+function checked(raw: string): Manifest {
+  const m = JSON.parse(raw) as Manifest
+  fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents'])
+  if (m.format !== 'homun-copy' || m.version !== 1) throw Error('Unsupported copy')
+  const notes = (v: unknown) => list(v, 100000).map(n => {
+    fields(n, ['body', 'tier', 'createdAt', 'validFrom', 'validTo'])
+    if (n.tier !== 'core' && n.tier !== 'log') throw Error('Invalid note')
+    return { body: text(n.body, 64000), tier: n.tier, createdAt: when(n.createdAt),
+      ...(n.validFrom !== undefined ? { validFrom: when(n.validFrom) } : {}), ...(n.validTo !== undefined ? { validTo: when(n.validTo) } : {}) } as Note
+  })
+  const optional = (v: unknown, limit: number) => v === '' ? '' : text(v, limit)
+  const bots = list(m.bots, 200).map((v, i) => {
+    fields(v, ['key', 'name', 'instructions', 'section', 'avatar', 'notes', 'routines'])
+    const look = v.avatar as AgentAvatar | undefined
+    if (look !== undefined) {
+      fields(look, ['family', 'color'])
+      if (!BOT_FAMILIES.includes(look.family) || !BOT_COLORS.includes(look.color)) throw Error('Invalid avatar')
+    }
+    if (v.key !== 'b' + (i + 1)) throw Error('Invalid assistant')
+    return { key: v.key, name: text(v.name, 200, true), instructions: optional(v.instructions, 64000), section: optional(v.section, 200), ...(look ? { avatar: look } : {}),
+      notes: notes(v.notes), routines: list(v.routines, 1000).map(checkedProcess) }
+  })
+  if (!bots.length) throw Error('Empty copy')
+  const known = (v: unknown) => { if (typeof v !== 'string' || !bots.some(b => b.key === v)) throw Error('Unknown assistant'); return v }
+  const squads = list(m.squads, 200).map(v => {
+    fields(v, ['name', 'description', 'coordinator', 'members'])
+    const members = [...new Set(list(v.members, 10).map(known))]
+    if (!members.includes(known(v.coordinator))) throw Error('Invalid squad')
+    return { name: text(v.name, 200, true), description: optional(v.description, 16000), coordinator: v.coordinator as string, members }
+  })
+  const documents = list(m.documents, 100000).map(v => {
+    fields(v, ['title', 'kind', 'chart', 'name', 'bot', 'file', 'sha256', 'bytes', 'pinned', 'archived', 'tainted', 'createdAt', 'updatedAt'])
+    const parts = typeof v.file === 'string' ? v.file.split('/') : []
+    if (parts.length !== 2 || parts.some(p => !p || p.startsWith('.') || /[\\\p{Cc}]/u.test(p))) throw Error('Invalid path')
+    if (v.kind !== 'document' && v.kind !== 'chart' && v.kind !== 'file') throw Error('Invalid document')
+    if (v.kind === 'chart' ? v.chart !== 'vega-lite' && v.chart !== 'mermaid' : v.chart !== undefined) throw Error('Invalid chart')
+    if (v.kind === 'file' ? typeof v.name !== 'string' || sanitizeFileName(v.name) !== v.name || v.name.length > 255 : v.name !== undefined) throw Error('Invalid file name')
+    if (typeof v.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(v.sha256) || stamp(v.bytes) > (v.kind === 'file' ? LIBRARY_FILE_MAX_BYTES : DOCUMENT_MAX_BYTES)) throw Error('Invalid document')
+    return { ...v, title: text(v.title, 400, true), pinned: flag(v.pinned), archived: flag(v.archived), tainted: flag(v.tainted),
+      createdAt: stamp(v.createdAt), updatedAt: stamp(v.updatedAt), ...(v.bot !== undefined ? { bot: known(v.bot) } : {}) } as Doc
+  })
+  return { format: 'homun-copy', version: 1, createdAt: when(m.createdAt), bots, shared: notes(m.shared), squads, documents }
+}
+
+// Never follow a link: only regular files that really live in the chosen folder.
+async function regular(root: string, path: string, limit: number): Promise<Buffer> {
+  const wanted = join(root, path)
+  if (!(await realpath(dirname(wanted)) + sep).startsWith(root + sep)) throw Error('Outside the copy')
+  const handle = await open(wanted, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const s = await handle.stat()
+    if (!s.isFile() || s.size > limit) throw Error('Invalid file')
+    return await handle.readFile()
+  } finally { await handle.close() }
+}
+
+async function read(folder: string) {
+  const root = await realpath(folder)
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(await regular(root, MANIFEST, MANIFEST_BYTES))
+  const manifest = checked(raw)
+  const document = async (d: Doc) => {
+    const data = await regular(root, d.file, d.bytes)
+    if (data.length !== d.bytes || sha(data) !== d.sha256) throw Error('Changed document')
+    if (d.kind === 'document' && !validateDocumentCharts(data.toString('utf8')).ok) throw Error('Invalid document')
+    if (d.kind === 'chart' && !(d.chart === 'mermaid' ? validateMermaidSource : validateVegaLiteSpec)(data.toString('utf8')).ok) throw Error('Invalid chart')
+    return data
+  }
+  return { manifest, digest: sha(raw), document }
+}
+
+const already = (digest: string, bots: Bot[]) => bots.some(b => db().prepare('SELECT id FROM agents WHERE role_key=?').get(sha(digest + b.key)))
+
+export async function previewCopy(folder: string): Promise<CopySeen> {
+  const { manifest: m, digest, document } = await read(folder)
+  for (const d of m.documents) await document(d)
+  return { digest, createdAt: m.createdAt, existing: already(digest, m.bots), names: m.bots.map(b => b.name),
+    notes: m.shared.length + m.bots.reduce((n, b) => n + b.notes.length, 0),
+    routines: m.bots.reduce((n, b) => n + b.routines.length, 0), squads: m.squads.length, documents: m.documents.length }
+}
+
+async function install(folder: string, digest: string): Promise<{ status: 'created' | 'existing' }> {
+  const copy = await read(folder)
+  if (copy.digest !== digest) throw Error('The copy changed after the review')
+  const m = copy.manifest
+  if (already(digest, m.bots)) return { status: 'existing' }
+  await cleanup()
+  // The untouched assistant every Homun starts with is already here: reuse it.
+  const here = listAgents()
+  const own = new Map(m.bots.flatMap(b => {
+    const twin = !b.notes.length && !b.routines.length ? here.find(a => a.name === b.name && a.description.trim() === b.instructions) : undefined
+    return twin ? [[b.key, twin.id]] : []
+  }))
+  const bots = m.bots.filter(b => !own.has(b.key))
+  const ids = new Map([...own, ...bots.map(b => [b.key, 'agent_' + randomUUID().replaceAll('-', '')] as const)])
+  const folders: string[] = []
+  const remember = (cell: EngrammaCell, n: Note, scope: 'agent' | 'user') => cell.put({ body: n.body, tags: [n.tier], source: 'homun:copy-import', confidence: 'stated',
+    createdAt: n.createdAt, ...(n.validFrom ? { validFrom: n.validFrom } : {}), ...(n.validTo ? { validTo: n.validTo } : {}),
+    extensions: { 'x-homun': { tier: n.tier, scope } } })
+  try {
+    for (const b of bots) {
+      const id = ids.get(b.key)!
+      stage(id)
+      const cell = await botCellByUser(id)
+      for (const n of b.notes) if ((await remember(cell, n, 'agent')).status !== 'active') throw Error('Note not saved')
+    }
+    const items: LibraryItem[] = []
+    for (const d of m.documents) {
+      const data = await copy.document(d)
+      const id = newLibraryId()
+      const dir = libraryItemDir(id)
+      mkdirSync(dir)
+      folders.push(dir)
+      await writeFile(join(dir, d.kind === 'document' ? 'v1.md' : d.kind === 'file' ? d.name! : d.chart === 'mermaid' ? 'diagram.mmd' : 'spec.json'), data, { flag: 'wx' })
+      if (d.chart === 'vega-lite') {
+        const spec = validateVegaLiteSpec(data.toString('utf8'))
+        if (!spec.ok) throw Error('Invalid chart')
+        await writeFile(join(dir, 'chart.svg'), await renderVegaLiteSvg(spec.spec), { flag: 'wx' })
+      }
+      items.push({ id, kind: d.kind, title: d.title, authorAgentId: ids.get(d.bot ?? m.bots[0]!.key)!, createdAt: d.createdAt, updatedAt: d.updatedAt, pinned: d.pinned,
+        tainted: d.tainted, currentVersion: 1, chartKind: d.chart ?? null, fileName: d.name ?? null, fileSha256: d.kind === 'file' ? d.sha256 : null,
+        fileSize: d.kind === 'file' ? d.bytes : null, fileMime: d.name ? mimeOf(d.name) : null, archived: d.archived })
+    }
+    // Shared notes have no bot to stage under: skipping known texts makes a retry safe.
+    const common = await userCell(null)
+    const known = new Set((await listAll(common, { status: ['active'] })).map(n => n.body))
+    for (const n of m.shared) if (!known.has(n.body)) { await remember(common, n, 'user'); known.add(n.body) }
+    deliveryTransaction(db(), () => {
+      for (const b of bots) {
+        const id = ids.get(b.key)!
+        createAgent(b.name, b.instructions, { id, section: b.section })
+        if (b.avatar) updateAgent(id, { avatar: b.avatar })
+        setSetting('approvals.bot.' + id, 'ask')
+        if (db().prepare('UPDATE agents SET role_key=? WHERE id=?').run(sha(digest + b.key), id).changes !== 1) throw Error('Missing role')
+        for (const r of b.routines) createRoutine(id, r.title, r.prompt, r.schedule, { enabled: 0, provenance: 'template', description: r.description,
+          timezone: r.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, ...(r.trigger ? { trigger: r.trigger } : {}) })
+        markEmbedDirtyFor(db(), id)
+        retire(id)
+      }
+      for (const s of m.squads) createGroup(s.name, s.description, 'user', s.members.map(k => ids.get(k)!), ids.get(s.coordinator)!)
+      for (const item of items) insertLibraryItem(item)
+    })
+    return { status: 'created' }
+  } catch (e) {
+    for (const dir of folders) rmSync(dir, { recursive: true, force: true })
+    await cleanup()
+    throw e
+  }
+}
+
+export const importCopy = (folder: string, digest: string) => serial(() => install(folder, digest))
