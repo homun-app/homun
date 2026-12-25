@@ -17,7 +17,7 @@ export function signupHost(text: string): string | undefined {
 
 export const signupLabel = /^(?:iscriviti|registrati|registrami|crea (?:un |il tuo )?account|sign up|register(?: me)?|create (?:an )?account)(?: adesso| ora| gratis| now| for free)?$/i
 export const optionalPurpose = /newsletter|marketing|profilazion|profiling|pubblicit|promozional|offerte personalizzate|commerciali|third.part|terze parti|advertis|promotional|personalised offers|personalized offers/i
-export type SignupCheck = 'open' | 'free' | 'clear' | 'optional' | 'uncheck' | 'unknown' | 'review'
+export type SignupCheck = 'open' | 'free' | 'clear' | 'optional' | 'uncheck' | 'unknown' | 'review' | 'closed'
 
 const acknowledged = /presa visione|ho letto|i have read|acknowledge/i
 const notice = /privacy|informativa/i
@@ -36,7 +36,9 @@ const success = /^(?:registrazione completata|iscrizione completata|account crea
 // returns to the daemon. Never send a password, account name or form data.
 export function signupProbe(origin: string): string {
   return String.raw`el => {
-    if (window !== top || location.origin !== ${JSON.stringify(origin)} || !el.isConnected || !el.getClientRects().length) return 'unknown'
+    if (window !== top || location.origin !== ${JSON.stringify(origin)}) return 'unknown'
+    if (el.matches('[role=option]') && (!el.isConnected || !el.getClientRects().length)) return 'closed'
+    if (!el.isConnected || !el.getClientRects().length) return 'unknown'
     const optional = ${optionalPurpose}
     const signup = ${signupLabel}
     const label = c => [c.innerText, c.getAttribute('aria-label'), c.title, ...Array.from(c.labels || [], l => l.innerText),

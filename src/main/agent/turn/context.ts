@@ -288,7 +288,7 @@ let streakStop: ToolStreakStop | null = null
 
 let lastStuckTool: string | null = null
 
-const trackedCalls = new Map<string, { name: string; args: string }>()
+const trackedCalls = new Map<string, { name: string; args: string; reply?: number }>()
 
 const frameFingerprint = { hash: null as string | null }
 

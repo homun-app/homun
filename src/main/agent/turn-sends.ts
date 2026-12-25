@@ -198,7 +198,8 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
     if (!own || e.kind !== 'send-message' || e.role !== 'assistant' || m?.agentSend || text?.type !== 'text' ||
         typeof text.text !== 'string' || !text.text.trim()) continue
     const body = text.text.trim()
-    reports.push({ at: e.createdAt, contaminated: m?.contaminated === true,
+    // Unknown provenance is not trusted: only an explicit clean mark counts.
+    reports.push({ at: e.createdAt, contaminated: m?.contaminated !== false,
       text: body.length > EARLIER_REPORT_CHARS ? body.slice(0, EARLIER_REPORT_CHARS) + '…' : body })
   }
   const last = reports.slice(-EARLIER_REPORTS)

@@ -125,6 +125,8 @@ export type ToolStreakStop =
 export interface ToolStreakState {
   key: string | null
   keyFailing: number
+  /** The model reply that sent the last counted failure. */
+  failingReply?: number
   keySameOk: number
   shape: string | null
   similar: number
@@ -181,6 +183,8 @@ export function toolResultFingerprint(content: string): string {
 export interface TrackedToolCall {
   name: string
   args: string
+  /** Which model reply sent it: a reply cannot react to its own failures. */
+  reply?: number
 }
 
 /** Il risultato tracciato: impronta, esito e l'eventuale lotto rifiutato. */
@@ -229,7 +233,9 @@ export function trackToolStreak(
 
   // identiche che FALLISCONO di fila (conta la prima della serie)
   if (result.failed) {
-    s.keyFailing = sameKey ? s.keyFailing + 1 : 1
+    const sameReply = sameKey && s.keyFailing > 0 && call.reply !== undefined && call.reply === s.failingReply
+    if (!sameReply) s.keyFailing = sameKey ? s.keyFailing + 1 : 1
+    s.failingReply = call.reply
     if (s.keyFailing >= IDENTICAL_FAILING_STOP) stop ??= 'identical-failing'
   } else {
     s.keyFailing = 0

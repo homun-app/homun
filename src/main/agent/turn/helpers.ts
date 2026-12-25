@@ -232,7 +232,7 @@ const taskWorking = (): void => {
     const hold = base.automatic && !urgent
     // correzione C3: le send dei turni di gruppo portano la CATENA (chiave
     // diversa da meta.groupId: i messaggi all'utente restano visibili in chat)
-    const extra: Record<string, unknown> = { ...(hold ? { held: true } : {}) }
+    const extra: Record<string, unknown> = { contaminated: st.contaminated, ...(hold ? { held: true } : {}) }
     if (base.opts.groupTurn) {
       extra.groupChain = { groupId: base.opts.groupTurn.groupId, rootId: base.opts.groupTurn.rootId ?? null }
     }
@@ -398,7 +398,7 @@ const taskWorking = (): void => {
       final: true,
       // correzioni C1: la provenienza sta sull'entry — la risposta finale di
       // un turno contaminato porta il segno, e il job della storia lo rilegge
-      ...(st.contaminated ? { contaminated: true } : {}),
+      contaminated: st.contaminated,
       ...(hold ? { held: true } : {})
     }
     promoteReply(streamEntry.id, base.agentId, text, meta)

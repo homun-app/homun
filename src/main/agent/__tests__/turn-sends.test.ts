@@ -181,6 +181,10 @@ describe('earlier reports of a routine', () => {
     expect(r.reports.map(x => x.text)).toEqual(['due', 'tre', 'quattro'])
     expect(r.contaminated).toBe(true)
   })
+  it('trusts a report only when it is marked clean', () => {
+    const of = (meta: object) => { const list = [opening('Usato'), said('uno', meta), end(), opening('Usato')]; return earlierRoutineReports(list, list.at(-1)!.id, 'Usato').contaminated }
+    expect([of({ contaminated: false }), of({ contaminated: true }), of({})]).toEqual([false, true, true])
+  })
   it('starts from what the bot said when it created the routine', () => {
     const list = [entry('message', 'ogni lunedì', {}, 'user'), entry('event', 'Routine creata', { automation: { action: 'create', id: 1, name: 'Usato' } }),
       said('Punto di partenza: 98 €'), end(), opening('Usato')]

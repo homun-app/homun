@@ -739,7 +739,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const fallback = checkedText(st.lastFreeText.trim())
           ctx.add({
             agentId, kind: 'send-message', role: 'assistant', content: fallback,
-            meta: { message: { type: 'text', text: fallback }, fallback: true }
+            meta: { message: { type: 'text', text: fallback }, fallback: true, contaminated: st.contaminated }
           })
           emitLastEntry(agentId, emit)
           reportSources(fallback)
@@ -856,7 +856,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // SV7: la chiamata si registra SUBITO — anche un RIFIUTO di un gate
       // (strumento sconosciuto, lotto troppo grande…) è un risultato che
       // conta nella serie, e arriva prima del vecchio punto di registrazione
-      ctx.trackedCalls.set(call.id, { name: call.name, args: call.arguments })
+      ctx.trackedCalls.set(call.id, { name: call.name, args: call.arguments, reply: step })
       // SV7: la chiamata PRECEDENTE ha già fermato il turno? questa non parte
       if (st.streakStop) break
       let input: Record<string, unknown>
@@ -964,7 +964,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       if (calendar && call.name==='web_search' && typeof input.query==='string') {
         input={...input,query:calendar.query(input.query)}
         call={...call,arguments:JSON.stringify(input)}
-        ctx.trackedCalls.set(call.id,{name:call.name,args:call.arguments})
+        ctx.trackedCalls.set(call.id,{name:call.name,args:call.arguments,reply:step})
       }
 
       // fase token ritocchi (R4): la sentinella degli argomenti — SUBITO
@@ -1005,7 +1005,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             turnPrep.turnTools.some(t => t.name === 'fill_credential')) {
           input = refs
           call = { ...call, name: 'fill_credential', arguments: JSON.stringify(refs) }
-          ctx.trackedCalls.set(call.id, { name: call.name, args: call.arguments })
+          ctx.trackedCalls.set(call.id, { name: call.name, args: call.arguments, reply: step })
         } else {
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content:
             'Do not ask for registration credentials. Inspect the form and use fill_credential id=new. If blocked report the precise obstacle.' })
@@ -1706,6 +1706,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (call.name === 'browser_click' && ref && risk.kind !== 'deny' && risk.kind !== 'error' &&
             (inspectConsent || optionalPurpose.test(label) || isChoice)) {
           const check = await browser.inspectSignup(agentId, String(input.ref), page)
+          if (check === 'closed') {
+            pushResult('The menu is closed, so this option can no longer be chosen. Type in its field again and choose the new option before moving to another field.', { error: true })
+            continue
+          }
           formSubmit = registrationClick && check !== 'open' && (attemptedRegistration || check === 'free' || !!registration)
           if (submitted && check === 'free') {
             pushResult('Registration already attempted. Inspect the result without sending again.', { browserDeny: true, duplicateSubmit: true })

@@ -1738,6 +1738,17 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect(h.db.entries.findLast((e) => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
   })
 
+  it('records where a message sent during the work comes from', async () => {
+    const say = (id: string, text: string) => ({ id, name: 'message_user', arguments: JSON.stringify({ text }) })
+    const sent = (text: string) => h.db.entries.find(e => e.kind === 'send-message' && e.content === text)?.meta?.contaminated
+    h.llm.queue = [{ toolCalls: [say('a', 'Inizio.')] }, { text: 'Fatto tutto.' }]
+    await runTurn(AGENT, 'vai', emit)
+    expect([sent('Inizio.'), sent('Fatto tutto.')]).toEqual([false, false])
+    h.llm.queue = [{ toolCalls: [say('b', 'Parto dalla pagina.')] }, { text: 'Letta la pagina.' }]
+    await runTurn(AGENT, 'vai', emit, undefined, { contaminated: true })
+    expect([sent('Parto dalla pagina.'), sent('Letta la pagina.')]).toEqual([true, true])
+  })
+
   it('a recurring check receives what it already reported, as data and not as a memory', async () => {
     const run = (extra = {}) => runTurn(AGENT, '[recurring routine: Usato] cerca novità', emit, undefined, {
       source: 'routine', title: 'Usato', initiator: 'ROUTINE', extraMeta: { routineTitle: 'Usato' }, ...extra
@@ -3949,6 +3960,21 @@ describe('fase 8 (§3bis L11): loop detection', () => {
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'STOPPED')).toBe(true)
   })
 
+  it('identical failures sent in one reply count once: the model must see the error before it is stopped', async () => {
+    const bad = (id: string) => ({ id, name: 'browser', arguments: '{}' })
+    h.llm.queue = [{ toolCalls: [bad('a'), bad('b'), bad('c')] }, { text: 'Ho corretto la richiesta.' }]
+    await runTurn(AGENT, 'vai', emit)
+    expect(h.db.entries.filter(e => e.kind === 'tool-result' && e.meta?.error)).toHaveLength(3)
+    expect(h.db.entries.some(e => e.kind === 'notice' && e.content.includes('bloccato ripetendo'))).toBe(false)
+    expect(h.db.entries.some(e => e.kind === 'event' && e.meta?.turnEnd === 'FINISHED')).toBe(true)
+  })
+
+  it('the same failure repeated in three replies still stops the turn', async () => {
+    h.llm.queue = [...['a', 'b', 'c'].map(id => ({ toolCalls: [{ id, name: 'browser', arguments: '{}' }] })), { text: 'Mi fermo qui.' }]
+    await runTurn(AGENT, 'vai', emit)
+    expect(h.db.entries.some(e => e.kind === 'notice' && e.content.includes('bloccato ripetendo'))).toBe(true)
+  })
+
   it('due chiamate uguali e una diversa NON sono un loop', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 'a', name: 'list-credentials', arguments: '{}' }] },
@@ -6108,6 +6134,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
     { mode: 'auto', check: 'review', expected: ['browser_click'], empty: true },
     { mode: 'auto', check: 'unknown', expected: ['browser_click'], empty: false },
     { mode: 'auto', check: 'optional', expected: [], empty: false },
+    { mode: 'auto', check: 'closed', expected: [], empty: false },
     { mode: 'auto', check: 'free', expected: [], empty: false, follow: true },
     { mode: 'never', check: 'review', expected: ['browser_click'], empty: false, follow: true },
     { mode: 'never', check: 'free', expected: ['fill_credential'], empty: false, follow: true, retry: true }
@@ -6179,7 +6206,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
         call('s3', 'fill_credential', { id: 'new', username_ref: 'e2', password_ref: 'e3', confirm_password_ref: 'e4' }),
         call('s4', 'browser_click', { ref: 'e5' }),
         ...(follow ? [call('s6', 'browser_click', { ref: 'e5' }), {text: 'L’email è probabilmente già registrata.'}] :
-          empty ? [{ text: '' }, { text: 'Risposta recuperata' }] : [call('s5', 'send_to_user', { text: check === 'optional' ? 'Modulo non inviato' : 'Iscrizione completata' })])
+          empty ? [{ text: '' }, { text: 'Risposta recuperata' }] : [call('s5', 'send_to_user', { text: check === 'optional' || check === 'closed' ? 'Modulo non inviato' : 'Iscrizione completata' })])
       ]
       const turn = follow ? runTurn(AGENT, 'Nuova iscrizione', emit, undefined, {respondedTo}) :
         runTurn(AGENT, mode === 'ask' ? 'Crea la card su ' + url + ' con ada@example.test' : 'Registrami su club.example', emit)
@@ -6214,6 +6241,11 @@ describe('fase 11b: il browser del bot nel loop', () => {
       if (check === 'optional') {
         expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type'])
         expect(h.db.entries.some(e => e.kind === 'tool-result' && e.meta?.browserDeny && e.content.includes('marketing'))).toBe(true)
+        return
+      }
+      if (check === 'closed') {
+        expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type'])
+        expect(h.db.entries.some(e => e.kind === 'tool-result' && e.content.includes('menu is closed'))).toBe(true)
         return
       }
       expect(browserState.calls.map(c => c.tool)).toEqual(['browser_open', 'browser_type', 'browser_click'])
@@ -10649,7 +10681,7 @@ describe('fase memoria-engramma · correzioni C1: la contaminazione attraversa l
     }
   })
 
-  it('una risposta finale di turno PULITO non porta meta.contaminated', async () => {
+  it('una risposta finale di turno PULITO porta contaminated false: ignoto e pulito restano distinti', async () => {
     const queued: Array<Record<string, unknown>> = []
     const { setStoryIndexer } = await import('../../memory/history-store')
     setStoryIndexer((_agentId, entry) => queued.push(entry as unknown as Record<string, unknown>))
@@ -10657,7 +10689,7 @@ describe('fase memoria-engramma · correzioni C1: la contaminazione attraversa l
       h.llm.queue = [{ text: 'risposta pulita, niente web' }]
       await runTurn(AGENT, 'una domanda', emit)
       const final = h.db.entries.find((e) => e.kind === 'send-message' && e.meta?.final === true)!
-      expect(final.meta?.contaminated).toBeUndefined()
+      expect(final.meta?.contaminated).toBe(false)
     } finally {
       setStoryIndexer(null)
     }

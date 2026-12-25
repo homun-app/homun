@@ -1387,7 +1387,7 @@ export async function inspectSignup(agentId: string, ref: string, page: string):
     })
     if (!result.isError && session.url === page) {
       const value = parseEvaluateJson(mcpText(result))
-      if (value === 'open' || value === 'free' || value === 'optional' || value === 'clear' || value === 'uncheck' || value === 'review') return value
+      if (value === 'open' || value === 'free' || value === 'optional' || value === 'clear' || value === 'uncheck' || value === 'review' || value === 'closed') return value
     }
   } catch { /* Missing evidence never authorizes an action. */ }
   return 'unknown'

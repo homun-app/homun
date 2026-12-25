@@ -175,7 +175,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
         const answer = st.checkAnswer?.(finaleText.trim()) ?? finaleText.trim()
         ctx.add({
           agentId, kind: 'send-message', role: 'assistant', content: answer,
-          meta: { message: { type: 'text', text: answer }, finalNudge: st.streakStop ?? 'steps-limit' }
+          meta: { message: { type: 'text', text: answer }, finalNudge: st.streakStop ?? 'steps-limit', contaminated: st.contaminated }
         })
         emitLastEntry(agentId, emit)
       }
