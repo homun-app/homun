@@ -348,6 +348,77 @@ it('counts an interrupted call once and never repeats a reserved assignment', as
   } finally { close() }
 })
 
+const squadWorker = (lead: string, post: (text: string, summary?: boolean) => { id: number }, closings: string[], now = Date.now) => {
+  const real = makeJobRunner(db())
+  return new JobWorker(db(), { now, runJob: async (job, emit) => {
+    if (job.agent_id !== lead) return real(job, emit)
+    await runGroupTurnJob(db(), { now, interrupt: () => {}, armTimeout: () => () => {},
+      runTurn: async (_, opening) => {
+        if (!job.payload.closing) scheduleTurnsForMessage(post('@Max verify') as never, emit)
+        else { closings.push(opening); post('Report', true) }
+      } }, job, emit)
+  } }, () => {})
+}
+
+it('stops a specialist at once on pause and lets the same assignment finish after resuming', async () => {
+  const { id, root, lead, post, info, close } = fixture()
+  const closings: string[] = []
+  try {
+    const worker = squadWorker(lead.id, post, closings)
+    worker.tick(); await worker.drain()
+    vi.mocked(llmStream).mockClear()
+    // The call only ends when it is aborted, like a model still generating.
+    reply.mockImplementationOnce(() => new Promise((_, reject) => {
+      const signal = vi.mocked(llmStream).mock.calls.at(-1)![4] as AbortSignal
+      signal.addEventListener('abort', () => reject(signal.reason))
+    }))
+    worker.tick()
+    await vi.waitFor(() => expect(llmStream).toHaveBeenCalledOnce())
+    const paused = Date.now()
+    missionCommand(id, { action: 'pause', root })
+    await worker.drain()
+    expect(Date.now() - paused).toBeLessThan(1500)
+    expect(info()).toMatchObject({ state: 'paused', delegations: [{ status: 'pending' }] })
+    for (let i = 0; i < 3; i++) { worker.tick(); await worker.drain() }
+    expect(llmStream).toHaveBeenCalledOnce()
+    expect(closings).toHaveLength(0)
+    missionCommand(id, { action: 'resume', root })
+    for (let i = 0; i < 4; i++) { worker.tick(); await worker.drain() }
+    expect(info()).toMatchObject({ state: 'review', delegations: [{ status: 'delivered' }] })
+    expect(groupMessages(id).filter(m => m.root_id === root && m.text === 'Local finding')).toHaveLength(1)
+    expect(closings).toHaveLength(1)
+  } finally { close() }
+})
+
+it('gives a specialist full time again when the pause lasted longer than its assignment', async () => {
+  const { id, root, lead, post, info, close } = fixture()
+  try {
+    const worker = squadWorker(lead.id, post, [])
+    worker.tick(); await worker.drain()
+    missionCommand(id, { action: 'pause', root })
+    db().prepare("UPDATE jobs SET created_at=created_at-600000 WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?").run(root)
+    missionCommand(id, { action: 'resume', root })
+    for (let i = 0; i < 4; i++) { worker.tick(); await worker.drain() }
+    expect(info().delegations).toMatchObject([{ status: 'delivered' }])
+  } finally { close() }
+})
+
+it('asks again for a reply that a crash cut off, and publishes it once', async () => {
+  const { id, root, member, post, info, close } = fixture()
+  try {
+    vi.mocked(llmStream).mockClear()
+    const message = post('@Max check').id
+    db().prepare("INSERT INTO mission_delegations(root,member,message,expires,status) VALUES(?,?,?,?,'pending')")
+      .run(root, member.id, message, Date.now() - 1000)
+    const run = () => inMission(root, () => runMissionDelegate(member.id, { root, group: id, message, expires: Date.now() - 1000 }))
+    await run()
+    await run()
+    expect(llmStream).toHaveBeenCalledOnce()
+    expect(info().delegations).toMatchObject([{ status: 'delivered' }])
+    expect(groupMessages(id).filter(m => m.root_id === root && m.text === 'Local finding')).toHaveLength(1)
+  } finally { close() }
+})
+
 it('records an interrupted local action review as one unpriced call without losing scope', async () => {
   const { root, info, close } = fixture()
   try {

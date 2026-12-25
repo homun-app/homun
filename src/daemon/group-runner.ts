@@ -1,7 +1,8 @@
 import { previousMissionReview } from '../main/store/mission-context'
 import { assertAttempt } from '../main/store/attempt'
 import { routeKey } from '../main/store/mission-route'
-import { specialistReady } from './mission-delegate'
+import { SPECIALIST_MS, specialistReady } from './mission-delegate'
+import { MissionPaused } from '../main/agent/turn-held'
 import { earlierCorrections, evidenceGaps, revisionBrief, sourceBrief } from '../main/store/mission-sources'
 // Fase 10 (§3): il runner dei job `group-turn`. Costruisce l'apertura del turno
 // (blocco evidenza con i SOLI messaggi nuovi dopo il cursore, i pari e la
@@ -274,7 +275,7 @@ export async function runGroupTurnJob(
   // sta chiudendo), non l'ultima arrivata nella finestra
   const chainRootId = missionId ?? (p.closing && typeof p.rootId === 'number' ? p.rootId : win.rootId)
   const assignment = missionId && mission && p.memberId !== mission.coordinator
-    ? { root: missionId, group: group.id, message: p.sourceMessageId, expires: job.created_at + 120_000 }
+    ? { root: missionId, group: group.id, message: p.sourceMessageId, expires: Math.max(job.created_at, Number(job.payload.resumedAt) || 0) + SPECIALIST_MS }
     : undefined
   const review = mission?.previous && missionId ? previousMissionReview(db, missionId) : null
   // Only reservations from this draft count. A missing reply is not a negative finding.
@@ -416,6 +417,8 @@ export async function runGroupTurnJob(
   } catch (e) {
     cancelTimer()
     if (missionId) assertAttempt()
+    // Not an outcome: the same turn runs again when the user resumes.
+    if (e instanceof MissionPaused) { quietMember(); throw e }
     finish('ERROR')
     // R3.2: il turno è saltato con errore — il membro non sta lavorando
     quietMember()

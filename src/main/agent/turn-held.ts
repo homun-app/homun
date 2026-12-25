@@ -9,3 +9,11 @@ export class TurnHeldForModel extends Error {
     this.name = 'TurnHeldForModel'
   }
 }
+
+/** The user paused the mission while a specialist was answering: the job goes back to the queue as it was. */
+export class MissionPaused extends Error {
+  constructor() {
+    super('mission paused')
+    this.name = 'MissionPaused'
+  }
+}

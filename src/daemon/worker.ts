@@ -8,11 +8,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import { deliveryTransaction } from '../main/store/delivery'
 import { inMission } from '../main/store/mission-context'
 import {
-  failedBeforeOpening, recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, failTerminalRoutine, type RoutineTerminalFailure, agentRemovedForJobs, cancelJob, type Job
+  failedBeforeOpening, recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, failTerminalRoutine, type RoutineTerminalFailure, agentRemovedForJobs, cancelJob, type Job,
+  requeueJob
 } from '../main/store/jobs'
 import { getSetting } from '../main/store/db'
 import { holdJobForModel } from '../main/store/jobs'
-import { TurnHeldForModel } from '../main/agent/turn-held'
+import { MissionPaused, TurnHeldForModel } from '../main/agent/turn-held'
 import { DEFAULT_SUBAGENT_CONCURRENCY } from '../main/store/subagents'
 import type { SandbotEvent } from '../shared/types'
 
@@ -191,6 +192,10 @@ export class JobWorker {
         // messaggio è già nel transcript; il job si TRATTIENE e riparte da
         // solo quando il modello arriva (releaseJobsHeldForModel)
         holdJobForModel(this.db, job, this.deps.now())
+        return
+      }
+      if (e instanceof MissionPaused) {
+        requeueJob(this.db, job, this.deps.now())
         return
       }
       const error = e instanceof Error ? e.message : String(e)

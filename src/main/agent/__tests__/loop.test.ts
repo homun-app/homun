@@ -5244,6 +5244,29 @@ describe('fase 10 (§3): post_to_group, pass e turni di gruppo nel loop', () => 
     expect((row?.meta?.ui as { id?: string })?.id).toBe('group.summaryPosted')
   })
 
+  it('a mission cannot close in silence while the user has received nothing', async () => {
+    setupGroup()
+    const { inMission } = await import('../../store/mission-context')
+    const close = () => inMission(1, () => runTurn(AGENT, '<turno_di_gruppo gruppo="Cena compleanno" chiusura="true">…</turno_di_gruppo>', emit, undefined, {
+      groupTurn: { groupId: 1, readMaxDepth: 5, rootId: 1, closing: true }, untrusted: true
+    }))
+    const pass = (id: string) => ({ toolCalls: [{ id, name: 'pass', arguments: '{}' }] })
+    const summaries = () => h.db.groupsState.messages.filter(m => m.summary === 1)
+    // An invented tool name loses the draft, then the model believes it was sent.
+    h.llm.queue = [{ toolCalls: [{ id: 'm1', name: 'send_to_group', arguments: JSON.stringify({ text: 'Totale 1.600' }) }] }, pass('m2'),
+      { toolCalls: [{ id: 'm3', name: 'send_to_user', arguments: JSON.stringify({ text: 'Totale 1.600' }) }] }, pass('m4')]
+    await close()
+    expect(summaries().map(m => m.text)).toEqual(['Totale 1.600'])
+    expect(h.llm.queue).toHaveLength(0)
+    // Asked once: a model that insists is not held forever.
+    h.db.groupsState.messages = h.db.groupsState.messages.filter(m => m.summary !== 1)
+    h.llm.queue = [pass('m5'), pass('m6')]
+    await close()
+    expect(h.llm.queue).toHaveLength(0)
+    expect(summaries()).toHaveLength(0)
+    expect(h.db.entries.findLast(e => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
+  })
+
   it('C3: nei turni di gruppo al massimo UN messaggio all\'utente per catena; la chiusura ha sempre il suo', async () => {
     setupGroup()
     // primo turno della catena (root 50): la send passa e porta meta.groupChain

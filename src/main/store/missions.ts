@@ -306,7 +306,12 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
       const message = getGroupMessage(row.root)
       if (!message || !scheduleTurnsForMessage(message, () => undefined).jobs.length) throw Error('No coordinator turn')
     } else if (cmd.action === 'pause' && info.state === 'working') set('paused')
-    else if (cmd.action === 'resume' && info.state === 'paused') set('open')
+    else if (cmd.action === 'resume' && info.state === 'paused') {
+      // The time spent paused is the user's, not the specialists'.
+      db().prepare(`UPDATE jobs SET payload_json=json_set(payload_json,'$.resumedAt',?)
+        WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?`).run(Date.now(), row.root)
+      set('open')
+    }
     else if (cmd.action === 'cancel' && ['working', 'paused', 'review', 'incomplete', 'plan-review'].includes(info.state)) {
       if (db().prepare("SELECT 1 FROM jobs WHERE status='leased' AND json_extract(payload_json,'$.missionId')=?").get(row.root)) {
         throw new Error('Pause and wait for active work before cancelling')

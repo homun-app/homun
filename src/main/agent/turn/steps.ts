@@ -63,7 +63,7 @@ import { modelCapabilities } from '../llm-pi'
 import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
-import { getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
+import { groupMessages, getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
 import { nextPostDepth, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
@@ -245,6 +245,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let continueNudges = 0
   let sourceNudged = false
   let firstSilenceNudged = false
+  let closingPassRefused = false
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -3641,8 +3642,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // silenzio e il turno finisce SUBITO (nessun'altra chiamata al modello;
       // i tool chiesti dopo pass nella stessa risposta non vengono eseguiti)
       if (call.name === 'pass') {
-        const terminal = opts.groupTurn !== undefined
-        const result = terminal
+        const root = currentMission()
+        // A mission that closes without a draft leaves the user with nothing: say so once.
+        const undelivered = !closingPassRefused && root !== undefined && opts.groupTurn?.closing === true && opts.groupTurn.rootId === root &&
+          !groupMessages(opts.groupTurn.groupId).some(m => m.root_id === root && m.summary === 1 && m.author_id === agentId)
+        if (undelivered) closingPassRefused = true
+        const terminal = opts.groupTurn !== undefined && !undelivered
+        const result = undelivered
+          ? 'Not closed: the user has received no draft for this mission. Nothing you wrote so far was delivered. Send the complete draft now with send_to_user, then call pass.'
+          : terminal
           ? 'Silence registered: your turn in the group ends here.'
           : 'pass is only valid inside group turns: outside you can simply write nothing.'
         const passEntry = ctx.add({

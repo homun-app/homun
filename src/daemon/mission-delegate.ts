@@ -9,6 +9,7 @@ import { getProvider } from '../main/agent/providers'
 import { llmStream } from '../main/agent/llm'
 import { resolveAgentModel } from '../shared/agent-model'
 import type { MainModel } from '../shared/types'
+import { MissionPaused } from '../main/agent/turn-held'
 import { ensureLocalTurnProvider, localModelCatalogEntry, localModelInstalledPathOf } from './local-model'
 
 export interface MissionAssignment {
@@ -17,6 +18,12 @@ export interface MissionAssignment {
   message: number
   expires: number
 }
+
+/** Total time a specialist has for one assignment. */
+export const SPECIALIST_MS = 120_000
+const PAUSE_CHECK_MS = 200
+// Assignments being answered by this process, so a second runner never doubles a live call.
+const answering = new Set<string>()
 
 /** Whether this member can take a specialist turn at all: only the built-in local model answers them. */
 export function specialistReady(member: string): boolean {
@@ -31,7 +38,8 @@ export function specialistReady(member: string): boolean {
 // A specialist gets only the coordinator's addressed message. No history,
 // memory, tools, fallback routes, follow-up dispatch or implicit file access.
 export async function runMissionDelegate(member: string, a: MissionAssignment) {
-  const { root, group, message, expires } = a
+  const { root, group, message } = a
+  let { expires } = a
   if (currentMission() !== root) throw Error('Missing mission scope')
   assertAttempt()
   const store = db()
@@ -41,7 +49,15 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
     source.author_kind !== 'agent' || source.author_id !== mission.coordinator || source.summary) return
   const reserved = store.prepare(`INSERT OR IGNORE INTO mission_delegations(root,member,message,expires,status)
     VALUES(?,?,?,?,'pending')`).run(root, member, message, expires)
-  if (!reserved.changes) return
+  const key = root + ':' + member
+  if (!reserved.changes) {
+    // Still pending with nobody answering: a crash or a pause cut the call off. The local model
+    // has no cost and no side effects, and the reply commits with its status, so asking again is safe.
+    const held = store.prepare('SELECT status, message FROM mission_delegations WHERE root=? AND member=?').get(root, member)
+    if (held?.status !== 'pending' || held.message !== message || answering.has(key)) return
+    expires = Date.now() + SPECIALIST_MS
+    store.prepare('UPDATE mission_delegations SET expires=? WHERE root=? AND member=?').run(expires, root, member)
+  }
   const finish = (status: string) => store.prepare("UPDATE mission_delegations SET status=? WHERE root=? AND member=? AND status='pending'")
     .run(status, root, member)
   // A shared post otherwise gives every local model an identical assignment.
@@ -69,11 +85,18 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
     address = currentAddress
     return specialistReady(member)
   }
+  const paused = () => !!store.prepare("SELECT 1 FROM team_missions WHERE root=? AND state='paused'").get(root)
+  const stop = new AbortController()
+  const watch = setInterval(() => { if (paused()) stop.abort(new MissionPaused()) }, PAUSE_CHECK_MS)
+  watch.unref()
+  answering.add(key)
   try {
+    if (paused()) throw new MissionPaused()
     if (Date.now() >= expires) { finish('expired'); return }
     if (!active() || source.text.length > 4000) { finish('denied'); return }
     const model = localModelCatalogEntry().id
     const provider = await ensureLocalTurnProvider(getProvider('homun-local')!)
+    if (paused()) throw new MissionPaused()
     if (Date.now() >= expires) { finish('expired'); return }
     if (!active()) { finish('denied'); return }
     const response = await drainMissionCall({
@@ -81,7 +104,7 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
     }, llmStream(provider, model, [
       { role: 'system', content: 'Answer the assigned question briefly for the team in the language of the assignment. Use only the supplied information. If you decline the whole assignment, return only [[DECLINE]]. For partial answers report what you know and state any missing facts. Do not claim to have used tools or taken actions. Return plain text.' + address },
       { role: 'user', content: source.text }
-    ], [], AbortSignal.timeout(expires - Date.now()), { maxRetries: 0 }))
+    ], [], AbortSignal.any([stop.signal, AbortSignal.timeout(expires - Date.now())]), { maxRetries: 0 }))
     const text = response.text.trim()
     if (Date.now() >= expires) { finish('expired'); return }
     if (!active(true)) { finish('denied'); return }
@@ -98,7 +121,11 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
         text, replyTo: message, rootId: root, depth: source.depth + 1, automatic: !!source.automatic })
       finish('delivered')
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof MissionPaused || stop.signal.aborted) throw new MissionPaused()
     finish(Date.now() >= expires ? 'expired' : 'failed')
+  } finally {
+    clearInterval(watch)
+    answering.delete(key)
   }
 }

@@ -416,6 +416,11 @@ export function holdJobForModel(db: DatabaseSync, job: Job, now: number): void {
     WHERE ${owned}`).run(now + HELD_FOR_MODEL_MS, job.id, job.attempts, now)
 }
 
+/** The user paused the mission: the job waits in the queue, and claimDueJobs leaves it there until the resume. */
+export function requeueJob(db: DatabaseSync, job: Job, now: number): void {
+  db.prepare(`UPDATE jobs SET status='queued', lease_until=NULL, run_at=? WHERE ${owned}`).run(now, job.id, job.attempts, now)
+}
+
 /**
  * OA5: un modello valido è stato salvato — i job trattenuti tornano dovuti
  * ADESSO (il worker li prende al prossimo tick). heldForModel resta nel
