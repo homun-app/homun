@@ -19,7 +19,7 @@ import { introSystemPrompt, systemPrompt, secondaryPrompts, mainAgentSection, wi
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
 import { buildTurnMessages, historyScope, stampedUserContent, visibleReplyEntries } from '../history'
-import { earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
+import { FIRST_REPORT, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
 import { resumedExternalEvidence, pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
@@ -892,7 +892,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (opening && source === 'routine' && typeof opts.title === 'string' && !lookAround && !currentMission() &&
       opts.taskId === undefined && opts.groupTurn === undefined && opts.subagent === undefined) {
     const earlier = earlierRoutineReports(scopedEntries(), st.turnEntryId, opts.title)
-    if (earlier.reports.length) opening.content += '\n\n' + earlierReportsBlock(earlier.reports)
+    opening.content += '\n\n' + (earlier.reports.length ? earlierReportsBlock(earlier.reports) : FIRST_REPORT)
     if (earlier.contaminated && !st.contaminated) {
       for (const tk of [...ctx.run.turnAllows]) {
         if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
@@ -916,6 +916,15 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       } catch {
         // A failed lookup must not interrupt the turn.
       }
+    }
+  }
+  if (opening && ctx.userDelegationTurn && !opts.resume && !lookAround) {
+    try {
+      const { atHand } = await import('../own-routines')
+      const own = await atHand(agentId)
+      if (own) opening.content += '\n\n[System context, not from the user]\n' + own
+    } catch {
+      // Same rule: the request goes on without it.
     }
   }
 

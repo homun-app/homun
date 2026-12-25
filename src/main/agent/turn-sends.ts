@@ -231,6 +231,12 @@ export function routineSkippedSource(entries: readonly import('../../shared/type
   return before
 }
 
+/** Without it a first run trusts the starting point the bot chose while preparing the routine, and says nothing. */
+export const FIRST_REPORT = '[System context, not from the user] This routine has not reported anything to the user yet. ' +
+  'A starting point or a list of reported items that you wrote while preparing it is not a report. ' +
+  'Tell the user what the request covers as it stands now, including the period just before the routine began (the last day for a daily one). ' +
+  'Stay silent only if there is nothing to tell, or if the user asked to hear only about a later change.'
+
 export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
   return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
     'report only what is new or changed. No saved memory is needed for this. ' +
