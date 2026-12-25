@@ -15,6 +15,7 @@ import { makeJobRunner } from '../run-job'
 import { sealTurnBatch } from '../subagent-ops'
 import { runMissionDelegate } from '../mission-delegate'
 import { llmStream } from '../../main/agent/llm'
+import { teamModelsKey } from '../../shared/team-models'
 
 const local = { id:'homun-local', name:'Local', enabled:true, kind:'homun-local' as const }
 const fake = { id:'offline', name:'Offline',baseUrl:'http://127.0.0.1:9',apiKey:'', enabled:true, kind:'openai' as const }
@@ -137,7 +138,8 @@ it('links compaction, a real queued child, recovery and local inspection once ac
     updateAgent(child.id,{providerId:fake.id,model:'fixture'})
     const batchId = newSubagentBatchId()
     const real = makeJobRunner(db())
-    const now = Date.now()+1000
+    // Fixed clock: jobs queued in real time during a slow run must still be due.
+    const now = Date.now()+30_000
     const worker = new JobWorker(db(),{now:()=>now,runJob:async (job,emit)=>{
       expect(currentMission()).toBe(root)
       if (job.kind==='group-turn') {
@@ -209,7 +211,8 @@ it('tells the coordinator to finish alone when no specialist can answer, and nam
   const opened = async (ready: boolean[]) => {
     const { root, lead, close, id } = fixture(true)
     let opening = ''
-    const others = groupMemberIds(id).filter(m => m !== lead.id)
+    const name = (m: string) => String(db().prepare('SELECT name FROM agents WHERE id=?').get(m)!.name)
+    const others = groupMemberIds(id).filter(m => m !== lead.id).sort((x, y) => name(x).localeCompare(name(y)))
     others.forEach((m, i) => { if (!ready[i]) updateAgent(m, { providerId: 'offline', model: 'fixture' }) })
     try {
       const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
@@ -348,7 +351,7 @@ it('counts an interrupted call once and never repeats a reserved assignment', as
   } finally { close() }
 })
 
-const squadWorker = (lead: string, post: (text: string, summary?: boolean) => { id: number }, closings: string[], now = Date.now) => {
+const squadWorker = (lead: string, post: (text: string, summary?: boolean) => { id: number }, closings: string[], now = Date.now, emit: (e: { type: string }) => void = () => {}) => {
   const real = makeJobRunner(db())
   return new JobWorker(db(), { now, runJob: async (job, emit) => {
     if (job.agent_id !== lead) return real(job, emit)
@@ -357,7 +360,7 @@ const squadWorker = (lead: string, post: (text: string, summary?: boolean) => { 
         if (!job.payload.closing) scheduleTurnsForMessage(post('@Max verify') as never, emit)
         else { closings.push(opening); post('Report', true) }
       } }, job, emit)
-  } }, () => {})
+  } }, emit)
 }
 
 it('stops a specialist at once on pause and lets the same assignment finish after resuming', async () => {
@@ -426,6 +429,176 @@ it('gives a specialist full time again when the pause lasted longer than its ass
     missionCommand(id, { action: 'resume', root })
     for (let i = 0; i < 4; i++) { worker.tick(); await worker.drain() }
     expect(info().delegations).toMatchObject([{ status: 'delivered' }])
+  } finally { close() }
+})
+
+const paid = { id: 'cloud', name: 'Cloud', baseUrl: 'https://cloud.example/v1', apiKey: 'k', enabled: true, kind: 'openai-compatible' as const }
+const strong = { providerId: 'cloud', model: 'strong' }
+
+/** One specialist whose bot approves `strong`, at a price per million tokens. */
+function ladder(cap: number, price: number | null, routes = [strong]) {
+  const f = fixture()
+  setSetting('providers', [local, fake, paid])
+  setSetting('providers.modelPrices', price === null ? {} : { cloud: { strong: { input: price, output: price } } })
+  setSetting(teamModelsKey(f.member.id), { routes, cap })
+  vi.mocked(llmStream).mockClear()
+  const closings: string[] = []
+  const events: { type: string }[] = []
+  const worker = squadWorker(f.lead.id, f.post, closings, Date.now, e => events.push(e))
+  const run = async (n = 4) => { for (let i = 0; i < n; i++) { worker.tick(); await worker.drain() } }
+  const used = () => vi.mocked(llmStream).mock.calls.filter(c => c[1] === model || c[1] === 'strong').map(c => c[1])
+  return { ...f, closings, events, run, used }
+}
+
+it('climbs to an approved model only after the local one fails, and records why and how much', async () => {
+  const { member, info, run, used, closings, close } = ladder(0.2, 1)
+  try {
+    reply.mockRejectedValueOnce(Error('private diagnostic'))
+      .mockResolvedValueOnce({ text: 'Cloud finding', finishReason: 'stop', toolCalls: [], usage: { input: 5, output: 1, costUsd: 0.01 } })
+    await run()
+    expect(used()).toEqual([model, 'strong'])
+    expect(info().delegations).toMatchObject([{ status: 'delivered' }])
+    expect(info().escalations).toMatchObject([{ member: member.id, ...strong, reason: 'failed', status: 'used', cost: 0.01 }])
+    // The output is bounded, so the amount announced before the call is a real maximum.
+    const call = vi.mocked(llmStream).mock.calls.find(c => c[1] === 'strong')!
+    expect(call[5]).toMatchObject({ maxRetries: 0, limits: { maxTokens: 8192 } })
+    expect(closings).toHaveLength(1)
+  } finally { close() }
+})
+
+it('asks before a remote model listed as free: the text still leaves the Mac', async () => {
+  const { info, run, used, close } = ladder(0, 0)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await run()
+    expect(used()).toEqual([model])
+    expect(info().escalations).toMatchObject([{ status: 'asked', estimate: 0 }])
+  } finally { close() }
+})
+
+it('gives the local model its own time even when the assignment waited in the queue', async () => {
+  const { info, run, used, close } = ladder(0.2, 1)
+  try {
+    await run(1)
+    db().prepare("UPDATE jobs SET created_at=created_at-600000 WHERE status='queued'").run()
+    await run()
+    expect(used()).toEqual([model])
+    expect(info().escalations).toEqual([])
+  } finally { close() }
+})
+
+it('withdraws the question when the specialist leaves or the mission is cancelled', async () => {
+  const f = ladder(0, 1)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await f.run()
+    missionCommand(f.id, { action: 'cancel', root: f.root })
+    expect(f.info().escalations).toEqual([])
+  } finally { f.close() }
+  const g = ladder(0, 1)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await g.run()
+    db().prepare("UPDATE mission_delegations SET status='denied' WHERE root=?").run(g.root)
+    expect(g.info().escalations).toEqual([])
+    expect(() => missionCommand(g.id, { action: 'escalate', root: g.root, member: g.member.id, ...strong, allow: true })).toThrow()
+  } finally { g.close() }
+})
+
+it('stops a paid call at once when the bot is archived', async () => {
+  const { member, info, run, close } = ladder(0.2, 1)
+  try {
+    let signal: AbortSignal | undefined
+    reply.mockRejectedValueOnce(Error('x')).mockImplementationOnce(() => new Promise((_, reject) => {
+      signal = vi.mocked(llmStream).mock.calls.at(-1)![4]
+      signal.addEventListener('abort', () => reject(Error('aborted')))
+      db().prepare('UPDATE agents SET archived_at=? WHERE id=?').run(Date.now(), member.id)
+    }))
+    await run()
+    expect(signal!.aborted).toBe(true)
+    expect(info().delegations).toMatchObject([{ status: 'denied' }])
+  } finally { close() }
+})
+
+it('says the local model is unavailable instead of blaming its answer', async () => {
+  const { info, run, used, close } = ladder(0.2, 1)
+  try {
+    setSetting('providers', [fake, paid])
+    await run()
+    expect(used()).toEqual(['strong'])
+    expect(info().escalations).toMatchObject([{ reason: 'unavailable', status: 'used' }])
+  } finally { close() }
+})
+
+it('stays on the local model when it answers, and never uses a model that was not approved', async () => {
+  const fine = ladder(0.2, 1)
+  try {
+    await fine.run()
+    expect(fine.used()).toEqual([model])
+    expect(fine.info().escalations).toEqual([])
+  } finally { fine.close() }
+  const closed = ladder(0.2, 1, [])
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await closed.run()
+    expect(closed.used()).toEqual([model])
+    expect(closed.info().delegations).toMatchObject([{ status: 'failed' }])
+  } finally { closed.close() }
+})
+
+it('climbs when the arithmetic of the local answer is wrong', async () => {
+  const { info, run, used, id, close } = ladder(0.2, 1)
+  try {
+    reply.mockResolvedValueOnce({ text: '500 × 3,20 € = 1.500,00 €', finishReason: 'stop', toolCalls: [], usage: { input: 5, output: 1, costUsd: 0 } })
+      .mockResolvedValueOnce({ text: '500 × 3,20 € = 1.600,00 €', finishReason: 'stop', toolCalls: [], usage: { input: 5, output: 1, costUsd: 0.01 } })
+    await run()
+    expect(used()).toEqual([model, 'strong'])
+    expect(info().escalations).toMatchObject([{ reason: 'check' }])
+    expect(groupMessages(id).some(m => m.text.includes('1.500'))).toBe(false)
+  } finally { close() }
+})
+
+it.each([['always ask', 0, 1], ['over the limit', 0.1, 100], ['unknown price', 0.5, null]] as const)(
+  'asks before paying (%s): nothing leaves until the user allows it', async (_, cap, price) => {
+    const { id, root, member, info, run, used, closings, events, close } = ladder(cap, price)
+    try {
+      reply.mockRejectedValueOnce(Error('x'))
+      await run()
+      expect(used()).toEqual([model])
+      expect(info()).toMatchObject({ state: 'working', escalations: [{ status: 'asked', reason: 'failed' }] })
+      expect(events.filter(e => e.type === 'agent-notify')).toMatchObject([{ kind: 'needs-input', openGroupId: id, preview: expect.stringContaining('strong') }])
+      expect(closings).toHaveLength(0)
+      missionCommand(id, { action: 'escalate', root, member: member.id, ...strong, allow: true })
+      expect(() => missionCommand(id, { action: 'escalate', root, member: member.id, ...strong, allow: true })).toThrow()
+      await run()
+      expect(used()).toEqual([model, 'strong'])
+      expect(info()).toMatchObject({ state: 'review', delegations: [{ status: 'delivered' }], escalations: [{ status: 'used' }] })
+    } finally { close() }
+  })
+
+it('goes on without the specialist when the user refuses the paid model', async () => {
+  const { id, root, member, info, run, used, closings, close } = ladder(0, 1)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await run()
+    missionCommand(id, { action: 'escalate', root, member: member.id, ...strong, allow: false })
+    await run()
+    expect(used()).toEqual([model])
+    expect(info()).toMatchObject({ delegations: [{ status: 'failed' }], escalations: [{ status: 'denied' }] })
+    expect(closings).toHaveLength(1)
+  } finally { close() }
+})
+
+it('does not use a model whose approval was removed while the question was open', async () => {
+  const { id, root, member, info, run, used, close } = ladder(0, 1)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+    await run()
+    setSetting(teamModelsKey(member.id), { routes: [], cap: 0 })
+    missionCommand(id, { action: 'escalate', root, member: member.id, ...strong, allow: true })
+    await run()
+    expect(used()).toEqual([model])
+    expect(info().delegations).toMatchObject([{ status: 'failed' }])
   } finally { close() }
 })
 

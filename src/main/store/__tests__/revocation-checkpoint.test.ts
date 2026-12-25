@@ -91,7 +91,7 @@ it('accepts a pre-savepoint copy after rollback but blocks it after committed gr
   }
 })
 
-it.each(['permissions', 'approvals.mode', 'approvals.bot.alfa'])('detects an older policy for %s', async key => {
+it.each(['permissions', 'approvals.mode', 'approvals.bot.alfa', 'agent.teamModels.alfa'])('detects an older policy for %s', async key => {
   const dir = mkdtempSync(join(TEST_TMP_BASE, 'revocation-policy-'))
   const file = join(dir, 'sandbot.db')
   const old = join(dir, 'old.db')

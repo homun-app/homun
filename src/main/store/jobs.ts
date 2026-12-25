@@ -274,6 +274,7 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
     WHERE status = 'queued' AND run_at <= ?
       AND agent_id NOT IN (SELECT value FROM json_each(?))
       AND NOT EXISTS (SELECT 1 FROM team_missions m WHERE m.root=json_extract(jobs.payload_json,'$.missionId') AND m.state='paused')
+      AND NOT EXISTS (SELECT 1 FROM mission_escalations e WHERE e.root=json_extract(jobs.payload_json,'$.missionId') AND e.member=jobs.agent_id AND e.status='asked')
       AND agent_id NOT IN (SELECT agent_id FROM jobs WHERE status = 'leased')
       AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
     ORDER BY run_at, id
@@ -285,6 +286,7 @@ export function claimDueJobs(db: DatabaseSync, now: number, leaseMs: number, lim
       UPDATE jobs SET status = 'leased', lease_until = ?, attempts = attempts + 1
       WHERE id = ? AND status = 'queued'
         AND NOT EXISTS (SELECT 1 FROM team_missions m WHERE m.root=json_extract(jobs.payload_json,'$.missionId') AND m.state='paused')
+        AND NOT EXISTS (SELECT 1 FROM mission_escalations e WHERE e.root=json_extract(jobs.payload_json,'$.missionId') AND e.member=jobs.agent_id AND e.status='asked')
         AND agent_id NOT IN (SELECT agent_id FROM jobs WHERE status = 'leased')
         AND (kind != 'subagent-run' OR (SELECT COUNT(*) FROM jobs WHERE kind = 'subagent-run' AND status = 'leased') < ?)
       RETURNING *

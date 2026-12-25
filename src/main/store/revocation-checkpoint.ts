@@ -67,7 +67,7 @@ export function trackRevocations(db: DatabaseSync, anchored: boolean): void {
         UPDATE profile_revision SET revision=(SELECT revision FROM permission_revision WHERE id=1) WHERE id=1;
         SELECT CASE WHEN changes() <> 1 THEN RAISE(ABORT,'Missing profile revision') END;` : ''
   const policy = (row: 'NEW' | 'OLD') =>
-    `(${row}.key IN ('permissions','approvals.mode') OR ${row}.key GLOB 'approvals.bot.*')`
+    `(${row}.key IN ('permissions','approvals.mode') OR ${row}.key GLOB 'approvals.bot.*' OR ${row}.key GLOB 'agent.teamModels.*')`
   const changes = [
     `INSERT ON main.settings WHEN ${policy('NEW')}`,
     `DELETE ON main.settings WHEN ${policy('OLD')}`,

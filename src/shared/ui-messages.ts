@@ -417,6 +417,8 @@ export const UI = {
   // fase 16b (S1.2): la riga discreta nella chat privata del coordinatore
   groupSummaryPosted: msg({ id: 'group.summaryPosted', message: 'Ho pubblicato il riepilogo nel team «{name}»' }),
 
+  teamModelAsk: msg({ id: 'group.teamModelAsk', message: '{name} chiede di usare {model} nel team «{team}»' }),
+
   // ---- notifiche native (C3; l'anteprima resta il testo vero) ----
   notifyNeedsInput: msg({ id: 'notify.needsInput', message: '{agent} ha bisogno di te' }),
   notifyDone: msg({ id: 'notify.done', message: '{agent} ha risposto' }),

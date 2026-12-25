@@ -49,17 +49,18 @@ try {
   await shot('dark')
   assert.ok(await s.eval(`return document.activeElement === ${button}`))
   for (const type of ['rawKeyDown','keyUp']) await s.tasto({type,key:' ',code:'Space',windowsVirtualKeyCode:32})
-  // No integrated model is installed in this profile. A second denial must stay blocked.
-  await s.attendiTesto('Nessun altro specialista autorizzato con il modello integrato.')
+  // No integrated model is installed in this profile, so the second specialist is denied too.
+  // Since 4b011a420 the coordinator then finishes alone instead of leaving the mission stuck.
+  await s.attendi(`(await window.sandbot.groupMessages(${ctx.group.id})).some(m => m.mission?.delegations.length === 2 &&
+    m.mission.state !== 'working' && m.mission.calls > ${before.calls})`, { entro: 20_000, motivo: 'coordinator closing turn' })
   const after = await current()
   assert.equal(after.root, before.root)
   assert.deepEqual(after.sources, before.sources)
-  assert.equal(after.result, null)
-  assert.equal(after.calls, before.calls)
-  assert.equal(after.blockedAssignment.from, next.id)
-  assert.deepEqual(after.delegations.map(d => d.status), ['denied','denied'])
-  await shot('blocked')
-  console.log('PASS keyboard reassignment, unavailable local model, same mission and sources')
+  assert.deepEqual(after.delegations.map(d => [d.member, d.status]).sort(), [[first.id,'denied'],[next.id,'denied']].sort())
+  assert.equal(after.blockedAssignment, undefined)
+  assert.deepEqual(after.escalations, [])
+  await shot('closing')
+  console.log('PASS keyboard reassignment, unavailable local model, coordinator finishes alone on the same mission and sources')
 } catch (e) {
   console.error(await s.eval('return document.body.innerText.slice(-950)').catch(() => 'no page'))
   throw e

@@ -1,3 +1,4 @@
+import { approvedRoutes } from '../agent/team-models'
 import { openChatText } from './chat-protection'
 import { previousMissionReview } from './mission-context'
 import { coordinatorRoute } from './mission-route'
@@ -90,7 +91,7 @@ function blockedAssignment(m: MissionRow, attempts: MissionInfo['delegations']):
     if (id === m.coordinator || turns.some(t => t.member_id === id) || attempts.some(d => d.member === id)) return false
     const agent = getAgent(id)
     const route = agent && resolveAgentModel(agent, main)
-    return local?.kind === 'homun-local' && local.enabled !== false &&
+    return !!approvedRoutes(id).length || local?.kind === 'homun-local' && local.enabled !== false &&
       route?.providerId === 'homun-local' && route.model === LOCAL_MODEL_CATALOG[0]!.id
   })
   return { message: source.id, from: String(turns.at(-1)!.member_id), replacements }
@@ -130,6 +131,13 @@ function describe(m: MissionRow): MissionInfo {
   const delegations = db().prepare(`SELECT member, message, expires, status FROM mission_delegations
     WHERE root=? ORDER BY message,member`).all(m.root) as unknown as MissionInfo['delegations']
   for (const d of delegations) if (d.status === 'pending' && !work.pending) d.status = 'interrupted'
+  const escalations = db().prepare(`SELECT member, provider AS providerId, model, reason, estimate, status
+    FROM mission_escalations WHERE root=? ORDER BY at, rowid`).all(m.root)
+    // A question only stands while its assignment does.
+    .filter(e => e.status !== 'asked' || (['open', 'paused'].includes(m.state) && delegations.some(d => d.member === e.member && d.status === 'pending')))
+    .map(e => ({ ...e,
+    cost: charges.find(c => c.root === m.root && c.agent === e.member && c.provider === e.providerId && c.model === e.model)?.cost ?? null
+  })) as unknown as MissionInfo['escalations']
   const sources = checkSources(m, result ? String(result.text) : null)
   const citationMissing = sources.some(s => s.citationMissing)
   const excerptMissing = sources.some(s => s.excerptMissing)
@@ -174,7 +182,7 @@ function describe(m: MissionRow): MissionInfo {
     state: state === 'planning' ? (work.pending ? 'planning' : 'plan-review') : state !== 'open' ? state : work.pending ? 'working' : version && hasContent && !citationMissing && !excerptMissing ? 'review' : 'incomplete',
     version, result: result ? String(result.text) : null,
     blockedAssignment: m.state === 'open' && !work.pending && !result ? blockedAssignment(m, delegations) : undefined,
-    charges, delegations,
+    charges, delegations, escalations,
     calls: charges.reduce((sum,c) => sum + c.calls, 0),
     unknown: charges.reduce((sum,c) => sum + c.unknown, 0),
     cost: charges.some(c => c.cost !== null) ? charges.reduce((sum,c) => sum + (c.cost ?? 0), 0) : null
@@ -265,7 +273,13 @@ export function missionCommand(group: number, cmd: MissionCommand): number {
         .run(row.root, info.version, decision, JSON.stringify(checks), Date.now())
     }
     const issues = info.quality?.checks.filter(c => c.status === 'issue' && !info.decisions.some(d => d.criterion === c.criterion)) ?? []
-    if (cmd.action === 'reassign') {
+    if (cmd.action === 'escalate') {
+      if (typeof cmd.allow !== 'boolean' || !['working', 'paused'].includes(info.state)) throw Error('Mission changed')
+      if (!info.escalations.some(e => e.status === 'asked' && e.member === cmd.member)) throw Error('Question already answered')
+      const answered = db().prepare(`UPDATE mission_escalations SET status=? WHERE root=? AND member=? AND provider=? AND model=? AND status='asked'`)
+        .run(cmd.allow ? 'approved' : 'denied', row.root, cmd.member, cmd.providerId, cmd.model)
+      if (answered.changes !== 1) throw Error('Question already answered')
+    } else if (cmd.action === 'reassign') {
       const blocked = info.blockedAssignment
       if (!blocked || blocked.message !== cmd.message || blocked.from !== cmd.from ||
           !blocked.replacements.includes(cmd.member)) throw Error('Assignment changed')

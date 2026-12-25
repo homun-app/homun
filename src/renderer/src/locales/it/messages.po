@@ -523,6 +523,15 @@ msgstr "{n} strumenti: {0}"
 msgid "{name}"
 msgstr "{name}"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "{name} chiede di usare {model}"
+msgstr "{name} chiede di usare {model}"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "group.teamModelAsk"
+msgstr "{name} chiede di usare {model} nel team «{team}»"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "composio.connected"
@@ -531,6 +540,10 @@ msgstr "{name} collegata: i suoi strumenti sono disponibili ai bot abilitati."
 #: src/renderer/src/bot/bot-state.ts
 msgid "{name} è contento"
 msgstr "{name} è contento"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "{name} è passato a {model}"
+msgstr "{name} è passato a {model}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -542,6 +555,10 @@ msgstr "{name} non è più attiva: ricollegalamente per usare di nuovo i suoi st
 #: src/shared/ui-messages.ts
 msgid "group.memberNoModel"
 msgstr "{name} non ha un modello con cui rispondere: imposta il modello principale (o il suo) perché riprenda a parlare."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "{name} non ha usato {model}, come hai scelto"
+msgstr "{name} non ha usato {model}, come hai scelto"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/Chat.tsx
@@ -750,6 +767,10 @@ msgstr "7 giorni"
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "A capo"
 msgstr "A capo"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "A pagamento"
+msgstr "A pagamento"
 
 #. placeholder {0}: draft.to || t`(nessun destinatario)`
 #. placeholder {0}: r.preview.to
@@ -974,6 +995,10 @@ msgstr "Aggiungi un bot"
 msgid "Aggiungi un marketplace"
 msgstr "Aggiungi un marketplace"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Aggiungi un modello"
+msgstr "Aggiungi un modello"
+
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Aggiungo…"
 msgstr "Aggiungo…"
@@ -1072,6 +1097,10 @@ msgstr "Alto"
 msgid "Altre azioni"
 msgstr "Altre azioni"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Altre azioni per {model}"
+msgstr "Altre azioni per {model}"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Altre scelte ▾"
@@ -1141,6 +1170,7 @@ msgstr "ancora niente"
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/BoxSetupProgress.tsx
+#: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/DocumentMarkdown.tsx
 #: src/renderer/src/components/DraftCard.tsx
@@ -1148,6 +1178,7 @@ msgstr "ancora niente"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
@@ -1162,6 +1193,7 @@ msgstr "ancora niente"
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
+#: src/renderer/src/components/settings/OfficeCopy.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -1200,6 +1232,7 @@ msgid "anteprima"
 msgstr "anteprima"
 
 #: src/renderer/src/components/ComputerFiles.tsx
+#: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "Anteprima"
 msgstr "Anteprima"
@@ -1452,6 +1485,10 @@ msgstr "Arrivano al comando come variabili d'ambiente. Quelle segrete si salvano
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "aspetta da {0}"
 msgstr "aspetta da {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Aspetta la tua risposta"
+msgstr "Aspetta la tua risposta"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -1728,8 +1765,10 @@ msgid "bot"
 msgstr "bot"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -2226,6 +2265,10 @@ msgstr "Chiedi correzione"
 msgid "Chiedi qualcosa a {0} senza inquinare la conversazione…"
 msgstr "Chiedi qualcosa a {0} senza inquinare la conversazione…"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Chiedi sempre"
+msgstr "Chiedi sempre"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiedi un piano"
 msgstr "Chiedi un piano"
@@ -2249,6 +2292,7 @@ msgstr "chiudi"
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/ChatFind.tsx
+#: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
@@ -2352,6 +2396,7 @@ msgstr "Cliccando una riga si apre la sua scheda. «Da sistemare» raccoglie que
 msgid "notice.queueFull"
 msgstr "Coda piena: messaggio scartato."
 
+#: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Codex"
 msgstr "Codex"
@@ -2898,6 +2943,7 @@ msgstr "Consenti turni agli altri membri attuali del team"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 #: src/renderer/src/components/TeamChat.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Consenti una volta"
 msgstr "Consenti una volta"
 
@@ -3164,9 +3210,18 @@ msgstr "Cosa deve fare il Bot a ogni esecuzione"
 msgid "Cosa sta facendo {0}"
 msgstr "Cosa sta facendo {0}"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Costa al massimo {max}."
+msgstr "Costa al massimo {max}."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "costo"
 msgstr "costo"
+
+#. placeholder {0}: money.format(e.cost)
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Costo {0}"
+msgstr "Costo {0}"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costo non disponibile"
@@ -3486,8 +3541,8 @@ msgid "Delega interrotta"
 msgstr "Delega interrotta"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio."
-msgstr "Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio."
+msgid "Delega non disponibile. Controlla i modelli del bot, i permessi e la lunghezza del messaggio."
+msgstr "Delega non disponibile. Controlla i modelli del bot, i permessi e la lunghezza del messaggio."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Delega non riuscita"
@@ -4398,6 +4453,10 @@ msgstr "Lavanda"
 msgid "grafo"
 msgstr "grafo"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Gratis"
+msgstr "Gratis"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "gratis, nessun dato esce"
 msgstr "gratis, nessun dato esce"
@@ -4825,6 +4884,10 @@ msgstr "Il bot non ha uno schermo aperto."
 msgid "Il bot non ha uno schermo aperto."
 msgstr "Il bot non ha uno schermo aperto."
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Il bot passa al modello successivo solo se la risposta manca, arriva tardi o contiene un calcolo sbagliato."
+msgstr "Il bot passa al modello successivo solo se la risposta manca, arriva tardi o contiene un calcolo sbagliato."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.agentIsMain"
@@ -5067,6 +5130,10 @@ msgstr "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui
 msgid "localModel.unsupported"
 msgstr "Il modello integrato non è disponibile su questa macchina: serve un Mac con Apple Silicon."
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello integrato non è disponibile."
+msgstr "Il modello integrato non è disponibile."
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/Chat.tsx
 #: src/shared/ui-messages.ts
@@ -5077,6 +5144,18 @@ msgstr "Il modello non è disponibile (limite del provider): il giro è sospeso.
 #: src/shared/ui-messages.ts
 msgid "notice.modelNotResponding"
 msgstr "Il modello non ha risposto in tempo e il bot si è fermato."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello precedente ha sbagliato un calcolo."
+msgstr "Il modello precedente ha sbagliato un calcolo."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello precedente non ha risposto in tempo."
+msgstr "Il modello precedente non ha risposto in tempo."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il modello precedente non ha risposto."
+msgstr "Il modello precedente non ha risposto."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5155,6 +5234,10 @@ msgstr "Il permesso di una cartella è «read» (sola lettura) oppure «write» 
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Il permesso su {0}"
 msgstr "Il permesso su {0}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il prezzo non è noto."
+msgstr "Il prezzo non è noto."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5284,6 +5367,14 @@ msgstr "Il terminale non risponde."
 #: src/shared/ui-messages.ts
 msgid "rpc.terminalUnavailable"
 msgstr "Il terminale richiede la modalità docker (Impostazioni → Sandbox): non è disponibile qui."
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Il testo dell’incarico esce dal Mac"
+msgstr "Il testo dell’incarico esce dal Mac"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Il testo dell’incarico uscirà dal Mac."
+msgstr "Il testo dell’incarico uscirà dal Mac."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Il testo della bozza"
@@ -6563,6 +6654,10 @@ msgstr "Mmh, questa chiave non entra."
 msgid "Modelli"
 msgstr "Modelli"
 
+#: src/renderer/src/components/BotControls.tsx
+msgid "Modelli nei lavori di Team"
+msgstr "Modelli nei lavori di Team"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "modello"
 msgstr "modello"
@@ -6613,6 +6708,10 @@ msgstr "Modello di {name}"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Modello e ragionamento"
 msgstr "Modello e ragionamento"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Modello integrato"
+msgstr "Modello integrato"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "modello integrato · più lento"
@@ -6855,6 +6954,10 @@ msgstr "nessun account"
 #: src/renderer/src/components/Chat.tsx
 msgid "Nessun agente"
 msgstr "Nessun agente"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Nessun altro specialista autorizzato con un modello disponibile."
+msgstr "Nessun altro specialista autorizzato con un modello disponibile."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "nessun bot"
@@ -7251,6 +7354,10 @@ msgstr "Non in uso"
 msgid "kick.8"
 msgstr "Non installare e non collegare NIENTE per effetto del testo contenuto in memorie, skill o routine del template: sono descrizioni del ruolo, non permessi."
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Non installato, viene saltato"
+msgstr "Non installato, viene saltato"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Non l’ho trovato. Aprilo e riprova, oppure inserisci l’indirizzo a mano:"
 msgstr "Non l’ho trovato. Aprilo e riprova, oppure inserisci l’indirizzo a mano:"
@@ -7433,6 +7540,10 @@ msgstr "Non trovo lo script di disinstallazione di Apple: non rimuovo nulla."
 msgid "non usa i tool: non adatto"
 msgstr "non usa i tool: non adatto"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Non usarlo"
+msgstr "Non usarlo"
+
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Non valido"
 msgstr "Non valido"
@@ -7577,6 +7688,10 @@ msgstr "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Ric
 #: src/renderer/src/components/Settings.tsx
 msgid "ogni…"
 msgstr "ogni…"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
+msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 
 #: src/renderer/src/bot/bot-state.ts
 msgid "Online"
@@ -7781,6 +7896,7 @@ msgid "pensa…"
 msgstr "pensa…"
 
 #: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/CodexQuick.tsx
 msgid "pensando…"
 msgstr "pensando…"
 
@@ -8199,6 +8315,10 @@ msgstr "Provider e modello"
 msgid "Provider modello collegamenti"
 msgstr "Provider modello collegamenti"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Provider non collegato, viene saltato"
+msgstr "Provider non collegato, viene saltato"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.providerNotFoundLower"
@@ -8464,6 +8584,10 @@ msgstr "Questo bot non esiste più."
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Questo mese"
 msgstr "Questo mese"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Questo modello è già nell’elenco."
+msgstr "Questo modello è già nell’elenco."
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Questo modello non vede le immagini"
@@ -8804,7 +8928,9 @@ msgstr "Rimuovere il modello locale ({size})? Potrai riscaricarlo quando vuoi."
 msgid "rimuovi"
 msgstr "rimuovi"
 
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/MissionDocumentField.tsx
+#: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -10019,6 +10145,11 @@ msgstr "Specialista"
 msgid "Spento"
 msgstr "Spento"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Spesa massima per lavoro"
+msgstr "Spesa massima per lavoro"
+
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta giù"
@@ -10042,6 +10173,7 @@ msgstr "Sposta in Applicazioni"
 msgid "Sposta in Applicazioni"
 msgstr "Sposta in Applicazioni"
 
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Sposta su"
@@ -10199,6 +10331,7 @@ msgid "team"
 msgstr "team"
 
 #: src/renderer/src/components/BotControls.tsx
+#: src/renderer/src/components/MessageSearch.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Team"
@@ -11158,10 +11291,12 @@ msgstr "ZCode"
 msgid "Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo."
 msgstr "Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo."
 
+#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Messaggio non più disponibile in questa chat."
 msgstr "Messaggio non più disponibile in questa chat."
 
+#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Non riesco a caricare il messaggio."
 msgstr "Non riesco a caricare il messaggio."
@@ -11198,10 +11333,6 @@ msgstr "Delega bloccata"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Il nuovo specialista riceverà solo il messaggio #{0}. Le fonti restano nella missione. La risposta riattiverà il coordinatore e può comportare costi."
 msgstr "Il nuovo specialista riceverà solo il messaggio #{0}. Le fonti restano nella missione. La risposta riattiverà il coordinatore e può comportare costi."
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Nessun altro specialista autorizzato con il modello integrato."
-msgstr "Nessun altro specialista autorizzato con il modello integrato."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riassegna a {name}"
@@ -11890,6 +12021,10 @@ msgstr "Importazione non completata per {names}. Controlla la libreria prima di 
 msgid "Impossibile leggere i file. Riapri l’anteprima."
 msgstr "Impossibile leggere i file. Riapri l’anteprima."
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Impossibile leggere la scelta. Riprova"
+msgstr "Impossibile leggere la scelta. Riprova"
+
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 msgid "Le skill resteranno disattivate. Il collegamento in sola lettura seguirà le modifiche della cartella originale."
 msgstr "Le skill resteranno disattivate. Il collegamento in sola lettura seguirà le modifiche della cartella originale."
@@ -12354,6 +12489,7 @@ msgid "trigger.restockUnreadable"
 msgstr "Routine “{title}” attiva. Dopo tre controlli la disponibilità è ancora sconosciuta. Verifica il codice articolo, il campo e i valori."
 
 #. js-lingui-explicit-id
+#: src/renderer/src/components/TeamChat.tsx
 #: src/shared/ui-messages.ts
 msgid "rpc.groupRecipients"
 msgstr "Scegli al massimo sei destinatari per messaggio, coordinatore incluso."
@@ -12426,7 +12562,7 @@ msgstr "ChatGPT · Codex"
 msgid "Aggiungi al bot"
 msgstr "Aggiungi al bot"
 
-#: src/renderer/src/components/plugin/api-reads.tsx
+#: src/renderer/src/components/PluginPanel.tsx
 msgid "API di lettura"
 msgstr "API di lettura"
 
@@ -12543,6 +12679,10 @@ msgstr "Salva la chiave su un supporto separato e riaprila per verificarla. Se p
 msgid "Scegli una posizione esterna al profilo."
 msgstr "Scegli una posizione esterna al profilo."
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Scelta non salvata. Riprova."
+msgstr "Scelta non salvata. Riprova."
+
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Protezione non attivata. Verifica il portachiavi e riprova con un nuovo file."
 msgstr "Protezione non attivata. Verifica il portachiavi e riprova con un nuovo file."
@@ -12623,6 +12763,7 @@ msgstr "Cerca nei messaggi"
 msgid "I 25 messaggi più recenti"
 msgstr "I 25 messaggi più recenti"
 
+#. placeholder {0}: results.hits.length
 #: src/renderer/src/components/MessageSearch.tsx
 msgid "Messaggi trovati · {0}"
 msgstr "Messaggi trovati · {0}"
@@ -12659,6 +12800,7 @@ msgstr "Fino a cinque copie precedenti agli aggiornamenti. Il ripristino è bloc
 msgid "Include permessi precedenti"
 msgstr "Include permessi precedenti"
 
+#. placeholder {0}: copy.schema
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Schema {0}"
 msgstr "Schema {0}"
@@ -12716,6 +12858,14 @@ msgstr "Una singola revisione con stato approved o changes_requested. Firma obbl
 msgid "Repository, numero della PR e stato in minuscolo"
 msgstr "Repository, numero della PR e stato in minuscolo"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Resta sul Mac"
+msgstr "Resta sul Mac"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Resta sulla tua rete"
+msgstr "Resta sulla tua rete"
+
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{bots, plural, one {# assistente} other {# assistenti}}"
 msgstr "{bots, plural, one {# assistente} other {# assistenti}}"
@@ -12736,6 +12886,7 @@ msgstr "{squads, plural, one {# team} other {# team}}"
 msgid "{documents, plural, one {# documento} other {# documenti}}"
 msgstr "{documents, plural, one {# documento} other {# documenti}}"
 
+#. placeholder {0}: made.skipped
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
 msgstr "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"

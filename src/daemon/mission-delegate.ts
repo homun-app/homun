@@ -8,7 +8,9 @@ import { currentMission } from '../main/store/mission-context'
 import { getProvider } from '../main/agent/providers'
 import { llmStream } from '../main/agent/llm'
 import { resolveAgentModel } from '../shared/agent-model'
-import type { MainModel } from '../shared/types'
+import type { FallbackRoute, MainModel } from '../shared/types'
+import { approvedRoutes, spentOnMission, teamModels, TEAM_OUTPUT_TOKENS, worstCost, wrongProduct } from '../main/agent/team-models'
+import { MAX_TEAM_MODELS, sameRoute, staysLocal } from '../shared/team-models'
 import { MissionPaused } from '../main/agent/turn-held'
 import { ensureLocalTurnProvider, localModelCatalogEntry, localModelInstalledPathOf } from './local-model'
 
@@ -25,15 +27,28 @@ const PAUSE_CHECK_MS = 200
 // Assignments being answered by this process, so a second runner never doubles a live call.
 const answering = new Set<string>()
 
-/** Whether this member can take a specialist turn at all: only the built-in local model answers them. */
-export function specialistReady(member: string): boolean {
-  const agent = getAgent(member)
-  if (!agent || agent.deletedAt !== null || agent.archivedAt !== null) return false
-  const route = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
+const PAID_MS = 90_000
+/** Every model may use its whole time before the turn itself expires. */
+export const ASSIGNMENT_TIMEOUT_MS = SPECIALIST_MS + MAX_TEAM_MODELS * PAID_MS + 60_000
+const SYSTEM = 'Answer the assigned question briefly for the team in the language of the assignment. Use only the supplied information. If you decline the whole assignment, return only [[DECLINE]]. For partial answers report what you know and state any missing facts. Do not claim to have used tools or taken actions. Return plain text.'
+
+function localReady(): boolean {
   const local = getProvider('homun-local')
-  return route?.providerId === 'homun-local' && route.model === localModelCatalogEntry().id &&
-    local?.kind === 'homun-local' && local.enabled !== false && !!localModelInstalledPathOf()
+  return local?.kind === 'homun-local' && local.enabled !== false && !!localModelInstalledPathOf()
 }
+
+/** The models that may answer for this member, in order: the built-in one, then those the user approved on the bot. */
+function rungs(member: string): FallbackRoute[] {
+  const agent = getAgent(member)
+  if (!agent || agent.deletedAt !== null || agent.archivedAt !== null) return []
+  const builtIn = { providerId: 'homun-local', model: localModelCatalogEntry().id }
+  const approved = approvedRoutes(member)
+  const own = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
+  return [...(localReady() && (approved.length || (own && sameRoute(own, builtIn))) ? [builtIn] : []), ...approved]
+}
+
+/** Whether this member can take a specialist turn at all. */
+export const specialistReady = (member: string): boolean => rungs(member).length > 0
 
 // A specialist gets only the coordinator's addressed message. No history,
 // memory, tools, fallback routes, follow-up dispatch or implicit file access.
@@ -87,43 +102,95 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
   }
   const paused = () => !!store.prepare("SELECT 1 FROM team_missions WHERE root=? AND state='paused'").get(root)
   const stop = new AbortController()
-  const watch = setInterval(() => { if (paused()) stop.abort(new MissionPaused()) }, PAUSE_CHECK_MS)
+  // The bot was archived or removed: nobody will read the answer, so stop paying for it.
+  const gone = new AbortController()
+  const watch = setInterval(() => {
+    if (paused()) stop.abort(new MissionPaused())
+    const agent = getAgent(member)
+    if (!agent || agent.deletedAt !== null || agent.archivedAt !== null || !groupMemberIds(group, root).includes(member)) gone.abort()
+  }, PAUSE_CHECK_MS)
   watch.unref()
   answering.add(key)
+  type Failure = 'unavailable' | 'failed' | 'expired' | 'check'
+  const answer = (r: FallbackRoute) => store.prepare('SELECT status FROM mission_escalations WHERE root=? AND member=? AND provider=? AND model=?')
+    .get(root, member, r.providerId, r.model)?.status
+  const mark = (r: FallbackRoute, status: string, reason: Failure, estimate: number | null) => store.prepare(`INSERT INTO mission_escalations
+    (root,member,provider,model,reason,estimate,status,at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(root,member,provider,model)
+    DO UPDATE SET reason=excluded.reason, estimate=excluded.estimate, status=excluded.status`)
+    .run(root, member, r.providerId, r.model, reason, estimate, status, Date.now())
+  let failure: Failure = 'unavailable'
   try {
     if (paused()) throw new MissionPaused()
-    if (Date.now() >= expires) { finish('expired'); return }
     if (!active() || source.text.length > 4000) { finish('denied'); return }
-    const model = localModelCatalogEntry().id
-    const provider = await ensureLocalTurnProvider(getProvider('homun-local')!)
-    if (paused()) throw new MissionPaused()
-    if (Date.now() >= expires) { finish('expired'); return }
-    if (!active()) { finish('denied'); return }
-    const response = await drainMissionCall({
-      agentId: member, providerId: provider.id, providerKind: provider.kind, model, source: 'mission-delegate'
-    }, llmStream(provider, model, [
-      { role: 'system', content: 'Answer the assigned question briefly for the team in the language of the assignment. Use only the supplied information. If you decline the whole assignment, return only [[DECLINE]]. For partial answers report what you know and state any missing facts. Do not claim to have used tools or taken actions. Return plain text.' + address },
-      { role: 'user', content: source.text }
-    ], [], AbortSignal.any([stop.signal, AbortSignal.timeout(expires - Date.now())]), { maxRetries: 0 }))
-    const text = response.text.trim()
-    if (Date.now() >= expires) { finish('expired'); return }
-    if (!active(true)) { finish('denied'); return }
-    if (!text || text.length > 4000 || response.toolCalls.length || response.finishReason !== 'stop') {
-      finish('failed')
-      return
+    const ladder = rungs(member)
+    // An answered question or a call cut off by a restart: the models before it have already failed.
+    const last = store.prepare('SELECT provider, model, reason FROM mission_escalations WHERE root=? AND member=? ORDER BY at DESC, rowid DESC LIMIT 1')
+      .get(root, member) as { provider: string; model: string; reason: Failure } | undefined
+    if (last) failure = last.reason
+    const at = last ? ladder.findIndex(r => r.providerId === last.provider && r.model === last.model) : 0
+    // Waiting in the queue is not the local model's fault: never climb to a paid one because of it.
+    if (!last && ladder.length > 1 && ladder[0]!.providerId === 'homun-local') {
+      expires = Date.now() + SPECIALIST_MS
+      store.prepare("UPDATE mission_delegations SET expires=? WHERE root=? AND member=? AND status='pending'").run(expires, root, member)
     }
-    // A refusal is terminal for this reservation, but provides no evidence.
-    // Never infer it from prose, partial answers or quoted markers.
-    if (text === '[[DECLINE]]') { finish('declined'); return }
-    // A reply is evidence for the coordinator, never another delegation.
-    deliveryTransaction(store, () => {
-      addGroupMessage({ groupId: group, authorId: member, authorKind: 'agent', authorName: getAgent(member)!.name,
-        text, replyTo: message, rootId: root, depth: source.depth + 1, automatic: !!source.automatic })
-      finish('delivered')
-    })
+    for (const route of at >= 0 ? ladder.slice(at) : ladder.filter(r => r.providerId !== 'homun-local')) {
+      const builtIn = route.providerId === 'homun-local'
+      if (paused()) throw new MissionPaused()
+      if (!active()) { finish('denied'); return }
+      if (!builtIn) {
+        const provider = getProvider(route.providerId)
+        const before = answer(route)
+        if (!provider || before === 'denied' || !approvedRoutes(member).some(r => sameRoute(r, route))) continue
+        const estimate = worstCost(provider, route.model, source.text.length + SYSTEM.length)
+        const spent = spentOnMission(store, root, member), { cap } = teamModels(member)
+        // A remote model listed as free still receives the text: only the user's own network skips the limit.
+        const within = staysLocal(provider, route.model) || (cap > 0 && estimate !== null && spent !== null && spent + estimate <= cap)
+        if (before !== 'approved' && !within) {
+          mark(route, 'asked', failure, estimate)
+          throw new MissionPaused()
+        }
+        mark(route, 'used', failure, estimate)
+        expires = Date.now() + PAID_MS
+        store.prepare("UPDATE mission_delegations SET expires=? WHERE root=? AND member=? AND status='pending'").run(expires, root, member)
+      } else if (Date.now() >= expires) { failure = 'expired'; continue }
+      try {
+        const provider = builtIn ? await ensureLocalTurnProvider(getProvider('homun-local')!) : getProvider(route.providerId)!
+        if (paused()) throw new MissionPaused()
+        if (Date.now() >= expires) { failure = 'expired'; continue }
+        if (!active()) { finish('denied'); return }
+        const response = await drainMissionCall({
+          agentId: member, providerId: provider.id, providerKind: provider.kind, model: route.model, source: 'mission-delegate'
+        }, llmStream(provider, route.model, [
+          { role: 'system', content: SYSTEM + address },
+          { role: 'user', content: source.text }
+        ], [], AbortSignal.any([stop.signal, gone.signal, AbortSignal.timeout(expires - Date.now())]),
+        { maxRetries: 0, ...(builtIn ? {} : { limits: { maxTokens: TEAM_OUTPUT_TOKENS } }) }))
+        const text = response.text.trim()
+        if (Date.now() >= expires) { failure = 'expired'; continue }
+        if (!active(true)) { finish('denied'); return }
+        if (!text || text.length > 4000 || response.toolCalls.length || response.finishReason !== 'stop') { failure = 'failed'; continue }
+        // A refusal is terminal for this reservation, but provides no evidence.
+        // Never infer it from prose, partial answers or quoted markers.
+        if (text === '[[DECLINE]]') { finish('declined'); return }
+        // With nobody left to ask, the coordinator still gets the answer and checks it, as always.
+        if (route !== ladder.at(-1) && wrongProduct(text)) { failure = 'check'; continue }
+        // A reply is evidence for the coordinator, never another delegation.
+        deliveryTransaction(store, () => {
+          addGroupMessage({ groupId: group, authorId: member, authorKind: 'agent', authorName: getAgent(member)!.name,
+            text, replyTo: message, rootId: root, depth: source.depth + 1, automatic: !!source.automatic })
+          finish('delivered')
+        })
+        return
+      } catch (e) {
+        if (e instanceof MissionPaused || stop.signal.aborted) throw new MissionPaused()
+        if (gone.signal.aborted) { finish('denied'); return }
+        failure = Date.now() >= expires ? 'expired' : 'failed'
+      }
+    }
+    finish(failure === 'expired' ? 'expired' : 'failed')
   } catch (e) {
     if (e instanceof MissionPaused || stop.signal.aborted) throw new MissionPaused()
-    finish(Date.now() >= expires ? 'expired' : 'failed')
+    finish('failed')
   } finally {
     clearInterval(watch)
     answering.delete(key)

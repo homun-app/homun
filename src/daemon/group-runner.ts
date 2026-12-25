@@ -1,7 +1,10 @@
+import { formatUi, uiLanguage } from '../main/ui-language'
+import { UI } from '../shared/ui-messages'
+import { ui } from '../shared/ui-text'
 import { previousMissionReview } from '../main/store/mission-context'
 import { assertAttempt } from '../main/store/attempt'
 import { routeKey } from '../main/store/mission-route'
-import { SPECIALIST_MS, specialistReady } from './mission-delegate'
+import { ASSIGNMENT_TIMEOUT_MS, SPECIALIST_MS, specialistReady } from './mission-delegate'
 import { MissionPaused } from '../main/agent/turn-held'
 import { earlierCorrections, evidenceGaps, revisionBrief, sourceBrief } from '../main/store/mission-sources'
 // Fase 10 (§3): il runner dei job `group-turn`. Costruisce l'apertura del turno
@@ -400,7 +403,7 @@ export async function runGroupTurnJob(
   const cancelTimer = deps.armTimeout(() => {
     timedOut = true
     deps.interrupt(p.memberId)
-  }, GROUP_TURN_TIMEOUT_MS)
+  }, assignment ? ASSIGNMENT_TIMEOUT_MS : GROUP_TURN_TIMEOUT_MS)
 
   const postsBefore = win.lastId
   // Once its message is out the coordinator only closes the turn, and the outcome is already SENT:
@@ -427,7 +430,13 @@ export async function runGroupTurnJob(
     cancelTimer()
     if (missionId) assertAttempt()
     // Not an outcome: the same turn runs again when the user resumes.
-    if (e instanceof MissionPaused) { quietMember(); throw e }
+    if (e instanceof MissionPaused) {
+      quietMember()
+      const ask = db.prepare("SELECT model FROM mission_escalations WHERE root=? AND member=? AND status='asked'").get(missionId!, p.memberId)
+      if (ask) emit({ type: 'agent-notify', agentId: p.memberId, kind: 'needs-input', at: deps.now(), openGroupId: group.id,
+        preview: formatUi(ui(UI.teamModelAsk, { name: me.name, model: String(ask.model), team: group.name }), uiLanguage()) })
+      throw e
+    }
     finish('ERROR')
     // R3.2: il turno è saltato con errore — il membro non sta lavorando
     quietMember()

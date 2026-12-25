@@ -196,6 +196,7 @@ export interface MissionDecision {
 
 export type MissionCommand =
   | { action: 'reassign'; root: number; message: number; from: string; member: string }
+  | { action: 'escalate'; root: number; member: string; providerId: string; model: string; allow: boolean }
   | { action: 'recover'; root: number; message: number }
   | { action: 'resolve-check'; root: number; version: number; criterion: number; evidence: string; reason: string }
   | { action: 'inspect'; root: number; version: number }
@@ -223,6 +224,9 @@ export interface MissionCharge {
 
 export interface MissionInfo {
   charges: MissionCharge[]
+  /** Climbs to an approved model, with the verifiable reason. Asked means nothing left yet. */
+  escalations: { member: string; providerId: string; model: string; reason: 'unavailable' | 'failed' | 'expired' | 'check'; estimate: number | null
+    status: 'asked' | 'approved' | 'denied' | 'used'; cost: number | null }[]
   blockedAssignment?: { message: number; from: string; replacements: string[] }
   delegations: { member: string; status: string; expires: number; message: number }[]
   decisions: MissionDecision[]

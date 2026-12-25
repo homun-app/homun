@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dro
 import { THINKING_LABELS, PromptLevels } from './ui/ModelPicker'
 import { BotModelSelect, shortModelName } from './RightPanel'
 import { SavedBotAutonomy } from './BotAutonomy'
+import { BotTeamModels } from './BotTeamModels'
 
 /** Static identity for the transcript and navigation, independent of live activity. */
 export function Portrait({ agent, size }: { agent: Agent; size: number }) {
@@ -106,6 +107,10 @@ export function BotPreferences({ agent, team, dirty }: {
       <strong><Trans>Modello e ragionamento</Trans></strong>
       <BotModelSelect agentId={agent.id} popoverClassName="bottom-full top-auto mb-2 max-h-64 max-w-full" />
       <ReasoningControl agent={agent} expanded />
+    </section>
+    <section className="space-y-3">
+      <strong><Trans>Modelli nei lavori di Team</Trans></strong>
+      <BotTeamModels key={agent.id} agent={agent} />
     </section>
     <section className="space-y-3">
       <strong><Trans>Permessi</Trans></strong>

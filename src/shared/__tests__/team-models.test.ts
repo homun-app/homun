@@ -1,0 +1,12 @@
+import { expect, it } from 'vitest'
+import { emptyTeamModels, validTeamModels } from '../team-models'
+
+const a = { providerId: 'p', model: 'one' }, b = { providerId: 'p', model: 'two' }
+
+it('accepts only a short list of distinct remote models and a known limit', () => {
+  expect(validTeamModels(emptyTeamModels())).toBe(true)
+  expect(validTeamModels({ routes: [a, b], cap: 0 })).toBe(true)
+  for (const bad of [null, [], { routes: [a, a], cap: 0.2 }, { routes: [a], cap: 5 }, { routes: [a] }, { routes: [a], cap: 0.2, extra: 1 },
+    { routes: [{ providerId: 'homun-local', model: 'x' }], cap: 0.2 }, { routes: [{ ...a, key: 'x' }], cap: 0.2 },
+    { routes: [a, b, { providerId: 'q', model: 'one' }, { providerId: 'q', model: 'two' }], cap: 0.2 }]) expect(validTeamModels(bad)).toBe(false)
+})

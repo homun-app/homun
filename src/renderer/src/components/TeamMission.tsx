@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MissionCommand, MissionInfo } from '../../../shared/types/groups'
 import { api, useStore } from '../store'
+import { shortModelName } from './RightPanel'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
@@ -246,7 +247,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
     group: t`Team`, subagent: t`Aiutante`, compaction: t`Sintesi del contesto`, wake: t`Chiusura`, turn: t`Turno`
   }
   const statuses: Record<string, string> = {
-    pending: t`In corso`, delivered: t`Risposta ricevuta`, denied: t`Delega non disponibile. Controlla il modello integrato, i permessi e la lunghezza del messaggio.`,
+    pending: t`In corso`, delivered: t`Risposta ricevuta`, denied: t`Delega non disponibile. Controlla i modelli del bot, i permessi e la lunghezza del messaggio.`,
     declined: t`Incarico rifiutato dallo specialista`,
     failed: t`Delega non riuscita`, expired: t`Tempo scaduto`, interrupted: t`Delega interrotta`
   }
@@ -407,8 +408,28 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
       ))}
       <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
       {info.delegations.map(d => <Text key={d.member} size="small" tone={d.status === 'delivered' ? 'muted' : 'waiting'}>
-        {memberName(d.member) ?? t`Specialista`} · <Trans>Delega sul messaggio #{d.message}</Trans> · {statuses[d.status] ?? d.status}
+        {memberName(d.member) ?? t`Specialista`} · <Trans>Delega sul messaggio #{d.message}</Trans> · {info.escalations.some(e => e.member === d.member && e.status === 'asked') ? t`Aspetta la tua risposta` : statuses[d.status] ?? d.status}
       </Text>)}
+      {info.escalations.map(e => {
+        const name = memberName(e.member) ?? t`Specialista`
+        // Who receives the text matters as much as the model.
+        const model = [shortModelName(e.model), providers.find(p => p.id === e.providerId)?.name.trim()].filter(Boolean).join(' · ')
+        const why = { unavailable: t`Il modello integrato non è disponibile.`, failed: t`Il modello precedente non ha risposto.`, expired: t`Il modello precedente non ha risposto in tempo.`,
+          check: t`Il modello precedente ha sbagliato un calcolo.` }[e.reason]
+        const answer = (allow: boolean) => void submit({ action: 'escalate', root, member: e.member, providerId: e.providerId, model: e.model, allow })
+        const max = e.estimate === null ? null : money.format(Math.ceil(e.estimate * 100) / 100)
+        return <div key={e.member + e.providerId + e.model} className="flex flex-col items-start gap-1" data-testid="mission-escalation">
+          <Text size="small" weight="medium">{e.status === 'asked' ? t`${name} chiede di usare ${model}`
+            : e.status === 'denied' ? t`${name} non ha usato ${model}, come hai scelto` : t`${name} è passato a ${model}`}</Text>
+          <Text size="small" tone="muted">{why} {e.status === 'asked'
+            ? <>{max === null ? t`Il prezzo non è noto.` : t`Costa al massimo ${max}.`} <Trans>Il testo dell’incarico uscirà dal Mac.</Trans></>
+            : e.status === 'used' && (e.cost === null ? t`Costo non disponibile` : t`Costo ${money.format(e.cost)}`)}</Text>
+          {e.status === 'asked' && (state === 'working' || state === 'paused') && <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => answer(true)}><Trans>Consenti una volta</Trans></Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => answer(false)}><Trans>Non usarlo</Trans></Button>
+          </div>}
+        </div>
+      })}
       {blocked && !editing && <div className="flex flex-col items-start gap-2">
         {blocked.replacements.length ? <>
           <Text size="small"><Trans>Il nuovo specialista riceverà solo il messaggio #{blocked.message}. Le fonti restano nella missione. La risposta riattiverà il coordinatore e può comportare costi.</Trans></Text>
@@ -421,7 +442,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
               </Button>
             })}
           </div>
-        </> : <Text size="small" tone="muted"><Trans>Nessun altro specialista autorizzato con il modello integrato.</Trans></Text>}
+        </> : <Text size="small" tone="muted"><Trans>Nessun altro specialista autorizzato con un modello disponibile.</Trans></Text>}
       </div>}
       {!!info.calls && <div className="flex flex-col items-start gap-2">
         <Button size="sm" variant="ghost" data-testid="mission-ledger" aria-expanded={details} onClick={() => setDetails(v => !v)}>

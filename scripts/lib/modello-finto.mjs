@@ -16,7 +16,7 @@ const chunkOf = (delta, finish = null, usage) =>
 export const modelloFinto = ({ inspectMessages } = {}) => {
   let mode = 'md'
   let mdText = ''
-  const script = [] // { toolCalls: [{ name, args }] } | { text }
+  const script = [] // { toolCalls: [{ name, args }] } | { text, usage? }
   const requests = [] // { n, lastUser, tools, at }
 
   const provider = createServer((req, res) => {
@@ -39,7 +39,7 @@ export const modelloFinto = ({ inspectMessages } = {}) => {
             res.write(chunkOf({ tool_calls: [{ index: i, id: `call_${randomBytes(4).toString('hex')}`, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] }))
           }
           if (next.toolCalls) res.write(chunkOf({}, 'tool_calls'))
-          else { res.write(chunkOf({ content: next.text ?? 'ok' })); res.write(chunkOf({}, 'stop')) }
+          else { res.write(chunkOf({ content: next.text ?? 'ok' })); res.write(chunkOf({}, 'stop', next.usage)) }
         } else if (mode === 'reasoning') {
           res.write(chunkOf({ content: null, reasoning_content: 'Penso a quali fonti controllare; non scrivo la risposta.' }))
           res.write(chunkOf({}, 'stop', { prompt_tokens: 312, completion_tokens: 42, total_tokens: 354 }))

@@ -58,6 +58,17 @@ export const MISSION_DDL = `
     PRIMARY KEY (root, member),
     UNIQUE (root, previous)
   );
+  CREATE TABLE IF NOT EXISTS mission_escalations (
+    root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
+    member TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    estimate REAL,
+    status TEXT NOT NULL CHECK(status IN ('asked','approved','denied','used')),
+    at INTEGER NOT NULL,
+    PRIMARY KEY (root, member, provider, model)
+  );
   CREATE TABLE IF NOT EXISTS mission_quality (
     root INTEGER NOT NULL REFERENCES team_missions(root) ON DELETE CASCADE,
     version INTEGER NOT NULL,

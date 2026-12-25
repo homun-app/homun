@@ -1,5 +1,6 @@
 // Le RPC dei permessi, delle concessioni, delle deleghe, del rinvio del turno
 // e delle impostazioni.
+import { teamModelsPrefix, validTeamModels } from '../../shared/team-models'
 import { screenKey, validScreenRoutes } from '../../shared/screen-model'
 import { limitsPrefix, validLimits } from '../../shared/model-limits'
 import * as store from '../../main/store/db'
@@ -90,6 +91,7 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
     'settings:set': ([key, value]) => {
       if (typeof key !== 'string' || key === 'mcp.servers' || key === 'connectors.secrets') throw uiError(UI.actionUnverified)
       if (String(key).startsWith('approvals.bot.')) throw Error('Use agents:update')
+      if (key.startsWith(teamModelsPrefix) && !validTeamModels(value)) throw uiError(UI.actionUnverified)
       if (key === screenKey && !validScreenRoutes(value)) throw uiError(UI.screenInvalid)
       if (typeof key === 'string' && key.startsWith(limitsPrefix)) {
         if (value === null) store.deleteSetting(key)
