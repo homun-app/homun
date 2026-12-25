@@ -2,7 +2,7 @@
 // The built-in model always comes first and is not part of the list. An empty list is the
 // default: the assignment never leaves the Mac.
 import type { FallbackRoute } from './types'
-import { isLocalProvider } from './network-host'
+import { hostOfBaseUrl, isLocalProvider, isPrivateNetworkHost } from './network-host'
 
 export const teamModelsPrefix = 'agent.teamModels.'
 export const teamModelsKey = (agentId: string): string => teamModelsPrefix + agentId
@@ -27,6 +27,15 @@ export function validTeamModels(value: unknown): value is TeamModels {
       r.providerId !== 'homun-local' && typeof r.model === 'string' && !!r.model.trim() && !routes.slice(0, i).some(x => sameRoute(x, r)))
 }
 
-/** Ollama also serves models that run in its cloud and are billed: those leave the user's network. */
-export const staysLocal = (p: { kind?: string; baseUrl?: string | null }, model: string): boolean =>
-  isLocalProvider(p) && !(p.kind === 'ollama' && /[:-]cloud$/i.test(model.trim()))
+/**
+ * Whether the text stays on the user's network. The address decides: an Ollama or LM Studio
+ * can also be reached over the internet. Without one they use this computer. Ollama also
+ * serves models that run in its cloud and are billed: those leave as well.
+ */
+export function staysLocal(p: { kind?: string; baseUrl?: string | null }, model: string): boolean {
+  if (!isLocalProvider(p) || (p.kind === 'ollama' && /[:-]cloud$/i.test(model.trim()))) return false
+  const address = (p.baseUrl ?? '').trim()
+  if (!address) return true
+  const host = hostOfBaseUrl(address)
+  return host !== null && isPrivateNetworkHost(host)
+}
