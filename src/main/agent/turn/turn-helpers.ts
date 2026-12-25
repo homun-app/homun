@@ -68,6 +68,9 @@ export const RECOVERY_NUDGE =
 export const CONTINUE_NUDGE =
   'Your reply was empty. If the request is not finished, continue it now with a tool call. If it is finished, write the answer as plain text.'
 export const MAX_CONTINUE_NUDGES = 3
+export const FIRST_SILENCE_NUDGE =
+  'This is the first report of this routine: the user has received nothing from it yet, and what was said while preparing it does not count. ' +
+  'Look again at what you just read. If any of it is covered by the request, write the report now. If there is really nothing, answer NO_RESPONSE again.'
 export const SOURCE_NUDGE =
   'This run has not read its source yet. What earlier runs read is out of date. Read it again now with a tool, then answer from what you find.'
 

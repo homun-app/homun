@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, FIRST_SILENCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1821,6 +1821,31 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect(opening.content.match(/<\/dato_esterno>/g)).toHaveLength(1)
     // The visible transcript stays as the user wrote it.
     expect(h.db.entries.filter(e => e.kind === 'message').every(e => !e.content.includes('already reported'))).toBe(true)
+  })
+
+  it('a first report cannot end in silence without one more look at what was read', async () => {
+    browserState.available = true
+    const run = () => runTurn(AGENT, '[recurring routine: Mattino] riepiloga https://spa.example/prenota', emit, undefined, {
+      source: 'routine', title: 'Mattino', initiator: 'ROUTINE', extraMeta: { routineTitle: 'Mattino' }
+    })
+    const fetch = (id: string) => ({ toolCalls: [{ id, name: 'browser_open', arguments: JSON.stringify({ url: 'https://spa.example/prenota' }) }] })
+    const asked = () => h.llm.calls.filter(c => String(c.at(-1)!.content).includes(FIRST_SILENCE_NUDGE)).length
+    try {
+      // Really nothing: the second silence is accepted.
+      h.llm.queue = [fetch('f1'), { text: 'NO_RESPONSE' }, { text: 'NO_RESPONSE' }]
+      await run()
+      expect(asked()).toBe(1)
+      expect(h.db.entries.some(e => e.kind === 'send-message')).toBe(false)
+      expect(h.db.entries.findLast(e => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
+      h.llm.queue = [fetch('f2'), { text: 'NO_RESPONSE' }, { text: 'Luca: consegna il 14' }]
+      await run()
+      expect(asked()).toBe(2)
+      expect(h.db.entries.findLast(e => e.kind === 'send-message')?.content).toContain('consegna il 14')
+      // From the second report on, silence is a normal answer.
+      h.llm.queue = [fetch('f3'), { text: 'NO_RESPONSE' }]
+      await run()
+      expect(asked()).toBe(2)
+    } finally { browserState.available = false }
   })
 
   it('a recurring check that skips the source it read before is sent back to it once', async () => {
