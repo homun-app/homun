@@ -253,10 +253,12 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
   }
 
   const g = escapeGlob(query)
+  // "*" and "*.pdf" ask for a listing. As literal text they would report an empty folder.
+  const listing = /^\*(\.\*|\.[\p{L}\p{N}]+)?$/u.test(query) ? (query === '*.*' ? '*' : query) : null
   for (const folder of chosen) {
     if (stopped || revoked()) break
     if (tipo === 'nome') {
-      await rgLines(['--files', '--iglob', `**/*${g}*/**`, '--iglob', `*${g}*`, '--', folder], folder)
+      await rgLines(['--files', ...(listing ? ['--iglob', listing] : ['--iglob', `**/*${g}*/**`, '--iglob', `*${g}*`]), '--', folder], folder)
     } else {
       await rgLines(['-l', '-i', '-F', '--', query, folder], folder)
       if (!stopped) await spotlight(folder)

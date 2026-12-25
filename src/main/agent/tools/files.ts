@@ -72,7 +72,7 @@ export const filesDefs: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Text to search' },
+        query: { type: 'string', description: 'Text to search; * lists all files' },
         tipo: { type: 'string', enum: ['nome', 'contenuto'], description: 'nome = file names (default); contenuto = text inside files' },
         cartella: { type: 'string', description: 'Optional: only this linked folder (default: all)' }
       },

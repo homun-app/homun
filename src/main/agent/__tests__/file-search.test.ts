@@ -108,6 +108,13 @@ describe('CM2: cerca_file — per nome (rg --files con glob, senza maiuscole)', 
     expect(r.output).not.toContain('id_rsa')
   })
 
+  it.each([['*', '*'], ['*.*', '*'], ['*.PDF', '*.PDF']])('lists files instead of reporting an empty folder (%s)', async (query, glob) => {
+    RISPOSTE.set(`rg|${DOCUMENTI}`, { stdout: `${DOCUMENTI}/ordine.pdf\n`, exitCode: 0 })
+    const r = await pure.searchFiles('bot', { query }, deps({ folders: [DOCUMENTI] }))
+    expect(CALLS[0]).toEqual(['rg', '--files', '--iglob', glob, '--', DOCUMENTI])
+    expect(r.output).toContain('ordine.pdf')
+  })
+
   it('i caratteri del glob nel testo cercato si annacquano (restano letterali) e «..» non si scrive', async () => {
     const r = await pure.searchFiles('bot', { query: 'a*b?c[d]' }, deps({ folders: [PROGETTO] }))
     expect(r.ok).toBe(true)
