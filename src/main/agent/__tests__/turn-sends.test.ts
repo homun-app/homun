@@ -198,6 +198,8 @@ describe('earlier reports of a routine', () => {
     expect(skipped(did('web_fetch'), did('recall_memory'))).toBe(true)
     expect(skipped(did('web_fetch'), did('web_fetch', { error: true }))).toBe(false)
     expect(skipped(did('web_fetch'), did('browser_open'))).toBe(false)
+    // Writing something down or closing the page is not reading it.
+    for (const name of ['browser_close', 'write_document', 'write-file', 'update_memory']) expect(skipped(did('browser_open'), did(name))).toBe(true)
     // A plain reminder never needed one.
     expect(skipped(did('update_memory'), none)).toBe(false)
     expect(skipped(none, none)).toBe(false)

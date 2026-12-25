@@ -206,8 +206,9 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
   return { reports: last, contaminated: last.some(r => r.contaminated) }
 }
 
-// Tools that only keep the bot's own records: they never look at the world.
-const HOUSEKEEPING = /^(?:memory|update_memory|recall_memory|update_state|update_self|find_tools|search_history|task|await_shell)$/
+// Tools that keep the bot's own records, write something or put the page away:
+// none of them shows what the source says today.
+const NOT_A_SOURCE = /^(?:memory|recall_memory|find_tools|search_history|read_history|task|await_shell|browser_close|(?:write|update|edit|create)[-_].+)$/
 
 /**
  * A recurring check whose earlier runs read a source, while this one has not
@@ -222,7 +223,7 @@ export function routineSkippedSource(entries: readonly import('../../shared/type
     if (e.kind === 'message' && e.role === 'user' && m?.revisionOf == null) own = m?.initiator === 'ROUTINE' && m.routineTitle === title
     else if (e.kind === 'event' && m?.turnEnd) own = false
     if (!own) continue
-    if (e.kind === 'tool-call' && typeof m?.id === 'string' && typeof m.name === 'string' && isWorkTool(m.name) && !HOUSEKEEPING.test(m.name)) {
+    if (e.kind === 'tool-call' && typeof m?.id === 'string' && typeof m.name === 'string' && isWorkTool(m.name) && !NOT_A_SOURCE.test(m.name)) {
       if (e.id > opening) return false
       calls.add(m.id)
     } else if (e.id < opening && e.kind === 'tool-result' && typeof m?.callId === 'string' && calls.has(m.callId) && !m.error) before = true
