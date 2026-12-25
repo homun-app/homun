@@ -20,6 +20,19 @@ export async function ownRoutines(agentId: string, max = 20, approvedNames = fal
   return 'Your routines:\n' + formatExternalDataEvidence('routines', [...shown, ...(own.length > max ? [`(${own.length - max} more in Settings)`] : [])].join('\n'))
 }
 
+/** The library documents by title. One that came from outside is only counted, so naming it does not taint the turn. */
+export async function ownDocuments(max = 10): Promise<string> {
+  if (currentMission() !== undefined) return ''
+  const { allLibraryItems } = await import('../store/library')
+  const docs = allLibraryItems().filter(i => i.kind === 'document' && !i.archived)
+  if (!docs.length) return ''
+  const shown = docs.filter(i => !i.tainted).slice(0, max)
+  const rest = docs.length - shown.length
+  return 'Documents:\n' + formatExternalDataEvidence('library', [
+    ...shown.map(i => `- ${i.id} "${i.title.replace(/\s+/g, ' ').slice(0, 120)}"`), ...(rest ? [`(${rest} more: list_library)`] : [])
+  ].join('\n'))
+}
+
 /**
  * What the bot already has, for the opening of a direct request. A small model
  * asked about "the reminder" or "our document" otherwise looks in the wrong
