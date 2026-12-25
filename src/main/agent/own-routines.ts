@@ -44,8 +44,11 @@ export async function atHand(agentId: string): Promise<string> {
   const { allLibraryItems } = await import('../store/library')
   const docs = allLibraryItems().filter(i => i.kind === 'document' && !i.archived).length
   const own = await ownRoutines(agentId, 8, true)
+  const { listRoutines } = await import('../store/db')
+  const paused = listRoutines(agentId).filter(r => r.agent_id === agentId && !r.enabled)
   return [
-    own && `${own}\nupdate_state (group tasks) changes them.`,
+    own && `${own}\nupdate_state changes them, no other tool does.` + (paused.length
+      ? ` To turn a paused one back on when the user asks: update_state {"target":"routine","action":"resume","id":${paused.length === 1 ? paused[0]!.id : '<id>'}}` : ''),
     docs && `The library holds ${docs} document${docs === 1 ? '' : 's'}: read one with the document tool, by title or part of it.`
   ].filter(Boolean).join('\n')
 }

@@ -185,10 +185,16 @@ describe('earlier reports of a routine', () => {
     const of = (meta: object) => { const list = [opening('Usato'), said('uno', meta), end(), opening('Usato')]; return earlierRoutineReports(list, list.at(-1)!.id, 'Usato').contaminated }
     expect([of({ contaminated: false }), of({ contaminated: true }), of({})]).toEqual([false, true, true])
   })
-  it('starts from what the bot said when it created the routine', () => {
-    const list = [entry('message', 'ogni lunedì', {}, 'user'), entry('event', 'Routine creata', { automation: { action: 'create', id: 1, name: 'Usato' } }),
-      said('Punto di partenza: 98 €'), end(), opening('Usato')]
-    expect(earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports.map(x => x.text)).toEqual(['Punto di partenza: 98 €'])
+  it('keeps what the bot said while creating the routine apart from its reports until one run has finished', () => {
+    const setup = [entry('message', 'ogni lunedì', {}, 'user'), entry('event', 'Routine creata', { automation: { action: 'create', id: 1, name: 'Usato' } }),
+      said('Routine attiva. Punto di partenza: 98 €'), end()]
+    const of = (...runs: E[]) => { const list = [...setup, ...runs, opening('Usato')], r = earlierRoutineReports(list, list.at(-1)!.id, 'Usato'); return [r.reports.map(x => x.text), r.setup.map(x => x.text), r.contaminated] }
+    const start = 'Routine attiva. Punto di partenza: 98 €'
+    expect(of()).toEqual([[], [start], true])
+    // A run that broke off told nothing; one that chose silence was compared with the starting point.
+    expect(of(opening('Usato'), entry('event', 'Errore', { turnEnd: 'ERROR' }))).toEqual([[], [start], true])
+    expect(of(opening('Usato'), end())).toEqual([[start], [], true])
+    expect(of(opening('Usato'), said('97 €'), end())).toEqual([[start, '97 €'], [], true])
   })
   it('notices a run that read no source although an earlier one did', () => {
     const used = (name: string, meta: object = {}) => { const c = 'c' + id; return [entry('tool-call', name, { id: c, name }), entry('tool-result', 'ok', { callId: c, ...meta }, 'system')] }

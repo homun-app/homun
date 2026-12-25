@@ -19,7 +19,7 @@ import { introSystemPrompt, systemPrompt, secondaryPrompts, mainAgentSection, wi
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
 import { buildTurnMessages, historyScope, stampedUserContent, visibleReplyEntries } from '../history'
-import { FIRST_REPORT, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
+import { firstReportBlock, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
 import { resumedExternalEvidence, pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
@@ -655,6 +655,8 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
             }
             // fase cartelle-mac (CM7): con le cartelle collegate gli strumenti dei file servono subito
             if (opts.subagent === undefined && macFolders.length > 0 && !groups.includes('mac')) groups.push('mac')
+            // A small model asked for "the reminder" does not look for the tool first, it tries a command.
+            if (ctx.userDelegationTurn && currentMission() === undefined && !groups.includes('tasks') && listRoutines(agentId).some(r => r.agent_id === agentId)) groups.push('tasks')
             return groups
           })(),
           ...(opts.subagent !== undefined ? { subagent: true } : {}),
@@ -892,7 +894,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (opening && source === 'routine' && typeof opts.title === 'string' && !lookAround && !currentMission() &&
       opts.taskId === undefined && opts.groupTurn === undefined && opts.subagent === undefined) {
     const earlier = earlierRoutineReports(scopedEntries(), st.turnEntryId, opts.title)
-    opening.content += '\n\n' + (earlier.reports.length ? earlierReportsBlock(earlier.reports) : FIRST_REPORT)
+    opening.content += '\n\n' + (earlier.reports.length ? earlierReportsBlock(earlier.reports) : firstReportBlock(earlier.setup))
     if (earlier.contaminated && !st.contaminated) {
       for (const tk of [...ctx.run.turnAllows]) {
         if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)

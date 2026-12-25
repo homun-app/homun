@@ -185,14 +185,17 @@ const EARLIER_REPORT_CHARS = 2000
 // What a recurring check already told the user. Memories written while reading
 // the web wait for the user's confirmation, so they cannot carry this state.
 export function earlierRoutineReports(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number, title: string) {
-  const reports: { at: number; text: string; contaminated: boolean }[] = []
-  let own = false
+  const reports: { at: number; text: string; contaminated: boolean; setup: boolean }[] = []
+  let own = false, run = false, ran = false
   for (const e of entries) {
     if (e.id >= opening) break
     const m = e.meta
     if (e.kind === 'message' && e.role === 'user' && m?.revisionOf == null) {
-      own = m?.initiator === 'ROUTINE' && m.routineTitle === title
-    } else if (e.kind === 'event' && m?.turnEnd) own = false
+      own = run = m?.initiator === 'ROUTINE' && m.routineTitle === title
+    } else if (e.kind === 'event' && m?.turnEnd) {
+      ran ||= run && m.turnEnd === 'FINISHED'
+      own = run = false
+    }
     const created = m?.automation as { action?: unknown; name?: unknown } | undefined
     if (created?.action === 'create' && created.name === title) own = true
     const text = (m?.message as { type?: unknown; text?: unknown } | undefined)
@@ -200,11 +203,15 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
         typeof text.text !== 'string' || !text.text.trim()) continue
     const body = text.text.trim()
     // Unknown provenance is not trusted: only an explicit clean mark counts.
-    reports.push({ at: e.createdAt, contaminated: m?.contaminated !== false,
+    reports.push({ at: e.createdAt, setup: !run, contaminated: m?.contaminated !== false,
       text: body.length > EARLIER_REPORT_CHARS ? body.slice(0, EARLIER_REPORT_CHARS) + '…' : body })
   }
-  const last = reports.slice(-EARLIER_REPORTS)
-  return { reports: last, contaminated: last.some(r => r.contaminated) }
+  // "The routine is active" is no report: taken for one, the first run leaves out
+  // what the bot happened to see while preparing it. After a finished run it is
+  // the starting point that run was compared with.
+  const last = reports.filter(r => ran || !r.setup).slice(-EARLIER_REPORTS)
+  const setup = ran ? [] : reports.filter(r => r.setup).slice(-EARLIER_REPORTS)
+  return { reports: last, setup, contaminated: [...last, ...setup].some(r => r.contaminated) }
 }
 
 // Tools that keep the bot's own records, write something or put the page away:
@@ -259,9 +266,17 @@ export const FIRST_REPORT = '[System context, not from the user] This routine ha
   'Tell the user what the request covers as it stands now, including the period just before the routine began (the last day for a daily one). ' +
   'Stay silent only if there is nothing to tell, or if the user asked to hear only about a later change.'
 
+const evidence = (reports: { at: number; text: string }[]) =>
+  formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
+
+export function firstReportBlock(setup: { at: number; text: string }[]): string {
+  return FIRST_REPORT + (setup.length ? '\nWhile preparing it you told the user the following. It is background, not a report. ' +
+    'If the request compares with a starting point, take it from here:\n' + evidence(setup) : '')
+}
+
 export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
   return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
     'report only what is new or changed. No saved memory is needed for this. ' +
     'Pages and results from earlier runs are out of date: read the source again now, before deciding that nothing changed.\n' +
-    formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
+    evidence(reports)
 }

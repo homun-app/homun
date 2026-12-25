@@ -1772,6 +1772,7 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
 
   it('a direct request opens with the reminders and the library the bot already has, an automatic one does not', async () => {
     const items = (h as unknown as { libraryItems: Array<Record<string, unknown>> }).libraryItems
+    h.virtualGroupsOff.off = true
     h.llm.queue = [{ text: 'ok' }]
     await runTurn(AGENT, 'ciao', emit)
     expect(JSON.stringify(h.llm.calls[0])).not.toMatch(/Your routines|library holds/)
@@ -1782,6 +1783,11 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
       await runTurn(AGENT, 'Riattiva il promemoria del lunedì', emit)
       const opening = String(h.llm.calls[1]!.at(-1)!.content)
       expect(opening).toMatch(/id 3 "Fatture".*Monday.*paused/)
+      // A small model does not look for the tool first: it is there, with the call to make.
+      expect(opening).toContain('{"target":"routine","action":"resume","id":3}')
+      const toolNames = (n: number) => (h.llm.toolsList[n] as { name: string }[]).map(t => t.name)
+      expect(toolNames(0)).not.toContain('update_state')
+      expect(toolNames(1)).toContain('update_state')
       expect(opening).toMatch(/library holds 1 document/)
       // The bot can rename an approved routine: its name is quoted as data, never as system text.
       expect(opening).toMatch(/<dato_esterno fonte="routines">[^<]*"Fatture"[^<]*<\/dato_esterno>/)
@@ -1798,7 +1804,7 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
       h.llm.queue = [{ text: 'ok' }]
       await runTurn(AGENT, 'controlla', emit, undefined, { source: 'routine', title: 'Altro', initiator: 'ROUTINE' })
       expect(String(h.llm.calls[3]!.at(-1)!.content)).not.toContain('Your routines')
-    } finally { items.length = 0; h.db.routines.length = 0 }
+    } finally { h.virtualGroupsOff.off = false; items.length = 0; h.db.routines.length = 0 }
   })
 
   it('a recurring check receives what it already reported, as data and not as a memory', async () => {
