@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { createAgent, db, setDataDir, setSetting, updateAgent } from '../../main/store/db'
 import { runGroupTurnJob } from '../group-runner'
-import { scheduleTurnsForMessage, createGroup, addGroupMessage, addGroupMember, removeGroupMember, groupMessages } from '../../main/store/groups'
+import { scheduleTurnsForMessage, createGroup, addGroupMessage, addGroupMember, removeGroupMember, groupMemberIds, groupMessages } from '../../main/store/groups'
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import { currentMission, inMission, missionDispatchBlocked } from '../../main/store/mission-context'
 import { enqueueJob } from '../../main/store/jobs'
@@ -203,6 +203,31 @@ it.each(['expired','revoked','cloud','oversize','late'])('rejects %s assignments
     expect(info().delegations[0].status).toBe(reason==='expired' ? 'expired' : 'denied')
     expect(groupMessages(id).at(-1)?.id).toBe(message)
   } finally { close() }
+})
+
+it('tells the coordinator to finish alone when no specialist can answer, and names only those who can', async () => {
+  const opened = async (ready: boolean[]) => {
+    const { root, lead, close, id } = fixture(true)
+    let opening = ''
+    const others = groupMemberIds(id).filter(m => m !== lead.id)
+    others.forEach((m, i) => { if (!ready[i]) updateAgent(m, { providerId: 'offline', model: 'fixture' }) })
+    try {
+      const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+        await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+          runTurn: async (_, text) => { if (job.agent_id === lead.id) opening ||= text } }, job, emit)
+      } }, () => {})
+      worker.tick(); await worker.drain()
+      expect(opening).toContain('Private brief')
+      return opening
+    } finally { close(); db().prepare("UPDATE team_missions SET state='cancelled' WHERE root=?").run(root) }
+  }
+  const alone = await opened([false, false])
+  expect(alone).toContain('"specialistTurnsAllowed":false')
+  expect(alone).toMatch(/complete the draft yourself/)
+  const one = await opened([true, false])
+  expect(one).toContain('"specialistTurnsAllowed":true')
+  expect(one).toContain('"unavailableSpecialists":["Peer"]')
+  expect(await opened([true, true])).not.toContain('"unavailableSpecialists"')
 })
 
 it('returns the local reply to exactly one closing coordinator turn', async () => {

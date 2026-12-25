@@ -1,6 +1,7 @@
 import { previousMissionReview } from '../main/store/mission-context'
 import { assertAttempt } from '../main/store/attempt'
 import { routeKey } from '../main/store/mission-route'
+import { specialistReady } from './mission-delegate'
 import { evidenceGaps, revisionBrief, sourceBrief } from '../main/store/mission-sources'
 // Fase 10 (§3): il runner dei job `group-turn`. Costruisce l'apertura del turno
 // (blocco evidenza con i SOLI messaggi nuovi dopo il cursore, i pari e la
@@ -294,11 +295,16 @@ export async function runGroupTurnJob(
     : undefined
   const declined = Number(gaps?.declined ?? 0)
   const unreturned = Number(gaps?.total ?? 0) - declined
+  // A specialist without the local model never answers. Without this the
+  // coordinator would wait for a reply that cannot come and deliver nothing.
+  const specialists = mission && missionId && !p.closing ? memberIds.filter(id => id !== mission.coordinator) : []
+  const away = specialists.filter(id => !specialistReady(id))
   const brief = mission && missionId ? {
     ...(declined ? { declinedSpecialists: declined } : {}),
     ...(unreturned ? { unreturnedSpecialists: Number(unreturned) } : {}),
     objective: getGroupMessage(missionId)?.text,
-    specialistTurnsAllowed: !p.closing && memberIds.some(id => id !== mission.coordinator),
+    specialistTurnsAllowed: away.length < specialists.length,
+    ...(away.length ? { unavailableSpecialists: away.map(id => getAgent(id)?.name ?? id) } : {}),
     criteria: JSON.parse(String(mission.criteria)),
     ...sourceBrief(mission),
     ...(mission.plan ? { plan: mission.plan } : {}),
@@ -400,7 +406,7 @@ export async function runGroupTurnJob(
         (mission.coordinator === p.memberId
           ? p.closing
             ? 'Delegation is closed. Disclose refusals (declinedSpecialists) and missing replies (unreturnedSpecialists) when present. Neither refusals nor silence are findings. Check partial replies for gaps. Verify each criterion against sources and report missing evidence. Submit the draft for review using send_to_user once, then pass. Only the user can accept it.'
-            : 'Follow the supplied plan within the objective and existing permissions, or outline a plan if absent. Each listed specialist can answer one addressed post for each draft using only its text (4000 characters max), the built-in local model and no tools. Delegate via post_to_group only when specialistTurnsAllowed is true. You can post only once per turn. For multiple specialists use one shared post with a distinct @mention and task for each. Include only facts all recipients may see. Verify each criterion against sources. For the final draft use post_to_group with the prefix FINAL: followed by the report. Only the user can accept it.'
+            : 'Follow the supplied plan within the objective and existing permissions, or outline a plan if absent. Each listed specialist can answer one addressed post for each draft using only its text (4000 characters max), the built-in local model and no tools. Delegate via post_to_group only when specialistTurnsAllowed is true and never to unavailableSpecialists: they cannot answer. Otherwise complete the draft yourself now and state in it that they did not take part. You can post only once per turn. For multiple specialists use one shared post with a distinct @mention and task for each. Include only facts all recipients may see. Verify each criterion against sources. For the final draft use post_to_group with the prefix FINAL: followed by the report. Only the user can accept it.'
           : 'Report evidence and limitations to the coordinator via post_to_group.')
       : ''
     if (missionId) assertAttempt()

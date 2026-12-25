@@ -18,6 +18,16 @@ export interface MissionAssignment {
   expires: number
 }
 
+/** Whether this member can take a specialist turn at all: only the built-in local model answers them. */
+export function specialistReady(member: string): boolean {
+  const agent = getAgent(member)
+  if (!agent || agent.deletedAt !== null || agent.archivedAt !== null) return false
+  const route = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
+  const local = getProvider('homun-local')
+  return route?.providerId === 'homun-local' && route.model === localModelCatalogEntry().id &&
+    local?.kind === 'homun-local' && local.enabled !== false && !!localModelInstalledPathOf()
+}
+
 // A specialist gets only the coordinator's addressed message. No history,
 // memory, tools, fallback routes, follow-up dispatch or implicit file access.
 export async function runMissionDelegate(member: string, a: MissionAssignment) {
@@ -57,10 +67,7 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
       : ''
     if (finishing && currentAddress !== address) return false
     address = currentAddress
-    const route = resolveAgentModel(agent, getSetting<MainModel | null>('models.main', null))
-    const local = getProvider('homun-local')
-    return route?.providerId === 'homun-local' && route.model === localModelCatalogEntry().id &&
-      local?.kind === 'homun-local' && local.enabled !== false && localModelInstalledPathOf()
+    return specialistReady(member)
   }
   try {
     if (Date.now() >= expires) { finish('expired'); return }
