@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, UNREAD_DOCUMENT_NUDGE, FIRST_SILENCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, UNREAD_DOCUMENT_NUDGE, FIRST_SILENCE_NUDGE, CHANGE_FAILED_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1854,7 +1854,7 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     } finally { browserState.available = false }
   })
 
-  it('what the user was told while the routine was prepared is not repeated, what was only seen is', async () => {
+  it('the first run is told what the setup message said and promised', async () => {
     browserState.available = true
     h.db.entries.push(
       { id: h.db.nextId++, agentId: AGENT, kind: 'event', role: 'system', content: 'Routine creata', createdAt: 1, meta: { automation: { action: 'create', id: 1, name: 'Usato' } } },
@@ -1868,7 +1868,8 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
       const opening = String(h.llm.calls[0]!.at(-1)!.content), again = String(h.llm.calls[2]!.at(-1)!.content)
       expect(opening).toContain('A102, 98 €')
       for (const text of [opening, again]) {
-        expect(text).toContain('do not repeat it')
+        expect(text).toContain('Keep what it promised')
+        expect(text).toContain('the first report is complete')
         expect(text).not.toMatch(/does not count|is not a report/)
       }
     } finally { browserState.available = false }
@@ -1923,6 +1924,26 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     h.llm.queue = [{ text: 'Ciao' }]
     await runTurn(AGENT, 'ciao', emit)
     expect(asked()).toBe(1)
+  })
+
+  it('a routine change without its id uses the only one it can mean, and a failed one is never told as done', async () => {
+    const pause = (id: string) => ({ toolCalls: [{ id, name: 'update_state', arguments: '{"target":"routine","action":"pause"}' }] })
+    const add = (id: number, agent_id: string, title: string, enabled: number) => h.db.routines.push({ id, agent_id, title, prompt: 'x', schedule: '0 9 * * 1', enabled })
+    const asked = () => h.llm.calls.filter(c => String(c.at(-1)!.content).includes(CHANGE_FAILED_NUDGE)).length
+    add(3, AGENT, 'Fatture', 1); add(4, AGENT, 'Ferma', 0); add(5, 'altro', 'Altrui', 1)
+    try {
+      h.llm.queue = [pause('p1'), { text: 'In pausa' }]
+      await runTurn(AGENT, 'ferma il promemoria', emit)
+      expect(h.db.routines.map(r => r.enabled)).toEqual([0, 0, 1])
+      expect(asked()).toBe(0)
+      // Two candidates: no guess. The claim is sent back once, then the honest answer goes out.
+      h.db.routines[0]!.enabled = h.db.routines[1]!.enabled = 1
+      h.llm.queue = [pause('p2'), { text: 'Fatto, in pausa' }, { text: 'Non è cambiato nulla: quale dei due?' }]
+      await runTurn(AGENT, 'ferma il promemoria', emit)
+      expect(asked()).toBe(1)
+      expect(h.db.routines.map(r => r.enabled)).toEqual([1, 1, 1])
+      expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['In pausa', 'Non è cambiato nulla: quale dei due?'])
+    } finally { h.db.routines.length = 0 }
   })
 
   it('an empty reply in the middle of the work continues with the tools instead of ending on a promise', async () => {

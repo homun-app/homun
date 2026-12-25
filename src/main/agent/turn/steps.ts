@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -30,7 +30,7 @@ import { composioGateway } from '../../connectors/composio-gateway'
 import { deniedRepeatRefusal, repeatsDeniedAction } from '../composio-trust'
 import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
-import { ownRoutines } from '../own-routines'
+import { onlyRoutineFor, ownRoutines } from '../own-routines'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -54,7 +54,7 @@ import { resumedWeb, resumedPage } from '../resume'
 import { ALREADY_READ_PREFIX } from '../web-tools'
 import { withNoInternetNote } from '../../sandbox/box-egress'
 import { nextWithDeadline, StreamDeadlineError } from '../stream-deadline'
-import { isWorkTool, documentStillUnread, earlierRoutineReports, routineSkippedSource, toolTypedAsCommand } from '../turn-sends'
+import { isWorkTool, documentStillUnread, routineChangeFailed, earlierRoutineReports, routineSkippedSource, toolTypedAsCommand } from '../turn-sends'
 import { coerceToolArgs } from '../tool-args'
 import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStrayNoResponse } from '../silent-reply'
 import { nextRoute, fallbackEligible } from '../model-fallback'
@@ -247,6 +247,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let firstSilenceNudged = false
   let closingPassRefused = false
   let unreadNudged = false
+  let changeNudged = false
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -707,6 +708,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             { role: 'user', content: withSentStamp(UNREAD_DOCUMENT_NUDGE, Date.now(), turnPrep.sentZone) })
           continue
         }
+        if (!changeNudged && text.trim() && turnPrep.turnTools.length && step + 1 < MAX_STEPS &&
+            routineChangeFailed(turnPrep.scopedEntries(), st.turnEntryId)) {
+          changeNudged = true
+          updateEntryContent(entry.id, text)
+          if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+          turnPrep.messages.push({ role: 'assistant', content: text },
+            { role: 'user', content: withSentStamp(CHANGE_FAILED_NUDGE, Date.now(), turnPrep.sentZone) })
+          continue
+        }
         // R4.1: il silenzio esplicito dei turni automatici — il segnale
         // esatto, anche ripetuto o con spazi: nessun messaggio, turno
         // FINISHED come oggi quando non si chiama send_to_user
@@ -996,6 +1006,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (coerced !== input) {
           input = coerced
           call = { ...call, arguments: JSON.stringify(coerced) }
+        }
+      }
+
+      // Before permissions: the card names the routine that will really change.
+      if (call.name === 'update_state') {
+        const id = await onlyRoutineFor(agentId, input)
+        if (id !== undefined) {
+          input = { ...input, id }
+          call = { ...call, arguments: JSON.stringify(input) }
         }
       }
 

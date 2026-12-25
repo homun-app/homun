@@ -20,6 +20,15 @@ export async function ownRoutines(agentId: string, max = 20, approvedNames = fal
   return 'Your routines:\n' + formatExternalDataEvidence('routines', [...shown, ...(own.length > max ? [`(${own.length - max} more in Settings)`] : [])].join('\n'))
 }
 
+/** The only routine a pause or a resume without an id can mean. With more than one there is no guess. */
+export async function onlyRoutineFor(agentId: string, input: Record<string, unknown>): Promise<number | undefined> {
+  if (input.target !== 'routine' || (input.action !== 'pause' && input.action !== 'resume') || input.id != null || currentMission() !== undefined) return undefined
+  const { listRoutines } = await import('../store/db')
+  const name = typeof input.name === 'string' ? input.name.trim() : ''
+  const fit = listRoutines(agentId).filter(r => r.agent_id === agentId && !!r.enabled === (input.action === 'pause') && (!name || r.title === name))
+  return fit.length === 1 ? fit[0]!.id : undefined
+}
+
 /** The library documents by title. One that came from outside is only counted, so naming it does not taint the turn. */
 export async function ownDocuments(max = 10): Promise<string> {
   if (currentMission() !== undefined) return ''

@@ -254,6 +254,19 @@ export function documentStillUnread(entries: readonly import('../../shared/types
   return missing
 }
 
+/** The last change this turn tried on a routine did not happen: a reply cannot say that it did. */
+export function routineChangeFailed(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number): boolean {
+  const calls = new Set<string>()
+  let failed = false
+  for (const e of entries) {
+    if (e.id <= opening) continue
+    if (e.kind === 'tool-call' && e.meta?.name === 'update_state' && typeof e.meta.id === 'string' &&
+        /"target":\s*"routine"/.test(String(e.meta.arguments)) && /"action":\s*"(?:create|update|pause|resume|delete)"/.test(String(e.meta.arguments))) calls.add(e.meta.id)
+    else if (e.kind === 'tool-result' && typeof e.meta?.callId === 'string' && calls.has(e.meta.callId)) failed = !e.meta.automation && !e.meta.denied
+  }
+  return failed
+}
+
 /** The Homun tool a command line starts with, if any. Only names with an underscore: the others can be real programs. */
 export function toolTypedAsCommand(command: string, tools: readonly { name: string }[]): string | undefined {
   const name = /^\s*(?:(?:ba|z)?sh\s+-l?c\s+["']\s*)?([a-z][a-z0-9]*(?:_+[a-z0-9]+)+)(?=[\s(:"']|$)/i.exec(command)?.[1]
@@ -269,12 +282,15 @@ export const FIRST_REPORT = '[System context, not from the user] This routine ha
 const evidence = (reports: { at: number; text: string }[]) =>
   formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
 
-/** The setup message can already hold the first findings: they were told. What the bot saw and left out was not. */
+/** The rule for a first run that follows a setup message, for its opening and for a silence that comes too early. */
+export const FIRST_RUN_RULE = 'Keep what it promised: if it listed the current items in full and said they would not be repeated, leave those out. ' +
+  'Otherwise the first report is complete: tell everything the request covers as it stands now, including the period just before the routine began ' +
+  '(the last day for a daily one), even what you only saw, counted or noted as a starting point while preparing. ' +
+  'List only what the request covers, without explaining what you left out.'
+
 export function firstReportBlock(setup: { at: number; text: string }[]): string {
   return setup.length ? '[System context, not from the user] This is the first run of this routine. While preparing it you told the user the message below. ' +
-    'What it states in full has been told: do not repeat it. What you only saw, counted or saved while preparing has not been told, even if you noted it as a starting point: ' +
-    'report it now if the request covers it, including the period just before the routine began (the last day for a daily one). ' +
-    'Stay silent if nothing is left to tell.\n' + evidence(setup) : FIRST_REPORT
+    FIRST_RUN_RULE + ' Stay silent only if nothing is left to tell.\n' + evidence(setup) : FIRST_REPORT
 }
 
 export function earlierReportsBlock(reports: { at: number; text: string }[]): string {

@@ -1,3 +1,4 @@
+import { FIRST_RUN_RULE } from '../turn-sends'
 import { currentMission } from '../../store/mission-context'
 // Le funzioni e le costanti di supporto del turno (testi dei solleciti, chiavi
 // pure, helper dei risultati): erano in loop.ts e servono a più fasi. Stanno
@@ -76,8 +77,11 @@ export const FIRST_SILENCE_NUDGE =
   'This is the first report of this routine: the user has received nothing from it yet, and what was said while preparing it does not count. ' +
   'Look again at what you just read. If any of it is covered by the request, write the report now. If there is really nothing, answer NO_RESPONSE again.'
 export const FIRST_SILENCE_AFTER_SETUP_NUDGE =
-  'This is the first run of this routine. What your message while preparing it stated in full has been told: do not repeat it. ' +
-  'Look again at what you just read. If the request covers anything that message left out, write only that now. Otherwise answer NO_RESPONSE again.'
+  'This is the first run of this routine, after the message you wrote while preparing it. ' + FIRST_RUN_RULE +
+  ' If nothing is left to tell, answer NO_RESPONSE again.'
+export const CHANGE_FAILED_NUDGE =
+  'Your last change to the routine failed, so nothing changed. If you can correct the call, make it now. ' +
+  'Otherwise tell the user plainly that it was not done and what you need. Never say that it was done.'
 export const SOURCE_NUDGE =
   'This run has not read its source yet. What earlier runs read is out of date. Read it again now with a tool, then answer from what you find.'
 
