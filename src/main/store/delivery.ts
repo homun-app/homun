@@ -244,6 +244,12 @@ export function confirmEffect(db: DatabaseSync, root: number, operation: string)
   db.prepare("UPDATE effect_receipts SET state='confirmed' WHERE root=? AND operation=?").run(root, digest(operation))
 }
 
+// The site refused the form and is still showing it: nothing was accepted, so
+// a corrected version is not a duplicate. A confirmed effect stays locked.
+export function refuseEffect(db: DatabaseSync, root: number, operation: string): void {
+  db.prepare("DELETE FROM effect_receipts WHERE root=? AND operation=? AND state='uncertain'").run(root, digest(operation))
+}
+
 export function effectState(db: DatabaseSync, root: number, operation: string) {
   return db.prepare('SELECT state FROM effect_receipts WHERE root=? AND operation=?').get(root, digest(operation))?.state
 }

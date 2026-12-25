@@ -624,6 +624,7 @@ vi.mock('../../vault', () => ({
   registrationExists: async () => false,
   registrationCandidate: async () => null,
   createRegistrationLogin: async () => { throw Error('unexpected creation') },
+  replaceRegistrationPassword: async () => { throw Error('unexpected replacement') },
   getLoginForFill: async () => { throw Error('unexpected login') },
   revealSecret: async (name: string) => {
     if (name === 'API_KEY') return 'SK-1234-SEGRETO'
@@ -6188,6 +6189,109 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {
       for (const spy of spies) spy.mockRestore()
     }
+  })
+
+  // A natural request with a custom button name, as people actually write it.
+  it.each([
+    { name: 'corrects a refused password without asking again', states: ['error', 'registered'], edit: true, clicks: 2, cards: 1, replaced: 1 },
+    { name: 'does not resend an unchanged form', states: ['error', 'registered'], edit: false, clicks: 1, cards: 1, replaced: 0 },
+    { name: 'asks the person again when the outcome is unknown', states: ['unknown', 'unknown'], edit: true, clicks: 2, cards: 2, replaced: 0 },
+    { name: 'asks the person again when the account exists', states: ['conflict', 'conflict'], edit: true, clicks: 2, cards: 2, replaced: 0 }
+  ] as const)('signup refused by the site: $name', async ({ states, edit, clicks, cards, replaced }) => {
+    h.db.settings.set('approvals.bot.' + AGENT, 'never')
+    const browser = await import('../browser')
+    const vault = await import('../../vault')
+    const origin = 'https://club.example'
+    const url = origin + '/registrazione'
+    const refs = {
+      e2: { role: 'textbox', name: 'Email', text: '' }, e3: { role: 'textbox', name: 'Password', text: '' },
+      e5: { role: 'button', name: 'Crea la mia carta', text: '' }
+    }
+    browserState.available = true
+    let sent = 0
+    const spies = [
+      vi.spyOn(browser, 'refInfoOf').mockImplementation((_, ref) => refs[ref as keyof typeof refs] ?? null),
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
+      vi.spyOn(browser, 'fieldIsCredentialRef').mockResolvedValue(false),
+      vi.spyOn(browser, 'probeFieldType').mockImplementation(async (_, ref) => ({
+        ok: true as const, info: { origin, top: true, type: ref === 'e2' ? 'email' : 'password', maxLength: 0,
+          autocomplete: ref === 'e2' ? 'username' : 'new-password', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
+      })),
+      vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
+      vi.spyOn(browser, 'inspectSignup').mockResolvedValue('review'),
+      vi.spyOn(browser, 'inspectFormState').mockImplementation(async () => states[Math.min(sent, 2) - 1] ?? 'present'),
+      vi.spyOn(browser, 'typeIntoFieldForFill').mockResolvedValue({ ok: true as const }),
+      vi.spyOn(vault, 'registrationExists').mockImplementation(async () => vi.mocked(vault.createRegistrationLogin).mock.calls.length > 0),
+      vi.spyOn(vault, 'createRegistrationLogin').mockResolvedValue('login_club'),
+      vi.spyOn(vault, 'replaceRegistrationPassword').mockResolvedValue('login_club'),
+      vi.spyOn(vault, 'getLoginForFill').mockResolvedValue({
+        id: 'login_club', username: 'ada@example.test', password: 'Synthetic-vault-only-333', label: 'Club', origins: [origin]
+      }),
+      vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_, tool) => {
+        if (tool === 'browser_click') sent++
+        return { output: 'Pagina', meta: { browserPage: true, url } }
+      })
+    ]
+    try {
+      const call = (id: string, name: string, args: object) => ({ toolCalls: [{ id, name, arguments: JSON.stringify(args) }] })
+      const fill = { id: 'new', username_ref: 'e2', password_ref: 'e3' }
+      h.llm.queue = [
+        call('s1', 'browser_snapshot', {}), call('s2', 'fill_credential', fill), call('s3', 'browser_click', { ref: 'e5' }),
+        ...(edit ? [call('s4', 'fill_credential', fill)] : []),
+        call('s5', 'browser_click', { ref: 'e5' }), { text: 'Fatto quello che potevo.' }
+      ]
+      const turn = runTurn(AGENT, 'Iscrivimi alla carta fedeltà di Club su club.example. Email ada@example.test. Niente pubblicità.', emit)
+      let finished = false
+      const done = turn.finally(() => { finished = true })
+      const asked: string[] = []
+      while (!finished) {
+        const card = h.db.entries.find(e => e.meta?.approvalId && e.meta.status === 'pending' && !asked.includes(String(e.meta.approvalId)))
+        if (card) {
+          asked.push(String(card.meta!.approvalId))
+          resolveApproval(AGENT, String(card.meta!.approvalId), 'allow', 'once')
+        }
+        await new Promise(r => setTimeout(r, 5))
+      }
+      await done
+      expect(sent).toBe(clicks)
+      expect(vault.replaceRegistrationPassword).toHaveBeenCalledTimes(replaced)
+      expect(vault.createRegistrationLogin).toHaveBeenCalledTimes(1)
+      expect(h.db.entries.filter(e => e.meta?.approvalId && e.meta.tool === 'browser_click')).toHaveLength(cards)
+      expect(h.db.entries.filter(e => e.meta?.approvalId && e.meta.tool === 'fill_credential')).toHaveLength(1)
+    } finally { for (const spy of spies) spy.mockRestore() }
+  })
+
+  // Result cards built from plain blocks, as most travel sites do.
+  const trainPage = [
+    '- generic [ref=e98]:', '  - heading "Napoli Centrale → Milano Centrale" [level=2] [ref=e100]', '  - paragraph [ref=e101]: 10 gennaio 2027',
+    ...[['07:30', '12:03', '74,50'], ['08:20', '13:05', '59,90'], ['14:15', '18:58', '39,90']].flatMap(([from, to, price]) => [
+      '  - generic:', '    - generic: ' + from, '    - generic: ' + to, '    - generic: da', '    - generic: ' + price + ' €', '    - button "Scegli"'])
+  ].join('\n')
+  it.each([
+    { name: 'keeps a correct answer it cannot confirm', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 59,90 €. Prezzi "da", non ho prenotato nulla.', kept: true },
+    { name: 'withholds a price that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 29,90 €.', kept: false },
+    { name: 'withholds a time that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:35, da 59,90 €.', kept: false },
+    { name: 'still replaces a booking that never happened', reply: 'Ho prenotato il treno delle 08:20 a 59,90 €.', kept: false }
+  ])('answers about offers: $name', async ({ reply, kept }) => {
+    const browser = await import('../browser')
+    const url = 'https://treni.example/'
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
+      vi.spyOn(browser, 'callBrowserTool').mockResolvedValue({ output: trainPage, meta: { browserPage: true, url } })
+    ]
+    try {
+      const look = (id: string) => ({ toolCalls: [{ id, name: 'browser_snapshot', arguments: '{}' }] })
+      h.llm.queue = [look('a'), { text: reply }, look('b'), { text: reply }, look('c'), { text: reply }, { text: reply }]
+      await runTurn(AGENT, 'Mi trovi il treno più economico da Napoli a Milano per il 10 gennaio intorno alle 8 del mattino? Guarda su treni.example', emit)
+      const said = h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)
+      expect(said).toHaveLength(1)
+      if (kept) {
+        expect(said[0]).toContain(reply)
+        // One caveat at most, whatever the number of internal checks.
+        expect(said[0]!.length).toBeLessThan(reply.length + 200)
+      } else expect(said[0]).not.toContain('il treno delle')
+    } finally { for (const spy of spies) spy.mockRestore() }
   })
 
   it('rejects reversed fields, suppresses inverted results and resumes an unfinished selection', async () => {

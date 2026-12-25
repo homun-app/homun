@@ -220,6 +220,8 @@ export interface FieldProbeInfo {
   origin: string
   /** P3: il campo sta nel documento TOP (non in un iframe) */
   top: boolean
+  /** The declared character limit, 0 when absent. */
+  maxLength?: number
 }
 
 /**
@@ -279,7 +281,8 @@ export function parseEvaluateResult(mcpResultText: string): FieldProbeInfo | nul
     name: String(info.name ?? ''), id: String(info.id ?? ''),
     placeholder: String(info.placeholder ?? ''), label: String(info.label ?? ''),
     aria: String(info.aria ?? ''), title: String(info.title ?? ''),
-    origin: String(info.origin ?? ''), top: info.top === true
+    origin: String(info.origin ?? ''), top: info.top === true,
+    ...(Number(info.maxLength) > 0 ? { maxLength: Number(info.maxLength) } : {})
   }
 }
 

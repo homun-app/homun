@@ -172,6 +172,7 @@ export const UI = {
   reversedResults: msg({ id: 'notice.reversedResults', message: 'I risultati mostrano la tratta inversa. Mi sono fermato prima di procedere.' }),
   browserStopped: msg({ id: 'notice.browserStopped', message: 'Il browser non si avvia. Ho interrotto i tentativi e non posso verificare il risultato sul sito.' }),
   offerMissing: msg({ id: 'notice.offerMissing', message: 'Non ho potuto verificare la disponibilità per la richiesta sul sito. I risultati indicativi non bastano per confermarla.' }),
+  offerUnchecked: msg({ id: 'notice.offerUnchecked', message: 'Non ho potuto ricontrollare in automatico questi dettagli: verifica orario, prezzo e disponibilità sul sito prima di decidere.' }),
   comparisonMissing: msg({ id: 'notice.comparisonMissing', message: 'Non ho trovato abbastanza prezzi confrontabili per stabilire quale opzione costi meno.' }),
   draftUnverified: msg({ id: 'notice.draftUnverified', message: 'Invio non confermato. Controlla nell’app prima di riprovare.' }),
   sourcePagesMissing: msg({ id: 'notice.sourcePagesMissing', message: 'Pagine citate che ho potuto leggere: {found} su {total} richieste.' }),

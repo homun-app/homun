@@ -243,6 +243,26 @@ export function checkOffer(request:string, reply:string, page:string): 'outcome'
   }
 }
 
+// Every time, price, date and place in the reply was literally read on the
+// page. This does not prove that they belong to the same option.
+export function quotedFromPage(request:string, reply:string, page:string) {
+  if (!page) return false
+  const clocks=(s:string)=>[...s.matchAll(/\b(\d{1,2}):(\d\d)\b/g)].map(m=>+m[1]!*60 + +m[2]!)
+  const prices=(s:string)=>[...normalized(s).replace(/[*_]/g,'').matchAll(/[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b)/g)]
+    .map(m=>Number((m[1]??m[2])!.replace(',','.')))
+  const seen=page.split('\n').filter(l=>!/https?:|\/url:|^\s*- option\b/.test(l)).join('\n')
+  const times=clocks(seen), amounts=prices(seen)
+  if (!prices(reply).length || !prices(reply).every(p=>amounts.includes(p)) || !clocks(reply).every(t=>times.includes(t))) return false
+  const goal=direction(request)
+  if (goal && (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page))) return false
+  const date=dateIn(request), claimed=dateIn(normalized(reply))
+  if (date && claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])) return false
+  return !date || dateLines(page).some(l=>{
+    const d=dateIn(normalized(l))
+    return d && date.every((v,i)=>!v || v===d[i])
+  })
+}
+
 export class BrowserFailures {
   private failures=0
   observe(error:unknown, healthy:boolean) {

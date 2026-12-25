@@ -34,6 +34,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'notice.computerAccessibility': 'error',
   // ---- warning: ambra (qualcosa è stato saltato o degradato, ma il bot lavora) ----
   'notice.actionUnverified': 'warning',
+  'notice.offerUnchecked': 'warning',
   'notice.draftUnverified': 'warning',
   'notice.agentBusyDiscard': 'warning',
   'notice.queueFull': 'warning',

@@ -7221,6 +7221,11 @@ msgstr "Non ho potuto verificare la disponibilità per la richiesta sul sito. I 
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.offerUnchecked"
+msgstr "Non ho potuto ricontrollare in automatico questi dettagli: verifica orario, prezzo e disponibilità sul sito prima di decidere."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.comparisonMissing"
 msgstr "Non ho trovato abbastanza prezzi confrontabili per stabilire quale opzione costi meno."
 

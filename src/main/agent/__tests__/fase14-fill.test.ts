@@ -610,6 +610,37 @@ describe('new registration via the vault', () => {
     expect(await vault.getLoginForFill(first)).toEqual(original)
     expect((await vault.getLoginForFill(second)).password).not.toBe(original.password)
   })
+  it('generates passwords that common site rules accept', async () => {
+    for (let i = 0; i < 200; i++) {
+      const p = vault.registrationPassword()
+      expect(p).toHaveLength(20)
+      // Many sites use \\W, where an underscore is not a symbol.
+      expect(p).toMatch(/[^\w]/)
+      expect(p).toMatch(/[A-Z]/)
+      expect(p).toMatch(/[a-z]/)
+      expect(p).toMatch(/\d/)
+      expect(p).not.toMatch(/[^\w!@#$]/)
+    }
+  })
+  it('respects the length limit of the field, which browsers enforce by cutting silently', async () => {
+    expect(vault.registrationPassword(12)).toHaveLength(12)
+    expect(vault.registrationPassword(64)).toHaveLength(20)
+    const id = await vault.createRegistrationLogin('https://short.example', 'ada', { agent: AGENT, maxLength: 12 })
+    expect((await vault.getLoginForFill(id)).password).toHaveLength(12)
+  })
+  it('replaces only a password this bot just generated for the same account', async () => {
+    const site = 'https://refused.example'
+    const id = await vault.createRegistrationLogin(site, 'ada', { agent: AGENT })
+    const before = (await vault.getLoginForFill(id)).password
+    expect(await vault.replaceRegistrationPassword(site, 'ada', 'another-bot')).toBeNull()
+    expect(await vault.replaceRegistrationPassword(site, 'bob', AGENT)).toBeNull()
+    expect((await vault.getLoginForFill(id)).password).toBe(before)
+    expect(await vault.replaceRegistrationPassword(site, 'ada', AGENT)).toBe(id)
+    const after = (await vault.getLoginForFill(id)).password
+    expect(after).not.toBe(before)
+    expect(after).toHaveLength(16)
+    expect((await vault.listLogins()).filter(l => l.origins.includes(site))).toHaveLength(1)
+  })
   it('prevents racing approvals from saving two logins', async () => {
     const attempts = await Promise.allSettled([1, 2].map(() => vault.createRegistrationLogin('https://race.example', 'ada')))
     expect(attempts.filter(a => a.status === 'fulfilled')).toHaveLength(1)
@@ -628,7 +659,7 @@ describe('new registration via the vault', () => {
     const record = (await vault.listLogins()).find(l => l.origins.includes('https://club.example'))!
     const login = await vault.getLoginForFill(record.id)
     expect(login.username).toBe('ada@example.test')
-    expect(login.password.length).toBe(22)
+    expect(login.password.length).toBe(20)
     const snap = await browser.callBrowserTool(AGENT, 'browser_snapshot', {})
     expect(JSON.stringify([result, snap, record])).not.toContain(login.password)
     expect((await runFillCredential(request, deps)).denied).toBe(true)

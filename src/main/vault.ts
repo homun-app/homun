@@ -444,21 +444,45 @@ export async function registrationCandidate(origin: string, username: string) {
   return { id: item.id, createdAt: item.createdAt, issuer: data.registrationAgent as string | undefined }
 }
 
-export async function createRegistrationLogin(origin: string, username: string, registrationAgent?: string): Promise<string> {
+// Accepted by common site rules: 20 characters, every class, and symbols that
+// no \W check treats as a letter. Browsers cut longer values silently, so a
+// declared field limit always wins over the default length.
+export function registrationPassword(maxLength = 0, preferred = 20): string {
+  const classes = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$']
+  const alphabet = classes.join('')
+  const length = maxLength >= 8 ? Math.min(maxLength, preferred) : preferred
+  let password: string
+  do {
+    password = Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('')
+  } while (!classes.every(chars => [...password].some(c => chars.includes(c))))
+  return password
+}
+
+// The site refused the password it was just offered, so no account uses it.
+// Shorter this time: a hidden length limit is the usual remaining reason.
+export async function replaceRegistrationPassword(origin: string, username: string, registrationAgent: string, maxLength = 0): Promise<string | null> {
+  const key = await getMasterKey()
+  const list = logins()
+  const matches = list.filter(item => sameAccount(key, item, origin, username))
+  const item = matches[0]
+  if (!item || matches.length !== 1 || item.createdAt !== item.updatedAt || item.origins.length !== 1) return null
+  const data = JSON.parse(unseal(key, item.sealed))
+  if (data.totp || data.registrationAgent !== registrationAgent) return null
+  item.sealed = seal(key, JSON.stringify({ ...data, password: registrationPassword(maxLength, 16) }))
+  setSetting('vault.logins', list)
+  return item.id
+}
+
+export async function createRegistrationLogin(origin: string, username: string, { agent, maxLength }: { agent?: string; maxLength?: number } = {}): Promise<string> {
   if (!validHttpsOrigin(origin) || !username.trim() || username.length > 254) throw Error('Invalid registration')
   const key = await getMasterKey()
   // No await between the duplicate check and the write.
   const list = logins()
   if (list.some(item => sameAccount(key, item, origin, username))) throw Error('Existing login')
-  const classes = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%_-']
-  const alphabet = classes.join('')
-  let password: string
-  do {
-    password = Array.from({ length: 22 }, () => alphabet[randomInt(alphabet.length)]).join('')
-  } while (!classes.every(chars => [...password].some(c => chars.includes(c))))
+  const password = registrationPassword(maxLength)
   const id = newVaultId('login')
   const now = Date.now()
-  const sealed = seal(key, JSON.stringify({ username, password, registrationAgent }))
+  const sealed = seal(key, JSON.stringify({ username, password, registrationAgent: agent }))
   const host = new URL(origin).host
   const labels = new Set(list.map(item => item.label))
   let label = host

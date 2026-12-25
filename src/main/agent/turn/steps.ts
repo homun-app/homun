@@ -3,10 +3,10 @@ import { chooseScreen, readScreen, screenMessage, screenCurrent, screenRoutes } 
 import { ConnectorPages, readResultTool } from '../tools/mcp'
 import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
-import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
+import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -232,13 +232,23 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields. Before typing, match each field label to the requested value. Before choosing, compare the result heading, direction, date, time and other constraints with the request. Correct mismatches first. Verify selected state after clicking. Never end with a promise of a next action.'
   }
   let registration: { page: string; ref: string; username: string } | undefined
+  // A form the site explicitly refused may be corrected, at most twice. The
+  // approval given for the same button on the same page still covers it.
+  let sentForm: { page: string; label: string; approved: boolean } | undefined
+  let correction: { page: string; label: string; approved: boolean; edited: boolean; password: boolean } | undefined
+  let formRetries = 0
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (signup && canLink && unsupportedAccountClaim(text,formState))
       return formatUi(ui(formState === 'verify-email' ? UI.signupCheckEmail : UI.signupUnknown), loopUiLanguage())
+    const offerNote=formatUi(ui(UI.offerUnchecked),loopUiLanguage())
+    if (text.includes(offerNote)) return text
     const issue=checkReport(text)
     if (!issue) return text
+    // The check reads rows by pattern and misses other layouts. When every
+    // detail is on the page that was read, add a caveat instead of erasing it.
+    if ((issue==='offer' || issue==='comparison') && quotedFromPage(target,text,observedPage)) return text+'\n\n'+offerNote
     return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
   }
   st.checkAnswer = checkedText
@@ -350,6 +360,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         reversed = false
         previousGap = ''
         registration = undefined
+        sentForm = undefined
+        correction = undefined
         formState = 'unknown'
         st.lastFreeText = ''
         ctx.run.turnAllows.clear()
@@ -1639,7 +1651,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const page = browser.lastUrlOf(agentId) ?? ''
         if (registration && (call.name === 'browser_open' || page !== registration.page)) registration = undefined
+        if (!registration) { sentForm = undefined; correction = undefined }
         const label = (ref?.name || ref?.text || '').trim()
+        const resend = !!correction && call.name === 'browser_click' && correction.page === page && correction.label === label
+        if (resend && !correction!.edited) {
+          pushResult('The site refused this form. Correct the field it reports before submitting again.', { browserDeny: true, duplicateSubmit: true })
+          continue
+        }
         let picker = false
         if (direct && !signup && !submitted && turnPrep.effectiveMode() === 'never' && call.name === 'browser_click' && risk.kind === 'ask' &&
             risk.ask.kind === 'commit' && ref?.role === 'button' && /^(conferma|confirm|apply|applica|done|fine)$/i.test(label) &&
@@ -1700,6 +1718,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
           if (verifiedClick) risk = { kind: 'free' }
         }
+        // Same button, same page, same turn: the person already said yes to this.
+        let approvedByPerson = resend && correction!.approved && !squad && risk.kind === 'ask' && risk.ask.kind === 'commit'
+        if (approvedByPerson) risk = { kind: 'free' }
         // fase 12 (0a, correzione J3, giro K1): per browser_type col ref
         // valido e presente nello snapshot il daemon verifica INTERNAMENTE
         // il campo con browser_evaluate (mai esposto al modello). I segnali
@@ -1892,6 +1913,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               )
               continue
             }
+            approvedByPerson = true
             setStatus(agentId, 'thinking', emit)
           }
         }
@@ -1930,6 +1952,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             submissionOrigin = formSubmit && page && /^https?:/.test(page) ? new URL(page).origin : ''
           }
           if (call.name !== 'browser_screenshot') observedPage = ''
+          if (registration && call.name === 'browser_click' && ref?.role === 'button' &&
+              (formSubmit || resend || (risk.kind === 'ask' && risk.ask.kind === 'commit'))) {
+            sentForm = { page, label, approved: approvedByPerson }
+            correction = undefined
+          } else if (correction && (call.name === 'browser_type' || (call.name === 'browser_click' && ref && !/^(button|link)$/.test(ref.role)))) {
+            correction.edited = true
+          }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
           bMeta = verifiedClick ? { ...r.meta, signupPolicy: formSubmit ? 'free' : 'open' } : r.meta
@@ -1965,6 +1994,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (formState === 'registered' && effectRoot && db()) confirmEffect(db(),effectRoot,'form')
           bMeta.formState = formState
           bOutput = 'Submission attempted. Page check: ' + formState + '. ' + formAdvice[formState] + '\n' + bOutput
+        }
+        if (sentForm && !bMeta.error && (call.name === 'browser_click' || call.name === 'browser_wait' || call.name === 'browser_snapshot')) {
+          const outcome = submissionOrigin ? formState : await browser.inspectFormState(agentId, new URL(sentForm.page).origin)
+          if ((outcome === 'error' || outcome === 'invalid') && formRetries < 2 && browser.lastUrlOf(agentId) === sentForm.page) {
+            formRetries++
+            correction = { ...sentForm, edited: false, password: true }
+            submitted = false
+            if (effectRoot && db()) {
+              refuseEffect(db(),effectRoot,'form')
+              receipt = effectState(db(),effectRoot,'form')
+            }
+            bOutput = 'The site refused the form. Correct only what it reports, then submit once more. If the password was refused or cleared, call fill_credential id=new again to generate another one.\n' + bOutput
+          }
+          if (outcome !== 'present' && outcome !== 'unknown') sentForm = undefined
         }
         if (call.name === 'browser_screenshot' && typeof bMeta.screenshot === 'string') {
           screenPath = bMeta.screenshot
@@ -2702,7 +2745,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         if (input.id === 'new') {
-          if (submitted || generated || passwordRefused) {
+          if (passwordRefused || (!correction?.password && (submitted || generated))) {
             pushResult('A registration was already attempted. Do not generate another password or submit again.', { fillDenied: true })
             continue
           }
@@ -2731,9 +2774,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               return { id: candidate.id, label: formatUi(ui(UI.vaultRetry), loopUiLanguage()) }
             } : undefined,
             username: (ref, origin) => browser.registrationUsername(agentId, ref, origin),
-            create: async (origin, username) => {
+            replace: async (origin, username, maxLength) => {
+              if (!correction?.password || !registration || registration.page !== signupPage || registration.username !== username) return null
+              correction.password = false
+              return vault.replaceRegistrationPassword(origin, username, agentId, maxLength)
+            },
+            create: async (origin, username, { maxLength } = {}) => {
               if (autoPassword && (!verifiedRequest(call.name, signupPage) || browser.lastUrlOf(agentId) !== signupPage)) throw Error('Permission changed')
-              const id = await vault.createRegistrationLogin(origin, username, agentId)
+              const id = await vault.createRegistrationLogin(origin, username, { agent: agentId, maxLength })
               generated = true
               newAccount = username
               return id
@@ -2782,6 +2830,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           generated = true
           newAccount = await browser.registrationUsername(agentId, String(input.username_ref), new URL(signupPage).origin).catch(() => null) ?? undefined
         }
+        if (correction && outcome.filled?.password) correction.edited = true
         if (newAccount && outcome.filled?.password) registration = { page: signupPage, ref: String(input.username_ref), username: newAccount }
         pushResult(outcome.output, { ...(newAccount ? { registrationFilled: !!outcome.filled, autoPassword } : {}), ...(outcome.denied ? { fillDenied: true } : {}), ...(outcome.error ? { error: true } : {}) })
         continue

@@ -7221,6 +7221,11 @@ msgstr "I could not verify availability for this request on the site. Indicative
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.offerUnchecked"
+msgstr "I could not double-check these details automatically: verify the time, price and availability on the site before deciding."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.comparisonMissing"
 msgstr "I could not verify enough comparable prices to determine the cheapest option."
 

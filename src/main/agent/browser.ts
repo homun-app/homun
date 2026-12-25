@@ -677,7 +677,7 @@ async function loginNoteFor(agentId: string, session: BrowserSession, tool: stri
  * finale dopo i redirect).
  */
 export const FIELD_PROBE_FN =
-  "(el) => ({ type: el.type || '', autocomplete: el.autocomplete || '', name: el.name || '', id: el.id || '', placeholder: el.placeholder || '', label: Array.from(el.labels || []).map((l) => l.textContent || '').join(' '), aria: [el.getAttribute('aria-label') || ''].concat((el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((i) => (document.getElementById(i) || {}).textContent || '')).join(' ').trim(), title: el.title || '', origin: (el.ownerDocument && el.ownerDocument.defaultView) ? el.ownerDocument.defaultView.location.origin : '', top: !!(el.ownerDocument && el.ownerDocument.defaultView && el.ownerDocument.defaultView.top && el.ownerDocument.defaultView === el.ownerDocument.defaultView.top) })"
+  "(el) => ({ type: el.type || '', autocomplete: el.autocomplete || '', name: el.name || '', id: el.id || '', placeholder: el.placeholder || '', label: Array.from(el.labels || []).map((l) => l.textContent || '').join(' '), aria: [el.getAttribute('aria-label') || ''].concat((el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((i) => (document.getElementById(i) || {}).textContent || '')).join(' ').trim(), title: el.title || '', maxLength: el.maxLength > 0 ? el.maxLength : 0, origin: (el.ownerDocument && el.ownerDocument.defaultView) ? el.ownerDocument.defaultView.location.origin : '', top: !!(el.ownerDocument && el.ownerDocument.defaultView && el.ownerDocument.defaultView.top && el.ownerDocument.defaultView === el.ownerDocument.defaultView.top) })"
 
 /**
  * Chiama INTERNAMENTE browser_evaluate sul campo del ref (0a): serve al
