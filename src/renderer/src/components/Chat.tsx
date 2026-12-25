@@ -27,7 +27,7 @@ import { Portrait, Reply, PromptPicker } from './BotControls'
 //  - LO STESSO MARKDOWN per ogni testo di bot: BotMarkdown (DocumentMarkdown).
 //  - LE RIGHE DI SISTEMA con Notice (components/ui/notice): prima erano
 //    scritte a mano, una per tipo, ognuna con le sue misure.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
@@ -93,6 +93,8 @@ import { MemoryPanel } from './MemoryPanel'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
 // fase 16b (S3.3): la mezza riga d'attività e i passaggi del turno
+import { fmtUsd } from '../lib/fmt'
+import { turnCost, turnWindow, type TurnCost } from '../lib/turn-cost'
 import { activityPhrase, stepsOfTurn, stepsDurationLabel, type StepGroup } from '../lib/activity'
 // fase risposta (R3): la riga di lavoro dal testo a metà turno
 import { narrationStatusLine } from '../../../shared/narration'
@@ -339,8 +341,10 @@ const COPY_FEEDBACK_MS = 1500
  *  spunta non compare.
  *  Fase design (DS4): il bottone è quello del sistema (Button, ghost, 32 px:
  *  un'icona in una riga) con l'icona a 16. */
-function MessageActions({ entry }: { entry: TranscriptEntry }) {
-  const { t } = useLingui()
+function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCost | null }) {
+  const { t, i18n } = useLingui()
+  const tokens = cost?.tokens.toLocaleString(i18n.locale === 'en' ? 'en' : 'it') ?? ''
+  const usd = cost && cost.usd !== null ? fmtUsd(cost.usd, i18n.locale) : ''
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
     void navigator.clipboard?.writeText(entry.content).then(
@@ -353,10 +357,30 @@ function MessageActions({ entry }: { entry: TranscriptEntry }) {
   }
   const Icon = copied ? Check : Copy
   return (
-    <div className="flex items-center self-end opacity-0 transition group-hover:opacity-100">
+    <div className="flex items-center gap-1 self-end opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
       <Button variant="ghost" size="sm" icon data-testid="message-copy" title={copied ? t`Copiato` : t`Copia`} aria-label={copied ? t`Copiato` : t`Copia`} onClick={onCopy}>
         <Icon className="size-4" />
       </Button>
+      {cost && (
+        <Text as="span" size="small" tone="muted" shrink={false} className="whitespace-nowrap tabular-nums" title={usd ? t`${tokens} token` : t`Modello locale, o prezzo non noto`} testId="message-cost">
+          {!usd ? t`${tokens} token` : cost.partial ? t`almeno ${usd}` : usd}
+        </Text>
+      )}
+    </div>
+  )
+}
+
+/** A bot answer with its actions. The cost is read on demand: a long chat must not query every answer. */
+function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: ReactNode }) {
+  const [cost, setCost] = useState<TurnCost | null>(null)
+  const load = () => {
+    const window = turnWindow(useStore.getState().entries, entry.id)
+    if (window) void api.usageSummary(window[0], window[1], 'agent').then(rows => setCost(turnCost(rows, entry.agentId)), () => undefined)
+  }
+  return (
+    <div className="group flex items-end gap-2" onMouseEnter={load} onFocus={load}>
+      {children}
+      <MessageActions entry={entry} cost={cost} />
     </div>
   )
 }
@@ -1287,14 +1311,13 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       if (message?.type === 'folder-ask') return <FolderAskCard entry={entry} />
       return (
         // la bolla del bot (DS4: BOLLA_BOT), azioni al passaggio (S3.2)
-        <div className="group flex items-end gap-2">
+        <AnswerRow entry={entry}>
           <Reply id={entry.agentId}>
             <BotMarkdown text={entry.content} />
             {meta.fallback && <Text size="small" tone="muted" shrink={false} className="mt-2"><Trans>risposta di ripiego</Trans></Text>}
             {message?.type === 'text' && message.urgent && <Text size="small" tone="destructive" shrink={false} className="mt-2"><Trans>urgente</Trans></Text>}
           </Reply>
-          <MessageActions entry={entry} />
-        </div>
+        </AnswerRow>
       )
     }
     case 'tool-call': {

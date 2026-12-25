@@ -1000,6 +1000,10 @@ msgid "al lavoro"
 msgstr "working"
 
 #: src/renderer/src/components/Chat.tsx
+msgid "almeno {usd}"
+msgstr "at least {usd}"
+
+#: src/renderer/src/components/Chat.tsx
 msgid "Al lavoro: le card di approvazione del figlio compaiono qui."
 msgstr "At work: the child's approval cards appear here."
 
@@ -12136,6 +12140,10 @@ msgstr "(optional)"
 msgid "{step} di 3"
 msgstr "{step} of 3"
 
+#: src/renderer/src/components/Chat.tsx
+msgid "{tokens} token"
+msgstr "{tokens} tokens"
+
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Apri bot"
 msgstr "Open bot"
@@ -12476,6 +12484,10 @@ msgstr "Waiting for verification…"
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Prepara la chiave"
 msgstr "Prepare key"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Modello locale, o prezzo non noto"
+msgstr "Local model, or price unknown"
 
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Stato della protezione non disponibile."
