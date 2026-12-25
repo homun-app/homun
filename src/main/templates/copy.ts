@@ -189,6 +189,10 @@ const flag = (v: unknown) => { if (typeof v !== 'boolean') throw Error('Invalid 
 const when = (v: unknown) => { if (typeof v !== 'string' || !Number.isFinite(Date.parse(v))) throw Error('Invalid date'); return new Date(v).toISOString() }
 const stamp = (v: unknown) => { if (!Number.isSafeInteger(v) || (v as number) < 0) throw Error('Invalid date'); return v as number }
 
+// The model would read what the review cannot show. Single joiners and emoji selectors are ordinary writing.
+const hidden = (body: string) => /[\u200c\u200d\ufe0f]{2}/u.test(body) ||
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(body.replace(/[\u200c\u200d\ufe0f]/gu, ''))
+
 function checked(raw: string): Manifest {
   const m = JSON.parse(raw) as Manifest
   fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents'])
@@ -196,7 +200,8 @@ function checked(raw: string): Manifest {
   const notes = (v: unknown) => list(v, 100000).map(n => {
     fields(n, ['body', 'tier', 'confidence', 'createdAt', 'validFrom', 'validTo'])
     if ((n.tier !== 'core' && n.tier !== 'log') || !['stated', 'inferred', 'external'].includes(n.confidence as string)) throw Error('Invalid note')
-    return { body: text(n.body, 64000), tier: n.tier, confidence: n.confidence, createdAt: when(n.createdAt),
+    const body = text(n.body, 64000)
+    return { body, tier: n.tier, confidence: hidden(body) ? 'external' : n.confidence, createdAt: when(n.createdAt),
       ...(n.validFrom !== undefined ? { validFrom: when(n.validFrom) } : {}), ...(n.validTo !== undefined ? { validTo: when(n.validTo) } : {}) } as Note
   })
   const optional = (v: unknown, limit: number) => v === '' ? '' : text(v, limit)

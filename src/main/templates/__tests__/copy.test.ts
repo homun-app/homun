@@ -212,3 +212,16 @@ it('finishes the shared notes that an interrupted opening of the same copy left 
   await importCopy(folder, digest)
   expect(await listAll(common, { status: ['active'] })).toHaveLength(1)
 })
+
+it.each([['tags', 'Brevi\u{E0049}\u{E0067}', 1], ['zero width', 'Brevi\u200Bbrevi', 1], ['selectors', 'Brevi\uFE0F\uFE0F\uFE0F', 1], ['emoji', 'Brevi 👩‍💻 ❤️', 0]])(
+  'a shared note that hides characters from the reader waits for confirmation (%s)', async (_, body, waiting) => {
+    const { folder } = await office()
+    await profile()
+    const manifest = join(folder, 'homun.json')
+    const copy = JSON.parse(readFileSync(manifest, 'utf8'))
+    copy.shared[0].body = body
+    writeFileSync(manifest, JSON.stringify(copy))
+    const seen = await previewCopy(folder)
+    expect(seen.shared).toEqual(waiting ? [] : [body])
+    expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created', waiting })
+  })
