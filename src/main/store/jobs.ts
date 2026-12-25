@@ -237,11 +237,20 @@ export function recoverExpiredLeases(db: DatabaseSync, now: number): number {
  * All'avvio del daemon: il lock garantisce un solo daemon per directory dati,
  * quindi OGNI job 'leased' appartiene a un processo morto — torna subito in
  * 'queued' invece di aspettare la scadenza del lease (2 minuti).
+ * A turn that keeps taking the engine down would otherwise restart every
+ * second and pay for a model call each time. Two restarts resume at once, then
+ * the wait doubles up to an hour. The work itself is never dropped.
  */
-export function requeueAllLeased(db: DatabaseSync): number {
-  const r = db.prepare("UPDATE jobs SET status = 'queued', lease_until = NULL WHERE status = 'leased'").run()
-  return Number(r.changes)
+export function requeueAllLeased(db: DatabaseSync, now = Date.now()): number {
+  const orphans = db.prepare("SELECT id, attempts FROM jobs WHERE status = 'leased'").all() as Array<{ id: number; attempts: number }>
+  const requeue = db.prepare("UPDATE jobs SET status = 'queued', lease_until = NULL, run_at = max(run_at, ?) WHERE id = ?")
+  for (const { id, attempts } of orphans) {
+    requeue.run(attempts > 2 ? now + Math.min(retryDelayMs(attempts - 2), MAX_CRASH_DELAY_MS) : 0, id)
+  }
+  return orphans.length
 }
+
+const MAX_CRASH_DELAY_MS = 3_600_000
 
 /**
  * Prende in lease i job dovuti: candidate `queued` con run_at<=now per agenti

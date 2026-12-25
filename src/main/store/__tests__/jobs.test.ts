@@ -292,3 +292,39 @@ it('only treats a fresh linked correction for the same agent as pending steering
   expect(consumeQueuedMessage(db, job.id, 'a')).toBe(true)
   expect(hasQueuedCorrection(db, 'a', 44)).toBe(false)
 })
+
+describe('repeated crashes during the same turn', () => {
+  // Every claim below ends with the process dying before the job is closed.
+  const crash = (now: number) => {
+    const [job] = claimDueJobs(db, now, LEASE)
+    requeueAllLeased(db, now)
+    return job
+  }
+
+  it('resumes at once after an isolated restart, then waits longer each time', () => {
+    const { id } = userMsg('a1')
+    const wait = (now: number) => getJobById(db, id)!.run_at - now
+    crash(NOW)
+    expect(wait(NOW)).toBeLessThanOrEqual(0)
+    crash(NOW)
+    expect(wait(NOW)).toBeLessThanOrEqual(0)
+    crash(NOW)
+    expect(wait(NOW)).toBe(30_000)
+    expect(crash(NOW)).toBeUndefined()
+    crash(NOW + 30_000)
+    expect(wait(NOW + 30_000)).toBe(60_000)
+  })
+
+  it('never drops the message and never waits more than an hour', () => {
+    const { id } = userMsg('a1', NOW, 'importante')
+    let now = NOW
+    for (let i = 0; i < 40; i++) {
+      crash(now)
+      const next = getJobById(db, id)!
+      expect(next.status).toBe('queued')
+      expect(next.payload.text).toBe('importante')
+      expect(next.run_at - now).toBeLessThanOrEqual(3_600_000)
+      now = Math.max(now, next.run_at)
+    }
+  })
+})
