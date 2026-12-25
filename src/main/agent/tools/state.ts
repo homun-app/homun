@@ -35,7 +35,7 @@ export const stateDefs: ToolDef[] = [
         trigger: { type: 'object', description: 'Schedule or draft_poll {type:connector_poll,connectorId,tool,intervalMin,idField}. No args.', additionalProperties: true },
         provenance: { type: 'string', enum: ['template', 'agent'], description: "'template' only in a template kickstart" },
         timezone: { type: 'string', description: 'IANA zone. delivery_zone update asks before shifting delivery only. local resets.' },
-        activate: { type: 'boolean', description: 'true: ask approval, born active; default born paused' },
+        activate: { type: 'boolean', description: 'one approval, born active. Try the job first: edits ask again' },
         content: { type: 'string', description: 'Memory content' },
         tier: { type: 'string', enum: ['core', 'log'], description: 'Memory tier' },
         scope: { type: 'string', enum: ['agent', 'user'], description: 'Memory scope' }
