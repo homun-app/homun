@@ -10,6 +10,7 @@ import type { UiText } from '../../../shared/types'
 // Engramma tramite il memory-store (stessa interfaccia verso il modello)
 import { writeMemoryNote, updateMemoryNote, deleteMemoryNote, recallMemories, formatRecallLines, MemoryNoteError, type MemoryTier, type MemoryScope } from '../../memory/memory-store'
 import type { ToolExecResult, ToolTurnContext } from './types'
+import { ownRoutines } from '../own-routines'
 
 /**
  * Fase token · nucleo (R8.3): il testo VERO del result di recall_memory
@@ -210,7 +211,12 @@ export async function recallMemoryTool(
   const owner = sandbox.boxOwnerOf(agentId)
   try {
     const hits = await recallMemories(owner, String(input.query ?? ''))
-    if (!hits.length) return { output: ctx.historyTools ? NO_MEMORY_FOUND_PRIVATE : NO_MEMORY_FOUND, meta: {} }
+    if (!hits.length) {
+      if (!ctx.historyTools) return { output: NO_MEMORY_FOUND, meta: {} }
+      // Small models look for a reminder in memory, find nothing and say it does not exist.
+      const own = await ownRoutines(agentId)
+      return { output: own ? `${NO_MEMORY_FOUND_PRIVATE}\nReminders and recurring checks are not memories: update_state manages them. ${own}` : NO_MEMORY_FOUND_PRIVATE, meta: {} }
+    }
     return { output: formatRecallLines(hits).join('\n'), meta: { memoryIds: hits.map((h) => h.id) } }
   } catch (e) {
     return { output: memoryErrorText(e), meta: { error: true } }

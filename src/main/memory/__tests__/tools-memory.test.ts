@@ -187,6 +187,20 @@ describe('fase memoria-engramma M8: la storia solo dove serve', () => {
     expect(group.output).not.toContain('search_history')
   })
 
+  it('an empty search names the reminders the bot has, only in a private turn', async () => {
+    const { createRoutine, deleteRoutine } = await import('../../store/db')
+    const { groupsNamedInResult, RESULT_ACTIVATES } = await import('../../agent/turn-tools')
+    const { id } = createRoutine(AGENT, 'Fatture Rossi', 'Controlla.', '0 9 * * 1', { enabled: 0 })
+    try {
+      const priv = await exec('recall_memory', { query: 'zzkkqq promemoria' }, { historyTools: true })
+      expect(priv.output).toMatch(/"Fatture Rossi".*Monday.*paused/)
+      expect(priv.output).toContain('update_state')
+      expect(RESULT_ACTIVATES.recall_memory).toContain('tasks')
+      expect(groupsNamedInResult(priv.output, [{ id: 'tasks', internalNames: ['update_state'], tools: [] }] as never)).toEqual(['tasks'])
+      expect((await exec('recall_memory', { query: 'zzkkqq promemoria' })).output).not.toContain('Fatture Rossi')
+    } finally { deleteRoutine(id) }
+  })
+
   it('i turni di GRUPPO non hanno gli strumenti della storia privata (privacy della chat)', async () => {
     const { toolsForTurnSource } = await import('../../agent/connectors-policy')
     const { toolDefs } = await import('../../agent/tools')

@@ -463,7 +463,8 @@ export const RESULT_ACTIVATES: Readonly<Record<string, ReadonlyArray<string>>> =
   web_fetch: ['browser'],
   // fase memoria-engramma (M5): un recall_memory a vuoto nomina
   // search_history (le conversazioni passate): il gruppo arriva da solo
-  recall_memory: ['history']
+  // The bot's own reminders are listed there too and name update_state.
+  recall_memory: ['history', 'tasks']
 }
 
 /** I gruppi il cui NOME DI TOOL compare nel testo di un risultato (parola intera). */
