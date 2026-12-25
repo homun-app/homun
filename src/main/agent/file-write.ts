@@ -16,7 +16,7 @@ import { folderRevision } from '../store/agent-folders'
 //     vero) e se il Cestino non riesce la scrittura non avviene; il file si
 //     crea con O_EXCL (mai sopra un link dell'ultimo minuto).
 // La card la apre il loop, SEMPRE: niente auto-review, niente regola.
-import { existsSync, lstatSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname } from 'node:path'
 import { folderBoundary, shortenHomePath, withinFolders, type BoundaryContext } from './folder-boundary'
 import { spawnRunner, type Runner } from './file-search'
@@ -105,7 +105,8 @@ export async function prepareFileWrite(agentId: string, input: Record<string, un
   }
   const size = Buffer.byteLength(content, 'utf8')
   if (size > FILE_WRITE_MAX_BYTES) return no(`the content is too large (${size} bytes, limit ${FILE_WRITE_MAX_BYTES}).`)
-  // il bersaglio: una cartella non va bene; la cartella che deve contenerlo deve esserci
+  // A folder is not a valid target. Missing subfolders are created by the
+  // approved write, inside the linked folder checked above.
   let replacing = false
   let isDir = false
   try {
@@ -116,7 +117,6 @@ export async function prepareFileWrite(agentId: string, input: Record<string, un
     replacing = false
   }
   if (isDir) return no(`"${short(b.path)}" is a folder: give the path of the file to write inside it.`)
-  if (!replacing && !existsSync(dirname(b.path))) return no(`the folder "${short(dirname(b.path))}" does not exist: write inside an existing folder.`)
   const folder = withinFolders(b.path, writes)!
   return {
     ok: true,
@@ -155,8 +155,14 @@ export async function runFileWrite(agentId: string, plan: WritePlan, input: Reco
       return { output: `scrivi_file: nothing was written. The previous file could not be moved to the Trash (trash ${r.timedOut ? 'did not answer in time' : `exit ${r.exitCode}`}).`, written: false }
     }
   }
+  const parent = dirname(now.path)
+  const newFolder = !existsSync(parent)
   try {
     if (changed()) return { written: false, output: 'Folder access changed. The previous file moved to Trash. No replacement was written.' }
+    if (newFolder) {
+      mkdirSync(parent, { recursive: true })
+      if (ctx.realpath(parent) !== parent) return { written: false, output: 'scrivi_file: nothing was written. The folder changed after the approval.' }
+    }
     // 'wx': O_EXCL — non scrive sopra un link (o un file) comparso dopo il ricontrollo
     writeFileSync(now.path, content, { flag: 'wx', mode: 0o644 })
   } catch (e) {
@@ -164,7 +170,7 @@ export async function runFileWrite(agentId: string, plan: WritePlan, input: Reco
     return { output: `scrivi_file: the file could not be written (${e instanceof Error ? e.message : String(e)}).${lost}`, written: false }
   }
   const what = now.replacing ? 'replaced the existing file (the previous version is in the Trash)' : 'new file'
-  return { output: `Written ${short(now.path)} (${now.size} bytes, ${what}).`, written: true }
+  return { output: `Written ${short(now.path)} (${now.size} bytes, ${what}${newFolder ? ', folder created' : ''}).`, written: true }
 }
 
 // ---- iniezione per i test del loop (come file-exchange) ----

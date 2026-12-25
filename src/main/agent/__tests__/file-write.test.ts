@@ -98,8 +98,7 @@ describe('CM4: scrivi_file — dove si può scrivere', () => {
     }
   })
 
-  it('la cartella che non c\'è, o un percorso che è una cartella: rifiuto in parole', async () => {
-    expect((await prep({ percorso: '~/Fatture/manca/a.txt', contenuto: 'x' })).ok).toBe(false)
+  it('un percorso che è una cartella: rifiuto in parole', async () => {
     expect((await prep({ percorso: '~/Fatture', contenuto: 'x' })).ok).toBe(false)
   })
 })
@@ -190,5 +189,36 @@ describe('CM4: scrivi_file — la card e la scrittura (dopo il clic)', () => {
     expect(r.written).toBe(false)
     expect(readFileSync(join(FATTURE, 'apparso.txt'), 'utf8')).toBe('appreso nel frattempo')
     expect(CALLS).toEqual([])
+  })
+})
+
+describe('missing subfolders of a linked folder', () => {
+  it('creates them only when the approved write runs, and says so', async () => {
+    const path = join(FATTURE, 'Clienti', 'Rossi', 'riepilogo.txt')
+    const input = { percorso: path, contenuto: 'Importo 23.400 euro' }
+    const p = await prep(input)
+    if (!p.ok) throw Error(p.error)
+    expect(existsSync(join(FATTURE, 'Clienti'))).toBe(false)
+    const r = await run(p.plan, input)
+    expect(r.written).toBe(true)
+    expect(r.output).toContain('folder created')
+    expect(readFileSync(path, 'utf8')).toBe('Importo 23.400 euro')
+  })
+  it('refuses when a link takes the place of the new folder after the approval', async () => {
+    const outside = join(BASE, 'fuori')
+    mkdirSync(outside, { recursive: true })
+    const input = { percorso: join(FATTURE, 'Nuova', 'nota.txt'), contenuto: 'x' }
+    const p = await prep(input)
+    if (!p.ok) throw Error(p.error)
+    symlinkSync(outside, join(FATTURE, 'Nuova'))
+    const r = await run(p.plan, input)
+    expect(r.written).toBe(false)
+    expect(existsSync(join(outside, 'nota.txt'))).toBe(false)
+  })
+  it('never creates folders in a read-only or unlinked place', async () => {
+    for (const root of [DOCUMENTI, join(HOME, 'Altrove')]) {
+      expect((await prep({ percorso: join(root, 'Nuova', 'nota.txt'), contenuto: 'x' })).ok).toBe(false)
+      expect(existsSync(join(root, 'Nuova'))).toBe(false)
+    }
   })
 })
