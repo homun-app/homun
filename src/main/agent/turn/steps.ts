@@ -64,7 +64,7 @@ import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
 import { groupMessages, getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
-import { nextPostDepth, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
+import { nextPostDepth, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
 import { PROPOSAL_RESULT } from '../../connectors/install'
@@ -817,7 +817,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             finished: true,
             passed: st.passedSilence,
             posted: st.groupPosted,
-            userContact: turnPrep.scopedEntries().some((e) => e.id > st.turnEntryId && (e.kind === 'send-message' || e.kind === 'approval')),
+            userContact: reachedUser(turnPrep.scopedEntries(), st.turnEntryId),
             freeText: '',
             called: opts.groupTurn.called
           })
@@ -859,7 +859,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             finished: true,
             passed: st.passedSilence,
             posted: st.groupPosted,
-            userContact: turnPrep.scopedEntries().some((e) => e.id > st.turnEntryId && (e.kind === 'send-message' || e.kind === 'approval')),
+            userContact: reachedUser(turnPrep.scopedEntries(), st.turnEntryId),
             freeText: text,
             called: opts.groupTurn.called
           })

@@ -36,6 +36,12 @@ describe('backend host: file via fs/promises (§5.2)', () => {
     expect(out).toContain('sub')
   })
 
+  it('says that a folder is empty instead of returning nothing', async () => {
+    await writeFileInBox(AGENT, 'vuota/x.txt', 'x')
+    rmSync(join(TMP, 'box', 'home', AGENT, 'vuota', 'x.txt'))
+    expect(await listDirectoryInBox(AGENT, 'vuota')).toBe('This folder is empty.')
+  })
+
   it('execCommand host: output intatto e env iniettata', async () => {
     const r = await execCommand(AGENT, 'printf senza-newline')
     expect(r.stdout).toBe('senza-newline')

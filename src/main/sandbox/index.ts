@@ -1080,15 +1080,18 @@ export async function writeFileInBox(agentId: string, path: string, content: str
   await rename(tmp, abs)
 }
 
+// An empty answer reads as a failed tool: a coordinator went on to ask the user for a shell command.
+const EMPTY_FOLDER = 'This folder is empty.'
+
 export async function listDirectoryInBox(agentId: string, path: string): Promise<string> {
   const abs = checkedBoxPath(agentId, path)
   if (sandboxMode() === 'box') {
     const r = await docker((await resolveBoxEngine()).argv.listDir(BOX_CONTAINER, abs), { timeoutMs: 30_000 })
     if (r.exitCode !== 0) throw new Error(r.stderr || `ls fallito (${path})`)
-    return r.stdout
+    return r.stdout.trim() ? r.stdout : EMPTY_FOLDER
   }
   const entries = await readdir(abs, { withFileTypes: true })
-  return entries.map((e) => `${e.isDirectory() ? 'd' : e.isSymbolicLink() ? 'l' : '-'} ${e.name}`).join('\n')
+  return entries.map((e) => `${e.isDirectory() ? 'd' : e.isSymbolicLink() ? 'l' : '-'} ${e.name}`).join('\n') || EMPTY_FOLDER
 }
 
 // ---- fase 11 (punto 4): copia di file tra Mac e box (byte-exact) ----

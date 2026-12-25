@@ -641,6 +641,14 @@ export interface GroupRecoveryInput {
 }
 
 /**
+ * Whether the turn left the user something to read or decide. A permission already
+ * decided is not a delivery: counting it lost a delegation written as plain text.
+ */
+export const reachedUser = (entries: readonly { id: number; kind: string; meta?: unknown }[], since: number): boolean =>
+  entries.some(e => e.id > since && (e.kind === 'send-message' ||
+    (e.kind === 'approval' && (e.meta as { status?: string } | null)?.status === 'pending')))
+
+/**
  * needsGroupRecovery (pura, E2): un turno di gruppo finito FINISHED senza
  * post, senza pass e senza contatto con l'utente, ma CON testo libero, è una
  * consegna scritta come ragionamento che nessuno ha letto — il loop fa UNA
