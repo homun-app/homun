@@ -1,12 +1,19 @@
 // These constraints can stop an action or request a fresh read. They never grant permission.
 export type Direction = { from: string; to: string }
 const clean = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
+// "da mandare a mia sorella": a lower-case infinitive after "da" is something to do. A place is written with a capital.
+const errand = /^(?:far )?\p{Ll}+(?:[aei]re|r(?:[mtcvs]i|l[oaie]|gli(?:el[oaie])?|ne))(?= |$)/u
+const person = /^(?:mi[oae]|miei|tu[oae]|tuoi|su[oae]|suoi|nostr[oaie]|vostr[oaie]|my|your|his|her|our|their)\b/
+const period = /^(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)(?= |$)/
+
 export function direction(text: string): Direction | undefined {
-  const match = /\b(?:da|from)\s+([\p{L}.'’ -]{2,52}?)\s+(?:a|to|verso)\s+([\p{L}.'’ -]{2,52}?)(?=\s+(?:intorno|ore|alle|dalle|entro|del|per|il|domani|oggi|su|con|in|around|at|on|by|tomorrow|today|for|without|senza|\d)\b|[,;!?.\n]|$)/iu.exec(text.trim())
-  if (!match) return
-  const from = clean(match[1]), to = clean(match[2])
-  if (!from || !to || from.includes(to) || to.includes(from)) return
-  return { from, to }
+  for (const match of text.trim().matchAll(/\b(?:da|from)\s+([\p{L}.'’ -]{2,52}?)\s+(?:a|to|verso)\s+([\p{L}.'’ -]{2,52}?)(?=\s+(?:intorno|ore|alle|dalle|entro|del|per|il|domani|oggi|su|con|in|around|at|on|by|tomorrow|today|for|without|senza|\d)\b|[,;!?.\n]|$)/giu)) {
+    const from = clean(match[1]!), to = clean(match[2]!)
+    // The first pair of places decides, as before. An errand or a period is not one.
+    if (errand.test(match[1]!.trim()) || person.test(to) || period.test(from) || period.test(to)) continue
+    if (!from || !to || from.includes(to) || to.includes(from)) return
+    return { from, to }
+  }
 }
 
 export function wrongField(goal: Direction, label: string, value: string) {

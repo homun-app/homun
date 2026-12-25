@@ -13,6 +13,16 @@ it('matches multi-word locations against labels and results', () => {
   expect(reversedResults(goal,'- row "08:14 Milano Reggio Emilia"')).toBe(true)
   expect(direction('from New York to Boston at 9')).toEqual({from:'new york',to:'boston'})
 })
+
+it('does not read an errand or a period as a journey', () => {
+  for (const text of [
+    'Preparami un documento sul viaggio. Deve essere pronto da mandare a mia sorella.', 'Una lettera da inviare a Luca entro domani',
+    'un contratto da far firmare a Verdi', 'il preventivo da mandargli a gennaio', 'Vendite da gennaio a marzo', 'aperto da lunedì a venerdì',
+    'the report from Monday to Friday', 'sales from January to March', 'Forward it from Anna to my sister'
+  ]) expect(direction(text), text).toBeUndefined()
+  expect(direction('Treno da Castellammare a Napoli alle 8')).toEqual({from:'castellammare',to:'napoli'})
+  expect(direction('Un biglietto da mandare a Luca, treno da Roma a Milano domani')).toEqual({from:'roma',to:'milano'})
+})
 it('distinguishes follow-through from a completed action or a question', () => {
   for (const s of ['Lo seleziono.', 'Apro la pagina.', "I'll check availability."]) expect(pendingAction(s)).toBe(true)
   for (const s of ['Selezione completata.', 'Procedo?', 'Ho controllato.', 'Non posso continuare.']) expect(pendingAction(s)).toBe(false)
