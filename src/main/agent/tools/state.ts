@@ -30,7 +30,7 @@ export const stateDefs: ToolDef[] = [
         id: { type: 'number', description: 'Routine or memory id' },
         name: { type: 'string', description: 'Routine name (create)' },
         description: { type: 'string', description: 'Description' },
-        prompt: { type: 'string', description: 'Prompt the routine runs' },
+        prompt: { type: 'string', description: 'Prompt the routine runs (each run sees its latest reports)' },
         schedule: { type: 'string', description: 'Cron, e.g. "30 8 * * 1-5"' },
         trigger: { type: 'object', description: 'Schedule or draft_poll {type:connector_poll,connectorId,tool,intervalMin,idField}. No args.', additionalProperties: true },
         provenance: { type: 'string', enum: ['template', 'agent'], description: "'template' only in a template kickstart" },

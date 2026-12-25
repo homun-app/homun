@@ -12,6 +12,8 @@
 // consegnato (il modello può VERIFICARE), i duplicati non vengono riconsegnati
 // e più messaggi di fila senza lavoro in mezzo non diventano chat.
 
+import { formatExternalDataEvidence } from '../../shared/agent-message'
+
 /** Quanti caratteri del testo consegnato tornano al modello nel tool result. */
 export const DELIVERED_PREVIEW_CHARS = 120
 
@@ -174,4 +176,37 @@ export function routineProgress(entries: readonly import('../../shared/types').T
     sendsSinceWork++
   }
   return { texts, urgentUsed, sendsSinceWork }
+}
+
+const EARLIER_REPORTS = 3
+const EARLIER_REPORT_CHARS = 2000
+
+// What a recurring check already told the user. Memories written while reading
+// the web wait for the user's confirmation, so they cannot carry this state.
+export function earlierRoutineReports(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number, title: string) {
+  const reports: { at: number; text: string; contaminated: boolean }[] = []
+  let own = false
+  for (const e of entries) {
+    if (e.id >= opening) break
+    const m = e.meta
+    if (e.kind === 'message' && e.role === 'user' && m?.revisionOf == null) {
+      own = m?.initiator === 'ROUTINE' && m.routineTitle === title
+    } else if (e.kind === 'event' && m?.turnEnd) own = false
+    const created = m?.automation as { action?: unknown; name?: unknown } | undefined
+    if (created?.action === 'create' && created.name === title) own = true
+    const text = (m?.message as { type?: unknown; text?: unknown } | undefined)
+    if (!own || e.kind !== 'send-message' || e.role !== 'assistant' || m?.agentSend || text?.type !== 'text' ||
+        typeof text.text !== 'string' || !text.text.trim()) continue
+    const body = text.text.trim()
+    reports.push({ at: e.createdAt, contaminated: m?.contaminated === true,
+      text: body.length > EARLIER_REPORT_CHARS ? body.slice(0, EARLIER_REPORT_CHARS) + '…' : body })
+  }
+  const last = reports.slice(-EARLIER_REPORTS)
+  return { reports: last, contaminated: last.some(r => r.contaminated) }
+}
+
+export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
+  return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
+    'report only what is new or changed. No saved memory is needed for this.\n' +
+    formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
 }

@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   routineProgress, deliveredResultText, alreadyDeliveredResult, isDuplicateSend,
   isWorkTool, messageCapResult, previewOf, DELIVERED_PREVIEW_CHARS,
-  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn
-} from '../turn-sends'
+  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn, earlierRoutineReports } from '../turn-sends'
 
 describe('previewOf / deliveredResultText (punto 0b)', () => {
   it('il result riporta l\'inizio del testo e dice di non ripeterlo', () => {
@@ -160,5 +159,35 @@ describe('routineProgress on a scoped transcript', () => {
       expect(routineProgress([...rows, { ...result, meta: { ...result.meta, ...extra } }], 1, 'Release')).toEqual(expected)
     }
     expect(routineProgress([...rows, result], 1, 'Release')).toEqual({ ...expected, sendsSinceWork: 0 })
+  })
+})
+
+describe('earlier reports of a routine', () => {
+  type E = import('../../../shared/types').TranscriptEntry
+  let id = 0
+  const entry = (kind: string, content: string, meta: object = {}, role = 'assistant') =>
+    ({ id: ++id, agentId: 'a', kind, role, content, meta, createdAt: Date.UTC(2026, 11, 7 + id) }) as unknown as E
+  const opening = (title: string) => entry('message', '[recurring routine]', { initiator: 'ROUTINE', routineTitle: title }, 'user')
+  const said = (text: string, meta: object = {}) => entry('send-message', text, { message: { type: 'text', text }, ...meta })
+  const end = () => entry('event', 'Fine', { turnEnd: 'FINISHED' })
+
+  it('collects the last reports of that routine only, oldest first', () => {
+    const list = [
+      opening('Usato'), said('uno'), end(), opening('Altro'), said('di un altro'), end(),
+      opening('Usato'), end(), said('fuori dal turno'),
+      ...['due', 'tre', 'quattro'].flatMap(t => [opening('Usato'), said(t, { contaminated: true }), end()]), opening('Usato')
+    ]
+    const r = earlierRoutineReports(list, list.at(-1)!.id, 'Usato')
+    expect(r.reports.map(x => x.text)).toEqual(['due', 'tre', 'quattro'])
+    expect(r.contaminated).toBe(true)
+  })
+  it('starts from what the bot said when it created the routine', () => {
+    const list = [entry('message', 'ogni lunedì', {}, 'user'), entry('event', 'Routine creata', { automation: { action: 'create', id: 1, name: 'Usato' } }),
+      said('Punto di partenza: 98 €'), end(), opening('Usato')]
+    expect(earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports.map(x => x.text)).toEqual(['Punto di partenza: 98 €'])
+  })
+  it('keeps long reports short', () => {
+    const list = [opening('Usato'), said('x'.repeat(9000)), end(), opening('Usato')]
+    expect(earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports[0]!.text.length).toBeLessThanOrEqual(2001)
   })
 })
