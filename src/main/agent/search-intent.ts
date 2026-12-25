@@ -37,24 +37,26 @@ export function pendingAction(text: string) {
   return !text.includes('?') && /^(?:(?:ora|adesso|quindi|intanto|allora|now)[, ]+)?(?:(?:lo|la|li|le|ti|te lo|mi)\s+)?(?:seleziono|scelgo|controllo|verifico|cerco|apro|compilo|proseguo|procedo|clicco|applico|prenoto|continuo|vado a|i(?:'ll|’ll| will| am going to) (?:select|choose|check|verify|search|open|fill|continue|click|book|proceed))\b/i.test(last)
 }
 
-const searchField = /(^|[^\p{L}])(cerca|ricerca|trova|search|find|query)([^\p{L}]|$)/iu
-const searchParam = /^(q|query|search|cerca|k|kw|keywords?|term)$/i
+// The whole label must read as a search box: "Find an adviser, leave a message" is a form.
+const searchField = /^(?:cerca|ricerca|search)(?: (?:(?:nel|in(?: the)?|this|su(?:l)?|our) )?(?:sito|site|store|shop|negozio|catalogo|catalog|prodott[oi]|products?|articoli|items|annunci|listings))?[ .…:]*$/i
+const searchParam = /^(?:q|s|query|search|cerca|ricerca|k|kw|keywords?|term)$/i
 
 /**
  * True when submitting a field only looked something up: the browser moved, on
- * the same site, to an address that carries exactly the typed text, and the
- * field is a search box. An unnamed field counts only with a usual search
- * parameter. Any other form keeps its unknown outcome.
+ * the same site, to an address that carries exactly the typed text, and both
+ * the field and the parameter are those of a search. A native search box needs
+ * no usual parameter, a field without a name needs one. Anything unclear keeps
+ * its unknown outcome.
  */
 export function searchLanded(field: { role?: string; name?: string } | null | undefined, typed: string, from: string | null, to: string | null) {
   const text = typed.trim().toLowerCase()
-  if (!text || !from || !to || from === to) return false
+  if (!text || text.includes('@') || !from || !to || from === to) return false
   let a: URL, b: URL
   try { a = new URL(from); b = new URL(to) } catch { return false }
   if (a.origin !== b.origin) return false
-  const named = field?.role === 'searchbox' || searchField.test(field?.name ?? '')
-  if (!named && field?.name?.trim()) return false
-  return [...b.searchParams].some(([key, value]) => value.trim().toLowerCase() === text && (named || searchParam.test(key)))
+  const native = field?.role === 'searchbox', name = field?.name?.trim() ?? ''
+  if (!native && name && !searchField.test(name)) return false
+  return [...b.searchParams].some(([key, value]) => value.trim().toLowerCase() === text && (native || searchParam.test(key)))
 }
 
 // Probe the specific control in the current document, without returning form data.

@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -54,7 +54,7 @@ import { resumedWeb, resumedPage } from '../resume'
 import { ALREADY_READ_PREFIX } from '../web-tools'
 import { withNoInternetNote } from '../../sandbox/box-egress'
 import { nextWithDeadline, StreamDeadlineError } from '../stream-deadline'
-import { isWorkTool } from '../turn-sends'
+import { isWorkTool, routineSkippedSource } from '../turn-sends'
 import { coerceToolArgs } from '../tool-args'
 import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStrayNoResponse } from '../silent-reply'
 import { nextRoute, fallbackEligible } from '../model-fallback'
@@ -243,6 +243,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let createdLogin: string | undefined
   let formRetries = 0
   let continueNudges = 0
+  let sourceNudged = false
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -683,6 +684,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (!final.toolCalls?.length) {
       // ---- fase risposta (R1–R5): il testo finale È la risposta ----
       if (ctx.replyTurn) {
+        // Asked once: a check that cannot reach its source must still be able to say so.
+        if (!sourceNudged && source === 'routine' && typeof opts.title === 'string' && text.trim() && turnPrep.turnTools.length &&
+            step + 1 < MAX_STEPS && !squad && opts.taskId === undefined && !opts.subagent &&
+            routineSkippedSource(turnPrep.scopedEntries(), st.turnEntryId, opts.title)) {
+          sourceNudged = true
+          updateEntryContent(entry.id, text)
+          if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+          turnPrep.messages.push({ role: 'assistant', content: text },
+            { role: 'user', content: withSentStamp(SOURCE_NUDGE, Date.now(), turnPrep.sentZone) })
+          continue
+        }
         // R4.1: il silenzio esplicito dei turni automatici — il segnale
         // esatto, anche ripetuto o con spazi: nessun messaggio, turno
         // FINISHED come oggi quando non si chiama send_to_user

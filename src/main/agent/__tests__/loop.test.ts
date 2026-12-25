@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1787,6 +1787,29 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect(opening.content.match(/<\/dato_esterno>/g)).toHaveLength(1)
     // The visible transcript stays as the user wrote it.
     expect(h.db.entries.filter(e => e.kind === 'message').every(e => !e.content.includes('already reported'))).toBe(true)
+  })
+
+  it('a recurring check that skips the source it read before is sent back to it once', async () => {
+    browserState.available = true
+    const run = () => runTurn(AGENT, '[recurring routine: Usato] cerca novità su https://spa.example/prenota', emit, undefined, {
+      source: 'routine', title: 'Usato', initiator: 'ROUTINE', extraMeta: { routineTitle: 'Usato' }
+    })
+    const fetch = (id: string) => ({ toolCalls: [{ id, name: 'browser_open', arguments: JSON.stringify({ url: 'https://spa.example/prenota' }) }] })
+    const nudged = () => h.llm.calls.filter(c => String(c.at(-1)!.content).includes(SOURCE_NUDGE)).length
+    h.llm.queue = [fetch('f1'), { text: 'OM-1, 98 €' }]
+    await run()
+    expect(nudged()).toBe(0)
+    // Same words as last week, nothing read today.
+    h.llm.queue = [{ text: 'NO_RESPONSE' }, fetch('f2'), { text: 'Novità: OM-1, 79 €' }]
+    await run()
+    expect(nudged()).toBe(1)
+    expect(h.db.entries.findLast(e => e.kind === 'send-message')?.content).toContain('79 €')
+    // A stubborn model is not asked forever.
+    h.llm.queue = [{ text: 'NO_RESPONSE' }, { text: 'NO_RESPONSE' }]
+    await run()
+    expect(nudged()).toBe(2)
+    expect(h.db.entries.findLast(e => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
+    browserState.available = false
   })
 
   it('an empty reply in the middle of the work continues with the tools instead of ending on a promise', async () => {

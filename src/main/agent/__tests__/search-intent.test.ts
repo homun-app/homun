@@ -31,6 +31,12 @@ it('recognizes a search from the page it landed on, never a form that sends data
   expect(searchLanded(box, 'desk', from, 'https://other.example/r?q=desk')).toBe(false)
   expect(searchLanded(box, ' ', from, 'https://shop.example/r?q=')).toBe(false)
   // Other forms can use the address too: they stay locked.
+  for (const name of ['Trova un consulente: lascia un messaggio', 'How did you find us?', 'Cerca lavoro con noi', 'Query for support'])
+    expect(searchLanded({ role: 'textbox', name }, 'desk', from, 'https://shop.example/send?q=desk')).toBe(false)
+  expect(searchLanded(box, 'desk', from, 'https://shop.example/send?message=desk')).toBe(false)
+  expect(searchLanded({ role: 'searchbox', name: 'Cerca' }, 'a@b.example', from, 'https://shop.example/r?q=a@b.example')).toBe(false)
+  for (const name of ['Search products', 'Cerca nel sito', 'Cerca prodotti...', 'Ricerca'])
+    expect(searchLanded({ role: 'textbox', name }, 'desk', from, 'https://shop.example/r?s=desk')).toBe(true)
   expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?email=a@b.example')).toBe(false)
   expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?q=a@b.example')).toBe(false)
 })

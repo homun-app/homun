@@ -206,8 +206,33 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
   return { reports: last, contaminated: last.some(r => r.contaminated) }
 }
 
+// Tools that only keep the bot's own records: they never look at the world.
+const HOUSEKEEPING = /^(?:memory|update_memory|recall_memory|update_state|update_self|find_tools|search_history|task|await_shell)$/
+
+/**
+ * A recurring check whose earlier runs read a source, while this one has not
+ * even tried. The old pages are still in the conversation, so a model can
+ * answer "nothing new" from last week's copy.
+ */
+export function routineSkippedSource(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number, title: string): boolean {
+  const calls = new Set<string>()
+  let own = false, before = false
+  for (const e of entries) {
+    const m = e.meta
+    if (e.kind === 'message' && e.role === 'user' && m?.revisionOf == null) own = m?.initiator === 'ROUTINE' && m.routineTitle === title
+    else if (e.kind === 'event' && m?.turnEnd) own = false
+    if (!own) continue
+    if (e.kind === 'tool-call' && typeof m?.id === 'string' && typeof m.name === 'string' && isWorkTool(m.name) && !HOUSEKEEPING.test(m.name)) {
+      if (e.id > opening) return false
+      calls.add(m.id)
+    } else if (e.id < opening && e.kind === 'tool-result' && typeof m?.callId === 'string' && calls.has(m.callId) && !m.error) before = true
+  }
+  return before
+}
+
 export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
   return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
-    'report only what is new or changed. No saved memory is needed for this.\n' +
+    'report only what is new or changed. No saved memory is needed for this. ' +
+    'Pages and results from earlier runs are out of date: read the source again now, before deciding that nothing changed.\n' +
     formatExternalDataEvidence('routine', reports.map(r => `[${new Date(r.at).toISOString().slice(0, 10)}] ${r.text}`).join('\n\n'))
 }

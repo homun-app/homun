@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   routineProgress, deliveredResultText, alreadyDeliveredResult, isDuplicateSend,
   isWorkTool, messageCapResult, previewOf, DELIVERED_PREVIEW_CHARS,
-  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn, earlierRoutineReports } from '../turn-sends'
+  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn, earlierRoutineReports, routineSkippedSource } from '../turn-sends'
 
 describe('previewOf / deliveredResultText (punto 0b)', () => {
   it('il result riporta l\'inizio del testo e dice di non ripeterlo', () => {
@@ -189,6 +189,20 @@ describe('earlier reports of a routine', () => {
     const list = [entry('message', 'ogni lunedì', {}, 'user'), entry('event', 'Routine creata', { automation: { action: 'create', id: 1, name: 'Usato' } }),
       said('Punto di partenza: 98 €'), end(), opening('Usato')]
     expect(earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports.map(x => x.text)).toEqual(['Punto di partenza: 98 €'])
+  })
+  it('notices a run that read no source although an earlier one did', () => {
+    const used = (name: string, meta: object = {}) => { const c = 'c' + id; return [entry('tool-call', name, { id: c, name }), entry('tool-result', 'ok', { callId: c, ...meta }, 'system')] }
+    const skipped = (before: () => E[], now: () => E[]) => { const past = [opening('Usato'), ...before(), end()], o = opening('Usato'); return routineSkippedSource([...past, o, ...now()], o.id, 'Usato') }
+    const none = () => [], did = (name: string, meta = {}) => () => used(name, meta)
+    expect(skipped(did('browser_open'), none)).toBe(true)
+    expect(skipped(did('web_fetch'), did('recall_memory'))).toBe(true)
+    expect(skipped(did('web_fetch'), did('web_fetch', { error: true }))).toBe(false)
+    expect(skipped(did('web_fetch'), did('browser_open'))).toBe(false)
+    // A plain reminder never needed one.
+    expect(skipped(did('update_memory'), none)).toBe(false)
+    expect(skipped(none, none)).toBe(false)
+    const past = [opening('Usato'), ...used('web_fetch'), end()], other = opening('Altro')
+    expect(routineSkippedSource([...past, other], other.id, 'Altro')).toBe(false)
   })
   it('keeps long reports short', () => {
     const list = [opening('Usato'), said('x'.repeat(9000)), end(), opening('Usato')]
