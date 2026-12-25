@@ -400,6 +400,23 @@ export function firstTurnFittingSummary(entries: TranscriptEntry[], openings: Tr
   return undefined
 }
 
+// A turn too long to replay keeps what the two sides said to each other: the
+// request, its corrections and what was delivered. Only the steps are left out.
+const saidInTurn = (e: TranscriptEntry): boolean => e.kind === 'message' ||
+  (e.kind === 'send-message' && !payloadOf(e)?.agentSend && payloadOf(e)?.call?.name !== 'message_user')
+
+function earlierTurns(visible: TranscriptEntry[], starts: TranscriptEntry[], first: number, room: number, timeZone: string): ChatMessage[] {
+  const digest = visible[0]?.kind === 'summary' && visible[0].content.trim() ? toMessages([visible[0]], timeZone, new Map()) : []
+  let kept: ChatMessage[] = []
+  for (let i = first - 1; i >= 0; i--) {
+    const turn = visible.slice(visible.indexOf(starts[i]!), visible.indexOf(starts[i + 1]!)).filter(saidInTurn)
+    const said = repairToolPairs(toMessages(turn, timeZone, new Map()))
+    if (digest.length + said.length + kept.length > room) break
+    kept = [...said, ...kept]
+  }
+  return digest.length + kept.length <= room ? [...digest, ...kept] : kept
+}
+
 export function buildTurnMessages(
   system: string,
   entries: TranscriptEntry[],
@@ -415,6 +432,8 @@ export function buildTurnMessages(
   const target = opts.openingId === undefined ? starts.at(-1) : starts.find(e => e.id === opts.openingId)
   const trimmed = trimToTurnBoundary(messages, max, new Set(starts.map(e => users.get(e)!)))
   const kept = repairToolPairs(trimmed)
+  const first = trimmed.length < messages.length ? starts.findIndex(e => users.get(e) === trimmed[0]) : -1
+  if (first >= 0) kept.unshift(...earlierTurns(visible, starts, first, max - kept.length, timeZone))
   const opening = target && users.get(target)
   const result: ChatMessage[] = [{ role: 'system', content: system }, ...kept]
   if (!opening || !kept.includes(opening)) return { messages: result }

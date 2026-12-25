@@ -688,3 +688,35 @@ describe('Chart receipts in model history', () => {
     }
   )
 })
+
+describe('a long job does not erase the conversation before it', () => {
+  const longTurn = (request: string, reply: string | null) => [
+    mk('message', 'user', request),
+    ...Array.from({ length: 30 }, (_, i) => [
+      mk('thinking', 'assistant', 'passo ' + i),
+      mk('tool-call', 'assistant', 'browser_click', { id: request + i, name: 'browser_click', arguments: '{}' }),
+      mk('tool-result', 'system', 'pagina ' + i, { callId: request + i })
+    ]).flat(),
+    ...(reply ? [mk('send-message', 'assistant', reply, { message: { type: 'text', text: reply }, final: true })] : []),
+    mk('event', 'system', '', { turnEnd: 'FINISHED' })
+  ]
+
+  it('keeps the request and the delivered reply when the steps no longer fit', () => {
+    const msgs = buildMessages(sys, [...longTurn('Treno da Napoli a Milano', 'RV 9524 alle 08:20, 59,90 €'), mk('message', 'user', 'Prenota quello')])
+    expect(msgs.map(m => unstamped(m.content))).toEqual([sys, 'Treno da Napoli a Milano', 'RV 9524 alle 08:20, 59,90 €', 'Prenota quello'])
+  })
+
+  it('keeps the request of a stopped job, and the digest of what came before', () => {
+    const summary = mk('summary', 'system', 'Marta preferisce le 8', { coversUpTo: 0 })
+    const msgs = buildMessages(sys, [summary, ...longTurn('Treno da Napoli a Milano', null), mk('message', 'user', 'Continua')])
+    expect(msgs[1]!.content).toContain('Marta preferisce le 8')
+    expect(msgs.slice(2).map(m => unstamped(m.content))).toEqual(['Treno da Napoli a Milano', 'Continua'])
+  })
+
+  it('adds whole turns, the most recent first, and never passes the limit', () => {
+    const rows = [...longTurn('uno', 'fatto uno'), ...longTurn('due', 'fatto due'), mk('message', 'user', 'tre')]
+    const two = buildMessages(sys, rows, undefined, { maxMessages: 4 }).slice(1)
+    expect(two.map(m => unstamped(m.content))).toEqual(['due', 'fatto due', 'tre'])
+    expect(buildMessages(sys, rows, undefined, { maxMessages: 1 }).slice(1).map(m => unstamped(m.content))).toEqual(['tre'])
+  })
+})
