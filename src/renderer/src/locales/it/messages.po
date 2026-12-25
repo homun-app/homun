@@ -12679,6 +12679,14 @@ msgid "Questa cartella non è una copia di Homun, oppure è incompleta o modific
 msgstr "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:"
+msgstr "Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{waiting, plural, one {# ricordo attende la tua conferma in Memoria.} other {# ricordi attendono la tua conferma in Memoria.}}"
+msgstr "{waiting, plural, one {# ricordo attende la tua conferma in Memoria.} other {# ricordi attendono la tua conferma in Memoria.}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Copia aperta. Trovi gli assistenti nella barra laterale."
 msgstr "Copia aperta. Trovi gli assistenti nella barra laterale."
 

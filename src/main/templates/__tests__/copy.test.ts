@@ -74,7 +74,7 @@ it('brings everything back in another profile, paused, asking first, and only on
   expect(listAgents()).toEqual([])
   // A new Homun already has its own untouched assistant: an identical one would only be a duplicate.
   const own = createAgent('Homun', 'Main point of contact: coordinates the other bots.')
-  expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created' })
+  expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created', waiting: 0 })
   expect(listAgents().filter(b => b.name === 'Homun').map(b => b.id)).toEqual([own.id])
   const bots = listAgents().filter(b => b.id !== own.id)
   expect(bots.map(b => [b.name, b.description])).toEqual([['Lea', 'Controlla ogni preventivo.'], ['Ugo', '']])
@@ -95,7 +95,7 @@ it('brings everything back in another profile, paused, asking first, and only on
   expect(photo).toMatchObject({ tainted: true, pinned: true, authorAgentId: ugo.id })
   expect([...readFileSync(fileOfItem(photo)!)]).toEqual([1, 2, 3])
 
-  expect(await importCopy(folder, seen.digest)).toEqual({ status: 'existing' })
+  expect(await importCopy(folder, seen.digest)).toEqual({ status: 'existing', waiting: 0 })
   expect(listAgents()).toHaveLength(3)
   expect(allLibraryItems()).toHaveLength(2)
 })
@@ -111,7 +111,7 @@ it('leaves nothing behind when the import fails halfway', async () => {
   expect(listGroups()).toEqual([])
   expect(readdirSync(join(libraryItemDir('x'), '..'))).toEqual([])
   expect(await listAll(await userCell(null), { status: ['active', 'quarantined'] })).toEqual([])
-  expect(await importCopy(folder, digest)).toEqual({ status: 'created' })
+  expect(await importCopy(folder, digest)).toEqual({ status: 'created', waiting: 0 })
   expect((await listAll(await userCell(null)))).toHaveLength(1)
 })
 
@@ -175,4 +175,40 @@ it('keeps the origin of a memory: what came from outside waits for confirmation 
   delete copy.shared[0].confidence
   writeFileSync(manifest, JSON.stringify(copy))
   await expect(previewCopy(folder)).rejects.toThrow()
+})
+
+it('shows every shared note before opening: they also guide the assistants already here', async () => {
+  const { folder } = await office()
+  await profile()
+  expect((await previewCopy(folder)).shared).toEqual(['Preferisco tabelle brevi'])
+  const manifest = join(folder, 'homun.json')
+  const copy = JSON.parse(readFileSync(manifest, 'utf8'))
+  copy.shared[0].confidence = 'external'
+  writeFileSync(manifest, JSON.stringify(copy))
+  const seen = await previewCopy(folder)
+  expect(seen.shared).toEqual([])
+  expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created', waiting: 1 })
+})
+
+it('never activates a waiting note that came from outside or from a different copy', async () => {
+  const { folder } = await office()
+  const { digest } = await previewCopy(folder)
+  for (const [source, confidence] of [['homun:copy-import:' + digest, 'external'], ['homun:copy-import:' + 'a'.repeat(64), 'stated'], ['homun:copy-import', 'stated']] as const) {
+    await profile()
+    const common = await userCell(null)
+    await common.put({ body: 'Preferisco tabelle brevi', tags: ['core'], source, confidence, status: 'quarantined', extensions: {} })
+    await importCopy(folder, digest)
+    expect(await listAll(common, { status: ['active'] })).toEqual([])
+    expect(await listAll(common, { status: ['quarantined'] })).toHaveLength(1)
+  }
+})
+
+it('finishes the shared notes that an interrupted opening of the same copy left waiting', async () => {
+  const { folder } = await office()
+  const { digest } = await previewCopy(folder)
+  await profile()
+  const common = await userCell(null)
+  await common.put({ body: 'Preferisco tabelle brevi', tags: ['core'], source: 'homun:copy-import:' + digest, confidence: 'stated', status: 'quarantined', extensions: {} })
+  await importCopy(folder, digest)
+  expect(await listAll(common, { status: ['active'] })).toHaveLength(1)
 })

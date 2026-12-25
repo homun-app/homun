@@ -5,7 +5,7 @@ import type { CopyMade, CopySeen } from '../../../../shared/types'
 import { api } from '../../store'
 import { Button } from '../ui/button'
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog'
-import { ReviewDialogContent, ReviewHeading } from '../ui/review'
+import { ReviewDialogContent, ReviewHeading, ReviewList } from '../ui/review'
 import { Text } from '../ui/text'
 import { SettingsGroup } from './SettingsGroup'
 import { SettingsRow } from './SettingsRow'
@@ -27,6 +27,7 @@ export function OfficeCopy() {
   const [made, setMade] = useState<CopyMade>()
   const [seen, setSeen] = useState<CopySeen>()
   const [status, report] = useState<'unsaved' | 'invalid' | 'created' | 'existing' | 'failed'>()
+  const [waiting, setWaiting] = useState(0)
   const trigger = useRef<HTMLButtonElement>(null)
 
   async function run(step: 'save' | 'review' | 'open') {
@@ -38,7 +39,9 @@ export function OfficeCopy() {
       if (step === 'save') setMade(await api.copySave() ?? undefined)
       else if (step === 'review') setSeen(await api.copyReview() ?? undefined)
       else {
-        report((await api.copyOpen()).status)
+        const opened = await api.copyOpen()
+        setWaiting(opened.waiting)
+        report(opened.status)
         setSeen(undefined)
       }
     } catch { report(step === 'save' ? 'unsaved' : step === 'review' ? 'invalid' : 'failed') }
@@ -48,7 +51,7 @@ export function OfficeCopy() {
   const message = status && <Text role="status" size="small" tone={status === 'created' || status === 'existing' ? 'ok' : 'destructive'} data-testid="copy-status">
     {status === 'unsaved' ? <Trans>Copia non salvata. Controlla lo spazio e la cartella, poi riprova.</Trans>
       : status === 'invalid' ? <Trans>Questa cartella non è una copia di Homun, oppure è incompleta o modificata.</Trans>
-      : status === 'created' ? <Trans>Copia aperta. Trovi gli assistenti nella barra laterale.</Trans>
+      : status === 'created' ? <><Trans>Copia aperta. Trovi gli assistenti nella barra laterale.</Trans>{waiting > 0 && <>{' '}<Plural value={waiting} one="# ricordo attende la tua conferma in Memoria." other="# ricordi attendono la tua conferma in Memoria." /></>}</>
       : status === 'existing' ? <Trans>Questa copia è già stata aperta qui.</Trans>
       : <Trans>Copia non aperta. Qui non è cambiato niente, riprova.</Trans>}
   </Text>
@@ -75,6 +78,10 @@ export function OfficeCopy() {
         <DialogHeader><DialogTitle><ReviewHeading id="copy-heading"><Trans>Apri questa copia?</Trans></ReviewHeading></DialogTitle></DialogHeader>
         <Text className="break-words">{seen.names.map((name, i) => <span key={i}>{i > 0 && ', '}<bdi>{name}</bdi></span>)}</Text>
         <Text size="small"><Contents bots={seen.names.length} {...seen} /></Text>
+        {seen.shared.length > 0 && <>
+          <Text size="small"><Trans>Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:</Trans></Text>
+          <ReviewList><ul data-testid="copy-shared">{seen.shared.map((note, i) => <li key={i}><Text size="small" className="break-words whitespace-pre-wrap"><bdi>{note}</bdi></Text></li>)}</ul></ReviewList>
+        </>}
         <Text size="small"><Trans>Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti.</Trans></Text>
         <Text size="small" tone="muted"><Trans>I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia.</Trans></Text>
         {seen.existing && <Text size="small"><Trans>Questa copia è già stata aperta qui.</Trans></Text>}

@@ -11,7 +11,7 @@ import { triggerShapeErrors } from '../../shared/triggers'
 import { describeTrigger } from '../../shared/cron-human'
 import { BOT_COLORS, BOT_FAMILIES } from '../../shared/avatar'
 import type { AgentAvatar, RoutineTrigger } from '../../shared/types'
-import type { CopyMade, CopySeen } from '../../shared/types/copy'
+import type { CopyMade, CopyOpened, CopySeen } from '../../shared/types/copy'
 import { parseCron } from '../../daemon/cron'
 import { deliveryTransaction } from '../store/delivery'
 import { createAgent, createRoutine, db, getSetting, listAgents, listRoutines, setSetting, updateAgent } from '../store/db'
@@ -265,15 +265,17 @@ export async function previewCopy(folder: string): Promise<CopySeen> {
   const { manifest: m, digest, document } = await read(folder)
   for (const d of m.documents) await document(d)
   return { digest, createdAt: m.createdAt, existing: already(digest, m.bots), names: m.bots.map(b => b.name),
+    // Shown in full: once open they also guide the assistants already here.
+    shared: m.shared.filter(n => n.confidence !== 'external').map(n => n.body),
     notes: m.shared.length + m.bots.reduce((n, b) => n + b.notes.length, 0),
     routines: m.bots.reduce((n, b) => n + b.routines.length, 0), squads: m.squads.length, documents: m.documents.length }
 }
 
-async function install(folder: string, digest: string): Promise<{ status: 'created' | 'existing' }> {
+async function install(folder: string, digest: string): Promise<CopyOpened> {
   const copy = await read(folder)
   if (copy.digest !== digest) throw Error('The copy changed after the review')
   const m = copy.manifest
-  if (already(digest, m.bots)) return { status: 'existing' }
+  if (already(digest, m.bots)) return { status: 'existing', waiting: 0 }
   await cleanup()
   // The untouched assistant every Homun starts with is already here. One that a team or a
   // document names is always created anew: a copy never borrows an assistant with its permissions.
@@ -286,7 +288,7 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
   const bots = m.bots.filter(b => !own.has(b.key))
   const ids = new Map([...own, ...bots.map(b => [b.key, 'agent_' + randomUUID().replaceAll('-', '')] as const)])
   const folders: string[] = []
-  const remember = (cell: EngrammaCell, n: Note, scope: 'agent' | 'user') => cell.put({ body: n.body, tags: [n.tier], source: SOURCE, confidence: n.confidence, status: 'quarantined',
+  const remember = (cell: EngrammaCell, n: Note, scope: 'agent' | 'user') => cell.put({ body: n.body, tags: [n.tier], source: SOURCE + ':' + digest, confidence: n.confidence, status: 'quarantined',
     createdAt: n.createdAt, ...(n.validFrom ? { validFrom: n.validFrom } : {}), ...(n.validTo ? { validTo: n.validTo } : {}),
     extensions: { 'x-homun': { tier: n.tier, scope } } })
   // Every note is born waiting and becomes active only once everything else is in place.
@@ -328,8 +330,8 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
       const prior = known.get(n.body)
       const note = prior ?? await remember(common, n, 'user')
       if (!prior) { shared.push(note.id); known.set(n.body, note) }
-      // Left by an interrupted import: finish it. Anything else waiting stays the person's choice.
-      if (n.confidence !== 'external' && note.status === 'quarantined' && note.source === SOURCE) waiting.push({ cell: common, id: note.id })
+      // Left by an interrupted import of this same copy: finish it. Anything else waiting stays the person's choice.
+      if (n.confidence !== 'external' && note.confidence !== 'external' && note.status === 'quarantined' && note.source === SOURCE + ':' + digest) waiting.push({ cell: common, id: note.id })
     }
     deliveryTransaction(db(), () => {
       for (const b of bots) {
@@ -356,8 +358,9 @@ async function install(folder: string, digest: string): Promise<{ status: 'creat
     throw e
   }
   // From here a crash loses nothing: what is left waits in Memory for a confirmation.
-  for (const n of waiting) await n.cell.confirm(n.id)
-  return { status: 'created' }
+  let left = [...m.shared, ...bots.flatMap(b => b.notes)].filter(n => n.confidence === 'external').length
+  for (const n of waiting) await n.cell.confirm(n.id).catch(() => { left++ })
+  return { status: 'created', waiting: left }
 }
 
 export const importCopy = (folder: string, digest: string) => serial(() => install(folder, digest))
