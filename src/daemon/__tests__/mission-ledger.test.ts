@@ -390,6 +390,32 @@ it('stops a specialist at once on pause and lets the same assignment finish afte
   } finally { close() }
 })
 
+it.each([true, false])('on pause cuts the coordinator short only when its message is already out (%s)', async posted => {
+  const { id, root, lead, post, info, close } = fixture()
+  const interrupt = vi.fn()
+  try {
+    let end = () => {}
+    const running = new Promise<void>(resolve => { end = resolve })
+    interrupt.mockImplementation(() => end())
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), { now: Date.now, interrupt, armTimeout: () => () => {},
+        runTurn: async () => {
+          if (posted) scheduleTurnsForMessage(post('@Max verify') as never, emit)
+          await running
+        } }, job, emit)
+    } }, () => {})
+    worker.tick()
+    missionCommand(id, { action: 'pause', root })
+    await new Promise(r => setTimeout(r, 500))
+    expect(interrupt.mock.calls).toEqual(posted ? [[lead.id]] : [])
+    end()
+    await worker.drain()
+    expect(info().state).toBe('paused')
+    const turn = db().prepare('SELECT outcome FROM group_turns WHERE group_id=? AND member_id=?').get(id, lead.id)
+    expect(turn?.outcome).toBe(posted ? 'SENT' : 'PASS')
+  } finally { close() }
+})
+
 it('gives a specialist full time again when the pause lasted longer than its assignment', async () => {
   const { id, root, lead, post, info, close } = fixture()
   try {
