@@ -207,6 +207,11 @@ export function expandFacadeCall(call: { name: string; arguments: string }, sche
   if (spec.name === 'memory' && internal === 'update_memory') {
     rest.action = action === 'save' ? (rest.id !== undefined ? 'update' : 'write') : action
   }
+  // read_document takes a title in `id`; an unknown one comes back with the list of documents
+  if (internal === 'read_document' && rest.id === undefined && typeof rest.title === 'string') {
+    rest.id = rest.title
+    delete rest.title
+  }
   const required = entry[1].required ?? (def.parameters ? requiredParamsOf(def as ToolDef) : [])
   const missing = required.filter((p) => rest[p] === undefined)
   if (missing.length) {

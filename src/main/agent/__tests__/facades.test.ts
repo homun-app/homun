@@ -153,3 +153,12 @@ describe('fase token (T3): expandFacadeCall', () => {
     expect(FACADE_ACTIONS.size).toBe(4)
   })
 })
+
+it('reads a document asked by title, which small models pass under its own name', () => {
+  const read = (args: Record<string, unknown>) =>
+    expandFacadeCall({ name: 'document', arguments: JSON.stringify({ action: 'read', ...args }) }, schemaOf)
+  expect(read({ title: 'Regole scrivania' })).toEqual({ ok: true, name: 'read_document', arguments: '{"id":"Regole scrivania"}' })
+  expect(read({ id: 'lib_1', title: 'Altro' })).toMatchObject({ ok: true, arguments: expect.stringContaining('"id":"lib_1"') })
+  // Editing still needs the exact id: a title could match the wrong document.
+  expect(expandFacadeCall({ name: 'document', arguments: '{"action":"edit","title":"X","edits":[]}' }, schemaOf).ok).toBe(false)
+})
