@@ -171,28 +171,38 @@ export type EditCheck =
   | { ok: true; text: string }
   | { ok: false; error: string }
 
+/** The line of the document sharing most words with the text that was not found, to copy from. */
+function closestLine(text: string, wanted: string): string | null {
+  const words = (x: string): Set<string> => new Set(x.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])
+  const target = words(wanted.split('\n').find(l => l.trim()) ?? '')
+  let best: string | null = null, score = 0
+  for (const line of text.split('\n')) {
+    const shared = [...words(line)].filter(w => target.has(w)).length
+    if (shared > score) { best = line; score = shared }
+  }
+  return best !== null && score * 2 >= target.size ? best.slice(0, 400) : null
+}
+
 /**
- * Applica le modifiche esatte `old → new` in ordine (PURO, punto 2): ogni
- * `old` deve comparire ESATTAMENTE una volta nella versione corrente, altrimenti
- * l'errore dice quante volte compare e NESSUNA modifica si applica (mai
- * modifiche parziali).
+ * Applies the exact `old → new` replacements in order. Each `old` must appear
+ * exactly once in the text as left by the edits before it, otherwise nothing is
+ * applied. Every edit that does not match is reported together: rewriting a long
+ * list once per mistake cost a trial its whole time.
  */
 export function applyExactEdits(current: string, edits: Array<{ old: string; new: string }>): EditCheck {
   if (!edits.length) return { ok: false, error: 'no edits: edits [{old, new}] are required' }
   let text = current
-  for (let i = 0; i < edits.length; i++) {
-    const e = edits[i]!
-    if (!e.old) return { ok: false, error: `edit no. ${i + 1}: empty old` }
+  const errors: string[] = []
+  for (const [i, e] of edits.entries()) {
+    if (!e.old) { errors.push(`edit no. ${i + 1}: empty old`); continue }
     const count = text.split(e.old).length - 1
-    if (count === 0) {
-      return { ok: false, error: `edit no. ${i + 1}: "${e.old.slice(0, 80)}${e.old.length > 80 ? '…' : ''}" does not appear in the document (0 times): no edit applied` }
-    }
-    if (count > 1) {
-      return { ok: false, error: `edit no. ${i + 1}: "${e.old.slice(0, 80)}${e.old.length > 80 ? '…' : ''}" appears ${count} times (it must appear exactly once): no edit applied` }
-    }
-    text = text.replace(e.old, e.new)
+    if (count === 1) { text = text.replace(e.old, () => e.new); continue }
+    const quoted = `edit no. ${i + 1}: "${e.old.slice(0, 80)}${e.old.length > 80 ? '…' : ''}"`
+    if (count > 1) { errors.push(`${quoted} appears ${count} times (it must appear exactly once)`); continue }
+    const near = closestLine(text, e.old)
+    errors.push(`${quoted} does not appear in the document (0 times)${near ? `. Closest line now: ${JSON.stringify(near)}` : ''}`)
   }
-  return { ok: true, text }
+  return errors.length ? { ok: false, error: errors.join('\n') + ': no edit applied' } : { ok: true, text }
 }
 
 // ---- l'HTML autonomo (punto 5) ----
