@@ -189,7 +189,9 @@ export function createLocalModelServer(opts: {
       const key = deps.newApiKey()
       const args = [
         '--host', '127.0.0.1', '--port', String(p), '--jinja', '-c', '32768',
-        '-ngl', '99', '--parallel', '1', '-m', modelFile
+        // Reasoning on this small model takes minutes before the first word: a two-line
+        // answer went from over 70 s without a result to 3 s.
+        '-ngl', '99', '--parallel', '1', '--reasoning', 'off', '-m', modelFile
       ]
       writeLog(`[local-model] starting ${serverBin} on port ${p}`)
       // LC4: la chiave NON sta nella riga di comando (ps la mostrerebbe a

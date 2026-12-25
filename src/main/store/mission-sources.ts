@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { MissionSource } from '../../shared/types/groups'
 
 type Stored = { sources?: unknown; citation?: unknown; excerpt?: unknown; document?: unknown }
@@ -39,6 +40,13 @@ export function revisionBrief(row: { previous?: unknown; feedback?: unknown; rev
       revisionTargets: (JSON.parse(String(row.revision_targets)) as number[]).map(index => ({ index, criterion: criteria[index] }))
     } : {})
   }
+}
+
+/** The user's own corrections to earlier missions of the same team, oldest first. Nothing else from those missions. */
+export function earlierCorrections(db: DatabaseSync, group: number, root: number): string[] {
+  const rows = db.prepare(`SELECT feedback, max(root) AS at FROM team_missions
+    WHERE group_id=? AND root<? AND feedback IS NOT NULL GROUP BY feedback ORDER BY at DESC LIMIT 5`).all(group, root)
+  return rows.map(r => String(r.feedback)).reverse()
 }
 
 // Literal checks concern the entire reviewed version. Relevance is a human decision.

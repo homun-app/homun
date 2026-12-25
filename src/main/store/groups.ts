@@ -10,6 +10,7 @@ import { db, getAgent, listAgents, getEntries, addGrant } from './db'
 import type { TranscriptEntry } from '../../shared/types'
 import { collectPendingApprovals, missionGrantAllowed, squadApprovalCategory, missionGrantTarget, missionGrantKey, squadActivityCounters, MISSION_GRANT_MS, type SquadPendingApproval } from '../agent/squad-approvals'
 import { missionRoot } from './mission-context'
+import { onlyCoordinatorLeft } from './missions'
 import { agentRemovedForJobs, enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
 import {
@@ -1090,7 +1091,7 @@ export function closeIfReady(
     const decision = shouldScheduleClosingTurn({
       coordinatorId,
       chainEnded: scopedTurns(group.id, missionId).length === 0,
-      newsForCoordinator: lastBotPost !== null && lastBotPost > (lastSend ?? 0),
+      newsForCoordinator: (lastBotPost !== null && lastBotPost > (lastSend ?? 0)) || (!!missionId && onlyCoordinatorLeft(missionId)),
       // correzione D3: l'attesa conta solo da quando è NATA la catena (il
       // created_at del suo messaggio root) — un widget di settimane prima mai
       // risposto non blocca per sempre i turni di chiusura

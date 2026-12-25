@@ -117,7 +117,7 @@ it.each(['delivered', 'denied', 'partial', 'reassign', 'revoked', 'changed', 're
   const replies = messages.filter(m => m.reply_to === source.id)
   const summaries = messages.filter(m => m.summary)
   if (!returned) {
-    // No specialist evidence means no automatic closing call.
+    // While the user can still pick another specialist there is no automatic closing call.
     expect(replies).toEqual([])
     expect(summaries).toEqual([])
     expect(info).toMatchObject({ state: 'incomplete', result: null })
@@ -149,8 +149,11 @@ it.each(['delivered', 'denied', 'partial', 'reassign', 'revoked', 'changed', 're
     expect(() => missionCommand(id, command)).toThrow()
     if (status !== 'reassign' && !removed) {
       expect(llmStream).not.toHaveBeenCalled()
-      expect(closings).toEqual([])
-      expect(current().state).toBe('incomplete')
+      // Nobody is left to pick: the coordinator finishes once and discloses the gap.
+      expect(closings).toHaveLength(1)
+      expect(closings[0]).toContain('"unreturnedSpecialists":')
+      expect(closings[0]).not.toContain(finding)
+      expect(current().state).toBe('review')
       return
     }
     expect(turns).toEqual(removed ? [lead.id, peer.id, lead.id] : [lead.id, target.id, peer.id, lead.id])

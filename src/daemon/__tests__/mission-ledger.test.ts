@@ -230,6 +230,58 @@ it('tells the coordinator to finish alone when no specialist can answer, and nam
   expect(await opened([true, true])).not.toContain('"unavailableSpecialists"')
 })
 
+it('asks the coordinator to finish when every addressed specialist fails and nobody can replace them', async () => {
+  const { lead, info, post, close } = fixture(true)
+  try {
+    const real = makeJobRunner(db())
+    reply.mockRejectedValueOnce(Error('private diagnostic')).mockRejectedValueOnce(Error('private diagnostic'))
+    const closings: string[] = []
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      if (job.agent_id !== lead.id) return real(job, emit)
+      await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+        runTurn: async (_, opening) => {
+          if (!job.payload.closing) scheduleTurnsForMessage(post('@Max @Peer verify'), emit)
+          else { closings.push(opening); post('Done alone', true) }
+        } }, job, emit)
+    } }, () => {})
+    for (let i = 0; i < 5; i++) { worker.tick(); await worker.drain() }
+    expect(closings).toHaveLength(1)
+    expect(closings[0]).toContain('"unreturnedSpecialists":2')
+    expect(info()).toMatchObject({ state: 'review', result: 'Done alone' })
+  } finally { close() }
+})
+
+it('gives a new mission the corrections the user made to earlier ones of the same team, and no other team', async () => {
+  const { id, root, lead, info, post, close } = fixture()
+  const opened = async (group: number, mission: number) => {
+    let opening = ''
+    const worker = new JobWorker(db(), { now: Date.now, runJob: async (job, emit) => {
+      await runGroupTurnJob(db(), { now: Date.now, interrupt: () => {}, armTimeout: () => () => {},
+        runTurn: async (_, text) => { if (job.payload.missionId === mission) opening ||= text } }, job, emit)
+    } }, () => {})
+    worker.tick(); await worker.drain()
+    return opening
+  }
+  try {
+    expect(await opened(id, root)).not.toContain('"earlierCorrections"')
+    post('First draft', true)
+    const revised = missionCommand(id, { action: 'revise', root, version: info().version, feedback: 'Amounts always exclude VAT' })
+    const correcting = await opened(id, revised)
+    expect(correcting).toContain('"correction":"Amounts always exclude VAT"')
+    expect(correcting).not.toContain('"earlierCorrections"')
+    db().prepare("UPDATE jobs SET status='done' WHERE json_extract(payload_json,'$.missionId')=?").run(revised)
+    const next = missionCommand(id, { action: 'start', objective: 'Another quote', criteria: ['Review'] })
+    expect(await opened(id, next)).toContain('"earlierCorrections":["Amounts always exclude VAT"]')
+    const other = createGroup('Elsewhere', '', lead.id, [], lead.id)
+    const elsewhere = missionCommand(other.id, { action: 'start', objective: 'Unrelated', criteria: ['Review'] })
+    const text = await opened(other.id, elsewhere)
+    expect(text).toContain('Unrelated')
+    expect(text).not.toContain('exclude VAT')
+  } finally {
+    close(); db().prepare("UPDATE jobs SET status='done' WHERE kind='group-turn'").run()
+  }
+})
+
 it('returns the local reply to exactly one closing coordinator turn', async () => {
   const {root,member,lead,info,post,close} = fixture()
   const apps = vi.spyOn(await import('../../main/mcp'), 'appsForAgent').mockResolvedValue(['PRIVATE_PEER_APP'])
@@ -279,7 +331,8 @@ it.each([false,true])('keeps failure private and reports the gap when another sp
     }},()=>{})
     for (let i=0;i<4;i++) { worker.tick(); await worker.drain() }
     expect(info().delegations.map(d=>d.status).sort()).toEqual(partial ? ['delivered','failed'] : ['failed'])
-    expect(info()).toMatchObject({calls:partial?2:1,state:partial?'review':'incomplete',result:partial?'Not verified':null})
+    // With nobody else to ask, the coordinator closes with the gap in view instead of leaving nothing.
+    expect(info()).toMatchObject({calls:partial?2:1,state:'review',result:'Not verified'})
   } finally { close() }
 })
 

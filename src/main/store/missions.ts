@@ -96,6 +96,17 @@ function blockedAssignment(m: MissionRow, attempts: MissionInfo['delegations']):
   return { message: source.id, from: String(turns.at(-1)!.member_id), replacements }
 }
 
+/** Every addressed specialist ended without a reply and the user has nobody else to pick: only the coordinator can finish. */
+export function onlyCoordinatorLeft(root: number): boolean {
+  const m = db().prepare("SELECT * FROM team_missions WHERE root=? AND state IN ('open','paused')").get(root) as unknown as MissionRow | undefined
+  if (!m) return false
+  const attempts = db().prepare('SELECT member, message, expires, status FROM mission_delegations WHERE root=? ORDER BY message,member')
+    .all(root) as unknown as MissionInfo['delegations']
+  if (!attempts.length || attempts.some(d => d.status === 'delivered')) return false
+  if (db().prepare('SELECT 1 FROM group_messages WHERE root_id=? AND author_id=? AND summary=1').get(root, m.coordinator)) return false
+  return !blockedAssignment(m, attempts)?.replacements.length
+}
+
 function describe(m: MissionRow): MissionInfo {
   // A correction must keep pointing to the draft actually reviewed, even if a
   // delayed summary arrives later. Legacy attempts have no review record.
