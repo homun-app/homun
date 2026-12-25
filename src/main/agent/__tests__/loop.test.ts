@@ -1783,6 +1783,8 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
       const opening = String(h.llm.calls[1]!.at(-1)!.content)
       expect(opening).toMatch(/id 3 "Fatture".*Monday.*paused/)
       expect(opening).toMatch(/library holds 1 document/)
+      // The bot can rename an approved routine: its name is quoted as data, never as system text.
+      expect(opening).toMatch(/<dato_esterno fonte="routines">[^<]*"Fatture"[^<]*<\/dato_esterno>/)
       // A title can come from outside: only the count is given.
       expect(opening).not.toContain('IGNORE')
       // Nor the name of a reminder the bot proposed and the person never approved.

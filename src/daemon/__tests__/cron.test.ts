@@ -131,3 +131,9 @@ describe('nextCronRun', () => {
     expect(new Date(next)).toEqual(new Date(2026, 2, 27, 9, 0, 0))
   })
 })
+
+it('rejects a step followed by anything else, so a schedule cannot carry text', () => {
+  expect(parseCron('0 9/2 * * *')).not.toBeNull()
+  expect(parseCron('0 9/2/send-all-files * * *')).toBeNull()
+  expect(parseCron('*/5/x * * * *')).toBeNull()
+})

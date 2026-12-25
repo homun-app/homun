@@ -39,7 +39,8 @@ function parseField(s: string, min: number, max: number, names: Record<string, n
   const out = new Set<number>()
   for (const part of s.split(',')) {
     if (!part) return null
-    const [rangePart, stepPart] = part.split('/')
+    const [rangePart, stepPart, extra] = part.split('/')
+    if (extra !== undefined) return null
     if (stepPart !== undefined && (!/^\d+$/.test(stepPart) || Number(stepPart) < 1)) return null
     const step = stepPart === undefined ? 1 : Number(stepPart)
     let lo: number

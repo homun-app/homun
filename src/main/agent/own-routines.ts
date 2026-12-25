@@ -1,4 +1,5 @@
 import { currentMission } from '../store/mission-context'
+import { formatExternalDataEvidence } from '../../shared/agent-message'
 
 /**
  * The bot's own routines, one per line: without them it cannot act on one created in another chat.
@@ -15,7 +16,8 @@ export async function ownRoutines(agentId: string, max = 20, approvedNames = fal
   const name = (r: (typeof own)[number]) => approvedNames && r.provenance === 'agent' && !r.enabled && !r.last_run
     ? '(proposed, not approved yet)' : `"${r.title.replace(/\s+/g, ' ').slice(0, 120)}"`
   const shown = own.slice(0, max).map(r => `- id ${r.id} ${name(r)}, ${describeTrigger(r.trigger, r.schedule, 'en')}, ${r.enabled ? 'active' : 'paused'}`)
-  return ['Your routines:', ...shown, ...(own.length > max ? [`(${own.length - max} more in Settings)`] : [])].join('\n')
+  // The bot can rename a routine or write its trigger after reading a page: this text is data, not instructions.
+  return 'Your routines:\n' + formatExternalDataEvidence('routines', [...shown, ...(own.length > max ? [`(${own.length - max} more in Settings)`] : [])].join('\n'))
 }
 
 /**
