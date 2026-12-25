@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1738,19 +1738,33 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect(h.db.entries.findLast((e) => e.kind === 'event')?.meta?.turnEnd).toBe('FINISHED')
   })
 
+  it('an empty reply in the middle of the work continues with the tools instead of ending on a promise', async () => {
+    const recall = (id: string) => ({ toolCalls: [{ id, name: 'recall_memory', arguments: JSON.stringify({ query: id }) }] })
+    h.llm.queue = [recall('c1'), { text: '' }, recall('c2'), { text: 'Lavoro finito' }]
+    await runTurn(AGENT, 'fai il lavoro', emit)
+
+    expect(h.llm.calls).toHaveLength(4)
+    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(CONTINUE_NUDGE)
+    expect(h.llm.toolsList[2]!.length).toBeGreaterThan(0)
+    expect(h.db.entries.filter(e => e.kind === 'tool-call')).toHaveLength(2)
+    expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Lavoro finito'])
+  })
+
   it('recupero vuoto anche alla seconda: fallback col testo libero della chiamata con strumenti, meta.fallback=true', async () => {
     h.llm.queue = [
       { text: 'controllo la memoria', toolCalls: [{ id: 'c1', name: 'recall_memory', arguments: JSON.stringify({ query: 'preferenze' }) }] },
+      { text: '' },
       { text: '' },
       { text: '' }
     ]
     await runTurn(AGENT, 'ciao', emit)
 
-    expect(h.llm.calls).toHaveLength(3)
-    // la chiamata di recupero è la TERZA e porta il sollecito in coda, SENZA tool
-    expect(h.llm.calls[2]!.at(-1)).toMatchObject({ role: 'user' })
-    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(RECOVERY_NUDGE)
-    expect(h.llm.toolsList[2]).toEqual([])
+    // Third call: continue with the tools. Fourth: recovery without tools.
+    expect(h.llm.calls).toHaveLength(4)
+    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(CONTINUE_NUDGE)
+    expect(h.llm.calls[3]!.at(-1)).toMatchObject({ role: 'user' })
+    expect(unstamped(h.llm.calls[3]!.at(-1)!.content)).toBe(RECOVERY_NUDGE)
+    expect(h.llm.toolsList[3]).toEqual([])
     const fallback = h.db.entries.findLast((e) => e.kind === 'send-message')!
     expect(fallback.content).toBe('controllo la memoria')
     expect(fallback.meta?.fallback).toBe(true)
@@ -3040,10 +3054,10 @@ describe('fase 7: send_to_agent', () => {
     expect(h.db.jobs).toHaveLength(5)
     // fase 8 (residuo 0a) → fase risposta (R5): le deleghe non sono messaggi
     // all'utente → la chiamata di recupero PARTE anche in un turno che ha
-    // solo delegato; il SUO testo è la risposta (terza chiamata, senza tool);
+    // solo delegato; il SUO testo è la risposta (terza chiamata);
     // i tool result delle 11 call stanno nella seconda
     expect(h.llm.calls).toHaveLength(3)
-    expect(h.llm.toolsList[2]).toEqual([])
+    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(CONTINUE_NUDGE)
     const toolResults = h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content))
     expect(toolResults.filter((c) => c.includes('Message queued for Specialista'))).toHaveLength(5)
     expect(toolResults.filter((c) => c.includes('limit 5'))).toHaveLength(6)
@@ -6196,13 +6210,15 @@ describe('fase 11b: il browser del bot nel loop', () => {
     { name: 'corrects a refused password without asking again', states: ['error', 'registered'], edit: true, clicks: 2, cards: 1, replaced: 1 },
     { name: 'asks again when the consents changed after the approval', states: ['error', 'registered'], edit: true, clicks: 2, cards: 2, replaced: 1, later: { base: 'more consents' } },
     { name: 'asks again when the form can no longer be read', states: ['error', 'registered'], edit: true, clicks: 2, cards: 2, replaced: 1, later: null },
+    { name: 'asks again for another button with the same name', states: ['error', 'registered'], edit: true, clicks: 2, cards: 2, replaced: 1, later: { control: 'other' } },
+    { name: 'takes no refusal from a form edited after the submission', states: ['present', 'error'], edit: true, typed: true, clicks: 2, cards: 2, replaced: 0 },
     { name: 'keeps the password when the site refused another field', states: ['error', 'registered'], edit: true, clicks: 2, cards: 1, replaced: 0, refusal: { password: false } },
     { name: 'does not unlock on an alert that was already there', states: ['error', 'error'], edit: true, clicks: 2, cards: 2, replaced: 0, refusal: { alerts: 'none' } },
     { name: 'does not resend an unchanged form', states: ['error', 'registered'], edit: false, clicks: 1, cards: 1, replaced: 0 },
     { name: 'asks the person again when the outcome is unknown', states: ['unknown', 'unknown'], edit: true, clicks: 2, cards: 2, replaced: 0 },
     { name: 'asks the person again when the account exists', states: ['conflict', 'conflict'], edit: true, clicks: 2, cards: 2, replaced: 0 }
-  ] as { name: string; states: string[]; edit: boolean; clicks: number; cards: number; replaced: number; later?: object | null; refusal?: object }[])(
-    'signup refused by the site: $name', async ({ states, edit, clicks, cards, replaced, later = {}, refusal }) => {
+  ] as { name: string; states: string[]; edit: boolean; clicks: number; cards: number; replaced: number; later?: object | null; refusal?: object; typed?: boolean }[])(
+    'signup refused by the site: $name', async ({ states, edit, clicks, cards, replaced, later = {}, refusal, typed }) => {
     h.db.settings.set('approvals.bot.' + AGENT, 'never')
     const browser = await import('../browser')
     const vault = await import('../../vault')
@@ -6214,6 +6230,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
     }
     browserState.available = true
     let sent = 0
+    let edited = false
     const spies = [
       vi.spyOn(browser, 'refInfoOf').mockImplementation((_, ref) => refs[ref as keyof typeof refs] ?? null),
       vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
@@ -6224,9 +6241,9 @@ describe('fase 11b: il browser del bot nel loop', () => {
       })),
       vi.spyOn(browser, 'registrationUsername').mockResolvedValue('ada@example.test'),
       vi.spyOn(browser, 'inspectSignup').mockResolvedValue('review'),
-      vi.spyOn(browser, 'inspectFormState').mockImplementation(async () => (states[Math.min(sent, 2) - 1] ?? 'present') as never),
+      vi.spyOn(browser, 'inspectFormState').mockImplementation(async () => (typed && edited ? 'error' : states[Math.min(sent, 2) - 1] ?? 'present') as never),
       vi.spyOn(browser, 'inspectRegistrationForm').mockImplementation(async (_, __, ref) => {
-        const form = { base: 'form', fields: [{ hash: 'ada', fixed: true, reported: false }], alerts: 'none', refusal: false, blocked: false, password: false }
+        const form = { base: 'form', control: ref ? 'button' : '', fields: [{ hash: 'ada', fixed: true, reported: false }], alerts: 'none', refusal: false, blocked: false, password: false }
         if (!ref) return { ...form, alerts: 'bad password', refusal: true, password: true, ...refusal }
         return sent ? later && { ...form, ...later } : form
       }),
@@ -6239,6 +6256,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
       }),
       vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_, tool) => {
         if (tool === 'browser_click') sent++
+        if (tool === 'browser_type') edited = true
         return { output: 'Pagina', meta: { browserPage: true, url } }
       })
     ]
@@ -6247,6 +6265,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
       const fill = { id: 'new', username_ref: 'e2', password_ref: 'e3' }
       h.llm.queue = [
         call('s1', 'browser_snapshot', {}), call('s2', 'fill_credential', fill), call('s3', 'browser_click', { ref: 'e5' }),
+        ...(typed ? [call('t1', 'browser_type', { ref: 'e2', text: 'ada@example.test' }), call('t2', 'browser_snapshot', {})] : []),
         ...(edit ? [call('s4', 'fill_credential', fill)] : []),
         call('s5', 'browser_click', { ref: 'e5' }), { text: 'Fatto quello che potevo.' }
       ]
@@ -6274,11 +6293,14 @@ describe('fase 11b: il browser del bot nel loop', () => {
   // Result cards built from plain blocks, as most travel sites do.
   const trainPage = [
     '- generic [ref=e98]:', '  - heading "Napoli Centrale → Milano Centrale" [level=2] [ref=e100]', '  - paragraph [ref=e101]: 10 gennaio 2027',
+    '  - combobox "Ora" [ref=e102]:', '    - option "08:00" [selected]', '    - option "09:00"',
     ...[['07:30', '12:03', '74,50'], ['08:20', '13:05', '59,90'], ['14:15', '18:58', '39,90']].flatMap(([from, to, price]) => [
       '  - generic:', '    - generic: ' + from, '    - generic: ' + to, '    - generic: da', '    - generic: ' + price + ' €', '    - button "Scegli"'])
   ].join('\n')
   it.each([
     { name: 'keeps a correct answer it cannot confirm', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 59,90 €. Prezzi "da", non ho prenotato nulla.', kept: true },
+    { name: 'accepts the time the person asked for', reply: 'Ricerca impostata alle 08:00 del 10 gennaio 2027.\n\nPiù economico intorno alle 8: parte alle **08:20**, arriva alle **13:05**, **da 59,90 €**.\n- 07:30 → 12:03, da 74,50 €\n\nFuori orario: 14:15 → 18:58, da 39,90 €.', kept: true },
+    { name: 'withholds the price of another train', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 39,90 €.', kept: false },
     { name: 'withholds a price that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 29,90 €.', kept: false },
     { name: 'withholds a time that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:35, da 59,90 €.', kept: false },
     { name: 'still replaces a booking that never happened', reply: 'Ho prenotato il treno delle 08:20 a 59,90 €.', kept: false }
@@ -8167,6 +8189,7 @@ describe('fase 13: add_mcp_server / install_plugin / find_tools / result MCP', (
       { toolCalls: [{ id: 'n1', name: 'add_mcp_server', arguments: JSON.stringify({ id: 'registry:com.notion/mcp', reason: 'x' }) }] },
       // B2 (fase b20-bug): anche nel turno di routine la risposta vuota ha UN
       // tentativo — vuoto pure lui, così il turno finisce con l'avviso
+      { text: '' },
       { text: '' },
       { text: '' }
     ]
@@ -11431,10 +11454,13 @@ describe('B2: la risposta vuota — un tentativo in più, un avviso col motivo, 
     h.llm.queue = [
       { text: 'controllo i feed', toolCalls: [{ id: 't1', name: 'recall_memory', arguments: JSON.stringify({ query: 'fonti' }) }] },
       { text: '' },
+      { text: '' },
       { text: '' }
     ]
     await runTurn(AGENT, shellWake('a'), emit, undefined, wake)
-    expect(h.llm.calls).toHaveLength(3)
+    expect(h.llm.calls).toHaveLength(4)
+    expect(unstamped(h.llm.calls[3]!.at(-1)!.content)).toBe(EMPTY_REPLY_NUDGE)
+    expect(h.llm.toolsList[3]).toEqual([])
     expect(h.db.entries.filter((e) => e.kind === 'send-message')).toHaveLength(0)
     expect(emptyNotices()).toHaveLength(1)
     expect(h.db.jobs).toHaveLength(0)
@@ -11448,8 +11474,7 @@ describe('B2: la risposta vuota — un tentativo in più, un avviso col motivo, 
     ]
     await runTurn(AGENT, shellWake('a'), emit, undefined, wake)
     expect(h.llm.calls).toHaveLength(3)
-    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(EMPTY_REPLY_NUDGE)
-    expect(h.llm.toolsList[2]).toEqual([])
+    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(CONTINUE_NUDGE)
     expect(h.db.entries.findLast((e) => e.kind === 'send-message')?.content).toBe('ecco il resoconto')
     expect(emptyNotices()).toHaveLength(0)
   })

@@ -215,6 +215,25 @@ describe('missing subfolders of a linked folder', () => {
     expect(r.written).toBe(false)
     expect(existsSync(join(outside, 'nota.txt'))).toBe(false)
   })
+  it('refuses when an existing parent folder becomes a link just before writing', async () => {
+    const outside = join(BASE, 'fuori-2')
+    const parent = join(FATTURE, 'Scambio')
+    for (const p of [outside, parent]) mkdirSync(p, { recursive: true })
+    const input = { percorso: join(parent, 'nota.txt'), contenuto: 'x' }
+    const p = await prep(input)
+    if (!p.ok) throw Error(p.error)
+    // The swap happens after the second boundary check, on its last path lookup.
+    let armed = false
+    const realpath = (path: string): string => {
+      const real = realpathSync.native(path)
+      if (!armed && path.startsWith(parent)) { armed = true; rmSync(parent, { recursive: true }); symlinkSync(outside, parent) }
+      return real
+    }
+    const r = await run(p.plan, input, { ctx: { ...ctx, realpath } })
+    expect(armed).toBe(true)
+    expect(r.written).toBe(false)
+    expect(existsSync(join(outside, 'nota.txt'))).toBe(false)
+  })
   it('never creates folders in a read-only or unlinked place', async () => {
     for (const root of [DOCUMENTI, join(HOME, 'Altrove')]) {
       expect((await prep({ percorso: join(root, 'Nuova', 'nota.txt'), contenuto: 'x' })).ok).toBe(false)

@@ -61,6 +61,15 @@ export const RECOVERY_NUDGE =
   'Your reply was empty: write your answer to the user now, as plain text.'
 
 /**
+ * An empty reply right after a tool result is usually a pause, not the end.
+ * The tools stay available: without them the model could only promise the next
+ * step, and the turn would close as completed with the work undone.
+ */
+export const CONTINUE_NUDGE =
+  'Your reply was empty. If the request is not finished, continue it now with a tool call. If it is finished, write the answer as plain text.'
+export const MAX_CONTINUE_NUDGES = 3
+
+/**
  * Fase 19a (V5): il result fisso di request_takeover — il turno FINISCE
  * (come ask_user); quando l'utente preme «Ho finito» arriva un nuovo messaggio
  * col testo costante TAKEOVER_DONE_TEXT (exportato per l'eval, come questi).

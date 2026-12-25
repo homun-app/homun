@@ -243,16 +243,50 @@ export function checkOffer(request:string, reply:string, page:string): 'outcome'
   }
 }
 
-// Every time, price, date and place in the reply was literally read on the
-// page. This does not prove that they belong to the same option.
+const clocksIn=(s:string)=>[...s.matchAll(/\b(\d{1,2}):(\d\d)\b/g)].map(m=>({at:m.index, value:+m[1]!*60 + +m[2]!}))
+const pricesIn=(s:string)=>[...s.matchAll(/[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b)/g)]
+  .map(m=>({at:m.index, value:Number((m[1]??m[2])!.replace(',','.'))}))
+
+// For each price, the times of the smallest block of the page that holds both.
+// A block with many times is a whole list and proves nothing about one option.
+function pricedBlocks(lines:string[]) {
+  const indent=lines.map(l=>l.search(/\S/))
+  return lines.flatMap((line,i)=>pricesIn(normalized(line)).map(price=>{
+    let from=i, to=i+1
+    for (;;) {
+      const times=new Set(clocksIn(lines.slice(from,to).join('\n')).map(c=>c.value))
+      if (times.size) return {price:price.value, times:times.size>4 ? new Set<number>() : times}
+      let parent=from-1
+      while (parent>=0 && indent[parent]!>=indent[from]!) parent--
+      if (parent<0) return {price:price.value, times}
+      from=parent
+      while (to<lines.length && indent[to]!>indent[from]!) to++
+    }
+  }))
+}
+
+// Every time, price, date and place in the reply was read on the page, and
+// each price was next to the time the reply gives for it.
 export function quotedFromPage(request:string, reply:string, page:string) {
   if (!page) return false
-  const clocks=(s:string)=>[...s.matchAll(/\b(\d{1,2}):(\d\d)\b/g)].map(m=>+m[1]!*60 + +m[2]!)
-  const prices=(s:string)=>[...normalized(s).replace(/[*_]/g,'').matchAll(/[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2})?)\s*(?:[€£$]|eur\b|usd\b)/g)]
-    .map(m=>Number((m[1]??m[2])!.replace(',','.')))
-  const seen=page.split('\n').filter(l=>!/https?:|\/url:|^\s*- option\b/.test(l)).join('\n')
-  const times=clocks(seen), amounts=prices(seen)
-  if (!prices(reply).length || !prices(reply).every(p=>amounts.includes(p)) || !clocks(reply).every(t=>times.includes(t))) return false
+  const lines=page.split('\n').filter(l=>l.trim() && !/https?:|\/url:/.test(l))
+  const seen=lines.filter(l=>!/^\s*- option\b/.test(l))
+  const times=new Set(clocksIn(seen.join('\n')).map(c=>c.value))
+  // The requested time and the chosen filters are not claims about an offer.
+  const filters=new Set([requestedMinutes(request), ...clocksIn(lines.filter(l=>/^\s*- option\b.*\[selected\]/.test(l)).join('\n')).map(c=>c.value)])
+  const blocks=pricedBlocks(seen)
+  const parts=reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,''))
+  if (!parts.some(p=>pricesIn(p).length)) return false
+  for (const part of parts) {
+    const clocks=clocksIn(part)
+    if (!clocks.every(c=>times.has(c.value) || filters.has(c.value))) return false
+    const claims=clocks.filter(c=>times.has(c.value))
+    for (const price of pricesIn(part)) {
+      const known=blocks.filter(b=>b.price===price.value)
+      const near=claims.findLast(c=>c.at<price.at) ?? claims[0]
+      if (!known.length || (near && !known.some(b=>b.times.has(near.value)))) return false
+    }
+  }
   const goal=direction(request)
   if (goal && (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page))) return false
   const date=dateIn(request), claimed=dateIn(normalized(reply))

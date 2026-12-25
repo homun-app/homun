@@ -159,10 +159,19 @@ export async function runFileWrite(agentId: string, plan: WritePlan, input: Reco
   const newFolder = !existsSync(parent)
   try {
     if (changed()) return { written: false, output: 'Folder access changed. The previous file moved to Trash. No replacement was written.' }
-    if (newFolder) {
-      mkdirSync(parent, { recursive: true })
-      if (ctx.realpath(parent) !== parent) return { written: false, output: 'scrivi_file: nothing was written. The folder changed after the approval.' }
+    // One level at a time: a link that appears meanwhile stops the write
+    // before anything is created on the other side.
+    const real = (dir: string): boolean => { try { return ctx.realpath(dir) === dir && lstatSync(dir).isDirectory() } catch { return false } }
+    const missing: string[] = []
+    let base = parent
+    for (; !existsSync(base) && base !== dirname(base); base = dirname(base)) missing.unshift(base)
+    let safe = real(base) && withinFolders(base, [now.folder]) !== null
+    for (const dir of missing) {
+      if (!safe) break
+      mkdirSync(dir)
+      safe = real(dir)
     }
+    if (!safe) return { written: false, output: `scrivi_file: nothing was written. The folder changed after the approval.${now.replacing ? ' The previous version is in the Trash.' : ''}` }
     // 'wx': O_EXCL — non scrive sopra un link (o un file) comparso dopo il ricontrollo
     writeFileSync(now.path, content, { flag: 'wx', mode: 0o644 })
   } catch (e) {

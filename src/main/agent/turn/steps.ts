@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, EMPTY_REPLY_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -239,6 +239,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let correction: { page: string; label: string; approved: boolean; seen: RegistrationForm | null; refused: RegistrationForm; edited: boolean; password: boolean } | undefined
   let createdLogin: string | undefined
   let formRetries = 0
+  let continueNudges = 0
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -708,6 +709,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (opts.agentMessage?.threadId) st.threadReplyText = reply
           turnPrep.finished = true
           break
+        }
+        // Each nudge needs a new tool result, so a silent model cannot loop here.
+        if (turnPrep.messages.at(-1)?.role === 'tool' && turnPrep.turnTools.length && continueNudges < MAX_CONTINUE_NUDGES &&
+            step + 1 < MAX_STEPS && !turnPrep.userSawSomething()) {
+          continueNudges++
+          if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+          turnPrep.messages.push({ role: 'user', content: withSentStamp(CONTINUE_NUDGE, Date.now(), turnPrep.sentZone) })
+          continue
         }
         // risposta vuota: UNA chiamata di recupero SENZA strumenti col
         // sollecito; il suo testo sarà la risposta al giro dopo. R5: in chat
@@ -1963,8 +1972,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (sending) {
             sentForm = { page, label, approved: approvedByPerson, seen: seenForm }
             correction = undefined
-          } else if (correction && (call.name === 'browser_type' || (call.name === 'browser_click' && ref && !/^(button|link)$/.test(ref.role)))) {
-            correction.edited = true
+          } else if (/^browser_(?:type|press_key|select|click)$/.test(call.name) && !/^(?:button|link)$/.test(ref?.role ?? '')) {
+            // A form edited after the submission no longer tells how it went.
+            sentForm = undefined
+            if (correction && (call.name !== 'browser_click' || ref) && call.name !== 'browser_press_key') correction.edited = true
           }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
