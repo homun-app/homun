@@ -30,7 +30,7 @@ import { composioGateway } from '../../connectors/composio-gateway'
 import { deniedRepeatRefusal, repeatsDeniedAction } from '../composio-trust'
 import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
-import { ownRoutines } from '../tools/state'
+import { ownRoutines } from '../own-routines'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -713,8 +713,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnPrep.finished = true
           break
         }
-        // Each nudge needs a new tool result, so a silent model cannot loop here.
-        if (turnPrep.messages.at(-1)?.role === 'tool' && turnPrep.turnTools.length && continueNudges < MAX_CONTINUE_NUDGES &&
+        // Each nudge needs a new tool result, so a silent model cannot loop here. The very first
+        // reply to a person or in a routine also gets one: nothing is done yet, and words alone would drop the job.
+        if (((step === 0 && (ctx.privateHumanTurn || source === 'routine')) || turnPrep.messages.at(-1)?.role === 'tool') && turnPrep.turnTools.length && continueNudges < MAX_CONTINUE_NUDGES &&
             step + 1 < MAX_STEPS && !turnPrep.userSawSomething()) {
           continueNudges++
           if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
@@ -1048,7 +1049,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const shownDef = turnPrep.turnTools.find((t) => t.name === shown) ?? null
           // R8.3: anche l'attivazione per nome chiude con la riga «chiama
           // ora, non annunciare» (come il result di find_tools)
-          const refused = `${shown} is in group ${inactiveGroup.id}, now active. Call it again with: ${turnPrep.compactSignatureOf(shown, shownDef)}\n${inactiveGroup.id === 'tasks' ? await routinesLine(agentId) : ''}${GROUP_ACTIVATION_ACT_NOW}`
+          const refused = `${shown} is in group ${inactiveGroup.id}, now active. Call it again with: ${turnPrep.compactSignatureOf(shown, shownDef)}\n${inactiveGroup.id === 'tasks' && !opts.groupTurn ? await routinesLine(agentId) : ''}${GROUP_ACTIVATION_ACT_NOW}`
           // fase token ritocchi (R4): anche l'attivazione scrive gli
           // argomenti REDATTI (difesa in profondità)
           const gEntry = ctx.add({
@@ -2684,7 +2685,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           ...(typeof input.group === 'string' ? { group: input.group } : {}),
           ...(typeof input.query === 'string' ? { query: input.query } : {})
         })
-        const mine = act.activated.includes('tasks') ? await routinesLine(agentId) : ''
+        const mine = act.activated.includes('tasks') && !opts.groupTurn ? await routinesLine(agentId) : ''
         if (mine) act.text = act.text.replace(GROUP_ACTIVATION_ACT_NOW, () => mine + GROUP_ACTIVATION_ACT_NOW)
         const res = ctx.add({
           agentId, kind: 'tool-result', role: 'system', content: act.text,

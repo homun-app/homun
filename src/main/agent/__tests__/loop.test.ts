@@ -1720,17 +1720,21 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
   it('turno UTENTE con risposta vuota: UNA chiamata di recupero SENZA strumenti; il suo testo è la risposta', async () => {
     h.llm.queue = [
       { text: '' },
+      { text: '' },
       { text: 'ecco la risposta' }
     ]
     await runTurn(AGENT, 'domanda', emit)
 
-    expect(h.llm.calls).toHaveLength(2)
-    // la seconda chiamata porta il sollecito di recupero come messaggio utente
-    const second = h.llm.calls[1]!
+    expect(h.llm.calls).toHaveLength(3)
+    // First try again with the tools; only then the recovery without them.
+    expect(unstamped(h.llm.calls[1]!.at(-1)!.content)).toBe(CONTINUE_NUDGE)
+    expect(h.llm.toolsList[1]!.length).toBeGreaterThan(0)
+    // la terza chiamata porta il sollecito di recupero come messaggio utente
+    const second = h.llm.calls[2]!
     expect(second[second.length - 1]).toMatchObject({ role: 'user' })
     expect(unstamped(second[second.length - 1]!.content)).toBe(RECOVERY_NUDGE)
     // R5: il recupero va al modello SENZA strumenti
-    expect(h.llm.toolsList[1]).toEqual([])
+    expect(h.llm.toolsList[2]).toEqual([])
     const sent = h.db.entries.find((e) => e.kind === 'send-message')!
     expect(sent.content).toBe('ecco la risposta')
     expect(sent.meta?.final).toBe(true) // la risposta finale, non un fallback
@@ -3422,6 +3426,31 @@ function reviewerAllow(rule: string): void {
 }
 
 describe('mission privacy', () => {
+  it('keeps its own routines out of a team mission', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    h.db.routines.push({ id: 3, agent_id: AGENT, title: 'Riservata', prompt: 'x', schedule: '0 9 * * 1', enabled: 0 })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'ft', name: 'find_tools', arguments: '{"group":"tasks"}' }] },
+      { toolCalls: [{ id: 'us', name: 'update_state', arguments: '{"target":"routine","action":"pause"}' }] },
+      { text: 'Fatto' }
+    ]
+    await inMission(47, () => runTurn(AGENT, 'Synthetic brief', emit))
+    expect(h.db.entries.filter(e => e.kind === 'tool-result').length).toBeGreaterThan(1)
+    expect(h.db.entries.filter(e => e.kind === 'tool-result').map(e => e.content).join('\n')).not.toContain('Riservata')
+  })
+
+  it('an empty first reply does not lose the job: the model tries again with its tools', async () => {
+    h.llm.queue = [
+      { text: '' },
+      { toolCalls: [{ id: 'ft', name: 'find_tools', arguments: '{"group":"tasks"}' }] },
+      { text: 'Fatto' }
+    ]
+    await runTurn(AGENT, 'Ogni lunedì controlla gli annunci', emit)
+    expect(h.llm.calls[1]!.at(-1)!.content).toContain(CONTINUE_NUDGE)
+    expect(h.db.entries.some(e => e.kind === 'tool-result' && e.meta?.callId === 'ft')).toBe(true)
+    expect(h.llm.calls).toHaveLength(3)
+  })
+
   it('shows a bot its own routines when it opens the tasks tools, so it can act on one from another chat', async () => {
     h.db.routines.push(
       { id: 3, agent_id: AGENT, title: 'Fatture', prompt: 'Controlla.', schedule: '0 9 * * 1', enabled: 0 },
@@ -9512,12 +9541,12 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
   })
 
   it('R4/R5: turno privato con solo «.» → vale vuoto: UN recupero senza strumenti', async () => {
-    h.llm.queue = [{ text: '.' }, { text: 'Ecco la risposta vera.' }]
+    h.llm.queue = [{ text: '.' }, { text: '.' }, { text: 'Ecco la risposta vera.' }]
     await runTurn(AGENT, 'dimmi', emit)
-    expect(h.llm.calls).toHaveLength(2)
-    expect(h.llm.calls[1]!.at(-1)).toMatchObject({ role: 'user' })
-    expect(unstamped(h.llm.calls[1]!.at(-1)!.content)).toBe(RECOVERY_NUDGE)
-    expect(h.llm.toolsList[1]).toEqual([])
+    expect(h.llm.calls).toHaveLength(3)
+    expect(h.llm.calls[2]!.at(-1)).toMatchObject({ role: 'user' })
+    expect(unstamped(h.llm.calls[2]!.at(-1)!.content)).toBe(RECOVERY_NUDGE)
+    expect(h.llm.toolsList[2]).toEqual([])
     const sends = h.db.entries.filter((e) => e.kind === 'send-message')
     expect(sends.map((s) => s.content)).toEqual(['Ecco la risposta vera.'])
     expect(sends[0]!.meta?.final).toBe(true)
@@ -9678,11 +9707,12 @@ describe('fase risposta: il recupero senza strumenti non esegue chiamate inventa
   it('il recupero risponde con testo E una chiamata di strumento: la chiamata non parte, il testo è la risposta', async () => {
     h.llm.queue = [
       { text: '' },
+      { text: '' },
       { text: 'Ecco cosa serve.', toolCalls: [{ id: 'h1', name: 'run-command', arguments: JSON.stringify({ command: 'ls' }) }] }
     ]
     await runTurn(AGENT, 'fai', emit)
-    expect(h.llm.calls).toHaveLength(2)
-    expect(h.llm.toolsList[1]).toEqual([])
+    expect(h.llm.calls).toHaveLength(3)
+    expect(h.llm.toolsList[2]).toEqual([])
     // la chiamata inventata NON è stata eseguita: nessuna entry tool-call
     expect(h.db.entries.some((e) => e.kind === 'tool-call')).toBe(false)
     expect(h.sandboxMock.exec.calls).toBe(0)
@@ -9697,16 +9727,17 @@ describe('fase risposta: il recupero senza strumenti non esegue chiamate inventa
   it('verifica (eval glm-5.3): il recupero inventa SOLO una chiamata, testo vuoto → UN giro in più senza strumenti, poi la risposta', async () => {
     h.llm.queue = [
       { text: '' },
+      { text: '' },
       { text: '', toolCalls: [{ id: 'h1', name: 'run-command', arguments: JSON.stringify({ command: 'date' }) }] },
       { text: 'A Tokyo sono le 6:30.' }
     ]
     await runTurn(AGENT, 'che ore sono a Tokyo?', emit)
-    expect(h.llm.calls).toHaveLength(3)
-    expect(h.llm.toolsList[1]).toEqual([])
+    expect(h.llm.calls).toHaveLength(4)
     expect(h.llm.toolsList[2]).toEqual([])
+    expect(h.llm.toolsList[3]).toEqual([])
     expect(h.sandboxMock.exec.calls).toBe(0)
     // la terza richiesta ha la coppia chiamata/result «non eseguito», mai un tool orfano
-    const third = h.llm.calls[2]!
+    const third = h.llm.calls[3]!
     const ai = third.findIndex((m) => m.role === 'assistant' && (m.toolCalls as Array<{ id: string }> | undefined)?.some((c) => c.id === 'h1'))
     expect(ai).toBeGreaterThan(0)
     expect(third[ai + 1]).toMatchObject({ role: 'tool', toolCallId: 'h1', content: RECOVERY_NO_TOOLS_RESULT })
@@ -9716,9 +9747,9 @@ describe('fase risposta: il recupero senza strumenti non esegue chiamate inventa
 
   it('verifica: il giro in più è UNO solo — se inventa di nuovo, notice e nessun ciclo', async () => {
     const inv = (id: string) => ({ text: '', toolCalls: [{ id, name: 'run-command', arguments: JSON.stringify({ command: 'date' }) }] })
-    h.llm.queue = [{ text: '' }, inv('h1'), inv('h2'), inv('h3')]
+    h.llm.queue = [{ text: '' }, { text: '' }, inv('h1'), inv('h2'), inv('h3')]
     await runTurn(AGENT, 'fai', emit)
-    expect(h.llm.calls).toHaveLength(3)
+    expect(h.llm.calls).toHaveLength(4)
     expect(h.sandboxMock.exec.calls).toBe(0)
     expect(h.db.entries.filter((e) => e.kind === 'send-message')).toHaveLength(0)
   })
@@ -9843,11 +9874,11 @@ describe('U4 — l\'ora di invio su ogni messaggio utente, stabile fra i turni',
 
   it('un messaggio che il loop costruisce SENZA entry (il sollecito di recupero) porta il timbro di Date.now()', async () => {
     const { formatSentStamp, systemTimeZone } = await import('../current-time')
-    h.llm.queue = [{ text: '' }, { text: 'ecco la risposta' }]
+    h.llm.queue = [{ text: '' }, { text: '' }, { text: 'ecco la risposta' }]
     const before = Date.now()
     await runTurn(AGENT, 'domanda', emit)
     const after = Date.now()
-    const nudge = h.llm.calls[1]!.at(-1)!
+    const nudge = h.llm.calls[2]!.at(-1)!
     expect(nudge.role).toBe('user')
     expect(nudge.content).toMatch(SENT)
     expect(nudge.content.replace(SENT, '')).toBe(RECOVERY_NUDGE)
@@ -10767,6 +10798,7 @@ describe('fase locale (L1): recupero delle chiamate scritte come testo', () => {
     h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai' }]
     h.llm.queue = [
       { text: BLOCK_FIND_TOOLS },          // la risposta è solo il blocco grezzo
+      { text: BLOCK_FIND_TOOLS },
       { text: 'Ecco: ti servo io, quale sito?' } // la risposta del recupero R5
     ]
     await runTurn(AGENT, 'apri un sito', emit)
@@ -11549,10 +11581,10 @@ describe('B2: la risposta vuota — un tentativo in più, un avviso col motivo, 
   })
 
   it('«Riprova» di un turno della chat dell’utente: il payload è il suo messaggio, SENZA initiator (resta un turno di chat)', async () => {
-    h.llm.queue = [{ text: '' }, { text: '' }]
+    h.llm.queue = [{ text: '' }, { text: '' }, { text: '' }]
     await runTurn(AGENT, 'le novità di oggi?', emit, ['IMG1'])
-    expect(h.llm.calls).toHaveLength(2)
-    expect(h.llm.calls[1]!.at(-1)!.content).toContain(RECOVERY_NUDGE)
+    expect(h.llm.calls).toHaveLength(3)
+    expect(h.llm.calls[2]!.at(-1)!.content).toContain(RECOVERY_NUDGE)
     expect(emptyNotices()[0]?.meta?.retry).toEqual({ kind: 'user-message', payload: { text: 'le novità di oggi?', images: ['IMG1'] } })
   })
 

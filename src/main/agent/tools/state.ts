@@ -4,6 +4,7 @@
 import type { ToolDef } from '../llm'
 import type { ToolExecResult, ToolTurnContext } from './types'
 import { runMemoryAction } from './memory'
+import { ownRoutines } from '../own-routines'
 
 export function offerTeamActions(tool: ToolDef): ToolDef {
   if (tool.name !== 'update_state') return tool
@@ -46,16 +47,6 @@ export const stateDefs: ToolDef[] = [
 ]
 
 /** Azione su una routine (update_state target 'routine'): validazione cron con parseCron del daemon. */
-/** The bot's own routines, one per line: without them it cannot act on one created in another chat. */
-export async function ownRoutines(agentId: string): Promise<string> {
-  const { listRoutines } = await import('../../store/db')
-  const { describeTrigger } = await import('../../../shared/cron-human')
-  const own = listRoutines(agentId).filter(r => r.agent_id === agentId)
-  if (!own.length) return ''
-  const shown = own.slice(0, 20).map(r => `- id ${r.id} "${r.title.replace(/\s+/g, ' ').slice(0, 120)}", ${describeTrigger(r.trigger, r.schedule, 'en')}, ${r.enabled ? 'active' : 'paused'}`)
-  return ['Your routines:', ...shown, ...(own.length > 20 ? [`(${own.length - 20} more in Settings)`] : [])].join('\n')
-}
-
 async function runRoutineAction(agentId: string, input: Record<string, unknown>, ctx: ToolTurnContext = {}): Promise<ToolExecResult> {
   const { parseCron } = await import('../../../daemon/cron')
   const { createRoutine, updateRoutine, getRoutine, deleteRoutine } = await import('../../store/db')

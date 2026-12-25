@@ -5,7 +5,7 @@
 // cartelle collegate il risultato lo dice in parole (e meta.noFolders è il
 // punto dove si aggancia la card di CM5).
 import { describe, expect, it, beforeAll, afterAll, beforeEach, vi } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, realpathSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 
@@ -289,5 +289,27 @@ describe('CM7: searchEngine dietro l\'interfaccia per OS (host-engines.ts)', () 
     expect(r.output).not.toMatch(/does not index/)
     expect(CALLS.some((c) => c[0] === 'rg' && c[1] === '-l')).toBe(true)
     expect(CALLS.some((c) => c[0] === 'mdfind' || c[0] === 'mdls')).toBe(false)
+  })
+})
+
+describe('finding the latest version', () => {
+  it('says when each file was last modified', async () => {
+    const file = join(DOCUMENTI, 'contratto-date.txt')
+    writeFileSync(file, 'x')
+    utimesSync(file, new Date(2026, 5, 3, 9, 5), new Date(2026, 5, 3, 9, 5))
+    RISPOSTE.set(`rg|${DOCUMENTI}`, { stdout: file + '\n', exitCode: 0 })
+    const r = await pure.searchFiles('bot', { query: 'contratto' }, deps({ folders: [DOCUMENTI] }))
+    expect(r.output).toContain('contratto-date.txt (modified 2026-06-03 09:05)')
+    expect(r.results).toEqual(['~/Documenti/contratto-date.txt'])
+    rmSync(file)
+  })
+
+  it('accepts the plain name of a linked folder, unless two share it', async () => {
+    const said = (folders: string[]) => pure.searchFiles('bot', { query: 'x', cartella: 'Progetto' }, deps({ folders }))
+    expect((await said([PROGETTO, DOCUMENTI])).output).toMatch(/in 1 linked folder: ~\/Projects\/progetto/)
+    const twin = join(DOCUMENTI, 'progetto')
+    mkdirSync(twin)
+    expect((await said([twin, PROGETTO])).ok).toBe(false)
+    rmSync(twin, { recursive: true })
   })
 })

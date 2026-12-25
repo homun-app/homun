@@ -15,7 +15,8 @@ import { folderSignal } from '../store/agent-folders'
 //   · tetto: 200 risultati e 20 s per chiamata, e il risultato lo dice.
 // Il binario di rg è quello di @vscode/ripgrep (fuori dall'asar nell'app).
 import { spawn } from 'node:child_process'
-import { extname } from 'node:path'
+import { statSync } from 'node:fs'
+import { basename, extname } from 'node:path'
 import { folderBoundary, shortenHomePath, withinFolders, type BoundaryContext } from './folder-boundary'
 // CM7: i motori (rg, Spotlight) stanno dietro l'interfaccia per OS
 import { defaultRunnersOf, hostSearchEngine, type HostRunners } from './host-engines'
@@ -80,6 +81,15 @@ export function noFoldersOutcome(): FileSearchResult {
 
 const refuse = (output: string): FileSearchResult => ({ ok: false, output, results: [], discarded: 0, truncated: 0, meta: {} })
 
+/** When a file was last modified, local time: the latest version is rarely the one named so. */
+function modified(path: string): string {
+  try {
+    const d = statSync(path).mtime
+    const two = (n: number): string => String(n).padStart(2, '0')
+    return ` (modified ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())})`
+  } catch { return '' }
+}
+
 /** Il testo cercato dentro un glob di rg: i metacaratteri restano letterali. */
 export const escapeGlob = (s: string): string => s.replace(/[\\*?[\]]/g, (c) => `\\${c}`)
 /** Il testo cercato dentro una stringa di una query mdfind. */
@@ -125,7 +135,10 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
   // cartella: una delle collegate (o una cartella DENTRO una di loro)
   let chosen = folders
   if (input.cartella !== undefined && input.cartella !== null && String(input.cartella).trim()) {
-    const b = folderBoundary(String(input.cartella), ctx)
+    // People and models say «Documenti»: the plain name is enough when only one linked folder has it.
+    const said = String(input.cartella).trim()
+    const named = folders.filter((f) => basename(f).toLowerCase() === said.toLowerCase())
+    const b = folderBoundary(named.length === 1 ? named[0]! : said, ctx)
     const inside = b.ok ? folders.some((f) => withinFolders(b.path, [f]) !== null) : false
     if (!inside) {
       return refuse(`cerca_file: cartella "${String(input.cartella).trim()}" is not one of the folders linked to this bot. Linked: ${folders.map(short).join(', ')}. Use one of those (or a folder inside one), or omit cartella to search them all.`)
@@ -259,7 +272,7 @@ export async function searchFiles(agentId: string, input: Record<string, unknown
   if (discarded > 0) notes.push(`${discarded} result${discarded === 1 ? '' : 's'} in private areas or outside the folders ${discarded === 1 ? 'was' : 'were'} discarded.`)
 
   const head = `Found ${sorted.length} file${sorted.length === 1 ? '' : 's'} (${tipo === 'nome' ? 'name search' : 'content search'} "${query}" in ${chosen.length} linked folder${chosen.length === 1 ? '' : 's'}: ${chosen.map(short).join(', ')})`
-  const lines = [head + (results.length ? ':' : '.'), ...results.map((p) => `- ${p}`)]
+  const lines = [head + (results.length ? ':' : '.'), ...results.map((p, i) => `- ${p}${modified(shown[i]!)}`)]
   if (notes.length) lines.push('Notes:', ...notes.map((n) => `- ${n}`))
   if (truncated > 0) lines.push(`(+${truncated} more not shown: the cap is ${FILE_SEARCH_MAX_RESULTS} results. Narrow the search with cartella or a longer query.)`)
   return {
