@@ -6557,6 +6557,38 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it.each([
+    { landed: 'https://spa.example/r?q=', lookup: true },
+    { landed: 'https://spa.example/thanks?to=', lookup: false }
+  ])('a site search is not an uncertain submission, another form still is ($landed)', async ({ landed, lookup }) => {
+    const browser = await import('../browser')
+    browserState.available = true
+    browserState.lastUrl = 'https://spa.example/'
+    const spies = [
+      vi.spyOn(browser,'refInfoOf').mockImplementation(() => ({ role: 'textbox', name: lookup ? 'Cerca' : 'Messaggio', text: '' })),
+      vi.spyOn(browser,'fieldIsCredentialRef').mockResolvedValue(false),
+      vi.spyOn(browser,'callBrowserTool').mockImplementation(async (_id, tool, input) => {
+        browserState.calls.push({ tool, input: input as Record<string, unknown> })
+        browserState.lastUrl = landed + encodeURIComponent(String((input as { text?: string }).text))
+        return { output: '- heading "Risultati"', meta: { browserPage: true, url: browserState.lastUrl } }
+      })
+    ]
+    try {
+      const type = (id: string, text: string) => ({ toolCalls: [{ id, name: 'browser_type', arguments: JSON.stringify({ ref: 'e4', text, submit: true }) }] })
+      h.llm.queue = [type('q1', 'scrivania'), type('q2', 'sedia'), { text: 'Ho confrontato scrivania e sedia.' }]
+      let done = false
+      const turn = runTurn(AGENT, 'Guarda scrivania e sedia su spa.example', emit).finally(() => { done = true })
+      while (!done) {
+        const card = h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')
+        if (card) resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'once')
+        await new Promise(r => setTimeout(r, 5))
+      }
+      await turn
+      expect(browserState.calls.map(c => c.input.text)).toEqual(lookup ? ['scrivania', 'sedia'] : ['scrivania'])
+      expect(h.db.entries.some(e => e.meta?.duplicateSubmit)).toBe(!lookup)
+    } finally { for (const spy of spies) spy.mockRestore(); browserState.lastUrl = null }
+  })
+
   it('browser NON disponibile (host): il result lo dice, nessun tool eseguito', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 'b1', name: 'browser_open', arguments: JSON.stringify({ url: 'https://x.example' }) }] },

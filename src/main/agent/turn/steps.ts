@@ -8,7 +8,7 @@ import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
-import { direction, nestedField, pendingAction, reversedResults, wrongField } from '../search-intent'
+import { direction, nestedField, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
@@ -1987,6 +1987,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
           const r = await browser.callBrowserTool(agentId, call.name, input)
           bOutput = r.output
+          // Looking something up changes nothing on the site: it is neither an
+          // uncertain delivery nor a reason to refuse the next search.
+          if (sendKey && call.name === 'browser_type' && !formSubmit && !r.meta?.error && !r.meta?.browserError &&
+              searchLanded({ role: ref?.role, name: ref?.name || ref?.text }, String(input.text ?? ''), page, browser.lastUrlOf(agentId))) {
+            submitted = false
+            if (effectRoot && db()) {
+              refuseEffect(db(),effectRoot,'form')
+              receipt = effectState(db(),effectRoot,'form')
+            }
+          }
           bMeta = verifiedClick ? { ...r.meta, signupPolicy: formSubmit ? 'free' : 'open' } : r.meta
           // T5: la pagina APERTA è vista (anche l'indirizzo richiesto, prima
           // dei redirect: i suoi link arrivano dal result)

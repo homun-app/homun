@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { direction, wrongField, reversedResults, pendingAction } from '../search-intent'
+import { direction, wrongField, reversedResults, pendingAction, searchLanded } from '../search-intent'
 
 it('matches multi-word locations against labels and results', () => {
   const goal = direction('da Reggio Emilia a Milano intorno alle 8 del mattino')!
@@ -16,4 +16,21 @@ it('matches multi-word locations against labels and results', () => {
 it('distinguishes follow-through from a completed action or a question', () => {
   for (const s of ['Lo seleziono.', 'Apro la pagina.', "I'll check availability."]) expect(pendingAction(s)).toBe(true)
   for (const s of ['Selezione completata.', 'Procedo?', 'Ho controllato.', 'Non posso continuare.']) expect(pendingAction(s)).toBe(false)
+})
+
+it('recognizes a search from the page it landed on, never a form that sends data', () => {
+  const from = 'https://shop.example/', box = { role: 'textbox', name: 'Cerca' }
+  expect(searchLanded(box, 'Olympus OM-1', from, 'https://shop.example/cerca?q=Olympus+OM-1')).toBe(true)
+  expect(searchLanded({ role: 'searchbox', name: '' }, 'Olympus OM-1', from, 'https://shop.example/r?testo=olympus%20om-1')).toBe(true)
+  expect(searchLanded({ role: 'textbox', name: '' }, 'desk', from, 'https://shop.example/r?q=desk')).toBe(true)
+  // The address must change and carry exactly what was typed.
+  expect(searchLanded(box, 'desk', from, from)).toBe(false)
+  expect(searchLanded(box, 'desk', 'https://shop.example/r?q=desk', 'https://shop.example/r?q=desk')).toBe(false)
+  expect(searchLanded(box, 'desk', from, 'https://shop.example/thanks')).toBe(false)
+  expect(searchLanded(box, 'desk', from, 'https://shop.example/r?q=chair')).toBe(false)
+  expect(searchLanded(box, 'desk', from, 'https://other.example/r?q=desk')).toBe(false)
+  expect(searchLanded(box, ' ', from, 'https://shop.example/r?q=')).toBe(false)
+  // Other forms can use the address too: they stay locked.
+  expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?email=a@b.example')).toBe(false)
+  expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?q=a@b.example')).toBe(false)
 })
