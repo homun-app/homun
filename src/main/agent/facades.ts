@@ -148,7 +148,7 @@ export function buildFacadeDef(facadeName: string, internalDefs: ReadonlyArray<T
   }
   for (const [p, { schema, actions: used }] of union) {
     if (facadeName === 'document' && p === 'id' && used.includes('write') && used.includes('read') && used.includes('edit')) {
-      properties[p] = { ...schema, description: 'lib_… for edit, id or title for read. On write, omit to create or supply for a new version.' }
+      properties[p] = { ...schema, description: 'lib_… required for read and edit; read also takes the title. On write, omit to create or supply for a new version.' }
       continue
     }
     const base = typeof schema.description === 'string' ? schema.description.replace(/\s+$/, '') : ''

@@ -133,7 +133,7 @@ export type EmptyReplyWhy = '' | 'reasoning' | 'noOutput'
  */
 export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery, store?: DatabaseSync): boolean {
   const run = running.get(agentId)
-  if (!run || run.lookAround || run.controller.signal.aborted) return false
+  if (!run || run.lookAround || run.introducing || run.controller.signal.aborted) return false
   // fermo su un'approval → NON si consegna: vale la supersede di sempre
   // (il messaggio sostituisce il turno, enqueue.ts lo gestisce)
   if (run.approvals.size > 0) return false

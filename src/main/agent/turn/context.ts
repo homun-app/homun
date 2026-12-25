@@ -4,6 +4,7 @@
 import { agentRemoved } from '../../store/removed'
 import { getAgent, getSetting, appendEntry, getEntries } from '../../store/db'
 import { routeKey } from '../../store/mission-route'
+import { isBotIntroTurn } from '../connectors-policy'
 import { resolveAgentModel, type ResolvedAgentModel } from '../model-defaults'
 import { listProviders, getProvider } from '../providers'
 import { emitLastEntry, needModelNoticeDue, uiSystemEntry, lastOwnModelMissing, running } from './shared'
@@ -129,7 +130,7 @@ const provider = getProvider(resolved.providerId)
 
 const controller = new AbortController()
 
-const run: Running = { lookAround: args.opts.initiator === 'LOOK_AROUND', controller, approvals: new Map(), turnAllows: new Set(), turnFolders: new Set(), folderAsks: new Map(), approvalModes: new Map(), turnGrantEpoch: 0, composioTrustedApps: new Set(), composioDenied: [], accessibilityFailures: 0, turnImages: new Map(), webReads: new TurnWebReads(), refusedCalls: new Map(), seenUrls: createSeenUrlState() }
+const run: Running = { lookAround: args.opts.initiator === 'LOOK_AROUND', introducing: isBotIntroTurn(args.opts.initiator), controller, approvals: new Map(), turnAllows: new Set(), turnFolders: new Set(), folderAsks: new Map(), approvalModes: new Map(), turnGrantEpoch: 0, composioTrustedApps: new Set(), composioDenied: [], accessibilityFailures: 0, turnImages: new Map(), webReads: new TurnWebReads(), refusedCalls: new Map(), seenUrls: createSeenUrlState() }
 
 // T5 (fase web-strategia): gli URL del testo di apertura del turno sono
   // VISTI (il messaggio dell'utente, o il BRIEF del figlio: così il figlio

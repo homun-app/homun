@@ -1593,6 +1593,23 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     expect(h.llm.toolsList[1]!.length).toBeGreaterThan(0)
   })
 
+  it('a request sent while a new assistant introduces itself gets a turn of its own, with every tool', async () => {
+    const g = gated('Ciao!')
+    h.llm.queue = [g.response]
+    const intro = runTurn(AGENT, 'PRESENTATI', emit, undefined, { initiator: 'BOT_INTRO' })
+    await vi.waitFor(() => expect(h.llm.calls).toHaveLength(1))
+    try {
+      expect((h.llm.toolsList[0] as { name: string }[]).every(t => ['ask_user', 'update_self'].includes(t.name))).toBe(true)
+      expect(deliverToRunningTurn(AGENT, { jobId: 99, text: 'Ricordati che Rossi si paga a 60 giorni' })).toBe(false)
+    } finally {
+      g.resolve()
+      await intro
+    }
+    h.llm.queue = [{ text: 'ok' }]
+    await runTurn(AGENT, 'Ricordati che Rossi si paga a 60 giorni', emit)
+    expect((h.llm.toolsList[1] as { name: string }[]).map(t => t.name)).toContain('memory')
+  })
+
   it('LOOK_AROUND consente solo letture del catalogo e rifiuta lotti misti prima di eseguirli', async () => {
     const { setMcpAnnotationsLookup } = await import('../permissions')
     const name = 'mcp__calendar__list_events'

@@ -96,6 +96,8 @@ export function approvalStatusOfDecision(decision: 'allow' | 'deny' | 'timeout' 
 
 export interface Running {
   lookAround?: boolean
+  /** The introduction can only ask and set the profile: a request must not join it. */
+  introducing?: boolean
   controller: AbortController
   // 'cancelled' = interrupt dell'utente (fase 4 0c): chiude l'approval in attesa
   approvals: Map<string, (decision: 'allow' | 'deny' | 'superseded' | 'cancelled') => void>

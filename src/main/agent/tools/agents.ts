@@ -67,7 +67,7 @@ export const agentsDefs: ToolDef[] = [
   // ruolo e il lavoro diventa chiaro, SE LO SCRIVE DA SOLO
   {
     name: 'update_self',
-    description: 'Updates your own profile. When you have no role yet and your job becomes clear, set your description and instructions yourself. Change your name only if the user asks. What the user asks you to remember goes in memory, not here.',
+    description: 'Updates your own profile. When you have no role yet and your job becomes clear, set your description and instructions yourself. Change your name only if the user asks. Facts to remember go in memory.',
     parameters: {
       type: 'object',
       properties: {
