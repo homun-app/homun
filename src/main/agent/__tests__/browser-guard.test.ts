@@ -565,3 +565,14 @@ describe('controlSnapshot', () => {
     expect(controlSnapshot(many, 'menu')?.match(/\[ref=/g)).toHaveLength(20)
   })
 })
+
+describe('pageStillLoading', () => {
+  it('recognizes a placeholder in any language, never a control or an ordinary text', async () => {
+    const { pageStillLoading } = await import('../browser-guard')
+    for (const line of ['- generic [ref=f2e7]: Caricamento…', '  - text: Loading results...', '- status "Bitte warten …" [ref=e3]', '- progressbar [ref=e4]', '- main [busy] [ref=e5]:'])
+      expect(pageStillLoading('- heading "Annunci"\n' + line), line).toBe(true)
+    for (const line of ['- textbox "Cerca…" [ref=e2]', '- button "Altro…" [ref=e3]', '- link "Leggi tutto..." [ref=e4]', '- text: Olympus OM-1, 98 euro', '- progressbar "Voto" [ref=e5]: 80%',
+      '- paragraph: Un racconto molto lungo che finisce con i puntini di sospensione, come molti altri…'])
+      expect(pageStillLoading('- heading "Annunci"\n' + line), line).toBe(false)
+  })
+})

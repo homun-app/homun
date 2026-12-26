@@ -29,7 +29,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
 import {
-  refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
+  pageStillLoading, refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
   errorSection, fieldIsCredential, parseEvaluateResult, parseEvaluateJson, SNAPSHOT_BLOCKED_NOTE,
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
@@ -603,6 +603,11 @@ const SNAPSHOT_AFTER_ACTIONS = new Set([
   'browser_open', 'browser_click', 'browser_type', 'browser_select',
   'browser_press_key', 'browser_back', 'browser_tabs', 'browser_wait'
 ])
+
+/** How long a page may still show a loading placeholder before the bot gets it as it is, and how often it is read again. */
+const PAGE_LOADING_WAIT_MS = 3_000
+const PAGE_LOADING_POLL_MS = 300
+const STILL_LOADING_NOTE = 'Part of this page is still loading: nothing can be concluded from what is missing. Use browser_wait, then read it again. If it never loads, tell the user that the check could not be done.'
 
 /** L'errore di una sessione morta: il trasporto chiuso rigetta così (I4). */
 const isConnectionError = (e: unknown): boolean =>
@@ -1194,6 +1199,11 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   if (SNAPSHOT_AFTER_ACTIONS.has(tool)) {
     const snap = await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} })
     snapshotRaw = mcpText(snap)
+    // A page read before its content arrives looks empty, and "nothing new" would be a guess.
+    for (const until = Date.now() + PAGE_LOADING_WAIT_MS; pageStillLoading(snapshotRaw) && Date.now() < until && !userControlActive(agentId);) {
+      await interruptible(() => new Promise<void>(resolve => setTimeout(resolve, PAGE_LOADING_POLL_MS)))
+      snapshotRaw = mcpText(await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} }))
+    }
     // 7d-5: lo snapshot di STATO passa dalla redazione (un "mostra password"
     // seguito da uno snapshot non rivela il valore compilato)
     if (snapshotRaw) session.snapshot = redactBrowserSecrets(agentId, snapshotRaw).slice(0, 200_000)
@@ -1261,6 +1271,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   const truncated = truncateSnapshot(filtered ?? focused)
   let output = challenge ? `${truncated.text}\n\n${SNAPSHOT_BLOCKED_NOTE}` : truncated.text
   if (loginNote) output = `${output}\n\n${loginNote.text}`
+  if (!challenge && pageStillLoading(snapshotRaw)) output += '\n\n' + STILL_LOADING_NOTE
   // T4: le opzioni della combobox ci sono → la riga che dice la mossa giusta
   if (hint && !challenge) output = hint + '\n' + output
   if (comboboxTyped && comboboxOptionsOf(snapshotRaw).length > 0) {

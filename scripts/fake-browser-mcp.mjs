@@ -305,6 +305,7 @@ const state = { url: '', page: null }
 const typed = {}
 // T4: gli snapshot letti DA QUANDO la combobox e4 è scritta (le opzioni compaiono dal secondo)
 let comboSnaps = 0
+let slowSnaps = 0
 let pickerChosen = false
 
 // Q2 (fase 14 correzioni 2): come il Playwright MCP 0.0.83 VERO, dalla
@@ -398,6 +399,11 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     // l'UNICO result con lo snapshot inline (comprese le righe di pagina); i
     // campi compilati mostrano il loro testo, come nello snapshot VERO
     if (!state.page) return text('(nessuna pagina aperta)')
+    // The list arrives later: /lenta on the third reading, /ferma never.
+    if (/^https:\/\/spa\.example\/(lenta|ferma)$/.test(state.url)) {
+      const ready = state.url.endsWith('lenta') && ++slowSnaps >= 3
+      return text(['- Page URL: ' + state.url, '- heading "Annunci" [ref=e1]', ready ? '- text "Olympus OM-1, 98 euro"' : '- generic [ref=e2]: Caricamento…'].join('\n'))
+    }
     if (state.url === 'https://spa.example/picker') {
       const field = pickerChosen ? 'North Park' : typed.e30
       const options = field && !pickerChosen && ++comboSnaps >= 2

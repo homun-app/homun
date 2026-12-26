@@ -120,6 +120,19 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
     expect(r.meta.browserPage).toBeUndefined()
   })
 
+  it('a page that is still loading is read again before the bot sees it', async () => {
+    const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/lenta' })
+    expect(r.output).toContain('Olympus OM-1, 98 euro')
+    expect(r.output).not.toContain('Caricamento')
+    expect(r.output).not.toContain('still loading')
+  })
+
+  it('a page that never finishes says that nothing can be concluded from it', async () => {
+    const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/ferma' })
+    expect(r.output).toContain('Caricamento')
+    expect(r.output).toContain('still loading')
+  }, 10_000)
+
   it('browser_wait senza testo né secondi → result chiaro, nessuna attesa', async () => {
     const r = await callBrowserTool(AGENT, 'browser_wait', {})
     expect(r.meta.browserError).toBe(true)

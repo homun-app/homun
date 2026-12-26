@@ -852,3 +852,16 @@ export function controlSnapshot(snapshot: string, query: string): string | undef
   const status = controls.length ? 'Matching controls' : 'No matching controls in the scanned labels'
   return [...headers, '[' + status + (partial ? ', partial scan' : '') + '. Verify the page before acting.]', ...controls].join('\n')
 }
+
+/**
+ * Whether the page still shows a placeholder where its content will be: a busy
+ * area, a progress bar without a value, or a few words that end with dots. PURE.
+ */
+export function pageStillLoading(snapshot: string): boolean {
+  return snapshot.split('\n').some(line => {
+    if (/^\s*- [a-z]+\b[^:]*\[busy\]/.test(line) || /^\s*- progressbar(?: \[[^\]]*\])*:?\s*$/.test(line)) return true
+    const m = /^\s*- (?:generic|text|status|alert|paragraph)\b(?: "([^"]*)")?(?: \[[^\]]*\])*(?::\s*(.*))?$/.exec(line)
+    const words = (m?.[2] || m?.[1] || '').trim().replace(/^"|"$/g, '')
+    return words.length <= 40 && /\p{L}\s?(?:…|\.\.\.)$/u.test(words) && words.split(/\s+/).length <= 5
+  })
+}
