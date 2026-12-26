@@ -120,6 +120,13 @@ describe('verdetto (puro)', () => {
     expect(JSON.stringify(v)).not.toContain('SEGRETO-123')
   })
 
+  it('a routine left paused in a turn of the user says how to ask for the activation', async () => {
+    const make = (ctx: object, extra = {}) => executeTool(AGENT, 'update_state', { target: 'routine', action: 'create', name: 'Mattino', prompt: 'p', schedule: '0 8 * * *', ...extra }, ctx)
+    expect((await make({ userTurn: true })).output).toContain('call resume now')
+    expect((await make({ userTurn: true }, { activate: false })).output).toContain('call resume now')
+    expect((await make({})).output).not.toContain('call resume now')
+  })
+
   it('a create that will be refused asks nothing', async () => {
     const bad = { target: 'routine', action: 'create', name: 'X', prompt: 'p', activate: true }
     for (const timing of [{ trigger: { type: 'webhook', token: 't' } }, { trigger: { type: 'schedule', kind: 'cron', cron: 'mai' } }, { trigger: { type: 'schedule', kind: 'every', every: 'mese' } },
