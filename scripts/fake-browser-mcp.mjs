@@ -308,6 +308,8 @@ let comboSnaps = 0
 let requestReads = 0
 let slowSnaps = 0
 let pickerChosen = false
+// /stazione: the real field shows itself only when its label is clicked, and a menu opens only while typing in it
+const station = { open: false, text: '', chosen: false, tried: false }
 
 // Q2 (fase 14 correzioni 2): come il Playwright MCP 0.0.83 VERO, dalla
 // SECONDA navigazione nella stessa sessione i ref del documento PRINCIPALE
@@ -393,7 +395,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     navigations++ // dalla seconda navigazione i ref prendono il prefisso f<n>
     state.url = url
     // P3/P4: il sito finto su 127.0.0.1 si legge DAVVERO dal suo server
-    state.page = url === 'https://spa.example/picker' ? {lines:[]} : (await dynPageOf(url)) ?? pageAt(url)
+    state.page = url === 'https://spa.example/picker' || url === 'https://spa.example/stazione' ? {lines:[]} : (await dynPageOf(url)) ?? pageAt(url)
     return text(actionResult(`await page.goto('${url}')`))
   }
   if (name === 'browser_network_requests') {
@@ -413,6 +415,13 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     // Looks finished and signed out until its own request returns
     if (state.url === 'https://spa.example/account') {
       return text(['- Page URL: ' + state.url, '- heading "Il mio account" [ref=e1]', requestReads > 2 ? '- text "Ciao Marta"' : '- link "Accedi" [ref=e2]'].join('\n'))
+    }
+    if (state.url === 'https://spa.example/stazione') {
+      const field = station.open || station.text ? `  - combobox "Parti da"${station.open ? ' [active] [expanded]' : ''} [ref=e41]${station.text ? ': ' + station.text : ''}` : '  - generic:\n    - combobox "Parti da"'
+      return text(['- Page URL: ' + state.url, '- generic [ref=e40] [cursor=pointer]:', '  - generic: Parti da (città o stazione)', field,
+        ...(station.open && station.text && !station.chosen ? ['- listbox [ref=e44]:', '  - option "Milano Centrale" [ref=e42]', '  - option "Milano Rogoredo" [ref=e43]'] : []),
+        ...(station.tried && !station.chosen ? ['- alert [ref=e46]: Inserire la stazione di partenza'] : []),
+        '- button "Cerca" [ref=e45]', ...(station.tried && station.chosen ? ['- text: "12:10 Italo 9925"'] : [])].join('\n'))
     }
     if (state.url === 'https://spa.example/picker') {
       const field = pickerChosen ? 'North Park' : typed.e30
@@ -449,6 +458,11 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (name === 'browser_click') {
     const target = String(args.target ?? '')
     if (state.url === 'https://spa.example/picker' && target === 'e33') pickerChosen = true
+    if (state.url === 'https://spa.example/stazione') {
+      if (target === 'e40' || target === 'e41') station.open = true
+      if (target === 'e42') Object.assign(station, { open: false, chosen: true, text: 'Milano Centrale' })
+      if (target === 'e45') Object.assign(station, { open: false, tried: true })
+    }
     if (state.url === 'https://club.example/signup' && target === 'e5') {
       const ok = typed.e2 && typed.e3 && typed.e3 === typed.e4
       state.page = { ...state.page, lines: ['- Page URL: ' + state.url, ok ? '- status "Iscrizione completata"' : '- alert "Campi mancanti"'] }
@@ -483,6 +497,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     // daemon redige ogni output del bot); il testo resta nel campo e RIAPPARE
     // nello snapshot successivo (come nel browser vero)
     typed[String(args.target ?? '')] = String(args.text ?? '')
+    // Filling through the label writes the text and opens nothing
+    if (state.url === 'https://spa.example/stazione') Object.assign(station, { text: String(args.text), open: args.target === 'e41' && args.slowly === true })
     if (baseRef(String(args.target ?? '')) === 'e4') comboSnaps = 0
     // T4: il submit SU UNA COMBOBOX non deve mai arrivare qui; se arriva, la
     // pagina lo dice (il test lo vede dall'URL)
@@ -515,6 +531,14 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   // e top (documento TOP) — i default vengono dalla pagina corrente e ogni
   // campo può sovrascriverli (il test dell'iframe: top:false, origine diversa)
   if (name === 'browser_evaluate') {
+    if (state.url === 'https://spa.example/stazione') {
+      const fn = String(args.function)
+      const menu = station.open && station.text && !station.chosen
+      if (fn.includes('const fields =')) return text('### Result\n' + JSON.stringify({ index: 0, key: 'stazione', active: station.open, labels: menu ? ['Milano Centrale', 'Milano Rogoredo'] : [], selected: station.chosen && fn.includes('"Milano Centrale"') }) + '\n### Page')
+      if (fn.includes('aria-autocomplete')) return text('### Result\n' + JSON.stringify(args.target === 'e41') + '\n### Page')
+      if (args.target === 'e41') return text('### Result\n' + JSON.stringify({ type: 'text', autocomplete: 'off', name: '', id: 's', placeholder: '', label: 'Parti da', aria: '', title: '', origin: 'https://spa.example', top: true }) + '\n### Page')
+      return text('(nessun campo)')
+    }
     if (state.url === 'https://spa.example/picker') {
       const fn = String(args.function)
       const result = fn.includes('const fields =') ? {

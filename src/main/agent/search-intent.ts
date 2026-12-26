@@ -112,6 +112,20 @@ export function nestedField(snapshot: string, ref: string): string | undefined {
   return target
 }
 
+/**
+ * A label whose field cannot be addressed until the label is clicked: the only
+ * field under `ref` is in the snapshot without a reference of its own.
+ */
+export function hidesField(snapshot: string, ref: string): boolean {
+  const lines = snapshot.split('\n')
+  const i = lines.findIndex(l => l.includes('[ref=' + ref + ']'))
+  if (i < 0 || !/^\s*- (generic|group|label)\b/.test(lines[i]!)) return false
+  const level = lines[i]!.search(/\S/)
+  const end = lines.findIndex((l, j) => j > i && !!l.trim() && l.search(/\S/) <= level)
+  const fields = lines.slice(i + 1, end < 0 ? undefined : end).filter(l => /^\s*- (combobox|textbox|searchbox|spinbutton)\b/.test(l))
+  return fields.length === 1 && !/\[ref=/.test(fields[0]!)
+}
+
 // Snapshot rows can expose either an accessible name or a tree of cells.
 // Never borrow a value from a sibling, an unselected tab or a link target.
 export function resultRows(snapshot:string) {

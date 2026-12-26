@@ -1,6 +1,7 @@
 import { interruptible, toolSignal } from './turn/cancellation'
 import { pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
+import { hidesField, nestedField } from './search-intent'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck, registrationFormProbe, parseRegistrationForm, type RegistrationForm } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
@@ -29,7 +30,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
 import {
-  pageStillLoading, siteRequestsPending, refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
+  pageAlerts, pageStillLoading, siteRequestsPending, refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
   errorSection, fieldIsCredential, parseEvaluateResult, parseEvaluateJson, SNAPSHOT_BLOCKED_NOTE,
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
@@ -1111,10 +1112,25 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       // T4: su un elemento combobox (i menu a tendina dei campi di ricerca)
       // il submit NON sceglie niente: si scrive, si aspettano le opzioni e si
       // clicca quella giusta — il submit si IGNORA anche se il modello lo chiede
-      comboboxTyped = await autocompleteField(agentId, ref)
+      let field = ref
+      if (hidesField(previous, ref)) {
+        // Text put through the label shows up but chooses nothing: open the field, as a person does
+        await browserCall(agentId, session, { name: 'browser_click', arguments: { target: ref } })
+        session.snapshot = redactBrowserSecrets(agentId, mcpText(await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} }))).slice(0, 200_000)
+        const opened = nestedField(session.snapshot, ref)
+        // The gates saw the label. The field itself must be known not to take a secret.
+        if (!opened || await fieldIsCredentialRef(agentId, opened) !== false) {
+          return { output: 'Not typed. The field is open now: type into its own ref.\n' + truncateSnapshot(session.snapshot).text, meta: { browserPage: true, url: session.url, actionFailed: true } }
+        }
+        field = opened
+      }
+      comboboxTyped = await autocompleteField(agentId, field)
+      const keyed = comboboxTyped && !/[\r\n]/.test(text)
+      // A menu opens for keystrokes, not for a text replaced in one go: start from an empty field
+      if (keyed && refInfo(session.snapshot, field)?.text) await browserCall(agentId, session, { name: 'browser_type', arguments: { target: field, text: '' } })
       mcpName = 'browser_type'
-      mcpArgs = { target: ref, text,
-        ...(comboboxTyped && !refInfo(previous, ref)?.text && !/[\r\n]/.test(text) ? { slowly: true } : {}),
+      mcpArgs = { target: field, text,
+        ...(keyed ? { slowly: true } : {}),
         ...(input.submit === true && !comboboxTyped ? { submit: true } : {}) }
       break
     }    case 'browser_select':
@@ -1285,11 +1301,13 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   let output = challenge ? `${truncated.text}\n\n${SNAPSHOT_BLOCKED_NOTE}` : truncated.text
   if (loginNote) output = `${output}\n\n${loginNote.text}`
   if (!challenge && pageStillLoading(snapshotRaw)) output += '\n\n' + STILL_LOADING_NOTE
+  const alerts = SNAPSHOT_AFTER_ACTIONS.has(tool) && !challenge ? pageAlerts(redactBrowserSecrets(agentId, snapshotRaw)) : []
   // T4: le opzioni della combobox ci sono → la riga che dice la mossa giusta
   if (hint && !challenge) output = hint + '\n' + output
   if (comboboxTyped && comboboxOptionsOf(snapshotRaw).length > 0) {
     output = `${output}\n\n${COMBOBOX_CHOOSE_LINE}`
   }
+  if (alerts.length) output = `The page reports: ${alerts.map(a => JSON.stringify(a)).join(', ')}. Settle this before repeating the action.\n${output}`
   // T2 (fase web-strategia): per browser_open la CAUSA giusta in testa — il
   // registro del proxy del browser distingue «questo host non esiste» (DNS
   // che non risolve) dal tunnel rifiutato per altro; l'URL finale not-found,

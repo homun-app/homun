@@ -855,6 +855,26 @@ export function controlSnapshot(snapshot: string, query: string): string | undef
 }
 
 /**
+ * What the page complains about, from its alerts: a missing field or a refused
+ * value. It is easy to miss inside a long page. PURE.
+ */
+export function pageAlerts(snapshot: string): string[] {
+  const lines = snapshot.split('\n')
+  const found = new Set<string>()
+  lines.forEach((line, i) => {
+    const m = /^(\s*)- alert\b(?: "([^"]*)")?(?: \[[^\]]*\])*(?::\s*(.*))?$/.exec(line)
+    if (!m) return
+    let words = m[3] || m[2] || ''
+    for (let j = i + 1; !words && j < lines.length && lines[j]!.search(/\S/) > m[1]!.length; j++) {
+      words = /^\s*- (?:text|generic|paragraph|strong)\b(?: \[[^\]]*\])*: (.+)$/.exec(lines[j]!)?.[1] ?? ''
+    }
+    words = words.trim().replace(/^"|"$/g, '')
+    if (words) found.add(words.slice(0, 160))
+  })
+  return [...found].slice(0, 5)
+}
+
+/**
  * Whether the page is still waiting for an answer from its own site, from the
  * list of the browser server. Trackers and widgets of others do not count. PURE.
  */
