@@ -20,7 +20,7 @@ import { uiText, uiError } from '../ui-language'
 import { UI } from '../../shared/ui-messages'
 import type { ProviderConfig, ProviderKind, ProviderPublic, ProviderSaveInput, ModelInfo, SealedKey, MainModel } from '../../shared/types'
 export type { ProviderSaveInput } from '../../shared/types'
-import { baseServizioLocale, isLocalModel, liveModelsUrl, liveModelsHeaders, ollamaCapabilities, setOllamaCapabilities, readOllamaCapabilities, parseOllamaShow, KNOWN_BASE_URLS } from './live-models'
+import { baseServizioLocale, isLocalModel, liveModelsUrl, liveModelsHeaders, ollamaCapabilities, setOllamaCapabilities, setOllamaWindow, readOllamaCapabilities, parseOllamaShow, KNOWN_BASE_URLS } from './live-models'
 import { isLocalProvider } from '../../shared/network-host'
 import { sealProviderKey, openProviderKey, keyHintOf, isSealedKey, type ProviderKeyDeps } from './provider-keys'
 import { getProvidersKey, type SecurityRunner } from '../../daemon/keychain'
@@ -338,7 +338,8 @@ export async function listProviderModels(p: ProviderConfig): Promise<ModelInfo[]
         })
         if (!sr.ok) return
         // fase velocità (S2): il parse condiviso legge anche thinking
-        const { caps, thinking } = parseOllamaShow(await sr.json())
+        const { caps, thinking, window } = parseOllamaShow(await sr.json())
+        setOllamaWindow(p.id, m.name, window)
         setOllamaCapabilities(p.id, m.name, m.digest, caps, thinking)
       } catch {
         // capabilities non leggibili: vision/tools restano sconosciuti (null)

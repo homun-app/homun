@@ -192,8 +192,16 @@ export function setOllamaCapabilities(
   capByDigest.set(`${key}|${d}`, { caps: capabilities, ...(thinking !== undefined ? { thinking } : {}) })
 }
 
+/** The context window each Ollama model declares (`<architecture>.context_length` of /api/show). */
+const windowOf = new Map<string, number>()
+export const ollamaWindow = (providerId: string, model: string): number | undefined => windowOf.get(modelKey(providerId, model))
+export function setOllamaWindow(providerId: string, model: string, window: number | undefined): void {
+  if (window) windowOf.set(modelKey(providerId, model), window)
+}
+
 /** Svuota la cache (solo i test). */
 export function resetOllamaCapabilities(): void {
+  windowOf.clear()
   capByDigest.clear()
   digestOf.clear()
 }
@@ -203,14 +211,17 @@ export function resetOllamaCapabilities(): void {
  * thinking insieme, così tutte le strade che leggono /api/show (elenco vivo,
  * check dei tool, turno) riempiono la STESSA cache con la STESSA forma.
  */
-export function parseOllamaShow(j: unknown): { caps: string[]; thinking: OllamaThinkingInfo | null } {
-  const o = (j ?? {}) as { capabilities?: unknown; thinking?: { values?: unknown; default?: unknown } }
+export function parseOllamaShow(j: unknown): { caps: string[]; thinking: OllamaThinkingInfo | null; window?: number } {
+  const o = (j ?? {}) as { model_info?: unknown; capabilities?: unknown; thinking?: { values?: unknown; default?: unknown } }
   const caps = Array.isArray(o.capabilities) ? o.capabilities.filter((c): c is string => typeof c === 'string') : []
+  const declared = Object.entries((o.model_info ?? {}) as Record<string, unknown>).find(([k]) => k.endsWith('.context_length'))?.[1]
+  const window = typeof declared === 'number' && Number.isInteger(declared) && declared > 0 ? { window: declared } : {}
   const t = o.thinking
-  if (!t || typeof t !== 'object' || !Array.isArray(t.values)) return { caps, thinking: null }
+  if (!t || typeof t !== 'object' || !Array.isArray(t.values)) return { caps, thinking: null, ...window }
   const values = t.values.filter((v): v is string | boolean => typeof v === 'string' || typeof v === 'boolean')
   const def = t.default
   return {
+    ...window,
     caps,
     thinking: { values, ...(typeof def === 'string' || typeof def === 'boolean' ? { default: def } : {}) }
   }
@@ -253,7 +264,8 @@ export async function readOllamaCapabilities(
       signal: AbortSignal.timeout(timeoutMs)
     })
     if (!r.ok) return { caps: cached?.caps ?? null, thinking: null, error: `HTTP ${r.status}` }
-    const { caps, thinking } = parseOllamaShow(await r.json())
+    const { caps, thinking, window } = parseOllamaShow(await r.json())
+    setOllamaWindow(p.id, model, window)
     setOllamaCapabilities(p.id, model, undefined, caps, thinking)
     return { caps, thinking }
   } catch (e) {

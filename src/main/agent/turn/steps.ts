@@ -6,6 +6,7 @@ import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
+import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
@@ -61,7 +62,7 @@ import { coerceToolArgs } from '../tool-args'
 import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStrayNoResponse } from '../silent-reply'
 import { nextRoute, fallbackEligible } from '../model-fallback'
 import { coolDown, isCooled, markHealthy } from '../route-health'
-import { modelCapabilities } from '../llm-pi'
+import { modelCapabilities, outOfRoom } from '../llm-pi'
 import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
@@ -289,7 +290,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let changeNudged = false
   let announcedNudged = false
   /** Every figure in what the bot has read so far, whichever page or tool it came from. */
-  const readFigures = (): Set<string> => figuresIn(turnPrep.messages.filter(m => m.role !== 'assistant').map(m => typeof m.content === 'string' ? m.content : '').concat(observedPage).join('\n'))
+  // Pages removed to save room were still read: their figures keep counting
+  const removedPages: string[] = []
+  // The model ran out of room all the same: halve what was read and go on, instead of stopping
+  let roomRetries = 0
+  const recoverRoom = (): boolean => {
+    if (roomRetries >= 2 || ctx.controller.signal.aborted) return false
+    roomRetries++
+    const freed = makeRoom(turnPrep.messages, turnPrep.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0) / 6)
+    removedPages.push(...freed)
+    return freed.length > 0
+  }
+  const readFigures = (): Set<string> => figuresIn(removedPages.concat(turnPrep.messages.filter(m => m.role !== 'assistant').map(m => typeof m.content === 'string' ? m.content : ''), observedPage).join('\n'))
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -466,6 +478,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       if (validLimits(limits) && limits.contextWindow) return Math.min(caps.contextWindow, limits.contextWindow)
       return caps.fromCatalog ? caps.contextWindow : null
     })() : null
+    // Half the window for what was read leaves room to think and answer
+    const room = getSetting<unknown>(limitsKey(callProvider.id, requestModel), null)
+    removedPages.push(...makeRoom(turnPrep.messages, Math.min(modelCapabilities(callProvider, requestModel).contextWindow,
+      validLimits(room) && room.contextWindow ? room.contextWindow : Infinity) / 2))
     const stream = llmStream(callProvider, turnPrep.activeRoute.model, turnPrep.messages, turnPrep.turnTools, AbortSignal.any([ctx.controller.signal, streamAbort.signal]), {
       thinking: turnPrep.turnThinking,
       modelPrices: turnPrep.modelPrices,
@@ -550,6 +566,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // Without a reserve model, a dropped connection keeps what has arrived
       if (!superseded && !finalToolCalls.length && !usableAhead && fallbackEligible(err) && stopReasonOfError(err) !== 'rate-limit' &&
           continueCut(acc, 'The connection dropped in the middle of your reply.')) {
+        updateEntryContent(entry.id, '')
+        continue
+      }
+      if (!superseded && !finalToolCalls.length && !acc.trim() && outOfRoom(err instanceof Error ? err.message : String(err)) && recoverRoom()) {
         updateEntryContent(entry.id, '')
         continue
       }
@@ -645,6 +665,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // calls. Do not execute any part of that batch, including local text tools.
     if (final.finishReason === 'length') {
       if (!final.toolCalls?.length && continueCut(final.text, 'Your reply reached the output limit.')) {
+        updateEntryContent(entry.id, '')
+        continue
+      }
+      if (!final.toolCalls?.length && !final.text.trim() && recoverRoom()) {
         updateEntryContent(entry.id, '')
         continue
       }

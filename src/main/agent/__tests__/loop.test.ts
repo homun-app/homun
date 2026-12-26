@@ -6831,6 +6831,21 @@ describe('fase 11b: il browser del bot nel loop', () => {
       expect(results()[1]).toContain('took the place of the one opened before')
     })
 
+    it.each([
+      ['answers with nothing because the room is over', { lengthLimit: true }],
+      ['is refused because the request is too long', { error: Object.assign(new Error("400 This model's maximum context length is 131072 tokens"), { status: 400 }) }]
+    ])('makes room and finishes when the model %s', async (_, full) => {
+      browserState.available = true
+      const browser = await import('../browser')
+      const spy = vi.spyOn(browser, 'callBrowserTool').mockImplementation(async () => ({ output: 'da 59,90 € ' + 'x'.repeat(9_000), meta: { browserPage: true, url } }))
+      try {
+        h.llm.queue = [...['1', '2', '3', '4', '5'].map(id => ({ toolCalls: [act(id, 'browser_snapshot', {})] })), full, { text: 'Ho finito.' }]
+        await runTurn(AGENT, 'Guarda il sito', emit)
+      } finally { spy.mockRestore() }
+      expect(h.db.entries.filter(e => e.kind === 'notice')).toEqual([])
+      expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Ho finito.'])
+    })
+
     it('never types a credential, and nothing after it runs', async () => {
       await run([act('0', 'browser_type', { ref: 'e5', text: 'segreta' }), ...series], () => page())
       expect(browserState.calls).toHaveLength(0)

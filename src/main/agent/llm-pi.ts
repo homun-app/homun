@@ -38,6 +38,7 @@ import {
   type SimpleStreamOptions,
   type Tool as PiTool
 } from '@earendil-works/pi-ai'
+import { isContextOverflow } from '@earendil-works/pi-ai'
 // fase velocità (S1): l'hash corto del sessionId per la traccia (mai l'id vero)
 import { createHash } from 'node:crypto'
 // solo le sette factory dei kind col catalogo, MAI providers/all
@@ -62,7 +63,7 @@ import { traceLlmCall } from './llm'
 // arrivano anche i base URL noti, così questo file non dipende da providers.ts
 // fase velocità (S2): ollamaThinkingLevels/ollamaThinkingInfo leggono la
 // parte `thinking` di /api/show dalla STESSA cache delle capability.
-import { baseServizioLocale, ZAI_CONSUMPTION_BASE_URL, KNOWN_BASE_URLS, LOCAL_KINDS, isLocalModel, openAiCompatBase, ollamaCapabilities, ollamaThinkingInfo, ollamaThinkingLevels } from './live-models'
+import { baseServizioLocale, ZAI_CONSUMPTION_BASE_URL, KNOWN_BASE_URLS, LOCAL_KINDS, isLocalModel, openAiCompatBase, ollamaCapabilities, ollamaWindow, ollamaThinkingInfo, ollamaThinkingLevels } from './live-models'
 import { INDIRIZZO_ASSENTE_IN_PROVA } from './local-services-address'
 import { fallbackEligible } from './model-fallback'
 
@@ -210,7 +211,8 @@ function syntheticModel(
   e: PiCacheEntry,
   modelId: string,
   compat?: Record<string, unknown>,
-  ollama?: { levels: ThinkingSetting[] }
+  ollama?: { levels: ThinkingSetting[] },
+  contextWindow = SYNTHETIC_WINDOW
 ): Model<Api> {
   const thinkingLevelMap = ollama
     ? {
@@ -238,7 +240,7 @@ function syntheticModel(
     input: ['text', 'image'],
     reasoning: !!ollama,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 128_000,
+    contextWindow,
     maxTokens: 16_384,
     ...(compat ? { compat } : {}),
     ...(thinkingLevelMap ? { thinkingLevelMap } : {})
@@ -343,6 +345,19 @@ export function ollamaOfferedLevels(p: ProviderConfig, modelId: string): Thinkin
   return levels.length ? levels : null
 }
 
+/**
+ * The room assumed for a model we know nothing about. pi-ai cuts the reply to what is left of it, down
+ * to one token, so a model that declares more must not be held to it. Less changes nothing: the
+ * window Ollama really loads is its own setting.
+ */
+const SYNTHETIC_WINDOW = 128_000
+
+/** The provider refused the request because it no longer fits the model's window. */
+export const outOfRoom = (message: string): boolean =>
+  isContextOverflow({ stopReason: 'error', errorMessage: message } as Parameters<typeof isContextOverflow>[0])
+const windowFor = (p: ProviderConfig, modelId: string): number =>
+  Math.max(SYNTHETIC_WINDOW, (p.kind === 'ollama' ? ollamaWindow(p.id, modelId) : undefined) ?? 0)
+
 /** E2.1: il modello pi-ai di una configurazione (catalogo, o sintetico). */
 export function piModelFor(p: ProviderConfig, modelId: string): Model<Api> {
   const e = piCacheEntryFor(p)
@@ -351,7 +366,7 @@ export function piModelFor(p: ProviderConfig, modelId: string): Model<Api> {
   // fase velocità (S2): il sintetico Ollama che ragiona porta compat e
   // thinkingLevelMap (niente invece se /api/show non ha dichiarato thinking)
   const ollama = ollamaOfferedLevels(p, modelId)
-  return syntheticModel(e, modelId, e.local ? localCompatOf(p, !!ollama) : zaiCompatOf(p), ollama ? { levels: ollama } : undefined)
+  return syntheticModel(e, modelId, e.local ? localCompatOf(p, !!ollama) : zaiCompatOf(p), ollama ? { levels: ollama } : undefined, windowFor(p, modelId))
 }
 
 /**
@@ -448,7 +463,7 @@ export function modelCapabilities(p: ProviderConfig, modelId: string, prices?: M
     const caps = ollamaCapabilities(p.id, modelId)
     const t = ollamaThinkingLevels(ollamaThinkingInfo(p.id, modelId))
     return {
-      contextWindow: 128_000,
+      contextWindow: windowFor(p, modelId),
       vision: caps ? caps.includes('vision') : null,
       reasoning: t.reasoning,
       tools: caps ? caps.includes('tools') : null,
