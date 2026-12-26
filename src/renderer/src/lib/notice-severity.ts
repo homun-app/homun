@@ -45,6 +45,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'screen.screenStopped': 'warning',
   'team.memberStale': 'warning',
   'trigger.folderPaused': 'warning',
+  'routine.pausedFailing': 'warning',
   'trigger.pollPaused': 'warning',
   'trigger.restockUnreadable': 'warning',
   'notice.routineSkipped': 'warning',

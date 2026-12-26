@@ -9208,6 +9208,11 @@ msgstr "Routine \"{title}\" is waiting. It will run once when the bot is free."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "routine.pausedFailing"
+msgstr "Routine “{title}” paused: its last 5 runs failed. {credit, select, yes {Check the credit and the key of the model} other {Look at what happened in the chat}}, then turn it back on."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "trigger.pollPaused"
 msgstr "Routine “{title}” paused after 5 consecutive read errors. Check the connector before resuming it."
 

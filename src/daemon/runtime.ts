@@ -49,6 +49,7 @@ import { createPresence, mainAgentOf } from './presence'
 import { localModelFacts } from './local-model'
 import { handleWebhook } from './webhooks'
 import { deliverDueHeld } from './outbox'
+import { pauseFailingRoutine } from './routine-failures'
 import { decideNotification, notifyTexts, notifyOpenAgentOf } from './notifications'
 // A4 (fase centro-autorizzazioni): il raggruppatore delle notifiche delle richieste
 // A4 (fase centro-autorizzazioni) → A3 (fase approvazioni-chiare): il
@@ -788,7 +789,11 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     {
       now: () => Date.now(),
       workAllowed,
-      runJob
+      runJob,
+      onRoutineFailed: (job) => {
+        try { pauseFailingRoutine(database, job, emit, Date.now()) }
+        catch (e) { console.error('[sandbotd] routine failure check:', e instanceof Error ? e.message : e) }
+      }
     },
     emit
   )

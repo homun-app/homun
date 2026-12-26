@@ -31,6 +31,8 @@ export interface WorkerDeps {
   /** A dedicated runtime can freeze claims and leave leases for trusted cleanup. */
   workAllowed?(): boolean
   now(): number
+  /** A routine occurrence has failed for good. Must not throw. */
+  onRoutineFailed?(job: Job): void
   /** Esegue un job (user-message/routine-run); emit è già cablato al heartbeat. */
   runJob(job: Job, emit: Emitter, finishRoutine?: (record: () => void, reason?: RoutineTerminalFailure) => void): Promise<void>
   onError?(job: Job, err: unknown, outcome: 'retry' | 'failed'): void
@@ -181,6 +183,7 @@ export class JobWorker {
           else if (!completeJob(this.db, job, now)) throw Error('Routine job was not acknowledged')
         })
         completed = true
+        if (reason) this.deps.onRoutineFailed?.(job)
       } : undefined
       const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat, finishRoutine))
       await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
@@ -209,6 +212,7 @@ export class JobWorker {
         } catch { /* agents:entries reconciles the wait on reconnect. */ }
       }
       if (outcome) this.deps.onError?.(job, e, outcome)
+      if (outcome === 'failed' && job.kind === 'routine-run') this.deps.onRoutineFailed?.(job)
     } finally {
       clearInterval(fallback)
       if (job.payload.missionId) this.emit({ type: 'groups' })

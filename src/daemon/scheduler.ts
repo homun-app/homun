@@ -21,7 +21,7 @@ import { DeliveryWriteError, calendarWatchKey, deliveryTransaction, routineSourc
 import { isDeepStrictEqual } from 'node:util'
 import { activeJobForAgent, agentRemovedForJobs, enqueueJob, type Job } from '../main/store/jobs'
 import { nextScheduleRun, nextPollAt } from './triggers'
-import { extractIds, extractByPath, splitIdField, guessEventStart, guessItemTitle, SEEN_IDS_CAP, mergeSeenIds, triggerEventTitle, type SeenState } from '../shared/triggers'
+import { extractIds, extractByPath, splitIdField, guessEventStart, guessItemTitle, SEEN_IDS_CAP, mergeSeenIds, triggerEventTitle, groupEventItems, type SeenState } from '../shared/triggers'
 import type { SandbotEvent, TriggerEventPayload } from '../shared/types'
 // fase 17c (C2): notice col testo del catalogo UI (meta.ui + content tradotto)
 import { uiLanguage, formatUi, ui } from '../main/ui-language'
@@ -402,19 +402,19 @@ export async function tickConnectorPolls(deps: PollDeps, now: number): Promise<v
         if (!byId.has(String(raw)) && acceptsItem(row, t.onlyWhen)) byId.set(String(raw), row)
       }
       deliveryTransaction(deps.db, () => {
-        for (const id of fresh) {
-          if (t.onlyWhen && !byId.has(id)) continue
-          const item = byId.get(id)
-          // fase 17c correzioni (D1): kind + item per la bolla UI, titolo inglese
-          // per il modello; il titolo dell'elemento (o "id <id>") è un dato esterno
-          const kind = t.preset === 'email' ? 'newEmail' as const : 'newItem' as const
-          const itemLabel = guessItemTitle(item) || `id ${id}`
+        // fase 17c correzioni (D1): kind + item per la bolla UI, titolo inglese
+        // per il modello; il titolo dell'elemento (o "id <id>") è un dato esterno
+        const kind = t.preset === 'email' ? 'newEmail' as const : 'newItem' as const
+        const news = fresh.filter(id => !t.onlyWhen || byId.has(id)).map(id => ({ id, value: byId.get(id) ?? id }))
+        for (const group of groupEventItems(news, n => n.value)) {
+          const label = guessItemTitle(byId.get(group[0]!.id)) || `id ${group[0]!.id}`
+          const more = group.length - 1
           enqueueRoutineRun(deps.db, current, now, {
             source: 'connector_poll',
             kind,
-            item: itemLabel,
-            title: triggerEventTitle(kind, itemLabel),
-            data: item ?? id,
+            item: more ? `${label} (+${more})` : label,
+            title: triggerEventTitle(kind, label, group.length),
+            ...(more ? { items: group.map(n => n.value) } : { data: group[0]!.value }),
             at: now
           })
         }

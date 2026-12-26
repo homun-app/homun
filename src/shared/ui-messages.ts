@@ -568,6 +568,7 @@ export const UI = {
   triggerFolderWatch: msg({ id: 'trigger.folderWatch', message: '{target} · ogni {minutes} min' }),
   triggerFolderMissing: msg({ id: 'trigger.folderMissing', message: 'Scegli una cartella ancora collegata a questo bot.' }),
   triggerFolderPaused: msg({ id: 'trigger.folderPaused', message: 'Routine “{title}” in pausa. Controlla la cartella e il collegamento al bot prima di riprendere.' }),
+  routinePausedFailing: msg({ id: 'routine.pausedFailing', message: 'Routine “{title}” in pausa: le ultime 5 esecuzioni non sono riuscite. {credit, select, yes {Controlla credito e chiave del modello} other {Guarda cosa è successo nella chat}}, poi riattivala.' }),
   trigPollPaused: msg({ id: 'trigger.pollPaused', message: 'Routine “{title}” in pausa dopo 5 errori di lettura consecutivi. Controlla il connettore prima di riattivarla.' }),
   trigRestockUnreadable: msg({ id: 'trigger.restockUnreadable', message: 'Routine “{title}” attiva. Dopo tre controlli la disponibilità è ancora sconosciuta. Verifica il codice articolo, il campo e i valori.' }),
   trigRestockInvalid: msg({ id: 'trigger.restockInvalid', message: 'Indica un codice articolo, un campo disponibilità e due valori distinti per esaurito e disponibile.' }),

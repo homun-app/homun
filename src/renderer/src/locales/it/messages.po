@@ -9208,6 +9208,11 @@ msgstr "Routine \"{title}\" in attesa. Quando il bot sarà libero, recupererà u
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "routine.pausedFailing"
+msgstr "Routine “{title}” in pausa: le ultime 5 esecuzioni non sono riuscite. {credit, select, yes {Controlla credito e chiave del modello} other {Guarda cosa è successo nella chat}}, poi riattivala."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "trigger.pollPaused"
 msgstr "Routine “{title}” in pausa dopo 5 errori di lettura consecutivi. Controlla il connettore prima di riattivarla."
 

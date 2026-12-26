@@ -196,6 +196,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.taskCancelled',
       'notice.toolLoop',
       'notice.wakeNudge',
+      'routine.pausedFailing',
       'rpc.draftBlocked',
       'rpc.draftNoVia',
       'rpc.draftSendError',

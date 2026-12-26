@@ -151,6 +151,8 @@ export interface TriggerEventPayload {
   item?: string
   /** Evidenza grezza (l'elemento nuovo, il corpo del webhook) */
   data?: unknown
+  /** Several new elements found by the same check, instead of `data` */
+  items?: unknown[]
   at?: number
 }
 

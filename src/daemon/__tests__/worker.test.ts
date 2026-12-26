@@ -253,3 +253,28 @@ it('does not start a second local execution after a missed heartbeat',async()=>{
   await worker.drain()
   expect(runner.state.seen).toEqual([1,1])
 })
+
+it('reports a routine only when it has failed for good, on both paths', async () => {
+  const clock = fakeClock()
+  const failed: number[] = []
+  let terminal = false
+  const w = new JobWorker(db, {
+    now: clock.now,
+    ...MAX_SUBLEASES,
+    onRoutineFailed: job => { failed.push(job.id) },
+    runJob: async (_job, _emit, finish) => {
+      if (!terminal) throw Error('boom')
+      finish!(() => undefined, 'other')
+    }
+  }, () => undefined, LEASE, 0)
+  const add = (kind: 'routine-run' | 'user-message') => enqueueJob(db, { agentId: 'a1', kind, payload: { routineId: 1 }, runAt: clock.now(), now: clock.now() })!.id
+  const retried = add('routine-run')
+  for (let i = 0; i < 4; i++) { w.tick(); await w.drain(); clock.advance(3_600_000) }
+  expect(failed).toEqual([])
+  w.tick(); await w.drain()
+  expect(failed).toEqual([retried])
+  terminal = true
+  const direct = add('routine-run')
+  w.tick(); await w.drain()
+  expect(failed).toEqual([retried, direct])
+})

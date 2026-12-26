@@ -164,12 +164,31 @@ describe('tickConnectorPolls: id nuovi, prima esecuzione silenziosa', () => {
       await tickConnectorPolls(pollDeps(), clock)
       for (const id of routines) {
         const jobs = listJobs(db()).filter(job => job.payload.routineId === id)
-        expect(jobs.map(job => job.payload.event)).toMatchObject([
-          { data: { id: 'm2' } }, { data: { id: 'm3' } }
-        ])
+        expect(jobs.map(job => job.payload.event)).toMatchObject([{ item: 'Listino (+1)', items: [{ id: 'm2' }, { id: 'm3' }] }])
         expect(getSetting(`trigger.seen.${id}`, { ids: [] }).ids).toEqual(['m1', 'm2', 'm3'])
       }
     }
+  })
+
+  it('gives the bot everything new in one run, split only when it does not fit', async () => {
+    mkPollRoutine({ preset: 'email' })
+    const poll = async (messages: unknown[]) => {
+      mcpOutput = JSON.stringify({ messages })
+      await tickConnectorPolls(pollDeps(), clock += 180000)
+      const events = listJobs(db()).map(job => job.payload.event as { title: string; items?: Array<{ id: string }>; data?: { id: string } })
+      db().exec('DELETE FROM jobs')
+      return events
+    }
+    const mail = (from: number, to: number, body = '') => Array.from({ length: to - from }, (_, i) => ({ id: `m${from + i}`, subject: `S${from + i}`, body }))
+    await poll([])
+    const small = await poll(mail(0, 20))
+    expect(small).toHaveLength(1)
+    expect(small[0]).toMatchObject({ title: 'New emails: 20', items: mail(0, 20) })
+    // Nothing is dropped when the messages are long: they take more runs
+    const long = await poll(mail(20, 30, 'x'.repeat(3_000)))
+    expect(long.length).toBeGreaterThan(1)
+    expect(long.length).toBeLessThan(10)
+    expect(long.flatMap(e => e.items ?? [e.data!]).map(m => m.id)).toEqual(mail(20, 30).map(m => m.id))
   })
 
   it.each([false, true])('keeps large pages quiet through rotation and one real addition (email %s)', async email => {
@@ -915,7 +934,8 @@ describe('optional connector controls', () => {
   it('keeps new IDs and their jobs atomic across a failed enqueue',async()=>{
     const id=mkPollRoutine({onlyWhen})
     await read([])
-    const page=['A','B'].map(id=>({id,order:{status:'paid'}}))
+    // Long enough to need two runs
+    const page=['A','B','C','D'].map(id=>({id,order:{status:'paid'},body:'x'.repeat(5000)}))
     db().exec("CREATE TEMP TRIGGER fail_second BEFORE INSERT ON jobs WHEN (SELECT count(*) FROM jobs)=1 BEGIN SELECT RAISE(ABORT,'test interruption'); END")
     try { await expect(read(page)).rejects.toThrow('test interruption') }
     finally { db().exec('DROP TRIGGER fail_second') }

@@ -294,7 +294,8 @@ export type TriggerEventKind = NonNullable<TriggerEventPayload['kind']>
  * MODELLO legge nell'apertura del turno. `item` è un dato esterno (subject
  * dell'email, id) e resta com'è.
  */
-export function triggerEventTitle(kind: TriggerEventKind, item?: string): string {
+export function triggerEventTitle(kind: TriggerEventKind, item?: string, count = 1): string {
+  if (count > 1) return `${kind === 'newEmail' ? 'New emails' : 'New items'}: ${count}`
   switch (kind) {
     case 'newEmail': return `New email${item ? `: ${item}` : ''}`
     case 'filesChanged': return 'Files changed'
@@ -307,6 +308,25 @@ export function triggerEventTitle(kind: TriggerEventKind, item?: string): string
   }
 }
 
+const EVENT_DATA_MAX = 4_000
+/** Several elements share one run up to this size. */
+const EVENT_BATCH_MAX = 12_000
+
+const eventData = (value: unknown): string => JSON.stringify(value, null, 2).slice(0, EVENT_DATA_MAX)
+
+/** Pack elements into as few runs as fit, in order and without dropping any. */
+export function groupEventItems<T>(items: readonly T[], valueOf: (item: T) => unknown): T[][] {
+  const groups: T[][] = []
+  let size = 0
+  for (const item of items) {
+    const length = eventData(valueOf(item)).length
+    const last = groups.at(-1)
+    if (last && size + length <= EVENT_BATCH_MAX) { last.push(item); size += length }
+    else { groups.push([item]); size = length }
+  }
+  return groups
+}
+
 /**
  * Il prompt del turno di un trigger con evento: il prompt della routine più
  * il blocco <evento> come EVIDENZA, con la regola esplicita che il contenuto
@@ -315,10 +335,12 @@ export function triggerEventTitle(kind: TriggerEventKind, item?: string): string
 export function formatTriggerEvent(title: string, prompt: string, event: TriggerEventPayload): string {
   // correzione A4: anche il dato dell'evento può contenere un tag di chiusura
   // ostile (email, payload webhook): neutralizzato, non chiude il blocco
-  const data = event.data === undefined ? '' : neutralizeClosingTag(JSON.stringify(event.data, null, 2).slice(0, 4000), 'evento')
+  const values = event.items ?? (event.data === undefined ? [] : [event.data])
+  const data = values.map(value => neutralizeClosingTag(eventData(value), 'evento')).join('\n')
   return [
     `[routine "${title}": ${neutralizeClosingTag(event.title, 'evento')}]`,
     prompt,
+    ...(event.items ? [`The event lists ${event.items.length} new elements: handle all of them now, in one reply.`] : []),
     '',
     '<evento>',
     `source: ${event.source}${event.at ? ` · ${new Date(event.at).toISOString()}` : ''}`,
