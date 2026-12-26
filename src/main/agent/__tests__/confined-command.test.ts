@@ -2,7 +2,7 @@
 // space it runs without a card, outside it asks. The last block runs the real
 // macOS sandbox on synthetic files.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
@@ -142,6 +142,9 @@ describe.skipIf(process.platform !== 'darwin')('the real sandbox', () => {
     await expect(c.confinedWrite('bot', join(HOME, 'fuori', 'privato2.txt'), 'x')).rejects.toThrow()
     expect(readFileSync(join(OTHER, 'privato2.txt'), 'utf8')).toBe('riservato')
     unlinkSync(join(HOME, 'fuori'))
+    writeFileSync(join(HOME, 'enorme'), ''); truncateSync(join(HOME, 'enorme'), 200 * 1024 * 1024)
+    await expect(c.confinedRead('bot', join(HOME, 'enorme'))).rejects.toThrow('too large')
+    unlinkSync(join(HOME, 'enorme'))
   })
   it('cannot reach the network, other files, secrets or the environment of the app', async () => {
     writeFileSync(join(OTHER, 'privato.txt'), 'x'); writeFileSync(join(LINKED, '.env'), 'K=1')

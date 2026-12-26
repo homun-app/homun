@@ -106,13 +106,20 @@ export async function confine(agentId: string, command: string, readRoots: reado
   return { command: line.map(quoted).join(' '), env }
 }
 
+/** Well above what a turn can show (100k characters), well below what would weigh on the app. */
+const MAX_READ_BYTES = 16 * 1024 * 1024
+
 async function runInside(agentId: string, script: string, args: string[], input: string | null, readRoots: readonly string[] = []): Promise<string> {
   const line = await confine(agentId, `/bin/sh -c ${quoted(script)} sh ${args.map(quoted).join(' ')}`, readRoots)
   return new Promise((done, fail) => {
     const child = spawn('/bin/sh', ['-c', line.command], { env: line.env, stdio: ['pipe', 'pipe', 'pipe'], timeout: 30_000 })
     const out: Buffer[] = []
-    let err = ''
-    child.stdout.on('data', (d: Buffer) => out.push(d))
+    let err = '', size = 0
+    child.stdout.on('data', (d: Buffer) => {
+      if ((size += d.length) <= MAX_READ_BYTES) { out.push(d); return }
+      child.kill('SIGKILL')
+      fail(new Error(`The file is too large to read whole (over ${MAX_READ_BYTES / 1024 / 1024} MB): take the part you need with a command.`))
+    })
     child.stderr.on('data', (d: Buffer) => { if (err.length < 2000) err += d.toString() })
     child.stdin.on('error', () => undefined)
     child.stdin.end(input ?? '')
