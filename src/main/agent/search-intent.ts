@@ -75,16 +75,29 @@ export function pickerProbe(page: string) {
         el.hasAttribute('onclick') || el.hasAttribute('form') || el.hasAttribute('aria-labelledby')) return false
     const exact = /^(conferma|confirm|apply|applica|done|fine)$/i
     if (!exact.test(el.innerText.trim()) || !exact.test((el.getAttribute('aria-label') || el.innerText).trim())) return false
-    const danger = /€|[$£]|\b(pay\w*|pag\w*|order\w*|ordin\w*|purchas\w*|acquist\w*|buy|checkout|prenot\w*|book\w*|invi\w*|submit|send|delet\w*|elimin\w*|consens\w*|consent\w*|privacy|register|iscriz\w*|accept|accett\w*|cancell\w*|abbon\w*|subscri\w*|total\w*|cart|carrello|card|carta)\b/i
-    if (danger.test([el.title,el.id,el.name,el.value,el.className].join(' '))) return false
-    // A search often lives under /booking: that word alone in the address proves nothing
-    if (danger.test(location.pathname.replace(/\b(?:book|prenot)\w*/gi, ''))) return false
-    if (el.form && (el.form.method !== 'get' || el.form.querySelector('input[type=password],input[autocomplete^="cc-"]'))) return false
+    const danger = /€|[$£]|\b(pay\w*|pag\w*|order\w*|ordin\w*|purchas\w*|acquist\w*|buy|checkout|prenot\w*|book\w*|invi\w*|reserv\w*|riserv\w*|rsvp|richie\w*|request\w*|partecip\w*|attend\w*|modific\w*|chang\w*|edit\w*|manag\w*|gestisc\w*|gestion\w*|updat\w*|aggiorn\w*|salva\w*|save\w*|submit|send|delet\w*|elimin\w*|consens\w*|consent\w*|privacy|register|iscri\w*|accept|accett\w*|cancell\w*|abbon\w*|subscri\w*|total\w*|cart|carrello|card|carta)\b/i
+    const apart = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ')
+    if (danger.test(apart([el.title,el.id,el.name,el.value,el.className].join(' ')))) return false
+    // A search may live under /booking, but only when the address says it is one and names no booking
+    const steps = decodeURIComponent(location.pathname).split('/').filter(Boolean)
+    const seeking = /^(search|ricerca|cerca)(\.\w+)?$/i.test(steps[steps.length-1] || '') && !steps.some(p => /\d{3}/.test(p))
+    if (danger.test(apart(steps.filter(p => !seeking || !/^(booking|bookings|prenotazione|prenotazioni)$/i.test(p)).join(' ')))) return false
+    // The proof that nothing is committed: the counter is a field of a form whose only outcome is a search
+    const form = el.form
+    if (!form || form.method !== 'get' || form.querySelector('input[type=password],input[type=email],input[type=tel],textarea,input[autocomplete^="cc-"]')) return false
+    const name = b => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim()
+    const search = /^(cerca|search|trova|find)( (treni|treno|trains?|voli|flights?|hotels?|biglietti|tickets?))?$/i
+    const sends = [...form.elements].filter(b => b.type === 'submit' && b.getClientRects().length)
+    if (![...form.querySelectorAll('button')].some(b => b.getClientRects().length && search.test(name(b))) || !sends.every(b => search.test(name(b)))) return false
+    const dialog = el.closest('dialog,[role=dialog],[aria-modal=true]')
+    if ([...form.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')].some(h => h.getClientRects().length && danger.test(h.innerText)) ||
+        /€|[$£]/.test(form.innerText) || (dialog && danger.test(dialog.innerText))) return false
     for (let box=el.parentElement, i=0; box && box!==document.body && i<6; i++,box=box.parentElement) {
       if (box.matches('form, main') || danger.test(box.innerText+' '+(box.getAttribute('aria-label')||'')) ||
           box.querySelector('textarea,select,button[type=submit],input[type=submit],input[type=password],input[type=email],input[type=tel],input[autocomplete^="cc-"]') ||
-          // A hidden copy of a count is part of the counter, any other hidden value is not
-          [...box.querySelectorAll('input[type=hidden]')].some(f => !/^\d{1,2}$/.test(f.value))) return false
+          // A hidden count of people is part of the counter, any other hidden value is not
+          [...box.querySelectorAll('input[type=hidden]')].some(f => { const key = apart(f.name+' '+f.id); return !/^\d{1,2}$/.test(f.value) || danger.test(key) || /\b(id|codes?|codice|type|tipo)\b/i.test(key) ||
+            !/\b(tot|adult[ios]?|ragazz[io]|giovani|senior|bambini|neonati|child(ren)?|infants?|passeggeri|passengers?|guests?|ospiti|rooms?|camere)\b/i.test(key) })) return false
       const fields = [...box.querySelectorAll('input:not([type=checkbox]):not([type=hidden])')]
       // Some counters are plain text between a button that removes and one that adds
       const counts = [...box.querySelectorAll('p,span,div,output')].filter(x => !x.children.length && x.getClientRects().length && /^\d{1,2}$/.test(x.textContent.trim()) &&
