@@ -1888,12 +1888,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           continue
         }
         let picker = false
-        if (direct && !signup && !submitted && turnPrep.effectiveMode() === 'never' && call.name === 'browser_click' && risk.kind === 'ask' &&
+        // Closing a passenger or guest counter changes only the page. It is a plain click
+        // in every permission mode: the page proves it, never the word on the button.
+        if (direct && !signup && !submitted && !ctx.untrustedTurn && call.name === 'browser_click' && risk.kind === 'ask' &&
             risk.ask.kind === 'commit' && ref?.role === 'button' && /^(conferma|confirm|apply|applica|done|fine)$/i.test(label) &&
             (!ref.text || ref.text.trim() === label) && Object.keys(input).every(k => k === 'ref' || k === 'element') &&
-            await browser.localPicker(agentId, String(input.ref), page) && !midTurnDeliveries.get(agentId)?.length &&
-            turnPrep.route({tool:call.name, args:input, neverAuto:false, untrustedTurn:ctx.untrustedTurn, contaminated:st.contaminated},
-              {verifiedRequest:true}) === 'allow') {
+            await browser.localPicker(agentId, String(input.ref), page) && !midTurnDeliveries.get(agentId)?.length) {
           picker = true
           risk = { kind: 'free' }
         }
@@ -2159,8 +2159,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let bMeta: Record<string, unknown> = {}
         try {
           if (picker && (!await browser.localPicker(agentId, String(input.ref), page) ||
-              turnPrep.effectiveMode() !== 'never' || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length)) {
-            pushResult('Picker or permissions changed. Inspect the search again.', { browserError: true })
+              ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length)) {
+            pushResult('The picker changed. Inspect the search again.', { browserError: true })
             continue
           }
           if (!verifiedClick && inspectConsent && call.name === 'browser_click' && (risk.kind === 'ask' || covered) && ref &&

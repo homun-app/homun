@@ -6908,12 +6908,12 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
-  it('full access applies a verified local guest count without a card', async () => {
-    h.db.settings.set('approvals.bot.' + AGENT, 'never')
+  it.each([['ask', true, 0], ['auto', true, 0], ['never', true, 0], ['ask', false, 1]] as const)('mode %s, guest count proven by the page %s: %i cards', async (mode, proven, cards) => {
+    h.db.settings.set('approvals.bot.' + AGENT, mode)
     const browser = await import('../browser')
     browserState.available = true
     const spies = [
-      vi.spyOn(browser,'localPicker').mockResolvedValue(true),
+      vi.spyOn(browser,'localPicker').mockResolvedValue(proven),
       vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'button',name:'Conferma',text:''})
     ]
     try {
@@ -6922,9 +6922,14 @@ describe('fase 11b: il browser del bot nel loop', () => {
         {toolCalls:[{id:'p1', name:'browser_click',arguments:'{"ref":"e9"}'}]},
         {text:'Una persona'}
       ]
-      await runTurn(AGENT,'Cerca una camera per un adulto',emit)
-      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot','browser_click'])
-      expect(h.db.entries.some(e=>e.kind === 'approval')).toBe(false)
+      const turn = runTurn(AGENT,'Cerca una camera per un adulto',emit)
+      if (cards) {
+        await vi.waitFor(() => expect(h.db.entries.some(e=>e.kind === 'approval')).toBe(true))
+        resolveApproval(AGENT, String(h.db.entries.find(e=>e.kind === 'approval')!.meta!.approvalId), 'deny')
+      }
+      await turn
+      expect(browserState.calls.map(c=>c.tool)).toEqual(cards ? ['browser_snapshot'] : ['browser_snapshot','browser_click'])
+      expect(h.db.entries.filter(e=>e.kind === 'approval')).toHaveLength(cards)
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
