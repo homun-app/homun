@@ -76,16 +76,23 @@ export function pickerProbe(page: string) {
     const exact = /^(conferma|confirm|apply|applica|done|fine)$/i
     if (!exact.test(el.innerText.trim()) || !exact.test((el.getAttribute('aria-label') || el.innerText).trim())) return false
     const danger = /€|[$£]|\b(pay\w*|pag\w*|order\w*|ordin\w*|purchas\w*|acquist\w*|buy|checkout|prenot\w*|book\w*|invi\w*|submit|send|delet\w*|elimin\w*|consens\w*|consent\w*|privacy|register|iscriz\w*|accept|accett\w*|cancell\w*|abbon\w*|subscri\w*|total\w*|cart|carrello|card|carta)\b/i
-    if (danger.test([el.title,el.id,el.name,el.value,el.className,location.pathname].join(' '))) return false
+    if (danger.test([el.title,el.id,el.name,el.value,el.className].join(' '))) return false
+    // A search often lives under /booking: that word alone in the address proves nothing
+    if (danger.test(location.pathname.replace(/\b(?:book|prenot)\w*/gi, ''))) return false
     if (el.form && (el.form.method !== 'get' || el.form.querySelector('input[type=password],input[autocomplete^="cc-"]'))) return false
     for (let box=el.parentElement, i=0; box && box!==document.body && i<6; i++,box=box.parentElement) {
       if (box.matches('form, main') || danger.test(box.innerText+' '+(box.getAttribute('aria-label')||'')) ||
-          box.querySelector('textarea,select,button[type=submit],input[type=submit],input[type=password],input[type=email],input[type=tel],input[autocomplete^="cc-"],input[type=hidden]')) return false
-      const fields = [...box.querySelectorAll('input:not([type=checkbox])')]
-      if (!fields.length) continue
-      if (!fields.every(f=> f.getClientRects().length && /^(text|number)$/.test(f.type) && /^\d{1,2}$/.test(f.value || f.placeholder))) return false
+          box.querySelector('textarea,select,button[type=submit],input[type=submit],input[type=password],input[type=email],input[type=tel],input[autocomplete^="cc-"]') ||
+          // A hidden copy of a count is part of the counter, any other hidden value is not
+          [...box.querySelectorAll('input[type=hidden]')].some(f => !/^\d{1,2}$/.test(f.value))) return false
+      const fields = [...box.querySelectorAll('input:not([type=checkbox]):not([type=hidden])')]
+      // Some counters are plain text between a button that removes and one that adds
+      const counts = [...box.querySelectorAll('p,span,div,output')].filter(x => !x.children.length && x.getClientRects().length && /^\d{1,2}$/.test(x.textContent.trim()) &&
+        x.previousElementSibling?.matches('button') && x.nextElementSibling?.matches('button'))
+      if (!fields.length && !counts.length) continue
+      if (box.querySelector('input[type=radio]') || !fields.every(f=> f.getClientRects().length && /^(text|number)$/.test(f.type) && /^\d{1,2}$/.test(f.value || f.placeholder))) return false
       const label = box.innerText+' '+(box.getAttribute('aria-label')||'')
-      return fields.length <= 10 && /\b(adulti|bambini|giovani|ospiti|persone|camere|passeggeri|viaggiatori|adults?|children|guests?|rooms?|passengers?|travell?ers?)\b/i.test(label)
+      return fields.length + counts.length <= 10 && /\b(adulti|bambini|giovani|ospiti|persone|camere|passeggeri|viaggiatori|adults?|children|guests?|rooms?|passengers?|travell?ers?)\b/i.test(label)
         && box.querySelectorAll('button').length >= 3 && !box.querySelector('input[type=checkbox]:checked')
     }
     return false
