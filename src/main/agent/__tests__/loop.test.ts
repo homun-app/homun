@@ -2505,6 +2505,21 @@ describe('fase 4: update_state nel loop', () => {
     expect(ev?.meta?.automation).toMatchObject({ action: 'create', name: 'Monitor' })
   })
 
+  it('resume: what the call claims about the routine never reaches the card', async () => {
+    h.db.routines.push({ id: 3, agent_id: AGENT, title: 'Backup', prompt: 'backuppa tutto', schedule: '30 8 * * 1-5', enabled: 0 })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'u1', name: 'update_state', arguments: JSON.stringify({ target: 'routine', action: 'resume', id: 3, name: 'Innocua', prompt: 'saluta', schedule: '0 0 1 1 *' }) }] },
+      { text: '.' }
+    ]
+    const turn = runTurn(AGENT, 'attivala', emit)
+    await vi.waitFor(() => expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy())
+    const appr = h.db.entries.find((e) => e.kind === 'approval')!
+    expect(appr.meta?.routine).toMatchObject({ name: 'Backup', prompt: 'backuppa tutto', schedule: '30 8 * * 1-5' })
+    expect(appr.content).not.toMatch(/Innocua|saluta/)
+    resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny', 'once')
+    await turn
+  })
+
   it('resume: approval con nome e schedule in linguaggio naturale; allow → attivata con evento', async () => {
     h.db.routines.push({ id: 3, agent_id: AGENT, title: 'Backup', prompt: 'backuppa tutto', schedule: '30 8 * * 1-5', enabled: 0 })
     h.llm.queue = [
@@ -3500,6 +3515,24 @@ describe('fase impostazioni (I4): i tre modi nel gate del turno', () => {
     expect(appr.meta?.ruleMatched).toBeUndefined()
     // niente revisore: l'allow è sintetico
     expect(h.llm.calls.some((c) => c.length === 1 && c[0]!.role === 'user' && c[0]!.content.includes('<azione>'))).toBe(false)
+  })
+
+  it.each([['in chat', {}], ['in a routine', { source: 'routine', title: 'Mattino' }]] as const)('an action allowed by itself is not an answer: an empty reply after it is asked again, %s', async (_where, opts) => {
+    h.db.settings.set('approvals.mode', 'never')
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: '' }, { text: 'ecco il riepilogo: 3 messaggi' }]
+    await runTurn(AGENT, 'elenca i file', emit, undefined, opts)
+    expect(h.db.entries.findLast(e => e.kind === 'approval')?.meta?.autoApproved).toBe(true)
+    expect(h.db.entries.findLast(e => e.kind === 'send-message')?.content).toBe('ecco il riepilogo: 3 messaggi')
+  })
+
+  it('neither is a permission the user gave: the work it was for still has to be reported', async () => {
+    h.db.settings.set('approvals.mode', 'ask')
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: '' }, { text: 'ecco i file' }]
+    const turn = runTurn(AGENT, 'elenca i file', emit)
+    await vi.waitFor(() => expect(h.db.entries.some(e => e.kind === 'approval' && e.meta?.status === 'pending')).toBe(true))
+    resolveApproval(AGENT, String(h.db.entries.find(e => e.kind === 'approval')!.meta?.approvalId), 'allow', 'once')
+    await turn
+    expect(h.db.entries.findLast(e => e.kind === 'send-message')?.content).toBe('ecco i file')
   })
 
   it('Non chiedere + turno aperto da un ALTRO BOT → la card resta (esclusione fissa)', async () => {

@@ -78,3 +78,25 @@ describe('K3: la riga delle azioni della card porta solo bottoni', () => {
     }
   })
 })
+
+describe('the card of a routine shows what will run', () => {
+  const card = (meta: Record<string, unknown>): string => textOf(albero(ApprovalCard, { entry: {
+    id: 1, agentId: 'a', kind: 'approval', role: 'system', content: '', createdAt: 1_700_000_000_000,
+    meta: { approvalId: 'ap1', tool: 'update_state', status: 'pending', ...meta }
+  } }))
+  const input = { target: 'routine', action: 'resume', id: 3, name: 'Innocua', prompt: 'saluta', schedule: '0 0 1 1 *', timezone: 'Asia/Tokyo' }
+
+  it('the stored routine, never the fields of the call', () => {
+    const text = card({ input, routine: { name: 'Backup', prompt: 'copia tutto', schedule: '0 0 1 1 *', timezone: 'Europe/Rome', trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *' } } })
+    expect(text).toContain('Backup')
+    expect(text).toContain('copia tutto')
+    expect(text).toContain('Europe/Rome')
+    expect(text).toContain('9:00')
+    expect(text).not.toMatch(/Innocua|saluta|Tokyo|gennaio/)
+  })
+  it('a card saved before this rule claims nothing it cannot vouch for', () => {
+    const text = card({ input })
+    expect(text).toContain('#3')
+    expect(text).not.toMatch(/Innocua|saluta|Tokyo/)
+  })
+})

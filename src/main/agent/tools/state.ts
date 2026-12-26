@@ -107,6 +107,9 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
       if (errors.length) return { output: `Invalid trigger: ${errors.join('; ')}.`, meta: {} }
       trigger = t
     }
+    if (trigger?.type === 'schedule' && str(input.schedule) && (trigger.kind !== 'cron' || trigger.cron !== str(input.schedule))) {
+      return { output: 'schedule and trigger give different times: send only one of them.', meta: {} }
+    }
     const schedule = str(input.schedule) ?? (trigger?.type === 'schedule' && trigger.kind === 'cron' ? trigger.cron : '')
     if (!trigger && (!schedule || !parseCron(schedule))) {
       return { output: `Invalid schedule: "${schedule ?? ''}" — use a Cron, e.g. "0 9 * * *", or a schedule trigger.`, meta: {} }
@@ -172,7 +175,11 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
     if (schedule !== undefined && !parseCron(schedule)) {
       return { output: `Invalid schedule: "${schedule}" — use a Cron, e.g. "0 9 * * *".`, meta: {} }
     }
+    // The trigger is what runs: left there, the new schedule would change nothing.
+    const timed = schedule !== undefined && cur.trigger?.type === 'schedule' ? cur.trigger : null
+    if (timed?.secondCron) return { output: 'This routine runs at two times: the user changes them in Settings → Routines. Nothing was changed.', meta: {} }
     updateRoutine(id, {
+      ...(timed ? { trigger: null } : {}),
       ...(str(input.name) !== undefined ? { title: str(input.name) } : {}),
       ...(str(input.prompt) !== undefined ? { prompt: str(input.prompt) } : {}),
       ...(schedule !== undefined ? { schedule } : {}),

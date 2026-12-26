@@ -8,9 +8,9 @@
 // mostra nella lingua dell'interfaccia); la schedule che l'utente vede la
 // costruisce la card stessa con describeCron. automationEventText torna un
 // UiText (id + nome della routine).
-import { describeCron } from '../../shared/cron-human'
+import { describeTrigger } from '../../shared/cron-human'
 import type { Routine } from '../store/db'
-import type { UiText } from '../../shared/types'
+import type { RoutineCard, RoutineTrigger, UiText } from '../../shared/types'
 import { ui } from '../ui-language'
 import { UI } from '../../shared/ui-messages'
 import { formatUi } from '../../shared/ui-text'
@@ -31,15 +31,26 @@ export interface UpdateStateArgs {
   scope?: unknown
   /** M3 (fase 0.3.1001): crea la routine GIÀ ATTIVA con un solo consenso informato */
   activate?: unknown
+  trigger?: unknown
   provenance?: unknown
 }
 
-export type StateVerdict = { kind: 'allow' } | { kind: 'ask'; reason: string; ui: UiText }
+export type StateVerdict = { kind: 'allow' } | { kind: 'ask'; reason: string; ui: UiText; routine?: RoutineCard }
 
 /** Anteprima del prompt per la card di approvazione (una riga, troncata). */
 function promptPreview(prompt: string): string {
   const one = prompt.replace(/\s+/g, ' ').trim()
   return one.length > 200 ? one.slice(0, 200) + '…' : one
+}
+
+/** The routine after the call, with the same rule as the write: a new schedule replaces a schedule trigger. */
+function afterCall(r: Routine, change: UpdateStateArgs = {}): RoutineCard {
+  const text = (v: unknown, now: string): string => typeof v === 'string' && v ? v : now
+  const schedule = text(change.schedule, '')
+  return {
+    name: text(change.name, r.title), prompt: text(change.prompt, r.prompt), schedule: schedule || r.schedule,
+    timezone: text(change.timezone, r.timezone ?? ''), trigger: schedule && r.trigger?.type === 'schedule' ? null : r.trigger ?? null
+  }
 }
 
 /**
@@ -65,12 +76,14 @@ export function updateStateVerdict(
     const title = typeof args.name === 'string' && args.name.trim() ? args.name : '(senza nome)'
     const schedule = typeof args.schedule === 'string' && args.schedule ? args.schedule : ''
     const preview = typeof args.prompt === 'string' && args.prompt ? promptPreview(args.prompt) : ''
-    const when = schedule ? describeCron(schedule, 'en') : 'from its trigger'
+    const trigger = args.trigger && typeof args.trigger === 'object' ? args.trigger as RoutineTrigger : null
+    const when = trigger ? 'from its trigger' : describeTrigger(null, schedule, 'en')
     const tz = typeof args.timezone === 'string' && args.timezone ? ` (${args.timezone})` : ''
     return {
       kind: 'ask',
       reason: `create the routine "${title}" ACTIVE (it will run by itself): ${when}${tz} — prompt: ${preview}`,
-      ui: ui(UI.approvalUsCreateActive, { title, ...(preview ? { preview } : {}) })
+      ui: ui(UI.approvalUsCreateActive, { title, ...(preview ? { preview } : {}) }),
+      routine: { name: title, prompt: typeof args.prompt === 'string' ? args.prompt : '', schedule, timezone: typeof args.timezone === 'string' ? args.timezone : '', trigger }
     }
   }
   if (action === 'resume' && routine) {
@@ -78,19 +91,21 @@ export function updateStateVerdict(
     const preview = promptPreview(routine.prompt)
     return {
       kind: 'ask',
-      reason: `activate the routine "${routine.title}" — ${describeCron(routine.schedule, 'en')} — prompt: ${preview}`,
-      ui: ui(UI.approvalUsResume, { title: routine.title, ...(preview ? { preview } : {}) })
+      reason: `activate the routine "${routine.title}" — ${describeTrigger(routine.trigger, routine.schedule, 'en')} — prompt: ${preview}`,
+      ui: ui(UI.approvalUsResume, { title: routine.title, ...(preview ? { preview } : {}) }),
+      routine: afterCall(routine)
     }
   }
   if (action === 'update' && routine?.enabled && (args.schedule !== undefined || args.prompt !== undefined)) {
-    const schedule = typeof args.schedule === 'string' && args.schedule ? args.schedule : routine.schedule
+    const next = afterCall(routine, args)
     const preview = typeof args.prompt === 'string' && args.prompt ? promptPreview(args.prompt) : ''
     return {
       kind: 'ask',
-      reason: `change the execution of the active routine "${routine.title}" — ${describeCron(schedule, 'en')}${preview ? ` — prompt: ${preview}` : ''}`,
+      reason: `change the execution of the active routine "${routine.title}" — ${describeTrigger(next.trigger, next.schedule, 'en')}${preview ? ` — prompt: ${preview}` : ''}`,
       ui: preview
         ? ui(UI.approvalUsUpdateWithPrompt, { title: routine.title, preview })
-        : ui(UI.approvalUsUpdate, { title: routine.title })
+        : ui(UI.approvalUsUpdate, { title: routine.title }),
+      routine: next
     }
   }
   // create/pause/delete sempre; resume/update senza routine esistente vanno

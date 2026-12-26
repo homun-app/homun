@@ -4029,6 +4029,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             meta: {
                 tool: call.name, input, status: 'allowed', keys: verdict.keys,
               ...(verdictUiOf(verdict) ? { ui: verdictUiOf(verdict)! } : {}),
+              ...(verdict.routine ? { routine: verdict.routine } : {}),
               autoApproved: true,
               // I4.3: nel modo «Non chiedere» non c'è regola — il marker dice
               // QUALE impostazione ha fatto passare l'azione.
@@ -4068,6 +4069,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               ...(squadFixedAsk ? { squadAlwaysAsk: true } : {}),
               ...(squad ? { squadId: squad.id } : {}),
               ...(verdictUiOf(verdict) ? { ui: verdictUiOf(verdict)! } : {}),
+              ...(verdict.routine ? { routine: verdict.routine } : {}),
               ...(verdict.secretRefs?.length ? { secretRefs: verdict.secretRefs } : {}),
               ...(verdict.mcpServerRead ? { mcpServerRead: verdict.mcpServerRead } : {}),
               ...(neverAutoCmd ? { neverAuto: true } : {}),

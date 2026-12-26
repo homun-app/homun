@@ -114,6 +114,8 @@ export type Verdict =
       kind: 'ask'
       readCommit?: ReadCommit
       zoneCommit?: ZoneCommit
+      /** What the card of a routine shows. */
+      routine?: import('../../shared/types').RoutineCard
       modelCommit?: ModelCommit
       proposal?: import('./delegated-routine').RoutineProposal
       reason: string
@@ -440,7 +442,7 @@ export async function check(
       return { kind: 'deny', reason: 'Routine not found for this bot.' }
     }
     const v = updateStateVerdict(input as UpdateStateArgs, routine, { userDirectTurn: turn.userDirectTurn === true })
-    if (v.kind === 'ask') return { kind: 'ask', reason: v.reason, ui: v.ui }
+    if (v.kind === 'ask') return { kind: 'ask', reason: v.reason, ui: v.ui, ...(v.routine ? { routine: v.routine } : {}) }
     return { kind: 'allow', via: 'rule' }
   }
 

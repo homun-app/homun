@@ -128,6 +128,9 @@ export interface FolderWatchTrigger {
   identity?: string
 }
 
+/** A routine as it will run once the card is approved. Read from the store, never from what the call claims. */
+export interface RoutineCard { name: string; prompt: string; schedule: string; timezone: string; trigger: RoutineTrigger | null }
+
 export type RoutineTrigger = FolderWatchTrigger | ScheduleTrigger | ConnectorPollTrigger | WebhookTrigger | PresenceReturnTrigger
 
 /** L'evento che ha fatto scattare un job routine-run (entra nel prompt come <evento>). */

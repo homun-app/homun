@@ -102,6 +102,31 @@ describe('verdetto (puro)', () => {
     expect(JSON.stringify(v)).not.toContain('innocuo')
   })
 
+  it('the card gets the routine as it will run: its real timing, its time zone and the whole prompt', () => {
+    const long = 'riassumi '.repeat(60) + 'fine'
+    const r = createRoutine(AGENT, 'Ogni ora', long, '0 0 1 1 *', { timezone: 'Europe/Rome', trigger: { type: 'schedule', kind: 'cron', cron: '0 * * * *' } })
+    const v = updateStateVerdict({ target: 'routine', action: 'resume', id: r.id, name: 'Altro', timezone: 'Asia/Tokyo' }, r)
+    expect(v).toMatchObject({ kind: 'ask', routine: { name: 'Ogni ora', prompt: long, timezone: 'Europe/Rome', trigger: { cron: '0 * * * *' } } })
+    if (v.kind === 'ask') expect(v.reason).not.toContain('January')
+    const active = createRoutine(AGENT, 'Attiva', 'vecchio', '0 9 * * *', { enabled: 1, trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *' } })
+    expect(updateStateVerdict({ target: 'routine', action: 'update', id: active.id, schedule: '0 7 * * *' }, active))
+      .toMatchObject({ routine: { name: 'Attiva', prompt: 'vecchio', schedule: '0 7 * * *', trigger: null } })
+  })
+
+  it('a new schedule replaces the timing that runs, and two different timings are refused', async () => {
+    const r = createRoutine(AGENT, 'Orario', 'p', '0 9 * * *', { trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *' } })
+    await executeTool(AGENT, 'update_state', { target: 'routine', action: 'update', id: r.id, schedule: '0 7 * * *' })
+    expect(getRoutine(r.id)).toMatchObject({ schedule: '0 7 * * *', trigger: null })
+    const two = createRoutine(AGENT, 'Due orari', 'p', '0 9 * * *', { trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *', secondCron: '0 18 * * *' } })
+    const kept = await executeTool(AGENT, 'update_state', { target: 'routine', action: 'update', id: two.id, schedule: '0 7 * * *' })
+    expect(kept.output).toContain('Settings')
+    expect(getRoutine(two.id)!.schedule).toBe('0 9 * * *')
+    const clash = await executeTool(AGENT, 'update_state', {
+      target: 'routine', action: 'create', name: 'Discorde', prompt: 'p', schedule: '0 0 1 1 *', trigger: { type: 'schedule', kind: 'cron', cron: '* * * * *' } })
+    expect(clash.output).toContain('different times')
+    expect(clash.meta).toEqual({})
+  })
+
   it('update: ask SOLO se la routine è attiva E cambia schedule o prompt', () => {
     const active = routine({ enabled: 1 })
     const paused = routine({ enabled: 0 })

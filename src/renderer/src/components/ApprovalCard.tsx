@@ -35,7 +35,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowDown } from 'lucide-react'
 import { useStore, api } from '../store'
-import { describeCron } from '../../../shared/cron-human'
+import { describeTrigger } from '../../../shared/cron-human'
 // fase 17c (C2): il motivo della card si ritraduce dal meta.ui
 // P2 (fase pulizia): col nome dello strumento in parole (toolDisplayName)
 import { uiTextOfMetaTools, toolCtxOfMeta } from '../lib/ui-text'
@@ -173,6 +173,10 @@ export function ApprovalRequestContent({
     | { target?: string; action?: string; name?: string; schedule?: string; prompt?: string; id?: number; timezone?: string; activate?: boolean }
     | undefined
   const isRoutine = tool === 'update_state' && st?.target === 'routine'
+  // What will run comes from the app. A card saved without it can vouch only for
+  // a create, where the call is the routine.
+  const routine = isRoutine ? (entry.meta?.routine as import('../../../shared/types').RoutineCard | undefined) ?? (st?.action === 'create'
+    ? { name: st.name ?? '?', prompt: st.prompt ?? '', schedule: st.schedule ?? '', timezone: st.timezone ?? '', trigger: null } : undefined) : undefined
   // M3 (fase 0.3.1001): create activate — la routine nascerà ATTIVA con
   // quest'unico consenso: la card lo dice e mostra anche il fuso della schedule
   const isCreateActive = isRoutine && st?.action === 'create' && st?.activate === true
@@ -433,19 +437,19 @@ export function ApprovalRequestContent({
         <CardBlock className="flex flex-col gap-1">
           <div className="flex gap-1">
             <Text size="small" tone="muted" className="shrink-0">{t`Routine:`}</Text>
-            <Text size="small">{st?.name ?? (st?.id !== undefined ? `#${st.id}` : '?')}</Text>
+            <Text size="small">{routine?.name ?? (st?.id !== undefined ? `#${st.id}` : '?')}</Text>
           </div>
-          {st?.schedule && (
+          {routine && (routine.trigger || routine.schedule) && (
             <div className="flex flex-wrap items-center gap-1">
               <Text size="small" tone="muted" className="shrink-0">{t`Schedule:`}</Text>
-              <Text size="small">{describeCron(st.schedule, activeLang)}{st.timezone ? <Trans>, fuso {st.timezone}</Trans> : ''}</Text>
-              <Code inline>({st.schedule})</Code>
+              <Text size="small">{describeTrigger(routine.trigger, routine.schedule, activeLang)}{routine.timezone ? <Trans>, fuso {routine.timezone}</Trans> : ''}</Text>
+              {!routine.trigger && <Code inline>({routine.schedule})</Code>}
             </div>
           )}
-          {st?.prompt && (
+          {routine?.prompt && (
             <div className="flex gap-1">
               <Text size="small" tone="muted" className="shrink-0">{t`Prompt:`}</Text>
-              <Text size="small" className="whitespace-pre-wrap">{st.prompt}</Text>
+              <Text size="small" className="whitespace-pre-wrap">{routine.prompt}</Text>
             </div>
           )}
           {isCreateActive && <Text size="small" weight="medium"><Trans>Approvata, la routine nasce attiva e partirà da sola.</Trans></Text>}
