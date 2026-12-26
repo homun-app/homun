@@ -6825,6 +6825,12 @@ describe('fase 11b: il browser del bot nel loop', () => {
       expect(results()[2]).toMatch(/^Not run\./)
     })
 
+    it('says that a second page opened in the same message took the place of the first', async () => {
+      await run([act('1', 'browser_open', { url: 'https://uno.example/' }), act('2', 'browser_open', { url: 'https://due.example/' })], () => page())
+      expect(results()[0]).not.toContain('took the place')
+      expect(results()[1]).toContain('took the place of the one opened before')
+    })
+
     it('never types a credential, and nothing after it runs', async () => {
       await run([act('0', 'browser_type', { ref: 'e5', text: 'segreta' }), ...series], () => page())
       expect(browserState.calls).toHaveLength(0)

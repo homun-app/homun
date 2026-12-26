@@ -983,6 +983,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     startWork()
     // Browser actions sent together: the first one that surprises stops the others
     let seriesStopped = false
+    // The browser shows one page: a second one opened in the same message replaces the first
+    let openedPage = false
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
@@ -2276,6 +2278,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (!seriesHinted && !bMeta.challenge && (observedPage.match(/^\s*- (?:textbox|searchbox|combobox|spinbutton|checkbox|radio)\b.*\[ref=/gm)?.length ?? 0) >= 2) {
             seriesHinted = true
             bOutput = SERIES_HINT + '\n' + bOutput
+          }
+          if (call.name === 'browser_open') {
+            if (openedPage) bOutput = 'This page took the place of the one opened before, whose refs no longer work. Finish on one site, note what you found, then open the next.\n' + bOutput
+            openedPage = true
           }
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
