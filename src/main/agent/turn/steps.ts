@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -230,6 +230,29 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   let corrections = 0
   let previousGap = ''
+  // A reply cut by the output limit or by the connection is continued from
+  // where it stopped: `cut` is what the person has already read of it.
+  let cut = ''
+  let continuations = 0
+  const cutMessages: typeof turnPrep.messages = []
+  const forgetCut = (): void => {
+    for (const m of cutMessages.splice(0)) {
+      const at = turnPrep.messages.indexOf(m)
+      if (at >= 0) turnPrep.messages.splice(at, 1)
+    }
+    cut = ''
+  }
+  const continueCut = (piece: string, why: string): boolean => {
+    if (!piece.trim() || couldBecomeNoResponse(cut + piece) || hasRawToolCallBlocks(cut + piece) || ctx.run.lookAround ||
+        ctx.controller.signal.aborted || continuations >= MAX_CONTINUATIONS) return false
+    continuations++
+    cut += piece
+    const asked: typeof turnPrep.messages = [{ role: 'assistant', content: piece }, { role: 'user', content:
+      `[Automatic note, no new authorization] ${why} The user already sees your text above. Continue from the exact point where it stops, even inside a word. Do not repeat it, comment on the interruption or start again.` }]
+    cutMessages.push(...asked)
+    turnPrep.messages.push(...asked)
+    return true
+  }
   const dateHint = () => calendar ? ' Requested date (DD/MM/YYYY): '+calendar.label+'. Use this year in queries and check the selected day on the results page.' : ''
   if (calendar && turnPrep.messages[0]?.role==='system') turnPrep.messages[0].content+=dateHint()
   const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+'.' : ''
@@ -374,6 +397,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         observedPage = ''
         reversed = false
         previousGap = ''
+        forgetCut()
         registration = undefined
         sentForm = undefined
         correction = undefined
@@ -464,8 +488,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(acc) && !isPlaceholderText(acc)) {
-              emit({ type: 'live-reply', agentId, entryId: entry.id, text: acc })
+            if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(cut + acc) && !isPlaceholderText(cut + acc)) {
+              emit({ type: 'live-reply', agentId, entryId: entry.id, text: cut + acc })
             }
           }
           if (ch.reasoningDelta) {
@@ -491,8 +515,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     } catch (err) {
       streamAbort.abort()
       await turnPrep.access.check()
+      const superseded = Boolean(midTurnDeliveries.get(agentId)?.length)
+      // Without a reserve model, a dropped connection keeps what has arrived
+      if (!superseded && !finalToolCalls.length && !usableAhead && fallbackEligible(err) && stopReasonOfError(err) !== 'rate-limit' &&
+          continueCut(acc, 'The connection dropped in the middle of your reply.')) {
+        updateEntryContent(entry.id, '')
+        continue
+      }
       // A superseded fragment must not become assistant history for the correction.
-      updateEntryContent(entry.id, midTurnDeliveries.get(agentId)?.length ? '' : acc)
+      updateEntryContent(entry.id, superseded ? '' : cut + acc)
       // fase risposta (R6): lo stream si è rotto — niente bolla appesa
       if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
       // fase 18b (H2.2/H2.3): errore transitorio → l'anello che ha fallito si
@@ -582,7 +613,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // A provider can report a token limit alongside apparently complete
     // calls. Do not execute any part of that batch, including local text tools.
     if (final.finishReason === 'length') {
-      updateEntryContent(entry.id, '')
+      if (!final.toolCalls?.length && continueCut(final.text, 'Your reply reached the output limit.')) {
+        updateEntryContent(entry.id, '')
+        continue
+      }
+      updateEntryContent(entry.id, cut ? cut + final.text : '')
       if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
       ctx.add(uiSystemEntry(agentId, 'notice', ui(UI.outputLimit)))
       emitLastEntry(agentId, emit)
@@ -590,6 +625,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       endTurn(agentId, 'STOPPED', emit, opts.taskId, 'model-error')
       setStatus(agentId, 'idle', emit)
       return 'exit'
+    }
+    if (cut) {
+      final.text = cut + final.text
+      forgetCut()
     }
     // fase locale (L1.2): RECUPERO DELLE CHIAMATE SCRITTE COME TESTO —
     // quando il provider è locale (isLocalKind) e la risposta non ha

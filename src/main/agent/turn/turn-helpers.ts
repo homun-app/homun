@@ -46,6 +46,9 @@ export const EMPTY_REPLY_NUDGE = 'Your reply was empty: write your answer now, a
  */
 export const MAX_STEPS = 100
 
+/** How many times one turn may ask for the rest of a reply that was cut short. */
+export const MAX_CONTINUATIONS = 3
+
 /**
  * Fase risposta (R5): il result delle chiamate di strumento che un modello
  * inventa comunque nella chiamata di recupero (che va al modello SENZA tool).

@@ -1,7 +1,7 @@
 // Test d'integrazione del loop con LLM finto: concorrenza (§5.7), segreti (§5.6)
 // e costruzione della cronologia (§5.3). Il DB è mockato in memoria, la
 // sandbox e il vault sono stub: nessun Electron, nessun processo reale.
-import { describe, expect, it, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest'
+import { describe, expect, it, beforeAll, beforeEach, afterEach, afterAll, vi, onTestFinished } from 'vitest'
 import type { TranscriptEntry, Agent, PermissionsConfig } from '../../../shared/types'
 import { currentMission } from '../../store/mission-context'
 import { TurnHeldForModel } from '../turn-held'
@@ -4330,10 +4330,12 @@ describe('fase 8 (§3bis L11): scadenze dello stream', () => {
   })
 
   it('inattività tra due chunk oltre la soglia → stesso esito (abort del solo stream)', async () => {
-    h.db.settings.set('llm.firstTokenMs', 5_000)
     h.db.settings.set('llm.streamIdleMs', 30)
-    h.llm.queue = [{ text: 'inizio a scrivere e poi tac', hang: true }]
+    h.db.settings.set('llm.firstTokenMs', 200)
+    // the stalled reply is asked to continue once; the model stays silent there too
+    h.llm.queue = [{ text: 'inizio a scrivere e poi tac', hang: true }, { hang: true }]
     await runTurn(AGENT, 'rispondi', emit)
+    expect(h.llm.calls).toHaveLength(2)
     expect(h.db.entries.some((e) => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.modelNotResponding')).toBe(true)
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'STOPPED')).toBe(true)
     // il primo token era arrivato: il testo parziale resta nel thinking
@@ -12334,7 +12336,7 @@ it('S07 remains silent across two consecutive routine checks with no news', asyn
   expect(h.db.outbox).toHaveLength(0)
 })
 
-it.each(['text', 'silent', 'native', 'local'])('S20 stops a truncated response without dispatch or retry (%s)', async mode => {
+it.each(['silent', 'native', 'local'])('S20 stops a truncated response without dispatch or retry (%s)', async mode => {
   if (mode === 'local') h.db.providers = [{ id: 'prov', enabled: true, kind: 'openai-compatible' }]
   h.db.settings.set('models.fallbackChain', [{ providerId: 'prov', model: 'reserve' }])
   const text = mode === 'silent' ? 'NO_RESPONSE' : mode === 'local'
@@ -12348,6 +12350,49 @@ it.each(['text', 'silent', 'native', 'local'])('S20 stops a truncated response w
   expect(h.db.entries.some(e => e.kind === 'thinking' && e.content.includes(text))).toBe(false)
   expect(h.db.entries.some(e => e.kind === 'notice' && (e.meta?.ui as { id?: string })?.id === 'notice.outputLimit')).toBe(true)
   expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta?.turnEnd)).toEqual(['STOPPED'])
+})
+
+describe('a reply cut short is continued, not thrown away', () => {
+  const dropped = (): Error => Object.assign(new Error('HTTP 503'), { status: 503 })
+  const notices = (): unknown[] => h.db.entries.filter(e => e.kind === 'notice').map(e => (e.meta?.ui as { id?: string })?.id)
+
+  it.each(['length', 'connection'])('delivers one whole reply (%s)', async mode => {
+    h.llm.queue = [
+      { text: 'Il preventivo è di 1.2', ...(mode === 'length' ? { lengthLimit: true } : { afterTextError: dropped() }) },
+      { text: '00 euro, IVA esclusa.' }
+    ]
+    // Live text exists only while no memory policy holds it back
+    const access = await import('../../memory/turn-access')
+    const begin = access.beginMemoryTurn
+    const direct = vi.spyOn(access, 'beginMemoryTurn').mockImplementation(async (...args) => ({ ...await begin(...args), buffered: false }))
+    onTestFinished(() => direct.mockRestore())
+    const live: string[] = []
+    await runTurn(AGENT, 'Quanto costa?', e => { if (e.type === 'live-reply') live.push(e.text) }, undefined, { source: 'user' })
+    const sent = h.db.entries.filter(e => e.kind === 'send-message')
+    expect(sent.map(e => e.content)).toEqual(['Il preventivo è di 1.200 euro, IVA esclusa.'])
+    // The person keeps reading the same text: it never disappears half way
+    expect(live.slice(0, 2)).toEqual(['Il preventivo è di 1.2', 'Il preventivo è di 1.200 euro, IVA esclusa.'])
+    // The model is shown what it had written
+    expect(h.llm.calls[1]!.some(m => m.role === 'assistant' && m.content === 'Il preventivo è di 1.2')).toBe(true)
+    expect(notices()).toEqual([])
+    expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta?.turnEnd)).toEqual(['FINISHED'])
+  })
+
+  it('gives up after three continuations and says so', async () => {
+    h.llm.queue = Array.from({ length: 6 }, (_, i) => ({ text: `parte ${i} `, lengthLimit: true }))
+    await runTurn(AGENT, 'Scrivi', emit)
+    expect(h.llm.calls).toHaveLength(4)
+    expect(notices()).toEqual(['notice.outputLimit'])
+    // What was written stays readable in the technical details
+    expect(h.db.entries.some(e => e.kind === 'thinking' && e.content === 'parte 0 parte 1 parte 2 parte 3 ')).toBe(true)
+  })
+
+  it('does not continue what the person has stopped', async () => {
+    h.llm.queue = [async (): Promise<FakeResp> => { interrupt(AGENT); return { text: 'metà', lengthLimit: true } }, { text: ' altro' }]
+    await runTurn(AGENT, 'Scrivi', emit)
+    expect(h.llm.calls).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.kind === 'send-message')).toHaveLength(0)
+  })
 })
 
 it.each(['transport', 'fallback', 'length'])('S20 excludes stale partial text after a correction (%s)', async mode => {
