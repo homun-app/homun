@@ -112,14 +112,26 @@ export function nestedField(snapshot: string, ref: string): string | undefined {
   return target
 }
 
-/** Everything written on a label and under it, for the rules that judge a click by its words. */
-export function wordsUnder(snapshot: string, ref: string): string {
+/**
+ * What is written on a label and on every line under it, one entry per line, or
+ * null when the label holds anything but words and its one field: a checkbox, a
+ * button or a link there would make the click do something else.
+ */
+export function wordsUnder(snapshot: string, ref: string): string[] | null {
   const lines = snapshot.split('\n')
   const i = lines.findIndex(l => l.includes('[ref=' + ref + ']'))
-  if (i < 0) return ''
+  if (i < 0) return null
   const level = lines[i]!.search(/\S/)
   const end = lines.findIndex((l, j) => j > i && !!l.trim() && l.search(/\S/) <= level)
-  return lines.slice(i, end < 0 ? undefined : end).map(l => l.replace(/\[[^\]]*\]/g, ' ').replace(/^\s*- [a-z]+\b/, ' ').replace(/[":]/g, ' ').trim()).filter(Boolean).join(' ')
+  const words: string[] = []
+  for (const line of lines.slice(i, end < 0 ? undefined : end)) {
+    if (!line.trim()) continue
+    const m = /^\s*- (generic|group|label|text|paragraph|combobox|textbox|searchbox|spinbutton|img|\/placeholder)\b:?(.*)$/.exec(line)
+    if (!m) return null
+    // Only the marks of the snapshot itself go: brackets written by the page are words of the page
+    words.push(m[2]!.replace(/ \[(?:ref=[A-Za-z0-9]+|cursor=pointer|active|expanded|disabled|readonly|required|level=\d+)\](?=[ :]|$)/g, '').replace(/^\s*:|"|:\s*$/g, ' ').trim())
+  }
+  return words.filter(Boolean)
 }
 
 /**

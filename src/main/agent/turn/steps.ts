@@ -1757,16 +1757,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (isLabel && !needsObservation && hidesField(shown, wrapper)) {
           const words = wordsUnder(shown, wrapper)
           const click = { ref: wrapper }
+          const commits = (name: string): boolean => signupLabel.test(name) || optionalPurpose.test(name) ||
+            guard.browserActionRisk('browser_click', click, { role: 'button', name, text: '' }).kind !== 'free'
           if (permissions.actionBlocked('browser_click', click) || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length ||
-              guard.browserActionRisk('browser_click', click, { role: 'button', name: words, text: '' }).kind !== 'free' || signupLabel.test(words) || optionalPurpose.test(words)) {
+              signup || !!registration || attemptedRegistration || !words || words.some(commits) || commits(words.join(' ')) ||
+              guard.browserActionRisk('browser_click', click, browser.refInfoOf(agentId, wrapper)).kind !== 'free') {
             pushResult('Not typed. This field opens only when its label is clicked: click it first, then type into the ref of the field.', { browserDeny: true })
             continue
           }
           const before = browser.lastUrlOf(agentId)
           const opened = await browser.callBrowserTool(agentId, 'browser_click', click).catch(() => null)
           const fine = !!opened?.meta.browserPage && !opened.meta.browserError && !opened.meta.actionFailed && !opened.meta.challenge
+          // The page may have changed: grants given for this turn before reading it no longer hold
+          if (!st.contaminated) {
+            for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
+            ctx.run.turnGrantEpoch++
+          }
+          st.contaminated = true
           if (!fine || browser.lastUrlOf(agentId) !== before || !nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper)) {
-            st.contaminated = true
             pushResult(opened ? 'Not typed. Read what the click opened and use the ref of the field.\n' + formatWebBrowserEvidence(String(opened.meta.url ?? ''), opened.output) : 'Not typed. Get a fresh browser_snapshot before retrying.',
               { ...opened?.meta, webEvidence: true, actionFailed: true })
             continue

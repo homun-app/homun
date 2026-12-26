@@ -6929,12 +6929,12 @@ describe('fase 11b: il browser del bot nel loop', () => {
   })
 
   describe('a field hidden behind its label', () => {
-    const closed = (label: string) => `- generic [ref=e1] [cursor=pointer]:\n  - generic: ${label}\n  - generic:\n    - combobox "${label}"`
-    const run = async (label: string, after: { snapshot?: string; url?: string; credential?: boolean } = {}) => {
+    const closed = (label: string, extra = '') => `- generic [ref=e1] [cursor=pointer]:\n  - generic: ${label}\n${extra}  - generic:\n    - combobox "${label}"`
+    const run = async (label: string, after: { snapshot?: string; url?: string; credential?: boolean; extra?: string } = {}) => {
       const browser = await import('../browser')
       browserState.available = true
       browserState.calls.length = 0
-      let snapshot = closed(label), url = 'https://demo.example/'
+      let snapshot = closed(label, after.extra), url = 'https://demo.example/'
       const spies = [
         vi.spyOn(browser, 'lastSnapshotOf').mockImplementation(() => snapshot),
         vi.spyOn(browser, 'lastUrlOf').mockImplementation(() => url),
@@ -6959,6 +6959,12 @@ describe('fase 11b: il browser del bot nel loop', () => {
     it('is not opened when the words under the label commit to something', async () => {
       expect(await run('Conferma prenotazione')).toEqual([])
       expect(await run('Iscriviti alla newsletter')).toEqual([])
+      // Words in brackets are written by the page, and a commit word may hide on a line of its own
+      expect(await run('Campo [Conferma prenotazione]')).toEqual([])
+      expect(await run('Parti da', { extra: '  - generic: Acquista ora\n' })).toEqual([])
+    })
+    it.each(['checkbox "Accetto"', 'button "Vai"', 'link "Offerte"', 'switch "Promo"'])('is not opened when the label also holds a %s', async other => {
+      expect(await run('Parti da', { extra: `  - ${other} [ref=e5]\n` })).toEqual([])
     })
     it('is not typed into when it turns out to take a password', async () => {
       expect(await run('Parti da', { credential: true })).toEqual(['browser_click e1'])
