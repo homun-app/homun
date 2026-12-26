@@ -207,7 +207,7 @@ export async function createAgentTool(
   }
   if (!followsMain && providerId && model) dbMod.updateAgent(created.id, { providerId, model })
   return {
-    output: `Bot "${name}" created (id ${created.id}${section ? `, section "${section}"` : ''}), ${followsMain ? 'model follows the main model (same as the others)' : `provider ${providerId ?? '—'} model ${model ?? 'NOT assigned'}`}. The role you gave it is its description. It does NOT start on its own and does NOT greet the user: write to it yourself (send_to_agent) or assign it work in the group.`,
+    output: `Bot "${name}" created (internal id, not for the user: ${created.id}${section ? `, section "${section}"` : ''}), ${followsMain ? 'model follows the main model (same as the others)' : `provider ${providerId ?? '—'} model ${model ?? 'NOT assigned'}`}. The role you gave it is its description. It does NOT start on its own and does NOT greet the user: write to it yourself (send_to_agent) or assign it work in the group.`,
     meta: { createdAgentId: created.id }
   }
 }
