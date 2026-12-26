@@ -421,7 +421,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       return text(['- Page URL: ' + state.url, '- generic [ref=e40] [cursor=pointer]:', '  - generic: Parti da (città o stazione)', field,
         ...(station.open && station.text && !station.chosen ? ['- listbox [ref=e44]:', '  - option "Milano Centrale" [ref=e42]', '  - option "Milano Rogoredo" [ref=e43]'] : []),
         ...(station.tried && !station.chosen ? ['- alert [ref=e46]: Inserire la stazione di partenza'] : []),
-        '- button "Cerca" [ref=e45]', ...(station.tried && station.chosen ? ['- text: "12:10 Italo 9925"'] : [])].join('\n'))
+        '- button "Altro campo" [ref=e47]', '- button "Cerca" [ref=e45]', ...(station.tried && station.chosen ? ['- text: "12:10 Italo 9925"'] : [])].join('\n'))
     }
     if (state.url === 'https://spa.example/picker') {
       const field = pickerChosen ? 'North Park' : typed.e30
@@ -487,6 +487,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
     }
     // As the real server: something covers the element, or the page opens a dialog
+    if (target === 'e47' && station.open) return { ...text('### Error\nTimeoutError: browserBackend.callTool: Timeout 5000ms exceeded.\n- <div role="dialog" class="overlay">…</div> intercepts pointer events'), isError: true }
     if (target === 'coperto') return { ...text('### Error\nTimeoutError: element is covered'), isError: true }
     if (target === 'dialogo') return text(actionResult('click()') + '\n### Modal state\n- ["confirm" dialog]')
     return text(actionResult(`await page.getByTestId('${target}').click()`))

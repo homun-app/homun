@@ -117,3 +117,16 @@ it('waits for the menu of a field that was hidden behind its label, and chooses 
   expect(done.output).toContain('Italo 9925')
   expect(done.output).not.toContain('The page reports')
 })
+
+it('says that an open menu covers the next field, and what can be chosen in it', async () => {
+  const agent = 'agent_covered'
+  // No more than three browsers at a time
+  await (await import('../browser')).closeBrowser('agent_station')
+  await callBrowserTool(agent, 'browser_open', { url: 'https://spa.example/stazione' })
+  await callBrowserTool(agent, 'browser_click', { ref: 'e40' })
+  await callBrowserTool(agent, 'browser_type', { ref: 'e41', text: 'Milano' })
+  const blocked = await callBrowserTool(agent, 'browser_click', { ref: 'e47' })
+  expect(blocked.meta.actionFailed).toBe(true)
+  expect(blocked.output.split('\n')[0]).toMatch(/^Not done\. Something open on the page covers this element/)
+  expect(blocked.output).toContain('"ref":"e42"')
+})

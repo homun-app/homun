@@ -305,6 +305,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
   }
   st.checkAnswer = checkedText
+  /** An answer that is not shown stays in the technical details, or nobody could ever tell why. */
+  const keepWithheld = (written: string, shown: string): string => {
+    if (shown !== written && !shown.startsWith(written)) ctx.add({ agentId, kind: 'thinking', role: 'assistant', content: written, meta: { withheld: true } })
+    return shown
+  }
   // Local feedback only. Never feed source gaps into the retry or permission paths.
   const reportSources = (reply: string) => {
     if (!work || !ctx.userDelegationTurn || ctx.automatic || opts.respondedTo !== undefined ||
@@ -743,7 +748,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
       if (reversed || pending) text = formatUi(ui(reversed ? UI.reversedResults : UI.actionUnverified), loopUiLanguage())
-      else if (issue) text=checkedText(text)
+      else if (issue) text=keepWithheld(text,checkedText(text))
     }
     if (!turnPrep.access.buffered || final.toolCalls?.length || !ctx.replyTurn) updateEntryContent(entry.id, text)
     if (text.trim()) st.lastFreeText = text
@@ -825,7 +830,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // torna al mittente (a lui si risponde con send_to_agent): va nella
         // chat dell'UTENTE di questo bot — lì il segnale è il silenzio
         // (sentinelAllowed), mai «Nothing new to add.» davanti all'utente
-        const reply = checkedText(stripStrayNoResponse(text))
+        const stripped = stripStrayNoResponse(text)
+        const reply = keepWithheld(stripped, checkedText(stripped))
         if (reply.trim() && !isPlaceholderText(reply) && !isExactNoResponse(reply)) {
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry

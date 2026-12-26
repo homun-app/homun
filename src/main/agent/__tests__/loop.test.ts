@@ -6727,7 +6727,11 @@ describe('fase 11b: il browser del bot nel loop', () => {
         expect(said[0]).toContain(reply)
         // One caveat at most, whatever the number of internal checks.
         expect(said[0]!.length).toBeLessThan(reply.length + 200)
-      } else expect(said[0]).not.toContain('il treno delle')
+      } else {
+        expect(said[0]).not.toContain('il treno delle')
+        // What was not shown can still be read in the technical details
+        expect(h.db.entries.some(e => e.kind === 'thinking' && e.meta?.withheld === true && e.content === reply)).toBe(true)
+      }
     } finally { for (const spy of spies) spy.mockRestore() }
   })
 

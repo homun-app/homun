@@ -1022,7 +1022,7 @@ export const SCREENSHOT_SHOW_HINT = (dest: string): string =>
 // ---- T4 (fase web-strategia): i menu a tendina dei campi di ricerca ----
 
 /** T4: quanto si aspettano le opzioni della listbox dopo la scrittura. */
-export const COMBOBOX_OPTIONS_WAIT_MS = 3_000
+export const COMBOBOX_OPTIONS_WAIT_MS = 5_000
 /** T4: il sonno fra uno snapshot e l'altro mentre le opzioni arrivano. */
 export const COMBOBOX_OPTIONS_POLL_MS = 400
 
@@ -1194,6 +1194,8 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   const res = await browserCall(agentId, session, { name: mcpName, arguments: mcpArgs })
   if (!['browser_snapshot','browser_wait','browser_press_key'].includes(tool)) session.menu = undefined
   const raw = mcpText(res)
+  // A menu that opened late, or a dialog, sits in front of the element
+  const covered = /intercepts pointer events/.test(raw)
   // I3: lo snapshot per lo stato e per il modello si chiede A PARTE dopo le
   // azioni (l'azione lo scrive in un file); anche dopo un errore dell'azione,
   // perché la pagina può essere cambiata lo stesso. browser_snapshot invece lo
@@ -1249,7 +1251,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     hint = selection === 'verified'
       ? 'Selection verified: the field matches the selected option and the menu closed. This does not confirm form submission.'
       : 'Selection unconfirmed. Re-read the field and the menu. Do not repeat Enter or assume the form is ready.'
-  } else if (tool === 'browser_snapshot' || tool === 'browser_wait' || tool === 'browser_press_key' || tool === 'browser_type') {
+  } else if (tool === 'browser_snapshot' || tool === 'browser_wait' || tool === 'browser_press_key' || tool === 'browser_type' || covered) {
     const field = await currentSuggestions(agentId)
     if (field?.active && (field.labels.length || menu)) {
       const query = menu?.query ?? ''
@@ -1294,6 +1296,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   if (comboboxTyped && comboboxOptionsOf(snapshotRaw).length > 0) {
     output = `${output}\n\n${COMBOBOX_CHOOSE_LINE}`
   }
+  if (covered) output = 'Not done. Something open on the page covers this element: choose in it or close it first, then repeat. Repeating now would fail the same way.\n' + output
   if (alerts.length) output = `The page reports: ${alerts.map(a => JSON.stringify(a)).join(', ')}. Settle this before repeating the action.\n${output}`
   // T2 (fase web-strategia): per browser_open la CAUSA giusta in testa — il
   // registro del proxy del browser distingue «questo host non esiste» (DNS
