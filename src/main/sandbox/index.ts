@@ -34,6 +34,7 @@ import { boxShellEgress } from './box-egress'
 import { setBoxRuntime, refreshBoxRuntime } from './box-runtime'
 // OBD3 (fase onboarding-b-dettagli): il parse PURO dell'avanzamento del build
 import { parseBuildProgress } from './build-progress'
+import { keepEndLines } from '../../shared/keep-ends'
 import {
   BOX_IMAGE_REPO,
   boxNeedsRecreateForInit,
@@ -254,11 +255,7 @@ export function boxDir(agentId: string): string {
 }
 
 /** Il tetto di righe dell'output dei comandi (come l'originale). */
-export function capOutput(text: string): { text: string; trimmed: boolean } {
-  const lines = text.split('\n')
-  if (lines.length <= MAX_OUTPUT_LINES) return { text, trimmed: false }
-  return { text: lines.slice(0, MAX_OUTPUT_LINES).join('\n'), trimmed: true }
-}
+export const capOutput = (text: string): { text: string; trimmed: boolean } => keepEndLines(text, MAX_OUTPUT_LINES)
 
 interface SpawnOptions extends ExecOptions {
   cwd?: string

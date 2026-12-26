@@ -316,9 +316,10 @@ describe('CM6: l’esecuzione — dentro la sandbox, con il profilo del bot', ()
 
   it('l’uscita oltre 30.000 caratteri si taglia e lo dice; il tempo scaduto lo dice', async () => {
     const m = fakeManager()
-    answer = { stdout: 'x'.repeat(40_000), stderr: '', exitCode: 0 }
+    answer = { stdout: 'x'.repeat(40_000), stderr: 'errore finale', exitCode: 0 }
     const r = await mac.runMacCommand('bot-a', { command: 'cat ~/grande.txt' }, deps(m))
     expect(r.output).toContain('cut at 30000 characters')
+    expect(r.output).toContain('errore finale')
     expect(r.meta).toMatchObject({ truncated: true })
     answer = { stdout: 'inizio', stderr: '', exitCode: -1, timedOut: true }
     const t = await mac.runMacCommand('bot-a', { command: 'tail -f ~/log.txt' }, deps(m))

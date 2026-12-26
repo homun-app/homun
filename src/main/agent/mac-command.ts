@@ -43,6 +43,7 @@ import { analyzeCommand, type ShellAnalysis } from './shell-ast'
 import { commandKey, HARMLESS_REDIRECT_TARGETS, isNeverAuto } from './permission-rules'
 import { folderBoundary, isUnder, sensitiveZones, shortenHomePath, withinFolders, type BoundaryContext } from './folder-boundary'
 import { formatCommandEvidence } from '../../shared/agent-message'
+import { keepEnds } from '../../shared/keep-ends'
 import { ui } from '../../shared/ui-text'
 import { UI } from '../../shared/ui-messages'
 import type { UiText } from '../../shared/types'
@@ -473,11 +474,11 @@ export async function runMacCommand(agentId: string, input: Record<string, unkno
   const truncated = body.length > MAC_COMMAND_MAX_OUTPUT
   const status: string[] = [
     r.timedOut ? `The command did not finish within ${Math.round(timeoutMs / 1000)} s and was stopped; the output is partial.` : `Exit code: ${r.exitCode}.`,
-    ...(truncated ? [`The output was cut at ${MAC_COMMAND_MAX_OUTPUT} characters.`] : [])
+    ...(truncated ? [`The output was cut at ${MAC_COMMAND_MAX_OUTPUT} characters: its middle is missing.`] : [])
   ]
   const found = foldersOutsideOf(r.stdout, { ctx, linked: allFolders, isDir: deps.isDir ?? isDirDefault })
   const output = [
-    formatCommandEvidence(command, truncated ? body.slice(0, MAC_COMMAND_MAX_OUTPUT) : body),
+    formatCommandEvidence(command, keepEnds(body, MAC_COMMAND_MAX_OUTPUT)),
     ...status,
     ...(found.length ? [outsideFoldersNote(found, found.length)] : [])
   ].join('\n')

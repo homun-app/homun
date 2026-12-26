@@ -1129,6 +1129,23 @@ describe('§5.6 segreti: il valore non arriva mai al modello né al transcript',
     expect(String(callEntry.meta?.arguments)).toContain('{{secret:API_KEY}}')
   })
 
+  it('un output lunghissimo arriva al modello con la fine: errore e codice di uscita', async () => {
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'build', mode: 'always_allow' }] })
+    h.sandboxMock.result.stdout = `inizio\n${'x'.repeat(80_000)}\nfatal: manca il file`
+    h.sandboxMock.result.exitCode = 1
+    h.llm.queue = [{ toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'build' }) }] }, { text: 'ok' }]
+    await runTurn(AGENT, 'compila', emit)
+    const sent = h.llm.calls[1]!.find((m) => m.role === 'tool')!.content as string
+    const shown = h.db.entries.find((e) => e.kind === 'tool-result')!.content
+    for (const text of [sent, shown]) {
+      expect(text.length).toBeLessThanOrEqual(50_000)
+      expect(text).toContain('inizio')
+      expect(text).toMatch(/\[\d+ characters left out\]/)
+      expect(text).toContain('fatal: manca il file')
+      expect(text).toContain('[exit 1]')
+    }
+  })
+
   it('run-command con segreto inesistente: errore coi nomi disponibili, niente esecuzione', async () => {
     h.db.settings.set('permissions', {
       default: 'needs_approval',

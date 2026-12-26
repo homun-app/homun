@@ -85,6 +85,7 @@ import { subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
 import { closeSubagent, newSubagentBatchId } from '../../store/subagents'
 import { onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
+import { keepEnds, TOOL_RESULT_MAX_CHARS } from '../../../shared/keep-ends'
 import { UI } from '../../../shared/ui-messages'
 import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setApprovalStatus, approvalStatusOfDecision, setStatus, emitLastEntry, endTurn, appendSend, emitNeedsInput } from './shared'
 
@@ -1550,11 +1551,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const res = ctx.add({
           agentId, kind: 'tool-result', role: 'system',
-          content: evidence.slice(0, 50_000),
+          content: keepEnds(evidence, TOOL_RESULT_MAX_CHARS),
           meta: { callId: call.id, ...meta, webEvidence: true, ...(webActivated.length ? { activatedGroups: webActivated } : {}) }
         })
         emit({ type: 'entries', agentId, entries: [res] })
-        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: evidence.slice(0, 50_000) })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(evidence, TOOL_RESULT_MAX_CHARS) })
         continue
       }
 
@@ -1653,9 +1654,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const browser = await import('../browser')
         const guard = await import('../browser-guard')
         const pushResult = (content: string, meta: Record<string, unknown> = {}): void => {
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: content.slice(0, 50_000), meta: { callId: call.id, ...meta } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: keepEnds(content, TOOL_RESULT_MAX_CHARS), meta: { callId: call.id, ...meta } })
           emit({ type: 'entries', agentId, entries: [res] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: content.slice(0, 50_000) })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
         }
         if (!browser.browserAvailable()) {
           pushResult(browser.BROWSER_UNAVAILABLE, { browserUnavailable: true })
@@ -2194,9 +2195,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const computer = await import('../computer')
         const screen = await import('../screen')
         const pushResult = (content: string, meta: Record<string, unknown> = {}): void => {
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: content.slice(0, 50_000), meta: { callId: call.id, ...meta } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: keepEnds(content, TOOL_RESULT_MAX_CHARS), meta: { callId: call.id, ...meta } })
           emit({ type: 'entries', agentId, entries: [res] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: content.slice(0, 50_000) })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
           }
           if (!browser.browserAvailable()) {
           pushResult(browser.BROWSER_UNAVAILABLE, { browserUnavailable: true })
@@ -2623,11 +2624,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           content = formatExternalDataEvidence(`skill:${String(input.name ?? '')}`, output)
         }
         const res = ctx.add({
-          agentId, kind: 'tool-result', role: 'system', content: content.slice(0, 50_000),
+          agentId, kind: 'tool-result', role: 'system', content: keepEnds(content, TOOL_RESULT_MAX_CHARS),
           meta: { callId: call.id, ...(imported ? { webEvidence: true } : {}) }
         })
         emit({ type: 'entries', agentId, entries: [res] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: content.slice(0, 50_000) })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
         continue
       }
 
@@ -2665,11 +2666,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           content = formatExternalDataEvidence('search_connectors', output)
         }
         const res = ctx.add({
-          agentId, kind: 'tool-result', role: 'system', content: content.slice(0, 50_000),
+          agentId, kind: 'tool-result', role: 'system', content: keepEnds(content, TOOL_RESULT_MAX_CHARS),
           meta: { callId: call.id, ...(thirdParty ? { webEvidence: true, thirdParty: true } : {}) }
         })
         emit({ type: 'entries', agentId, entries: [res] })
-        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: content.slice(0, 50_000) })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
         continue
       }
 
@@ -2847,9 +2848,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         })
           emit({ type: 'entries', agentId, entries: [fillEntry] })
         const pushResult = (content: string, meta: Record<string, unknown> = {}): void => {
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: content.slice(0, 50_000), meta: { callId: call.id, ...meta } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: keepEnds(content, TOOL_RESULT_MAX_CHARS), meta: { callId: call.id, ...meta } })
           emit({ type: 'entries', agentId, entries: [res] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: content.slice(0, 50_000) })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
         }
         const browser = await import('../browser')
         const { runFillCredential } = await import('../fill')
@@ -4546,7 +4547,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const res = ctx.add({
           agentId, kind: 'tool-result', role: 'system',
-          content: finalOutput.slice(0, 50_000),
+          content: keepEnds(finalOutput, TOOL_RESULT_MAX_CHARS),
           meta: {
             callId: call.id, ...meta,
             ...(activatedByResult.length ? { activatedGroups: activatedByResult } : {}),
@@ -4618,7 +4619,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // sidebar e la vista gruppo si aggiornano
         if (meta.groupChanged) emit({ type: 'groups' })
         // run-command restituisce output GIÀ redatto (§5.6): stesso testo al modello e al transcript
-        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: finalOutput.slice(0, 50_000) })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(finalOutput, TOOL_RESULT_MAX_CHARS) })
         // immagini (computer use): le inietta come messaggio vision — il formato
         // "immagine dentro il tool result" non è supportato ovunque, un user message sì
         if (images?.length) {
