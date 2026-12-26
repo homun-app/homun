@@ -77,13 +77,13 @@ describe('T5: seenUrlDecision — profondo mai visto rifiutato, il resto libero'
     expect(seenUrlDecision(s, 'https://m.trenitalia.com/').allow).toBe(false)
   })
 
-  it('l\'APEX si apre quando si è visto il www (è lo stesso dominio principale); il www NUOVO quando si è visto l\'apex NO', () => {
+  it('l\'APEX si apre quando si è visto il www (è lo stesso dominio principale); e il www quando si è visto l\'apex: sono la stessa porta', () => {
     const s = createSeenUrlState()
     noteSeenUrl(s, 'https://www.trenitalia.com/it.html')
     expect(seenUrlDecision(s, 'https://trenitalia.com/').allow).toBe(true)
     const s2 = createSeenUrlState()
     noteSeenUrl(s2, 'https://trenitalia.com/')
-    expect(seenUrlDecision(s2, 'https://www.trenitalia.com/').allow).toBe(false)
+    expect(seenUrlDecision(s2, 'https://www.trenitalia.com/').allow).toBe(true)
     expect(seenUrlDecision(s2, 'https://altrosito.example/').allow).toBe(true)
   })
 
@@ -92,4 +92,12 @@ describe('T5: seenUrlDecision — profondo mai visto rifiutato, il resto libero'
     noteSeenUrl(s, 'https://www.trenitalia.com/it.html')
     expect(seenUrlDecision(s, 'https://e656.net/orari/milano-roma').allow).toBe(false)
   })
+})
+
+it('the front door of a site stays open after a guessed host of the same site', () => {
+  const s = createSeenUrlState()
+  noteSeenUrl(s, 'https://letreno.trenitalia.com/en.html')
+  expect(seenUrlDecision(s, 'https://www.trenitalia.com/it')).toEqual({ allow: true })
+  expect(seenUrlDecision(s, 'https://biglietti.trenitalia.com/').allow).toBe(false)
+  expect(seenUrlDecision(s, 'https://www.trenitalia.com/it/orari/milano-napoli').allow).toBe(false)
 })

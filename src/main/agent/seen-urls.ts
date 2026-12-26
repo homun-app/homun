@@ -110,7 +110,8 @@ export function registrableDomainOf(host: string): string {
 /**
  * L'host di una HOME è libero quando: è stato visto, oppure è un dominio
  * NUOVO (nessun host visto dello stesso dominio registrabile), oppure è
- * l'APEX di un dominio di cui si è visto un host (www visto → apex sì). Un
+ * l'APEX o il WWW di un dominio di cui si è visto un host: sono la porta del
+ * sito, e un host indovinato e inesistente non deve chiuderla. Un
  * SOTTODOMINIO mai visto dello stesso dominio NON è libero, nemmeno alla
  * home: è il caso degli host inventati.
  */
@@ -119,7 +120,7 @@ function homeHostAllowed(host: string, state: TurnSeenUrls): boolean {
   if (state.hosts.has(h)) return true
   const dom = registrableDomainOf(h)
   for (const seen of state.hosts) {
-    if (registrableDomainOf(seen) === dom) return h === dom
+    if (registrableDomainOf(seen) === dom) return h === dom || h === 'www.' + dom
   }
   return true
 }
