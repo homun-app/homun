@@ -120,6 +120,41 @@ export function pickerProbe(page: string) {
   }`
 }
 
+/** The button that starts a search, by its label. It only decides whether the form is read first. */
+export const startsSearch = (label: string) => label.length <= 40 && /^(cerca|search|trova|find|andiamo|let.?s go|verifica (la )?disponibilit|check availability|mostra (i )?risultati|show results)/i.test(label.trim())
+
+/** What the form of a search button holds now, one line per control. Null when it is not a form with several fields. */
+export const formFactsProbe = String.raw`el => {
+  const seen = x => x.getClientRects().length > 0
+  const flat = s => (s || '').replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const controls = box => [...box.querySelectorAll('input,select,textarea,button,[role=combobox],[role=button],[role=checkbox],[role=radio],[role=switch]')]
+  const field = x => x.matches('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')
+  let box = el.form || el.closest('form,[role=search]')
+  for (let up = el.parentElement, i = 0; !box && up && up !== document.body && i < 8; i++, up = up.parentElement) if (controls(up).filter(x => field(x) && seen(x)).length > 1) box = up
+  if (!box) return null
+  const name = x => flat(x.getAttribute('aria-label') || (x.getAttribute('aria-labelledby') || '').split(/\s+/).map(i => document.getElementById(i)?.innerText || '').join(' ') || x.labels?.[0]?.innerText || x.placeholder || x.title || x.name)
+  const out = []
+  for (const x of controls(box)) {
+    if (x === el || !seen(x) || x.type === 'password' || /^cc-/.test(x.autocomplete || '')) continue
+    let line = ''
+    if (x.matches('select')) line = name(x) + ': ' + flat(x.selectedOptions[0]?.innerText)
+    else if (x.matches('input[type=checkbox],input[type=radio],[role=checkbox],[role=radio],[role=switch]')) { if (x.checked || x.getAttribute('aria-checked') === 'true') line = name(x) + ': on' }
+    else if (field(x)) line = name(x) + ': ' + (flat(x.value) || 'empty')
+    else { const t = flat(x.innerText), n = name(x); if (t) line = n && n !== t ? n + ': ' + t : t }
+    if (line && !out.includes(line)) out.push(line)
+  }
+  return out.slice(0, 30)
+}`
+
+/**
+ * Sent instead of pressing the search, once per page: the model compares, code
+ * only shows. A form keeps its defaults silently and the results then look right.
+ * What the page holds stays inside the evidence, apart from these words.
+ */
+export const compareForm = (request: string) => `Search not pressed yet. Compare the request with what the form holds now.
+The person asked: ${JSON.stringify(request.slice(0, 1000).replace(/</g, ' '))}
+Fix what differs from the request or was left at a default that does not fit it: places, dates, time, number of people. Count the people in the form: remove anyone the person did not mention. A fare, a budget or a preference adds no person and belongs to no other field: check it in the results. When the form agrees, press the search again without opening anything.`
+
 // A clickable wrapper and the actual field can have different references.
 // Only resolve a unique editable descendant. Never guess between two fields.
 export function nestedField(snapshot: string, ref: string): string | undefined {

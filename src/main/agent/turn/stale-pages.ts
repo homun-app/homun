@@ -11,8 +11,8 @@ const OLD_RESULT_CHARS = 1_024
 const TARGET = 0.6
 /** Page trees are dense: about three characters for each token. */
 const CHARS_PER_TOKEN = 3
-/** The opening tag written by formatWebBrowserEvidence, with at most a short line of ours before it. */
-const PAGE = /^[^<]{0,400}<pagina_web url="([^"]*)" via="browser">/
+/** The opening tag written by formatWebBrowserEvidence, with at most a few lines of ours before it. */
+const PAGE = /^[^<]{0,2500}<pagina_web url="([^"]*)" via="browser">/
 
 /** The same page whatever its parameters: a route kept in the hash counts, its query does not. */
 const place = (url: string): string => {

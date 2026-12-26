@@ -9,7 +9,7 @@ import { interruptible } from './cancellation'
 import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
-import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
+import { compareForm, direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, startsSearch, wrongField } from '../search-intent'
 import { clockLabel, requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
@@ -296,6 +296,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const removedPages: string[] = []
   // Every page the browser showed in this turn: a comparison spans more than one site
   const shownPages = new Set<string>()
+  const comparedForms = new Set<string>()
   // The model ran out of room all the same: halve what was read and go on, instead of stopping
   let roomRetries = 0
   const recoverRoom = (): boolean => {
@@ -1900,6 +1901,26 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             await browser.localPicker(agentId, String(input.ref), page) && !midTurnDeliveries.get(agentId)?.length) {
           picker = true
           risk = { kind: 'free' }
+        }
+        // Once per page: the form as it stands beside the request, before the search leaves with a default in it
+        const place = page.split(/[?#]/)[0]!
+        if (work && !signup && !submitted && !registration && call.name === 'browser_click' && risk.kind === 'free' && !picker && ref?.role === 'button' &&
+            startsSearch(label) && !comparedForms.has(place) && !permissions.actionBlocked('browser_snapshot', {})) {
+          const facts = await browser.searchForm(agentId, String(input.ref), page)
+          if (facts) {
+            comparedForms.add(place)
+            const now = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
+            if (now?.meta.browserPage && !now.meta.browserError && !now.meta.error && !now.meta.challenge && !ctx.controller.signal.aborted) {
+              if (!st.contaminated) {
+                for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
+                ctx.run.turnGrantEpoch++
+              }
+              st.contaminated = true
+              observedPage = browser.lastSnapshotOf(agentId) ?? now.output
+              pushResult(compareForm(target) + '\n' + formatWebBrowserEvidence(String(now.meta.url ?? ''), 'The form holds now:\n' + facts.map(f => '- ' + f).join('\n') + '\n---\n' + now.output), { ...now.meta, webEvidence: true, formCompared: true })
+              continue
+            }
+          }
         }
         const isSignup = signupLabel.test(label)
         const inspectConsent = isSignup || !!registration || attemptedRegistration

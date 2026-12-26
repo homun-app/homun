@@ -1,5 +1,5 @@
 import { interruptible, toolSignal } from './turn/cancellation'
-import { pickerProbe } from './search-intent'
+import { formFactsProbe, pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck, registrationFormProbe, parseRegistrationForm, type RegistrationForm } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
@@ -1455,6 +1455,17 @@ export async function inspectRegistrationForm(agentId: string, page: string, ref
       name: 'browser_evaluate', arguments: { function: registrationFormProbe(new URL(page).origin), ...(ref ? { target: ref } : {}) }
     })
     return result.isError || s.url !== page || userControlActive(agentId) ? null : parseRegistrationForm(parseEvaluateJson(mcpText(result)))
+  } catch { return null }
+}
+
+/** What the form around a search button holds. Null when it cannot be read: the search then goes on as usual. */
+export async function searchForm(agentId: string, ref: string, page: string): Promise<string[] | null> {
+  const s = sessions.get(agentId)
+  if (!s || s.url !== page || userControlActive(agentId)) return null
+  try {
+    const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { function: formFactsProbe, target: ref } })
+    const facts = result.isError || s.url !== page || userControlActive(agentId) ? null : parseEvaluateJson(mcpText(result))
+    return Array.isArray(facts) && facts.length > 1 && facts.every(f => typeof f === 'string') ? facts.slice(0, 30).map(f => f.slice(0, 170)) : null
   } catch { return null }
 }
 

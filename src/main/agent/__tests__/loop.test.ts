@@ -6933,6 +6933,29 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it('shows the form beside the request before the search leaves, once per page', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'searchForm').mockResolvedValue(['Dove: Roma','Ospiti: 1 adulto']),
+      vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'button',name:'Cerca',text:''})
+    ]
+    try {
+      h.llm.queue = [
+        {toolCalls:[{id:'f0', name:'browser_snapshot',arguments:'{}'}]},
+        {toolCalls:[{id:'f1', name:'browser_click',arguments:'{"ref":"e9"}'}]},
+        {toolCalls:[{id:'f2', name:'browser_click',arguments:'{"ref":"e9"}'}]},
+        {text:'Fatto'}
+      ]
+      await runTurn(AGENT,'Cerca un hotel a Roma per due adulti',emit)
+      // The first press reads the page again, only the second one reaches it
+      expect(browserState.calls.map(c=>c.tool)).toEqual(['browser_snapshot','browser_snapshot','browser_click'])
+      const shown = h.db.entries.find(e=>e.kind === 'tool-result' && e.meta?.formCompared)!.content
+      expect(shown).toMatch(/^Search not pressed yet[\s\S]*per due adulti[\s\S]*<pagina_web[\s\S]*- Ospiti: 1 adulto/)
+      expect(h.db.entries.filter(e=>e.kind === 'approval')).toHaveLength(0)
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('resolves a nested picker, rejects a reversed entry and verifies only the matching result', async () => {
     const browser = await import('../browser')
     browserState.available = true

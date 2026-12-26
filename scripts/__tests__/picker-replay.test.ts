@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
-import { pickerProbe } from '../../src/main/agent/search-intent'
+import { formFactsProbe, pickerProbe } from '../../src/main/agent/search-intent'
 
 const HOME = 'https://trains.example/it.html'
 const row = (label: string, count: string) => `<p>${label}</p><button type="button">-</button>${count}<button type="button">+</button>`
@@ -70,6 +70,18 @@ it.runIf(process.env.HOMUN_REPLAY)('lets Confirm go without asking only on a cou
     expect(await receive()).toBe('ready')
     for (const [name, page] of Object.entries(safe)) expect.soft(await proven(page), name).toBe(true)
     for (const [name, page] of Object.entries(unsafe)) expect.soft(await proven(page), name).toBe(false)
+    // The form read before a search: what it holds, drawn as buttons, selects or fields, never a secret
+    const facts = async (html: string) => {
+      const response = receive()
+      child.send({ url: HOME, html, probe: formFactsProbe })
+      return (await response).proven
+    }
+    expect(await facts(`<form><input aria-label="Da" value="Milano"><input aria-label="A"><button type="button" aria-label="Orario">Seleziona orario 0:00</button>
+      <select aria-label="Persone"><option>1</option><option selected>2 persone</option></select><label><input type="checkbox" checked>Solo diretti</label><label><input type="checkbox">Bici</label>
+      <input type="password" value="segreto"><input type="hidden" value="x"><button id="it">Cerca</button></form>`))
+      .toEqual(['Da: Milano', 'A: empty', 'Orario: Seleziona orario 0:00', 'Persone: 2 persone', 'Solo diretti: on'])
+    expect(await facts('<div><div><select aria-label="Ora"><option>19:00</option></select><input aria-label="Dove" value="Napoli"></div><button id="it">Andiamo</button></div>')).toEqual(['Ora: 19:00', 'Dove: Napoli'])
+    expect(await facts('<main><button id="it">Cerca</button></main>')).toBeNull()
   } finally {
     if (child.connected) child.send('quit')
     await exited
