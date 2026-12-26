@@ -224,3 +224,10 @@ it('recognizes anzi only at the start of a live correction', () => {
   const prior = entry(1, 'Alfa', { work: { root: 1, phase: 'verified' } })
   expect(workContext([prior, entry(2, 'anzi venerdì')], 2)?.root.id).toBe(2)
 })
+
+it('stops at once when the network of the bot browser is down: no address would work', async () => {
+  const { BrowserFailures } = await import('../work')
+  const { BROWSER_PROXY_GATEWAY_FAILED_MESSAGE } = await import('../browser-proxy')
+  expect(new BrowserFailures().observe('Browser error: ' + BROWSER_PROXY_GATEWAY_FAILED_MESSAGE, false)).toBe(true)
+  expect(new BrowserFailures().observe('Connection closed', false)).toBe(false)
+})

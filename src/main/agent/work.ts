@@ -1,3 +1,4 @@
+import { BROWSER_PROXY_GATEWAY_FAILED_MESSAGE } from './browser-proxy'
 import { dateIn } from './lookup-date'
 import type { TranscriptEntry as Entry } from '../../shared/types'
 import { direction, pendingAction, resultRows, reversedResults } from './search-intent'
@@ -324,6 +325,8 @@ export class BrowserFailures {
   private failures=0
   observe(error:unknown, healthy:boolean) {
     if (healthy) this.failures=0
+    // The filter every site goes through cannot open: another address would fail the same way
+    else if (String(error).includes(BROWSER_PROXY_GATEWAY_FAILED_MESSAGE)) this.failures=2
     else if (/connection closed|not connected|MCP error -32(?:000|001)|Xvfb did not start|transport closed|broken pipe|EPIPE/i.test(String(error))) this.failures++
     return this.failures>=2
   }
