@@ -420,6 +420,8 @@ try {
     log('creo le routine (silenzio + novità), scattano al prossimo tick/minuto…')
     // le risposte delle routine entrano in coda PRIMA che il tick le faccia
     // partire: prima quella zitta, poi quella con la novità
+    // the outbox holds only when the person chose a window: without one the result arrives at once
+    await rpc(`settingsSet('deliveryWindow', { mode: 'morning' })`)
     pushText('NO_RESPONSE')
     pushText('Novità: la scadenza del fornitore è domattina.')
     await rpc(`createRoutine(${JSON.stringify(bot.id)}, ${JSON.stringify('Controllo silenzioso')}, ${JSON.stringify('Controlla se c\'è qualcosa da segnalare. Se non c\'è niente, resta in silenzio.')}, ${JSON.stringify('* * * * *')})`)

@@ -1426,6 +1426,7 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
 
   it.each(['message_user', 'send_to_user'])('restores routine progress limits after %s before a restart', async (name) => {
     const first = 'Validazione CSV avviata'
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     const send = (id: string, text: string) => ({ id, name, arguments: JSON.stringify({ text, urgent: true }) })
     const work = (id: string) => ({ id, name: 'list-credentials', arguments: '{}' })
     h.db.entries.push(
@@ -3072,6 +3073,7 @@ describe('fase 6: outbox dei turni automatici', () => {
   const mkSend = (id: string, args: string): FakeToolCall => ({ id, name: 'send_to_user', arguments: args })
 
   it('turno routine con send_to_user non urgente: entry trattenuta (meta.held) e in outbox', async () => {
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     h.llm.queue = [
       { toolCalls: [mkSend('s1', '{"text":"riepilogo notturno"}')] },
       { text: '' }
@@ -3088,6 +3090,20 @@ describe('fase 6: outbox dei turni automatici', () => {
     expect(h.db.entries.some((e) => e.kind === 'event' && e.meta?.turnEnd === 'FINISHED')).toBe(true)
   })
 
+  it('senza una fascia scelta il risultato di una routine arriva subito, con la notifica', async () => {
+    h.llm.queue = [
+      { toolCalls: [mkSend('n1', '{"text":"controllo in corso"}')] },
+      { text: 'Riepilogo: due novità.' }
+    ]
+    const events: import('../../../shared/types').SandbotEvent[] = []
+    await runTurn(AGENT, '[routine] mattino', (e) => events.push(e), undefined, { source: 'routine', title: 'Mattino' })
+    const sends = h.db.entries.filter((e) => e.kind === 'send-message')
+    expect(sends.map((e) => e.content)).toEqual(['controllo in corso', 'Riepilogo: due novità.'])
+    expect(sends.some((e) => e.meta?.held)).toBe(false)
+    expect(h.db.outbox).toHaveLength(0)
+    expect(events.filter((e) => e.type === 'agent-notify')).toMatchObject([{ kind: 'done', preview: 'Riepilogo: due novità.' }])
+  })
+
   it('urgent bypassa l\'outbox: entry visibile subito e notifica agent-done', async () => {
     h.llm.queue = [
       { toolCalls: [mkSend('s2', '{"text":"servono le credenziali SCADUTE","urgent":true}')] },
@@ -3102,6 +3118,7 @@ describe('fase 6: outbox dei turni automatici', () => {
   })
 
   it('fase 7 (residuo 0b): nei turni automatici solo il PRIMO urgent passa, i successivi sono trattenuti', async () => {
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     // fase 9 (0d): più send di FILA senza lavoro in mezzo non si consegnano,
     // quindi il secondo urgent arriva dopo un tool di lavoro
     h.llm.queue = [
@@ -3391,6 +3408,7 @@ describe('fase 7: send_to_agent', () => {
   })
 
   it('correzione A3: la catena partita da una routine è automatica — payload automatic, outbox e un solo urgent per il destinatario', async () => {
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     h.llm.queue = [
       { toolCalls: [{ id: 'r1', name: 'send_to_agent', arguments: JSON.stringify({ agentId: OTHER, text: 'controlla la posta' }) }] },
       { text: 'delegato' }
@@ -4365,6 +4383,7 @@ describe('correzione B1: l\'origine del turno vive sulla riga del task e nei suo
   })
 
   it('task nato da una routine (automatic) → send_to_user in outbox e un solo urgent', async () => {
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     mkTask(1, { automatic: 1 })
     // fase 9 (0d): un lavoro separa le send (senza, dalla seconda non si consegnano).
     // SV7: il lavoro è find_tools a gruppi alternati — nel harness list-credentials
@@ -9837,6 +9856,7 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
   })
 
   it('R1: turno di routine con testo finale → passa dall\'OUTBOX con la finestra di consegna, come una send non urgente', async () => {
+    h.db.settings.set('deliveryWindow', { mode: 'morning' })
     h.llm.queue = [{ text: 'Riepilogo: tutto nella norma.' }]
     await runTurn(AGENT, '[routine] check', emit, undefined, { source: 'routine', title: 'Check' })
     const send = h.db.entries.find((e) => e.kind === 'send-message')!
@@ -9851,7 +9871,6 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
     await runTurn(AGENT, '[routine] check', emit, undefined, { source: 'routine', title: 'Check' })
     const send = h.db.entries.find((e) => e.kind === 'send-message')!
     expect(send.content).toBe('Tutto ok.')
-    expect(send.meta?.held).toBe(true)
   })
 
   it('R4/R5: turno privato con solo «.» → vale vuoto: UN recupero senza strumenti', async () => {

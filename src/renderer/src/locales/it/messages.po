@@ -4771,8 +4771,8 @@ msgid "i login e le azioni passano dai server di Composio"
 msgstr "i login e le azioni passano dai server di Composio"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "I messaggi non urgenti delle routine aspettano questa finestra."
-msgstr "I messaggi non urgenti delle routine aspettano questa finestra."
+msgid "Se scegli una finestra, i messaggi non urgenti delle routine la aspettano."
+msgstr "Se scegli una finestra, i messaggi non urgenti delle routine la aspettano."
 
 #: src/renderer/src/components/Chat.tsx
 msgid "i passaggi del turno"
@@ -7725,6 +7725,10 @@ msgstr "ora"
 #: src/renderer/src/components/Settings.tsx
 msgid "orario"
 msgstr "orario"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "subito"
+msgstr "subito"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "orario lavorativo"

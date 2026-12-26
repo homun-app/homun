@@ -83,6 +83,7 @@ import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
 import { EngineSection } from './settings/EngineSection'
 import { Text } from './ui/text'
+import { DEFAULT_DELIVERY_WINDOW, deliveryWindowOf, type DeliveryWindowConfig } from '../../../shared/delivery-window'
 
 /** Le sezioni con i nomi e le icone per la UI (I5.4). */
 const SECTIONS: Record<string, { label: MessageDescriptor; icon: LucideIcon }> = {
@@ -341,9 +342,7 @@ function GeneralTab() {
   const [updateBusy, setUpdateBusy] = useState(false)
   const [updateResult, setUpdateResult] = useState<'none' | 'available' | 'current' | 'error'>('none')
   const [tz, setTz] = useState('')
-  const [winMode, setWinMode] = useState<'morning' | 'working'>('morning')
-  const [morning, setMorning] = useState({ start: '08:30', end: '09:30' })
-  const [working, setWorking] = useState({ start: '09:00', end: '19:00' })
+  const [win, setWin] = useState(DEFAULT_DELIVERY_WINDOW)
   const [minAwayHours, setMinAwayHours] = useState(12)
   const [awayPauseDays, setAwayPauseDays] = useState(7)
   const [disabledNotifications, setDisabledNotifications] = useState<string[]>([])
@@ -353,13 +352,8 @@ function GeneralTab() {
   useEffect(() => {
     void api.getLaunchAtLogin().then(setAtLogin)
     void api.settingsGet('userTimeZone', '').then(setTz)
-    void api.settingsGet('deliveryWindow', { mode: 'morning', morning: { start: '08:30', end: '09:30' }, working: { start: '09:00', end: '19:00' } })
-      .then((w) => {
-        const cfg = w as { mode: 'morning' | 'working'; morning: { start: string; end: string }; working: { start: string; end: string } }
-        setWinMode(cfg.mode)
-        setMorning(cfg.morning)
-        setWorking(cfg.working)
-      })
+    void api.settingsGet('deliveryWindow', DEFAULT_DELIVERY_WINDOW)
+      .then((w) => setWin(deliveryWindowOf(w as Partial<DeliveryWindowConfig>)))
     void api.settingsGet('minAwayHours', 12).then((v) => setMinAwayHours(Number(v) || 12))
     void api.settingsGet('awayPauseDays', 7).then((v) => setAwayPauseDays(Number(v) || 7))
     void api.settingsGet('notifications.disabledAgents', []).then((v) => setDisabledNotifications(Array.isArray(v) ? (v as string[]) : []))
@@ -399,8 +393,9 @@ function GeneralTab() {
     }
   }
 
-  const saveWindow = async (): Promise<void> => {
-    await api.settingsSet('deliveryWindow', { mode: winMode, morning, working })
+  const saveWindow = async (next: DeliveryWindowConfig): Promise<void> => {
+    setWin(next)
+    await api.settingsSet('deliveryWindow', next)
   }
   const toggleAgentNotification = async (agentId: string, off: boolean): Promise<void> => {
     const next = off ? disabledNotifications.filter((a) => a !== agentId) : [...disabledNotifications, agentId]
@@ -554,29 +549,31 @@ function GeneralTab() {
         />
         <SettingsRow
           title={<Trans>Finestra di consegna</Trans>}
-          description={<Trans>I messaggi non urgenti delle routine aspettano questa finestra.</Trans>}
+          description={<Trans>Se scegli una finestra, i messaggi non urgenti delle routine la aspettano.</Trans>}
           control={
             <span className="flex shrink-0 items-center gap-2">
               <Select
+                aria-label={t`Finestra di consegna`}
                 className={FIELD_ROW_CLS}
-                value={winMode}
-                onChange={(e) => { setWinMode(e.target.value as 'morning' | 'working'); void saveWindow() }}
+                value={win.mode}
+                onChange={(e) => void saveWindow({ ...win, mode: e.target.value as DeliveryWindowConfig['mode'] })}
               >
+                <option value="now">{t`subito`}</option>
                 <option value="morning">{t`mattina`}</option>
                 <option value="working">{t`orario lavorativo`}</option>
               </Select>
-              {winMode === 'morning' ? (
+              {win.mode === 'now' ? null : win.mode === 'morning' ? (
                 <>
-                  <Input className={ORA_CLS} value={morning.start} onChange={(e) => setMorning({ ...morning, start: e.target.value })} onBlur={() => void saveWindow()} />
+                  <Input className={ORA_CLS} value={win.morning.start} onChange={(e) => setWin({ ...win, morning: { ...win.morning, start: e.target.value } })} onBlur={() => void saveWindow(win)} />
                   <Text as="span" size="inherit" tone="muted" shrink={false}>–</Text>
-                  <Input className={ORA_CLS} value={morning.end} onChange={(e) => setMorning({ ...morning, end: e.target.value })} onBlur={() => void saveWindow()} />
+                  <Input className={ORA_CLS} value={win.morning.end} onChange={(e) => setWin({ ...win, morning: { ...win.morning, end: e.target.value } })} onBlur={() => void saveWindow(win)} />
                 </>
               ) : (
                 <>
                   <Text as="span" size="small" tone="muted" shrink={false}>{t`lun–ven`}</Text>
-                  <Input className={ORA_CLS} value={working.start} onChange={(e) => setWorking({ ...working, start: e.target.value })} onBlur={() => void saveWindow()} />
+                  <Input className={ORA_CLS} value={win.working.start} onChange={(e) => setWin({ ...win, working: { ...win.working, start: e.target.value } })} onBlur={() => void saveWindow(win)} />
                   <Text as="span" size="inherit" tone="muted" shrink={false}>–</Text>
-                  <Input className={ORA_CLS} value={working.end} onChange={(e) => setWorking({ ...working, end: e.target.value })} onBlur={() => void saveWindow()} />
+                  <Input className={ORA_CLS} value={win.working.end} onChange={(e) => setWin({ ...win, working: { ...win.working, end: e.target.value } })} onBlur={() => void saveWindow(win)} />
                 </>
               )}
             </span>

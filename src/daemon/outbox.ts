@@ -1,5 +1,6 @@
 // Outbox — finestre di consegna (fase 6, §3bis L4): i send_to_user NON
-// urgenti prodotti dai turni automatici (routine e trigger) vengono
+// urgenti prodotti dai turni automatici (routine e trigger) arrivano subito;
+// se la persona ha scelto una finestra vengono
 // trattenuti (entry con meta.held, nascoste in chat) finché non arriva la
 // finestra di consegna — 'morning' (default 08:30–09:30) o 'working'
 // (lun–ven 09:00–19:00), nel fuso orario dell'utente — o finché l'utente non
@@ -13,19 +14,7 @@ import { UI } from '../shared/ui-messages'
 import { db, getSetting, allHeldOutbox, heldOutboxForAgent, releaseOutboxEntry, getEntries, updateEntryMeta, appendEntry } from '../main/store/db'
 import { tzParts, parseHm, localTimeZone } from './tz'
 import type { SandbotEvent, TranscriptEntry } from '../shared/types'
-
-/** Finestra di consegna configurabile (Impostazioni → generale). */
-export interface DeliveryWindowConfig {
-  mode: 'morning' | 'working'
-  morning: { start: string; end: string }
-  working: { start: string; end: string }
-}
-
-export const DEFAULT_DELIVERY_WINDOW: DeliveryWindowConfig = {
-  mode: 'morning',
-  morning: { start: '08:30', end: '09:30' },
-  working: { start: '09:00', end: '19:00' }
-}
+import { deliveryWindowOf, type DeliveryWindowConfig } from '../shared/delivery-window'
 
 /** "L'utente è assente" per la riga "Mentre eri via:" (mezz'ora senza segnali). */
 export const AWAY_NOTICE_MS = 30 * 60_000
@@ -35,6 +24,7 @@ export const AWAY_NOTICE_MS = 30 * 60_000
  * giorni, 'working' solo lun–ven; orari nel fuso orario dell'utente.
  */
 export function inDeliveryWindow(now: number, tz: string, cfg: DeliveryWindowConfig): boolean {
+  if (cfg.mode === 'now') return true
   const p = tzParts(now, tz)
   const times = cfg.mode === 'working' ? cfg.working : cfg.morning
   const start = parseHm(times.start)
@@ -100,10 +90,13 @@ export function deliverHeldForAgent(agentId: string, emit: Emitter, opts: { now:
 /** Tick del daemon: nella finestra consegna TUTTE le outbox (per agente, in ordine). */
 export function deliverDueHeld(emit: Emitter, now: number, getLastSeen: () => number): void {
   const tz = getSetting<string>('userTimeZone', '') || localTimeZone()
-  const cfg = { ...DEFAULT_DELIVERY_WINDOW, ...getSetting<Partial<DeliveryWindowConfig>>('deliveryWindow', {}) } as DeliveryWindowConfig
+  const cfg = deliveryWindowOf(getSetting<Partial<DeliveryWindowConfig>>('deliveryWindow', {}))
   if (!inDeliveryWindow(now, tz, cfg)) return
   for (const agentId of new Set(allHeldOutbox().map(row => row.agent_id))) {
-    try { deliverHeldForAgent(agentId, emit, { now, lastSeen: getLastSeen() }) }
+    try {
+      const last = deliverHeldForAgent(agentId, emit, { now, lastSeen: getLastSeen() }).at(-1)
+      if (last) emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: now })
+    }
     catch { console.warn('[sandbotd] Outbox batch deferred') }
   }
 }

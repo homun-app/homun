@@ -11,7 +11,8 @@ import { join } from 'node:path'
 
 const { setDataDir, dataDir, db, appendEntry, setSetting, getSetting, updateEntryMeta } = await import('../../main/store/db')
 const { promoteReply, getEntries, heldOutboxForAgent, allHeldOutbox, releaseOutboxEntry } = await import('../../main/store/db')
-const { inDeliveryWindow, deliverHeldForAgent, deliverDueHeld, DEFAULT_DELIVERY_WINDOW, AWAY_NOTICE_MS } = await import('../outbox')
+const { inDeliveryWindow, deliverHeldForAgent, deliverDueHeld, AWAY_NOTICE_MS } = await import('../outbox')
+import { DEFAULT_DELIVERY_WINDOW } from '../../shared/delivery-window'
 import type { SandbotEvent, TranscriptEntry } from '../../shared/types'
 
 const AGENT = 'agent_o'
@@ -136,14 +137,41 @@ describe('consegna a finestra (tick del daemon)', () => {
   it('fuori finestra non consegna; dentro consegna per agente', () => {
     mkHeld('trattenuta')
     setSetting('userTimeZone', 'Europe/Rome')
+    setSetting('deliveryWindow', { mode: 'morning' })
     // 03:00 di Roma di un lunedì: fuori da ogni finestra
     let now = Date.UTC(2026, 9, 26, 2, 0)
     deliverDueHeld(emit, now, () => now)
     expect(heldOutboxForAgent(AGENT)).toHaveLength(1)
-    // 08:45 di Roma: dentro la morning window (default)
+    // 08:45 di Roma: dentro la morning window
     now = Date.UTC(2026, 9, 26, 7, 45)
     deliverDueHeld(emit, now, () => now)
     expect(heldOutboxForAgent(AGENT)).toHaveLength(0)
+  })
+
+  it('all\'apertura della fascia la persona riceve una notifica', () => {
+    mkHeld('prima')
+    mkHeld('ultima')
+    setSetting('userTimeZone', 'Europe/Rome')
+    setSetting('deliveryWindow', { mode: 'morning' })
+    const now = Date.UTC(2026, 9, 26, 7, 45)
+    deliverDueHeld(emit, now, () => now)
+    expect(events.filter((e) => e.type === 'agent-notify')).toEqual([
+      { type: 'agent-notify', agentId: AGENT, kind: 'done', preview: 'ultima', at: now }
+    ])
+  })
+
+  it('senza una fascia scelta consegna al primo giro ciò che era rimasto trattenuto', () => {
+    mkHeld('di ieri')
+    setSetting('userTimeZone', 'Europe/Rome')
+    const now = Date.UTC(2026, 9, 26, 2, 0) // 03:00 di Roma
+    deliverDueHeld(emit, now, () => now)
+    expect(heldOutboxForAgent(AGENT)).toHaveLength(0)
+  })
+
+  it('aprire la chat consegna senza notificare: la persona sta già leggendo', () => {
+    mkHeld('x')
+    deliverHeldForAgent(AGENT, emit, { now: Date.now(), lastSeen: Date.now() })
+    expect(events.some((e) => e.type === 'agent-notify')).toBe(false)
   })
 
   it('la finestra si configura col setting deliveryWindow', () => {
@@ -223,6 +251,6 @@ it('a failed scheduled release does not starve other agents', () => {
   try {
     deliverDueHeld(emit, now, () => now)
     expect(allHeldOutbox().map(row => row.entry_id)).toEqual([first.id])
-    expect(events.map(e => e.type === 'entries' && e.agentId)).toEqual(['other'])
+    expect(events.flatMap(e => e.type === 'entries' ? [e.agentId] : [])).toEqual(['other'])
   } finally { db().exec('DROP TRIGGER fail_one') }
 })

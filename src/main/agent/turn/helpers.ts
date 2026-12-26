@@ -2,6 +2,7 @@
 // attesa (awaitCard, askFolderAccess) e consegne all'utente (sendToUser,
 // deliverSend, deliverMessageUser, deliverFinalText). Erano dentro runTurn.
 import { promoteReply, appendEntry, db, updateTask, getSetting, getEntries, type AppendEntry } from '../../store/db'
+import { deliveryWindowOf, type DeliveryWindowConfig } from '../../../shared/delivery-window'
 import { recordPendingApproval } from '../../store/approvals-center'
 import { noteSeenUrls } from '../seen-urls'
 import { toolResultFingerprint, trackToolStreak } from '../loop-guard'
@@ -205,6 +206,10 @@ const taskWorking = (): void => {
     return { kind: 'rerun', proposal, linked: linkedNow }
   }
 
+  // Results of automatic turns arrive at once, unless the person chose a window
+  const holdsAutomatic = (): boolean =>
+    base.automatic && deliveryWindowOf(getSetting<Partial<DeliveryWindowConfig>>('deliveryWindow', {})).mode !== 'now'
+
   // The held row and its queue record are already durable. A disconnected
   // listener must not turn a successful write into a retry of the turn.
   const notifyHeld: typeof base.emit = (event) => {
@@ -229,7 +234,7 @@ const taskWorking = (): void => {
       else st.urgentUsed = true
     }
     const message: SendMessagePayload = { type: 'text', text: String(input.text ?? ''), ...(urgent ? { urgent: true } : {}) }
-    const hold = base.automatic && !urgent
+    const hold = !urgent && holdsAutomatic()
     // correzione C3: le send dei turni di gruppo portano la CATENA (chiave
     // diversa da meta.groupId: i messaggi all'utente restano visibili in chat)
     const extra: Record<string, unknown> = { contaminated: st.contaminated, ...(hold ? { held: true } : {}) }
@@ -389,7 +394,7 @@ const taskWorking = (): void => {
     // l'utente aspetta) andava persa in silenzio come ragionamento
     // come una send non urgente dei turni automatici: la risposta finale non
     // ha flag urgent, il tetto resta quello di sempre
-    const hold = base.automatic
+    const hold = holdsAutomatic()
     // il content è la risposta PULITA (i segnali spaiati tolti, R4.2): lo
     // stream può aver lasciato il testo grezzo
     const meta = {
