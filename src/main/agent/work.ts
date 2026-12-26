@@ -256,10 +256,10 @@ function pricedBlocks(lines:string[]) {
     let from=i, to=i+1
     for (;;) {
       const times=new Set(clocksIn(lines.slice(from,to).join('\n')).map(c=>c.value))
-      if (times.size) return {price:price.value, times:times.size>4 ? new Set<number>() : times}
+      if (times.size) return {price:price.value, times:times.size>4 ? new Set<number>() : times, text:normalized(lines.slice(from,to).join(' '))}
       let parent=from-1
       while (parent>=0 && indent[parent]!>=indent[from]!) parent--
-      if (parent<0) return {price:price.value, times}
+      if (parent<0) return {price:price.value, times, text:''}
       from=parent
       while (to<lines.length && indent[to]!>indent[from]!) to++
     }
@@ -323,6 +323,56 @@ export function contradictsPage(request:string, reply:string, page:string, known
   if (goal && reversedResults(goal,page)) return true
   const date=dateIn(request), claimed=dateIn(normalized(reply))
   return !!date && !!claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])
+}
+
+const readable=(page:string)=>page.split('\n').filter(l=>l.trim() && !/https?:|\/url:/.test(l) && !/^\s*- option\b/.test(l))
+const sameDay=(a:number[],b:number[])=>a.every((v,i)=>!v || !b[i] || v===b[i])
+/** The dates a page states for what it shows: the days before and after are buttons or tabs to press. */
+const shownDates=(page:string)=>readable(page).filter(l=>!/^\s*- (?:button|link|gridcell|combobox)\b/.test(l) && !(/^\s*- tab\b/.test(l) && !l.includes('[selected]')))
+  .flatMap(l=>{ const d=dateIn(l); return d ? [d] : [] })
+const startingAt=/\b(?:da|from|starting at|a partire da)\s*$/
+
+/**
+ * Whether the pages read in this turn state every time and price of the reply:
+ * each price in the same small block as its time, on a page that shows the
+ * requested date and does not run the opposite way. The pages may be several,
+ * one per site. Anything short of that keeps the caveat.
+ */
+export function confirmedByPages(request:string, reply:string, pages:string[]) {
+  if (/\b(?:(?:solo|soltanto) con|only with)\b/i.test(request)) return false
+  const goal=direction(request), date=dateIn(request), asked=requestedMinutes(request)
+  const claimed=dateIn(normalized(reply))
+  if (date && claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])) return false
+  const blocks=pages.filter(page=>{
+    const text=normalized(page)
+    if (goal && (!text.includes(goal.from) || !text.includes(goal.to) || reversedResults(goal,page))) return false
+    if (!date) return true
+    const shown=shownDates(page)
+    return shown.length>0 && shown.every(d=>sameDay(date,d))
+  }).flatMap(page=>pricedBlocks(readable(page))).filter(b=>!/(sold out|esaurit[oi]|not available|non disponibile|\[disabled\])/.test(b.text))
+  const confirmed=new Set<number>(), loose:number[]=[]
+  const parts=reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,''))
+  for (const part of parts) {
+    const clocks=clocksIn(part)
+    if (clocks.some(c=>!blocks.some(b=>b.times.has(c.value)) &&
+      !(c.value===asked && /\b(?:intorno|circa|around|about)\b[^\d]*$/.test(part.slice(0,c.at))))) return false
+    let from=0
+    for (const price of pricesIn(part)) {
+      // Departure and arrival told with this price must both be of that option
+      const own=clocks.filter(c=>c.at>=from && c.at<price.at && blocks.some(b=>b.times.has(c.value)))
+      from=price.at
+      if (!own.length && clocks[0]) own.push(clocks[0])
+      if (!own.length) { loose.push(price.value); continue }
+      // A price the page gives as a minimum must be told as a minimum
+      if (!blocks.some(b=>b.price===price.value && own.every(c=>b.times.has(c.value)) &&
+        (!/\b(?:da|from|starting at|a partire da)\s*(?:-[^€$£\d]*)?[€$£]?\s*\d/.test(b.text.replace(/\[[^\]]*\]|"/g,'')) || startingAt.test(part.slice(0,price.at))))) return false
+      confirmed.add(price.value)
+    }
+  }
+  if (!confirmed.size || loose.some(p=>!confirmed.has(p))) return false
+  // "The cheapest" must carry the lowest of the prices it was compared with
+  const least=Math.min(...confirmed)
+  return parts.filter(p=>cheapest.test(p)).every(p=>pricesIn(p).some(x=>x.value===least))
 }
 
 export class BrowserFailures {

@@ -7,7 +7,7 @@ import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuse
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
 import { makeRoom } from './stale-pages'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -292,6 +292,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   /** Every figure in what the bot has read so far, whichever page or tool it came from. */
   // Pages removed to save room were still read: their figures keep counting
   const removedPages: string[] = []
+  // Every page the browser showed in this turn: a comparison spans more than one site
+  const shownPages = new Set<string>()
   // The model ran out of room all the same: halve what was read and go on, instead of stopping
   let roomRetries = 0
   const recoverRoom = (): boolean => {
@@ -310,7 +312,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const offerNote=formatUi(ui(UI.offerUnchecked),loopUiLanguage())
     if (text.includes(offerNote)) return text
     const issue=checkReport(text)
-    if (!issue) return text
+    if (!issue || ((issue==='offer' || issue==='comparison') && confirmedByPages(target,text,[...shownPages]))) return text
     // The check reads rows by pattern and misses other layouts. An answer goes only
     // when what was read proves it wrong, or when no page was opened at all: otherwise it stays, with a caveat.
     if ((issue==='offer' || issue==='comparison') && text.trim() && observedPage && !contradictsPage(target,text,observedPage,readFigures())) return text+'\n\n'+offerNote
@@ -2290,6 +2292,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               bOutput=selected+'\n'+bOutput
             }
           }
+          if (!bMeta.challenge) shownPages.add(observedPage)
           if (goal) {
             const snapshot = observedPage
             if (reversedResults(goal, snapshot)) reversed = true

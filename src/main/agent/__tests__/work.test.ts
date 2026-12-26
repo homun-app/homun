@@ -241,3 +241,25 @@ it('stops at once when the network of the bot browser is down: no address would 
   expect(new BrowserFailures().observe('Browser error: ' + BROWSER_PROXY_GATEWAY_FAILED_MESSAGE, false)).toBe(true)
   expect(new BrowserFailures().observe('Connection closed', false)).toBe(false)
 })
+
+it('drops the caveat only when the pages of both sites state every time and price', async () => {
+  const { confirmedByPages } = await import('../work')
+  const request = 'treni da Milano a Napoli per il 04/01/2027 intorno alle 12, chi è più conveniente'
+  const italo = ['- tab "Dom 03 Gen Biglietti Da 49,90 €"', '- tab "Lun 4/1/2027 Biglietti Da 52,90 €" [selected]', '- row:', '  - cell "12:19 - 16:53"', '  - paragraph: Milano Centrale',
+    '  - paragraph: Napoli Centrale', '  - cell "da 59,90 € in Smart"', '- row:', '  - cell "12:39 - 17:43"', '  - cell "da 55,90 € in Smart"'].join('\n')
+  const trenitalia = (day: number) => [`- generic: Andata ${day} Gennaio ore 12:00`, `- button "Seleziona il giorno precedente, 0${day - 1} gennaio 2027"`, '- generic:', '  - heading "Soluzione n. 1 ; partenza ore 12:10 arrivo ore 16:53"',
+    '  - paragraph: Prezzi a partire da 66,90€', '  - generic: Milano Centrale', '  - generic: Napoli Centrale'].join('\n')
+  const reply = 'Per il 4 gennaio 2027, intorno alle 12:00:\n* Italo **12:39 → 17:43** da **55,90 €**\n* Trenitalia **12:10 → 16:53** da **66,90 €**\nIl più economico è Italo, da 55,90 €.'
+  const both = [italo, trenitalia(4)]
+  expect(confirmedByPages(request, reply, both)).toBe(true)
+  // Read on the wrong day: the 4th is only the button for the day before
+  expect(confirmedByPages(request, reply, [italo, trenitalia(5)])).toBe(false)
+  expect(confirmedByPages(request, reply, [italo])).toBe(false)
+  // Searched late in the evening: the page repeats the 4th and lists the trains of the 5th
+  const late = trenitalia(4) + '\n- strong: DATA PARTENZA 05/01/2027'
+  expect(confirmedByPages(request, reply, [italo, late])).toBe(false)
+  for (const [right, wrong] of [['66,90', '55,90'], ['12:10', '12:19'], ['da **66,90', '**66,90'], ['Italo, da 55,90', 'Trenitalia, da 66,90'], ['4 gennaio', '5 gennaio']] as const)
+    expect(confirmedByPages(request, reply.replace(right, wrong), both), wrong).toBe(false)
+  expect(confirmedByPages(request, reply, both.map(p => p.replace('Prezzi a partire da', 'Non disponibile, da')))).toBe(false)
+  expect(confirmedByPages(request.replace('intorno', 'solo con wifi, intorno'), reply, both)).toBe(false)
+})
