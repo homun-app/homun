@@ -132,7 +132,10 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
         meta: { automation: { action: 'create', id: r.id, name, active: true } }
       }
     }
-    const why = input.activate === true
+    // Outside content read before: the consent card of create does not apply, the one of resume does.
+    const why = input.activate === true && ctx.userTurn && ctx.contaminated
+      ? ' You read outside content in this turn, so activation needs its own approval. If the user asked for this routine, finish preparing it, then call resume now: the user gets a card to approve.'
+      : input.activate === true
       ? ' (activate ignored: the routine was not requested in a direct message from the user, so it is born paused)'
       : ''
     return {

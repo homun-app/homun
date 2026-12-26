@@ -183,6 +183,16 @@ describe('esecuzione (store reale)', () => {
     expect(r.enabled).toBe(0)
   })
 
+  it('after reading outside content in the user\'s own turn, a paused create says to ask with resume', async () => {
+    const { output, meta } = await executeTool(AGENT, 'update_state', {
+      target: 'routine', action: 'create', name: 'Backup dopo il web', prompt: 'p', schedule: '0 9 * * *', activate: true
+    }, { userTurn: true, contaminated: true })
+    expect(getRoutine((meta.automation as { id: number }).id)!.enabled).toBe(0)
+    expect(output).toContain('PAUSED')
+    expect(output).toMatch(/call resume/)
+    expect(output).not.toContain('not requested in a direct message')
+  })
+
   it('create activate:true con provenance template → resta in pausa anche nel turno giusto', async () => {
     const { output, meta } = await executeTool(AGENT, 'update_state', {
       target: 'routine', action: 'create', name: 'Da template attiva', prompt: 'p',
