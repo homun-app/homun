@@ -445,6 +445,8 @@ try {
     check('T4 routine con novità: testo finale consegnato dall\'outbox (meta.held)', heldOk)
 
     // ============ T5: il recupero del turno privato senza risposta ============
+    // An empty first reply is asked to go on with the work, tools included. Empty again: one call without tools
+    pushText('')
     pushText('')
     pushText('Ecco la risposta dopo il recupero.')
     const before5 = chatRequests.length
@@ -452,9 +454,9 @@ try {
     await waitForText('Ecco la risposta dopo il recupero.', 30_000)
     await sleep(500)
     const calls5 = chatRequests.length - before5
-    const toolsRecovery = offeredToolsOf(chatRequests.at(-1))
-    check('T5 risposta vuota → UNA chiamata di recupero SENZA strumenti', calls5 === 2 && toolsRecovery.length === 0,
-      `chiamate: ${calls5}, strumenti offerti al recupero: ${toolsRecovery.length}`)
+    const offered5 = chatRequests.slice(before5).map((r) => offeredToolsOf(r).length)
+    check('T5 risposta vuota → un sollecito CON strumenti, poi UNA chiamata di recupero SENZA', calls5 === 3 && offered5[1] > 0 && offered5[2] === 0,
+      `strumenti offerti per chiamata: ${offered5.join(', ')}`)
     const entries5 = await entriesOf(bot.id)
     const last5 = entries5.filter((e) => e.kind === 'send-message').at(-1)
     check('T5 il testo del recupero è la risposta finale', last5?.content === 'Ecco la risposta dopo il recupero.' && last5?.meta?.final === true)

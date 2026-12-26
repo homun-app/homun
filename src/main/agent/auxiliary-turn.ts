@@ -14,7 +14,7 @@ export async function auxiliaryTurn(agent: Agent) {
       let timer: ReturnType<typeof setInterval> | undefined
       try {
         await access.check()
-        if (access.buffered) timer = setInterval(() => {
+        timer = setInterval(() => {
           if (!pending) pending = access.check().catch(() => controller.abort()).finally(() => { pending = undefined })
         }, 250)
         const result = await request(controller.signal)

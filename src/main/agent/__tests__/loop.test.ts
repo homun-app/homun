@@ -9935,18 +9935,64 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
     await runTurn(AGENT, 'ciao', collect)
     const live = events.filter((e) => e.type === 'live-reply') as Array<{ type: 'live-reply'; text: string; entryId: number }>
     // il testo appare con il primo token e la bolla si chiude a fine chiamata
-    if (bufferedMemory) {
-      expect(live.map(e => e.text)).toEqual([''])
-      expect(events.some(e => e.type === 'delta')).toBe(false)
-      expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Ecco la risposta che arriva in diretta.'])
-    } else expect(live.some((e) => e.text === 'Ecco la risposta che arriva in diretta.')).toBe(true)
+    expect(live.some((e) => e.text === 'Ecco la risposta che arriva in diretta.')).toBe(true)
     expect(live.at(-1)!.text).toBe('')
     // la entry promossa è la STESSA che trasmetteva la diretta
     const promoted = h.db.entries.find((e) => e.kind === 'send-message')!
-    if (bufferedMemory) {
-      expect(live[0]!.entryId).toBe(0) // clear, no live stream
-      expect(events.filter(e => e.type === 'entries' && e.entries.some(x => x.id === promoted.id && x.kind === 'send-message'))).toHaveLength(1)
-    } else expect(live[0]!.entryId).toBe(promoted.id)
+    expect(live[0]!.entryId).toBe(promoted.id)
+  })
+
+  // With specific memory permissions the reply waits for the last check. Without them it is live.
+  type Grants = Awaited<ReturnType<NonNullable<import('../../memory/engine').EngrammaEngine['grants']>['list']>>
+  const memoryPolicy = async (change: (view: Grants) => Grants) => {
+    const memory = await import('../../memory/engine')
+    const real = await memory.memoryEngine()
+    // The engine builds `grants` anew on every read: wrap the engine itself
+    const engine = new Proxy(real, { get: (target, key) => {
+      if (key === 'grants') return { of: target.grants!.of.bind(target.grants), list: async () => change(await target.grants!.list()) }
+      const value = Reflect.get(target, key, target) as unknown
+      return typeof value === 'function' ? value.bind(target) : value
+    } })
+    const spy = vi.spyOn(memory, 'memoryEngine').mockResolvedValue(engine)
+    onTestFinished(() => spy.mockRestore())
+  }
+
+  it.each(['preset', 'expiry', 'own grant'])('shows nothing before the last check when memory has specific permissions (%s)', async kind => {
+    const { botActor } = await import('../../memory/engine')
+    const until = new Date(Date.now() + 3_600_000).toISOString()
+    await memoryPolicy(view => kind === 'preset' ? { ...view, preset: 'gestisci' } : { ...view, grants: [...view.grants, {
+      id: 'g', cell: 'c', actions: ['read'], inForce: true,
+      ...(kind === 'expiry' ? { subject: 'host:*', until } : { subject: botActor(AGENT) })
+    }] })
+    const events: import('../../../shared/types').SandbotEvent[] = []
+    h.llm.queue = [{ text: 'Risposta riservata.' }]
+    await runTurn(AGENT, 'ciao', e => { events.push(e) })
+    expect(events.some(e => e.type === 'delta' || (e.type === 'live-reply' && e.text))).toBe(false)
+    expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Risposta riservata.'])
+  })
+
+  it('takes back the text on screen as soon as memory permissions change', async () => {
+    let revoked = false
+    await memoryPolicy(view => revoked ? { ...view, preset: 'gestisci' } : view)
+    const events: import('../../../shared/types').SandbotEvent[] = []
+    // The model stalls after a first piece: only the running check can notice.
+    // The fake one ignores the abort, so the idle limit ends its stream
+    h.db.settings.set('llm.streamIdleMs', 1_000)
+    h.llm.queue = [{ text: 'Il tuo indirizzo è via Roma', hang: true }]
+    await runTurn(AGENT, 'dove abito?', e => {
+      events.push(e)
+      if (e.type === 'live-reply' && e.text) revoked = true
+    })
+    const live = events.filter(e => e.type === 'live-reply').map(e => (e as { text: string }).text)
+    expect(live[0]).toBe('Il tuo indirizzo è via Roma')
+    expect(live[1]).toBe('')
+    // The hidden row that was being streamed is emptied too, on screen and on disk
+    const row = (events.find(e => e.type === 'delta') as { entryId: number }).entryId
+    // Cleared by the running check: the end of the turn clears with entry 0
+    expect(events.filter(e => e.type === 'live-reply')[1]).toMatchObject({ entryId: row, text: '' })
+    expect(events.filter(e => e.type === 'entries').flatMap(e => e.entries).filter(e => e.id === row).at(-1)?.content).toBe('')
+    expect(h.db.entries.some(e => e.content.includes('via Roma'))).toBe(false)
+    expect(h.db.entries.filter(e => e.kind === 'notice').map(e => (e.meta?.ui as { id?: string })?.id)).toEqual(['memory.accessChanged'])
   })
 
   it('R6/R3: chiamata con testo E strumenti: la diretta si chiude, il testo resta thinking (riga di lavoro), niente send', async () => {
@@ -9958,11 +10004,8 @@ describe('fase risposta: il testo finale è la risposta (R1/R4/R5/R6)', () => {
     ]
     await runTurn(AGENT, 'le mie preferenze?', collect)
     const live = events.filter((e) => e.type === 'live-reply') as Array<{ type: 'live-reply'; text: string }>
-    if (bufferedMemory) expect(live.map(e => e.text)).toEqual(['', ''])
-    else {
-      expect(live[0]!.text).toBe('cerco nelle memorie le preferenze')
-      expect(live[1]!.text).toBe('')
-    } // la bolla sparisce: c'erano strumenti
+    expect(live[0]!.text).toBe('cerco nelle memorie le preferenze')
+    expect(live[1]!.text).toBe('') // la bolla sparisce: c'erano strumenti
     // il testo a metà turno NON è un messaggio: resta thinking
     expect(h.db.entries.some((e) => e.kind === 'thinking' && e.content === 'cerco nelle memorie le preferenze')).toBe(true)
     const sends = h.db.entries.filter((e) => e.kind === 'send-message')
@@ -12361,11 +12404,6 @@ describe('a reply cut short is continued, not thrown away', () => {
       { text: 'Il preventivo è di 1.2', ...(mode === 'length' ? { lengthLimit: true } : { afterTextError: dropped() }) },
       { text: '00 euro, IVA esclusa.' }
     ]
-    // Live text exists only while no memory policy holds it back
-    const access = await import('../../memory/turn-access')
-    const begin = access.beginMemoryTurn
-    const direct = vi.spyOn(access, 'beginMemoryTurn').mockImplementation(async (...args) => ({ ...await begin(...args), buffered: false }))
-    onTestFinished(() => direct.mockRestore())
     const live: string[] = []
     await runTurn(AGENT, 'Quanto costa?', e => { if (e.type === 'live-reply') live.push(e.text) }, undefined, { source: 'user' })
     const sent = h.db.entries.filter(e => e.kind === 'send-message')

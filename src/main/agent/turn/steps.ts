@@ -471,6 +471,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let finalToolCalls: ToolCall[] = []
     let finalFinish = 'stop'
     let finalUsage: import('../llm').LlmChunk['usage'] | undefined
+    const stopWatching = turnPrep.access.buffered ? undefined : turnPrep.access.watch(() => {
+      if (ctx.liveReplyTurn) emit({ type: 'live-reply', agentId, entryId: entry.id, text: '' })
+      emit({ type: 'entries', agentId, entries: [entry] })
+    })
     try {
       try {
         const it = stream[Symbol.asyncIterator]()
@@ -510,6 +514,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
         markHealthy(turnPrep.activeRoute)
       } finally {
+        stopWatching?.()
         finishCall(finalUsage, stream)
       }
     } catch (err) {

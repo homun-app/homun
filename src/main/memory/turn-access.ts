@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { botActor, memoryEngine, MemoryUnavailableError, type EngrammaEngine } from './engine'
 import { memoryContextFloor } from '../store/db'
 
+const ACCESS_CHECK_MS = 250
+
 // A grant renewed for the same cell is a new authorization. Keep the original
 // transcript for its owner but never include earlier turns in the model cache.
 async function snapshot(engine: EngrammaEngine, actor: string) {
@@ -24,18 +26,35 @@ export async function beginMemoryTurn(agent: string, owner: string, controller: 
   const policy = engine?.reader ? await snapshot(engine, actor) : null
   const digest = policy?.digest ?? 'offline'
   const floor = memoryContextFloor(agent, digest, !!policy?.managed)
+  const check = async (): Promise<void> => {
+    if (!policy || !engine) return
+    try {
+      if (engine === await memoryEngine() && (await snapshot(engine, actor)).digest === policy.digest &&
+        Date.now() < policy.deadline && !controller.signal.aborted) return
+    } catch { /* a failed check never authorizes delivery */ }
+    controller.abort(new Error('MEMORY_ACCESS_CHANGED'))
+    throw controller.signal.reason
+  }
   return {
     floor,
-    buffered: !!policy,
+    // Specific permissions hold the text until the last check. With the
+    // default access it is shown live, and `watch` takes it back on a change.
+    buffered: !!policy?.managed,
     session: (id: string) => policy || floor ? id + '-' + digest + '-' + floor : id,
-    async check() {
-      if (!policy || !engine) return
-      try {
-        if (engine === await memoryEngine() && (await snapshot(engine, actor)).digest === policy.digest &&
-          Date.now() < policy.deadline && !controller.signal.aborted) return
-      } catch { /* a failed check never authorizes delivery */ }
-      controller.abort(new Error('MEMORY_ACCESS_CHANGED'))
-      throw controller.signal.reason
+    check,
+    /** Keep checking while text is on screen. Returns how to stop. */
+    watch(withdrawn: () => void): () => void {
+      if (!policy) return () => undefined
+      let busy = false
+      const timer = setInterval(() => {
+        if (busy) return
+        busy = true
+        void check().catch(() => {
+          clearInterval(timer)
+          if (controller.signal.reason?.message === 'MEMORY_ACCESS_CHANGED') withdrawn()
+        }).finally(() => { busy = false })
+      }, ACCESS_CHECK_MS)
+      return () => clearInterval(timer)
     }
   }
 }
