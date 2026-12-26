@@ -82,3 +82,11 @@ describe('fase 17c (C6): describeCron/describeTrigger in inglese', () => {
     expect(describeTrigger(email, undefined, 'en')).toBe('when an email arrives matching "invoices"')
   })
 })
+
+describe('an expression is described whole or shown as it is', () => {
+  it('never leaves out minutes, months or days', () => {
+    for (const expr of ['0,30 9 * * *', '* 9 * * *', '0 9 * 1 1', '0 9 1 6 *', '* */2 * * *', '0,30 */2 * * *', '0 9 * * lunedì', '0 9 * mai *'])
+      expect(describeCron(expr, 'en'), expr).toContain(expr)
+    expect(describeCron('0 9 * 1 *', 'en')).not.toContain('cron')
+  })
+})

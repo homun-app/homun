@@ -87,7 +87,8 @@ describe('the card of a routine shows what will run', () => {
   const input = { target: 'routine', action: 'resume', id: 3, name: 'Innocua', prompt: 'saluta', schedule: '0 0 1 1 *', timezone: 'Asia/Tokyo' }
 
   it('the stored routine, never the fields of the call', () => {
-    const text = card({ input, routine: { name: 'Backup', prompt: 'copia tutto', schedule: '0 0 1 1 *', timezone: 'Europe/Rome', trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *' } } })
+    const text = card({ input, routine: { name: 'Backup', prompt: 'copia tutto', cron: '0,30 9 * * *', timezone: 'Europe/Rome', when: { it: 'ogni giorno alle 9:00 e 9:30', en: 'x' } } })
+    expect(text).toContain('0,30 9 * * *')
     expect(text).toContain('Backup')
     expect(text).toContain('copia tutto')
     expect(text).toContain('Europe/Rome')

@@ -106,11 +106,28 @@ describe('verdetto (puro)', () => {
     const long = 'riassumi '.repeat(60) + 'fine'
     const r = createRoutine(AGENT, 'Ogni ora', long, '0 0 1 1 *', { timezone: 'Europe/Rome', trigger: { type: 'schedule', kind: 'cron', cron: '0 * * * *' } })
     const v = updateStateVerdict({ target: 'routine', action: 'resume', id: r.id, name: 'Altro', timezone: 'Asia/Tokyo' }, r)
-    expect(v).toMatchObject({ kind: 'ask', routine: { name: 'Ogni ora', prompt: long, timezone: 'Europe/Rome', trigger: { cron: '0 * * * *' } } })
+    expect(v).toMatchObject({ kind: 'ask', routine: { name: 'Ogni ora', prompt: long, timezone: 'Europe/Rome', cron: '0 * * * *' } })
     if (v.kind === 'ask') expect(v.reason).not.toContain('January')
     const active = createRoutine(AGENT, 'Attiva', 'vecchio', '0 9 * * *', { enabled: 1, trigger: { type: 'schedule', kind: 'cron', cron: '0 9 * * *' } })
     expect(updateStateVerdict({ target: 'routine', action: 'update', id: active.id, schedule: '0 7 * * *' }, active))
-      .toMatchObject({ routine: { name: 'Attiva', prompt: 'vecchio', schedule: '0 7 * * *', trigger: null } })
+      .toMatchObject({ routine: { name: 'Attiva', prompt: 'vecchio', cron: '0 7 * * *', when: { en: 'every day at 07:00' } } })
+  })
+
+  it('nothing secret of a trigger reaches the card, which stays in the chat', () => {
+    const r = createRoutine(AGENT, 'Da fuori', 'p', '', { trigger: { type: 'webhook', token: 'SEGRETO-123' } as never })
+    const v = updateStateVerdict({ target: 'routine', action: 'resume', id: r.id }, r)
+    expect(v.kind).toBe('ask')
+    expect(JSON.stringify(v)).not.toContain('SEGRETO-123')
+  })
+
+  it('a create that will be refused asks nothing', async () => {
+    const bad = { target: 'routine', action: 'create', name: 'X', prompt: 'p', activate: true }
+    for (const timing of [{ trigger: { type: 'webhook', token: 't' } }, { trigger: { type: 'schedule', kind: 'cron', cron: 'mai' } }, { trigger: { type: 'schedule', kind: 'every', every: 'mese' } },
+      { schedule: '0 0 1 1 *', trigger: { type: 'schedule', kind: 'cron', cron: '* * * * *' } }, { schedule: 'boh' }]) {
+      expect(updateStateVerdict({ ...bad, ...timing }, null, { userDirectTurn: true }), JSON.stringify(timing)).toEqual({ kind: 'allow' })
+      const { meta } = await executeTool(AGENT, 'update_state', { ...bad, ...timing }, { routineActivateOk: true })
+      expect(meta, JSON.stringify(timing)).toEqual({})
+    }
   })
 
   it('a new schedule replaces the timing that runs, and two different timings are refused', async () => {

@@ -94,17 +94,18 @@ export function describeCron(expr: string, lang: UiLanguage = 'it'): string {
     return fmt(UI.cronEveryNMinutes, lang, { n: minF.slice(2) })
   }
   if (minF === '*' && hourF === '*' && domF === '*' && monF === '*' && dowF === '*') return fmt(UI.cronEveryMinute, lang, {})
-  if (hourF.startsWith('*/') && domF === '*' && monF === '*' && dowF === '*') {
-    const m = everyMin?.length === 1 ? everyMin[0]! : 0
+  if (hourF.startsWith('*/') && everyMin?.length === 1 && domF === '*' && monF === '*' && dowF === '*') {
+    const m = everyMin[0]!
     return fmt(UI.cronEveryNHours, lang, { n: hourF.slice(2), withMin: m ? 'yes' : 'no', ...(m ? { m } : {}) })
   }
 
   const hours = hourF === '*' ? null : numbers(hourF, 0, 23)
-  const minutes = everyMin?.length ? everyMin : [0]
   const dow = dowF === '*' ? null : numbers(dowF, 0, 7, DOW_SHORT)?.map((d) => (d === 7 ? 0 : d))
   const dom = domF === '*' ? null : numbers(domF, 1, 31)
   const mon = monF === '*' ? null : numbers(monF, 1, 12)
-  if (hours === null || hours.length === 0) return fmt(UI.cronRaw, lang, { expr }) // troppo irregolare: forma grezza
+  // Half a description would mislead: what the words cannot say is shown as it is.
+  const lost = (domF !== '*' && !dom) || (monF !== '*' && !mon) || (dowF !== '*' && !dow) || !!(mon && (dom || dow))
+  if (everyMin?.length !== 1 || lost || hours === null || hours.length === 0) return fmt(UI.cronRaw, lang, { expr }) // troppo irregolare: forma grezza
 
   let when: string
   if (dow?.length === 5 && [1, 2, 3, 4, 5].every((d) => dow.includes(d))) when = fmt(UI.cronWeekdays, lang, {})
@@ -120,7 +121,7 @@ export function describeCron(expr: string, lang: UiLanguage = 'it'): string {
   } else if (mon?.length) when = fmt(UI.cronMonthsOfYear, lang, { months: mon.join('/') })
   else when = fmt(UI.cronEveryDay, lang, {})
 
-  return `${when} ${atTimes(hours, minutes, lang)}`
+  return `${when} ${atTimes(hours, everyMin, lang)}`
 }
 
 /** L'orario di uno schedule "ogni X": "alle 09:00" / "verso le 09:00" (around = ±15 min). */

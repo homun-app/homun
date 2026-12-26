@@ -9,6 +9,8 @@
 // costruisce la card stessa con describeCron. automationEventText torna un
 // UiText (id + nome della routine).
 import { describeTrigger } from '../../shared/cron-human'
+import { triggerShapeErrors } from '../../shared/triggers'
+import { parseCron } from '../../daemon/cron'
 import type { Routine } from '../store/db'
 import type { RoutineCard, RoutineTrigger, UiText } from '../../shared/types'
 import { ui } from '../ui-language'
@@ -43,14 +45,43 @@ function promptPreview(prompt: string): string {
   return one.length > 200 ? one.slice(0, 200) + '…' : one
 }
 
+/** When a new routine runs, or why the call is refused. The card and the write read it here, so they cannot disagree. PURE. */
+export function createTiming(input: Record<string, unknown> | UpdateStateArgs): { error: string } | { schedule: string; trigger: RoutineTrigger | null } {
+  const text = typeof input.schedule === 'string' && input.schedule.trim() ? input.schedule.trim() : ''
+  if (input.trigger === undefined || input.trigger === null) {
+    return parseCron(text) ? { schedule: text, trigger: null }
+      : { error: `Invalid schedule: "${text}" — use a Cron, e.g. "0 9 * * *", or a schedule trigger.` }
+  }
+  const t = input.trigger as RoutineTrigger
+  if (typeof t !== 'object' || t.type !== 'schedule') {
+    return { error: 'Invalid trigger: update_state accepts only schedule-type triggers (cron or "every X"); email/webhook/poll triggers are configured by the user in Settings → routines.' }
+  }
+  if (t.secondCron !== undefined) return { error: 'Set the second time in Settings → Routines so both schedules can be reviewed.' }
+  const cron = t.kind === 'cron' && typeof t.cron === 'string' ? t.cron : ''
+  const errors = t.kind === 'cron' && !cron ? [] : triggerShapeErrors(t).map(e => formatUi(e, 'en'))
+  if (t.kind === 'cron' && !parseCron(cron)) errors.unshift(`invalid cron: "${cron}" (5 fields, e.g. "0 9 * * *")`)
+  if (errors.length) return { error: `Invalid trigger: ${errors.join('; ')}.` }
+  if (text && text !== cron) return { error: 'schedule and trigger give different times: send only one of them.' }
+  return { schedule: text || cron, trigger: t }
+}
+
+const cardOf = (r: { name: string; prompt: string; schedule: string; timezone: string; trigger: RoutineTrigger | null }): RoutineCard => {
+  const t = r.trigger
+  return {
+    name: r.name, prompt: r.prompt, timezone: r.timezone,
+    when: { it: describeTrigger(t, r.schedule, 'it'), en: describeTrigger(t, r.schedule, 'en') },
+    cron: !t ? r.schedule : t.type === 'schedule' ? [t.kind === 'cron' ? t.cron : '', t.secondCron ?? ''].filter(Boolean).join(' · ') : ''
+  }
+}
+
 /** The routine after the call, with the same rule as the write: a new schedule replaces a schedule trigger. */
 function afterCall(r: Routine, change: UpdateStateArgs = {}): RoutineCard {
   const text = (v: unknown, now: string): string => typeof v === 'string' && v ? v : now
   const schedule = text(change.schedule, '')
-  return {
+  return cardOf({
     name: text(change.name, r.title), prompt: text(change.prompt, r.prompt), schedule: schedule || r.schedule,
     timezone: text(change.timezone, r.timezone ?? ''), trigger: schedule && r.trigger?.type === 'schedule' ? null : r.trigger ?? null
-  }
+  })
 }
 
 /**
@@ -74,16 +105,16 @@ export function updateStateVerdict(
   const action = String(args.action ?? '')
   if (action === 'create' && args.activate === true && opts.userDirectTurn) {
     const title = typeof args.name === 'string' && args.name.trim() ? args.name : '(senza nome)'
-    const schedule = typeof args.schedule === 'string' && args.schedule ? args.schedule : ''
+    const timing = createTiming(args)
+    if ('error' in timing) return { kind: 'allow' } // the write refuses it and says why: nothing to approve
     const preview = typeof args.prompt === 'string' && args.prompt ? promptPreview(args.prompt) : ''
-    const trigger = args.trigger && typeof args.trigger === 'object' ? args.trigger as RoutineTrigger : null
-    const when = trigger ? 'from its trigger' : describeTrigger(null, schedule, 'en')
+    const routine = cardOf({ name: title, prompt: typeof args.prompt === 'string' ? args.prompt : '', timezone: typeof args.timezone === 'string' ? args.timezone : '', ...timing })
     const tz = typeof args.timezone === 'string' && args.timezone ? ` (${args.timezone})` : ''
     return {
       kind: 'ask',
-      reason: `create the routine "${title}" ACTIVE (it will run by itself): ${when}${tz} — prompt: ${preview}`,
+      reason: `create the routine "${title}" ACTIVE (it will run by itself): ${routine.when.en}${tz} — prompt: ${preview}`,
       ui: ui(UI.approvalUsCreateActive, { title, ...(preview ? { preview } : {}) }),
-      routine: { name: title, prompt: typeof args.prompt === 'string' ? args.prompt : '', schedule, timezone: typeof args.timezone === 'string' ? args.timezone : '', trigger }
+      routine
     }
   }
   if (action === 'resume' && routine) {
@@ -101,7 +132,7 @@ export function updateStateVerdict(
     const preview = typeof args.prompt === 'string' && args.prompt ? promptPreview(args.prompt) : ''
     return {
       kind: 'ask',
-      reason: `change the execution of the active routine "${routine.title}" — ${describeTrigger(next.trigger, next.schedule, 'en')}${preview ? ` — prompt: ${preview}` : ''}`,
+      reason: `change the execution of the active routine "${routine.title}" — ${next.when.en}${preview ? ` — prompt: ${preview}` : ''}`,
       ui: preview
         ? ui(UI.approvalUsUpdateWithPrompt, { title: routine.title, preview })
         : ui(UI.approvalUsUpdate, { title: routine.title }),

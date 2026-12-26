@@ -128,8 +128,11 @@ export interface FolderWatchTrigger {
   identity?: string
 }
 
-/** A routine as it will run once the card is approved. Read from the store, never from what the call claims. */
-export interface RoutineCard { name: string; prompt: string; schedule: string; timezone: string; trigger: RoutineTrigger | null }
+/**
+ * A routine as it will run once the card is approved: read from the store, never from what the call claims.
+ * Words only, no trigger: the card stays in the chat, and a trigger can hold a secret.
+ */
+export interface RoutineCard { name: string; prompt: string; when: { it: string; en: string }; cron: string; timezone: string }
 
 export type RoutineTrigger = FolderWatchTrigger | ScheduleTrigger | ConnectorPollTrigger | WebhookTrigger | PresenceReturnTrigger
 

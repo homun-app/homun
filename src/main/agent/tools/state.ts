@@ -5,6 +5,7 @@ import type { ToolDef } from '../llm'
 import type { ToolExecResult, ToolTurnContext } from './types'
 import { runMemoryAction } from './memory'
 import { ownRoutines } from '../own-routines'
+import { createTiming } from '../update-state'
 
 export function offerTeamActions(tool: ToolDef): ToolDef {
   if (tool.name !== 'update_state') return tool
@@ -86,34 +87,9 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
     const prompt = str(input.prompt)
     if (!name) return { output: 'Routine not created: the name is missing (field name).', meta: {} }
     if (!prompt) return { output: 'Routine not created: the prompt is missing.', meta: {} }
-    // fase 7: trigger opzionale di tipo schedule (stessa validazione delle
-    // routine utente); poll e webhook restano configurabili solo dall'utente
-    let trigger: import('../../../shared/types').RoutineTrigger | null = null
-    if (input.trigger !== undefined && input.trigger !== null) {
-      const t = input.trigger as import('../../../shared/types').RoutineTrigger
-      if (!t || typeof t !== 'object' || t.type !== 'schedule') {
-        return {
-          output: 'Invalid trigger: update_state accepts only schedule-type triggers (cron or "every X"); email/webhook/poll triggers are configured by the user in Settings → routines.',
-          meta: {}
-        }
-      }
-      // fase 18a (E0): gli errori di forma sono UiText — il result del tool è
-      // per il MODELLO, sempre inglese (l'RPC della UI usa uiLanguage())
-      const { triggerShapeErrors } = await import('../../../shared/triggers')
-      const { formatUi } = await import('../../../shared/ui-text')
-      const errors = triggerShapeErrors(t).map((e) => formatUi(e, 'en'))
-      if (t.secondCron !== undefined) return { output: 'Set the second time in Settings → Routines so both schedules can be reviewed.', meta: {} }
-      if (t.kind === 'cron' && !parseCron(t.cron)) errors.unshift(`invalid cron: "${t.cron}" (5 fields, e.g. "0 9 * * *")`)
-      if (errors.length) return { output: `Invalid trigger: ${errors.join('; ')}.`, meta: {} }
-      trigger = t
-    }
-    if (trigger?.type === 'schedule' && str(input.schedule) && (trigger.kind !== 'cron' || trigger.cron !== str(input.schedule))) {
-      return { output: 'schedule and trigger give different times: send only one of them.', meta: {} }
-    }
-    const schedule = str(input.schedule) ?? (trigger?.type === 'schedule' && trigger.kind === 'cron' ? trigger.cron : '')
-    if (!trigger && (!schedule || !parseCron(schedule))) {
-      return { output: `Invalid schedule: "${schedule ?? ''}" — use a Cron, e.g. "0 9 * * *", or a schedule trigger.`, meta: {} }
-    }
+    const timing = createTiming(input)
+    if ('error' in timing) return { output: timing.error, meta: {} }
+    const { schedule, trigger } = timing
     // le routine dell'agente nascono SEMPRE in pausa; correzione A5: la
     // provenance 'template' è accettata SOLO nel turno di kickstart di un
     // template (initiator TEMPLATE_IMPORT) — da qualsiasi altro turno la

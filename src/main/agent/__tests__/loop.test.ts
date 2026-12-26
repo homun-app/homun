@@ -2514,7 +2514,7 @@ describe('fase 4: update_state nel loop', () => {
     const turn = runTurn(AGENT, 'attivala', emit)
     await vi.waitFor(() => expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy())
     const appr = h.db.entries.find((e) => e.kind === 'approval')!
-    expect(appr.meta?.routine).toMatchObject({ name: 'Backup', prompt: 'backuppa tutto', schedule: '30 8 * * 1-5' })
+    expect(appr.meta?.routine).toMatchObject({ name: 'Backup', prompt: 'backuppa tutto', cron: '30 8 * * 1-5' })
     expect(appr.content).not.toMatch(/Innocua|saluta/)
     resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny', 'once')
     await turn
