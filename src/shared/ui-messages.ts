@@ -1045,6 +1045,7 @@ export const UI = {
   boxSetupVerifySignature: msg({ id: 'boxSetup.verifySignature', message: 'La firma del pacchetto non risulta di Apple: l’ho cancellato.' }),
   boxSetupVerifyGatekeeper: msg({ id: 'boxSetup.verifyGatekeeper', message: 'macOS non approva il pacchetto: l’ho cancellato.' }),
   boxSetupInstallerOpenFailed: msg({ id: 'boxSetup.installerOpenFailed', message: 'Non riesco ad aprire l’installazione di Apple.' }),
+  boxEngineStartFailed: msg({ id: 'box.engineStartFailed', message: 'Il computer dei bot non si è acceso. Riprova tra qualche minuto. Se non basta, manda questo dettaglio all’assistenza: {reason}' }),
   boxSetupServiceFailed: msg({ id: 'boxSetup.serviceFailed', message: 'Non riesco ad accendere il servizio del computer dei bot.' }),
   boxSetupKernelFailed: msg({ id: 'boxSetup.kernelFailed', message: 'Non riesco a installare il kernel Linux consigliato da Apple.' }),
   boxSetupImageFailed: msg({ id: 'boxSetup.imageFailed', message: 'Non riesco a preparare il computer del bot.' }),

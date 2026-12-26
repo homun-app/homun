@@ -209,13 +209,11 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
      * --disable-kernel-install` — il kernel NON si scarica mai di nascosto.
      */
     'box:engine-start': async () => {
-      const { appleContainerEngine, engineProbeDeps } = await import('../../main/sandbox/engine')
-      const { appleSystemStartArgv } = await import('../../main/sandbox/apple-container-argv')
-      const r = await engineProbeDeps
-        .runCli(appleContainerEngine.command(), appleSystemStartArgv(), 120_000)
-        .catch(() => ({ stdout: '', stderr: 'spawn failed', exitCode: null }))
-      if (r.exitCode !== 0) return { ok: false, error: r.stderr || `exit ${r.exitCode}` }
-      return { ok: true }
+      const { startAppleService } = await import('../../main/sandbox/engine')
+      const r = await startAppleService()
+      if (r?.exitCode === 0) return { ok: true }
+      const reason = r?.stderr.split('\n').find(line => line.trim())?.trim().replace(/^Error:\s*/, '') || `exit ${r?.exitCode ?? '?'}`
+      return { ok: false, error: uiText(UI.boxEngineStartFailed, { reason }) }
     },
     /**
      * Il consenso ESPPLICITO all'installazione del kernel raccomandato (la UI

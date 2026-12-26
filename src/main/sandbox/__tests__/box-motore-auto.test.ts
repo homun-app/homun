@@ -201,6 +201,17 @@ describe('B2: il servizio del motore Apple SPENTO si accende da solo quando serv
     expect(lastBoxEngineFacts()?.containerServiceRunning).toBe(true)
   })
 
+  it('macOS refuses the start asked by the app → the system runs the same command, once, and the work goes on', async () => {
+    startAnswer = { exitCode: 1, stderr: 'Error: You don’t have permission to save the file “apiserver.plist” in the folder “apiserver”.' }
+    await refreshAutoEngine()
+    const outside: string[][] = []
+    engineProbeDeps.runOutside = async (_file, argv) => { outside.push(argv); serviceRunning = true; return { stdout: '', stderr: '', exitCode: 0 } }
+    try {
+      expect((await execCommand('agent_x', 'echo')).exitCode).toBe(0)
+      expect(outside.map(a => a.join(' '))).toEqual([START_ARGV])
+    } finally { engineProbeDeps.runOutside = null }
+  }, 20_000)
+
   it('l\'avvio NON riesce → errore chiaro (col codice), e NESSUN secondo tentativo prima di 5 minuti (orologio finto)', async () => {
     startAnswer = { exitCode: 1, stderr: 'Error: apiserver failed to start (fake)' }
     await refreshAutoEngine()

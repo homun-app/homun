@@ -12,6 +12,7 @@
 //
 // `sandbox.mode` resta 'host' | 'box' (in index.ts): 'box' quando un motore
 // è pronto. QUESTO modulo non importa mai index.ts (index importa questo).
+import { runThroughLaunchd } from './launchd-run'
 import { getSetting } from '../store/db'
 import type { BoxLimits, DockerExecOptions, DockerKillSignal } from './docker-argv'
 
@@ -575,7 +576,12 @@ export const engineProbeDeps: {
   statFile: (path: string) => KernelFileStat | null
   /** B2 (fase box-motore-auto): l'orologio della finestra fra due avvii del servizio Apple */
   now: () => number
-} = { runCli: defaultCliRunner, statFile: defaultStatFile, now: () => Date.now() }
+  /** The same command run by launchd, for what macOS refuses to a child of the app. null: not here, or in a test. */
+  runOutside: typeof defaultCliRunner | null
+} = {
+  runCli: defaultCliRunner, statFile: defaultStatFile, now: () => Date.now(),
+  runOutside: process.platform === 'darwin' && !process.env.VITEST && !process.env.SANDBOT_TEST_USER_DATA ? runThroughLaunchd : null
+}
 
 /**
  * OBV1 (fase onboarding-b-dal-vivo): il kernel si rileva dal FILE, non dal
@@ -799,13 +805,18 @@ export class AppleServiceStartError extends Error {
  * --disable-kernel-install`, 120 s — UNA definizione sola per la
  * preparazione (box-setup.ts `startService`), l'RPC «Accendi» e l'avvio da
  * solo di qui. Il kernel NON si scarica mai da questo comando. null = la CLI
- * non ha risposto.
+ * non ha risposto. Se fallisce chiesto dall'app, lo stesso comando si rifà
+ * UNA volta fuori dall'app (launchd-run.ts dice perché).
  */
 export async function startAppleService(
   runCli: typeof defaultCliRunner = engineProbeDeps.runCli,
   cli: string = appleContainerEngineImpl.command()
 ): Promise<CliRunResult | null> {
-  return runCli(cli, appleSystemStartArgv(), 120_000).catch(() => null)
+  const direct = await runCli(cli, appleSystemStartArgv(), 120_000).catch(() => null)
+  if (!direct || direct.exitCode === 0 || !engineProbeDeps.runOutside) return direct
+  console.warn(`[sandbox] system start from the app: ${firstLine(direct.stderr)}; trying through launchd`)
+  const outside = await engineProbeDeps.runOutside(cli, appleSystemStartArgv(), 120_000).catch(() => null)
+  return outside?.exitCode === 0 ? outside : { ...direct, stderr: `${direct.stderr.trim()}${outside?.stderr.trim() ? `\n${outside.stderr.trim()}` : ''}` }
 }
 
 /** L'istante (engineProbeDeps.now) dell'ULTIMO tentativo di avvio; null = mai. */

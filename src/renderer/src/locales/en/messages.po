@@ -7425,6 +7425,11 @@ msgstr "I can’t reach {providerLabel}. Check the connection and try again."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "box.engineStartFailed"
+msgstr "The bots’ computer didn’t turn on. Try again in a few minutes. If that doesn’t help, send this detail to support: {reason}"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "boxSetup.serviceFailed"
 msgstr "I can't turn on the bot computer's service."
 

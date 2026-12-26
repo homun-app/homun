@@ -97,6 +97,19 @@ describe('BX4: la RPC del motore (box:engine-status / engine-set / start / kerne
     expect(h.calls.some((a) => a.join(' ') === 'system start --disable-kernel-install')).toBe(true)
   })
 
+  it('«Accendi» che non riesce lo dice in parole, col motivo per l’assistenza in fondo', async () => {
+    const { engineProbeDeps } = await import('../../main/sandbox/engine')
+    const before = engineProbeDeps.runCli
+    engineProbeDeps.runCli = async () => ({ stdout: '', stderr: 'Error: You don’t have permission to save the file “apiserver.plist”\nstack', exitCode: 1 })
+    try {
+      const r = await api['box:engine-start']!([]) as { ok: boolean; error: string }
+      expect(r.ok).toBe(false)
+      expect(r.error).not.toMatch(/^Error/)
+      expect(r.error).toMatch(/Riprova|Try again/)
+      expect(r.error).toMatch(/apiserver\.plist”$/)
+    } finally { engineProbeDeps.runCli = before }
+  })
+
   it('il kernel si installa SOLO col consenso: system kernel set --recommended', async () => {
     h.calls.length = 0
     const r = await api['box:engine-kernel-install']!([])
