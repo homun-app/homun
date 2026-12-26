@@ -13,3 +13,16 @@ it('separates the time from the date and surfaces late rows on long pages', () =
   expect(excerpt).toContain('71.00 EUR')
   expect(excerpt).not.toContain('05:09')
 })
+
+it('never shows an arrival without its departure', () => {
+  const option = (n: number, from: string, to: string) => `  - generic:\n    - heading "Solution ${n}; departure ${from} arrival ${to}"\n    - region:\n      - generic: ${from}\n      - separator\n      - strong: 4h 29min\n      - separator\n      - generic: ${to}\n      - generic: 59,90€`
+  const early = ['- list:', option(1, '05:09', '10:33'), option(2, '06:34', '11:03'), option(3, '07:44', '12:13')].join('\n')
+  const only = timeExcerpt(early, 720)
+  expect(only).toMatch(/^No option here starts around the requested time/)
+  expect(only).toContain('departure 07:44 arrival 12:13')
+  expect(only).not.toContain('05:09')
+  // With a train that does leave around then, the arrivals are not shown at all
+  const found = timeExcerpt(early + '\n' + option(4, '12:10', '16:53'), 720)
+  expect(found).toMatch(/^\s*- heading "Solution 4; departure 12:10 arrival 16:53"/)
+  expect(found).not.toContain('12:13')
+})

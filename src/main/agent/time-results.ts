@@ -7,20 +7,51 @@ export function requestedMinutes(text: string): number | undefined {
   return (match[3] ? hour % 12 + (match[3].toLowerCase() === 'am' ? 0 : 12) : hour) * 60 + minute
 }
 
+/**
+ * The options of the page around the requested time, each one whole. A piece cut
+ * around one time showed an arrival without its departure, and was read as a departure.
+ */
 export function timeExcerpt(snapshot: string, minutes: number): string {
-  const lines = snapshot.split('\n')
-  const rows: {line: number; delta: number}[] = []
-  for (const [line, value] of lines.entries()) {
-    if (/https?:|\/url:/.test(value)) continue
-    const match = /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(value)
-    if (!match) continue
-    const delta = Math.abs(Number(match[1])*60 + Number(match[2]) - minutes)
-    if (delta <= 60) rows.push({line,delta})
+  const lines = snapshot.split('\n').filter(l => l.trim() && !/https?:|\/url:/.test(l))
+  const indent = lines.map(l => l.search(/\S/))
+  const clocks = (from: number, to: number) => [...lines.slice(from, to).join('\n').matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)].map(m => Number(m[1])*60 + Number(m[2]))
+  const near = (value: number) => Math.abs(value - minutes)
+  const blocks = new Map<string, { from: number; to: number; first: number; best: number }>()
+  for (let i = 0; i < lines.length; i++) {
+    if (!clocks(i, i+1).some(v => near(v) <= 60)) continue
+    // Grow to the largest block that still tells one option: a few times, never a whole list
+    let from = i, to = i+1
+    while (to < lines.length && indent[to]! > indent[from]!) to++
+    for (;;) {
+      let parent = from-1
+      while (parent >= 0 && indent[parent]! >= indent[from]!) parent--
+      if (parent < 0) break
+      let end = parent+1
+      while (end < lines.length && indent[end]! > indent[parent]!) end++
+      if (new Set(clocks(parent, end)).size > 2 || end-parent > 120) break
+      from = parent
+      to = end
+    }
+    // Pages without nesting put the price on the lines after the time
+    if (to === from+1) while (to < lines.length && to < from+16 && !clocks(to, to+1).length) to++
+    const times = clocks(from, to)
+    blocks.set(from+'-'+to, { from, to, first: near(times[0]!), best: Math.min(...times.map(near)) })
   }
-  const picked = new Set<number>()
-  for (const {line} of rows.sort((a,b) => a.delta - b.delta).slice(0,4)) {
-    for (let i=Math.max(0,line-2); i<Math.min(lines.length,line+16); i++) picked.add(i)
+  const all = [...blocks.values()], starting = all.filter(b => b.first <= 60)
+  const picked: typeof all = []
+  let room = 4000
+  const text = (b: { from: number; to: number }) => lines.slice(b.from, b.to)
+    // Icons, separators and empty wrappers only take room
+    .filter(l => /[\p{L}\d]/u.test(l.replace(/^\s*- [\w/]+/, '').replace(/\[[^\]]*\]/g, '')))
+    .map(l => l.slice(Math.min(l.search(/\S/), indent[b.from]!)).trimEnd()).join('\n')
+  for (const b of (starting.length ? starting : all).sort((a, b) => a.best - b.best).slice(0, 4)) {
+    const size = text(b).length
+    if (picked.length && size > room) continue
+    room -= size
+    picked.push(b)
   }
-  const ordered = [...picked].sort((a,b) => a-b)
-  return ordered.map((i,n) => (n && ordered[n-1] !== i-1 ? '…\n' : '')+lines[i]!.trimEnd()).join('\n').slice(0,4000)
+  if (!picked.length) return ''
+  const shown = picked.sort((a, b) => a.from - b.from).map(b => text(b)).join('\n…\n').slice(0, 4000)
+  return starting.length ? shown
+    : 'No option here starts around the requested time: it appears only as the second time of an option, usually the arrival. Set the time in the search or load later results.\n' + shown
 }
