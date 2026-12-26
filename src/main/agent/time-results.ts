@@ -7,6 +7,8 @@ export function requestedMinutes(text: string): number | undefined {
   return (match[3] ? hour % 12 + (match[3].toLowerCase() === 'am' ? 0 : 12) : hour) * 60 + minute
 }
 
+export const clockLabel = (minutes: number) => [Math.floor(minutes/60), minutes%60].map(n => String(n).padStart(2, '0')).join(':')
+
 /**
  * The options of the page around the requested time, each one whole. A piece cut
  * around one time showed an arrival without its departure, and was read as a departure.

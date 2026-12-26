@@ -10,7 +10,7 @@ import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
-import { requestedMinutes, timeExcerpt } from '../time-results'
+import { clockLabel, requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
 import { beginCall } from '../call-usage'
@@ -269,7 +269,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   }
   const dateHint = () => calendar ? ' Requested date (DD/MM/YYYY): '+calendar.label+'. Use this year in queries and check the selected day on the results page.' : ''
   if (calendar && turnPrep.messages[0]?.role==='system') turnPrep.messages[0].content+=dateHint()
-  const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+'.' : ''
+  // The time goes with the route: left out, a form kept its default and listed the trains from midnight
+  const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+
+    (requestedTime === undefined ? '' : '; time: '+clockLabel(requestedTime)+'. If the form has a time field, set it before searching')+'.' : ''
   if (direct && !signup && turnPrep.turnCatalog.some(g => g.id === 'browser')) {
     const system = turnPrep.messages[0]
     if (system?.role === 'system') system.content += '\nFor searches keep dates separate from times. Carry over the original constraints through follow-ups. Check availability for the requested date, time and route. Use the actual provider, distinguish offer-specific prices from daily minima. If results are truncated, inspect relevant rows before closing. Do not claim completion for a partial match. Do not use credentials for ordinary search fields. Before typing, match each field label to the requested value. Before choosing, compare the result heading, direction, date, time and other constraints with the request. Correct mismatches first. Verify selected state after clicking. Never end with a promise of a next action.'
