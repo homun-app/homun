@@ -2240,7 +2240,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
             !bMeta.challenge && !bMeta.selection && !bMeta.formState && !bMeta.loginForm && !submitted
-          const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.error && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
+          const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.error && !bMeta.actionFailed && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
             !bMeta.browserRestarted && (bMeta.selection === undefined || bMeta.selection === 'verified') && !submitted && !reversed && !sentForm &&
             String(bMeta.url ?? '') === page
           if (asPlanned) {

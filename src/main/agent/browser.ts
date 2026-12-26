@@ -1325,6 +1325,8 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       ...(challenge ? { challenge: true } : {}),
       ...(loginNote ? { loginForm: loginNote.kind } : {}),
       ...(selection ? { selection } : {}),
+      // The page was read, but the click or the typing did not go through, or a dialog waits
+      ...(res.isError || /^\s*### (?:Error|Modal state)\s*$/m.test(raw) ? { actionFailed: true } : {}),
       ...(webErrorKind ? { webError: webErrorKind } : {})
     }
   }

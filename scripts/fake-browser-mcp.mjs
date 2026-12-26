@@ -472,6 +472,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         state.page = page
       }
     }
+    // As the real server: something covers the element, or the page opens a dialog
+    if (target === 'coperto') return { ...text('### Error\nTimeoutError: element is covered'), isError: true }
+    if (target === 'dialogo') return text(actionResult('click()') + '\n### Modal state\n- ["confirm" dialog]')
     return text(actionResult(`await page.getByTestId('${target}').click()`))
   }
   if (name === 'browser_type') {

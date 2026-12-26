@@ -120,6 +120,14 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
     expect(r.meta.browserPage).toBeUndefined()
   })
 
+  it.each([['coperto', true], ['dialogo', true], ['e1', undefined]])('tells whether the action itself went through (%s)', async (ref, failed) => {
+    await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/offerte' })
+    const r = await callBrowserTool(AGENT, 'browser_click', { ref })
+    expect(r.meta.actionFailed).toBe(failed)
+    // The page is still readable: the bot sees what happened
+    expect(r.meta.browserPage).toBe(true)
+  })
+
   it('waits for the requests of the site itself, not for those of others', async () => {
     const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/account' })
     expect(r.output).toContain('Ciao Marta')

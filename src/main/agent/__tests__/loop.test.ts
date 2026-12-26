@@ -6785,7 +6785,8 @@ describe('fase 11b: il browser del bot nel loop', () => {
 
     it.each([
       ['the address changes', page({ url: 'https://spa.example/altro' })],
-      ['the action fails', page({ browserError: true })],
+      ['the browser fails', page({ browserError: true })],
+      ['the action does not go through', page({ actionFailed: true })],
       ['a menu waits for a choice', page({ selection: 'pending' })],
       ['a challenge appears', page({ challenge: true })]
     ])('stops when %s, and shows that page', async (_, second) => {
