@@ -265,38 +265,6 @@ function pricedBlocks(lines:string[]) {
   }))
 }
 
-// Every time, price, date and place in the reply was read on the page, and
-// each price was next to the time the reply gives for it.
-export function quotedFromPage(request:string, reply:string, page:string) {
-  if (!page) return false
-  const lines=page.split('\n').filter(l=>l.trim() && !/https?:|\/url:/.test(l))
-  const seen=lines.filter(l=>!/^\s*- option\b/.test(l))
-  const times=new Set(clocksIn(seen.join('\n')).map(c=>c.value))
-  // The requested time and the chosen filters are not claims about an offer.
-  const filters=new Set([requestedMinutes(request), ...clocksIn(lines.filter(l=>/^\s*- option\b.*\[selected\]/.test(l)).join('\n')).map(c=>c.value)])
-  const blocks=pricedBlocks(seen)
-  const parts=reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,''))
-  if (!parts.some(p=>pricesIn(p).length)) return false
-  for (const part of parts) {
-    const clocks=clocksIn(part)
-    if (!clocks.every(c=>times.has(c.value) || filters.has(c.value))) return false
-    const claims=clocks.filter(c=>times.has(c.value))
-    for (const price of pricesIn(part)) {
-      const known=blocks.filter(b=>b.price===price.value)
-      const near=claims.findLast(c=>c.at<price.at) ?? claims[0]
-      if (!known.length || (near && !known.some(b=>b.times.has(near.value)))) return false
-    }
-  }
-  const goal=direction(request)
-  if (goal && (reversedResults(goal,page) || !reversedResults({from:goal.to,to:goal.from},page))) return false
-  const date=dateIn(request), claimed=dateIn(normalized(reply))
-  if (date && claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])) return false
-  return !date || dateLines(page).some(l=>{
-    const d=dateIn(normalized(l))
-    return d && date.every((v,i)=>!v || v===d[i])
-  })
-}
-
 /** 1.200,00 and 1200 are the same figure. */
 const figure = (raw:string) => {
   const decimals=/[.,](\d{2})$/.exec(raw)?.[1] ?? ''
@@ -324,6 +292,32 @@ export function showableDraft(draft:string, known:Set<string>) {
   // Take back the sentence that claims it
   while (shown && operationalClaim(shown.normalize('NFKC'))) shown=shown.replace(/[^.!?\n]*[.!?\n]*\s*$/,'')
   return shown
+}
+
+/**
+ * Whether what was read proves the reply wrong: a price or a time read nowhere,
+ * a price the page gives to another time, another date, the opposite direction.
+ * Not being able to confirm a layout is no proof, and must not erase an answer.
+ */
+export function contradictsPage(request:string, reply:string, page:string, known:Set<string>) {
+  const lines=page.split('\n').filter(l=>l.trim() && !/https?:|\/url:/.test(l) && !/^\s*- option\b/.test(l))
+  const blocks=pricedBlocks(lines)
+  const asked=requestedMinutes(request)
+  for (const part of reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,''))) {
+    const clocks=clocksIn(part)
+    const read=(value:number)=>known.has(String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0'))
+    if (clocks.some(c=>c.value!==asked && !read(c.value))) return true
+    for (const price of pricesIn(part)) {
+      if (!known.has(figure(price.value.toFixed(2)))) return true
+      const near=clocks.findLast(c=>c.at<price.at) ?? clocks[0]
+      const beside=near && blocks.filter(b=>b.times.has(near.value))
+      if (beside?.length && !beside.some(b=>b.price===price.value)) return true
+    }
+  }
+  const goal=direction(request)
+  if (goal && reversedResults(goal,page)) return true
+  const date=dateIn(request), claimed=dateIn(normalized(reply))
+  return !!date && !!claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])
 }
 
 export class BrowserFailures {

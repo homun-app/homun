@@ -6,7 +6,7 @@ import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, contradictsPage, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -288,6 +288,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let unreadNudged = false
   let changeNudged = false
   let announcedNudged = false
+  /** Every figure in what the bot has read so far, whichever page or tool it came from. */
+  const readFigures = (): Set<string> => figuresIn(turnPrep.messages.filter(m => m.role !== 'assistant').map(m => typeof m.content === 'string' ? m.content : '').concat(observedPage).join('\n'))
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -297,9 +299,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (text.includes(offerNote)) return text
     const issue=checkReport(text)
     if (!issue) return text
-    // The check reads rows by pattern and misses other layouts. When every
-    // detail is on the page that was read, add a caveat instead of erasing it.
-    if ((issue==='offer' || issue==='comparison') && quotedFromPage(target,text,observedPage)) return text+'\n\n'+offerNote
+    // The check reads rows by pattern and misses other layouts. An answer goes only
+    // when what was read proves it wrong, or when no page was opened at all: otherwise it stays, with a caveat.
+    if ((issue==='offer' || issue==='comparison') && text.trim() && observedPage && !contradictsPage(target,text,observedPage,readFigures())) return text+'\n\n'+offerNote
     return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
   }
   st.checkAnswer = checkedText
@@ -509,7 +511,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // segnaposto (R4.3) non si mostra: si aspetta
             // After a page or a search, only what was read is shown before the final checks
             if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !submitted && !reversed && !couldBecomeNoResponse(cut + acc) && !isPlaceholderText(cut + acc)) {
-              const draft = sawBrowser || sawWeb ? showableDraft(cut + acc, known ??= figuresIn(turnPrep.messages.map(m => typeof m.content === 'string' ? m.content : '').join('\n'))) : cut + acc
+              const draft = sawBrowser || sawWeb ? showableDraft(cut + acc, known ??= readFigures()) : cut + acc
               if (draft || drafted) emit({ type: 'live-reply', agentId, entryId: entry.id, text: draft })
               drafted = !!draft
             }

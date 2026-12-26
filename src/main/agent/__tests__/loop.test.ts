@@ -6703,6 +6703,8 @@ describe('fase 11b: il browser del bot nel loop', () => {
   it.each([
     { name: 'keeps a correct answer it cannot confirm', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 59,90 €. Prezzi "da", non ho prenotato nulla.', kept: true },
     { name: 'accepts the time the person asked for', reply: 'Ricerca impostata alle 08:00 del 10 gennaio 2027.\n\nPiù economico intorno alle 8: parte alle **08:20**, arriva alle **13:05**, **da 59,90 €**.\n- 07:30 → 12:03, da 74,50 €\n\nFuori orario: 14:15 → 18:58, da 39,90 €.', kept: true },
+    { name: 'keeps the trains read in a table it cannot match by itself', reply: 'Ecco i treni per il 10 gennaio 2027:\n\n- **07:30 - 12:03**: da 74,50 €\n- **08:20 - 13:05**: da 59,90 €', kept: true },
+    { name: 'withholds another date', reply: 'Per il 12 gennaio 2027 parte alle 08:20, da 59,90 €.', kept: false },
     { name: 'withholds the price of another train', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 39,90 €.', kept: false },
     { name: 'withholds a price that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:20 (arrivo 13:05), da 29,90 €.', kept: false },
     { name: 'withholds a time that is not on the page', reply: 'Il più economico intorno alle 8 è il treno delle 08:35, da 59,90 €.', kept: false },
