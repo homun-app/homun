@@ -98,10 +98,12 @@ it('refreshes a replaced input, waits for a custom suggestion and checks the cho
   expect(await autocompleteFocused(agent)).toBe(false)
 })
 
-it('opens a field hidden behind its label, waits for the menu and chooses from it', async () => {
+it('waits for the menu of a field that was hidden behind its label, and chooses from it', async () => {
   const agent = 'agent_station'
   await callBrowserTool(agent, 'browser_open', { url: 'https://spa.example/stazione' })
-  const typed = await callBrowserTool(agent, 'browser_type', { ref: 'e40', text: 'Milano' })
+  // The browser never clicks on its own: opening the field is an action of the turn, with its checks
+  await callBrowserTool(agent, 'browser_click', { ref: 'e40' })
+  const typed = await callBrowserTool(agent, 'browser_type', { ref: 'e41', text: 'Milano' })
   expect(typed.meta.selection).toBe('pending')
   expect(typed.output).toContain('Autocomplete pending')
   expect(typed.output).toContain('"ref":"e42"')

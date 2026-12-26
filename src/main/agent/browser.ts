@@ -1,7 +1,6 @@
 import { interruptible, toolSignal } from './turn/cancellation'
 import { pickerProbe } from './search-intent'
 import { AUTOCOMPLETE_FIELD, AUTOCOMPLETE_STATE, arrowKey, selectionHint, suggestions, suggestionState, type Choice, type SuggestionState } from './autocomplete'
-import { hidesField, nestedField } from './search-intent'
 import { signupProbe, formStateProbe, formStates, type FormState, type SignupCheck, registrationFormProbe, parseRegistrationForm, type RegistrationForm } from './registration'
 // Il BROWSER del bot (fase 11b, punto 2): Playwright MCP nel container, UNA
 // istanza per bot, AVVIO LAZY alla prima azione. Il trasporto è StdioClient-
@@ -1112,24 +1111,12 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       // T4: su un elemento combobox (i menu a tendina dei campi di ricerca)
       // il submit NON sceglie niente: si scrive, si aspettano le opzioni e si
       // clicca quella giusta — il submit si IGNORA anche se il modello lo chiede
-      let field = ref
-      if (hidesField(previous, ref)) {
-        // Text put through the label shows up but chooses nothing: open the field, as a person does
-        await browserCall(agentId, session, { name: 'browser_click', arguments: { target: ref } })
-        session.snapshot = redactBrowserSecrets(agentId, mcpText(await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} }))).slice(0, 200_000)
-        const opened = nestedField(session.snapshot, ref)
-        // The gates saw the label. The field itself must be known not to take a secret.
-        if (!opened || await fieldIsCredentialRef(agentId, opened) !== false) {
-          return { output: 'Not typed. The field is open now: type into its own ref.\n' + truncateSnapshot(session.snapshot).text, meta: { browserPage: true, url: session.url, actionFailed: true } }
-        }
-        field = opened
-      }
-      comboboxTyped = await autocompleteField(agentId, field)
+      comboboxTyped = await autocompleteField(agentId, ref)
       const keyed = comboboxTyped && !/[\r\n]/.test(text)
       // A menu opens for keystrokes, not for a text replaced in one go: start from an empty field
-      if (keyed && refInfo(session.snapshot, field)?.text) await browserCall(agentId, session, { name: 'browser_type', arguments: { target: field, text: '' } })
+      if (keyed && refInfo(previous, ref)?.text) await browserCall(agentId, session, { name: 'browser_type', arguments: { target: ref, text: '' } })
       mcpName = 'browser_type'
-      mcpArgs = { target: field, text,
+      mcpArgs = { target: ref, text,
         ...(keyed ? { slowly: true } : {}),
         ...(input.submit === true && !comboboxTyped ? { submit: true } : {}) }
       break

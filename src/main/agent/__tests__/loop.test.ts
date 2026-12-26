@@ -6928,6 +6928,51 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {vi.useRealTimers(); for(const spy of spies) spy.mockRestore()}
   })
 
+  describe('a field hidden behind its label', () => {
+    const closed = (label: string) => `- generic [ref=e1] [cursor=pointer]:\n  - generic: ${label}\n  - generic:\n    - combobox "${label}"`
+    const run = async (label: string, after: { snapshot?: string; url?: string; credential?: boolean } = {}) => {
+      const browser = await import('../browser')
+      browserState.available = true
+      browserState.calls.length = 0
+      let snapshot = closed(label), url = 'https://demo.example/'
+      const spies = [
+        vi.spyOn(browser, 'lastSnapshotOf').mockImplementation(() => snapshot),
+        vi.spyOn(browser, 'lastUrlOf').mockImplementation(() => url),
+        vi.spyOn(browser, 'fieldIsCredentialRef').mockImplementation(async (_, ref) => ref === 'e2' && after.credential === true),
+        vi.spyOn(browser, 'refInfoOf').mockImplementation((_, ref) => ref === 'e2' && snapshot.includes('ref=e2') ? { role: 'combobox', name: label, text: '' } : ref === 'e1' ? { role: 'generic', name: '', text: '' } : null),
+        vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_, tool, input) => {
+          browserState.calls.push({ tool, input })
+          if (tool === 'browser_click') { snapshot = after.snapshot ?? `- generic [ref=e1] [cursor=pointer]:\n  - combobox "${label}" [active] [ref=e2]`; url = after.url ?? url }
+          return { output: snapshot, meta: { browserPage: true, url, ...(tool === 'browser_type' ? { selection: 'pending' } : {}) } }
+        })
+      ]
+      try {
+        h.llm.queue = [{ toolCalls: [{ id: '1', name: 'browser_type', arguments: '{"ref":"e1","text":"Milano"}' }] }, { text: 'Fatto.' }]
+        await runTurn(AGENT, 'Scrivi Milano nel campo', emit)
+        return browserState.calls.map(c => c.tool + ' ' + String(c.input.ref))
+      } finally { for (const spy of spies) spy.mockRestore() }
+    }
+
+    it('is opened, then typed into by its own ref', async () => {
+      expect(await run('Parti da (città o stazione)')).toEqual(['browser_click e1', 'browser_type e2'])
+    })
+    it('is not opened when the words under the label commit to something', async () => {
+      expect(await run('Conferma prenotazione')).toEqual([])
+      expect(await run('Iscriviti alla newsletter')).toEqual([])
+    })
+    it('is not typed into when it turns out to take a password', async () => {
+      expect(await run('Parti da', { credential: true })).toEqual(['browser_click e1'])
+    })
+    it('is not typed into when the click leaves the page or shows something else', async () => {
+      expect(await run('Parti da', { url: 'https://altro.example/' })).toEqual(['browser_click e1'])
+      expect(await run('Parti da', { snapshot: '- dialog "Avviso" [ref=e9]' })).toEqual(['browser_click e1'])
+    })
+    it('is left closed when clicks are blocked by a rule', async () => {
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'browser_click', pattern: '*', mode: 'blocked' }] })
+      expect(await run('Parti da')).toEqual([])
+    })
+  })
+
   it('stops repeated transport failures across different URLs and never acts on a later call',async()=>{
     const browser=await import('../browser')
     browserState.available=true

@@ -112,6 +112,16 @@ export function nestedField(snapshot: string, ref: string): string | undefined {
   return target
 }
 
+/** Everything written on a label and under it, for the rules that judge a click by its words. */
+export function wordsUnder(snapshot: string, ref: string): string {
+  const lines = snapshot.split('\n')
+  const i = lines.findIndex(l => l.includes('[ref=' + ref + ']'))
+  if (i < 0) return ''
+  const level = lines[i]!.search(/\S/)
+  const end = lines.findIndex((l, j) => j > i && !!l.trim() && l.search(/\S/) <= level)
+  return lines.slice(i, end < 0 ? undefined : end).map(l => l.replace(/\[[^\]]*\]/g, ' ').replace(/^\s*- [a-z]+\b/, ' ').replace(/[":]/g, ' ').trim()).filter(Boolean).join(' ')
+}
+
 /**
  * A label whose field cannot be addressed until the label is clicked: the only
  * field under `ref` is in the snapshot without a reference of its own.

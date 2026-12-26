@@ -8,7 +8,7 @@ import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
-import { direction, nestedField, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
+import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
@@ -1750,7 +1750,29 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           seriesStopped = true
         }
         const wrapper = String(input.ref ?? '')
-        const child = call.name === 'browser_type' && /^(generic|group|label)$/.test(browser.refInfoOf(agentId, wrapper)?.role ?? '') ? nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper) : undefined
+        // A field hidden behind its label is opened first, as a person does. The click is judged like
+        // any other, words under the label included, and the field then goes through every check below.
+        const isLabel = call.name === 'browser_type' && /^(generic|group|label)$/.test(browser.refInfoOf(agentId, wrapper)?.role ?? '')
+        const shown = isLabel ? browser.lastSnapshotOf(agentId) ?? '' : ''
+        if (isLabel && !needsObservation && hidesField(shown, wrapper)) {
+          const words = wordsUnder(shown, wrapper)
+          const click = { ref: wrapper }
+          if (permissions.actionBlocked('browser_click', click) || ctx.controller.signal.aborted || midTurnDeliveries.get(agentId)?.length ||
+              guard.browserActionRisk('browser_click', click, { role: 'button', name: words, text: '' }).kind !== 'free' || signupLabel.test(words) || optionalPurpose.test(words)) {
+            pushResult('Not typed. This field opens only when its label is clicked: click it first, then type into the ref of the field.', { browserDeny: true })
+            continue
+          }
+          const before = browser.lastUrlOf(agentId)
+          const opened = await browser.callBrowserTool(agentId, 'browser_click', click).catch(() => null)
+          const fine = !!opened?.meta.browserPage && !opened.meta.browserError && !opened.meta.actionFailed && !opened.meta.challenge
+          if (!fine || browser.lastUrlOf(agentId) !== before || !nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper)) {
+            st.contaminated = true
+            pushResult(opened ? 'Not typed. Read what the click opened and use the ref of the field.\n' + formatWebBrowserEvidence(String(opened.meta.url ?? ''), opened.output) : 'Not typed. Get a fresh browser_snapshot before retrying.',
+              { ...opened?.meta, webEvidence: true, actionFailed: true })
+            continue
+          }
+        }
+        const child = isLabel ? nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper) : undefined
         if (child) {
           input = {...input,ref:child}
           if (permissions.actionBlocked(call.name,input)) {
