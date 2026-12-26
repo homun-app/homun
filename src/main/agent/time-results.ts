@@ -15,6 +15,11 @@ export function timeExcerpt(snapshot: string, minutes: number): string {
   const lines = snapshot.split('\n').filter(l => l.trim() && !/https?:|\/url:/.test(l))
   const indent = lines.map(l => l.search(/\S/))
   const clocks = (from: number, to: number) => [...lines.slice(from, to).join('\n').matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)].map(m => Number(m[1])*60 + Number(m[2]))
+  // One option tells departure and arrival, at times with the duration written as a time too
+  const single = (from: number, to: number) => {
+    const all = [...new Set(clocks(from, to))]
+    return all.length <= 2 || (all.length === 3 && all.some(d => { const [a, b] = all.filter(v => v !== d); return (b! - a! + 1440) % 1440 === d }))
+  }
   const near = (value: number) => Math.abs(value - minutes)
   const blocks = new Map<string, { from: number; to: number; first: number; best: number }>()
   for (let i = 0; i < lines.length; i++) {
@@ -28,7 +33,7 @@ export function timeExcerpt(snapshot: string, minutes: number): string {
       if (parent < 0) break
       let end = parent+1
       while (end < lines.length && indent[end]! > indent[parent]!) end++
-      if (new Set(clocks(parent, end)).size > 2 || end-parent > 120) break
+      if (end-parent > 120 || !single(parent, end)) break
       from = parent
       to = end
     }

@@ -26,3 +26,11 @@ it('never shows an arrival without its departure', () => {
   expect(found).toMatch(/^\s*- heading "Solution 4; departure 12:10 arrival 16:53"/)
   expect(found).not.toContain('12:13')
 })
+
+it('keeps the departure when the duration is written like a time', () => {
+  const page = '- list:\n' + [['10:30', '12:05', '1:35'], ['14:00', '15:40', '1:40']].map(r => '  - row:\n' + r.map(t => `    - cell "${t}"`).join('\n') + '\n    - cell "39 €"').join('\n')
+  const found = timeExcerpt(page, 720)
+  expect(found).toMatch(/^No option here starts around the requested time/)
+  expect(found).toContain('cell "10:30"')
+  expect(found).not.toContain('14:00')
+})
