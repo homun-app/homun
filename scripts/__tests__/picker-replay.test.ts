@@ -20,6 +20,7 @@ const texts = search(box)
 const safe: Record<string, [string, string]> = {
   'counter with fields': [HOME, fields],
   'counter as text': [HOME, texts],
+  'search drawn without a form': [HOME, `<main><section><div><input name="from" value="Milano"><input name="to" value="Napoli"><div>${box}</div><button type="button">CERCA</button></div></section></main>`],
   'search living under booking': ['https://trains.example/it/booking/calendar/ricerca', fields]
 }
 const unsafe: Record<string, [string, string]> = {
@@ -32,6 +33,8 @@ const unsafe: Record<string, [string, string]> = {
   'attendance': [HOME, search('<p>Parteciperai?</p>' + box)],
   'no search form': [HOME, `<main><div>${box}</div></main>`],
   'search only in the header': [HOME, `<div><form><button>Cerca</button></form><div>${box}</div></div>`],
+  'search box next to a counter': [HOME, `<div><input type="search"><button>Cerca</button><div>${box}</div></div>`],
+  'booking drawn without a form': [HOME, `<div><input name="a"><input name="b"><p>Prenota ora</p><div>${box}</div><button>Cerca</button></div>`],
   'form that also sends': [HOME, texts.replace('<button>CERCA', '<button>Continua</button><button>CERCA')],
   'form sent as data': [HOME, texts.replace('<form>', '<form method="post">')],
   'dialog that completes a booking': [HOME, search(`<div role="dialog"><h2>Completa la prenotazione</h2><div>${box}</div></div>`)],

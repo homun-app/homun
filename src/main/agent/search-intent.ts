@@ -83,14 +83,22 @@ export function pickerProbe(page: string) {
     const seeking = /^(search|ricerca|cerca)(\.\w+)?$/i.test(steps[steps.length-1] || '') && !steps.some(p => /\d{3}/.test(p))
     if (danger.test(apart(steps.filter(p => !seeking || !/^(booking|bookings|prenotazione|prenotazioni)$/i.test(p)).join(' ')))) return false
     // The proof that nothing is committed: the counter is a field of a form whose only outcome is a search
-    const form = el.form
-    if (!form || form.method !== 'get' || form.querySelector('input[type=password],input[type=email],input[type=tel],textarea,input[autocomplete^="cc-"]')) return false
     const name = b => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim()
     const search = /^(cerca|search|trova|find)( (treni|treno|trains?|voli|flights?|hotels?|biglietti|tickets?))?$/i
-    const sends = [...form.elements].filter(b => b.type === 'submit' && b.getClientRects().length)
-    if (![...form.querySelectorAll('button')].some(b => b.getClientRects().length && search.test(name(b))) || !sends.every(b => search.test(name(b)))) return false
+    const visible = (from, what) => [...from.querySelectorAll(what)].filter(x => x.getClientRects().length)
+    const searches = from => visible(from, 'button').some(b => search.test(name(b)))
     const dialog = el.closest('dialog,[role=dialog],[aria-modal=true]')
-    if ([...form.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')].some(h => h.getClientRects().length && danger.test(h.innerText)) ||
+    let form = el.form
+    // Some sites draw the form without one: the box that holds the search must then hold its fields too, and nothing else
+    for (let up=el.parentElement, i=0; !form && up && !up.matches('body, main') && i<9; i++,up=up.parentElement) if (searches(up)) {
+      const own = dialog || el.parentElement
+      if (visible(up, 'input:not([type=checkbox]):not([type=radio])').filter(f => !own.contains(f)).length < 2 || danger.test(up.innerText)) return false
+      form = up
+    }
+    if (!form || (el.form && form.method !== 'get') || form.querySelector('input[type=password],input[type=email],input[type=tel],textarea,input[autocomplete^="cc-"]')) return false
+    const sends = el.form ? [...form.elements].filter(b => b.type === 'submit' && b.getClientRects().length) : visible(form, '[type=submit]')
+    if (!searches(form) || !sends.every(b => search.test(name(b)))) return false
+    if (visible(form, 'h1,h2,h3,h4,h5,h6,legend,[role=heading]').some(h => danger.test(h.innerText)) ||
         /€|[$£]/.test(form.innerText) || (dialog && danger.test(dialog.innerText))) return false
     for (let box=el.parentElement, i=0; box && box!==document.body && i<6; i++,box=box.parentElement) {
       if (box.matches('form, main') || danger.test(box.innerText+' '+(box.getAttribute('aria-label')||'')) ||
