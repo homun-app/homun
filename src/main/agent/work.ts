@@ -250,13 +250,14 @@ const pricesIn=(s:string)=>[...s.matchAll(/[€£$]\s*(\d+(?:[.,]\d{2})?)|(\d+(?
 
 // For each price, the times of the smallest block of the page that holds both.
 // A block with many times is a whole list and proves nothing about one option.
-function pricedBlocks(lines:string[]) {
+function pricedBlocks(lines:string[], most=4) {
   const indent=lines.map(l=>l.search(/\S/))
   return lines.flatMap((line,i)=>pricesIn(normalized(line)).map(price=>{
     let from=i, to=i+1
     for (;;) {
+      if (to-from>120) return {price:price.value, times:new Set<number>(), text:''}
       const times=new Set(clocksIn(lines.slice(from,to).join('\n')).map(c=>c.value))
-      if (times.size) return {price:price.value, times:times.size>4 ? new Set<number>() : times, text:normalized(lines.slice(from,to).join(' '))}
+      if (times.size) return {price:price.value, times:times.size>most ? new Set<number>() : times, text:normalized(lines.slice(from,to).join(' '))}
       let parent=from-1
       while (parent>=0 && indent[parent]!>=indent[from]!) parent--
       if (parent<0) return {price:price.value, times, text:''}
@@ -331,12 +332,17 @@ const sameDay=(a:number[],b:number[])=>a.every((v,i)=>!v || !b[i] || v===b[i])
 const shownDates=(page:string)=>readable(page).filter(l=>!/^\s*- (?:button|link|gridcell|combobox)\b/.test(l) && !(/^\s*- tab\b/.test(l) && !l.includes('[selected]')))
   .flatMap(l=>{ const d=dateIn(l); return d ? [d] : [] })
 /**
- * A full date the page states beside the requested one. Late in the evening a
+ * The day after, stated in full beside the requested one. Late in the evening a
  * timetable moves on to the next day by itself and still repeats the date searched.
  */
 export function anotherDay(request:string, page:string) {
   const date=dateIn(request), shown=shownDates(page)
-  const other=date && shown.some(d=>sameDay(date,d)) ? shown.find(d=>d[2] && !sameDay(date,d)) : undefined
+  // Only the day after: a return date or the end of an offer says nothing about these options
+  const other=date && shown.some(d=>sameDay(date,d)) ? shown.find(d=>{
+    if (!d[2]) return false
+    const next=new Date(Date.UTC(date[2] || d[2],date[1]!-1,date[0]!+1))
+    return d[0]===next.getUTCDate() && d[1]===next.getUTCMonth()+1 && d[2]===next.getUTCFullYear()
+  }) : undefined
   return other && [String(other[0]).padStart(2,'0'),String(other[1]).padStart(2,'0'),other[2]].join('/')
 }
 const startingAt=/\b(?:da|from|starting at|a partire da)\s*$/
@@ -348,7 +354,7 @@ const startingAt=/\b(?:da|from|starting at|a partire da)\s*$/
  * one per site. Anything short of that keeps the caveat.
  */
 export function confirmedByPages(request:string, reply:string, pages:string[]) {
-  if (/\b(?:(?:solo|soltanto) con|only with)\b/i.test(request)) return false
+  if (/\b(?:(?:solo|soltanto) con|only with)\b/i.test(request) || !clocksIn(reply).length) return false
   const goal=direction(request), date=dateIn(request), asked=requestedMinutes(request)
   const claimed=dateIn(normalized(reply))
   if (date && claimed && date.some((v,i)=>v && claimed[i] && v!==claimed[i])) return false
@@ -358,17 +364,19 @@ export function confirmedByPages(request:string, reply:string, pages:string[]) {
     if (!date) return true
     const shown=shownDates(page)
     return shown.length>0 && shown.every(d=>sameDay(date,d))
-  }).flatMap(page=>pricedBlocks(readable(page))).filter(b=>!/(sold out|esaurit[oi]|not available|non disponibile|\[disabled\])/.test(b.text))
+  }).flatMap(page=>pricedBlocks(readable(page),2)).filter(b=>!/(sold out|esaurit[oi]|not available|non disponibile|\[disabled\])/.test(b.text) &&
+    !(goal && b.text.includes(goal.from) && b.text.includes(goal.to) && b.text.indexOf(goal.to)<b.text.indexOf(goal.from)))
   const confirmed=new Set<number>(), loose:number[]=[]
-  const parts=reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,''))
+  const parts=reply.split(/\n+|(?<=[.!?])\s+/).map(p=>normalized(p).replace(/[*_]/g,'').replace(/(\d)\s*euro\b/g,'$1 €').replace(/\beuro\s*(?=\d)/g,'€'))
   for (const part of parts) {
     const clocks=clocksIn(part)
     if (clocks.some(c=>!blocks.some(b=>b.times.has(c.value)) &&
       !(c.value===asked && /\b(?:intorno|circa|around|about)\b[^\d]*$/.test(part.slice(0,c.at))))) return false
     let from=0
-    for (const price of pricesIn(part)) {
-      // Departure and arrival told with this price must both be of that option
-      const own=clocks.filter(c=>c.at>=from && c.at<price.at && blocks.some(b=>b.times.has(c.value)))
+    const prices=pricesIn(part)
+    for (const price of prices) {
+      // Departure and arrival told with this price must both be of that option, also when they follow it
+      const own=clocks.filter(c=>c.at>=from && (c.at<price.at || price===prices.at(-1)) && blocks.some(b=>b.times.has(c.value)))
       from=price.at
       if (!own.length && clocks[0]) own.push(clocks[0])
       if (!own.length) { loose.push(price.value); continue }

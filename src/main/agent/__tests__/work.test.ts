@@ -264,4 +264,15 @@ it('drops the caveat only when the pages of both sites state every time and pric
     expect(confirmedByPages(request, reply.replace(right, wrong), both), wrong).toBe(false)
   expect(confirmedByPages(request, reply, both.map(p => p.replace('Prezzi a partire da', 'Non disponibile, da')))).toBe(false)
   expect(confirmedByPages(request.replace('intorno', 'solo con wifi, intorno'), reply, both)).toBe(false)
+  // Told after the price, in words, or for a page that runs the other way
+  const one = (text: string, page = italo) => confirmedByPages(request, text, [page])
+  expect(one('Italo da 55,90 €: 12:39 → 17:43')).toBe(true)
+  expect(one('Italo da 55,90 €: 12:39 → 16:53')).toBe(false)
+  expect(one('Italo 12:39 → 17:43 da 55,90 €, un altro 12:19 a 49 euro')).toBe(false)
+  expect(confirmedByPages(request, reply, [italo, trenitalia(4).replace('Milano Centrale', 'X').replace('Napoli Centrale', 'Milano Centrale').replace('X', 'Napoli Centrale')])).toBe(false)
+  // Options side by side without nesting: no telling which price is whose
+  const flat = '- text: 4 gennaio 2027 Milano Napoli\n- generic:\n' + ['12:19', '16:53', '59,90 €', '12:39', '17:43', '55,90 €'].map(t => '  - generic: ' + t).join('\n')
+  expect(one('12:19 → 16:53 a 55,90 €', flat)).toBe(false)
+  // A return date or the end of an offer is not a page that moved on
+  expect(anotherDay('04/01/2027', trenitalia(4) + '\n- text: Ritorno 08/01/2027, offerta fino al 31/03/2027')).toBeUndefined()
 })
