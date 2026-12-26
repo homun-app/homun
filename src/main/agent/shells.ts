@@ -226,8 +226,8 @@ async function dockerArgvRun(argv: string[], env?: Record<string, string>): Prom
 }
 
 /**
- * Terminazione di default (F3 + G1): in host kill del GRUPPO letto dal pid
- * file (lo scrive il wrapper; fallback al pid del DB); in docker ARGV PURI al
+ * Terminazione di default (F3 + G1): in host kill del GRUPPO dal pid del
+ * DB (fallback al pid file scritto dal wrapper); in docker ARGV PURI al
  * /usr/bin/kill di procps del container (`kill -TERM -- -<pgid>`, niente `sh
  * -c`: il kill interno di dash non accetta `--`) col pgid letto dal pid file
  * e validato intero positivo — e come in host, dopo 5 s di grazia col segnale
@@ -252,7 +252,8 @@ function defaultTerminate(deps: ShellHostDeps): (agentId: string, job: ShellJob)
       await dockerArgvExit(requireBoxEngine().argv.killGroup(BOX_CONTAINER, parsed.pgid, 'KILL'))
       return
     }
-    const pgid = parsed.ok ? parsed.pgid : job.pid
+    // The app started it as the head of its group: its own record comes first, the file only for older rows.
+    const pgid = job.pid ?? (parsed.ok ? parsed.pgid : null)
     if (pgid) await killProcessGroup(deps, pgid)
   }
 }

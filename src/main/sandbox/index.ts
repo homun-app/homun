@@ -1023,7 +1023,7 @@ export async function execCommand(agentId: string, command: string, opts: ExecOp
 // ---- operazioni file (passano sempre dal backend attivo e dai confini del box) ----
 
 /** Il path di un tool risolto e validato per la modalità attiva (host: fs reale; docker: forma). */
-function checkedBoxPath(agentId: string, path: string): string {
+export function checkedBoxPath(agentId: string, path: string): string {
   // fase 12 (punto 1): i confini sono quelli della home del PROPRIETARIO —
   // la home condivisa col padre (boxDir e boxHomeOf fanno già il redirect)
   const owner = boxOwnerOf(agentId)

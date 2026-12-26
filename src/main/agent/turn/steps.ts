@@ -4398,7 +4398,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (call.name === 'run-command' && runCmdBoxIsolated) {
           finalOutput = withNoInternetNote(finalOutput)
         }
-        if (confined) finalOutput = withConfinedNote(finalOutput)
+        if (confined && call.name === 'run-command') finalOutput = withConfinedNote(finalOutput)
         // Q4 (fase squadra): un file scritto nella cartella CONDIVISA
         // (/workspace) in un turno della squadra entra nella timeline come
         // card che si apre; la home privata del bot no

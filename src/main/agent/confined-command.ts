@@ -3,8 +3,9 @@
 // services, reads limited to the system, the bot's own space and its linked
 // folders, writes only in the bot's own space. Permissions follow it, not the
 // name of the command. Nothing here ever falls back to running unconfined.
+import { spawn } from 'node:child_process'
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { basename, delimiter, join } from 'node:path'
+import { basename, delimiter, dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { ShellAnalysis } from './shell-ast'
 import { sensitiveZones } from './folder-boundary'
@@ -20,6 +21,11 @@ const NETWORK_COMMANDS: ReadonlySet<string> = new Set([
 /** Package managers have offline uses: only what downloads or publishes needs the network. */
 const PACKAGE_MANAGERS: ReadonlySet<string> = new Set(['npm', 'pnpm', 'yarn', 'pip', 'pip3', 'uv', 'gem', 'cargo'])
 const PACKAGE_DOWNLOADS: ReadonlySet<string> = new Set(['install', 'i', 'ci', 'add', 'update', 'upgrade', 'publish', 'download', 'fetch', 'search', 'audit', 'sync', 'dlx', 'exec'])
+/** Services the library leaves reachable and office work does not need: keychain, launching apps, power, system log and messages. */
+const CLOSED_SERVICES: readonly string[] = ['com.apple.securityd.xpc', 'com.apple.SecurityServer', 'com.apple.coreservices.launchservicesd',
+  'com.apple.PowerManagement.control', 'com.apple.logd', 'com.apple.system.logger', 'com.apple.distributed_notifications@Uv3']
+/** Where the app keeps logs, results and process ids of the bot's jobs: it trusts them, so the bot cannot write them. */
+const APP_RECORDS = '.sandbot'
 /** Where people keep files: closed, except what the bot was given. */
 const PRIVATE_ROOTS: readonly string[] = ['/Users', '/Volumes', '/private/tmp', '/private/var/folders']
 
@@ -63,7 +69,7 @@ export const withOnlyEnv = (line: { command: string; env: NodeJS.ProcessEnv }): 
 const quoted = (word: string): string => `'${word.replaceAll("'", `'"'"'`)}'`
 
 /** The confined line for a shell, with an environment that carries nothing of the app. Throws when the sandbox cannot start. */
-export async function confine(agentId: string, command: string): Promise<{ command: string; env: NodeJS.ProcessEnv }> {
+export async function confine(agentId: string, command: string, readRoots: readonly string[] = []): Promise<{ command: string; env: NodeJS.ProcessEnv }> {
   const sandbox = engineOf()
   if (!sandbox) throw new Error('Confinement is not available on this system.')
   const { boxDir, boxRoot } = await import('../sandbox')
@@ -71,6 +77,11 @@ export async function confine(agentId: string, command: string): Promise<{ comma
   const spaces = ownSpaces(boxRoot(), boxDir(agentId))
   if (!spaces) throw new Error('The space of the bot was replaced with a link.')
   const [home, workspace] = spaces
+  const records = join(home, APP_RECORDS)
+  for (const path of [records, join(records, 'shells')]) {
+    try { mkdirSync(path) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
+    if (!lstatSync(path).isDirectory()) throw new Error('The records of the app were replaced with a link.')
+  }
   const tmp = join(home, '.tmp')
   // Not a write root of its own: a link left there would be followed outside.
   mkdirSync(tmp, { recursive: true })
@@ -78,18 +89,53 @@ export async function confine(agentId: string, command: string): Promise<{ comma
   const rg = hostSearchEngine()?.ripgrepDir()
   const profile = macSandboxProfile({ ctx, writeFolders: [workspace], tmpDir: home })
   profile.filesystem.denyRead = [...PRIVATE_ROOTS, ctx.home, ...profile.filesystem.denyRead, ...sensitiveZones(ctx)]
-  profile.filesystem.allowRead = [home, workspace, ...linkedFolderPaths(agentId), ...(rg ? [rg] : [])]
+  profile.filesystem.allowRead = [home, workspace, ...readRoots, ...linkedFolderPaths(agentId), ...(rg ? [rg] : [])]
   const { argv } = await sandbox.wrap(command, profile, { commandId: randomUUID(), cwd: home })
   const env: NodeJS.ProcessEnv = { HOME: home, TMPDIR: tmp, TMP: tmp, TEMP: tmp, SHELL: '/bin/bash', WORKSPACE: workspace }
   for (const key of ['LANG', 'LC_ALL', 'LC_CTYPE', 'TZ', 'TERM', 'USER', 'LOGNAME']) if (process.env[key]) env[key] = process.env[key]
   env.PATH = [rg, process.env.PATH ?? '/usr/bin:/bin'].filter(Boolean).join(delimiter)
-  // Last rule wins: the two folders stay where they are, so no command can swap
+  const literals = (kind: string, values: readonly string[]): string => values.map(v => `(${kind} ${JSON.stringify(v)})`).join(' ')
+  // Last rule wins, but only against the same operation: the library allows
+  // create and unlink by name, so they are denied by name. The two folders stay where they are, so no command can swap
   // one for a link between a check and the next launch.
   const words = argv.length === 3 ? shellWords(argv[2]!) : [...argv]
   const at = words ? words.indexOf('-p') + 1 : 0
   if (!words || !at || !words[at]!.includes('(version 1)')) throw new Error('Unexpected sandbox command.')
-  words[at] += `\n(deny file-write-unlink ${[home, workspace].map(p => `(literal ${JSON.stringify(p)})`).join(' ')})\n`
-  return { command: words.map(quoted).join(' '), env }
+  words[at] += `\n(deny file-write-unlink ${literals('literal', [home, workspace])})\n(deny file-write* file-write-create file-write-unlink file-write-data ${literals('subpath', [records])})\n(deny mach-lookup ${literals('global-name', CLOSED_SERVICES)})\n`
+  const line = words.map((word, i) => i < at && word.startsWith('TMPDIR=') ? `TMPDIR=${tmp}` : word)
+  return { command: line.map(quoted).join(' '), env }
+}
+
+async function runInside(agentId: string, script: string, args: string[], input: string | null, readRoots: readonly string[] = []): Promise<string> {
+  const line = await confine(agentId, `/bin/sh -c ${quoted(script)} sh ${args.map(quoted).join(' ')}`, readRoots)
+  return new Promise((done, fail) => {
+    const child = spawn('/bin/sh', ['-c', line.command], { env: line.env, stdio: ['pipe', 'pipe', 'pipe'], timeout: 30_000 })
+    const out: Buffer[] = []
+    let err = ''
+    child.stdout.on('data', (d: Buffer) => out.push(d))
+    child.stderr.on('data', (d: Buffer) => { if (err.length < 2000) err += d.toString() })
+    child.stdin.on('error', () => undefined)
+    child.stdin.end(input ?? '')
+    child.on('error', fail)
+    child.on('close', code => code === 0 ? done(Buffer.concat(out).toString('utf8')) : fail(new Error(err.trim() || 'The file operation did not finish.')))
+  })
+}
+
+/**
+ * The bot's files, read and written from inside the confinement: a command
+ * still running can swap a folder for a link after the path was checked, and
+ * only the system can refuse at the moment of use.
+ */
+export const confinedRead = (agentId: string, path: string, readRoots: readonly string[] = []): Promise<string> =>
+  runInside(agentId, 'exec cat -- "$1"', [path], null, readRoots)
+export async function confinedWrite(agentId: string, path: string, content: string): Promise<void> {
+  const tmp = join(dirname(path), `.${basename(path)}.sandbot-tmp-${randomUUID().slice(0, 8)}`)
+  await runInside(agentId, 'mkdir -p -- "$1" && cat > "$2" && mv -f -- "$2" "$3"', [dirname(path), tmp, path], content)
+}
+/** Whether a path of the bot is one the app keeps for itself. PURE. */
+export const isAppRecord = (path: string, home: string): boolean => {
+  const at = path.toLowerCase(), records = join(home, APP_RECORDS).toLowerCase()
+  return at === records || at.startsWith(records + '/')
 }
 
 export const CONFINED_LINE = 'Commands run confined: no internet, files only in your folder, the common one (in the shell: $WORKSPACE) and linked folders (read-only). For anything else set outside: true, which asks the user.'

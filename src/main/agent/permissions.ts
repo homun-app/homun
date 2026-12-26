@@ -29,7 +29,7 @@ import { analyzeCommand } from './shell-ast'
 // fase cartelle-mac (CM6): la decisione PURA del gate di comando_mac (due livelli)
 // fase comandi-mac (CM-B): il «Consenti sempre» della card (offerto o spento, e perché)
 import { macAlwaysOf, macCommandClass, macCommandVerdict, type MacAlwaysDecision } from './mac-command'
-import { confinementAvailable, ownSpaces, runsConfined } from './confined-command'
+import { confinementAvailable, isAppRecord, ownSpaces, runsConfined } from './confined-command'
 import { updateStateVerdict, memoryScopeVerdict, type UpdateStateArgs } from './update-state'
 // fase 17c (C2): l'UiText accanto a reason — la card mostra la lingua dell'utente
 import { ui, uiLanguage } from '../ui-language'
@@ -106,7 +106,7 @@ export type Verdict =
        */
       grantId?: number
       localGrantIds?: number[]
-      /** run-command on the user's computer: it must run confined (confined-command.ts), never outside. */
+      /** On the user's computer: the command or the write must happen confined (confined-command.ts), never outside. */
       confined?: true
       ruleTool?: string
     }
@@ -761,7 +761,7 @@ export async function check(
   // The bot's own space is free on every system and in every approval mode.
   if (tool === 'write-file' && agentId && turn.squad?.autonomy !== 'ask') {
     const own = resolveBoxPath(String(input.path ?? ''), boxRoot(), boxDir(agentId), realpathSync)
-    if (own.ok && ownSpaces(boxRoot(), boxDir(agentId))?.some(space => isInsideBox(own.abs!, space, realpathSync))) return { kind: 'allow', via: 'rule' }
+    if (own.ok && !isAppRecord(own.abs!, boxDir(agentId)) && ownSpaces(boxRoot(), boxDir(agentId))?.some(space => isInsideBox(own.abs!, space, realpathSync))) return { kind: 'allow', via: 'rule', ...(sandboxMode() === 'host' && confinementAvailable() ? { confined: true as const } : {}) }
   }
 
   // P2 (fase uso-permessi): in modalità box (approvazioni in «Chiedi», come

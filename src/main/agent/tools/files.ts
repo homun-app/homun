@@ -3,6 +3,7 @@
 
 import type { ToolDef } from '../llm'
 import * as sandbox from '../../sandbox'
+import { confinedRead, confinedWrite, confinementAvailable } from '../confined-command'
 import type { ToolExecResult, ToolTurnContext } from './types'
 
 export const filesDefs: ToolDef[] = [
@@ -128,7 +129,10 @@ export async function readFileTool(
   input: Record<string, unknown>,
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
-  let content = await sandbox.readFileInBox(agentId, String(input.path ?? ''))
+  const path = String(input.path ?? '')
+  let content = confinementAvailable() && sandbox.sandboxMode() === 'host'
+    ? await confinedRead(agentId, sandbox.checkedBoxPath(agentId, path), [sandbox.boxRoot()])
+    : await sandbox.readFileInBox(agentId, path)
   const off = Number(input.offset ?? 0)
   const lim = Number(input.limit ?? 0)
   const lines = content.split('\n')
@@ -149,7 +153,8 @@ export async function writeFileTool(
   const path = String(input.path ?? '')
   const content = String(input.content ?? '')
   try {
-    await sandbox.writeFileInBox(agentId, path, content)
+    if (ctx.confined) await confinedWrite(agentId, sandbox.checkedBoxPath(agentId, path), content)
+    else await sandbox.writeFileInBox(agentId, path, content)
   } catch (e) {
     const { recordComputerAction } = await import('../computer-activity')
     recordComputerAction({ agentId, kind: 'write_file', target: path, error: e instanceof Error ? e.message : String(e) })

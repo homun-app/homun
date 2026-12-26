@@ -108,6 +108,7 @@ describe.skipIf(process.platform !== 'darwin')('the real sandbox', () => {
   it('computes, writes in its own space and reads linked folders', async () => {
     writeFileSync(join(LINKED, 'listino.txt'), 'sedia 40')
     expect(await go("awk 'BEGIN{print 2*21}'")).toEqual({ ok: true, out: '42' })
+    expect((await go('echo x > "$TMPDIR/prova"')).ok).toBe(true)
     expect((await go(`cat '${LINKED}/listino.txt' > "it's mine.txt" && cp *.txt "$WORKSPACE"`)).ok).toBe(true)
     expect(readFileSync(join(BOX, 'workspace', "it's mine.txt"), 'utf8')).toBe('sedia 40')
   })
@@ -123,6 +124,24 @@ describe.skipIf(process.platform !== 'darwin')('the real sandbox', () => {
     }
     rmSync(join(HOME, '.tmp'), { recursive: true, force: true }); symlinkSync(LINKED, join(HOME, '.tmp'))
     try { expect((await go('touch .tmp/entrato')).ok).toBe(false) } finally { unlinkSync(join(HOME, '.tmp')) }
+  })
+  it('cannot touch what the app keeps about its jobs, nor write there as a file', async () => {
+    mkdirSync(join(HOME, '.sandbot', 'shells'), { recursive: true })
+    for (const command of ['echo 1 > .sandbot/shells/a.pid', 'echo 1 > .SANDBOT/shells/a.pid', 'mv .sandbot via', 'rm -rf .sandbot', 'ln -s /etc/hosts .sandbot/shells/a.log'])
+      expect((await go(command)).ok, command).toBe(false)
+    expect((await check('write-file', { path: '.sandbot/shells/a.pid', content: '1' }, 'bot')).kind).toBe('ask')
+    rmSync(join(HOME, '.sandbot'), { recursive: true }); symlinkSync(LINKED, join(HOME, '.sandbot'))
+    try { await expect(c.confine('bot', 'true')).rejects.toThrow('replaced') } finally { unlinkSync(join(HOME, '.sandbot')) }
+  })
+  it('reads and writes files from inside, so a link swapped in the meantime leads nowhere', async () => {
+    await c.confinedWrite('bot', join(HOME, 'nuova', 'a b.txt'), "città 'x'\n")
+    expect(await c.confinedRead('bot', join(HOME, 'nuova', 'a b.txt'))).toBe("città 'x'\n")
+    writeFileSync(join(OTHER, 'privato2.txt'), 'riservato')
+    symlinkSync(OTHER, join(HOME, 'fuori'))
+    await expect(c.confinedRead('bot', join(HOME, 'fuori', 'privato2.txt'))).rejects.toThrow()
+    await expect(c.confinedWrite('bot', join(HOME, 'fuori', 'privato2.txt'), 'x')).rejects.toThrow()
+    expect(readFileSync(join(OTHER, 'privato2.txt'), 'utf8')).toBe('riservato')
+    unlinkSync(join(HOME, 'fuori'))
   })
   it('cannot reach the network, other files, secrets or the environment of the app', async () => {
     writeFileSync(join(OTHER, 'privato.txt'), 'x'); writeFileSync(join(LINKED, '.env'), 'K=1')
