@@ -20,11 +20,12 @@ import { providerKeyUrl } from '../lib/provider-key-urls'
 import { recommendedModel } from '../lib/recommended-model'
 import { guideModelPills } from '../lib/guide-model-pills'
 import { openAiCompatBase } from '../../../main/agent/live-models'
-import { runLocalModelPolling } from '../lib/guide-local-model'
+import { runLocalModelPolling, type LocalModelUiState } from '../lib/guide-local-model'
 import { ModelPicker } from './ui/ModelPicker'
 // C0 (fase linguaggio): le pillole dei modelli del pannello con chiave, in un file loro
 import { GuideModelPills } from './guide-model-pills'
 import { ProviderMark } from './settings/AddProviderSheet'
+import { Button } from './ui/button'
 import { Text } from './ui/text'
 
 /** I fatti del passo modello per la scena (umore e nuvoletta). */
@@ -110,13 +111,10 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
   const [ollamaModels, setOllamaModels] = useState<ModelInfo[] | null>(null)
   const [ollamaModel, setOllamaModel] = useState<string | null>(null)
   // Integrato: lo stato VERO del download (poll come la scheda Impostazioni)
-  const [localState, setLocalState] = useState<'idle' | 'downloading' | 'ready' | 'other'>('idle')
+  const [localState, setLocalState] = useState<LocalModelUiState>('idle')
   const [localPct, setLocalPct] = useState(0)
   const [localSizeGb, setLocalSizeGb] = useState<number | null>(null)
   const [localInstallError, setLocalInstallError] = useState<string | null>(null)
-  // GC6.2: l'errore del download in PAROLE (il messaggio del daemon), la
-  // ripartenza del polling (pollEpoch) e l'attesa del download appena avviato
-  const [localDownloadError, setLocalDownloadError] = useState<string | null>(null)
   const [pollEpoch, setPollEpoch] = useState(0)
   const expectingDownload = useRef(false)
   const continueBusy = useRef(false)
@@ -241,13 +239,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         // stato downloading del daemon non riportano il pannello indietro
         if (u.state === 'idle' && expectingDownload.current) return
         if (u.sizeGb !== null) setLocalSizeGb(u.sizeGb)
-        if (u.state === 'error') {
-          // l'errore in PAROLE (il messaggio del daemon), pannello pronto a riprovare
-          setLocalState('other')
-          setLocalPct(0)
-          setLocalDownloadError(u.error ?? '')
-          return
-        }
+        expectingDownload.current = false
         setLocalState(u.state)
         setLocalPct(u.pct)
       },
@@ -260,12 +252,11 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
 
   const localInstall = async (): Promise<void> => {
     setLocalInstallError(null)
-    setLocalDownloadError(null)
     const r = await api.localModelInstall().catch(() => null)
-    if (!r) return
-    if (!r.started) {
-      // l'idoneità ricontrollata dal daemon ha rifiutato (per esempio spazio)
-      setLocalInstallError(r.error ?? 'no')
+    if (!r?.started) {
+      // Install refusals are localized by the daemon and include the space needed.
+      if (r?.error) setLocalInstallError(r.error)
+      else setLocalState('error')
       return
     }
     // GC6.2: «Scarico…» SUBITO, con la barra e «Annulla», e il polling
@@ -497,36 +488,13 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
           <div className="h-2.5 overflow-hidden rounded-full bg-background">
             <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
           </div>
-          <Text as="span" size="small" tone="muted" shrink={false} className="flex items-center justify-between gap-3">
-            <span data-testid="guide-local-label">
-              {localState === 'ready' ? t`Scaricato e provato.` : localState === 'downloading' ? `${t`Scarico…`} ${pct}%` : t`Pronto a scaricare.`}
-            </span>
-            {localState === 'downloading' ? (
-              <button
-                type="button"
-                data-testid="guide-local-cancel"
-                className="min-h-[44px] rounded-surface bg-primary px-4 py-2 text-body font-semibold text-primary-foreground transition hover:opacity-90"
-                onClick={() => { void api.localModelCancel().catch(() => undefined) }}
-              >
-                <Trans>Annulla</Trans>
-              </button>
-            ) : localState !== 'ready' ? (
-              <button
-                type="button"
-                data-testid="guide-local-install"
-                className="min-h-[44px] rounded-surface bg-primary px-4 py-2 text-body font-semibold text-primary-foreground transition hover:opacity-90"
-                onClick={() => { void localInstall() }}
-              >
-                <Trans>Scarica</Trans>
-              </button>
-            ) : null}
-          </Text>
-          {localInstallError && <Text tone="destructive" shrink={false} className="m-0">{t`Non posso ora: controlla lo spazio e riprova.`}</Text>}
-          {localDownloadError !== null && (
-            <Text tone="destructive" shrink={false} className="m-0" data-testid="guide-local-download-error">
-              {t`Il download del modello non è riuscito.`} {localDownloadError}
-            </Text>
-          )}
+          <LocalDownloadControls
+            state={localState}
+            pct={pct}
+            installError={localInstallError}
+            onInstall={() => { void localInstall() }}
+            onCancel={() => { void api.localModelCancel().catch(() => undefined) }}
+          />
         </div>
       </div>
     )
@@ -601,5 +569,41 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         ))}
       </div>
     </div>
+  )
+}
+
+export function LocalDownloadControls({ state, pct, installError, onInstall, onCancel }: {
+  state: LocalModelUiState
+  pct: number
+  installError: string | null
+  onInstall(): void
+  onCancel(): void
+}) {
+  const { t } = useLingui()
+  const localDownloadError = state === 'error'
+  const paused = state === 'paused' || (localDownloadError && pct > 0)
+  return (
+    <>
+      <Text as="span" size="small" tone="muted" shrink={false} className="flex items-center justify-between gap-3">
+        <span data-testid="guide-local-label">
+          {state === 'ready' ? t`Scaricato e provato.`
+            : state === 'downloading' ? `${t`Scarico…`} ${pct}%`
+              : paused ? <Trans>Download in pausa · {pct}%</Trans>
+                : !localDownloadError && !installError ? t`Pronto a scaricare.` : null}
+        </span>
+        {state === 'downloading' ? (
+          <Button className="min-h-11" data-testid="guide-local-cancel" onClick={onCancel}><Trans>Annulla</Trans></Button>
+        ) : state !== 'ready' ? (
+          <Button className="min-h-11" data-testid="guide-local-install" onClick={onInstall}>
+            {paused ? t`Riprendi` : localDownloadError || installError ? t`Riprova` : t`Scarica`}
+          </Button>
+        ) : null}
+      </Text>
+      {installError ? <Text tone="destructive" role="alert">{installError}</Text> : localDownloadError && (
+        <Text tone="destructive" role="alert" data-testid="guide-local-download-error">
+          <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>
+        </Text>
+      )}
+    </>
   )
 }

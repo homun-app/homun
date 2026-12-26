@@ -466,7 +466,10 @@ export function createOnboarding(deps: OnboardingDeps) {
     advance: (step: OnboardingStepId, outcome: 'done' | 'skipped'): OnboardingStatus | false => {
       const state = stateOf(deps)
       if (!state) return false
-      const sequence = onboardingStepSequence(availabilityOf(deps))
+      // A saved step must still be escapable while the Mac is being
+      // checked again, or if the computer is no longer available.
+      const available = availabilityOf(deps)
+      const sequence = onboardingStepSequence({ ...available, computer: available.computer || state.step === 'computer' })
       // OA3: dopo la mossa dell'utente, il passo model si chiude da solo se
       // il modello è arrivato mentre la guida era ferma prima
       const next = autoAdvanceOnboarding(
@@ -507,7 +510,16 @@ export function createOnboarding(deps: OnboardingDeps) {
       const state = stateOf(deps)
       if (!state) return false
       const sequence = onboardingStepSequence(availabilityOf(deps))
-      const next = autoAdvanceOnboarding(state, { modelReady: modelReadyOf(deps), computerReady: computerReadyOf(deps) }, sequence)
+      const modelReady = modelReadyOf(deps)
+      // Back revisits the model without rewinding the saved step.
+      if (modelReady && state.skipped.includes('model') && guideOpenOf(state)) {
+        deps.setSetting(ONBOARDING_STATE_SETTING, {
+          ...state, done: [...state.done, 'model'], skipped: state.skipped.filter(step => step !== 'model')
+        })
+        deps.emit({ type: 'onboarding', ...statusOf(deps) })
+        return false
+      }
+      const next = autoAdvanceOnboarding(state, { modelReady, computerReady: computerReadyOf(deps) }, sequence)
       if (next === state) return false
       deps.setSetting(ONBOARDING_STATE_SETTING, next)
       reachChatIfChat(next)

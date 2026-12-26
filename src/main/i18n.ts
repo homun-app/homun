@@ -35,6 +35,8 @@ export interface MainStrings {
     later: string
     downloadingTitle: string
     downloadFailed: string
+    downloadHelp: string
+    installHelp: string
     installFailed: string
     daemonStillRunning: string
     readyTitle: string
@@ -81,9 +83,11 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
       downloadingTitle: 'Download della versione {version}',
       downloadFailed: 'Download non riuscito',
       readyTitle: 'Aggiornamento pronto',
-      readyBody: 'La nuova versione è stata scaricata. Vuoi riavviare Homun per installarla?',
+      readyBody: 'Riavvia Homun per installare la nuova versione. Se scegli «Più tardi», chiudere Homun non basta. Quando vuoi installarla, vai in Impostazioni › Generali › Controlla aggiornamenti.',
+      downloadHelp: 'Controlla la connessione e lo spazio libero sul Mac. Per riprovare, vai in Impostazioni › Generali › Controlla aggiornamenti.',
+      installHelp: 'Puoi continuare a usare questa versione. Per riprovare, vai in Impostazioni › Generali › Controlla aggiornamenti.',
       installFailed: 'Aggiornamento non installato',
-      daemonStillRunning: 'Homun non ha potuto confermare l’arresto del servizio in background. Riprova tra poco.',
+      daemonStillRunning: 'Homun non è riuscito a chiudersi. Tra poco riprova da Impostazioni › Generali › Controlla aggiornamenti.',
       restartNow: 'Riavvia ora',
       onQuit: 'Alla chiusura',
       progressTitle: 'Aggiornamento Homun',
@@ -123,9 +127,11 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
       downloadingTitle: 'Downloading version {version}',
       downloadFailed: 'Download failed',
       readyTitle: 'Update ready',
-      readyBody: 'The new version has been downloaded. Restart Homun to install it?',
+      readyBody: 'Restart Homun to install the new version. If you choose “Later”, quitting Homun won’t install it. When you’re ready, go to Settings › General › Check for updates.',
+      downloadHelp: 'Check your internet connection and the free space on your Mac. To try again, go to Settings › General › Check for updates.',
+      installHelp: 'You can keep using this version. To try again, go to Settings › General › Check for updates.',
       installFailed: 'Update not installed',
-      daemonStillRunning: 'Homun couldn’t confirm that the background service stopped. Try again shortly.',
+      daemonStillRunning: 'Homun couldn’t close. In a moment, try again from Settings › General › Check for updates.',
       restartNow: 'Restart now',
       onQuit: 'On quit',
       progressTitle: 'Homun update',

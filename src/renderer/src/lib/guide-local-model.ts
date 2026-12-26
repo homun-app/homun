@@ -13,14 +13,12 @@ export interface LocalModelStatusLike {
   model: { sizeGb: number }
 }
 
-export type LocalModelUiState = 'idle' | 'downloading' | 'ready' | 'other' | 'error'
+export type LocalModelUiState = 'idle' | 'downloading' | 'ready' | 'other' | 'paused' | 'error'
 
 export interface LocalModelUi {
   state: LocalModelUiState
   pct: number
   sizeGb: number | null
-  /** solo con state 'error' */
-  error?: string
 }
 
 export interface LocalModelPollOpts {
@@ -47,7 +45,7 @@ export function localModelUiOf(st: LocalModelStatusLike): LocalModelUi {
     : 0
   if (st.state === 'downloading') return { state: 'downloading', pct: Math.max(pct, 1), sizeGb }
   if (st.state === 'ready' || st.state === 'running') return { state: 'ready', pct: 100, sizeGb }
-  if (st.state === 'error') return { state: 'error', pct: 0, sizeGb, ...(st.error ? { error: st.error } : {}) }
+  if (st.state === 'error' || st.state === 'paused') return { state: st.state, pct, sizeGb }
   if (st.state === 'not-installed' || st.state === 'idle') return { state: 'idle', pct: 0, sizeGb }
   return { state: 'other', pct, sizeGb }
 }
@@ -72,14 +70,14 @@ export async function runLocalModelPolling(opts: LocalModelPollOpts): Promise<vo
     }
     if (!opts.isAlive()) return
     const ui = localModelUiOf(st)
-    opts.onUi(ui)
-    if (ui.state === 'ready' || ui.state === 'error') return
-    if (st.state !== 'downloading') {
-      // il download atteso può metterci qualche lettura a girare
-      if (!(opts.expecting?.() && ++idleReads <= maxIdle)) return
-    } else {
-      idleReads = 0
+    const waiting = ui.state === 'idle' && opts.expecting?.()
+    if (waiting && ++idleReads > maxIdle) {
+      opts.onUi({ ...ui, state: 'error' })
+      return
     }
+    opts.onUi(ui)
+    if (!waiting && ui.state !== 'downloading') return
+    if (ui.state === 'downloading') idleReads = 0
     await opts.delay(interval)
     if (!opts.isAlive()) return
   }

@@ -528,3 +528,29 @@ describe('OAC1 guideOpen: lo stato dice se la guida è aperta, qualunque sia la 
     expect(status.guideOpen).toBe(false)
   })
 })
+
+it('reports a model connected after going back from permissions without moving past permissions', async () => {
+  const guide = createOnboarding(deps)
+  await guide.start()
+  guide.advance('welcome', 'done')
+  guide.advance('model', 'skipped')
+  log.providers.push({ id: 'one', name: 'One', kind: 'openai', baseUrl: 'https://example.test', apiKey: '', enabled: true })
+  log.settings['models.main'] = { providerId: 'one', model: 'chosen' }
+  guide.modelBecameReady()
+  expect(log.events.at(-1)).toMatchObject({
+    type: 'onboarding', modelReady: true, state: { step: 'approvals', done: ['welcome', 'model'], skipped: [] }
+  })
+})
+
+it('can leave a saved computer step even if it is unavailable after reopening', async () => {
+  deps.stepAvailability = () => ({ computer: true, memory: false })
+  const guide = createOnboarding(deps)
+  await guide.start()
+  guide.advance('welcome', 'done')
+  guide.advance('model', 'skipped')
+  deps.stepAvailability = () => ({ computer: false, memory: false })
+  const resumed = createOnboarding(deps)
+  await resumed.start()
+  if (resumed.status().state?.step === 'computer') resumed.advance('computer', 'skipped')
+  expect(resumed.status().state?.step).toBe('approvals')
+})

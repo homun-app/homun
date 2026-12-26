@@ -8,11 +8,12 @@
 // Il server del bundle ufficiale si cerca dove l'app lo mette
 // (Resources/vendor/llama, extraResources) e in dev nella vendor/ del repo
 // (scripts/fetch-llama.mjs), come fa il motore Engramma col suo .node.
-import { existsSync, rmSync, statfs } from 'node:fs'
-import { homedir, totalmem } from 'node:os'
+import { existsSync, rmSync } from 'node:fs'
+import { totalmem } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { MainModel, ProviderConfig } from '../shared/types'
+import { freeDiskBytesOf } from '../main/sandbox/disk-space'
 import { dataDir } from '../main/store/db'
 import { uiText } from '../main/ui-language'
 import { UI } from '../shared/ui-messages'
@@ -133,27 +134,13 @@ export async function ensureLocalTurnProvider(p: ProviderConfig): Promise<Provid
   return { ...p, baseUrl, apiKey }
 }
 
-/**
- * L3.3: i FATTI della macchina per l'idoneità (architettura, RAM GB, byte
- * liberi nella home — dove vive il data dir). freeDisk null se non noto.
- * (statfs è sincrono solo in callback: si legge una volta e si cachea)
- */
-let cachedFreeDisk: number | null | undefined
+// A retry must see space freed since the previous attempt, on the volume
+// where the model will actually be stored.
 export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes: number | null } {
-  if (cachedFreeDisk === undefined) {
-    try {
-      statfs(homedir(), (err, st) => {
-        cachedFreeDisk = err ? null : Number(st.bsize) * Number(st.bavail)
-      })
-    } catch {
-      cachedFreeDisk = null
-    }
-  }
-  const free = typeof cachedFreeDisk === 'number' ? cachedFreeDisk : null
   return {
     arch: process.arch,
     ramGb: Math.floor(totalmem() / 1024 ** 3),
-    freeDiskBytes: free
+    freeDiskBytes: freeDiskBytesOf(dataDir())
   }
 }
 

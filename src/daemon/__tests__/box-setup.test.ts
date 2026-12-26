@@ -1092,3 +1092,26 @@ describe('S2: l\'annullamento mentre il .part si apre non lascia errori in giro 
     }
   })
 })
+
+describe('reopening after the last installer byte was saved', () => {
+  it.each([true, false])('verifies a complete partial file before opening it (valid: %s)', async (valid) => {
+    const fetch = vi.fn(async () => new Response(null, { status: 416 }))
+    const h = harness({ fetch })
+    h.settings.set('box.setup', st({ phase: 'verifying' }))
+    const part = join(h.dir, 'finto.pkg.part')
+    writeFileSync(part, Buffer.alloc(8, valid ? 7 : 9))
+    h.containerAppears()
+    const ctl = createBoxSetup(h.deps)
+    await ctl.resumeAtBoot()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(existsSync(part)).toBe(false)
+    if (valid) {
+      expect(ctl.state().phase).toBe('ready')
+      expect(h.opened).toEqual([join(h.dir, 'finto.pkg')])
+      expect(h.cliCalls.map(call => call[1])).toEqual(expect.arrayContaining(['--check-signature', '--assess']))
+    } else {
+      expect(ctl.state().error?.code).toBe('sha256')
+      expect(h.opened).toHaveLength(0)
+    }
+  })
+})

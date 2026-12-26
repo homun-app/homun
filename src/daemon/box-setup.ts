@@ -324,11 +324,16 @@ export async function downloadPkg(opts: {
   fetch: typeof fetch
   url: string
   partPath: string
+  expectedBytes?: number
   onProgress(p: { bytes: number; total: number }): void
   signal: AbortSignal
 }): Promise<void> {
   mkdirSync(dirname(opts.partPath), { recursive: true })
   const have = existsSync(opts.partPath) ? statSync(opts.partPath).size : 0
+  // A shutdown can leave all bytes on disk before verification. Requesting
+  // bytes past the end would fail on every retry. Let verify() check the
+  // file, including its size, and discard it if any check fails.
+  if (opts.expectedBytes !== undefined && have >= opts.expectedBytes) return
   const headers: Record<string, string> = {}
   if (have > 0) headers.range = `bytes=${have}-`
   const res = await opts.fetch(opts.url, { headers, signal: opts.signal })
@@ -542,6 +547,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
           fetch: deps.fetch,
           url: cfg.url,
           partPath,
+          expectedBytes: total,
           onProgress: (p) => { apply({ type: 'download-progress', bytes: p.bytes, total: p.total || total }) },
           signal
         })

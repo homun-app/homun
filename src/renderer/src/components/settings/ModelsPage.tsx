@@ -477,7 +477,7 @@ function LocalModelCard() {
               <p className={`text-small ${st.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
                 {st.state === 'downloading' && <Trans>Download {pct ?? 0}%</Trans>}
                 {st.state === 'paused' && <Trans>Download in pausa · {pct ?? 0}%</Trans>}
-                {st.state === 'error' && (st.error ?? '')}
+                {st.state === 'error' && <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>}
               </p>
               <div className="flex items-center gap-2">
                 {actions.cancel && (

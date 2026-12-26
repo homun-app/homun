@@ -167,8 +167,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   // spegne SOLO se quel pid è davvero un nostro binario (mai l'Homebrew);
   // un problema qui non ferma il daemon
   {
-    const { localModelBootCleanup, localModelFacts } = await import('./local-model')
-    localModelFacts() // precarica i fatti macchina (il disco arriva async)
+    const { localModelBootCleanup } = await import('./local-model')
     void localModelBootCleanup()
   }
   // fase box-container (BX4): la sonda del MOTORE del box al boot — in auto
@@ -1203,12 +1202,9 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       } catch (e) {
         console.error('[sandbotd] scadenze sottoagenti:', e)
       }
-      // fase locale (L2.3): lo spegnimento del modello integrato dopo 10
-      // minuti senza richieste (come il keep_alive di Ollama) e il refresh
-      // dei fatti macchina (il disco libero arriva async al primo tick)
+      // Stop an idle built-in model after ten minutes.
       try {
-        const { localModelIdleTick, localModelFacts } = await import('./local-model')
-        localModelFacts()
+        const { localModelIdleTick } = await import('./local-model')
         localModelIdleTick()
       } catch {
         // il modello integrato non deve mai fermare il tick

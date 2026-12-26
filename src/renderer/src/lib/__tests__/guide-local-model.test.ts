@@ -79,3 +79,24 @@ describe('GC6.2: il driver del polling del modello integrato', () => {
     expect(ui).toEqual([{ state: 'error', pct: 0, sizeGb: null }])
   })
 })
+
+describe('resuming a built-in model download in the guide', () => {
+  it.each(['paused', 'error'])('keeps saved progress for %s and omits internal details', async (state) => {
+    const ui: LocalModelUi[] = []
+    const api = fakeApi([st('downloading', 30), { ...st(state, 40), error: 'ECONNRESET /private/file' }])
+    await runLocalModelPolling({
+      status: api.status, onUi: u => ui.push(u), isAlive: () => true,
+      delay: async () => {}, expecting: () => true
+    })
+    expect(ui.slice(1)).toEqual([{ state, pct: 40, sizeGb: 2.5 }])
+  })
+
+  it('offers another attempt when the download never starts', async () => {
+    const ui: LocalModelUi[] = []
+    await runLocalModelPolling({
+      status: async () => st('not-installed'), onUi: u => ui.push(u), isAlive: () => true,
+      delay: async () => {}, expecting: () => true, maxIdleReads: 2
+    })
+    expect(ui.at(-1)?.state).toBe('error')
+  })
+})

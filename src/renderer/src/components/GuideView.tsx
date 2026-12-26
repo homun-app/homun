@@ -132,11 +132,11 @@ function StepDots({ current, reachedEnd, withComputer }: { current: GuideUiStep;
     computer: t`Computer`,
     approvals: t`Permessi`
   }
-  const idx = UI_STEPS.indexOf(current)
+  const idx = visible.findIndex((step) => step === current)
   return (
     <div className="flex items-center gap-3" data-testid="guide-rail" aria-label={t`Avanzamento`}>
       {visible.map((s, i) => {
-        const cur = i === Math.min(idx, 2) && !reachedEnd
+        const cur = i === idx && !reachedEnd
         const done = i < idx || reachedEnd
         return (
           <span key={s} className="flex items-center gap-2">
@@ -446,12 +446,16 @@ export function GuideView() {
 
   // le strade del passo modello le porta la RPC (scoperta asincrona)
   useEffect(() => {
-    if (state?.step === 'model' && !paths) {
+    if ((backTo ?? state?.step) === 'model' && !paths) {
       void api.onboardingState()
-        .then((s) => { if (s) useStore.setState({ onboarding: s }) })
+        .then(({ providerPaths }) => {
+          // Discovery may finish after the person has moved to another step.
+          const current = useStore.getState().onboarding
+          if (current && providerPaths) useStore.setState({ onboarding: { ...current, providerPaths } })
+        })
         .catch(() => undefined)
     }
-  }, [state?.step, paths])
+  }, [state?.step, backTo, paths])
 
   const mainAgent = agents.find((a) => a.id === mainAgentId) ?? null
   const savedAvatar = mainAgent ? appearance(mainAgent, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c3' as const }
@@ -469,7 +473,8 @@ export function GuideView() {
   // passo Pronto (solo UI, G6) sta fra i permessi scelti e la chat
   const reachedReady = daemonStep === 'approvals' && guideReadyAt === state.startedAt
   const uiStep: GuideUiStep = backTo ?? (daemonStep === 'approvals' && reachedReady ? 'ready' : daemonStep as GuideUiStep)
-  const stepIdx = UI_STEPS.indexOf(uiStep)
+  const steps = UI_STEPS.filter((step) => step === 'ready' || sequence.includes(step) || step === daemonStep)
+  const stepIdx = steps.indexOf(uiStep)
 
   // il nome per le frasi: sul passo Tu quello digitato finora (vuoto =
   // saluto iniziale), altrove il nome vero del bot
@@ -538,11 +543,13 @@ export function GuideView() {
       return
     }
     if (uiStep === 'model') {
-      if (backTo) { setBackTo(null); return }
-      // la Continua del pannello aperto (salva il provider e models.main: il
-      // passo si chiude da solo, modelBecameReady); senza pannello con
-      // Continua, il modelReady del daemon avanza direttamente
       const fn = modelContinueRef.current
+      if (backTo) {
+        // Save a new selection even when the persisted step is already ahead.
+        if (fn && modelLocalReady) void fn().then((saved) => { if (saved) setBackTo(null) })
+        else if (modelReady) setBackTo(null)
+        return
+      }
       if (fn) void fn().then((done) => { if (!done && modelReady) void advance('model', 'done') })
       else if (modelReady) void advance('model', 'done')
       return
@@ -571,16 +578,12 @@ export function GuideView() {
     }
   }
   const onSkip = (): void => {
+    if (backTo) { setBackTo(null); return }
     if (uiStep === 'model') void advance('model', 'skipped')
     if (uiStep === 'computer') void advance('computer', 'skipped')
   }
   const onBack = (): void => {
-    if (backTo) {
-      // si era già indietro: o un passo ancora prima, o si torna al passo vero
-      setBackTo(UI_STEPS[UI_STEPS.indexOf(backTo) - 1] ?? null)
-      return
-    }
-    const prev = UI_STEPS[stepIdx - 1]
+    const prev = steps[stepIdx - 1]
     if (prev) setBackTo(prev)
   }
 
@@ -691,7 +694,7 @@ export function GuideView() {
               computer={sequence.includes('computer') || state.done.includes('computer') ? computerDoneForSummary : 'off'}
             />
           )}
-          {daemonStep === 'computer' && <GuideComputerStep />}
+          {uiStep === 'computer' && <GuideComputerStep />}
           {daemonStep === 'memory' && (
             <StepPanel stepKey="memory" testId="guide-step-memory">
               <h1 className="m-0 font-display text-page font-semibold">{t`Prossimamente`}</h1>

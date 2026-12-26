@@ -3758,6 +3758,10 @@ msgstr "download del modello… {0}%"
 msgid "Download in pausa · {0}%"
 msgstr "Download in pausa · {0}%"
 
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Download in pausa · {pct}%"
+msgstr "Download in pausa · {pct}%"
+
 #. placeholder {0}: memoryProgress.error
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Download non riuscito: {0}"
@@ -5004,8 +5008,9 @@ msgid "localModel.downloadFailed"
 msgstr "Il download del modello integrato non è riuscito: {message}"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Il download del modello non è riuscito."
-msgstr "Il download del modello non è riuscito."
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova."
+msgstr "Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7384,10 +7389,6 @@ msgstr "Non ora"
 msgid "Non parte"
 msgstr "Non parte"
 
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Non posso ora: controlla lo spazio e riprova."
-msgstr "Non posso ora: controlla lo spazio e riprova."
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Non riesco a cercare nel registro"
 msgstr "Non riesco a cercare nel registro"
@@ -8976,6 +8977,7 @@ msgstr "Riporta qui"
 msgid "riprendi"
 msgstr "riprendi"
 
+#: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/TeamMission.tsx
@@ -9077,6 +9079,7 @@ msgstr "riprova"
 msgid "Impossibile verificare le cartelle collegate."
 msgstr "Impossibile verificare le cartelle collegate."
 
+#: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/App.tsx
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx

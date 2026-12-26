@@ -580,7 +580,7 @@ function startDownload(version: string): void {
   if (downloading) return
   downloading = true
   progressWindow = createUpdateProgressWindow(version)
-  void au().downloadUpdate().catch((error) => {
+  void au().downloadUpdate().catch(() => {
     downloading = false
     progressWindow?.close()
     progressWindow = null
@@ -588,7 +588,7 @@ function startDownload(version: string): void {
     dialog.showMessageBoxSync({
       type: 'error',
       message: mainStrings().updater.downloadFailed,
-      detail: error instanceof Error ? error.message : String(error)
+      detail: mainStrings().updater.downloadHelp
     })
   })
 }
@@ -650,7 +650,6 @@ export async function installAfterDaemonStopped(opts: InstallUpdateOptions = {})
   })
 
   const timeoutMs = opts.quitTimeoutMs ?? INSTALL_QUIT_TIMEOUT_MS
-  const showError = opts.onErrorDialog ?? showInstallErrorDialog
   const updater = au()
   let settled = false
   const clearWatchers = (): void => {
@@ -668,7 +667,9 @@ export async function installAfterDaemonStopped(opts: InstallUpdateOptions = {})
     setInstallingUpdate(false)
     updaterLog?.line('update-install-rollback', { reason: detail, ms: updaterLog.sinceBoot() })
     void Promise.resolve(installHooks.resumeClient()).catch(() => undefined)
-    showError(detail)
+    // Keep diagnostics available to the lifecycle log and injected observer.
+    if (opts.onErrorDialog) opts.onErrorDialog(detail)
+    else showInstallErrorDialog(exitConfirmed ? mainStrings().updater.installHelp : mainStrings().updater.daemonStillRunning)
   }
   const onUpdaterError = (error: unknown): void => {
     rollback(error instanceof Error ? error.message : String(error))
