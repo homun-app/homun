@@ -7,7 +7,7 @@
 // pagine costruite in JavaScript. Nessun Docker, nessuna rete, nessun Electron.
 import { describe, expect, it } from 'vitest'
 import {
-  refInfo, browserActionRisk, controlSnapshot, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl,
+  refInfo, siteRequestsPending, browserActionRisk, controlSnapshot, focusFormDialog, truncateSnapshot, snapshotChallenge, browserPageUrl,
   composeBrowserResult, COMMIT_WORDS, CREDENTIAL_FIELD_WORDS, SNAPSHOT_MAX_CHARS,
   CREDENTIAL_DENY_TEXT, INVALID_REF_DENY_TEXT, type BrowserActionRisk
 } from '../browser-guard'
@@ -21,6 +21,20 @@ const SNAP = [
   '- link "Vedi il menu" [ref=e2]',
   '- button "Sign up now" [ref=e10]'
 ].join('\n')
+
+describe('siteRequestsPending', () => {
+  it.each([
+    ['answered', '1. [GET] https://shop.example/a => [200] OK', false],
+    ['failed', '1. [GET] https://shop.example/a => [FAILED] net::ERR', false],
+    ['same site', '1. [POST] https://shop.example/api', true],
+    ['subdomain', '12. [GET] https://api.shop.example/api', true],
+    ['another site', '1. [GET] https://tracker.example/x', false],
+    ['no requests', '', false]
+  ])('%s', (_, line, pending) => {
+    expect(siteRequestsPending('### Result\n' + line, 'https://www.shop.example/')).toBe(pending)
+  })
+  it('knows nothing without a page', () => expect(siteRequestsPending('1. [GET] https://shop.example/a', '')).toBe(false))
+})
 
 describe('refInfo: il parser dei ref dell\'ultimo snapshot', () => {
   it('ruolo, nome e testo dell\'elemento col ref GIUSTO', () => {

@@ -83,6 +83,8 @@ interface FakeToolCall { id: string; name: string; arguments: string }
 interface FakeResp {
   lengthLimit?: boolean
   afterTextError?: Error
+  /** `text` arriving in more than one chunk */
+  pieces?: string[]
   text?: string
   toolCalls?: FakeToolCall[]
   /** fase 8: lo stream non risponde mai (test delle scadenze) */
@@ -581,7 +583,7 @@ vi.mock('../llm', () => ({
         if (r.error) throw r.error
         // B2 (fase b20-bug): ragionamento e uso della chiamata, come i provider veri
         if (r.reasoning) yield { reasoningDelta: r.reasoning }
-        if (r.text) yield { textDelta: r.text }
+        for (const piece of r.pieces ?? (r.text ? [r.text] : [])) yield { textDelta: piece }
         if (r.afterTextError) throw r.afterTextError
         if (r.lengthLimit) yield { finishReason: 'length', toolCalls: r.toolCalls, usage: r.usage }
         else if (r.toolCalls) yield { toolCalls: r.toolCalls, finishReason: 'tool_calls' }
@@ -6725,6 +6727,108 @@ describe('fase 11b: il browser del bot nel loop', () => {
         expect(said[0]!.length).toBeLessThan(reply.length + 200)
       } else expect(said[0]).not.toContain('il treno delle')
     } finally { for (const spy of spies) spy.mockRestore() }
+  })
+
+  it.each([
+    { name: 'a price that was read', pieces: ['Il treno delle 08:20 ', 'costa 59,90 € ', 'e arriva alle 13:05.'], live: 'Il treno delle 08:20 costa 59,90 € e arriva alle' },
+    { name: 'a price nobody read', pieces: ['Ho guardato gli orari. ', 'Il treno costa 29,90 € ', 'ed è comodo.'], live: 'Ho guardato gli orari. Il treno costa ' },
+    { name: 'a booking that never happened', pieces: ['Ecco. ', 'Ho prenotato ', 'il posto.'], live: 'Ecco. ' }
+  ])('shows a reply live after reading a page, except for $name', async ({ pieces, live }) => {
+    const browser = await import('../browser')
+    const url = 'https://treni.example/'
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
+      vi.spyOn(browser, 'callBrowserTool').mockResolvedValue({ output: trainPage, meta: { browserPage: true, url } })
+    ]
+    try {
+      const events: import('../../../shared/types').SandbotEvent[] = []
+      h.llm.queue = [{ toolCalls: [{ id: 'a', name: 'browser_snapshot', arguments: '{}' }] }, { text: pieces.join(''), pieces }]
+      await runTurn(AGENT, 'Leggi treni.example e dimmi cosa vedi', e => { events.push(e) })
+      const rows = events.filter(e => e.type === 'live-reply' && e.text) as Array<{ text: string; entryId: number }>
+      // The first reply only: a refused one is followed by another round
+      expect(rows.filter(e => e.entryId === rows[0]!.entryId).at(-1)?.text.trimEnd()).toBe(live.trimEnd())
+    } finally { for (const spy of spies) spy.mockRestore() }
+  })
+
+  describe('several browser actions in one message', () => {
+    const url = 'https://spa.example/prenota'
+    const act = (id: string, name: string, args: Record<string, unknown>) => ({ id, name, arguments: JSON.stringify(args) })
+    const results = () => h.db.entries.filter(e => e.kind === 'tool-result').map(e => e.content)
+    const series = [act('1', 'browser_select', { ref: 'e2', values: ['uno'] }), act('2', 'browser_click', { ref: 'e2' }), act('3', 'browser_click', { ref: 'e2' })]
+    const run = async (toolCalls: FakeToolCall[], reply?: (n: number, tool: string) => { output: string; meta: Record<string, unknown> } | Error) => {
+      browserState.available = true
+      browserState.calls.length = 0
+      const browser = await import('../browser')
+      let n = 0
+      const spy = reply && vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_, tool, input) => {
+        browserState.calls.push({ tool, input })
+        const r = reply(++n, tool)
+        if (r instanceof Error) throw r
+        return r
+      })
+      try {
+        h.llm.queue = [{ toolCalls }, { text: 'Fatto.' }]
+        await runTurn(AGENT, 'Compila il modulo', emit)
+      } finally { spy?.mockRestore() }
+    }
+    const page = (extra: Record<string, unknown> = {}) => ({ output: '- button "Avanti" [ref=e8]', meta: { browserPage: true, url, ...extra } })
+
+    it('runs them all and shows the page once, after the last', async () => {
+      await run(series, () => page())
+      expect(browserState.calls.map(c => c.tool)).toEqual(['browser_select', 'browser_click', 'browser_click'])
+      expect(results().map(r => r.includes('Avanti'))).toEqual([false, false, true])
+      expect(results()[0]).toMatch(/^Done\./)
+      // The first page already made the turn untrusted
+      expect(h.db.entries.filter(e => e.kind === 'tool-result').every(e => e.meta?.webEvidence)).toBe(true)
+    })
+
+    it.each([
+      ['the address changes', page({ url: 'https://spa.example/altro' })],
+      ['the action fails', page({ browserError: true })],
+      ['a menu waits for a choice', page({ selection: 'pending' })],
+      ['a challenge appears', page({ challenge: true })]
+    ])('stops when %s, and shows that page', async (_, second) => {
+      await run(series, n => n === 2 ? second : page())
+      expect(browserState.calls).toHaveLength(2)
+      expect(results()[1]).toContain('Avanti')
+      expect(results()[2]).toMatch(/^Not run\./)
+    })
+
+    it('never types a credential, and nothing after it runs', async () => {
+      await run([act('0', 'browser_type', { ref: 'e5', text: 'segreta' }), ...series], () => page())
+      expect(browserState.calls).toHaveLength(0)
+      expect(results().slice(1).every(r => r.startsWith('Not run.'))).toBe(true)
+    })
+
+    it('asks for the action that needs it in the middle of a series, and stops on a refusal', async () => {
+      const done = run([series[0]!, act('2', 'browser_click', { ref: 'e7' }), series[2]!], () => page())
+      await vi.waitFor(() => expect(h.db.entries.some(e => e.kind === 'approval' && e.meta?.status === 'pending')).toBe(true))
+      resolveApproval(AGENT, String(h.db.entries.find(e => e.kind === 'approval')!.meta?.approvalId), 'deny', 'once')
+      await done
+      expect(browserState.calls.map(c => c.tool)).toEqual(['browser_select'])
+      expect(results()[2]).toMatch(/^Not run\./)
+    })
+
+    it('says once that known steps can go together, where there are fields to fill', async () => {
+      const browser = await import('../browser')
+      const form = '- textbox "Nome" [ref=e3]\n- textbox "Città" [ref=e4]'
+      const last = vi.spyOn(browser, 'lastSnapshotOf').mockReturnValue(form)
+      try { await run([act('1', 'browser_snapshot', {}), act('2', 'browser_snapshot', {})], () => page()) } finally { last.mockRestore() }
+      expect(results().map(r => r.includes('can go together'))).toEqual([true, false])
+    })
+
+    it('stops when an action is refused, and still asks for each one that needs it', async () => {
+      await run([act('1', 'browser_click', { ref: 'gone' }), ...series], () => page())
+      // Only the fresh read after the missing reference
+      expect(browserState.calls.map(c => c.tool)).toEqual(['browser_snapshot'])
+      expect(results().slice(1).every(r => r.startsWith('Not run.'))).toBe(true)
+    })
+
+    it('does not hold back a page that is read, opened or left', async () => {
+      await run([act('1', 'browser_open', { url: 'https://spa.example/' }), act('2', 'browser_snapshot', {}), act('3', 'browser_click', { ref: 'e2' })], () => page())
+      expect(results().every(r => r.includes('Avanti'))).toBe(true)
+    })
   })
 
   it('rejects reversed fields, suppresses inverted results and resumes an unfinished selection', async () => {

@@ -6,7 +6,7 @@ import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, quotedFromPage, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, nestedField, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -75,7 +75,7 @@ import { normalizeGroupAutonomy, squadAlwaysAsks, delegationSquadId } from '../s
 import { missionGrantTarget, missionGrantKey } from '../squad-approvals'
 import { unknownToolMessage, offeredToolNames } from '../../mcp/unknown-tool'
 import { boxEngineErrorCodeOf, describeBoxEngineError } from '../../sandbox/engine'
-import { expandFacadeCall, FACADE_ACTIONS } from '../facades'
+import { expandFacadeCall, FACADES, FACADE_ACTIONS } from '../facades'
 import { parseTextToolCalls, stripTextToolCallBlocks, hasRawToolCallBlocks } from '../text-tool-calls'
 import { ensureLocalTurnProvider } from '../../../daemon/local-model'
 import { argGuardVerdict, redactGuardedArgs, userChatTextsOf } from '../arg-guard'
@@ -95,6 +95,18 @@ function forcedOriginApproval(tool: string): Extract<permissions.Verdict, { kind
     reason: `${tool}: the turn is not the user's — creating bots or groups requires their approval`,
     ui: ui(UI.approvalForcedOrigin)
   }
+}
+
+/** Browser actions that can follow one another without reading the page in between. */
+const SERIES_ACTIONS = new Set(['browser_click', 'browser_type', 'browser_select', 'browser_press_key'])
+
+const SERIES_HINT = 'Steps already known on this page can go together: send the type, select and click calls in one message. The page comes after the last one.'
+
+/** The internal name of the call right after `id` in the same message, if it is a browser action. */
+function nextBrowserAction(calls: readonly ToolCall[], id: string): string {
+  const next = calls[calls.findIndex(c => c.id === id) + 1]
+  if (!next || next.name !== 'browser') return next?.name ?? ''
+  try { return FACADES.browser!.actions[String(JSON.parse(next.arguments).action)]?.internal ?? '' } catch { return '' }
 }
 
 const routinesLine = async (agentId: string) => { const own = await ownRoutines(agentId); return own && own + '\n' }
@@ -228,6 +240,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     }
     return checkOffer(target,text,observedPage)
   }
+  let seriesHinted = false
   let corrections = 0
   let previousGap = ''
   // A reply cut by the output limit or by the connection is continued from
@@ -465,6 +478,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (ctx.replyTurn) emit({ type: 'activity', agentId, activity: null })
 
     let acc = ''
+    let known: Set<string> | undefined
+    let drafted = false
     // B2 (fase b20-bug): il ragionamento di QUESTA chiamata (motivo della risposta vuota)
     let callReasoning = ''
     let final: { text: string; toolCalls: ToolCall[]; finishReason: string }
@@ -492,8 +507,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // chiamata in corso si mostra in DIRETTA in una bolla provvisoria.
             // Se può ancora diventare NO_RESPONSE (R4.6) o è solo un
             // segnaposto (R4.3) non si mostra: si aspetta
-            if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !sawBrowser && !sawWeb && !couldBecomeNoResponse(cut + acc) && !isPlaceholderText(cut + acc)) {
-              emit({ type: 'live-reply', agentId, entryId: entry.id, text: cut + acc })
+            // After a page or a search, only what was read is shown before the final checks
+            if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !submitted && !reversed && !couldBecomeNoResponse(cut + acc) && !isPlaceholderText(cut + acc)) {
+              const draft = sawBrowser || sawWeb ? showableDraft(cut + acc, known ??= figuresIn(turnPrep.messages.map(m => typeof m.content === 'string' ? m.content : '').join('\n'))) : cut + acc
+              if (draft || drafted) emit({ type: 'live-reply', agentId, entryId: entry.id, text: draft })
+              drafted = !!draft
             }
           }
           if (ch.reasoningDelta) {
@@ -953,6 +971,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let paused = false
 
     startWork()
+    // Browser actions sent together: the first one that surprises stops the others
+    let seriesStopped = false
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
@@ -1720,6 +1740,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult('Browser action blocked by permission rules.', { browserDeny: true })
           continue
         }
+        if (SERIES_ACTIONS.has(call.name)) {
+          if (seriesStopped) {
+            pushResult('Not run. An earlier action of this message did not go as planned or changed the page. Continue from the last page you received.', { browserDeny: true, seriesStopped: true })
+            continue
+          }
+          // Cleared below, only by an action that went as planned
+          seriesStopped = true
+        }
         const wrapper = String(input.ref ?? '')
         const child = call.name === 'browser_type' && /^(generic|group|label)$/.test(browser.refInfoOf(agentId, wrapper)?.role ?? '') ? nestedField(browser.lastSnapshotOf(agentId) ?? '', wrapper) : undefined
         if (child) {
@@ -2204,9 +2232,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             bOutput = (reversed ? 'MISMATCH: results in reverse order. Correct the search before continuing.' :
               'Check field labels and results.') + reminder() + '\n' + bOutput
           }
+          // Said once, where it helps: a page with several fields to fill
+          if (!seriesHinted && !bMeta.challenge && (observedPage.match(/^\s*- (?:textbox|searchbox|combobox|spinbutton|checkbox|radio)\b.*\[ref=/gm)?.length ?? 0) >= 2) {
+            seriesHinted = true
+            bOutput = SERIES_HINT + '\n' + bOutput
+          }
           const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
             !bMeta.challenge && !bMeta.selection && !bMeta.formState && !bMeta.loginForm && !submitted
+          const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.error && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
+            !bMeta.browserRestarted && (bMeta.selection === undefined || bMeta.selection === 'verified') && !submitted && !reversed && !sentForm &&
+            String(bMeta.url ?? '') === page
+          if (asPlanned) {
+            seriesStopped = false
+            if (SERIES_ACTIONS.has(nextBrowserAction(final.toolCalls, call.id))) {
+              pushResult('Done. ' + (bMeta.selection ? 'The field matches the selected option. ' : '') + 'The page follows the last action of this message.', { ...bMeta, webEvidence: true, seriesStep: true })
+              continue
+            }
+          }
           pushResult(evidence, { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
             ...(observation ? {transientObservation:st.turnEntryId}:{}) })
           continue

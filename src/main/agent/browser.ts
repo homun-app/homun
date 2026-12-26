@@ -29,7 +29,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
 import {
-  pageStillLoading, refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
+  pageStillLoading, siteRequestsPending, refInfo, focusFormDialog, controlSnapshot, truncateSnapshot, snapshotChallenge, browserPageUrl, composeBrowserResult,
   errorSection, fieldIsCredential, parseEvaluateResult, parseEvaluateJson, SNAPSHOT_BLOCKED_NOTE,
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
@@ -1197,11 +1197,24 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   // restituisce inline: aggiorna lo stato direttamente
   let snapshotRaw = ''
   if (SNAPSHOT_AFTER_ACTIONS.has(tool)) {
+    // A page read before its content arrives looks empty or signed out, and "nothing new" would be a guess.
+    const until = Date.now() + PAGE_LOADING_WAIT_MS
+    const pause = (): Promise<void> => interruptible(() => new Promise<void>(resolve => setTimeout(resolve, PAGE_LOADING_POLL_MS)))
+    const address = browserPageUrl(raw) ?? String(mcpArgs.url ?? session.url)
+    let waited = false
+    while (Date.now() < until && !userControlActive(agentId)) {
+      const requests = await browserCall(agentId, session, { name: 'browser_network_requests', arguments: {} })
+        .catch((e: unknown) => { if (isConnectionError(e)) throw e; return null })
+      const pending = !!requests && !requests.isError && siteRequestsPending(mcpText(requests), address)
+      // One quiet reading after a wait: an answer often starts the next request
+      if (!pending && !waited) break
+      waited = pending
+      await pause()
+    }
     const snap = await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} })
     snapshotRaw = mcpText(snap)
-    // A page read before its content arrives looks empty, and "nothing new" would be a guess.
-    for (const until = Date.now() + PAGE_LOADING_WAIT_MS; pageStillLoading(snapshotRaw) && Date.now() < until && !userControlActive(agentId);) {
-      await interruptible(() => new Promise<void>(resolve => setTimeout(resolve, PAGE_LOADING_POLL_MS)))
+    while (pageStillLoading(snapshotRaw) && Date.now() < until && !userControlActive(agentId)) {
+      await pause()
       snapshotRaw = mcpText(await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} }))
     }
     // 7d-5: lo snapshot di STATO passa dalla redazione (un "mostra password"

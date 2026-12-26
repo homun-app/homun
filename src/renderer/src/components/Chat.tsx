@@ -881,7 +881,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
               {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
               <LiveReplyBubble agentId={agent.id} />
               {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
-              {busy && <ActivityRow agentId={agent.id} />}
+              {working && <ActivityRow agentId={agent.id} />}
             </PageColumn>
           </div>
         </div>

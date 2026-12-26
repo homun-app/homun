@@ -297,6 +297,35 @@ export function quotedFromPage(request:string, reply:string, page:string) {
   })
 }
 
+/** 1.200,00 and 1200 are the same figure. */
+const figure = (raw:string) => {
+  const decimals=/[.,](\d{2})$/.exec(raw)?.[1] ?? ''
+  const whole=(decimals ? raw.slice(0,-3) : raw).replace(/[.,]/g,'').replace(/^0+(?=\d)/,'')
+  return whole+(Number(decimals) ? '.'+decimals : '')
+}
+/** Every figure in the material the bot has read. */
+export const figuresIn = (text:string) => new Set([...text.matchAll(/\d+(?:[.,]\d+)*/g)].map(m=>figure(m[0]))
+  .concat([...text.matchAll(/\b\d{1,2}:\d{2}\b/g)].map(m=>m[0].padStart(5,'0'))))
+
+/**
+ * How much of a reply being written can be shown before its final checks:
+ * up to the first price or time that was never read, or a claimed booking.
+ */
+export function showableDraft(draft:string, known:Set<string>) {
+  // The last word may still be growing into a figure
+  let end=Math.max(draft.lastIndexOf(' '),draft.lastIndexOf('\n'))+1
+  if (/[\p{L}.!?…)]$/u.test(draft)) end=draft.length
+  // A bare number at the end may be a price whose currency has not arrived
+  let shown=draft.slice(0,end).replace(/[€£$]?\s*\d[\d.,:]*\s*$/,'')
+  for (const m of shown.matchAll(/\b(\d{1,2}:\d{2})\b|[€£$]\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*(?:[€£$]|(?:euro|eur|usd)\b)/gi)) {
+    if (!known.has(m[1] ? m[1].padStart(5,'0') : figure((m[2] ?? m[3])!))) { shown=shown.slice(0,m.index); break }
+  }
+  if (!operationalClaim(shown.normalize('NFKC'))) return shown
+  // Take back the sentence that claims it
+  while (shown && operationalClaim(shown.normalize('NFKC'))) shown=shown.replace(/[^.!?\n]*[.!?\n]*\s*$/,'')
+  return shown
+}
+
 export class BrowserFailures {
   private failures=0
   observe(error:unknown, healthy:boolean) {

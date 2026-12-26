@@ -4,6 +4,7 @@
 // riconoscimento delle pagine costruite in JavaScript, la sfida anti-bot nello
 // snapshot e il troncamento. Niente Docker, niente rete, niente Electron:
 // lo stato (ultimo snapshot per bot) vive nel manager (browser.ts).
+import { registrableDomainOf } from './seen-urls'
 import { WEB_FETCH_MAX_CHARS } from '../../shared/web-limits'
 import { CHALLENGE_SIGNATURES, challengeBlocked } from './web-tools'
 
@@ -851,6 +852,21 @@ export function controlSnapshot(snapshot: string, query: string): string | undef
   }
   const status = controls.length ? 'Matching controls' : 'No matching controls in the scanned labels'
   return [...headers, '[' + status + (partial ? ', partial scan' : '') + '. Verify the page before acting.]', ...controls].join('\n')
+}
+
+/**
+ * Whether the page is still waiting for an answer from its own site, from the
+ * list of the browser server. Trackers and widgets of others do not count. PURE.
+ */
+export function siteRequestsPending(list: string, pageUrl: string): boolean {
+  const site = (url: string): string => {
+    try { return registrableDomainOf(new URL(url).hostname) } catch { return '' }
+  }
+  const own = site(pageUrl)
+  return !!own && list.split('\n').some(line => {
+    const url = /^\d+\. \[[A-Z]+\] (\S+)$/.exec(line.trim())?.[1]
+    return !!url && site(url) === own
+  })
 }
 
 /**

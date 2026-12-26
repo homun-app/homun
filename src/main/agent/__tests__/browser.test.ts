@@ -120,6 +120,12 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
     expect(r.meta.browserPage).toBeUndefined()
   })
 
+  it('waits for the requests of the site itself, not for those of others', async () => {
+    const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/account' })
+    expect(r.output).toContain('Ciao Marta')
+    expect(r.output).not.toContain('Accedi')
+  })
+
   it('a page that is still loading is read again before the bot sees it', async () => {
     const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/lenta' })
     expect(r.output).toContain('Olympus OM-1, 98 euro')
@@ -166,10 +172,10 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
   })
 
   it('I4: azione NON browser_open con sessione morta → NON si ripete alla cieca, dice di RIAPRIRE la pagina', async () => {
-    // morte alla QUARTA chiamata: apertura (2 chiamate) a posto, il click muore
+    // morte alla QUINTA chiamata: apertura (con la lista delle richieste) a posto, il click muore
     // sul suo snapshot — un click ripetuto su un browser nuovo agirebbe su una
     // pagina diversa, quindi il result manda alla RIAPERTURA
-    process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DIE_ON_CALL = '4'
+    process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DIE_ON_CALL = '5'
     try {
       const open = await callBrowserTool('agent_i4b', 'browser_open', { url: 'https://spa.example/offerte' })
       expect(open.output).toContain('Offerte del weekend')
