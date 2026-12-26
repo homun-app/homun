@@ -243,7 +243,7 @@ it('stops at once when the network of the bot browser is down: no address would 
 })
 
 it('drops the caveat only when the pages of both sites state every time and price', async () => {
-  const { confirmedByPages } = await import('../work')
+  const { anotherDay, confirmedByPages } = await import('../work')
   const request = 'treni da Milano a Napoli per il 04/01/2027 intorno alle 12, chi è più conveniente'
   const italo = ['- tab "Dom 03 Gen Biglietti Da 49,90 €"', '- tab "Lun 4/1/2027 Biglietti Da 52,90 €" [selected]', '- row:', '  - cell "12:19 - 16:53"', '  - paragraph: Milano Centrale',
     '  - paragraph: Napoli Centrale', '  - cell "da 59,90 € in Smart"', '- row:', '  - cell "12:39 - 17:43"', '  - cell "da 55,90 € in Smart"'].join('\n')
@@ -258,6 +258,8 @@ it('drops the caveat only when the pages of both sites state every time and pric
   // Searched late in the evening: the page repeats the 4th and lists the trains of the 5th
   const late = trenitalia(4) + '\n- strong: DATA PARTENZA 05/01/2027'
   expect(confirmedByPages(request, reply, [italo, late])).toBe(false)
+  expect(anotherDay('04/01/2027', late)).toBe('05/01/2027')
+  for (const page of both) expect(anotherDay('04/01/2027', page)).toBeUndefined()
   for (const [right, wrong] of [['66,90', '55,90'], ['12:10', '12:19'], ['da **66,90', '**66,90'], ['Italo, da 55,90', 'Trenitalia, da 66,90'], ['4 gennaio', '5 gennaio']] as const)
     expect(confirmedByPages(request, reply.replace(right, wrong), both), wrong).toBe(false)
   expect(confirmedByPages(request, reply, both.map(p => p.replace('Prezzi a partire da', 'Non disponibile, da')))).toBe(false)

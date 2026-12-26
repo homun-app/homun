@@ -330,6 +330,15 @@ const sameDay=(a:number[],b:number[])=>a.every((v,i)=>!v || !b[i] || v===b[i])
 /** The dates a page states for what it shows: the days before and after are buttons or tabs to press. */
 const shownDates=(page:string)=>readable(page).filter(l=>!/^\s*- (?:button|link|gridcell|combobox)\b/.test(l) && !(/^\s*- tab\b/.test(l) && !l.includes('[selected]')))
   .flatMap(l=>{ const d=dateIn(l); return d ? [d] : [] })
+/**
+ * A full date the page states beside the requested one. Late in the evening a
+ * timetable moves on to the next day by itself and still repeats the date searched.
+ */
+export function anotherDay(request:string, page:string) {
+  const date=dateIn(request), shown=shownDates(page)
+  const other=date && shown.some(d=>sameDay(date,d)) ? shown.find(d=>d[2] && !sameDay(date,d)) : undefined
+  return other && [String(other[0]).padStart(2,'0'),String(other[1]).padStart(2,'0'),other[2]].join('/')
+}
 const startingAt=/\b(?:da|from|starting at|a partire da)\s*$/
 
 /**

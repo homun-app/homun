@@ -7,7 +7,7 @@ import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuse
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
 import { makeRoom } from './stale-pages'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -2293,6 +2293,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }
           }
           if (!bMeta.challenge) shownPages.add(observedPage)
+          const other = calendar && !bMeta.challenge ? anotherDay(calendar.label, observedPage) : undefined
+          if (other) bOutput = 'Date check: this page also states ' + other + ', not the requested day. Options may belong to that day, often because the search time was left at the current hour. Set date and time in the search before using them.\n' + bOutput
           if (goal) {
             const snapshot = observedPage
             if (reversedResults(goal, snapshot)) reversed = true
