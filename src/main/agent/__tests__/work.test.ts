@@ -225,6 +225,16 @@ it('recognizes anzi only at the start of a live correction', () => {
   expect(workContext([prior, entry(2, 'anzi venerdì')], 2)?.root.id).toBe(2)
 })
 
+it('reads a written arrow as an arrow, not as dollars', async () => {
+  const { plainSigns, contradictsPage, figuresIn } = await import('../work')
+  const page = '- row:\n  - cell "11:39 - 16:48"\n  - cell "da 59,90 €"\n- row:\n  - cell "12:39 - 17:43"\n  - cell "da 55,90 €"'
+  const reply = plainSigns('* **11:39 $\\rightarrow$ 16:48** da **59,90 €**')
+  expect(reply).toBe('* **11:39 → 16:48** da **59,90 €**')
+  expect(contradictsPage('treni', reply, page, figuresIn(page))).toBe(false)
+  expect(contradictsPage('treni', reply.replace('59,90', '55,90'), page, figuresIn(page))).toBe(true)
+  expect(plainSigns('costa $ 20 e $\\alpha$')).toBe('costa $ 20 e $\\alpha$')
+})
+
 it('stops at once when the network of the bot browser is down: no address would work', async () => {
   const { BrowserFailures } = await import('../work')
   const { BROWSER_PROXY_GATEWAY_FAILED_MESSAGE } = await import('../browser-proxy')

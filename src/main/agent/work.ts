@@ -266,6 +266,10 @@ function pricedBlocks(lines:string[]) {
   }))
 }
 
+/** Models write signs as formulas: a chat shows the bare code, and its dollar reads as a currency. */
+const SIGNS:Record<string,string>={rightarrow:'→',to:'→',longrightarrow:'→',Rightarrow:'→',leftarrow:'←',leftrightarrow:'↔',times:'×',approx:'≈',geq:'≥',ge:'≥',leq:'≤',le:'≤',pm:'±',cdot:'·'}
+export const plainSigns=(text:string)=>text.replace(/\$\s*\\([A-Za-z]+)\s*\$/g,(all,name:string)=>SIGNS[name] ?? all)
+
 /** 1.200,00 and 1200 are the same figure. */
 const figure = (raw:string) => {
   const decimals=/[.,](\d{2})$/.exec(raw)?.[1] ?? ''

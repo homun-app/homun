@@ -468,6 +468,8 @@ export function effectiveEntries(entries: TranscriptEntry[]): TranscriptEntry[] 
       }
     }
     if (e.kind === 'thinking' && e.role === 'assistant' && isExactNoResponse(e.content)) continue
+    // Refused by a check: kept for the person to read, never a source for the next answer
+    if (e.meta?.withheld === true) continue
     out.push(e)
   }
   return out

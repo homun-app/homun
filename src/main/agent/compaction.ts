@@ -117,6 +117,7 @@ export function entriesToDigest(entries: TranscriptEntry[], cuts: { userCapacity
       lines.push(`USER: ${fits ? e.content : cut(e.content, msgCut)}`)
     } else if (e.kind === 'message') lines.push(`ASSISTANT: ${cut(e.content, msgCut)}`)
     else if (e.kind === 'send-message') lines.push(`BOT→USER: ${cut(e.content, msgCut)}`)
+    else if (e.kind === 'thinking' && e.meta?.withheld === true) continue
     else if (e.kind === 'thinking') lines.push(`(reasoning) ${cut(e.content, reasonCut)}`)
     else if (e.kind === 'summary') lines.push(`(previous summary) ${cut(e.content, msgCut)}`)
     else if (e.kind === 'tool-call') lines.push(`TOOL ${e.content}: ${cut(String(e.meta?.arguments ?? ''), toolCut)}`)

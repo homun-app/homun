@@ -6729,7 +6729,10 @@ describe('fase 11b: il browser del bot nel loop', () => {
         expect(said[0]!.length).toBeLessThan(reply.length + 200)
       } else {
         expect(said[0]).not.toContain('il treno delle')
-        // What was not shown can still be read in the technical details
+        // What was not shown can still be read in the technical details, but not by the model
+        h.llm.queue = [{ text: 'Va bene.' }]
+        await runTurn(AGENT, 'Grazie', emit)
+        expect(JSON.stringify(h.llm.calls.at(-1))).not.toContain(JSON.stringify(reply).slice(1, -1))
         expect(h.db.entries.some(e => e.kind === 'thinking' && e.meta?.withheld === true && e.content === reply)).toBe(true)
       }
     } finally { for (const spy of spies) spy.mockRestore() }

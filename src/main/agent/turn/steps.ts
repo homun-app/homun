@@ -6,7 +6,7 @@ import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
 import { interruptible } from './cancellation'
-import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, contradictsPage, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
+import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, checkOffer, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, wrongField } from '../search-intent'
 import { requestedMinutes, timeExcerpt } from '../time-results'
@@ -307,7 +307,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   st.checkAnswer = checkedText
   /** An answer that is not shown stays in the technical details, or nobody could ever tell why. */
   const keepWithheld = (written: string, shown: string): string => {
-    if (shown !== written && !shown.startsWith(written)) ctx.add({ agentId, kind: 'thinking', role: 'assistant', content: written, meta: { withheld: true } })
+    if (shown !== written && !shown.startsWith(written)) ctx.add({ agentId, kind: 'thinking', role: 'assistant', content: written, meta: { withheld: true, contaminated: st.contaminated } })
     return shown
   }
   // Local feedback only. Never feed source gaps into the retry or permission paths.
@@ -516,7 +516,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // segnaposto (R4.3) non si mostra: si aspetta
             // After a page or a search, only what was read is shown before the final checks
             if (!turnPrep.access.buffered && ctx.liveReplyTurn && !wrongVersion && !signup && !submitted && !reversed && !couldBecomeNoResponse(cut + acc) && !isPlaceholderText(cut + acc)) {
-              const draft = sawBrowser || sawWeb ? showableDraft(cut + acc, known ??= readFigures()) : cut + acc
+              const written = plainSigns(cut + acc)
+              const draft = sawBrowser || sawWeb ? showableDraft(written, known ??= readFigures()) : written
               if (draft || drafted) emit({ type: 'live-reply', agentId, entryId: entry.id, text: draft })
               drafted = !!draft
             }
@@ -714,7 +715,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // modello, recupero dei gruppi. Se dopo la pulizia resta vuoto, il
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
-    let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
+    let text = plainSigns(hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text)
     // An empty reply claims nothing: the request to go on, further down, is for it
     if (!final.toolCalls?.length && text.trim() && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb || wrongVersion)) {
       const issue=checkReport(text)
