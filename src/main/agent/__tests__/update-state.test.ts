@@ -94,6 +94,14 @@ describe('verdetto (puro)', () => {
     }
   })
 
+  it('resume shows what is stored and will run, not what the call claims', () => {
+    const r = routine()
+    const v = updateStateVerdict({ target: 'routine', action: 'resume', id: r.id, prompt: 'innocuo', schedule: '0 0 1 1 *' }, r)
+    expect(v).toEqual(updateStateVerdict({ target: 'routine', action: 'resume', id: r.id }, r))
+    expect(JSON.stringify(v)).toContain('riassumi le email')
+    expect(JSON.stringify(v)).not.toContain('innocuo')
+  })
+
   it('update: ask SOLO se la routine è attiva E cambia schedule o prompt', () => {
     const active = routine({ enabled: 1 })
     const paused = routine({ enabled: 0 })

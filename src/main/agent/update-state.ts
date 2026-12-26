@@ -74,12 +74,11 @@ export function updateStateVerdict(
     }
   }
   if (action === 'resume' && routine) {
-    const schedule = typeof args.schedule === 'string' && args.schedule ? args.schedule : routine.schedule
-    const prompt = typeof args.prompt === 'string' && args.prompt ? args.prompt : routine.prompt
-    const preview = promptPreview(prompt)
+    // Only the stored routine: resume ignores other fields, so they must not reach the card.
+    const preview = promptPreview(routine.prompt)
     return {
       kind: 'ask',
-      reason: `activate the routine "${routine.title}" — ${describeCron(schedule, 'en')} — prompt: ${preview}`,
+      reason: `activate the routine "${routine.title}" — ${describeCron(routine.schedule, 'en')} — prompt: ${preview}`,
       ui: ui(UI.approvalUsResume, { title: routine.title, ...(preview ? { preview } : {}) })
     }
   }
