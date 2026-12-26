@@ -891,9 +891,11 @@ export function siteRequestsPending(list: string, pageUrl: string): boolean {
 
 /**
  * Whether the page still shows a placeholder where its content will be: a busy
- * area, a progress bar without a value, or a few words that end with dots. PURE.
+ * area, a progress bar without a value, or a few words that end with dots. A page
+ * with nothing on it at all has not drawn yet. PURE.
  */
 export function pageStillLoading(snapshot: string): boolean {
+  if (/^### Snapshot\s*```yaml\s*```/m.test(snapshot)) return true
   return snapshot.split('\n').some(line => {
     if (/^\s*- [a-z]+\b[^:]*\[busy\]/.test(line) || /^\s*- progressbar(?: \[[^\]]*\])*:?\s*$/.test(line)) return true
     const m = /^\s*- (?:generic|text|status|alert|paragraph)\b(?: "([^"]*)")?(?: \[[^\]]*\])*(?::\s*(.*))?$/.exec(line)

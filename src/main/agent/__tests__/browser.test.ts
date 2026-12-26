@@ -145,7 +145,15 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
     const r = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/ferma' })
     expect(r.output).toContain('Caricamento')
     expect(r.output).toContain('still loading')
-  }, 10_000)
+  }, 20_000)
+
+  it('a page just reached is read after the gap between two answers, and an empty one says so', async () => {
+    const found = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/ricerca' })
+    expect(found.output).toContain('12:19 - 16:53')
+    const empty = await callBrowserTool(AGENT, 'browser_open', { url: 'https://spa.example/vuota' })
+    expect(empty.output).toContain('still loading')
+    expect((await callBrowserTool(AGENT, 'browser_snapshot', {})).output).toContain('still loading')
+  }, 30_000)
 
   it('browser_wait senza testo né secondi → result chiaro, nessuna attesa', async () => {
     const r = await callBrowserTool(AGENT, 'browser_wait', {})
@@ -180,10 +188,10 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
   })
 
   it('I4: azione NON browser_open con sessione morta → NON si ripete alla cieca, dice di RIAPRIRE la pagina', async () => {
-    // morte alla QUINTA chiamata: apertura (con la lista delle richieste) a posto, il click muore
+    // Dies on the EIGHTH call: the opening reads the request list four times until the page is quiet, then the click dies
     // sul suo snapshot — un click ripetuto su un browser nuovo agirebbe su una
     // pagina diversa, quindi il result manda alla RIAPERTURA
-    process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DIE_ON_CALL = '5'
+    process.env.SANDBOT_TEST_FAKE_BROWSER_MCP_DIE_ON_CALL = '8'
     try {
       const open = await callBrowserTool('agent_i4b', 'browser_open', { url: 'https://spa.example/offerte' })
       expect(open.output).toContain('Offerte del weekend')

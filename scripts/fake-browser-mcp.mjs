@@ -306,6 +306,7 @@ const typed = {}
 // T4: gli snapshot letti DA QUANDO la combobox e4 è scritta (le opzioni compaiono dal secondo)
 let comboSnaps = 0
 let requestReads = 0
+let searchReads = 0
 let slowSnaps = 0
 let pickerChosen = false
 // /stazione: the real field shows itself only when its label is clicked, and a menu opens only while typing in it
@@ -399,7 +400,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     return text(actionResult(`await page.goto('${url}')`))
   }
   if (name === 'browser_network_requests') {
-    const pending = state.url === 'https://spa.example/account' && ++requestReads <= 2
+    // /ricerca asks, rests for three readings, then asks again: only then come the results
+    const again = state.url === 'https://spa.example/ricerca' && [1, 5].includes(++searchReads)
+    const pending = again || (state.url === 'https://spa.example/account' && ++requestReads <= 2)
     return text(['### Result', '1. [GET] https://spa.example/account => [200] OK', '2. [GET] https://ads.example/beacon',
       `3. [GET] https://api.spa.example/me${pending ? '' : ' => [200] OK'}`].join('\n'))
   }
@@ -413,6 +416,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       return text(['- Page URL: ' + state.url, '- heading "Annunci" [ref=e1]', ready ? '- text "Olympus OM-1, 98 euro"' : '- generic [ref=e2]: Caricamento…'].join('\n'))
     }
     // Looks finished and signed out until its own request returns
+    if (state.url === 'https://spa.example/vuota') return text('### Page\n- Page URL: ' + state.url + '\n### Snapshot\n```yaml\n\n```')
+    if (state.url === 'https://spa.example/ricerca') return text('- Page URL: ' + state.url + '\n- heading "Risultati" [ref=e1]' + (searchReads > 5 ? '\n- text "12:19 - 16:53, 52,90 euro"' : ''))
     if (state.url === 'https://spa.example/account') {
       return text(['- Page URL: ' + state.url, '- heading "Il mio account" [ref=e1]', requestReads > 2 ? '- text "Ciao Marta"' : '- link "Accedi" [ref=e2]'].join('\n'))
     }
