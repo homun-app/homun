@@ -19,6 +19,8 @@ export interface ToolTurnContext {
   saveDocument?: (write: () => import('../library').LibraryOp<import('../library').DocumentWriteResult>) =>
     import('../library').LibraryOp<import('../library').DocumentWriteResult>
   turnInitiator?: string
+  /** run-command: the permission given holds only inside the confinement */
+  confined?: boolean
   /** fase cartelle-mac (CM5): le cartelle concesse per questo turno («Solo questa volta»), in memoria: cerca_file e leggi_file le vedono come collegate */
   turnFolders?: string[]
   /** fase memoria-engramma (M3): l'id dell'entry che apre il turno (source homun:chat/<bot>/<entry>) */

@@ -121,8 +121,8 @@ export const MAC_COMMAND_MAX_LENGTH = 4000
 /** Quante cartelle fuori da quelle collegate si elencano nell'uscita (oltre: si dice quante sono). */
 export const MAX_OUTSIDE_FOLDERS = 5
 
-/** I file che restano chiusi in qualunque cartella (CM1: .env e .env.*), come pattern di denyRead della sandbox. */
-export const SECRET_FILE_DENY_READ: readonly string[] = ['**/.env', '**/.env.*']
+/** I file che restano chiusi in qualunque cartella (CM1: .env e .env.*), come pattern di denyRead della sandbox. Absolute: a relative glob is anchored to the working directory of the app and would leave linked folders open. */
+export const SECRET_FILE_DENY_READ: readonly string[] = ['/**/.env', '/**/.env.*']
 /**
  * Le scritture di cortesia che la libreria aggiunge da sé (sandbox-utils:
  * /tmp/claude, i log di npm e di claude): qui chiuse — sul Mac si scrive solo

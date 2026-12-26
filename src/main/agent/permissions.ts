@@ -11,7 +11,7 @@ import { resolveBoxPath } from '../sandbox/box-paths'
 import type { PermissionMode } from '../../shared/types'
 import type { ZoneCommit } from './delivery-zone'
 import type { ModelCommit } from './member-model'
-import { targetKey, runCommandVerdict, commandKey, commandRuleMatches, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
+import { isInsideBox, targetKey, runCommandVerdict, commandKey, commandRuleMatches, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
 import { botMode } from './autonomy'
 // fase app (A6): la classificazione delle azioni di Composio (pura)
 // A4 (fase approvazioni-chiare): l'insieme fisso dei PLUGIN (invii, pagamenti)
@@ -29,6 +29,7 @@ import { analyzeCommand } from './shell-ast'
 // fase cartelle-mac (CM6): la decisione PURA del gate di comando_mac (due livelli)
 // fase comandi-mac (CM-B): il «Consenti sempre» della card (offerto o spento, e perché)
 import { macAlwaysOf, macCommandClass, macCommandVerdict, type MacAlwaysDecision } from './mac-command'
+import { confinementAvailable, ownSpaces, runsConfined } from './confined-command'
 import { updateStateVerdict, memoryScopeVerdict, type UpdateStateArgs } from './update-state'
 // fase 17c (C2): l'UiText accanto a reason — la card mostra la lingua dell'utente
 import { ui, uiLanguage } from '../ui-language'
@@ -105,6 +106,8 @@ export type Verdict =
        */
       grantId?: number
       localGrantIds?: number[]
+      /** run-command on the user's computer: it must run confined (confined-command.ts), never outside. */
+      confined?: true
       ruleTool?: string
     }
   | {
@@ -250,6 +253,10 @@ export function localGrantCheck(verdict: Verdict): (() => boolean) | undefined {
   const ids = verdict.localGrantIds ?? (verdict.grantId == null ? [] : [verdict.grantId])
   return () => grantsCurrent(ids, listGrants(), Date.now())
 }
+
+/** A rule names one of these commands and asks: isolation does not override it. The '*' rule is the factory default, not a choice. */
+const asksByName = (rules: readonly import('../../shared/types').PermissionRule[], keys: readonly string[]): boolean =>
+  rules.some(r => r.tool === 'run-command' && r.mode === 'needs_approval' && r.pattern !== '*' && keys.some(k => commandRuleMatches(r.pattern, k)))
 
 /** U7: la concessione vale per il bot (o per tutti, quando agent_id è NULL). */
 function grantForAgent(g: { agentId?: string | null }, owner: string | null): boolean {
@@ -445,12 +452,18 @@ export async function check(
     const grants = cmdGrants.map((g) => g.target)
     const d = runCommandVerdict(analysis, grants, cfg.rules, cfg.default)
     if (d.kind === 'deny') return { kind: 'deny', reason: d.reasons[0] ?? 'Command blocked by permissions configuration' }
+    // Freedom follows what a command can touch, whatever the approval mode.
+    // Credentials, a rule the user wrote and a team set to ask still decide.
+    const free = !d.secretRefs.length && turn.squad?.autonomy !== 'ask' && !asksByName(cfg.rules, d.keys)
+    if (free && sandboxMode() === 'host' && confinementAvailable() && runsConfined(analysis, input)) {
+      return { kind: 'allow', via: 'rule', confined: true }
+    }
     // AH5 (fase aiutanti): quando il comando gira DAVVERO nel box
-    // (sandboxMode = box) in modalità «Chiedi», run-command NON chiede — il
+    // (sandboxMode = box), in ogni modo, run-command NON chiede — il
     // confine lo fa l'isolamento, non il nome del comando (come Codex e
     // Claude Code col sandbox). Restano: blocked (deny sopra), i secretRefs
     // (chiedono) e lo scambio file col Mac (copy_to_box/copy_from_box, ramo
-    // loro, ALWAYS_ASK_TOOLS). In host e negli altri modi nulla cambia.
+    // loro, ALWAYS_ASK_TOOLS).
     if (d.kind === 'ask' && !d.secretRefs.length) {
       // Q1 (fase squadra): nei turni di squadra decide l'AUTONOMIA del gruppo:
       // box/box_review passano solo con il comando DENTRO il box e uscita di
@@ -467,7 +480,7 @@ export async function check(
           keys: d.keys
         }
       }
-      if (boxCommandNoAsk(owner)) {
+      if (free && sandboxMode() === 'box') {
         return { kind: 'allow', via: 'rule' }
       }
     }
@@ -743,6 +756,12 @@ export async function check(
     resolveBoxPath(String(input.path ?? ''), boxRoot(), boxDir(agentId), realpathSync).ok
   ) {
     return { kind: 'allow', via: 'rule' }
+  }
+
+  // The bot's own space is free on every system and in every approval mode.
+  if (tool === 'write-file' && agentId && turn.squad?.autonomy !== 'ask') {
+    const own = resolveBoxPath(String(input.path ?? ''), boxRoot(), boxDir(agentId), realpathSync)
+    if (own.ok && ownSpaces(boxRoot(), boxDir(agentId))?.some(space => isInsideBox(own.abs!, space, realpathSync))) return { kind: 'allow', via: 'rule' }
   }
 
   // P2 (fase uso-permessi): in modalità box (approvazioni in «Chiedi», come

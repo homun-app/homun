@@ -30,6 +30,8 @@ import { systemTimeZone } from '../current-time'
 import { maybeCompactHistory, summarizeWithLlm } from '../compaction'
 import { mainAgentOf } from '../../../daemon/presence'
 import { reviewWithConfiguredModel, type AutoReviewAction } from '../auto-review'
+import { confinementAvailable } from '../confined-command'
+import { sandboxMode } from '../../sandbox'
 import { autonomyDecision, botMode, type ActionEvidence } from '../autonomy'
 import { DEFAULT_STREAM_DEADLINES } from '../stream-deadline'
 import { routeChain, routeIncompatibility, type Route } from '../model-fallback'
@@ -40,7 +42,7 @@ import { type ThinkingSetting, type AgentFolderInfo, type ProviderConfig } from 
 import { documentationConnectorHint, toolsForTurnSource, isBotIntroTurn } from '../connectors-policy'
 import { connectionsNowSection } from '../connected-apps'
 import { toolsDeferred, connectorsActiveSection, DEFAULT_MAX_INLINE_TOOLS } from '../../mcp/find-tools'
-import { assembleTurnTools, offeredMcpOf, toolDefsOfGroups, activeGroupsFromTranscript, applyBoxNoInternet, mcpGroupOf, type ToolGroupPresent } from '../turn-tools'
+import { assembleTurnTools, offeredMcpOf, toolDefsOfGroups, activeGroupsFromTranscript, applyBoxNoInternet, applyConfinement, mcpGroupOf, type ToolGroupPresent } from '../turn-tools'
 import { FACADE_ACTIONS } from '../facades'
 import { hasExternalEvento } from '../arg-guard'
 import { subagentToolDenyReason } from '../subagents'
@@ -401,6 +403,8 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   // run-command porta la riga che lo dice (per il web: web_fetch o il browser)
   if (await boxRunCommandIsolated()) {
     builtins = applyBoxNoInternet(builtins, true)
+  } else if (sandboxMode() === 'host' && confinementAvailable()) {
+    builtins = applyConfinement(builtins, true)
   }
   // fase token (T0/T1/T2): i tool MCP del bot e la soglia differita si
   // calcolano qui (la sezione "Connettori attivi" del prompt li serve);
@@ -493,6 +497,10 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     const result = await reviewWithConfiguredModel(action, language, 'auto')
     return effectiveMode() === 'auto' ? result : null
   }
+  // Commands that can reach the internet after outside text: the reviewer looks
+  // at them in every mode, and a card follows only its doubt or its absence.
+  const reviewEgress = (action: AutoReviewAction, language: Parameters<typeof reviewWithConfiguredModel>[1]) =>
+    reviewWithConfiguredModel(action, language, 'auto')
   const allProviders = listProviders()
   const providerById = (id: string): ProviderConfig | undefined =>
     allProviders.find((x) => x.id === id) ?? (ctx.provider.id === id ? ctx.provider : undefined)
@@ -1046,7 +1054,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   return Object.assign(turnPrep, {
     screenChat, screenPin, screenChoices, separateScreen, teamScope, access, activateInTurn, activeGroupIds, allTools, botToolNames, catalogDefs, catalogSchemaOf, chain,
     compactSignatureOf, deadlines, executedCalls, externalCfg, extSend, groupOfToolName,
-    knownCatalogNames, messages, modelPrices, neverAllow, effectiveMode, route, review, providerById, routeIncompatible,
+    knownCatalogNames, messages, modelPrices, neverAllow, effectiveMode, route, review, reviewEgress, providerById, routeIncompatible,
     scopedEntries, visibleTasks, sendCandidates, sentZone, turnCatalog, turnThinking, userLang, userSawSomething
   })
 }

@@ -15,7 +15,7 @@ it('trusts the address, not the kind of provider, to say that text stays on the 
   for (const kind of ['ollama', 'lmstudio', 'openai-compatible']) {
     expect(staysLocal({ kind, baseUrl: 'https://ollama.example.com' }, 'gemma')).toBe(false)
     expect(staysLocal({ kind, baseUrl: 'not a url' }, 'gemma')).toBe(false)
-    expect(staysLocal({ kind, baseUrl: 'http://192.168.1.20:11434/v1' }, 'gemma')).toBe(true)
+    expect(staysLocal({ kind, baseUrl: 'http://192.168.1.20:8080/v1' }, 'gemma')).toBe(true)
   }
   expect(staysLocal({ kind: 'ollama', baseUrl: '' }, 'gemma')).toBe(true)
   expect(staysLocal({ kind: 'ollama', baseUrl: 'http://127.0.0.1:1' }, 'gemma:cloud')).toBe(false)

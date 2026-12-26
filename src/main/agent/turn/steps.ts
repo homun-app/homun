@@ -20,7 +20,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -31,6 +31,8 @@ import { deniedRepeatRefusal, repeatsDeniedAction } from '../composio-trust'
 import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
 import { onlyRoutineFor, ownRoutines } from '../own-routines'
+import { withConfinedNote } from '../confined-command'
+import { sandboxMode } from '../../sandbox'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -248,6 +250,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let closingPassRefused = false
   let unreadNudged = false
   let changeNudged = false
+  let announcedNudged = false
   const checkedText = (text: string) => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -717,6 +720,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             { role: 'user', content: withSentStamp(CHANGE_FAILED_NUDGE, Date.now(), turnPrep.sentZone) })
           continue
         }
+        // Nobody is there to say "go on" in a routine: one short line without a
+        // single figure may be a plan rather than the result. Checked once, whatever the language.
+        if (!announcedNudged && source === 'routine' && step > 0 && step + 1 < MAX_STEPS && turnPrep.turnTools.length &&
+            text.trim() && text.length <= 160 && !/[\n\d]/.test(text.trim()) && !isExactNoResponse(text) &&
+            turnPrep.scopedEntries().some(e => e.id > (st.turnEntryId ?? 0) && e.kind === 'tool-call') &&
+            !squad && opts.taskId === undefined && !opts.subagent && !turnPrep.userSawSomething()) {
+          announcedNudged = true
+          updateEntryContent(entry.id, text)
+          turnPrep.messages.push({ role: 'assistant', content: text },
+            { role: 'user', content: withSentStamp(ANNOUNCED_NUDGE, Date.now(), turnPrep.sentZone) })
+          continue
+        }
         // R4.1: il silenzio esplicito dei turni automatici — il segnale
         // esatto, anche ripetuto o con spazi: nessun messaggio, turno
         // FINISHED come oggi quando non si chiama send_to_user
@@ -1007,6 +1022,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           input = coerced
           call = { ...call, arguments: JSON.stringify(coerced) }
         }
+      }
+
+      const linked = (await import('../linked-folders')).linkedRead(agentId, call.name, input)
+      if (linked) {
+        input = linked.input
+        call = { ...call, name: linked.name, arguments: JSON.stringify(input) }
       }
 
       // Before permissions: the card names the routine that will really change.
@@ -3878,7 +3899,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // si alza — il comando non può far uscire niente, il confine lo fa
       // l'isolamento (con 'direct', la bridge di Docker, resta come oggi)
       const runCmdBoxIsolated = await boxRunCommandIsolated()
-      verdict = liftContaminatedAllow(verdict, call.name, st.contaminated, runCmdBoxIsolated)
+      const confined = verdict.kind === 'allow' && verdict.confined === true
+      const passed = verdict.kind === 'allow'
+      verdict = liftContaminatedAllow(verdict, call.name, st.contaminated, runCmdBoxIsolated || confined)
+      // The isolated computer keeps the harm in, not the data: with the network
+      // open, what follows outside text goes to the reviewer before the user.
+      const egressReview = passed && verdict.kind === 'ask' && call.name === 'run-command' && sandboxMode() === 'box' &&
+        !squad && !ctx.untrustedTurn
 
       if (verdict.kind === 'deny') {
         const denied = ctx.add({
@@ -3976,9 +4003,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (neverReason !== null) {
             autoAllowed = { basis: 'rule', ruleMatched: '', reason: neverReason, never: true }
           } else {
-            const review = await turnPrep.review(action, turnPrep.userLang)
+            const review = await (egressReview ? turnPrep.reviewEgress : turnPrep.review)(action, turnPrep.userLang)
             if (review) {
-              const decision = autoReviewDecision(review.cfg, action, review.outcome, st.autoApprovals)
+              const decision = egressReview
+                ? squadBrowserReviewDecision(review.cfg, review.outcome, st.autoApprovals)
+                : autoReviewDecision(review.cfg, action, review.outcome, st.autoApprovals)
               if (decision.autoAllow) {
                 autoAllowed = {
                   basis: decision.basis,
@@ -4243,6 +4272,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             })
           },
           turnInitiator: opts.initiator,
+          ...(confined ? { confined: true } : {}),
           // fase cartelle-mac (CM5): le cartelle concesse per il turno («Solo questa volta»)
           turnFolders: [...ctx.run.turnFolders],
           // fase memoria-engramma (M3): la fonte delle memorie scritte nel
@@ -4368,6 +4398,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (call.name === 'run-command' && runCmdBoxIsolated) {
           finalOutput = withNoInternetNote(finalOutput)
         }
+        if (confined) finalOutput = withConfinedNote(finalOutput)
         // Q4 (fase squadra): un file scritto nella cartella CONDIVISA
         // (/workspace) in un turno della squadra entra nella timeline come
         // card che si apre; la home privata del bot no

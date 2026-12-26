@@ -20,6 +20,7 @@ import { wakeParentToolDef } from './tools'
 import { buildFacadeDef, facadeCovering, FACADES } from './facades'
 import { groupGuideOf } from './prompts'
 import { BOX_NO_INTERNET_LINE } from '../sandbox/box-egress'
+import { CONFINED_LINE } from './confined-command'
 import type { TranscriptEntry } from '../../shared/types'
 
 /**
@@ -34,6 +35,17 @@ export function applyBoxNoInternet(defs: ToolDef[], isolated: boolean): ToolDef[
       ? { ...t, description: `${t.description ?? ''} ${BOX_NO_INTERNET_LINE}`.trim() }
       : t
   )
+}
+
+/** On the user's computer commands run confined (confined-command.ts): the model must know, and know how to ask for more. PURE. */
+export function applyConfinement(defs: ToolDef[], confined: boolean): ToolDef[] {
+  if (!confined) return defs
+  return defs.map((t) => {
+    if (t.name !== 'run-command') return t
+    const schema = t.parameters as { properties: Record<string, unknown> }
+    return { ...t, description: `${t.description ?? ''} ${CONFINED_LINE}`.trim(),
+      parameters: { ...schema, properties: { ...schema.properties, outside: { type: 'boolean' } } } }
+  })
 }
 
 /** L'input di assembleTurnTools: i builtin del turno GIÀ filtrati (whitelist del figlio, toolsForTurnSource). */

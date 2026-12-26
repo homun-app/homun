@@ -857,7 +857,7 @@ vi.mock('../../mcp', () => ({
   }
 }))
 
-const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, UNREAD_DOCUMENT_NUDGE, FIRST_SILENCE_NUDGE, CHANGE_FAILED_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
+const { runTurn, isRunning, resolveApproval, supersedeIfPaused, interrupt, deliverToRunningTurn, RECOVERY_NUDGE, CONTINUE_NUDGE, SOURCE_NUDGE, UNREAD_DOCUMENT_NUDGE, FIRST_SILENCE_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, RECOVERY_NO_TOOLS_RESULT, EMPTY_REPLY_NUDGE } = await import('../loop')
 // fase 18b (H2.3): il raffreddamento delle rotte è in memoria nel modulo
 const { resetRouteHealth } = await import('../route-health')
 // fase 18b (K3): la cache delle capability Ollama vive nel modulo live-models
@@ -1943,6 +1943,41 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
       expect(asked()).toBe(1)
       expect(h.db.routines.map(r => r.enabled)).toEqual([1, 1, 1])
       expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['In pausa', 'Non è cambiato nulla: quale dei due?'])
+    } finally { h.db.routines.length = 0 }
+  })
+
+  it('after outside text a networked command goes to the reviewer in every mode, and only a doubt opens the card', async () => {
+    const answer = (decision: string) => ({ toolCalls: [{ id: 'rd', name: 'report_decision', arguments: JSON.stringify({ decision, basis: 'request', reason: 'x' }) }] })
+    h.sandboxMock.mode = 'box'; h.sandboxMock.egress = 'direct'
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [] })
+    h.db.settings.set('permissions.timeoutMs', 60_000)
+    h.db.settings.set('autoReview', { enabled: false, providerId: 'prov', model: 'rev', allowRules: [], blockRules: [], maxPerTurn: 10 })
+    try {
+      for (const mode of ['ask', 'auto', 'never']) for (const decision of ['allow', 'ask']) {
+        h.db.settings.set('approvals.mode', mode)
+        h.db.entries.length = 0
+        h.sandboxMock.exec.calls = 0
+        h.llm.reviewer = answer(decision)
+        h.llm.queue = [{ toolCalls: [{ id: 'n1', name: 'run-command', arguments: JSON.stringify({ command: 'python3 x.py' }) }] }, { text: 'ok' }]
+        const turn = runTurn(AGENT, 'calcola', emit, undefined, { source: 'user', contaminated: true })
+        if (decision === 'ask') {
+          await vi.waitFor(() => expect(h.db.entries.find(e => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy())
+          resolveApproval(AGENT, String(h.db.entries.find(e => e.kind === 'approval')!.meta?.approvalId), 'deny', 'once')
+        }
+        await turn
+        expect(h.sandboxMock.exec.calls, mode + decision).toBe(decision === 'allow' ? 1 : 0)
+      }
+    } finally { h.sandboxMock.mode = 'host' }
+  })
+
+  it('a routine run that ends announcing a step is asked once to finish it', async () => {
+    h.db.routines.push({ id: 8, agent_id: AGENT, title: 'Riepilogo', prompt: 'x', schedule: '0 8 * * *', enabled: 1 })
+    try {
+      h.llm.queue = [{ toolCalls: [{ id: 'l1', name: 'recall_memory', arguments: '{"query":"riepilogo"}' }] },
+        { text: 'Aggiorno lo stato e poi consegno il riepilogo.' }, { text: 'Riepilogo: due novità.' }]
+      await runTurn(AGENT, '[recurring routine: Riepilogo] prepara', emit, undefined, { source: 'routine', title: 'Riepilogo' })
+      expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Riepilogo: due novità.'])
+      expect(String(h.llm.calls.at(-1)!.at(-1)!.content)).toContain(ANNOUNCED_NUDGE)
     } finally { h.db.routines.length = 0 }
   })
 

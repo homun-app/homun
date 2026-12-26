@@ -83,7 +83,7 @@ describe('CM6: il profilo della sandbox — le zone segrete e le cartelle in scr
     const p = mac.macSandboxProfile({ ctx, writeFolders: [A], tmpDir: '/x/tmp' })
     const deny = p.filesystem.denyRead.map((e) => String(e))
     for (const z of sensitiveZones(ctx)) expect(deny, z).toContain(z)
-    expect(deny).toEqual(expect.arrayContaining([DATA, join(HOME, '.ssh'), join(HOME, 'Library', 'Keychains'), '**/.env', '**/.env.*']))
+    expect(deny).toEqual(expect.arrayContaining([DATA, join(HOME, '.ssh'), join(HOME, 'Library', 'Keychains'), '/**/.env', '/**/.env.*']))
     // la validazione della libreria accetta il profilo
     const { SandboxRuntimeConfigSchema } = await import('@anthropic-ai/sandbox-runtime')
     expect(() => SandboxRuntimeConfigSchema.parse(p)).not.toThrow()

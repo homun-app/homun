@@ -157,16 +157,15 @@ describe('Q1: turno di squadra, autonomia box', () => {
     expect(store.getAgent(vittima)).toBeTruthy()
   })
 
-  it('senza squadId il write-file chiede come oggi (GUARDIA: i turni normali non cambiano)', async () => {
-    const a = makeAgent('Solo')
-    queue = [
-      { tool: { name: 'write-file', args: { path: '/workspace/x.md', content: 'x' } } },
-      { text: 'ok' }
-    ]
-    await runTurnDeciding(a, {})
-    const appr = store.getEntries(a).find((e) => e.kind === 'approval')
-    expect(appr).toBeTruthy()
-    expect(appr!.meta?.status).toBe('denied')
+  // Fabio, 26 December: the bot's own space is free, everything else still asks
+  it('senza squadId il write-file è libero nel proprio spazio e chiede fuori', async () => {
+    for (const [path, asks] of [['/workspace/x.md', false], ['/etc/x.md', true]] as const) {
+      const a = makeAgent('Solo')
+      queue = [{ tool: { name: 'write-file', args: { path, content: 'x' } } }, { text: 'ok' }]
+      await runTurnDeciding(a, {})
+      const appr = store.getEntries(a).find((e) => e.kind === 'approval')
+      expect(appr?.meta?.status, path).toBe(asks ? 'denied' : undefined)
+    }
   })
 })
 

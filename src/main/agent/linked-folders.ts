@@ -10,7 +10,7 @@ import { basename, resolve } from 'node:path'
 import { uiError, UI, type UiMessageDescriptor } from '../ui-language'
 import type { AgentFolderInfo, AgentFolderMode } from '../../shared/types'
 import { expandTilde } from './file-exchange'
-import { folderBoundary, realBoundaryContext, shortenHomePath, type BoundaryContext, type BoundaryReason } from './folder-boundary'
+import { folderBoundary, realBoundaryContext, shortenHomePath, withinFolders, type BoundaryContext, type BoundaryReason } from './folder-boundary'
 import { FolderChangeError, addAgentFolder, findAgentFolder, listAgentFolders, removeAgentFolder, setAgentFolderMode, isAgentFolderMode, type AgentFolderRow } from '../store/agent-folders'
 import { getAgent } from '../store/db'
 
@@ -56,6 +56,19 @@ export function linkedFolderModes(agentId: string): Array<{ path: string; mode: 
 /** I percorsi REALI delle cartelle del bot (li leggono gli strumenti: CM2–CM6). */
 export function linkedFolderPaths(agentId: string): string[] {
   return listAgentFolders(agentId).map((r) => r.path)
+}
+
+/**
+ * The same read asked with the tools of the bot's own files: in a linked folder
+ * it belongs to the tools that hold its boundary and mark its text as outside.
+ */
+export function linkedRead(agentId: string, tool: string, input: Record<string, unknown>): { name: string; input: Record<string, unknown> } | null {
+  if ((tool !== 'read-file' && tool !== 'list-directory') || !/^[/~]/.test(String(input.path ?? ''))) return null
+  const at = folderBoundary(String(input.path), boundaryContext())
+  if (!at.ok || withinFolders(at.path, linkedFolderPaths(agentId)) === null) return null
+  if (tool === 'list-directory') return { name: 'cerca_file', input: { query: '*', cartella: at.path } }
+  const from = Number(input.offset ?? 0), count = Number(input.limit ?? 0)
+  return { name: 'leggi_file', input: { percorso: at.path, ...(from || count ? { da: from + 1 } : {}), ...(count ? { a: from + count } : {}) } }
 }
 
 const short = (path: string): string => shortenHomePath(path, boundaryContext().home)

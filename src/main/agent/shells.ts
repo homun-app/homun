@@ -16,6 +16,7 @@
 // Dipendenze iniettabili (spawn, filesystem del box, orologio, enqueue): i
 // test non dipendono da Docker; i processi figlio in host sono veri ma
 // innocui (echo/sleep su directory temporanea).
+import { confine, withOnlyEnv } from './confined-command'
 import { spawn } from 'node:child_process'
 // fase box-container (BX1): il MOTORE del box dà comando e env dei figli
 import { requireBoxEngine } from '../sandbox/engine'
@@ -116,7 +117,7 @@ export interface ShellHostDeps {
   enqueue?(agentId: string, text: string, extraMeta: Record<string, unknown>): void
   sleep?(ms: number): Promise<void>
   /** avvio del processo in background (default: spawn host / docker exec -d); H2: in docker l'esito porta l'exit code di exec -d */
-  launch?(agentId: string, command: string, env: Record<string, string>, paths: { log: string; exit: string; pid: string }): Promise<ShellLaunch>
+  launch?(agentId: string, command: string, env: Record<string, string>, paths: { log: string; exit: string; pid: string }, confined?: boolean): Promise<ShellLaunch>
   /** termina il comando (default: kill del pid host / docker exec kill) */
   terminate?(agentId: string, job: ShellJob): Promise<void>
   signalRunning?(agentId: string, pid: number | null): boolean
@@ -263,7 +264,7 @@ export async function startBackgroundShell(
   env: Record<string, string>,
   secretNames: string[],
   depsIn: Partial<ShellHostDeps> = {},
-  opts: { description?: string | null } = {}
+  opts: { description?: string | null; confined?: boolean } = {}
 ): Promise<{ ok: true; shellId: string } | { ok: false; error: string }> {
   const deps = { ...defaultDeps(), ...depsIn }
   const database = deps.db()
@@ -280,7 +281,7 @@ export async function startBackgroundShell(
   const paths = backgroundShellPaths(id)
   const mode = sandboxMode() === 'box' ? 'box' : 'host'
   const launch = deps.launch ?? defaultShellLaunch(mode)
-  const started = await launch(agentId, rawCommand, env, paths)
+  const started = await launch(agentId, rawCommand, env, paths, opts.confined)
   if (!started.ok) {
     // H2: il comando NON è mai partito → NESSUNA riga shell_jobs (niente da
     // attendere, riconciliare o notificare) e un result chiaro al bot
@@ -295,6 +296,8 @@ export async function startBackgroundShell(
   return { ok: true, shellId: id }
 }
 
+const confinementFailed = (e: unknown): string => `The confinement could not start, so nothing ran: ${e instanceof Error ? e.message : String(e)}`
+
 /**
  * L'avvio di default di un comando nel wrapper COSTANTE (host e docker), usato
  * sia dal background sia dal foreground con auto-promozione (0a): host è un
@@ -302,7 +305,7 @@ export async function startBackgroundShell(
  * code (H2: gli errori di avvio, es. il chdir di una home assente, arrivano lì).
  */
 function defaultShellLaunch(mode: 'host' | 'box'): NonNullable<ShellHostDeps['launch']> {
-  return async (agentId, command, env, p): Promise<ShellLaunch> => {
+  return async (agentId, command, env, p, confined): Promise<ShellLaunch> => {
     if (mode === 'box') {
       await ensureBoxContainer()
       try {
@@ -328,9 +331,19 @@ function defaultShellLaunch(mode: 'host' | 'box'): NonNullable<ShellHostDeps['la
     // a scrivere pid ed exit file, quindi la chiusura non dipende dal daemon
     // (un riavvio non lascia la riga appesa). detached: il wrapper è un
     // gruppo di processi SUO → il kill del gruppo prende anche i figli.
-    const child = spawn('/bin/sh', ['-c', DOCKER_BG_WRAPPER_SH, 'sh', command, p.log, p.exit, p.pid], {
+    let line = command
+    let childEnv: NodeJS.ProcessEnv = { ...process.env, ...env }
+    if (confined) {
+      try {
+        ({ command: line, env: childEnv } = await confine(agentId, command))
+      } catch (e) {
+        // Never outside instead: the permission was given for the confinement.
+        return { ok: false, exitCode: null, stderr: confinementFailed(e) }
+      }
+    }
+    const child = spawn('/bin/sh', ['-c', DOCKER_BG_WRAPPER_SH, 'sh', line, p.log, p.exit, p.pid], {
       cwd: boxDir(agentId),
-      env: { ...process.env, ...env },
+      env: childEnv,
       detached: true,
       stdio: 'ignore'
     })
@@ -409,7 +422,7 @@ export async function runForegroundShell(
   rawCommand: string,
   env: Record<string, string>,
   secretNames: string[],
-  opts: { timeoutMs?: number; description?: string | null } = {},
+  opts: { timeoutMs?: number; description?: string | null; confined?: boolean } = {},
   depsIn: Partial<ShellHostDeps> = {}
 ): Promise<ForegroundResult> {
   const deps = { ...defaultDeps(), ...depsIn }
@@ -422,7 +435,12 @@ export async function runForegroundShell(
   const capsPlan = foregroundOutcome({ capsFull, exited: false })
   if (capsPlan.kind === 'fallback') {
     // com'era: exec diretto col timeout = kill, con la nota del perché
-    const r = await execCommand(agentId, rawCommand, { timeoutMs, env })
+    let line = rawCommand
+    if (opts.confined) {
+      try { line = withOnlyEnv(await confine(agentId, rawCommand)) }
+      catch (e) { return { output: confinementFailed(e), meta: { launchFailed: true } } }
+    }
+    const r = await execCommand(agentId, line, { timeoutMs, env })
     const redact = async (t: string): Promise<string> => {
       if (!secretNames.length) return t
       try {
@@ -443,7 +461,7 @@ export async function runForegroundShell(
   const paths = backgroundShellPaths(id)
   const mode = sandboxMode() === 'box' ? 'box' : 'host'
   const launch = deps.launch ?? defaultShellLaunch(mode)
-  const started = await launch(agentId, rawCommand, env, paths)
+  const started = await launch(agentId, rawCommand, env, paths, opts.confined)
   if (!started.ok) {
     // H2 come il background: il comando non è mai partito
     return { output: await launchErrorText(deps, secretNames, started), meta: { launchFailed: true } }

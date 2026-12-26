@@ -82,6 +82,9 @@ export const FIRST_SILENCE_AFTER_SETUP_NUDGE =
 export const CHANGE_FAILED_NUDGE =
   'Your last change to the routine failed, so nothing changed. If you can correct the call, make it now. ' +
   'Otherwise tell the user plainly that it was not done and what you need. Never say that it was done.'
+export const ANNOUNCED_NUDGE =
+  'This reply closes the run. If it announces something you have not done yet, do it now and give the complete result. ' +
+  'If it is already the complete result, send it again unchanged.'
 export const SOURCE_NUDGE =
   'This run has not read its source yet. What earlier runs read is out of date. Read it again now with a tool, then answer from what you find.'
 

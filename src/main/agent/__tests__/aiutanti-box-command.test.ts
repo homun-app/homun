@@ -99,12 +99,13 @@ describe('AH5: nel box, in «Chiedi», run-command non chiede', () => {
     if (v.kind === 'ask') expect(v.secretRefs).toEqual(['API_KEY'])
   })
 
-  it('GUARDIA: fuori da «Chiedi» (Automatico) il gate resta quello di oggi', async () => {
-    state.sandboxMode = 'box'
-    state.egress = 'none'
-    settings.set('approvals.mode', 'auto')
-    const v = await check('run-command', { command: 'ls' })
-    expect(v.kind).toBe('ask')
+  // Fabio, 26 December: freedom follows what a command can touch, so automatic modes cannot be stricter than asking
+  it('anche in Automatico e in «Non chiedere» il comando nel box passa', async () => {
+    boxAsk()
+    for (const mode of ['auto', 'never']) {
+      settings.set('approvals.mode', mode)
+      expect((await check('run-command', { command: 'ls' })).kind, mode).toBe('allow')
+    }
   })
 })
 
