@@ -129,7 +129,8 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       }
     }
     return visibleReplyEntries(entries, since).length > 0 ||
-      entries.some(e => e.id > since && e.kind === 'approval')
+      // Allowed, by the user or by a rule, the action still has a result to tell.
+      entries.some(e => e.id > since && e.kind === 'approval' && e.meta?.status !== 'allowed')
   }
 
   if (opts.resume) {
