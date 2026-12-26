@@ -6751,6 +6751,26 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally { for (const spy of spies) spy.mockRestore() }
   })
 
+  it('asks a silent model to go on with a half finished search, not to correct a reply it never wrote', async () => {
+    const browser = await import('../browser')
+    const url = 'https://treni.example/'
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser, 'lastUrlOf').mockReturnValue(url),
+      vi.spyOn(browser, 'callBrowserTool').mockResolvedValue({ output: '- combobox "Da" [ref=e5]: Napoli', meta: { browserPage: true, url } })
+    ]
+    try {
+      const look = (id: string) => ({ toolCalls: [{ id, name: 'browser_snapshot', arguments: '{}' }] })
+      h.llm.queue = [look('a'), { text: '' }, look('b'), { text: 'Non ho trovato risultati.' }]
+      await runTurn(AGENT, 'Mi trovi il treno più economico da Napoli a Milano per il 10 gennaio intorno alle 8 del mattino?', emit)
+      const asked = h.llm.calls[2]!.at(-1)!
+      expect(asked.role).toBe('user')
+      expect(asked.content).toContain(CONTINUE_NUDGE)
+      expect(h.llm.calls[2]!.some(m => String(m.content).includes('[Automatic check'))).toBe(false)
+      expect(h.db.entries.filter(e => e.kind === 'tool-call')).toHaveLength(2)
+    } finally { for (const spy of spies) spy.mockRestore() }
+  })
+
   describe('several browser actions in one message', () => {
     const url = 'https://spa.example/prenota'
     const act = (id: string, name: string, args: Record<string, unknown>) => ({ id, name, arguments: JSON.stringify(args) })

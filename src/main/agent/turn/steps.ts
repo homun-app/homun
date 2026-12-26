@@ -708,7 +708,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text
-    if (!final.toolCalls?.length && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb || wrongVersion)) {
+    // An empty reply claims nothing: the request to go on, further down, is for it
+    if (!final.toolCalls?.length && text.trim() && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb || wrongVersion)) {
       const issue=checkReport(text)
       const pending=sawBrowser && pendingAction(text)
       const incomplete=!issue && needsLookup(target,text,observedPage)
