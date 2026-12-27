@@ -147,7 +147,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     st.turnEntryId = opts.resume.entryId
     const opening = opts.resume.entryId
     const history = scopedEntries()
-    st.contaminated ||= resumedExternalEvidence(history, opening, agentId)
+    st.contaminated ||= opts.resume.workedBeforeWait === true || resumedExternalEvidence(history, opening, agentId)
     const direct = ctx.userDelegationTurn && opts.respondedTo === undefined && root === undefined &&
       history.some(e => e.id === opening && e.kind === 'message' && e.role === 'user' &&
         !e.meta?.initiator && !e.meta?.fromAgentId && typeof e.meta?.queueJobId === 'number' &&

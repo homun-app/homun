@@ -88,7 +88,7 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // modello è già nel transcript e la riga «serve un modello» pure: la
     // ripresa è QUIET (niente notice di ripresa)
     const opts: RunTurnOptions = typeof job.payload.entryId === 'number'
-      ? { resume: { entryId: job.payload.entryId, ...(job.payload.heldForModel ? { quiet: true, heldUntil: markJobHeldUntil(db, job) } : {}) } }
+      ? { resume: { entryId: job.payload.entryId, ...(job.payload.heldForModel ? { quiet: true, heldUntil: markJobHeldUntil(db, job), workedBeforeWait: job.payload.unstarted !== true } : {}) } }
       : {}
     // al primo tentativo l'id dell'entry utente finisce nel payload del job
     const onTurnEntry = (entryId: number): void => setJobEntryId(db, job.id, entryId)

@@ -187,6 +187,8 @@ export interface RunTurnOptions {
     quiet?: boolean
     /** The request waited for a model: what precedes this entry belongs to other turns. */
     heldUntil?: number
+    /** It had already worked when it had to wait: other turns are mixed with its own, so it counts as having read outside content. */
+    workedBeforeWait?: boolean
   }
   /** Primo tentativo: chiamato con l'id dell'entry utente appena aggiunta, PRIMA del modello. */
   onTurnEntry?: (entryId: number) => void
