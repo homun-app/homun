@@ -30,7 +30,7 @@ describe('A3: il corpo RIPULITO della notifica (come X2)', () => {
       ['invio', META({ tool: 'draft_external', message: { type: 'draft', to: 'amministrazione@rossi.example' } }), /invio|sending|outgoing/i],
       ['sito-interattivo', META(), /sito|site/i],
       ['mac', META({ tool: 'use-app' }), /mac/i],
-      ['team', META({ tool: 'send_to_agent' }), /team/i]
+      ['team', META({ tool: 'send_to_agent' }), /squadra|team/i]
     ]
     for (const [name, meta, re] of cases) {
       const it = approvalNotifyBodyOf('it', { kind: 'approval', content: 'browser_type: vuole https://spa.example/prenota', meta })
