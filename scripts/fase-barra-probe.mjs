@@ -403,8 +403,8 @@ try {
   callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TA)
   callTool('browser_type', { ref: 'e4', text: 'Rossi Srl', submit: true }, TA)
   const TC = ['You are Competitoor', 'concorsi']
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
   callTool('browser_type', { ref: 'e4', text: 'Domanda gara', submit: true }, TC)
   // Ricerche lavora per sempre: la sua richiesta non riceve mai risposta
   hold(['You are Ricerche', 'ricerche:'])
@@ -439,7 +439,7 @@ try {
     [liberi[3], 'analisi: confronta i prezzi'],
     [liberi[4], 'bilanci: chiudi il mese'],
     [archivio, 'bozza-archivio: manda il sollecito di Rossi Srl da https://spa.example/prenota'],
-    [liberi[1], 'concorsi: prepara la domanda per la gara su https://spa.example/gara']
+    [liberi[1], 'concorsi: prepara la domanda per la gara su https://spa.example/prenota']
   ]) {
     if (!(await selectBot(bot.name))) throw new Error(`selezione di ${bot.name} non riuscita`)
     await sendMessage(msg)

@@ -955,9 +955,11 @@ try {
     })
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa per top-search' })
     await s.eval(`document.querySelector('[data-testid="top-search"]')?.click(); return true`)
-    await s.attendi(`!!document.querySelector('aside input[type="search"], aside input[placeholder]') && document.activeElement?.tagName === 'INPUT'`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
-    const searchFocused = await s.eval(`const ae = document.activeElement; return !!document.querySelector('aside nav') && ae?.tagName === 'INPUT' && !!ae.closest('aside')`)
+    // «Cerca» è una finestra al centro, come nei mockup approvati
+    await s.attendi(`document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
+    const searchFocused = await s.eval(`return document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`)
     await premiEsc(s)
+    await s.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'ricerca chiusa' })
     await premiCmdBackslash(s)
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa per top-new' })
     await s.eval(`document.querySelector('[data-testid="top-new"]')?.click(); return true`)
