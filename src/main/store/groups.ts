@@ -484,7 +484,7 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
 
 // The caller notifies the team once after commit, including any system notice.
 // Mission commands already own a transaction and schedule their own root.
-export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: number; nonce: string }): GroupMessage {
+export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: number; nonce: string }): GroupMessage & { wakes: boolean } {
   return deliveryTransaction(db(), () => {
     const message = addGroupMessage(input)
     // Bind the ordinary post to its exact opening before scheduling peers.
@@ -497,8 +497,8 @@ export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: nu
         .run(message.id, opening.entryId, message.author_id, opening.nonce, message.root_id, message.group_id)
       if (!linked.changes) throw Error('Mission opening unavailable or already posted')
     }
-    scheduleTurnsForMessage(message, () => undefined)
-    return message
+    const { plan } = scheduleTurnsForMessage(message, () => undefined)
+    return { ...message, wakes: plan.turns.length + plan.skipped.length > 0 }
   })
 }
 
@@ -1254,7 +1254,8 @@ export function closeIfReady(
 
 /** Ends the team turns a bot had not started, and returns the messages they were for. */
 export function cancelWaitingTurns(member: string, now: number): GroupMessage[] {
-  const waiting = db().prepare('SELECT nonce, source_message_id AS source FROM group_turns WHERE member_id=? AND started_at IS NULL AND outcome IS NULL').all(member)
+  const waiting = db().prepare(`SELECT nonce, source_message_id AS source FROM group_turns t WHERE member_id=? AND outcome IS NULL
+    AND (started_at IS NULL OR EXISTS (SELECT 1 FROM jobs j WHERE j.agent_id=t.member_id AND j.status='queued' AND json_extract(j.payload_json,'$.nonce')=t.nonce))`).all(member)
   for (const t of waiting) db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(now, t.nonce)
   return waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null)
 }

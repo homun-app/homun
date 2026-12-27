@@ -723,7 +723,12 @@ describe('a question that arrives while the coordinator is busy is never swallow
       throw Error('crash')
     } }, job, emit)).rejects.toThrow('crash')
     const later = ask(g, 'E per il vino?')
-    await runGroupTurnJob(db(), deps([]), getJobById(db(), job.id)!, emit)
+    // it had also answered before the cut
+    addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: coord.id, authorName: 'Coordinatore', text: 'In otto', depth: 1, rootId: first.id })
+    const again: Seen[] = []
+    await runGroupTurnJob(db(), deps(again), getJobById(db(), job.id)!, emit)
+    expect(again[0]!.opts.groupTurn).toMatchObject({ rootId: first.id, readMaxDepth: 0, posted: true })
+    expect(groupTurnByNonce(job.payload.nonce as string)!.outcome).toBe('SENT')
     expect(getGroupCursor(g.id, coord.id)).toBe(first.id)
     const seen: Seen[] = []
     await runGroupTurnJob(db(), deps(seen), next(g, coord.id, later.id), emit)

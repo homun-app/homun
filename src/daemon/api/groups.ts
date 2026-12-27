@@ -65,8 +65,8 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       if (!g) throw uiError(UI.rpcGroupNotFound)
       const t = String(text ?? '').trim()
       if (!t) throw uiError(UI.rpcTextMissing)
-      // to the coordinator there is one place to write: the team chat
-      const beside = typeof to === 'string' && to !== g.coordinator_id ? to : undefined
+      // who the user chose stays the only reader, also if it leads the team by now
+      const beside = typeof to === 'string' ? to : undefined
       if (beside !== undefined) {
         const bot = store.getAgent(beside)
         if (submission != null || !bot || bot.archivedAt !== null || bot.deletedAt !== null ||

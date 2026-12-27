@@ -3,7 +3,7 @@
 // checkpoint del WAL dopo un oblio.
 import { deliveryTransaction } from '../../main/store/delivery'
 import {
-  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeAfterWaiting, ensureGroupCoordinator, groupsOfMember, scheduleTurnsForMessage
+  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeAfterWaiting, ensureGroupCoordinator, getGroupCursor, groupMessages, groupsOfMember, publicGroupMessage, scheduleTurnsForMessage
 } from '../../main/store/groups'
 import { missionRoot } from '../../main/store/mission-context'
 import { coordinatorNowText } from '../../main/agent/group-turns'
@@ -50,10 +50,13 @@ export function retireAgent(id: string, mode: 'archive' | 'delete', emit: Emitte
     store.pauseRoutinesOfAgent(id)
     const affected = cancelMissionTurns(database, id, now)
     const waiting = cancelWaitingTurns(id, now)
+    const unread = new Map(waiting.map((m) => [m.group_id, getGroupCursor(m.group_id, id)]))
     cancelAgentJobs(database, id)
     const elected = groupsOfMember(id).map((g) => keepCoordinator(g.id)).includes(true)
     // what the user asked and nobody had started goes to who leads the team now
-    for (const m of waiting) if (m.author_kind === 'user' && !m.direct && !missionRoot(database, m.group_id, m.root_id)) scheduleTurnsForMessage(m, () => undefined)
+    for (const [group, seen] of unread) for (const m of groupMessages(group, seen)) {
+      if (m.author_kind === 'user' && publicGroupMessage(group, m.id) && !missionRoot(database, group, m.root_id)) scheduleTurnsForMessage(m, () => undefined)
+    }
     closeAfterWaiting(waiting)
     return affected || elected || waiting.length > 0
   })

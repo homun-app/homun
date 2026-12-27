@@ -93,10 +93,13 @@ it('work given in the team chat and a private word do not swallow each other', a
   expect(teams.groupMessages(t.id).at(-1)).toMatchObject({ root_id: beside, direct: t.lia })
 })
 
-it('to the coordinator it is the team chat; a bot that left or is not of the team is refused', async () => {
+it('what the user says to who leads stays between them; a bot that left or is not of the team is refused', async () => {
   const t = team()
   await t.send('ciao', t.ada)
-  expect(teams.groupMessages(t.id)[0]!.direct).toBeNull()
+  expect(teams.groupMessages(t.id)[0]!.direct).toBe(t.ada)
+  expect((await t.turn(t.ada)).shown).toContain('writing to you alone')
+  await t.send('@tutti buongiorno')
+  expect((await t.turn(t.ada)).shown).not.toContain('ciao')
   await expect(t.send('ciao', team().lia)).rejects.toThrow()
   setAgentArchived(t.marco, Date.now())
   await expect(t.send('ciao', t.marco)).rejects.toThrow()
@@ -163,4 +166,12 @@ it('stop interrupts the bot only while it is working for this team', async () =>
   expect(interrupted).toEqual([])
   await api['groups:stop-member']!([t.id, t.lia])
   expect(interrupted).toEqual([t.lia])
+})
+
+it('a colleague named in a private answer is not called and does not see it', async () => {
+  const t = team()
+  const root = await t.send('quanto prende Marco?', t.lia)
+  await t.turn(t.lia, 'Il budget di @Marco è 900')
+  expect(t.waiting()).toEqual([])
+  expect(teams.groupMessages(t.id).at(-1)).toMatchObject({ root_id: root, direct: t.lia })
 })

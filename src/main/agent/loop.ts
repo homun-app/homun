@@ -303,6 +303,8 @@ export interface RunTurnOptions {
      * called vero il loop fa UNA chiamata di recupero col sollecito dedicato.
      */
     called?: boolean
+    /** its message was already out when the turn was cut off */
+    posted?: boolean
   }
   /**
    * Q1 (fase squadra): il turno appartiene a questa SQUADRA (messaggio nella

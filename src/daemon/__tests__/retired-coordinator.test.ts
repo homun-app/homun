@@ -247,7 +247,18 @@ it('wakes every member of a team archived with turns waiting, once it is back', 
 
 it.each(['agents:archive', 'agents:delete'])('%s: a question nobody had started goes to who leads now', async (method) => {
   const t = team(3)
+  // the question joins a turn already waiting for the words of another member
+  const first = teams.postGroupMessage({ groupId: t.id, authorKind: 'agent', authorId: t.bots[2]!, authorName: 'Bot2', text: 'done', depth: 1 })
   const { message } = t.ask()
+  expect(t.jobs().map((j) => j.payload.sourceMessageId)).toEqual([first.id])
   await call(method, t.bots[0])
   expect(t.jobs().map((j) => [j.agent_id, j.payload.sourceMessageId])).toEqual([[t.bots[1], message.id]])
+})
+
+it('a turn cut off by a restart does not keep the team busy once its bot is archived', async () => {
+  const t = team(3)
+  t.ask()
+  db().prepare('UPDATE group_turns SET started_at=1 WHERE group_id=?').run(t.id)
+  await call('agents:archive', t.bots[0])
+  expect(t.turns().find((x) => x.bot === t.bots[0])!.outcome).toBe('CANCELLED')
 })

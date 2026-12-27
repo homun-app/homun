@@ -88,7 +88,9 @@ export function readWindow(
   sourceDepth: number | null = null,
   missionId?: number,
   direct = false,
-  coordinator = false
+  coordinator = false,
+  /** a turn taken up again reads only what its saved opening showed */
+  upTo = Infinity
 ): { messages: ReturnType<typeof groupMessages>; lastId: number; maxDepth: number; rootId: number | null } {
   const after = missionId
     ? Number(storeDb().prepare('SELECT last_seen FROM mission_cursors WHERE root=? AND member=?').get(missionId, memberId)?.last_seen ?? 0)
@@ -100,7 +102,8 @@ export function readWindow(
     .filter(m => missionId ? m.root_id === missionId : !roots.has(m.root_id))
     .filter((m) => m.author_kind !== 'relay' && m.author_kind !== 'artifact')
     // what the user writes to one bot alone is for that bot, and the coordinator can read it
-    .filter((m) => direct ? m.direct === memberId : !m.direct || coordinator)
+    .filter((m) => direct ? m.direct === memberId : !m.direct || (coordinator && m.direct !== memberId))
+    .filter((m) => m.id <= upTo)
   let lastId = after
   for (const m of messages) lastId = Math.max(lastId, m.id)
   const { rootId, maxDepth } = readChainDepth({ messages: direct ? messages : messages.filter((m) => !m.direct), memberId, sourceDepth })
@@ -274,7 +277,8 @@ export async function runGroupTurnJob(
   // fallback quando della catena non resta nulla da leggere
   const sourceDepth = getGroupMessage(p.sourceMessageId)?.depth ?? null
   const direct = getGroupMessage(p.sourceMessageId)?.direct === p.memberId
-  const win = readWindow(group.id, p.memberId, sourceDepth, missionId, direct, p.memberId === group.coordinator_id)
+  const win = readWindow(group.id, p.memberId, sourceDepth, missionId, direct, p.memberId === group.coordinator_id,
+    !missionId && typeof job.payload.readTo === 'number' ? job.payload.readTo : undefined)
   // A closing turn sums up its own chain. What the user asked meanwhile has a turn of its own,
   // and must still be unread when that turn starts.
   const later = p.closing && !missionId ? win.messages.find((m) => m.root_id !== p.rootId && !m.direct) : undefined
@@ -402,13 +406,17 @@ export async function runGroupTurnJob(
       readMaxDepth: win.maxDepth,
       rootId: chainRootId,
       ...(p.closing ? { closing: true } : {}),
-      ...(called ? { called: true } : {})
+      ...(called ? { called: true } : {}),
+      // it had already written when it was cut off: never twice
+      ...(!missionId && typeof job.payload.entryId === 'number' && groupMessages(group.id, win.lastId)
+        .some((m) => m.author_kind === 'agent' && m.author_id === p.memberId && m.root_id === chainRootId) ? { posted: true } : {})
     },
     ...(typeof job.payload.entryId === 'number' ? { resume: { entryId: job.payload.entryId } } : {}),
     onTurnEntry: (entryId: number): void => {
       turnEntryId = entryId
-      setJobEntryId(db, job.id, entryId)
+      // first how far it reads: a restart in between must not find an opening without it
       db.prepare("UPDATE jobs SET payload_json=json_set(payload_json,'$.readTo',?) WHERE id=?").run(win.lastId, job.id)
+      setJobEntryId(db, job.id, entryId)
     },
     extraMeta: { groupId: group.id, groupTurnNonce: p.nonce }
   }
@@ -433,9 +441,7 @@ export async function runGroupTurnJob(
   arm(assignment ? ASSIGNMENT_TIMEOUT_MS : GROUP_TURN_TIMEOUT_MS)
   const cancelTimer = (): void => disarm()
 
-  // after a restart the opening is the saved one: what arrived later was never shown
-  const shownTo = !missionId && typeof job.payload.readTo === 'number' ? Math.min(win.lastId, job.payload.readTo) : win.lastId
-  const postsBefore = shownTo
+  const postsBefore = win.lastId
   // Once its message is out the coordinator only closes the turn, and the outcome is already SENT:
   // a pause can stop it there. Before that it keeps going, so nothing it did is ever repeated.
   const cut = missionId && !assignment ? setInterval(() => {
@@ -548,9 +554,9 @@ export async function runGroupTurnJob(
   if (missionId) {
     db.prepare(`INSERT INTO mission_cursors(root,member,last_seen) VALUES(?,?,?)
       ON CONFLICT(root,member) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen)`).run(missionId, p.memberId, win.lastId)
-  } else if (direct) setDirectCursor(group.id, p.memberId, shownTo)
+  } else if (direct) setDirectCursor(group.id, p.memberId, win.lastId)
   // stopped meanwhile: what was dropped stays read
-  else setGroupCursor(group.id, p.memberId, Math.max(getGroupCursor(group.id, p.memberId), later ? Math.min(shownTo, later.id - 1) : shownTo))
+  else setGroupCursor(group.id, p.memberId, Math.max(getGroupCursor(group.id, p.memberId), later ? Math.min(win.lastId, later.id - 1) : win.lastId))
 
   closeIfReady(db, p, chainRootId, missionId, emit)
 }

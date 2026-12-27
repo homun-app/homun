@@ -63,7 +63,7 @@ export const GROUP_CLOSING_LINE = [
 ].join('\n')
 
 /** The user opened this bot beside the team chat. */
-export const GROUP_DIRECT_LINE = 'The user is writing to you alone, beside the team chat: only you must answer, with post_to_group. The coordinator can read this conversation, the other members cannot. To involve another member name it with @name: that message goes to the team chat.'
+export const GROUP_DIRECT_LINE = 'The user is writing to you alone, beside the team chat: only you must answer, with post_to_group. The coordinator can read this conversation, the other members cannot, and naming one here does not call it.'
 
 /** What only the coordinator needs to know: nobody else hears a message without a name. */
 export const GROUP_COORDINATOR_LINE = 'You coordinate: a user message without @name gives a turn only to you. Answer it in the group, or hand the work to the right member with @name. What you write without @name wakes nobody.'
