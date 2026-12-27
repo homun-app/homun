@@ -45,6 +45,7 @@ export interface Agent {
   providerId: string | null
   model: string | null
   status: AgentStatus
+  /** 1 = it finished with something to read and the person has not looked yet */
   unread: number
   createdAt: number
   /** fase 10: id dell'agente CREATORE (null = creato dall'utente/onboarding) */

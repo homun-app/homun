@@ -683,6 +683,7 @@ export const UI = {
   rpcDocumentNotFound: msg({ id: 'rpc.documentNotFound', message: 'documento non trovato' }),
   rpcWebKeyOllama: msg({ id: 'rpc.webKeyOllama', message: 'la chiave per la ricerca web si imposta sul provider Ollama' }),
   rpcUnknownMethod: msg({ id: 'rpc.unknownMethod', message: 'metodo sconosciuto: {method}' }),
+  rpcTeamLookInvalid: msg({ id: 'rpc.teamLookInvalid', message: 'icona o colore del team non validi' }),
   rpcAvatarInvalid: msg({
     id: 'rpc.avatarInvalid',
     message: 'avatar non valido: famiglia "{family}" (le 5 possibili: {families})'

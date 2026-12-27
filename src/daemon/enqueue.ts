@@ -83,7 +83,8 @@ export function enqueueUserMessage(
   // le risposte ai widget (le etichette delle opzioni sono nella lingua del
   // bot; il testo libero lo registra enqueueWidgetResponse)
   if (initiator === undefined && respondedTo === undefined) noteHumanText(documents?.prompt ?? text)
-  updateAgent(agentId, { unread: 0 })
+  // Only who writes has read. Homun also queues messages of its own here.
+  if (initiator === undefined) updateAgent(agentId, { unread: 0 })
   // un messaggio che NON risponde a un widget scarta i widget "muoviti oltre"
   if (respondedTo === undefined && findDismissibleWidgets(getEntries(agentId)).length) {
     dismissPendingWidgets(agentId, emit)

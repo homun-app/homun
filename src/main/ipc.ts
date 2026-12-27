@@ -70,6 +70,7 @@ export const DAEMON_RPC_CHANNELS = [
   // fase 10: gruppi di bot (sidebar, vista gruppo, scrittura come utente)
   'groups:list', 'groups:document', 'groups:mission', 'groups:messages', 'groups:send-user', 'groups:attachment', 'groups:chat-files',
   // fase 16b (S1.3): squadre create e modificate dalla UI
+  'agents:seen', 'groups:seen',
   'groups:create', 'groups:update', 'groups:delete', 'groups:pending-approvals', 'groups:approval-cards', 'groups:overview',
   // K2 (fase team-bot): archiviazione ed eliminazione morbide dei team
   'groups:archive', 'groups:unarchive', 'groups:restore',
@@ -103,7 +104,7 @@ export const DAEMON_RPC_CHANNELS = [
   'fills:grants', 'fills:revoke', 'secureinput:submit',
   // fase 14: la libreria (documenti, grafici, file; esportazione anche da UI)
   // B4 (fase b20-bug): library:archive — archivia/ripristina una voce
-  'library:list', 'library:get', 'library:delete', 'library:rename', 'library:pin', 'library:archive', 'library:export', 'library:stats', 'library:restore-version', 'library:page-marks', 'library:render-chart',
+  'library:list', 'library:get', 'library:delete', 'library:rename', 'library:pin', 'library:archive', 'library:seen', 'library:export', 'library:stats', 'library:restore-version', 'library:page-marks', 'library:render-chart',
   'approvals:resolve', 'approvals:resolve-latest', 'approvals:pending-all', 'approvals:log',
   // D2 (fase deleghe): lo stato dei job delle deleghe accodate e l'Annulla
   'delegations:status', 'delegations:cancel',

@@ -4,7 +4,7 @@ import { beginCall } from '../call-usage'
 // a idle. Era la coda del corpo di runTurn.
 import type { TurnCtx, TurnState, Prepared } from './types'
 import { RECOVERY_NO_TOOLS_RESULT, STEPS_LIMIT_NUDGE, toolStuckNudge } from './turn-helpers'
-import { updateAgent, db } from '../../store/db'
+import { db } from '../../store/db'
 import { llmStream, type ToolCall } from '../llm'
 import { visibleReplyEntries } from '../history'
 import { withSentStamp } from '../current-time'
@@ -93,6 +93,7 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
   }
 
   // ---- fase 3: chiusura del turno con esito ----
+  let finished = false
   if (turnPrep.awaitingUser) {
     endTurn(agentId, 'AWAITING_USER', emit, opts.taskId)
   } else if (ctx.controller.signal.aborted) {
@@ -194,16 +195,13 @@ export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared)
     // vive DENTRO il loop (una sola chiamata, senza strumenti, con lo stesso
     // percorso della risposta finale) — qui la chiusura FINISHED è pulita
     endTurn(agentId, 'FINISHED', emit, opts.taskId)
-    // fase 6 (§3bis L9): agent-done = turno finito con almeno un messaggio
-    // visibile (quelli trattenuti in outbox non contano: l'utente non lo
-    // ha ancora visto, la notifica arriverà alla consegna... o mai)
-    const visible = visibleReplyEntries(turnPrep.scopedEntries(), st.turnEntryId).filter((e) => !e.meta?.held)
-    if (visible.length) {
-      const last = visible[visible.length - 1]!
-      emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: last.createdAt })
-    }
+    finished = true
   }
+  // fase 6 (§3bis L9): agent-done = turno finito con almeno un messaggio
+  // visibile (quelli trattenuti in outbox non contano: l'utente non lo
+  // ha ancora visto, la notifica arriverà alla consegna... o mai)
+  const last = visibleReplyEntries(turnPrep.scopedEntries(), st.turnEntryId).filter((e) => !e.meta?.held).at(-1)
+  if (last && finished) emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: last.createdAt })
   setStatus(agentId, 'idle', emit)
-  updateAgent(agentId, { unread: 0 })
   emit({ type: 'agents' })
 }

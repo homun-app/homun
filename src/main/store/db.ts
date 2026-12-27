@@ -392,12 +392,24 @@ function initializeStore(db: DatabaseSync): void {
   const groupCols = db.prepare("SELECT name FROM pragma_table_info('groups')").all() as Array<{ name: string }>
   if (!groupCols.some((c) => c.name === 'archived_at')) db.exec('ALTER TABLE groups ADD COLUMN archived_at INTEGER')
   if (!groupCols.some((c) => c.name === 'deleted_at')) db.exec('ALTER TABLE groups ADD COLUMN deleted_at INTEGER')
+  // The look of a team: existing teams have chosen nothing
+  if (!groupCols.some((c) => c.name === 'icon')) db.exec('ALTER TABLE groups ADD COLUMN icon TEXT')
+  if (!groupCols.some((c) => c.name === 'color')) db.exec('ALTER TABLE groups ADD COLUMN color TEXT')
+  if (!groupCols.some((c) => c.name === 'unread')) db.exec('ALTER TABLE groups ADD COLUMN unread INTEGER DEFAULT 0')
   // B4 (fase b20-bug): l'archivio della LIBRERIA — la colonna `archived` di
   // library_items per i DB esistenti (CREATE TABLE IF NOT EXISTS non la
   // aggiunge). Additiva come le altre: SOLO se manca, mai DROP o ricreazioni;
   // i record di prima restano col default 0 = NON archiviati
   const libraryCols = db.prepare("SELECT name FROM pragma_table_info('library_items')").all() as Array<{ name: string }>
   if (!libraryCols.some((c) => c.name === 'archived')) db.exec('ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0')
+  // What is already in the library is not news. Both steps or neither: a profile
+  // stopped halfway would find its whole library marked as new.
+  if (!libraryCols.some((c) => c.name === 'seen_version')) {
+    db.exec('SAVEPOINT library_seen')
+    db.exec('ALTER TABLE library_items ADD COLUMN seen_version INTEGER DEFAULT 0')
+    db.exec('UPDATE library_items SET seen_version = current_version')
+    db.exec('RELEASE library_seen')
+  }
   // C1 (fase comandi-leggibili): la descrizione breve del comando in shell_jobs
   // per i DB esistenti (additiva e idempotente).
   const shellJobCols = db.prepare("SELECT name FROM pragma_table_info('shell_jobs')").all() as Array<{ name: string }>
@@ -792,8 +804,30 @@ export interface AppendEntry {
 
 export function appendEntry(e: AppendEntry): TranscriptEntry {
   assertAttempt()
-  if (e.kind !== 'send-message' || e.meta?.held !== true) return insertEntry(e)
-  return saveHeld(() => insertEntry(e))
+  return e.kind === 'send-message' ? saveReply(e.meta, () => insertEntry(e)) : insertEntry(e)
+}
+
+// What the person reads, and the mark that says there is something to read: both or neither.
+function saveReply<T extends Pick<TranscriptEntry, 'id' | 'agentId' | 'createdAt'>>(meta: Record<string, unknown> | null | undefined, write: () => T): T {
+  if (meta?.held === true) return saveHeld(write)
+  // written to another bot, not to the person
+  if (meta?.agentSend) return write()
+  const persist = () => {
+    const row = write()
+    markAgentUnread(row.agentId)
+    return row
+  }
+  return db().isTransaction ? persist() : deliveryTransaction(db(), persist)
+}
+
+/** One more message of this bot to read. */
+export function markAgentUnread(id: string, messages = 1): void {
+  db().prepare('UPDATE agents SET unread = unread + ? WHERE id = ?').run(messages, id)
+}
+
+/** The person saw this many. False, and still marked, when another one arrived in the meantime. */
+export function markAgentSeen(id: string, unread: number): boolean {
+  return db().prepare('UPDATE agents SET unread = 0 WHERE id = ? AND unread = ? AND unread <> 0').run(id, unread).changes > 0
 }
 
 // A hidden message must always have a delivery path, even after a crash.
@@ -1657,8 +1691,7 @@ export function promoteReply(id: number, agent: string, text: string, meta: Reco
     if (!row) throw Error('Missing reply entry')
     return { id, agentId: agent, createdAt: Number(row.created_at) }
   }
-  if (meta.held === true) saveHeld(promote)
-  else promote()
+  saveReply(meta, promote)
 }
 
 const contextFloors = () => {

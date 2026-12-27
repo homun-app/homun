@@ -21,6 +21,7 @@ import { DOCUMENT_MAX_BYTES, validateDocumentCharts, validateMermaidSource, vali
 import { LIBRARY_FILE_MAX_BYTES, chartSourceOf, chartSvgOf, fileOfItem, mimeOf, renderVegaLiteSvg, sanitizeFileName } from '../agent/library'
 import { botCellByUser, enqueueStoryBackfill, listAll, userCell, type EngrammaCell, type EngrammaNoteView } from '../memory/engine'
 import { markEmbedDirtyFor } from '../memory/embed-dirty'
+import { teamColorOf, teamIconOf, type TeamColor, type TeamIcon } from '../../shared/team-look'
 import { UI } from '../../shared/ui-messages'
 import { uiLanguage, uiText } from '../ui-language'
 import { COPY_INTO_BOX_MAX_BYTES } from '../sandbox'
@@ -31,7 +32,7 @@ import { SAID_MAX_CHARS, chatLines, chatOf, checkedChat, portable, restoreChat, 
 type Note = { body: string; tier: 'core' | 'log'; confidence: 'stated' | 'inferred' | 'external'; createdAt: string; validFrom?: string; validTo?: string }
 type Process = { title: string; prompt: string; description: string; schedule: string; timezone: string; trigger?: RoutineTrigger }
 type Bot = { key: string; name: string; instructions: string; section: string; avatar?: AgentAvatar; notes: Note[]; routines: Process[] }
-type Squad = { name: string; description: string; coordinator: string; members: string[] }
+type Squad = { name: string; description: string; coordinator: string; members: string[]; icon?: TeamIcon; color?: TeamColor }
 type Doc = {
   title: string; kind: LibraryItem['kind']; chart?: 'vega-lite' | 'mermaid'; name?: string; bot?: string
   file: string; sha256: string; bytes: number; pinned: boolean; archived: boolean; createdAt: number; updatedAt: number
@@ -152,7 +153,9 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
     for (const g of listGroups().filter(g => !g.archived_at && !g.deleted_at)) {
       const members = groupMemberIds(g.id).flatMap(id => keys.get(id) ?? [])
       if (!members.length || !passes(g.name, 200, true) || (g.description && !passes(g.description, 16000))) { left.push(w.team); continue }
-      squads.push({ name: g.name, description: g.description, members, coordinator: keys.get(g.coordinator_id ?? '') ?? members[0]! })
+      squads.push({ name: g.name, description: g.description, members, coordinator: keys.get(g.coordinator_id ?? '') ?? members[0]!,
+        // Only when chosen: an earlier Homun refuses a copy with a field it does not know.
+        ...(g.icon ? { icon: g.icon } : {}), ...(g.color ? { color: g.color } : {}) })
       talks.push({ of: 's' + squads.length, name: g.name, said: teamChatOf(g.id, keys) })
     }
     for (const a of listAgentsIncludingRemoved()) if (a.archivedAt != null && a.deletedAt == null) left.push(`${a.name}: ${w.archived}`)
@@ -271,10 +274,13 @@ function checked(raw: string): Manifest {
   if (!bots.length) throw Error('Empty copy')
   const known = (v: unknown) => { if (typeof v !== 'string' || !bots.some(b => b.key === v)) throw Error('Unknown assistant'); return v }
   const squads = list(m.squads, 200).map(v => {
-    fields(v, ['name', 'description', 'coordinator', 'members'])
+    fields(v, ['name', 'description', 'coordinator', 'members', 'icon', 'color'])
+    // A look from a later Homun is no reason to refuse a whole copy.
+    const icon = teamIconOf(v.icon), color = teamColorOf(v.color)
     const members = [...new Set(list(v.members, 10).map(known))]
     if (!members.includes(known(v.coordinator))) throw Error('Invalid squad')
-    return { name: text(v.name, 200, true), description: optional(v.description, 16000), coordinator: v.coordinator as string, members }
+    return { name: text(v.name, 200, true), description: optional(v.description, 16000), coordinator: v.coordinator as string, members,
+      ...(icon ? { icon } : {}), ...(color ? { color } : {}) }
   })
   const documents = list(m.documents, 100000).map(v => {
     fields(v, ['title', 'kind', 'chart', 'name', 'bot', 'file', 'sha256', 'bytes', 'pinned', 'archived', 'createdAt', 'updatedAt'])
@@ -443,7 +449,7 @@ async function install(folder: string, digest: string): Promise<CopyOpened> {
       const names = new Map(m.bots.map(b => [b.key, b.name]))
       for (const [i, s] of m.squads.entries()) {
         const team = createGroup(s.name, s.description, 'user', s.members.map(k => ids.get(k)!), ids.get(s.coordinator)!)
-        updateGroup(team.id, { autonomy: 'ask' })
+        updateGroup(team.id, { autonomy: 'ask', icon: s.icon ?? null, color: s.color ?? null })
         restoreTeamChat(team.id, talks.get('s' + (i + 1)) ?? [], ids, names)
       }
       for (const item of items) insertLibraryItem(item)

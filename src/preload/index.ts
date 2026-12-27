@@ -194,6 +194,8 @@ const api: SandbotApi = {
   // fase 16b (S1.3): squadre create e modificate dalla UI
   groupCreate: (name, memberIds, coordinatorId, description) =>
     ipcRenderer.invoke('groups:create', name, memberIds, coordinatorId, description),
+  agentSeen: (agentId, unread) => ipcRenderer.invoke('agents:seen', agentId, unread),
+  groupSeen: (groupId, unread) => ipcRenderer.invoke('groups:seen', groupId, unread),
   groupUpdate: (groupId, patch) => ipcRenderer.invoke('groups:update', groupId, patch),
   groupDelete: (groupId, alsoDeleteMembers) => ipcRenderer.invoke('groups:delete', groupId, alsoDeleteMembers),
   // K2 (fase team-bot): archivia/ripristina il team dal menu «⋯» della barra
@@ -342,6 +344,7 @@ const api: SandbotApi = {
   libraryDelete: (id) => ipcRenderer.invoke('library:delete', id),
   libraryRename: (id, title) => ipcRenderer.invoke('library:rename', id, title),
   libraryPin: (id, pinned) => ipcRenderer.invoke('library:pin', id, pinned),
+  librarySeen: (id, version) => ipcRenderer.invoke('library:seen', id, version),
   libraryArchive: (id, archived) => ipcRenderer.invoke('library:archive', id, archived),
   pageMarks: (id, version, marks) => ipcRenderer.invoke('library:page-marks', id, version, marks),
   libraryExport: (id, format, version) => ipcRenderer.invoke('library:export', id, format, version),

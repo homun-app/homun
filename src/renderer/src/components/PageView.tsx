@@ -122,6 +122,7 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
       .then(async (c) => {
         if (!alive) return
         setContent(c)
+        void api.librarySeen(info.id, Math.max(...c.versions)).catch(() => undefined)
         // B4: anche tra le archiviate ('all') — una pagina archiviata (aperta da un link
         // o già aperta quando la si archivia) tiene titolo, avviso e «Ripristina»
         const items = await api.libraryList(undefined, undefined, 'all')

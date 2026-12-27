@@ -11,7 +11,7 @@ import { deliveryTransaction } from '../main/store/delivery'
 // fase 17c (C2): la riga «Mentre eri via:» è un id del catalogo UI
 import { uiLanguage, formatUi, ui } from '../main/ui-language'
 import { UI } from '../shared/ui-messages'
-import { db, getSetting, allHeldOutbox, heldOutboxForAgent, releaseOutboxEntry, getEntries, updateEntryMeta, appendEntry } from '../main/store/db'
+import { db, getSetting, allHeldOutbox, heldOutboxForAgent, releaseOutboxEntry, getEntries, updateEntryMeta, appendEntry, markAgentUnread } from '../main/store/db'
 import { tzParts, parseHm, localTimeZone } from './tz'
 import type { SandbotEvent, TranscriptEntry } from '../shared/types'
 import { deliveryWindowOf, type DeliveryWindowConfig } from '../shared/delivery-window'
@@ -40,7 +40,7 @@ type Emitter = (e: SandbotEvent) => void
 // Opening a chat and the scheduled window share one durable transition.
 // Never publish half a batch, and never retry a committed delivery because
 // a view disconnected. The renderer reloads the transcript on open.
-export function deliverHeldForAgent(agentId: string, emit: Emitter, opts: { now: number; lastSeen: number }): TranscriptEntry[] {
+export function deliverHeldForAgent(agentId: string, emit: Emitter, opts: { now: number; lastSeen: number; scheduled?: boolean }): TranscriptEntry[] {
   if (!heldOutboxForAgent(agentId).length) return []
   const release = () => deliveryTransaction(db(), () => {
     const rows = heldOutboxForAgent(agentId)
@@ -61,6 +61,8 @@ export function deliverHeldForAgent(agentId: string, emit: Emitter, opts: { now:
       const mark = db().prepare('UPDATE routine_outputs SET released_at=? WHERE entry_id=? AND released_at IS NULL')
       for (const entry of delivered) mark.run(opts.now, entry.id)
     } catch { /* diagnostics must not block delivery */ }
+    // At the chosen hour nobody may be looking. When the person opens the chat, they are.
+    if (opts.scheduled && delivered.length) markAgentUnread(agentId, delivered.length)
     let notice: TranscriptEntry | undefined
     if (delivered.length && opts.now - opts.lastSeen > AWAY_NOTICE_MS) {
       const text = ui(UI.awayLine)
@@ -94,8 +96,11 @@ export function deliverDueHeld(emit: Emitter, now: number, getLastSeen: () => nu
   if (!inDeliveryWindow(now, tz, cfg)) return
   for (const agentId of new Set(allHeldOutbox().map(row => row.agent_id))) {
     try {
-      const last = deliverHeldForAgent(agentId, emit, { now, lastSeen: getLastSeen() }).at(-1)
-      if (last) emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: now })
+      const last = deliverHeldForAgent(agentId, emit, { now, lastSeen: getLastSeen(), scheduled: true }).at(-1)
+      if (last) {
+        emit({ type: 'agents' })
+        emit({ type: 'agent-notify', agentId, kind: 'done', preview: last.content, at: now })
+      }
     }
     catch { console.warn('[sandbotd] Outbox batch deferred') }
   }

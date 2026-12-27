@@ -92,6 +92,9 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
       if (saved) emit({ type: 'agents' })
       return saved
     },
+    'agents:seen': ([id, unread]) => {
+      if (store.markAgentSeen(String(id), Number(unread))) ctx.emit({ type: 'agents' })
+    },
     'agents:update': async ([id, patch]) => {
       const p = patch as { approvalMode?: unknown; providerId?: string | null; model?: string | null; avatar?: unknown }
       // fase 16 (U2): l'aspetto si valida qui (famiglia tra le 5, colore

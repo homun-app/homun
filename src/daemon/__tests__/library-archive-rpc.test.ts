@@ -119,7 +119,7 @@ describe('B4: migrazione ADDITIVA della colonna archived', () => {
     // le colonne di oggi, nell'ordine di oggi, e la nuova in coda
     expect(cols).toEqual([
       'id', 'kind', 'title', 'author_agent_id', 'created_at', 'updated_at', 'pinned', 'tainted',
-      'current_version', 'chart_kind', 'file_name', 'file_sha256', 'file_size', 'file_mime', 'archived'
+      'current_version', 'chart_kind', 'file_name', 'file_sha256', 'file_size', 'file_mime', 'archived', 'seen_version'
     ])
     // la riga di prima della migrazione resta leggibile, coi suoi valori, e NON è archiviata
     expect(storeLibrary.getLibraryItem(OLD_ID)).toMatchObject({
@@ -135,15 +135,18 @@ describe('B4: migrazione ADDITIVA della colonna archived', () => {
     expect(DB_SRC).toMatch(/SELECT name FROM pragma_table_info\('library_items'\)/)
     const guard = /if \(!(\w+)\.(some|has)\(\(c\) => c\.name === 'archived'\)\) db\.exec\('ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0'\)/.exec(DB_SRC)
     expect(guard, 'manca l\'ALTER protetto da pragma_table_info in db.ts').not.toBeNull()
-    // l'unico ALTER della tabella è quello: mai DROP, RENAME o una ricreazione
-    expect(DB_SRC.match(/ALTER TABLE library_items[^'"]*/g)).toEqual(['ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0'])
+    // con seen_version (library-new.test.ts) sono gli unici ALTER della tabella: mai DROP, RENAME o una ricreazione
+    expect(DB_SRC.match(/ALTER TABLE library_items[^'"]*/g)).toEqual([
+      'ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0',
+      'ALTER TABLE library_items ADD COLUMN seen_version INTEGER DEFAULT 0'
+    ])
     for (const src of [DB_SRC, STORE_SRC]) {
       expect(src).not.toMatch(/DROP\s+(TABLE|COLUMN|INDEX)\s+(IF EXISTS\s+)?library/i)
       expect(src).not.toMatch(/RENAME\s+(TABLE|COLUMN)\s+library/i)
       expect(src).not.toMatch(/PRAGMA\s+writable_schema/)
     }
     // anche la DDL di un DB NUOVO porta la colonna (CREATE TABLE IF NOT EXISTS non la aggiunge)
-    expect(STORE_SRC).toMatch(/file_mime TEXT,\s*archived INTEGER DEFAULT 0\s*\)/)
+    expect(STORE_SRC).toMatch(/file_mime TEXT,\s*archived INTEGER DEFAULT 0,/)
   })
 })
 

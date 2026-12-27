@@ -946,6 +946,7 @@ function LibraryItemView({ id }: { id: string }) {
       if (read.current !== request) return
       setContent(c)
       setVersion(v ?? Math.max(...c.versions))
+      void api.librarySeen(id, v ?? Math.max(...c.versions)).catch(() => undefined)
       setDocIds(new Set(items.map((i) => i.id)))
       setItem(items.find((i) => i.id === id) ?? null)
       setErr('')
@@ -954,7 +955,8 @@ function LibraryItemView({ id }: { id: string }) {
       setErr(e instanceof Error ? e.message : String(e))
     }
   }
-  useEffect(() => { void refresh() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // left before the content came: nothing was seen
+  useEffect(() => { void refresh(); return () => { read.current++ } }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // l'errore vince sul contenuto (come prima: la vista dell'errore sostituiva tutto)
   const body = !err && content

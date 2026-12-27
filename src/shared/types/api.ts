@@ -210,6 +210,9 @@ export interface SandbotApi {
    */
   groupCreate(name: string, memberIds: string[], coordinatorId: string, description?: string): Promise<GroupInfo>
   /** Fase 16b (S1.3): nome, descrizione, membri e coordinatore (regole di S1.1). */
+  /** The person has this chat, or this team, in front of them. */
+  agentSeen(agentId: string, unread: number): Promise<void>
+  groupSeen(groupId: number, unread: number): Promise<void>
   groupUpdate(groupId: number, patch: {
     name?: string
     description?: string
@@ -218,6 +221,9 @@ export interface SandbotApi {
     coordinatorId?: string
     /** Q1 (fase squadra): l'autonomia della squadra */
     autonomy?: GroupAutonomy
+    /** null = back to nothing chosen */
+    icon?: import('../team-look').TeamIcon | null
+    color?: import('../team-look').TeamColor | null
   }): Promise<GroupInfo>
   /**
    * K2 (fase team-bot): eliminazione MORBIA del team (recuperabile 30
@@ -524,6 +530,8 @@ export interface SandbotApi {
   libraryRename(id: string, title: string): Promise<{ ok: boolean }>
   libraryPin(id: string, pinned: boolean): Promise<{ ok: boolean }>
   /** B4 (fase b20-bug): archivia (`archived` true) o ripristina (false) una voce; non cancella niente */
+  /** The person has this version open in front of them. */
+  librarySeen(id: string, version: number): Promise<void>
   libraryArchive(id: string, archived: boolean): Promise<{ ok: boolean }>
   pageMarks(id: string, version: number, marks?: import('./library').PageMarks): Promise<import('./library').PageMarks>
   libraryExport(id: string, format: string, version?: number): Promise<{ ok: boolean; path: string; output: string }>

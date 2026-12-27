@@ -5,7 +5,7 @@ import { TEST_TMP_BASE } from '../../../test-tmp'
 import { BOT_COLORS, BOT_FAMILIES } from '../../../shared/avatar'
 import { exportCopy, importCopy, previewCopy } from '../copy'
 import { createAgent, createRoutine, db, getSetting, listAgents, listRoutines, setDataDir, setSetting, updateAgent } from '../../store/db'
-import { createGroup, groupMemberIds, listGroups } from '../../store/groups'
+import { createGroup, groupMemberIds, listGroups, updateGroup } from '../../store/groups'
 import { allLibraryItems, insertLibraryItem, libraryItemDir } from '../../store/library'
 import { writeDocument, readDocument, fileOfItem } from '../../agent/library'
 import { botCellByUser, closeMemoryEngine, listAll, openMemoryEngine, userCell } from '../../memory/engine'
@@ -39,7 +39,7 @@ async function office() {
   await note(await botCellByUser(lea.id), 'Rossi paga a 60 giorni', 'core')
   await note(await botCellByUser(lea.id), 'password: segretissima', 'log')
   await note(await userCell(null), 'Preferisco tabelle brevi', 'core')
-  createGroup('Acquisti', 'Compra bene', 'user', [ugo.id, lea.id], lea.id)
+  updateGroup(createGroup('Acquisti', 'Compra bene', 'user', [ugo.id, lea.id], lea.id).id, { icon: 'truck', color: 'orange' })
   writeDocument(lea.id, { title: 'Listino: Rossi/Bianchi', content: '# Listino\n\nVite 0,12' })
   mkdirSync(libraryItemDir('lib_11111111'), { recursive: true })
   writeFileSync(join(libraryItemDir('lib_11111111'), 'foto.bin'), Buffer.from([1, 2, 3]))
@@ -86,11 +86,13 @@ it('brings everything back in another profile, paused, asking first, and only on
   expect((await listAll(await botCellByUser(lea.id))).map(n => [n.body, n.tags])).toEqual([['Rossi paga a 60 giorni', ['core']]])
   expect((await listAll(await userCell(null))).map(n => n.body)).toEqual(['Preferisco tabelle brevi'])
   const team = listGroups()[0]!
-  expect(team).toMatchObject({ name: 'Acquisti', coordinator_id: lea.id, autonomy: 'ask' })
+  expect(team).toMatchObject({ name: 'Acquisti', coordinator_id: lea.id, autonomy: 'ask', icon: 'truck', color: 'orange' })
   expect(groupMemberIds(team.id).sort()).toEqual([lea.id, ugo.id].sort())
   const items = allLibraryItems()
   const list = items.find(i => i.kind === 'document')!, photo = items.find(i => i.kind === 'file')!
   expect(readDocument({ id: list.id })).toMatchObject({ ok: true, value: { content: '# Listino\n\nVite 0,12' } })
+  // what comes back was already there: none of it is new
+  expect(items.map(i => i.seenVersion! < i.currentVersion)).toEqual([false, false])
   expect(list).toMatchObject({ title: 'Listino: Rossi/Bianchi', authorAgentId: lea.id, tainted: true })
   expect(photo).toMatchObject({ tainted: true, pinned: true, authorAgentId: ugo.id })
   expect([...readFileSync(fileOfItem(photo)!)]).toEqual([1, 2, 3])
@@ -156,6 +158,22 @@ it('never lends an assistant already here to the teams and documents of a copy',
   expect(twins).toHaveLength(2)
   expect(groupMemberIds(listGroups()[0]!.id)).not.toContain(own.id)
   expect(allLibraryItems().some(i => i.authorAgentId === own.id)).toBe(false)
+})
+
+it('opens a copy whose team look is missing or unknown, with nothing chosen', async () => {
+  const { folder } = await office()
+  const manifest = join(folder, 'homun.json')
+  const copy = JSON.parse(readFileSync(manifest, 'utf8'))
+  const plain = createGroup('Senza', '', 'user', [listAgents()[0]!.id], listAgents()[0]!.id)
+  const again = JSON.parse(readFileSync(join((await exportCopy(target())).folder, 'homun.json'), 'utf8'))
+  expect(Object.keys(again.squads.find((s: { name: string }) => s.name === plain.name))).toEqual(['name', 'description', 'members', 'coordinator'])
+  for (const look of [{}, { icon: 'rocket', color: ['blue'] }]) {
+    await profile()
+    const { icon: _i, color: _c, ...team } = copy.squads[0]
+    writeFileSync(manifest, JSON.stringify({ ...copy, squads: [{ ...team, ...look }] }))
+    await importCopy(folder, (await previewCopy(folder)).digest)
+    expect(listGroups()).toMatchObject([{ name: 'Acquisti', icon: null, color: null }])
+  }
 })
 
 it('keeps the origin of a memory: what came from outside waits for confirmation again', async () => {

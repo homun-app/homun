@@ -110,6 +110,8 @@ it('brings chats and files into an empty profile, where old requests and permiss
   expect(db().prepare('SELECT kind, agent_id FROM jobs').all().map(j => ({ ...j }))).toEqual([{ kind: 'memory-story-backfill', agent_id: lea.id }])
 
   const team = listGroups()[0]!
+  // old conversations are not news: nothing comes back marked as still to read
+  expect([team.unread, ...listAgents().map(a => a.unread)].every(n => n === 0)).toBe(true)
   const posts = groupMessages(team.id)
   expect(posts.map(m => [m.author_kind, m.author_id, m.text])).toEqual([['user', null, 'Chi compra?'], ['agent', ugo.id, 'Compro io.'], ['system', null, 'Pia: Ciao a tutti']])
   for (const id of [lea.id, ugo.id, createAgent('Nuovo', '').id]) expect(groupMessages(team.id, getGroupCursor(team.id, id))).toEqual([])

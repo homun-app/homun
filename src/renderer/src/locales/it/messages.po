@@ -1677,6 +1677,11 @@ msgstr "avatar non valido: colore \"{color}\" (possibili: {colors})"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "rpc.teamLookInvalid"
+msgstr "icona o colore del team non validi"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "rpc.avatarInvalid"
 msgstr "avatar non valido: famiglia \"{family}\" (le 5 possibili: {families})"
 
