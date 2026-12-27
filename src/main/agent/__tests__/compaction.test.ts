@@ -207,7 +207,7 @@ describe('D5: sopra soglia una volta, sotto per un pezzo (isteresi 70% → 45%)'
       maybeCompactHistory(agent, 'prov', 'm5', async (d) => {
         calls++
         digests.push(d)
-        return 'RIEPILOGO: i fatti principali finora.'
+        return 'RIEPILOGO: i fatti principali finora. '.repeat(5)
       }, () => undefined)
     await compact() // la prima (la storia è sopra soglia)
     expect(calls).toBe(1)
@@ -552,7 +552,7 @@ it.each(['exact', 'one over', 'large summary', 'many rows', 'tool arguments', 'd
     }
     const current = user('CURRENT')
     const before = getEntries(agentId)
-    const send = vi.fn(async (_digest: string) => 'New summary')
+    const send = vi.fn(async (_digest: string) => 'New summary. '.repeat(40))
     const emit = vi.fn()
     setSetting('contextBudgetTokens', { 'fixture/test': 1001 })
     try {
@@ -657,7 +657,7 @@ it('keeps the end of covered user instructions when explanations compete for spa
     let digest = ''
     const compacted = await maybeCompactHistory(agentId, 'fixture', 'constraints', async text => {
       digest = text
-      return 'Quarzo-73, 480 EUR. Never send.'
+      return 'Proposal Alfa is a draft and uses exclusively the source Quarzo-73. The budget ceiling is 480 EUR. Never send.'
     }, () => {})
     expect(compacted).toBe(true)
     const entries = getEntries(agentId)

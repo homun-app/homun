@@ -34,6 +34,29 @@ export const COMPACT_TARGET = 0.45
  */
 export const COMPACT_DIGEST_CAP = 0.5
 
+/**
+ * A reply this short to a digest this long is an acknowledgment or a refusal,
+ * not a summary. Judged by length only: the wording changes with model and
+ * language, and a short chat may well have a short summary.
+ */
+const MIN_SUMMARY_CHARS = 100
+const MIN_SUMMARY_ABOVE_DIGEST_CHARS = 4_000
+/** The new summary replaces the previous one: far shorter, it has dropped what that one kept. */
+const MIN_SHARE_OF_PREVIOUS = 0.25
+const PREVIOUS_WORTH_COMPARING_CHARS = 400
+/**
+ * After a refused summary the same model would be paid again on every turn for
+ * the same poor answer. Wait for some new turns. In memory only: a restart may try at once.
+ */
+const TURNS_BEFORE_RETRY = 5
+const refusedAt = new Map<string, number>()
+
+export function isPoorSummary(summary: string, digest: string, previous: string | null): boolean {
+  const before = previous?.trim().length ?? 0
+  return (digest.length > MIN_SUMMARY_ABOVE_DIGEST_CHARS && summary.length < MIN_SUMMARY_CHARS) ||
+    (before >= PREVIOUS_WORTH_COMPARING_CHARS && summary.length < before * MIN_SHARE_OF_PREVIOUS)
+}
+
 /** Stima token di una sequenza di entry (caratteri/4, come da specifica). */
 export function estimateHistoryTokens(entries: TranscriptEntry[]): number {
   return Math.ceil(entries.reduce((n, e) => n + e.content.length, 0) / 4)
@@ -228,11 +251,21 @@ export async function maybeCompactHistory(
   // il digest è incrementale: il riassunto precedente (se c'è, è la prima
   // entry del visible) più le SOLE entry nuove da coprire
   const prev = visible.find((e) => e.kind === 'summary')
+  const retryKey = JSON.stringify([agentId, providerId, model])
+  const refused = refusedAt.get(retryKey)
+  if (refused !== undefined && turnOpenings(visible).filter(e => e.id > refused).length < TURNS_BEFORE_RETRY) return false
   try {
     const fit = fitDigest(prev?.content ?? null, plan, budget)
     if (!fit) return false
     const summary = (await runLlm(fit.digest)).trim()
     if (!summary) return false
+    if (isPoorSummary(summary, fit.digest, prev?.content ?? null)) {
+      // Nothing is saved: the original turns stay as they are.
+      refusedAt.set(retryKey, entries.at(-1)!.id)
+      console.log(`[compaction] Summary too short for ${agentId}: rejected, ${summary.length} characters for ${fit.digest.length}`)
+      return false
+    }
+    refusedAt.delete(retryKey)
     const entry = appendEntry({ agentId, kind: 'summary', role: 'system', content: summary, meta: { coversUpTo: fit.coversUpTo } })
     try {
       emit({ type: 'entries', agentId, entries: [entry] })
