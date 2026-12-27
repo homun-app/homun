@@ -275,6 +275,10 @@ export async function runGroupTurnJob(
   const sourceDepth = getGroupMessage(p.sourceMessageId)?.depth ?? null
   const direct = getGroupMessage(p.sourceMessageId)?.direct === p.memberId
   const win = readWindow(group.id, p.memberId, sourceDepth, missionId, direct, p.memberId === group.coordinator_id)
+  // A closing turn sums up its own chain. What the user asked meanwhile has a turn of its own,
+  // and must still be unread when that turn starts.
+  const later = p.closing && !missionId ? win.messages.find((m) => m.root_id !== p.rootId && !m.direct) : undefined
+  if (later) win.messages = win.messages.filter((m) => m.root_id === p.rootId || m.direct)
   if (!win.messages.length && !p.closing) { quietMember(); return finish('SKIPPED') }
 
   startGroupTurn(p.nonce, deps.now())
@@ -340,7 +344,7 @@ export async function runGroupTurnJob(
     const mentions = parseMentions(m.text, agents.map((a) => ({ id: a.id, name: a.name })))
     // the coordinator is the one who answers a user message that names nobody
     return mentions.all || mentions.ids.includes(p.memberId) ||
-      (m.author_kind === 'user' && p.memberId === group.coordinator_id && !mentions.ids.length)
+      (!missionId && m.author_kind === 'user' && p.memberId === group.coordinator_id && !mentions.ids.length)
   })
   const opening = assignment ? '' : buildGroupTurnOpening({
     group: { id: group.id, name: group.name, description: group.description },
@@ -404,6 +408,7 @@ export async function runGroupTurnJob(
     onTurnEntry: (entryId: number): void => {
       turnEntryId = entryId
       setJobEntryId(db, job.id, entryId)
+      db.prepare("UPDATE jobs SET payload_json=json_set(payload_json,'$.readTo',?) WHERE id=?").run(win.lastId, job.id)
     },
     extraMeta: { groupId: group.id, groupTurnNonce: p.nonce }
   }
@@ -428,7 +433,9 @@ export async function runGroupTurnJob(
   arm(assignment ? ASSIGNMENT_TIMEOUT_MS : GROUP_TURN_TIMEOUT_MS)
   const cancelTimer = (): void => disarm()
 
-  const postsBefore = win.lastId
+  // after a restart the opening is the saved one: what arrived later was never shown
+  const shownTo = !missionId && typeof job.payload.readTo === 'number' ? Math.min(win.lastId, job.payload.readTo) : win.lastId
+  const postsBefore = shownTo
   // Once its message is out the coordinator only closes the turn, and the outcome is already SENT:
   // a pause can stop it there. Before that it keeps going, so nothing it did is ever repeated.
   const cut = missionId && !assignment ? setInterval(() => {
@@ -541,8 +548,8 @@ export async function runGroupTurnJob(
   if (missionId) {
     db.prepare(`INSERT INTO mission_cursors(root,member,last_seen) VALUES(?,?,?)
       ON CONFLICT(root,member) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen)`).run(missionId, p.memberId, win.lastId)
-  } else if (direct) setDirectCursor(group.id, p.memberId, win.lastId)
-  else setGroupCursor(group.id, p.memberId, win.lastId)
+  } else if (direct) setDirectCursor(group.id, p.memberId, shownTo)
+  else setGroupCursor(group.id, p.memberId, later ? Math.min(shownTo, later.id - 1) : shownTo)
 
   closeIfReady(db, p, chainRootId, missionId, emit)
 }

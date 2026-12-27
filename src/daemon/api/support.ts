@@ -3,8 +3,9 @@
 // checkpoint del WAL dopo un oblio.
 import { deliveryTransaction } from '../../main/store/delivery'
 import {
-  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeAfterWaiting, ensureGroupCoordinator, groupsOfMember
+  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeAfterWaiting, ensureGroupCoordinator, groupsOfMember, scheduleTurnsForMessage
 } from '../../main/store/groups'
+import { missionRoot } from '../../main/store/mission-context'
 import { coordinatorNowText } from '../../main/agent/group-turns'
 import { cancelAgentJobs } from '../../main/store/jobs'
 // fase prove-rilascio (A): il checkpoint del WAL con l'esito letto (dopo l'oblio)
@@ -51,6 +52,8 @@ export function retireAgent(id: string, mode: 'archive' | 'delete', emit: Emitte
     const waiting = cancelWaitingTurns(id, now)
     cancelAgentJobs(database, id)
     const elected = groupsOfMember(id).map((g) => keepCoordinator(g.id)).includes(true)
+    // what the user asked and nobody had started goes to who leads the team now
+    for (const m of waiting) if (m.author_kind === 'user' && !m.direct && !missionRoot(database, m.group_id, m.root_id)) scheduleTurnsForMessage(m, () => undefined)
     closeAfterWaiting(waiting)
     return affected || elected || waiting.length > 0
   })

@@ -80,7 +80,7 @@ import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
 import { groupMessages, getGroup, getGroupMessage, groupMemberIds, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
-import { nextPostDepth, parseMentions, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
+import { GROUP_CHAIN_MAX_DEPTH, nextPostDepth, parseMentions, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
 import { PROPOSAL_RESULT } from '../../connectors/install'
@@ -3962,6 +3962,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               beside && !named ? 'Only the user and the coordinator can read it.'
                 : g.coordinator_id === agentId && !currentMission() && !named
                 ? 'It names nobody, so no member will work on it.'
+                : depth >= GROUP_CHAIN_MAX_DEPTH ? 'This exchange has reached its limit, so no member will be called.'
                 : 'The members it calls will receive it in their turn.'}`
           }
         }

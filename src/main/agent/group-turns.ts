@@ -66,7 +66,7 @@ export const GROUP_CLOSING_LINE = [
 export const GROUP_DIRECT_LINE = 'The user is writing to you alone, beside the team chat: only you must answer, with post_to_group. The coordinator can read this conversation, the other members cannot. To involve another member name it with @name: that message goes to the team chat.'
 
 /** What only the coordinator needs to know: nobody else hears a message without a name. */
-export const GROUP_COORDINATOR_LINE = 'You coordinate: a user message without @name reaches only you. Answer it in the group, or hand the work to the right member with @name. What you write without @name wakes nobody.'
+export const GROUP_COORDINATOR_LINE = 'You coordinate: a user message without @name gives a turn only to you. Answer it in the group, or hand the work to the right member with @name. What you write without @name wakes nobody.'
 
 /**
  * Correzione C4: tetto per catena — uno specialista che ha già pubblicato

@@ -244,3 +244,10 @@ it('wakes every member of a team archived with turns waiting, once it is back', 
   await call('groups:unarchive', t.id)
   expect(t.ask('@tutti hello').to.sort()).toEqual([...t.bots].sort())
 })
+
+it.each(['agents:archive', 'agents:delete'])('%s: a question nobody had started goes to who leads now', async (method) => {
+  const t = team(3)
+  const { message } = t.ask()
+  await call(method, t.bots[0])
+  expect(t.jobs().map((j) => [j.agent_id, j.payload.sourceMessageId])).toEqual([[t.bots[1], message.id]])
+})
