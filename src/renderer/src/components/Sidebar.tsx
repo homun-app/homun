@@ -849,6 +849,7 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
   const { i18n } = useLingui()
   const openGroupId = useStore((s) => s.openGroupId)
   const openGroup = useStore((s) => s.openGroup)
+  const mainAgentId = useStore((s) => s.mainAgentId)
   // i membri nascono chiusi, e li apre solo la freccia: chi aspetta te si vede già dal punto della squadra
   const [open, setOpen] = useState(() => readLS(`${MEMBERS_OPEN_PREFIX}${team.group.id}`) === '1')
   const [allMembers, setAllMembers] = useState(() => readLS(`${SECTION_OPEN_PREFIX}members.${team.group.id}`) === '1')
@@ -883,6 +884,10 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
   }
   const cut = memberCut(members, allMembers)
   const active = openGroupId === team.group.id
+  // la risposta non letta di un bot che sta solo qui: la dice la sua riga quando si vede, altrimenti la squadra
+  const shown = open ? cut.visible.map((m) => m.id) : []
+  const inside = [team.coordinator, ...team.members].some((a) => a && a.id !== mainAgentId && a.unread > 0 && !shown.includes(a.id))
+  const rs = team.state === 'fermo' && (inside || (!active && !!team.group.unread)) ? 'finito' : team.state
   const d = drag?.item({ kind: 'group', id: team.group.id, pinned: pin !== null }, renaming)
   const toggleMembers = (): void => {
     const next = !open
@@ -914,12 +919,12 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
             ref={rowBtnRef}
             className={cn(ROW_BODY, menuOpen && ROW_BODY_OPEN)}
             onClick={() => openGroup(team.group.id)}
-            title={i18n.t(rowStateTip(team.group.name, team.state))}
+            title={i18n.t(rowStateTip(team.group.name, rs))}
           >
             {/* la squadra è un gruppo: ha un segno suo, non il volto del coordinatore */}
             <TeamMark icon={team.group.icon} color={team.group.color} className={cn(members.length > 0 && 'group-hover:invisible group-has-focus-visible:invisible')} />
-            <RowName name={team.group.name} onRename={() => setRenaming(true)} />
-            <RowSign state={team.state} hidden={menuOpen} />
+            <RowName name={team.group.name} fresh={rs === 'finito' && (inside || !active)} onRename={() => setRenaming(true)} />
+            <RowSign state={rs} hidden={menuOpen} />
           </button>
         )}
         {!renaming && members.length > 0 && (

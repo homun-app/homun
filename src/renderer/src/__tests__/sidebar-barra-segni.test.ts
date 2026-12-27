@@ -176,6 +176,33 @@ describe('la riga della squadra: la sua icona e la freccia dei membri', () => {
     const chevrons = findAll(tree, (n) => n.tag === 'button' && /^(Apri|Chiudi) i membri di /.test(String(n.attrs['aria-label'] ?? '')))
     expect(chevrons.length).toBe(2)
   })
+
+  it('una risposta da leggere mette in evidenza il nome della squadra, finché non la guardi', () => {
+    const vista = (unread: { squadra?: number; membro?: number; capo?: number; principale?: number }, patch: Record<string, unknown> = {}): [boolean, string | undefined, string] => {
+      const row = rowOf(renderBar(layoutFull, {
+        agents: [agent('main', 'Bot', { unread: unread.principale ?? 0 }), agent('k', 'Capo', { unread: unread.capo ?? 0 }), agent('m', 'Membro', { unread: unread.membro ?? 0 })],
+        groups: [{ ...group(1, 'Weekend', [{ agentId: 'main', name: 'Bot', coordinator: false }, { agentId: 'k', name: 'Capo', coordinator: true }, { agentId: 'm', name: 'Membro', coordinator: false }], 'k', Date.now()), unread: unread.squadra ?? 0 }],
+        ...patch
+      }), 'Weekend')!
+      return [hasCls(findAll(row, (n) => n.attrs['data-testid'] === 'row-name')[0]!, 'font-semibold'), findAll(row, (n) => n.attrs['data-testid'] === 'row-state')[0]?.attrs['data-state'], String(row.attrs.title)]
+    }
+    const si = [true, 'finito', 'Weekend, ha finito']
+    const no = [false, undefined, 'Weekend']
+    expect(vista({})).toEqual(no)
+    expect(vista({ squadra: 1 })).toEqual(si)
+    expect(vista({ squadra: 1 }, { openGroupId: 1 })).toEqual(no)
+    // il bot che sta solo qui: la sua riga è chiusa, e guardare la squadra non è leggere lui
+    expect(vista({ membro: 1 })).toEqual(si)
+    expect(vista({ membro: 1 }, { openGroupId: 1 })).toEqual(si)
+    expect(vista({ capo: 1 })).toEqual(si)
+    // il principale ha già la sua riga
+    expect(vista({ principale: 1 })).toEqual(no)
+    // coi membri aperti lo dice la riga del membro; chi coordina lì non c'è
+    lsStore.set('sandbot:sidebar.membersOpen.1', '1')
+    expect(vista({ membro: 1 })).toEqual(no)
+    expect(vista({ capo: 1 })).toEqual(si)
+    lsStore.clear()
+  })
 })
 
 describe('R2 + BC9: la pillola di attenzione — i segni di stato per aspetta te e lavora', () => {
