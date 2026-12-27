@@ -51,10 +51,10 @@ The assets are uploaded BY HAND, with `gh`, from the files in `vendor/engramma`
 (which the lock has already verified):
 
 ```
-gh release create engramma-v0.8.0-beta.6 \
+gh release create engramma-v0.8.0-beta.8 \
   --repo homun-app/homun-core \
-  --title "Engramma v0.8.0-beta.6" \
-  --notes "Il motore Engramma agganciato da Homun (lock: v0.8.0-beta.6, commit 89a3e0e)." \
+  --title "Engramma v0.8.0-beta.8" \
+  --notes "Il motore Engramma agganciato da Homun (lock: v0.8.0-beta.8, commit f4684af)." \
   vendor/engramma/engramma.darwin-arm64.node \
   vendor/engramma/index.js \
   vendor/engramma/index.d.ts

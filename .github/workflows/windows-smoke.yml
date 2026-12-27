@@ -95,11 +95,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      # The commit pinned in vendor/engramma/engramma.lock.json (v0.8.0-beta.6).
+      # The commit pinned in vendor/engramma/engramma.lock.json (v0.8.0-beta.8).
       - uses: actions/checkout@v4
         with:
           repository: homun-app/engramma
-          ref: 89a3e0e18b9030a5e60545f64db5ddd39d9bcd65
+          ref: f4684afa26496da42b6d712103442a7a648de4f9
           path: engine-src
           persist-credentials: false
       - name: Prepare Windows Rust toolchain
