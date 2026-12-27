@@ -74,7 +74,7 @@ describe('fase 18b K2: priceEditorRows — chi entra nell\'editor dei prezzi', (
 
 describe('writing a price', () => {
   it('reads a comma or a point, and refuses what is not a price', () => {
-    expect(['0,50', ' 2.5 ', '0', '', '-1', '1e3', '1.000,5'].map(readPrice)).toEqual([0.5, 2.5, 0, null, null, null, null])
+    expect(['0,50', ' 2.5 ', '0', '', '-1', '1e3', '1.000,5', '9'.repeat(400)].map(readPrice)).toEqual([0.5, 2.5, 0, null, null, null, null, null])
   })
   it('keeps the cache rates and the other models, and takes away only its own', () => {
     const all = { p: { a: { input: 1, output: 2, cacheRead: 0.1 }, b: { input: 3, output: 4 } } }

@@ -15,7 +15,7 @@ import { toolDisplayName } from '../../../../shared/tool-names'
 import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../../lib/approval-app'
 import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
 import { ruleInForce, type PermissionsChange } from '../../../../shared/permissions-tools'
-import { alwaysAsks, changeRules, loosens, type RulesOutcome } from '../../lib/permission-edit'
+import { ALWAYS_ALLOWED, changeRules, loosens, mayStillAsk, type RulesOutcome } from '../../lib/permission-edit'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { ChoiceCards } from '../ui/choice-cards'
@@ -82,7 +82,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   const proposed = useStore((s) => s.autoreviewPrefill)
   const [grants, setGrants] = useState<GrantRow[] | null>(initial?.grants ?? null)
 
-  const [grantError, setGrantError] = useState<'load' | 'revoke' | null>(null)
+  const [grantError, setGrantError] = useState<'load' | 'revoke' | 'routines' | null>(null)
   const [checking, setChecking] = useState(false)
   const request = useRef(0)
   const loadGrants = async (id?: number) => {
@@ -93,6 +93,12 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
     setGrants(result.rows)
     setGrantError(result.error)
     setChecking(false)
+  }
+  const grantRoutines = async (id: number, on: boolean): Promise<void> => {
+    const saved = await api.grantRoutines(id, on).then(() => true, () => false)
+    await loadGrants()
+    // what is shown is what is in force, and it says that the choice did not go through
+    if (!saved) setGrantError((now) => now ?? 'routines')
   }
   useEffect(() => {
     void loadGrants()
@@ -185,7 +191,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
       >
         {grantError && <SettingsRow
           title={<Text as="span" tone="destructive" role="alert" size="small" shrink={false} testId={grantError === 'revoke' ? 'revoke-error' : 'grants-error'}>
-            {grantError === 'load'
+            {grantError === 'routines' ? <Trans>Scelta non salvata. Riprova.</Trans> : grantError === 'load'
               ? <Trans id="grants.loadError">Impossibile verificare i consensi salvati.</Trans>
               : <Trans id="grants.revokeError">Revoca non confermata. Controlla i consensi ancora presenti.</Trans>}
           </Text>}
@@ -206,7 +212,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
                 <span className="flex items-center gap-2">
                   <Text as="span" size="small" tone="muted" shrink={false}><Trans>Vale anche nelle routine</Trans></Text>
                   <Switch label={t`Vale anche nelle routine`} testId="grant-routines" disabled={checking} checked={(g as GrantRow).routines === 1}
-                    onChange={(on) => { void api.grantRoutines(g.id, on).catch(() => undefined).then(() => loadGrants()) }} />
+                    onChange={(on) => { void grantRoutines(g.id, on) }} />
                 </span>
               )}
               <Button variant="secondary" size="sm" disabled={checking} data-testid="settings-revoke" onClick={() => void loadGrants(g.id)}>
@@ -348,7 +354,7 @@ function ToolRules({ permissions, initial, error, onRead, onChange }: {
             key={`${r.tool}|${r.pattern}`}
             title={name}
             description={onOneCommand(r) ? undefined : <code className="font-mono text-caption">{r.tool}{r.pattern !== '*' ? ` · ${r.pattern}` : ''}</code>}
-            control={<>
+            control={ALWAYS_ALLOWED.has(r.tool) ? <Text as="span" size="small" tone="muted"><Trans>Sempre consentito</Trans></Text> : <>
               <ModeSelect label={name} value={r.mode} disabled={busy}
                 onChange={(mode) => void change(r, r.mode, mode)} />
               {onOneCommand(r) && <Button variant="destructive" size="sm" disabled={busy}
@@ -387,7 +393,7 @@ function AddRule({ permissions, initial, busy, onAdd, onClose }: {
 }) {
   const { t, i18n } = useLingui()
   // only the tools that already answer to a rule: on the others it would do nothing
-  const tools = permissions.rules.filter((r) => r.pattern === '*' && !r.tool.endsWith('*')).map((r) => r.tool)
+  const tools = permissions.rules.filter((r) => r.pattern === '*' && !r.tool.endsWith('*') && !ALWAYS_ALLOWED.has(r.tool)).map((r) => r.tool)
   const [tool, setTool] = useState(initial?.tool ?? (tools.includes('run-command') ? 'run-command' : tools[0] ?? ''))
   const [command, setCommand] = useState(initial && onOneCommand(initial) ? initial.pattern : '')
   const [chosen, setChosen] = useState<PermissionMode | null>(initial?.mode ?? null)
@@ -412,10 +418,9 @@ function AddRule({ permissions, initial, busy, onAdd, onClose }: {
       )}
       {!wrong && loosens(permissions, { tool, pattern, mode }) && (
         <Text size="small" tone="waiting" role="status">
-          {now === 'blocked' && <Trans>Oggi è bloccato. Con questa regola non lo sarà più.</Trans>}
-          {now === 'blocked' && alwaysAsks({ tool, pattern, mode }) && ' '}
-          {alwaysAsks({ tool, pattern, mode }) ? <Trans>Avvia altri programmi: nel computer dei bot chiederà comunque ogni volta.</Trans>
-            : now !== 'blocked' && <Trans>Oggi chiede prima. Con questa regola può non chiedere più.</Trans>}
+          {now === 'blocked' ? <Trans>Oggi è bloccato. Con questa regola non lo sarà più.</Trans>
+            : <Trans>Oggi chiede prima. Con questa regola può non chiedere più.</Trans>}
+          {mayStillAsk({ tool, pattern, mode }) && <> <Trans>Avvia altri programmi, quindi Homun può chiedere comunque.</Trans></>}
         </Text>
       )}
       {!wrong && mode === 'blocked' && tool === 'run-command' && pattern !== '*' && (

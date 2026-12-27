@@ -49,13 +49,21 @@ export function TeamPage({ group, go, initial }: {
   // what is written is saved on leaving the field, and also when Esc closes the page under it
   const written = useRef(group.description)
   const saved = useRef(group.description)
-  useEffect(() => { saved.current = written.current = group.description; setDescription(group.description) }, [group.description])
+  const sending = useRef(0)
+  // the answer to a save, or a change made elsewhere, never replaces what is being written
+  useEffect(() => {
+    if (sending.current > 0) return
+    const untouched = written.current === saved.current
+    saved.current = group.description
+    if (untouched) { written.current = group.description; setDescription(group.description) }
+  }, [group.description])
   const describe = (): void => {
     if (written.current === saved.current) return
     const before = saved.current
     saved.current = written.current
     setFailed(null)
-    void groupUpdate(id, { description: written.current }).catch(() => { saved.current = before; setFailed('description') })
+    sending.current += 1
+    void groupUpdate(id, { description: written.current }).catch(() => { saved.current = before; setFailed('description') }).finally(() => { sending.current -= 1 })
   }
   useEffect(() => describe, [])
 
