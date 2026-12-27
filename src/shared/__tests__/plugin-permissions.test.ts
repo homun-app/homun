@@ -95,3 +95,11 @@ describe('toolModeInForce: the card shows what the engine does', () => {
     expect(toolModeInForce({ default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'always_allow' }] }, read)).toBe('always_allow')
   })
 })
+
+it('a rule behind a stricter one on the same command can still be changed and removed, not one that changed meanwhile', () => {
+  const rule = (pattern: string, mode: 'always_allow' | 'needs_approval' | 'blocked') => ({ tool: 'run-command', pattern, mode })
+  const cfg = { default: 'needs_approval' as const, rules: [rule('git', 'blocked'), rule('git push', 'needs_approval')] }
+  expect(changePermissions(cfg, { rules: [{ tool: 'run-command', pattern: 'git push', mode: null, seen: 'needs_approval' }] }).rules).toEqual([rule('git', 'blocked')])
+  expect(changePermissions(cfg, { rules: [{ tool: 'run-command', pattern: 'git push', mode: 'always_allow', seen: 'needs_approval' }] }).rules).toEqual([rule('git', 'blocked'), rule('git push', 'always_allow')])
+  expect(() => changePermissions(cfg, { rules: [{ tool: 'run-command', pattern: 'git push', mode: null, seen: 'always_allow' }] })).toThrow('changed meanwhile')
+})

@@ -10,9 +10,13 @@ const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approv
 export const loosens = (cfg: PermissionsConfig, rule: PermissionRule): boolean =>
   SEVERITY[rule.mode] < SEVERITY[ruleInForce(cfg, rule)]
 
-/** `sudo` and the like start other programs: on the computer of the bots the engine asks for them whatever the rule says. */
-export const alwaysAsks = (rule: PermissionRule): boolean =>
+/** `sudo` and the like start other programs: this rule alone does not spare the question, though the isolated computer may. */
+export const mayStillAsk = (rule: PermissionRule): boolean =>
   rule.tool === 'run-command' && rule.mode === 'always_allow' && LAUNCHERS.has(rule.pattern.toLowerCase())
+
+/** The engine answers for these before it looks at the rules: they only read what belongs to the bot. A choice would do nothing. */
+export const ALWAYS_ALLOWED: ReadonlySet<string> = new Set(['recall_memory', 'search_history', 'read_history', 'skill',
+  'cerca_file', 'leggi_file', 'search_connectors', 'offer_connector', 'add_mcp_server', 'install_plugin', 'offer_mcp_window', 'offer_enable_plugin'])
 
 export interface RulesOutcome {
   /** the rules to show; null when nobody could read them */

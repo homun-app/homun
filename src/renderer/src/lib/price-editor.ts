@@ -53,7 +53,9 @@ export function priceEditorRows(rows: ModelUsageRow[], prices: ModelPriceMap,
 /** A price as people write it («0,50», «2.5»); null when it is not one. */
 export function readPrice(text: string): number | null {
   const clean = text.trim().replace(',', '.')
-  return /^\d+(\.\d+)?$|^\.\d+$/.test(clean) ? Number(clean) : null
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(clean)) return null
+  // enough digits read as Infinity, which is saved as nothing
+  return Number.isFinite(Number(clean)) ? Number(clean) : null
 }
 
 /** The saved prices with this one written, or taken away. The cache rates of the model stay. */

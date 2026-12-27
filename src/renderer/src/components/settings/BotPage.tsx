@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { Agent } from '../../../../shared/types'
 import { appearance } from '../../bot/use-bot'
+import { MUTED, muteBot } from '../../lib/change-setting'
 import { api, useStore } from '../../store'
 import { AutonomyRow } from '../BotAutonomy'
 import { Portrait, ReasoningControl } from '../BotControls'
@@ -21,8 +22,6 @@ import { Text } from '../ui/text'
 import { SettingsGroup } from './SettingsGroup'
 import { SettingsPage } from './SettingsPage'
 import { FIELD_ROW_CLS, SettingsNote, SettingsRow } from './SettingsRow'
-
-const MUTED = 'notifications.disabledAgents'
 
 /** What the page reads by itself: null while it is unknown, false when it cannot be read. */
 export interface BotPageInitial {
@@ -68,9 +67,11 @@ export function BotPage({ agent, dirty, go, initial }: {
   const mute = (off: boolean) => {
     setMuted(off)
     setFailed(null)
-    void api.settingsGet<string[]>(MUTED, [])
-      .then((all) => api.settingsSet(MUTED, off ? [...new Set([...all, id])] : all.filter((x) => x !== id)))
-      .catch(() => { setMuted(!off); setFailed('muted') })
+    void muteBot(id, off).catch(() => {
+      setFailed('muted')
+      // another change may have gone through meanwhile: it shows what is really saved
+      void api.settingsGet<string[]>(MUTED, []).then((all) => setMuted(all.includes(id))).catch(() => setMuted(null))
+    })
   }
   const move = () => {
     if (section === (agent.section ?? '')) return

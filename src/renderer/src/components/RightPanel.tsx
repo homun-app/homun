@@ -53,6 +53,7 @@ import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { formatDate, phraseIn } from '../lib/i18n'
 import { X, Plus, Link2, Repeat, PencilLine, Monitor, MoreHorizontal, ChevronDown, ChevronRight, Terminal as TerminalIcon, Loader2, Check, XCircle, AlertCircle } from 'lucide-react'
+import { MUTED, muteBot } from '../lib/change-setting'
 import { api, useStore, useResolvedModel, type SummaryGroupId } from '../store'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
@@ -506,7 +507,7 @@ function AdvancedTab() {
     setConfirmDelete(false)
     setSection(agent?.section ?? '')
     setNotifOff(null)
-    void api.settingsGet<string[]>('notifications.disabledAgents', []).then((v) => setNotifOff(v.includes(activeId ?? ''))).catch(() => setNotifOff(false))
+    void api.settingsGet<string[]>(MUTED, []).then((v) => setNotifOff(v.includes(activeId ?? ''))).catch(() => setNotifOff(false))
   }, [activeId, agent?.section])
   // fase 16c correzioni (R4): il modello risolto passa dal selettore UNICO
   // (RV4: BotModelSelect, condiviso col foglio piccolo del pannello destro)
@@ -517,12 +518,7 @@ function AdvancedTab() {
   }
   const toggleNotif = (off: boolean): void => {
     setNotifOff(off)
-    void api.settingsGet<string[]>('notifications.disabledAgents', [])
-      .then((all) => {
-        const next = off ? [...new Set([...all, agent.id])] : all.filter((x) => x !== agent.id)
-        return api.settingsSet('notifications.disabledAgents', next)
-      })
-      .catch(() => undefined)
+    void muteBot(agent.id, off).catch(() => undefined)
   }
   return (
     <div className="flex flex-col gap-4">

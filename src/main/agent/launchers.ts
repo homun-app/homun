@@ -3,6 +3,8 @@
 export const LAUNCHERS: ReadonlySet<string> = new Set([
   'env', 'sudo', 'doas', 'nohup', 'nice', 'ionice', 'timeout', 'time', 'watch', 'command', 'builtin', 'exec', 'xargs', 'parallel',
   'chroot', 'stdbuf', 'unbuffer', 'script', 'caffeinate', 'setsid', 'busybox', 'arch', 'xcrun', 'flock', 'taskset', 'strace',
+  'coproc', 'noglob', 'nocorrect', 'runuser', 'setpriv', 'pkexec', 'unshare', 'nsenter', 'prlimit', 'chrt', 'numactl', 'ltrace', 'systemd-run',
+  'fakeroot', 'faketime', 'entr', 'rlwrap', 'gosu', 'su-exec', 'tini', 'dumb-init', 'xvfb-run', 'dbus-run-session',
   'genv', 'gnice', 'gnohup', 'gstdbuf', 'gtime', 'gtimeout', 'gxargs'
 ])
 /** These take one argument of their own before the program. */

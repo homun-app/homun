@@ -4,6 +4,7 @@
 // "From plugins" is read only: a credential is managed in the card of its plugin.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { sendForm, useGone } from '../lib/send-form'
 import { api, useStore } from '../store'
 import type { ServerSecretNames } from '../lib/plugin-secret'
 import { Button } from './ui/button'
@@ -80,12 +81,12 @@ function ItemsScheda({ kind, initial }: { kind: VaultItemInfoUi['kind']; initial
   const remove = async (key: string): Promise<void> => {
     try {
       await api.vaultDeleteItem(kind, key)
-      if (editing === key) setEditing(null)
+      setEditing((now) => now === key ? null : now)
     } catch (e) { setError(messageOf(e)); return }
     await refresh()
   }
   const form = (item?: VaultItemInfoUi): ReactNode => {
-    const props = { onClose: () => setEditing(null), onSaved: async () => { setEditing(null); await refresh() } }
+    const props = { onClose: () => setEditing(null), onSaved: refresh, onLost: (e: unknown) => setError(messageOf(e)) }
     if (kind === 'login') return <LoginForm item={item} {...props} />
     if (kind === 'secret') return <SecretForm item={item} names={items.map((i) => i.key)} {...props} />
     return <ContactForm item={item} contact={item && contacts[item.key]} {...props} />
@@ -135,16 +136,18 @@ interface FormProps {
   item?: VaultItemInfoUi
   onClose(): void
   onSaved(): Promise<void>
+  /** it was not saved, and the form is no longer there to say it */
+  onLost(error: unknown): void
 }
 
 /** The fields, what went wrong, and the two answers. */
-function VaultForm({ children, ready, save, onClose, onSaved }: { children: ReactNode; ready: boolean; save(): Promise<unknown> } & Omit<FormProps, 'item'>) {
+function VaultForm({ children, ready, save, onClose, onSaved, onLost }: { children: ReactNode; ready: boolean; save(): Promise<unknown> } & Omit<FormProps, 'item'>) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const submit = async (): Promise<void> => {
+  const gone = useGone()
+  const submit = (): Promise<void> => {
     setBusy(true); setError('')
-    try { await save() } catch (e) { setError(messageOf(e)); setBusy(false); return }
-    await onSaved()
+    return sendForm(gone, save, { close: onClose, saved: onSaved, lost: onLost, failed: (e) => { setError(messageOf(e)); setBusy(false) } })
   }
   return (
     <div className="flex flex-col gap-row-gap py-row-pad" data-testid="vault-form">

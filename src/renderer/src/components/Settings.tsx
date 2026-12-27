@@ -16,6 +16,8 @@ import { ColumnHead } from './ui/column-head'
 import { ChevronLeft, ChevronRight, Cpu, Ellipsis, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
 import { Icon } from './ui/icon'
 import type { LucideIcon } from 'lucide-react'
+import { changeSetting, MUTED, muteBot } from '../lib/change-setting'
+import { sendForm, useGone } from '../lib/send-form'
 import { api, useStore } from '../store'
 import { formatDate, formatTime } from '../lib/i18n'
 import { SUPPORTED_UI_LANGUAGES, type UiLanguageSetting } from '../../../shared/ui-language'
@@ -60,7 +62,7 @@ import { Textarea } from './ui/textarea'
 import { ModelSelect } from './ui/ModelSelect'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { SettingsGroup } from './settings/SettingsGroup'
-import { SettingsRow, FIELD_ROW_CLS, FOCUS_RING } from './settings/SettingsRow'
+import { SettingsNote, SettingsRow, FIELD_ROW_CLS, FOCUS_RING } from './settings/SettingsRow'
 import { OfficeCopy } from './settings/OfficeCopy'
 import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
@@ -330,7 +332,7 @@ function GeneralTab() {
     void api.settingsGet('userTimeZone', '').then(setTz)
     void api.settingsGet('deliveryWindow', DEFAULT_DELIVERY_WINDOW)
       .then((w) => setWin(deliveryWindowOf(w as Partial<DeliveryWindowConfig>)))
-    void api.settingsGet('notifications.disabledAgents', []).then((v) => setDisabledNotifications(Array.isArray(v) ? (v as string[]) : []))
+    void api.settingsGet(MUTED, []).then((v) => setDisabledNotifications(Array.isArray(v) ? (v as string[]) : []))
   }, [])
 
   async function toggle(enabled: boolean) {
@@ -372,9 +374,8 @@ function GeneralTab() {
     await api.settingsSet('deliveryWindow', next)
   }
   const toggleAgentNotification = async (agentId: string, off: boolean): Promise<void> => {
-    const next = off ? disabledNotifications.filter((a) => a !== agentId) : [...disabledNotifications, agentId]
-    setDisabledNotifications(next)
-    await api.settingsSet('notifications.disabledAgents', next)
+    setDisabledNotifications((all) => off ? all.filter((a) => a !== agentId) : [...all, agentId])
+    await muteBot(agentId, !off)
   }
 
   return (
@@ -891,10 +892,12 @@ function UsageNumber({ name, value, main, title }: { name: ReactNode; value: str
 function PriceSettings({ data, local, nameOf, editing, onSaved }: { data: UsageData; local(r: ModelUsageRow): boolean; nameOf(r: ModelUsageRow): string; editing?: string; onSaved(): void }) {
   const { i18n } = useLingui()
   const [open, setOpen] = useState<string | null>(editing ?? null)
+  const [lost, setLost] = useState(false)
   const target = priceEditorRows(data.modelRows, data.prices, local)
   if (target.length === 0) return null
   return (
     <SettingsGroup label={<Trans>Prezzi personalizzati</Trans>} footer={<Trans>Valgono da qui in avanti, lo storico non cambia.</Trans>}>
+      {lost && <SettingsNote tone="destructive"><span role="alert"><Trans>Non riesco a salvare il prezzo. Riprova.</Trans></span></SettingsNote>}
       {target.map((r) => {
         const key = `${r.providerId}|${r.model}`
         const price = data.prices[r.providerId]?.[r.model]
@@ -902,7 +905,7 @@ function PriceSettings({ data, local, nameOf, editing, onSaved }: { data: UsageD
         const input = fmtPrice(price?.input ?? 0, i18n.locale)
         const output = fmtPrice(price?.output ?? 0, i18n.locale)
         if (open === key) {
-          return <PriceForm key={key} providerId={r.providerId} model={r.model} name={name} price={price} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onSaved() }} />
+          return <PriceForm key={key} providerId={r.providerId} model={r.model} name={name} price={price} onClose={() => setOpen(null)} onSaved={() => { setLost(false); onSaved() }} onLost={() => setLost(true)} />
         }
         return (
           <SettingsRow
@@ -919,15 +922,17 @@ function PriceSettings({ data, local, nameOf, editing, onSaved }: { data: UsageD
 }
 
 /** The two prices of a model, in the place of its row. */
-function PriceForm({ providerId, model, name, price, onClose, onSaved }: {
+function PriceForm({ providerId, model, name, price, onClose, onSaved, onLost }: {
   providerId: string
   model: string
   name: string
   price?: ModelPrice
   onClose(): void
   onSaved(): void
+  onLost(): void
 }) {
   const { t } = useLingui()
+  const gone = useGone()
   const [input, setInput] = useState(price ? String(price.input) : '')
   const [output, setOutput] = useState(price ? String(price.output) : '')
   const [error, setError] = useState<string | null>(null)
@@ -936,14 +941,10 @@ function PriceForm({ providerId, model, name, price, onClose, onSaved }: {
   const write = async (next: { input: number; output: number } | null): Promise<void> => {
     setBusy(true)
     setError(null)
-    try {
-      const all = await api.settingsGet<ModelPriceMap>('providers.modelPrices', {})
-      await api.settingsSet('providers.modelPrices', withPrice(all, providerId, model, next))
-      onSaved()
-    } catch {
-      setError(t`Non riesco a salvare il prezzo. Riprova.`)
-      setBusy(false)
-    }
+    await sendForm(gone, () => changeSetting<ModelPriceMap>('providers.modelPrices', {}, (all) => withPrice(all, providerId, model, next)), {
+      close: onClose, saved: onSaved, lost: onLost,
+      failed: () => { setError(t`Non riesco a salvare il prezzo. Riprova.`); setBusy(false) }
+    })
   }
   const save = (): void => {
     const next = { input: readPrice(input), output: readPrice(output) }
@@ -1103,12 +1104,12 @@ function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
         connectors={connectors}
         manualServers={manualServers}
         onCancel={() => setForm(null)}
-        onSaved={async (id) => {
+        onSaved={async (id, open) => {
+          if (open) { setForm(null); show(id) }
           if (form.draft) await discard(form.draft.agentId).catch(() => undefined)
-          setForm(null)
-          show(id)
           await refresh()
         }}
+        onLost={setErr}
       />}
       {suggesting && <RoutineSuggestions owners={owners} usual={usual} initial={initial?.suggesting} onClose={() => setSuggesting(false)} onAdded={refresh} />}
       {loadError && <div role="alert" className="flex flex-wrap items-center gap-2">
@@ -1325,7 +1326,10 @@ function TriggerEditor(props: {
   connectors: ConnectorInfo[]
   manualServers: McpServerInfo[]
   onCancel(): void
-  onSaved(id: number): Promise<void>
+  /** `open`: the card is still the one on the screen */
+  onSaved(id: number, open: boolean): Promise<void>
+  /** it was not saved, and the card is no longer there to say it */
+  onLost(message: string): void
 }) {
   const { t, i18n } = useLingui()
   const r = props.routine
@@ -1337,6 +1341,7 @@ function TriggerEditor(props: {
   const [timezone, setTimezone] = useState(r?.timezone || macZone)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const gone = useGone()
   // fase 18b (H7): il modello PROPRIo della routine (null = quello del bot)
   const [modelProvider, setModelProvider] = useState(r?.providerId ?? '')
   const [modelId, setModelId] = useState(r?.model ?? '')
@@ -1456,7 +1461,9 @@ function TriggerEditor(props: {
   const presetConnectors = props.connectors.filter((c) => c.state.status === 'connected' && c.tools.length > 0)
   const autoTool = (preset: 'email' | 'calendar_event', cid: string): { tool: string | null; argName: string | null; noSearch?: boolean } => {
     const conn = presetConnectors.find((c) => c.id === (cid || (preset === 'email' ? 'gmail' : 'gcalendar')))
-    if (!conn) return { tool: null, argName: null }
+    // what the saved routine says of its own tool holds only until the connector tells, and only for that tool
+    const saved = tool.trim() === poll?.tool && (cid || 'gmail') === poll?.connectorId ? savedQueryArg : null
+    if (!conn) return { tool: null, argName: saved }
     const chosen = choosePollTool(
       conn.tools.map((t) => ({
         name: t.name,
@@ -1467,7 +1474,8 @@ function TriggerEditor(props: {
     )
     // the search goes to the tool the routine really calls, which may be another one written by hand
     const called = conn.tools.find((t) => t.name === (tool.trim() || chosen))
-    return { tool: chosen, argName: queryArgOf(called?.inputNames ?? []), noSearch: !!called?.inputNames && !queryArgOf(called.inputNames) }
+    const argName = called?.inputNames ? queryArgOf(called.inputNames) : saved
+    return { tool: chosen, argName, noSearch: !!called?.inputNames && !argName }
   }
 
   const buildTrigger = (): RoutineTrigger | null => {
@@ -1509,7 +1517,7 @@ function TriggerEditor(props: {
       return null // args non validi: il salvataggio lo segnala
     }
     if (kind === 'email') {
-      const searched = withMailSearch(args, query, autoTool('email', cid).argName ?? savedQueryArg)
+      const searched = withMailSearch(args, query, autoTool('email', cid).argName, savedQueryArg)
       if (!searched) throw new Error(t`Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova.`)
       args = searched
     }
@@ -1541,7 +1549,9 @@ function TriggerEditor(props: {
   const save = async (): Promise<void> => {
     setErr('')
     setBusy(true)
-    try {
+    let id = r?.id
+    let open = false
+    await sendForm(gone, async () => {
       if (hook?.githubSigned && (kind !== 'webhook' || !selectedHook.field)) {
         throw new Error(t`Mantieni un filtro GitHub per questa routine firmata.`)
       }
@@ -1558,15 +1568,14 @@ function TriggerEditor(props: {
           throw new Error(t`Il collegamento è cambiato. Scegli di nuovo una cartella.`)
         }
       }
-      let id = r?.id
       if (id === undefined) id = (await api.createRoutineTrigger(owner, title.trim(), prompt.trim(), trigger, timezone.trim() || undefined, modelPatch)).id
       else await api.updateRoutineTrigger(id, { title: title.trim(), prompt: prompt.trim(), trigger, timezone: timezone.trim(), ...modelPatch })
-      await props.onSaved(id)
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
+    }, {
+      close: () => { open = true },
+      saved: () => props.onSaved(id!, open),
+      failed: (e) => { setErr(errorText(e)); setBusy(false) },
+      lost: (e) => props.onLost(errorText(e))
+    })
   }
 
   // the mail and the calendar know their tool by themselves; one already chosen stays
@@ -1587,7 +1596,7 @@ function TriggerEditor(props: {
     : !presetConnectors.some((c) => c.id === (connectorId || (preset === 'email' ? 'gmail' : 'gcalendar'))) ? 'connector'
     : !tool && !autoTool(preset, connectorId).tool ? 'tool' : null
   /** the connector is there, and says that its tool takes no search */
-  const noSearch = kind === 'email' && presetMissing === null && !!autoTool('email', connectorId).noSearch && !savedQueryArg
+  const noSearch = kind === 'email' && presetMissing === null && !!autoTool('email', connectorId).noSearch
   const other = kind === 'connector_poll' ? monitor : kind
   /** Another way of starting: the fields of a connector do not pass from the mail to the calendar. */
   const choose = (next: string): void => {

@@ -91,7 +91,7 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
   it('testata, filtri con conteggi, gruppi con «Apri la squadra» e card complete', () => {
     const rows = [
       row(),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', fromSubagent: true, parentId: 'a-capo', parentName: 'Capo', agentName: 'Figlio', approvalId: 'ap-2', tool: 'browser_click', phrase: 'Cliccare «Verifica disponibilità».', category: 'sito-interattivo', why: 'revisore', when: Date.now() - 240_000, preview: { url: 'https://booking.example' } }),
+      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', fromSubagent: true, parentId: 'a-capo', parentName: 'Capo', agentName: 'Figlio', approvalId: 'ap-2', tool: 'browser_click', phrase: 'Cliccare «Verifica disponibilità».', category: 'sito-interattivo', why: 'revisore', when: Date.now() - 240_000, preview: { url: 'https://booking.example' }, meta: { squadId: 1 } }),
       row({ agentId: 'a-solleciti', agentName: 'Solleciti', botId: 'a-solleciti', botName: 'Solleciti', squad: { id: 2, name: 'Fatture marzo' }, approvalId: 'ap-3', tool: 'draft_external', phrase: 'Mandare il sollecito a Rossi Srl.', category: 'invio', why: null, when: Date.now() - 720_000, isDraft: true, preview: { to: 'amministrazione@rossi.example', subject: 'Fattura 214' } }),
       row({ agentId: 'a-ricerche', agentName: 'Ricerche', botId: 'a-ricerche', botName: 'Ricerche', squad: null, approvalId: 'ap-4', tool: 'fill_credential', phrase: 'Accedere a LinkedIn.', category: 'dati-tuoi', why: null, when: Date.now() - 3_600_000 })
     ]
@@ -101,7 +101,7 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(text).toContain('Richieste, 4')
     const filters = findAll(tree, (n) => n.tag === 'select')
     expect(filters.map((n) => n.attrs['aria-label'])).toEqual(['Filtra per tipo'])
-    expect(filters[0]!.children.map(textOf)).toEqual(['Tutti i tipi', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti nuovi · 1'])
+    expect(filters[0]!.children.map(textOf)).toEqual(['Tutti i tipi', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1'])
     const groups = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-group')
     expect(groups.map((g) => [g.attrs['aria-label'], g.attrs['aria-description']])).toEqual([
       ['Fatture marzo', 'squadra · 1'], ['Weekend Torino', 'squadra · 2'], ['Ricerche', 'bot · 1']

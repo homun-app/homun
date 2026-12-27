@@ -659,14 +659,16 @@ interface Store {
   setApprovalsView(view: 'richieste' | 'registro'): void
   /** R1 (fase ritocchi-beta18): la richiesta mostrata dal riquadro sopra il
    *  campo quando il bot aperto ne ha PIÙ di una in attesa («1 di N») */
-  composerApprovalIndex: number
-  setComposerApprovalIndex(index: number): void
+  composerApprovalId: string | null
+  setComposerApprovalId(id: string | null): void
   /** A2: la richiesta su cui ha portato il clic della NOTIFICA (deciderla qui
    *  si registra come via 'notification' — la decisione si prende in app) */
   approvalsNotificationFocus: string | null
   clearApprovalsNotificationFocus(): void
   /** A2: «Rimanda» — nasconde la richiesta dal centro e dal riquadro per un'ora (setting) */
   approvalsSnooze(approvalId: string): void
+  /** the put off requests are shown again now */
+  approvalsUnsnooze(): void
   /** A3: il riquadro delle chat ridotto/riaperto (sessione) */
   setApprovalsBannerCollapsed(v: boolean): void
   /** Q2: decide dalla coda della squadra con la resolveApproval di oggi */
@@ -849,7 +851,7 @@ export const useStore = create<Store>((set, get) => ({
   approvalsQueueOpen: false,
   approvalsAll: [],
   approvalsView: 'richieste' as const,
-  composerApprovalIndex: 0,
+  composerApprovalId: null,
   approvalsNotificationFocus: null,
   approvalsOpen: false,
   approvalsFocusId: null,
@@ -2078,8 +2080,8 @@ export const useStore = create<Store>((set, get) => ({
   },
   // R1 (fase ritocchi-beta18): il riquadro sopra il campo mostra UNA richiesta
   // per volta quando il bot ne ha diverse in attesa — questa è la scelta
-  setComposerApprovalIndex(index) {
-    set({ composerApprovalIndex: index })
+  setComposerApprovalId(id) {
+    set({ composerApprovalId: id })
   },
 
   clearApprovalsNotificationFocus() {
@@ -2112,6 +2114,11 @@ export const useStore = create<Store>((set, get) => ({
         set({ approvalsSnoozed: next })
       }
     }, ms)
+  },
+
+  approvalsUnsnooze() {
+    set({ approvalsSnoozed: {} })
+    void api.settingsSet('approvals.snoozed', {}).catch(() => undefined)
   },
 
   setApprovalsBannerCollapsed(v) {
