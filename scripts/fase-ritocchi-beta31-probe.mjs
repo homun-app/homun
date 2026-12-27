@@ -997,7 +997,7 @@ try {
     await s.attendi(`(() => {
       const dlg = ${SETTINGS_ROOT}
       const txt = dlg?.textContent ?? ''
-      return txt.includes('ollama:prova:cloud') && txt.includes('ollama:prova:7b')
+      return txt.includes('prova:cloud') && txt.includes('prova:7b')
     })()`, { entro: 10_000, motivo: 'righe uso per prova:cloud e prova:7b presenti' })
 
     const usage1 = await s.eval(`
@@ -1013,16 +1013,16 @@ try {
       const priceEditorSection = [...dlg.querySelectorAll('section, div')].find((el) => el.querySelector('h2, h3, p')?.textContent?.includes('Prezzi personalizzati'))
       const editorText = priceEditorSection?.textContent ?? ''
       return {
-        cloudCost: cellOf('ollama:prova:cloud'),
-        localCost: cellOf('ollama:prova:7b'),
+        cloudCost: cellOf('prova:cloud'),
+        localCost: cellOf('prova:7b'),
         cloudInEditor: editorText.includes('prova:cloud'),
         localInEditor: editorText.includes('prova:7b')
       }
     `)
-    const okUsage1 = usage1.cloudCost !== 'locale' && usage1.cloudCost === '—'
-      && usage1.localCost === 'locale'
+    const okUsage1 = usage1.cloudCost === '—'
+      && usage1.localCost === 'gratis'
       && usage1.cloudInEditor === true && usage1.localInEditor === false
-    check('R7a Uso e costi: prova:cloud non è «locale» ed è nell\'editor, prova:7b è «locale» e non c\'è', okUsage1, JSON.stringify(usage1))
+    check('R7a Uso e costi: prova:cloud non è «gratis» ed è nell\'editor, prova:7b è «gratis» e non c\'è', okUsage1, JSON.stringify(usage1))
 
     // 3) Imposta prezzo personalizzato (1 $ input, 2 $ output per M) e fa una nuova chiamata
     await s.rpc(`settingsSet('providers.modelPrices', ${JSON.stringify({ ollama: { 'prova:cloud': { input: 1, output: 2 } } })})`)

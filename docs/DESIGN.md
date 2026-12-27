@@ -29,6 +29,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-title--line-height` | 28px | the line height that goes with text-title |
 | `--text-page` | 24px | the large title of the guide and of an open document |
 | `--text-page--line-height` | 32px | the line height that goes with text-page |
+| `--text-figure` | 30px | the one large number of a page: the cost of the period |
+| `--text-figure--line-height` | 38px | the line height that goes with text-figure |
 
 **Weights and fonts**
 
@@ -100,10 +102,12 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--w-wide` | 924px | the Library (980 with its margins) |
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
+| `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
 | `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 | `--container-page` | var(--w-page) | the same measure as a container (max-w-page) |
 | `--container-settings` | var(--w-settings) | the same measure as a container (max-w-settings) |
+| `--container-usage` | var(--w-usage) | the same measure as a container (max-w-usage) |
 | `--container-sentence` | 62ch | the sentence under the name of a settings row |
 | `--container-foot` | 68ch | the sentence under a settings group |
 
@@ -323,7 +327,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: seven of the nine token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: seven of the ten token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo

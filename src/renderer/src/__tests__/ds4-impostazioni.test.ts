@@ -221,7 +221,7 @@ describe('Settings fill the window', () => {
       expect(classes(scroller.parent!).filter((c) => /^(?:p|px|py|pr)-/.test(c)), tab).toEqual([])
       const content = scroller.children[0]!.children[0]!
       expect(content.attrs['data-page-content'], tab).toBe('true')
-      expect(content.attrs.style, tab).toBe('max-width:var(--w-settings)')
+      expect(content.attrs.style, tab).toBe(tab === 'uso' ? 'max-width:var(--w-usage)' : 'max-width:var(--w-settings)')
     }
   })
 
@@ -914,98 +914,80 @@ describe('DS4 Impostazioni: «Aggiungi una fonte»', () => {
 })
 
 describe('DS4 Impostazioni: «Uso e costi»', () => {
-  const ROWS = [
-    { providerId: 'p1', providerKind: 'openai-compatible', model: 'finto', calls: 69, input: 2496, output: 336, cacheRead: 0, cacheWrite: 0, costUsd: 0.0123, costPartial: true, source: 'turn', agentId: 'a1', agentName: 'Bot' },
-    { providerId: 'p2', providerKind: 'ollama', model: 'locale-x', calls: 3, input: 10, output: 5, cacheRead: 0, cacheWrite: 0, costUsd: null, costPartial: false, source: 'routine-suggest', agentId: null, agentName: null }
-  ]
+  const use = (providerId: string, providerKind: string, model: string, o: Record<string, unknown> = {}): Record<string, unknown> =>
+    ({ providerId, providerKind, model, calls: 3, input: 10, output: 5, cacheRead: 0, cacheWrite: 0, costUsd: 1, costPartial: false, source: 'turn', agentId: 'a1', agentName: 'Bot', ...o })
+  const PAID = use('p1', 'openai', 'gpt', { calls: 69, input: 2496, output: 84_300, cacheRead: 1_200_000, costUsd: 3.9 })
+  const LOCAL = use('p2', 'ollama', 'llama', { costUsd: null, source: 'routine-suggest', agentId: null, agentName: null })
+  const UNPRICED = use('p3', 'openai-compatible', 'mistral', { costUsd: null })
 
-  it('nel dialogo: due segmenti (il periodo, la vista) e i quattro numeri — etichette text-caption, numeri a 20 px', () => {
-    const root = renderTab('uso')
-    const gruppi = findAll(root, (n) => n.attrs.role === 'radiogroup')
-    expect(gruppi).toHaveLength(2)
-    expect(byTag(gruppi[0]!, 'button').map(textOf)).toEqual(['Oggi', '7 giorni', '30 giorni', 'Questo mese'])
-    expect(byTag(gruppi[0]!, 'button').map((b) => b.attrs['aria-checked'])).toEqual(['false', 'true', 'false', 'false'])
-    expect(byTag(gruppi[1]!, 'button').map(textOf)).toEqual(['per modello', 'per bot', 'per origine'])
-    const dentro = settingsScroller(root)
-    // niente maiuscoletto: le etichette restano scritte come sono (minuscole comprese)
-    expect(findAll(dentro, (n) => has(n, 'truncate', 'text-caption')).map(textOf)).toEqual(['chiamate', 'token in', 'token out', 'costo totale'])
-    const numeri = findAll(dentro, (n) => has(n, 'text-title', 'tabular-nums'))
-    expect(numeri.map(textOf)).toEqual(['0', '0', '0', '$0,000'])
-    for (const n of numeri) expect(has(n, 'truncate')).toBe(true)
-    expect(classes(numeri[3]!.parent!).some((c) => c === 'bg-foreground')).toBe(true)
-    expect(textOf(dentro)).toContain('caricamento…')
-    // DENTRO il contenuto: niente maiuscoletto, e il font dei titoli di pagina non compare (è solo del titolo, nella riga ferma)
-    const classi = everyClass(dentro).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
-    expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-|font-display/.test(c)), 'niente maiuscoletto, e il font dei titoli solo sul titolo').toEqual([])
-    expect(radiusOffSystem(root)).toEqual([])
-    expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
-  })
-
-  it('la tabella è DataTable: intestazioni text-caption grigie in tono normale e su una riga, i numeri a destra, «parziale» il dettaglio grigio, «locale» una cella secondaria', () => {
-    setStoreStateForRender(useStore, { providers: [] } as never)
-    // C0 (fase linguaggio): UsageTab non è più esportata (serviva solo ai
-    // test): si rende tramite Settings, con la cucitura usageInitial
-    setStoreStateForRender(useStore, { settingsOpen: true, settingsTab: 'uso' })
-    const root = htmlOf(createElement(Settings, { usageInitial: { rows: ROWS, modelRows: [], prices: {} } } as never))
-    const table = byTag(root, 'table')[0]!
-    // se non ci sta scorre DENTRO la tabella: mai la pagina
-    expect(has(table.parent!, 'overflow-x-auto', 'scroll-thin')).toBe(true)
-    expect(has(table, 'w-full', 'table-fixed', 'text-left')).toBe(true)
-    const th = byTag(table, 'th')
-    expect(th.map(textOf)).toEqual(['modello', 'chiamate', 'token in', 'token out', 'cache', 'costo'])
-    for (const h of th) {
-      expect(has(h, 'text-body', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap'), textOf(h)).toBe(true)
-      expect(classes(h), textOf(h)).not.toContain('uppercase')
-    }
-    expect(th.map((h) => classes(h).includes('text-right'))).toEqual([false, true, true, true, true, true])
-    const righe = byTag(byTag(table, 'tbody')[0]!, 'tr')
-    expect(righe).toHaveLength(2)
-    for (const r of righe) expect(has(r, 'border-b', 'border-border')).toBe(true)
-    const celle = byTag(righe[0]!, 'td')
-    expect(celle.map((c) => classes(c).includes('text-right'))).toEqual([false, true, true, true, true, true])
-    for (const c of celle) expect(has(c, 'py-item-pad')).toBe(true)
-    expect(textOf(celle[0]!)).toBe('openai-compatible:finto')
-    expect(has(byTag(celle[0]!, 'span')[1]!, 'font-mono')).toBe(true)
-    // i numeri come li scrive la lingua dell'interfaccia (in italiano: 2.496)
-    expect(celle.slice(1, 5).map(textOf)).toEqual(['69', (2496).toLocaleString('it'), '336', '0'])
-    // «parziale» (qualche chiamata senza prezzo) è il dettaglio grigio accanto al costo
-    expect(byTag(celle[5]!, 'span').map(textOf)).toEqual(['$0,012parziale', '$0,012', 'parziale'])
-    expect(has(byTag(celle[5]!, 'span')[2]!, 'text-small', 'text-muted-foreground')).toBe(true)
-    // una riga per cella: le righe restano da 52
-    for (const c of celle) expect(byTag(c, 'span')[0]!.children.every((n) => n.tag === 'span')).toBe(true)
-    const celleLocali = byTag(righe[1]!, 'td')
-    // «locale» (un modello senza prezzo) non è una cifra: cella secondaria
-    expect(textOf(celleLocali[5]!)).toBe('locale')
-    expect(has(byTag(celleLocali[5]!, 'span')[0]!, 'text-small', 'text-muted-foreground')).toBe(true)
-    expect(textOf(celleLocali[0]!)).toContain('locale-x')
-    // i controlli di sistema guardano DENTRO il corpo che scorre (il guscio
-    // del dialogo porta le sue misure min(…), che non sono di questa scheda)
-    const dentro = settingsScroller(root)
-    expect(textOffSystem(dentro)).toEqual([])
-    expect(radiusOffSystem(dentro)).toEqual([])
-    expect(measureOffSystem(dentro)).toEqual([])
-  })
-
-  /** Le celle di una tabella resa: per riga, il testo di ogni cella. */
-  const celleDi = (root: HtmlNode): string[][] => byTag(byTag(root, 'tbody')[0]!, 'tr').map((tr) => byTag(tr, 'td').map((td) => textOf(td)))
-  const intestazioniDi = (root: HtmlNode): string[] => byTag(byTag(root, 'table')[0]!, 'th').map(textOf)
-
-  /** Il render della scheda «uso» tramite Settings (UsageTab non è più esportata). */
-  const renderUso = (initial: Record<string, unknown>): HtmlNode => {
-    setStoreStateForRender(useStore, { settingsOpen: true, settingsTab: 'uso' })
-    return htmlOf(createElement(Settings, { usageInitial: initial } as never))
+  const renderUse = (usageInitial: Record<string, unknown>): HtmlNode => {
+    setStoreStateForRender(useStore, { settingsOpen: true, settingsTab: 'uso', providers: [
+      { id: 'p2', name: 'Ollama', kind: 'ollama', baseUrl: 'http://127.0.0.1:9' }, { id: 'p3', name: 'Servizio', kind: 'openai-compatible', baseUrl: 'https://modelli.example/v1' }, { id: 'p4', name: 'Zeta', kind: 'zai', baseUrl: 'https://zeta.example' }
+    ] } as never)
+    return htmlOf(createElement(Settings, { usageInitial } as never))
   }
+  const heads = (root: HtmlNode): string[] => byTag(root, 'th').map(textOf)
+  const cells = (root: HtmlNode): string[][] => byTag(byTag(root, 'tbody')[0]!, 'tr').map((tr) => byTag(tr, 'td').map(textOf))
+  const totals = (root: HtmlNode): string[] => byTag(root, 'dd').map((n) => textOf(n).replace(/\u00a0/g, ' '))
 
-  it('le tre viste cambiano l\u2019intestazione e il nome della prima colonna; senza chiamate lo dice, senza tabella', () => {
-    const perBot = renderUso({ view: 'agent', rows: ROWS, modelRows: [], prices: {} })
-    expect(intestazioniDi(perBot)[0]).toBe('bot')
-    expect(celleDi(perBot).map((riga) => riga[0])).toEqual(['Bot', 'Sistema'])
-    const perOrigine = renderUso({ view: 'source', rows: ROWS, modelRows: [], prices: {} })
-    expect(intestazioniDi(perOrigine)[0]).toBe('origine')
-    expect(celleDi(perOrigine).map((riga) => riga[0])).toEqual(['turno', 'suggerimento routine'])
-    const senza = renderUso({ rows: [], modelRows: [], prices: {} })
-    expect(byTag(senza, 'table')).toEqual([])
-    expect(textOf(senza)).toContain('Nessuna chiamata nel periodo.')
+  it('the cost is the large number, with the requests beside it; a local model does not make it a minimum', () => {
+    const root = renderUse({ rows: [PAID, LOCAL] })
+    expect(findAll(root, (n) => n.attrs.role === 'radiogroup').map((g) => byTag(g, 'button').map(textOf))).toEqual([
+      ['Oggi', '7 giorni', '30 giorni', 'Questo mese'], ['Per modello', 'Per bot', 'Per origine']
+    ])
+    expect(byTag(root, 'dt').map(textOf)).toEqual(['Costo degli ultimi 7 giorni', 'Richieste ai modelli'])
+    expect(totals(root)).toEqual(['3,90 $', '72'])
+    expect(byTag(root, 'dd').map((n) => has(n, 'text-figure', 'font-semibold'))).toEqual([true, false])
+    const inside = settingsScroller(root)
+    for (const check of [textOffSystem, radiusOffSystem, measureOffSystem]) expect(check(inside)).toEqual([])
+  })
+
+  it('a service with a compatible address is not «gratis»: its cost is unknown, and the total is a minimum', () => {
+    const modelRows = [PAID, UNPRICED]
+    expect(totals(renderUse({ rows: modelRows }))[0]).toBe('≥ 3,90 $')
+    const byBot = renderUse({ view: 'agent', rows: [use('p1', 'ollama', 'x', { costUsd: null, agentName: 'Conti' })], modelRows })
+    expect(totals(byBot)[0]).toBe('≥ 3,90 $')
+    // the kind on the row of a bot is that of any one of its models: it cannot say that the bot costs nothing
+    expect(cells(byBot)[0]!.at(-1)).toBe('—')
+  })
+
+  it('the table: rounded text, the cache counted as read, «gratis» for a local model, the source before its name', () => {
+    const root = renderUse({ rows: [PAID, LOCAL, UNPRICED] })
+    expect(heads(root)).toEqual(['Modello', 'Richieste', 'Testo letto', 'Testo scritto', 'Costo'])
+    expect(byTag(root, 'th').map((h) => has(h, 'text-right'))).toEqual([false, true, true, true, true])
+    expect(cells(root).map((r) => r.map((c) => c.replace(/\u00a0/g, ' ')))).toEqual([
+      ['gpt', '69', '1,2 mln', '84 mila', '3,90 $'], ['Ollama, llama', '3', '10', '5', 'gratis'], ['mistral', '3', '10', '5', '—']
+    ])
+    // the engine takes a price for it too, so the page lets the person write one
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'price-row').map(textOf)).toEqual(['Servizio, mistralSenza un prezzo il suo costo non entra nel totale.Aggiungi prezzo'])
+    expect(textOf(root)).toContain('Se un modello non ha un prezzo noto, il costo mostrato è il minimo.')
+  })
+
+  it('by bot and by origin the first column changes; no requests and a failed reading are two different things', () => {
+    const byBot = renderUse({ view: 'agent', rows: [PAID, LOCAL] })
+    expect([heads(byBot)[0], ...cells(byBot).map((r) => r[0])]).toEqual(['Bot', 'Bot', 'Sistema'])
+    const byOrigin = renderUse({ view: 'source', rows: [PAID, LOCAL] })
+    expect([heads(byOrigin)[0], ...cells(byOrigin).map((r) => r[0])]).toEqual(['Origine', 'Chat e routine', 'Suggerimenti di routine'])
+    const none = renderUse({ rows: [] })
+    expect(byTag(none, 'table')).toEqual([])
+    expect(textOf(none)).toContain('Nessuna richiesta nel periodo.')
+    const failed = textOf(renderUse({ failed: true }))
+    expect(failed).toContain('Non riesco a leggere l’uso dei modelli.')
+    expect(failed).not.toContain('Nessuna richiesta')
+  })
+
+  it('the prices are rows; one opens in its place', () => {
+    const prices = { p2: { llama: { input: 0, output: 0.5 } } }
+    const NEW = use('p4', 'zai', 'glm', { costUsd: null })
+    const closed = renderUse({ rows: [PAID, LOCAL, NEW], prices })
+    const rows = findAll(closed, (n) => n.attrs['data-testid'] === 'price-row').map((n) => textOf(n).replace(/\u00a0/g, ' '))
+    expect(rows).toEqual([
+      'Zeta, glmSenza un prezzo il suo costo non entra nel totale.Aggiungi prezzo',
+      'Ollama, llamaEntrata 0 $, uscita 0,50 $ per milione di tokenModifica'
+    ])
+    const open = renderUse({ rows: [PAID, LOCAL, NEW], prices, editing: 'p2|llama' })
+    const form = findAll(open, (n) => n.attrs['data-testid'] === 'price-form')[0]!
+    expect(byTag(form, 'input').map((n) => n.attrs.value)).toEqual(['0', '0.5'])
+    expect(byTag(form, 'button').map(textOf)).toEqual(['Salva', 'Annulla', 'Togli il prezzo'])
   })
 })

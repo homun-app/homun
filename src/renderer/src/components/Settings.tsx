@@ -29,11 +29,11 @@ import { GITHUB_PUSH_FIELD } from '../../../shared/github-push'
 import { choosePollTool, chooseQueryArgName } from '../../../shared/triggers'
 import type { AgentFolderInfo, RoutineInfo, RoutineSuggestion, ConnectorInfo, McpServerInfo, RoutineTrigger, ThinkingSetting, WebSearchStatusRpc, WebSearchProviderStatusRpc, ModelUsageRow, ModelPrice, ModelPriceMap } from '../../../shared/types'
 // fase 18b (K2): la selezione delle righe dell'editor dei prezzi (funzione pura)
-import { priceEditorRows } from '../lib/price-editor'
+import { isLocalProvider } from '../../../shared/network-host'
+import { priceEditorRows, readPrice, withPrice } from '../lib/price-editor'
 // fase 16c (C3.4): i base URL noti e la prova «vale solo l'ultima»
 import { isLocalModel } from '../../../main/agent/live-models'
-// fase 16c correzioni (R5): la valuta nella lingua dell'interfaccia
-import { fmtUsd as fmtUsdIn } from '../lib/fmt'
+import { fmtAmount, fmtCost, fmtPrice } from '../lib/fmt'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 import { Button, buttonVariants } from './ui/button'
 import { Segmented } from './ui/segmented'
@@ -84,7 +84,7 @@ function uiLang(): 'it' | 'en' {
 }
 
 /** I dati iniziali della scheda «Uso e costi» (per i test senza effect; nel prodotto si caricano dall'api) — la cucitura sta sul padre, come registroInitial in ApprovalsCenter: UsageTab non è esportato, il test passa da qui. */
-export function Settings({ usageInitial, routinesInitial }: { usageInitial?: UsageTabInitial; routinesInitial?: RoutinesTabInitial } = {}) {
+export function Settings({ usageInitial, routinesInitial }: { usageInitial?: UsageInitial; routinesInitial?: RoutinesTabInitial } = {}) {
   const { i18n } = useLingui()
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   // OA3 (fase onboarding-a): la guida aspetta il modello — chi arriva qui dal
@@ -217,7 +217,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
             </Button>
           </ColumnHead>
           <div key={tab} onPointerDown={() => setMenu(false)} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
-            <PageColumn width="settings" className="pt-6 pb-12">
+            <PageColumn width={tab === 'uso' ? 'usage' : 'settings'} className="pt-6 pb-12">
               {blocked && dirty && <Text tone="destructive" role="alert"><Trans>Salva o scarta le istruzioni prima di uscire.</Trans></Text>}
               {selected && <BotPreferences agent={selected} team={team?.name} dirty={setDirty} />}
               {tab === 'generale' && <GeneralTab />}
@@ -671,6 +671,12 @@ const PERIOD_LABELS: Record<UsagePeriod, MessageDescriptor> = {
   '30d': msg`30 giorni`,
   month: msg`Questo mese`
 }
+const COST_LABELS: Record<UsagePeriod, MessageDescriptor> = {
+  today: msg`Costo di oggi`,
+  '7d': msg`Costo degli ultimi 7 giorni`,
+  '30d': msg`Costo degli ultimi 30 giorni`,
+  month: msg`Costo di questo mese`
+}
 
 /** L'inizio locale del periodo (ms epoch). */
 function periodStart(p: UsagePeriod): number {
@@ -680,259 +686,265 @@ function periodStart(p: UsagePeriod): number {
   return now.getTime() - (p === '7d' ? 7 : 30) * 24 * 60 * 60 * 1000
 }
 
-/** Le etichette delle origini delle chiamate (le `source` di model_usage). */
+/** Where a request comes from: the `source` of model_usage. The turns of a chat, a routine and a mission share one. */
 const SOURCE_LABELS: Record<string, MessageDescriptor> = {
-  turn: msg`turno`,
-  group: msg`gruppo`,
-  subagent: msg`sottoagente`,
-  wake: msg`wake`,
-  review: msg`review`,
-  compaction: msg`compaction`,
-  'quick-ask': msg`quick ask`,
-  'routine-suggest': msg`suggerimento routine`
-}
-
-/** I dati iniziali (per i test senza effect; nel prodotto si caricano dall'api). */
-interface UsageTabInitial {
-  rows?: ModelUsageRow[]
-  modelRows?: ModelUsageRow[]
-  prices?: ModelPriceMap
-  view?: UsageView
+  turn: msg`Chat e routine`,
+  group: msg`Squadre`,
+  subagent: msg`Aiutanti`,
+  wake: msg`Chiusura di un lavoro`,
+  review: msg`Controllo dei permessi`,
+  compaction: msg`Riassunto delle chat lunghe`,
+  'quick-ask': msg`Domande veloci`,
+  'routine-suggest': msg`Suggerimenti di routine`,
+  'team-attachment': msg`Allegati delle squadre`,
+  'mission-plan': msg`Piano di una missione`,
+  'mission-delegate': msg`Incarichi di una missione`,
+  'mission-quality': msg`Verifica di una missione`
 }
 
 type UsageView = 'model' | 'agent' | 'source'
 
-/** Una riga della tabella col suo posto: la chiave è il nome più il posto (un modello può comparire due volte). */
+/** What the page shows. It keeps its own period and view, so while another one loads the old numbers keep their name. */
+interface UsageData {
+  period: UsagePeriod
+  view: UsageView
+  rows: ModelUsageRow[]
+  modelRows: ModelUsageRow[]
+  prices: ModelPriceMap
+}
+
+/** The data of the tests, that render without effects. */
+type UsageInitial = Partial<UsageData> & { editing?: string; failed?: boolean }
+
+/** A row and its place: a model may be there twice. */
 type UsageLine = { row: ModelUsageRow; index: number }
 
-/**
- * La scheda «Uso e costi». LOCALE dal C0 della fase linguaggio: l'export
- * serviva solo ai test (il censimento la diceva «SOLO TEST»); la cucitura di
- * test è usageInitial di Settings, sopra.
- */
-function UsageTab({ initial }: { initial?: UsageTabInitial }) {
+/** What was spent, on which model, by whom; and the prices the person writes for the models that have none. */
+function UsageTab({ initial }: { initial?: UsageInitial }) {
   const { t, i18n } = useLingui()
   const providers = useStore((s) => s.providers)
-  const [period, setPeriod] = useState<UsagePeriod>('7d')
+  const [period, setPeriod] = useState<UsagePeriod>(initial?.period ?? '7d')
   const [view, setView] = useState<UsageView>(initial?.view ?? 'model')
-  const [rows, setRows] = useState<ModelUsageRow[]>(initial?.rows ?? [])
-  const [modelRows, setModelRows] = useState<ModelUsageRow[]>(initial?.modelRows ?? [])
-  const [prices, setPrices] = useState<ModelPriceMap>(initial?.prices ?? {})
-  // con i dati iniziali (i test) la tabella è già carica: l'effetto che carica non gira nel render statico
-  const [loaded, setLoaded] = useState(initial !== undefined)
+  const [data, setData] = useState<UsageData | null>(initial?.rows ? { period, view, rows: initial.rows, modelRows: initial.modelRows ?? initial.rows, prices: initial.prices ?? {} } : null)
+  const [failed, setFailed] = useState(initial?.failed ?? false)
+  const [round, setRound] = useState(0)
+  const refresh = (): void => setRound((n) => n + 1)
 
-  const refresh = () => {
+  useEffect(() => {
+    let live = true
     const from = periodStart(period)
-    setLoaded(false)
-    void api.usageSummary(from, undefined, view).then((r) => { setRows(r); setLoaded(true) }).catch(() => { setRows([]); setLoaded(true) })
-    void api.usageSummary(from, undefined, 'model').then(setModelRows).catch(() => setModelRows([]))
-    void api.settingsGet<ModelPriceMap>('providers.modelPrices', {}).then(setPrices).catch(() => setPrices({}))
+    setFailed(false)
+    const byModel = api.usageSummary(from, undefined, 'model')
+    Promise.all([
+      view === 'model' ? byModel : api.usageSummary(from, undefined, view),
+      byModel,
+      api.settingsGet<ModelPriceMap>('providers.modelPrices', {})
+    ]).then(([rows, modelRows, prices]) => {
+      if (live) setData({ period, view, rows, modelRows, prices })
+    }, () => {
+      if (live) { setData(null); setFailed(true) }
+    })
+    return () => { live = false }
+  }, [period, view, round])
+
+  const locale = i18n.locale
+  // «openai-compatible» counts as local by its kind, but its address may be a paid service: only the address says
+  const local = (r: ModelUsageRow): boolean => {
+    if (!isLocalModel(r.providerKind, r.model)) return false
+    const source = providers.find((p) => p.id === r.providerId)
+    return source ? isLocalProvider(source) : r.providerKind !== 'openai-compatible' && r.providerKind !== 'custom'
   }
-  useEffect(refresh, [period, view])
+  const free = (r: ModelUsageRow): boolean => r.costUsd === null && local(r)
+  // a local model has no price because it costs nothing: only the others make the total a minimum
+  const unknown = !!data?.modelRows.some((r) => !free(r) && (r.costUsd === null || r.costPartial))
+  const total = (data?.modelRows ?? []).reduce((sum, r) => sum + (r.costUsd ?? 0), 0)
+  const calls = (data?.modelRows ?? []).reduce((sum, r) => sum + r.calls, 0)
 
-  const fmtInt = (n: number): string => n.toLocaleString(i18n.locale === 'en' ? 'en' : 'it')
-  const fmtUsd = (n: number): string => fmtUsdIn(n, i18n.locale)
-
-  const totalCalls = rows.reduce((a, r) => a + r.calls, 0)
-  const totalIn = rows.reduce((a, r) => a + r.input, 0)
-  const totalOut = rows.reduce((a, r) => a + r.output, 0)
-  const totalCost = rows.reduce((a, r) => a + (r.costUsd ?? 0), 0)
-  const anyUnknown = rows.some((r) => r.costUsd === null || r.costPartial)
-
-  const costCell = (r: ModelUsageRow): { text: string; partial: boolean } => {
-    if (r.costUsd !== null) return { text: fmtUsd(r.costUsd), partial: r.costPartial }
-    if (isLocalModel(r.providerKind, r.model)) return { text: t`locale`, partial: false }
-    return { text: '—', partial: false }
+  const sourceName = (r: ModelUsageRow): string => providers.find((p) => p.id === r.providerId)?.name ?? r.providerKind
+  /** The model alone when that is enough; its source before it when it is local, or when two sources have the same model. */
+  const modelName = (r: ModelUsageRow): string => {
+    const source = sourceName(r)
+    const twice = (data?.modelRows ?? []).some((x) => x.model === r.model && x.providerId !== r.providerId)
+    return twice || local(r) ? `${source}, ${r.model}` : r.model
   }
-
-  /** Il nome della riga nella vista corrente (è anche la base della chiave di React). */
-  const lineName = (r: ModelUsageRow): string =>
-    view === 'model' ? `${r.providerId}|${r.model}` : view === 'agent' ? (r.agentId ?? 'system') : r.source
-  const lineKey = ({ row, index }: UsageLine): string => `${lineName(row)}|${index}`
-  // le cifre tutte della stessa larghezza: i numeri a destra si allineano anche per colonna
-  const num = (n: number): ReactNode => <Cell><span className="tabular-nums">{fmtInt(n)}</span></Cell>
+  const costOf = (r: ModelUsageRow): string => {
+    // the row of a bot or of an origin mixes models: it is free only when no price is missing anywhere
+    if (r.costUsd === null) return (data?.view === 'model' ? free(r) : !unknown) ? t`gratis` : '—'
+    return (r.costPartial && unknown ? '≥ ' : '') + fmtCost(r.costUsd, locale)
+  }
+  const read = (r: ModelUsageRow): number => r.input + r.cacheRead + r.cacheWrite
+  const number = (n: number, title?: string): ReactNode => <span title={title ?? n.toLocaleString(locale)}>{fmtAmount(n, locale)}</span>
   const columns: ReadonlyArray<DataTableColumn<UsageLine>> = [
     {
       id: 'name',
       grow: true,
-      header: view === 'model' ? t`modello` : view === 'agent' ? t`bot` : t`origine`,
-      // una riga per cella (le righe restano da 52): il nome resta com'era, «tipo:nome» in monospazio
-      cell: ({ row }) => (view === 'model'
-        ? <Cell><span className="font-mono">{`${row.providerKind}:${row.model}`}</span></Cell>
-        : <Cell>{view === 'agent' ? (row.agentName ?? t`Sistema`) : (SOURCE_LABELS[row.source] ? i18n.t(SOURCE_LABELS[row.source]!) : row.source)}</Cell>)
+      header: data?.view === 'agent' ? <Trans>Bot</Trans> : data?.view === 'source' ? <Trans>Origine</Trans> : <Trans>Modello</Trans>,
+      cell: ({ row }) => data?.view === 'agent'
+        ? <Cell>{row.agentName ?? t`Sistema`}</Cell>
+        : data?.view === 'source'
+          ? <Cell>{SOURCE_LABELS[row.source] ? i18n.t(SOURCE_LABELS[row.source]!) : row.source}</Cell>
+          : <Cell>{modelName(row)}</Cell>
     },
-    // le colonne dei numeri sono strette quanto basta alle loro intestazioni e a un numero di 7 cifre:
-    // 408 + i 160 del nome = 568, e la tabella sta intera anche nella finestra minima (colonna di 582)
-    { id: 'calls', header: <Trans>chiamate</Trans>, align: 'right', width: 72, cell: ({ row }) => num(row.calls) },
-    { id: 'input', header: <Trans>token in</Trans>, align: 'right', width: 88, cell: ({ row }) => num(row.input) },
-    { id: 'output', header: <Trans>token out</Trans>, align: 'right', width: 88, cell: ({ row }) => num(row.output) },
-    { id: 'cache', header: <Trans>cache</Trans>, align: 'right', width: 64, cell: ({ row }) => num(row.cacheRead + row.cacheWrite) },
-    // «locale» e «—» (i modelli senza prezzo) non sono cifre: celle secondarie. «parziale» (qualche
-    // chiamata senza prezzo) è il dettaglio grigio accanto al costo
+    // 422 and the 160 of the name: the table is whole in the smallest window too
+    { id: 'calls', header: <Trans>Richieste</Trans>, align: 'right', width: 88, cell: ({ row }) => <Cell>{row.calls.toLocaleString(locale)}</Cell> },
     {
-      id: 'cost',
-      header: <Trans>costo</Trans>,
-      align: 'right',
-      width: 96,
+      id: 'read', header: <Trans>Testo letto</Trans>, align: 'right', width: 112,
       cell: ({ row }) => {
-        const cost = costCell(row)
-        if (row.costUsd === null) return <Cell secondary>{cost.text}</Cell>
-        return (
-          <Cell>
-            <span className="tabular-nums">{cost.text}</span>
-            {cost.partial && <Text as="span" size="small" tone="muted" shrink={false} className="ml-2">{t`parziale`}</Text>}
-          </Cell>
-        )
+        const all = read(row).toLocaleString(locale)
+        const again = (row.cacheRead + row.cacheWrite).toLocaleString(locale)
+        return <Cell>{number(read(row), row.cacheRead + row.cacheWrite > 0 ? t`${all} token, di cui ${again} dalla cache` : undefined)}</Cell>
       }
-    }
+    },
+    { id: 'written', header: <Trans>Testo scritto</Trans>, align: 'right', width: 126, cell: ({ row }) => <Cell>{number(row.output)}</Cell> },
+    { id: 'cost', header: <Trans>Costo</Trans>, align: 'right', width: 96, cell: ({ row }) => <Cell>{costOf(row)}</Cell> }
   ]
 
   return (
     <SettingsPage>
-      {/* il periodo, i numeri e la tabella sono UNA sezione: i suoi blocchi a 16 px */}
-      <div className="flex flex-col gap-block">
-        {/* il periodo, come oggi */}
-        <div>
-          <Segmented<UsagePeriod>
-            value={period}
-            onChange={setPeriod}
-            options={(Object.keys(PERIOD_LABELS) as UsagePeriod[]).map((p) => ({ value: p, label: i18n.t(PERIOD_LABELS[p]!) }))}
-          />
-        </div>
-
-        {/* I5.7: i quattro numeri in riquadri separati, col costo in evidenza */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label={<Trans>chiamate</Trans>} value={fmtInt(totalCalls)} />
-          <Stat label={<Trans>token in</Trans>} value={fmtInt(totalIn)} />
-          <Stat label={<Trans>token out</Trans>} value={fmtInt(totalOut)} />
-          <Stat label={<Trans>costo totale</Trans>} value={anyUnknown ? `≥ ${fmtUsd(totalCost)}` : fmtUsd(totalCost)} strong />
-        </div>
-        {anyUnknown && (
-          <Text size="small" tone="muted" shrink={false}><Trans>Il costo è un minimo: alcuni modelli non hanno un prezzo.</Trans></Text>
-        )}
-
-        {/* le tre viste, come oggi */}
-        <div>
-          <Segmented<UsageView>
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'model', label: t`per modello` },
-              { value: 'agent', label: t`per bot` },
-              { value: 'source', label: t`per origine` }
-            ]}
-          />
-        </div>
-
-        {/* la tabella unica (DataTable): scorre dentro se stessa se non ci sta */}
-        {!loaded ? (
-          <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
-        ) : rows.length === 0 ? (
-          <Text size="small" tone="muted" shrink={false}><Trans>Nessuna chiamata nel periodo.</Trans></Text>
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={rows.map((row, index) => ({ row, index }))}
-            rowKey={lineKey}
-          />
-        )}
+      <div>
+        <Segmented<UsagePeriod>
+          label={t`Periodo`}
+          value={period}
+          onChange={setPeriod}
+          options={(Object.keys(PERIOD_LABELS) as UsagePeriod[]).map((p) => ({ value: p, label: i18n.t(PERIOD_LABELS[p]!) }))}
+        />
       </div>
 
-      <PriceSettings
-        modelRows={modelRows}
-        prices={prices}
-        providers={providers}
-        onSaved={refresh}
-      />
+      {failed && (
+        <div className="flex flex-wrap items-center gap-row-gap">
+          <Text as="span" size="small" tone="destructive" role="alert"><Trans>Non riesco a leggere l’uso dei modelli.</Trans></Text>
+          <Button variant="secondary" size="sm" onClick={refresh}><Trans>Riprova</Trans></Button>
+        </div>
+      )}
+      {!data && !failed && <Text size="small" tone="muted"><Trans>Caricamento…</Trans></Text>}
+      {data && (
+        <>
+          <dl className="flex flex-wrap items-end gap-10" data-testid="usage-total">
+            <UsageNumber main name={i18n.t(COST_LABELS[data.period])} value={(unknown ? '≥ ' : '') + fmtCost(total, locale)} />
+            <UsageNumber name={<Trans>Richieste ai modelli</Trans>} value={calls.toLocaleString(locale)} />
+          </dl>
+
+          <section className="flex flex-col gap-nav-inset">
+            <div>
+              <Segmented<UsageView>
+                label={t`Dividi`}
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'model', label: t`Per modello` },
+                  { value: 'agent', label: t`Per bot` },
+                  { value: 'source', label: t`Per origine` }
+                ]}
+              />
+            </div>
+            {data.rows.length === 0
+              ? <Text size="small" tone="muted"><Trans>Nessuna richiesta nel periodo.</Trans></Text>
+              : (
+                <>
+                  <DataTable columns={columns} rows={data.rows.map((row, index) => ({ row, index }))} rowKey={({ row, index }) => `${row.providerId}|${row.model}|${row.agentId}|${row.source}|${index}`} />
+                  <Text size="small" tone="muted"><Trans>Se un modello non ha un prezzo noto, il costo mostrato è il minimo.</Trans></Text>
+                </>
+              )}
+          </section>
+
+          <PriceSettings data={data} local={local} nameOf={sourceName} editing={initial?.editing} onSaved={refresh} />
+        </>
+      )}
     </SettingsPage>
   )
 }
 
-/** I5.7: un numero in evidenza — l'etichetta sopra (text-caption), il numero sotto ai 20 px di DS1. `strong`: il costo, in primo piano. */
-function Stat({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) {
+/** A number of the period with its name above it; the cost is the large one. */
+function UsageNumber({ name, value, main }: { name: ReactNode; value: string; main?: boolean }) {
   return (
-    <div className={cn('min-w-0 rounded-surface px-3 py-3', strong ? 'bg-foreground text-background' : 'bg-muted/60')}>
-      <div className={cn('truncate text-caption', strong ? 'text-background/70' : 'text-muted-foreground')}>{label}</div>
-      <Text as="div" size="title" weight="semibold" truncate shrink={false} className="mt-1 tabular-nums">{value}</Text>
+    <div>
+      <dt className="text-small text-muted-foreground">{name}</dt>
+      <dd className={main ? 'text-figure font-semibold' : 'text-title'}>{value}</dd>
     </div>
   )
 }
 
-/**
- * Fase 18b (H6.2 → K2): i prezzi $/M dei modelli senza catalogo (salvano in
- * providers.modelPrices). Le righe le sceglie la funzione PURA priceEditorRows.
- */
-function PriceSettings({ modelRows, prices, providers, onSaved }: {
-  modelRows: ModelUsageRow[]
-  prices: ModelPriceMap
-  providers: ReturnType<typeof useStore.getState>['providers']
-  onSaved(): void
-}) {
-  const target = priceEditorRows(modelRows, prices)
-
+/** The prices the person wrote, and the models that need one (priceEditorRows picks them). */
+function PriceSettings({ data, local, nameOf, editing, onSaved }: { data: UsageData; local(r: ModelUsageRow): boolean; nameOf(r: ModelUsageRow): string; editing?: string; onSaved(): void }) {
+  const { i18n } = useLingui()
+  const [open, setOpen] = useState<string | null>(editing ?? null)
+  const target = priceEditorRows(data.modelRows, data.prices, local)
   if (target.length === 0) return null
-
   return (
-    <SettingsGroup label={<Trans>Prezzi personalizzati</Trans>} footer={<Trans>Dollari per milione di token. Vale per le chiamate da qui in avanti, lo storico non cambia; svuota entrambi i campi per togliere un prezzo.</Trans>}>
-      {target.map((r) => (
-        <PriceRow
-          key={`${r.providerId}|${r.model}`}
-          providerId={r.providerId}
-          model={r.model}
-          label={providers.find((p) => p.id === r.providerId)?.name ?? r.providerKind}
-          price={prices[r.providerId]?.[r.model]}
-          onSaved={onSaved}
-        />
-      ))}
+    <SettingsGroup label={<Trans>Prezzi personalizzati</Trans>} footer={<Trans>Valgono da qui in avanti, lo storico non cambia.</Trans>}>
+      {target.map((r) => {
+        const key = `${r.providerId}|${r.model}`
+        const price = data.prices[r.providerId]?.[r.model]
+        const name = `${nameOf(r as ModelUsageRow)}, ${r.model}`
+        const input = fmtPrice(price?.input ?? 0, i18n.locale)
+        const output = fmtPrice(price?.output ?? 0, i18n.locale)
+        if (open === key) {
+          return <PriceForm key={key} providerId={r.providerId} model={r.model} name={name} price={price} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onSaved() }} />
+        }
+        return (
+          <SettingsRow
+            key={key}
+            testId="price-row"
+            title={name}
+            description={price ? <Trans>Entrata {input}, uscita {output} per milione di token</Trans> : <Trans>Senza un prezzo il suo costo non entra nel totale.</Trans>}
+            control={<Button variant="secondary" size="sm" onClick={() => setOpen(key)}>{price ? <Trans>Modifica</Trans> : <Trans>Aggiungi prezzo</Trans>}</Button>}
+          />
+        )
+      })}
     </SettingsGroup>
   )
 }
 
-/** Fase 18b (K2): una riga dell'editor — svuotare ENTRAMBI i campi CANCELLA la voce. */
-function PriceRow({ providerId, model, label, price, onSaved }: {
+/** The two prices of a model, in the place of its row. */
+function PriceForm({ providerId, model, name, price, onClose, onSaved }: {
   providerId: string
   model: string
-  label: string
+  name: string
   price?: ModelPrice
+  onClose(): void
   onSaved(): void
 }) {
   const { t } = useLingui()
-  const [inVal, setInVal] = useState(price ? String(price.input) : '')
-  const [outVal, setOutVal] = useState(price ? String(price.output) : '')
+  const [input, setInput] = useState(price ? String(price.input) : '')
+  const [output, setOutput] = useState(price ? String(price.output) : '')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const commit = async (): Promise<void> => {
-    const all = await api.settingsGet<ModelPriceMap>('providers.modelPrices', {})
-    // K2: entrambi i campi VUOTI → la voce si CANCELLA (un prezzo si può togliere)
-    if (!inVal.trim() && !outVal.trim()) {
-      const rest = { ...(all[providerId] ?? {}) }
-      delete rest[model]
-      await api.settingsSet('providers.modelPrices', { ...all, [providerId]: rest })
+  const write = async (next: { input: number; output: number } | null): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const all = await api.settingsGet<ModelPriceMap>('providers.modelPrices', {})
+      await api.settingsSet('providers.modelPrices', withPrice(all, providerId, model, next))
       onSaved()
-      return
+    } catch {
+      setError(t`Non riesco a salvare il prezzo. Riprova.`)
+      setBusy(false)
     }
-    const cur = all[providerId]?.[model] ?? { input: 0, output: 0 }
-    const num = (raw: string, old: number): number => {
-      const n = Number(raw.replace(',', '.'))
-      return raw.trim() && Number.isFinite(n) && n >= 0 ? n : old
-    }
-    // This editor changes only input and output. Preserve configured cache rates.
-    const next = { ...cur, input: num(inVal, cur.input), output: num(outVal, cur.output) }
-    await api.settingsSet('providers.modelPrices', { ...all, [providerId]: { ...(all[providerId] ?? {}), [model]: next } })
-    onSaved()
+  }
+  const save = (): void => {
+    const next = { input: readPrice(input), output: readPrice(output) }
+    if (next.input === null || next.output === null) setError(t`Scrivi i due prezzi in dollari, per esempio 0,50.`)
+    else void write({ input: next.input, output: next.output })
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/40 px-4 py-row-pad text-small first:border-0">
-      <span className="min-w-0 flex-1 truncate font-mono">{model}</span>
-      <Text as="span" size="inherit" tone="muted" shrink={false}>{label}</Text>
-      <label className="flex items-center gap-2">
-        <Trans>ingresso $/M</Trans>
-        <Input className={cn(FIELD_ROW_CLS, 'w-20 tabular-nums')} type="text" value={inVal} onChange={(e) => setInVal(e.target.value)} onBlur={() => void commit()} aria-label={t`prezzo ingresso $/M`} />
-      </label>
-      <label className="flex items-center gap-2">
-        <Trans>uscita $/M</Trans>
-        <Input className={cn(FIELD_ROW_CLS, 'w-20 tabular-nums')} type="text" value={outVal} onChange={(e) => setOutVal(e.target.value)} onBlur={() => void commit()} aria-label={t`prezzo uscita $/M`} />
-      </label>
+    <div className="flex flex-col gap-row-gap py-row-pad" data-testid="price-form">
+      <p className="wrap-break-word text-chat">{name}</p>
+      <div className="grid grid-cols-2 gap-row-gap">
+        <Field label={<Trans>Entrata, dollari per milione di token</Trans>} htmlFor="price-input">
+          <Input id="price-input" autoFocus inputMode="decimal" value={input} onChange={(e) => setInput(e.target.value)} />
+        </Field>
+        <Field label={<Trans>Uscita, dollari per milione di token</Trans>} htmlFor="price-output">
+          <Input id="price-output" inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value)} />
+        </Field>
+      </div>
+      {error && <Text size="small" tone="destructive" role="alert">{error}</Text>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={busy} data-testid="price-save" onClick={save}><Trans>Salva</Trans></Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}><Trans>Annulla</Trans></Button>
+        {price && <Button variant="ghost" size="sm" className="ml-auto text-destructive hover:text-destructive" disabled={busy} data-testid="price-remove" onClick={() => void write(null)}><Trans>Togli il prezzo</Trans></Button>}
+      </div>
     </div>
   )
 }

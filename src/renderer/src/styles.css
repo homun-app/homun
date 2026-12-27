@@ -141,6 +141,9 @@
   --text-title--line-height: 28px;
   --text-page: 24px;
   --text-page--line-height: 32px;
+  /* the cost of the period in «Uso e costi» */
+  --text-figure: 30px;
+  --text-figure--line-height: 38px;
   /* i pesi sono tre (quelli di fabbrica sono usciti dal tema, qui sopra) */
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -196,10 +199,12 @@
   --w-wide: 924px;
   --w-page: 804px;
   --w-settings: 664px;
+  --w-usage: 704px;
   --container-reading: var(--w-reading);
   --container-wide: var(--w-wide);
   --container-page: var(--w-page);
   --container-settings: var(--w-settings);
+  --container-usage: var(--w-usage);
   --container-sentence: 62ch;
   --container-foot: 68ch;
 }

@@ -48,7 +48,7 @@ import { cn } from '../../lib/utils'
  * sola, che non cambia con la scheda). La terza di una volta, page 880, è
  * via: era la larghezza che cambiava da pagina a pagina.
  */
-export type PageWidth = 'reading' | 'settings' | 'page' | 'wide'
+export type PageWidth = 'reading' | 'settings' | 'usage' | 'page' | 'wide'
 
 /** Il livello della radice: la pagina sta sopra la chat (20), la scheda sopra la pagina (30). */
 const LAYER = { 20: 'z-20', 30: 'z-30' } as const
