@@ -27,10 +27,10 @@ import { api, useStore } from '../../store'
 import { useBotInfo } from '../../bot/use-bot'
 import { Bot } from '../../bot/Bot'
 import type { ApprovalsMode, AutoReviewSettings, PermissionMode } from '../../../../shared/types'
-import { DEFAULT_AUTO_REVIEW, approvalsModeOf } from '../../../../shared/types'
 import { toolDisplayName } from '../../../../shared/tool-names'
 // fase use-app (U3): i consensi di use-app si chiamano per APP o per HOST
 import { grantDisplayName, groupGrantsByBot, grantKindOf, type GrantLike } from '../../lib/approval-app'
+import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -64,6 +64,8 @@ type GrantRow = { id: number; tool: string; target: string; createdAt: number; s
 export interface ApprovalsPageInitial {
   mode?: ApprovalsMode
   cfg?: AutoReviewSettings
+  /** la lettura o l'ultimo salvataggio non riusciti */
+  error?: ApprovalsView['error']
   grants?: GrantRow[] | null
   /** C0 (fase linguaggio): «Regole per strumento» aperto in partenza — la
    *  cucitura di test per il selettore dei modi (ModeSelect non è esportato) */
@@ -99,14 +101,17 @@ function grantKindLabelOf(tool: string, locale: 'it' | 'en'): string {
   return kind
 }
 
+const SETTINGS = { get: (k: string, d: unknown) => api.settingsGet(k, d), set: (k: string, v: unknown) => api.settingsSet(k, v) }
+
 export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   const { t, i18n } = useLingui()
   const permissions = useStore((s) => s.permissions)
   const refreshPermissions = useStore((s) => s.refreshPermissions)
   const setSettingsTab = useStore((s) => s.setSettingsTab)
   const prefill = useStore((s) => s.autoreviewPrefill)
-  const [mode, setMode] = useState<ApprovalsMode | null>(initial?.mode ?? null)
-  const [cfg, setCfg] = useState<AutoReviewSettings | null>(initial?.cfg ?? null)
+  const [view, setView] = useState<ApprovalsView>({ mode: initial?.mode ?? null, cfg: initial?.cfg ?? null, error: initial?.error ?? null })
+  const { mode, cfg } = view
+  const [saving, setSaving] = useState(false)
   const [pendingNever, setPendingNever] = useState(false)
   const [newAllow, setNewAllow] = useState('')
   const [newBlock, setNewBlock] = useState('')
@@ -129,17 +134,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
     return () => { request.current++ }
   }, [])
   useEffect(() => {
-    void Promise.all([
-      api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW),
-      api.settingsGet<ApprovalsMode | undefined>('approvals.mode', undefined)
-    ])
-      .then(([c, m]) => {
-        const cfgIn = { ...DEFAULT_AUTO_REVIEW, ...c }
-        setCfg(cfgIn)
-        // I4.1: senza approvals.mode (dati di ieri) il modo nasce da enabled
-        setMode(approvalsModeOf(cfgIn, m))
-      })
-      .catch(() => { setCfg({ ...DEFAULT_AUTO_REVIEW }); setMode('ask') })
+    void readApprovals(SETTINGS).then(setView)
   }, [])
   useEffect(() => {
     if (prefill) {
@@ -148,20 +143,16 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
     }
   }, [prefill])
 
-  if (mode === null || !cfg || !permissions) return <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
+  if ((mode === null && !view.error) || !permissions) return <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
 
-  /** I4.1: il modo si scrive in approvals.mode e autoReview.enabled ne è derivato */
-  const saveMode = async (m: ApprovalsMode): Promise<void> => {
-    const nextCfg = { ...cfg, enabled: m === 'auto' }
-    setMode(m)
-    setCfg(nextCfg)
-    await api.settingsSet('approvals.mode', m)
-    await api.settingsSet('autoReview', nextCfg)
+  /** Una modifica per volta, e sullo schermo va solo ciò che è scritto davvero (lib/approvals-settings). */
+  const apply = async (change: Promise<ApprovalsView>): Promise<void> => {
+    setSaving(true)
+    setView(await change)
+    setSaving(false)
   }
-  const saveCfg = (next: AutoReviewSettings): void => {
-    setCfg(next)
-    void api.settingsSet('autoReview', next)
-  }
+  const saveMode = (m: ApprovalsMode): void => { if (!saving) void apply(changeApprovalsMode(m, SETTINGS)) }
+  const saveCfg = (next: AutoReviewSettings): void => { if (!saving) void apply(changeApprovalsRules(next, SETTINGS)) }
 
   return (
     <SettingsPage>
@@ -177,13 +168,16 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
             fill
             label={t`Quando chiedere`}
             value={mode}
+            disabled={saving}
             onChange={(m) => {
               if (m === 'never' && mode !== 'never') setPendingNever(true)
-              else void saveMode(m)
+              else saveMode(m)
             }}
             options={MODES.map((m) => ({ value: m.id, label: i18n.t(m.label) }))}
           />
-          <Text size="small" tone="muted" shrink={false} className="mt-3">{i18n.t(MODE_SENTENCES[mode])}</Text>
+          {mode !== null && <Text size="small" tone="muted" shrink={false} className="mt-3">{i18n.t(MODE_SENTENCES[mode])}</Text>}
+          {view.error === 'save' && <Text role="alert" size="small" tone="destructive" shrink={false} className="mt-1" testId="approvals-save-error"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
+          {view.error === 'load' && <Text role="alert" size="small" tone="destructive" shrink={false} className="mt-1" testId="approvals-load-error"><Trans>Non riesco a leggere la scelta attuale. Riapri le Impostazioni.</Trans></Text>}
           {/* AH5 (fase aiutanti): accanto a «Chiedi», la riga che dice cosa
               cambia nel computer dei bot */}
           {mode === 'ask' && (
@@ -194,7 +188,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
         </div>
 
         {/* Automatico: il modello del revisore e le regole di oggi */}
-        {mode === 'auto' && (
+        {mode === 'auto' && cfg && (
           <>
             <SettingsRow
               title={<Trans>Modello delle approvazioni</Trans>}
@@ -351,7 +345,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
               <Button variant="ghost" onClick={() => setPendingNever(false)}>
                 <Trans>Annulla</Trans>
               </Button>
-              <Button onClick={() => { setPendingNever(false); void saveMode('never') }}>
+              <Button onClick={() => { setPendingNever(false); saveMode('never') }}>
                 <Trans>Non chiedere più</Trans>
               </Button>
             </div>

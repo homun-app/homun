@@ -692,7 +692,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
 })
 
 describe('DS4 Impostazioni: Approvazioni', () => {
-  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; grants?: unknown; regoleAperte?: boolean }): HtmlNode => {
+  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; grants?: unknown; regoleAperte?: boolean }): HtmlNode => {
     capture.els.length = 0
     setStoreStateForRender(useStore, {
       settingsOpen: true,
@@ -707,7 +707,18 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(has(byTag(root, 'p')[0]!, 'text-small', 'text-muted-foreground')).toBe(true)
   })
 
-  it('«Quando chiedere»: un segmento largo quanto la scheda (36 px, le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', () => {
+  it('un salvataggio o una lettura che falliscono si dicono, e senza lettura nessun modo risulta scelto', () => {
+    const scelti = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'radio' && n.attrs['aria-checked'] === 'true').map(textOf)
+    const avvisi = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'alert').map(textOf)
+    const cfg = { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: [] }
+    const salva = renderApprovals({ mode: 'auto', cfg, error: 'save', grants: [] })
+    expect([scelti(salva), avvisi(salva)]).toEqual([['Approva per me'], ['Scelta non salvata. Riprova.']])
+    const legge = renderApprovals({ error: 'load', grants: [] })
+    expect([scelti(legge), avvisi(legge)]).toEqual([[], ['Non riesco a leggere la scelta attuale. Riapri le Impostazioni.']])
+    expect(avvisi(renderApprovals({ mode: 'auto', cfg, grants: [] }))).toEqual([])
+  })
+
+  it('«Quando chiedere»: un segmento largo quanto la scheda (36 px, le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', async () => {
     capture.els.length = 0
     const root = renderApprovals({ mode: 'auto', cfg: { enabled: true, providerId: 'p', model: 'm', allowRules: ['ls e cat'], blockRules: [] }, grants: [] })
     const gruppi = findAll(root, (n) => n.attrs.role === 'radiogroup')
@@ -720,7 +731,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     for (const v of voci) expect(has(v, 'h-control', 'flex-1', 'text-body'), textOf(v)).toBe(true)
     // il VERO handler: scegliere «Chiedi» salva il modo (senza conferma)
     ;(capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === 'Richiedi approvazione')!.props.onClick as () => void)()
-    expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['approvals.mode', 'ask'] })
+    await vi.waitFor(() => expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['approvals.mode', 'ask'] }))
 
     // in Automatico: la riga del modello col suo rimando, e le due liste di regole
     expect(textOf(root)).toContain('Cambia in Modelli ›')

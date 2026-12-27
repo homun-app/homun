@@ -7483,6 +7483,10 @@ msgstr "I can't download the Linux system recommended by Apple. Check the connec
 msgid "Non riesco a leggere la libreria"
 msgstr "Can’t read the library"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Non riesco a leggere la scelta attuale. Riapri le Impostazioni."
+msgstr "I can't read the current choice. Reopen Settings."
+
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Non riesco a leggere le attività"
 msgstr "Can’t read the activity"
@@ -12802,6 +12806,7 @@ msgid "Scegli una posizione esterna al profilo."
 msgstr "Choose a location outside this profile."
 
 #: src/renderer/src/components/BotTeamModels.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Scelta non salvata. Riprova."
 msgstr "Choice not saved. Try again."
