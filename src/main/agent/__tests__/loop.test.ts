@@ -6,7 +6,8 @@ import type { TranscriptEntry, Agent, PermissionsConfig } from '../../../shared/
 import { currentMission } from '../../store/mission-context'
 import { TurnHeldForModel } from '../turn-held'
 import { TEST_TMP_BASE } from '../../../test-tmp'
-import { mkdirSync, realpathSync } from 'node:fs'
+import { mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { resolveBoxPath } from '../../sandbox/box-paths'
 
 // ---- stato condiviso coi mock (hoisted: disponibile dentro le factory) ----
 const h = vi.hoisted(() => {
@@ -613,6 +614,13 @@ vi.mock('../../sandbox', () => ({
   boxOwnerOf: (id: string) => h.db.agents.get(id)?.parentId ?? id,
   isSubagent: (id: string) => h.db.agents.get(id)?.parentId != null,
   validBoxPathOf: () => true,
+  // the real rule on the files of the shared computer, over this suite's folder
+  checkedBoxPath: (id: string, path: string) => {
+    const root = join(h.db.dataDir, 'box')
+    const r = resolveBoxPath(path, root, join(root, 'home', id), realpathSync)
+    if (!r.ok) throw new Error(r.reason)
+    return r.abs!
+  },
   execCommand: async (_agentId: string, command: string, opts: { env?: Record<string, string> } = {}) => {
     h.sandboxMock.exec.command = command
     h.sandboxMock.exec.env = opts.env ?? {}
@@ -12679,6 +12687,48 @@ describe('B2: la risposta vuota — un tentativo in più, un avviso col motivo, 
     expect(h.llm.calls).toHaveLength(2)
     expect(emptyNotices()).toHaveLength(0)
     expect(lastTurnEnd()).toMatchObject({ turnEnd: 'FINISHED' })
+  })
+})
+
+describe('a path the computer of the bot always refuses', () => {
+  const file = (name: string, input: Record<string, unknown>) => ({ toolCalls: [{ id: 'f1', name, arguments: JSON.stringify(input) }] })
+  const cards = () => h.db.entries.filter((e) => e.kind === 'approval')
+  const reply = () => (h.llm.calls.at(-1) ?? []).filter((m) => m?.role === 'tool').map((m) => String(m?.content)).join('\n')
+  beforeEach(async () => {
+    const real = await vi.importActual<typeof import('../linked-folders')>('../linked-folders')
+    vi.doMock('../linked-folders', () => ({ ...real, linkedRead: () => null }))
+  })
+  afterEach(() => vi.doUnmock('../linked-folders'))
+
+  it.each([
+    ['read-file', { path: '/etc/hosts' }],
+    ['list-directory', { path: '/home/library' }],
+    ['write-file', { path: '../../../out.txt', content: 'x' }]
+  ])('%s: no approval card, and the model reads the reason', async (name, input) => {
+    h.llm.queue = [file(name, input), { text: '.' }]
+    await runTurn(AGENT, 'go', emit)
+    expect(cards()).toEqual([])
+    expect(reply()).toContain('leaves the shared box')
+  })
+
+  it('a link that leads out is refused the same way', async () => {
+    const home = join(h.db.dataDir, 'box', 'home', AGENT)
+    mkdirSync(home, { recursive: true })
+    symlinkSync('/etc', join(home, 'out'))
+    onTestFinished(() => rmSync(join(home, 'out')))
+    h.llm.queue = [file('read-file', { path: 'out/hosts' }), { text: '.' }]
+    await runTurn(AGENT, 'go', emit)
+    expect(cards()).toEqual([])
+    expect(reply()).toContain('leaves the shared box')
+  })
+
+  it('a path inside still asks when the rules say so', async () => {
+    h.llm.queue = [file('write-file', { path: 'note.txt', content: 'x' }), { text: '.' }]
+    const turn = runTurn(AGENT, 'go', emit)
+    await vi.waitFor(() => expect(cards().find((e) => e.meta?.status === 'pending')).toBeTruthy(), { timeout: 5000 })
+    resolveApproval(AGENT, String(cards()[0]!.meta?.approvalId), 'deny', 'once')
+    await turn
+    expect(cards()).toHaveLength(1)
   })
 })
 

@@ -34,7 +34,7 @@ import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
 import { onlyRoutineFor, ownRoutines } from '../own-routines'
 import { withConfinedNote } from '../confined-command'
-import { boxOwnerOf, sandboxMode } from '../../sandbox'
+import { boxOwnerOf, checkedBoxPath, sandboxMode } from '../../sandbox'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -4194,6 +4194,21 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         continue
       }
       if (verdict.kind === 'ask') {
+        // The tool refuses these paths whatever the person answers: no approval card for them.
+        if (call.name === 'read-file' || call.name === 'list-directory' || call.name === 'write-file') {
+          let refused = ''
+          try {
+            checkedBoxPath(agentId, String(input.path ?? (call.name === 'list-directory' ? '.' : '')))
+          } catch (e) {
+            refused = `Error: ${e instanceof Error ? e.message : String(e)}`
+          }
+          if (refused) {
+            turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: refused })
+            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: refused, meta: { callId: call.id, error: true } })
+            emit({ type: 'entries', agentId, entries: [res] })
+            continue
+          }
+        }
         // AH4 (fase aiutanti): la STESSA chiamata (stesso tool, stessi
         // argomenti) già RIFIUTATA o SCADUTA in questo turno NON riapre una
         // card — si risponde subito in parole, senza card
