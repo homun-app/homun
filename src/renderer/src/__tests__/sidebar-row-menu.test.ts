@@ -105,6 +105,26 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
     expect(text).toContain('Apri impostazioni della squadra')
   })
 
+  it('fra i membri aperti, chi coordina si rinomina soltanto; gli altri hanno anche Archivia ed Elimina', () => {
+    const ls = globalThis.localStorage
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'sandbot:sidebar.membersOpen.1' ? '1' : null), setItem: () => undefined, removeItem: () => undefined })
+    try {
+      const tree = renderSidebar({ groups: [group(1, 'Fatture marzo', [
+        { agentId: 'b1', name: 'Ricerche', coordinator: true },
+        { agentId: 'b2', name: 'Competitoor', coordinator: false }
+      ], 'b1')] })
+      const voci = (id: string): string[] => {
+        const more = findAll(tree, (n) => n.attrs['data-testid'] === 'row-more' && n.attrs['data-agent'] === id)
+        expect(more, id).toHaveLength(1)
+        let menu = more[0]!.parent
+        while (menu && menu.attrs['data-mock'] !== 'dropdown') menu = menu.parent
+        return findAll(menu!, (n) => n.attrs['data-mock'] === 'dropdown-item').map(textOf)
+      }
+      expect(voci('b1')).toEqual(['Rinomina'])
+      expect(voci('b2')).toEqual(['Rinomina', 'Archivia', 'Elimina'])
+    } finally { vi.stubGlobal('localStorage', ls) }
+  })
+
   it('il tasto destro apre lo STESSO menu: onContextMenu sulla riga e menu controllato (guardia sul sorgente)', () => {
     expect(SRC_SIDEBAR).toMatch(/onContextMenu=/)
     expect(SRC_SIDEBAR).toMatch(/openRowMenu|menuOpen/)

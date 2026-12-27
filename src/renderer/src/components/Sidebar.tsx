@@ -726,9 +726,11 @@ function RowMenu(props: RowMenuProps) {
             <DropdownMenuSeparator />
           </>
         )}
-        {!props.main && props.onRename && props.onArchive && props.onDelete && (
+        {!props.main && props.onRename && (
+          <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.onRename?.() }}><Trans>Rinomina</Trans></DropdownMenuItem>
+        )}
+        {!props.main && props.onArchive && props.onDelete && (
           <>
-            <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.onRename?.() }}><Trans>Rinomina</Trans></DropdownMenuItem>
             <DropdownMenuItem onClick={props.onArchive}><Trans>Archivia</Trans></DropdownMenuItem>
             {/* la variante del pezzo, non le classi a mano: il menu sa già come si
                 vede una voce distruttiva (rossa, ed evidenziata in rosso quando la
@@ -921,7 +923,7 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
       {open && members.length > 0 && (
         <div className="flex shrink-0 flex-col gap-1 pl-6">
           {cut.visible.map(({ member }) => (
-            <MemberRow key={member.id} member={member} state={states[member.id] ?? 'idle'} />
+            <MemberRow key={member.id} member={member} state={states[member.id] ?? 'idle'} lead={member === lead} />
           ))}
           {members.length > TEAM_MEMBER_LIMIT && (
             <MoreRow hidden={cut.hidden} waiting={members.slice(TEAM_MEMBER_LIMIT).filter((m) => m.waiting).length} expanded={allMembers} onToggle={() => {
@@ -936,8 +938,8 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
   )
 }
 
-/** Un membro della squadra, rientrato sotto il suo nome. */
-function MemberRow({ member, state }: { member: Agent; state: BotState }) {
+/** Un membro della squadra, rientrato sotto il suo nome. Chi coordina (`lead`) da qui non si archivia né si elimina: la squadra resterebbe senza guida. */
+function MemberRow({ member, state, lead }: { member: Agent; state: BotState; lead: boolean }) {
   const { i18n } = useLingui()
   const openGroup = useStore((s) => s.openGroup)
   const select = useStore((s) => s.select)
@@ -986,8 +988,8 @@ function MemberRow({ member, state }: { member: Agent; state: BotState }) {
         onOpenChange={setMenuOpen}
         agentId={member.id}
         onRename={() => setRenaming(true)}
-        onArchive={() => void useStore.getState().archiveAgent(member.id)}
-        onDelete={() => setDeleting(true)}
+        onArchive={lead ? undefined : () => void useStore.getState().archiveAgent(member.id)}
+        onDelete={lead ? undefined : () => setDeleting(true)}
       />
       {deleting && <DeleteConfirmDialog target={{ kind: 'bot', id: member.id, name: member.name }} onClose={() => setDeleting(false)} />}
     </div>
