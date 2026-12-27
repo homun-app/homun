@@ -14,6 +14,7 @@ import { ProviderMark } from '../components/settings/AddProviderSheet'
 import { suggestedNameOf, probeButtonDisabled, providerForm } from '../lib/use-provider-setup'
 
 const GUIDE = readFileSync(fileURLToPath(new URL('../components/GuideModelStep.tsx', import.meta.url)), 'utf8')
+const TENDINA = readFileSync(fileURLToPath(new URL('../components/guide-model-select.tsx', import.meta.url)), 'utf8')
 const SHEET = readFileSync(fileURLToPath(new URL('../components/settings/AddProviderSheet.tsx', import.meta.url)), 'utf8')
 const SETUP = readFileSync(fileURLToPath(new URL('../lib/use-provider-setup.ts', import.meta.url)), 'utf8')
 
@@ -68,11 +69,12 @@ describe('U6: i campi della guida (guarda sul sorgente, come i test del pannello
     expect(GUIDE).toMatch(/openAiCompatBase|liveModelsUrl/)
   })
 
-  it('il modello a mano quando /models manca o è vuoto, e «Altro…» accanto alle pillole', () => {
-    expect(GUIDE).toContain('data-testid="guide-manual-model"')
-    expect(GUIDE).toContain('data-testid="guide-model-other"')
+  it('il modello a mano quando /models manca o è vuoto, e «Scrivi il nome…» nella tendina', () => {
+    expect(TENDINA).toContain('data-testid="guide-manual-model"')
+    expect(TENDINA).toContain("if (v === SCRIVI) { setMode('scrivi'); onSelect(null); return }")
     // il campo compare quando la prova È ARRIVATA ma l'elenco è vuoto
-    expect(GUIDE).toMatch(/setup\.probe\.ok === true[\s\S]{0,1600}models\.length === 0/)
+    expect(GUIDE).toMatch(/setup\.probe\.ok === true[\s\S]{0,600}<GuideModelSelect/)
+    expect(TENDINA).toContain('const vuoto = models.length === 0')
   })
 
   it('il foglio delle Impostazioni: nome precompilato, chiave facoltativa, modello a mano', () => {

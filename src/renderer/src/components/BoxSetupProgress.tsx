@@ -7,21 +7,15 @@
 // bottone «Apri l'installazione». Il componente è CONDIVISO: lo usa il
 // passo Computer della guida e la scheda del motore nelle Impostazioni
 // (OB3). Le righe le decide la funzione pura boxSetupRows (lib).
-//
-// Fase design (DS4): ai token, senza toccare la lista — è condivisa con la
-// guida e le Impostazioni, e i suoi segni di stato (✓ fatto, – saltata, !
-// errore, · da fare) sono un alfabeto suo che il testo sotto spiega. Le
-// misure: le righe restano alte 44 (min-h-11: il valore della scala — prima
-// era scritto in pixel), il dettaglio sotto l'etichetta è text-caption (prima
-// 11,5 px e 11 px: taglie che il sistema non ha), il titolo di riga pesa 500
-// (600 è dei titoli) e «Annulla» è un Button ghost.
+// Il segno e le misure di una riga stanno in ui/step-row.
 import { useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { BoxSetupState, BuildProgress } from '../../../shared/types'
-import { boxSetupRows, boxSetupCancellable, type BoxSetupRow } from '../lib/box-setup-rows'
+import { boxSetupRows, boxSetupCancellable } from '../lib/box-setup-rows'
 import { Button } from './ui/button'
-import { Text } from './ui/text'
+import { Card } from './ui/card'
+import { StepRow } from './ui/step-row'
 
 /**
  * OBD3: il dettaglio della riga dell'immagine in PAROLE del catalogo — solo
@@ -30,12 +24,12 @@ import { Text } from './ui/text'
  */
 function buildDetailText(i18n: { t(d: MessageDescriptor, values?: Record<string, string>): string }, p: BuildProgress | null): string {
   if (p?.activity === 'downloading' && p.bytes !== null && p.total !== null) {
-    return i18n.t(msg`Scarico la base: ${fmtBytes(p.bytes)} di ${fmtBytes(p.total)}`)
+    return i18n.t(msg`${fmtBytes(p.bytes)} di ${totalOf(p.bytes, p.total)}`)
   }
-  if (p?.activity === 'extracting') return i18n.t(msg`Estraggo la base`)
-  if (p?.activity === 'running' && p.step !== null && p.steps !== null) return i18n.t(msg`Passo ${String(p.step)} di ${String(p.steps)}`)
-  if (p?.activity === 'exporting') return i18n.t(msg`Salvo il computer`)
-  return i18n.t(msg`Preparo…`)
+  if (p?.activity === 'extracting') return i18n.t(msg`estraggo la base`)
+  if (p?.activity === 'running' && p.step !== null && p.steps !== null) return i18n.t(msg`passo ${String(p.step)} di ${String(p.steps)}`)
+  if (p?.activity === 'exporting') return i18n.t(msg`salvo il computer`)
+  return i18n.t(msg`preparo…`)
 }
 
 /** I byte in parole (MB/GB decimali, virgola): 640 MB, 1,4 GB. */
@@ -45,11 +39,26 @@ function fmtBytes(n: number): string {
   return `${Math.round(n / 1_000)} kB`
 }
 
-/** Il tempo dall'inizio della fase, in piccolo: «da 3 min». */
+/** Il tempo dall'inizio della fase, in piccolo: «Da 3 minuti». */
 function elapsedText(i18n: { t(d: MessageDescriptor, values?: Record<string, string>): string }, startedAt: number): string {
   const min = Math.max(0, Math.floor((Date.now() - startedAt) / 60_000))
-  if (min >= 60) return i18n.t(msg`da ${String(Math.floor(min / 60))} h ${String(min % 60)} min`)
-  return i18n.t(msg`da ${String(min)} min`)
+  if (min < 1) return i18n.t(msg`Da meno di un minuto`)
+  if (min === 1) return i18n.t(msg`Da 1 minuto`)
+  if (min >= 60) return i18n.t(msg`Da ${String(Math.floor(min / 60))} h ${String(min % 60)} min`)
+  return i18n.t(msg`Da ${String(min)} minuti`)
+}
+
+/** I pezzi del dettaglio in una frase sola, con l'iniziale maiuscola. */
+function sentence(parts: Array<string | null>): string {
+  const s = parts.filter(Boolean).join(', ')
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** Il totale accanto a quanto è arrivato: «1,1 GB di 3», l'unità una volta sola quando è la stessa. */
+function totalOf(bytes: number, total: number): string {
+  const [n = '', unit = ''] = fmtBytes(total).split(' ')
+  const short = n.replace(/[.,]0$/, '')
+  return fmtBytes(bytes).endsWith(` ${unit}`) ? short : `${short} ${unit}`
 }
 
 /** Le etichette delle sei righe, in parole. */
@@ -74,12 +83,6 @@ const ROW_SKIP_TEXT: Record<string, MessageDescriptor> = {
   kernel: msg`Era già presente`
 }
 
-/** Il numero in percentuale del download (o null senza totale). */
-export function downloadPercent(row: BoxSetupRow): number | null {
-  if (row.total == null || row.total <= 0 || row.bytes == null) return null
-  return Math.min(100, Math.round((row.bytes / row.total) * 100))
-}
-
 export function BoxSetupProgress({ state, onOpenInstaller, onCancel }: {
   state: BoxSetupState
   onOpenInstaller?(): void
@@ -88,87 +91,44 @@ export function BoxSetupProgress({ state, onOpenInstaller, onCancel }: {
   const { i18n } = useLingui()
   const rows = boxSetupRows(state)
   return (
-    <div className="flex flex-col gap-2" data-testid="box-setup-progress">
-      {rows.map((row) => {
-        const label = i18n.t(ROW_LABEL[row.id]!)
-        if (row.status === 'action') {
-          return (
-            <button
-              key={row.id}
-              type="button"
-              data-testid="box-setup-open-installer"
-              className="flex min-h-11 items-center justify-between gap-3 rounded-surface bg-card px-4 py-2 text-left text-body font-medium shadow-[0_0_0_2px_var(--foreground)] transition hover:opacity-90"
-              onClick={() => onOpenInstaller?.()}
-            >
-              {label}
-              <Text as="span" size="small" tone="muted" weight="medium" shrink={false}>{i18n.t(msg`Apri l'installazione`)}</Text>
-            </button>
-          )
-        }
-        const done = row.status === 'done'
-        const error = row.status === 'error'
-        const running = row.status === 'running'
-        // OBD2: una riga saltata non è FATTA: segno neutro (–) e il testo che dice perché
-        const skipped = row.status === 'skipped'
-        const pct = running ? downloadPercent(row) : null
-        return (
-          <div
-            key={row.id}
-            data-testid={`box-setup-row-${row.id}`}
-            data-status={row.status}
-            className={`flex min-h-11 items-center gap-3 rounded-surface px-4 py-2 ${done || skipped ? 'bg-card/55' : running ? 'bg-card' : 'bg-card/35'} ${error ? 'shadow-[0_0_0_1.5px_var(--destructive)]' : ''}`}
-          >
-            {/* il segno dello stato: ✓ fatto, spinner in corso, punto da fare, – saltata, ! errore */}
-            <span
-              aria-hidden
-              className={`grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold ${
-                done ? 'bg-chart-2/15 text-chart-2' : error ? 'bg-destructive/15 text-destructive' : running ? 'bg-foreground/10 text-foreground' : 'bg-muted text-muted-foreground'
-              }`}
-            >
-              {done ? '✓' : error ? '!' : running ? <span className="block size-2 animate-spin rounded-full border-2 border-current border-t-transparent" /> : skipped ? '–' : '·'}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className={`text-body ${done || skipped ? 'text-muted-foreground' : 'font-medium'}`}>{label}</span>
-              {skipped && (
-                <Text as="span" size="caption" tone="muted" shrink={false} data-testid={`box-setup-skip-text-${row.id}`}>{i18n.t(ROW_SKIP_TEXT[row.id]!)}</Text>
-              )}
-              {running && row.id === 'download' && pct !== null && (
-                <span className="block h-1.5 w-full overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-                  <span className="block h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
-                </span>
-              )}
-              {running && row.id === 'download' && row.bytes != null && row.total != null && (
-                <Text as="span" size="caption" tone="muted" shrink={false} data-testid="box-setup-download-bytes">{pct}%</Text>
-              )}
-              {running && row.id === 'image' && (
-                <>
-                  {/* OBD3: il dettaglio del build in parole — attività e numeri, mai comandi */}
-                  <Text as="span" size="caption" tone="muted" shrink={false} data-testid="box-setup-build-detail">
-                    {buildDetailText(i18n, row.buildPhase)}
-                  </Text>
-                  {/* il download della base ha la BARRA (la stessa della riga del download) */}
-                  {row.buildPhase?.activity === 'downloading' && row.buildPhase.bytes != null && row.buildPhase.total != null && row.buildPhase.total > 0 && (
-                    <span className="block h-1.5 w-full overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-                      <span
-                        className="block h-full rounded-full bg-foreground transition-all"
-                        style={{ width: `${Math.min(100, Math.round((row.buildPhase.bytes / row.buildPhase.total) * 100))}%` }}
-                      />
+    <div className="flex flex-col items-start gap-6" data-testid="box-setup-progress">
+      <div className="w-full">
+        {rows.map((row) => {
+          const label = i18n.t(ROW_LABEL[row.id]!)
+          if (row.status === 'action') {
+            return (
+              <div key={row.id} className="py-2" data-testid={`box-setup-row-${row.id}`} data-status="action">
+                <Card>
+                  <div className="flex items-center gap-nav-inset text-chat">
+                    <span className="min-w-0 flex-1">
+                      {label}
+                      <span className="block text-small text-muted-foreground">{i18n.t(msg`La password la chiede Apple, Homun non la vede.`)}</span>
                     </span>
-                  )}
-                  {/* sotto, in piccolo: il tempo dall'inizio della fase immagine */}
-                  {row.phaseStartedAt !== null && (
-                    <Text as="span" size="caption" tone="muted" shrink={false}>{elapsedText(i18n, row.phaseStartedAt)}</Text>
-                  )}
-                </>
-              )}
-            </span>
-          </div>
-        )
-      })}
+                    <Button data-testid="box-setup-open-installer" onClick={() => onOpenInstaller?.()}>{i18n.t(msg`Apri l’installazione`)}</Button>
+                  </div>
+                </Card>
+              </div>
+            )
+          }
+          return (
+            <StepRow key={row.id} testId={`box-setup-row-${row.id}`} stato={row.status} titolo={label}>
+              {row.status === 'skipped' ? (
+                // OBD2: una riga saltata non è FATTA: segno neutro (–) e il testo che dice perché
+                <span data-testid={`box-setup-skip-text-${row.id}`}>{i18n.t(ROW_SKIP_TEXT[row.id]!)}</span>
+              ) : row.status !== 'running' ? null : row.id === 'download' && row.bytes != null && row.total != null ? (
+                <span data-testid="box-setup-download-bytes">{i18n.t(msg`${fmtBytes(row.bytes)} di ${totalOf(row.bytes, row.total)}`)}</span>
+              ) : row.id === 'image' ? (
+                // OBD3: il dettaglio del build in parole — attività e numeri, mai comandi
+                <span data-testid="box-setup-build-detail">
+                  {sentence([row.phaseStartedAt !== null ? elapsedText(i18n, row.phaseStartedAt) : null, buildDetailText(i18n, row.buildPhase)])}
+                </span>
+              ) : null}
+            </StepRow>
+          )
+        })}
+      </div>
       {boxSetupCancellable(state.phase) && onCancel && (
-        <Button variant="ghost" className="mt-1 self-start" data-testid="box-setup-cancel" onClick={() => onCancel()}>
-          {i18n.t(msg`Annulla`)}
-        </Button>
+        <Button variant="secondary" data-testid="box-setup-cancel" onClick={() => onCancel()}>{i18n.t(msg`Annulla`)}</Button>
       )}
     </div>
   )

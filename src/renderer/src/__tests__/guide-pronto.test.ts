@@ -1,5 +1,5 @@
 // G6 (fase guida): il passo «Pronto» (SOLO UI: la sequenza del daemon non
-// cambia) — «Tutto pronto.», tre righe di riepilogo (bot, modello o «da
+// cambia) — «Tutto pronto», tre righe di riepilogo (bot, modello o «da
 // scegliere», permessi), «Apri la chat» che fa l'avanzare di approvals; e
 // l'arrivo: la mascotte vola dalla scena al pannello del bot (FLIP Web
 // Animations ~450 ms), con prefers-reduced-motion o senza bersaglio niente.
@@ -43,18 +43,18 @@ describe('G6: il passo «Pronto» (solo UI, la sequenza del daemon non cambia)',
     })
     const html = renderHtml(createElement(GuideView))
     const tree = parseHtml(html)
-    expect(html).not.toContain('Tutto pronto.')
-    expect(html).toContain('Manca solo il modello.')
+    expect(html).not.toContain('Tutto pronto')
+    expect(html).toContain('Manca solo il modello<')
     expect(byTestId(tree, 'guide-ready-model')).toHaveLength(1)
     setStoreStateForRender(useStore, { onboarding: { ...readyStatus(), modelReady: true } })
     const done = renderHtml(createElement(GuideView))
-    expect(done).toContain('Tutto pronto.')
+    expect(done).toContain('Tutto pronto<')
     expect(done).not.toContain('guide-ready-model')
     expect(byTestId(tree, 'guide-step-ready').length).toBe(1)
     const bot = byTestId(tree, 'guide-summary-bot')[0]!
     expect(findAll(bot, () => true).map((n) => n.text ?? '').join(' ')).toContain('Nanna')
     const model = byTestId(tree, 'guide-summary-model')[0]!
-    expect(findAll(model, () => true).map((n) => n.text ?? '').join(' ')).toContain('da scegliere')
+    expect(findAll(model, () => true).map((n) => n.text ?? '').join(' ')).toContain('Da scegliere')
     const perms = byTestId(tree, 'guide-summary-permissions')[0]!
     expect(findAll(perms, () => true).map((n) => n.text ?? '').join(' ')).toContain('Chiedimi prima')
     // il bottone della navigazione si chiama «Apri la chat»

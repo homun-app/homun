@@ -27,10 +27,10 @@ import { api, useStore } from '../../store'
 import { useBotInfo } from '../../bot/use-bot'
 import { Bot } from '../../bot/Bot'
 import type { ApprovalsMode, AutoReviewSettings, PermissionMode } from '../../../../shared/types'
-import { DEFAULT_AUTO_REVIEW, approvalsModeOf } from '../../../../shared/types'
 import { toolDisplayName } from '../../../../shared/tool-names'
 // fase use-app (U3): i consensi di use-app si chiamano per APP o per HOST
 import { grantDisplayName, groupGrantsByBot, grantKindOf, type GrantLike } from '../../lib/approval-app'
+import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -64,6 +64,10 @@ type GrantRow = { id: number; tool: string; target: string; createdAt: number; s
 export interface ApprovalsPageInitial {
   mode?: ApprovalsMode
   cfg?: AutoReviewSettings
+  /** la lettura o l'ultimo salvataggio non riusciti */
+  error?: ApprovalsView['error']
+  /** un salvataggio in corso */
+  saving?: boolean
   grants?: GrantRow[] | null
   /** C0 (fase linguaggio): «Regole per strumento» aperto in partenza — la
    *  cucitura di test per il selettore dei modi (ModeSelect non è esportato) */
@@ -99,14 +103,18 @@ function grantKindLabelOf(tool: string, locale: 'it' | 'en'): string {
   return kind
 }
 
+const SETTINGS = { get: (k: string, d: unknown) => api.settingsGet(k, d), set: (k: string, v: unknown) => api.settingsSet(k, v) }
+
 export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   const { t, i18n } = useLingui()
   const permissions = useStore((s) => s.permissions)
   const refreshPermissions = useStore((s) => s.refreshPermissions)
   const setSettingsTab = useStore((s) => s.setSettingsTab)
   const prefill = useStore((s) => s.autoreviewPrefill)
-  const [mode, setMode] = useState<ApprovalsMode | null>(initial?.mode ?? null)
-  const [cfg, setCfg] = useState<AutoReviewSettings | null>(initial?.cfg ?? null)
+  const [view, setView] = useState<ApprovalsView>({ mode: initial?.mode ?? null, cfg: initial?.cfg ?? null, error: initial?.error ?? null })
+  const { mode, cfg } = view
+  const [saving, setSaving] = useState(initial?.saving ?? false)
+  const busy = useRef(false)
   const [pendingNever, setPendingNever] = useState(false)
   const [newAllow, setNewAllow] = useState('')
   const [newBlock, setNewBlock] = useState('')
@@ -129,17 +137,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
     return () => { request.current++ }
   }, [])
   useEffect(() => {
-    void Promise.all([
-      api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW),
-      api.settingsGet<ApprovalsMode | undefined>('approvals.mode', undefined)
-    ])
-      .then(([c, m]) => {
-        const cfgIn = { ...DEFAULT_AUTO_REVIEW, ...c }
-        setCfg(cfgIn)
-        // I4.1: senza approvals.mode (dati di ieri) il modo nasce da enabled
-        setMode(approvalsModeOf(cfgIn, m))
-      })
-      .catch(() => { setCfg({ ...DEFAULT_AUTO_REVIEW }); setMode('ask') })
+    void readApprovals(SETTINGS).then(setView)
   }, [])
   useEffect(() => {
     if (prefill) {
@@ -148,20 +146,21 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
     }
   }, [prefill])
 
-  if (mode === null || !cfg || !permissions) return <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
+  if ((mode === null && !view.error) || !permissions) return <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
 
-  /** I4.1: il modo si scrive in approvals.mode e autoReview.enabled ne è derivato */
-  const saveMode = async (m: ApprovalsMode): Promise<void> => {
-    const nextCfg = { ...cfg, enabled: m === 'auto' }
-    setMode(m)
-    setCfg(nextCfg)
-    await api.settingsSet('approvals.mode', m)
-    await api.settingsSet('autoReview', nextCfg)
+  /** Una modifica per volta, e sullo schermo va solo ciò che è scritto davvero (lib/approvals-settings). Torna vero se è salvata. */
+  const apply = async (change: () => Promise<ApprovalsView>): Promise<boolean> => {
+    if (busy.current) return false
+    busy.current = true
+    setSaving(true)
+    const now = await change()
+    setView(now)
+    setSaving(false)
+    busy.current = false
+    return now.error === null
   }
-  const saveCfg = (next: AutoReviewSettings): void => {
-    setCfg(next)
-    void api.settingsSet('autoReview', next)
-  }
+  const saveMode = (m: ApprovalsMode): void => { void apply(() => changeApprovalsMode(m, SETTINGS)) }
+  const saveCfg = (next: AutoReviewSettings): Promise<boolean> => apply(() => changeApprovalsRules(next, SETTINGS))
 
   return (
     <SettingsPage>
@@ -177,13 +176,16 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
             fill
             label={t`Quando chiedere`}
             value={mode}
+            disabled={saving}
             onChange={(m) => {
               if (m === 'never' && mode !== 'never') setPendingNever(true)
-              else void saveMode(m)
+              else saveMode(m)
             }}
             options={MODES.map((m) => ({ value: m.id, label: i18n.t(m.label) }))}
           />
-          <Text size="small" tone="muted" shrink={false} className="mt-3">{i18n.t(MODE_SENTENCES[mode])}</Text>
+          {mode !== null && <Text size="small" tone="muted" shrink={false} className="mt-3">{i18n.t(MODE_SENTENCES[mode])}</Text>}
+          {view.error === 'save' && <Text role="alert" size="small" tone="destructive" shrink={false} className="mt-1" testId="approvals-save-error"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
+          {view.error === 'load' && <Text role="alert" size="small" tone="destructive" shrink={false} className="mt-1" testId="approvals-load-error"><Trans>Non riesco a leggere la scelta attuale. Riapri le Impostazioni.</Trans></Text>}
           {/* AH5 (fase aiutanti): accanto a «Chiedi», la riga che dice cosa
               cambia nel computer dei bot */}
           {mode === 'ask' && (
@@ -194,7 +196,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
         </div>
 
         {/* Automatico: il modello del revisore e le regole di oggi */}
-        {mode === 'auto' && (
+        {mode === 'auto' && cfg && (
           <>
             <SettingsRow
               title={<Trans>Modello delle approvazioni</Trans>}
@@ -215,19 +217,21 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
               title={msg`Continua da solo quando…`}
               hint={msg`Le regole servono per allargare ciò che passa da solo, non sono necessarie: anche senza, il revisore fa passare quello che serve a ciò che hai chiesto.`}
               rules={cfg.allowRules}
+              saving={saving}
               value={newAllow}
               setValue={setNewAllow}
               onAdd={() => saveCfg({ ...cfg, allowRules: [...cfg.allowRules, newAllow.trim()] })}
-              onRemove={(i) => saveCfg({ ...cfg, allowRules: cfg.allowRules.filter((_, j) => j !== i) })}
+              onRemove={(i) => { void saveCfg({ ...cfg, allowRules: cfg.allowRules.filter((_, j) => j !== i) }) }}
             />
             <RuleList
               title={msg`Fermati e chiedimi sempre quando…`}
               hint={msg`Una di queste regole vince sempre sulle altre: l’azione diventa una card.`}
               rules={cfg.blockRules}
+              saving={saving}
               value={newBlock}
               setValue={setNewBlock}
               onAdd={() => saveCfg({ ...cfg, blockRules: [...cfg.blockRules, newBlock.trim()] })}
-              onRemove={(i) => saveCfg({ ...cfg, blockRules: cfg.blockRules.filter((_, j) => j !== i) })}
+              onRemove={(i) => { void saveCfg({ ...cfg, blockRules: cfg.blockRules.filter((_, j) => j !== i) }) }}
             />
           </>
         )}
@@ -351,7 +355,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
               <Button variant="ghost" onClick={() => setPendingNever(false)}>
                 <Trans>Annulla</Trans>
               </Button>
-              <Button onClick={() => { setPendingNever(false); void saveMode('never') }}>
+              <Button onClick={() => { setPendingNever(false); saveMode('never') }}>
                 <Trans>Non chiedere più</Trans>
               </Button>
             </div>
@@ -384,16 +388,23 @@ function ModeSelect({ value, onChange }: { value: PermissionMode; onChange(v: Pe
 }
 
 /** Le due liste di regole dell'Automatico, dentro la scheda: non sono mai le prime (sopra c'è sempre la riga del modello), e portano il filetto in cima. */
-function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
+export function RuleList({ title, hint, rules, saving, onAdd, onRemove, value, setValue }: {
   title: MessageDescriptor
   hint: MessageDescriptor
   rules: string[]
-  onAdd(): void
+  /** mentre un salvataggio è in corso non si aggiunge e non si toglie */
+  saving: boolean
+  /** vero se la regola è salvata: solo allora il campo si svuota */
+  onAdd(): Promise<boolean>
   onRemove(i: number): void
   value: string
   setValue(v: string): void
 }) {
   const { t, i18n } = useLingui()
+  const add = async (): Promise<void> => {
+    if (saving || !value.trim()) return
+    if (await onAdd()) setValue('')
+  }
   return (
     <div className="border-t border-border/40 px-4 py-row-pad">
       <Text as="div" weight="medium" shrink={false}>{i18n.t(title)}</Text>
@@ -404,7 +415,7 @@ function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
           <Text as="li" shrink={false} key={`${r}-${i}`} className="flex items-center gap-2">
             <span className="min-w-0 flex-1">{r}</span>
             {/* un bottone solo-icona, ma con un nome: prima era un «✕» senza */}
-            <Button variant="ghost" icon size="sm" aria-label={t`Rimuovi`} onClick={() => onRemove(i)}>
+            <Button variant="ghost" icon size="sm" aria-label={t`Rimuovi`} disabled={saving} onClick={() => onRemove(i)}>
               <X className="size-4" />
             </Button>
           </Text>
@@ -416,13 +427,14 @@ function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
           placeholder={t`es. comandi ls e cat dentro la home del bot`}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && value.trim()) { onAdd(); setValue('') } }}
+          readOnly={saving}
+          onKeyDown={(e) => { if (e.key === 'Enter') void add() }}
         />
         <Button
           variant="secondary"
           size="sm"
-          disabled={!value.trim()}
-          onClick={() => { onAdd(); setValue('') }}
+          disabled={saving || !value.trim()}
+          onClick={() => { void add() }}
         >
           <Trans>Aggiungi</Trans>
         </Button>

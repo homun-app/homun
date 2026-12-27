@@ -12,7 +12,7 @@ import './render-helper-install'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, hasAncestor, dialogPassThroughMock, accessibleName, textOf, type HtmlNode } from './render-helper'
-import { callsOf } from './render-helper-install'
+import { callsOf, fakeApiCalls, stubApiMethod } from './render-helper-install'
 import { scan } from './design-scan'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
@@ -37,7 +37,7 @@ const { SettingsPage } = await import('../components/settings/SettingsPage')
 const { SettingsAdvanced } = await import('../components/settings/SettingsAdvanced')
 const { DiskSpaceSection, PruneFeedback } = await import('../components/settings/DiskSpaceSection')
 const { EngineSection } = await import('../components/settings/EngineSection')
-const { ApprovalsPage } = await import('../components/settings/ApprovalsPage')
+const { ApprovalsPage, RuleList } = await import('../components/settings/ApprovalsPage')
 const { ModelsPage } = await import('../components/settings/ModelsPage')
 const { AddProviderSheet, ProviderMark } = await import('../components/settings/AddProviderSheet')
 const { useStore } = await import('../store')
@@ -692,7 +692,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
 })
 
 describe('DS4 Impostazioni: Approvazioni', () => {
-  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; grants?: unknown; regoleAperte?: boolean }): HtmlNode => {
+  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; saving?: boolean; grants?: unknown; regoleAperte?: boolean }): HtmlNode => {
     capture.els.length = 0
     setStoreStateForRender(useStore, {
       settingsOpen: true,
@@ -707,6 +707,88 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(has(byTag(root, 'p')[0]!, 'text-small', 'text-muted-foreground')).toBe(true)
   })
 
+  it('un salvataggio o una lettura che falliscono si dicono, e senza lettura nessun modo risulta scelto', () => {
+    const scelti = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'radio' && n.attrs['aria-checked'] === 'true').map(textOf)
+    const avvisi = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'alert').map(textOf)
+    const cfg = { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: [] }
+    const salva = renderApprovals({ mode: 'auto', cfg, error: 'save', grants: [] })
+    expect([scelti(salva), avvisi(salva)]).toEqual([['Approva per me'], ['Scelta non salvata. Riprova.']])
+    const legge = renderApprovals({ error: 'load', grants: [] })
+    expect([scelti(legge), avvisi(legge)]).toEqual([[], ['Non riesco a leggere la scelta attuale. Riapri le Impostazioni.']])
+    expect(avvisi(renderApprovals({ mode: 'auto', cfg, grants: [] }))).toEqual([])
+  })
+
+  /** Impostazioni finte in memoria; con `trattieni` le scritture aspettano `libera`. */
+  const memoria = (dati: Record<string, unknown>, trattieni = false) => {
+    let libera: () => void = () => undefined
+    const attesa = trattieni ? new Promise<void>((r) => { libera = r }) : null
+    fakeApiCalls.length = 0
+    stubApiMethod('settingsGet', (k, d) => dati[k as string] ?? d)
+    stubApiMethod('settingsSet', async (k, v) => { await attesa; dati[k as string] = v })
+    return { dati, libera: () => libera() }
+  }
+  const CFG = { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: ['mai pagare'] }
+  const premi = (nome: string): void => (capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === nome)!.props.onClick as () => void)()
+
+  it('ogni pulsante salva il SUO modo: conta l’ultima scrittura, perché «chiedi» si scrive sempre per primo', async () => {
+    for (const [nome, da, a] of [['Richiedi approvazione', 'auto', 'ask'], ['Approva per me', 'ask', 'auto']] as const) {
+      const { dati } = memoria({ 'approvals.mode': da, autoReview: { ...CFG, enabled: da === 'auto' } })
+      renderApprovals({ mode: da, cfg: CFG, grants: [] })
+      fakeApiCalls.length = 0
+      premi(nome)
+      // la pagina rilegge solo a salvataggio finito
+      await vi.waitFor(() => expect(callsOf('settingsGet').map((c) => c.args[0])).toContain('approvals.mode'))
+      expect(callsOf('settingsSet').filter((c) => c.args[0] === 'approvals.mode').at(-1)!.args[1], nome).toBe(a)
+      expect(dati, nome).toMatchObject({ 'approvals.mode': a, autoReview: { enabled: a === 'auto', blockRules: ['mai pagare'] } })
+    }
+  })
+
+  it('una regola aggiunta durante un altro salvataggio non sparisce: non parte e non risulta salvata', async () => {
+    const m = memoria({ 'approvals.mode': 'auto', autoReview: CFG }, true)
+    renderApprovals({ mode: 'auto', cfg: CFG, grants: [] })
+    const liste = capture.els.filter((e) => e.type === RuleList)
+    expect(liste).toHaveLength(2)
+    const aggiungi = (i: number): Promise<boolean> => (liste[i]!.props.onAdd as () => Promise<boolean>)()
+    const prima = aggiungi(0)
+    expect(await aggiungi(1)).toBe(false)
+    expect(callsOf('settingsSet')).toHaveLength(1)
+    m.libera()
+    expect(await prima).toBe(true)
+    // finito il primo, il secondo passa
+    expect(await aggiungi(1)).toBe(true)
+  })
+
+  it('durante il salvataggio: modi, «Aggiungi» e «Rimuovi» spenti, il campo si legge e basta', () => {
+    const stato = (saving: boolean) => {
+      const root = renderApprovals({ mode: 'auto', cfg: CFG, saving, grants: [] })
+      const spento = (n: HtmlNode): boolean => 'disabled' in n.attrs
+      return {
+        modi: findAll(root, (n) => n.attrs.role === 'radio').map(spento),
+        rimuovi: byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Rimuovi').map(spento),
+        liste: capture.els.filter((e) => e.type === RuleList).map((e) => e.props.saving)
+      }
+    }
+    expect(stato(true)).toEqual({ modi: [true, true, true], rimuovi: [true], liste: [true, true] })
+    expect(stato(false)).toEqual({ modi: [false, false, false], rimuovi: [false], liste: [false, false] })
+  })
+
+  it('il campo della regola si svuota solo a salvataggio riuscito, col pulsante e con Invio', async () => {
+    const prova = async (come: 'pulsante' | 'invio', esito: boolean, saving = false) => {
+      capture.els.length = 0
+      const onAdd = vi.fn(async () => esito), setValue = vi.fn()
+      const root = htmlOf(createElement(RuleList, { title: { id: 'x', message: 'x' }, hint: { id: 'y', message: 'y' }, rules: [], saving, value: 'mai pagare', onAdd, onRemove: () => undefined, setValue }))
+      if (come === 'pulsante') await (capture.els.find((e) => e.type === 'button' && 'onClick' in e.props)!.props.onClick as () => unknown)()
+      else await (capture.els.find((e) => e.type === 'input')!.props.onKeyDown as (e: unknown) => unknown)({ key: 'Enter' })
+      await Promise.resolve(); await Promise.resolve()
+      return { partite: onAdd.mock.calls.length, svuotato: setValue.mock.calls, spento: 'disabled' in byTag(root, 'button')[0]!.attrs }
+    }
+    for (const come of ['pulsante', 'invio'] as const) {
+      expect(await prova(come, true), come).toEqual({ partite: 1, svuotato: [['']], spento: false })
+      expect(await prova(come, false), come).toEqual({ partite: 1, svuotato: [], spento: false })
+      expect(await prova(come, true, true), come).toEqual({ partite: 0, svuotato: [], spento: true })
+    }
+  })
+
   it('«Quando chiedere»: un segmento largo quanto la scheda (36 px, le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', () => {
     capture.els.length = 0
     const root = renderApprovals({ mode: 'auto', cfg: { enabled: true, providerId: 'p', model: 'm', allowRules: ['ls e cat'], blockRules: [] }, grants: [] })
@@ -718,9 +800,6 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     const voci = byTag(gruppi[0]!, 'button')
     expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Richiedi approvazione', 'false'], ['Approva per me', 'true'], ['Accesso completo', 'false']])
     for (const v of voci) expect(has(v, 'h-control', 'flex-1', 'text-body'), textOf(v)).toBe(true)
-    // il VERO handler: scegliere «Chiedi» salva il modo (senza conferma)
-    ;(capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === 'Richiedi approvazione')!.props.onClick as () => void)()
-    expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['approvals.mode', 'ask'] })
 
     // in Automatico: la riga del modello col suo rimando, e le due liste di regole
     expect(textOf(root)).toContain('Cambia in Modelli ›')

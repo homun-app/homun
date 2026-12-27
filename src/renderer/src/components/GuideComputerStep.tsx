@@ -7,7 +7,7 @@
 // PIANO (RPC box:setup-plan — stessa funzione pura della partenza): con lo
 // strumento già installato niente righe di GitHub, password o kernel, e la
 // riga in più «non serve la password del Mac»; i GB sono del piano.
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { api, useStore } from '../store'
@@ -15,7 +15,8 @@ import type { BoxSetupState } from '../../../shared/types'
 import { boxSetupPlanBytes, type BoxSetupRowId } from '../../../shared/box-setup-plan'
 import { BoxSetupProgress } from './BoxSetupProgress'
 import { boxSetupActive } from '../lib/box-setup-rows'
-import { Text } from './ui/text'
+import { GuideStep, StepAlert } from './ui/step-row'
+import { Button } from './ui/button'
 
 export function GuideComputerStep() {
   const { i18n } = useLingui()
@@ -25,6 +26,14 @@ export function GuideComputerStep() {
   const boxSetupRetry = useStore((s) => s.boxSetupRetry)
   const boxSetupOpenInstaller = useStore((s) => s.boxSetupOpenInstaller)
 
+  const [planFailed, setPlanFailed] = useState(false)
+  const readPlan = useCallback((): void => {
+    setPlanFailed(false)
+    void api.boxSetupPlan().then((p) => {
+      useStore.setState({ boxSetupPlan: p.steps })
+    }).catch(() => setPlanFailed(true))
+  }, [])
+
   // lo stato e il PIANO arrivano dal daemon (RPC + evento box-setup): li si
   // chiede appena il passo si monta, poi lo stato lo tiene aggiornato
   // l'evento — senza ricaricare
@@ -32,10 +41,8 @@ export function GuideComputerStep() {
     void api.boxSetupState().then((s) => {
       if (s) useStore.setState({ boxSetup: s })
     }).catch(() => undefined)
-    void api.boxSetupPlan().then((p) => {
-      useStore.setState({ boxSetupPlan: p.steps })
-    }).catch(() => undefined)
-  }, [])
+    readPlan()
+  }, [readPlan])
 
   const state: BoxSetupState | null = boxSetup
   const phase = state?.phase ?? 'idle'
@@ -48,83 +55,51 @@ export function GuideComputerStep() {
   const gb = planKnown ? Math.ceil(boxSetupPlanBytes(plan) / 1e9) : 0
 
   return (
-    <div key="computer" className="guide-stepin flex w-full max-w-xl flex-col gap-8 text-left" data-testid="guide-step-computer">
-      <div className="flex flex-col gap-4">
-        <h1 className="m-0 font-display text-page font-semibold">{i18n.t(msg`Il computer del bot`)}</h1>
-        <Text size="reading" tone="muted" shrink={false} className="m-0">
-          {i18n.t(msg`Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.`)}
-        </Text>
-      </div>
-
-      {!running && phase !== 'ready' && (
-        <div className="flex flex-col gap-4 rounded-surface bg-card/55 p-5">
-          {/* OBR4: con l'errore il bottone NON c'è — «Prepara il computer» e
-              «Riprova» farebbero la stessa cosa: resta solo «Riprova», nel
-              riquadro dell'errore qui sotto; il consenso resta, in testo */}
-          {phase !== 'error' && (
-            <button
-              type="button"
-              data-testid="guide-computer-prepare"
-              className="min-h-[44px] self-start rounded-full bg-foreground px-6 py-3 text-reading font-semibold text-background transition hover:opacity-90"
-              onClick={() => { void boxSetupStart() }}
-            >
-              {i18n.t(msg`Prepara il computer`)}
-            </button>
-          )}
+    <GuideStep
+      testId="guide-step-computer"
+      titolo={i18n.t(msg`Il computer del bot`)}
+      frase={i18n.t(msg`Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.`)}
+    >
+      {!running && phase !== 'ready' && phase !== 'error' && (
+        <>
           {/* il consenso: SOLO i passi del piano, IN PAROLE (il piano è della
               partenza: non può promettere quello che non farà) */}
-          <ul className="m-0 flex list-none flex-col gap-2 pl-0 text-small text-muted-foreground" data-testid="guide-computer-consent">
-            {inPlan('download') && (
-              <li>{i18n.t(msg`scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)`)}</li>
-            )}
-            {inPlan('installer') && (
-              <li>{i18n.t(msg`si apre l'installazione di Apple, che ti chiederà la password del Mac`)}</li>
-            )}
-            {inPlan('kernel') && (
-              <li>{i18n.t(msg`scarico il sistema Linux consigliato da Apple`)}</li>
-            )}
-            {planKnown && (
-              <li>{gb > 0 ? i18n.t(msg`preparo il computer del bot (circa ${gb} GB)`) : i18n.t(msg`preparo il computer del bot`)}</li>
-            )}
-            {planKnown && !inPlan('installer') && (
-              <li>{i18n.t(msg`non serve la password del Mac`)}</li>
-            )}
-          </ul>
-        </div>
+          <div className="guide-consent rounded-menu bg-muted px-4 py-btn-inset text-body">
+            <div className="pb-label-gap font-medium">{i18n.t(msg`Cosa succede`)}</div>
+            <ul className="m-0 list-none pl-0" data-testid="guide-computer-consent">
+              {inPlan('download') && <li className="py-1">{i18n.t(msg`Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple.`)}</li>}
+              {inPlan('installer') && <li className="py-1">{i18n.t(msg`Si apre l’installazione di Apple, che ti chiede la password del Mac.`)}</li>}
+              {inPlan('kernel') && <li className="py-1">{i18n.t(msg`Scarico il sistema Linux consigliato da Apple.`)}</li>}
+              {planKnown && <li className="py-1">{gb > 0 ? i18n.t(msg`Preparo il computer del bot, circa ${gb} GB.`) : i18n.t(msg`Preparo il computer del bot.`)}</li>}
+              {planKnown && !inPlan('installer') && <li className="py-1">{i18n.t(msg`Non serve la password del Mac.`)}</li>}
+            </ul>
+          </div>
+          {/* chi non sa ancora che cosa succede non può dire di sì */}
+          {planFailed && !planKnown ? (
+            <StepAlert testId="guide-computer-plan-error" azione={<Button variant="secondary" onClick={readPlan}>{i18n.t(msg`Riprova`)}</Button>}>
+              {i18n.t(msg`Non riesco a leggere che cosa serve su questo Mac.`)}
+            </StepAlert>
+          ) : phase === 'cancelled' ? (
+            <div><Button data-testid="guide-computer-retry" disabled={!planKnown} onClick={() => { void boxSetupRetry() }}><Trans>Riprova</Trans></Button></div>
+          ) : (
+            <div><Button data-testid="guide-computer-prepare" disabled={!planKnown} onClick={() => { void boxSetupStart() }}>{i18n.t(msg`Prepara il computer`)}</Button></div>
+          )}
+        </>
       )}
 
-      {(running || phase === 'ready') && state && (
+      {phase === 'error' && state?.error && (
+        <StepAlert testId="guide-computer-error" azione={<Button variant="secondary" data-testid="guide-computer-retry" onClick={() => { void boxSetupRetry() }}>{i18n.t(msg`Riprova`)}</Button>}>
+          {state.error.message}
+        </StepAlert>
+      )}
+
+      {(running || phase === 'ready' || phase === 'error') && state && (
         <BoxSetupProgress
           state={state}
           onOpenInstaller={() => { void boxSetupOpenInstaller() }}
           onCancel={() => { void boxSetupCancel() }}
         />
       )}
-
-      {phase === 'error' && state?.error && (
-        <div className="flex flex-col gap-3 rounded-surface bg-destructive/10 p-4" data-testid="guide-computer-error">
-          <Text tone="destructive" shrink={false} className="m-0">{state.error.message}</Text>
-          <button
-            type="button"
-            data-testid="guide-computer-retry"
-            className="min-h-[44px] self-start rounded-full bg-foreground px-5 py-2 text-body font-semibold text-background transition hover:opacity-90"
-            onClick={() => { void boxSetupRetry() }}
-          >
-            {i18n.t(msg`Riprova`)}
-          </button>
-        </div>
-      )}
-
-      {phase === 'cancelled' && (
-        <button
-          type="button"
-          data-testid="guide-computer-retry"
-          className="min-h-[44px] self-start rounded-full bg-foreground px-5 py-2 text-body font-semibold text-background transition hover:opacity-90"
-          onClick={() => { void boxSetupRetry() }}
-        >
-          <Trans>Riprova</Trans>
-        </button>
-      )}
-    </div>
+    </GuideStep>
   )
 }

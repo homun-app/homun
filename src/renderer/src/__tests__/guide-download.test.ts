@@ -15,10 +15,10 @@ it.each([
   const i18n = setupI18n({ locale, messages: { [locale]: messages as unknown as Messages } })
   const render = (state: 'paused' | 'error', pct: number) => renderToStaticMarkup(
     createElement(I18nProvider, { i18n }, createElement(LocalDownloadControls, {
-      state, pct, installError: null, onInstall() {}, onCancel() {}
+      state, pct, sizeGb: 2.5, installError: null, onInstall() {}, onCancel() {}
     }))
   )
-  expect(render('paused', 40)).toContain(`${paused} · 40%`)
+  expect(render('paused', 40)).toContain(`${paused}, 40%`)
   expect(render('paused', 40)).toContain(resume)
   expect(render('error', 40)).toContain(resume)
   expect(render('error', 0)).toContain(retry)

@@ -15,9 +15,10 @@ export interface GuideProviderCardsFacts {
 
 /** Le schede visibili, in ordine fisso. */
 export function guideProviderCards(f: GuideProviderCardsFacts): readonly GuideProviderCardId[] {
-  const out: GuideProviderCardId[] = ['anthropic', 'openai', 'openrouter', 'others']
+  const out: GuideProviderCardId[] = ['anthropic', 'openai', 'openrouter']
   if (f.ollamaFound) out.push('ollama')
   if (f.localAllowed) out.push('local')
+  out.push('others')
   return out
 }
 
@@ -28,3 +29,11 @@ export function guideProviderCards(f: GuideProviderCardsFacts): readonly GuidePr
 export const GUIDE_OTHER_KINDS: readonly ['xai', 'mistral', 'deepseek', 'groq', 'zai', 'openai-compatible'] = [
   'xai', 'mistral', 'deepseek', 'groq', 'zai', 'openai-compatible'
 ]
+
+/**
+ * Il modello di Ollama già scelto: il primo che gira sul Mac e usa gli strumenti. Mai uno del
+ * cloud di Ollama, che manda fuori i dati e si paga, né uno di cui non si sa se usa gli
+ * strumenti: quelli li sceglie la persona.
+ */
+export const suggestedOllamaModel = (models: ReadonlyArray<{ id: string; tools: boolean | null; local: boolean }>): string | null =>
+  models.find((m) => m.local && m.tools === true)?.id ?? null

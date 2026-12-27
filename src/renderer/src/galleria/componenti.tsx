@@ -52,6 +52,7 @@ import { AppLogo } from '../components/ui/app-logo'
 import { BotDot } from '../components/ui/bot-dot'
 import { Avatar } from '../components/ui/avatar'
 import { ListRow } from '../components/ui/list-row'
+import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
 import { ListGroup } from '../components/ui/list-group'
 import { Card } from '../components/ui/card'
 import { EmptyState } from '../components/ui/empty-state'
@@ -191,6 +192,7 @@ export const SEZIONI = [
   { id: 'avvisi', titolo: 'notice', componenti: ['notice'] },
   { id: 'tabella', titolo: 'data-table', componenti: ['data-table'] },
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
+  { id: 'passi', titolo: 'step-row', componenti: ['step-row'] },
   { id: 'testate', titolo: 'section, page-header, column-head', componenti: ['section', 'page-header', 'column-head'] },
   { id: 'team-board', titolo: 'Mappa del team', componenti: ['team-board'] },
   { id: 'ricerca', titolo: 'search-field, filter-chips e page-toolbar', componenti: ['search-field', 'filter-chips', 'page-toolbar'] },
@@ -462,6 +464,22 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           <div className="mt-6">
             <DataTable columns={colonne} rows={righeVuote} rowKey={(r: typeof righe[0]) => r.id} empty="Nessuna ricetta: la tabella vuota." testId="galleria-tabella-vuota" />
           </div>
+        </Section>
+      )}
+
+      {id === 'passi' && (
+        <Section title="step-row: il passo della guida e le righe con il segno" testId="galleria-section-step-row">
+          <GuideStep testId="galleria-guide-step" titolo="Il computer del bot" frase="Un computer tutto suo, dentro il tuo Mac.">
+            <ListRow segno={<ServiceMark lettera="A" />} titolo="Anthropic" sottotitolo="Claude." clickable />
+            <div>
+              <StepRow testId="galleria-step-done" stato="done" titolo="Fatto" />
+              <StepRow testId="galleria-step-running" stato="running" titolo="In corso">Da 2 minuti, 1,1 GB di 3</StepRow>
+              <StepRow testId="galleria-step-todo" stato="todo" titolo="Da fare" />
+              <StepRow testId="galleria-step-skipped" stato="skipped" titolo="Saltato">Era già presente</StepRow>
+              <StepRow testId="galleria-step-error" stato="error" titolo="Non riuscito" />
+              <StepRow testId="galleria-step-missing" stato="missing" titolo="Manca">Da scegliere</StepRow>
+            </div>
+          </GuideStep>
         </Section>
       )}
 

@@ -433,7 +433,7 @@ try {
   await clickTestid('guide-continue') // → Pronto
   if (!(await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]')`, 10_000))) throw new Error('il passo Pronto non arriva')
   check('MB5-6 il riepilogo «Pronto» dice «Computer: pronto»',
-    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('pronto'))
+    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('Pronto'))
   await clickTestid('guide-continue') // «Apri la chat»
   if (!(await waitDom(`!!document.querySelector('form textarea')`, 20_000))) throw new Error('la chat non arriva')
   await shot('mb5-chat-dopo-guida.png')

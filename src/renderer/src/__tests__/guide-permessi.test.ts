@@ -29,12 +29,12 @@ const byTestId = (tree: ReturnType<typeof parseHtml>, testId: string) =>
   findAll(tree, (n) => n.attrs['data-testid'] === testId)
 
 describe('G5: il passo «Permessi» — titolo, riga e le due schede del mockup', () => {
-  it('titolo «Quanto posso fare da solo?» e riga «Lo cambi quando vuoi da Impostazioni › Approvazioni»', async () => {
+  it('titolo «Quanto posso fare da solo?» e riga «Lo cambi quando vuoi da Impostazioni, Approvazioni.»', async () => {
     const { tree } = await renderApprovals(true)
     const panel = byTestId(tree, 'guide-step-approvals')[0]!
     const text = findAll(panel, () => true).map((n) => n.text ?? '').join(' ')
     expect(text).toContain('Quanto posso fare da solo?')
-    expect(text).toContain('Lo cambi quando vuoi da Impostazioni › Approvazioni')
+    expect(text).toContain('Lo cambi quando vuoi da Impostazioni, Approvazioni.')
   })
 
   it('«Chiedimi prima»: descrizione e le due righe Da solo / Ti chiedo del mockup', async () => {
@@ -42,7 +42,7 @@ describe('G5: il passo «Permessi» — titolo, riga e le due schede del mockup'
     const card = byTestId(tree, 'guide-approvals-ask')[0]!
     const text = findAll(card, () => true).map((n) => n.text ?? '').join(' ')
     expect(text).toContain('Chiedimi prima')
-    expect(text).toContain('Leggo e cerco da solo. Prima di cambiare qualcosa, ti chiedo.')
+    expect(text).toContain('Leggo, cerco e lavoro nel mio computer da solo. Prima di agire fuori, ti chiedo.')
     expect(text).toContain('Da solo')
     expect(text).toContain('leggere la posta, cercare sul web, preparare bozze')
     expect(text).toContain('Ti chiedo')

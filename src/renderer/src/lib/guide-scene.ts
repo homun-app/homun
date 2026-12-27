@@ -20,6 +20,8 @@ export interface GuideFacts {
   probe: 'idle' | 'testing' | 'ok' | 'bad'
   /** un modello di Ollama è già stato scelto */
   ollamaChosen: boolean
+  /** il modello di Ollama scelto gira nel suo cloud, non sul Mac */
+  ollamaCloud: boolean
   /** il download del modello integrato */
   download: 'idle' | 'running' | 'done'
   /** c'è un modello pronto (il passo si chiude da solo) */
@@ -34,7 +36,7 @@ export interface GuideFacts {
 }
 
 export const EMPTY_GUIDE_FACTS: GuideFacts = {
-  name: '', providerPath: null, probe: 'idle', ollamaChosen: false,
+  name: '', providerPath: null, probe: 'idle', ollamaChosen: false, ollamaCloud: false,
   download: 'idle', modelReady: false, flashHappy: false, boxSetup: null
 }
 
@@ -106,10 +108,11 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
         return msg`Incolla la chiave: la provo subito.`
       }
       if (f.providerPath === 'ollama') {
+        if (ready && f.ollamaCloud) return msg`Va bene, uso quello nel cloud di Ollama.`
         return ready ? msg`Perfetto, uso quello sul Mac.` : msg`Hai già Ollama: scegli un modello.`
       }
       // Integrato
-      if (f.download === 'running') return msg`Scarico… ci vuole qualche minuto.`
+      if (f.download === 'running') return msg`Sto scaricando il mio cervello.`
       if (ready) return msg`Scaricato: penso da qui.`
       return msg`Posso pensare tutto qui sul Mac.`
     }
@@ -118,8 +121,8 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
       // l'errore rimandato alla lista qui sotto, la gioia finale
       const phase = f.boxSetup?.phase ?? 'idle'
       if (phase === 'ready') return msg`Ho il mio computer!`
-      if (phase === 'awaiting-installer') return msg`Mi serve la tua password del Mac per installare lo strumento di Apple.`
-      if (phase === 'error') return msg`Qualcosa non è andato: te lo dico qui sotto.`
+      if (phase === 'awaiting-installer') return msg`Apple ti chiede la password del Mac per installare il suo strumento.`
+      if (phase === 'error') return msg`Qualcosa non è andato, te lo dico qui.`
       if (phase === 'idle' || phase === 'cancelled') return msg`Mi preparo un computer tutto mio?`
       return msg`Sto sistemando la scrivania…`
     }

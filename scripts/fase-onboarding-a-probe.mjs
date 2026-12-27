@@ -476,7 +476,8 @@ await dark(false)
 for (const w of [1000, 820]) {
   await setWindowWidth(w)
   const noHScroll = await pageEval('return document.documentElement.scrollWidth <= window.innerWidth')
-  const mascotVisible = await pageEval(`return !!(document.querySelector('[data-testid="guide-scene"] .bot') && document.querySelector('[data-testid="guide-scene"] .bot').getBoundingClientRect().width > 0)`)
+  // under 1000 px the scene leaves its room to the step
+  const mascotVisible = w < 1000 || await pageEval(`return !!(document.querySelector('[data-testid="guide-scene"] .bot') && document.querySelector('[data-testid="guide-scene"] .bot').getBoundingClientRect().width > 0)`)
   check(`G8-1i a ${w}px niente scorrimento orizzontale e mascotte visibile`, noHScroll === true && mascotVisible === true,
     `scrollWidth ${await pageEval('return document.documentElement.scrollWidth')} vs ${w}`)
   if (w === 1000) await shot('guida-v2-modello-1000-chiaro.png')
@@ -506,8 +507,8 @@ check("G8-1m «← Altri provider» torna all'elenco Altri… e poi alla griglia
 await modelStepViaCompatibile()
 check('G8-1n chiave giusta: la riga verde «Funziona. La chiave resta nel Portachiavi del Mac.»',
   await waitDom(`!!document.querySelector('[data-testid="guide-probe-ok"]')`, 15_000))
-const recommendedPressed = await pageEval(`return document.querySelector('[data-testid="guide-model-finto"]')?.getAttribute('aria-pressed')`)
-check('G8-1o il modello consigliato è GIÀ scelto (il primo dell\'elenco: finto)', recommendedPressed === 'true', `aria-pressed=${recommendedPressed}`)
+const recommendedPressed = await pageEval(`return document.querySelector('[data-testid="guide-model-list"]')?.value`)
+check('G8-1o il modello consigliato è GIÀ scelto (il primo dell\'elenco: finto)', recommendedPressed === 'finto', `value=${recommendedPressed}`)
 // GC1.4: dopo «Funziona» la mascotte è FELICE e la nuvoletta cambia frase
 // SUBITO, senza aspettare il «Continua» (il modelReady del daemon arriva dopo)
 check('GC1-a dopo «Funziona» la mascotte è felice (data-mood="happy") e la nuvoletta dice la frase della prova riuscita',
@@ -538,7 +539,7 @@ await clickTestid('guide-approvals-ask')
 await shot('oac-permessi-scelto-1440-chiaro.png')
 await clickTestid('guide-continue')
 check('G8-1t il passo Pronto (solo UI): «Tutto pronto.» col riepilogo',
-  await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]') && document.body.innerText.includes('Tutto pronto.')`, 10_000))
+  await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]') && document.body.innerText.includes('Tutto pronto')`, 10_000))
 // GC4.3: a «Pronto» i TRE puntini sono fatti e NESSUNO è il corrente (la
 // cattura vecchia li prendeva a metà transizione, col «Permessi» ancora largo).
 // Fino al 5/12 la sonda cercava i NOMI delle classi del 12/11 (bg-foreground,
@@ -680,8 +681,8 @@ await clickTestid('guide-approvals-ask')
 await sleep(300)
 await clickTestid('guide-continue')
 check('INST-1 without a model the last step never says everything is ready',
-  await waitDom(`!!document.querySelector('[data-testid="guide-ready-model"]') && document.body.innerText.includes('Manca solo il modello.')`, 10_000)
-  && !(await visibleText()).includes('Tutto pronto.'))
+  await waitDom(`!!document.querySelector('[data-testid="guide-ready-model"]') && document.body.innerText.includes('Manca solo il modello')`, 10_000)
+  && !(await visibleText()).includes('Tutto pronto'))
 await shot('inst-pronto-senza-modello-1440-chiaro.png')
 await clickTestid('guide-ready-model')
 check('INST-2 its button goes back to the model step', await waitDom(`!!document.querySelector('[data-testid="guide-provider-others"]')`, 10_000))
@@ -885,7 +886,7 @@ log('FASE OB: il passo Computer della guida, con clic veri…')
   check('OB-4 la verifica passa e si aspetta l\'utente: «Apri l\'installazione»',
     await waitDom(`!!document.querySelector('[data-testid="box-setup-open-installer"]')`, 30_000))
   check('OB-4b la nuvoletta chiede la password del Mac',
-    (await visibleText()).includes('Mi serve la tua password del Mac per installare lo strumento di Apple.'))
+    (await visibleText()).includes('Apple ti chiede la password del Mac per installare il suo strumento.'))
   check('OB-4c «Continua» è SPENTO sull\'attesa (serve l\'utente) ma «Salta per ora» c\'è',
     (await pageEval(`return document.querySelector('[data-testid="guide-continue"]')?.disabled === true`))
     && !!(await pageEval(`return !!document.querySelector('[data-testid="guide-skip"]')`)))
@@ -925,7 +926,7 @@ log('FASE OB: il passo Computer della guida, con clic veri…')
   await clickTestid('guide-continue') // → Pronto
   await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]')`, 10_000)
   check('OB-11 «Pronto» dice «Computer: pronto»',
-    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('pronto'))
+    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('Pronto'))
   await clickTestid('guide-continue') // «Apri la chat»
   await waitDom(`!!document.querySelector('form textarea')`, 20_000)
   await stopEverything(DATA6)
@@ -1034,7 +1035,7 @@ log('FASE OB-d: si prosegue (con «Salta per ora») mentre l\'immagine si costru
   await clickTestid('guide-continue') // → Pronto
   await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]')`, 10_000)
   check('OB-d3 «Pronto» dice «Computer: in preparazione»',
-    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('in preparazione'))
+    ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('In preparazione'))
   await clickTestid('guide-continue') // «Apri la chat»
   await waitDom(`!!document.querySelector('form textarea')`, 20_000)
   // nel pannello del bot la riga discreta: «In preparazione…» (OB-d5 tolto nella fase spazi: la fase aspetto ha tolto apposta la riga «Pronto» a computer pronto)
@@ -1095,9 +1096,9 @@ log('FASE OBV-a: kernel già presente…')
   check('OBD2-a il consenso mostra SOLO la riga dell\'immagine e «non serve la password del Mac»',
     consentReady
     && !consentBefore.includes('GitHub') && !consentBefore.includes('170 MB')
-    && !consentBefore.includes('ti chiederà la password') && !consentBefore.toLowerCase().includes('kernel')
-    && consentBefore.includes('non serve la password del Mac')
-    && /preparo il computer del bot \(circa \d+ GB\)/.test(consentBefore),
+    && !consentBefore.includes('chiede la password') && !consentBefore.includes('sistema Linux')
+    && consentBefore.includes('Non serve la password del Mac.')
+    && /Preparo il computer del bot, circa \d+ GB\./.test(consentBefore),
     consentBefore)
   await shot('obd-consenso-solo-immagine-1440-chiaro.png')
   await dark(true)
@@ -1123,7 +1124,7 @@ log('FASE OBV-a: kernel già presente…')
   // OBD3: durante la build la riga dell'immagine mostra un DETTAGLIO del
   // catalogo (mai testo di comandi): «Scarico la base…», «Passo N di M»,
   // «Estraggo la base», «Salvo il computer» o «Preparo…»
-  const detail = await waitDom(`(() => { const d = document.querySelector('[data-testid="box-setup-build-detail"]'); const t = d?.innerText ?? ''; return /^(Scarico la base:|Passo \\d+ di \\d+|Estraggo la base|Salvo il computer|Preparo…)/.test(t) })()`, 20_000)
+  const detail = await waitDom(`(() => { const d = document.querySelector('[data-testid="box-setup-build-detail"]'); const t = d?.innerText ?? ''; return /^Da .+, (.+ di .+|passo \\d+ di \\d+|estraggo la base|salvo il computer|preparo…)$/.test(t) })()`, 20_000)
   const detailText = await pageEval(`return document.querySelector('[data-testid="box-setup-build-detail"]')?.innerText ?? null`)
   check('OBD3-a durante la build la riga dell\'immagine mostra un dettaglio del catalogo', detail, detailText)
   await shot('obd-dettaglio-build-1440-chiaro.png')

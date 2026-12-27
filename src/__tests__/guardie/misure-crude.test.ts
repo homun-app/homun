@@ -4,9 +4,8 @@
 // (F4) e i token di styles.css decidono le misure; una misura scritta a mano
 // nelle classi sfugge a design-guard, che vieta le spaziature e le larghezze
 // w-[..px] ma non le ALTEZZE e le posizioni: qui si chiude quel buco.
-// Vista ROSSA prima: GuideModelStep (la guida) ha min-h-[44px]/min-h-[124px]
-// nati con la fase guida — in allowlist col loro motivo (toccarli ora cambierebbe
-// il build della fase: i valori sono voluti e visivamente stabili).
+// La guida aveva quattro eccezioni: con la nuova grafica usa i pezzi e i token
+// come le altre pagine, e l'elenco è vuoto.
 import { describe, it, expect } from 'vitest'
 import { leggiSorgenti } from './sorgenti'
 
@@ -17,22 +16,6 @@ const CRUDO = /\b(?:h|min-h|max-h|w|max-w|min-w|size|top|bottom|left|right|inset
 
 /** Le eccezioni, ognuna col motivo: file che oggi portano misure volute. */
 const ECCEZIONI: ReadonlyArray<{ file: string; perché: string }> = [
-  {
-    file: 'src/renderer/src/components/GuideModelStep.tsx',
-    perché: 'le misure della guida (min-h-[44px] le pillole dei modelli, min-h-[124px] la card, min-h-[36px] il «Altro») sono volute della fase guida: nessun token le copre, ritoccarle ora tocca il build della fase senza cambiare ciò che l\'utente vede — lista della prossima fase'
-  },
-  {
-    file: 'src/renderer/src/components/GuideComputerStep.tsx',
-    perché: 'le stesse min-h-[44px] della guida (i passi del computer): stessa ragione'
-  },
-  {
-    file: 'src/renderer/src/components/guide-model-pills.tsx',
-    perché: 'le pillole dei modelli della guida (min-h-[44px]): C0 della fase linguaggio le ha estratte da GuideModelStep in un file loro — la misura è la stessa, voluta della fase guida'
-  },
-  {
-    file: 'src/renderer/src/components/GuideView.tsx',
-    perché: 'le misure della guida (top-[62px] la fascia del passo, size-[34px]/size-[30px] gli anelli dei passi, min-h-[44px] le pillole): volute della fase guida — stessa ragione'
-  }
 ]
 
 describe('nessuna misura cruda (px arbitrario) nelle classi del renderer', () => {
