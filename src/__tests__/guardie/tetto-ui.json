@@ -1,10 +1,10 @@
 {
-  "__totale": 1443,
+  "__totale": 1414,
   "src/renderer/src/App.tsx": 29,
   "src/renderer/src/components/ActivityPanel.tsx": 10,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
   "src/renderer/src/components/ApprovalsBanner.tsx": 0,
-  "src/renderer/src/components/ApprovalsCenter.tsx": 32,
+  "src/renderer/src/components/ApprovalsCenter.tsx": 3,
   "src/renderer/src/components/ApprovalsQueue.tsx": 0,
   "src/renderer/src/components/BotDialogs.tsx": 43,
   "src/renderer/src/components/BotScreen.tsx": 37,

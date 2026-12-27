@@ -194,10 +194,13 @@ const sendMessage = async (text) => {
 /** il clic per testid: il loop di retry è nel motore (sonda.clic); qui resta
  * solo la semantica della sonda — false, non throw, se non riesce (≤ 5 s) */
 const clickTestid = async (testid, entro = 5_000) => sonda.clic(testid, { entro }).catch(() => false)
-/** il clic di una voce per testo (i filtri del centro sono bottoni pilola):
- * loop di retry nel motore (sonda.clicTesto), false se non riesce */
-const clickText = (text, { scope = 'document', exact = false, entro = 5_000 } = {}) =>
-  sonda.clicTesto(text, scope, { entro, esatto: exact }).catch(() => false)
+const selectType = (value) => sonda.eval(`
+  const filter = document.querySelector('select[data-testid="approvals-filters"]')
+  if (!filter) return false
+  filter.value = ${JSON.stringify(value)}
+  filter.dispatchEvent(new Event('change', { bubbles: true }))
+  return filter.value === ${JSON.stringify(value)}
+`)
 const shot = async (name) => { await sonda.cattura(join(SHOTS, name)); log('cattura', name) }
 /** la cattura della fase approvazioni-chiare (cartella della fase) */
 const shot2 = async (name) => { await sonda.cattura(join(SHOTS2, name)); log('cattura (fase approvazioni-chiare)', name) }
@@ -506,19 +509,21 @@ try {
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'il centro dal riquadro' }).catch(() => false))
   const centerText = () => sonda.eval(`return document.querySelector('[data-testid="approvals-center"]').textContent`)
   let text = await centerText()
+  const groups = await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-group"]')]
+    .map(g => [g.getAttribute('aria-label'), g.getAttribute('aria-description')])`)
   check('i gruppi giusti: Weekend Torino · 2, Fatture marzo · 2, Ricerche · 1',
-    text.includes('Weekend Torino') && text.includes('team · 2') &&
-    text.includes('Fatture marzo') && text.includes('bot · 1') && text.includes('Ricerche'),
-    String(text).slice(0, 300))
-  check('i filtri con i conteggi: Tutte · 5, I tuoi dati · 2, Invii · 1, Siti · 2',
-    text.includes('Tutte · 5') && text.includes('I tuoi dati · 2') && text.includes('Invii · 1') && text.includes('Siti · 2'))
+    groups.length === 3 && ['Weekend Torino', 'Fatture marzo'].every(name =>
+      groups.some(([label, count]) => label === name && count === 'squadra · 2')) &&
+      groups.some(([label, count]) => label === 'Ricerche' && count === 'bot · 1'),
+    JSON.stringify(groups))
+  check('i filtri con i conteggi e il totale nelle richieste',
+    text.includes('Richieste, 5') && text.includes('I tuoi dati · 2') && text.includes('Invii verso fuori · 1') && text.includes('Siti nuovi · 2'))
   check('la bozza ha i bottoni di oggi: Invia, Modifica, Rifiuta',
     (await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-card"]')].filter((c) => c.textContent.includes('sollecito') || c.textContent.includes('Fattura 214')).map((c) => [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join('|')).join(' ; ')`)).includes('Invia'))
   await shot('4-da-approvare-centro.png')
-  // il filtro «Siti» lascia solo i 2 siti
-  check('il filtro «Siti · 2» lascia solo i siti', await clickText('Siti · 2', { exact: true }) &&
+  check('il filtro «Siti nuovi · 2» lascia solo i siti', await selectType('sito-interattivo') &&
     await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 2`, { entro: 5_000, motivo: 'solo le 2 card dei siti' }).catch(() => false))
-  check('«Tutte · 5» torna tutto', await clickText('Tutte · 5', { exact: true }) &&
+  check('«Tutti i tipi» torna tutto', await selectType('all') &&
     await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 5`, { entro: 5_000, motivo: 'tutte le 5 card' }).catch(() => false))
 
   // =========== A1: il menu «Altre scelte ▾» del centro — le scelte del modello unico ===========
@@ -596,7 +601,7 @@ try {
   check('A2: il centro si riapre', await clickTestid('sidebar-approvals') &&
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'il centro riaperto' }).catch(() => false))
   check('A2: le schede «Richieste | Registro»', await sonda.attendi(`!!document.querySelector('[data-testid="approvals-tab-registro"]')`, { entro: 5_000, motivo: 'la scheda Registro' }).catch(() => false))
-  check('A2: «Registro di oggi» (in fondo alle richieste) apre il Registro', await clickTestid('approvals-open-registro') &&
+  check('A2: la linguetta Registro apre il registro', await clickTestid('approvals-tab-registro') &&
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-registro"]')`, { entro: 5_000, motivo: 'il Registro aperto' }).catch(() => false))
   // (era sleep(600)) le righe delle decisioni entrano in un attimo: si
   // aspetta che il pannello sia FERMO, poi si legge il testo

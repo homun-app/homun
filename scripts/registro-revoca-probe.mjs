@@ -26,7 +26,7 @@ const shot = async name => {
 }
 const open = async () => {
   await s.clic('sidebar-approvals')
-  await s.clic('approvals-tab-registro')
+  await s.clic('approvals-open-registro')
 }
 try {
   await wait('!!window.sandbot', 'preload')
@@ -64,7 +64,7 @@ try {
     assert.equal((await s.rpc('grantsList()')).length, 0)
     await s.clic('approvals-tab-richieste')
     db.exec('ALTER TABLE grant_revocations RENAME TO inaccessible')
-    await s.clic('approvals-tab-registro')
+    await s.clic('approvals-open-registro')
     await wait("document.body.innerText.includes('Impossibile caricare il registro')", 'read failure')
     await shot('registro-errore')
     db.exec('ALTER TABLE inaccessible RENAME TO grant_revocations')

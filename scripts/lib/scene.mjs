@@ -14,8 +14,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { ROOT } from './sonda.mjs'
 
-/** Le quattro larghezze con nome di DS1 (px). */
-export const WIDTHS = { reading: 720, wide: 1120 } // C2 (fase linguaggio): la page 880 è via
+export const WIDTHS = { reading: 720, page: 804, wide: 1120 }
 /** L'altezza delle testate delle colonne (DS3). */
 export const HEAD_HEIGHT = 52
 export const NARROW_AREA_BELOW = 900
@@ -270,12 +269,14 @@ export const openPage = async (s, page, ctx) => {
       await s.clic('sidebar-approvals')
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
       break
-    case 'registro':
+    case 'registro': {
       await s.clic('sidebar-approvals')
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
-      await s.clic('approvals-open-registro')
+      const tab = await s.eval(`return !!document.querySelector('[data-testid="approvals-tab-registro"]')`)
+      await s.clic(tab ? 'approvals-tab-registro' : 'approvals-open-registro')
       await ok(`!!document.querySelector('[data-testid="approvals-registro"]')`, 'il Registro')
       break
+    }
     case 'attivita':
       await s.clicAria('Attività')
       // sulla base la vista non ha il testid: la si marca QUI (la fase lo mette nel prodotto)
@@ -330,8 +331,8 @@ export const PAGES = [
   { id: 'libreria-griglia', label: 'Libreria › griglia', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'libreria-lista', label: 'Libreria › lista', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria-lista', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'documento', label: 'Documento aperto', group: 'Libreria', root: `document.querySelector('[data-testid="page-view"]')?.closest('.no-drag') ?? document.querySelector('[data-testid="page-view"]')`, sizes: 'all', scroll: 'reading', open: 'documento', focus: `document.querySelector('[data-testid="page-close"]')` },
-  { id: 'da-approvare', label: 'Da approvare', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'wide', open: 'approvazioni', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
-  { id: 'registro', label: 'Registro', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'wide', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
+  { id: 'da-approvare', label: 'Da approvare', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'approvazioni', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
+  { id: 'registro', label: 'Registro', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
   { id: 'attivita', label: 'Attività', group: 'Attività', root: `document.querySelector('[data-testid="activity-panel"]')`, sizes: 'all', scroll: 'wide', open: 'attivita', focus: `document.querySelector('[data-testid="activity-panel"] input, [data-testid="activity-panel"] button')` },
   { id: 'impostazioni-generali', label: 'Impostazioni › Generali', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Generali'), focus: `[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => b.getClientRects().length > 0) ?? null` },
   { id: 'impostazioni-dati', label: 'Impostazioni › Dati e computer', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Dati e computer'), focus: null },
