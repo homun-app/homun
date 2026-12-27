@@ -11,7 +11,7 @@ import { resolveBoxPath } from '../sandbox/box-paths'
 import type { PermissionMode } from '../../shared/types'
 import type { ZoneCommit } from './delivery-zone'
 import type { ModelCommit } from './member-model'
-import { isInsideBox, targetKey, runCommandVerdict, commandKey, strictRuleMatches, ruleBlocksLine, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
+import { isInsideBox, targetKey, runCommandVerdict, commandKey, strictRuleMatches, ruleBlocksLine, hidesRuledCommand, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
 import { botMode } from './autonomy'
 // fase app (A6): la classificazione delle azioni di Composio (pura)
 // A4 (fase approvazioni-chiare): l'insieme fisso dei PLUGIN (invii, pagamenti)
@@ -285,7 +285,7 @@ export function localGrantCheck(verdict: Verdict): (() => boolean) | undefined {
 
 /** A rule names one of these commands and asks: isolation does not override it. The '*' rule is the factory default, not a choice. */
 const asksByName = (rules: readonly import('../../shared/types').PermissionRule[], commands: readonly ShellCommand[]): boolean =>
-  rules.some(r => r.tool === 'run-command' && r.mode === 'needs_approval' && r.pattern !== '*' && commands.some(c => strictRuleMatches(r.pattern, c)))
+  hidesRuledCommand(rules, commands) || rules.some(r => r.tool === 'run-command' && r.mode === 'needs_approval' && r.pattern !== '*' && commands.some(c => strictRuleMatches(r.pattern, c)))
 
 /** U7: la concessione vale per il bot (o per tutti, quando agent_id è NULL). */
 function grantForAgent(g: { agentId?: string | null }, owner: string | null): boolean {

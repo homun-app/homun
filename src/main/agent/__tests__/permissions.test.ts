@@ -581,7 +581,8 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
 
   const REACHES_CURL = ['/usr/bin/curl x', './curl x', '../bin/curl x', '"/usr/bin/curl" x', 'c\\url x', 'CURL x', 'ls; /usr/bin/curl x',
     'env curl x', '/usr/bin/env A=1 curl x', 'env -i curl x', 'sudo -u root curl x', 'nice -n 5 curl x', 'timeout 5 curl x', 'nohup /usr/bin/curl x', 'exec curl x', 'command curl x',
-    'ls | xargs -n1 curl', 'find . -exec curl {} \\;', "sh -c 'curl x'", 'bash -lc "ls && /usr/bin/curl x"', "sudo sh -c 'env curl x'", 'eval curl x', "env -S 'curl x'"]
+    'ls | xargs -n1 curl', 'find . -exec curl {} \\;', "sh -c 'curl x'", 'bash -lc "ls && /usr/bin/curl x"', "sudo sh -c 'env curl x'", 'eval curl x', "env -S 'curl x'",
+    'timeout .5 curl x', 'env a.b=1 curl x', 'chroot /dir curl x', 'script out.txt curl x', 'sudo \\-u root curl x', 'arch -arm64 curl x', 'setsid curl x', 'xcrun curl x', 'busybox curl x']
 
   it.each(REACHES_CURL)('a block on a command holds however the line reaches it (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
@@ -613,6 +614,24 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
   it.each(['curl $(date)', 'curl "`date`"', 'echo $(curl x)', 'curl x; if then', 'env curl x; env ls', 'env ls; env curl x'])('a block is read before anything else in the line (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
     for (const tool of ['run-command', 'comando_mac']) expect((await check(tool, { command }, BOT, {})).kind).toBe('deny')
+  })
+
+  it.each(['$c x', '/usr/bin/cur? x', '{curl,x}', 'env $c x', "sh -c '$c x'", 'env env env env env env curl x'])('a line that hides what it starts asks when a command has a rule, whatever was allowed (%s)', async (command) => {
+    const all = { tool: 'run-command', pattern: '*', mode: 'always_allow' as const }
+    state.grants = ['$c', '/usr/bin/cur?', '{curl,x}'].map((target) => ({ tool: 'run-command', target }))
+    for (const mode of ['blocked', 'needs_approval'] as const) {
+      state.rules = [all, { tool: 'run-command', pattern: 'curl', mode }]
+      expect((await check('run-command', { command }, BOT, {})).kind).toBe('ask')
+    }
+  })
+
+  it('without a rule on a command a name in a variable goes on as before, and capital letters in a rule do not open it', async () => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }]
+    expect((await check('run-command', { command: '$c x' }, BOT, {})).kind).toBe('allow')
+    state.rules = [...state.rules, { tool: 'run-command', pattern: 'Curl', mode: 'blocked' }]
+    expect((await check('run-command', { command: 'curl x' }, BOT, {})).kind).toBe('deny')
+    // the placeholder of xargs hides nothing
+    expect((await check('run-command', { command: 'ls | xargs -I {} cp {} out' }, BOT, {})).kind).toBe('ask')
   })
 
   it.each(['ls $(date)', '> notes.txt', 'if then', 'ls'])('a block on every command leaves nothing out (%s)', async (command) => {

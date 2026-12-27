@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Parser, Language, type Node as SyntaxNode, type Tree } from 'web-tree-sitter'
 import { SECRET_REF } from './secrets'
+import { LAUNCHERS, LAUNCHERS_WITH_ARGUMENT } from './launchers'
 
 export interface ShellCommand {
   name: string
@@ -33,6 +34,8 @@ export interface ShellCommand {
    * line starts. Only for the rules that block or ask: a permission holds for `name` alone.
    */
   also?: string[]
+  /** The line does not show which program starts (`$tool x`, `/usr/bin/cur?`): no rule on a name can be sure. */
+  hidden?: boolean
 }
 
 export interface ShellAnalysis {
@@ -188,60 +191,67 @@ function plainTest(text: string): boolean {
   return words.every((w, i) => !NUMERIC_TEST.has(w) || (PLAIN_NUMBER.test(words[i - 1] ?? '') && PLAIN_NUMBER.test(words[i + 1] ?? '')))
 }
 
-// Programs whose arguments name another program to start.
-const LAUNCHERS = new Set(['env', 'sudo', 'doas', 'nohup', 'nice', 'timeout', 'time', 'watch', 'command', 'builtin', 'exec', 'xargs', 'parallel',
-  'chroot', 'stdbuf', 'unbuffer', 'script', 'caffeinate', 'setsid', 'busybox'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'su'])
 const FIND_LAUNCHES = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 /** Launchers inside launchers: deeper than this nobody writes by hand. */
 const MAX_NESTING = 4
 
-/** The words that may be the first real argument: one that follows a flag could also be its value. */
-function firstWords(args: string[]): number[] {
+/**
+ * The words that may be the first real argument: one that follows a flag could also be its value.
+ * `own`: how many arguments the program keeps for itself before it.
+ */
+function firstWords(args: string[], own = 0): number[] {
   const found: number[] = []
-  for (const [i, a] of args.entries()) {
-    if (a.startsWith('-') || /^(?:\w+=.*|\d+(?:\.\d+)?[smhd]?)$/s.test(a)) continue
+  const plain = args.map(bare)
+  for (const [i, a] of plain.entries()) {
+    // flags, assignments, durations and priorities
+    if (a.startsWith('-') || a.includes('=') || /^[\d.]+[a-z]*$/i.test(a)) continue
     found.push(i)
-    if (!args[i - 1]?.startsWith('-')) break
+    if (!plain[i - 1]?.startsWith('-') && own-- <= 0) break
   }
   return found
 }
 
-/** Every name a command answers to, in lower case: the disk of a Mac does not tell CURL from curl. */
-function namesOf(argv: string[], nested: (line: string) => ShellCommand[], depth = 0): string[] {
-  const own = bare(argv[0] ?? '').split('/').pop()!.toLowerCase()
+interface OtherNames { names: Set<string>; hidden: boolean }
+
+/** Collects every name a command answers to, in lower case: the disk of a Mac does not tell CURL from curl. */
+function collectNames(argv: string[], nested: (line: string) => ShellCommand[], found: OtherNames, depth = 0): void {
+  const word = argv[0] ?? ''
+  // the shell decides the name only when it runs the line ({} is a placeholder of xargs and find)
+  if (/[$`*?{]|\[.*\]/.test(word) && word !== '{}') found.hidden = true
+  const own = bare(word).split('/').pop()!.toLowerCase()
   const args = argv.slice(1)
-  if (!own) return []
-  const names = [own]
-  if (SUBCOMMAND_TOOLS.has(own)) names.push(...firstWords(args).map((i) => `${own} ${bare(args[i]!).toLowerCase()}`))
-  if (depth >= MAX_NESTING) return names
-  const start = (from: number): void => {
-    const word = args[from]
-    if (!word) return
-    // a whole line in one argument, as in `env -S 'curl x'`
-    if (/\s/.test(word)) inside(word)
-    else names.push(...namesOf(args.slice(from), nested, depth + 1))
-  }
+  if (!own) return
+  found.names.add(own)
+  if (SUBCOMMAND_TOOLS.has(own)) for (const i of firstWords(args)) found.names.add(`${own} ${bare(args[i]!).toLowerCase()}`)
   const inside = (line: string): void => {
-    for (const c of nested(line)) names.push(...namesOf(c.argv, nested, depth + 1))
+    if (depth >= MAX_NESTING) found.hidden = true
+    else for (const c of nested(line)) collectNames(c.argv, nested, found, depth + 1)
   }
-  if (own === 'find') args.forEach((a, i) => { if (FIND_LAUNCHES.has(a)) start(i + 1) })
+  const start = (from: number): void => {
+    const first = args[from]
+    if (!first) return
+    // a whole line in one argument, as in `env -S 'curl x'`
+    if (/\s/.test(first)) inside(first)
+    else if (depth >= MAX_NESTING) found.hidden = true
+    else collectNames(args.slice(from), nested, found, depth + 1)
+  }
+  if (own === 'find') args.forEach((a, i) => { if (FIND_LAUNCHES.has(bare(a))) start(i + 1) })
   else if (own === 'eval') inside(args.join(' '))
   else if (own === 'trap') inside(args[0] ?? '')
   else if (SHELLS.has(own)) {
-    const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/i.test(a))
+    const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/i.test(bare(a)))
     const line = flag < 0 ? undefined : args.slice(flag + 1).find((a) => !a.startsWith('-'))
     if (line) inside(line)
   // `command -v curl` only looks where curl is
-  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(args[0] ?? ''))) {
-    for (const i of firstWords(args)) start(i)
+  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? '')))) {
+    for (const i of firstWords(args, LAUNCHERS_WITH_ARGUMENT.has(own) ? 1 : 0)) start(i)
     // `env -S'curl x'`, `env --split-string='curl x'`
-    if (own === 'env') for (const a of args) {
+    if (own === 'env' || own === 'genv') for (const a of args) {
       const line = /^(?:-S|--split-string=)([^]+)$/.exec(a)?.[1]
       if (line) inside(line.replace(/^(['"])([^]*)\1$/, '$2'))
     }
   }
-  return names
 }
 
 function altersEnvironment(node: SyntaxNode): boolean {
@@ -332,8 +342,11 @@ function withOtherNames(a: ShellAnalysis, parser: Parser): ShellAnalysis {
   }
   for (const c of a.commands) {
     const key = c.sub ? `${c.name} ${c.sub}` : c.name
-    const also = [...new Set(namesOf(c.argv, nested))].filter((n) => n !== c.name && n !== key)
+    const found: OtherNames = { names: new Set(), hidden: false }
+    collectNames(c.argv, nested, found)
+    const also = [...found.names].filter((n) => n !== c.name && n !== key)
     if (also.length) c.also = also
+    if (found.hidden) c.hidden = true
   }
   return a
 }

@@ -137,3 +137,14 @@ describe('secretRefs (C4: riferimenti {{secret:...}} nella riga)', () => {
     expect((await an('echo "{{secret:}}"')).secretRefs).toEqual([]) // nome vuoto: non è un ref valido
   })
 })
+
+describe('the other names of a command', () => {
+  it('sees past launchers, and does not take a placeholder for a hidden name', async () => {
+    const one = async (line: string) => (await analyzeCommand(line)).commands.at(-1)!
+    expect(await one('ls')).not.toHaveProperty('also')
+    expect(await one('ls | xargs -I {} cp {} out')).toMatchObject({ also: ['{}', 'cp'] })
+    expect(await one('ls | xargs -I {} cp {} out')).not.toHaveProperty('hidden')
+    expect(await one('timeout 5 grep curl notes.txt')).toMatchObject({ also: ['grep'] })
+    expect(await one('$c x')).toMatchObject({ hidden: true })
+  })
+})
