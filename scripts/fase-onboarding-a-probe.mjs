@@ -466,7 +466,7 @@ check('G8-1g il bot principale ha il nome e l\'avatar scelti', agents1[0]?.name 
 // la griglia del passo Modello
 check('G8-1h la griglia: Anthropic (consigliato), OpenAI, OpenRouter, Altri…, Integrato — niente Google',
   await waitDom(`!!document.querySelector('[data-testid="guide-provider-anthropic"]') && !!document.querySelector('[data-testid="guide-provider-others"]') && !!document.querySelector('[data-testid="guide-provider-local"]') && !document.body.innerText.includes('Google')`, 10_000)
-  && (await visibleText()).includes('consigliato'))
+  && (await visibleText()).includes('Consigliato'))
 await shot('guida-v2-modello-1440-chiaro.png')
 await dark(true)
 await shot('guida-v2-modello-1440-scuro.png')
@@ -536,6 +536,8 @@ await dark(false)
 const contDisabledBefore = await pageEval(`return document.querySelector('[data-testid="guide-continue"]')?.disabled`)
 check('G8-1s «Continua» spento finché non si sceglie', contDisabledBefore === true)
 await clickTestid('guide-approvals-ask')
+// the choice counts once it is written: until then «Continua» stays off
+check('G8-1s2 «Continua» si accende a scelta salvata', await waitDom(`document.querySelector('[data-testid="guide-continue"]')?.disabled === false`, 10_000))
 await shot('oac-permessi-scelto-1440-chiaro.png')
 await clickTestid('guide-continue')
 check('G8-1t il passo Pronto (solo UI): «Tutto pronto.» col riepilogo',
