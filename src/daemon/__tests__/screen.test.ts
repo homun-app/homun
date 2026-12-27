@@ -349,6 +349,17 @@ describe('fase 19a (V9): il ponte dello schermo', () => {
     expect(view.received.length).toBe(before)
   })
 
+  it('the request from the window keeps noLaunch on its way here', async () => {
+    const { chatMethods } = await import('../api/chat')
+    const open = chatMethods({} as never)['screen:open']!
+    expect(await open(['agent_pip', 'view', { noLaunch: true }])).toBeNull()
+    expect(await open(['agent_pip', 'view', { peek: true }])).toBeNull()
+    expect(isBrowserRunning('agent_pip')).toBe(false)
+    await ensureBrowserForScreen('agent_pip')
+    const { url } = await open(['agent_pip', 'view', { noLaunch: true }]) as { url: string }
+    expect(consumeScreenCap(url.split('/screen/')[1]!, clock)).toMatchObject({ noLaunch: true, peek: false })
+  })
+
   it('SV4: { noLaunch: true } col browser ACCESO torna l\'url e la connessione TIENE vivo il timer (non è peek)', async () => {
     await ensureBrowserForScreen('agent_pip')
     const r = await screenOpen('agent_pip', 'view', { noLaunch: true })

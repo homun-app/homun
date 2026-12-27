@@ -74,11 +74,11 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
     // ---- fase 19a (V3): lo schermo del bot ----
     'screen:open': async ([agentId, mode, opts]) => {
       const { screenOpen } = await import('../../main/agent/screen')
-      return screenOpen(
-        String(agentId ?? ''),
-        mode === 'control' ? 'control' : 'view',
-        opts && typeof opts === 'object' && (opts as { peek?: unknown }).peek === true ? { peek: true } : undefined
-      )
+      const asked = (opts && typeof opts === 'object' ? opts : {}) as { peek?: unknown; noLaunch?: unknown }
+      return screenOpen(String(agentId ?? ''), mode === 'control' ? 'control' : 'view', {
+        ...(asked.peek === true ? { peek: true } : {}),
+        ...(asked.noLaunch === true ? { noLaunch: true } : {})
+      })
     },
     'screen:release': async ([agentId, note]) => {
       const { screenRelease } = await import('../../main/agent/screen')
