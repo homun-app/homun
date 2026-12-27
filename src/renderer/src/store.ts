@@ -1644,7 +1644,7 @@ export const useStore = create<Store>((set, get) => ({
       groupActivity: [], groupReviewerPassed: [] })
     set(id !== null ? { openGroupId: id, entryJump: undefined,
       fileIntent: undefined, messageJump: post == null ? undefined : { group: id, post, state: 'loading' },
-      groupMessages: post != null && id === get().openGroupId ? get().groupMessages : [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
+      groupMessages: id === get().openGroupId ? get().groupMessages : [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
     if (id !== null) {
       get().refreshGroupMessages(id)
       void api.groupApprovalCards(id).then((groupCards) => get().openGroupId === id && set({ groupCards })).catch(() => undefined)
