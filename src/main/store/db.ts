@@ -307,7 +307,9 @@ function initializeStore(db: DatabaseSync): void {
   for (const [col, ddl] of [
     ['provider_id', 'ALTER TABLE routines ADD COLUMN provider_id TEXT'],
     ['model', 'ALTER TABLE routines ADD COLUMN model TEXT'],
-    ['thinking', 'ALTER TABLE routines ADD COLUMN thinking TEXT']
+    ['thinking', 'ALTER TABLE routines ADD COLUMN thinking TEXT'],
+    // Null on the rows already there: they keep the behaviour they had.
+    ['catch_up_since', 'ALTER TABLE routines ADD COLUMN catch_up_since INTEGER']
   ] as const) {
     if (!routineModelPresent.has(col)) db.exec(ddl)
   }
@@ -814,7 +816,7 @@ function insertEntry(e: AppendEntry): TranscriptEntry {
   }
   if (e.kind === 'notice' && r.changes !== 1) {
     const notice = (e.meta?.ui as { id?: string } | undefined)?.id
-    if (notice === 'notice.routineWaiting' || notice === 'notice.routineSkipped') throw new DeliveryWriteError('Routine notice was not saved')
+    if (notice === 'notice.routineWaiting' || notice === 'notice.routineSkipped' || notice === 'notice.routineMissed') throw new DeliveryWriteError('Routine notice was not saved')
   }
   const id = Number(r.lastInsertRowid)
   // PL3 (fase plugin): ogni tool-call finisce anche nell'INDICE dell'uso
@@ -1150,6 +1152,8 @@ export interface Routine {
   paused_for_away?: number
   /** fase 6: ultimo poll eseguito (trigger connector_poll) */
   last_poll?: number | null
+  /** Missed times are recovered from this instant on (0: since creation). Null: created before this rule. */
+  catch_up_since?: number | null
   /** fase 18b (H7): modello PROPRIo (null = quello del bot) */
   providerId?: string | null
   model?: string | null
@@ -1161,7 +1165,7 @@ interface RoutineRow {
   enabled: number; last_run: number | null; created_at: number
   description?: string | null; timezone?: string | null; provenance?: string | null
   trigger_json?: string | null; paused_for_away?: number | null; last_poll?: number | null
-  provider_id?: string | null; model?: string | null; thinking?: string | null
+  provider_id?: string | null; model?: string | null; thinking?: string | null; catch_up_since?: number | null
 }
 
 function rowToRoutine(r: RoutineRow): Routine {
@@ -1173,6 +1177,7 @@ function rowToRoutine(r: RoutineRow): Routine {
     trigger: r.trigger_json ? (JSON.parse(r.trigger_json) as RoutineTrigger) : null,
     paused_for_away: r.paused_for_away ?? 0,
     last_poll: r.last_poll ?? null,
+    catch_up_since: r.catch_up_since ?? null,
     providerId: r.provider_id ?? null,
     model: r.model ?? null,
     thinking: (r.thinking as Routine['thinking']) ?? null
@@ -1206,7 +1211,7 @@ export interface CreateRoutineOpts {
 export function createRoutine(agentId: string, title: string, prompt: string, schedule: string, opts: CreateRoutineOpts = {}): Routine {
   const now = Date.now()
   const r = db()
-    .prepare('INSERT INTO routines(agent_id, title, prompt, schedule, enabled, created_at, description, timezone, provenance, trigger_json, provider_id, model, thinking) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .prepare('INSERT INTO routines(agent_id, title, prompt, schedule, enabled, created_at, description, timezone, provenance, trigger_json, provider_id, model, thinking, catch_up_since) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)')
     .run(
       agentId, title, prompt, schedule, opts.enabled ?? 1, now, opts.description ?? '', opts.timezone ?? '',
       opts.provenance ?? 'user', opts.trigger ? JSON.stringify(opts.trigger) : null,
@@ -1216,7 +1221,7 @@ export function createRoutine(agentId: string, title: string, prompt: string, sc
     id: Number(r.lastInsertRowid), agent_id: agentId, title, prompt, schedule,
     enabled: opts.enabled ?? 1, last_run: null, created_at: now,
     description: opts.description ?? '', timezone: opts.timezone ?? '', provenance: opts.provenance ?? 'user',
-    trigger: opts.trigger ?? null, paused_for_away: 0, last_poll: null,
+    trigger: opts.trigger ?? null, paused_for_away: 0, last_poll: null, catch_up_since: 0,
     providerId: opts.providerId ?? null, model: opts.model ?? null, thinking: opts.thinking ?? null
   }
 }
@@ -1294,8 +1299,14 @@ function writeRoutineUpdate(id: number, patch: Parameters<typeof updateRoutine>[
       db().prepare('DELETE FROM settings WHERE key = ?').run('trigger.seen.' + id)
     }
   }
+  // A time that passed while the person kept the routine paused, or before a
+  // new schedule, was not missed. After an absence the pause was ours: it was.
+  const timed = { ...cur, schedule: patch.schedule ?? cur.schedule, timezone: patch.timezone ?? cur.timezone,
+    trigger: patch.trigger !== undefined ? patch.trigger : cur.trigger }
+  const restarted = (patch.enabled && !cur.enabled && !cur.paused_for_away) || routineSourceKey(cur) !== routineSourceKey(timed)
+  const catchUpSince = cur.catch_up_since != null && restarted ? Date.now() : cur.catch_up_since ?? null
   db()
-    .prepare('UPDATE routines SET enabled=?, schedule=?, title=?, prompt=?, description=?, timezone=?, provenance=?, trigger_json=?, paused_for_away=?, provider_id=?, model=?, thinking=? WHERE id=?')
+    .prepare('UPDATE routines SET enabled=?, schedule=?, title=?, prompt=?, description=?, timezone=?, provenance=?, trigger_json=?, paused_for_away=?, provider_id=?, model=?, thinking=?, catch_up_since=? WHERE id=?')
     .run(
       patch.enabled ?? cur.enabled, patch.schedule ?? cur.schedule, patch.title ?? cur.title,
       patch.prompt ?? cur.prompt, patch.description ?? cur.description ?? '', patch.timezone ?? cur.timezone ?? '',
@@ -1305,6 +1316,7 @@ function writeRoutineUpdate(id: number, patch: Parameters<typeof updateRoutine>[
       patch.providerId !== undefined ? patch.providerId : cur.providerId ?? null,
       patch.model !== undefined ? patch.model : cur.model ?? null,
       patch.thinking !== undefined ? patch.thinking : cur.thinking ?? null,
+      catchUpSince,
       id
     )
 }

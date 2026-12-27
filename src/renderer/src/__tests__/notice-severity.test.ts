@@ -186,6 +186,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.ownModelUnavailable',
       'notice.queueFull',
       'notice.resume',
+      'notice.routineMissed',
       'notice.routineModelUnavailable',
       'notice.routineSkipped',
       'notice.routineWaiting',

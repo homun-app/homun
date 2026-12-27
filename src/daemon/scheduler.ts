@@ -21,6 +21,7 @@ import { DeliveryWriteError, calendarWatchKey, deliveryTransaction, routineSourc
 import { isDeepStrictEqual } from 'node:util'
 import { activeJobForAgent, agentRemovedForJobs, enqueueJob, type Job } from '../main/store/jobs'
 import { nextScheduleRun, nextPollAt } from './triggers'
+import { catchesUp, lastScheduleRun, nextInsteadOfLate, owedSince, whenLabel } from './routine-lateness'
 import { extractIds, extractByPath, splitIdField, guessEventStart, guessItemTitle, SEEN_IDS_CAP, mergeSeenIds, triggerEventTitle, groupEventItems, type SeenState } from '../shared/triggers'
 import type { SandbotEvent, TriggerEventPayload } from '../shared/types'
 // fase 17c (C2): notice col testo del catalogo UI (meta.ui + content tradotto)
@@ -39,7 +40,8 @@ export function enqueueRoutineRun(
   now: number,
   event?: TriggerEventPayload,
   runAt?: number,
-  scheduled = false
+  scheduled = false,
+  dueAt?: number | null
 ): Job | null {
   const payload: Record<string, unknown> = { routineId: r.id, title: r.title, prompt: r.prompt }
   if (event) payload.event = event
@@ -47,6 +49,7 @@ export function enqueueRoutineRun(
   if (event?.source === 'calendar_event') payload.calendarWatch = calendarWatchKey(r.trigger)
   else payload.routineSource = routineSourceKey(r)
   if (scheduled) payload.scheduled = true
+  if (dueAt != null) payload.dueAt = dueAt
   return enqueueJob(db, {
     agentId: r.agent_id,
     kind: 'routine-run',
@@ -61,8 +64,7 @@ export function dueRoutines(routines: Routine[], now: number): Routine[] {
   return routines.filter((r) => {
     if (!r.enabled) return false
     // base di partenza: ultimo run, o la creazione per le routine mai girate
-    const from = r.last_run ?? r.created_at
-    const next = nextScheduleRun(r, from)
+    const next = nextScheduleRun(r, owedSince(r))
     return next !== null && next <= now
   })
 }
@@ -126,7 +128,9 @@ function scheduleCandidate(db: DatabaseSync, candidate: Routine, wasWaiting: boo
   if (pending !== wasWaiting) return
   const busy = activeJobForAgent(db, r.agent_id)
   if (pending && busy) return
-  const recover = r.trigger?.type === 'schedule' && r.trigger.recoverWhenBusy === true
+  const catchUp = catchesUp(r)
+  const choice = r.trigger?.type === 'schedule' ? r.trigger.recoverWhenBusy : undefined
+  const recover = choice === true || (catchUp && choice !== false)
   // Mark the occurrence and write its outcome together, including on restart.
   touchRoutineRun(r.id, now)
   if (recover && db.prepare(`SELECT 1 FROM jobs WHERE agent_id = ? AND status = 'queued'
@@ -134,21 +138,33 @@ function scheduleCandidate(db: DatabaseSync, candidate: Routine, wasWaiting: boo
       AND json_extract(payload_json, '$.routineId') = ? AND json_extract(payload_json, '$.prompt') = ?
       AND (json_type(payload_json, '$.routineSource') IS NULL OR json_extract(payload_json, '$.routineSource') = ?)
       LIMIT 1`).get(r.agent_id, r.id, r.prompt, routineSourceKey(r))) return
-  if (busy) {
-    if (recover && db.prepare('INSERT INTO routine_waiting(routine_id) VALUES(?)').run(r.id).changes !== 1) {
+  // Several missed times become one run, counted from the most recent.
+  const due = catchUp ? lastScheduleRun(r, Math.max(r.created_at, r.catch_up_since ?? 0), now) : null
+  const next = due === null ? null : nextInsteadOfLate(r, due, now)
+  const missed = due !== null && next !== null
+  if (missed || busy) {
+    if (missed) clearWait(db, r.id, pending)
+    else if (recover && db.prepare('INSERT INTO routine_waiting(routine_id) VALUES(?)').run(r.id).changes !== 1) {
       throw new DeliveryWriteError('Routine wait was not saved')
     }
-    const message = recover ? ui(UI.routineWaiting, { title: r.title }) : ui(UI.routineSkipped, { title: r.title })
+    const lang = uiLanguage()
+    const message = missed
+      ? ui(UI.routineMissed, { title: r.title, due: whenLabel(due, now, r.timezone, lang), next: whenLabel(next, now, r.timezone, lang) })
+      : recover ? ui(UI.routineWaiting, { title: r.title }) : ui(UI.routineSkipped, { title: r.title })
     return { entry: appendEntry({
       agentId: r.agent_id, kind: 'notice', role: 'system',
-      content: formatUi(message, uiLanguage()), meta: { ui: message }
+      content: formatUi(message, lang), meta: { ui: message }
     }) }
   }
-  if (pending && db.prepare('DELETE FROM routine_waiting WHERE routine_id = ?').run(r.id).changes !== 1) {
+  clearWait(db, r.id, pending)
+  const job = enqueueRoutineRun(db, r, now, undefined, now, recover, due)
+  return { job }
+}
+
+function clearWait(db: DatabaseSync, routineId: number, pending: boolean): void {
+  if (pending && db.prepare('DELETE FROM routine_waiting WHERE routine_id = ?').run(routineId).changes !== 1) {
     throw new DeliveryWriteError('Routine wait was not consumed')
   }
-  const job = enqueueRoutineRun(db, r, now, undefined, now, recover)
-  return { job }
 }
 
 // ---- trigger connector_poll ----

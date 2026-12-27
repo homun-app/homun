@@ -25,11 +25,12 @@ type RunTurnFn = typeof runTurn
  * identica a ciò che produce il codice. Il titolo e il prompt li ha scritti
  * l'utente (o il bot nella sua lingua): chi li traduce lo fa prima di chiamare.
  */
-export function routineOpening(title: string, prompt: string): string {
-  return `[recurring routine: ${title}] ${prompt}`
+export function routineOpening(title: string, prompt: string, late?: string): string {
+  return `[recurring routine: ${title}] ${prompt}${late ? '\n\n' + late : ''}`
 }
 
 import { currentFolderWatch } from './folder-watch'
+import { LATE_RUN_MS, lateRunInstruction, whenLabel } from './routine-lateness'
 
 function routineStillCurrent(db: DatabaseSync, job: Job, event: TriggerEventPayload | undefined, now: number): boolean {
   const { routineId, prompt, calendarWatch, routineSource } = job.payload
@@ -353,10 +354,12 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // routine al turno; se il suo provider non è più attivo lo decide runTurn
     // (H7: notice routineModelUnavailable e si usa il modello del bot).
     let route: RunTurnOptions['route'] | undefined
+    let timezone: string | undefined
     if (typeof p.routineId === 'number') {
-      const row = db.prepare('SELECT provider_id, model, thinking FROM routines WHERE id = ?').get(p.routineId) as
-        | { provider_id?: string | null; model?: string | null; thinking?: string | null }
+      const row = db.prepare('SELECT provider_id, model, thinking, timezone FROM routines WHERE id = ?').get(p.routineId) as
+        | { provider_id?: string | null; model?: string | null; thinking?: string | null; timezone?: string | null }
         | undefined
+      timezone = row?.timezone ?? undefined
       if (row?.provider_id && row?.model) {
         route = {
           providerId: row.provider_id,
@@ -369,9 +372,13 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // delimitato <evento>); le routine a schedule restano come prima.
     // Fase 8 (punto 1): il flag dice al loop che il testo che apre il turno
     // viene da un evento esterno — l'auto-review non lo tocca
+    // Measured here and not when queued: the wait behind other work counts too.
+    const startedAt = Date.now()
+    const dueAt = job.payload.dueAt
+    const due = typeof dueAt === 'number' && startedAt - dueAt >= LATE_RUN_MS ? dueAt : null
     const text = p.event
       ? formatTriggerEvent(p.title, p.prompt, p.event)
-      : routineOpening(p.title, p.prompt)
+      : routineOpening(p.title, p.prompt, due !== null ? lateRunInstruction(due, startedAt, timezone) : undefined)
     // fase 17c (C2, MU): l'apertura della routine in chat si mostra tradotta;
     // il testo che legge il modello resta quello di sopra (inglese). Fase 17c
     // correzioni (D1): anche l'apertura con evento ha la sua bolla tradotta
@@ -381,7 +388,7 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // M2 (fase 0.3.1001): il turno di routine porta initiator 'ROUTINE' e il
     // titolo in meta — in chat è una riga di sistema («⏱ Routine «titolo»»),
     // mai un fumetto dell'utente
-    const { ui, UI } = await import('../main/ui-language')
+    const { ui, UI, uiLanguage } = await import('../main/ui-language')
     const openingUi = !p.event
       ? ui(UI.openRoutine, { title: p.title, prompt: p.prompt })
       : p.event.kind
@@ -425,7 +432,8 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
         },
         onRoutineSkipped: reason => { skipped = reason === 'no-model' ? 'other' : 'cancelled' },
         ...(p.event ? { externalEvent: true } : {}),
-        extraMeta: { ...(openingUi ? { ui: openingUi } : {}), routineTitle: p.title },
+        extraMeta: { ...(openingUi ? { ui: openingUi } : {}), routineTitle: p.title,
+          ...(due !== null ? { routineLate: whenLabel(due, startedAt, timezone, uiLanguage()) } : {}) },
         ...(route ? { route } : {})
       }))
     } catch (e) {

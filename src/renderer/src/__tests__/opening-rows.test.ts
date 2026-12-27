@@ -41,6 +41,9 @@ describe('M2: openingRowFor — tabella per initiator', () => {
       kind: 'system', icon: 'Timer', label: 'Routine «Backup»'
     })
     expect(rendered({ initiator: 'ROUTINE' })).toEqual({ kind: 'system', icon: 'Timer', label: 'Routine' })
+    expect(rendered({ initiator: 'ROUTINE', routineTitle: 'Backup', routineLate: '09:00' })).toEqual({
+      kind: 'system', icon: 'Timer', label: 'Routine «Backup» in ritardo (prevista: 09:00)'
+    })
   })
 
   it('LOOK_AROUND → «Al tuo rientro»', () => {

@@ -60,7 +60,7 @@ it('creates once even for simultaneous requests, without jobs, permissions or so
   expect(roleRoutine(rows[0])).toEqual(role.routine)
   const trigger = { type: 'schedule', kind: 'every', every: 'week', mode: 'at', weekday: 1, at: '09:00' } as const
   expect(roleRoutine({ ...rows[0], trigger })).toEqual(role.routine)
-  for (const extra of [{ secondCron: '0 8 * * *' }, { mode: 'around' as const }, { recoverWhenBusy: true }]) {
+  for (const extra of [{ secondCron: '0 8 * * *' }, { mode: 'around' as const }, { recoverWhenBusy: true }, { recoverWhenBusy: false }]) {
     expect(roleRoutine({ ...rows[0], trigger: { ...trigger, ...extra } })).toBeNull()
   }
   updateAgent(a.id, { description: 'Custom' })

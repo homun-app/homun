@@ -50,7 +50,7 @@ export function roleRoutine(r: RoutineInfo): RoleRoutine | null {
   const t = r.trigger
   let schedule = r.schedule
   if (t) {
-    if (t.type !== 'schedule' || t.secondCron || t.recoverWhenBusy) return null
+    if (t.type !== 'schedule' || t.secondCron || t.recoverWhenBusy !== undefined) return null
     if (t.kind === 'cron') schedule = t.cron
     else {
       if (t.mode !== 'at') return null

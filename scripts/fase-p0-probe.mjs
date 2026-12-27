@@ -16,14 +16,15 @@ try {
   await impostazioni('Routine')(s)
   await s.clicTesto('+ Nuova routine')
   await s.attendiTestid('routine-recover')
-  assert.equal(await checked(), 'false')
+  // On for a new routine: the switch is there to turn the recovery off.
+  assert.equal(await checked(), 'true')
   await s.scrivi('input[placeholder^="Titolo (es."]', 'Riepilogo')
   await s.scrivi('input[placeholder^="Cosa deve fare"]', 'Prepara una bozza')
   await s.eval(`const el = document.querySelector('${toggle}'); el.scrollIntoView({block:'center'}); el.focus(); return true`)
   for (const type of ['keyDown', 'keyUp']) {
     await s.tasto({ type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32 })
   }
-  await s.attendi(`document.querySelector('${toggle}').getAttribute('aria-checked') === 'true'`)
+  await s.attendi(`document.querySelector('${toggle}').getAttribute('aria-checked') === 'false'`)
   for (const theme of ['chiaro', 'scuro']) {
     await s.tema(theme)
     await s.assesta()
@@ -33,13 +34,13 @@ try {
   await s.clicTesto('Crea routine')
   await s.clicTesto('modifica')
   await s.attendiTestid('routine-recover')
-  assert.equal(await checked(), 'true')
+  assert.equal(await checked(), 'false')
   await s.eval(`document.querySelector('${toggle}').click(); return true`)
   await s.clicTesto('Salva')
   await s.attendi(`!document.querySelector('${toggle}')`)
   await s.clicTesto('modifica')
   await s.attendiTestid('routine-recover')
-  assert.equal(await checked(), 'false')
+  assert.equal(await checked(), 'true')
   console.log('P0 OK')
 } finally {
   modello.chiudi()

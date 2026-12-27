@@ -256,7 +256,8 @@ describe('scheduler: routine dovute → job routine-run', () => {
 
   it('routine su agente occupato: scartata con notice, nessun job', () => {
     const r = createRoutine(AGENT, 'Report', 'fai il report', '0 9 * * *')
-    db().prepare('UPDATE routines SET created_at = ? WHERE id = ?').run(Date.now() - 48 * 3600_000, r.id)
+    // Created before missed times were recovered: a busy bot still drops the time.
+    db().prepare('UPDATE routines SET created_at = ?, catch_up_since = NULL WHERE id = ?').run(Date.now() - 48 * 3600_000, r.id)
     // agente occupato: job in lease
     enqueueUserMessage(db(), AGENT, 'occupante', undefined, emit)
     claimDueJobs(db(), Date.now(), 120_000)
@@ -373,7 +374,8 @@ describe('recupero esplicito delle scadenze', () => {
     const r = createRoutine(AGENT, 'Riepilogo', 'report', '* * * * *', {
       trigger: { type: 'schedule', kind: 'cron', cron: '* * * * *', recoverWhenBusy: true }
     })
-    db().prepare('UPDATE routines SET created_at = ? WHERE id = ?').run(now - 120_000, r.id)
+    // Created before missed times were recovered: only the explicit choice waits.
+    db().prepare('UPDATE routines SET created_at = ?, catch_up_since = NULL WHERE id = ?').run(now - 120_000, r.id)
     enqueueUserMessage(db(), AGENT, 'occupante', undefined, emit)
     claimDueJobs(db(), Date.now(), 600_000)
     return { now, r }

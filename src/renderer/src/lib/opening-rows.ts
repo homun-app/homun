@@ -77,6 +77,8 @@ export function openingRowFor(entry: Pick<TranscriptEntry, 'role' | 'meta'>): Op
       return { kind: 'details', template: false }
     case 'ROUTINE': {
       const title = routineTitleOf(entry.meta)
+      const late = (entry.meta as { routineLate?: unknown }).routineLate
+      if (title && typeof late === 'string') return { kind: 'system', icon: Timer, label: msg`Routine «${title}» in ritardo (prevista: ${late})` }
       return { kind: 'system', icon: Timer, label: title ? msg`Routine «${title}»` : msg`Routine` }
     }
     case 'LOOK_AROUND':

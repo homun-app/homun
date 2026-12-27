@@ -9241,6 +9241,11 @@ msgstr "Routine \"{title}\" in attesa. Quando il bot sarà libero, recupererà u
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.routineMissed"
+msgstr "Routine \"{title}\" saltata: era prevista {due} e la prossima parte a breve ({next})."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "routine.pausedFailing"
 msgstr "Routine “{title}” in pausa: le ultime 5 esecuzioni non sono riuscite. {credit, select, yes {Controlla credito e chiave del modello} other {Guarda cosa è successo nella chat}}, poi riattivala."
 
@@ -9257,6 +9262,10 @@ msgstr "Routine \"{title}\" saltata: il bot è occupato."
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Routine «{title}»"
 msgstr "Routine «{title}»"
+
+#: src/renderer/src/lib/opening-rows.ts
+msgid "Routine «{title}» in ritardo (prevista: {late})"
+msgstr "Routine «{title}» in ritardo (prevista: {late})"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

@@ -6,7 +6,8 @@ Homun contains code adapted from **Rakazo** (https://github.com/elie222/rakazo, 
 - `src/shared/agent-model.ts` — the rule that resolves a bot's model, inspired by `resolveRunModel`/`selectConfiguredModel`;
 - `src/shared/terminal-frames.ts` — from `src/contracts/terminal.ts`;
 - `src/main/sandbox/docker-argv.ts` — the terminal server program, from `src/terminal/server.ts`;
-- `src/main/agent/current-time.ts` — the local time in the IANA zone with a fallback to UTC (`formatSentStamp`, `systemTimeZone`), from the date and time rendering of `packages/adapters/src/current-time.ts` (the `formatCurrentTimeInstruction` sentence of P10 is no longer there: the U4 stamp replaces it).
+- `src/main/agent/current-time.ts` — the local time in the IANA zone with a fallback to UTC (`formatSentStamp`, `systemTimeZone`), from the date and time rendering of `packages/adapters/src/current-time.ts` (the `formatCurrentTimeInstruction` sentence of P10 is no longer there: the U4 stamp replaces it);
+- `src/daemon/routine-lateness.ts` — when a scheduled run is late or better skipped, and the instruction for the model, from `packages/adapters/src/routines/routine-lateness.ts`, `routine-lateness.prompt.ts` and the retry window of `packages/adapters/src/runs/assembly/run-routines.ts`.
 
 The modifications are Homun's. License text:
 

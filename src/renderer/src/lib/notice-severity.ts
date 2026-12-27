@@ -50,6 +50,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'trigger.pollPaused': 'warning',
   'trigger.restockUnreadable': 'warning',
   'notice.routineSkipped': 'warning',
+  'notice.routineMissed': 'warning',
   'memory.accessChanged': 'warning',
   'notice.imagesNotSeen': 'warning',
   'notice.ownModelUnavailable': 'warning',

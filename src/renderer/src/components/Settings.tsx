@@ -1403,11 +1403,11 @@ function TriggerEditor(props: {
     ? { providerId: modelProvider, model: modelId, thinking: modelThinking !== 'default' ? modelThinking : null }
     : { providerId: null, model: null, thinking: null }
 
-  // schedule
+  // schedule: recovery is on for a new routine, one created before this rule keeps its own choice
   const initialSchedule = r?.trigger?.type === 'schedule' ? r.trigger : null
-  const initialEvery = initialSchedule?.kind === 'every' ? initialSchedule : null
+  const recoversByDefault = !r || r.catch_up_since != null, initialEvery = initialSchedule?.kind === 'every' ? initialSchedule : null
   const [secondCron, setSecondCron] = useState(initialSchedule?.secondCron ?? '')
-  const [recover, setRecover] = useState(initialSchedule?.recoverWhenBusy === true)
+  const [recover, setRecover] = useState(initialSchedule?.recoverWhenBusy ?? recoversByDefault)
   const [cron, setCron] = useState(
     r?.trigger?.type === 'schedule'
       ? (r.trigger.kind === 'cron' ? r.trigger.cron : '')
@@ -1539,7 +1539,7 @@ function TriggerEditor(props: {
     if (kind === 'schedule') {
       // il toggle "ogni…" svuota il cron: i due modi di dire l'orario
       const policy = {
-        ...(recover ? { recoverWhenBusy: true } : {}),
+        ...(recover !== recoversByDefault ? { recoverWhenBusy: recover } : {}),
         ...(secondCron.trim() ? { secondCron: secondCron.trim() } : {})
       }
       return cron.trim()

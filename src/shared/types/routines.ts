@@ -18,6 +18,8 @@ export interface RoutineInfo {
   last_run: number | null
   lastSuccess?: number | null
   waitingForBot?: boolean
+  /** Missed times are recovered from this instant on. Null for routines created before this rule. */
+  catch_up_since?: number | null
   priceIssues?: number
   pollFailures?: number
   created_at: number
@@ -67,6 +69,7 @@ export interface EveryScheduleSpec {
   mode: 'at' | 'around'
 }
 
+/** `recoverWhenBusy` absent: as the routine was born, on for new ones and off for the others. */
 export type ScheduleTrigger = { recoverWhenBusy?: boolean; secondCron?: string } & (
   | { type: 'schedule'; kind: 'cron'; cron: string }
   | ({ type: 'schedule'; kind: 'every' } & EveryScheduleSpec))
