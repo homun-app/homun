@@ -7633,6 +7633,14 @@ msgstr "Offline"
 msgid "Oggetto: {0}"
 msgstr "Oggetto: {0}"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "occupato"
+msgstr "occupato"
+
+#: src/renderer/src/components/TeamMap.tsx
+msgid "Occupato"
+msgstr "Occupato"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "oggi"
 msgstr "oggi"

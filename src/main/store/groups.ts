@@ -8,10 +8,11 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openChatText } from './chat-protection'
 import { db, getAgent, listAgents, getEntries, addGrant, getSetting, setSetting } from './db'
 import type { TranscriptEntry } from '../../shared/types'
+import { bornInTeam } from '../../shared/work-cost'
 import { collectPendingApprovals, missionGrantAllowed, squadApprovalCategory, missionGrantTarget, missionGrantKey, squadActivityCounters, MISSION_GRANT_MS, type SquadPendingApproval } from '../agent/squad-approvals'
 import { missionRoot } from './mission-context'
 import { onlyCoordinatorLeft } from './missions'
-import { agentRemovedForJobs, enqueueJob } from './jobs'
+import { activeJobForAgent, agentRemovedForJobs, enqueueJob } from './jobs'
 import { deliveryTransaction } from './delivery'
 import {
   planGroupTurns, GROUP_HOURLY_CAP_TEXT, closingTurnNonce, shouldScheduleClosingTurn, memberWaitingForUser, type GroupPlanResult
@@ -798,8 +799,9 @@ export function groupWithMembers(group: Group): {
 // ---- Q2 (fase squadra): la coda delle approvazioni della squadra ----
 
 /**
- * Q2: le approvazioni in attesa di tutti i membri della squadra e dei loro
- * sottoagenti (i figli sono righe agents con parent_id). Per ognuna: bot,
+ * Q2: le approvazioni in attesa nate dal lavoro di QUESTA squadra, dei membri
+ * e dei loro sottoagenti (i figli sono righe agents con parent_id). Quelle
+ * chieste in una chat privata o in un'altra squadra restano là. Per ognuna: bot,
  * strumento, frase leggibile (il content della card di oggi), categoria,
  * perché chiede e quando. L'ordine è dal più recente.
  */
@@ -810,7 +812,7 @@ export function pendingApprovalsForGroup(groupId: number): SquadPendingApproval[
     .filter((m): m is { agentId: string; name: string } => !!m)
   const childrenOf = (memberId: string): Array<{ id: string; name: string }> =>
     (listAgents === undefined ? [] : familyIdsOf(memberId)).map((id) => ({ id, name: getAgentRowName(id)?.name ?? id }))
-  return collectPendingApprovals(named, (id) => getEntries(id), childrenOf)
+  return collectPendingApprovals(named, (id) => getEntries(id), childrenOf, (meta) => bornInTeam(meta, groupId))
 }
 
 /** il nome di un bot dalla riga agents (null se sparito) */
@@ -913,8 +915,8 @@ export function reviewerPassedForGroup(groupId: number): ReviewerPassedRow[] {
 
 // ---- Q5 (fase squadra): il pannello del team — groups:overview ----
 
-/** Lo stato di un membro per il pannello: cambia con gli eventi. */
-export type SquadMemberState = 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'
+/** Lo stato di un membro IN QUESTA squadra. `altrove`: occupato, ma non qui (non si dice dove). */
+export type SquadMemberState = 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'
 
 export interface SquadOverviewMember {
   agentId: string
@@ -939,10 +941,14 @@ export interface SquadProducedItem {
   when: number
 }
 
+const missionTeam = (root: unknown): number | null => typeof root !== 'number' ? null
+  : (db().prepare('SELECT group_id FROM team_missions WHERE root = ?').get(root) as { group_id: number } | undefined)?.group_id ?? null
+
 /**
- * Q5 (fase squadra): la vista del team per il pannello destro. Stati:
- * aspetta-te (una card pendente o paused-for-approval), lavora
- * (thinking/running), finito (ultimo turno di gruppo SENT), coordina (il
+ * Q5 (fase squadra): la vista del team per il pannello destro. Stati, riferiti
+ * a QUESTA squadra: aspetta-te (una card nata qui, o un turno di qui in
+ * pausa), lavora (un turno di qui in corso), altrove (occupato in un'altra
+ * chat o squadra), finito (ultimo turno di gruppo SENT), coordina (il
  * coordinatore fermo coordina), fermo (il resto). Contatori dai turni della
  * squadra (entry con meta.squadId); «Prodotto dalla squadra» dalle card
  * artifact della timeline (documenti e file condivisi).
@@ -951,28 +957,38 @@ export function squadOverviewForGroup(groupId: number): { members: SquadOverview
   const group = getGroup(groupId)
   if (!group) return { members: [], produced: [] }
   const members: SquadOverviewMember[] = []
+  // who waits for the person: a member, the parent of a helper, or a specialist asking for another model
+  const asking = new Set([
+    ...pendingApprovalsForGroup(groupId).map((r) => getAgent(r.agentId)?.parentId ?? r.agentId),
+    ...(db().prepare(`SELECT e.member FROM mission_escalations e JOIN team_missions m ON m.root = e.root
+      JOIN mission_delegations d ON d.root = e.root AND d.member = e.member AND d.status = 'pending'
+      WHERE m.group_id = ? AND m.state IN ('open','paused') AND e.status = 'asked'`).all(groupId) as Array<{ member: string }>).map((r) => r.member)
+  ])
   for (const id of groupMemberIds(groupId)) {
     const row = db().prepare('SELECT name, description, status, parent_id FROM agents WHERE id = ?').get(id) as
       | { name: string; description: string; status: string; parent_id: string | null }
       | undefined
     if (!row) continue
-    const pendingCard = getEntries(id).some(
-      (e) => e.kind === 'approval' && e.meta?.status === 'pending'
-    )
+    const entries = getEntries(id)
+    // One job at a time per bot: whose it is says where the bot is busy. The
+    // general status does not count here: mission work never changes it.
+    const job = activeJobForAgent(db(), id)
+    const here = job !== null && (job.payload.groupId === groupId || bornInTeam(job.payload, groupId) || missionTeam(job.payload.missionId) === groupId)
     // l'ultimo turno di gruppo CHIUSO di questo membro
     const last = db()
       .prepare("SELECT outcome FROM group_turns WHERE group_id = ? AND member_id = ? AND outcome IS NOT NULL ORDER BY ended_at DESC, rowid DESC LIMIT 1")
       .get(groupId, id) as { outcome: string } | undefined
     let state: SquadMemberState
-    if (pendingCard || row.status === 'paused-for-approval') state = 'aspetta-te'
-    else if (row.status === 'thinking' || row.status === 'running') state = 'lavora'
+    if (asking.has(id) || (here && row.status === 'paused-for-approval')) state = 'aspetta-te'
+    else if (here) state = 'lavora'
+    else if (row.status !== 'idle' && row.status !== 'offline') state = 'altrove'
     else if (id === group.coordinator_id) state = 'coordina'
     else if (last?.outcome === 'SENT') state = 'finito'
     else state = 'fermo'
     let pagesRead = 0
     let filesWritten = 0
     let subagents = 0
-    for (const e of getEntries(id)) {
+    for (const e of entries) {
       const meta = (e.meta ?? {}) as Record<string, unknown>
       if (meta.squadId !== groupId || e.kind !== 'tool-call') continue
       const name = String(meta.name ?? e.content)

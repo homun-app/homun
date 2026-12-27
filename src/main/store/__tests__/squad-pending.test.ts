@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import * as store from '../db'
 import { createGroup, pendingApprovalsForGroup, applyMissionGrant } from '../groups'
+import { teamWork } from '../../../shared/work-cost'
 import { listGrants, revokeLegacyMissionGrants } from '../db'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 
@@ -52,12 +53,27 @@ describe('Q2: pendingApprovalsForGroup', () => {
     const figlio = store.createAgent('Alloggio · Musei', '', { parentId: a.id })
     store.appendEntry({
       agentId: figlio.id, kind: 'send-message', role: 'system', content: 'Compilare il modulo del Museo Egizio con nome ed email.',
-      meta: { approvalId: 'ap-2', tool: 'fill_credential', input: {}, status: 'pending' }
+      meta: { approvalId: 'ap-2', tool: 'fill_credential', input: {}, status: 'pending', workKey: teamWork(g.id, 1) }
     })
     const rows = pendingApprovalsForGroup(g.id)
     expect(rows.length).toBe(1)
     expect(rows[0]!.fromSubagent).toBe(true)
     expect(rows[0]!.category).toBe('dati-tuoi')
+  })
+
+  it('a request made in a private chat, or for another team, never shows its text here', () => {
+    const a = store.createAgent('Capo privato', '')
+    const b = store.createAgent('Membro privato', '')
+    const child = store.createAgent('Membro privato · x', '', { parentId: b.id })
+    const g = createGroup('Weekend', '', a.id, [b.id], a.id)
+    const ask = (agentId: string, approvalId: string, mark: Record<string, unknown>) => store.appendEntry({
+      agentId, kind: 'approval', role: 'system', content: 'segreto', meta: { approvalId, tool: 'run-command', input: {}, status: 'pending', ...mark } })
+    ask(b.id, 'p1', { workKey: `9:${b.id}` })
+    ask(child.id, 'p2', { workKey: `9:${b.id}` })
+    // team 1 and team 10 share the first digits of their key
+    ask(b.id, 'p3', { workKey: teamWork(g.id * 10, 1) })
+    ask(b.id, 'p4', { squadId: g.id + 1 })
+    expect(pendingApprovalsForGroup(g.id)).toEqual([])
   })
 
   it('le card DECISE non stanno in coda, e i bot fuori dalla squadra nemmeno', () => {
@@ -74,8 +90,8 @@ describe('Q2: pendingApprovalsForGroup', () => {
     const a = store.createAgent('Capo fisso', '')
     const b = store.createAgent('Membro', '')
     const g = createGroup('Weekend', '', a.id, [b.id], a.id)
-    store.appendEntry({ agentId: b.id, kind: 'approval', role: 'system', content: 'x', meta: { approvalId: 'ap-5', tool: 'delete_agent', input: {}, status: 'pending', squadAlwaysAsk: true } })
-    store.appendEntry({ agentId: b.id, kind: 'approval', role: 'system', content: 'y', meta: { approvalId: 'ap-6', tool: 'browser_click', input: {}, status: 'pending', squadReviewerAsk: true } })
+    store.appendEntry({ agentId: b.id, kind: 'approval', role: 'system', content: 'x', meta: { approvalId: 'ap-5', tool: 'delete_agent', input: {}, status: 'pending', squadAlwaysAsk: true, squadId: g.id } })
+    store.appendEntry({ agentId: b.id, kind: 'approval', role: 'system', content: 'y', meta: { approvalId: 'ap-6', tool: 'browser_click', input: {}, status: 'pending', squadReviewerAsk: true, squadId: g.id } })
     const rows = pendingApprovalsForGroup(g.id)
     expect(rows.find((r) => r.approvalId === 'ap-5')!.why).toBe('fisso')
     expect(rows.find((r) => r.approvalId === 'ap-6')!.why).toBe('revisore')

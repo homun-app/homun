@@ -37,7 +37,7 @@ export function TeamMap({ group, write, back, draft, change, approval }: {
     const waiting = requests.length > 0 || row?.state === 'aspetta-te'
     const status = waiting ? t`Aspetta te` : !row ? t`Stato non disponibile`
       : row.state === 'lavora' ? t`In corso` : row.state === 'finito' ? t`Completato`
-      : row.state === 'coordina' ? t`Coordina` : t`Fermo`
+      : row.state === 'coordina' ? t`Coordina` : row.state === 'altrove' ? t`Occupato` : t`Fermo`
     const role = m === lead ? t`Coordinatore` : t`Specialista`
     const live = activity[m.agentId]
     const task = requests[0]?.phrase || (live && row?.state === 'lavora' && i18n._(activityPhrase(live, 'present', i18n.locale === 'en' ? 'en' : 'it')))

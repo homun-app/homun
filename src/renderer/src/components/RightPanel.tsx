@@ -1515,7 +1515,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
 
 /** Q5/CD4: la riga compatta di un membro nella vista del team (32 px, FlatRow compact). */
 function TeamMemberRow({ m, activity }: {
-  m: { agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'; role: string; pagesRead: number; filesWritten: number; subagents: number }
+  m: { agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'; role: string; pagesRead: number; filesWritten: number; subagents: number }
   activity: MessageDescriptor | null
 }) {
   const { i18n } = useLingui()
@@ -1525,13 +1525,14 @@ function TeamMemberRow({ m, activity }: {
     : m.state === 'aspetta-te' ? <Trans>aspetta te</Trans>
     : m.state === 'finito' ? <Trans>finito</Trans>
     : m.state === 'coordina' ? <Trans>coordina</Trans>
+    : m.state === 'altrove' ? <Trans>occupato</Trans>
     : <Trans>fermo</Trans>
   const counters = [
     `${m.pagesRead} ${i18n.t(msg`pagine lette`)}`,
     ...(m.filesWritten ? [`${m.filesWritten} ${i18n.t(msg`file`)}`] : []),
     ...(m.subagents ? [`${m.subagents} ${i18n.t(msg`sottoagenti`)}`] : [])
   ].join(' · ')
-  const detail = [m.role, activity ? i18n.t(activity) : counters].filter(Boolean).join(' · ')
+  const detail = [m.role, activity && m.state === 'lavora' ? i18n.t(activity) : counters].filter(Boolean).join(' · ')
   return (
     <FlatRow
       size="compact"
