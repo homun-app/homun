@@ -7519,6 +7519,71 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally { for (const spy of spies) spy.mockRestore(); browserState.lastUrl = null }
   })
 
+  // Approved by Fabio on 27 December: in a routine a search box needs no yes. Everything else asks as before.
+  describe('a search box in a routine', () => {
+    const type = (id: string, input: object = {}) => ({ toolCalls: [{ id, name: 'browser_type', arguments: JSON.stringify({ ref: 'e4', text: 'OM-1', submit: true, ...input }) }] })
+    const click = { toolCalls: [{ id: 'k', name: 'browser_click', arguments: JSON.stringify({ ref: 'e5' }) }] }
+    const cards = () => h.db.entries.filter(e => e.kind === 'approval')
+    const hints = () => h.db.entries.filter(e => e.kind === 'tool-result' && e.meta?.searchHint).length
+    const run = async (queue: object[], o: { source?: 'routine' | 'user'; field?: object; button?: string; squadId?: number } = {}) => {
+      const browser = await import('../browser')
+      browserState.available = true
+      browserState.lastUrl = 'https://spa.example/'
+      const field = { role: 'textbox', name: 'Cerca', text: '', ...o.field }
+      const spies = [
+        vi.spyOn(browser, 'refInfoOf').mockImplementation((_a, ref) => ref === 'e5' ? { role: 'button', name: o.button ?? 'Cerca', text: '' } : field),
+        vi.spyOn(browser, 'fieldIsCredentialRef').mockResolvedValue(false),
+        vi.spyOn(browser, 'searchForm').mockResolvedValue(null),
+        vi.spyOn(browser, 'callBrowserTool').mockImplementation(async (_id, tool, input) => {
+          browserState.calls.push({ tool, input: input as Record<string, unknown> })
+          return { output: '- heading "Annunci"', meta: { browserPage: true, url: 'https://spa.example/' } }
+        })
+      ]
+      const open = { toolCalls: [{ id: 'o', name: 'browser_open', arguments: JSON.stringify({ url: 'https://spa.example/' }) }] }
+      h.llm.queue = [open, ...queue, { text: 'Controllo finito: 1 annuncio.' }, { text: 'Controllo finito: 1 annuncio.' }] as typeof h.llm.queue
+      try {
+        let done = false
+        const turn = runTurn(AGENT, 'controlla gli annunci', emit, undefined, { source: o.source ?? 'routine', title: 'Annunci', ...(o.squadId ? { squadId: o.squadId } : {}) }).finally(() => { done = true })
+        while (!done) {
+          const card = cards().find(e => e.meta?.status === 'pending')
+          if (card) resolveApproval(AGENT, String(card.meta?.approvalId), 'deny', 'once')
+          await new Promise(r => setTimeout(r, 5))
+        }
+        await turn
+      } finally { for (const spy of spies) spy.mockRestore(); browserState.lastUrl = null }
+      return { cards: cards().map(e => String(e.meta?.tool)), hints: hints(), ran: browserState.calls.filter(c => c.tool !== 'browser_open' && c.tool !== 'browser_snapshot').map(c => c.input.submit ? `${c.tool} sent` : c.tool) }
+    }
+
+    it('is pointed once to typing and pressing the button, and no card appears', async () => {
+      expect(await run([type('a'), type('b', { submit: false }), click])).toEqual({ cards: [], hints: 1, ran: ['browser_type', 'browser_click'] })
+    })
+    it('asks the person if it sends from the field again', async () => {
+      expect(await run([type('a'), type('b')])).toEqual({ cards: ['browser_type'], hints: 1, ran: [] })
+    })
+    it('asks the person at the button that sends or buys, whatever the field was called', async () => {
+      for (const button of ['Invia', 'Prenota', 'Acquista']) {
+        h.db.entries.length = 0; browserState.calls.length = 0
+        expect(await run([type('a'), type('b', { submit: false }), click], { button }), button).toEqual({ cards: ['browser_click'], hints: 1, ran: ['browser_type'] })
+      }
+    })
+    it.each([
+      ['another field', { field: { name: 'Messaggio' } }, {}],
+      ['a field without a name', { field: { name: '' } }, {}],
+      ['a form that only starts like a search', { field: { name: 'Cerca un consulente: lascia un messaggio' } }, {}],
+      ['an address in a search box', {}, { text: 'ada@example.test' }],
+      ['a search asked in the chat', { source: 'user' as const }, {}]
+    ])('asks at once, as before: %s', async (_what, o, input) => {
+      expect(await run([type('a', input)], o)).toEqual({ cards: ['browser_type'], hints: 0, ran: [] })
+    })
+    it('asks at once in a team, whose requests wait in its own queue', async () => {
+      const team = createGroup('Annunci', '', AGENT, [])
+      expect(await run([type('a')], { squadId: team.id })).toEqual({ cards: ['browser_type'], hints: 0, ran: [] })
+    })
+    it('asks at once for Enter from the keyboard', async () => {
+      expect(await run([{ toolCalls: [{ id: 'e', name: 'browser_press_key', arguments: '{"key":"Enter"}' }] }])).toEqual({ cards: ['browser_press_key'], hints: 0, ran: [] })
+    })
+  })
+
   it('browser NON disponibile (host): il result lo dice, nessun tool eseguito', async () => {
     h.llm.queue = [
       { toolCalls: [{ id: 'b1', name: 'browser_open', arguments: JSON.stringify({ url: 'https://x.example' }) }] },

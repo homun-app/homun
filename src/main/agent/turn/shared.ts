@@ -164,6 +164,8 @@ export interface Running {
   refusedCalls: Map<string, 'denied' | 'expired'>
   /** This turn was already told to look for a Mac command that needs no approval. */
   macHint?: true
+  /** This turn was already told to type in a search box and press its button. */
+  searchHint?: true
 }
 
 /** I turni in corso, per agente (§5.7: un turno per agente). */

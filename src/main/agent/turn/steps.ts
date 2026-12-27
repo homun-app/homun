@@ -10,7 +10,7 @@ import { interruptible } from './cancellation'
 import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
-import { compareForm, direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, startsSearch, wrongField } from '../search-intent'
+import { compareForm, direction, hidesField, isSearchBox, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, startsSearch, wrongField } from '../search-intent'
 import { clockLabel, otherTime, requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
@@ -2182,6 +2182,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 }
               }
             }
+          }
+          // Nobody is there in a routine, and sending from a search box would ask at every run. Typing and pressing the
+          // button of the search are free already: said once per turn, then the card is the usual one.
+          if (!autoAllowed && source === 'routine' && !squad && !ctx.run.searchHint && step + 1 < MAX_STEPS && risk.ask.kind === 'submit' &&
+              call.name === 'browser_type' && isSearchBox(ref, String(input.text ?? ''))) {
+            ctx.run.searchHint = true
+            pushResult('Not typed: sending from this field needs the approval of the person, and nobody is here now. It is a search box: type the same text without submit, ' +
+              'then click the search button next to it. If there is no such button, call it again with submit: the person will be asked.', { notRun: true, searchHint: true })
+            continue
           }
           if (!autoAllowed) {
             // la card mostra URL corrente, elemento (ruolo e nome dallo

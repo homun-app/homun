@@ -48,6 +48,10 @@ export function pendingAction(text: string) {
 const searchField = /^(?:cerca|ricerca|search)(?: (?:(?:nel|in(?: the)?|this|su(?:l)?|our) )?(?:sito|site|store|shop|negozio|catalogo|catalog|prodott[oi]|products?|articoli|items|annunci|listings))?[ .…:]*$/i
 const searchParam = /^(?:q|s|query|search|cerca|ricerca|k|kw|keywords?|term)$/i
 
+/** A box that calls itself a search, and a text that is no address. It never grants anything: what follows is checked as always. */
+export const isSearchBox = (field: { role?: string; name?: string } | null | undefined, typed: string) =>
+  !!field && !!typed.trim() && !typed.includes('@') && (field.role === 'searchbox' || (['textbox', 'combobox'].includes(field.role ?? '') && searchField.test(field.name?.trim() ?? '')))
+
 /**
  * True when submitting a field only looked something up: the browser moved, on
  * the same site, to an address that carries exactly the typed text, and both
