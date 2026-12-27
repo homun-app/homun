@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"16ed3a28f","data":"2026-12-27T20:02:00.281Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"ce5bd1038","data":"2026-12-27T20:04:47.456Z"},
   "totale": 1725,
   "cifre": {"classiVisive":1580,"classiStatiche":1224,"classiDinamiche":356,"tagAMano":145,"inCommento":0,"file":105,"elementi":704,"combinazioni":336,"copertura":{"10":159,"20":279,"40":470},"nonContate":0,"nonViste":220},
   "aree": [
@@ -896,7 +896,7 @@
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1125,"tag":"Button","tagAMano":false,"statico":true,"forma":"stringa","visive":["px-nav-inset","text-muted-foreground"],"disposizione":[],"altre":["hover:bg-sidebar-hover"],"peso":2},
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1136,"tag":"div","tagAMano":false,"statico":true,"forma":"variabile: stringa","visive":["pt-side-group"],"disposizione":["flex","flex-col","gap-1","shrink-0"],"altre":[],"peso":0,"righe":[]},
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1158,"tag":"div","tagAMano":false,"statico":true,"forma":"variabile: stringa","visive":["pt-side-group"],"disposizione":["flex","flex-col","gap-1","shrink-0"],"altre":[],"peso":0,"righe":[]},
-    {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1159,"tag":"Text","tagAMano":false,"statico":true,"forma":"stringa","visive":["px-nav-inset"],"disposizione":["flex","items-center","shrink-0"],"altre":["h-row-side"],"peso":1},
+    {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1159,"tag":"Text","tagAMano":false,"statico":true,"forma":"stringa","visive":["px-nav-inset"],"disposizione":["flex","items-center","shrink-0"],"altre":["min-h-row-side"],"peso":1},
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1192,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["bg-foreground","pl-3","pr-1","rounded-surface","shadow-soft","text-background"],"disposizione":["absolute","bottom-16","flex","gap-2","h-control","items-center","left-2","right-2","z-40"],"altre":["mb-4"],"peso":6,"righe":[1194]},
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1197,"tag":"button","tagAMano":true,"statico":true,"forma":"stringa","visive":["bg-background/15","font-medium","px-3","rounded-full","text-body"],"disposizione":["h-control-sm","shrink-0"],"altre":["hover:bg-background/25","transition"],"peso":5,"righe":[1197,1198]},
     {"file":"components/Sidebar.tsx","tipo":"elemento","riga":1251,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["border-sidebar-border","px-2","py-btn-gap"],"disposizione":["border-t","flex","items-center","shrink-0"],"altre":[],"peso":3},
