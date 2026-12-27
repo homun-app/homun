@@ -127,7 +127,7 @@ describe('Q1: turno di squadra, autonomia box', () => {
     expect(readFileSync(boxFile, 'utf8')).toBe('treni!')
   })
 
-  it('write-file FUORI dal box chiede la card (negata: niente scritture sul Mac)', async () => {
+  it('write-file FUORI dal box è rifiutato subito, senza card: un sì non servirebbe (niente scritture sul Mac)', async () => {
     const a = makeAgent('Turismo')
     const gid = makeGroup(a, makeAgent('Treni'), 'box')
     queue = [
@@ -135,9 +135,9 @@ describe('Q1: turno di squadra, autonomia box', () => {
       { text: 'ok' }
     ]
     await runTurnDeciding(a, { squadId: gid })
-    const appr = store.getEntries(a).find((e) => e.kind === 'approval')
-    expect(appr).toBeTruthy()
-    expect(appr!.meta?.status).toBe('denied')
+    const rows = store.getEntries(a)
+    expect(rows.some((e) => e.kind === 'approval')).toBe(false)
+    expect(rows.find((e) => e.kind === 'tool-result')).toMatchObject({ content: expect.stringContaining('leaves the shared box'), meta: { error: true } })
     expect(existsSync(join(dir, '..', 'colpo.md'))).toBe(false)
   })
 
@@ -158,13 +158,15 @@ describe('Q1: turno di squadra, autonomia box', () => {
   })
 
   // Fabio, 26 December: the bot's own space is free, everything else still asks
-  it('senza squadId il write-file è libero nel proprio spazio e chiede fuori', async () => {
-    for (const [path, asks] of [['/workspace/x.md', false], ['/etc/x.md', true]] as const) {
+  it('senza squadId il write-file è libero nel proprio spazio e rifiutato fuori', async () => {
+    for (const [path, refused] of [['/workspace/x.md', false], ['/etc/x.md', true]] as const) {
       const a = makeAgent('Solo')
       queue = [{ tool: { name: 'write-file', args: { path, content: 'x' } } }, { text: 'ok' }]
       await runTurnDeciding(a, {})
-      const appr = store.getEntries(a).find((e) => e.kind === 'approval')
-      expect(appr?.meta?.status, path).toBe(asks ? 'denied' : undefined)
+      const rows = store.getEntries(a)
+      expect(rows.some((e) => e.kind === 'approval'), path).toBe(false)
+      expect(rows.some((e) => e.kind === 'tool-result' && e.content.includes('leaves the shared box') && e.meta?.error), path).toBe(refused)
+      if (refused) expect(existsSync(path)).toBe(false)
     }
   })
 })
