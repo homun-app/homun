@@ -23,6 +23,10 @@ const SLICE = 32 * 1024 * 1024
 const REBUILT = new Set(['node_modules', '__pycache__'])
 const KEY_NAME = /\.(?:pem|p12|pfx|jks|keystore|kdbx|ppk)$|^id_(?:rsa|dsa|ecdsa|ed25519)|^(?:credentials|secrets?|passwords?|cookies|tokens?)\.(?:json|txt|ya?ml|csv|ini|toml|db|sqlite)$/i
 
+// Stricter than what an opening refuses, so that copies already made still open.
+const MORE_KEYS = /-----BEGIN PGP PRIVATE KEY BLOCK-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|(?:passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|token|secret)["']?\s*[:=]\s*["']?[^\s"']/i
+export const looksSecret = (text: string): boolean => SECRET_TEXT.test(text) || MORE_KEYS.test(text)
+
 /** A path below the folder it belongs to, with nothing hidden, nothing above and nothing a disk refuses. PURE. */
 export function plainPath(path: unknown): path is string {
   if (typeof path !== 'string' || path.length > 1000) return false
@@ -38,7 +42,7 @@ async function fingerprint(path: string): Promise<{ sha256: string; bytes: numbe
     hash.update(part as Buffer); bytes += (part as Buffer).length
     // A key may sit across two reads: each one is looked at with the end of the one before.
     const seen = tail + (part as Buffer).toString('latin1')
-    secret ||= SECRET_TEXT.test(seen)
+    secret ||= looksSecret(seen)
     tail = seen.slice(-512)
   } }
   finally { await file.close() }

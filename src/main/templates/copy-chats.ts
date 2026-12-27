@@ -4,6 +4,7 @@ import type { SendMessageMeta, TranscriptEntry } from '../../shared/types'
 import { fields, text } from '../../shared/portable-role'
 import { appendEntry, db, getEntries, raiseHistoryFloor } from '../store/db'
 import { groupMessages, raiseTeamFloor } from '../store/groups'
+import { looksSecret } from './copy-files'
 import { ui } from '../ui-language'
 import { uiSystemEntry } from '../agent/turn/shared'
 import { UI } from '../../shared/ui-messages'
@@ -49,6 +50,7 @@ export function teamChatOf(groupId: number, keys: Map<string, string>): Said[] {
 /** Pasted pages bring invisible characters: they go, the words stay. Null for a text that looks like a secret. */
 export function portable(raw: string, limit = SAID_MAX_CHARS): string | null {
   const clean = raw.replace(/\r\n?/g, '\n').replace(/[\p{Bidi_Control}\u200b\ufeff]|(?![\t\n])\p{Cc}/gu, '').slice(0, limit)
+  if (looksSecret(clean)) return null
   try { return text(clean, limit) } catch { return null }
 }
 

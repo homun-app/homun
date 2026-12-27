@@ -293,7 +293,7 @@ function checked(raw: string): Manifest {
     const parts = typeof v.file === 'string' ? v.file.split('/') : []
     if (parts.length !== 2 || !plainPath(v.file)) throw Error('Invalid path')
     if (!bots.some(b => b.key === v.of) && !squads.some((_, i) => v.of === 's' + (i + 1))) throw Error('Unknown chat')
-    return { of: v.of as string, file: v.file, sha256: hash(v.sha256), bytes: v.bytes as number, messages: stamp(v.messages) }
+    return { of: v.of as string, file: v.file, sha256: hash(v.sha256), bytes: stamp(v.bytes), messages: stamp(v.messages) }
   })
   if (new Set(chats.map(c => c.of)).size !== chats.length) throw Error('Repeated chat')
   if (chats.reduce((n, c) => n + c.bytes, 0) > CHAT_BYTES || chats.reduce((n, c) => n + c.messages, 0) > CHAT_MESSAGES) throw Error('Too many messages')

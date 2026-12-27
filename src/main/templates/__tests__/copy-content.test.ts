@@ -4,7 +4,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { dirname, join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { exportCopy, importCopy, previewCopy } from '../copy'
-import { landFiles, plainPath } from '../copy-files'
+import { landFiles, looksSecret, plainPath } from '../copy-files'
 import { addGrant, appendEntry, createAgent, dataDir, db, getEntries, listAgents, memoryContextFloor, setDataDir, setSetting, updateAgent } from '../../store/db'
 import { addGroupMessage, botPostsLastHour, createGroup, getGroupCursor, groupMessages, listGroups } from '../../store/groups'
 import { closeMemoryEngine, openMemoryEngine } from '../../memory/engine'
@@ -153,7 +153,7 @@ it('changes nothing when a chat or a file was altered, moved, linked or removed'
   for (const change of [
     (m: any) => { m.files[0].path = '../fuori' }, (m: any) => { m.files[0].path = '.ssh/config'; m.files[0].file = 'file/Lea/.ssh/config' },
     (m: any) => { m.files[0].file = '../x/' + m.files[0].path }, (m: any) => { m.files[0].of = 'b9' }, (m: any) => { m.chats[0].of = 's7' },
-    (m: any) => { m.chats[0].messages++ }, (m: any) => { m.version = 1 }, (m: any) => { m.files.push(m.files[0]) }
+    (m: any) => { m.chats[0].messages++ }, (m: any) => { m.chats[0].bytes = '9' }, (m: any) => { delete m.chats[0].bytes }, (m: any) => { m.chats[0].bytes = 1e12 }, (m: any) => { m.version = 1 }, (m: any) => { m.files.push(m.files[0]) }
   ]) {
     const m = JSON.parse(manifest); change(m)
     writeFileSync(join(folder, 'homun.json'), JSON.stringify(m))
@@ -203,6 +203,11 @@ it('still opens a copy of the first version, and says which archived assistants 
   const seen = await previewCopy(folder)
   expect(seen).toMatchObject({ messages: 0, files: 0 })
   expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created', waiting: 0 })
+})
+
+it('recognises keys and passwords as people and programs write them', () => {
+  for (const yes of ['-----BEGIN PGP PRIVATE KEY BLOCK-----', 'AKIAABCDEFGHIJKLMNOP', 'DB_PASSWORD=x1', 'AWS_SECRET_ACCESS_KEY=x1', '{"password": "x1"}', 'pwd: x1']) expect(looksSecret(yes)).toBe(true)
+  for (const no of ['Ho cambiato la password ieri.', 'Il token scade a marzo', '-----BEGIN PGP PUBLIC KEY BLOCK-----']) expect(looksSecret(no)).toBe(false)
 })
 
 it('accepts only plain paths below their folder', () => {
