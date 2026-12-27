@@ -117,6 +117,7 @@ describe('C5: read-file/list-directory in modalità host', () => {
     // fase 11: il box è condiviso — la home di un altro bot è leggibile
     expect((await check('read-file', { path: join(BOX, 'home', 'agent_y', 'f.txt') }, 'agent_x')).kind).toBe('allow')
     expect((await check('list-directory', { path: '.' }, 'agent_x')).kind).toBe('allow')
+    expect((await check('list-directory', {}, 'agent_x')).kind).toBe('allow')
   })
 
   it('path fuori dal box → ask "legge fuori dal box condiviso"', async () => {

@@ -827,7 +827,7 @@ export async function check(
     (tool === 'read-file' || tool === 'list-directory') &&
     sandboxMode() === 'host' &&
     agentId &&
-    !resolveBoxPath(String(input.path ?? ''), boxRoot(), boxDir(agentId), realpathSync).ok
+    !resolveBoxPath(String(input.path ?? (tool === 'list-directory' ? '.' : '')), boxRoot(), boxDir(agentId), realpathSync).ok
   ) {
     return { kind: 'ask', reason: 'reads outside the shared box', ui: ui(UI.approvalReadsOutsideBox) }
   }
