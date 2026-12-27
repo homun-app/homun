@@ -247,7 +247,7 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
           <Button variant="ghost" disabled={busy} onClick={() => step === 1 || created.current ? onClose() : move(step - 1)}>
             {created.current ? <Trans>Chiudi</Trans> : step === 1 ? <Trans>Annulla</Trans> : <Trans>Indietro</Trans>}
           </Button>
-          <Button data-testid="bot-next" className="bg-foreground text-background" disabled={!canContinue} onClick={() => void advance()}>
+          <Button data-testid="bot-next" disabled={!canContinue} onClick={() => void advance()}>
             {created.current ? <Trans>Apri bot</Trans> : step < 3 ? <Trans>Continua</Trans> :
               full ? <Trans>Crea con accesso completo</Trans> : <Trans>Crea bot</Trans>}
           </Button>

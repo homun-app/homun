@@ -6,7 +6,7 @@
   "src/renderer/src/components/ApprovalsBanner.tsx": 0,
   "src/renderer/src/components/ApprovalsCenter.tsx": 32,
   "src/renderer/src/components/ApprovalsQueue.tsx": 0,
-  "src/renderer/src/components/BotDialogs.tsx": 45,
+  "src/renderer/src/components/BotDialogs.tsx": 43,
   "src/renderer/src/components/BotScreen.tsx": 37,
   "src/renderer/src/components/BoxSetupProgress.tsx": 40,
   "src/renderer/src/components/BriefCard.tsx": 5,
