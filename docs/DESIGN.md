@@ -104,6 +104,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
 | `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
+| `--panel-width` | clamp(380px, 36cqw, 640px) | the right column of a page (DetailColumn): 36% of the area, from 380 to 640 — not a content width |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
 | `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 | `--container-page` | var(--w-page) | the same measure as a container (max-w-page) |
@@ -336,7 +337,7 @@ The logo of a catalog app: the repo file (or a data: URL), and when it is missin
 Gallery: identita.
 
 ### avatar
-The bot mascot: the REAL drawing of bot/Bot (the five families h-creature · h-robo · h-device · jelly · pixel, the mascot palette --bot-c*), at the closed sizes `size` sm 20 · md 32 (default, rows) · lg 40 (headers) · xl 64; `state` changes eyes and antennas, `label` makes it an image with an accessible name. Do not redraw the mascot outside here and do not confuse the palettes: the status DOT is BotDot.
+The bot mascot: the REAL drawing of bot/Bot (the five families h-creature · h-robo · h-device · jelly · pixel, the mascot palette --bot-c*), at the closed sizes `size` sm 20 · md 24 (default: the row — the house of the ListRow sign — and the right column; approved mockups of 27 December 2026) · lg 40 (headers) · xl 64; `state` changes eyes and antennas, `label` makes it an image with an accessible name, `title` is the text the pointer reads (the bot's name when the row does not say it), `track` false and `dimmed` as the drawing takes them. Do not redraw the mascot outside here and do not confuse the palettes: the status DOT is BotDot.
 Gallery: identita.
 
 ### bot-dot
@@ -474,7 +475,7 @@ The empty state: the title, the SENTENCE that says what to do (the description t
 Gallery: superfici.
 
 ### list-group
-The group of flush rows: the group title (`text-label` grey) with the action on the right and, 4 px below, the rows. Still rows are divided by a hairline, clickable rows by 4 px so their hovers never touch — NO grey box around the rows, neither in pages nor in Settings. The distance between one group and the next is decided by whoever lists them (Stack gap-section).
+The group of flush rows: the group title (`text-label` grey) with the action on the right and, 4 px below, the rows. Still rows are divided by a hairline, clickable rows by 4 px so their hovers never touch — NO grey box around the rows, neither in pages nor in Settings. `inset` starts the title on the text of the rows (12 px in): for clickable rows, as in Activity. The distance between one group and the next is decided by whoever lists them (Stack gap-section).
 Gallery: elenchi.
 
 ### list-row
@@ -505,16 +506,20 @@ Gallery: plugin-lista, documento.
 The TEMPLATE of the Library document: shell at `reading` width (744 — the document is READ), the header of every page, level 30 above the list. The index can live in the fixed toolbar; the body is the rendered document.
 Gallery: gusci.
 
+### detail-column
+The RIGHT COLUMN of a page (the panel of the approved mockups of 27 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”) and below the body that scrolls on the panel lines (`inset="panel-scroll"`: 20 on the left, the hairline on the right), 16 above, 24 below, its blocks 16 apart. Wide `--panel-width` (36% of the area, 380–640); under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`.
+Gallery: gusci.
+
 ### detail-page
 The TEMPLATE of the detail page of a thing (plugin, server): the list page header with “back”, icon or logo, title and actions; the SAME `page` width (the detail page is no narrower than the list that opened it); its tabs in the toolbar; the body with ListGroup sections. It sits at level 30 above the page (20).
 Gallery: gusci.
 
 ### list-page
-The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
+The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action (`indietro`: the discreet ‹ of a page opened over the chat) → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
 Gallery: gusci.
 
 ### page-shell
-The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
+The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge; `panel` is the right column, DetailColumn: with it the page becomes a column beside it and takes the rest of the area) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
 Gallery: plugin-lista, libreria-griglia.
 
 ### section
@@ -587,7 +592,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
+**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action; `indietro` is the discreet ‹ of the page opened over the chat, which the sidebar closes too) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`; `panel` is the right column (DetailColumn) of the chosen row — Activity: a click on a row opens it, and its «Apri la chat» opens the bot's chat on the job. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
 **Settings** (approved mockups of 27 December 2026): the whole window (`DialogContent full`), still a dialog: Esc closes and the keyboard stays inside. On the left 240 px in the colour of the sidebar: “Back to Homun”, the search, the sections as 34 px rows, then the bots. On the right the 46 px head with the name of the section and the ✕, and below it the only part that scrolls, at `settings` width. Under 1000 px the left column hides behind a button in the head. A page is `SettingsPage` (30 px between groups) with `SettingsGroup` and `SettingsRow`: name, one sentence in `text-small` grey, the control on the right, a hairline between rows, no grey boxes. Buttons in rows are `secondary`; one that deletes is `destructive`, a red word. A choice among a few is a `Segmented`, among many a `Select`, and `ChoiceCards` when each needs a sentence. A connected source has its logo on a 32 px tile (`SettingsRow leading`), its state in words and “Open”; adding one is a card at the top of the page, with a `Segmented wide`.

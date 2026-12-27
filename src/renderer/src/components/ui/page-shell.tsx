@@ -136,7 +136,7 @@ export function PageColumn({ width, inset = 'page', children, className, testId,
 }
 
 export function PageShell({
-  width, header, description, toolbar, children, testId, z = 20, headName = 'pagina', contentClassName, scrollTestId
+  width, header, description, toolbar, panel, children, testId, z = 20, headName = 'pagina', contentClassName, scrollTestId
 }: {
   /** la larghezza del contenuto, in tutte le colonne del guscio (PageColumn la legge da qui se non la riceve) */
   width: PageWidth
@@ -149,6 +149,12 @@ export function PageShell({
    * allo stesso margine del contenuto
    */
   toolbar?: ReactNode
+  /**
+   * the right column (DetailColumn): when there is one the page takes the rest
+   * of the area; without it the root stays the column of always (header,
+   * toolbar and the scrolling body are its direct children)
+   */
+  panel?: ReactNode
   /** il contenuto che scorre */
   children: ReactNode
   /** il testid della radice (plugin-page, plugin-card: quelli di oggi restano) */
@@ -169,10 +175,11 @@ export function PageShell({
     <PageWidthContext.Provider value={width}>
       <HeadNameContext.Provider value={headName}>
         <div
-          className={cn('no-drag @container absolute inset-0 flex flex-col bg-background', LAYER[z])}
+          className={cn('no-drag @container absolute inset-0 flex bg-background', LAYER[z], panel === undefined && 'flex-col')}
           data-page-shell="root"
           data-testid={testId}
         >
+          <Area panel={panel !== undefined}>
           {/* TAL QUALE, senza colonna intorno: il ColumnHead della testata
               deve essere largo quanto l'area (è la fascia di trascinamento).
               I tre slot fermi portano px-1.5 (6 px per lato): la barra di
@@ -214,8 +221,15 @@ export function PageShell({
           >
             <PageColumn className={cn('pt-5 pb-10', contentClassName)}>{children}</PageColumn>
           </div>
+          </Area>
+          {panel}
         </div>
       </HeadNameContext.Provider>
     </PageWidthContext.Provider>
   )
+}
+
+/** With a right column the page is a column itself, beside it; without one its children are the root's own (no node in between). */
+function Area({ panel, children }: { panel: boolean; children: ReactNode }): ReactNode {
+  return panel ? <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div> : <>{children}</>
 }

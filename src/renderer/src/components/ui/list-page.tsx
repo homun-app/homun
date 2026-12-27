@@ -16,7 +16,7 @@ import { UnderlineTabs } from './underline-tabs'
  * non ci sono, la ricerca — poi `pillole` e `vista` a destra; con `toolbar`
  * si passa la barra già fatta.
  */
-export function ListPage<T extends string>({ titolo, icona, logo, azione, schede, toolbar, ricerca, pillole, vista, children, testId, headName, contentClassName }: {
+export function ListPage<T extends string>({ titolo, icona, logo, azione, indietro, schede, toolbar, ricerca, pillole, vista, panel, children, testId, headName, contentClassName }: {
   /** il titolo della pagina (testo di pagina, font-display: lo mette la testata) */
   titolo: ReactNode
   /** l'icona da 20 accanto al titolo */
@@ -25,6 +25,12 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, schede
   logo?: ReactNode
   /** l'azione principale della testata, a destra («Aggiungi») */
   azione?: ReactNode
+  /**
+   * il «‹ indietro» della pagina aperta sopra la chat (Activity, Library):
+   * where it returns and its name. The sidebar closes the page too, so it is
+   * the discreet ghost button at the left of the title, never an action
+   */
+  indietro?: { onClick(): void; label: string; testId?: string }
   /** UN livello di schede (UnderlineTabs), a sinistra della barra; le «strade» interne diventano pillole */
   schede?: { tabs: ReadonlyArray<readonly [T, ReactNode]>; value: T; onChange(v: T): void; testId?: string }
   /** la barra già fatta (PageToolbar): senza, la si compone con schede/ricerca/pillole/vista */
@@ -35,6 +41,8 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, schede
   pillole?: ReactNode
   /** lo slot della vista a destra della barra */
   vista?: ReactNode
+  /** la colonna a destra (DetailColumn): the detail of the chosen row; the page takes the rest of the area */
+  panel?: ReactNode
   /** il corpo che scorre: ListGroup/ListRow, oppure DataTable */
   children: ReactNode
   testId?: string
@@ -56,8 +64,9 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, schede
       testId={testId}
       z={20}
       headName={headName}
-      header={<PageHeader title={titolo} icon={icona} logo={logo} actions={azione} />}
+      header={<PageHeader title={titolo} icon={icona} logo={logo} back={indietro} actions={azione} />}
       toolbar={barra}
+      panel={panel}
       contentClassName={contentClassName}
     >
       {children}

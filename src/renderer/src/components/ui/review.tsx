@@ -19,7 +19,14 @@ export function ReviewList({ children }: { children: ReactNode }) {
   return <div className="max-h-[50dvh] space-y-4 overflow-y-auto scroll-thin">{children}</div>
 }
 
-export function ReviewDetails({ rows }: { rows: { label: ReactNode; value: string }[] }) {
+/** `lines`: one fact per line, with a hairline below, as in the right column of a page. */
+export function ReviewDetails({ rows, lines }: { rows: { label: ReactNode; value: string }[]; lines?: boolean }) {
+  if (lines) return <dl>
+    {rows.map(({ label, value }, i) => <div key={i} className="flex gap-4 border-b border-border py-nav-inset">
+      <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
+      <dd dir="auto" className="min-w-0 wrap-anywhere">{value}</dd>
+    </div>)}
+  </dl>
   return <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
     {rows.map(({ label, value }, i) => <div key={i} className="contents">
       <dt className="text-muted-foreground">{label}</dt>

@@ -304,8 +304,10 @@ msgstr "{0} and {1} per million"
 msgid "{0} g"
 msgstr "{0} d"
 
+#. placeholder {0}: Math.floor(ms / ORA)
 #. placeholder {0}: Math.round(s / 3600)
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{0} h"
 msgstr "{0} h"
 
@@ -329,8 +331,10 @@ msgstr "{0}k"
 msgid "{0} milioni di"
 msgstr "{0} million"
 
+#. placeholder {0}: Math.floor(ms / MINUTO)
 #. placeholder {0}: Math.round(s / 60)
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{0} min"
 msgstr "{0} min"
 
@@ -559,6 +563,14 @@ msgstr "{got} GB of {size}"
 msgid "{h} h"
 msgstr "{h} h"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "{h} ore"
+msgstr "{h} hours"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "{h} ore e {m} minuti"
+msgstr "{h} hours and {m} minutes"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.notABot"
@@ -646,6 +658,7 @@ msgid "{n, plural, one {# strumento} other {# strumenti}}"
 msgstr "{n, plural, one {# tool} other {# tools}}"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{n} minuti"
 msgstr "{n} minutes"
 
@@ -1079,6 +1092,10 @@ msgstr "Fit to view"
 msgid "Adattamenti di Homun"
 msgstr "Homun’s adaptations"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "adesso"
+msgstr "now"
+
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Adesso · aggiunte sottolineate"
 msgstr "Now · additions underlined"
@@ -1256,6 +1273,10 @@ msgstr "Helpers"
 msgid "al lavoro"
 msgstr "working"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Al lavoro"
+msgstr "Working"
+
 #: src/renderer/src/components/JobCost.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "almeno {usd}"
@@ -1418,6 +1439,10 @@ msgstr "also in {0}"
 msgid "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 msgstr "Including those already written, personal and of the teams. Attachments, metadata, tasks, memory, logs and earlier backups may stay unencrypted."
 
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Ancora nessun lavoro"
+msgstr "No jobs yet"
+
 #: src/renderer/src/components/Chat.tsx
 msgid "ancora nessun passo"
 msgstr "no steps yet"
@@ -1478,13 +1503,14 @@ msgstr "Cancel mission"
 msgid "Annullata"
 msgstr "Cancelled"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "annullato"
 msgstr "cancelled"
 
 #: src/renderer/src/components/LibraryCards.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Annullato"
 msgstr "Cancelled"
 
@@ -1664,6 +1690,7 @@ msgstr "Open the sidebar"
 msgid "Apri la barra (⌘\\)"
 msgstr "Open the sidebar (⌘\\)"
 
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Apri la chat"
 msgstr "Open the chat"
@@ -1795,7 +1822,6 @@ msgstr "They reach the command as environment variables. Secret ones are saved e
 msgid "Aspetta la tua risposta"
 msgstr "Waiting for your answer"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/StateSign.tsx
 #: src/renderer/src/components/SubagentCard.tsx
@@ -1804,6 +1830,7 @@ msgstr "waiting for you"
 
 #: src/renderer/src/bot/bot-state.ts
 #: src/renderer/src/components/TeamMap.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Aspetta te"
 msgstr "Waiting for you"
 
@@ -2696,6 +2723,10 @@ msgstr "Close the panel"
 msgid "Chiudi la barra (⌘\\)"
 msgstr "Close the sidebar (⌘\\)"
 
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Chiudi la colonna"
+msgstr "Close the column"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Chiusa"
@@ -2972,10 +3003,14 @@ msgstr "Finish signing in to {0} in the browser…"
 msgid "completato"
 msgstr "completed"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Completato"
 msgstr "Completed"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Completato in {dur}"
+msgstr "Completed in {dur}"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Composio"
@@ -4221,6 +4256,10 @@ msgstr "Download failed: {failed}"
 msgid "download settimanali: {0}"
 msgstr "weekly downloads: {0}"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Durata"
+msgstr "Duration"
+
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
 msgstr "It’s what makes your bot think. It gets tested right away, before saving."
@@ -4746,6 +4785,7 @@ msgstr "Filter by type"
 msgid "Filtri"
 msgstr "Filters"
 
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Filtro"
 msgstr "Filter"
@@ -5049,9 +5089,9 @@ msgstr "Opened {host}"
 msgid "Ha aperto una pagina"
 msgstr "Opened a page"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "ha bisogno di te"
-msgstr "needs you"
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Ha bisogno di te"
+msgstr "Needs you"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha cercato lo strumento giusto"
@@ -5070,9 +5110,9 @@ msgstr "Asked {name}: {0}"
 msgid "Ha chiesto a un aiutante"
 msgstr "Asked a helper"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "ha chiesto il tuo intervento"
-msgstr "requested your input"
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Ha chiesto il tuo intervento"
+msgstr "Asked you to step in"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha collegato {app}"
@@ -5302,6 +5342,10 @@ msgstr "Commands that are on keep running on their own in routines. For the othe
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot."
 msgstr "Commands run directly on the Mac, with approvals; no bot browser."
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "I compiti dei bot e le loro routine finiscono qui."
+msgstr "The jobs of the bots and their routines end up here."
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "I dati restano qui, tranne con i modelli nel cloud."
@@ -5745,6 +5789,10 @@ msgstr "The model is unavailable (provider rate limit): the round is suspended. 
 msgid "notice.modelNotResponding"
 msgstr "The model did not respond in time and the bot stopped."
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "il modello non risponde"
+msgstr "the model does not answer"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Il modello precedente ha sbagliato un calcolo."
 msgstr "The previous model got a calculation wrong."
@@ -6120,16 +6168,15 @@ msgstr "queued"
 msgid "In coda per {name} · parte alle {0}"
 msgstr "Queued for {name} · starts at {0}"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "in corso"
 msgstr "in progress"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/ui/step-row.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "In corso"
 msgstr "In progress"
 
@@ -6261,6 +6308,10 @@ msgstr "{0} server address"
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Ingrandisci"
 msgstr "Zoom in"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Inizio"
+msgstr "Start"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Inserisci un valore"
@@ -6937,7 +6988,7 @@ msgstr "Book"
 msgid "Licenza"
 msgstr "License"
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "limite d'uso"
 msgstr "usage limit"
 
@@ -7286,13 +7337,13 @@ msgstr "Model"
 msgid "L’azione potrebbe essere già avvenuta. Verifica prima di ripeterla."
 msgstr "The action may have already happened. Check before trying again."
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "esito da verificare"
 msgstr "verify outcome"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "modello che non risponde"
-msgstr "model not responding"
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Esito da verificare"
+msgstr "Outcome to check"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Modello dei bot"
@@ -7333,7 +7384,7 @@ msgstr "built-in model · slower"
 msgid "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
 msgstr "Built-in model unavailable or disabled. Only explicit integer products backed by an excerpt are checked."
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "modello senza credito"
 msgstr "model out of credit"
 
@@ -7663,8 +7714,12 @@ msgid "nessun intermediario"
 msgstr "no intermediary"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-msgid "Nessun lavoro qui: i compiti dei bot e le loro routine finiscono in questo elenco."
-msgstr "No jobs here: the bots’ tasks and their routines end up in this list."
+msgid "Nessun lavoro con questo filtro"
+msgstr "No jobs with this filter"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Nessun lavoro contiene «{search}»"
+msgstr "No jobs contain “{search}”"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Nessun messaggio nella squadra."
@@ -8168,7 +8223,6 @@ msgstr "Not responding"
 msgid "Non riusciti"
 msgstr "Failed"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "non riuscito"
@@ -8177,9 +8231,15 @@ msgstr "failed"
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/ui/step-row.tsx
+#: src/renderer/src/lib/activity-rows.ts
 #: src/renderer/src/lib/ui-text.ts
 msgid "Non riuscito"
 msgstr "Didn't work"
+
+#. placeholder {0}: t(REASON_LABELS[reason])
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Non riuscito: {0}"
+msgstr "Failed: {0}"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "Non riuscito: chiedi al bot di riprovare il collegamento."
@@ -8790,6 +8850,10 @@ msgstr "I need a model to answer you."
 msgid "Per sviluppatori"
 msgstr "For developers"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "per un motivo sconosciuto"
+msgstr "for an unknown reason"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Per una correzione generale, scrivi cosa cambiare."
 msgstr "Describe what to change for a general revision."
@@ -9143,6 +9207,7 @@ msgstr "Protection"
 msgid "Prova"
 msgstr "Test"
 
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Prova con altre parole."
 msgstr "Try other words."
@@ -10116,10 +10181,6 @@ msgid "Rosso"
 msgstr "Red"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-msgid "routine"
-msgstr "routine"
-
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/lib/opening-rows.ts
@@ -10169,6 +10230,10 @@ msgstr "Routine \"{title}\" late (due: {late})"
 msgid "event.routineUpdate"
 msgstr "Routine updated: {name}"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Routine al lavoro"
+msgstr "Routine at work"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "event.routineResume"
@@ -10198,6 +10263,10 @@ msgstr "Routine paused: {name}"
 #: src/shared/ui-messages.ts
 msgid "rpc.routineNotFound"
 msgstr "Routine not found"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Routine, completata"
+msgstr "Routine, completed"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Routine:"
@@ -10395,6 +10464,10 @@ msgstr "Discarded"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Scegli"
 msgstr "Choose"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Scegli «Tutti» per vedere gli altri lavori."
+msgstr "Choose “All” to see the other jobs."
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Scegli cosa i bot possono fare da soli. Le regole valgono per tutti i bot che usano questo plugin."
@@ -11933,6 +12006,10 @@ msgstr "A gateway guards access to all the apps you connect there: it is a third
 msgid "approval.useAppSend"
 msgstr "Pressing Return in {app} can send something: this action always asks."
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un minuto"
+msgstr "a minute"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusEverything"
@@ -13366,6 +13443,14 @@ msgstr "All files, including subfolders"
 msgid "Un solo file"
 msgstr "One file"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un'ora"
+msgstr "an hour"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un'ora e {m} minuti"
+msgstr "an hour and {m} minutes"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Una chiamata web"
 msgstr "A web call"
@@ -13507,14 +13592,6 @@ msgstr "KiB"
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Calendario"
 msgstr "Calendar"
-
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "Cronologia"
-msgstr "History"
-
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "In attesa di te"
-msgstr "Waiting for you"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx

@@ -3,10 +3,12 @@
 // dalla fase catalogo app ai soli server/plugin), le righe dell'Attività
 // (activity-rows) e i filtri della Libreria (library-view). Il modello
 // dell'elenco unico delle app sta in catalogo-app-view.test.ts.
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { i18n, type MessageDescriptor } from '@lingui/core'
 import { nextModelProbe, EMPTY_MODEL_PROBE } from '../model-probe'
 import { appsViewModel, botsLabelOf, serverRowStatus } from '../apps-view'
-import { activityRows } from '../activity-rows'
+import { activityRows, activityGroups, activityOutcome, activitySide, activityFacts, durationWords } from '../activity-rows'
+import { dayKeyOf } from '../activity-row'
 import { libraryRows } from '../library-view'
 import type { ConnectorInfo, GlobalActivityData } from '../../../../shared/types'
 
@@ -123,6 +125,104 @@ describe('activityRows (C5)', () => {
     expect(activityRows(data, 'all', 'bitcoin').map((r) => r.key)).toEqual(['task:4'])
     expect(activityRows(data, 'all', 'link verificati').map((r) => r.key)).toEqual(['task:3'])
     expect(activityRows(data, 'all', 'rassegn').map((r) => r.key)).toEqual(['run:10', 'task:3'])
+  })
+})
+
+// ---- Attività (approved mockups of 27 December 2026): groups, outcome, side and facts of a row ----
+
+describe('activityGroups, activityOutcome, activitySide, activityFacts', () => {
+  // the messages are the source ones (the catalogs are fixed by whoever integrates)
+  beforeAll(() => { i18n.load('it', {}); i18n.activate('it') })
+  const t = (m: MessageDescriptor): string => i18n.t(m)
+  // noon: the minutes and the hours before `now` never cross midnight
+  const now = new Date().setHours(12, 0, 0, 0)
+  const giorno = 86_400_000
+  const minuto = 60_000
+  const data: GlobalActivityData = {
+    tasks: [
+      { id: 1, agentId: 'a1', title: 'Confronto dei tre listini', status: 'done', automatic: 0, createdAt: now - 4 * minuto, updatedAt: now - minuto, summary: 'Per la farina conviene Rossi.' },
+      { id: 2, agentId: 'a1', title: 'Preventivo', status: 'done', automatic: 0, createdAt: now - giorno - 5 * minuto, updatedAt: now - giorno, summary: null },
+      { id: 3, agentId: 'a2', title: 'Riepilogo della posta', status: 'failed', automatic: 0, createdAt: now - 3 * minuto, updatedAt: now - 2 * minuto, summary: null },
+      { id: 4, agentId: 'a2', title: 'Ordine per Rossi', status: 'working', automatic: 0, createdAt: now - 2 * minuto, updatedAt: now - minuto, summary: null },
+      { id: 5, agentId: 'a1', title: 'Sollecito', status: 'failed', automatic: 0, createdAt: now - 9 * minuto, updatedAt: now - 8 * minuto, summary: null }
+    ],
+    runs: [
+      { id: 10, routineId: 1, agentId: 'a3', title: 'Novità della settimana', startedAt: now - 10 * minuto, endedAt: now - 6 * minuto, outcome: 'ok', reason: null },
+      { id: 11, routineId: 2, agentId: 'a3', title: 'Backup', startedAt: now - 20 * minuto, endedAt: null, outcome: 'ok', reason: null },
+      { id: 12, routineId: 3, agentId: 'a4', title: 'Avviso prezzo', startedAt: now - 30 * minuto, endedAt: now - 25 * minuto, outcome: 'failed', reason: 'not-responding' },
+      { id: 13, routineId: 4, agentId: 'a4', title: 'Controllo', startedAt: now - 40 * minuto, endedAt: now - 35 * minuto, outcome: 'failed', reason: 'unverified' }
+    ],
+    waiting: ['a5']
+  }
+  const rows = activityRows(data, 'all', '')
+  const row = (key: string) => rows.find((r) => r.key === key)!
+
+  it('i gruppi: «Aspetta te» e «In corso» in cima, poi ciò che è finito per giorno («Oggi», «Ieri»), senza i gruppi vuoti e senza il conteggio nel titolo', () => {
+    const gruppi = activityGroups(rows, now)
+    expect(gruppi.map((g) => g.key)).toEqual(['waiting', 'running', String(dayKeyOf(now)), String(dayKeyOf(now - giorno))])
+    expect([i18n.t(gruppi[0]!.label as MessageDescriptor), i18n.t(gruppi[1]!.label as MessageDescriptor)]).toEqual(['Aspetta te', 'In corso'])
+    expect(gruppi.slice(2).map((g) => (typeof g.label === 'string' ? g.label : i18n.t(g.label)))).toEqual(['Oggi', 'Ieri'])
+    expect(gruppi[0]!.items.map((r) => r.key)).toEqual(['waiting:a5'])
+    // in corso: il tocco più recente in cima
+    expect(gruppi[1]!.items.map((r) => r.key)).toEqual(['task:4', 'run:11'])
+    // oggi, dal più recente (l'ora in cui è finito): il task finito un minuto fa, il fallito, la routine, poi gli altri
+    expect(gruppi[2]!.items.map((r) => r.key)).toEqual(['task:1', 'task:3', 'run:10', 'task:5', 'run:12', 'run:13'])
+    expect(gruppi[3]!.items.map((r) => r.key)).toEqual(['task:2'])
+    // senza attese né lavori in corso restano solo i giorni
+    const fermi = rows.filter((r) => r.status !== 'waiting' && r.status !== 'running')
+    expect(activityGroups(fermi, now).map((g) => g.key)).toEqual([String(dayKeyOf(now)), String(dayKeyOf(now - giorno))])
+    expect(activityGroups([], now)).toEqual([])
+  })
+
+  it('l\'esito in parole: il colore dell\'attesa se aspetta te, rosso se non riuscito (col motivo in parole, mai il codice), grigio il resto; la durata solo se i dati la danno, il costo mai', () => {
+    expect(activityOutcome(row('waiting:a5'), t, now)).toEqual({ text: 'Ha bisogno di te', tone: 'waiting' })
+    expect(activityOutcome(row('task:4'), t, now)).toEqual({ text: 'Al lavoro', tone: 'muted' })
+    expect(activityOutcome(row('run:11'), t, now)).toEqual({ text: 'Routine al lavoro', tone: 'muted' })
+    expect(activityOutcome(row('task:1'), t, now)).toEqual({ text: 'Completato in 3 minuti', tone: 'muted' })
+    expect(activityOutcome(row('run:10'), t, now)).toEqual({ text: 'Routine, completata', tone: 'muted' })
+    expect(activityOutcome(row('task:3'), t, now)).toEqual({ text: 'Non riuscito', tone: 'destructive' })
+    expect(activityOutcome(row('run:12'), t, now)).toEqual({ text: 'Non riuscito: il modello non risponde', tone: 'destructive' })
+    expect(activityOutcome(row('run:13'), t, now)).toEqual({ text: 'Esito da verificare', tone: 'destructive' })
+    const annullato = activityRows({ ...data, waiting: [], tasks: [{ ...data.tasks[0]!, status: 'cancelled' }], runs: [] }, 'all', '')[0]!
+    expect(activityOutcome(annullato, t, now)).toEqual({ text: 'Annullato', tone: 'muted' })
+    const chiesto = activityRows({ tasks: [], waiting: [], runs: [{ id: 1, routineId: 1, agentId: 'a', title: 'Alfa', startedAt: 1, endedAt: 2, outcome: 'input_requested', reason: null }] }, 'all', '')[0]!
+    expect(activityOutcome(chiesto, t, now)).toEqual({ text: 'Ha chiesto il tuo intervento', tone: 'muted' })
+  })
+
+  it('a destra: chi aspetta te «adesso», chi lavora da quanto tempo, il resto l\'ora', () => {
+    expect(activitySide(row('waiting:a5'), t, now)).toBe('adesso')
+    expect(activitySide(row('run:11'), t, now)).toBe('20 min')
+    expect(activitySide(row('task:4'), t, now)).toBe('2 min')
+    expect(activitySide(row('task:1'), t, now)).toMatch(/^\d\d:\d\d$/)
+    // chi lavora senza un inizio noto dice l'ora dell'ultimo tocco
+    expect(activitySide({ ...row('run:11'), startedAt: 0 }, t, now)).toMatch(/^\d\d:\d\d$/)
+  })
+
+  it('i fatti della colonna: inizio e durata di ciò che è finito; solo l\'inizio di chi lavora; niente per chi aspetta; il costo non c\'è', () => {
+    expect(activityFacts(row('task:1'), t, now)).toEqual([{ label: 'Inizio', value: expect.stringMatching(/^\d\d:\d\d$/) }, { label: 'Durata', value: '3 minuti' }])
+    expect(activityFacts(row('run:10'), t, now).map((f) => f.label)).toEqual(['Inizio', 'Durata'])
+    expect(activityFacts(row('task:1'), t, now)[1]!.value).toBe('3 minuti')
+    expect(activityFacts(row('task:4'), t, now).map((f) => f.label)).toEqual(['Inizio'])
+    expect(activityFacts(row('waiting:a5'), t, now)).toEqual([])
+    // ieri: il giorno con l'ora
+    expect(activityFacts(row('task:2'), t, now)[0]!.value).not.toMatch(/^\d\d:\d\d$/)
+    // una durata sotto il minuto non si dice
+    const breve = activityRows({ tasks: [{ ...data.tasks[0]!, createdAt: now - 30_000, updatedAt: now - 1000 }], runs: [], waiting: [] }, 'all', '')[0]!
+    expect(activityFacts(breve, t, now).map((f) => f.label)).toEqual(['Inizio'])
+    expect(activityOutcome(breve, t, now).text).toBe('Completato')
+  })
+
+  it('le durate in parole: un minuto, i minuti, un\'ora, le ore e i minuti; sotto un minuto niente', () => {
+    expect(durationWords(null, t)).toBeNull()
+    expect(durationWords(59_999, t)).toBeNull()
+    expect(durationWords(60_000, t)).toBe('un minuto')
+    expect(durationWords(4 * 60_000, t)).toBe('4 minuti')
+    expect(durationWords(3_600_000, t)).toBe("un'ora")
+    expect(durationWords(3_600_000 + 5 * 60_000, t)).toBe("un'ora e 5 minuti")
+    expect(durationWords(2 * 3_600_000, t)).toBe('2 ore')
+    expect(durationWords(2 * 3_600_000 + 30 * 60_000, t)).toBe('2 ore e 30 minuti')
+    expect(durationWords(2 * 3_600_000 + 59 * 60_000, t)).toBe('2 ore e 59 minuti')
+    expect(durationWords(3 * 3_600_000 - 30_000, t)).toBe('3 ore')
   })
 })
 

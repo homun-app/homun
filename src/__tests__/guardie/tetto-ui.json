@@ -1,7 +1,7 @@
 {
-  "__totale": 1399,
+  "__totale": 1389,
   "src/renderer/src/App.tsx": 29,
-  "src/renderer/src/components/ActivityPanel.tsx": 10,
+  "src/renderer/src/components/ActivityPanel.tsx": 0,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
   "src/renderer/src/components/ApprovalsBanner.tsx": 0,
   "src/renderer/src/components/ApprovalsCenter.tsx": 1,
