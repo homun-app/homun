@@ -196,6 +196,18 @@ describe('earlier reports of a routine', () => {
     expect(of(opening('Usato'), end())).toEqual([[start], [], true])
     expect(of(opening('Usato'), said('97 €'), end())).toEqual([[start, '97 €'], [], true])
   })
+  // Stop between the two leaves the setup message in a turn that only activates the routine.
+  it('counts what the bot said while activating the routine when Stop had cut the turn that created it', () => {
+    const did = (action: string, name = 'Usato') => entry('event', 'Routine', { automation: { action, id: 1, name } })
+    const setup = (name = 'Usato') => [entry('message', 'ogni lunedì', {}, 'user'), did('create'), entry('event', 'Turno interrotto', { turnEnd: 'STOPPED' }),
+      entry('message', 'Continua', {}, 'user'), did('resume', name), said('Attiva. A102, 98 €'), end()]
+    const of = (list: E[]) => { const all = [...list, opening('Usato')], r = earlierRoutineReports(all, all.at(-1)!.id, 'Usato'); return [r.reports.map(x => x.text), r.setup.map(x => x.text)] }
+    expect(of(setup())).toEqual([[], ['Attiva. A102, 98 €']])
+    expect(of([...setup(), opening('Usato'), end()])).toEqual([['Attiva. A102, 98 €'], []])
+    expect(of(setup('Altro'))).toEqual([[], []])
+    // Once a run has finished, switching the routine back on is not a report.
+    expect(of([...setup(), opening('Usato'), end(), entry('message', 'riattivala', {}, 'user'), did('resume'), said('Riattivata.'), end()])).toEqual([['Attiva. A102, 98 €'], []])
+  })
   it('notices a run that read no source although an earlier one did', () => {
     const used = (name: string, meta: object = {}) => { const c = 'c' + id; return [entry('tool-call', name, { id: c, name }), entry('tool-result', 'ok', { callId: c, ...meta }, 'system')] }
     const skipped = (before: () => E[], now: () => E[]) => { const past = [opening('Usato'), ...before(), end()], o = opening('Usato'); return routineSkippedSource([...past, o, ...now()], o.id, 'Usato') }

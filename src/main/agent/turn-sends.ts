@@ -215,7 +215,8 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
       own = run = false
     }
     const created = m?.automation as { action?: unknown; name?: unknown } | undefined
-    if (created?.action === 'create' && created.name === title) own = true
+    // Stop can fall between the two: the setup message is then in the turn that activates it.
+    if ((created?.action === 'create' || (created?.action === 'resume' && !ran)) && created.name === title) own = true
     const text = (m?.message as { type?: unknown; text?: unknown } | undefined)
     if (!own || e.kind !== 'send-message' || e.role !== 'assistant' || m?.agentSend || text?.type !== 'text' ||
         typeof text.text !== 'string' || !text.text.trim()) continue
