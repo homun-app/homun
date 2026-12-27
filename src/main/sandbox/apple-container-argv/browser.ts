@@ -1,7 +1,7 @@
 // Sandbox — il browser del bot: volume, root, writable, profilo, lock, MCP col gateway e file.
 // apple-container-argv.ts riesporta i nomi pubblici di tutti i moduli.
 
-import { CONTAINER_USER, BROWSER_USER, BROWSER_VOLUME, BROWSER_MOUNT, boxHomePath, browserStateDir, browserPidFile, browserProfilePath, DOCKER_BROWSER_WRAPPER_SH, DOCKER_BROWSER_DESKTOP_WRAPPER_SH, DOCKER_BROWSER_PID_BOOT_SH, browserMcpFlags } from '../docker-argv'
+import { CONTAINER_USER, BROWSER_USER, BROWSER_VOLUME, BROWSER_MOUNT, boxHomePath, browserStateDir, browserPidFile, browserProfilePath, DOCKER_BROWSER_WRAPPER_SH, DOCKER_BROWSER_DESKTOP_WRAPPER_SH, DOCKER_BROWSER_PID_BOOT_SH, DOCKER_WRITE_B64_SH, browserMcpFlags } from '../docker-argv'
 import { browserMcpFlagsWithGateway } from './network'
 
 // ---- il browser del bot (wrapper e flag di Docker; il proxy al GATEWAY) ----
@@ -78,4 +78,16 @@ export function appleBrowserReadB64Argv(container: string, path: string): string
 
 export function appleBrowserRmFileArgv(container: string, path: string): string[] {
   return ['exec', '-u', BROWSER_USER, container, 'rm', '-f', '--', path]
+}
+
+export function appleBrowserStatSizeArgv(container: string, path: string): string[] {
+  return ['exec', '-u', BROWSER_USER, container, 'stat', '-c', '%s', '--', path]
+}
+
+export function appleBrowserPutB64Argv(container: string, path: string): string[] {
+  return ['exec', '-i', '-u', BROWSER_USER, '-w', BROWSER_MOUNT, container, 'sh', '-c', DOCKER_WRITE_B64_SH, 'sh', path]
+}
+
+export function appleBrowserRmDirArgv(container: string, path: string): string[] {
+  return ['exec', '-u', BROWSER_USER, container, 'rm', '-rf', '--', path]
 }

@@ -57,7 +57,8 @@ export const FACADES: Record<string, FacadeSpec> = {
       tabs: { internal: 'browser_tabs', line: 'new/select/close' },
       back: { internal: 'browser_back', line: 'previous page' },
       close: { internal: 'browser_close', line: 'end page' },
-      screenshot: { internal: 'browser_screenshot', line: 'page or ref' }
+      screenshot: { internal: 'browser_screenshot', line: 'page or ref' },
+      upload: { internal: 'browser_upload', line: 'send your file by ref' }
     }
   },
   document: {

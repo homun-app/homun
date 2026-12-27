@@ -108,6 +108,9 @@ export interface BoxEngineArgv {
   browserReadB64(container: string, path: string): string[]
   browserWriteB64(container: string, path: string): string[]
   browserRmFile(container: string, path: string): string[]
+  browserStatSize(container: string, path: string): string[]
+  browserPutB64(container: string, path: string): string[]
+  browserRmDir(container: string, path: string): string[]
 
   // ---- il desktop/schermo del bot ----
   screenControlVnc(owner: string, display: string): string[]

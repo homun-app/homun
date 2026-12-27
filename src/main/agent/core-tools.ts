@@ -82,7 +82,7 @@ export const TOOL_GROUPS: ReadonlyArray<ToolGroup> = [
     tools: [
       'browser_open', 'browser_snapshot', 'browser_click', 'browser_type', 'browser_select',
       'browser_press_key', 'browser_back', 'browser_wait', 'browser_tabs', 'browser_screenshot',
-      'browser_close', 'request_takeover', 'computer_observe', 'computer_act'
+      'browser_close', 'browser_upload', 'request_takeover', 'computer_observe', 'computer_act'
     ]
   },
   {

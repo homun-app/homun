@@ -98,6 +98,9 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
     expect(a.browserReadFile('c', '/browser/f')).toEqual(d.dockerBrowserReadFileArgv('c', '/browser/f'))
     expect(a.browserReadB64('c', '/browser/f')).toEqual(d.dockerBrowserReadB64Argv('c', '/browser/f'))
     expect(a.browserRmFile('c', '/browser/f')).toEqual(d.dockerBrowserRmFileArgv('c', '/browser/f'))
+    expect(a.browserStatSize('c', '/browser/f')).toEqual(d.dockerBrowserStatSizeArgv('c', '/browser/f'))
+    expect(a.browserPutB64('c', '/browser/f')).toEqual(d.dockerBrowserPutB64Argv('c', '/browser/f'))
+    expect(a.browserRmDir('c', '/browser/d')).toEqual(d.dockerBrowserRmDirArgv('c', '/browser/d'))
     expect(a.screenControlVnc('own', ':0')).toEqual(d.dockerScreenControlVncArgv('own', ':0'))
     expect(a.screenControlPidRead('c', 'own')).toEqual(d.dockerScreenControlPidReadArgv('c', 'own'))
     expect(a.screenSocketReady('c', '/browser/own/s.sock')).toEqual(d.dockerScreenSocketReadyArgv('c', '/browser/own/s.sock'))
@@ -135,7 +138,7 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
       'readFile', 'writeFile', 'listDir', 'realpath', 'findList', 'readB64', 'testPath', 'rmDir', 'cpFromBox',
       'pluginsVolumeCreate', 'pluginCopyCreate', 'pluginsMkdir', 'pluginCp', 'pluginsChown', 'pluginsChmod', 'pluginsRmHelper',
       'browserVolumeCreate', 'browserRoot', 'browserWritable', 'browserOldProfileRm', 'browserLocksRm', 'browserMcp', 'browserReadFile',
-      'browserReadB64', 'browserWriteB64', 'browserRmFile',
+      'browserReadB64', 'browserWriteB64', 'browserRmFile', 'browserStatSize', 'browserPutB64', 'browserRmDir',
       'screenControlVnc', 'screenControlPidRead', 'screenSocketReady', 'screenDisplayRead', 'screenBridge', 'xdotool',
       'screenCapture', 'screenGeometry',
       'terminal', 'termPidList', 'termPidClean',

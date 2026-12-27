@@ -16,13 +16,13 @@ const byName = new Map([...toolDefs, ...browserToolDefs, ...computerToolDefs].ma
 const schemaOf: InternalSchemaOf = (name) => byName.get(name) ?? null
 
 describe('fase token (T3): lo schema della facciata', () => {
-  it('browser: action enum con le 11 azioni, unione dei parametri, tutti facoltativi tranne action', () => {
+  it('browser: action enum con le 12 azioni, unione dei parametri, tutti facoltativi tranne action', () => {
     const def = buildFacadeDef('browser', [...browserToolDefs])!
     const params = def.parameters as { properties: Record<string, { type?: string; enum?: string[] }>; required: string[] }
     expect(params.properties.query).toMatchObject({ type: 'string', maxLength: 200 })
     expect(params.required).toEqual(['action'])
     expect(params.properties.action!.enum).toEqual([
-      'open', 'snapshot', 'click', 'type', 'select', 'press_key', 'wait', 'tabs', 'back', 'close', 'screenshot'
+      'open', 'snapshot', 'click', 'type', 'select', 'press_key', 'wait', 'tabs', 'back', 'close', 'screenshot', 'upload'
     ])
     // unione: url (open), ref (click/type/select), text (type), key (press_key), values (select)…
     for (const p of ['url', 'ref', 'text', 'key', 'values', 'seconds']) expect(params.properties[p]).toBeTruthy()
@@ -39,7 +39,7 @@ describe('fase token (T3): lo schema della facciata', () => {
     const props = (def.parameters as { properties: Record<string, { description?: string }> }).properties
     // ref lo usano snapshot (opzionale), click, type, select — e da SV8
     // (fase schermo-vivo) anche screenshot (la cattura di un solo elemento)
-    expect(props.ref!.description).toMatch(/\(snapshot, click, type, select, screenshot\)/)
+    expect(props.ref!.description).toMatch(/\(snapshot, click, type, select, screenshot, upload\)/)
     expect(props.url!.description).toMatch(/\(open, tabs\)/)
   })
 

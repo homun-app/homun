@@ -160,6 +160,16 @@ export async function readBoxBytesRel(rel: string): Promise<Buffer | null> {
   return readBytes(absOf(rel))
 }
 
+/** The bytes of a file of the box, its size read first so that a huge one is never loaded. */
+export async function readBoxFile(rel: string, max: number): Promise<Buffer | 'too-large' | null> {
+  const abs = absOf(rel)
+  const size = await fileSize(abs)
+  if (size === null) return null
+  if (size > max) return 'too-large'
+  const bytes = await readBytes(abs)
+  return bytes && bytes.length === size ? bytes : null
+}
+
 /** Il bot deve esistere (T3.1, per tutte le RPC). */
 function requireAgent(agentId: string): void {
   if (!getAgent(agentId)) throw uiError(UI.rpcAgentNotFound)

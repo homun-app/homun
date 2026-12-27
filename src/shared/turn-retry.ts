@@ -9,7 +9,7 @@ type Entry = Pick<TranscriptEntry, 'id' | 'kind' | 'role' | 'meta'>
 const ONCE = new Set([
   'message_user', 'send_to_agent', 'post_to_group', 'message_subagent', 'spawn_subagent',
   'create_agent', 'create_group', 'create_task', 'save_contact', 'save_to_library',
-  'scrivi_file', 'copy_to_box', 'copy_from_box', 'export_from_library'
+  'scrivi_file', 'copy_to_box', 'copy_from_box', 'export_from_library', 'browser_upload'
 ])
 /** Other actions worth telling. Repeating them is a choice of the bot, as within one turn. */
 const CHANGES = new Set([

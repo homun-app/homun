@@ -669,6 +669,11 @@ msgstr "{tool} requires approval"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "card.browserUpload"
+msgstr "Send the file “{name}” ({size} KB) to the site {site}{other, select, yes {, which passes it on to {to}} other {}}. File: {path}. Field on the page: {element}."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "card.fileExchange"
 msgstr "{tool}: {direction, select, toBox {Mac {macPath} → box {boxPath}} fromBox {box {boxPath} → Mac {macPath}} other {}} ({size} bytes)"
 

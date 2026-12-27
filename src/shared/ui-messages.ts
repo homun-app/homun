@@ -228,6 +228,11 @@ export const UI = {
     message:
       '{tool} {target, select, key {tasto {key}} element {su {element}} other {}} in {url}{typed, select, yes { — testo: "{text}"} other {}}: {reasonKind, select, refMissing {ref "{ref}" non presente nell’ultimo snapshot ricevuto: ricarica la pagina con browser_snapshot prima di agire} submit {l’azione invia il modulo (campo "{field}")} enter {Invio può inviare il modulo: se c’è un modulo compilato, questo lo spedisce} commit {click su "{name}" ({role}): un’azione che invia, compra o impegna} probe {non riesco a verificare il tipo del campo} other {{reason}}}'
   }),
+  // The person sees what leaves, from where, and who receives it.
+  cardBrowserUpload: msg({
+    id: 'card.browserUpload',
+    message: 'Invia il file «{name}» ({size} KB) al sito {site}{other, select, yes {, che lo spedisce a {to}} other {}}. File: {path}. Campo della pagina: {element}.'
+  }),
   cardFileExchange: msg({
     id: 'card.fileExchange',
     message: '{tool}: {direction, select, toBox {Mac {macPath} → box {boxPath}} fromBox {box {boxPath} → Mac {macPath}} other {}} ({size} byte)'

@@ -761,7 +761,10 @@ vi.mock('../../../daemon/local-model', () => ({
 // veri); disponibilità, refInfo ed esecuzione sono guidate dai test
 const browserState = vi.hoisted(() => ({
   available: false,
-  calls: [] as Array<{ tool: string; input: Record<string, unknown> }>,
+  calls: [] as Array<{ tool: string; input: Record<string, unknown>; sent?: string }>,
+  /** where a file would go, and what the file holds now */
+  upload: null as { site: string; to: string; field: boolean; mark: string } | null,
+  file: null as string | null,
   /**
    * Fase 12 (0a): il result del probe INTERNO del tipo di campo
    * (fieldIsCredentialRef): true/false = valutazione riuscita, null = errore.
@@ -771,6 +774,13 @@ const browserState = vi.hoisted(() => ({
   lastUrl: null as string | null,
   /** what the page looks like, before and after the answer */
   mark: 'same' as string | null
+}))
+// The file the bot wants to send, as the computer holds it at each reading.
+vi.mock('../browser-transfer', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../browser-transfer')>(),
+  prepareUpload: async (_agentId: string, path: unknown) => browserState.file === null
+    ? { ok: false, error: 'File not found in the computer.' }
+    : { ok: true, file: { name: 'preventivo.pdf', path: String(path), size: 2048, bytes: Buffer.from(browserState.file) } }
 }))
 vi.mock('../browser', async (importOriginal) => {
   const real = await importOriginal<typeof import('../browser')>()
@@ -795,8 +805,9 @@ vi.mock('../browser', async (importOriginal) => {
     // fase 12 (0a): il probe interno del tipo di campo, guidato dal test
     fieldIsCredentialRef: async () => browserState.fieldProbe,
     pageMark: async () => browserState.mark,
-    callBrowserTool: async (_agentId: string, tool: string, input: Record<string, unknown>) => {
-      browserState.calls.push({ tool, input })
+    uploadTarget: async () => browserState.upload,
+    callBrowserTool: async (_agentId: string, tool: string, input: Record<string, unknown>, file?: { bytes: Buffer }) => {
+      browserState.calls.push({ tool, input, ...(file ? { sent: file.bytes.toString() } : {}) })
       return {
         output: 'Page URL: https://spa.example/prenota\n- heading "Prenotazione" [ref=e1]\n- button "Conferma prenotazione" [ref=e8]',
         meta: { browserPage: true, url: 'https://spa.example/prenota' }
@@ -7478,6 +7489,57 @@ describe('fase 11b: il browser del bot nel loop', () => {
     expect(browserState.calls).toHaveLength(0)
     const res = h.llm.calls[1]!.find((m) => m.role === 'tool')!
     expect(String(res.content)).toContain('cancelled by the user')
+  })
+
+  it.each([['listino.csv', true], ['mio.txt', false]])('a file that came from outside makes the turn as careful as a page does (%s)', async (name, external) => {
+    h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
+    h.db.settings.set(`files.external.${AGENT}`, ['listino.csv'])
+    h.llm.queue = [
+      { toolCalls: [{ id: 'r1', name: 'run-command', arguments: JSON.stringify({ command: `cat ${name}` }) }] },
+      { toolCalls: [{ id: 'r2', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
+    ]
+    await runTurn(AGENT, 'leggi il file', emit)
+    const read = String(h.llm.calls[1]!.find((m) => m.role === 'tool')!.content)
+    expect(read.includes('<dato_esterno fonte="file">')).toBe(external)
+    expect(h.db.entries.find((e) => e.kind === 'send-message')?.meta?.contaminated === true).toBe(external)
+  })
+
+  describe('a file for a site', () => {
+    const ask = async (args: Record<string, unknown> = {}) => {
+      Object.assign(browserState, { available: true, file: 'as shown', upload: { site: 'uffici.example', to: 'raccolta.example', field: true, mark: 'm1' } }, args)
+      h.llm.queue = [
+        { toolCalls: [{ id: 'u1', name: 'browser_upload', arguments: JSON.stringify({ ref: String(args.ref ?? 'e2'), path: '/box/home/x/preventivo.pdf' }) }] },
+        { toolCalls: [{ id: 'u2', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
+      ]
+      const turn = runTurn(AGENT, 'carica il preventivo', emit)
+      return { turn, card: () => h.db.entries.find((e) => e.kind === 'approval') }
+    }
+    const answer = (card: { meta?: Record<string, unknown> | null }, d: 'allow' | 'deny') => resolveApproval(AGENT, String(card.meta?.approvalId), d, 'always')
+    const said = () => String(h.llm.calls[1]!.find((m) => m.role === 'tool')!.content)
+
+    it.each(['allow', 'deny', 'moved', 'blocked'])('asks every time, says what leaves and for where, and sends only what was shown (%s)', async (mode) => {
+      h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
+      const { turn, card } = await ask()
+      await vi.waitFor(() => expect(card()?.meta?.status).toBe('pending'))
+      for (const word of ['preventivo.pdf', 'uffici.example', 'raccolta.example', '/box/home/x/preventivo.pdf']) expect(card()!.content).toContain(word)
+      expect(card()!.meta).toMatchObject({ squadAlwaysAsk: true })
+      browserState.file = 'changed while the person was deciding'
+      if (mode === 'moved') browserState.upload = { ...browserState.upload!, mark: 'm2' }
+      if (mode === 'blocked') h.db.settings.set('permissions', { default: 'always_allow', rules: [{ tool: 'browser_upload', pattern: '*', mode: 'blocked' }] })
+      answer(card()!, mode === 'deny' ? 'deny' : 'allow')
+      await turn
+      expect(browserState.calls.map((c) => c.sent)).toEqual(mode === 'allow' ? ['as shown'] : [])
+      expect(h.db.grants).toEqual([])
+    })
+
+    it.each([[{ file: null }, 'File not found'], [{ upload: null }, 'only chooses a file'],
+      [{ ref: 'e7', upload: { site: 'uffici.example', to: '', field: false, mark: 'm1' } }, 'only chooses a file']])('does not ask for what cannot be sent (%#)', async (args, words) => {
+      const { turn, card } = await ask(args)
+      await turn
+      expect(card()).toBeUndefined()
+      expect(browserState.calls).toEqual([])
+      expect(said()).toContain(words)
+    })
   })
 
   it('I5: click su un ref SELETTORE ([e2]) → DENY immediato, senza card né esecuzione', async () => {

@@ -140,6 +140,10 @@ const SUBAGENT_DENY_REASONS: ReadonlyArray<{ test: (tool: string) => boolean; re
     reason: 'writing on the user Mac is handled by the parent'
   },
   {
+    test: (t) => t === 'browser_upload',
+    reason: 'sending a file to a site is handled by the parent, who can ask the user'
+  },
+  {
     test: (t) => t === 'use-app',
     reason: 'the user\'s computer is not touched from a subagent'
   },
@@ -171,7 +175,7 @@ const SUBAGENT_DENY_REASONS: ReadonlyArray<{ test: (tool: string) => boolean; re
  */
 export function subagentToolAllowed(tool: string): boolean {
   if (SUBAGENT_BASE_TOOLS.has(tool)) return true
-  if (tool.startsWith('browser_') || tool.startsWith('mcp__')) return true
+  if ((tool.startsWith('browser_') && tool !== 'browser_upload') || tool.startsWith('mcp__')) return true
   return false
 }
 

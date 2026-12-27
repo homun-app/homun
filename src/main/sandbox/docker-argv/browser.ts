@@ -498,6 +498,21 @@ export function dockerBrowserWriteB64Argv(container: string, path: string): stri
   return ['exec', '-i', '-u', CONTAINER_USER, '-w', BOX_MOUNT, container, 'sh', '-c', DOCKER_WRITE_B64_SH, 'sh', path]
 }
 
+/** The size of a file in the private space of the browser. */
+export function dockerBrowserStatSizeArgv(container: string, path: string): string[] {
+  return ['exec', '-u', BROWSER_USER, container, 'stat', '-c', '%s', '--', path]
+}
+
+/** A file of the bot handed to the browser, in its private space: the bot can no longer change it. */
+export function dockerBrowserPutB64Argv(container: string, path: string): string[] {
+  return ['exec', '-i', '-u', BROWSER_USER, '-w', BROWSER_MOUNT, container, 'sh', '-c', DOCKER_WRITE_B64_SH, 'sh', path]
+}
+
+/** Removes the files handed to the browser once it is closed. */
+export function dockerBrowserRmDirArgv(container: string, path: string): string[] {
+  return ['exec', '-u', BROWSER_USER, container, 'rm', '-rf', '--', path]
+}
+
 /** Cancellazione dell'originale nella copia dello screenshot, COME 1001 (P2). */
 export function dockerBrowserRmFileArgv(container: string, path: string): string[] {
   return ['exec', '-u', BROWSER_USER, container, 'rm', '-f', '--', path]

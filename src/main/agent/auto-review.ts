@@ -213,7 +213,7 @@ export function liftContaminatedAllow(
  * mai approvabile dall'auto-review, nemmeno con una regola (il loop li gestisce
  * con la card dedicata prima del gate; qui è la rete di sicurezza).
  */
-const ALWAYS_ASK_TOOLS = new Set(['copy_to_box', 'copy_from_box', 'scrivi_file'])
+const ALWAYS_ASK_TOOLS = new Set(['copy_to_box', 'copy_from_box', 'scrivi_file', 'browser_upload'])
 
 /**
  * La decisione finale (PURO): gate già eseguito dal chiamante (qui si arriva

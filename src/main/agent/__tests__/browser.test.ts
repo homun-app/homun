@@ -47,7 +47,7 @@ describe('il browser col MCP finto (avvio lazy, stato, tetti)', () => {
     expect(names).toContain('browser_snapshot')
     expect(names).toContain('browser_screenshot')
     // i tool NON esposti non esistono proprio
-    expect(names.some((n) => n.includes('evaluate') || n.includes('fill_form') || n.includes('upload'))).toBe(false)
+    expect(names.some((n) => n.includes('evaluate') || n.includes('fill_form') || n.includes('file_upload'))).toBe(false)
   })
 
   it('I3: browser_open → il COMPOSTO (righe di pagina + snapshot inline), MAI codice né link al file', async () => {

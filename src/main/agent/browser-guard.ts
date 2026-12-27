@@ -36,7 +36,7 @@ export const CREDENTIAL_FIELD_WORDS = [
 ] as const
 
 /** I tool del browser che agiscono su un elemento tramite ref. */
-export const REF_TOOLS = new Set(['browser_click', 'browser_type', 'browser_select'])
+export const REF_TOOLS = new Set(['browser_click', 'browser_type', 'browser_select', 'browser_upload'])
 
 /**
  * Un ref valido (I5): ESATTAMENTE `[A-Za-z0-9]+` (i formati reali di Playwright
@@ -102,7 +102,7 @@ export function refInfo(snapshot: string | null, ref: string): RefInfo | null {
  * lingua dell'interfaccia, il `reason` inglese resta per il modello.
  */
 export interface BrowserAskInfo {
-  kind: 'submit' | 'enter' | 'commit' | 'probe'
+  kind: 'submit' | 'enter' | 'commit' | 'probe' | 'upload'
   ref?: string
   field?: string
   name?: string
@@ -176,6 +176,10 @@ export function browserActionRisk(
       }
     }
     return { kind: 'free' }
+  }
+  // A file leaves the computer: always the person's choice, whatever the control is called.
+  if (tool === 'browser_upload') {
+    return { kind: 'ask', reason: 'browser_upload sends a file to the site', ask: { kind: 'upload', name: ref?.name || ref?.text || '', role: ref?.role } }
   }
   if (tool === 'browser_press_key') {
     const key = String(args.key ?? '')

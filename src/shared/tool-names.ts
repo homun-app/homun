@@ -77,6 +77,7 @@ const NAMES: Record<string, ToolNameEntry> = {
   export_from_library: { it: 'Esportare dalla Libreria', en: 'Export from the Library', action: { it: 'esportare dalla Libreria', en: 'export from the Library' } },
   fill_credential: { it: 'Compilare un accesso', en: 'Fill a login', action: { it: 'compilare un accesso', en: 'fill in a login' } },
   request_secure_input: { it: 'Chiedere un dato riservato', en: 'Ask for private input', action: { it: 'chiederti un dato riservato', en: 'ask you for private input' } },
+  browser_upload: { it: 'Inviare un file a un sito', en: 'Send a file to a site', action: { it: 'inviare un file a un sito', en: 'send a file to a site' } },
   find_contacts: { it: 'Cercare contatti', en: 'Find contacts', action: { it: 'cercare contatti', en: 'find contacts' } },
   save_contact: { it: 'Salvare contatti', en: 'Save contacts', action: { it: 'salvare un contatto', en: 'save a contact' } },
   '*': { it: 'Tutte le altre azioni', en: 'Everything else' }

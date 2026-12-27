@@ -34,7 +34,7 @@ import { llmStream, type ToolCall } from '../llm'
 import { KEYBOARD_MOUSE_ACTIONS, ACCESSIBILITY_RESULT, HOMUN_SELF_RESULT, isHomunAppName } from '../../computeruse'
 import { onlyRoutineFor, ownRoutines } from '../own-routines'
 import { withConfinedNote } from '../confined-command'
-import { sandboxMode } from '../../sandbox'
+import { boxOwnerOf, sandboxMode } from '../../sandbox'
 import { executeTool, quarantinedMemoryNotice, type ToolTurnContext, MAX_CREATE_AGENTS_PER_TURN } from '../tools'
 import * as permissions from '../permissions'
 import { stampedUserContent } from '../history'
@@ -46,6 +46,7 @@ import { automationEventText, selfProfileFieldsText } from '../update-state'
 import { formatAgentMessage, agentSendGuard, countPairMessagesLastHour, pairWindowReleaseAt, AGENT_HOP_MAX, formatWebSearchEvidence, formatWebFetchEvidence, formatWebBrowserEvidence, formatExternalDataEvidence } from '../../../shared/agent-message'
 import { analyzeCommand } from '../shell-ast'
 import { isNeverAuto, grantActive } from '../permission-rules'
+import { readsExternalFile } from '../external-files'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
@@ -59,6 +60,7 @@ const routineAsShown = (id: unknown): string => {
 
 const PAGE_CHANGED_WHILE_WAITING = 'The page changed while the user was deciding, so the action did NOT run. Read the page again. If the action still makes sense, make the call again: the user will be asked again.'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
 import { resolveBoxPath, readBoxBytesRel } from '../computer-files'
 import { SHOW_IMAGE_MAX_BYTES } from '../../../shared/web-limits'
@@ -2061,6 +2063,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           pushResult(risk.reason, { browserError: true, browserRefMissing: true })
           continue
         }
+        // A file for a site: read whole before asking, so that what the person allows is what leaves.
+        let outgoing: import('../browser-transfer').Outgoing | undefined
+        let target0: import('../browser').UploadTarget | null = null
+        if (call.name === 'browser_upload' && risk.kind === 'ask' && risk.ask.kind === 'upload') {
+          const { prepareUpload } = await import('../browser-transfer')
+          const prepared = await prepareUpload(agentId, input.path)
+          if (!prepared.ok) {
+            pushResult('Not sent. ' + prepared.error, { browserDeny: true })
+            continue
+          }
+          target0 = await browser.uploadTarget(agentId, String(input.ref))
+          // The control is clicked to open its picker: one that sends or buys is not a place for a file.
+          if (!target0 || (!target0.field && guard.browserActionRisk('browser_click', { ref: input.ref }, ref).kind !== 'free')) {
+            pushResult('Not sent. This is not a control that only chooses a file: take a fresh browser_snapshot and use the ref of the file field.', { browserDeny: true })
+            continue
+          }
+          outgoing = prepared.file
+        }
         // Q1/S1 (fase squadra-sicurezza): PRIMA l'insieme FISSO (i pagamenti
         // E le ask di tipo probe/credenziale/campo personale della guardia):
         // se l'azione è dell'insieme fisso la card va all'utente IGNORANDO
@@ -2105,7 +2125,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // S1: l'insieme fisso si valuta PRIMA del grant — se l'azione è fissa
         // la card va all'utente ANCHE con un grant di missione attivo; il
         // grant salta il blocco solo per le ask NON fisse
-        if (risk.kind === 'ask' && (squadBrowserFixed || squadContaminatedFormAsk || !missionSiteGrantActive)) {
+        if (risk.kind === 'ask' && (outgoing || squadBrowserFixed || squadContaminatedFormAsk || !missionSiteGrantActive)) {
           // auto-review come per le altre ask; nel turno contaminato (dopo
           // una pagina letta lo è SEMPRE) CONTAMINATED_ASK_TOOLS non lascia
           // approvare da sola: la card va all'utente.
@@ -2124,7 +2144,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             ...(st.contaminated ? { contaminated: true } : {}),
             ownerWords: ctx.ownerWords, botBrief: ctx.botBrief
           }
-          if (squadBrowserFixed || squadContaminatedFormAsk ||
+          if (outgoing || squadBrowserFixed || squadContaminatedFormAsk ||
               squadAlwaysAsks(call.name, input, { browserAsk: { kind: risk.ask.kind, name: risk.ask.name } })) {
             // insieme fisso o (S2) inserimento/invio di un modulo nel
             // turno contaminato: nessun revisore, la card va all'utente
@@ -2171,7 +2191,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const mark = await browser.pageMark(agentId, info ? String(input.ref) : undefined)
             // il nome accessibile, o il testo in linea quando manca (generic)
             const elem = info ? `${info.role} "${info.name || info.text}"` : `ref ${String(input.ref ?? '?')}`
-            const askUi = ui(UI.cardBrowserAsk, {
+            const shown = (value: string): string => markHiddenCharacters(value).slice(0, 200)
+            const askUi = outgoing && target0 ? ui(UI.cardBrowserUpload, {
+              name: shown(outgoing.name), size: String(Math.max(1, Math.round(outgoing.size / 1024))), path: shown(outgoing.path),
+              site: target0.site, other: target0.to && target0.to !== target0.site ? 'yes' : 'no', to: target0.to,
+              element: shown(info?.name || info?.text || info?.role || '?')
+            }) : ui(UI.cardBrowserAsk, {
               tool: call.name,
               target: call.name === 'browser_press_key' ? 'key' : 'element',
               ...(call.name === 'browser_press_key'
@@ -2193,7 +2218,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 approvalId: approval.id, tool: call.name, input, status: 'pending', ui: askUi, requestRoot:effectRoot, revision,
                 // Q1/Q2 (fase squadra): i marcatori per la coda della squadra
                 ...(squad ? { squadId: squad.id } : {}),
-                ...(squadBrowserFixed ? { squadAlwaysAsk: true } : {}),
+                ...(squadBrowserFixed || outgoing ? { squadAlwaysAsk: true } : {}),
                 // S2: la card dell'inserimento/invio nel turno contaminato
                 // dice il perché (la coda la mostra come «contaminato»)
                 ...(squadContaminatedFormAsk ? { contaminated: true } : {}),
@@ -2214,7 +2239,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             emit({ type: 'approval', agentId, approval })
             emitNeedsInput(agentId, approvalEntry, formatUi(askUi, loopUiLanguage()).slice(0, 80), emit)
             ctx.taskNeedsInput()
-            const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
+            // The bytes shown live in this turn only: a request that expires is made again, never resumed.
+            const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id, !outgoing)
               ctx.taskWorking()
               if (decision !== 'allow') {
               setStatus(agentId, 'thinking', emit)
@@ -2222,6 +2248,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 decision === 'deny' ? 'Browser action cancelled by the user: do not retry it without their ok.' : 'Approval expired or interrupted: browser action not executed.',
                 { browserAsk: 'denied' }
               )
+              continue
+            }
+            if (outgoing && ((await browser.uploadTarget(agentId, String(input.ref)))?.mark !== target0?.mark || permissions.actionBlocked(call.name, input))) {
+              setStatus(agentId, 'thinking', emit)
+              pushResult(PAGE_CHANGED_WHILE_WAITING, { browserError: true, notRun: true })
               continue
             }
             if (Date.now() - approval.createdAt > LATE_ANSWER_MS && (mark === null || mark !== await browser.pageMark(agentId, info ? String(input.ref) : undefined))) {
@@ -2276,7 +2307,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             sentForm = undefined
             if (correction && (call.name !== 'browser_click' || ref) && call.name !== 'browser_press_key') correction.edited = true
           }
-          const r = await browser.callBrowserTool(agentId, call.name, input)
+          const r = await browser.callBrowserTool(agentId, call.name, input, outgoing)
           bOutput = r.output
           // Looking something up changes nothing on the site: it is neither an
           // uncertain delivery nor a reason to refuse the next search.
@@ -4742,6 +4773,16 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             for (const tk of [...ctx.run.turnAllows]) {
               if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
             }
+            ctx.run.turnGrantEpoch++
+          }
+          st.contaminated = true
+        }
+        // A file that came from a site or from a copy was written by somebody else, like a page
+        if ((call.name === 'run-command' || call.name === 'read-file' || call.name === 'await_shell') &&
+            readsExternalFile(boxOwnerOf(agentId), String(input.command ?? input.path ?? ''), output)) {
+          finalOutput = formatExternalDataEvidence('file', finalOutput)
+          if (!st.contaminated) {
+            for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
             ctx.run.turnGrantEpoch++
           }
           st.contaminated = true
