@@ -40,10 +40,13 @@ export function readsExternalFile(asked: string, answer: string): boolean {
 }
 
 const MOVES = /(?:^|[\s;|&(])(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip)\s|>/
+const OPENS = /(?:^|[\s;|&(/])(?:unzip|bsdtar|7z[azr]?|7zz|unar|unrar|gunzip|bunzip2|unxz|unzstd|unlz4|uncompress|cpio|pax|ar|jar|binwalk|foremost|patch|git)\s|(?:^|[\s;|&(/])(?:gzip|bzip2|xz|zstd|lz4|pigz)\s[^;|&]*-\w*d|(?:^|[\s;|&(/])tar\s+(?:-?[a-z]*x|[^;|&]*(?:\s-[a-zA-Z]*x|--(?:extract|get)))|unpack_archive|zipfile|tarfile|extractall/
 const FOLDERS = /^(?:\.{1,2}|~|\/dev\/null|\/(?:workspace|tmp|box|box\/home|box\/home\/[^/]+)|(?:~\/|\/box\/home\/[^/]+\/)?Downloads)\/*$/
 /** The line gave one of those files another name or place: whatever it names counts from now on. */
 export function followExternalFile(line: string): void {
-  if (!MOVES.test(line)) return
+  if (!MOVES.test(line) && !OPENS.test(line)) return
+  // What comes out of an archive is named inside it, not on the line.
+  if (OPENS.test(line)) return noteExternalFiles([ALL])
   // A name the shell works out, or one with separators inside, cannot be written down.
   if (/[$`{*?[]|<<|\\[^ ]|(['"])(?:(?!\1).)*[;|&()<>\n]/.test(line)) return noteExternalFiles([ALL])
   const found: string[] = []

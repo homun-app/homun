@@ -39,6 +39,13 @@ it('a file called with a quote alone does not stop the search', () => {
   expect(readsExternalFile('cat notes', '')).toBe(true)
 })
 
+it.each(['unzip Downloads/dati.zip', 'tar xzf dati.zip', 'tar -C fuori -xf dati.zip', '7z x dati.zip', 'gzip -kd dati.zip', "python3 -c 'import zipfile' dati.zip"])('what comes out of an archive counts too (%s)', (line) => {
+  noteExternalFiles(['dati.zip'])
+  expect(readsExternalFile(line, '')).toBe(true)
+  followExternalFile(line)
+  expect(readsExternalFile('cat nota-dentro.txt', '')).toBe(true)
+})
+
 it('with more names than it can list, everything counts', () => {
   noteExternalFiles(Array.from({ length: 501 }, (_, i) => `f${i}.txt`))
   expect(readsExternalFile('cat mio.txt', '')).toBe(true)
