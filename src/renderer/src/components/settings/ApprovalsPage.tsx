@@ -66,6 +66,8 @@ export interface ApprovalsPageInitial {
   cfg?: AutoReviewSettings
   /** la lettura o l'ultimo salvataggio non riusciti */
   error?: ApprovalsView['error']
+  /** un salvataggio in corso */
+  saving?: boolean
   grants?: GrantRow[] | null
   /** C0 (fase linguaggio): «Regole per strumento» aperto in partenza — la
    *  cucitura di test per il selettore dei modi (ModeSelect non è esportato) */
@@ -111,7 +113,8 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   const prefill = useStore((s) => s.autoreviewPrefill)
   const [view, setView] = useState<ApprovalsView>({ mode: initial?.mode ?? null, cfg: initial?.cfg ?? null, error: initial?.error ?? null })
   const { mode, cfg } = view
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState(initial?.saving ?? false)
+  const busy = useRef(false)
   const [pendingNever, setPendingNever] = useState(false)
   const [newAllow, setNewAllow] = useState('')
   const [newBlock, setNewBlock] = useState('')
@@ -145,14 +148,19 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
 
   if ((mode === null && !view.error) || !permissions) return <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
 
-  /** Una modifica per volta, e sullo schermo va solo ciò che è scritto davvero (lib/approvals-settings). */
-  const apply = async (change: Promise<ApprovalsView>): Promise<void> => {
+  /** Una modifica per volta, e sullo schermo va solo ciò che è scritto davvero (lib/approvals-settings). Torna vero se è salvata. */
+  const apply = async (change: () => Promise<ApprovalsView>): Promise<boolean> => {
+    if (busy.current) return false
+    busy.current = true
     setSaving(true)
-    setView(await change)
+    const now = await change()
+    setView(now)
     setSaving(false)
+    busy.current = false
+    return now.error === null
   }
-  const saveMode = (m: ApprovalsMode): void => { if (!saving) void apply(changeApprovalsMode(m, SETTINGS)) }
-  const saveCfg = (next: AutoReviewSettings): void => { if (!saving) void apply(changeApprovalsRules(next, SETTINGS)) }
+  const saveMode = (m: ApprovalsMode): void => { void apply(() => changeApprovalsMode(m, SETTINGS)) }
+  const saveCfg = (next: AutoReviewSettings): Promise<boolean> => apply(() => changeApprovalsRules(next, SETTINGS))
 
   return (
     <SettingsPage>
@@ -209,19 +217,21 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
               title={msg`Continua da solo quando…`}
               hint={msg`Le regole servono per allargare ciò che passa da solo, non sono necessarie: anche senza, il revisore fa passare quello che serve a ciò che hai chiesto.`}
               rules={cfg.allowRules}
+              saving={saving}
               value={newAllow}
               setValue={setNewAllow}
               onAdd={() => saveCfg({ ...cfg, allowRules: [...cfg.allowRules, newAllow.trim()] })}
-              onRemove={(i) => saveCfg({ ...cfg, allowRules: cfg.allowRules.filter((_, j) => j !== i) })}
+              onRemove={(i) => { void saveCfg({ ...cfg, allowRules: cfg.allowRules.filter((_, j) => j !== i) }) }}
             />
             <RuleList
               title={msg`Fermati e chiedimi sempre quando…`}
               hint={msg`Una di queste regole vince sempre sulle altre: l’azione diventa una card.`}
               rules={cfg.blockRules}
+              saving={saving}
               value={newBlock}
               setValue={setNewBlock}
               onAdd={() => saveCfg({ ...cfg, blockRules: [...cfg.blockRules, newBlock.trim()] })}
-              onRemove={(i) => saveCfg({ ...cfg, blockRules: cfg.blockRules.filter((_, j) => j !== i) })}
+              onRemove={(i) => { void saveCfg({ ...cfg, blockRules: cfg.blockRules.filter((_, j) => j !== i) }) }}
             />
           </>
         )}
@@ -378,16 +388,23 @@ function ModeSelect({ value, onChange }: { value: PermissionMode; onChange(v: Pe
 }
 
 /** Le due liste di regole dell'Automatico, dentro la scheda: non sono mai le prime (sopra c'è sempre la riga del modello), e portano il filetto in cima. */
-function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
+export function RuleList({ title, hint, rules, saving, onAdd, onRemove, value, setValue }: {
   title: MessageDescriptor
   hint: MessageDescriptor
   rules: string[]
-  onAdd(): void
+  /** mentre un salvataggio è in corso non si aggiunge e non si toglie */
+  saving: boolean
+  /** vero se la regola è salvata: solo allora il campo si svuota */
+  onAdd(): Promise<boolean>
   onRemove(i: number): void
   value: string
   setValue(v: string): void
 }) {
   const { t, i18n } = useLingui()
+  const add = async (): Promise<void> => {
+    if (saving || !value.trim()) return
+    if (await onAdd()) setValue('')
+  }
   return (
     <div className="border-t border-border/40 px-4 py-row-pad">
       <Text as="div" weight="medium" shrink={false}>{i18n.t(title)}</Text>
@@ -398,7 +415,7 @@ function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
           <Text as="li" shrink={false} key={`${r}-${i}`} className="flex items-center gap-2">
             <span className="min-w-0 flex-1">{r}</span>
             {/* un bottone solo-icona, ma con un nome: prima era un «✕» senza */}
-            <Button variant="ghost" icon size="sm" aria-label={t`Rimuovi`} onClick={() => onRemove(i)}>
+            <Button variant="ghost" icon size="sm" aria-label={t`Rimuovi`} disabled={saving} onClick={() => onRemove(i)}>
               <X className="size-4" />
             </Button>
           </Text>
@@ -410,13 +427,14 @@ function RuleList({ title, hint, rules, onAdd, onRemove, value, setValue }: {
           placeholder={t`es. comandi ls e cat dentro la home del bot`}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && value.trim()) { onAdd(); setValue('') } }}
+          readOnly={saving}
+          onKeyDown={(e) => { if (e.key === 'Enter') void add() }}
         />
         <Button
           variant="secondary"
           size="sm"
-          disabled={!value.trim()}
-          onClick={() => { onAdd(); setValue('') }}
+          disabled={saving || !value.trim()}
+          onClick={() => { void add() }}
         >
           <Trans>Aggiungi</Trans>
         </Button>
