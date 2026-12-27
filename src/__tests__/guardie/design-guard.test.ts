@@ -138,6 +138,10 @@ describe('DS6: la guardia vede quello che deve vedere', () => {
       { line: 5, name: 'Close', token: '(senza misura)' },
       { line: 7, name: 'Search', token: '(senza misura)' }
     ])
+    // le forme dei mockup (ui/glyphs) sono icone come le altre: stessa regola, da ogni cartella
+    for (const da of ['./glyphs', './ui/glyphs', '../ui/glyphs', '../components/ui/glyphs']) {
+      expect(iconViolations(`import { Search } from '${da}'\nconst a = <Search />`), da).toEqual([{ line: 2, name: 'Search', token: '(senza misura)' }])
+    }
   })
   it('una stringa che NON è una lista di classi non conta (le emoji sì: stanno in qualunque testo)', () => {
     expect(violationsOfString('the rounded corners of the app window', none)).toEqual([])

@@ -12,7 +12,8 @@
 //                         per il modello: Chat.tsx, AgentSendRow).
 // È solo la vista: che cosa mostrarci lo decide chi la usa.
 import type { ReactNode } from 'react'
-import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
+import { type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { Notice } from './notice'

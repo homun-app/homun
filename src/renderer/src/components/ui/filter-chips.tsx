@@ -6,7 +6,7 @@
 //   · interruttore — la pillola che ACCENDE un filtro («Archiviati»).
 // Sono FILTRI: la scelta di un'impostazione è Segmented.
 import type { ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'

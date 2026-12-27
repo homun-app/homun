@@ -33,7 +33,7 @@
 // concatena e basta: qui non c'è nulla da fondere. (cn, in lib/utils, conosce
 // i token di DS1 dal commit 626750e2: il motivo era un cn che non li conosceva.)
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { Maximize2 } from 'lucide-react'
+import { Maximize2 } from './glyphs'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Dialog, DialogTrigger, DialogContent, DialogTitle } from './dialog'
 import { Button } from './button'

@@ -307,7 +307,7 @@ The dot of a bot's color: 8 px, tinted from the `--bot-dot-c1…c7` palette (R5:
 Gallery: identita.
 
 ### icon
-The catalog icon: Lucide ONLY, with the size written by the piece — `size` sm 18 (default: rows, buttons and headers) · lg 20. Without a size lucide draws 24, and the theme rule is that the size is always written: outside ui/ it is no longer written, this piece writes it. aria-hidden by default: the accessible label lives in the control that carries it.
+The catalog icon: Lucide ONLY, in the shapes of the approved mockups where `ui/glyphs.ts` has them (same names, built with `createLucideIcon`; import those from there, everything else from lucide-react), with the size written by the piece — `size` sm 18 (default: rows, buttons and headers) · lg 20. Without a size lucide draws 24, and the theme rule is that the size is always written: outside ui/ it is no longer written, this piece writes it. aria-hidden by default: the accessible label lives in the control that carries it.
 Gallery: testo.
 
 ### grid

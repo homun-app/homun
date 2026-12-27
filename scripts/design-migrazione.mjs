@@ -135,7 +135,7 @@ const stringsWithPos = (source) => {
   const out = []
   const lucide = new Set()
   const prose = new WeakSet()
-  for (const mm of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)) for (const n of mm[1].split(',')) { const id = n.trim().split(/\s+as\s+/).pop().trim(); if (id) lucide.add(id) }
+  for (const mm of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](?:lucide-react|[^'"]*\/glyphs)['"]/g)) for (const n of mm[1].split(',')) { const id = n.trim().split(/\s+as\s+/).pop().trim(); if (id) lucide.add(id) }
   const visit = (node) => {
     if (!node || typeof node !== 'object') return
     const n = node

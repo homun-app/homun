@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { Trans } from '@lingui/react/macro'
-import { X } from 'lucide-react'
+import { X } from './glyphs'
 import { cn } from '../../lib/utils'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {

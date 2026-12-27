@@ -3,7 +3,7 @@
 // pagine non scrivono più la loro ricerca (ognuna con la sua misura e il suo
 // fondo), chiedono questa. Il valore è controllato: la pagina decide il filtro.
 import { useLingui } from '@lingui/react/macro'
-import { Search } from 'lucide-react'
+import { Search } from './glyphs'
 import { cn } from '../../lib/utils'
 
 /** La ricerca dell'app: lente · campo · (il risultato lo conta la pagina). */

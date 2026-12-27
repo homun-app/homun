@@ -83,7 +83,7 @@ export function contestoDi(testo) {
   const ast = leggi(testo)
   const daLucide = new Set()
   for (const n of ast.program.body) {
-    if (n.type !== 'ImportDeclaration' || !/lucide-react$/.test(n.source.value)) continue
+    if (n.type !== 'ImportDeclaration' || !/(?:lucide-react|\/glyphs)$/.test(n.source.value)) continue
     for (const s of n.specifiers) daLucide.add(s.imported?.name ?? '*')
   }
   const elementi = []

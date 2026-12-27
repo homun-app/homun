@@ -18,7 +18,7 @@
 // passa il chiamante. Lo slot c'è SOLO con il leading, ed è il leading a
 // decidere se la riga è da 52 (min-h-row) o da 40 (min-h-row-text).
 import type { ReactNode } from 'react'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from './glyphs'
 import { Button } from './button'
 import { Text } from './text'
 import { cn } from '../../lib/utils'

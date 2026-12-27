@@ -5,7 +5,7 @@
 // Le MISURE le decide la testata, non chi la usa. Le azioni stanno nella fascia di trascinamento:
 // devono portare no-drag ciascuna, come lo porta «indietro».
 import type { ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft } from './glyphs'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
 import { Icon } from './icon'
