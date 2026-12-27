@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { api, useStore } from '../store'
 import { buildSidebarModel, searchPlaces, uniqueSidebarMatch } from '../sidebar-utils'
-import { searchMessages, sources, type Hit } from '../lib/message-search'
+import { searchMessages, searchSoon, sources, type Hit } from '../lib/message-search'
 import { formatDate, formatTime } from '../lib/i18n'
 import { Portrait } from './BotControls'
 import { ListRow } from './ui/list-row'
@@ -16,7 +16,6 @@ import { TeamMark } from './ui/team-look'
 
 /** Una lettera sola combacia con quasi tutto: i messaggi si cercano da due. */
 export const MESSAGE_SEARCH_FROM = 2
-const PAUSE_MS = 250
 
 /** Oggi l'ora; prima il giorno; prima ancora anche l'anno. */
 export function hitTime(at: number, now = Date.now()): string {
@@ -28,16 +27,16 @@ export function hitTime(at: number, now = Date.now()): string {
 
 type Found = Awaited<ReturnType<typeof searchMessages>>
 
-/** I messaggi trovati, con quello che manca detto a parole. */
-export function MessageResults({ found, onOpen }: { found: Found | undefined; onOpen(hit: Hit): void }) {
+/** I messaggi trovati, con quello che manca detto a parole. `busy`: sono quelli di prima, i nuovi stanno arrivando. */
+export function MessageResults({ found, busy = !found, onOpen }: { found: Found | undefined; busy?: boolean; onOpen(hit: Hit): void }) {
   const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const groups = useStore((s) => s.groups)
   const count = found?.hits.length ?? 0
   return (
-    <SearchGroup live title={!found || !count ? <Trans>Messaggi</Trans> : found.more ? <Trans>Messaggi, i {count} più recenti</Trans> : <Trans>Messaggi, {count}</Trans>}>
-      {!found && <SearchNote><Trans>Ricerca in corso…</Trans></SearchNote>}
-      {found && !count && !found.incomplete && <SearchNote><Trans>Nessun messaggio trovato</Trans></SearchNote>}
+    <SearchGroup live title={busy || !found || !count ? <Trans>Messaggi</Trans> : found.more ? <Trans>Messaggi, i {count} più recenti</Trans> : <Trans>Messaggi, {count}</Trans>}>
+      {busy && !count && <SearchNote><Trans>Ricerca in corso…</Trans></SearchNote>}
+      {found && !busy && !count && !found.incomplete && <SearchNote><Trans>Nessun messaggio trovato</Trans></SearchNote>}
       {found?.hits.map((hit) => {
         const agent = agents.find((a) => a.id === hit.id)
         const team = groups.find((g) => g.id === hit.id)
@@ -47,7 +46,7 @@ export function MessageResults({ found, onOpen }: { found: Found | undefined; on
             titolo={hit.name} sottotitolo={<span dir="auto">{hit.preview}</span>} metadato={hitTime(hit.time)} />
         )
       })}
-      {found?.incomplete && <SearchNote>{t`Alcune chat non sono disponibili. Riprova.`}</SearchNote>}
+      {found?.incomplete && !busy && <SearchNote>{t`Alcune chat non sono disponibili. Riprova.`}</SearchNote>}
     </SearchGroup>
   )
 }
@@ -59,24 +58,22 @@ export function SearchDialog({ onClose, initialQuery = '' }: { onClose(): void; 
   const mainAgentId = useStore((s) => s.mainAgentId)
   const pins = useStore((s) => s.sidebarPins)
   const [query, setQuery] = useState(initialQuery)
-  const [found, setFound] = useState<Found>()
+  const [found, setFound] = useState<{ key: string; result: Found }>()
   const opened = useRef(false)
   const term = query.trim()
   const model = useMemo(() => buildSidebarModel(agents, groups, mainAgentId, query, undefined, { pins }), [agents, groups, mainAgentId, query, pins])
   const places = searchPlaces(model, query)
   // una chat nuova, archiviata o eliminata mentre si cerca rifà la ricerca
   const scope = JSON.stringify(sources(agents, groups).map((s) => s.id))
+  const key = `${term} ${scope}`
 
   useEffect(() => {
-    setFound(undefined)
-    if (term.length < MESSAGE_SEARCH_FROM) return
-    let stale = false
-    const timer = setTimeout(() => {
+    if (term.length < MESSAGE_SEARCH_FROM) return setFound(undefined)
+    return searchSoon((stale) => {
       const s = useStore.getState()
-      void searchMessages(api, sources(s.agents, s.groups), term, () => stale).then((r) => { if (!stale) setFound(r) })
-    }, PAUSE_MS)
-    return () => { stale = true; clearTimeout(timer) }
-  }, [term, scope])
+      return searchMessages(api, sources(s.agents, s.groups), term, stale)
+    }, (result) => setFound({ key, result }))
+  }, [key])
 
   const open = (id: string | number, post?: number): void => {
     opened.current = true
@@ -109,7 +106,7 @@ export function SearchDialog({ onClose, initialQuery = '' }: { onClose(): void; 
           : <ListRow key={p.agent.id} testId="search-place" onClick={() => open(p.agent.id)} segno={<Portrait agent={p.agent} size={22} />} titolo={p.agent.name}
               sottotitolo={p.agent.id === model.main?.id ? <Trans>la tua chat</Trans> : p.agent.description || <Trans>Bot</Trans>} />)}
       </SearchGroup>
-      {term.length >= MESSAGE_SEARCH_FROM && <MessageResults found={found} onOpen={openHit} />}
+      {term.length >= MESSAGE_SEARCH_FROM && <MessageResults found={found?.result} busy={found?.key !== key} onOpen={openHit} />}
     </SearchWindow>
   )
 }

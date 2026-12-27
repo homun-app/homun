@@ -84,8 +84,8 @@ describe('la finestra «Cerca»', () => {
 describe('i messaggi trovati', () => {
   const now = Date.now()
   const hits: Hit[] = [{ id: 1, name: 'Ufficio acquisti', post: 7, time: now, preview: 'Per la farina conviene Rossi' }, { id: 'c', name: 'Conti', post: 9, time: now, preview: 'Ho salvato i listini' }]
-  const vista = (found: Parameters<typeof MessageResults>[0]['found'], onOpen = (_: Hit): void => undefined): ReturnType<typeof parseHtml> =>
-    parseHtml(renderHtml(createElement(MessageResults, { found, onOpen })))
+  const vista = (found: Parameters<typeof MessageResults>[0]['found'], onOpen = (_: Hit): void => undefined, busy?: boolean): ReturnType<typeof parseHtml> =>
+    parseHtml(renderHtml(createElement(MessageResults, { found, onOpen, busy })))
 
   it('il titolo li conta e ogni riga ha chi, che cosa e quando', () => {
     const aperti: Hit[] = []
@@ -102,6 +102,16 @@ describe('i messaggi trovati', () => {
     const zoppa = textOf(vista({ hits: [], more: false, incomplete: true }))
     expect(zoppa).toContain('Alcune chat non sono disponibili. Riprova.')
     expect(zoppa).not.toContain('Nessun messaggio trovato')
+  })
+
+  it('mentre arrivano i nuovi restano quelli di prima, senza contarli; se non ce n\'erano, dice che cerca', () => {
+    const prima = vista({ hits, more: true, incomplete: true }, undefined, true)
+    expect(righe(prima, 'message-hit')).toHaveLength(2)
+    expect(textOf(findAll(prima, (n) => n.attrs.role === 'status')[0]!)).toBe('Messaggi')
+    expect(textOf(prima)).not.toMatch(/Ricerca in corso|non sono disponibili/)
+    const vuota = textOf(vista({ hits: [], more: false, incomplete: false }, undefined, true))
+    expect(vuota).toContain('Ricerca in corso…')
+    expect(vuota).not.toContain('Nessun messaggio trovato')
   })
 
   it('oggi l\'ora, prima il giorno, l\'anno solo se è un altro', () => {
