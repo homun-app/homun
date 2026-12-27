@@ -260,14 +260,16 @@ export function ensureGroupCoordinator(groupId: number): { changed: boolean; coo
   const g = getGroup(groupId)
   if (!g) return { changed: false, coordinatorId: null }
   const all = groupMemberIds(groupId)
-  const active = all.filter((id) => !agentRemovedForJobs(db(), id))
+  const live = new Set(listAgents().map((a) => a.id))
+  const active = all.filter((id) => live.has(id))
   if (g.coordinator_id && (active.length ? active : all).includes(g.coordinator_id)) {
     return { changed: false, coordinatorId: g.coordinator_id }
   }
   const members = active.length ? active : all
   const next = members.includes(g.created_by) ? g.created_by : members[0] ?? null
-  db().prepare('UPDATE groups SET coordinator_id=? WHERE id=?').run(next, groupId)
+  // first the jobs: stopped halfway, the team is still found without a guide and repaired
   if (g.coordinator_id) endMissionsLedBy(groupId, g.coordinator_id)
+  db().prepare('UPDATE groups SET coordinator_id=? WHERE id=?').run(next, groupId)
   return { changed: true, coordinatorId: next }
 }
 
@@ -290,14 +292,18 @@ function endMissionsLedBy(groupId: number, coordinatorId: string): void {
 /**
  * Fase 16b (S1.1, migrazione): all'avvio, ogni gruppo ha un coordinatore
  * valido (ensureGroupCoordinator). Silenziosa e idempotente: niente righe di
- * sistema per la migrazione. Si chiudono anche i turni in attesa il cui
+ * sistema per la migrazione. Si chiudono anche i turni aperti il cui
  * lavoro non c'è più: terrebbero la squadra occupata per sempre.
  */
 export function migrateGroupCoordinators(): void {
-  db().prepare(`UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE outcome IS NULL AND started_at IS NULL AND nonce NOT IN
+  db().prepare(`UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE outcome IS NULL AND nonce NOT IN
     (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE kind='group-turn' AND status IN ('queued','leased')
       AND json_extract(payload_json,'$.nonce') IS NOT NULL)`).run(Date.now())
-  for (const g of listGroups()) ensureGroupCoordinator(g.id)
+  for (const g of listGroups()) {
+    // an archived team chooses when it comes back, and says so
+    if (g.coordinator_id && (g.archived_at !== null || g.deleted_at !== null)) continue
+    ensureGroupCoordinator(g.id)
+  }
 }
 
 /**
@@ -1177,7 +1183,9 @@ export function closeIfReady(
       // created_at del suo messaggio root) — un widget di settimane prima mai
       // risposto non blocca per sempre i turni di chiusura
       coordinatorWaiting: memberWaitingForUser(getEntries(coordinatorId), getGroupMessage(chainRootId)?.created_at ?? 0),
-      closeTurnExists: groupTurnByNonce(closingTurnNonce(group.id, coordinatorId, chainRootId)) !== null
+      // one summary for each piece of work, also when who leads changed in between
+      closeTurnExists: groupTurnByNonce(closingTurnNonce(group.id, coordinatorId, chainRootId)) !== null ||
+        !!db.prepare("SELECT 1 FROM group_messages WHERE group_id=? AND root_id=? AND author_kind='agent' AND author_id<>? AND summary=1").get(group.id, chainRootId, coordinatorId)
     })
     if (decision.schedule) {
       scheduleClosingTurn({
@@ -1192,11 +1200,19 @@ export function closeIfReady(
   }
 }
 
-/** Ends the ordinary team turns a bot had not started, and returns the messages they were for. */
+/** Ends the team turns a bot had not started, and returns the messages they were for. */
 export function cancelWaitingTurns(member: string, now: number): GroupMessage[] {
   const waiting = db().prepare('SELECT nonce, source_message_id AS source FROM group_turns WHERE member_id=? AND started_at IS NULL AND outcome IS NULL').all(member)
   for (const t of waiting) db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(now, t.nonce)
   return waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null)
+}
+
+/** After `cancelWaitingTurns`: the turn that just ended may have been the last one its team waited for. */
+export function closeAfterWaiting(messages: GroupMessage[]): void {
+  for (const m of messages) {
+    closeIfReady(db(), { groupId: m.group_id, sourceMessageId: m.id, automatic: !!m.automatic },
+      m.root_id ?? m.id, missionRoot(db(), m.group_id, m.root_id), () => undefined)
+  }
 }
 
 // Called inside the retirement or membership transaction, before outstanding jobs

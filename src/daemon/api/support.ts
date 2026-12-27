@@ -3,7 +3,7 @@
 // checkpoint del WAL dopo un oblio.
 import { deliveryTransaction } from '../../main/store/delivery'
 import {
-  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeIfReady, ensureGroupCoordinator, groupsOfMember
+  addGroupMessage, cancelMissionTurns, cancelWaitingTurns, closeAfterWaiting, ensureGroupCoordinator, groupsOfMember
 } from '../../main/store/groups'
 import { coordinatorNowText } from '../../main/agent/group-turns'
 import { cancelAgentJobs } from '../../main/store/jobs'
@@ -51,10 +51,7 @@ export function retireAgent(id: string, mode: 'archive' | 'delete', emit: Emitte
     const waiting = cancelWaitingTurns(id, now)
     cancelAgentJobs(database, id)
     const elected = groupsOfMember(id).map((g) => keepCoordinator(g.id)).includes(true)
-    // the turn that just ended may have been the last one the team waited for
-    for (const m of waiting) {
-      closeIfReady(database, { groupId: m.group_id, sourceMessageId: m.id, automatic: !!m.automatic }, m.root_id ?? m.id, undefined, () => undefined)
-    }
+    closeAfterWaiting(waiting)
     return affected || elected || waiting.length > 0
   })
   loop.interrupt(id)

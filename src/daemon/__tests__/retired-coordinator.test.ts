@@ -7,12 +7,13 @@ import { TEST_TMP_BASE } from '../../test-tmp'
 
 vi.mock('../../main/agent/loop', () => ({ interrupt: () => undefined }))
 
-const { setDataDir, db, createAgent, setAgentArchived } = await import('../../main/store/db')
+const { setDataDir, db, createAgent, setAgentArchived, saveProviders, updateAgent, deleteAgent } = await import('../../main/store/db')
 const teams = await import('../../main/store/groups')
 const { missionCommand, teamMissions } = await import('../../main/store/missions')
 const { listJobs } = await import('../../main/store/jobs')
 const { coordinatorNowText } = await import('../../main/agent/group-turns')
 const { buildApiMethods } = await import('../api')
+const { runGroupTurnJob } = await import('../group-runner')
 import type { JobWorker } from '../worker'
 
 const api = buildApiMethods(() => undefined, { poke: () => undefined } as unknown as JobWorker)
@@ -85,6 +86,35 @@ it('finds somebody to lead when an archived team comes back without its coordina
   expect(t.lines()).toEqual([coordinatorNowText('Bot1')])
 })
 
+it('lets an archived team choose when it comes back, even after a restart', async () => {
+  const t = team(2)
+  await call('groups:archive', t.id)
+  await call('agents:archive', t.bots[0])
+  teams.migrateGroupCoordinators()
+  expect(t.lead()).toBe(t.bots[0])
+  await call('groups:unarchive', t.id)
+  expect(t.lines()).toEqual([coordinatorNowText('Bot1')])
+})
+
+it('never picks a member that is gone from the profile, or a helper', async () => {
+  const t = team(3)
+  const helper = createAgent('Helper', '').id
+  db().prepare('UPDATE agents SET parent_id=? WHERE id=?').run(t.bots[1]!, helper)
+  for (const [i, id] of ['agent_lost', helper].entries()) db().prepare('INSERT INTO group_members(group_id, agent_id, joined_at) VALUES(?,?,?)').run(t.id, id, i - 5)
+  await call('agents:archive', t.bots[0])
+  expect(t.lead()).toBe(t.bots[1])
+})
+
+it('refuses to hand the team back to an archived bot', async () => {
+  const t = team(2)
+  await call('agents:archive', t.bots[0])
+  await expect(call('groups:update', t.id, { coordinatorId: t.bots[0] })).rejects.toThrow()
+  // nothing is written, not even who leaves
+  await expect(call('groups:update', t.id, { removeMemberIds: [t.bots[1]], coordinatorId: t.bots[0] })).rejects.toThrow()
+  expect(teams.isGroupMember(t.id, t.bots[1]!)).toBe(true)
+  expect(t.lead()).toBe(t.bots[1])
+})
+
 it('repairs at startup only the teams left in the hands of a retired bot, once', () => {
   const healthy = team(3)
   const second = teams.createGroup('Second', '', healthy.bots[0]!, healthy.bots.slice(1), healthy.bots[2]!)
@@ -117,6 +147,8 @@ it('frees at startup the turns whose job is gone, and only those', () => {
   const t = team(2)
   t.ask()
   db().prepare('DELETE FROM jobs WHERE agent_id=?').run(t.bots[1]!)
+  // stopped while it was answering, or before it began
+  db().prepare('UPDATE group_turns SET started_at=1 WHERE member_id=?').run(t.bots[1]!)
   teams.migrateGroupCoordinators()
   expect(t.turns().map((r) => r.outcome)).toEqual([null, 'CANCELLED'])
   expect(t.ask().to).toEqual([t.bots[1]])
@@ -157,6 +189,34 @@ it('ends the waiting turn of an archived bot: the team closes its work, and the 
   expect(t.ask().to).toContain(t.bots[2])
 })
 
+it('closes the work when the bot it waits for is deleted for good by the one that created it', async () => {
+  const t = team(3)
+  db().prepare('UPDATE agents SET created_by=? WHERE id=?').run(t.bots[0]!, t.bots[2]!)
+  const { message } = t.ask()
+  t.answered(t.bots[0]!, message.id)
+  t.answered(t.bots[1]!, message.id)
+  const { deleteAgentTool } = await import('../../main/agent/tools/agents')
+  expect((await deleteAgentTool(t.bots[0]!, 'delete_agent', { agentId: t.bots[2] }, {})).output).toContain('deleted')
+  expect(t.turns().find((r) => r.bot === t.bots[2])!.outcome).toBe('CANCELLED')
+  expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing }))).toEqual([{ bot: t.bots[0], closing: true }])
+})
+
+it.each(['archived', 'deleted'])('closes the work when the last bot is %s while it is answering', async (how) => {
+  const t = team(3)
+  const { message } = t.ask()
+  t.answered(t.bots[0]!, message.id)
+  t.answered(t.bots[1]!, message.id)
+  const job = t.jobs()[0]!
+  saveProviders([{ id: 'offline', name: 'Offline', kind: 'openai', baseUrl: 'http://127.0.0.1:9', apiKey: '', enabled: true }])
+  updateAgent(t.bots[2]!, { providerId: 'offline', model: 'none' })
+  await expect(runGroupTurnJob(db(), {
+    now: Date.now, interrupt: () => undefined, armTimeout: () => () => undefined,
+    runTurn: async () => { if (how === 'archived') await call('agents:archive', t.bots[2]); else deleteAgent(t.bots[2]!); throw new Error('no longer its job') }
+  }, job, () => undefined)).rejects.toThrow('no longer its job')
+  expect(t.turns().find((r) => r.bot === t.bots[2])!.outcome).toBe('CANCELLED')
+  expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing }))).toEqual([{ bot: t.bots[0], closing: true }])
+})
+
 it('lets the new coordinator close the work the old one was about to close', async () => {
   const t = team(3)
   const { message } = t.ask()
@@ -164,6 +224,16 @@ it('lets the new coordinator close the work the old one was about to close', asy
   t.answered(t.bots[2]!, message.id)
   await call('agents:archive', t.bots[0])
   expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing }))).toEqual([{ bot: t.bots[1], closing: true }])
+})
+
+it('does not close twice a work the old coordinator had already summed up', async () => {
+  const t = team(3)
+  const { message } = t.ask()
+  t.answered(t.bots[1]!, message.id)
+  t.answered(t.bots[2]!, message.id)
+  teams.addGroupMessage({ groupId: t.id, rootId: message.id, authorKind: 'agent', authorId: t.bots[0]!, authorName: 'Bot0', text: 'Summary', summary: true, depth: 1 })
+  await call('agents:archive', t.bots[0])
+  expect(t.jobs()).toEqual([])
 })
 
 it('wakes every member of a team archived with turns waiting, once it is back', async () => {

@@ -21,7 +21,7 @@ import { JOBS_DDL } from './jobs'
 import { agentRemoved, removedAgentRefusalOf } from './removed'
 // fase 16c (C5): lo storico delle esecuzioni delle routine (Attività globale)
 import { linkHeldOutput, ROUTINE_RUNS_DDL } from './routine-runs'
-import { GROUPS_DDL, migrateGroupCoordinators, migrateGroupAutonomy, ensureGroupCoordinator, groupsOfMember } from './groups'
+import { GROUPS_DDL, migrateGroupCoordinators, migrateGroupAutonomy, ensureGroupCoordinator, groupsOfMember, cancelWaitingTurns, closeAfterWaiting } from './groups'
 // S1 (fase squadra-sicurezza): la durata del grant di missione (8 ore) per
 // riconoscere alla migrazione i grant del formato vecchio
 import { MISSION_GRANT_MS } from '../agent/squad-approvals'
@@ -728,12 +728,14 @@ export function deleteAgent(id: string): Array<{ groupId: number; coordinatorId:
   // fase 10: l'agente esce dai gruppi (i gruppi restano, senza di lui).
   // fase 16b (S1.1): chi perde il coordinatore ne elegge un altro (primo
   // membro rimasto)
+  const waiting = cancelWaitingTurns(id, Date.now())
   db().prepare('DELETE FROM group_members WHERE agent_id = ?').run(id)
   db().prepare('DELETE FROM group_cursors WHERE agent_id = ?').run(id)
   for (const gid of coordinated) {
     const r = ensureGroupCoordinator(gid)
     if (r.changed && r.coordinatorId) elections.push({ groupId: gid, coordinatorId: r.coordinatorId })
   }
+  closeAfterWaiting(waiting)
   db().prepare('DELETE FROM agents WHERE id=?').run(id)
   db().prepare('DELETE FROM entries WHERE agent_id=?').run(id)
   // memoria e skill su disco non restano orfane

@@ -41,7 +41,7 @@ import {
 import { resolveAgentModel } from '../main/agent/model-defaults'
 import { listProviders } from '../main/agent/providers'
 import type { MainModel } from '../shared/types'
-import { setJobEntryId, getJobById, type Job } from '../main/store/jobs'
+import { agentRemovedForJobs, setJobEntryId, getJobById, type Job } from '../main/store/jobs'
 import type { runTurn, RunTurnOptions } from '../main/agent/loop'
 import type { SandbotEvent } from '../shared/types'
 
@@ -451,7 +451,11 @@ export async function runGroupTurnJob(
         preview: formatUi(ui(UI.teamModelAsk, { name: me.name, model: String(ask.model), team: group.name }), uiLanguage()) })
       throw e
     }
-    finish('ERROR')
+    // archived or deleted while it was answering: nothing failed, and the team may have been waiting only for it
+    if (!missionId && (!getAgent(p.memberId) || agentRemovedForJobs(db, p.memberId))) {
+      finish('CANCELLED')
+      closeIfReady(db, p, chainRootId, missionId, emit)
+    } else finish('ERROR')
     // R3.2: il turno è saltato con errore — il membro non sta lavorando
     quietMember()
     throw e
