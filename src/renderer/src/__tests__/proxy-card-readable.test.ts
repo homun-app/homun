@@ -74,7 +74,7 @@ describe('RW4 — la card della richiesta diretta leggibile', () => {
 
   it('il contenitore della card non può allargare la chat (min-w-0 + overflow-wrap)', () => {
     // fase design (DS4): la card è una superficie (rounded-surface: CardShell), prima rounded-[18px]
-    const shellCls = html.match(/<div class="([^"]*rounded-surface[^"]*)"/)?.[1] ?? ''
+    const shellCls = html.match(/<div class="([^"]*rounded-surface border px-card-inset py-4[^"]*)"/)?.[1] ?? ''
     expect(shellCls).toContain('min-w-0')
     expect(shellCls).toMatch(/overflow-wrap|anywhere/)
   })

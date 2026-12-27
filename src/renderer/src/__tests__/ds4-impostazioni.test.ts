@@ -66,8 +66,10 @@ const DEI_PEZZI_NON_MIGRATI = new Set(['md:text-sm', 'file:text-sm'])
 
 /** Le classi `rounded-…` fuori dai tre raggi di DS1. */
 const RADIUS_OFF_SYSTEM = /^(?:[\w-]+:)*!?rounded(?:-(?:ss|se|ee|es|[trbl]{1,2}))?(?:-(?:none|xs|sm|md|lg|xl|2xl|3xl|4xl|\[[^\]]*\]))?$/
+/** Il bottone di parole (Button link) non ha riquadro: `rounded-none` è ammesso su di lui, e su nient'altro. */
+const bottoneDiParole = (n: HtmlNode): boolean => n.attrs['data-slot'] === 'button' && has(n, 'border-b', 'border-muted-foreground')
 const radiusOffSystem = (root: HtmlNode): string[] =>
-  findAll(root, () => true).flatMap((n) => classes(n).filter((c) => RADIUS_OFF_SYSTEM.test(c)))
+  findAll(root, () => true).flatMap((n) => classes(n).filter((c) => RADIUS_OFF_SYSTEM.test(c) && !(c === 'rounded-none' && bottoneDiParole(n))))
 /** Le misure scritte a mano (h-, w-, p-, gap- con le parentesi quadre) e le interlinee: fuori dal sistema. */
 const MEASURE_OFF_SYSTEM = /^(?:[\w-]+:)*!?(?:h|w|max-w|min-h|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-\[[^\]]*\]$|^(?:[\w-]+:)*!?leading-/
 const measureOffSystem = (root: HtmlNode): string[] =>
@@ -423,8 +425,7 @@ describe('DS4 Impostazioni: Generali', () => {
     const root = renderGenerale()
     const classi = classesInsideDialog(root).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-/.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
@@ -479,8 +480,7 @@ describe('DS4 Impostazioni: Routine', () => {
     expect(classes(svg).some((c) => c.includes('sparkles'))).toBe(true)
     const classi = classesInsideDialog(root).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -666,7 +666,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     expect(has(svg!.parent!.parent!, 'min-h-row', 'py-row-pad')).toBe(true)
     const elimina = byTag(root, 'button').filter((b) => textOf(b) === 'elimina')[0]!
     // com'era: grigia a riposo, rossa solo al passaggio — e mai un fondo rosso (non è una conferma)
-    expect(has(elimina, 'h-control-sm', 'rounded-button', 'hover:text-destructive')).toBe(true)
+    expect(has(elimina, 'h-control-sm', 'rounded-button', 'border-transparent', 'text-foreground', 'hover:text-destructive')).toBe(true)
     expect(has(elimina, 'bg-destructive', 'text-destructive'), 'quieta: non è una conferma').toBe(false)
     for (const campo of byTag(root, 'input')) expect(has(campo, 'h-control', 'rounded-control', 'text-body'), campo.attrs.placeholder ?? '').toBe(true)
     const salva = byTag(root, 'button').filter((b) => textOf(b) === 'Salva')[0]!
@@ -739,8 +739,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-button', 'border-input')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -840,8 +839,7 @@ describe('DS4 Impostazioni: Modelli', () => {
     expect(has(scheda, 'divide-y', 'divide-border/50')).toBe(true)
     const classi = findAll(scheda, () => true).flatMap(classes)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-/.test(c))).toEqual([])
     expect(iconsOffSize(scheda)).toEqual([])
@@ -862,8 +860,7 @@ describe('DS4 Impostazioni: Modelli', () => {
     expect(has(byTag(chiudi, 'svg')[0]!, 'size-4')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -923,8 +920,7 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     expect(findAll(righe[0]!.parent!, () => true).filter((n) => n !== righe[0]).length).toBeGreaterThan(0)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -941,8 +937,7 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     expect(textOf(root)).toContain('La chiave resta nel Portachiavi del Mac.')
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -980,8 +975,7 @@ describe('DS4 Impostazioni: «Uso e costi»', () => {
     const classi = everyClass(dentro).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-|font-display/.test(c)), 'niente maiuscoletto, e il font dei titoli solo sul titolo').toEqual([])
-    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
   })
 

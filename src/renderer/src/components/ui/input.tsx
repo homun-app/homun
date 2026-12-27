@@ -8,9 +8,13 @@
 import * as React from 'react'
 import { cn } from '../../lib/utils'
 
-/** Le classi del campo: le stesse per Input e Select, così su una riga hanno la stessa altezza e lo stesso corpo del testo. */
+/**
+ * Le classi del campo: le stesse per Input, Textarea e Select. Il fuoco è il bordo verde dei mockup;
+ * un campo SBAGLIATO ha già il bordo rosso, quindi lì il fuoco è un anello suo. `outline-0` e non
+ * `outline-none`: quest'ultimo spegnerebbe anche gli anelli aggiunti dopo (quello di Select compreso).
+ */
 export const FIELD_CLASS =
-  'flex min-w-0 rounded-field border border-input bg-popover px-3 text-body transition-colors outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus-visible:border-ring aria-invalid:border-destructive'
+  'flex min-w-0 rounded-field border border-input bg-popover px-3 text-body transition-colors outline-0 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus-visible:border-ring aria-invalid:border-destructive aria-invalid:focus-visible:outline-2 aria-invalid:focus-visible:outline-offset-2 aria-invalid:focus-visible:outline-ring'
 
 function Input({ className, type, dashed = false, ...props }: React.ComponentProps<'input'> & {
   /**

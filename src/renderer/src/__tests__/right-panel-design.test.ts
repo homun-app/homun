@@ -214,6 +214,7 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
       expect(has(t, 'whitespace-nowrap')).toBe(true)
       expect(has(t, 'text-body')).toBe(true)
       expect(has(t, 'h-control')).toBe(true)
+      expect(classes(t).filter((c) => /^font-/.test(c)), 'lo stesso peso per tutte').toEqual([])
       // solo la scheda scelta ha un bordo che si vede
       expect(classes(t).filter((c) => c.startsWith('border-')), `bordo: ${textOf(t)}`).toEqual([t.attrs['aria-selected'] === 'true' ? 'border-input' : 'border-transparent'])
       expect(classes(t).some((c) => /^bg-/.test(c))).toBe(false)
@@ -602,7 +603,7 @@ describe('DS4 · la memoria del bot', () => {
     for (const b of filters) for (const cls of ['rounded-button', 'h-control-sm']) expect(has(b, cls), cls).toBe(true)
     // «del bot» è la scelta (fondo), «eliminate» no
     expect(classes(filters[0]!).includes('border-input')).toBe(true)
-    expect(classes(filters[1]!).includes('bg-muted')).toBe(false)
+    expect(classes(filters[1]!).includes('border-input')).toBe(false)
   })
 
   it('i testi ai token: la descrizione e gli stati in text-small, il campo di ricerca alto 32 con il raggio dei campi', () => {

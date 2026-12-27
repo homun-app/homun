@@ -29,6 +29,9 @@ describe('K3: Code — il codice della chat', () => {
     const tenue = render({})
     for (const k of ['bg-popover', 'border-input']) expect(has(tenue, k), k).toBe(true)
     expect(has(tenue, 'bg-card')).toBe(false)
+    // nel blocco i due toni sono lo stesso riquadro, col testo del colore normale: il tono vale solo per il pezzo in linea
+    expect(classes(tenue)).toEqual(classes(suCard))
+    expect(has(tenue, 'text-muted-foreground')).toBe(false)
   })
 
   it('il blocco che va a capo (aCapo): un <pre> che va a capo e scorre dentro se stesso, sullo stesso fondo', () => {

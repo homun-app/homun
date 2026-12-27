@@ -127,7 +127,7 @@ function expectTestata(root: HtmlNode, back: { testid?: string; label: string })
   const back_ = first(head, (n) => n.tag === 'button' && n.attrs['aria-label'] === back.label)
   expect(back_.attrs['data-testid']).toBe(back.testid)
   expectHasAll(back_, ['no-drag', 'h-control-sm', 'w-control-sm', 'rounded-control'])
-  expect(has(back_.children[0]!, 'size-5')).toBe(true)
+  expect(has(back_.children[0]!, 'size-icon')).toBe(true)
   for (const b of all(head, (n) => n.tag === 'button')) {
     expectHasAll(b, ['no-drag'])
     expect(has(b, 'size-control-sm') || has(b, 'h-control-sm'), `il bottone «${textOf(b) || b.attrs['aria-label']}» della testata è alto 32`).toBe(true)
@@ -275,7 +275,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     for (const g of gruppi) expectHasAll(first(g, (n) => n.tag === 'section'), ['flex', 'flex-col', 'gap-1'])
     const apri = first(gruppi[0]!, (n) => n.tag === 'button')
     expect(textOf(apri)).toBe('Apri il team')
-    expectHasAll(apri, ['h-control-sm', 'text-foreground', 'rounded-button'])
+    expectHasAll(apri, ['h-control-sm', 'text-foreground', 'rounded-button', 'border-transparent'])
     expect(has(first(apri, (n) => n.tag === 'svg'), 'size-4')).toBe(true)
     // il gruppo di un bot non ha l'azione: sulla riga del titolo c'è solo il titolo
     expect(first(gruppi[2]!, (n) => n.tag === 'h2').parent!.children).toHaveLength(1)
@@ -316,7 +316,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     expectHasAll(altre, ['h-control', 'rounded-button', 'border-input', 'font-normal'])
     expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-destructive'])
     const snooze = byTestid(card, 'approval-snooze')
-    expectHasAll(snooze, ['h-control', 'rounded-button', 'text-foreground'])
+    expectHasAll(snooze, ['h-control', 'rounded-button', 'text-foreground', 'border-transparent'])
     expect(snooze.attrs.title).toContain('Sparisce da qui')
     // la bozza: Invia primary, Modifica secondary, Rifiuta destructive
     expectHasAll(byTestid(bozza, 'approval-draft-send'), ['rounded-button', 'bg-primary'])
@@ -334,7 +334,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     const riga = first(root, (n) => textOf(n).startsWith('+2'))
     expect(textOf(riga)).toContain('Vedi')
     expectHasAll(riga, ['rounded-surface', 'bg-muted/50'])
-    expectHasAll(first(riga, (n) => n.tag === 'button'), ['h-control-sm', 'text-foreground'])
+    expectHasAll(first(riga, (n) => n.tag === 'button'), ['h-control-sm', 'text-foreground', 'border-transparent'])
   })
 
   it('i testid e i testi delle sonde delle altre fasi (centro, uso-permessi, design): ci sono tutti e sono dove le sonde li cercano', () => {
@@ -442,7 +442,7 @@ describe('DS4: il Registro — la tabella unica, per giorno', () => {
     expect(textOf(sezione)).toContain('git status')
     const revoche = withTestid(sezione, 'grant-revoke')
     expect(revoche.map((b) => textOf(b))).toEqual(['Revoca', 'Revoca'])
-    for (const b of revoche) expectHasAll(b, ['h-control-sm', 'text-foreground', 'rounded-button'])
+    for (const b of revoche) expectHasAll(b, ['h-control-sm', 'text-foreground', 'rounded-button', 'border-transparent'])
     // il gruppo del bot viene prima: la prima Revoca è la sua; poi il registro si ricarica
     ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Revoca').onClick as () => void)()
     expect(callsOf('grantRevoke').slice(-1)[0]!.args).toEqual([8])
@@ -505,7 +505,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     expect(cards.map((c) => c.tag)).toEqual(['div', 'div'])
     // la superficie è quella di ChatCard: raggio di superficie, respiro 16, il fondo dell'attesa, nessun bordo (non è la Card con bordo delle pagine)
     for (const c of cards) {
-      expectHasAll(c, ['rounded-surface', 'py-4', 'border-input', 'flex-col', 'gap-nav-inset'])
+      expectHasAll(c, ['rounded-surface', 'px-card-inset', 'py-4', 'border-input', 'flex-col', 'gap-nav-inset'])
       expect(has(c, 'border')).toBe(true)
       expect(has(c, 'bg-card')).toBe(true)
     }
@@ -513,6 +513,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     expectHasAll(ofText(card, 'Turismo'), ['font-semibold'])
     // l'etichetta di categoria è Tag (il raggio dei controlli, testo grigio), contro il bordo destro del titolo
     expectHasAll(ofText(card, 'i tuoi dati'), ['text-body', 'text-muted-foreground'])
+    expect(ofText(card, 'i tuoi dati').attrs['data-slot']).toBe('tag')
     // la riga grigia sotto il nome: il quando, poi via via chi chiede e perché arriva a te (prima: un pezzo per parola)
     expect(textOf(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')))).toBe('2 min · sempre a te')
     expectHasAll(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')), ['text-small', 'text-muted-foreground'])

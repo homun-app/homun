@@ -44,8 +44,8 @@ export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione,
         <span className={apribile ? 'block truncate text-chat font-medium' : 'block truncate text-chat'}>{titolo}</span>
         {sottotitolo !== undefined && <span className={cn('text-muted-foreground', apribile ? 'text-body' : 'pt-0.5 text-small', preview ? 'line-clamp-2 wrap-anywhere' : 'block truncate')}>{sottotitolo}</span>}
       </span>
-      {metadato !== undefined && <span className="shrink-0 text-small text-muted-foreground">{metadato}</span>}
-      {azione !== undefined && <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">{azione}</span>}
+      {metadato !== undefined && <span className={cn('shrink-0 text-small text-muted-foreground', !apribile && 'ml-2')}>{metadato}</span>}
+      {azione !== undefined && <span className={cn('flex min-w-0 shrink-0 items-center justify-end gap-2', !apribile && metadato === undefined && 'ml-2')}>{azione}</span>}
     </>
   )
   const cls = cn(

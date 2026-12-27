@@ -21,11 +21,13 @@ export function SearchField({ value, onChange, placeholder, ariaLabel, className
 }): React.ReactNode {
   const { t } = useLingui()
   return (
-    <label className={cn('flex h-row-side w-72 shrink-0 items-center gap-2 rounded-field border border-input bg-popover px-nav-inset text-body transition-colors focus-within:border-ring', compact && 'w-full', className)}>
+    <label className={cn('flex h-row-side w-72 shrink-0 items-center gap-2 rounded-field border border-input bg-popover px-nav-inset text-body transition-colors focus-within:border-ring', compact && 'w-full min-w-0 shrink', className)}>
       <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         type="search"
-        className="min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        data-slot="input"
+        // la ricerca compatta tiene la crocetta del sistema per svuotarla
+        className={cn('min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground', !compact && '[&::-webkit-search-cancel-button]:hidden')}
         {...(testId ? { 'data-testid': testId } : {})}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
         placeholder={placeholder ?? t`Cerca`}

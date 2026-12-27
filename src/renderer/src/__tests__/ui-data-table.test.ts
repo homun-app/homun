@@ -106,7 +106,8 @@ describe('DS2: DataTable — la struttura', () => {
   it('le intestazioni: text-caption grigie, in tono normale (font-normal), che non vanno mai a capo — niente maiuscoletto, niente maiuscole', () => {
     for (const th of tag(render(), 'th')) {
       expect(th.attrs.scope).toBe('col')
-      for (const cls of ['text-body', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap', 'py-item-pad', 'pr-btn-inset', 'align-middle']) expect(has(th, cls), cls).toBe(true)
+      for (const cls of ['text-body', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap', 'py-item-pad', 'align-middle', has(th, 'text-right') ? 'pr-0' : 'pr-btn-inset']) expect(has(th, cls), cls).toBe(true)
+      expect(classes(th).filter((c) => /^pr-/.test(c))).toHaveLength(1)
       for (const vietato of [/^uppercase$/, /^tracking-/, /^font-(medium|semibold|bold)$/, /^text-\[/, /^leading-/]) expect(classes(th).some((c) => vietato.test(c)), String(vietato)).toBe(false)
     }
     expect(tag(render(), 'th').map((t) => textOf(t))).toEqual(['Nome', 'Sede', 'Note', 'Costo'])
@@ -114,7 +115,8 @@ describe('DS2: DataTable — la struttura', () => {
 
   it('le celle: il respiro della riga (py-row-pad), aria a destra (pr-4), allineate al centro verticale, senza filetti propri', () => {
     for (const td of tag(render(), 'td')) {
-      for (const cls of ['py-item-pad', 'pr-btn-inset', 'align-middle']) expect(has(td, cls), cls).toBe(true)
+      for (const cls of ['py-item-pad', 'align-middle', has(td, 'text-right') ? 'pr-0' : 'pr-btn-inset']) expect(has(td, cls), cls).toBe(true)
+      expect(classes(td).filter((c) => /^pr-/.test(c))).toHaveLength(1)
       expect(classes(td).some((c) => c.startsWith('border'))).toBe(false)
     }
     expect(tag(render(), 'td').map((t) => textOf(t))).toEqual(['Notion', 'Milano', 'NotionMilano', '12,00', 'Slack', 'Roma', 'SlackRoma', '3,50'])

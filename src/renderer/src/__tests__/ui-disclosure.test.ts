@@ -25,6 +25,8 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     expect(n.attrs['aria-expanded']).toBe('false')
     // RC4 (fase chat-leggera) + G6 (fase gerarchia-pannello): testo a sinistra, nessun sfondo in hover, testo verde --primary in hover
     for (const k of ['w-full', 'justify-start', 'gap-2', 'px-2', 'rounded-control', 'text-left', 'font-normal', 'text-small', 'h-control-sm', 'hover:bg-accent']) expect(has(n, k), k).toBe(true)
+    expect((n.attrs.class ?? '').split(/\s+/).filter((k) => /^(hover|active):/.test(k))).toEqual(['hover:bg-accent'])
+    expect(has(n, 'text-muted-foreground')).toBe(true)
     expect(has(n, 'hover:bg-muted')).toBe(false)
     expect(has(n, 'font-medium')).toBe(false)
     expect(has(n, 'text-body')).toBe(false)

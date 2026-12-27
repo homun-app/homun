@@ -36,8 +36,9 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     expect(root({ children: 'x' }).tag).toBe('div')
   })
 
-  it('i toni sono chiusi: attesa (ambra) ed errore (rosso) cambiano solo il fondo', () => {
-    expect(cls(root({ children: 'x', tone: 'waiting' }))).toContain('border-input')
+  it('i toni sono chiusi: l’errore cambia fondo; l’attesa NO, per scelta dei mockup: chi aspetta lo dicono il titolo e i bottoni', () => {
+    expect(cls(root({ children: 'x', tone: 'waiting' }))).toEqual(cls(root({ children: 'x' })))
+    expect(cls(root({ children: 'x', tone: 'error' }))).not.toEqual(cls(root({ children: 'x' })))
     expect(cls(root({ children: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
     for (const tone of ['waiting', 'error']) expect(cls(root({ children: 'x', tone }))).not.toContain('bg-muted')
   })
@@ -97,6 +98,8 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     expect(findAll(col, (n) => n.attrs['data-mark'] !== undefined).map((n) => n.attrs['data-mark'])).toEqual(['avviso', 'nota', 'corpo', 'azioni'])
     const azioni = col.children[col.children.length - 1]!
     for (const k of ['flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(azioni), k).toContain(k)
+    // la distanza dalle azioni è quella della colonna (10): nessun margine in più
+    expect(cls(azioni).filter((k) => /^m[tby]?-/.test(k))).toEqual([])
   })
 
   it('senza avviso e senza azioni nessun nodo vuoto: la colonna ha tanti figli quanti ne ha dati chi chiama', () => {
@@ -130,6 +133,11 @@ describe('K3 (fase conversione-chat): ChatCard — la superficie da sola, il tit
     const riga = findAll(root({ titolo: 'Slack' }), (n) => n.tag === 'p')[0]!
     for (const k of ['text-chat', 'font-semibold']) expect(cls(riga), k).toContain(k)
     expect(cls(riga)).not.toContain('wrap-anywhere')
+    // una taglia e un peso soli
+    for (const t of [grande, riga]) {
+      expect(cls(t).filter((k) => /^text-(label|caption|small|body|chat|reading|title|page)$/.test(k))).toEqual(['text-chat'])
+      expect(cls(t).filter((k) => /^font-/.test(k))).toEqual(['font-semibold'])
+    }
   })
 
   it('ChatSurface è la superficie da sola: le stesse classi della radice di ChatCard (l\'85% della colonna, raggio di superficie, respiro 16, il testo che va a capo DENTRO, il fondo del tono) senza colonna, testata né ritmo', async () => {
@@ -137,7 +145,7 @@ describe('K3 (fase conversione-chat): ChatCard — la superficie da sola, il tit
     const albero = parseHtml(renderHtml(ce(ChatSurface, { testId: 'superficie-prova', tone: 'waiting' }, 'corpo')))
     const n = findAll(albero, (x) => x.attrs['data-testid'] === 'superficie-prova')[0]!
     for (const k of ['w-full', 'min-w-0', 'rounded-surface', 'px-card-inset', 'py-4', 'wrap-anywhere', 'border-input']) expect(cls(n), k).toContain(k)
-    for (const k of ['flex', 'flex-col', 'gap-2', 'bg-muted']) expect(cls(n), k).not.toContain(k)
+    for (const k of ['flex', 'flex-col', 'gap-2', 'gap-nav-inset', 'bg-muted']) expect(cls(n), k).not.toContain(k)
     expect(textOf(n)).toBe('corpo')
     // ed è DAVVERO la stessa superficie: la radice di ChatCard col suo tono ha tutte le classi della superficie
     for (const k of cls(n)) expect(cls(root({ tone: 'waiting' })), k).toContain(k)

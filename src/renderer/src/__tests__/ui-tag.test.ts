@@ -22,7 +22,7 @@ describe('K2: Tag — l’etichetta di stato', () => {
     expect(n.attrs['data-slot']).toBe('tag')
     expect(textOf(n)).toBe('token scaduto')
     for (const k of ['inline-flex', 'shrink-0', 'items-center', 'text-body']) expect(classes(n), k).toContain(k)
-    expect(classes(n).filter((k) => /^(bg|border|rounded|px)/.test(k))).toEqual([])
+    expect(classes(n).filter((k) => /^(bg|border|rounded|p[xytrbl]?)-|^(border|rounded)$/.test(k))).toEqual([])
   })
 
   it('il tono è chiuso: neutro (il default) · attesa · errore · riuscito — solo il colore del testo', () => {
@@ -35,6 +35,7 @@ describe('K2: Tag — l’etichetta di stato', () => {
     for (const [tone, firma] of Object.entries(FIRME)) {
       const c = classes(render({ tone }))
       for (const f of firma) expect(c, tone).toContain(f)
+      expect(c.filter((k) => /^(bg|border|rounded|p[xytrbl]?)-|^(border|rounded)$/.test(k)), `${tone}: senza riquadro`).toEqual([])
       for (const other of Object.values(FIRME).flat()) if (!firma.includes(other)) expect(c, `${tone} non ha ${other}`).not.toContain(other)
     }
     for (const f of FIRME.muted!) expect(classes(render({}))).toContain(f)

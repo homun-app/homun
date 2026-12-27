@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
+import { Icon } from './icon'
 import { PageColumn, useHeadName } from './page-shell'
 
 export function PageHeader({ title, icon, logo, back, actions, description, testId }: {
@@ -42,7 +43,7 @@ export function PageHeader({ title, icon, logo, back, actions, description, test
             className="no-drag"
             onClick={back.onClick}
           >
-            <ChevronLeft className="size-5" />
+            <Icon icon={ChevronLeft} />
           </Button>
         )}
         {logo !== undefined ? (
@@ -62,7 +63,10 @@ export function PageHeader({ title, icon, logo, back, actions, description, test
         {actions !== undefined && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </ColumnHead>
       {description !== undefined && (
-        <PageColumn className="pt-5 text-small text-muted-foreground">{description}</PageColumn>
+        // 6 px per lato, come gli altri slot fermi del guscio: allineata al corpo che scorre
+        <div className="px-1.5">
+          <PageColumn className="pt-5 text-small text-muted-foreground">{description}</PageColumn>
+        </div>
       )}
     </div>
   )

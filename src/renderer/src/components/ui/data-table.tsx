@@ -98,8 +98,8 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
                 key={c.id}
                 scope="col"
                 // clsx e non cn: qui stanno insieme text-caption e un colore (vedasi in testa)
-                className={clsx('py-item-pad pr-btn-inset align-middle font-normal text-body text-muted-foreground whitespace-nowrap',
-                  reading && 'border-b border-border', c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')}
+                className={clsx('py-item-pad align-middle font-normal text-body text-muted-foreground whitespace-nowrap',
+                  c.align === 'right' ? 'pr-0' : 'pr-btn-inset', reading && 'border-b border-border', c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')}
               >
                 {c.header}
               </th>
@@ -125,7 +125,8 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
             >
               {columns.map((c) => (
                 <td key={c.id} className={clsx(
-                  reading ? 'py-item-pad pr-btn-inset align-top text-body border-b border-border break-words' : 'py-item-pad pr-btn-inset align-middle',
+                  reading ? 'py-item-pad align-top text-body border-b border-border break-words' : 'py-item-pad align-middle',
+                  c.align === 'right' ? 'pr-0' : 'pr-btn-inset',
                   c.align === 'right' && 'text-right', c.align === 'center' && 'text-center'
                 )}>
                   {c.cell(row)}

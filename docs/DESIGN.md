@@ -13,7 +13,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-label` | 14px | section and group titles: plain words, muted, weight 400 (no monospace, no uppercase) |
 | `--text-label--line-height` | 20px | the line height that goes with text-label |
 | `--text-label--font-weight` | 400 | the font weight that goes with text-label |
-| `--text-caption` | 12px | metadata, times, badges, table headers, counters |
+| `--text-caption` | 12px | counters and the letter of a choice; times and second lines are `text-small`, badges and table headers `text-body` |
 | `--text-caption--line-height` | 16px | the line height that goes with text-caption |
 | `--text-small` | 13px | grey second lines, descriptions, secondary cells, helper text under fields |
 | `--text-small--line-height` | 18px | the line height that goes with text-small |
@@ -37,7 +37,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--font-weight-semibold` | 600 | titles |
 | `--font-display` | var(--font-sans) | titles: the system font, like everything else |
 | `--font-sans` | ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif | everything else in the interface (set on body): the system font — SF Pro on macOS, Segoe UI on Windows, the system font on Linux. Nothing is bundled for it |
-| `--font-mono` | ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace | system monospace font, used for code blocks and section-title labels (`text-label`) |
+| `--font-mono` | ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace | system monospace font, used for code only |
 
 **Spacing** — strict 4 px Tailwind scale for the rest: `0 1 2 3 4 5 6 8 10 12 16` (enforced by `src/__tests__/guardie/spacing-scale.test.ts`; measured optical exceptions, max 15, live in `spacing-eccezioni.json`).
 
@@ -46,7 +46,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-page-margin` | 28px | the page side margin |
 | `--spacing-page-margin-narrow` | 28px | the same margin below 900 px of area |
 | `--spacing-section` | 32px | between sections |
-| `--spacing-section-head` | 12px | from the section title to the content |
+| `--spacing-section-head` | 12px | older sections that still ask for it; `Section` and `ListGroup` put 4 px (`gap-1`) between the title and the content |
 | `--spacing-block` | 16px | between blocks |
 | `--spacing-row` | 52px | the list row in pages (with a logo) |
 | `--spacing-row-text` | 40px | the text-only list row |
@@ -86,7 +86,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--radius-surface` | 14px | cards |
 | `--radius-dialog` | 16px | dialogs |
 
-**Content widths** — two, no more (C2, language phase): below that width the content takes the area minus the margins.
+**Content widths** — four, one per kind of page (approved mockups, 27 December 2026). They are the target: Settings, Activity, To approve and Plugins still ask for `wide` and move to their own width when their screens are redrawn. Below that width the content takes the area minus the margins.
 
 | Token | Value | When to use |
 |---|---|---|
@@ -196,7 +196,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--sidebar-border` | oklch(0.931 0.003 174) | the sidebar hairlines |
 | `--sidebar-ring` | oklch(0.523 0.088 183) | the focus ring in the sidebar |
 | `--waiting` | oklch(0.508 0.108 73.3) | the amber of “waiting for you” and risk cards |
-| `--bubble-user` | oklch(0.954 0.013 179) | the bubble of the user's messages: the muted surface, with the normal text color on it (light in both themes — RC1) |
+| `--bubble-user` | oklch(0.954 0.013 179) | the bubble of the user's messages: a pale mint, with the normal text color on it (light in both themes — RC1) |
 | `--bubble-user-foreground` | oklch(0.224 0.003 197) | the text in the user's bubble: the normal text color (contrast ≥ 4.5:1, measured by user-bubble.test.ts) |
 | `--scrollbar-thumb-rest` | rgb(20 40 40 / 0.15) | the scrollbar thumb at rest: a 2 px line, at most 40 px tall, inside a 6 px gutter |
 | `--scrollbar-thumb-hover` | rgb(20 40 40 / 0.36) | the same line, 3 px, with the pointer on the thumb |
@@ -255,7 +255,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--input` | oklch(0.379 0.011 188) | the border of fields |
 | `--ring` | oklch(0.523 0.088 183) | the focus ring |
 | `--waiting` | oklch(0.798 0.114 81) | the amber of “waiting for you” |
-| `--bubble-user` | oklch(0.306 0.027 177) | the user's bubble: a grey just lighter than the background, like the surfaces |
+| `--bubble-user` | oklch(0.306 0.027 177) | the user's bubble: a dark green just lighter than the background |
 | `--bubble-user-foreground` | oklch(0.948 0.002 197) | the text in the bubble |
 | `--chart-1` | oklch(0.488 0.243 264.376) | charts and status dots |
 | `--chart-2` | oklch(0.803 0.081 186) | charts |
@@ -291,7 +291,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: seven of the eight token sizes (page 28 · title 20 · body 14, the default · small 13 · caption 12 · label 11, monospace uppercase with 0.06em tracking and weight 500, for section titles only · reading 16), each with its own line height; `text-chat` (15/24, chat messages) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: seven of the eight token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo
@@ -307,7 +307,7 @@ The dot of a bot's color: 8 px, tinted from the `--bot-dot-c1…c7` palette (R5:
 Gallery: identita.
 
 ### icon
-The catalog icon: Lucide ONLY, with the size written by the piece — `size` sm 16 (default: text and buttons) · lg 20 (headers). Without a size lucide draws 24, and the theme rule is that the size is always written: outside ui/ it is no longer written, this piece writes it. aria-hidden by default: the accessible label lives in the control that carries it.
+The catalog icon: Lucide ONLY, with the size written by the piece — `size` sm 18 (default: rows, buttons and headers) · lg 20. Without a size lucide draws 24, and the theme rule is that the size is always written: outside ui/ it is no longer written, this piece writes it. aria-hidden by default: the accessible label lives in the control that carries it.
 Gallery: testo.
 
 ### grid
@@ -319,11 +319,11 @@ The combobox with search for picking a model by hand: each row shows id, context
 Gallery: impostazioni-routine.
 
 ### ModelSelect
-The model selector per provider: a closed row with the name and the grey provider, a popover with search on top (`px-row-inset` 8 px inner horizontal padding), models grouped by provider (`text-label` 24 px group titles aligned to the item text edge, 12 px space between groups, 0 above the first group and from title to first item, 32 px `--spacing-row-side` items) with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
+The model selector per provider: a closed row with the name and the grey provider, a popover with search on top (`px-row-inset` 8 px inner horizontal padding), models grouped by provider (`text-label` 24 px group titles aligned to the item text edge, 12 px space between groups, 0 above the first group and from title to first item, 34 px `--spacing-row-side` items) with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
 Gallery: impostazioni-modelli, chat-pannello.
 
 ### button
-The single button of the interface: primary/secondary/ghost/destructive, 32 px high (`md` and `sm` are the same height), radius 9, 14 px at the sides, 18 px icons at 7 px from the text. Only primary is filled: secondary and destructive have a thin border, destructive says it with the red WORD, ghost has nothing until the pointer is on it. `icon` is a 32 px square with radius 8 and no border at rest (with aria-label); `asChild` dresses a link. Disabled is the same button at 45%. `link` is the WORDS button: an action inside a sentence or a link in text, with no box, the size and color of the text around it and a line below that darkens on hover. `surface` no longer changes anything: the button is the same on a page and inside a card. Do not use it for clickable rows of a list (FlatRow), menu items (dropdown-menu) or to write buttons by hand.
+The single button of the interface: primary/secondary/ghost/destructive, 32 px high (`md` and `sm` are the same height), radius 9, 14 px at the sides, 18 px icons at 7 px from the text. Only primary is filled: secondary and destructive have a thin border, destructive says it with the red WORD, ghost has nothing until the pointer is on it. `icon` is a 32 px square with radius 8 (with aria-label), without a border when it is `ghost`, the usual choice; `asChild` dresses a link. Disabled is the same button at 45%; while it works (`aria-busy`) it stays at full opacity. `link` is the WORDS button: an action inside a sentence or a link in text, with no box, the size and color of the text around it and a line below that darkens on hover. `surface` no longer changes anything: the button is the same on a page and inside a card. Do not use it for clickable rows of a list (FlatRow), menu items (dropdown-menu) or to write buttons by hand.
 Gallery: da-approvare (Allow pill, destructive Reject), dialogo-nuovo, card-in-chat (link), scelta (the secondary on the card: surface="card").
 
 ### column-head
@@ -331,7 +331,7 @@ The 46 px row at the top of EVERY column (sidebar, chat, team, pages): it is the
 Gallery: chat, barra.
 
 ### data-table
-The single table (“Connected”, “Usage and costs”, “Activity”, Log): grey `text-body` headers in normal weight, `text-body` cells with 9 px above and below, `text-small` second lines, a hairline under every row, no wrapping (`table-fixed` with a `<col>` per column and `truncate` with the full title on hover), horizontal scrolling INSIDE the table. `Cell` for the one-line cell, `CellStack` for the two intended lines. Use FlatList for lists without columns. For Markdown in mission cards, the reading variant uses natural column widths, wrapping cells and sticky headers inside the keyboard-accessible document scroll area. The original text remains available throughout review.
+The single table (“Connected”, “Usage and costs”, “Activity”, Log): grey `text-body` headers in normal weight, `text-body` cells with 9 px above and below, `text-small` second lines, a hairline under every row, right-aligned columns flush with the edge, no wrapping (`table-fixed` with a `<col>` per column and `truncate` with the full title on hover), horizontal scrolling INSIDE the table. `Cell` for the one-line cell, `CellStack` for the two intended lines. Use FlatList for lists without columns. For Markdown in mission cards, the reading variant uses natural column widths, wrapping cells and sticky headers inside the keyboard-accessible document scroll area. The original text remains available throughout review.
 Gallery: plugin-collegati, impostazioni-uso.
 
 ### dialog
@@ -347,11 +347,11 @@ The catalog surface: ONE shape only — `rounded-surface`, thin border, page bac
 Gallery: superfici.
 
 ### filter-chips
-The filters of the toolbar, in THREE closed variants that look like the tabs: `Scelta` (single choice with the count: the chosen one has a thin border, the others are grey words) · `Menu` (the button “Bot: all ▾”, 32 px, with its border) · `Interruttore` (turns a filter on, “Archived”, with the look of a choice). `variant="quiet"` no longer changes the look; `FilterChipsRow` is the row of the side panel. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
+The filters of the toolbar, in THREE closed variants that look like the tabs: `Scelta` (single choice with the count: the chosen one has a thin border and no background, not even under the pointer; the others are grey words) · `Menu` (the button “Bot: all ▾”, 32 px, with its border) · `Interruttore` (turns a filter on, “Archived”, with the look of a choice). `variant="quiet"` no longer changes the look; `FilterChipsRow` is the row of the side panel. They are FILTERS: choosing a setting is Segmented; the counts are brought by whoever uses them.
 Gallery: ricerca.
 
 ### chat-card
-The approval docked above the composer matches the full input width, with 8 px above and below. Transcript cards retain their original width.
+The approval docked above the composer matches the full input width, with 8 px above and below. Transcript cards are as wide as the column.
 
 THE SHELL OF EVERY CHAT CARD: as wide as the message column, `rounded-surface`, a thin border on the page background, 16 px above and below and 18 at the sides, long text wraps INSIDE. `tone`: muted (default) and waiting have the same surface, what is waiting says so in words · error has the soft red background and no border · match is the soft background of a search hit. Inside, the rhythm is closed, 10 px between blocks: notice on top · header (the mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in `text-chat` 600 · grey `sottotitolo` that truncates · `nota` against the right edge) · the body · `azioni` at the bottom, 8 px apart. Whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). `titoloGrande` makes the title the SENTENCE you read before deciding, and it wraps; `CardBlock` is the soft block inside the card (soft background, radius 12, 14 above and below, 16 at the sides: the arguments of an action, the text of a draft), and `tone="waiting"` gives its words the waiting color; `ChatSurface` is the surface alone. Do not use it for the surfaces of pages (that is card).
 Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
@@ -369,7 +369,7 @@ THE SYSTEM ROW THAT OPENS in chat: compact (`text-small`, normal weight, grey), 
 Gallery: card-corpo.
 
 ### code
-THE CODE of chat, in monospace at the second-line size: the line that does not wrap and scrolls horizontally (a block `<code>`: the command to approve, the file to write), the block that wraps and scrolls inside itself (`aCapo`, a `<pre>`: the text for the model, the technical details), the piece inside a sentence (`inline`: the schedule in parentheses). It has the look of a field: thin border, radius 10, 12 px at the sides; `tone` no longer changes it. Margins and maximum height are decided by whoever places it (ChatCard, Stack, `className`). Do not use it for table cells (DataTable) or for monospace fields (Input).
+THE CODE of chat, in monospace at the second-line size: the line that does not wrap and scrolls horizontally (a block `<code>`: the command to approve, the file to write), the block that wraps and scrolls inside itself (`aCapo`, a `<pre>`: the text for the model, the technical details), the piece inside a sentence (`inline`: the schedule in parentheses). It has the look of a field: thin border, radius 10, 12 px at the sides; `tone` changes only the inline piece (grey with `muted`). Margins and maximum height are decided by whoever places it (ChatCard, Stack, `className`). Do not use it for table cells (DataTable) or for monospace fields (Input).
 Gallery: card-corpo.
 
 ### tech-details
@@ -377,7 +377,7 @@ THE TECHNICAL DETAILS, closed: the card speaks in words, the technical name (the
 Gallery: card-corpo.
 
 ### choice-row
-THE CHOICE ROW of a question in chat (the question card): one possible answer, 32 high (h-control), with the border and radius of a button, the LETTER (or the mark) in the 20 square in front. Three closed states: normal (the hover of every row) · `scelta` (multiple-answer questions: the background of a selected row, and `aria-pressed` says so to the keyboard) · `primaria` (the answer the bot recommends: solid green — only in single-answer questions). It is a `<button>`: the focus ring only from the keyboard, the system one. It is not ListRow (the row that opens), Segmented (the choice in a pill) or Button (an action). The FREE answer below the choices is Input `dashed` with a Button secondary `surface="card"` next to it, and the rows sit in the ChatCard column 8 px apart.
+THE CHOICE ROW of a question in chat (the question card): one possible answer, at least 32 high (`min-h-control`; 38 with one line of text), with the border and radius of a button, the LETTER (or the mark) in the 20 square in front. Three closed states: normal (the hover of every row) · `scelta` (multiple-answer questions: the background of a selected row, and `aria-pressed` says so to the keyboard) · `primaria` (the answer the bot recommends: solid green — only in single-answer questions). It is a `<button>`: the focus ring only from the keyboard, the system one. It is not ListRow (the row that opens), Segmented (the choice in a pill) or Button (an action). The FREE answer below the choices is Input `dashed` with a Button secondary `surface="card"` next to it, and the rows sit in the ChatCard column 8 px apart.
 Gallery: scelta.
 
 ### page-toolbar
@@ -393,7 +393,7 @@ Both composers keep the writing area above the command row. The model selector c
 The component gallery includes the team-board scene in both themes.
 
 ### search-field
-THE ONLY search of the app: the 16 px lens and the text in a 34 px house with the look of a field (thin border, radius 10), width 72 by default (whoever uses it widens it with className); `compact` fills the width it is given. The border turns green while you write in it. Enter calls `onEnter` (in the settings it opens the first matching section or bot). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
+THE ONLY search of the app: the 16 px lens and the text in a 34 px house with the look of a field (thin border, radius 10), width 72 by default (whoever uses it widens it with className); `compact` fills the width it is given, shrinks with it and keeps the system cross that empties it. The border turns green while you write in it. Enter calls `onEnter` (in the settings it opens the first matching section or bot). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
 Gallery: ricerca.
 
 ### segmented
@@ -401,7 +401,7 @@ The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside an
 Gallery: campi.
 
 ### switch
-The switch, ONLY for on/off (exclusive choices are Segmented): role switch with the accessible name, 36 × 22 track with a 16 px white knob 3 px from the edges, green when on; the target reaches 34 px with an invisible area above and below. In a row it is the right-hand action together with Button secondary sm.
+The switch, ONLY for on/off (exclusive choices are Segmented): role switch with the accessible name, 36 × 22 track with a 16 px white knob 3 px from the edges, green when on; the target is 40 × 34, with an invisible area around it. In a row it is the right-hand action together with Button secondary sm.
 Gallery: campi.
 
 ### textarea
@@ -421,7 +421,7 @@ The group of flush rows: the group title (`text-label` grey) with the action on 
 Gallery: elenchi.
 
 ### list-row
-THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot, in a house at least 24 wide) · `titolo` (`text-chat`, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in `text-small`, on the right) · `azione` (Button secondary, or Switch only for on/off) · `below` (what sits below, at the title's abscissa). `clickable` makes the row a button: radius 10, 12 px at the sides, 9 above and below, title 500, hover on the whole row. A still row is a settings row: title 400, 13 px above and below, no hover.
+THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot, in a house at least 24 wide) · `titolo` (`text-chat`, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in `text-small`, on the right) · `azione` (Button secondary, or Switch only for on/off) · `below` (what sits below, at the title's abscissa). `clickable` makes the row a button: radius 10, 12 px at the sides, 9 above and below, title 500, hover on the whole row. A still row is a settings row: title 400, 13 px above and below, 20 px before what sits on the right, no hover.
 Gallery: elenchi.
 
 ### flat-list
@@ -429,7 +429,7 @@ The flush rows: `FlatList` is the list with the hairline between rows (`bleed` a
 Gallery: impostazioni-cassaforte-plugin, plugin-server.
 
 ### input
-The text field of the interface: 38 px (`h-field`), radius 10, thin border, body text; while it has the focus the border is green, with no ring. FIELD_CLASS is shared with Select and Textarea. Do not use it to pick models (ModelPicker/ModelSelect) or to write local field style: at most the measure (`h-control-sm`) and the width. `dashed` (K4a) is the dashed border: the FREE answer below the choices of a chat question (“Write your own…”), a field that is not one of the choices.
+The text field of the interface: 38 px (`h-field`), radius 10, thin border, body text; while it has the focus the border is green, with no ring; a field in error already has a red border, so there the focus is a ring of its own. FIELD_CLASS is shared with Select and Textarea. Do not use it to pick models (ModelPicker/ModelSelect) or to write local field style: at most the measure (`h-control-sm`) and the width. `dashed` (K4a) is the dashed border: the FREE answer below the choices of a chat question (“Write your own…”), a field that is not one of the choices.
 Gallery: impostazioni-approvazioni, impostazioni-modelli (connection sheet), scelta (the free answer).
 
 ### notice
@@ -453,7 +453,7 @@ The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): hea
 Gallery: gusci.
 
 ### page-shell
-The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, the header plus 12 padding, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
+The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
 Gallery: plugin-lista, libreria-griglia.
 
 ### section
@@ -514,7 +514,7 @@ Group related fields with the same horizontal spacing as a settings row. Give ea
 
 ## Page templates
 
-Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw. Outside the catalog a page is not drawn: you choose the template and pass it the pieces (rows, sections, toolbar). There are FOUR widths — `page` for lists, `wide` for tables, `settings` for forms, `reading` for documents and chat — and they do not change with the tab.
+Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw. Outside the catalog a page is not drawn: you choose the template and pass it the pieces (rows, sections, toolbar). There are FOUR widths (the target, see Content widths) — `page` for lists, `wide` for tables, `settings` for forms, `reading` for documents and chat — and they do not change with the tab.
 
 ```
 ┌────────────────────────────── page 804 ─────────────────────────────┐
@@ -530,13 +530,13 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
 **SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `settings` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
-**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 34 items) · `reading` 744 centered reading column (`text-chat` messages, 15/22 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — the muted surface with the normal text color, light in both themes, cards as wide as the column), rows 24 px apart (`gap-6`, one-to-one and team) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 46, fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
+**ChatColumn** and the chat cards: today's measures — left sidebar (`row-nav` 34 items) · `reading` 744 centered reading column (`text-chat` messages, 15/22 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — mint with the normal text color, cards as wide as the column), rows 24 px apart (`gap-6`, one-to-one and team) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 46 (the right panel is still at 48), fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
 
 `PageShell` accepts only `width="reading" | "settings" | "page" | "wide"`.
 
 ## Rules
 
-Icons: lucide only, 18 px (`size-icon`, drawn by the piece) in buttons, menus and headers, 16 px (`size-4`) in text, 20 px (`size-5`) for “back”, 12 px (`size-3`) only for the side-column section chevrons (`side-chevron`); logos 24 (`size-6`) in rows and headers — the size is always written: without it, lucide draws 24.
+Icons: lucide only, 18 px (`size-icon`, drawn by the piece) in buttons, menus and headers, 16 px (`size-4`) in text, 12 px (`size-3`) only for the side-column section chevrons (`side-chevron`); logos 24 (`size-6`) in rows and headers — the size is always written: without it, lucide draws 24.
 No emoji in the interface — figures are lucide icons: consistent with the rest, vector, measurable by the guard.
 The focus ring only on `:focus-visible` — it must not appear after a mouse click (`data-focus-from: pointer` in styles.css); a `focus:` class would fire on every focus.
 Contrast: text ≥ 4.5:1; bot status dots ≥ 3:1 on the row background, in light and dark (`--bot-dot-*` palette, R5).

@@ -78,6 +78,14 @@ describe('DS2: Button — le varianti', () => {
       for (const icon of [false, true]) {
         const cls = of({ variant, icon, 'aria-label': 'x' }, createElement(X))
         for (const b of BASE) expect(cls, `${variant}${icon ? ' icona' : ''}: ${b}`).toContain(b)
+        // la firma vale in ogni forma, e una sola volta: un colore, un peso, un bordo, un passaggio del mouse
+        const firma = FIRME[variant]!.map((c) => (variant === 'ghost' && icon && c === 'text-foreground' ? 'text-muted-foreground' : c))
+        for (const c of firma) expect(cls, `${variant}${icon ? ' icona' : ''}: ${c}`).toContain(c)
+        expect(cls.filter((c) => /^font-/.test(c)), variant).toEqual([firma[3] === 'font-medium' ? 'font-medium' : 'font-normal'])
+        expect(cls.filter((c) => /^hover:/.test(c)), variant).toEqual([firma[2]])
+        expect(cls.filter((c) => /^border-/.test(c)), variant).toEqual([firma.find((c) => c.startsWith('border-'))])
+        expect(cls.filter((c) => /^text-/.test(c) && c !== 'text-body'), variant).toEqual([firma[1]])
+        expect(cls).not.toContain('outline-none')
       }
     }
   })
@@ -109,6 +117,7 @@ describe('DS2: Button — taglia e forma', () => {
     expect(sm).toContain('h-control-sm')
     expect(sm).toContain('px-btn-inset')
     expect(sm).not.toContain('h-control')
+    for (const cls of [sm, of({}, 'x')]) expect(cls.filter((c) => /^px-/.test(c))).toEqual(['px-btn-inset'])
     for (const props of [{}, { size: 'md' }]) {
       const md = of(props, 'x')
       expect(md).toContain('h-control')
@@ -275,7 +284,7 @@ describe('K2 (fase conversione-chat): Button link — il bottone di PAROLE', () 
     expect(buttons(html)).toHaveLength(0)
     const a = first(tree(html), (n) => n.attrs['data-testid'] === 'link')
     expect(a.tag).toBe('a')
-    for (const k of ['border-b', 'inline', 'h-auto']) expect(classes(a), k).toContain(k)
+    for (const k of ['text-inherit', 'border-b', 'border-muted-foreground', 'hover:border-foreground', 'rounded-none', 'inline', 'h-auto']) expect(classes(a), k).toContain(k)
   })
 
   it('nessuna classe morta', async () => {
@@ -290,7 +299,12 @@ describe('Button surface — il bottone è lo stesso dentro e fuori da una card'
   it('surface non cambia nessuna variante', () => {
     for (const variant of [...VARIANTI, 'link']) {
       expect(of({ variant, surface: 'card' }, 'x'), variant).toEqual(of({ variant }, 'x'))
+      expect(buttonVariants({ variant, surface: 'card' } as never), variant).toBe(buttonVariants({ variant } as never))
     }
+    // il secondario dentro una card si riconosce dal bordo, senza un fondo
+    const cls = of({ variant: 'secondary', surface: 'card' }, 'Scarta')
+    for (const k of ['border-input', 'text-foreground', 'hover:bg-accent', 'h-control', 'rounded-button', 'text-body', 'font-normal']) expect(cls, k).toContain(k)
+    expect(cls.filter((c) => /^bg-/.test(c))).toEqual([])
   })
 
   it('nessuna classe morta', async () => {

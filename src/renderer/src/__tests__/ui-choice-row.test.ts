@@ -16,7 +16,7 @@ const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter
 const ordinate = (n: HtmlNode): string[] => [...cls(n)].sort()
 const stessaLista = (n: HtmlNode, attese: string[]): void => expect(ordinate(n)).toEqual([...attese].sort())
 /** Le classi del campo (FIELD_CLASS) e quelle dell'Input: il contratto che `dashed` non deve toccare. */
-const CAMPO = ['h-field', 'w-full', 'rounded-field', 'bg-popover', 'text-body', 'outline-none', 'focus-visible:border-ring']
+const CAMPO = ['h-field', 'w-full', 'rounded-field', 'bg-popover', 'text-body', 'outline-0', 'focus-visible:border-ring', 'aria-invalid:border-destructive', 'aria-invalid:focus-visible:outline-2', 'aria-invalid:focus-visible:outline-ring']
 
 const riga = (props: Record<string, unknown> = {}, figli: ReactNode = 'Preparare le fatture'): HtmlNode =>
   findAll(parseHtml(renderHtml(ce(ChoiceRow, { 'data-testid': 'scelta-prova', ...props }, figli))), (n) => n.tag === 'button')[0]!

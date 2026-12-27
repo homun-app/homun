@@ -25,6 +25,13 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     expect(textOf(bottone)).toContain('· 12')
     const spenta = parseHtml(renderHtml(ce(FilterChipsScelta, { active: false, onSelect: () => undefined }, 'Pagamenti')))
     expect(textAll(spenta)).toContain('Pagamenti')
+    // accesa e spenta non si somigliano mai: bordo e testo pieno (senza fondo, nemmeno al passaggio) contro parola grigia
+    for (const Pezzo of [FilterChipsScelta, FilterChipsInterruttore]) {
+      const k = (active: boolean): string[] => (findAll(parseHtml(renderHtml(ce(Pezzo, { active, onSelect: () => undefined, onToggle: () => undefined }, 'x'))), (n) => n.tag === 'button')[0]!.attrs.class ?? '').split(/\s+/)
+      const FIRME = { true: ['border-input', 'text-foreground', 'hover:bg-transparent'], false: ['border-transparent', 'text-muted-foreground', 'hover:bg-accent'] }
+      for (const c of FIRME.true) { expect(k(true), c).toContain(c); expect(k(false), c).not.toContain(c) }
+      for (const c of FIRME.false) { expect(k(false), c).toContain(c); expect(k(true), c).not.toContain(c) }
+    }
   })
 
   it('menu: la pillola mostra «Filtro: valore ▾» e le voci stanno nel menu (portale)', () => {

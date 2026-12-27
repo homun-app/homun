@@ -19,12 +19,14 @@ describe('C1: Switch — acceso/spento, nient\'altro', () => {
     expect(sw.attrs['aria-label']).toBe('Attivo')
   })
 
-  it('la pista è 36 per 22 e il bersaglio arriva a 34 (la zona invisibile sopra e sotto), la pallina è 16', () => {
+  it('la pista è 36 per 22 e il bersaglio è 40 per 34 (la zona invisibile attorno), la pallina è 16 da spento e da acceso', () => {
     const k = (swOf({ checked: false, onChange: () => undefined }).attrs.class ?? '').split(/\s+/)
-    for (const c of ['h-5.5', 'w-9', 'before:absolute', 'before:-inset-y-1.5']) expect(k, c).toContain(c)
-    const sw = swOf({ checked: false, onChange: () => undefined })
-    expect(sw.children).toHaveLength(1)
-    expect(sw.children[0]!.attrs.class).toContain('size-4')
+    for (const c of ['h-5.5', 'w-9', 'relative', 'before:absolute', 'before:-inset-x-0.5', 'before:-inset-y-1.5']) expect(k, c).toContain(c)
+    for (const checked of [false, true]) {
+      const sw = swOf({ checked, onChange: () => undefined })
+      expect(sw.children).toHaveLength(1)
+      for (const c of ['absolute', 'size-4', 'rounded-full']) expect((sw.children[0]!.attrs.class ?? '').split(/\s+/), c).toContain(c)
+    }
   })
 
   it('spento la pista ha il colore dei bordi, acceso il verde', () => {

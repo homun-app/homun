@@ -34,8 +34,13 @@ describe('C1: Segmented — la scelta di un\'impostazione, a 36', () => {
   it('la voce attiva ha il fondo della voce scelta, le altre quello del passaggio; fill divide la larghezza', () => {
     const root = rootOf({ value: 'scuro' })
     const voci = findAll(root, (n) => n.attrs.role === 'radio')
-    expect(voci[2]!.attrs.class).toContain('bg-secondary')
-    expect(voci[0]!.attrs.class).toContain('hover:bg-accent')
+    const k = (i: number): string[] => (voci[i]!.attrs.class ?? '').split(/\s+/)
+    expect(k(2)).toContain('bg-secondary')
+    expect(k(2)).not.toContain('hover:bg-accent')
+    for (const i of [0, 1]) {
+      expect(k(i)).toContain('hover:bg-accent')
+      expect(k(i)).not.toContain('bg-secondary')
+    }
     const pieno = rootOf({ value: null, fill: true })
     expect((pieno.attrs.class ?? '').split(/\s+/)).toContain('w-full')
   })

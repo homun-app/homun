@@ -232,8 +232,8 @@ describe('DS4 Libreria: la testata', () => {
 
   it('«indietro» chiude la Libreria (il VERO handler); griglia ed elenco hanno il loro', () => {
     renderLibrary({ items: [DOC] })
-    const back = capture.els.find((e) => e.props['aria-label'] === 'Torna alla chat')!
-    expect(back.type).toBeTypeOf('function')
+    const back = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Torna alla chat')!
+    expect(back.type).toBe('button')
     ;(back.props.onClick as () => void)()
     expect(useStore.getState().openLibraryId).toBeNull()
     for (const label of ['Griglia', 'Elenco']) {

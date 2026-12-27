@@ -431,16 +431,35 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     expect(has(detSenza, 'pl-8')).toBe(false)
   })
 
-  it('UnderlineTabs: size e variant non cambiano più niente, le schede sono uguali ovunque', () => {
+  it('UnderlineTabs: size e variant non cambiano più niente — e in tutte e quattro le combinazioni forma, stati e tastiera sono quelli giusti', () => {
     const render = (props: Record<string, unknown>): string => renderHtml(createElement(UnderlineTabs as never, {
-      tabs: [['activity', 'Riepilogo'], ['computer', 'Computer']] as never,
+      tabs: [['activity', 'Riepilogo'], ['computer', 'Computer'], ['library', 'Libreria']] as never,
       value: 'activity',
       onChange: () => undefined,
       className: 'w-full px-row-inset',
       ...props
     } as never))
     const base = render({})
-    expect(base).toContain('px-row-inset')
+    for (const props of [{}, { size: 'compact' }, { variant: 'quiet' }, { size: 'compact', variant: 'quiet' }]) {
+      const list = first(parseHtml(render(props)), (n) => n.attrs.role === 'tablist')
+      expect(list.children).toHaveLength(3)
+      expect(has(list, 'gap-1')).toBe(true)
+      // il chiamante veste l'involucro, mai la riga delle schede
+      const wrap = list.parent!
+      for (const c of ['relative', 'w-full', 'px-row-inset']) expect(has(wrap, c), c).toBe(true)
+      for (const c of ['w-full', 'px-row-inset']) expect(has(list, c), c).toBe(false)
+      expect(list.children.map((t) => t.attrs.tabindex)).toEqual(['0', '-1', '-1'])
+      expect(list.children.map((t) => t.attrs['aria-selected'])).toEqual(['true', 'false', 'false'])
+      const FORMA = ['inline-flex', 'h-control', 'shrink-0', 'items-center', 'rounded-button', 'border', 'px-nav-inset', 'text-body', 'whitespace-nowrap']
+      const SCELTA = ['border-input', 'text-foreground']
+      const ALTRA = ['border-transparent', 'text-muted-foreground', 'hover:bg-accent']
+      list.children.forEach((t, i) => {
+        for (const c of [...FORMA, ...(i === 0 ? SCELTA : ALTRA)]) expect(has(t, c), c).toBe(true)
+        for (const c of i === 0 ? ALTRA : SCELTA) expect(has(t, c), c).toBe(false)
+        // stesso peso scelta o no: la riga non balla quando si cambia
+        expect(classes(t).filter((c) => /^(font|-?m[xlr]?)-/.test(c))).toEqual([])
+      })
+    }
     for (const props of [{ size: 'compact' }, { variant: 'quiet' }, { size: 'compact', variant: 'quiet' }]) expect(render(props)).toBe(base)
   })
 })

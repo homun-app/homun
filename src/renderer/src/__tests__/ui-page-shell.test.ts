@@ -270,7 +270,7 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(textOf(row.children[3]!)).toBe('Aggiungi')
   })
 
-  it('indietro: bottone tondo da 32 (size-control-sm), no-drag, ChevronLeft a 16, aria-label e type=button — e il clic VERO chiama onClick', async () => {
+  it('indietro: bottone da 32, no-drag, ChevronLeft a 18, aria-label e type=button — e il clic VERO chiama onClick', async () => {
     const onClick = vi.fn()
     const root = await renderHeader({ title: 'Plugin', back: { onClick, label: 'Torna ai plugin' } })
     const button = first(root, (n) => n.tag === 'button')
@@ -281,8 +281,11 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     const svg = button.children[0]!
     expect(svg.tag).toBe('svg')
     expect(svg.attrs.class).toContain('lucide-chevron-left')
+    // una misura sola, la stessa che il bottone dà alle sue icone
+    expect(classes(svg).filter((c) => c.startsWith('size-'))).toEqual(['size-icon'])
+    expectHasAll(button, ['transition-colors', '[&_svg]:size-icon'])
     // il VERO handler, preso dal runtime JSX mentre la testata si rendeva
-    const captured = capture.els.find((e) => typeof e.type === 'function' && e.props['aria-label'] === 'Torna ai plugin')
+    const captured = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Torna ai plugin')
     expect(captured, 'il bottone reso').toBeDefined()
     ;(captured!.props.onClick as () => void)()
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -301,6 +304,8 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     const asString = await renderHeader({ title: 'Server MCP' })
     const h1 = first(asString, (n) => n.tag === 'h1')
     expectHasAll(h1, ['min-w-0', 'flex-1', 'truncate', 'text-chat', 'font-medium'])
+    // il carattere è quello di tutto il resto, il peso uno solo
+    expect(classes(h1).filter((c) => /^font-/.test(c))).toEqual(['font-medium'])
     expect(h1.attrs.title).toBe('Server MCP')
     expect(textOf(h1)).toBe('Server MCP')
     const asNode = await renderHeader({ title: createElement('span', null, 'Server MCP') })
@@ -355,9 +360,12 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(textOf(col)).toBe('Plugin')
     expect(hasAncestor(findByText(root, 'Tutto quello che Homun può usare')!, (n) => n === col)).toBe(false)
     // la descrizione è la colonna che segue la riga: mai dentro la riga dei 52
-    expect(head.children.map((n) => (isColHead(n) ? 'col-head' : (isGutter(n) ? 'gutter' : n.tag)))).toEqual(['col-head', 'gutter'])
+    expect(head.children.map((n) => (isColHead(n) ? 'col-head' : (isGutter(n) ? 'gutter' : n.tag)))).toEqual(['col-head', 'div'])
+    // 6 px per lato come la barra e la descrizione del guscio: tutto comincia sulla stessa ascissa
+    expect(classes(head.children[1]!)).toEqual(['px-1.5'])
+    expect(isGutter(head.children[1]!.children[0]!)).toBe(true)
     expect(head.children[0]).toBe(col)
-    const content = head.children[1]!.children[0]!
+    const content = head.children[1]!.children[0]!.children[0]!
     expect(isContent(content)).toBe(true)
     expectHasAll(content, ['text-small', 'text-muted-foreground', 'pt-5'])
     expect(textOf(content)).toBe('Tutto quello che Homun può usare')
@@ -444,6 +452,8 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     expect(has(cap, 'text-foreground')).toBe(false)
     const body = await titleOf('body')
     expectHasAll(body, ['text-label', 'text-muted-foreground'])
+    // il peso (400) lo dà text-label: nessuna classe lo cambia
+    for (const t of [cap, body]) expect(classes(t).filter((c) => /^font-/.test(c))).toEqual([])
     expect(has(body, 'text-foreground')).toBe(false)
     const big = await titleOf('title')
     expectHasAll(big, ['text-title', 'font-semibold', 'text-foreground'])
@@ -492,17 +502,18 @@ describe('DS2: il CSS compilato (il CSS vero di styles.css, compilato da Tailwin
     for (const [name, px] of [['reading', 744], ['settings', 664], ['page', 804], ['wide', 924]]) expect(css).toContain(`--w-${name}: ${px}px;`)
   })
 
-  it('le misure dei pezzi, compilate: la riga in cima 46 (col-head), indietro 32 (control-sm), la barra degli strumenti 40 (min-h-10), dal titolo di sezione al contenuto 12, fra blocchi 16, fra sezioni 32', async () => {
-    const css = await compileRenderer(['h-col-head', 'size-control-sm', 'min-h-10', 'gap-section-head', 'gap-block', 'gap-section'])
+  it('le misure dei pezzi, compilate: la riga in cima 46 (col-head), indietro 32 (control-sm), la barra degli strumenti 32 (min-h-control), dal titolo di sezione al contenuto 4 (gap-1), fra blocchi 16, fra sezioni 32', async () => {
+    const css = await compileRenderer(['h-col-head', 'h-control-sm', 'w-control-sm', 'min-h-control', 'gap-1', 'gap-section-head', 'gap-block', 'gap-section'])
     const rule = (cls: string, decl: string): void => expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{[^}]*${decl}`))
     rule('h-col-head', 'height:\\s*var\\(--spacing-col-head\\)')
-    rule('size-control-sm', 'width:\\s*var\\(--spacing-control-sm\\)[^}]*height:\\s*var\\(--spacing-control-sm\\)')
-    // min-h-10: 10 × la scala di Tailwind (4 px) = 40
-    rule('min-h-10', 'min-height:\\s*calc\\(var\\(--spacing\\) \\* 10\\)')
+    rule('h-control-sm', 'height:\\s*var\\(--spacing-control-sm\\)')
+    rule('w-control-sm', 'width:\\s*var\\(--spacing-control-sm\\)')
+    rule('min-h-control', 'min-height:\\s*var\\(--spacing-control\\)')
+    rule('gap-1', 'gap:\\s*(?:var\\(--spacing\\)|calc\\(var\\(--spacing\\) \\* 1\\))')
     rule('gap-section-head', 'gap:\\s*var\\(--spacing-section-head\\)')
     rule('gap-block', 'gap:\\s*var\\(--spacing-block\\)')
     rule('gap-section', 'gap:\\s*var\\(--spacing-section\\)')
-    for (const [name, px] of [['col-head', 46], ['control-sm', 32], ['section-head', 12], ['block', 16], ['section', 32]]) {
+    for (const [name, px] of [['col-head', 46], ['control', 32], ['control-sm', 32], ['section-head', 12], ['block', 16], ['section', 32]]) {
       expect(css).toContain(`--spacing-${name}: ${px}px;`)
     }
     // drag-region e no-drag sono le due fasce (stanno in styles.css, fuori dalle utility)

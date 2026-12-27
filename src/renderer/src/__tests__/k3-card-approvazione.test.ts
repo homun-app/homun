@@ -70,7 +70,7 @@ describe('K3: la riga delle azioni della card porta solo bottoni', () => {
       ['card', ApprovalCard, { entry: COMANDO() }],
       ['riquadro', ApprovalRequestContent, { entry: COMANDO(), agentName: 'Nora' }]
     ] as const) {
-      const azioni = findAll(albero(tipo, props), (n) => classes(n).includes('flex-wrap') && findAll(n, (x) => x.tag === 'button').length > 0)
+      const azioni = findAll(albero(tipo, props), (n) => ['flex', 'flex-wrap', 'gap-2'].every((c) => classes(n).includes(c)) && n.children.some((x) => x.tag === 'button') && findAll(n, (x) => x.tag === 'button').length > 0)
       expect(azioni, dove).toHaveLength(1)
       expect(azioni[0]!.text.trim(), `${dove}: testo fuori dai bottoni`).toBe('')
       expect(azioni[0]!.children.map((c) => c.tag), dove).toEqual(['button', 'button', 'button'])

@@ -37,6 +37,12 @@ describe('C1: ListRow — segno · titolo · sottotitolo · metadato · azione',
     expect(meta.attrs.class).toContain('text-muted-foreground')
     const azione = findAll(root, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!
     expect(textOf(azione)).toBe('Apri')
+    // riga ferma: 20 px (12 + 8) prima di ciò che sta a destra, una volta sola; riga che si apre: 12
+    const k = (props: Record<string, unknown>, testo: string): string[] => (findAll(rootOf({ titolo: 'x', ...props }), (n) => n.tag === 'span' && textOf(n) === testo)[0]!.attrs.class ?? '').split(/\s+/)
+    expect(k({ metadato: 'ieri', azione: 'Apri' }, 'ieri')).toContain('ml-2')
+    expect(k({ metadato: 'ieri', azione: 'Apri' }, 'Apri')).not.toContain('ml-2')
+    expect(k({ azione: 'Apri' }, 'Apri')).toContain('ml-2')
+    expect(k({ azione: 'Apri', clickable: true }, 'Apri')).not.toContain('ml-2')
   })
 
   it('cliccabile: ruolo bottone, tasto, hover tenue SOLO dove si clicca', () => {

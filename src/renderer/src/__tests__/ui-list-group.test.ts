@@ -31,7 +31,7 @@ describe('C1: ListGroup — titolo di sezione + righe a filo, NIENTE riquadri', 
   })
 
   it('dal titolo alle righe: gap-1 (4); senza titolo il gruppo sono solo le righe', () => {
-    expect((rootOf({ titolo: 'x', children: 'r' }).attrs.class ?? '')).toContain('gap-1')
+    expect((rootOf({ titolo: 'x', children: 'r' }).attrs.class ?? '').split(/\s+/)).toContain('gap-1')
     const senza = rootOf({ children: 'r' })
     expect(findAll(senza, (n) => n.tag === 'h3')).toHaveLength(0)
   })

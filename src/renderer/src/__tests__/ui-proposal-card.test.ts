@@ -26,8 +26,9 @@ describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
   it('la forma è della card in chat, e la dà ChatCard: rounded-surface, fondo tenue, respiro 16, l’85% della colonna, il lungo va a capo DENTRO', () => {
     const c = cls(rootOf({ titolo: 'x' }))
     for (const k of ['rounded-surface', 'border-input', 'bg-card', 'px-card-inset', 'py-4', 'wrap-anywhere', 'min-w-0', 'w-full']) expect(c).toContain(k)
-    // il fondo del guscio si può chiedere: la proposta in attesa
-    expect(cls(rootOf({ titolo: 'x', tone: 'waiting' }))).toContain('border-input')
+    // il tono passa a ChatCard: l'errore si vede; l'attesa ha la forma di ogni card, come nei mockup
+    expect(cls(rootOf({ titolo: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
+    expect(cls(rootOf({ titolo: 'x', tone: 'waiting' }))).toEqual(c)
   })
 
   it('l\'ordine è quello della proposta: avviso · testata · righe · perché · configurazione · stato · azioni', () => {

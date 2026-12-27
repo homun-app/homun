@@ -30,6 +30,22 @@ describe('C1: SearchField — l\'unica ricerca', () => {
     expect(campo.attrs['aria-label']).toBe('Cerca tra plugin e skill')
   })
 
+  it('i due modi: la ricerca larga nasconde la crocetta del sistema e tiene la sua misura; la compatta la tiene per svuotarsi e si stringe col suo contenitore', () => {
+    const k = (n: { attrs: Record<string, string | undefined> }): string[] => (n.attrs.class ?? '').split(/\s+/)
+    const crocettaNascosta = '[&::-webkit-search-cancel-button]:hidden'
+    const parole = (compact: boolean): string[] => k(campoOf({ compact })).map((c) => c.replace(/&amp;/g, '&'))
+    expect(parole(false)).toContain(crocettaNascosta)
+    expect(parole(true)).not.toContain(crocettaNascosta)
+    expect(k(etichettaOf({}))).toContain('shrink-0')
+    for (const c of ['w-full', 'min-w-0', 'shrink']) expect(k(etichettaOf({ compact: true })), c).toContain(c)
+    for (const c of ['w-72', 'shrink-0']) expect(k(etichettaOf({ compact: true })), c).not.toContain(c)
+    for (const compact of [false, true]) {
+      expect(campoOf({ compact }).attrs['data-slot']).toBe('input')
+      expect(k(etichettaOf({ compact }))).toContain('focus-within:border-ring')
+      expect(k(campoOf({ compact }))).toContain('text-body')
+    }
+  })
+
   it('il testid va sul CAMPO (è lui che le sonde cercano)', () => {
     expect(campoOf({ testId: 'plugin-search' }).attrs['data-testid']).toBe('plugin-search')
   })

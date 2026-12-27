@@ -30,7 +30,7 @@ export function FilterChipsScelta({ active, count, onSelect, children, testId }:
     <Button
       variant="ghost"
       size="sm"
-      className={cn('px-nav-inset', active ? 'border-input' : 'text-muted-foreground')}
+      className={cn('px-nav-inset', active ? 'border-input hover:bg-transparent' : 'text-muted-foreground')}
       aria-pressed={active}
       data-active={active ? 'true' : undefined}
       {...(testId ? { 'data-testid': testId } : {})}
@@ -112,7 +112,7 @@ export function FilterChipsInterruttore({ active, count, onToggle, children, tes
     <Button
       variant="ghost"
       size="sm"
-      className={cn('px-nav-inset', active ? 'border-input' : 'text-muted-foreground', className)}
+      className={cn('px-nav-inset', active ? 'border-input hover:bg-transparent' : 'text-muted-foreground', className)}
       aria-pressed={active}
       {...(testId ? { 'data-testid': testId } : {})}
       onClick={onToggle}
