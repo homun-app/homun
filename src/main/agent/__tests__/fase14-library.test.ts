@@ -19,7 +19,7 @@ setDataDir(TMP)
 
 const charts = await import('../charts')
 const lib = await import('../library')
-const { getLibraryItem, listLibraryItems, deleteLibraryItem, libraryItemDir } = await import('../../store/library')
+const { getLibraryItem, allLibraryItems, listLibraryItems, deleteLibraryItem, libraryItemDir } = await import('../../store/library')
 
 const AGENT = 'agent_lib'
 const AGENT2 = 'agent_altro'
@@ -543,6 +543,17 @@ describe('a document can be read by the title a person uses', () => {
       expect(r.output).toContain(a)
       expect(r.output).toContain(b)
     }
+  })
+
+  it('says which id to use when there is only one document, never its title', async () => {
+    for (const old of allLibraryItems()) deleteLibraryItem(old.id)
+    const id = make('Unico'), hint = `read it with id "${id}"`
+    const r = lib.readDocument({ id: 'Libreria' })
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('not found in the library') })
+    expect(r).toMatchObject({ error: expect.stringContaining(hint) })
+    expect(lib.onlyDocumentHint()).not.toContain('Unico')
+    make('Secondo')
+    expect(lib.onlyDocumentHint()).toBe('')
   })
 
   it('marks the list as outside data when one title comes from outside', async () => {

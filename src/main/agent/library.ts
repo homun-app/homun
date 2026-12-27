@@ -179,12 +179,18 @@ function documentTitled(asked: string): LibraryItem | null {
   return near.length === 1 ? near[0]! : null
 }
 
+/** With one document there is nothing to choose. The id only: a title may come from outside. */
+export function onlyDocumentHint(): string {
+  const docs = allLibraryItems().filter(i => i.kind === 'document' && !i.archived)
+  return docs.length === 1 ? ` The library has one document: read it with id "${docs[0]!.id}".` : ''
+}
+
 /** read_document (punto 2): il Markdown con title, versione e autore. */
 export function readDocument(input: { id?: unknown; version?: unknown }): LibraryOp<DocumentReadResult> {
   const asked = String(input.id ?? '').trim()
   if (!asked) return { ok: false, error: 'the document id or title is required' }
   const item = getLibraryItem(asked) ?? documentTitled(asked)
-  if (!item || item.kind !== 'document') return { ok: false, error: `document "${asked}" not found in the library` }
+  if (!item || item.kind !== 'document') return { ok: false, error: `document "${asked}" not found in the library.${onlyDocumentHint()}` }
   const id = item.id
   const wanted = input.version !== undefined && input.version !== null ? Number(input.version) : item.currentVersion
   if (!Number.isInteger(wanted) || wanted < 1 || wanted > item.currentVersion) {

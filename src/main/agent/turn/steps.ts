@@ -1126,6 +1126,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       if (FACADE_ACTIONS.has(call.name)) {
         const expanded = expandFacadeCall({ name: call.name, arguments: call.arguments }, turnPrep.catalogSchemaOf)
         if (!expanded.ok) {
+          const error = call.name === 'document' && input.action === 'read'
+            ? expanded.error + (await import('../library')).onlyDocumentHint()
+            : expanded.error
           // errore breve (azione o parametro): la entry della chiamata porta
           // la facciata, il result l'errore — NIENTE esecuzione; fase token
           // ritocchi (R4): gli argomenti della entry sono REDATTI (difesa in
@@ -1135,8 +1138,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             meta: { id: call.id, name: call.name, arguments: JSON.stringify(redactGuardedArgs(input, userChatTextsOf(turnPrep.messages))), facade: call.name }
           })
           emit({ type: 'entries', agentId, entries: [fEntry] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: expanded.error })
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: expanded.error, meta: { callId: call.id, error: true, facade: call.name } })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: error })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: error, meta: { callId: call.id, error: true, facade: call.name } })
           emit({ type: 'entries', agentId, entries: [res] })
           continue
         }

@@ -12690,6 +12690,17 @@ describe('B2: la risposta vuota — un tentativo in più, un avviso col motivo, 
   })
 })
 
+it('a document asked without saying which one gets the id of the only one', async () => {
+  const items = (h as unknown as { libraryItems: Array<Record<string, unknown>> }).libraryItems
+  items.splice(0, items.length, { id: 'lib_only', kind: 'document', title: 'Listino', archived: false })
+  onTestFinished(() => { items.length = 0 })
+  h.llm.queue = [{ toolCalls: [{ id: 'd1', name: 'document', arguments: '{"action":"read"}' }] }, { text: '.' }]
+  await runTurn(AGENT, 'go', emit)
+  const reply = String(h.llm.calls.at(-1)!.find((m) => m.role === 'tool')?.content)
+  expect(reply).toContain('requires: id')
+  expect(reply).toContain('read it with id "lib_only"')
+})
+
 describe('a path the computer of the bot always refuses', () => {
   const file = (name: string, input: Record<string, unknown>) => ({ toolCalls: [{ id: 'f1', name, arguments: JSON.stringify(input) }] })
   const cards = () => h.db.entries.filter((e) => e.kind === 'approval')
