@@ -23,7 +23,7 @@ it('sees one named only by the answer, and leaves the rest alone', () => {
   expect(readsExternalFile('cat mio-listino.csv', 'ok')).toBe(false)
 })
 
-it.each([['mv listino.csv prezzi', 'cat prezzi'], ["cp Downloads/listino.csv 'a b.csv'", 'cat "a b.csv"'], ['cp listino.csv /workspace/.nota', 'cat /workspace/.nota'], ['cp listino.csv x', 'cat x'], ['mv listino.csv cat', 'less cat'], ['> tmp cat listino.csv', 'cat tmp'], ['cat listino.csv 2>/dev/null >y', 'cat y'], ['cp listino.csv "$D"', 'cat altro'], ['dd if=listino.csv of=copia', 'cat copia'], ['cat listino.csv >|y', 'cat y'], ['cat listino.csv >&y', 'cat y'], ['cp listino.csv \\\n y', 'cat y'], ["cp listino.csv 'a;b'", "cat 'a;b'"], ['cp listino.{csv,txt}', 'cat listino.txt'], ['grep viti listino.csv > /box/home/bot/viti.txt', 'cat viti.txt']])('follows a file to its new name (%s)', (line, later) => {
+it.each([['mv listino.csv prezzi', 'cat prezzi'], ['/bin/mv listino.csv prezzi', 'cat prezzi'], ["cp Downloads/listino.csv 'a b.csv'", 'cat "a b.csv"'], ['cp listino.csv /workspace/.nota', 'cat /workspace/.nota'], ['cp listino.csv x', 'cat x'], ['mv listino.csv cat', 'less cat'], ['> tmp cat listino.csv', 'cat tmp'], ['cat listino.csv 2>/dev/null >y', 'cat y'], ['cp listino.csv "$D"', 'cat altro'], ['dd if=listino.csv of=copia', 'cat copia'], ['cat listino.csv >|y', 'cat y'], ['cat listino.csv >&y', 'cat y'], ['cp listino.csv \\\n y', 'cat y'], ["cp listino.csv 'a;b'", "cat 'a;b'"], ['cp listino.{csv,txt}', 'cat listino.txt'], ['grep viti listino.csv > /box/home/bot/viti.txt', 'cat viti.txt']])('follows a file to its new name (%s)', (line, later) => {
   noteExternalFiles(['listino.csv'])
   followExternalFile(line)
   expect(readsExternalFile(later, '')).toBe(true)
