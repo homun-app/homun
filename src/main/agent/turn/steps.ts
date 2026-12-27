@@ -46,7 +46,7 @@ import { automationEventText, selfProfileFieldsText } from '../update-state'
 import { formatAgentMessage, agentSendGuard, countPairMessagesLastHour, pairWindowReleaseAt, AGENT_HOP_MAX, formatWebSearchEvidence, formatWebFetchEvidence, formatWebBrowserEvidence, formatExternalDataEvidence } from '../../../shared/agent-message'
 import { analyzeCommand } from '../shell-ast'
 import { isNeverAuto, grantActive } from '../permission-rules'
-import { readsExternalFile } from '../external-files'
+import { followExternalFile, readsExternalFile } from '../external-files'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
@@ -4780,6 +4780,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // A file that came from a site or from a copy was written by somebody else, like a page
         if ((call.name === 'run-command' || call.name === 'read-file' || call.name === 'await_shell') &&
             readsExternalFile(boxOwnerOf(agentId), String(input.command ?? input.path ?? ''), output)) {
+          if (call.name === 'run-command') followExternalFile(boxOwnerOf(agentId), String(input.command ?? ''))
           finalOutput = formatExternalDataEvidence('file', finalOutput)
           if (!st.contaminated) {
             for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)

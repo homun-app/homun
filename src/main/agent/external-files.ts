@@ -28,7 +28,7 @@ const READS_UNNAMED = /[*?[`]|\$\(|(?:^|\s)\.{1,2}\/?(?=\s|$)|\b(?:rg|find|xargs
 
 /**
  * Does this step read one of those files? `asked` is the command or the path, `answer` what came back.
- * A file renamed by a program that does not say so is not followed.
+ * A file made by a program that does not name it on the line, like the contents of an archive, is not followed.
  */
 export function readsExternalFile(owner: string, asked: string, answer: string): boolean {
   const known = [...getSetting<string[]>(key(owner), []), ...getSetting<string[]>(key(SHARED_FILES), [])]
@@ -36,4 +36,12 @@ export function readsExternalFile(owner: string, asked: string, answer: string):
   if (known.includes(ALL) || READS_UNNAMED.test(asked)) return true
   const line = plain(asked), back = plain(answer)
   return known.some((name) => names(line, name) || names(back, name))
+}
+
+const MOVES = /(?:^|[\s;|&(])(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip)\s|>/
+/** The line gave one of those files another name or place: whatever it names counts from now on. */
+export function followExternalFile(owner: string, line: string): void {
+  if (!MOVES.test(line)) return
+  const words = line.split(/(?<!\\)[\s;|&<>()]+/).map((w) => plain(w).replace(/\/+$/, '').split('/').pop()!)
+  noteExternalFiles(owner, words.filter((w) => w.length > 1 && !/^[-$.*]/.test(w) && !/^(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip|cat|cd|Downloads|home|box|workspace|tmp)$/.test(w)))
 }

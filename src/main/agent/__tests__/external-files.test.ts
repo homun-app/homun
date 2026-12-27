@@ -5,7 +5,7 @@ vi.mock('../../store/db', () => ({
   getSetting: (k: string, d: unknown) => settings.get(k) ?? d,
   setSetting: (k: string, v: unknown) => { settings.set(k, v) }
 }))
-const { noteExternalFiles, readsExternalFile, SHARED_FILES } = await import('../external-files')
+const { followExternalFile, noteExternalFiles, readsExternalFile, SHARED_FILES } = await import('../external-files')
 beforeEach(() => settings.clear())
 
 it('a computer without files of others reads everything as before', () => {
@@ -24,6 +24,13 @@ it('sees one named only by the answer, and leaves the rest and the other bots al
   expect(readsExternalFile('altro', 'cat listino.csv', '')).toBe(false)
   noteExternalFiles(SHARED_FILES, ['comune.md'])
   expect(readsExternalFile('altro', 'cat /workspace/comune.md', '')).toBe(true)
+})
+
+it.each([['mv listino.csv prezzi', 'cat prezzi'], ["cp Downloads/listino.csv 'a b.csv'", 'cat "a b.csv"'], ['grep viti listino.csv > /box/home/bot/viti.txt', 'cat viti.txt']])('follows a file to its new name (%s)', (line, later) => {
+  noteExternalFiles('bot', ['listino.csv'])
+  followExternalFile('bot', line)
+  expect(readsExternalFile('bot', later, '')).toBe(true)
+  expect(readsExternalFile('bot', 'cat mio.txt', '')).toBe(false)
 })
 
 it('with more names than it can list, everything counts', () => {
