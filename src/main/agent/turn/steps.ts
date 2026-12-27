@@ -312,12 +312,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     return freed.length > 0
   }
   const readFigures = (): Set<string> => figuresIn(removedPages.concat(turnPrep.messages.filter(m => m.role !== 'assistant').map(m => typeof m.content === 'string' ? m.content : ''), observedPage).join('\n'))
-  const checkedText = (text: string): string => {
-    const answer = supportedText(calendar?.fixWeekday(text) ?? text)
-    const sites = unfinishedSearches()
-    const note = sites.length ? formatUi(ui(UI.searchUnfinished, { sites: sites.join(', ') }), loopUiLanguage()) : ''
-    return note && answer.trim() && !answer.includes(note) ? answer + '\n\n' + note : answer
-  }
   const supportedText = (text: string): string => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
@@ -331,6 +325,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // when what was read proves it wrong, or when no page was opened at all: otherwise it stays, with a caveat.
     if ((issue==='offer' || issue==='comparison') && text.trim() && observedPage && !contradictsPage(target,text,observedPage,readFigures())) return text+'\n\n'+offerNote
     return formatUi(ui(issue==='comparison' ? UI.comparisonMissing : issue==='outcome' ? UI.actionUnverified : UI.offerMissing),loopUiLanguage())
+  }
+  const checkedText = (text: string): string => {
+    const answer = supportedText(calendar?.fixWeekday(text) ?? text)
+    const sites = unfinishedSearches()
+    const note = sites.length ? formatUi(ui(UI.searchUnfinished, { sites: sites.join(', ') }), loopUiLanguage()) : ''
+    return note && answer.trim() && !answer.includes(note) ? answer + '\n\n' + note : answer
   }
   st.checkAnswer = checkedText
   /** An answer that is not shown stays in the technical details, or nobody could ever tell why. */

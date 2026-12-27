@@ -17,7 +17,8 @@ function dates(text:string) {
     return [{day,month,year,raw:m[0],index:m.index}]
   })
 }
-const WEEKDAYS = ['domenica lunedì martedì mercoledì giovedì venerdì sabato', 'sunday monday tuesday wednesday thursday friday saturday'].map(l=>l.split(' '))
+// Sunday first, in the two languages of the app. 7 January 2024 was a Sunday.
+const WEEKDAYS = ['it','en'].map(l=>Array.from({length:7},(_,d)=>new Intl.DateTimeFormat(l,{weekday:'long',timeZone:'UTC'}).format(Date.UTC(2024,0,7+d)).toLowerCase()))
 /** The weekday written right before a date, with where it starts. */
 function weekdayBefore(text:string, index:number) {
   const m=/([\p{L}]+)(?:,)?\s+$/u.exec(text.slice(0,index))

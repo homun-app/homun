@@ -190,6 +190,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.routineSkipped',
       'notice.routineWaiting',
       'notice.routinesResumed',
+      'notice.searchUnfinished',
       'notice.sourcePagesMissing',
       'notice.sourceQuotesMissing',
       'notice.stepsLimit',
