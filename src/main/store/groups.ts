@@ -767,6 +767,7 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
     .map((a) => ({ id: a.id, name: a.name }))
   const plan = planGroupTurns({
     group: { id: group.id, coordinatorId: group.coordinator_id },
+    mission: !!missionId,
     message: {
       id: message.id,
       authorKind: message.author_kind === 'user' ? 'user' : 'agent',

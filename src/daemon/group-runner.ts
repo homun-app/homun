@@ -332,11 +332,13 @@ export async function runGroupTurnJob(
   const called = p.closing === true || win.messages.some((m) => {
     if (m.author_kind === 'system') return false
     const mentions = parseMentions(m.text, agents.map((a) => ({ id: a.id, name: a.name })))
-    return mentions.all || mentions.ids.includes(p.memberId)
+    // the coordinator is the one who answers a user message that names nobody
+    return mentions.all || mentions.ids.includes(p.memberId) ||
+      (m.author_kind === 'user' && p.memberId === group.coordinator_id && !mentions.ids.length)
   })
   const opening = assignment ? '' : buildGroupTurnOpening({
     group: { id: group.id, name: group.name, description: group.description },
-    me: { name: me.name },
+    me: { name: me.name, coordinator: p.memberId === group.coordinator_id && !missionId },
     // A8: la riga di ogni pari porta anche le APP abilitate per quel bot
     // (curate, server, Composio) — nomi umani, tetto e «…» in peerLine
     peers: await Promise.all(

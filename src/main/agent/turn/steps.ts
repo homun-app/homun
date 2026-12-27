@@ -79,8 +79,8 @@ import { modelCapabilities, outOfRoom } from '../llm-pi'
 import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
-import { groupMessages, getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
-import { nextPostDepth, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
+import { groupMessages, getGroup, groupMemberIds, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
+import { nextPostDepth, parseMentions, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
 import { PROPOSAL_RESULT } from '../../connectors/install'
@@ -3940,6 +3940,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // dei messaggi letti) + 1; un post da fuori (es. il messaggio di
             // avvio) apre una catena NUOVA (depth 0, root = se stesso)
             const depth = opts.groupTurn ? nextPostDepth(opts.groupTurn.readMaxDepth) : 0
+            const calls = parseMentions(text, groupMemberIds(gid).map((id) => ({ id, name: getAgent(id)?.name ?? '' })))
+            const named = calls.all || calls.ids.some((id) => id !== agentId)
             const finalDraft = !!currentMission() && currentMission() === opts.groupTurn?.rootId &&
               g.coordinator_id === agentId && /^FINAL:\s*\S/.test(text)
             const bindPost = !finalDraft && currentMission() && currentMission() === opts.groupTurn?.rootId &&
@@ -3954,7 +3956,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }, bindPost)
             st.groupPosted = true
             emit({ type: 'groups' })
-            result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". The other members will receive it in their turn (those not called may stay silent).`
+            result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". ${
+              g.coordinator_id === agentId && !currentMission() && !named
+                ? 'It names nobody, so no member will work on it.'
+                : 'The members it calls will receive it in their turn.'}`
           }
         }
         const postEntry = ctx.add({

@@ -62,6 +62,9 @@ export const GROUP_CLOSING_LINE = [
   'The round is over. If there are deliverables, send the user ONE complete summary NOW (send_to_user); if something is missing, tell them what is missing and what you need from them. Do not write in the group.'
 ].join('\n')
 
+/** What only the coordinator needs to know: nobody else hears a message without a name. */
+export const GROUP_COORDINATOR_LINE = 'You coordinate: a user message without @name reaches only you. Answer it in the group, or hand the work to the right member with @name. What you write without @name wakes nobody.'
+
 /**
  * Correzione C4: tetto per catena — uno specialista che ha già pubblicato
  * questo numero di post nella catena non riceve altri turni lì (il
@@ -199,6 +202,8 @@ export interface GroupPlanInput {
     /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore — MAI turni */
     summary?: boolean
   }
+  /** the message belongs to a mission, with its own round of drafts and reviews */
+  mission?: boolean
   /** i membri BOT del gruppo (l'utente non riceve turni) */
   members: ReadonlyArray<{ id: string; name: string }>
   /** nonce dei turni di gruppo già PIANIFICATI (non ancora partiti) per questo gruppo */
@@ -239,8 +244,8 @@ export function groupTurnNonce(groupId: number, memberId: string, messageId: num
  * il messaggio nuovo. Regole della specifica (punto 3) + correzione C4:
  * 1. candidati = membri bot tranne l'autore;
  * 2. @menzioni → solo i menzionati + il coordinatore (se c'è e non è l'autore);
- *    C4: il post di uno SPECIALISTA senza @menzioni va solo al coordinatore
- *    (oltre sei membri, senza menzioni risponde solo il coordinatore se non è autore);
+ *    without mentions only the coordinator gets the turn, and nobody when the coordinator wrote it
+ *    (a team without a coordinator: everyone, up to six members);
  * 3. fusione: un membro con un turno PIANIFICATO per lo stesso gruppo non ne
  *    riceve un altro (quando partirà leggerà tutto ciò che segue il cursore);
  * 4. catena: depth ≥ 4 → windingDown; depth ≥ 6 → la catena si chiude (nessun
@@ -276,9 +281,6 @@ export function planGroupTurns(input: GroupPlanInput): GroupPlanResult {
   // il limite
   const hasCoordinator = group.coordinatorId !== null && members.some((m) => m.id === group.coordinatorId)
   const coordinator = hasCoordinator && message.authorId !== group.coordinatorId ? group.coordinatorId : null
-  // C4: con un coordinatore, il post di uno specialista SENZA menzioni non
-  // riempie la stanza di rumore: va riferito a lui, che smista
-  const specialistPost = message.authorKind === 'agent' && coordinator !== null && message.authorId !== group.coordinatorId
   let targets: string[]
   if (mentions.all) {
     targets = candidates.map((m) => m.id)
@@ -286,7 +288,9 @@ export function planGroupTurns(input: GroupPlanInput): GroupPlanResult {
     const mentioned = new Set(mentions.ids)
     targets = candidates.filter((m) => mentioned.has(m.id)).map((m) => m.id)
     if (coordinator && !targets.includes(coordinator)) targets.push(coordinator)
-  } else if (specialistPost || members.length > GROUP_RECIPIENT_LIMIT) {
+  } else if ((hasCoordinator && !(input.mission && !coordinator)) || members.length > GROUP_RECIPIENT_LIMIT) {
+    // without a name only the coordinator answers, and what the coordinator writes wakes nobody.
+    // In a mission the specialists still receive what the coordinator puts before them
     targets = coordinator !== null ? [coordinator] : []
   } else {
     targets = candidates.map((m) => m.id)
@@ -463,7 +467,7 @@ export interface GroupTurnMessageEvidence {
 export interface GroupTurnEvidence {
   group: { id: number; name: string; description: string }
   /** il membro che riceve il turno (per nome, nel testo) */
-  me: { name: string }
+  me: { name: string; coordinator?: boolean }
   /** i pari (membri bot tranne lui): nome, ruolo (description), coordinatore e app abilitate (A8) */
   peers: ReadonlyArray<{ name: string; role: string; coordinator: boolean; apps?: string[] }>
   /** i messaggi nuovi da leggere (già filtrati dal cursore) */
@@ -515,6 +519,7 @@ export function buildGroupTurnOpening(ev: GroupTurnEvidence): string {
     // questa riga il coordinatore apriva i post con "@Coordinatore …"
     `You are @${ev.me.name}: do not mention yourself in your messages.`,
     peers.length ? peers.join('\n') : '- (just you and the user)',
+    ev.me.coordinator && peers.length && !ev.closing ? GROUP_COORDINATOR_LINE : '',
     // correzione C6a: le entry dei turni precedenti SONO nella storia del membro
     'NEW MESSAGES to read (these are the messages after your last turn; you have already read the earlier ones):',
     neutralizeClosingTag(msgs.join('\n'), 'turno_di_gruppo'),

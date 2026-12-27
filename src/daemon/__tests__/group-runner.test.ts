@@ -473,6 +473,16 @@ describe('correzione C5: errori del modello nei turni di gruppo', () => {
 })
 
 describe('correzione D1: la profondità conta SOLO la catena del turno', () => {
+  it('a user message that names nobody calls the coordinator, and only the coordinator is told so', async () => {
+    const { bot, coord, g, u1 } = fixture()
+    setGroupCursor(g.id, coord.id, u1.id)
+    setGroupCursor(g.id, bot.id, u1.id)
+    const asked = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: 'a che punto siamo?', depth: 0 })
+    const seen: Seen[] = []
+    for (const id of [coord.id, bot.id]) await runGroupTurnJob(db(), scriptedDeps(seen, {}), jobFor(id, g, asked.id), emit)
+    expect(seen.map((s) => [s.opts.groupTurn?.called ?? false, s.text.includes('a user message without @name reaches only you')])).toEqual([[true, true], [false, false]])
+  })
+
   it("il post del turno precedente non apre col windingDown: la risposta alla richiesta NUOVA esce a depth 1", async () => {
     const { coord, g, u1 } = fixture()
     // il post del TURNO PRECEDENTE del coordinatore resta oltre il suo cursore
