@@ -11,6 +11,7 @@ import { requireBoxEngine } from '../sandbox/engine'
 import { BOX_CONTAINER, BOX_MOUNT } from '../sandbox/docker-argv'
 import { SECRET_TEXT } from '../../shared/portable-role'
 import { serial } from './personal'
+import { noteExternalFiles, SHARED_FILES } from '../agent/external-files'
 import { tarEnd, tarEntries, tarFile } from './tar'
 
 /** `of`: the key of the assistant, or 'shared' for the common folder. */
@@ -285,7 +286,10 @@ async function landAll(): Promise<void> {
     for (const { top, gone } of [...homes, { top: 'workspace', gone: false }]) {
       const from = join(base, top)
       if (!existsSync(from)) continue
-      if (!gone) await land(from, top, id)
+      if (!gone) {
+        noteExternalFiles(top === 'workspace' ? SHARED_FILES : top.slice('home/'.length), await readdir(from))
+        await land(from, top, id)
+      }
       await rm(from, { recursive: true, force: true })
     }
     setSetting(WAITING, waiting().filter(x => x.id !== id))
