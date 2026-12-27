@@ -387,7 +387,7 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
         minHeight: 600,
         titleBarStyle: 'hiddenInset',
         // fase design (DS3): dove stanno i semafori — al centro della riga di
-        // 52 px in cima a ogni colonna (le costanti in shared/window-frame.ts,
+        // 46 px in cima a ogni colonna (le costanti in shared/window-frame.ts,
         // le stesse che legge il renderer per le testate)
         trafficLightPosition: TRAFFIC_LIGHT_POSITION,
         backgroundColor: '#0b0d10',

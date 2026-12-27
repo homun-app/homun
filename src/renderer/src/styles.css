@@ -83,7 +83,7 @@
  *   row-nav 36                                                           la voce della BARRA di navigazione (R3 b20-ritocchi:
  *                                                                        i 52 valgono per le liste nelle pagine, non per una barra)
  *   control 36 · control-sm 32                                        controlli: default (bottoni, campi, ricerca) / piccoli (toolbar, menu)
- *   col-head 52                                                        la riga in cima a OGNI colonna: la fascia di trascinamento (DS3)
+ *   col-head 46                                                        la riga in cima a OGNI colonna: la fascia di trascinamento (DS3)
  *
  * RAGGI — tre: rounded-control 8 (bottoni rettangolari, campi, menu, celle
  * selezionate), rounded-surface 14 (schede, bolle della chat, popover,

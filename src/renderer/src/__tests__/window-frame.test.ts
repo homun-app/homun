@@ -1,6 +1,6 @@
 // Fase design (DS3): LA CORNICE DELLA FINESTRA — i tre semafori e le icone
 // della barra col centro sulla stessa riga; la testata di OGNI colonna (barra
-// di sinistra, area principale, pannelli, pagine) alta 52 px e in cima alla
+// di sinistra, area principale, pannelli, pagine) alta 46 px e in cima alla
 // finestra; la fascia di trascinamento è tutta quella riga, con i controlli
 // no-drag. Le misure vive le fa la sonda fase-design: qui si controlla che il
 // sorgente non possa disallinearle — le costanti stanno in un posto solo
@@ -17,8 +17,12 @@ import { CSS_PATH, SRC, rel, sourceFiles } from './design-scan'
 const MAIN_INDEX = fileURLToPath(new URL('../../../main/index.ts', import.meta.url))
 
 describe('DS3: le costanti della cornice', () => {
-  it('i semafori al centro della riga di 52: il centro dei loro bottoni è il centro della testata', () => {
-    expect(COLUMN_HEAD_HEIGHT).toBe(52)
+  it('i semafori al centro della riga di 46: il centro dei loro bottoni è il centro della testata', () => {
+    expect(COLUMN_HEAD_HEIGHT).toBe(46)
+    // la stessa misura che il renderer legge dal suo token: due numeri diversi spostano i semafori fuori dalla riga
+    expect(readFileSync(CSS_PATH, 'utf8')).toContain(`--spacing-col-head: ${COLUMN_HEAD_HEIGHT}px;`)
+    // dai mockup: il primo cerchio (12 px, centrato nel suo bottone da 14) a 18 px dal bordo
+    expect(TRAFFIC_LIGHT_POSITION.x + (TRAFFIC_LIGHT_BUTTON - 12) / 2).toBe(18)
     expect(TRAFFIC_LIGHT_ROW).toBe(COLUMN_HEAD_HEIGHT / 2)
   })
   it('la prima icona della barra a 12 px dai semafori (tre bottoni da 14, 20 px fra un centro e l’altro)', () => {
