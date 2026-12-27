@@ -12844,6 +12844,56 @@ describe('fase cartelle-mac (CM6): comando_mac nel loop — due livelli di appro
     }
   })
 
+  describe('a line that can never be allowed for good', () => {
+    const LINE = { command: 'find "~/Projects/Entrate" -type f -mtime -1 -exec ls -lT {} +' }
+    let folders: string[] = []
+    beforeEach(async () => {
+      const real = await vi.importActual<typeof import('../linked-folders')>('../linked-folders')
+      vi.doMock('../linked-folders', () => ({ ...real, linkedFolderPaths: () => folders }))
+      folders = [join(HOME, 'Projects')]
+    })
+    afterEach(() => vi.doUnmock('../linked-folders'))
+    const denyFirst = async (turn: Promise<unknown>) => {
+      await vi.waitFor(() => expect(cards().find((e) => e.meta?.status === 'pending')).toBeTruthy(), { timeout: 5000 })
+      const before = toolResults().filter((c) => c.startsWith('Not run: this line')).length
+      resolveApproval(AGENT, String(cards()[0]!.meta?.approvalId), 'deny', 'once')
+      await turn
+      return before
+    }
+
+    it('in a routine it first hears of the ways that do not ask, and nothing runs', async () => {
+      h.llm.queue = queue(LINE, 2) // the first call opens the group
+      await runTurn(AGENT, 'mattina', emit, undefined, { source: 'routine', title: 'Mattina' })
+      expect(cards()).toEqual([])
+      expect(runMacCommand).not.toHaveBeenCalled()
+      expect(toolResults().some((c) => c.includes('cerca_file') && c.startsWith('Not run'))).toBe(true)
+    })
+
+    it('called again, it asks as always', async () => {
+      h.llm.queue = queue(LINE, 3)
+      expect(await denyFirst(runTurn(AGENT, 'mattina', emit, undefined, { source: 'routine', title: 'Mattina' }))).toBe(1)
+      expect(cards()).toHaveLength(1)
+      expect(runMacCommand).not.toHaveBeenCalled()
+    })
+
+    it.each(['in chat', 'without linked folders'])('%s it asks at once', async (where) => {
+      if (where !== 'in chat') folders = []
+      h.llm.queue = queue(LINE, 2)
+      expect(await denyFirst(runTurn(AGENT, 'cerca', emit, undefined, where === 'in chat' ? undefined : { source: 'routine', title: 'Mattina' }))).toBe(0)
+    })
+
+    it('a rule that blocks it still comes first', async () => {
+      const before = h.db.settings.get('permissions')
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'find', mode: 'blocked' }] })
+      onTestFinished(() => { h.db.settings.set('permissions', before) })
+      h.llm.queue = queue(LINE, 2)
+      await runTurn(AGENT, 'mattina', emit, undefined, { source: 'routine', title: 'Mattina' })
+      expect(cards()).toEqual([])
+      expect(toolResults().some((c) => c.includes('blocked by permissions'))).toBe(true)
+      expect(toolResults().some((c) => c.startsWith('Not run'))).toBe(false)
+    })
+  })
+
   it('l’ambito di «Consenti sempre» (bot | tutti) passa da resolveApproval a grantStanding sulla via di oggi: il bot è il default', async () => {
     const permissions = await import('../permissions')
     // la concessione NON si salva davvero: così ogni chiamata torna a chiedere e si vede che cosa passa a grantStanding

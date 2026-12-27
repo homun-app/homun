@@ -4212,6 +4212,19 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             continue
           }
         }
+        // Nobody is watching a routine, and this line can never be allowed for good: it would ask at every run.
+        // Once per turn the model hears of the ways that do not ask. If it calls again, the card is the usual one.
+        if (ctx.automatic && call.name === 'comando_mac' && verdict.macAlways?.offered === false && !ctx.run.macHint && step + 1 < MAX_STEPS &&
+            (await import('../linked-folders')).linkedFolderPaths(agentId).length) {
+          ctx.run.macHint = true
+          const hint = 'Not run: this line needs the approval of the person at every run, and nobody is here now. ' +
+            'cerca_file (names, sizes and modified dates) and leggi_file do not ask. Otherwise use a read-only line without -exec, substitutions or other programs inside. ' +
+            'Only if nothing else will do, call it again: the person will be asked.'
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: hint })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: hint, meta: { callId: call.id, notRun: true } })
+          emit({ type: 'entries', agentId, entries: [res] })
+          continue
+        }
         // AH4 (fase aiutanti): la STESSA chiamata (stesso tool, stessi
         // argomenti) già RIFIUTATA o SCADUTA in questo turno NON riapre una
         // card — si risponde subito in parole, senza card
