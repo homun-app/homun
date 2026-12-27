@@ -175,14 +175,14 @@ describe('migrazione-catalogo M0: il catalogo letto dal sorgente', () => {
     const per = (nome: string) => catalogo.find((o) => o.nome === nome)!
     expect(per('Text').tag).toBe('p')
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="small" tone="muted"')!.classi).toEqual(['min-w-0', 'text-muted-foreground', 'text-small'])
-    // M1 + BC15 + A1 (fase aspetto): 8 taglie (c'è inherit e label) × 7 toni (incluso working) × 3 pesi × shrink sì/no × truncate sì/no; `as` non cambia le classi,
+    // M1 + BC15 + A1 (fase aspetto): 8 taglie (c'è inherit e label) × 8 toni (inclusi working e foreground) × 3 pesi × shrink sì/no × truncate sì/no; `as` non cambia le classi,
     // così ogni prodotto ha UN insieme di classi e i dieci tag con cui Text lo rende (il default è p)
-    expect(per('Text').prodotti).toHaveLength(8 * 7 * 3 * 2 * 2)
+    expect(per('Text').prodotti).toHaveLength(8 * 8 * 3 * 2 * 2)
     expect(per('Text').prodotti.every((p) => p.tags.length === 10)).toBe(true)
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" shrink={false}')!.classi).toEqual([])
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" tone="muted" shrink={false}')!.props).toEqual({ size: 'inherit', tone: 'muted', shrink: false })
     expect(per('Tag').prodotti.find((p) => p.etichetta === '')!.classi).toEqual(['inline-flex', 'items-center', 'shrink-0', 'text-body', 'text-muted-foreground'])
-    expect(per('Card').prodotti.map((p) => p.etichetta).sort()).toEqual(['', 'padding="none"'])
+    expect(per('Card').prodotti.map((p) => p.etichetta).sort()).toEqual(['', 'padding="none"', 'soft'])
     // Button compone con cva: un raggio e un respiro soli, l'icona senza respiro e col raggio dei controlli
     const button = per('Button')
     expect(button.stato).toBe('letto')

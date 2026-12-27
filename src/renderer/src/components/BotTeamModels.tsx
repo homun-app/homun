@@ -27,6 +27,8 @@ export function BotTeamModels({ agent, initial, draftCap }: { agent: Agent; init
   // the amount being written: null shows the saved one
   const [capText, setCapText] = useState<string | null>(draftCap ?? null)
   const [wrongCap, setWrongCap] = useState(false)
+  /** the amount written is not the one in force: it stays said until it is written again */
+  const [capFailed, setCapFailed] = useState(false)
   const [asked, setAsked] = useState<number | null>(null)
   // the list shows by itself when there is one
   const [opened, open] = useState<boolean>()
@@ -34,7 +36,7 @@ export function BotTeamModels({ agent, initial, draftCap }: { agent: Agent; init
     let current = true
     setSaved(undefined)
     set('ready')
-    setCapText(null); setAsked(null); setWrongCap(false)
+    setCapText(null); setAsked(null); setWrongCap(false); setCapFailed(false)
     void api.settingsGet<unknown>(teamModelsKey(agent.id), null).then(value => {
       if (current) setSaved(validTeamModels(value) ? value : emptyTeamModels())
     }).catch(() => { if (current) set('unreadable') })
@@ -50,11 +52,16 @@ export function BotTeamModels({ agent, initial, draftCap }: { agent: Agent; init
       setSaved(next)
       set('ready')
       if (next.cap !== cap) resetCap()
-    } catch { set('failed') }
+    } catch {
+      if (next.cap === cap) return set('failed')
+      set('ready')
+      setAsked(null)
+      setCapFailed(true)
+    }
   }
   const money = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' })
   const amount = new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
-  const resetCap = () => { setCapText(null); setAsked(null); setWrongCap(false) }
+  const resetCap = () => { setCapText(null); setAsked(null); setWrongCap(false); setCapFailed(false) }
   /** Enter or leaving the field: an empty one goes back to the saved amount, a large one asks first. */
   const writeCap = () => {
     if (capText === null || asked !== null) return
@@ -110,11 +117,12 @@ export function BotTeamModels({ agent, initial, draftCap }: { agent: Agent; init
         control={<>
           <Input id="team-cap" className="h-control w-20 text-right tabular-nums" inputMode="decimal" autoComplete="off" disabled={!saved}
             aria-invalid={wrongCap} aria-describedby={wrongCap ? 'team-cap-error' : undefined}
-            value={capText ?? (saved ? amount.format(cap) : '')} onChange={e => { setCapText(e.target.value); setAsked(null); setWrongCap(false) }}
+            value={capText ?? (saved ? amount.format(cap) : '')} onChange={e => { setCapText(e.target.value); setAsked(null); setWrongCap(false); setCapFailed(false) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); writeCap() } }} onBlur={writeCap} />
           <Text as="span" tone="muted">$</Text>
         </>} />
       {wrongCap && <Text id="team-cap-error" size="small" tone="destructive" role="alert"><Trans>Scrivi una cifra da 0 in su, con al massimo due decimali. Vale ancora {money.format(cap)}.</Trans></Text>}
+      {capFailed && <Text size="small" tone="destructive" role="alert"><Trans>Cifra non salvata. Vale ancora {money.format(cap)}.</Trans></Text>}
       {asked !== null && <SettingsRow testId="team-cap-confirm" title={<Trans>Fino a {money.format(asked)} per ogni lavoro?</Trans>}
         description={<Trans>Fino a questa cifra il bot spende senza chiedere. Finché non confermi vale ancora {money.format(cap)}.</Trans>}
         control={<>

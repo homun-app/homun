@@ -513,7 +513,7 @@ export async function check(
       // rete NONE — con la rete aperta la card resta (un comando con la rete
       // può far uscire i file), e con 'ask' chiede tutto
       if (turn.squad) {
-        if (turn.squad.autonomy !== 'ask' && sandboxMode() === 'box' && boxShellEgressOf() === 'none') {
+        if (free && sandboxMode() === 'box' && boxShellEgressOf() === 'none') {
           return { kind: 'allow', via: 'rule' }
         }
         return {

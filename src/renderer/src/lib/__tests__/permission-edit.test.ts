@@ -4,7 +4,7 @@ import type { PermissionMode, PermissionRule, PermissionsConfig } from '../../..
 import { analyzeCommand } from '../../../../main/agent/shell-ast'
 import { runCommandVerdict } from '../../../../main/agent/permission-rules'
 import { changePermissions, ruleInForce, toolRuleOf } from '../../../../shared/permissions-tools'
-import { alwaysAsks, changeRules, loosens } from '../permission-edit'
+import { changeRules, loosens, mayStillAsk } from '../permission-edit'
 
 const config = (all: PermissionMode, ...rules: Array<[string, PermissionMode]>): PermissionsConfig => ({
   default: 'needs_approval',
@@ -59,11 +59,11 @@ describe('a rule added in Settings', () => {
 
   it('knows the programs for which «always allow» still asks, as the engine does', async () => {
     for (const name of ['sudo', 'env', 'xargs']) {
-      expect(alwaysAsks(command(name, 'always_allow')), name).toBe(true)
+      expect(mayStillAsk(command(name, 'always_allow')), name).toBe(true)
       expect(await verdict(`${name} ls`, withRule(config('needs_approval'), command(name, 'always_allow'), 'needs_approval')), name).toBe('ask')
     }
-    expect(alwaysAsks(command('cat', 'always_allow'))).toBe(false)
-    expect(alwaysAsks(command('sudo', 'blocked'))).toBe(false)
+    expect(mayStillAsk(command('cat', 'always_allow'))).toBe(false)
+    expect(mayStillAsk(command('sudo', 'blocked'))).toBe(false)
   })
 
   it('shows what the engine answered, or says that the choice was not saved, or that the rules are unknown', async () => {

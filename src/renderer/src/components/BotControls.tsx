@@ -52,12 +52,14 @@ export function ReasoningControl({ agent }: { agent: Agent }) {
     setLevels(undefined)
     failed(false)
     if (provider && model) void api.listModels(provider).then(rows => {
-      if (current) setLevels(rows.find(m => m.id === model)?.thinkingLevels ?? [])
+      if (current) setLevels(rows.find(m => m.id === model)?.thinkingLevels)
     }).catch(() => { if (current) failed(true) })
     return () => { current = false }
   }, [provider, model])
   const choices = [...new Set<ThinkingSetting>(['default', ...levels ?? []])]
   const active = agent.thinking ?? 'default'
+  // saved with another model: the engine uses the closest one this model has, or none
+  const unknown = active !== 'default' && !!levels && !levels.includes(active)
   const apply = (thinking: ThinkingSetting) => {
     failed(false)
     void api.updateAgent(agent.id, { thinking }).catch(() => failed(true))
@@ -65,9 +67,10 @@ export function ReasoningControl({ agent }: { agent: Agent }) {
   if (!resolved) return null
   const caption = t`Ragionamento`
   return <SettingsRow title={caption}
-    description={error ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text> : undefined}
+    description={error ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text>
+      : unknown ? <Trans>Questo modello non ha il livello scelto: Homun lo adatta.</Trans> : undefined}
     control={<Select className={FIELD_ROW_CLS} aria-label={caption} value={active} data-testid="bot-reasoning" onChange={e => apply(e.target.value as ThinkingSetting)}>
-      {[...new Set([...choices, active])].map(l => <option key={l} value={l}>{THINKING_LABELS[l] ? i18n._(THINKING_LABELS[l]) : l}</option>)}
+      {[...new Set([...choices, active])].map(l => <option key={l} value={l} disabled={unknown && l === active}>{THINKING_LABELS[l] ? i18n._(THINKING_LABELS[l]) : l}</option>)}
     </Select>} />
 }
 

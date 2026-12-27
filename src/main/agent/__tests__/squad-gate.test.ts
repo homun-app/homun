@@ -281,3 +281,10 @@ describe('C2 (fase squadra-correzioni): le azioni Composio verso fuori nell\'ins
     expect(v.kind).toBe('allow')
   })
 })
+
+it('a command the user wants to be asked about asks in a team too, also on a box without network', async () => {
+  state.defaultRules = false
+  state.rules = [...defaultRules(), { tool: 'run-command', pattern: 'python3', mode: 'needs_approval' }]
+  expect((await check('run-command', { command: 'python3 conta.py' }, 'agent_x', squadBox)).kind).toBe('ask')
+  expect((await check('run-command', { command: 'ls' }, 'agent_x', squadBox)).kind).toBe('allow')
+})

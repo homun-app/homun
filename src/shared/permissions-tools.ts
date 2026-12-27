@@ -71,7 +71,9 @@ export function ruleInForce(cfg: PermissionsConfig, target: { tool: string; patt
 export function changePermissions(cfg: PermissionsConfig, change: PermissionsChange): PermissionsConfig {
   let rules = [...cfg.rules]
   for (const { tool, pattern, mode, seen } of change.rules ?? []) {
-    if (seen !== undefined && ruleInForce(cfg, { tool, pattern }) !== seen) throw new Error('the rule changed meanwhile')
+    // in the list the person sees the rule itself, also when a stricter one on the same name comes before it
+    const own = cfg.rules.find((r) => r.tool === tool && r.pattern === pattern)?.mode
+    if (seen !== undefined && seen !== own && ruleInForce(cfg, { tool, pattern }) !== seen) throw new Error('the rule changed meanwhile')
     const at = rules.findIndex((r) => r.tool === tool && r.pattern === pattern)
     rules = rules.filter((r) => r.tool !== tool || r.pattern !== pattern)
     if (mode === null) continue
@@ -79,9 +81,9 @@ export function changePermissions(cfg: PermissionsConfig, change: PermissionsCha
     if (tool !== 'run-command' || pattern === '*') continue
     // «git» and «git push» are equally precise and the first one wins: the strictest goes first
     const name = pattern.split(' ')[0]
-    const own = (r: PermissionRule): boolean => r.tool === tool && r.pattern.split(' ')[0] === name
-    const sorted = rules.filter(own).sort((a, b) => SEVERITY[b.mode] - SEVERITY[a.mode])
-    rules = rules.map((r) => own(r) ? sorted.shift()! : r)
+    const sameName = (r: PermissionRule): boolean => r.tool === tool && r.pattern.split(' ')[0] === name
+    const sorted = rules.filter(sameName).sort((a, b) => SEVERITY[b.mode] - SEVERITY[a.mode])
+    rules = rules.map((r) => sameName(r) ? sorted.shift()! : r)
   }
   return { ...cfg, rules, ...(change.default ? { default: change.default } : {}) }
 }
