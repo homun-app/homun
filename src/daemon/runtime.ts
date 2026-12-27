@@ -483,6 +483,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
         meta: { message, ...(meta ?? {}) }
       })
       broadcast({ type: 'entries', agentId, entries: [entry] })
+      // no turn ends here to say that there is something to read
+      broadcast({ type: 'agents' })
     },
     enqueueLookaround: (agentId) => {
       enqueueUserMessage(database, agentId, secondaryPrompts.lookAround(), undefined, (e) => broadcast(e), undefined, 'LOOK_AROUND')
@@ -974,6 +976,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
         meta: { message, ...(meta ?? {}) }
       })
       broadcast({ type: 'entries', agentId, entries: [entry] })
+      // no turn ends here to say that there is something to read
+      broadcast({ type: 'agents' })
     },
     markWidgetResponded: (agentId, entryId, value) => {
       const entry = getEntries(agentId).find((e) => e.id === entryId)

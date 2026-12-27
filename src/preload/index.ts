@@ -194,6 +194,8 @@ const api: SandbotApi = {
   // fase 16b (S1.3): squadre create e modificate dalla UI
   groupCreate: (name, memberIds, coordinatorId, description) =>
     ipcRenderer.invoke('groups:create', name, memberIds, coordinatorId, description),
+  agentSeen: (agentId, unread) => ipcRenderer.invoke('agents:seen', agentId, unread),
+  groupSeen: (groupId, unread) => ipcRenderer.invoke('groups:seen', groupId, unread),
   groupUpdate: (groupId, patch) => ipcRenderer.invoke('groups:update', groupId, patch),
   groupDelete: (groupId, alsoDeleteMembers) => ipcRenderer.invoke('groups:delete', groupId, alsoDeleteMembers),
   // K2 (fase team-bot): archivia/ripristina il team dal menu «⋯» della barra

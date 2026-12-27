@@ -110,6 +110,11 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       return groups.groupWithMembers(group)
     },
 
+    'groups:seen': async ([groupId, unread]) => {
+      const { markGroupSeen } = await import('../../main/store/groups')
+      if (markGroupSeen(Number(groupId), Number(unread))) emit({ type: 'groups' })
+    },
+
     'groups:update': async ([groupId, patch]) => {
       const groups = await import('../../main/store/groups')
       const gid = Number(groupId)

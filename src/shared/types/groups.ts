@@ -44,6 +44,8 @@ export interface GroupInfo {
   /** The icon and color of the team. Missing or null = the people icon, no color */
   icon?: import('../team-look').TeamIcon | null
   color?: import('../team-look').TeamColor | null
+  /** 1 = a bot wrote in the team and the person has not looked yet */
+  unread?: number
 }
 
 /**

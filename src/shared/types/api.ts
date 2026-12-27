@@ -210,6 +210,9 @@ export interface SandbotApi {
    */
   groupCreate(name: string, memberIds: string[], coordinatorId: string, description?: string): Promise<GroupInfo>
   /** Fase 16b (S1.3): nome, descrizione, membri e coordinatore (regole di S1.1). */
+  /** The person has this chat, or this team, in front of them. */
+  agentSeen(agentId: string, unread: number): Promise<void>
+  groupSeen(groupId: number, unread: number): Promise<void>
   groupUpdate(groupId: number, patch: {
     name?: string
     description?: string

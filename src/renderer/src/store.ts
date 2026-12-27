@@ -286,6 +286,8 @@ function changeEntries(s: Lists, agentId: string, change: Change): Partial<Store
 }
 
 let readings = 0
+/** Bots whose rows on screen may miss something since the engine was away: nothing in them counts as seen. */
+const behind = new Set<string>()
 /** The last reading shown for each bot: an earlier one that ends later is old news. */
 const lastShown = new Map<string, number>()
 
@@ -297,6 +299,7 @@ async function loadEntries(set: (change: (s: Store) => Partial<Store>) => void, 
     const snapshot = await api.getEntries(agentId)
     if (!Array.isArray(snapshot) || mine < (lastShown.get(agentId) ?? 0)) return
     lastShown.set(agentId, mine)
+    behind.delete(agentId)
     const fresh = new Set<number>()
     const rows = since.reduce((list, change) => change(list, fresh), snapshot)
     if (since.length) rows.sort((x, y) => x.id - y.id)
@@ -644,6 +647,8 @@ interface Store {
    * squadre (azioni dell'utente: apertura, decisione dalla coda).
    */
   refreshSquadData(opts?: { forceBadges?: boolean }): void
+  /** Clears the mark of what the person has in front of them right now, and of nothing else. */
+  markSeen(): void
   setApprovalsQueueOpen(open: boolean): void
   /** D2 (fase deleghe): l'Annulla della riga «In coda per <bot>» */
   cancelDelegation(jobId: number): Promise<void>
@@ -789,6 +794,8 @@ interface Store {
 }
 
 let messageRead = 0
+/** The last reading of a team that reached the screen: behind messageRead while one is on its way, or failed. */
+let messageShown = 0
 
 export const useStore = create<Store>((set, get) => ({
   agents: [],
@@ -1051,8 +1058,12 @@ export const useStore = create<Store>((set, get) => ({
           // An answer that ended meanwhile sends no more news: a live one comes back whole.
           set({ liveReply: {} })
           for (const id of new Set([s.activeId, s.openSubagentId, ...Object.keys(s.conversations)])) {
-            if (id) void loadEntries(set, id).catch(() => undefined)
+            if (!id) continue
+            behind.add(id)
+            void loadEntries(set, id).catch(() => undefined)
           }
+          // the teams, and the messages of the open one, may have moved on too
+          s.refreshSquadData()
           break
         }
         case 'agents':
@@ -1144,9 +1155,6 @@ export const useStore = create<Store>((set, get) => ({
           })
           if (lists.subEntries) lists.subEntries.sort((a, b) => a.id - b.id)
           set(lists)
-          if (e.agentId !== s.activeId && e.agentId !== s.openSubagentId) {
-            set({ agents: s.agents.map((a) => (a.id === e.agentId ? { ...a, unread: a.unread + 1 } : a)) })
-          }
           break
         }
         case 'delta': {
@@ -1621,6 +1629,8 @@ export const useStore = create<Store>((set, get) => ({
       } else if (JSON.stringify(get().groupMessages) !== JSON.stringify(groupMessages)) {
         set({ groupMessages })
       }
+      messageShown = read
+      get().markSeen()
     }).catch(() => {
       const jump = get().messageJump
       if (current() && jump?.state === 'loading') set({ messageJump: { ...jump, state: 'failed' } })
@@ -2025,6 +2035,24 @@ export const useStore = create<Store>((set, get) => ({
       // una sola chiamata per passata, niente giro per squadra)
       void forceBadges
     }
+  },
+
+  markSeen() {
+    const s = get()
+    if (!document.hasFocus() || s.onboarding?.guideOpen || s.settingsOpen || s.activityOpen || s.openLibraryId !== null || s.openPageInfo || s.approvalsOpen || s.pluginOpen) return
+    // Rows on screen, not just an open chat: they may still be loading, or have failed to.
+    const shown = [...(s.openGroupId === null && s.activeId && s.entries.length ? [s.activeId] : []), ...Object.keys(s.conversations).filter((id) => s.conversations[id]!.length)].filter((id) => !behind.has(id))
+    const bots = s.agents.filter((a) => a.unread && shown.includes(a.id)).map((a) => a.id)
+    const team = s.groups.find((g) => g.id === s.openGroupId && g.unread && !s.approvalsQueueOpen && messageShown === messageRead && s.groupMessages[0]?.groupId === g.id)?.id
+    if (!bots.length && team === undefined) return
+    // Cleared here at once, so one look asks once. If the request fails, the next list brings the mark back.
+    set({
+      agents: s.agents.map((a) => (bots.includes(a.id) ? { ...a, unread: 0 } : a)),
+      groups: s.groups.map((g) => (g.id === team ? { ...g, unread: 0 } : g))
+    })
+    // With how many there were: one that arrives before the engine hears this stays marked.
+    for (const a of s.agents) if (bots.includes(a.id)) void api.agentSeen(a.id, a.unread).catch(() => undefined)
+    for (const g of s.groups) if (g.id === team) void api.groupSeen(g.id, g.unread ?? 0).catch(() => undefined)
   },
 
   setApprovalsQueueOpen(open) {

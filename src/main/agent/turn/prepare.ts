@@ -12,7 +12,7 @@ import { beginMemoryTurn } from '../../memory/turn-access'
 import { currentMission, includeGatewayAccounts, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import type { TurnCtx, TurnState } from './types'
 import { boxRunCommandIsolated } from './turn-helpers'
-import { getAgent, listAgents, listRoutines, getEntries, updateAgent, appendEntry, getSetting, db, getTask, openTaskStates, updateTask } from '../../store/db'
+import { getAgent, listAgents, listRoutines, getEntries, appendEntry, getSetting, db, getTask, openTaskStates, updateTask } from '../../store/db'
 import { recordToolUse } from '../../store/tool-use'
 import { type ChatMessage } from '../llm'
 import { introSystemPrompt, systemPrompt, secondaryPrompts, mainAgentSection, withLanguage, ROUTINE_SILENT_REPLY_GUIDANCE, macFoldersBlock, subagentSystemPrompt } from '../prompts'
@@ -183,7 +183,6 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       )
       if (!alreadyEnded) endTurn(agentId, 'FINISHED', emit, opts.taskId)
       setStatus(agentId, 'idle', emit)
-      updateAgent(agentId, { unread: 0 })
       emit({ type: 'agents' })
       return 'exit'
     }

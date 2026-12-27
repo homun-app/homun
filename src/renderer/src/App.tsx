@@ -168,6 +168,15 @@ export function App() {
     }
   }, [])
 
+  // A mark of something to read goes when its chat is really in front of the person
+  useEffect(() => {
+    const look = (): void => useStore.getState().markSeen()
+    const stop = useStore.subscribe(look)
+    window.addEventListener('focus', look)
+    look()
+    return () => { stop(); window.removeEventListener('focus', look) }
+  }, [])
+
   // A4 (fase centro-autorizzazioni): il fuoco della finestra al daemon — le
   // notifiche delle richieste spariscono quando l'utente guarda l'app (ci
   // pensano il riquadro e la barra), tornano quando la copre

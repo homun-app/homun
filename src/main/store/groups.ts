@@ -35,7 +35,9 @@ export const GROUPS_DDL = `
       deleted_at INTEGER,
       -- What the person chose for the team (shared/team-look.ts). NULL = nothing chosen.
       icon TEXT,
-      color TEXT
+      color TEXT,
+      -- 1 = a bot wrote here and the person has not looked yet
+      unread INTEGER DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS group_members (
       group_id INTEGER NOT NULL,
@@ -115,13 +117,15 @@ export interface Group {
   /** null = nothing chosen, or a name this version does not know */
   icon: TeamIcon | null
   color: TeamColor | null
+  /** 1 = a bot wrote here and the person has not looked yet */
+  unread: number
 }
 
 interface GroupRow {
   id: number; name: string; description: string; created_by: string
   coordinator_id: string | null; created_at: number; autonomy?: string | null
   archived_at?: number | null; deleted_at?: number | null
-  icon?: string | null; color?: string | null
+  icon?: string | null; color?: string | null; unread?: number | null
 }
 
 export interface GroupMessage {
@@ -169,7 +173,8 @@ function rowToGroup(r: GroupRow): Group {
     archived_at: r.archived_at ?? null,
     deleted_at: r.deleted_at ?? null,
     icon: teamIconOf(r.icon),
-    color: teamColorOf(r.color)
+    color: teamColorOf(r.color),
+    unread: r.unread ?? 0
   }
 }
 
@@ -214,7 +219,7 @@ export function createGroup(
     ins.run(id, m, joined)
     joined += 1
   }
-  return { id, name, description, created_by: createdBy, coordinator_id: coordinator, created_at: now, autonomy: 'box', archived_at: null, deleted_at: null, icon: null, color: null }
+  return { id, name, description, created_by: createdBy, coordinator_id: coordinator, created_at: now, autonomy: 'box', archived_at: null, deleted_at: null, icon: null, color: null, unread: 0 }
 }
 
 export function getGroup(id: number): Group | null {
@@ -237,6 +242,11 @@ export function updateGroup(
   // other change leaves alone a name written by a later Homun.
   if (patch.icon !== undefined) db().prepare('UPDATE groups SET icon=? WHERE id=?').run(patch.icon, id)
   if (patch.color !== undefined) db().prepare('UPDATE groups SET color=? WHERE id=?').run(patch.color, id)
+}
+
+/** The person saw this many. False, and still marked, when another one arrived in the meantime. */
+export function markGroupSeen(id: number, unread: number): boolean {
+  return db().prepare('UPDATE groups SET unread = 0 WHERE id = ? AND unread = ? AND unread <> 0').run(id, unread).changes > 0
 }
 
 /**
@@ -425,6 +435,8 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
               VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
     .run(m.groupId, m.authorKind, m.authorId, m.authorName, m.text, m.replyTo ?? null, m.rootId ?? null, m.depth ?? 0, m.automatic ? 1 : 0, m.summary ? 1 : 0, Date.now())
   const id = Number(r.lastInsertRowid)
+  // The team row stays marked until the person looks. While somebody works, the row says that instead.
+  if (m.authorKind === 'agent') db().prepare('UPDATE groups SET unread = unread + 1 WHERE id = ?').run(m.groupId)
   // catena: un messaggio a depth 0 SENZA root apre una catena ed è root di sé
   if ((m.depth ?? 0) === 0 && (m.rootId ?? null) === null) {
     db().prepare('UPDATE group_messages SET root_id = ? WHERE id = ?').run(id, id)
@@ -793,6 +805,7 @@ export function groupWithMembers(group: Group): {
   deletedAt: number | null
   icon: TeamIcon | null
   color: TeamColor | null
+  unread: number
 } {
   const names = new Map(listAgents().map((a) => [a.id, a.name]))
   return {
@@ -810,7 +823,8 @@ export function groupWithMembers(group: Group): {
     archivedAt: group.archived_at,
     deletedAt: group.deleted_at,
     icon: group.icon,
-    color: group.color
+    color: group.color,
+    unread: group.unread
   }
 }
 
