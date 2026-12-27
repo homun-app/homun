@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { teamWork, workCost } from '../../shared/work-cost'
 import { recordCall } from '../../main/agent/call-usage'
-import { appendEntry, createAgent, db, getEntries, modelUsageSummary, setDataDir, workCosts } from '../../main/store/db'
+import { appendEntry, createAgent, db, getEntries, modelUsageSummary, setDataDir, usageWorkCount, workCosts } from '../../main/store/db'
 import { addGroupMessage, createGroup, scheduleTurnsForMessage } from '../../main/store/groups'
 import { enqueueJob, type Job } from '../../main/store/jobs'
 import { JobWorker } from '../worker'
@@ -94,5 +94,18 @@ describe('the cost of a job', () => {
     await work(job => spend(job.agent_id, 1, 0.1))
     expect(total(first)).toEqual({ usd: 0.2, tokens: 20, partial: false })
     expect(total(second)?.tokens).toBe(2)
+  })
+
+  it('counts the jobs of a period once each, and keeps apart the calls of no job', async () => {
+    const [a, b] = ['Eve', 'Fay'].map(name => createAgent(name, '').id)
+    queue(a, { text: 'go' })
+    queue(b, { text: 'something else' })
+    await work(job => { spend(job.agent_id, 1, 0); spend(job.agent_id, 1, 0) })
+    spend(a, 1, 0)
+    expect(usageWorkCount()).toEqual({ works: 2, callsOutside: 1 })
+    db().prepare('UPDATE model_usage SET at = 5 WHERE agent_id = ?').run(b)
+    expect(usageWorkCount(5, 5)).toEqual({ works: 1, callsOutside: 0 })
+    expect(usageWorkCount(6)).toEqual({ works: 1, callsOutside: 1 })
+    expect(usageWorkCount(0, 4)).toEqual({ works: 0, callsOutside: 0 })
   })
 })

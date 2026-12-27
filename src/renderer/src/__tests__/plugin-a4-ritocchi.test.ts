@@ -52,7 +52,7 @@ const PERMS: PermissionsConfig = {
 beforeEach(() => {
   capture.els.length = 0
   stubApiMethod('getPermissions', () => PERMS)
-  stubApiMethod('setPermissions', () => undefined)
+  stubApiMethod('changePermissions', () => PERMS)
   stubApiMethod('connectorsSetEnabledFor', () => ({ ok: true }))
   setStoreStateForRender(useStore, { agents: [] })
 })
@@ -115,12 +115,12 @@ describe('A4.3: il selettore di gruppo mostra «Misto» quando le regole differi
   it('scegliere dal gruppo vale per TUTTI (anche misto): sempre → entrambe le letture sempre', async () => {
     renderCard(MIXED)
     const sel = capture.els.find((e) => typeof e.type === 'string' && (e.type as string) === 'select' && String(e.props['data-testid'] ?? '') === 'plugin-group-select-read')
-    const before = callsOf('setPermissions').length
+    const before = callsOf('changePermissions').length
     ;(sel!.props.onChange as (v: { target: { value: string } }) => void)({ target: { value: 'always_allow' } })
     await new Promise((r) => setTimeout(r, 0))
-    const calls = callsOf('setPermissions').slice(before)
+    const calls = callsOf('changePermissions').slice(before)
     expect(calls).toHaveLength(1)
-    const cfg = calls[0]!.args[0] as PermissionsConfig
+    const cfg = calls[0]!.args[0] as { rules: unknown[] }
     expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__search_emails', pattern: '*', mode: 'always_allow' })
     expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__read_email', pattern: '*', mode: 'always_allow' })
   })
@@ -141,13 +141,13 @@ describe('A4.3: il selettore di gruppo mostra «Misto» quando le regole differi
     expect(sel).toBeDefined()
     ;(sel!.props.onChange as (v: { target: { value: string } }) => void)({ target: { value: 'always_allow' } })
     await new Promise((r) => setTimeout(r, 0))
-    const cfg = callsOf('setPermissions').slice(-1)[0]!.args[0] as PermissionsConfig
+    const cfg = callsOf('changePermissions').slice(-1)[0]!.args[0] as { rules: unknown[] }
     expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__delete_email', pattern: '*', mode: 'always_allow' })
     expect(cfg.rules).not.toContainEqual({ tool: 'mcp__ufficio__send_email', pattern: '*', mode: 'always_allow' })
     // «Blocca» dal gruppo vale anche per i fissi (solo «Consenti sempre» è vietato)
     ;(capture.els.filter((e) => String(e.props['data-testid'] ?? '') === 'plugin-group-select-write').slice(-1)[0]!.props.onChange as (v: { target: { value: string } }) => void)({ target: { value: 'blocked' } })
     await new Promise((r) => setTimeout(r, 0))
-    const cfg2 = callsOf('setPermissions').slice(-1)[0]!.args[0] as PermissionsConfig
+    const cfg2 = callsOf('changePermissions').slice(-1)[0]!.args[0] as { rules: unknown[] }
     expect(cfg2.rules).toContainEqual({ tool: 'mcp__ufficio__send_email', pattern: '*', mode: 'blocked' })
     expect(cfg2.rules).toContainEqual({ tool: 'mcp__ufficio__delete_email', pattern: '*', mode: 'blocked' })
   })

@@ -14,7 +14,7 @@ import { randomBytes, createCipheriv } from 'node:crypto'
 // cartelle temporanee SOLO con mkdtemp nella directory fissata
 const TMP_BASE = TEST_TMP_BASE
 
-const { setDataDir, dataDir, db, getSetting, setSetting } = await import('../store/db')
+const { setDataDir, dataDir, db, getSetting, setSetting, addGrant, listGrants } = await import('../store/db')
 const vault = await import('../vault')
 const { VAULT_SERVICE, CONNECTORS_SERVICE } = await import('../../daemon/keychain')
 // fase rilascio (A6): le chiavi master vivono in keys.json cifrate con
@@ -220,5 +220,40 @@ describe("U8 correzione — listVaultItems riporta la key (e la label) che la UI
     const login = items.find((i) => i.kind === 'login')!
     expect(await vault.deleteVaultItem('login', login.key)).toBe(true)
     expect((await vault.listVaultItems()).some((i) => i.kind === 'login' && i.key === login.key)).toBe(false)
+  })
+})
+
+describe('the consents "Always for this site" follow the credentials', () => {
+  const first = { label: 'Portal', origins: ['https://portal.example'], username: 'u', password: 'p' }
+  const targets = (): string[] => listGrants().filter((g) => g.tool === 'fill_credential').map((g) => g.target)
+  const start = async (): Promise<string> => {
+    registerStorage()
+    db().exec('DELETE FROM grants')
+    const id = await vault.saveLogin(first)
+    addGrant('fill_credential', `${id}|https://portal.example`)
+    addGrant('fill_credential', `${id}|https://portal.example`, undefined, undefined, 'bot-1')
+    addGrant('fill_credential', 'login_other|https://portal.example')
+    return id
+  }
+
+  it.each([['user name', { username: 'v' }], ['password', { password: 'q' }], ['code secret', { totp: 'JBSWY3DPEHPK3PXP' }]])('a new %s ends them, and only those of that login', async (_, change) => {
+    const id = await start()
+    expect(await vault.saveLogin({ ...first, id, ...change })).toBe(id)
+    expect(targets()).toEqual(['login_other|https://portal.example'])
+  })
+
+  it('a new name or one more address leaves them', async () => {
+    const id = await start()
+    await vault.saveLogin({ ...first, id, label: 'Office', origins: [...first.origins, 'https://two.example'] })
+    expect(targets()).toHaveLength(3)
+  })
+
+  it('if the new login is not written, they stay with the old one', async () => {
+    const id = await start()
+    db().exec("CREATE TRIGGER no_write BEFORE UPDATE ON settings WHEN NEW.key = 'vault.logins' BEGIN SELECT RAISE(ABORT, 'full'); END")
+    await expect(vault.saveLogin({ ...first, id, password: 'q' })).rejects.toThrow('full')
+    db().exec('DROP TRIGGER no_write')
+    expect(targets()).toHaveLength(3)
+    expect((await vault.getLoginForFill(id)).password).toBe('p')
   })
 })

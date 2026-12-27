@@ -5,8 +5,8 @@
 // scelta (un upsert, la specifica vince; tornare al default toglie la
 // specifica inutile).
 import { describe, expect, it } from 'vitest'
-import type { PermissionsConfig } from '../types'
-import { toolRuleOf, withToolRule, DEFAULT_PERMISSIONS_FOR_TEST } from '../permissions-tools'
+import type { PermissionMode, PermissionsConfig } from '../types'
+import { changePermissions, ruleInForce, toolModeInForce, toolRuleOf, DEFAULT_PERMISSIONS_FOR_TEST } from '../permissions-tools'
 
 const base = DEFAULT_PERMISSIONS_FOR_TEST
 
@@ -30,7 +30,9 @@ describe('PL2: toolRuleOf — la regola effettiva di uno strumento', () => {
   })
 })
 
-describe('PL2: withToolRule — la scelta del selettore scrive la regola', () => {
+const withToolRule = (cfg: PermissionsConfig, tool: string, mode: PermissionMode): PermissionsConfig => changePermissions(cfg, { rules: [{ tool, pattern: '*', mode }] })
+
+describe('PL2: la scelta del selettore scrive la regola', () => {
   it('scegliere «Consenti sempre» aggiunge la regola specifica always_allow', () => {
     const next = withToolRule(base, 'mcp__srv__search', 'always_allow')
     expect(next.rules).toContainEqual({ tool: 'mcp__srv__search', pattern: '*', mode: 'always_allow' })
@@ -52,10 +54,44 @@ describe('PL2: withToolRule — la scelta del selettore scrive la regola', () =>
     expect(next.rules).toHaveLength(2)
   })
 
-  it('tornare al valore di default della configurazione TOGLIE la specifica inutile', () => {
-    const once = withToolRule(base, 'mcp__srv__search', 'always_allow')
-    const back = withToolRule(once, 'mcp__srv__search', 'needs_approval')
-    expect(back.rules.some((r) => r.tool === 'mcp__srv__search')).toBe(false)
-    expect(toolRuleOf(back, 'mcp__srv__search')).toBe('needs_approval')
+  it('scegliere il valore generale scrive comunque la regola: una più larga non decide al suo posto', () => {
+    const wide: PermissionsConfig = { default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'always_allow' }] }
+    expect(toolRuleOf(withToolRule(wide, 'mcp__srv__search', 'needs_approval'), 'mcp__srv__search')).toBe('needs_approval')
+  })
+
+  it('puts the strictest rule of a command first, takes one away alone, and refuses a rule that changed meanwhile', () => {
+    const run = (pattern: string, mode: PermissionMode) => ({ tool: 'run-command', pattern, mode })
+    const cfg: PermissionsConfig = { default: 'needs_approval', rules: [run('*', 'needs_approval'), run('git', 'always_allow'), run('rm', 'blocked')] }
+    const next = changePermissions(cfg, { rules: [{ ...run('git push', 'blocked'), seen: 'always_allow' }] })
+    expect(next.rules.map((r) => r.pattern)).toEqual(['*', 'git push', 'rm', 'git'])
+    expect(changePermissions(next, { rules: [{ ...run('git push', 'blocked'), mode: null }] }).rules).toHaveLength(3)
+    expect(() => changePermissions(cfg, { rules: [{ ...run('rm', 'always_allow'), seen: 'needs_approval' }] })).toThrow()
+    expect(() => changePermissions(cfg, { rules: [{ ...run('git status', 'blocked'), seen: 'always_allow' }] })).not.toThrow()
+    expect(() => changePermissions({ ...cfg, rules: [run('git *', 'blocked')] }, { rules: [{ ...run('git status', 'blocked'), seen: 'blocked' }] })).not.toThrow()
+    expect(changePermissions(cfg, { default: 'blocked' })).toEqual({ ...cfg, default: 'blocked' })
+  })
+})
+
+describe('the rule in force for a command', () => {
+  it('is the first written among those that cover it, as in the engine', () => {
+    const cfg: PermissionsConfig = { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'git', mode: 'blocked' }, { tool: 'run-command', pattern: 'git status', mode: 'needs_approval' }] }
+    expect(ruleInForce(cfg, { tool: 'run-command', pattern: 'git status' })).toBe('blocked')
+    expect(ruleInForce({ ...cfg, rules: [...cfg.rules].reverse() }, { tool: 'run-command', pattern: 'git status' })).toBe('needs_approval')
+  })
+})
+
+describe('toolModeInForce: the card shows what the engine does', () => {
+  const read = 'mcp__shop__list_orders'
+  it('a read-only tool of a catalogue plugin passes without asking, until the person chooses', () => {
+    expect(toolModeInForce(base, read, 'always_allow')).toBe('always_allow')
+    expect(toolModeInForce(withToolRule(base, read, 'needs_approval'), read, 'always_allow')).toBe('needs_approval')
+  })
+  it('a wide block wins over the declaration and over a narrower yes', () => {
+    const cfg: PermissionsConfig = { default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'blocked' }, { tool: read, pattern: '*', mode: 'always_allow' }] }
+    expect(toolModeInForce(cfg, read, 'always_allow')).toBe('blocked')
+  })
+  it('without a declaration the wide rules decide', () => {
+    expect(toolModeInForce(base, read, null)).toBe('needs_approval')
+    expect(toolModeInForce({ default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'always_allow' }] }, read)).toBe('always_allow')
   })
 })

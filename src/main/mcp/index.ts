@@ -26,6 +26,8 @@ import { McpServerError, classifyMcpError, type McpErrorCategory } from './error
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { db, getSetting, setSetting } from '../store/db'
 import { setMcpAnnotationsLookup } from '../agent/permissions'
+import { mcpAnnotationMode } from '../agent/permission-rules'
+import type { PermissionMode } from '../../shared/types'
 // fase Composio OAuth (C3): l'elenco CHIUSO degli strumenti del server Composio
 import { composioToolPolicy } from '../connectors/composio-meta'
 import { mcpCallIsRead } from '../connectors/tool-batch'
@@ -644,7 +646,7 @@ export function refreshServerClient(id: string): void {
 
 /** Tool completi di un server (nome, descrizione, annotazioni) per la UI "Connetti app". */
 export async function toolsOfServer(id: string): Promise<
-  Array<{ name: string; description: string; annotations?: McpAnnotations }>
+  Array<{ name: string; description: string; annotations?: McpAnnotations; declaredMode: PermissionMode | null; inputNames: string[] }>
 > {
   const cfg = readDraftServers().find((s) => s.id === id)
   if (!cfg) throw new Error('server not found')
@@ -652,7 +654,10 @@ export async function toolsOfServer(id: string): Promise<
   return c.tools.map((t) => ({
     name: t.def.name,
     description: t.def.description,
-    ...(t.annotations ? { annotations: t.annotations } : {})
+    ...(t.annotations ? { annotations: t.annotations } : {}),
+    // what the engine makes of the plugin's own words, when no rule says otherwise
+    declaredMode: mcpAnnotationMode(t.annotations, !!cfg.catalogId),
+    inputNames: Object.keys((t.def.parameters as { properties?: Record<string, unknown> } | undefined)?.properties ?? {})
   }))
 }
 

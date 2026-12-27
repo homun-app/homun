@@ -32,7 +32,7 @@ import { TOOL_USE_DDL, recordToolUse, backfillToolUse } from './tool-use'
 import { SUBAGENTS_DDL } from './subagents'
 import { AGENT_FOLDERS_DDL, clearAgentFolders } from './agent-folders'
 import { LIBRARY_DDL } from './library'
-import type { Agent, AgentAvatar, TranscriptEntry, PermissionsConfig, RoutineTrigger, ModelUsageRow } from '../../shared/types'
+import type { Agent, AgentAvatar, TranscriptEntry, PermissionsConfig, RoutineTrigger, ModelUsageRow, UsageWorkCount } from '../../shared/types'
 // fase 17c (C3): l'UiText del rifiuto per la UI (foglie shared, nessun ciclo)
 import { ui } from '../../shared/ui-text'
 import { UI } from '../../shared/ui-messages'
@@ -1620,6 +1620,16 @@ export function workCosts(works: readonly string[]): WorkCosts {
     WHERE status IN ('queued','leased') AND json_extract(payload_json,'$.workKey') IN (SELECT value FROM json_each(?))`)
     .all(keys).map(r => String(r.work))
   return { rows, running }
+}
+
+/**
+ * The jobs that called a model in the period. A request is one job with all the turns and bots it
+ * set going; so are a routine run and the greeting of a new bot. Calls made outside a job (memory
+ * upkeep, say) or before jobs were recorded have no key: `callsOutside` counts them, the total does not.
+ */
+export function usageWorkCount(fromMs = 0, toMs = Number.MAX_SAFE_INTEGER): UsageWorkCount {
+  return { ...db().prepare('SELECT count(DISTINCT work) AS works, count(*) - count(work) AS callsOutside FROM model_usage WHERE at >= ? AND at <= ?')
+    .get(fromMs, toMs) } as unknown as UsageWorkCount
 }
 
 /** La chiave di raggruppamento di usage:summary (fase 18b, H6.1). */

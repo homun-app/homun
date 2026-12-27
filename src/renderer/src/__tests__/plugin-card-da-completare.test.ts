@@ -113,7 +113,7 @@ beforeEach(() => {
   stubApiMethod('pluginsUsage', () => [])
   stubApiMethod('mcpList', () => [])
   stubApiMethod('getPermissions', () => ({ default: 'needs_approval', rules: [] }))
-  stubApiMethod('setPermissions', () => undefined)
+  stubApiMethod('changePermissions', () => ({ default: 'needs_approval', rules: [] }))
   stubApiMethod('connectorsSetEnabledFor', () => ({ ok: true }))
   stubApiMethod('connectorsServerConnect', () => ({ ok: true, tools: ['mcp__io-github-mattermost-mattermost-plugin-agents__mattermost_search', 'mcp__io-github-mattermost-mattermost-plugin-agents__mattermost_post'] }))
   setStoreStateForRender(useStore, {

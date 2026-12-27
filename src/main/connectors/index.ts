@@ -54,6 +54,8 @@ export interface ConnectorToolInfo {
   name: string
   description: string
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }
+  /** the names of its arguments, without the rest of the schema */
+  inputNames?: string[]
 }
 
 export interface ConnectorView extends CatalogEntry {

@@ -122,7 +122,7 @@ describe('PP1 → DS4: lista, viste e scheda montano PageShell', () => {
     stubApiMethod('pluginsUsage', () => [])
     stubApiMethod('mcpList', () => [])
     stubApiMethod('getPermissions', () => ({ default: 'needs_approval', rules: [] }))
-    stubApiMethod('setPermissions', () => undefined)
+    stubApiMethod('changePermissions', () => ({ default: 'needs_approval', rules: [] }))
     setStoreStateForRender(useStore, {
       pluginOpen: true, pluginAt: null,
       connectors: [], composio: null, composioGateway: null,

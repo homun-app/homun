@@ -67,5 +67,7 @@ export interface FillGrantInfo {
   loginId: string
   label: string
   origin: string
+  /** the only bot it holds for; null: every bot */
+  agentId: string | null
   createdAt: number
 }

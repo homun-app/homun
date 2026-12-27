@@ -5,7 +5,8 @@
 // permissions.test.ts.
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import type { PermissionRule } from '../../../shared/types'
-import { withToolRule, toolRuleOf } from '../../../shared/permissions-tools'
+import { changePermissions, toolRuleOf } from '../../../shared/permissions-tools'
+import type { PermissionMode, PermissionsConfig } from '../../../shared/types'
 
 // stato condiviso col mock: le regole che il gate legge
 const state = {
@@ -34,6 +35,8 @@ beforeEach(() => {
   // la base plausibile di un'installazione: mcp__* chiede
   state.rules = [{ tool: 'mcp__*', pattern: '*', mode: 'needs_approval' }]
 })
+
+const withToolRule = (cfg: PermissionsConfig, tool: string, mode: PermissionMode): PermissionsConfig => changePermissions(cfg, { rules: [{ tool, pattern: '*', mode }] })
 
 describe('PL2: la regola scritta dal selettore vale al gate', () => {
   it('«Consenti sempre» → allow alla chiamata successiva (via rule)', async () => {

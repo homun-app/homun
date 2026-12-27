@@ -35,14 +35,53 @@ export function toolRuleOf(cfg: PermissionsConfig, tool: string): PermissionMode
 }
 
 /**
- * La scelta del selettore scrive la regola SPECIFICA dello strumento
- * (upsert: la vecchia specifica si sostituisce, le altre regole non si
- * toccano). Tornare al default della configurazione TOGLIE la specifica
- * inutile: quello che resta è più facile da leggere.
+ * What really happens when a bot uses this tool of a plugin, in the order of the engine: a block
+ * always wins, then a rule for this tool or its plugin, then what the engine makes of the plugin's
+ * own declaration, then the wide rules.
  */
-export function withToolRule(cfg: PermissionsConfig, tool: string, mode: PermissionMode): PermissionsConfig {
-  const rules = cfg.rules.filter((r) => !(r.tool === tool && r.pattern === '*'))
-  if (mode === cfg.default) return { ...cfg, rules }
-  const rule: PermissionRule = { tool, pattern: '*', mode }
-  return { ...cfg, rules: [...rules, rule] }
+export function toolModeInForce(cfg: PermissionsConfig, tool: string, declared?: PermissionMode | null): PermissionMode {
+  const matching = cfg.rules.filter((r) => ruleToolMatchesLite(r.tool, tool))
+  if (matching.some((r) => r.mode === 'blocked')) return 'blocked'
+  const specific = matching.find((r) => r.tool !== '*' && r.tool !== 'mcp__*')
+  return specific?.mode ?? declared ?? toolRuleOf(cfg, tool)
+}
+
+/** One change to the rules: only what it names is touched. */
+export interface PermissionsChange {
+  /** `mode: null` takes the rule away. `seen`: what the person was looking at; if it is no longer so, nothing is written. */
+  rules?: Array<{ tool: string; pattern: string; mode: PermissionMode | null; seen?: PermissionMode }>
+  default?: PermissionMode
+}
+
+const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approval: 1, blocked: 2 }
+
+/** What holds today for this exact tool or command: its own rule, or the wider one that covers it. */
+export function ruleInForce(cfg: PermissionsConfig, target: { tool: string; pattern: string }): PermissionMode {
+  const of = (...patterns: string[]): PermissionMode | undefined => cfg.rules.find((r) => r.tool === target.tool && patterns.includes(r.pattern))?.mode
+  // «git» and «git *» also cover «git push»: among them the first written wins, as in the engine
+  const name = target.pattern.split(' ')[0]!
+  return (target.tool === 'run-command' ? of(target.pattern, name, `${name} *`) : of(target.pattern)) ?? toolRuleOf(cfg, target.tool)
+}
+
+/**
+ * Applies a change to the rules in force. The choice is always written, also when it equals the
+ * default: without it a wider rule, or what a plugin says of its own tool, would decide instead.
+ * Throws, and changes nothing, when a rule is no longer the one the person saw.
+ */
+export function changePermissions(cfg: PermissionsConfig, change: PermissionsChange): PermissionsConfig {
+  let rules = [...cfg.rules]
+  for (const { tool, pattern, mode, seen } of change.rules ?? []) {
+    if (seen !== undefined && ruleInForce(cfg, { tool, pattern }) !== seen) throw new Error('the rule changed meanwhile')
+    const at = rules.findIndex((r) => r.tool === tool && r.pattern === pattern)
+    rules = rules.filter((r) => r.tool !== tool || r.pattern !== pattern)
+    if (mode === null) continue
+    rules.splice(at < 0 ? rules.length : at, 0, { tool, pattern, mode })
+    if (tool !== 'run-command' || pattern === '*') continue
+    // «git» and «git push» are equally precise and the first one wins: the strictest goes first
+    const name = pattern.split(' ')[0]
+    const own = (r: PermissionRule): boolean => r.tool === tool && r.pattern.split(' ')[0] === name
+    const sorted = rules.filter(own).sort((a, b) => SEVERITY[b.mode] - SEVERITY[a.mode])
+    rules = rules.map((r) => own(r) ? sorted.shift()! : r)
+  }
+  return { ...cfg, rules, ...(change.default ? { default: change.default } : {}) }
 }
