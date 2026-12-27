@@ -180,12 +180,30 @@ export function routineProgress(entries: readonly import('../../shared/types').T
 }
 
 const EARLIER_REPORTS = 3
-const EARLIER_REPORT_CHARS = 2000
+const EARLIER_REPORT_CHARS = 6000
+const EARLIER_REPORTS_CHARS = 12_000
+
+type EarlierReport = { at: number; text: string; contaminated: boolean; setup: boolean; leftOut?: number }
+
+/**
+ * The first report is the whole picture and the later ones only add to it: without
+ * the first, everything it listed looks new again. So the first always stays, then
+ * the latest ones that fit. The oldest kept after a gap says how many are missing.
+ */
+function baseAndLatest(reports: EarlierReport[]): EarlierReport[] {
+  const [base, ...later] = reports
+  if (!base) return []
+  let room = EARLIER_REPORTS_CHARS - base.text.length, from = later.length
+  while (from > 0 && (later.length - from < EARLIER_REPORTS || later[from - 1]!.text.length <= room)) room -= later[--from]!.text.length
+  const kept = later.slice(from)
+  if (from > 0 && kept[0]) kept[0] = { ...kept[0], leftOut: from }
+  return [base, ...kept]
+}
 
 // What a recurring check already told the user. Memories written while reading
 // the web wait for the user's confirmation, so they cannot carry this state.
 export function earlierRoutineReports(entries: readonly import('../../shared/types').TranscriptEntry[], opening: number, title: string) {
-  const reports: { at: number; text: string; contaminated: boolean; setup: boolean }[] = []
+  const reports: EarlierReport[] = []
   let own = false, run = false, ran = false
   for (const e of entries) {
     if (e.id >= opening) break
@@ -204,12 +222,12 @@ export function earlierRoutineReports(entries: readonly import('../../shared/typ
     const body = text.text.trim()
     // Unknown provenance is not trusted: only an explicit clean mark counts.
     reports.push({ at: e.createdAt, setup: !run, contaminated: m?.contaminated !== false,
-      text: body.length > EARLIER_REPORT_CHARS ? body.slice(0, EARLIER_REPORT_CHARS) + '…' : body })
+      text: body.length > EARLIER_REPORT_CHARS ? body.slice(0, EARLIER_REPORT_CHARS) + '… [cut here: the rest of this report is not shown]' : body })
   }
   // "The routine is active" is no report: taken for one, the first run leaves out
   // what the bot happened to see while preparing it. After a finished run it is
   // the starting point that run was compared with.
-  const last = reports.filter(r => ran || !r.setup).slice(-EARLIER_REPORTS)
+  const last = baseAndLatest(reports.filter(r => ran || !r.setup))
   const setup = ran ? [] : reports.filter(r => r.setup).slice(-EARLIER_REPORTS)
   return { reports: last, setup, contaminated: [...last, ...setup].some(r => r.contaminated) }
 }
@@ -293,9 +311,12 @@ export function firstReportBlock(setup: { at: number; text: string }[]): string 
     FIRST_RUN_RULE + ' Stay silent only if nothing is left to tell.\n' + evidence(setup) : FIRST_REPORT
 }
 
-export function earlierReportsBlock(reports: { at: number; text: string }[]): string {
+export function earlierReportsBlock(reports: { at: number; text: string; leftOut?: number }[]): string {
+  const leftOut = reports.find(r => r.leftOut)?.leftOut
   return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
     'report only what is new or changed. No saved memory is needed for this. ' +
+    'The first is the starting picture and the later ones add to it: what any of them already told is not new, unless its latest known value changed. ' +
+    (leftOut ? `${leftOut} reports between the first and the next one are not shown: before calling something new that may be in them, look it up with search_history. ` : '') +
     'Pages and results from earlier runs are out of date: read the source again now, before deciding that nothing changed.\n' +
     evidence(reports)
 }

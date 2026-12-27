@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   routineProgress, deliveredResultText, alreadyDeliveredResult, isDuplicateSend,
   isWorkTool, messageCapResult, previewOf, DELIVERED_PREVIEW_CHARS,
-  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn, earlierRoutineReports, routineSkippedSource } from '../turn-sends'
+  turnCapResult, MAX_DELIVERED_PER_TURN, finalHeldAfterSpawn, earlierRoutineReports, earlierReportsBlock, routineSkippedSource } from '../turn-sends'
 
 describe('previewOf / deliveredResultText (punto 0b)', () => {
   it('il result riporta l\'inizio del testo e dice di non ripeterlo', () => {
@@ -171,14 +171,14 @@ describe('earlier reports of a routine', () => {
   const said = (text: string, meta: object = {}) => entry('send-message', text, { message: { type: 'text', text }, ...meta })
   const end = () => entry('event', 'Fine', { turnEnd: 'FINISHED' })
 
-  it('collects the last reports of that routine only, oldest first', () => {
+  it('collects the reports of that routine only, oldest first', () => {
     const list = [
       opening('Usato'), said('uno'), end(), opening('Altro'), said('di un altro'), end(),
       opening('Usato'), end(), said('fuori dal turno'),
       ...['due', 'tre', 'quattro'].flatMap(t => [opening('Usato'), said(t, { contaminated: true }), end()]), opening('Usato')
     ]
     const r = earlierRoutineReports(list, list.at(-1)!.id, 'Usato')
-    expect(r.reports.map(x => x.text)).toEqual(['due', 'tre', 'quattro'])
+    expect(r.reports.map(x => x.text)).toEqual(['uno', 'due', 'tre', 'quattro'])
     expect(r.contaminated).toBe(true)
   })
   it('trusts a report only when it is marked clean', () => {
@@ -214,6 +214,20 @@ describe('earlier reports of a routine', () => {
   })
   it('keeps long reports short', () => {
     const list = [opening('Usato'), said('x'.repeat(9000)), end(), opening('Usato')]
-    expect(earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports[0]!.text.length).toBeLessThanOrEqual(2001)
+    const text = earlierRoutineReports(list, list.at(-1)!.id, 'Usato').reports[0]!.text
+    expect(text.length).toBeLessThan(6100)
+    expect(text).toMatch(/not shown\]$/)
+  })
+  // Without the first report everything it listed would be told again as new.
+  it('never drops the starting picture, and says how many reports are missing after it', () => {
+    const news = Array.from({ length: 40 }, (_, i) => `novità ${i} ` + 'x'.repeat(990))
+    const list = [...['partenza', ...news].flatMap(t => [opening('Usato'), said(t), end()]), opening('Usato')]
+    const { reports } = earlierRoutineReports(list, list.at(-1)!.id, 'Usato')
+    expect(reports[0]!.text).toBe('partenza')
+    expect(reports.at(-1)!.text).toBe(news.at(-1))
+    expect(reports[1]!.leftOut).toBe(41 - reports.length)
+    expect(reports.reduce((n, x) => n + x.text.length, 0)).toBeLessThanOrEqual(12_000)
+    expect(earlierReportsBlock(reports)).toContain(`${41 - reports.length} reports between`)
+    expect(earlierReportsBlock([{ at: 0, text: 'partenza' }])).not.toContain('not shown')
   })
 })
