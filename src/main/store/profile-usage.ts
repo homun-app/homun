@@ -1,3 +1,4 @@
+import { currentWork } from './work-context'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
@@ -81,9 +82,9 @@ export function reserveProfileCall(route: Route) {
     providerId: route.providerId, providerKind: route.providerKind, model: route.model, source: route.source }
   deliveryTransaction(db, () => {
     const row = db.prepare(`INSERT INTO model_usage
-      (at,agent_id,provider_id,provider_kind,model,source,input,output,cache_read,cache_write,cost_usd)
-      VALUES (?,?,?,?,?,?,0,0,0,0,NULL)`).run(Date.now(), job.agent_id, route.providerId,
-        route.providerKind, route.model, route.source)
+      (at,agent_id,provider_id,provider_kind,model,source,input,output,cache_read,cache_write,cost_usd,work)
+      VALUES (?,?,?,?,?,?,0,0,0,0,NULL,?)`).run(Date.now(), job.agent_id, route.providerId,
+        route.providerKind, route.model, route.source, currentWork() ?? null)
     db.prepare('INSERT INTO profile_calls(usage_id,job,attempt,call_id,sender_id) VALUES(?,?,?,?,?)')
       .run(row.lastInsertRowid, identity.job, identity.attempt, identity.callId, sender ?? null)
   })

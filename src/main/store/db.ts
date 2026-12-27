@@ -12,6 +12,8 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { currentMission, linkUsage } from './mission-context'
+import { currentWork } from './work-context'
+import type { WorkCosts } from '../../shared/work-cost'
 import { DeliveryWriteError, DELIVERY_DDL, deliveryTransaction, routineSourceKey, pollHistoryKey, pollReferenceKey, preserveCalendarArgs, reconcileCalendar } from './delivery'
 import { JOBS_DDL } from './jobs'
 // X1 (fase sicurezza-beta16): le pure dei bot rimossi (il modulo resta leggero
@@ -178,7 +180,8 @@ function initializeStore(db: DatabaseSync): void {
       output INTEGER NOT NULL,
       cache_read INTEGER NOT NULL DEFAULT 0,
       cache_write INTEGER NOT NULL DEFAULT 0,
-      cost_usd REAL
+      cost_usd REAL,
+      work TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_model_usage_at ON model_usage(at);
     ${JOBS_DDL}
@@ -313,6 +316,9 @@ function initializeStore(db: DatabaseSync): void {
   ] as const) {
     if (!routineModelPresent.has(col)) db.exec(ddl)
   }
+  // The work each call belongs to. Null on the rows already there.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('model_usage') WHERE name='work'").get()) db.exec('ALTER TABLE model_usage ADD COLUMN work TEXT')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_model_usage_work ON model_usage(work) WHERE work IS NOT NULL')
   // fase 10 (correzione C5): il motivo di uno SKIPPED di gruppo (il giro
   // sospeso per limite d'uso del provider) vive accanto all'esito
   const turnCols = db.prepare("SELECT name FROM pragma_table_info('group_turns')").all() as Array<{ name: string }>
@@ -804,6 +810,8 @@ function saveHeld<T extends Pick<TranscriptEntry, 'id' | 'agentId' | 'createdAt'
 function insertEntry(e: AppendEntry): TranscriptEntry {
   const root = currentMission()
   if (root !== undefined) e = { ...e, meta: { ...e.meta, missionRoot: root } }
+  const work = currentWork()
+  if (work !== undefined) e = { ...e, meta: { ...e.meta, workKey: work } }
   const now = Date.now()
   const r = db()
     .prepare('INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)')
@@ -1512,12 +1520,12 @@ export function recordModelUsage(rec: ModelUsageRecord): void {
 function insertUsage(rec: ModelUsageRecord, required = false) {
   const row = db()
     .prepare(
-      `INSERT INTO model_usage(at, agent_id, provider_id, provider_kind, model, source, input, output, cache_read, cache_write, cost_usd)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO model_usage(at, agent_id, provider_id, provider_kind, model, source, input, output, cache_read, cache_write, cost_usd, work)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       rec.at ?? Date.now(), rec.agentId, rec.providerId, rec.providerKind, rec.model, rec.source,
-      rec.input, rec.output, rec.cacheRead ?? 0, rec.cacheWrite ?? 0, rec.costUsd
+      rec.input, rec.output, rec.cacheRead ?? 0, rec.cacheWrite ?? 0, rec.costUsd, currentWork() ?? null
     )
   // An ignored INSERT still returns the previous lastInsertRowid.
   if (!row.changes && (required || currentMission())) {
@@ -1561,6 +1569,20 @@ export function reserveMissionCall(route: Pick<ModelUsageRecord, 'agentId' | 'pr
       priced = cost !== null
     }
   }
+}
+
+/** What the given works cost, one row for each bot involved. */
+export function workCosts(works: readonly string[]): WorkCosts {
+  const keys = JSON.stringify(works)
+  const counted = 'input+output+cache_read+cache_write'
+  const rows = db().prepare(`SELECT work, agent_id AS agentId, sum(cost_usd) AS usd, sum(${counted}) AS tokens,
+      count(*) AS calls, count(cost_usd) AS priced, sum(${counted}=0 AND cost_usd IS NULL) AS uncounted
+    FROM model_usage WHERE work IN (SELECT value FROM json_each(?)) GROUP BY work, agent_id ORDER BY min(id)`)
+    .all(keys) as unknown as WorkCosts['rows']
+  const running = db().prepare(`SELECT DISTINCT json_extract(payload_json,'$.workKey') AS work FROM jobs
+    WHERE status IN ('queued','leased') AND json_extract(payload_json,'$.workKey') IN (SELECT value FROM json_each(?))`)
+    .all(keys).map(r => String(r.work))
+  return { rows, running }
 }
 
 /** La chiave di raggruppamento di usage:summary (fase 18b, H6.1). */

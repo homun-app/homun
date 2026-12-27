@@ -1,6 +1,7 @@
 import { reserveProfileCall } from '../store/profile-usage'
 import { reserveMissionCall, recordModelUsage, type ModelUsageRecord } from '../store/db'
 import { currentMission, inMission } from '../store/mission-context'
+import { currentWork } from '../store/work-context'
 import type { LlmChunk, llmStream } from './llm'
 
 type Route = Pick<ModelUsageRecord, 'agentId' | 'providerId' | 'providerKind' | 'model' | 'source'>
@@ -8,7 +9,7 @@ type Route = Pick<ModelUsageRecord, 'agentId' | 'providerId' | 'providerKind' | 
 // Count one logical call, including an interrupted attempt before fallback.
 // Token sums are reported quantities only. Missing usage never implies free.
 export function recordCall(route: Route, usage: LlmChunk['usage']) {
-  if (!usage && !currentMission()) return
+  if (!usage && !currentMission() && !currentWork()) return
   recordModelUsage({ ...route, input: usage?.input ?? 0, output: usage?.output ?? 0,
     cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0, costUsd: usage?.costUsd ?? null })
 }
@@ -23,7 +24,7 @@ export function beginCall(route: Route) {
   function finish(usage: LlmChunk['usage'], stream?: ReturnType<typeof llmStream>) {
     if (profile) profile(usage)
     else if (tracked) reservation?.(usage ?? stream?.failedUsage)
-    else recordCall(route, usage)
+    else recordCall(route, usage ?? (currentWork() ? stream?.failedUsage : undefined))
   }
   finish.observe = (stream: ReturnType<typeof llmStream>) => {
     if (!tracked) return

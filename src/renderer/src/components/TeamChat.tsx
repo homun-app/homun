@@ -53,7 +53,7 @@ import { PageView } from './PageView'
 import { composerMultiFromMeasure, composerLayout, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
 import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
-import { MissionCard, StartMission } from './TeamMission'
+import { MissionCard, StartMission } from './TeamMission'; import { JobCost, JobCosts } from './JobCost'; import { teamSpots } from '../lib/work-spots'
 import { useDraftSheets } from './ui/draft-sheets'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
@@ -117,7 +117,7 @@ function TeamBotMessage({ m, group, links }: { m: GroupMessageInfo; group: Group
     {m.summary || m.privateReply
       ? <Text size="inherit" className="whitespace-pre-wrap">{m.summary ? mapText(m.text, pill) : m.text}</Text>
       : <BotMarkdown text={m.text} components={components} />}
-    {links}
+    {links}<JobCost id={m.id} className="mt-2 block tabular-nums" />
   </Reply>
 }
 
@@ -626,7 +626,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               for (const c of groupCards) {
                 rows.push({ key: `c${c.id}`, at: c.when, node: <TimelineApprovalCard c={c} /> })
               }
-              rows.sort((a, b) => a.at - b.at)
+              rows.sort((a, b) => a.at - b.at); const spots = teamSpots(groupMessages)
               // K3, difetto (f): le righe della timeline sono una LISTA (role="list" sul
               // contenitore, che non dispone nulla: contents) e la card di approvazione è
               // una sua voce (role="listitem"): per il controllo dei doppioni della
@@ -635,7 +635,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               const lista = rows.map((r) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}
                 className={r.key === 'm' + linkedPost ? 'rounded-surface bg-primary/10' : undefined}
               >{r.node}</div>)
-              return rows.length > 0 ? <div role="list" className="contents">{lista}</div> : null
+              return rows.length > 0 ? <JobCosts spots={spots}><div role="list" className="contents">{lista}</div></JobCosts> : null
             })()}
             {working.length > 0 && (
               <div className="flex flex-col gap-2 pt-1">

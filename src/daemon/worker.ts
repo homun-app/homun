@@ -7,6 +7,7 @@ import { withAttempt } from '../main/store/attempt'
 import type { DatabaseSync } from 'node:sqlite'
 import { deliveryTransaction } from '../main/store/delivery'
 import { inMission } from '../main/store/mission-context'
+import { inWork, workOf } from '../main/store/work-context'
 import {
   failedBeforeOpening, recoverExpiredLeases, claimDueJobs, renewLease, ownsJob, completeJob, failJob, failTerminalRoutine, type RoutineTerminalFailure, agentRemovedForJobs, cancelJob, type Job,
   requeueJob
@@ -186,7 +187,8 @@ export class JobWorker {
         if (reason) this.deps.onRoutineFailed?.(job)
       } : undefined
       const run = () => withAttempt(current, () => this.deps.runJob(job, emitWithBeat, finishRoutine))
-      await inMission(typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined, run)
+      const mission = typeof job.payload.missionId === 'number' ? job.payload.missionId : undefined
+      await inWork(workOf(this.db, job), () => inMission(mission, run))
       if (!completed && this.deps.workAllowed?.() !== false) completeJob(this.db, job, this.deps.now())
     } catch (e) {
       if (this.deps.workAllowed?.() === false) return

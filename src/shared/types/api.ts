@@ -126,6 +126,8 @@ export interface SandbotApi {
    * Fase 18b (H6): uso e costi aggregati in una finestra [fromMs, toMs]
    * facoltativa, per modello (default), bot o origine.
    */
+  /** What the given works cost, one row for each bot involved. */
+  workCosts(works: string[]): Promise<import('../work-cost').WorkCosts>
   usageSummary(fromMs?: number, toMs?: number, groupBy?: 'model' | 'agent' | 'source'): Promise<ModelUsageRow[]>
   /** fase 11: chiave per la ricerca web del provider Ollama — SOLO nel vault sigillato */
   setWebSearchKey(providerId: string, key: string | null): Promise<void>

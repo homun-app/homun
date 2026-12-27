@@ -77,6 +77,8 @@ export function modelsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // fase 18a (E4) → 18b (H6.1): uso registrato dei modelli, aggregato per
     // provider+modello (default), bot o origine in una finestra [fromMs, toMs]
     // facoltativa — solo numeri, mai testo dei messaggi
+    'usage:works': ([works]) =>
+      store.workCosts(Array.isArray(works) ? works.filter((w): w is string => typeof w === 'string').slice(0, 2000) : []),
     'usage:summary': ([fromMs, toMs, groupBy]) =>
       store.modelUsageSummary(
         typeof fromMs === 'number' ? fromMs : undefined,

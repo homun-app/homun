@@ -251,8 +251,8 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
     declined: t`Incarico rifiutato dallo specialista`,
     failed: t`Delega non riuscita`, expired: t`Tempo scaduto`, interrupted: t`Delega interrotta`
   }
-  const cost = info.cost === null ? t`Costo non disponibile` :
-    t`Costo registrato: ${money.format(info.cost)}`
+  const tokens = info.charges.reduce((n, c) => n + c.input + c.output + c.cacheRead + c.cacheWrite, 0).toLocaleString(i18n.locale)
+  const usd = info.cost === null ? t`${tokens} token` : money.format(info.cost); const cost = info.cost === null && tokens === '0' ? t`Costo non disponibile` : t`Costo registrato: ${info.unknown > 0 && info.cost !== null ? t`almeno ${usd}` : usd}`
   const reviewing = state === 'review' || state === 'incomplete'
   const { quality, correctionsLeft } = info
   const issue = (i: number) => !info.decisions.some(d => d.criterion === i) && quality?.checks.some(c => c.criterion === i && c.status === 'issue')
@@ -406,7 +406,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
         ))}
         </div>
       ))}
-      <Text size="caption" tone="muted">{cost}{info.unknown > 0 && info.cost !== null && <Trans> · parziale</Trans>}</Text>
+      <Text size="caption" tone="muted">{cost}</Text>
       {info.delegations.map(d => <Text key={d.member} size="small" tone={d.status === 'delivered' ? 'muted' : 'waiting'}>
         {memberName(d.member) ?? t`Specialista`} · <Trans>Delega sul messaggio #{d.message}</Trans> · {info.escalations.some(e => e.member === d.member && e.status === 'asked') ? t`Aspetta la tua risposta` : statuses[d.status] ?? d.status}
       </Text>)}

@@ -1,4 +1,5 @@
 // Le RPC dei team (gruppi): elenco, messaggi, creazione, membri, approvazioni.
+import { teamWork } from '../../shared/work-cost'
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import type { MissionCommand } from '../../shared/types/groups'
 import { retireAgent } from './support'
@@ -47,7 +48,9 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         id: m.id, groupId: m.group_id, authorKind: m.author_kind, authorId: m.author_id,
         authorName: m.author_name, text: m.text, replyTo: m.reply_to, createdAt: m.created_at,
         // fase 16b (S1.2): il riepilogo di chiusura del coordinatore
-        summary: m.summary === 1
+        summary: m.summary === 1,
+        // A mission shows its own cost on its card.
+        ...(m.author_kind === 'agent' && m.root_id && !missions.has(m.root_id) ? { work: teamWork(m.group_id, m.root_id) } : {})
       }))
     },
     'groups:send-user': async ([groupId, text, submission]) => {

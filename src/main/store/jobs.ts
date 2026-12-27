@@ -7,6 +7,7 @@ import { assertAttempt } from './attempt'
 // test girano su un :memory: senza Electron.
 import type { DatabaseSync } from 'node:sqlite'
 import { currentMission, MISSION_DDL } from './mission-context'
+import { currentWork, teamWorkOf } from './work-context'
 
 export type JobKind = 'mission-quality' | 'mission-plan' | 'user-message' | 'routine-run' | 'task-run' | 'group-turn' | 'subagent-run' | 'memory-embed' | 'memory-index-story' | 'memory-story-backfill' | 'memory-forget-agent'
 export type JobStatus = 'queued' | 'leased' | 'done' | 'failed'
@@ -103,7 +104,9 @@ export function enqueueJob(db: DatabaseSync, input: EnqueueInput): Job | null {
   const descendant = input.kind === 'subagent-run' || input.kind === 'task-run' ||
     (input.kind === 'user-message' && ['AGENT', 'SUBAGENTS_DONE', 'TASK_DONE'].includes(String(input.payload.initiator)))
   const root = descendant ? currentMission() : undefined
-  const payload = root ? { ...input.payload, missionId: root } : input.payload
+  const caused = descendant || (input.kind === 'user-message' && ['SHELL_DONE', 'DELEGATION_UNDELIVERED'].includes(String(input.payload.initiator)))
+  const work = input.payload.workKey ?? (input.kind === 'group-turn' ? teamWorkOf(db, input.payload) : caused ? currentWork() : undefined)
+  const payload = { ...input.payload, ...(root ? { missionId: root } : {}), ...(work ? { workKey: work } : {}) }
   const inserted = db.prepare('INSERT INTO jobs(agent_id, kind, payload_json, run_at, status, attempts, created_at) VALUES(?,?,?,?,?,0,?)')
     .run(input.agentId, input.kind, JSON.stringify(payload), input.runAt, 'queued', input.now)
   if (inserted.changes !== 1) throw new DeliveryWriteError('Job was not queued')

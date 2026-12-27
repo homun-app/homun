@@ -95,8 +95,8 @@ import { MemoryPanel } from './MemoryPanel'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
 // fase 16b (S3.3): la mezza riga d'attività e i passaggi del turno
-import { fmtUsd } from '../lib/fmt'
-import { turnCost, turnWindow, type TurnCost } from '../lib/turn-cost'
+import { CostText, JobCost, JobCosts } from './JobCost'
+import { turnCost, turnWindow, type TurnCost } from '../lib/turn-cost'; import { plainAnswer, workSpots } from '../lib/work-spots'
 import { activityPhrase, stepsOfTurn, stepsDurationLabel, type StepGroup } from '../lib/activity'
 // fase risposta (R3): la riga di lavoro dal testo a metà turno
 import { narrationStatusLine } from '../../../shared/narration'
@@ -344,9 +344,9 @@ const COPY_FEEDBACK_MS = 1500
  *  Fase design (DS4): il bottone è quello del sistema (Button, ghost, 32 px:
  *  un'icona in una riga) con l'icona a 16. */
 function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCost | null }) {
-  const { t, i18n } = useLingui()
-  const tokens = cost?.tokens.toLocaleString(i18n.locale === 'en' ? 'en' : 'it') ?? ''
-  const usd = cost && cost.usd !== null ? fmtUsd(cost.usd, i18n.locale) : ''
+  const { t } = useLingui()
+  // The cost stays in view. Only the copy action waits for the pointer or the focus.
+  const shown = 'order-last opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100'
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
     void navigator.clipboard?.writeText(entry.content).then(
@@ -359,24 +359,24 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
   }
   const Icon = copied ? Check : Copy
   return (
-    <div className="flex items-center gap-1 self-end opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-      <Button variant="ghost" size="sm" icon data-testid="message-copy" title={copied ? t`Copiato` : t`Copia`} aria-label={copied ? t`Copiato` : t`Copia`} onClick={onCopy}>
+    <div className="flex items-center gap-1 self-end">
+      <Button className={shown} variant="ghost" size="sm" icon data-testid="message-copy" title={copied ? t`Copiato` : t`Copia`} aria-label={copied ? t`Copiato` : t`Copia`} onClick={onCopy}>
         <Icon className="size-4" />
       </Button>
-      {cost && (
-        <Text as="span" size="small" tone="muted" shrink={false} className="whitespace-nowrap tabular-nums" title={usd ? t`${tokens} token` : t`Modello locale, o prezzo non noto`} testId="message-cost">
-          {!usd ? t`${tokens} token` : cost.partial ? t`almeno ${usd}` : usd}
-        </Text>
-      )}
+      {cost
+        // An answer written before each call was linked to its job: read on demand from its time window.
+        ? <CostText cost={cost} />
+        : <JobCost id={entry.id} agentId={entry.agentId} />
+      }
     </div>
   )
 }
 
-/** A bot answer with its actions. The cost is read on demand: a long chat must not query every answer. */
+/** A bot answer with its actions and the cost of its job. The other cards show the cost underneath. */
 function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: ReactNode }) {
   const [cost, setCost] = useState<TurnCost | null>(null)
   const load = () => {
-    const window = turnWindow(useStore.getState().entries, entry.id)
+    const window = entry.meta?.workKey ? null : turnWindow(useStore.getState().entries, entry.id)
     if (window) void api.usageSummary(window[0], window[1], 'agent').then(rows => setCost(turnCost(rows, entry.agentId)), () => undefined)
   }
   return (
@@ -446,7 +446,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   }, [info?.avatar.family])
   const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
   const liveReplyActive = Boolean(useStore((s) => (activeId ? s.liveReply?.[activeId]?.text : '')))
-  const working = busy && !liveReplyActive
+  const working = busy && !liveReplyActive; const spots = useMemo(() => workSpots(entries, busy), [entries, busy])
   const draft = useDirectDraft(activeId, imageDrafts)
   const { text, setText } = draft
   // Keep the command row stable while the writing area grows with wrapped text.
@@ -859,7 +859,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                   fra due contenuti si raccolgono in una riga sola richiudibile;
                   l'eventuale errore con azione in fondo (senza risposta dopo)
                   resta fuori sotto, da solo */}
-              {groupDecisions(groupChatRows(
+              <JobCosts spots={spots}>{groupDecisions(groupChatRows(
                 entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
                 { working, debugSteps, transcript: entries }
               )).map((item) =>
@@ -877,9 +877,9 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                     <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
                   </div>
                 ) : (
-                  <EntryRow key={item.entry.id} entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
+                  <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agent.id} className="-mt-4 tabular-nums" />}</Fragment>
                 )
-              )}
+              )}</JobCosts>
               {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
               <LiveReplyBubble agentId={agent.id} />
               {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}

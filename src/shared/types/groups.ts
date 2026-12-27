@@ -154,6 +154,8 @@ export interface GroupMessageInfo {
   createdAt: number
   /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore */
   summary: boolean
+  /** the work this bot message belongs to, for its cost */
+  work?: string
 }
 
 export interface MissionDocument {
