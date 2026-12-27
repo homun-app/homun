@@ -264,6 +264,7 @@ export interface SandbotApi {
     approvalId: string
     tool: string
     phrase: string
+    command?: string
     status: string
     pending: boolean
     fixed: boolean

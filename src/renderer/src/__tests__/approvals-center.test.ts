@@ -89,6 +89,12 @@ beforeEach(() => {
 })
 
 describe('A2: il centro «Da approvare» (tavola 4)', () => {
+  it('shows the whole command when the sentence does not name it', () => {
+    const command = 'ls ~/Documents\nrm -rf ~/Documents/old'
+    const tree = renderCenter([row({ tool: 'comando_mac', phrase: 'Consentito solo in chat.', category: 'mac', why: null, meta: { input: { command } } })])
+    expect(textOf(tree)).toContain(command.replace('\n', ' '))
+  })
+
   it('testata, filtri con conteggi, gruppi con «Apri la squadra» e card complete', () => {
     const rows = [
       row(),

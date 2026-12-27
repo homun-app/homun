@@ -1013,6 +1013,7 @@ export interface SquadApprovalCardRow {
   tool: string
   /** la frase leggibile della card di oggi */
   phrase: string
+  command?: string
   status: string
   pending: boolean
   /** Q1: l'insieme fisso (solo «Consenti una volta») */
@@ -1036,6 +1037,7 @@ export function squadApprovalCardsForGroup(groupId: number): SquadApprovalCardRo
       rows.push({
         id: e.id, agentId: id, agentName: name, approvalId: meta.approvalId,
         tool: String(meta.tool ?? ''), phrase: e.content,
+        ...(typeof (meta.input as { command?: unknown } | undefined)?.command === 'string' ? { command: (meta.input as { command: string }).command } : {}),
         status: String(meta.status ?? 'pending'), pending: meta.status === 'pending',
         fixed: meta.squadAlwaysAsk === true, when: e.createdAt
       })

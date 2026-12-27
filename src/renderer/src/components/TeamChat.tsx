@@ -38,6 +38,8 @@ import { activityPhrase } from '../lib/activity'
 import { i18n } from '../lib/i18n'
 import { mapText, splitMentions } from '../lib/mentions'
 import { cn } from '../lib/utils'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { Code } from './ui/code'
 import { groupSystemText } from './Chat'
 // Q1 (fase squadra): la pillola dell'autonomia nella fascia alta (tavola 1)
 import { autonomyShortLabel } from './TeamAutonomySheet'
@@ -173,7 +175,7 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
 }
 
 /** Q2/Q4: la card di approvazione dentro la timeline, nel punto in cui è nata. */
-function TimelineApprovalCard({ c, compact }: { compact?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; pending: boolean; fixed: boolean } }) {
+function TimelineApprovalCard({ c, compact }: { compact?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
   return (
     // K3, difetto (f): la card è una VOCE della lista della timeline (role="listitem" — riga per R2)
@@ -181,7 +183,8 @@ function TimelineApprovalCard({ c, compact }: { compact?: boolean; c: { agentId:
       <Text size="caption" tone="muted" shrink={false}>
         {c.agentName} · <Trans>chiede a te</Trans>{c.fixed ? <> · <Trans>sempre a te</Trans></> : null}
       </Text>
-      <Text size="reading" shrink={false} className="mt-1">{c.phrase}</Text>
+      <Text size="reading" shrink={false} className="mt-1">{markHiddenCharacters(c.phrase)}</Text>
+      {c.command !== undefined && <Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(c.command)}</Code>}
       {c.pending ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'allow', 'once')}>

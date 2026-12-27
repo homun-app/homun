@@ -136,6 +136,7 @@ export interface SquadPendingApproval {
   tool: string
   /** la frase leggibile della card di oggi (il content dell'entry) */
   phrase: string
+  command?: string
   category: SquadApprovalCategory
   why: SquadApprovalWhy
   when: number
@@ -165,6 +166,7 @@ export function collectPendingApprovals(
         approvalId: meta.approvalId,
         tool: String(meta.tool ?? ''),
         phrase: e.content,
+        ...(typeof (meta.input as { command?: unknown } | undefined)?.command === 'string' ? { command: (meta.input as { command: string }).command } : {}),
         ...(meta.tool === 'update_state' && (meta.input as { target?: string })?.target === 'member_model' ? { memberModel: true } : {}),
         ...(meta.tool === 'update_state' && (meta.input as { action?: string })?.action === 'delegate' ? { delegatedRoutine: true } : {}),
         category: squadApprovalCategory(e),

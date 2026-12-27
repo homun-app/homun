@@ -38,7 +38,7 @@ export function Code({ inline = false, aCapo = false, tone = 'muted', className,
     )
   }
   return (
-    <code className={cn('block overflow-x-auto whitespace-nowrap rounded-control p-3 font-mono text-small', tone === 'card' ? 'bg-card' : 'bg-muted text-muted-foreground', className)} {...extra}>
+    <code className={cn('block overflow-x-auto whitespace-pre rounded-control p-3 font-mono text-small', tone === 'card' ? 'bg-card' : 'bg-muted text-muted-foreground', className)} {...extra}>
       {children}
     </code>
   )

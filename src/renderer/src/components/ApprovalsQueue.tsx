@@ -25,6 +25,7 @@
 // sezioni, stesse azioni (compreso «Consenti per questa missione»), stessi
 // testi e testid: li cercano la sonda della fase squadra e i test
 // (approvals-queue, ds4-approvazioni).
+import { Code } from './ui/code'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -156,7 +157,7 @@ export function ApprovalsQueue() {
                   titolo={r.agentName}
                   nota={<Tag>{i18n.t(CATEGORY_LABEL[r.category])}</Tag>}
                   righe={<Text size="small" tone="muted">{note.join(' · ')}</Text>}
-                  perché={markHiddenCharacters(r.phrase)}
+                  perché={r.command === undefined ? markHiddenCharacters(r.phrase) : <>{markHiddenCharacters(r.phrase)}<Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(r.command)}</Code></>}
                   azioni={
                     <>
                       <Button

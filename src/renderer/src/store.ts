@@ -318,7 +318,7 @@ interface Store {
   /** Q2 (fase squadra): le card pendenti della squadra aperta (coda «Da approvare») */
   groupPending: SquadPendingApprovalInfo[]
   /** Q4 (fase squadra): le card di approvazione della timeline (pending e decise) */
-  groupCards: Array<{ id: number; agentId: string; agentName: string; approvalId: string; tool: string; phrase: string; status: string; pending: boolean; fixed: boolean; when: number }>
+  groupCards: Array<{ id: number; agentId: string; agentName: string; approvalId: string; tool: string; phrase: string; command?: string; status: string; pending: boolean; fixed: boolean; when: number }>
   /** Q5 (fase squadra): la vista del team del pannello destro */
   groupOverview: {
     members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>

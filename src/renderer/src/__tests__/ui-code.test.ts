@@ -15,10 +15,10 @@ const has = (node: HtmlNode, cls: string): boolean => classes(node).includes(cls
 const render = (props: Record<string, unknown>): HtmlNode => parseHtml(renderHtml(ce(Code, props, 'rm -rf vecchi'))).children[0]!
 
 describe('K3: Code — il codice della chat', () => {
-  it('la riga che scorre (il default): un <code> a blocco, su una riga sola, che scorre in orizzontale — raggio di controllo, respiro 12, monospazio in didascalia', () => {
+  it('la riga che scorre (il default): un <code> a blocco, che non va a capo da solo ma tiene gli a capo del comando, e scorre in orizzontale — raggio di controllo, respiro 12, monospazio in didascalia', () => {
     const n = render({})
     expect(n.tag).toBe('code')
-    for (const k of ['block', 'overflow-x-auto', 'whitespace-nowrap', 'rounded-control', 'p-3', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
+    for (const k of ['block', 'overflow-x-auto', 'whitespace-pre', 'rounded-control', 'p-3', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
     expect(textOf(n)).toBe('rm -rf vecchi')
   })
 
@@ -35,7 +35,7 @@ describe('K3: Code — il codice della chat', () => {
     const n = render({ aCapo: true })
     expect(n.tag).toBe('pre')
     for (const k of ['scroll-thin', 'overflow-auto', 'whitespace-pre-wrap', 'wrap-anywhere', 'rounded-control', 'p-3', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
-    expect(has(n, 'whitespace-nowrap')).toBe(false)
+    expect(has(n, 'whitespace-pre')).toBe(false)
     expect(has(render({ aCapo: true, tone: 'card' }), 'bg-card')).toBe(true)
   })
 

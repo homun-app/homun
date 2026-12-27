@@ -23,6 +23,7 @@
 // righe a filo (FlatRow), i bottoni Button. Testid, nomi accessibili e testi
 // restano quelli di oggi: li cercano le sonde delle fasi centro e
 // uso-permessi (e li tiene ds4-approvazioni.test.ts).
+import { Code } from './ui/code'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
@@ -168,6 +169,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
         <Text as="span" size="small" tone="muted" shrink={false}> · <Trans>aspetta da {timeAgo(r.when, now)}</Trans></Text>
       </Text>
       <Text shrink={false} className="mt-1">{markHiddenCharacters(r.phrase)}</Text>
+      {typeof (r.meta?.input as { command?: unknown } | undefined)?.command === 'string' && <Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters((r.meta!.input as { command: string }).command)}</Code>}
       {r.meta?.readExternal === true && <Text size="small" tone="muted" shrink={false} testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
       {r.preview && (
         <Text size="small" tone="muted" shrink={false} className="mt-1">

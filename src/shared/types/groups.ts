@@ -56,6 +56,8 @@ export interface SquadPendingApprovalInfo {
   approvalId: string
   tool: string
   phrase: string
+  /** The command to approve, whole: the phrase alone may not name it. */
+  command?: string
   category: 'dati-tuoi' | 'pagamento' | 'invio' | 'sito-interattivo' | 'mac' | 'squadra' | 'altro'
   why: 'contaminato' | 'revisore' | 'fisso' | null
   when: number
