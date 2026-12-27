@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { BotPreferences, Portrait } from './BotControls'
+import { Portrait } from './BotControls'
+import { BotPage } from './settings/BotPage'
 import { SearchField } from './ui/search-field'
 import { ColumnHead } from './ui/column-head'
 import { ChevronLeft, ChevronRight, Cpu, Ellipsis, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
@@ -107,16 +108,18 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   const [query, search] = useState('')
   const [dirty, setDirty] = useState(false)
   const [blocked, setBlocked] = useState(false)
-  function navigate(next?: string) {
+  /** False when it stays, because instructions are waiting to be saved. */
+  function navigate(next?: string): boolean {
     if (dirty) {
       setBlocked(true)
       document.getElementById('permanent-instructions')?.focus()
-      return
+      return false
     }
     setBlocked(false)
     setMenu(false)
     if (next) setTab(next)
     else setSettingsOpen(false)
+    return true
   }
   const term = query.trim().toLocaleLowerCase()
   const matches = (text: string) => text.toLocaleLowerCase().includes(term)
@@ -219,7 +222,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
           <div key={tab} onPointerDown={() => setMenu(false)} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
             <PageColumn width={tab === 'uso' ? 'usage' : 'settings'} className="pt-6 pb-12">
               {blocked && dirty && <Text tone="destructive" role="alert"><Trans>Salva o scarta le istruzioni prima di uscire.</Trans></Text>}
-              {selected && <BotPreferences agent={selected} team={team?.name} dirty={setDirty} />}
+              {selected && <BotPage key={selected.id} agent={selected} dirty={setDirty} go={navigate} />}
               {tab === 'generale' && <GeneralTab />}
               {tab === 'dati' && <DataTab />}
               {tab === 'modelli' && <ModelsPage />}

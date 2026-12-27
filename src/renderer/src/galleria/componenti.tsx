@@ -61,6 +61,7 @@ import { Textarea } from '../components/ui/textarea'
 import { Switch } from '../components/ui/switch'
 import { Segmented } from '../components/ui/segmented'
 import { ChoiceCards } from '../components/ui/choice-cards'
+import { Identity } from '../components/ui/identity'
 import { FaceFrame, TeamBoard, TeamViews, SegmentBar } from '../components/ui/team-board'
 import { Checkbox } from '../components/ui/checkbox'
 import { FloatingSearch } from '../components/ui/floating-search'
@@ -193,7 +194,7 @@ export const SEZIONI = [
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
   { id: 'revisione', titolo: 'Revisione del bot', componenti: ['review', 'checkbox'] },
   { id: 'revisione-file', titolo: 'Revisione dei file', componenti: ['review'] },
-  { id: 'modulo', titolo: 'field, textarea, switch, segmented e choice-cards', componenti: ['field', 'textarea', 'switch', 'segmented', 'choice-cards'] },
+  { id: 'modulo', titolo: 'field, textarea, switch, segmented, choice-cards e identity', componenti: ['field', 'textarea', 'switch', 'segmented', 'choice-cards', 'identity'] },
   { id: 'avvisi', titolo: 'notice', componenti: ['notice'] },
   { id: 'tabella', titolo: 'data-table', componenti: ['data-table'] },
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
@@ -403,6 +404,12 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 { value: 'tutto', label: 'Chiede tutto', description: 'Ogni azione con effetti passa da te.' },
                 { value: 'libera', label: 'Libera nel computer', description: 'Fa da sola ciò che resta nel computer isolato.' }
               ]} />
+            </div>
+          </Riga>
+          <Riga label="chi è, in testa alla pagina di un bot e di una squadra">
+            <div className="flex w-full flex-col gap-group">
+              <Identity mark={<Avatar family="h-creature" color="c1" size="xl" />} name="Ricerche" detail="Coordina Ufficio acquisti" action={<Button variant="secondary" size="sm">Cambia aspetto</Button>} />
+              <Identity compact mark={<TeamMark icon="shopping-cart" color="blue" boxed />} name="Ufficio acquisti" detail="Quattro bot, coordina Bot" />
             </div>
           </Riga>
         </Section>

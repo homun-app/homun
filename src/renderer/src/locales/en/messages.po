@@ -683,6 +683,10 @@ msgstr "{name} is typing"
 msgid "{name}? Mi piace. E che faccia ho?"
 msgstr "{name}? I like it. And what do I look like?"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "{notes, plural, one {# nota} other {# note}}"
+msgstr "{notes, plural, one {# note} other {# notes}}"
+
 #: src/renderer/src/components/ui/notice.tsx
 msgid "{repeat, plural, one {· 1 volta} other {· # volte}}"
 msgstr "{repeat, plural, one {· 1 time} other {· # times}}"
@@ -707,6 +711,10 @@ msgstr "{sites}, with one-time codes"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
 msgstr "{size} GB. It runs on your Mac: no costs, and your data stays here. It is slower and makes more mistakes."
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "{skills, plural, one {# attiva} other {# attive}}"
+msgstr "{skills, plural, one {# active} other {# active}}"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "{sources, plural, one {da # fonte} other {da # fonti}}"
@@ -1283,6 +1291,7 @@ msgstr "other"
 
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Altro"
 msgstr "Other"
 
@@ -1347,6 +1356,7 @@ msgstr "nothing yet"
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -1475,6 +1485,7 @@ msgstr "open"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TaskCard.tsx
@@ -1574,6 +1585,10 @@ msgstr "Open the app window to authorize."
 msgid "conn.needsAuthOpenWindow"
 msgstr "Open the Homun window to authorize"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Apri la memoria di {name}"
+msgstr "Open the memory of {name}"
+
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Apri la scheda"
 msgstr "Open the card"
@@ -1581,6 +1596,10 @@ msgstr "Open the card"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Apri la squadra"
 msgstr "Open the team"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Apri le skill di {name}"
+msgstr "Open the skills of {name}"
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Apri lo schermo"
@@ -1615,6 +1634,7 @@ msgid "rpc.archiveFlagInvalid"
 msgstr "Invalid archived value: expected true or false"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Archivia"
 msgstr "Archive"
@@ -1622,6 +1642,10 @@ msgstr "Archive"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Archivia bot"
 msgstr "Archive bot"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Archivia il bot"
+msgstr "Archive the bot"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Archivia la squadra"
@@ -2066,6 +2090,7 @@ msgstr "Change"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Cambia aspetto"
 msgstr "Change appearance"
 
@@ -2522,6 +2547,7 @@ msgstr "close"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/ChatFind.tsx
 #: src/renderer/src/components/CodexQuick.tsx
@@ -2788,6 +2814,10 @@ msgstr "Same as the other bots"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Come gli altri bot, {0}"
 msgstr "Same as the other bots, {0}"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Come lavora"
+msgstr "How it works"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Come si chiama?"
@@ -3354,6 +3384,10 @@ msgstr "Coordinating"
 msgid "Coordina «{0}»"
 msgstr "Coordinates “{0}”"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Coordina {leads}"
+msgstr "Coordinates {leads}"
+
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "coordinatore"
@@ -3447,6 +3481,10 @@ msgstr "What needs verification?"
 #: src/renderer/src/components/Settings.tsx
 msgid "Cosa deve fare ogni volta"
 msgstr "What to do each time"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Cosa sa"
+msgstr "What it knows"
 
 #. placeholder {0}: info.agent.name
 #: src/renderer/src/components/Chat.tsx
@@ -3939,6 +3977,10 @@ msgstr "Uninstall Apple’s tool"
 msgid "disponibile"
 msgstr "available"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Diventa il tuo contatto principale, al posto di quello di oggi."
+msgstr "It becomes your main contact, in place of the current one."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Dividi"
 msgstr "Split"
@@ -4094,6 +4136,7 @@ msgstr "List"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -4110,6 +4153,10 @@ msgstr "Delete {0}?"
 msgid "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 msgstr "Delete {0}? Its chat, memory and routines are deleted. The documents in the Library stay."
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Elimina {name}?"
+msgstr "Delete {name}?"
+
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina anche i bot creati per questa squadra"
@@ -4118,6 +4165,10 @@ msgstr "Also delete the bots created for this team"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Elimina bot"
 msgstr "Delete bot"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Elimina il bot"
+msgstr "Delete the bot"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Elimina il server"
@@ -4264,6 +4315,10 @@ msgstr "e.g. paid"
 msgid "Es. price"
 msgstr "e.g. price"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Es. Progetto"
+msgstr "E.g. Project"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. revision"
 msgstr "e.g. revision"
@@ -4271,6 +4326,10 @@ msgstr "e.g. revision"
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. Riepilogo della posta del mattino"
 msgstr "E.g. Morning mail summary"
+
+#: src/renderer/src/components/InstructionEditor.tsx
+msgid "Es. Rispondi in italiano, breve. Nei preventivi usa sempre i prezzi senza IVA."
+msgstr "E.g. Answer in English, briefly. In quotes always use prices without VAT."
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Es. scrive a un cliente"
@@ -4309,6 +4368,7 @@ msgstr "Result"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
+#: src/renderer/src/components/RoleTransfer.tsx
 msgid "Esporta"
 msgstr "Export"
 
@@ -5263,10 +5323,6 @@ msgstr "The bot has no screen open."
 msgid "Il bot non ha uno schermo aperto."
 msgstr "The bot has no screen open."
 
-#: src/renderer/src/components/BotTeamModels.tsx
-msgid "Il bot passa al modello successivo solo se la risposta manca, arriva tardi o contiene un calcolo sbagliato."
-msgstr "The bot moves to the next model only when the answer is missing, late or contains a wrong calculation."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.agentIsMain"
@@ -5630,6 +5686,10 @@ msgstr "A folder permission is either “read” (read only) or “write” (rea
 msgid "Il permesso su {0}"
 msgstr "Permission on {0}"
 
+#: src/renderer/src/components/BotFolders.tsx
+msgid "Il permesso su {name}"
+msgstr "Permission on {name}"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Il prezzo non è noto."
 msgstr "The price is unknown."
@@ -5787,6 +5847,10 @@ msgstr "The text can start with /name of a skill: the bot will load it at every 
 msgid "Il testo sparisce del tutto e non si torna indietro. Continuare?"
 msgstr "The text is completely erased and there is no way back. Continue?"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Il titolo sotto cui sta nella barra."
+msgstr "The heading it sits under in the sidebar."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.toolNotReadOnly"
@@ -5795,6 +5859,10 @@ msgstr "tool \"{tool}\" is not read-only (readOnlyHint): the trigger is refused"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Il tuo bot"
 msgstr "Your bot"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Il tuo contatto principale, coordina gli altri."
+msgstr "Your main contact, coordinates the others."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -6246,12 +6314,17 @@ msgstr "Instructions (markdown)"
 msgid "Istruzioni del turno"
 msgstr "Turn instructions"
 
+#: src/renderer/src/components/RoleTransfer.tsx
+msgid "Istruzioni e compito, senza conversazioni."
+msgstr "Instructions and task, without conversations."
+
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Istruzioni e modello"
 msgstr "Instructions and model"
 
-#: src/renderer/src/components/BotControls.tsx
+#: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Istruzioni permanenti"
 msgstr "Permanent instructions"
@@ -6525,6 +6598,10 @@ msgstr "Let through by the reviewer"
 msgid "lavora"
 msgstr "working"
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Lavora in {helps}"
+msgstr "Works in {helps}"
+
 #: src/renderer/src/lib/activity.ts
 msgid "lavora…"
 msgstr "working…"
@@ -6732,6 +6809,10 @@ msgstr "Reasoning level"
 msgid "Lo cambi quando vuoi da Impostazioni, Approvazioni."
 msgstr "Change it anytime in Settings, Approvals."
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Lo ritrovi tra gli archiviati."
+msgstr "You will find it among the archived ones."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "autoreview.alwaysAsk"
@@ -6930,6 +7011,7 @@ msgid "Membri"
 msgstr "Members"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Memoria"
 msgstr "Memory"
 
@@ -7041,13 +7123,14 @@ msgstr "Hmm, this key doesn’t fit."
 msgid "Modelli"
 msgstr "Models"
 
-#: src/renderer/src/components/BotControls.tsx
-msgid "Modelli nei lavori di squadra"
-msgstr "Models for Team work"
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Modelli da usare, in ordine"
+msgstr "Models to use, in order"
 
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Modello"
 msgstr "Model"
 
@@ -7087,7 +7170,6 @@ msgstr "Approvals model"
 msgid "Modello di {name}"
 msgstr "Model for {name}"
 
-#: src/renderer/src/components/BotControls.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Modello e ragionamento"
 msgstr "Model and reasoning"
@@ -7308,6 +7390,10 @@ msgstr "on weekdays"
 #: src/shared/ui-messages.ts
 msgid "cron.weekdayAt"
 msgstr "on weekdays {at}"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Nei lavori di squadra"
+msgstr "In team work"
 
 #. placeholder {0}: [message.runtime.command, ...message.runtime.args].join(' ')
 #. placeholder {0}: sv.runtimeDetail ?? ''
@@ -7714,9 +7800,17 @@ msgstr "Never ask again?"
 msgid "notice.boxMigratedFailed"
 msgstr "Not copied (will retry at next launch): {list}."
 
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Non disponibile"
+msgstr "Not available"
+
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Non disponibile su questa macchina."
 msgstr "Not available on this machine."
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Non disponibili"
+msgstr "Not available"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8023,6 +8117,7 @@ msgstr "Notes"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Notifiche"
 msgstr "Notifications"
 
@@ -8361,6 +8456,10 @@ msgstr "Local model review. Check the conclusions before deciding."
 msgid "parlarsi tra bot della squadra"
 msgstr "talk between the team's bots"
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Passa al successivo solo se la risposta manca, arriva tardi o contiene un calcolo sbagliato."
+msgstr "Moves to the next one only if the answer is missing, late or contains a wrong calculation."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Passaggio assente in questa versione."
 msgstr "Passage not found in this version."
@@ -8527,7 +8626,6 @@ msgstr "Perfect, I’ll use the one on the Mac."
 msgid "Periodo"
 msgstr "Period"
 
-#: src/renderer/src/components/BotControls.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Permessi"
@@ -8991,6 +9089,7 @@ msgid "Quando finisce o mi aspetta"
 msgstr "When it finishes or waits for me"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Quando finisce o ti aspetta"
 msgstr "When it finishes or waits for you"
 
@@ -9271,8 +9370,13 @@ msgid "remoto ({0})"
 msgstr "remote ({0})"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Rendi principale"
 msgstr "Make main"
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Rendi principale {name}"
+msgstr "Make {name} the main bot"
 
 #. placeholder {0}: String(entry.meta?.taskTitle ?? '')
 #. placeholder {1}: String(entry.meta?.taskRef ?? '')
@@ -9681,6 +9785,7 @@ msgstr "Could not verify linked folders."
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotFolders.tsx
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/ComputerFiles.tsx
@@ -9899,6 +10004,7 @@ msgstr "Skipped"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/DraftCard.tsx
+#: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -9954,6 +10060,7 @@ msgstr "Saved"
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Salvataggio non riuscito. Riprova."
 msgstr "Could not save. Try again."
 
@@ -10057,6 +10164,10 @@ msgstr "discarded"
 #: src/renderer/src/components/DraftCard.tsx
 msgid "Scartata"
 msgstr "Discarded"
+
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Scegli"
+msgstr "Choose"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Scegli cosa i bot possono fare da soli. Le regole valgono per tutti i bot che usano questo plugin."
@@ -10358,6 +10469,10 @@ msgstr "send_to_agent → {name}: untrusted web content in the turn"
 msgid "card.untrustedDelegation"
 msgstr "send_to_agent → {name}: the turn has read untrusted web content"
 
+#: src/renderer/src/components/BotFolders.tsx
+msgid "Senza cartelle, il bot non cerca né legge i file del Mac."
+msgstr "Without folders, the bot neither searches nor reads the files of the Mac."
+
 #: src/renderer/src/lib/approvals-center.ts
 msgid "senza risposta"
 msgstr "without an answer"
@@ -10517,6 +10632,7 @@ msgid "conn.sessionExpired"
 msgstr "Session expired: reconnect"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Sezione"
 msgstr "Section"
 
@@ -10552,6 +10668,10 @@ msgstr "opens here"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Si cambiano nella scheda di ogni plugin. Qui vedi solo quali sono, mai i valori."
 msgstr "You change them in each plugin's card. Here you only see which ones there are, never the values."
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Si cancellano la chat, la memoria e le routine. I documenti nella Libreria restano."
+msgstr "The chat, the memory and the routines are deleted. Documents in the Library stay."
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
@@ -10629,6 +10749,7 @@ msgstr "new site, interactive"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/BotPage.tsx
 msgid "Skill"
 msgstr "Skills"
 
@@ -11091,6 +11212,10 @@ msgstr "Remove"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Togli {0}"
 msgstr "Remove {0}"
+
+#: src/renderer/src/components/BotFolders.tsx
+msgid "Togli {name}"
+msgstr "Remove {name}"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Togli dai fissati"
@@ -11652,10 +11777,6 @@ msgstr "Applies to the same tool until the end of this turn"
 msgid "Vale per questo bot, in tutte le sue chat."
 msgstr "Applies to this bot, in all its chats."
 
-#: src/renderer/src/components/BotControls.tsx
-msgid "Valgono per ogni conversazione con questo bot. Scrivi le richieste di oggi nella chat."
-msgstr "These apply to every conversation with this bot. Use the chat for today's requests."
-
 #. placeholder {0}: detail.note.validFrom ?? '…'
 #. placeholder {1}: detail.note.validTo ?? '…'
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -11985,7 +12106,6 @@ msgstr "Personal check mark"
 msgid "squadra"
 msgstr "team"
 
-#: src/renderer/src/components/BotControls.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Squadra"
 msgstr "Team"
@@ -12187,6 +12307,10 @@ msgstr "Applies to all bots using this model on the selected service. Context in
 #: src/renderer/src/components/Settings.tsx
 msgid "Valgono da qui in avanti, lo storico non cambia."
 msgstr "They apply from now on, the history does not change."
+
+#: src/renderer/src/components/settings/BotPage.tsx
+msgid "Valgono per ogni conversazione. Le richieste di oggi scrivile nella chat."
+msgstr "They apply to every conversation. Write today's requests in the chat."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/ModelLimits.tsx
@@ -12640,6 +12764,10 @@ msgstr "Working…"
 msgid "personal.export"
 msgstr "Export bot"
 
+#: src/renderer/src/components/RoleTransfer.tsx
+msgid "Esporta il ruolo"
+msgstr "Export the role"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.import"
@@ -12791,8 +12919,8 @@ msgid "Impossibile leggere i file. Riapri l’anteprima."
 msgstr "Could not read the files. Open the preview again."
 
 #: src/renderer/src/components/BotTeamModels.tsx
-msgid "Impossibile leggere la scelta. Riprova"
-msgstr "Could not read the choice. Try again"
+msgid "Impossibile leggere la scelta."
+msgstr "The choice cannot be read."
 
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 msgid "Le skill resteranno disattivate. Il collegamento in sola lettura seguirà le modifiche della cartella originale."

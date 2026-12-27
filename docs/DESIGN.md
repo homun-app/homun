@@ -444,6 +444,10 @@ Gallery: finestra-ricerca.
 The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”), NOT a filter (those are FilterChips). Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
 Gallery: campi.
 
+### identity
+Who a page is about, at the top of it: `Identity` with `mark` (a 64 px portrait), `name` in 20/28 semibold, one grey sentence of 15 and, on the right, the button that changes its look. `compact` is for a team: its icon, a medium name and a sentence of 13. Do not use it for a row in a list.
+Gallery: modulo.
+
 ### choice-cards
 One choice among a few that need a sentence each: how much the bots do alone, the autonomy of a team. Cards 8 px apart, radius `rounded-choice`, 16 px at the sides and 11 above and below, the name in `text-chat` 500 and its sentence in `text-small` grey. The chosen one has the green border, 2 px drawn inside, so nothing moves. A radiogroup with a name. Without a sentence it is a Segmented.
 Gallery: modulo.
