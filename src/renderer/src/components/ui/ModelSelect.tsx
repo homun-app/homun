@@ -53,6 +53,8 @@ export interface ModelSelectProps {
   /** revisore (I1.3): prima voce «Nessuno» — salva null */
   visionOnly?: boolean
   allowNone?: boolean
+  /** what «no model» means here, when it is not «Nessuno» */
+  noneLabel?: string
   /** pannello del bot (I1.3): prima voce «Come gli altri · <modello principale>» */
   allowFollowMain?: boolean
   /** il livello di ragionamento di oggi (I1.4) */
@@ -113,7 +115,7 @@ function ThinkingLevels({ levels, thinking, onThinking }: { levels: ThinkingSett
 }
 
 export function ModelSelect({
-  value, onChange, visionOnly, allowNone, allowFollowMain, thinking, onThinking, followModel,
+  value, onChange, visionOnly, allowNone, noneLabel, allowFollowMain, thinking, onThinking, followModel,
   placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName
 }: ModelSelectProps) {
   const { t } = useLingui()
@@ -267,7 +269,7 @@ export function ModelSelect({
     ?? (allowFollowMain && (!value || !value.model)
       ? (mainModel?.model ? t`Come gli altri (${mainModel.model})` : t`Come gli altri`)
       : undefined)
-    ?? (allowNone && !value ? t`Nessuno` : undefined)
+    ?? (allowNone && !value ? noneLabel ?? t`Nessuno` : undefined)
     ?? placeholder
     ?? t`— modello —`
 
@@ -367,7 +369,7 @@ export function ModelSelect({
                 className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
                 onClick={() => { onChange(null); setOpen(false) }}
               >
-                <span className="min-w-0 flex-1 truncate">{t`Nessuno`}</span>
+                <span className="min-w-0 flex-1 truncate">{noneLabel ?? t`Nessuno`}</span>
                 {!value && <Check className="size-4 shrink-0" />}
               </button>
             )}

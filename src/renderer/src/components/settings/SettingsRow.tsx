@@ -62,8 +62,10 @@ export function SettingsNote({ children, tone = 'muted', foot, className, testId
   )
 }
 
-export function SettingsRow({ title, description, control, children, clickable, onClick, muted, stacked, testId }: {
+export function SettingsRow({ title, leading, description, control, children, clickable, onClick, muted, stacked, testId }: {
   title: ReactNode
+  /** a 32 px mark before the name (the logo of a source) */
+  leading?: ReactNode
   description?: ReactNode
   /** il controllo a destra (interruttore, selettore, campo…) */
   control?: ReactNode
@@ -78,14 +80,17 @@ export function SettingsRow({ title, description, control, children, clickable, 
   /** il testid della riga. Sta sulla riga, non su un involucro: un div in mezzo alla scheda rompebbe il filetto (la riga diventerebbe il primo figlio di quell'involucro) */
   testId?: string
 }) {
-  const body = (
-    <>
+  const words = (
       <span className="min-w-0 flex-1">
         <span className="block wrap-break-word text-chat">{title}</span>
         {description !== undefined && (
           <Text as="span" size="small" tone="muted" shrink={false} className="block max-w-sentence pt-0.5">{description}</Text>
         )}
       </span>
+  )
+  const body = (
+    <>
+      {leading === undefined ? words : <span className="flex min-w-0 flex-1 items-center gap-row-gap">{leading}{words}</span>}
       {control !== undefined && (
         <span className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2">
           {control}

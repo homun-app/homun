@@ -148,11 +148,11 @@ const LETTURA = `return (() => {
 const RIGA_OLLAMA = `(() => {
   const nome = [...document.querySelectorAll('span[title="Ollama (locale)"]')].find((s) => s.getClientRects().length)
   if (!nome) return 'la riga non c\\'è'
-  const riga = nome.closest('[role="button"]')
+  const riga = nome.closest('[data-testid="source-row"]')
   if (!riga) return 'non è una riga di provider'
   const sotto = [...riga.querySelectorAll('span')].map((s) => (s.textContent ?? '').replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('Sul tuo Mac')) ?? ''
-  const stato = riga.lastElementChild ? (riga.lastElementChild.textContent ?? '').replace(/\\s+/g, ' ').trim() : ''
-  return sotto === 'Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato' && stato === 'Collegato' ? null : 'sottotitolo «' + sotto + '», stato «' + stato + '»'
+  const stato = ['Collegato', 'Non risponde'].find((t) => [...riga.querySelectorAll('span')].some((s) => (s.textContent ?? '').trim() === t)) ?? ''
+  return sotto === 'Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli' && stato === 'Collegato' ? null : 'sottotitolo «' + sotto + '», stato «' + stato + '»'
 })()`
 
 /**

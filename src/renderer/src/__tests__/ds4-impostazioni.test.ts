@@ -726,53 +726,50 @@ describe('DS4 Impostazioni: Modelli', () => {
   ]
   beforeEach(() => { setStoreStateForRender(useStore, { providers: PROVIDERS } as never) })
 
-  it('ogni provider è una riga a filo che si apre (FlatRow): alta almeno 52, il logo nello slot da 32, nome e riga grigia, lo stato, la freccia', () => {
-    const root = renderTab('modelli')
-    const righe = findAll(settingsScroller(root), (n) => n.attrs.role === 'button')
+  const FONTI = { tests: { ollama: { ok: true, models: [{ id: 'a:7b' }, { id: 'b:cloud' }] }, custom_1: { ok: false } }, chain: [{ providerId: 'ollama', model: 'x' }], reviewer: { enabled: true, providerId: null, model: null, allowRules: [], blockRules: [] }, mode: 'auto' }
+  const pagina = (initial: object): HtmlNode => htmlOf(createElement(ModelsPage, { initial } as never))
+
+  it('le fonti: logo da 32, dove stanno e quanti modelli, lo stato in parole, «Apri»', () => {
+    const righe = byTestId(pagina(FONTI), 'source-row')
     expect(righe).toHaveLength(2)
-    for (const [i, riga] of righe.entries()) {
-      expect(has(riga, 'min-h-row', 'py-row-pad', 'gap-row-gap', 'cursor-pointer'), String(i)).toBe(true)
-      expect(riga.attrs.tabindex, String(i)).toBe('0')
-      // l'anello del fuoco verso l'interno (la scheda ritaglia ai suoi angoli), e mai `focus:`
-      // (fase linguaggio-ritocchi: mai nemmeno `outline-none` accanto — in Tailwind 4 azzera l'anello, misurato dalla sonda b20-bug)
-      expect(has(riga, 'focus-visible:outline-2', 'focus-visible:-outline-offset-2', 'focus-visible:outline-ring'), String(i)).toBe(true)
-      expect(has(riga, 'outline-none'), String(i)).toBe(false)
-      expect(classes(riga).filter((c) => /(?:^|\s)focus:/.test(c)), String(i)).toEqual([])
-      expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center'), String(i)).toBe(true)
-    }
-    expect(textOf(righe[0])).toContain('Ollama (locale)')
-    expect(textOf(righe[0])).toContain('Sul tuo Mac · … modelli · gratis e privato')
-    // il nome intero si legge al passaggio (prima: title sul bottone)
-    expect(byTag(righe[0], 'span').some((s) => s.attrs.title === 'Ollama (locale)')).toBe(true)
-    // le azioni in fondo alla scheda: «Aggiungi provider», «Aggiungi riserva» e la riga che porta a «Uso e costi»
-    // con la catena delle riserve letta compare «Aggiungi riserva» (fino al tetto K4): un bottone da 32 con l'icona da 16
-    const conCatena = htmlOf(createElement(ModelsPage, { initial: { chain: [] } }))
-    const riserva = byTag(conCatena, 'button').filter((b) => textOf(b) === 'Aggiungi riserva')[0]
-    expect(riserva, '«Aggiungi riserva» con la catena letta').toBeTruthy()
-    // l'anello verso l'interno senza `outline-none` (in Tailwind 4 la azzera: fase linguaggio-ritocchi)
-    expect(has(riserva!, 'min-h-row', 'py-row-pad', 'text-body', 'text-muted-foreground', 'focus-visible:outline-2', 'focus-visible:-outline-offset-2', 'focus-visible:outline-ring')).toBe(true)
-    expect(has(riserva!, 'outline-none')).toBe(false)
-    expect(has(byTag(riserva!, 'svg')[0]!, 'size-4')).toBe(true)
-    // con una riserva: il suo posto è un dettaglio grigio, e il menu «Altre azioni» è un'icona lucide (non più il segno «⋯»)
-    const conRiserva = htmlOf(createElement(ModelsPage, { initial: { chain: [{ providerId: 'ollama', model: 'x' }] } }))
-    expect(findAll(conRiserva, (n) => n.attrs['aria-label'] === 'Altre azioni')).toHaveLength(1)
-    expect(textOf(conRiserva)).toContain('1.')
-    expect(iconsOffSize(conRiserva)).toEqual([])
-    expect(textOf(conRiserva)).not.toContain('⋯')
-    const bottoni = byTag(settingsScroller(root), 'button').map(textOf)
-    expect(bottoni).toContain('Aggiungi provider')
-    expect(bottoni.some((t) => t.startsWith('Uso e costi'))).toBe(true)
-    // senza la catena letta la riga dice «…» e «Aggiungi riserva» non c'è (come prima)
-    expect(bottoni).not.toContain('Aggiungi riserva')
-    // la scheda dei provider: tutto ai token (dentro c'\u00e8 solo ciò che è di questa pagina)
-    const scheda = righe[0]!.parent!.parent!
-    expect(hasAncestor(righe[0]!, (a) => has(a, '[&>:not([role=button]):not(:last-child)]:border-b'))).toBe(true)
-    const classi = findAll(scheda, () => true).flatMap(classes)
+    expect(textOf(righe[0])).toContain('Sul tuo Mac, 2 modelli. Uno è nel cloud di Ollama, a consumo')
+    expect(byTag(righe[0]!, 'button').map(textOf)).toEqual(['Apri'])
+    expect(byTag(righe[0]!, 'button')[0]!.attrs['aria-label']).toBe('Apri Ollama (locale)')
+    expect(textOf(righe[1])).toContain('Non risponde')
+    expect(byTag(righe[1]!, 'button').map(textOf)).toEqual(['Riprova', 'Apri'])
+    expect(findAll(righe[0]!, (n) => has(n, 'size-8'))).toHaveLength(1)
+    // il nome intero si legge al passaggio
+    expect(byTag(righe[0]!, 'span').some((x) => x.attrs.title === 'Ollama (locale)')).toBe(true)
+    // prima che rispondano non si inventa un numero
+    expect(textOf(byTestId(pagina({}), 'source-row')[0])).toContain('Sul tuo Mac…')
+  })
+
+  it('una riserva si toglie dalla sua riga; con due si può anche cambiare l’ordine; senza la catena letta non se ne aggiungono', () => {
+    const nomi = (root: HtmlNode): string[] => byTag(root, 'button').map((b) => b.attrs['aria-label'] ?? textOf(b))
+    const una = nomi(pagina(FONTI))
+    expect(una.filter((n) => n === 'Togli la riserva')).toHaveLength(1)
+    expect(una).not.toContain('Altre azioni')
+    expect(una).toContain('Aggiungi riserva')
+    expect(una).toContain('Limiti per modello')
+    const due = nomi(pagina({ ...FONTI, chain: [...FONTI.chain, { providerId: 'ollama', model: 'y' }] }))
+    expect(due.filter((n) => n === 'Altre azioni')).toHaveLength(2)
+    expect(nomi(pagina({}))).not.toContain('Aggiungi riserva')
+  })
+
+  it('con «Approva per me» senza un modello, la riga delle approvazioni lo dice e porta alla pagina giusta', () => {
+    const avviso = byTag(pagina(FONTI), 'p').find((x) => textOf(x).startsWith('Nessun revisore.'))!
+    expect(has(avviso, 'text-waiting')).toBe(true)
+    expect(byTag(avviso, 'button').map(textOf)).toEqual(['Vai ad Approvazioni'])
+    expect(textOf(pagina({ ...FONTI, mode: 'ask' }))).not.toContain('Nessun revisore.')
+  })
+
+  it('la pagina sta sui token del sistema', () => {
+    const root = pagina(FONTI)
+    const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
-    expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-/.test(c))).toEqual([])
-    expect(iconsOffSize(scheda)).toEqual([])
+    expect(iconsOffSize(root)).toEqual([])
   })
 
   it('il provider aperto sul posto: i campi sono Input da 36, «Salva» la pillola piena, «Scollega» quieta rossa, la chiusura un bottone tondo da 32', () => {
@@ -787,7 +784,6 @@ describe('DS4 Impostazioni: Modelli', () => {
     expect(has(scollega, 'bg-destructive'), 'quieta: la conferma viene dopo').toBe(false)
     const chiudi = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Chiudi')[0]!
     expect(has(chiudi, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
-    expect(has(byTag(chiudi, 'svg')[0]!, 'size-4')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
@@ -812,71 +808,40 @@ describe('DS4 Impostazioni: Modelli', () => {
   })
 })
 
-describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
-  beforeEach(() => { setStoreStateForRender(useStore, { providers: [], agents: [{ id: 'a_1', name: 'Bot', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }], mainAgentId: 'a_1' } as never) })
+describe('DS4 Impostazioni: «Aggiungi una fonte»', () => {
+  beforeEach(() => { setStoreStateForRender(useStore, { providers: [{ id: 'a', name: 'Anthropic', kind: 'anthropic', baseUrl: '', enabled: true, hasKey: true }], agents: [{ id: 'a_1', name: 'Bot', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }], mainAgentId: 'a_1' } as never) })
+  const scheda = (props: object = {}): HtmlNode => htmlOf(createElement(AddProviderSheet, { inline: true, onClose: () => undefined, onSaved: () => undefined, ...props } as never))
+  const bottone = (root: HtmlNode, nome: string): HtmlNode | undefined => byTag(root, 'button').find((b) => textOf(b) === nome)
 
-  it('passo 1: titolo text-title (non nel font dei titoli di pagina), ricerca in una pillola da 36, gruppi con l\u2019etichetta text-caption e righe a filo (logo da 32, «Collega» a destra)', () => {
-    const root = htmlOf(createElement(AddProviderSheet, { onClose: () => undefined, onSaved: () => undefined }))
-    const foglio = byTag(root, 'strong')[0]!.parent!.parent!
-    expect(has(foglio, 'rounded-surface', 'bg-card')).toBe(true)
-    expect(classes(foglio)).not.toContain('rounded-3xl')
-    const titolo = byTag(root, 'strong')[0]!
-    expect(has(titolo, 'text-title', 'font-semibold')).toBe(true)
-    expect(classes(titolo)).not.toContain('font-display')
-    expect(textOf(titolo)).toBe('Aggiungi provider')
-    // C4: la ricerca è SearchField (l'unica dell'app): la casa da 36 col fondo tenue e il raggio dei controlli
-    const cerca = byTag(root, 'input')[0]!
-    expect(cerca.attrs.placeholder).toBe('Cerca (Ollama, Anthropic…)')
-    expect(has(cerca.parent!, 'h-row-side', 'rounded-field', 'border-input', 'bg-popover')).toBe(true)
-    // le etichette di gruppo: l\u2019intestazione di gruppo del sistema
-    for (const nome of ['Sul tuo Mac', 'Con una chiave', 'Un altro server']) {
-      const etichetta = byTag(root, 'h3').filter((n) => textOf(n) === nome)[0]
-      expect(etichetta, nome).toBeTruthy()
-      expect(has(etichetta!, 'text-caption', 'font-medium', 'text-muted-foreground'), nome).toBe(true)
-    }
-    // le righe: FlatRow che si aprono, col logo nello slot da 32 e «Collega» a destra
-    const righe = findAll(root, (n) => n.attrs.role === 'button')
-    expect(righe.length).toBeGreaterThanOrEqual(5)
-    for (const riga of righe) {
-      expect(has(riga, 'min-h-row', 'py-row-pad', 'gap-row-gap'), textOf(riga)).toBe(true)
-      expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center')).toBe(true)
-      expect(textOf(riga)).toContain('Collega')
-    }
-    // il nome è il titolo della riga (le sonde leggono i bottoni per nome: qui è un nodo suo)
-    const titoli = righe.map((r) => byTag(r, 'span').map(textOf))
-    expect(titoli.some((t) => t.includes('Ollama'))).toBe(true)
-    expect(titoli.some((t) => t.includes('Anthropic'))).toBe(true)
-    // a filo: niente riquadri intorno alle righe
-    expect(findAll(righe[0]!.parent!, () => true).filter((n) => n !== righe[0]).length).toBeGreaterThan(0)
-    const classi = classiSenzaPezzi(root)
-    expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(radiusOffSystem(root)).toEqual([])
-    expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
-    expect(iconsOffSize(root)).toEqual([])
-  })
-
-  it('passo 2 (tipi con una chiave): i campi sono Input da 36 (l\u2019id della chiave resta), «Collega …» la pillola piena larga quanto il foglio, «Indietro» un bottone tondo da 32', () => {
-    const root = htmlOf(createElement(AddProviderSheet, { initialKind: 'anthropic', onClose: () => undefined, onSaved: () => undefined }))
+  it('con una chiave: parte dal primo servizio non ancora collegato; senza chiave non si prova né si collega', () => {
+    const root = scheda()
+    expect(byTag(root, 'button').filter((b) => b.attrs.role === 'radio').map((b) => [textOf(b), b.attrs['aria-checked']])).toEqual([['Con una chiave', 'true'], ['Sul tuo Mac', 'false'], ['Un altro server', 'false']])
+    expect(byTag(byTag(root, 'select')[0]!, 'option').find((o) => 'selected' in o.attrs)!.attrs.value).toBe('openai')
     const chiave = findAll(root, (n) => n.attrs.id === 'sandbot-addprovider-key')[0]!
-    expect(has(chiave, 'h-control', 'rounded-control', 'text-body')).toBe(true)
-    const indietro = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Indietro')[0]!
-    expect(has(indietro, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
-    expect(has(byTag(indietro, 'svg')[0]!, 'size-4')).toBe(true)
-    const collega = byTag(root, 'button').filter((b) => textOf(b).startsWith('Collega Anthropic'))[0]!
-    expect(has(collega, 'h-control', 'rounded-button', 'bg-primary', 'w-full')).toBe(true)
+    expect(chiave.attrs.type).toBe('password')
+    expect('disabled' in bottone(root, 'Prova')!.attrs).toBe(true)
+    expect('disabled' in bottone(root, 'Collega')!.attrs).toBe(true)
+    expect(has(bottone(root, 'Collega')!, 'bg-primary')).toBe(true)
     expect(textOf(root)).toContain('La chiave resta nel Portachiavi del Mac.')
+    expect(bottone(root, 'Avanzate')).toBeTruthy()
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
-    expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
 
-  it('passo 2 (sul tuo Mac): «Cerca di nuovo» la pillola piena; i risultati righe a filo con «Collegato»', () => {
-    const root = htmlOf(createElement(AddProviderSheet, { initialKind: 'ollama', onClose: () => undefined, onSaved: () => undefined }))
-    const cerca = byTag(root, 'button').filter((b) => textOf(b) === 'Cerca di nuovo')[0]!
-    expect(has(cerca, 'h-control', 'rounded-button', 'bg-primary', 'w-full')).toBe(true)
-    expect(textOf(root)).toContain('Cerco Ollama sul tuo Mac (porta 11434).')
+  it('sul tuo Mac: le due app, e «Collega» solo quando una c’è', () => {
+    const root = scheda({ initialKind: 'ollama' })
+    expect(textOf(root)).toContain('Ollama')
+    expect(textOf(root)).toContain('LM Studio')
+    expect(textOf(root)).not.toContain('Portachiavi')
+    expect('disabled' in bottone(root, 'Collega')!.attrs).toBe(true)
+  })
+
+  it('un altro server: nome, indirizzo e chiave facoltativa', () => {
+    const root = scheda({ initialKind: 'openai-compatible' })
+    expect(byTag(root, 'label').map(textOf)).toEqual(['Nome', 'Indirizzo', 'Chiave, se il server la chiede'])
+    expect(textOf(root)).toContain('Qualsiasi servizio compatibile OpenAI.')
   })
 })
 

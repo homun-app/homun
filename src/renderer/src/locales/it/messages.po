@@ -165,6 +165,11 @@ msgid "open.task"
 msgstr "[task n. {id}{hasTitle, select, yes { \"{title}\"} other {}} — per chiuderlo: update_task con id {id}]\n"
 "{brief}"
 
+#. placeholder {0}: spec.count
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "{0, plural, one {, # modello} other {, # modelli}}"
+msgstr "{0, plural, one {, # modello} other {, # modelli}}"
+
 #. placeholder {0}: i.fileSize ?? 0
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "{0, plural, one {# byte} other {# byte}}"
@@ -186,10 +191,20 @@ msgstr "{0, plural, one {# segreto} other {# segreti}}"
 msgid "{0, plural, one {+1 prima} other {+# prima}}"
 msgstr "{0, plural, one {+1 prima} other {+# prima}}"
 
+#. placeholder {0}: probe.models.length
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "{0, plural, one {Funziona, # modello disponibile} other {Funziona, # modelli disponibili}}"
+msgstr "{0, plural, one {Funziona, # modello disponibile} other {Funziona, # modelli disponibili}}"
+
 #. placeholder {0}: p.team.members.length + (p.team.coordinator ? 1 : 0)
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "{0, plural, one {Squadra, # agente} other {Squadra, # agenti}}"
 msgstr "{0, plural, one {Squadra, # agente} other {Squadra, # agenti}}"
+
+#. placeholder {0}: spec.cloud
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
+msgstr "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
 
 #. placeholder {0}: skillCategoryLabel(c)
 #. placeholder {0}: tk.status
@@ -257,14 +272,6 @@ msgstr "{0} di {1}"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "{0} eliminate"
 msgstr "{0} eliminate"
-
-#. placeholder {0}: m.sizeGb
-#. placeholder {1}: m.source
-#. placeholder {2}: m.license
-#. placeholder {3}: m.ramUseGb
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "{0} GB · {1} · {2} · RAM ~{3} GB"
-msgstr "{0} GB · {1} · {2} · RAM ~{3} GB"
 
 #. placeholder {0}: Math.round(s / 3600)
 #: src/renderer/src/components/SubagentCard.tsx
@@ -665,6 +672,10 @@ msgstr "{s} s fa"
 msgid "card.folderAsk"
 msgstr "{scopo, select, cerca {Posso cercare in {cartella}?} leggi {Posso leggere i file in {cartella}?} other {Posso usare la cartella {cartella}?}} ({percorso})"
 
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
+msgstr "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
+
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{squads, plural, one {# squadra} other {# squadre}}"
 msgstr "{squads, plural, one {# squadra} other {# squadre}}"
@@ -805,7 +816,6 @@ msgid "oauth.okPage"
 msgstr "✓ Connettore autorizzato — puoi tornare su Homun."
 
 #. placeholder {0}: probe.models.length
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "✓ Funziona · {0} modelli disponibili"
 msgstr "✓ Funziona · {0} modelli disponibili"
@@ -840,6 +850,10 @@ msgstr "A pagamento"
 #: src/renderer/src/components/DraftCard.tsx
 msgid "A: {0}"
 msgstr "A: {0}"
+
+#: src/renderer/src/components/CodexQuick.tsx
+msgid "Abbonamento ChatGPT"
+msgstr "Abbonamento ChatGPT"
 
 #: src/renderer/src/components/plugin/app-row.tsx
 msgid "Accedi a Composio nel browser…"
@@ -1021,11 +1035,6 @@ msgstr "aggiungi gateway"
 msgid "Aggiungi il testo di un documento alla bozza."
 msgstr "Aggiungi il testo di un documento alla bozza."
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Aggiungi provider"
-msgstr "Aggiungi provider"
-
 #: src/renderer/src/components/RuleProposalCard.tsx
 msgid "Aggiungi regola"
 msgstr "Aggiungi regola"
@@ -1059,6 +1068,11 @@ msgstr "Aggiungi un marketplace"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Aggiungi un modello"
 msgstr "Aggiungi un modello"
+
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Aggiungi una fonte"
+msgstr "Aggiungi una fonte"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Aggiungi una regola"
@@ -1260,6 +1274,7 @@ msgstr "ancora niente"
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/settings/OfficeCopy.tsx
@@ -1364,10 +1379,6 @@ msgstr "Approvazione scaduta."
 msgid "Approvazioni"
 msgstr "Approvazioni"
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Approvazioni ›"
-msgstr "Approvazioni ›"
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Appunti"
 msgstr "Appunti"
@@ -1389,6 +1400,7 @@ msgstr "apri"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "Apri"
@@ -1397,6 +1409,11 @@ msgstr "Apri"
 #: src/renderer/src/components/ApprovalsBanner.tsx
 msgid "Apri «Da approvare»"
 msgstr "Apri «Da approvare»"
+
+#. placeholder {0}: p.name
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Apri {0}"
+msgstr "Apri {0}"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "apri a lato"
@@ -1798,10 +1815,6 @@ msgstr "Azzera filtri e ordine"
 msgid "Barra laterale"
 msgstr "Barra laterale"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Base URL"
-msgstr "Base URL"
-
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Basso"
 msgstr "Basso"
@@ -2086,10 +2099,6 @@ msgstr "Categorie delle skill"
 msgid "Cerca"
 msgstr "Cerca"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Cerca (Ollama, Anthropic…)"
-msgstr "Cerca (Ollama, Anthropic…)"
-
 #: src/renderer/src/App.tsx
 msgid "Cerca bot e squadre"
 msgstr "Cerca bot e squadre"
@@ -2171,17 +2180,9 @@ msgstr "Cerca un modello"
 msgid "Cerca un modello o un provider"
 msgstr "Cerca un modello o un provider"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Cerco LM Studio sul tuo Mac (porta 1234)."
-msgstr "Cerco LM Studio sul tuo Mac (porta 1234)."
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Cerco nel registro…"
 msgstr "Cerco nel registro…"
-
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Cerco Ollama sul tuo Mac (porta 11434)."
-msgstr "Cerco Ollama sul tuo Mac (porta 11434)."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "cerco…"
@@ -2196,6 +2197,10 @@ msgstr "Cerco…"
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Chat"
 msgstr "Chat"
+
+#: src/renderer/src/components/CodexQuick.tsx
+msgid "ChatGPT, Codex"
+msgstr "ChatGPT, Codex"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Che aspetto ha?"
@@ -2227,21 +2232,14 @@ msgstr "Chiaro"
 msgid "chiave"
 msgstr "chiave"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Chiave"
 msgstr "Chiave"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Chiave (facoltativa)"
-msgstr "Chiave (facoltativa)"
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "chiave / token Bearer (salvata cifrata)"
 msgstr "chiave / token Bearer (salvata cifrata)"
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Chiave API · a consumo"
-msgstr "Chiave API · a consumo"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Chiave API (opzionale)"
@@ -2418,6 +2416,7 @@ msgstr "chiudi"
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
@@ -2538,11 +2537,8 @@ msgstr "codice TOTP"
 msgid "Collega"
 msgstr "Collega"
 
-#. placeholder {0}: KIND_LABELS[kind] ?? ''
 #. placeholder {0}: apps.find((a) => a.id === appId)?.name ?? ''
-#. placeholder {0}: group === 'server' ? (form.name || t`il server`) : (KIND_LABELS[kind] ?? '')
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Collega {0}"
 msgstr "Collega {0}"
 
@@ -2585,6 +2581,10 @@ msgstr "Collegamento di {name} annullato."
 msgid "Collegamento non riuscito: riprova."
 msgstr "Collegamento non riuscito: riprova."
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Collegamento non salvato. Riprova."
+msgstr "Collegamento non salvato. Riprova."
+
 #. placeholder {0}: yourRows.length
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Collegati · {0}"
@@ -2594,7 +2594,6 @@ msgstr "Collegati · {0}"
 msgid "collegato"
 msgstr "collegato"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Collegato"
 msgstr "Collegato"
@@ -3893,22 +3892,17 @@ msgstr "Dove la trovo? Copia la chiave API dalle impostazioni del tuo progetto s
 msgid "Download"
 msgstr "Download"
 
-#. placeholder {0}: pct ?? 0
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Download {0}%"
-msgstr "Download {0}%"
+msgid "Download {pct}%"
+msgstr "Download {pct}%"
 
 #. placeholder {0}: Math.round((memoryProgress.done / Math.max(1, memoryProgress.total)) * 100)
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "download del modello… {0}%"
 msgstr "download del modello… {0}%"
 
-#. placeholder {0}: pct ?? 0
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Download in pausa · {0}%"
-msgstr "Download in pausa · {0}%"
-
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Download in pausa, {pct}%"
 msgstr "Download in pausa, {pct}%"
 
@@ -4084,6 +4078,10 @@ msgstr "Errori"
 msgid "es. Il mio gateway"
 msgstr "es. Il mio gateway"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Es. Il mio gateway"
+msgstr "Es. Il mio gateway"
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Es. legge pagine o prepara bozze"
 msgstr "Es. legge pagine o prepara bozze"
@@ -4229,7 +4227,6 @@ msgid "Fatti e regole che il bot ricorda tra i turni, sul motore Engramma. «Con
 msgstr "Fatti e regole che il bot ricorda tra i turni, sul motore Engramma. «Condivise» valgono per tutti i bot."
 
 #: src/renderer/src/components/plugin/developers-content.tsx
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Fatto"
 msgstr "Fatto"
@@ -4457,6 +4454,10 @@ msgstr "Fonte da citare (facoltativa)"
 msgid "fonte: {0}"
 msgstr "fonte: {0}"
 
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Fonti collegate"
+msgstr "Fonti collegate"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fonti per l’intera consegna"
 msgstr "Fonti per l’intera consegna"
@@ -4627,13 +4628,17 @@ msgstr "grafo"
 msgid "Gratis"
 msgstr "Gratis"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Gratis, con i modelli sul tuo Mac i dati non escono"
+msgstr "Gratis, con i modelli sul tuo Mac i dati non escono"
+
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Gratis, con i modelli sul tuo Mac i dati non escono."
 msgstr "Gratis, con i modelli sul tuo Mac i dati non escono."
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "gratis, nessun dato esce"
-msgstr "gratis, nessun dato esce"
+msgid "Gratis, i dati non escono dal tuo Mac"
+msgstr "Gratis, i dati non escono dal tuo Mac"
 
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Grigio"
@@ -4895,14 +4900,6 @@ msgstr "Homun non riesce a leggere le chiavi che proteggono i tuoi segreti. Se m
 msgid "http (URL)"
 msgstr "http (URL)"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "http://127.0.0.1:11434"
-msgstr "http://127.0.0.1:11434"
-
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "http://127.0.0.1:1234"
-msgstr "http://127.0.0.1:1234"
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "https://utente.github.io/sandbot/client.json"
 msgstr "https://utente.github.io/sandbot/client.json"
@@ -5153,10 +5150,6 @@ msgstr "Il browser del computer del bot non riesce a raggiungere la rete di Homu
 msgid "notice.browserStopped"
 msgstr "Il browser non si avvia. Ho interrotto i tentativi e non posso verificare il risultato sul sito."
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Il cervello dei bot"
-msgstr "Il cervello dei bot"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "appConnect.generic"
@@ -5339,14 +5332,6 @@ msgstr "Il modello ha raggiunto il limite di risposta. Il turno si è interrotto
 msgid "notice.modelError"
 msgstr "{kind, select, down {Il servizio del modello non risponde.} access {Il servizio del modello ha rifiutato l’accesso. Controlla il collegamento nelle impostazioni.} limit {Il modello ha raggiunto il suo limite di utilizzo. Riprova più tardi o scegli un altro modello.} other {Il modello ha restituito un errore.}}"
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud."
-msgstr "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud."
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud. Va bene per prove e cose semplici; per lavori affidabili ti consiglio un modello cloud."
-msgstr "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud. Va bene per prove e cose semplici; per lavori affidabili ti consiglio un modello cloud."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "localModel.unsupported"
@@ -5519,10 +5504,6 @@ msgstr "il segreto TOTP è vuoto"
 #: src/shared/ui-messages.ts
 msgid "totp.notBase32"
 msgstr "il segreto TOTP non è base32 valido: copialo di nuovo dal sito (o l’URI otpauth sotto il QR)"
-
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "il server"
-msgstr "il server"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5838,18 +5819,17 @@ msgstr "indicizzazione delle conversazioni: {0}/{1}"
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/plugin-detail.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Indietro"
 msgstr "Indietro"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Indirizzo"
 msgstr "Indirizzo"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Indirizzo (es. http://127.0.0.1:8000/v1)"
 msgstr "Indirizzo (es. http://127.0.0.1:8000/v1)"
 
@@ -5882,10 +5862,6 @@ msgstr "Inserisci un valore"
 msgid "Installa"
 msgstr "Installa"
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Installa il modello integrato"
-msgstr "Installa il modello integrato"
-
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Installa plugin: {0}"
@@ -5897,12 +5873,11 @@ msgid "card.plugin"
 msgstr "Installa plugin: {name}"
 
 #. placeholder {0}: m.label
-#. placeholder {1}: m.sizeGb
-#. placeholder {2}: m.source
-#. placeholder {3}: m.license
+#. placeholder {1}: m.source
+#. placeholder {2}: m.license
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Installare {0} ({1} GB) da {2}, licenza {3}?"
-msgstr "Installare {0} ({1} GB) da {2}, licenza {3}?"
+msgid "Installare {0} da {1}, licenza {2}? Occupa {size} GB e usa circa {ram} GB di memoria."
+msgstr "Installare {0} da {1}, licenza {2}? Occupa {size} GB e usa circa {ram} GB di memoria."
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Installazione"
@@ -6173,10 +6148,6 @@ msgstr "La casa intera non si collega: scegli una cartella, per esempio Document
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "La chiave (facoltativa)"
 msgstr "La chiave (facoltativa)"
-
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "La chiave (lasciala vuota se il server non la chiede)"
-msgstr "La chiave (lasciala vuota se il server non la chiede)"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "La chiave di {providerLabel}"
@@ -6907,7 +6878,6 @@ msgid "Modello della memoria"
 msgstr "Modello della memoria"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
-#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Modello delle approvazioni"
 msgstr "Modello delle approvazioni"
 
@@ -6922,6 +6892,7 @@ msgstr "Modello e ragionamento"
 
 #: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Modello integrato"
 msgstr "Modello integrato"
 
@@ -7391,7 +7362,6 @@ msgstr "Nessuna skill. Creane una, importala, o chiedi a un bot di salvarne una.
 msgid "Nessuna versione precedente."
 msgstr "Nessuna versione precedente."
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Nessuno"
 msgstr "Nessuno"
@@ -7446,6 +7416,7 @@ msgstr "nome"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Nome"
@@ -7460,10 +7431,6 @@ msgstr "Nome (es. API_KEY)"
 msgid "Nome (es. Composio)"
 msgstr "Nome (es. Composio)"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Nome (es. Il mio gateway)"
-msgstr "Nome (es. Il mio gateway)"
-
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Nome (es. MATTERMOST_URL)"
 msgstr "Nome (es. MATTERMOST_URL)"
@@ -7475,6 +7442,10 @@ msgstr "Nome (es. weather)"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Nome cartella"
 msgstr "Nome cartella"
+
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Nome del modello"
+msgstr "Nome del modello"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7597,8 +7568,8 @@ msgid "Non installato, viene saltato"
 msgstr "Non installato, viene saltato"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "Non l’ho trovato. Aprilo e riprova, oppure inserisci l’indirizzo a mano:"
-msgstr "Non l’ho trovato. Aprilo e riprova, oppure inserisci l’indirizzo a mano:"
+msgid "Non l’ho trovato. Aprilo e riprova."
+msgstr "Non l’ho trovato. Aprilo e riprova."
 
 #: src/renderer/src/App.tsx
 msgid "Non mostrare più"
@@ -7974,6 +7945,14 @@ msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 msgid "Online"
 msgstr "Online"
 
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Online, a consumo{count}"
+msgstr "Online, a consumo{count}"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Online{count}"
+msgstr "Online{count}"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
@@ -8195,6 +8174,10 @@ msgstr "Per attivarlo, macOS chiede il tuo via"
 msgid "per bot"
 msgstr "per bot"
 
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Per compiti speciali"
+msgstr "Per compiti speciali"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Per gli aggiornamenti sposta Homun in Applicazioni"
 msgstr "Per gli aggiornamenti sposta Homun in Applicazioni"
@@ -8210,6 +8193,10 @@ msgstr "Per inviare i file serve un coordinatore."
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Per la maggior parte delle persone è meglio «Accedi con Composio» nella vista principale: un clic nel browser, niente chiavi. La chiave ak_ di un progetto la usano gli sviluppatori."
 msgstr "Per la maggior parte delle persone è meglio «Accedi con Composio» nella vista principale: un clic nel browser, niente chiavi. La chiave ak_ di un progetto la usano gli sviluppatori."
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Per le approvazioni"
+msgstr "Per le approvazioni"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "per modello"
@@ -8494,6 +8481,7 @@ msgid "Prima riga come intestazione"
 msgstr "Prima riga come intestazione"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Principale"
 msgstr "Principale"
 
@@ -8575,6 +8563,7 @@ msgstr "Protezione"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Prova"
 msgstr "Prova"
 
@@ -8598,14 +8587,6 @@ msgstr "Proveniente da dati esterni"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Provenienza"
 msgstr "Provenienza"
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Provider"
-msgstr "Provider"
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "provider disattivato"
-msgstr "provider disattivato"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Provider e modello"
@@ -8637,7 +8618,6 @@ msgstr "Provo a collegarmi…"
 msgid "Provo l’indirizzo…"
 msgstr "Provo l’indirizzo…"
 
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Provo la chiave…"
 msgstr "Provo la chiave…"
@@ -8647,6 +8627,7 @@ msgid "provo…"
 msgstr "provo…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Provo…"
 msgstr "Provo…"
@@ -8700,8 +8681,8 @@ msgid "Quale prova conferma questo passaggio?"
 msgstr "Quale prova conferma questo passaggio?"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "qualsiasi servizio compatibile OpenAI"
-msgstr "qualsiasi servizio compatibile OpenAI"
+msgid "Qualsiasi servizio compatibile OpenAI."
+msgstr "Qualsiasi servizio compatibile OpenAI."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -8777,6 +8758,11 @@ msgstr "Quasi dimenticato: alcuni byte restano nel registro delle scritture e ve
 msgid "Quello del bot"
 msgstr "Quello del bot"
 
+#. js-lingui-explicit-id
+#: src/renderer/src/components/settings/ScreenModels.tsx
+msgid "screen.none"
+msgstr "Quello del bot"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Questa azione chiede sempre l'approvazione"
@@ -8797,6 +8783,10 @@ msgstr "Questa colonna non si può svuotare."
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
 msgstr "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Questa fonte è spenta."
+msgstr "Questa fonte è spenta."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9232,10 +9222,9 @@ msgstr "Rimanda"
 msgid "Rimuovere il modello della memoria ({size})? La memoria torna alla ricerca per testo."
 msgstr "Rimuovere il modello della memoria ({size})? La memoria torna alla ricerca per testo."
 
-#. placeholder {0}: m.sizeGb
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Rimuovere il modello e liberare {0} GB?"
-msgstr "Rimuovere il modello e liberare {0} GB?"
+msgid "Rimuovere il modello e liberare {size} GB?"
+msgstr "Rimuovere il modello e liberare {size} GB?"
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Rimuovere il modello integrato ({size})? Potrai riscaricarlo quando vuoi."
@@ -9446,6 +9435,10 @@ msgstr "Riscontro incerto"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riscontro trovato"
 msgstr "Riscontro trovato"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Riserva"
+msgstr "Riserva"
 
 #. placeholder {0}: i + 1
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -9945,6 +9938,10 @@ msgstr "Scrivi alla squadra o menziona un bot"
 msgid "Scrivi il nome…"
 msgstr "Scrivi il nome…"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Scrivi l’indirizzo"
+msgstr "Scrivi l’indirizzo"
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Scrivi solo il nome del comando, senza altro."
 msgstr "Scrivi solo il nome del comando, senza altro."
@@ -10146,10 +10143,6 @@ msgstr "server {id} non trovato"
 msgid "Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti"
 msgstr "Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti"
 
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Server esterno"
-msgstr "Server esterno"
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Server MCP"
 msgstr "Server MCP"
@@ -10200,11 +10193,9 @@ msgstr "server: {serversList}"
 msgid "Servizi di ricerca gratuiti"
 msgstr "Servizi di ricerca gratuiti"
 
-#. placeholder {0}: st.eligibility.neededGb
-#. placeholder {1}: st.eligibility.freeGb ?? '—'
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Servono {0} GB di spazio libero (liberi: {1})."
-msgstr "Servono {0} GB di spazio libero (liberi: {1})."
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Servizio"
+msgstr "Servizio"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -10304,6 +10295,11 @@ msgstr "Si riprendono solo i passi saltati. Rifarla da capo non tocca bot né da
 msgid "Si salvano cifrate sul tuo Mac quando premi Collega."
 msgstr "Si salvano cifrate sul tuo Mac quando premi Collega."
 
+#. js-lingui-explicit-id
+#: src/renderer/src/components/settings/ScreenModels.tsx
+msgid "screen.backupHelp"
+msgstr "Si sceglie prima della conferma."
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Si unirà alla sezione {name}"
 msgstr "Si unirà alla sezione {name}"
@@ -10332,10 +10328,6 @@ msgstr "Siti"
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "sito nuovo, interattivo"
 msgstr "sito nuovo, interattivo"
-
-#: src/renderer/src/components/settings/AddProviderSheet.tsx
-msgid "sk-…"
-msgstr "sk-…"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -10398,6 +10390,10 @@ msgstr "solo con /"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Solo lettura"
 msgstr "Solo lettura"
+
+#: src/renderer/src/components/CodexQuick.tsx
+msgid "Solo per domande al volo, non per i bot. OpenAI riceve il testo che invii e valgono i limiti del tuo piano."
+msgstr "Solo per domande al volo, non per i bot. OpenAI riceve il testo che invii e valgono i limiti del tuo piano."
 
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Solo questa volta"
@@ -10643,32 +10639,17 @@ msgstr "Sul Mac"
 msgid "Sul tuo Mac"
 msgstr "Sul tuo Mac"
 
-#. placeholder {0}: spec.count
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sul tuo Mac · {0} modelli · alcuni nel cloud di Ollama, a consumo"
-msgstr "Sul tuo Mac · {0} modelli · alcuni nel cloud di Ollama, a consumo"
-
-#. placeholder {0}: spec.count ?? '…'
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sul tuo Mac · {0} modelli · gratis e privato"
-msgstr "Sul tuo Mac · {0} modelli · gratis e privato"
+msgid "Sul tuo Mac{count}"
+msgstr "Sul tuo Mac{count}"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo"
-msgstr "Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo"
+msgid "Sul tuo Mac{count}."
+msgstr "Sul tuo Mac{count}."
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sul tuo Mac · 1 modello · gratis e privato"
-msgstr "Sul tuo Mac · 1 modello · gratis e privato"
-
-#. placeholder {0}: spec.count ?? '…'
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sulla tua rete · {0} modelli"
-msgstr "Sulla tua rete · {0} modelli"
-
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Sulla tua rete · 1 modello"
-msgstr "Sulla tua rete · 1 modello"
+msgid "Sulla tua rete{count}"
+msgstr "Sulla tua rete{count}"
 
 #. placeholder {0}: h.support ?? '—'
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -10772,6 +10753,10 @@ msgstr "Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quan
 msgid "Tipo"
 msgstr "Tipo"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Tipo di fonte"
+msgstr "Tipo di fonte"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.invalidValueType"
@@ -10804,6 +10789,10 @@ msgstr "Togli dai fissati"
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 msgid "Togli davvero"
 msgstr "Togli davvero"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Togli la riserva"
+msgstr "Togli la riserva"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Togli la variabile"
@@ -10953,6 +10942,7 @@ msgid "Troppo grande per l'anteprima ({0})"
 msgstr "Troppo grande per l'anteprima ({0})"
 
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Trovato"
 msgstr "Trovato"
 
@@ -11316,14 +11306,8 @@ msgid "uscita $/M"
 msgstr "uscita $/M"
 
 #: src/renderer/src/components/Settings.tsx
-#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Uso e costi"
 msgstr "Uso e costi"
-
-#. placeholder {0}: usd(monthCost)
-#: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Uso e costi: {0} questo mese"
-msgstr "Uso e costi: {0} questo mese"
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Va bene, uso quello nel cloud di Ollama."
@@ -11337,6 +11321,10 @@ msgstr "Va bene: {focus}. Vediamo cosa è già collegato."
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Vai"
 msgstr "Vai"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Vai ad Approvazioni"
+msgstr "Vai ad Approvazioni"
 
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Vai al messaggio"
@@ -11388,8 +11376,8 @@ msgid "Valori salvati · Date anche in formato numerico"
 msgstr "Valori salvati · Date anche in formato numerico"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
-msgid "Valuta le azioni dei bot con Approva per me."
-msgstr "Valuta le azioni dei bot con Approva per me."
+msgid "Valuta le azioni dei bot con «Approva per me». Senza, le azioni dubbie chiedono a te."
+msgstr "Valuta le azioni dei bot con «Approva per me». Senza, le azioni dubbie chiedono a te."
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Variabili"
@@ -11787,6 +11775,11 @@ msgstr "Servizio su questo Mac."
 msgid "team.memberNetwork"
 msgstr "Servizio sulla rete locale."
 
+#. placeholder {0}: freeGb ?? '—'
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Servono {neededGb} GB di spazio libero (liberi: {0})."
+msgstr "Servono {neededGb} GB di spazio libero (liberi: {0})."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "team.memberCloud"
@@ -11923,19 +11916,18 @@ msgstr "Lettura dello schermo interrotta. Verifica le azioni già eseguite e il 
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "screen.title"
 msgstr "Schermo del bot"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/ScreenModels.tsx
 msgid "screen.help"
-msgstr "Per le chat dirette di tutti i bot. Con un modello visivo dedicato, Homun chiede conferma per ogni incarico. La riserva si sceglie prima della conferma. Con Nessuno resta il modello del bot. Mac personale e routine restano invariati."
+msgstr "Con un modello dedicato, Homun chiede conferma per ogni incarico. Il Mac personale e le routine non cambiano."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/ScreenModels.tsx
 msgid "screen.primary"
-msgstr "Modello visivo"
+msgstr "Per guardare lo schermo"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/ScreenModels.tsx
@@ -12504,6 +12496,10 @@ msgstr "Es. csv"
 msgid "Es. curl"
 msgstr "Es. curl"
 
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Es. http://127.0.0.1:8000/v1"
+msgstr "Es. http://127.0.0.1:8000/v1"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. Report/vendite.csv"
 msgstr "Es. Report/vendite.csv"
@@ -13008,20 +13004,12 @@ msgid "Sessione interrotta. Verifica la versione di Codex e l’accesso con codi
 msgstr "Sessione interrotta. Verifica la versione di Codex e l’accesso con codice dispositivo."
 
 #: src/renderer/src/components/CodexQuick.tsx
-msgid "Solo per domande al volo. OpenAI riceve il testo che invii. Si applicano limiti ed eventuali costi del piano. Nessun passaggio alle API."
-msgstr "Solo per domande al volo. OpenAI riceve il testo che invii. Si applicano limiti ed eventuali costi del piano. Nessun passaggio alle API."
-
-#: src/renderer/src/components/CodexQuick.tsx
 msgid "Solo questo testo a OpenAI. Si applicano limiti ed eventuali costi del piano."
 msgstr "Solo questo testo a OpenAI. Si applicano limiti ed eventuali costi del piano."
 
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Verifico la sessione…"
 msgstr "Verifico la sessione…"
-
-#: src/renderer/src/components/CodexQuick.tsx
-msgid "ChatGPT · Codex"
-msgstr "ChatGPT · Codex"
 
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Aggiungi al bot"
@@ -13083,6 +13071,10 @@ msgstr "Scegli una lettura"
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Specifica API"
 msgstr "Specifica API"
+
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Spenta"
+msgstr "Spenta"
 
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Valide finché il servizio di Homun resta attivo. Solo nella chat diretta del bot scelto, con conferma a ogni richiesta."
@@ -13158,6 +13150,10 @@ msgstr "Prepara la chiave"
 msgid "Modello locale, o prezzo non noto"
 msgstr "Modello locale, o prezzo non noto"
 
+#: src/renderer/src/components/settings/ModelsPage.tsx
+msgid "Modello principale"
+msgstr "Modello principale"
+
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Stato della protezione non disponibile."
 msgstr "Stato della protezione non disponibile."
@@ -13190,6 +13186,10 @@ msgstr "Chiave non valida per queste chat."
 #: src/shared/ui-messages.ts
 msgid "chatKey.confirm"
 msgstr "Chiave verificata. Cifrare anche i messaggi precedenti?"
+
+#: src/renderer/src/components/settings/AddProviderSheet.tsx
+msgid "Chiave, se il server la chiede"
+msgstr "Chiave, se il server la chiede"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

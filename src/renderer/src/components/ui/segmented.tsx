@@ -12,7 +12,7 @@ import { cn } from '../../lib/utils'
  * segmento largo quanto il suo contenitore); senza, la pillola è larga
  * quanto le sue voci.
  */
-export function Segmented<T extends string>({ options, value, onChange, label, fill, disabled, testId }: {
+export function Segmented<T extends string>({ options, value, onChange, label, fill, wide, disabled, testId }: {
   /** le voci, nell'ordine in cui si vedono */
   options: ReadonlyArray<{ value: T; label: ReactNode; testId?: string }>
   /** la voce attiva; null finché non si conosce */
@@ -22,6 +22,8 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
   label?: string
   /** le voci si dividono la larghezza che c'è */
   fill?: boolean
+  /** as wide as its container, the entries at their own width */
+  wide?: boolean
   /** nessuna voce si può scegliere (mentre lavora) */
   disabled?: boolean
   testId?: string
@@ -31,7 +33,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
       role="radiogroup"
       {...(label ? { 'aria-label': label } : {})}
       {...(testId ? { 'data-testid': testId } : {})}
-      className={cn('inline-flex h-row-side max-w-full items-center gap-1 rounded-segment border border-input p-seg-pad', fill && 'flex w-full')}
+      className={cn('inline-flex h-row-side max-w-full items-center gap-1 rounded-segment border border-input p-seg-pad', (fill || wide) && 'flex w-full')}
     >
       {options.map((o) => {
         const active = o.value === value

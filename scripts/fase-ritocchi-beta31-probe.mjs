@@ -1053,7 +1053,7 @@ try {
     await s.attendi(`(() => {
       const dlg = ${SETTINGS_ROOT}
       if (!dlg) return false
-      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rows = [...dlg.querySelectorAll('[data-testid="source-row"]')]
       const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
       const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
       return !!rCloud && !!rLocal && (rCloud.textContent ?? '').includes('Collegato') && (rLocal.textContent ?? '').includes('Collegato')
@@ -1061,7 +1061,7 @@ try {
 
     const lines = await s.eval(`
       const dlg = ${SETTINGS_ROOT}
-      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rows = [...dlg.querySelectorAll('[data-testid="source-row"]')]
       const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
       const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
       return {
@@ -1069,11 +1069,11 @@ try {
         localRow: (rLocal?.textContent ?? '').replace(/\\s+/g, ' ').trim()
       }
     `)
-    const okR12 = lines.cloudRow.includes('Sul tuo Mac · 2 modelli · alcuni nel cloud di Ollama, a consumo')
-      && !lines.cloudRow.includes('gratis e privato')
-      && lines.localRow.includes('Sul tuo Mac · 1 modello · gratis e privato')
-      && !lines.localRow.includes('alcuni nel cloud di Ollama')
-    check('R12 ModelsPage: Ollama con :cloud mostra riga cloud a consumo, solo :7b resta gratis e privato', okR12, JSON.stringify(lines))
+    const okR12 = lines.cloudRow.includes('Sul tuo Mac, 2 modelli. Uno è nel cloud di Ollama, a consumo')
+      && !lines.localRow.includes('a consumo')
+      && lines.localRow.includes('Sul tuo Mac, 1 modello')
+      && !lines.localRow.includes('nel cloud di Ollama')
+    check('R12 ModelsPage: Ollama con :cloud mostra riga cloud a consumo, solo :7b no', okR12, JSON.stringify(lines))
     await chiudiImpostazioni(s)
     await s.rpc(`deleteProvider('ollama_local_only')`).catch(() => undefined)
   } catch (e) {

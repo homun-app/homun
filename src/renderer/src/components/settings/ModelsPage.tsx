@@ -1,78 +1,39 @@
+// Models (mockups approved on 27 December 2026): the bots' model with its backups, the models for
+// special tasks, the connected sources (each opens in place), the ChatGPT subscription, the built-in
+// model. «Aggiungi una fonte» opens at the top of the page.
 import { CodexSubscription } from '../CodexQuick'
-// Fase impostazioni (I2): la pagina Modelli rifatta sul modello di Rakazo —
-// TRE GRUPPI, nient'altro: «Modello dei bot» (principale + riserve come righe,
-// «Aggiungi riserva»), «Modello delle approvazioni» (una riga, «Nessuno»
-// compreso) e «Provider» (una riga per provider che SI APRE sul posto,
-// «Aggiungi provider»). Via la frase introduttiva, il paragrafo sul 429, la
-// colonna fissa «Aggiungi un modello» e i default per provider (I3:
-// providers.modelDefaults non si scrive più dall'interfaccia).
-//
-// Fase design (DS4, Impostazioni): la pagina passa al sistema.
-//   - I PROVIDER sono FlatRow dentro la scheda (FlatList): la riga a filo di
-//     components/ui, col logo nello slot da 32, il nome (peso 500: è il titolo
-//     di riga di DS1 — prima 15 px), la riga grigia text-small (prima 13) e la
-//     freccia. Prima ogni riga era scritta a mano, col suo filetto. Essendo un
-//     div col ruolo di bottone, dentro ci sta il bottone «Riprova» (in un
-//     <button> non è HTML valido).
-//   - l'anello del fuoco delle righe che occupano tutta la scheda è verso
-//     l'INTERNO (come le righe di DataTable): la scheda è ritagliata ai suoi
-//     angoli, e un anello fuori dal bordo sparirebbe ai lati.
-//   - le azioni sono Button: «⋯» è l'icona lucide Ellipsis, le azioni in riga
-//     sono da 32, «Salva» (il fondo della scheda del provider) da 36.
-//   - i campi sono Input (components/ui) alla misura dei controlli di una
-//     pagina; i loghi sono quelli di DS1 (40 nella testata, 32 nelle righe).
-//   - il titolo «Integrato» è il titolo di riga (prima 15 px).
-// Gli avvisi ambra restano del colore di oggi (la palette di Tailwind): non è
-// materia di questa fase cambiare i colori.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
-import { ChevronDown, ChevronRight, Ellipsis, Plus } from 'lucide-react'
+import { useLingui, Trans, Plural } from '@lingui/react/macro'
+import { plural } from '@lingui/core/macro'
+import { ChevronDown } from 'lucide-react'
 import { api, useStore } from '../../store'
 import type {
   ApprovalsMode, AutoReviewSettings, FallbackRoute,
   LocalModelStatusRpc, ModelInfo, ProviderPublic, WebSearchStatusRpc, WebSearchProviderStatusRpc
 } from '../../../../shared/types'
 import { DEFAULT_AUTO_REVIEW, approvalsModeOf } from '../../../../shared/types'
+import type { QuickReply } from '../../../../shared/codex-quick'
 import { providerPlace } from '../../../../shared/network-host'
 import { isLocalModel } from '../../../../main/agent/live-models'
-import { fmtUsd as fmtUsdIn } from '../../lib/fmt'
 import { nextModelProbe, EMPTY_MODEL_PROBE, type ModelProbeState } from '../../lib/model-probe'
 import { moveFallback, removeFallback, reviewerMissing, localModelCardActions } from '../../lib/models-page'
 import { cn } from '../../lib/utils'
 import { ModelSelect } from '../ui/ModelSelect'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
-import { Button } from '../ui/button'
-import { FlatList, FlatRow } from '../ui/flat-list'
+import { Button, buttonVariants } from '../ui/button'
+import { Card } from '../ui/card'
+import { Ellipsis, X } from '../ui/glyphs'
+import { Icon } from '../ui/icon'
 import { Input } from '../ui/input'
 import { ScreenModels } from './ScreenModels'
 import { ModelLimitsEditor } from './ModelLimits'
 import { SettingsPage } from './SettingsPage'
 import { SettingsGroup } from './SettingsGroup'
 import { AddProviderSheet, ProviderMark } from './AddProviderSheet'
-import { FIELD_PAGE_CLS, FIELD_ROW_CLS, FOCUS_RING, ROSSA_QUIETA } from './SettingsRow'
+import { FIELD_PAGE_CLS, FIELD_ROW_CLS, FOCUS_RING, ROSSA_QUIETA, SettingsNote, SettingsRow } from './SettingsRow'
 // K4: il tetto della catena delle riserve, lo stesso del daemon
 import { MAX_CHAIN_ENTRIES } from '../../../../main/agent/model-fallback'
 import { Text } from '../ui/text'
-
-/** L'inizio del mese corrente in ora locale (il costo «questo mese»). */
-function monthStart(): number {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-}
-
-/** Il filetto sopra una riga fatta a mano dentro una scheda (dalla seconda in poi: stessa regola di SettingsRow). */
-const FILETTO = '[&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/40'
-/**
- * L'anello del fuoco di una riga che occupa tutta la larghezza della scheda:
- * verso l'INTERNO, nel colore --ring come gli altri pezzi. La scheda è
- * ritagliata ai suoi angoli (SettingsGroup), e un anello fuori dal bordo
- * sparirebbe ai lati. Da tastiera si vede; dopo un clic no (focus-visible).
- */
-const ANELLO_DENTRO = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-
-/** Il menu tondo «Altre azioni» di una riga di riserva (un'icona da 16 in un bottone da 32). */
-const MENU_TONDO = 'grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground'
 
 /** I dati di partenza (per i test senza effect; nel prodotto si caricano dall'api). */
 export interface ModelsPageInitial {
@@ -82,6 +43,12 @@ export interface ModelsPageInitial {
   /** C0 (fase linguaggio): il provider aperto in partenza — la cucitura di
    *  test per la scheda del provider (ProviderDetail non è esportato) */
   expanded?: string
+  /** «Aggiungi una fonte» aperta in partenza */
+  adding?: boolean
+  /** what each source answered */
+  tests?: Record<string, { ok: boolean; models?: ModelInfo[] }>
+  local?: LocalModelStatusRpc
+  subscription?: QuickReply
 }
 
 /**
@@ -92,10 +59,10 @@ export interface ModelsPageInitial {
  */
 export type ProviderPlaceLineSpec =
   | { kind: 'mac-local'; count: number | undefined }
-  | { kind: 'mac-ollama-cloud'; count: number }
+  | { kind: 'mac-ollama-cloud'; count: number; cloud: number }
   | { kind: 'network'; count: number | undefined }
-  | { kind: 'api-key' }
-  | { kind: 'external' }
+  | { kind: 'api-key'; count: number | undefined }
+  | { kind: 'external'; count: number | undefined }
 
 export function providerPlaceLineSpec(
   p: Pick<ProviderPublic, 'kind' | 'baseUrl' | 'discovered' | 'hasKey'>,
@@ -104,18 +71,16 @@ export function providerPlaceLineSpec(
   const count = models?.length
   const place = providerPlace(p)
   if (place === 'mac') {
-    const hasOllamaCloud = p.kind === 'ollama'
-      && Array.isArray(models)
-      && models.some((m) => !isLocalModel(p.kind, m.id))
-    if (hasOllamaCloud) return { kind: 'mac-ollama-cloud', count: count! }
+    const cloud = p.kind === 'ollama' ? (models ?? []).filter((m) => !isLocalModel(p.kind, m.id)).length : 0
+    if (cloud > 0) return { kind: 'mac-ollama-cloud', count: count!, cloud }
     return { kind: 'mac-local', count }
   }
   if (place === 'rete') return { kind: 'network', count }
-  return p.hasKey ? { kind: 'api-key' } : { kind: 'external' }
+  return { kind: p.hasKey ? 'api-key' : 'external', count }
 }
 
 export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const providers = useStore((s) => s.providers)
   const refreshProviders = useStore((s) => s.refreshProviders)
   const setSettingsTab = useStore((s) => s.setSettingsTab)
@@ -125,26 +90,17 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
   const [chain, setChain] = useState<FallbackRoute[] | null>(initial?.chain ?? null)
   const [reviewer, setReviewer] = useState<AutoReviewSettings | null>(initial?.reviewer ?? null)
   const [mode, setMode] = useState<ApprovalsMode | undefined>(initial?.mode)
-  const [monthCost, setMonthCost] = useState<number | null>(null)
   // lo stato dei provider (providers:test), come oggi
-  const [tests, setTests] = useState<Record<string, { ok: boolean; models?: ModelInfo[] }>>({})
+  const [tests, setTests] = useState<Record<string, { ok: boolean; models?: ModelInfo[] }>>(initial?.tests ?? {})
   const [testing, setTesting] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(initial?.expanded ?? null)
-  const [addOpen, setAddOpen] = useState(false)
-  const locale = i18n.locale
-  const usd = (n: number): string => fmtUsdIn(n, locale)
+  const [addOpen, setAddOpen] = useState(initial?.adding ?? false)
 
   useEffect(() => {
     void api.settingsGet<FallbackRoute[]>('models.fallbackChain', []).then(setChain).catch(() => setChain([]))
     void api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW).then(setReviewer).catch(() => setReviewer({ ...DEFAULT_AUTO_REVIEW }))
     void api.settingsGet<ApprovalsMode | undefined>('approvals.mode', undefined).then(setMode).catch(() => setMode(undefined))
   }, [])
-  useEffect(() => {
-    void api.usageSummary(monthStart(), undefined, 'model')
-      .then((rows) => setMonthCost(rows.reduce((a, r) => a + (r.costUsd ?? 0), 0)))
-      .catch(() => setMonthCost(null))
-  }, [])
-
   const runTests = (): void => {
     for (const p of providers) {
       if (!p.enabled) continue
@@ -172,219 +128,162 @@ export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {
   const effectiveMode = reviewer ? approvalsModeOf(reviewer, mode) : 'ask'
   const missingReviewer = reviewer ? reviewerMissing(effectiveMode, reviewer) : false
 
-  /** mezza riga del provider («Sul tuo Mac · 26 modelli · gratis e privato」…) */
-  const placeLine = (p: ProviderPublic): React.ReactNode => {
+  /** where a source is and what it costs («Sul tuo Mac, 3 modelli») */
+  const placeLine = (p: ProviderPublic): ReactNode => {
     const spec = providerPlaceLineSpec(p, tests[p.id]?.models)
-    if (spec.kind === 'mac-ollama-cloud') {
-      return spec.count === 1
-        ? <Trans>Sul tuo Mac · 1 modello · alcuni nel cloud di Ollama, a consumo</Trans>
-        : <Trans>Sul tuo Mac · {spec.count} modelli · alcuni nel cloud di Ollama, a consumo</Trans>
+    const count = spec.count === undefined ? '' : plural(spec.count, { one: ', # modello', other: ', # modelli' })
+    switch (spec.kind) {
+      case 'mac-ollama-cloud': return <><Trans>Sul tuo Mac{count}.</Trans>{' '}<Plural value={spec.cloud} one="Uno è nel cloud di Ollama, a consumo" other="# sono nel cloud di Ollama, a consumo" /></>
+      case 'mac-local': return <Trans>Sul tuo Mac{count}</Trans>
+      case 'network': return <Trans>Sulla tua rete{count}</Trans>
+      case 'api-key': return <Trans>Online, a consumo{count}</Trans>
+      case 'external': return <Trans>Online{count}</Trans>
     }
-    if (spec.kind === 'mac-local') {
-      return spec.count === 1
-        ? <Trans>Sul tuo Mac · 1 modello · gratis e privato</Trans>
-        : <Trans>Sul tuo Mac · {spec.count ?? '…'} modelli · gratis e privato</Trans>
-    }
-    if (spec.kind === 'network') {
-      return spec.count === 1
-        ? <Trans>Sulla tua rete · 1 modello</Trans>
-        : <Trans>Sulla tua rete · {spec.count ?? '…'} modelli</Trans>
-    }
-    return spec.kind === 'api-key' ? <Trans>Chiave API · a consumo</Trans> : <Trans>Server esterno</Trans>
   }
 
   return (
     <SettingsPage>
-      {/* ---- I2.1 · Modello dei bot ---- */}
+      {addOpen && (
+        <AddProviderSheet
+          inline
+          onClose={() => setAddOpen(false)}
+          onSaved={() => { setAddOpen(false); runTests() }}
+        />
+      )}
+
       <SettingsGroup
         label={<Trans>Modello dei bot</Trans>}
+        action={<>
+          {chain !== null && chain.length < MAX_CHAIN_ENTRIES && (
+            <Button variant="secondary" onClick={() => persistChain([...chain, { providerId: '', model: '' }])}><Trans>Aggiungi riserva</Trans></Button>
+          )}
+          <ModelLimitsEditor initial={mainModel?.model ? mainModel : null} />
+        </>}
         footer={<Trans>Se il modello non risponde, i bot passano alla riserva.</Trans>}
       >
-        <div className="px-4 py-row-pad">
-          <ModelSelect
+        <SettingsRow
+          title={<Trans>Principale</Trans>}
+          control={<ModelSelect
+            className="w-65" popoverClassName="left-auto right-0"
             value={mainModel && mainModel.model ? { providerId: mainModel.providerId, model: mainModel.model } : null}
             onChange={(r) =>
               void setMainModel(r ? { providerId: r.providerId, model: r.model, thinking: null } : null)}
             thinking={mainModel?.thinking ?? 'default'}
             onThinking={(level) => mainModel && void setMainModel({ ...mainModel, thinking: level })}
-            ariaLabel={i18n._(msg`Il cervello dei bot`)}
-          />
-        </div>
+            ariaLabel={t`Modello principale`}
+          />}
+        />
         {chain?.map((r, i) => {
           const p = providers.find((x) => x.id === r.providerId)
+          const off = !!p && !p.enabled
           return (
-            <div key={`${r.providerId}|${r.model}|${i}`} className={`flex min-h-row items-center gap-2 px-4 py-row-pad ${FILETTO} ${p && !p.enabled ? 'opacity-60' : ''}`}>
-              {/* il posto della riserva: un dettaglio, non un titolo */}
-              <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0 tabular-nums">{i + 1}.</Text>
-              <ModelSelect
-                className="min-w-0 flex-1"
-                value={r.model ? r : null}
-                onChange={(next) => persistChain(chain.map((x, j) => (j === i ? (next ?? { providerId: '', model: '' }) : x)))}
-                ariaLabel={t`Riserva ${i + 1}`}
-              />
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  className={cn(MENU_TONDO, FOCUS_RING)}
-                  aria-label={i18n._(msg`Altre azioni`)}
-                >
-                  <Ellipsis className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem disabled={i === 0} onClick={() => persistChain(moveFallback(chain, i, -1))}>
-                    <Trans>Sposta su</Trans>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={i === chain.length - 1} onClick={() => persistChain(moveFallback(chain, i, 1))}>
-                    <Trans>Sposta giù</Trans>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => persistChain(removeFallback(chain, i))}>
-                    <Trans>Rimuovi</Trans>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {p && !p.enabled && <Text as="span" size="caption" tone="destructive" shrink={false} className="shrink-0 line-through">{i18n._(msg`provider disattivato`)}</Text>}
-            </div>
+            <SettingsRow
+              key={`${r.providerId}|${r.model}|${i}`}
+              muted={off}
+              title={chain.length > 1 ? t`Riserva ${i + 1}` : t`Riserva`}
+              description={off ? <Trans>Questa fonte è spenta.</Trans> : undefined}
+              control={<>
+                <ModelSelect
+                  className="w-65" popoverClassName="left-auto right-0"
+                  value={r.model ? r : null}
+                  onChange={(next) => persistChain(chain.map((x, j) => (j === i ? (next ?? { providerId: '', model: '' }) : x)))}
+                  ariaLabel={t`Riserva ${i + 1}`}
+                />
+                {chain.length > 1 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm', icon: true })} aria-label={t`Altre azioni`}>
+                      <Icon icon={Ellipsis} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem disabled={i === 0} onClick={() => persistChain(moveFallback(chain, i, -1))}>
+                        <Trans>Sposta su</Trans>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={i === chain.length - 1} onClick={() => persistChain(moveFallback(chain, i, 1))}>
+                        <Trans>Sposta giù</Trans>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                <Button variant="ghost" size="sm" icon aria-label={t`Togli la riserva`} onClick={() => persistChain(removeFallback(chain, i))}>
+                  <Icon icon={X} />
+                </Button>
+              </>}
+            />
           )
         })}
-        {chain !== null && chain.length < MAX_CHAIN_ENTRIES && (
-          <AddRow onClick={() => persistChain([...chain, { providerId: '', model: '' }])}>
-            <Trans>Aggiungi riserva</Trans>
-          </AddRow>
-        )}
-        {chain === null && <div className={`px-4 py-row-pad text-body text-muted-foreground ${FILETTO}`}>…</div>}
-        <ModelLimitsEditor initial={mainModel?.model ? mainModel : null} />
+        {chain === null && <SettingsNote>…</SettingsNote>}
       </SettingsGroup>
 
-      <SettingsGroup label={<Trans id="screen.title">Schermo del bot</Trans>}>
+      <SettingsGroup label={<Trans>Per compiti speciali</Trans>}>
         <ScreenModels />
-      </SettingsGroup>
-
-      {/* ---- I2.2 · Modello delle approvazioni ---- */}
-      {reviewer !== null && (
-        <SettingsGroup
-          label={<Trans>Modello delle approvazioni</Trans>}
-          footer={<Trans>Valuta le azioni dei bot con Approva per me.</Trans>}
-        >
-          <div className="px-4 py-row-pad">
-            <ModelSelect
-              value={reviewer.providerId && reviewer.model ? { providerId: reviewer.providerId, model: reviewer.model } : null}
-              onChange={(r) => {
-                const next = { ...reviewer, providerId: r?.providerId ?? null, model: r?.model ?? null }
-                setReviewer(next)
-                void api.settingsSet('autoReview', next)
-              }}
-              allowNone
-              placeholder={i18n._(msg`Nessuno`)}
-              ariaLabel={i18n._(msg`Modello delle approvazioni`)}
+        {reviewer !== null && (
+          <div>
+            <SettingsRow
+              title={<Trans>Per le approvazioni</Trans>}
+              description={<Trans>Valuta le azioni dei bot con «Approva per me». Senza, le azioni dubbie chiedono a te.</Trans>}
+              control={<ModelSelect
+                className="w-55" popoverClassName="left-auto right-0"
+                value={reviewer.providerId && reviewer.model ? { providerId: reviewer.providerId, model: reviewer.model } : null}
+                onChange={(r) => {
+                  const next = { ...reviewer, providerId: r?.providerId ?? null, model: r?.model ?? null }
+                  setReviewer(next)
+                  void api.settingsSet('autoReview', next)
+                }}
+                allowNone
+                ariaLabel={t`Per le approvazioni`}
+              />}
             />
             {missingReviewer && (
-              <p className="mt-2 text-small text-amber-600 dark:text-amber-400">
+              <Text size="small" tone="waiting" shrink={false} className="pb-row-pad">
                 <Trans>Nessun revisore. Le azioni non verificabili richiedono conferma.</Trans>{' '}
-                <button
-                  type="button"
-                  className={cn('rounded-control px-2 py-1 text-primary transition hover:underline', FOCUS_RING)}
-                  onClick={() => { setSettingsTab('approvazioni'); setSettingsOpen(true) }}
-                >
-                  <Trans>Approvazioni ›</Trans>
-                </button>
-              </p>
+                <Button variant="link" onClick={() => { setSettingsTab('approvazioni'); setSettingsOpen(true) }}><Trans>Vai ad Approvazioni</Trans></Button>
+              </Text>
             )}
           </div>
-        </SettingsGroup>
-      )}
-
-      {/* ---- I2.3 · Provider ---- */}
-      <SettingsGroup label={<Trans>Provider</Trans>}>
-        {/* l'elenco a filo DENTRO la scheda: le righe hanno il respiro laterale di 16 (px-4) e l'anello verso l'interno */}
-        <FlatList>
-          {providers.map((p) =>
-            expanded === p.id ? (
-              <ProviderDetail
-                key={p.id}
-                provider={p}
-                onDone={() => { setExpanded(null); void refreshProviders().then(runTests) }}
-              />
-            ) : (
-              <FlatRow
-                key={p.id}
-                clickable
-                className={cn('px-4', ANELLO_DENTRO)}
-                onClick={() => setExpanded(p.id)}
-                // il nome intero si legge al passaggio (prima: title sul bottone)
-                title={<span title={p.name}>{p.name}</span>}
-                subtitle={placeLine(p)}
-                leading={<ProviderMark kind={p.kind} name={p.name} size="sm" />}
-                trailing={(
-                  <>
-                    {tests[p.id] === undefined ? (
-                      <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0">…</Text>
-                    ) : tests[p.id]!.ok ? (
-                      <Text as="span" tone="ok" shrink={false} className="shrink-0"><Trans>Collegato</Trans></Text>
-                    ) : (
-                      <>
-                        <Text as="span" tone="destructive" shrink={false} className="shrink-0"><Trans>Non risponde</Trans></Text>
-                        {/* stopPropagation: «Riprova» non apre la scheda del provider */}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={testing === p.id}
-                          onClick={(e) => { e.stopPropagation(); retry(p.id) }}
-                        >
-                          {testing === p.id ? <Trans>Provo…</Trans> : <Trans>Riprova</Trans>}
-                        </Button>
-                      </>
-                    )}
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                  </>
-                )}
-              />
-            )
-          )}
-          <CodexSubscription />
-        </FlatList>
-        <AddRow onClick={() => setAddOpen(true)}>
-          <Trans>Aggiungi provider</Trans>
-        </AddRow>
-        {/* I2.5: una riga discreta, in fondo alla scheda Provider */}
-        <button
-          type="button"
-          className={`flex min-h-row-text w-full items-center gap-1 px-4 py-row-pad text-left text-small text-muted-foreground transition hover:bg-muted/70 hover:text-foreground ${ANELLO_DENTRO} ${FILETTO}`}
-          onClick={() => { setSettingsTab('uso'); setSettingsOpen(true) }}
-        >
-          {monthCost !== null
-            ? <Trans>Uso e costi: {usd(monthCost)} questo mese</Trans>
-            : <Trans>Uso e costi</Trans>}
-          <span>›</span>
-        </button>
+        )}
       </SettingsGroup>
 
-      {/* ---- fase locale (L4): il modello Integrato ---- */}
-      <LocalModelCard />
+      <SettingsGroup
+        label={<Trans>Fonti collegate</Trans>}
+        action={addOpen ? undefined : <Button variant="secondary" onClick={() => setAddOpen(true)}><Trans>Aggiungi una fonte</Trans></Button>}
+      >
+        {providers.map((p) =>
+          expanded === p.id ? (
+            <ProviderDetail
+              key={p.id}
+              provider={p}
+              onDone={() => { setExpanded(null); void refreshProviders().then(runTests) }}
+            />
+          ) : (
+            <SettingsRow
+              key={p.id}
+              testId="source-row"
+              leading={<ProviderMark kind={p.kind} name={p.name} size="sm" tile />}
+              title={<span className="font-medium" title={p.name}>{p.name}</span>}
+              description={placeLine(p)}
+              control={<span className="flex flex-wrap items-center gap-3">
+                {tests[p.id] === undefined ? (
+                  <Text as="span" tone="muted" shrink={false}>{p.enabled ? '…' : <Trans>Spenta</Trans>}</Text>
+                ) : tests[p.id]!.ok ? (
+                  <Text as="span" tone="ok" shrink={false}><Trans>Collegato</Trans></Text>
+                ) : (
+                  <>
+                    <Text as="span" tone="destructive" shrink={false}><Trans>Non risponde</Trans></Text>
+                    <Button variant="secondary" size="sm" disabled={testing === p.id} onClick={() => retry(p.id)}>
+                      {testing === p.id ? <Trans>Provo…</Trans> : <Trans>Riprova</Trans>}
+                    </Button>
+                  </>
+                )}
+                <Button variant="secondary" size="sm" aria-label={t`Apri ${p.name}`} onClick={() => setExpanded(p.id)}><Trans>Apri</Trans></Button>
+              </span>}
+            />
+          )
+        )}
+      </SettingsGroup>
 
-      {addOpen && (
-        <AddProviderSheet
-          onClose={() => setAddOpen(false)}
-          onSaved={() => { setAddOpen(false); runTests() }}
-        />
-      )}
+      <CodexSubscription initial={initial?.subscription} />
+      <LocalModelCard initial={initial?.local} />
     </SettingsPage>
-  )
-}
-
-/**
- * La riga «Aggiungi …» di una scheda: tutta la larghezza, grigia, con l'icona
- * da 16 — un'azione, non un'impostazione (per questo non è una SettingsRow).
- * Il filetto sopra, dalla seconda in poi.
- */
-function AddRow({ onClick, children }: { onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className={`flex min-h-row w-full items-center gap-row-gap px-4 py-row-pad text-left text-body text-muted-foreground transition hover:bg-muted/70 hover:text-foreground ${ANELLO_DENTRO} ${FILETTO}`}
-      onClick={onClick}
-    >
-      <Plus className="size-4 shrink-0" />
-      {children}
-    </button>
   )
 }
 
@@ -395,8 +294,9 @@ function AddRow({ onClick, children }: { onClick(): void; children: ReactNode })
  * e l'avviso onesto. Il download parte SOLO dal consenso esplicito (modello,
  * dimensione, sorgente e licenza mostrati prima del click).
  */
-function LocalModelCard() {
-  const [st, setSt] = useState<LocalModelStatusRpc | null>(null)
+function LocalModelCard({ initial }: { initial?: LocalModelStatusRpc }) {
+  const { t, i18n } = useLingui()
+  const [st, setSt] = useState<LocalModelStatusRpc | null>(initial ?? null)
   const [confirm, setConfirm] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [freed, setFreed] = useState<number | null>(null)
@@ -415,186 +315,102 @@ function LocalModelCard() {
   }, [st?.state])
 
   if (st === null) {
-    return (
-      <SettingsGroup label={<Trans>Integrato</Trans>}>
-        <div className="flex min-h-row items-center px-4 text-body text-muted-foreground">…</div>
-      </SettingsGroup>
-    )
+    return <SettingsGroup label={<Trans>Integrato</Trans>}><SettingsNote>…</SettingsNote></SettingsGroup>
   }
   const m = st.model
+  const size = m.sizeGb.toLocaleString(i18n.locale)
+  const ram = m.ramUseGb.toLocaleString(i18n.locale)
   const inProgress = st.state === 'downloading' || st.state === 'paused' || st.state === 'error'
   const pct = inProgress && st.progress && st.progress.total > 0
     ? Math.floor((st.progress.bytes / st.progress.total) * 100)
-    : null
+    : 0
   // LC2: Annulla SOLO col download attivo; Riprendi (Range) e Ricomincia
   // (cancella il .part) con paused e con error
   const actions = localModelCardActions(st.state)
-  const notEligible = st.eligibility.status === 'unsupported'
-  const strong = st.eligibility.status === 'discouraged'
-  const noSpace = st.eligibility.status === 'no-space'
+  const { status, neededGb, freeGb } = st.eligibility
+  const installed = st.state === 'ready' || st.state === 'running'
+  const start = (call: () => Promise<{ error?: string }>): void => {
+    setInstallError(null)
+    void call().then((r) => { if (r.error) setInstallError(r.error); refresh() })
+  }
 
   return (
     <SettingsGroup label={<Trans>Integrato</Trans>}>
-      <div className="px-4 py-row-pad">
-        <div className="flex items-center gap-2">
-          <Text as="span" weight="medium" shrink={false}>{m.label}</Text>
-          {st.state === 'running' && <span className="shrink-0 rounded-full bg-chart-2/15 px-2 py-1 text-caption text-chart-2"><Trans>In esecuzione</Trans></span>}
-          {st.state === 'ready' && <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground"><Trans>Pronto</Trans></span>}
-        </div>
-        <Text size="small" tone="muted" shrink={false} className="mt-1">
-          <Trans>{m.sizeGb} GB · {m.source} · {m.license} · RAM ~{m.ramUseGb} GB</Trans>
-        </Text>
-
-        {/* l'avviso onesto (L4: la stessa idea dell'onboarding) */}
-        {st.state !== 'not-installed' && (
-          <Text size="small" tone="muted" shrink={false} className="mt-2">
-            <Trans>Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud.</Trans>
-          </Text>
-        )}
-
-        {notEligible && (
-          <Text size="small" tone="destructive" shrink={false} className="mt-2"><Trans>Non disponibile su questa macchina.</Trans></Text>
-        )}
-        {strong && (
-          <p className="mt-2 text-small text-amber-600 dark:text-amber-400">
-            <Trans>Attenzione: con meno di {m.minRamGb} GB di RAM sarà lento e potrebbe bloccare il Mac.</Trans>
-          </p>
-        )}
-        {noSpace && (
-          <p className="mt-2 text-small text-amber-600 dark:text-amber-400">
-            {st.eligibility.neededGb !== undefined
-              ? <Trans>Servono {st.eligibility.neededGb} GB di spazio libero (liberi: {st.eligibility.freeGb ?? '—'}).</Trans>
-              : <Trans>Spazio su disco insufficiente.</Trans>}
-          </p>
-        )}
-
-        {inProgress && (
-          <div className="mt-3">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct ?? 0}%` }} />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className={`text-small ${st.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {st.state === 'downloading' && <Trans>Download {pct ?? 0}%</Trans>}
-                {st.state === 'paused' && <Trans>Download in pausa · {pct ?? 0}%</Trans>}
-                {st.state === 'error' && <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>}
-              </p>
-              <div className="flex items-center gap-2">
-                {actions.cancel && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { void api.localModelCancel().then(refresh) }}
-                  >
-                    <Trans>Annulla</Trans>
-                  </Button>
-                )}
-                {actions.resume && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setInstallError(null)
-                      void api.localModelInstall().then((r) => { if (r.error) setInstallError(r.error); refresh() })
-                    }}
-                  >
-                    <Trans>Riprendi</Trans>
-                  </Button>
-                )}
-                {actions.restart && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setInstallError(null)
-                      void api.localModelRestart().then((r) => { if (r.error) setInstallError(r.error); refresh() })
-                    }}
-                  >
-                    <Trans>Ricomincia</Trans>
-                  </Button>
-                )}
-              </div>
-            </div>
+      <div>
+        <SettingsRow
+          title={<Trans>Modello integrato</Trans>}
+          description={<Trans>{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso.</Trans>}
+          control={installed ? <>
+            {st.state === 'running'
+              ? <Text as="span" tone="ok" shrink={false}><Trans>In esecuzione</Trans></Text>
+              : <Text as="span" tone="muted" shrink={false}><Trans>Pronto</Trans></Text>}
+            {!removing && freed === null && <Button variant="destructive" size="sm" onClick={() => setRemoving(true)}><Trans>Rimuovi</Trans></Button>}
+          </> : st.state === 'not-installed' && status !== 'unsupported' && !confirm
+            ? <Button variant="secondary" size="sm" onClick={() => setConfirm(true)}><Trans>Installa</Trans></Button>
+            : inProgress ? <>
+              {actions.cancel && <Button variant="secondary" size="sm" onClick={() => { void api.localModelCancel().then(refresh) }}><Trans>Annulla</Trans></Button>}
+              {actions.resume && <Button variant="secondary" size="sm" onClick={() => start(api.localModelInstall)}><Trans>Riprendi</Trans></Button>}
+              {actions.restart && <Button variant="ghost" size="sm" onClick={() => start(api.localModelRestart)}><Trans>Ricomincia</Trans></Button>}
+            </> : undefined}
+        />
+        {inProgress && <>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t`Modello integrato`}>
+            <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
           </div>
+          <SettingsNote tone={st.state === 'error' ? 'destructive' : 'muted'}>
+            {st.state === 'downloading' && <Trans>Download {pct}%</Trans>}
+            {st.state === 'paused' && <Trans>Download in pausa, {pct}%</Trans>}
+            {st.state === 'error' && <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>}
+          </SettingsNote>
+        </>}
+        {status === 'unsupported' && <SettingsNote tone="destructive"><Trans>Non disponibile su questa macchina.</Trans></SettingsNote>}
+        {status === 'discouraged' && <SettingsNote className="text-waiting">
+          <Trans>Attenzione: con meno di {m.minRamGb} GB di RAM sarà lento e potrebbe bloccare il Mac.</Trans>
+        </SettingsNote>}
+        {status === 'no-space' && <SettingsNote className="text-waiting">
+          {neededGb !== undefined
+            ? <Trans>Servono {neededGb} GB di spazio libero (liberi: {freeGb ?? '—'}).</Trans>
+            : <Trans>Spazio su disco insufficiente.</Trans>}
+        </SettingsNote>}
+        {st.state === 'not-installed' && status !== 'unsupported' && confirm && (
+          <SettingsConfirm
+            question={<Trans>Installare {m.label} da {m.source}, licenza {m.license}? Occupa {size} GB e usa circa {ram} GB di memoria.</Trans>}
+            onCancel={() => setConfirm(false)}
+          >
+            <Button size="sm" onClick={() => { setConfirm(false); start(api.localModelInstall) }}><Trans>Installa</Trans></Button>
+          </SettingsConfirm>
         )}
-
-        {st.state === 'not-installed' && !notEligible && (
-          <div className="mt-3">
-            {confirm ? (
-              <Text as="div" size="small" shrink={false} className="flex flex-wrap items-center gap-2">
-                <span>
-                  <Trans>Installare {m.label} ({m.sizeGb} GB) da {m.source}, licenza {m.license}?</Trans>
-                </span>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setConfirm(false)
-                    setInstallError(null)
-                    void api.localModelInstall().then((r) => { if (r.error) setInstallError(r.error); refresh() })
-                  }}
-                >
-                  <Trans>Installa</Trans>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
-                  <Trans>Annulla</Trans>
-                </Button>
-              </Text>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setConfirm(true)}
-                >
-                  <Trans>Installa il modello integrato</Trans>
-                </Button>
-                <Text as="span" size="small" tone="muted" shrink={false}>
-                  <Trans>Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud. Va bene per prove e cose semplici; per lavori affidabili ti consiglio un modello cloud.</Trans>
-                </Text>
-              </div>
-            )}
-          </div>
+        {installed && removing && (
+          <SettingsConfirm question={<Trans>Rimuovere il modello e liberare {size} GB?</Trans>} onCancel={() => setRemoving(false)}>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                void api.localModelRemove()
+                  .then((r) => { setFreed(r.freedGb); setRemoving(false); refresh() })
+                  .catch(() => setRemoving(false))
+              }}
+            >
+              <Trans>Rimuovi</Trans>
+            </Button>
+          </SettingsConfirm>
         )}
-
-        {(st.state === 'ready' || st.state === 'running') && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {removing ? (
-              <>
-                <Text as="span" size="small" tone="destructive" shrink={false}><Trans>Rimuovere il modello e liberare {m.sizeGb} GB?</Trans></Text>
-                {/* la CONFERMA di un'azione distruttiva: il bottone distruttivo, pieno */}
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    void api.localModelRemove()
-                      .then((r) => { setFreed(r.freedGb); setRemoving(false); refresh() })
-                      .catch(() => setRemoving(false))
-                  }}
-                >
-                  <Trans>Rimuovi</Trans>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setRemoving(false)}>
-                  <Trans>Annulla</Trans>
-                </Button>
-              </>
-            ) : freed !== null ? (
-              <Text as="span" size="small" tone="ok" shrink={false}><Trans>Liberati {freed} GB.</Trans></Text>
-            ) : (
-              // quieta: rossa solo nel testo — la conferma viene dopo
-              <Button variant="ghost" size="sm" className={ROSSA_QUIETA} onClick={() => setRemoving(true)}>
-                <Trans>Rimuovi</Trans>
-              </Button>
-            )}
-          </div>
-        )}
-
-        {installError && (
-          <Text size="small" tone="destructive" shrink={false} className="mt-2">{installError}</Text>
-        )}
-        {st.server.lastError && (
-          <Text size="small" tone="destructive" shrink={false} className="mt-2">{st.server.lastError}</Text>
-        )}
+        {installed && freed !== null && <SettingsNote><Trans>Liberati {freed} GB.</Trans></SettingsNote>}
+        {installError && <SettingsNote tone="destructive">{installError}</SettingsNote>}
+        {st.server.lastError && <SettingsNote tone="destructive">{st.server.lastError}</SettingsNote>}
       </div>
     </SettingsGroup>
+  )
+}
+
+/** A question under a row, with its answer and the way back. */
+function SettingsConfirm({ question, children, onCancel }: { question: ReactNode; children: ReactNode; onCancel(): void }): ReactNode {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pb-row-pad">
+      <Text size="small" className="flex-1">{question}</Text>
+      {children}
+      <Button variant="ghost" size="sm" onClick={onCancel}><Trans>Annulla</Trans></Button>
+    </div>
   )
 }
 
@@ -650,13 +466,13 @@ function ProviderDetail({ provider, onDone }: { provider: ProviderPublic; onDone
         : t`La prova non è riuscita`
 
   return (
-    <div className="px-4 py-row-pad">
+    <div className="py-row-pad"><Card>
       {/* la testata della scheda: il logo da 40 e il nome — lo stesso di prima (il titolo di riga), così si capisce che la riga si è aperta */}
       <div className="flex items-center gap-row-gap">
         <ProviderMark kind={provider.kind} name={name || provider.name} />
         <Text as="strong" weight="medium" truncate className="flex-1">{name || provider.name}</Text>
         <Button variant="ghost" icon size="sm" aria-label={t`Chiudi`} onClick={onDone}>
-          <ChevronDown className="size-4" />
+          <Icon icon={X} />
         </Button>
       </div>
 
@@ -786,7 +602,7 @@ function ProviderDetail({ provider, onDone }: { provider: ProviderPublic; onDone
           </Button>
         </div>
       </div>
-    </div>
+    </Card></div>
   )
 }
 

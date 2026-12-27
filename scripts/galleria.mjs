@@ -319,14 +319,14 @@ const scartaTraduzioni = (s) => s.eval('return window.__sandbotTraduzioniMancant
 const RIGA_OLLAMA = `(() => {
   const nome = [...document.querySelectorAll('span[title="Ollama (locale)"]')].find((s) => s.getClientRects().length)
   if (!nome) return 'la riga «Ollama (locale)» non c\\'è'
-  const riga = nome.closest('[role="button"]')
+  const riga = nome.closest('[data-testid="source-row"]')
   if (!riga) return 'la riga «Ollama (locale)» non è una riga di provider'
   // il sottotitolo è la riga che inizia con «Sul tuo Mac»: si cerca nella riga, non per posizione
   const sotto = [...riga.querySelectorAll('span')].map((s) => (s.textContent ?? '').replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('Sul tuo Mac')) ?? '(senza sottotitolo)'
-  const stato = riga.lastElementChild ? (riga.lastElementChild.textContent ?? '').replace(/\\s+/g, ' ').trim() : '(senza stato)'
-  return sotto === 'Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato' && stato === 'Collegato'
+  const stato = ['Collegato', 'Non risponde'].find((t) => [...riga.querySelectorAll('span')].some((s) => (s.textContent ?? '').trim() === t)) ?? '(senza stato)'
+  return sotto === 'Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli' && stato === 'Collegato'
     ? null
-    : 'sottotitolo «' + sotto + '», stato «' + stato + '» (atteso: «Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato» e «Collegato», dal servizio finto)'
+    : 'sottotitolo «' + sotto + '», stato «' + stato + '» (atteso: «Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli» e «Collegato», dal servizio finto)'
 })()`
 
 /**

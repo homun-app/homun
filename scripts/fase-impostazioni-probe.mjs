@@ -11,7 +11,7 @@
 //   I1  il popover del ModelSelect aperto (chiaro e scuro), la ricerca e i
 //       provider da collegare con «Collega»;
 //   I2  la pagina Modelli a tre gruppi: riserva aggiunta e SPOSTATA, provider
-//       aperto SUL POSTO, «+ Aggiungi provider» con elenco e collegamento
+//       aperto SUL POSTO, «Aggiungi una fonte» e collegamento
 //       RIUSCITO al server finto;
 //   I4  i tre modi delle Approvazioni: Automatico con regole, la CONFERMA di
 //       «Non chiedere», le regole per strumento sotto Avanzate;
@@ -367,7 +367,6 @@ const scrollIntoView = (pageEval, selectorExpr) => pageEval(`
  *  29ee13fc2), non <button>: cercando il tag la riga del provider non si trovava. Il
  *  combobox di una riserva (anche lui porta il nome del provider) resta fuori. Mai per tag
  *  né per classe di stile. */
-const RIGHE_CLICCABILI = `[...document.querySelectorAll('[role="dialog"] [role="button"], [role="dialog"] button')].filter((b) => b.getAttribute('role') !== 'combobox')`
 
 /** La TONALITÀ (gradi 0–360; −1 se non si legge) del colore CALCOLATO di un elemento, in
  *  oklch (come lo dà Tailwind 4), in rgb o in color(srgb …). Serve a dire se un testo è
@@ -616,13 +615,10 @@ try {
     await r.shot('i2-riserve.png')
 
     // il provider si apre SUL POSTO (riga → dettaglio con nome, chiave, prova, modelli).
-    // la riga è un bottone che NON è il combobox di una riserva (anche lei porta il nome).
-    // Fase barra-ritocchi (chiusura): la si cerca per RUOLO (RIGHE_CLICCABILI), non per tag
     await r.pageEval(`
-      const row = ${RIGHE_CLICCABILI}
-        .find((b) => b.textContent.includes('OpenAI (finto)') && b.offsetParent !== null)
-      if (!row) throw new Error('riga del provider non trovata')
-      row.click()
+      const apri = document.querySelector('[role="dialog"] [data-testid="source-row"] [aria-label="Apri OpenAI (finto)"]')
+      if (!apri) throw new Error('riga della fonte non trovata')
+      apri.click()
       return 'aperto'
     `)
     check('I2c il provider si apre sul posto (nome, chiave ••••, prova automatica)',
@@ -635,40 +631,34 @@ try {
     await clickText(r.pageEval, 'Salva', '[role="dialog"] button', true)
     await sleep(600)
 
-    // «+ Aggiungi provider»: elenco con ricerca, poi collegamento RIUSCITO
-    await clickText(r.pageEval, 'Aggiungi provider', 'button', true)
-    // i tipi sono righe del catalogo ui/ (role="button"): per RUOLO, non per tag —
-    // fase barra-ritocchi (chiusura)
-    check('I2e il foglio di collegamento apre l\'elenco dei tipi (con ricerca)',
-      await r.waitDom(`!!document.querySelector('input[placeholder*="Cerca (Ollama"]') && ${RIGHE_CLICCABILI}.some((b) => b.textContent.includes('Anthropic'))`, 8000))
+    // «Aggiungi una fonte»: la scheda in cima alla pagina, poi collegamento RIUSCITO
+    await clickText(r.pageEval, 'Aggiungi una fonte', 'button', true)
+    check('I2e «Aggiungi una fonte» apre la scheda in cima, coi servizi e gli altri due modi',
+      await r.waitDom(`(() => { const s = document.querySelector('[data-testid="add-source"]'); return !!s && [...s.querySelectorAll('option')].some((o) => o.value === 'mistral') && s.querySelectorAll('[role="radio"]').length === 3 })()`, 8000))
     await r.shot('i2-aggiungi-provider.png')
-    // la cattura di fondo prova che l'elenco arriva fino a «Un altro server»
     await r.pageEval(`
-      const group = [...document.querySelectorAll('p')].find((x) => x.textContent.trim() === 'Un altro server')
-      group?.scrollIntoView({ block: 'center' })
-      return group ? 'fondo' : 'niente'
+      const s = document.querySelector('[data-testid="add-source"] select')
+      s.value = 'mistral'
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+      return s.value
     `)
-    await sleep(300)
-    await r.shot('i2-aggiungi-provider-fondo.png')
-    // la riga del tipo è un FlatRow del catalogo ui/ (role="button"): per RUOLO, non per tag
-    await clickText(r.pageEval, 'Mistral', '[role="dialog"] [role="button"]')
     await sleep(400)
-    // Avanzate → baseUrl del server finto; chiave finta; la prova parte da sola
-    await clickText(r.pageEval, 'Avanzate', 'button')
+    // Avanzate → l'indirizzo del server finto; chiave finta; la prova parte da sola
+    await clickText(r.pageEval, 'Avanzate', '[data-testid="add-source"] button', true)
     await sleep(300)
-    await setInput(r.pageEval, 'input[placeholder="Base URL"]', OPENAI_BASE)
+    await setInput(r.pageEval, 'input#add-source-address', OPENAI_BASE)
     await sleep(250)
     await setInput(r.pageEval, 'input#sandbot-addprovider-key', 'chiave-finta-di-prova')
     check('I2f la prova della chiave contro il server finto passa',
-      await r.waitDom(`[...document.querySelectorAll('p')].some((p) => p.textContent.includes('2 modelli disponibili'))`, 15_000))
+      await r.waitDom(`document.querySelector('[data-testid="add-source"]')?.textContent.includes('2 modelli disponibili')`, 15_000))
     await r.shot('i2-collega-mistral.png')
-    await clickText(r.pageEval, 'Collega Mistral', 'button')
+    await clickText(r.pageEval, 'Collega', '[data-testid="add-source"] button', true)
     await sleep(900)
     const providersNow = await r.rpc('listProviders()')
     check('I2g Mistral (finto) collegato: il conteggio dei provider cresce di uno',
       Array.isArray(providersNow) && providersNow.length === 4 && providersNow.some((p) => p.kind === 'mistral'),
       `provider: ${providersNow?.map((p) => p.kind).join(', ')}`)
-    await scrollIntoView(r.pageEval, `${RIGHE_CLICCABILI}.find((b) => b.textContent.includes('Mistral'))`)
+    await scrollIntoView(r.pageEval, `[...document.querySelectorAll('[data-testid="source-row"]')].find((b) => b.textContent.includes('Mistral'))`)
     await sleep(400)
     await r.shot('i2-collegato.png')
 
