@@ -203,7 +203,7 @@ vi.mock('../../store/db', () => ({
   // fase 6: outbox (i messaggi non urgenti dei turni automatici restano trattenuti)
   heldOutboxForAgent: (agentId: string) => h.db.outbox.filter((o) => o.agent_id === agentId),
   listGrants: () => h.db.grants.map((g, i) => ({ id: i + 1, tool: g.tool, target: g.target, createdAt: 0, agentId: (g as { agentId?: string | null }).agentId ?? null, expiresAt: (g as { expiresAt?: number | null }).expiresAt ?? null })),
-  addGrant: (tool: string, target: string) => { h.db.grants.push({ tool, target }) },
+  addGrant: (tool: string, target: string, _scope?: string, _expires?: number, agentId?: string | null) => { h.db.grants.push({ tool, target, ...(tool === 'fill_credential' ? { agentId } : {}) }) },
   // fase 4: CRUD routine per update_state (verdetto del gate + esecuzione)
   getRoutine: (id: number) => h.db.routines.find((r) => r.id === id) ?? null,
   createRoutine: (agentId: string, title: string, prompt: string, schedule: string, opts: { enabled?: number; provenance?: string; description?: string; timezone?: string } = {}) => {
@@ -13679,4 +13679,15 @@ describe('dedicated sandbox screen model', () => {
       } else expect(h.db.entries.some(e => e.meta?.turnEnd === 'STOPPED')).toBe(true)
     } finally { capture.mockRestore() }
   })
+})
+
+it.each([[undefined, AGENT], ['bot', AGENT], ['all', null]] as const)('a login allowed always on a site holds for the bot that asked (%s)', async (scope, owner) => {
+  h.llm.queue = [{ toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'curl https://example.test' }) }] }, { text: 'fine' }]
+  const turn = runTurn(AGENT, 'accedi', emit)
+  await vi.waitFor(() => expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy())
+  const card = h.db.entries.find((e) => e.kind === 'approval')!
+  card.meta = { ...card.meta, tool: 'fill_credential', fill: { loginId: 'login_a', origin: 'https://example.test' } }
+  resolveApproval(AGENT, String(card.meta.approvalId), 'allow', 'always', scope)
+  await turn
+  expect(h.db.grants).toEqual([{ tool: 'fill_credential', target: 'login_a|https://example.test', agentId: owner }])
 })
