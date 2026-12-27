@@ -1,4 +1,5 @@
 import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT } from '../../../main/agent/group-turns'
+import { canCoordinate } from '../lib/team-members'
 import { InstructionEditor } from './InstructionEditor'
 // Pannello destro (fase 16b, S4 → fase pagine G3): il pannello del BOT a Due
 // schede — Attività · Libreria (catture 12 e 13). In cima la mascotte grande
@@ -1586,6 +1587,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
   // K2 (fase team-bot): si aggiunge alla squadra solo un bot VIVO (gli
   // archiviati e gli eliminati non sono candidati)
   const notIn = agents.filter((a) => !a.parentId && !a.archivedAt && !a.deletedAt && !group.members.some((m) => m.agentId === a.id))
+  const leads = canCoordinate(group, agents)
   const overlay = layout.panel === 'overlay'
   return (
     <aside
@@ -1691,7 +1693,8 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               aria-label={i18n.t(msg`Coordinatore`)}
               onChange={(e) => { setBusy(true); void groupUpdate(group.id, { coordinatorId: e.target.value }).finally(() => setBusy(false)) }}
             >
-              {group.members.map((m) => (
+              {!leads.some((m) => m.agentId === group.coordinatorId) && <option value={group.coordinatorId ?? ''} disabled>{i18n.t(msg`Scegli un bot`)}</option>}
+              {leads.map((m) => (
                 <option key={m.agentId} value={m.agentId}>{m.name}</option>
               ))}
             </select>

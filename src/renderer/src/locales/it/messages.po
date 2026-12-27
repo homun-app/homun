@@ -13069,6 +13069,7 @@ msgstr "Cronologia"
 msgid "In attesa di te"
 msgstr "In attesa di te"
 
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Scegli un bot"
 msgstr "Scegli un bot"

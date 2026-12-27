@@ -650,3 +650,21 @@ describe('DS4 · le classi dei file del pannello, nel CSS vero compilato da Tail
     expect(deadClasses(css, [...all, 'h-controlsm', 'gap-row-gapp'])).toEqual(['h-controlsm', 'gap-row-gapp'])
   })
 })
+
+describe('who answers in a team', () => {
+  const choices = (coordinatorId: string): string[] => {
+    const member = (agentId: string, name: string) => ({ agentId, name, coordinator: agentId === coordinatorId })
+    const group = { id: 7, name: 'Ufficio', description: '', createdBy: 'user', coordinatorId, members: [member('a', 'Anna'), member('b', 'Bruno'), member('c', 'Carla')], createdAt: 1, lastMessageAt: null, autonomy: 'box' }
+    setStoreStateForRender(useStore, {
+      ...STORE, openGroupId: 7, groups: [group], groupOverview: { members: [], produced: [] },
+      agents: [agent({ id: 'a', name: 'Anna' }), agent({ id: 'b', name: 'Bruno', archivedAt: 5 }), agent({ id: 'c', name: 'Carla' })]
+    } as never)
+    return findAll(render(createElement(RightPanel, { layout: LAYOUT })), (n) => n.tag === 'option').map(textOf)
+  }
+  it('offers only the bots that can, without the archived ones', () => {
+    expect(choices('a')).toEqual(['Anna', 'Carla'])
+  })
+  it('does not show another bot as chosen when the one in charge is archived', () => {
+    expect(choices('b')).toEqual(['Scegli un bot', 'Anna', 'Carla'])
+  })
+})

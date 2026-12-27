@@ -13069,6 +13069,7 @@ msgstr "History"
 msgid "In attesa di te"
 msgstr "Waiting for you"
 
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Scegli un bot"
 msgstr "Choose a bot"
