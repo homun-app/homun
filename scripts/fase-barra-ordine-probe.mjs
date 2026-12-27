@@ -441,7 +441,7 @@ try {
     const savedBefore = await s.rpc(`settingsGet('sidebar.sectionOrder', null)`)
     // Attività nuova su un bot dell'ultima sezione («Spesa» in «Casa»): messaggio vero al modello finto
     await s.eval(`document.querySelector('[data-agent="agent_bo_spesa"] button')?.click(); return true`)
-    await s.attendi(`document.querySelector('[data-agent="agent_bo_spesa"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'chat di Spesa aperta' })
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_spesa"]')?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'chat di Spesa aperta' })
     const reqPrima = modello.requests.length
     await s.eval(`(() => {
       const ta = document.querySelector('form textarea')
@@ -609,7 +609,7 @@ try {
     await s.mouse({ type: 'mouseMoved', x: rowPt.x, y: rowPt.y })
     await s.mouse({ type: 'mousePressed', x: rowPt.x, y: rowPt.y, button: 'left', buttons: 1, clickCount: 1 })
     await s.mouse({ type: 'mouseReleased', x: rowPt.x, y: rowPt.y, button: 'left', buttons: 0, clickCount: 1 })
-    const chatOpened = await s.attendi(`document.querySelector(${JSON.stringify(targetSel)})?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'clic apre chat di Ordini' }).catch(() => false)
+    const chatOpened = await s.attendi(`document.querySelector(${JSON.stringify(targetSel)})?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'clic apre chat di Ordini' }).catch(() => false)
 
     // b) Doppio clic CDP vero sul nome → apre input rinomina in linea
     const namePt = await s.eval(`return (() => {
@@ -753,7 +753,7 @@ try {
   await premiCmdBackslash(s)
   await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra riaperta per scegliere Appunti' })
   await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
-  await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'chat Appunti aperta' })
+  await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'chat Appunti aperta' })
   // Semina paused-for-approval su Bollette nel DB e ricarica
   withDb(s, (db) => {
     db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = 'agent_bo_bollette'`).run()
@@ -837,7 +837,7 @@ try {
     await premiCmdBackslash(s)
     await s.attendi(`!!document.querySelector('aside nav [data-agent="agent_bo_appunti"]')`, { entro: 6_000, motivo: 'barra aperta per Appunti (17)' })
     await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
-    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti aperto (17)' })
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'Appunti aperto (17)' })
     await premiCmdBackslash(s)
     await s.attendi(`${NO_VISIBLE_ASIDE} && (document.querySelector('[data-testid="attention-pill-waiting"]')?.textContent ?? '').trim() === '19'`, { entro: 6_000, motivo: '19 voci in attesa con Appunti aperto' })
     holdEnabled = true
@@ -894,7 +894,7 @@ try {
     await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
     await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro approvazioni chiuso' })
     await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
-    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-muted')`, { entro: 5_000, motivo: 'Appunti selezionato (18)' })
+    await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'Appunti selezionato (18)' })
     await premiCmdBackslash(s)
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="attention-pill"]')`, { entro: 6_000, motivo: 'barra chiusa con pillola (18)' })
 
@@ -955,10 +955,11 @@ try {
     })
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa per top-search' })
     await s.eval(`document.querySelector('[data-testid="top-search"]')?.click(); return true`)
-    await s.attendi(`!!document.querySelector('aside input[type="search"], aside input[placeholder]') && document.activeElement?.tagName === 'INPUT'`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
-    const searchFocused = await s.eval(`const ae = document.activeElement; return !!document.querySelector('aside nav') && ae?.tagName === 'INPUT' && !!ae.closest('aside')`)
+    // «Cerca» è una finestra al centro, come nei mockup approvati
+    await s.attendi(`document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
+    const searchFocused = await s.eval(`return document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`)
     await premiEsc(s)
-    await premiCmdBackslash(s)
+    await s.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'ricerca chiusa' })
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa per top-new' })
     await s.eval(`document.querySelector('[data-testid="top-new"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[role="dialog"]')`, { entro: 6_000, motivo: 'dialogo Nuovo aperto da top-new' })

@@ -403,8 +403,8 @@ try {
   callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TA)
   callTool('browser_type', { ref: 'e4', text: 'Rossi Srl', submit: true }, TA)
   const TC = ['You are Competitoor', 'concorsi']
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
   callTool('browser_type', { ref: 'e4', text: 'Domanda gara', submit: true }, TC)
   // Ricerche lavora per sempre: la sua richiesta non riceve mai risposta
   hold(['You are Ricerche', 'ricerche:'])
@@ -438,8 +438,8 @@ try {
     [liberi[2], 'newsletter: riepiloga la settimana'],
     [liberi[3], 'analisi: confronta i prezzi'],
     [liberi[4], 'bilanci: chiudi il mese'],
-    [archivio, 'bozza-archivio: manda il sollecito di Rossi Srl'],
-    [liberi[1], 'concorsi: prepara la domanda per la gara']
+    [archivio, 'bozza-archivio: manda il sollecito di Rossi Srl da https://spa.example/prenota'],
+    [liberi[1], 'concorsi: prepara la domanda per la gara su https://spa.example/prenota']
   ]) {
     if (!(await selectBot(bot.name))) throw new Error(`selezione di ${bot.name} non riuscita`)
     await sendMessage(msg)
@@ -456,11 +456,9 @@ try {
     const idx = (t) => texts.findIndex((x) => x.includes(t))
     return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), att: texts.findIndex((x) => x === 'Attività'), lib: texts.findIndex((x) => x === 'Libreria') }
   `)
-  // PL1 (fase plugin): «Plugin» tra «Da approvare» e «Attività»
-  // fase aspetto A2.1 (sostituisce la R3 di fase ritocchi-beta31): la navigazione fissa sta TUTTA in alto —
-  // Nuovo, Da approvare, Plugin, Attività, Libreria — e le chat (il principale, «la tua chat») vengono dopo
-  check('l\'ordine delle fisse (fase aspetto A2.1): Nuovo, Da approvare, Plugin, Attività, Libreria, poi le chat (la tua chat)',
-    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.plugin > fixedOrder.appr && fixedOrder.att > fixedOrder.plugin && fixedOrder.lib > fixedOrder.att && fixedOrder.bot > fixedOrder.lib,
+  // la navigazione fissa sta tutta in alto, nell'ordine dei mockup approvati, e le chat vengono dopo
+  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, Attività, poi le chat (la tua chat)',
+    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.lib > fixedOrder.appr && fixedOrder.plugin > fixedOrder.lib && fixedOrder.att > fixedOrder.plugin && fixedOrder.bot > fixedOrder.att,
     JSON.stringify(fixedOrder))
 
   // =========== 2. TOLTO (fase aspetto A2.2) ===========
@@ -545,6 +543,9 @@ try {
   const finito = await pageEval(`return window.__finitoSeen === true`)
   check('la squadra ha finito: il segno «finito» è comparso (catturato dall\'osservatore)', finito, String(finito))
 
+  // un bot appena nato si presenta: finché nessuno lo guarda ha finito qualcosa. Report qui è già stato visto
+  await pageEval(`const a = (await window.sandbot.listAgents()).find((x) => x.name === 'Report'); await window.sandbot.agentSeen(a.id, a.unread); return true`)
+  await waitDom(`![...document.querySelectorAll('aside button')].find((b) => b.textContent.trim() === 'Report')?.querySelector('[data-testid="row-state"]')`)
   // =========== 9. la riga di un fermo è solo il nome: niente ora, niente segno ===========
   const fermo = await pageEval(`
     const riga = [...document.querySelectorAll('aside nav div[data-agent]')].find((r) => r.querySelector('[data-testid="row-name"]')?.textContent.trim() === 'Report')

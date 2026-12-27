@@ -47,6 +47,7 @@ try {
   assert.equal(JSON.stringify(await s.rpc(`getEntries(${bot},0)`)).includes(label),false)
   await s.eval('location.reload();return true')
   await wait(account + "?.textContent==='Alex Demo'",'reloaded name')
+  await wait(`[...document.querySelectorAll('[data-testid=row-name]')].some(x=>x.textContent.includes(${JSON.stringify(ctx.teamName)}))`,'reloaded team')
   await s.eval(`[...document.querySelectorAll('[data-testid=row-name]')].find(x=>x.textContent.includes(${JSON.stringify(ctx.teamName)})).click();return true`)
   await wait("document.querySelector('main').innerText.includes('Controllo squadra 085')",'team chat')
   await s.tema('scuro')

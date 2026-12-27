@@ -2,7 +2,7 @@
 // eliminazione con ripristino e cartelle del Mac collegate.
 import { deliveryTransaction } from '../../main/store/delivery'
 import { approvalsMode } from '../../main/agent/auto-review'
-import { retireAgent } from './support'
+import { bringBackAgent, retireAgent } from './support'
 import { importPersonal } from '../../main/templates/personal'
 import { releaseWaitingRequests } from '../model-waiting'
 import { exportCopy, importCopy, previewCopy } from '../../main/templates/copy'
@@ -150,13 +150,11 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
       return { ok: true }
     },
     'agents:unarchive': ([id]) => {
-      store.setAgentArchived(id as string, null)
-      emit({ type: 'agents' })
+      bringBackAgent(id as string, 'archive', emit)
       return { ok: true }
     },
     'agents:restore': ([id]) => {
-      store.setAgentDeleted(id as string, null)
-      emit({ type: 'agents' })
+      bringBackAgent(id as string, 'delete', emit)
       return { ok: true }
     },
     // fase 7: il bot principale è UNO (setting mainAgentId) — si cambia dalle

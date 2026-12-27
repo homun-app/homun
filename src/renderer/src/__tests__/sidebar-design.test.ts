@@ -143,11 +143,12 @@ describe('barra: le righe', () => {
   })
 
   it('la voce aperta ha il fondo della riga attiva, e nessun altro peso o colore', () => {
-    for (const [patch, voce] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: '' }, 'Libreria'], [{ sidebarSearchOpen: true }, 'Cerca']] as const) {
+    for (const [patch, voce] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: '' }, 'Libreria'], [{ sidebarSearchOpen: true }, null]] as const) {
       const tree = renderSidebar(layoutFull, { openGroupId: null, activeId: null, ...patch })
       const accese = findAll(tree, (n) => has(n, 'bg-sidebar-accent'))
-      expect(accese.map(textOf), voce).toEqual([voce])
-      expect(findAll(accese[0]!, (n) => has(n, 'font-medium') || has(n, 'text-primary'))).toEqual([])
+      // «Cerca» is a window over the page, not a place: its row stays as it is
+      expect(accese.map(textOf), String(voce)).toEqual(voce ? [voce] : [])
+      if (voce) expect(findAll(accese[0]!, (n) => has(n, 'font-medium') || has(n, 'text-primary'))).toEqual([])
     }
   })
 
@@ -292,6 +293,17 @@ describe('barra: oltre cinque righe', () => {
     expect(textOf(voce!)).toBe('Altri 3')
     expect(voce!.attrs['aria-expanded']).toBe('false')
     for (const c of [...RIGA, 'px-nav-inset', 'text-muted-foreground']) expect(has(voce!, c), c).toBe(true)
+  })
+
+  it('la squadra aperta resta in vista, sotto le prime cinque; le altre si contano al femminile', () => {
+    const groups = Array.from({ length: 8 }, (_, i) => group(i + 1, `Squadra ${i + 1}`, [{ agentId: 'b1', name: 'Ricerche', coordinator: true }], 'b1', Date.now() - i * 1_000))
+    const of = (openGroupId: number, list = groups): HtmlNode => findAll(renderSidebar(layoutFull, { groups: list, openGroupId }), (n) => n.attrs['data-section'] === 'teams' && n.tag === 'div')[0]!
+    const names = (n: HtmlNode): string[] => findAll(n, (x) => x.attrs['data-testid'] === 'row-name').map(textOf)
+    expect(names(of(8))).toEqual(['Squadra 1', 'Squadra 2', 'Squadra 3', 'Squadra 4', 'Squadra 5', 'Squadra 8'])
+    expect(textOf(more(of(8) as never)[0]!)).toBe('Altre 2')
+    expect(textOf(more(of(1) as never)[0]!)).toBe('Altre 3')
+    // the only one left out is the open one: nothing else to show
+    expect(more(of(6, groups.slice(0, 6)) as never)).toHaveLength(0)
   })
 
   it('se fra i nascosti qualcuno aspetta te, la voce lo dice', () => {

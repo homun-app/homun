@@ -493,7 +493,8 @@ function InlineName({ name, testid, onCommit, onCancel, placeholder, ariaLabel, 
           onCancel(true)
         }
       }}
-      onBlur={(e) => onCancel(e.relatedTarget === null)}
+      // the window that loses the focus also blurs the field, which stays the active element: what is being written is kept
+      onBlur={(e) => { if (document.activeElement !== e.currentTarget) onCancel(e.relatedTarget === null) }}
       // fase design (DS4): un campo da 32 (h-control-sm), come ogni controllo
       // piccolo. Fondo CARD col bordo, non fondo muted: la riga che si rinomina
       // è quasi sempre quella attiva, che ha già il fondo muted — il campo ci
@@ -1079,12 +1080,14 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
 }
 
 /** Oltre la quinta riga il resto sta dietro una sola voce, che dice quanti lì dentro ti aspettano. */
-function MoreRow({ hidden, waiting, expanded, onToggle }: { hidden: number; waiting: number; expanded: boolean; onToggle(): void }) {
+function MoreRow({ hidden, waiting, expanded, teams, onToggle }: { hidden: number; teams?: boolean; waiting: number; expanded: boolean; onToggle(): void }) {
   const { i18n } = useLingui()
   const resto = { waiting: expanded ? 0 : waiting }
+  // the only one left out is the open one, already in sight
+  if (!expanded && hidden === 0) return null
   return (
     <button className={cn(ROW, ROW_OFF, 'text-muted-foreground')} data-testid="sidebar-more" aria-expanded={expanded} onClick={onToggle}>
-      <span className="min-w-0 flex-1 truncate">{expanded ? i18n.t(msg`Mostra meno`) : i18n.t(msg`Altri ${hidden}`)}</span>
+      <span className="min-w-0 flex-1 truncate">{expanded ? i18n.t(msg`Mostra meno`) : teams ? i18n.t(msg`Altre ${hidden}`) : i18n.t(msg`Altri ${hidden}`)}</span>
       <Count n={resto.waiting} label={i18n.t(msg`${resto.waiting} ti aspettano`)} />
     </button>
   )
@@ -1509,6 +1512,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   // AH2 (fase aiutanti): il bot con un FIGLIO fermo su una card è «in attesa
   // di te» — i subagents si conoscono per il bot APERTO (chi lo guarda)
   const activeId = useStore((s) => s.activeId)
+  const openGroupId = useStore((s) => s.openGroupId)
   const subagents = useStore((s) => s.subagents)
   const openLibraryId = useStore((s) => s.openLibraryId)
   const openLibrary = useStore((s) => s.openLibrary)
@@ -1652,11 +1656,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt: lastSendAtMap, pins: sidebarPins })
   const orderedBots = orderRows(model.bots)
   const looseBots = orderedBots.filter((b) => !b.section)
-  const noSection = cutRows(looseBots, sectionOpen('bots'))
+  const isOpenBot = (b: SidebarBot): boolean => openGroupId === null && b.agent.id === activeId
+  const noSection = cutRows(looseBots, sectionOpen('bots'), isOpenBot)
   // fase barra-ordine (BO2): le sezioni nell'ordine STABILE — mai più per attività o per arrivo
   const sectionsOrder = visibleSectionOrder(model, sidebarSectionOrder)
   const namedSections = sectionsOrder.map(sectionOfKey).filter((s): s is string => !!s)
-  const teamsCut = cutRows(model.teams, sectionOpen('teams'))
+  const teamsCut = cutRows(model.teams, sectionOpen('teams'), (team) => team.group.id === openGroupId)
   // BR3: chi aspetta te DENTRO un gruppo — lo dice il titolo quando il gruppo è chiuso
   const teamsWaiting = model.teams.filter((team) => team.state === 'aspetta-te').length
   const botsWaiting = looseBots.filter((b) => b.waiting).length
@@ -1769,7 +1774,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
         {/* le voci fisse non scorrono con le chat */}
         <div data-testid="sidebar-nav-fixed" className="flex shrink-0 flex-col gap-1 px-2 pb-1">
           <NavRow icon={Plus} onClick={() => setNewBotOpen(true)}><Trans>Nuovo</Trans></NavRow>
-          <NavRow icon={Search} on={searchOpen} aria-haspopup="dialog" onClick={() => { setDrawerOpen(false); setSearchOpen(true) }}><Trans>Cerca</Trans></NavRow>
+          <NavRow icon={Search} aria-haspopup="dialog" onClick={() => { setDrawerOpen(false); setSearchOpen(true) }}><Trans>Cerca</Trans></NavRow>
           <ApprovalsRow />
           <NavRow icon={LibraryIcon} on={openLibraryId !== null} onClick={() => { openLibraryId === null ? openLibrary('') : openLibrary(null); if (openLibraryId === null) setActivityOpen(false) }}><Trans>Libreria</Trans></NavRow>
           <PluginRow />
@@ -1846,7 +1851,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                           <TeamRows key={team.group.id} mainId={model.main?.id} team={team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(groupKey(team.group.id))} drag={drag} />
                         ))}
                         {model.teams.length > SIDEBAR_ROW_LIMIT && (
-                          <MoreRow hidden={model.teams.length - SIDEBAR_ROW_LIMIT} waiting={model.teams.slice(SIDEBAR_ROW_LIMIT).filter((team) => team.state === 'aspetta-te').length} expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
+                          <MoreRow teams hidden={teamsCut.hidden.length} waiting={teamsCut.hidden.filter((team) => team.state === 'aspetta-te').length} expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
                         )}
                       </>
                     )}
@@ -1871,7 +1876,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                       <>
                         {noSection.visible.map((b) => botRow(b))}
                         {looseBots.length > SIDEBAR_ROW_LIMIT && (
-                          <MoreRow hidden={looseBots.length - SIDEBAR_ROW_LIMIT} waiting={looseBots.slice(SIDEBAR_ROW_LIMIT).filter((b) => b.waiting).length} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
+                          <MoreRow hidden={noSection.hidden.length} waiting={noSection.hidden.filter((b) => b.waiting).length} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
                         )}
                       </>
                     )}
@@ -1882,7 +1887,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               if (sec === null) return null
               const skey = `section.${sec}`
               const rows = orderRows(model.bots.filter((b) => b.section === sec))
-              const cut = cutRows(rows, sectionOpen(skey))
+              const cut = cutRows(rows, sectionOpen(skey), isOpenBot)
               return (
                 <div key={key} data-section={key} className={SECTION}>
                   <SectionHead
@@ -1900,7 +1905,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     <>
                       {cut.visible.map((b) => botRow(b))}
                       {rows.length > SIDEBAR_ROW_LIMIT && (
-                        <MoreRow hidden={rows.length - SIDEBAR_ROW_LIMIT} waiting={rows.slice(SIDEBAR_ROW_LIMIT).filter((b) => b.waiting).length} expanded={sectionOpen(skey)} onToggle={() => toggleSection(skey)} />
+                        <MoreRow hidden={cut.hidden.length} waiting={cut.hidden.filter((b) => b.waiting).length} expanded={sectionOpen(skey)} onToggle={() => toggleSection(skey)} />
                       )}
                     </>
                   )}
