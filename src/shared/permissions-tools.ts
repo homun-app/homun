@@ -46,9 +46,9 @@ const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approv
 /** What holds today for this exact tool or command: its own rule, or the wider one that covers it. */
 export function ruleInForce(cfg: PermissionsConfig, target: { tool: string; pattern: string }): PermissionMode {
   const of = (...patterns: string[]): PermissionMode | undefined => cfg.rules.find((r) => r.tool === target.tool && patterns.includes(r.pattern))?.mode
-  // «git» and «git *» also cover «git push»
+  // «git» and «git *» also cover «git push»: among them the first written wins, as in the engine
   const name = target.pattern.split(' ')[0]!
-  return of(target.pattern) ?? (target.tool === 'run-command' ? of(name, `${name} *`) : undefined) ?? toolRuleOf(cfg, target.tool)
+  return (target.tool === 'run-command' ? of(target.pattern, name, `${name} *`) : of(target.pattern)) ?? toolRuleOf(cfg, target.tool)
 }
 
 /**

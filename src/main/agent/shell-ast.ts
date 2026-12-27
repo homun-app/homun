@@ -129,12 +129,14 @@ function unquote(text: string): string {
   return text
 }
 
-function commandArgv(node: SyntaxNode, numbers = true): string[] {
+/** `all`: also the words only the shell will know (`$USER`), so that every option keeps its own value. */
+function commandArgv(node: SyntaxNode, all = true): string[] {
   const argv: string[] = []
   for (const child of node.namedChildren) {
     // command_name è il primo argomento; variable_assignment (FOO=bar cmd) e
     // i redirect non sono argomenti posizionali
-    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type) || (numbers && child.type === 'number')) {
+    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type) ||
+        (all && child.type !== 'variable_assignment' && child.type !== 'comment' && !child.type.endsWith('redirect'))) {
       argv.push(unquote(child.text))
     }
   }
@@ -203,7 +205,7 @@ function firstWords(name: string, args: string[]): number[] {
   const letters = VALUE_FLAGS[LAUNCHERS.has(name) ? name.replace(/^g/, '') : name]
   let own = LAUNCHERS_WITH_ARGUMENT.has(name) ? 1 : 0
   /** the word after an option: its value for sure, or perhaps */
-  let value: 'yes' | 'maybe' | null = null
+  let value = null as 'yes' | 'maybe' | null
   for (const [i, a] of plain.entries()) {
     const before = value
     value = null
@@ -212,7 +214,7 @@ function firstWords(name: string, args: string[]): number[] {
       if (a === '-' || a === '--' || a.includes('=')) continue
       // in `-uroot` the value is attached, in `-nu root` it is the next word
       const takes = letters === undefined || a.startsWith('--') ? -1 : [...a.slice(1)].findIndex((c) => letters.includes(c))
-      value = letters === undefined || a.startsWith('--') ? 'maybe' : takes === a.length - 2 ? 'yes' : null
+      value = before === 'maybe' || letters === undefined || a.startsWith('--') ? 'maybe' : takes === a.length - 2 ? 'yes' : null
       continue
     }
     // assignments, durations and priorities
@@ -256,9 +258,10 @@ function collectNames(argv: string[], nested: (line: string) => ShellCommand[], 
     if (line) inside(line)
   // `command -v curl` only looks where curl is
   } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? '')))) {
-    for (const i of firstWords(own, args)) start(i)
+    const words = firstWords(own, args)
+    for (const i of words) start(i)
     // `env -S'curl x'`, `env --split-string='curl x'`
-    if (own === 'env' || own === 'genv') for (const a of args) {
+    if (own === 'env' || own === 'genv') for (const a of args.slice(0, words.at(-1))) {
       const line = /^(?:-S|--split-string=)([^]+)$/.exec(a)?.[1]
       if (line) inside(line.replace(/^(['"])([^]*)\1$/, '$2'))
     }

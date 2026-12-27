@@ -145,7 +145,7 @@ describe('the other names of a command', () => {
     expect(await one('ls | xargs -I {} cp {} out')).toMatchObject({ also: ['cp'] })
     expect(await one('ls | xargs -I {} cp {} out')).not.toHaveProperty('hidden')
     expect(await one('timeout 5 grep curl notes.txt')).toMatchObject({ also: ['grep'] })
-    for (const line of ['env -i grep curl f', 'ls | xargs -0 grep curl', 'sudo -n -u root grep curl f', 'nice -n 5 grep curl f', 'env -- grep curl f']) expect((await one(line)).also).toEqual(['grep'])
+    for (const line of ['env -i grep curl f', 'ls | xargs -0 grep curl', 'sudo -n -u root grep curl f', 'nice -n 5 grep curl f', 'env -- grep curl f', 'env -- grep -Scurl f']) expect((await one(line)).also).toEqual(['grep'])
     expect((await one('time 7z x')).also).toEqual(['7z'])
     for (const line of ['$c x', 'find . -exec {} \\;', 'ls | xargs -I {} {} x']) expect(await one(line)).toMatchObject({ hidden: true })
   })

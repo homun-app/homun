@@ -185,8 +185,10 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
     }, async () => {
       setUnsaved((all) => [...all, ...names.filter((n) => lastOfTool.current.get(n) === mine)])
       const now = await api.getPermissions().catch(() => confirmed.current)
+      // an answer that arrives late says nothing about the choices made after it
+      if (mine !== lastChange.current) return
       confirmed.current = now
-      if (mine === lastChange.current) setPerms(now)
+      setPerms(now)
     })
   }
   const setRule = (full: string, mode: PermissionsConfig['default']): void => change([{ tool: full, pattern: '*', mode }])
