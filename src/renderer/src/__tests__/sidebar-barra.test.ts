@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { i18n } from '@lingui/core'
 import {
-  buildSidebarModel, orderRows, cutRows, memberCut, teamAutoOpens, teamOpenState,
-  timeAgoShort, rowStateOf, teamRowState, type SidebarTeam
+  buildSidebarModel, orderRows, cutRows, memberCut,
+  rowStateOf, teamRowState, type SidebarTeam
 } from '../sidebar-utils'
 import type { BotState } from '../bot/bot-state'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, accessibleName, type HtmlNode } from './render-helper'
@@ -142,59 +142,29 @@ describe('M4: chi lavora adesso sta subito dopo chi aspetta te', () => {
   })
 })
 
-describe('R1: il taglio a 4 con «Mostra tutti (N)»', () => {
+describe('il taglio a 5 con «Altri N»', () => {
   const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), waiting: false, lastAt: i }))
-  it('più di 4 righe: se ne vedono 4, hidden dice quante mancano', () => {
+  it('più di 5 righe: se ne vedono 5, hidden dice quante mancano', () => {
     const cut = cutRows(mk(14), false)
-    expect(cut.visible).toHaveLength(4)
-    expect(cut.hidden).toBe(10)
+    expect(cut.visible).toHaveLength(5)
+    expect(cut.hidden).toBe(9)
   })
-  it('espanso si vedono tutte; 4 o meno non si taglia niente', () => {
+  it('espanso si vedono tutte; 5 o meno non si taglia niente', () => {
     expect(cutRows(mk(14), true).visible).toHaveLength(14)
     expect(cutRows(mk(3), false).hidden).toBe(0)
-    expect(cutRows(mk(4), false).hidden).toBe(0)
+    expect(cutRows(mk(5), false).hidden).toBe(0)
   })
 })
 
-describe('R1: i membri della squadra — al massimo 2 più «Altri N»', () => {
+describe('i membri della squadra — la stessa regola dei cinque', () => {
   const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i) }))
-  it('3 membri: 2 visibili, 1 nascosto; espanso tutti', () => {
-    expect(memberCut(mk(3), false).visible).toHaveLength(2)
-    expect(memberCut(mk(3), false).hidden).toBe(1)
-    expect(memberCut(mk(3), true).visible).toHaveLength(3)
+  it('7 membri: 5 visibili, 2 nascosti; espanso tutti', () => {
+    expect(memberCut(mk(7), false).visible).toHaveLength(5)
+    expect(memberCut(mk(7), false).hidden).toBe(2)
+    expect(memberCut(mk(7), true).visible).toHaveLength(7)
   })
-  it('2 o meno: niente da espandere', () => {
-    expect(memberCut(mk(2), false).hidden).toBe(0)
-  })
-})
-
-describe('R1: quali squadre si aprono da sole', () => {
-  const t = (waiting: boolean, id: number): SidebarTeam => ({ group: group(id, 'X'), coordinator: null, members: [], waiting, waitingCount: 0, lastAt: 0, state: 'fermo' })
-  it('solo quella attiva o quella che aspetta te; le altre chiuse', () => {
-    expect(teamAutoOpens(t(true, 1), 99)).toBe(true)
-    expect(teamAutoOpens(t(false, 2), 2)).toBe(true)
-    expect(teamAutoOpens(t(false, 3), 2)).toBe(false)
-  })
-  it('teamOpenState: di default CHIUSA salvo auto; l\'utente comanda (\'1\' aperta, \'0\' chiusa)', () => {
-    expect(teamOpenState(null, true)).toBe(true)
-    expect(teamOpenState(null, false)).toBe(false)
-    expect(teamOpenState('1', false)).toBe(true)
-    expect(teamOpenState('0', true)).toBe(false)
-  })
-})
-
-describe('R1: timeAgoShort — «4m», «1g», come nella tavola', () => {
-  const now = 1_000_000_000_000
-  it('adesso, minuti, ore, giorni', () => {
-    expect(resolve(timeAgoShort(now - 10_000, now))).toBe('adesso')
-    expect(resolve(timeAgoShort(now - 4 * 60_000, now))).toBe('4m')
-    expect(resolve(timeAgoShort(now - 59 * 60_000, now))).toBe('59m')
-    expect(resolve(timeAgoShort(now - 2 * 3_600_000, now))).toBe('2h')
-    expect(resolve(timeAgoShort(now - 26 * 3_600_000, now))).toBe('1g')
-    expect(resolve(timeAgoShort(now - 40 * 86_400_000, now))).toBe('40g')
-  })
-  it('null → mai (bot mai usato)', () => {
-    expect(resolve(timeAgoShort(null, now))).toBe('mai')
+  it('5 o meno: niente da espandere', () => {
+    expect(memberCut(mk(5), false).hidden).toBe(0)
   })
 })
 
@@ -234,101 +204,20 @@ const mascots = (tree: ReturnType<typeof parseHtml>) =>
   findAll(tree, (n) => n.attrs['data-testid'] === 'bot-mascot' || (n.attrs.class ?? '').includes('bot-svg'))
 
 describe('R1 render: la barra larga — righe sobrie, niente anteprima, suggerimenti', () => {
-  it('in alto, fisse, in quest\'ordine: Nuovo, Bot (la tua chat), Da approvare, Attività, Libreria', () => {
+  it('un ritratto per ogni bot; le squadre hanno la loro icona, mai il volto del coordinatore', () => {
     const tree = renderSidebar(layoutFull)
-    const texts = findAll(tree, (n) => n.tag === 'button').map((b) => textOf(b))
-    const idx = (t: string): number => texts.findIndex((x) => x.includes(t))
-    expect(idx('Nuovo')).toBeGreaterThanOrEqual(0)
-    expect(idx('Da approvare')).toBeGreaterThan(idx('Nuovo'))
-    // A2.1 (fase aspetto): «Plugin» sta fra «Da approvare» e «Attività», e le chat vengono DOPO la navigazione fissa
-    expect(idx('Plugin')).toBeGreaterThan(idx('Da approvare'))
-    expect(idx('Attività')).toBeGreaterThan(idx('Plugin'))
-    expect(idx('Libreria')).toBeGreaterThan(idx('Attività'))
-    // la riga del principale viene dopo «Libreria», con «la tua chat» a destra
-    const main = texts.findIndex((t) => t.includes('la tua chat'))
-    expect(main).toBeGreaterThan(idx('Libreria'))
-  })
-
-  it('A2.2 (fase aspetto): ritratti per i bot, freccia per le squadre', () => {
-    const tree = renderSidebar(layoutFull)
-    expect(mascots(tree)).toHaveLength(5)
+    expect(mascots(tree)).toHaveLength(4)
     expect(findAll(tree, (n) => (n.attrs.class ?? '').split(/\s+/).includes('side-robot'))).toHaveLength(0)
   })
 
-  it('niente anteprima sotto il nome: il testo della riga è SOLO il nome; l\'anteprima sta nel title', () => {
+  it('la squadra che aspetta te lo dice col punto e resta chiusa: i membri li apre solo la sua freccia', () => {
     const tree = renderSidebar(layoutFull)
-    const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Ricerche')[0]
-    expect(row).toBeTruthy()
-    expect(textOf(row)).not.toContain('Sto cercando…')
-    expect(String(row.attrs.title ?? '')).toContain('Sto cercando…')
+    const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Fatture marzo')[0]!
+    expect(findAll(row, (n) => n.attrs['data-testid'] === 'row-state').map((n) => n.attrs['data-state'])).toEqual(['aspetta-te'])
+    expect(findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Competitoor')).toHaveLength(0)
   })
 
-  it('A2.2: bot e membri SENZA pallino del colore con ritratto, il nome (row-name) e la casella dello stato', () => {
-    const tree = renderSidebar(layoutFull)
-    const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Ricerche')[0]!
-    expect(findAll(tree, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')).toHaveLength(0)
-    expect(findAll(row, (n) => (n.attrs['data-testid'] ?? '') === 'bot-dot-color')).toHaveLength(0)
-    expect(findAll(row, (n) => (n.attrs['data-testid'] ?? '') === 'row-name')).toHaveLength(1)
-    // la casella di sinistra: 16 px (size-4); qui la riga lavora (thinking), e il segno sta nella casella
-    const slot = row.children[0]!
-    expect((slot.attrs.class ?? '').split(/\s+/)).toContain('size-4')
-    expect(findAll(slot, (n) => n.attrs['data-testid'] === 'row-state').map((n) => n.attrs['data-state'])).toEqual(['lavora'])
-  })
-
-  it('la squadra: robottino 16, nome, tempo a destra («4m»); il conteggio arancio solo se aspetta te', () => {
-    const tree = renderSidebar(layoutFull, { agents: [
-      agent('main', 'Bot'),
-      agent('b1', 'Ricerche', { status: 'thinking', section: null }),
-      agent('b2', 'Competitoor'),
-      agent('b3', 'Newsletter', { section: 'Editoria' }),
-      agent('b4', 'Analisi prezzi', { section: 'Editoria' })
-    ] })
-    // squadra SENZA nessuno in attesa: nome + tempo, e NIENTE numero.
-    // (Fase barra-ritocchi, BR6: il tempo sta nella coda, FUORI dal bottone del
-    // nome — con il «⋯», nella stessa cella. La riga è l'involucro da 32 che
-    // tiene bottone del nome e coda: il testo si legge lì.)
-    const testoDellaRiga = (t: ReturnType<typeof parseHtml>): string => {
-      let n: HtmlNode | null = findAll(t, (x) => x.tag === 'button' && textOf(x).includes('Fatture marzo'))[0]!
-      while (n && !(n.tag === 'div' && (n.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) n = n.parent
-      return textOf(n!)
-    }
-    expect(testoDellaRiga(tree)).toBe('Fatture marzo4m')
-    // con un membro in pausa il numero arancio compare a destra del nome, prima del tempo
-    expect(testoDellaRiga(renderSidebar(layoutFull))).toBe('Fatture marzo14m')
-  })
-
-  it('«Mostra tutti (N)» quando le righe della sezione superano 4', () => {
-    const extra = Array.from({ length: 8 }, (_, i) => agent(`x${i}`, `Extra ${i}`))
-    const tree = renderSidebar(layoutFull, { agents: [
-      agent('main', 'Bot'), agent('b1', 'Ricerche'), ...extra
-    ] })
-    const mostra = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Mostra tutti (9)'))[0]
-    expect(mostra).toBeTruthy()
-    // e senza espansione le righe di bot visibili sono 4 (b1 + i primi 3 Extra;
-    // il tempo a destra dei bot fermi fa parte del testo della riga)
-    const botRows = findAll(tree, (n) => n.tag === 'button' && /^Extra \d/.test(textOf(n)))
-    expect(botRows).toHaveLength(3)
-  })
-
-  it('la squadra che aspetta te si apre DA SOLA (i membri si vedono); le altre restano chiuse', () => {
-    const closed = group(2, 'Gara Lecco', [
-      { agentId: 'b1', name: 'Ricerche', coordinator: true },
-      { agentId: 'b3', name: 'Newsletter', coordinator: false }
-    ], 'b1', Date.now() - 100_000)
-    const tree = renderSidebar(layoutFull, { groups: [
-      group(1, 'Fatture marzo', [
-        { agentId: 'main', name: 'Bot', coordinator: true },
-        { agentId: 'b2', name: 'Competitoor', coordinator: false }
-      ], 'main', Date.now() - 4 * 60_000),
-      closed
-    ] })
-    // Fatture marzo aspetta te (Competitoor in pausa): Competitoon si vede rientrato
-    expect(findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Competitoor').length).toBeGreaterThan(0)
-    // Gara Lecco è chiusa: Newsletter no
-    expect(findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Newsletter').length).toBe(0)
-  })
-
-  it('il tempo dell\'ultima attività per il bot fermo, a destra', () => {
+  it('la riga di un bot dice il nome, non l\'anteprima', () => {
     const tree = renderSidebar(layoutFull)
     const row = findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Ricerche')[0]!
     // b1 sta pensando (thinking): a destra il SEGNO, non il tempo — il tempo

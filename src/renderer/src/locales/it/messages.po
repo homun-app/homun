@@ -323,7 +323,7 @@ msgid "{0} selezionati"
 msgstr "{0} selezionati"
 
 #. placeholder {0}: gruppo.waiting
-#. placeholder {0}: team.waitingCount
+#. placeholder {0}: resto.waiting
 #: src/renderer/src/components/Sidebar.tsx
 msgid "{0} ti aspettano"
 msgstr "{0} ti aspettano"
@@ -466,17 +466,9 @@ msgstr "{count, plural, one {Vuole fare 1 azione su {apps}} other {Vuole fare # 
 msgid "notify.approvalAggregated"
 msgstr "{count} richieste aspettano te"
 
-#: src/renderer/src/sidebar-utils.ts
-msgid "{g}g"
-msgstr "{g}g"
-
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "{got} GB di {size}"
 msgstr "{got} GB di {size}"
-
-#: src/renderer/src/sidebar-utils.ts
-msgid "{h}h"
-msgstr "{h}h"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -530,10 +522,6 @@ msgstr "{l}"
 msgid "{m}, consigliato"
 msgstr "{m}, consigliato"
 
-#: src/renderer/src/sidebar-utils.ts
-msgid "{m}m"
-msgstr "{m}m"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.calendar"
@@ -558,6 +546,7 @@ msgid "{n} strumenti: {0}"
 msgstr "{n} strumenti: {0}"
 
 #: src/renderer/src/bot/bot-state.ts
+#: src/renderer/src/components/StateSign.tsx
 msgid "{name}"
 msgstr "{name}"
 
@@ -633,9 +622,18 @@ msgstr "{name} vuole scrivere un file"
 msgid "{name} vuole usare {tool}"
 msgstr "{name} vuole usare {tool}"
 
+#: src/renderer/src/components/StateSign.tsx
+msgid "{name}, al lavoro"
+msgstr "{name}, al lavoro"
+
 #: src/renderer/src/bot/bot-state.ts
+#: src/renderer/src/components/StateSign.tsx
 msgid "{name}, aspetta te"
 msgstr "{name}, aspetta te"
+
+#: src/renderer/src/components/StateSign.tsx
+msgid "{name}, ha finito"
+msgstr "{name}, ha finito"
 
 #: src/renderer/src/bot/bot-state.ts
 msgid "{name}, sta ascoltando"
@@ -883,7 +881,6 @@ msgstr "Accetta consegna"
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/components/Sidebar.tsx
 msgid "Account"
 msgstr "Account"
 
@@ -903,10 +900,6 @@ msgstr "Adatta alla vista"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Adattamenti di Homun"
 msgstr "Adattamenti di Homun"
-
-#: src/renderer/src/sidebar-utils.ts
-msgid "adesso"
-msgstr "adesso"
 
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Adesso · aggiunte sottolineate"
@@ -1154,10 +1147,9 @@ msgstr "Altre scelte ▾"
 msgid "Altri"
 msgstr "Altri"
 
-#. placeholder {0}: cut.hidden
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Altri {0}"
-msgstr "Altri {0}"
+msgid "Altri {hidden}"
+msgstr "Altri {hidden}"
 
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Altri modelli…"
@@ -3272,10 +3264,6 @@ msgstr "Costo registrato: {0}"
 msgid "costo totale"
 msgstr "costo totale"
 
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Crea"
-msgstr "Crea"
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Crea con il bot"
 msgstr "Crea con il bot"
@@ -3932,8 +3920,8 @@ msgid "eliminate"
 msgstr "eliminate"
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Eliminati"
-msgstr "Eliminati"
+msgid "Eliminati, ancora 30 giorni"
+msgstr "Eliminati, ancora 30 giorni"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Eliminato"
@@ -6498,7 +6486,6 @@ msgid "Maggiore di"
 msgstr "Maggiore di"
 
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/sidebar-utils.ts
 msgid "mai"
 msgstr "mai"
 
@@ -6622,10 +6609,6 @@ msgstr "Memoria"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Memoria di questo bot"
 msgstr "Memoria di questo bot"
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Meno"
-msgstr "Meno"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6896,6 +6879,10 @@ msgstr "Mostra il ragionamento in chat"
 msgid "mostra meno"
 msgstr "mostra meno"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Mostra meno"
+msgstr "Mostra meno"
+
 #: src/renderer/src/App.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Mostra nel Finder"
@@ -6909,18 +6896,10 @@ msgstr "Mostra tabelle"
 msgid "Mostra testo originale"
 msgstr "Mostra testo originale"
 
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Mostra tutte ({total})"
-msgstr "Mostra tutte ({total})"
-
 #. placeholder {0}: headings.length
 #: src/renderer/src/components/PageView.tsx
 msgid "Mostra tutti ({0})"
 msgstr "Mostra tutti ({0})"
-
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Mostra tutti ({total})"
-msgstr "Mostra tutti ({total})"
 
 #: src/renderer/src/components/BriefCard.tsx
 msgid "mostra tutto"

@@ -179,7 +179,7 @@
   --spacing-row-inset: 8px;
   --spacing-row-side: 34px;
   --spacing-side-section: 20px;
-  --spacing-side-group: 24px;
+  --spacing-side-group: 14px;
   /* raggi */
   --radius-control: 8px;
   --radius-button: 9px;
@@ -652,15 +652,14 @@
 .attention-sign .side-wait-wave { inset: 2.5px; }
 .attention-sign svg.side-done { width: 10px; height: 7px; }
 
-/* A2.3 (fase aspetto): variante slot di StateSign nella casella di sinistra (16 px) */
-.side-slot-sign { display: inline-grid; place-items: center; width: 16px; height: 16px; }
-.state-slot-spin { width: 12px; height: 12px; animation: state-slot-rotate 1s linear infinite; }
-.state-slot-track { stroke: color-mix(in oklch, var(--primary) 25%, transparent); }
-.state-slot-arc { stroke: var(--primary); }
-.state-slot-dot { display: block; width: 6px; height: 6px; border-radius: 9999px; }
+/* Il segno di stato delle righe della barra (StateSign variant="slot"): fermo, 12 px; il punto verde è solo per chi aspetta te */
+/* nel livello dei componenti: al passaggio le utility della riga lo nascondono, e il «⋯» prende il suo posto */
+@layer components { .side-slot-sign { display: grid; flex: none; place-items: center; width: 12px; height: 12px; } }
+.state-slot-dot { display: block; width: 7px; height: 7px; border-radius: 9999px; }
 .state-slot-dot--waiting { background: var(--primary); }
-.state-slot-dot--done { background: var(--muted-foreground); }
-@keyframes state-slot-rotate { to { transform: rotate(360deg); } }
+.state-slot-work { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--muted-foreground); border-radius: 9999px; opacity: .7; }
+/* le chat della barra: la barra di scorrimento ha sempre il suo posto, le righe non si spostano quando compare */
+.side-scroll { scrollbar-gutter: stable; padding-right: 2px; }
 
 /* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
 [data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
@@ -692,7 +691,7 @@
    fermano —
    un'app che resta aperta tutto il giorno non consuma CPU per l'invisibile */
 .bots-paused .bot, .bots-paused .bot * { animation-play-state: paused !important; }
-.bots-paused .side-sign *, .bots-paused .side-robot *, .bots-paused .side-slot-sign * { animation-play-state: paused !important; }
+.bots-paused .side-sign *, .bots-paused .side-robot * { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .bot *, .bot-svg { animation: none !important; }
@@ -703,7 +702,6 @@
   .side-wait-wave { animation: none !important; }
   .side-done { animation: none !important; }
   /* A2.3 (fase aspetto): con riduci movimento il cerchio non gira (resta l'arco fermo) */
-  .state-slot-spin { animation: none !important; }
 }
 
 /*
@@ -723,6 +721,7 @@
 .guide-dot { width: 7px; height: 7px; border-radius: 9px }
 .guide-dot-now { width: 18px }
 /* i segni di una riga: chi lavora gira, chi aspetta ha il contorno tratteggiato */
+@keyframes state-slot-rotate { to { transform: rotate(360deg); } }
 .guide-spin { box-sizing: border-box; width: 13px; height: 13px; border: 2px solid var(--input); border-top-color: var(--primary); border-radius: 50%; animation: state-slot-rotate 1s linear infinite }
 .guide-todo { box-sizing: border-box; width: 13px; height: 13px; border: 1.5px dashed var(--muted-foreground); border-radius: 50% }
 .guide-bubble-pop { animation: guide-pop .32s cubic-bezier(.2,.7,.2,1) both }
@@ -751,19 +750,6 @@
  */
 /* Desktop conversations share the same reading surface, toolbar and identity. */
 .bot-still, .bot-still * { animation: none; }
-.row-portrait { position: relative; }
-.row-portrait .side-badge {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  right: -6px;
-  bottom: -4px;
-  background: var(--sidebar);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--sidebar);
-}
-.row-portrait .state-slot-spin { width: 10px; height: 10px; }
-.desktop-account { border-top: 1px solid var(--border); }
 .chat-composer {
   padding: 9px 11px;
   border-radius: 21px;

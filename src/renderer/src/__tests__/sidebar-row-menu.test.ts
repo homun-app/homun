@@ -112,16 +112,14 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
 })
 
 describe('K2 render: la sezione «Archiviati» e l\'avviso «Eliminato · Annulla»', () => {
-  it('«Archiviati» in fondo col conteggio, chiusa di default: gli archiviati NON stanno nella barra', () => {
+  it('«Archiviati» in fondo, chiusa di default: gli archiviati NON stanno nella barra', () => {
     const tree = renderSidebar()
     const text = textOf(tree)
     // fuori dalla barra viva…
     const navButtons = findAll(tree, (n) => n.tag === 'button' && (n.parent?.tag !== 'div' || true)).map((b) => textOf(b))
     expect(navButtons.some((t) => t === 'Vecchio Lavori')).toBe(false)
     expect(navButtons.some((t) => t === 'Team archiviato')).toBe(false)
-    // …dentro Archiviati col conteggio (1 archiviato + 1 eliminato = 2)
     expect(text).toContain('Archiviati')
-    expect(text).toContain('2')
     // il team archiviato mette i suoi membri come bot singoli (b1 resta visibile)
     expect(navButtons.some((t) => t.includes('Ricerche'))).toBe(true)
   })

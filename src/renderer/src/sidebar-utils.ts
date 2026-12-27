@@ -261,11 +261,11 @@ export function buildSidebarModel(
  */
 export type RowState = 'lavora' | 'aspetta-te' | 'finito' | 'fermo'
 
-/** Quante righe si vedono di ogni sezione prima di «Mostra tutti (N)». */
-export const SIDEBAR_ROW_LIMIT = 4
+/** Quante righe si vedono di ogni sezione prima di «Altri N». */
+export const SIDEBAR_ROW_LIMIT = 5
 
 /** Quanti membri di una squadra aperta prima di «Altri N». */
-export const TEAM_MEMBER_LIMIT = 2
+export const TEAM_MEMBER_LIMIT = 5
 
 /** lo stato della riga dallo stato della mascotte (childWaiting: AH2; unread: A2.3 «una risposta da leggere»). */
 export function rowStateOf(state: BotState, childWaiting = false, unread = false): RowState {
@@ -328,7 +328,7 @@ export function orderRows<T extends OrderRow>(rows: T[]): T[] {
   )
 }
 
-/** Il taglio a SIDEBAR_ROW_LIMIT con «Mostra tutti (N)». */
+/** Il taglio a SIDEBAR_ROW_LIMIT con «Altri N». */
 export function cutRows<T>(rows: T[], expanded: boolean): { visible: T[]; hidden: number } {
   if (expanded || rows.length <= SIDEBAR_ROW_LIMIT) return { visible: rows, hidden: 0 }
   return { visible: rows.slice(0, SIDEBAR_ROW_LIMIT), hidden: rows.length - SIDEBAR_ROW_LIMIT }
@@ -338,27 +338,6 @@ export function cutRows<T>(rows: T[], expanded: boolean): { visible: T[]; hidden
 export function memberCut<T>(rows: T[], expanded: boolean): { visible: T[]; hidden: number } {
   if (expanded || rows.length <= TEAM_MEMBER_LIMIT) return { visible: rows, hidden: 0 }
   return { visible: rows.slice(0, TEAM_MEMBER_LIMIT), hidden: rows.length - TEAM_MEMBER_LIMIT }
-}
-
-/** Le squadre che si aprono DA SOLE: solo quella attiva o quella che aspetta te. */
-export function teamAutoOpens(team: Pick<SidebarTeam, 'waiting'> & { group: { id: number } }, activeGroupId: number | null): boolean {
-  return team.waiting || team.group.id === activeGroupId
-}
-
-/**
- * Il tempo dell'ultima attività, corto come nella tavola: «adesso», «4m»,
- * «2h», «1g». at null (mai usato) → «mai».
- */
-export function timeAgoShort(at: number | null, now: number): MessageDescriptor {
-  if (at == null) return msg`mai`
-  const s = Math.max(0, Math.floor((now - at) / 1000))
-  if (s < 60) return msg`adesso`
-  const m = Math.floor(s / 60)
-  if (m < 60) return msg`${m}m`
-  const h = Math.floor(m / 60)
-  if (h < 24) return msg`${h}h`
-  const g = Math.floor(h / 24)
-  return msg`${g}g`
 }
 
 // ---- fase barra-ordine (BC3/BC8): il riepilogo di attenzione nella fascia in alto ----
@@ -743,19 +722,6 @@ export function sidebarDropVisual(
   return elem.kind === 'section' && elem.key === headKey
     ? { line: null, head: true, denied: false }
     : NO_DROP_VISUAL
-}
-
-/**
- * Fase barra-sobria (R1): una squadra della barra è CHIUSA di default — si
- * apre da sola SOLO la squadra attiva o quella che aspetta te (auto, da
- * teamAutoOpens). L'utente comanda col suo stato salvato in localStorage
- * ('1' = aperta, '0' = chiusa); senza scelta conta l'auto. Prima (fase 16b
- * correzioni P3) erano aperte di default e si ricordava solo la chiusura.
- */
-export function teamOpenState(saved: string | null, auto: boolean): boolean {
-  if (saved === '1') return true
-  if (saved === '0') return false
-  return auto
 }
 
 /**

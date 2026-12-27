@@ -82,23 +82,4 @@ describe('U3 → PL7: la pagina Plugin non è un Dialog (niente anello di focus)
       expect(tag).toMatch(/^<(input|textarea)\b/)
     }
   })
-
-  it('il menu dell\'account NON riprende il focus quando una sua voce apre una finestra', () => {
-    // il frame dopo non basta: il menu Radix restituisce il focus al trigger a
-    // fine animazione, SEMPRE dopo il nostro frame; lo riporta indietro solo la
-    // trappola del dialogo, e a finestra senza focus di sistema non scatta
-    // (niente focusin). La voce che apre una finestra lo dice al menu.
-    const sidebar = readFileSync(fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.url)), 'utf8')
-    const at = sidebar.indexOf('function AccountMenu(')
-    expect(at).toBeGreaterThan(0)
-    const menu = sidebar.slice(at, sidebar.indexOf('\nfunction ', at + 10))
-    expect(menu).toMatch(/onCloseAutoFocus=\{\(e\) => \{[^}]*openedWindow\.current[^}]*e\.preventDefault\(\)/)
-    // PL1 (fase plugin): dal menu resta solo Impostazioni ad aprire una
-    // finestra (le altre voci sono la pagina Plugin della barra) — la segna
-    // PRIMA di aprirla, come prima
-    for (const open of ['setSettingsOpen(true)']) {
-      const item = menu.slice(menu.lastIndexOf('<DropdownMenuItem', menu.indexOf(open)), menu.indexOf(open))
-      expect(item, `la voce con ${open}`).toContain('openedWindow.current = true')
-    }
-  })
 })

@@ -43,12 +43,6 @@ describe('PL7: la finestra «Server MCP» non c\'è più', () => {
     expect(src).not.toMatch(/McpWindow/)
     expect(src).toMatch(/\{pluginOpen && <PluginPanel \/>}/)
   })
-
-  it('il menu dell\'account è UNO solo (AccountMenu)', () => {
-    const src = readFileSync(SIDEBAR, 'utf8')
-    expect((src.match(/function AccountMenu\(/g) ?? []).length).toBe(1)
-    expect(src).toContain('<AccountMenu />')
-  })
 })
 
 describe('PL7: ManualServers — i pezzi di oggi, spostati non riscritti', () => {
