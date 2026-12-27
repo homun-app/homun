@@ -202,6 +202,8 @@ export interface SandbotApi {
   groupMission(groupId: number, command: import('./groups').MissionCommand): Promise<number>
   chatFiles(): Promise<import('../attachments').ChatFile[]>
   groupAttachment(request: import('../attachments').Transfer): Promise<import('../attachments').TransferResult>
+  /** Stops this bot in this team only */
+  groupStopMember(groupId: number, agentId: string): Promise<void>
   /** `to`: this bot alone receives it, beside the team chat */
   groupSendUser(groupId: number, text: string, submission?: import('../attachments').Submission, to?: string): Promise<void>
   /**

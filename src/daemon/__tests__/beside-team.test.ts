@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { TEST_TMP_BASE } from '../../test-tmp'
 
-vi.mock('../../main/agent/loop', () => ({ interrupt: () => undefined }))
+const interrupted = vi.hoisted(() => [] as string[])
+vi.mock('../../main/agent/loop', () => ({ interrupt: (id: string) => interrupted.push(id) }))
 
 const { setDataDir, db, createAgent, setSetting, updateAgent, setAgentArchived } = await import('../../main/store/db')
 const teams = await import('../../main/store/groups')
@@ -132,4 +133,34 @@ it('an office copy keeps it between the user and that bot, and leaves it out wit
   const other = team()
   restoreTeamChat(other.id, said, new Map([['k1', other.ada]]), names)
   expect(teams.groupMessages(other.id).map((m) => m.text)).toEqual(['buongiorno a tutti'])
+})
+
+it('stop drops what the bot had not started in this team and nothing else', async () => {
+  const t = team()
+  interrupted.length = 0
+  await t.send('@Lia cerca tre alberghi')
+  await t.send('solo in centro', t.lia)
+  const other = teams.createGroup('Altro', '', t.lia, [], t.lia)
+  await api['groups:send-user']!([other.id, 'ciao'])
+  await api['groups:stop-member']!([t.id, t.lia])
+  expect(t.waiting()).toEqual([t.ada])
+  expect(interrupted).toEqual([])
+  expect(listJobs(db()).filter((j) => j.payload.groupId === other.id && j.status === 'queued')).toHaveLength(1)
+  await t.send('@Lia solo il meteo')
+  const { shown } = await t.turn(t.lia)
+  expect(shown).toContain('solo il meteo')
+  expect(shown).not.toContain('alberghi')
+})
+
+it('stop interrupts the bot only while it is working for this team', async () => {
+  const t = team()
+  interrupted.length = 0
+  await t.send('cerca un treno', t.lia)
+  db().prepare("UPDATE group_turns SET started_at=1 WHERE group_id=? AND member_id=?").run(t.id, t.lia)
+  db().prepare("UPDATE jobs SET status='leased' WHERE agent_id=?").run(t.lia)
+  const other = teams.createGroup('Altro', '', t.lia, [], t.lia)
+  await api['groups:stop-member']!([other.id, t.lia])
+  expect(interrupted).toEqual([])
+  await api['groups:stop-member']!([t.id, t.lia])
+  expect(interrupted).toEqual([t.lia])
 })

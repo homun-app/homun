@@ -12,6 +12,7 @@ import { noteHumanText } from '../../main/agent/user-language'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
 // resta inglese) e sulle notice
+import { interrupt } from '../../main/agent/loop'
 import { uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 import type { ApiContext } from './context'
@@ -93,6 +94,16 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       emit({ type: 'groups' })
       worker.poke()
       return { ok: true, id: msg.id }
+    },
+
+    /** Stops one bot in one team. Its own chat, its routines and its other teams go on. */
+    'groups:stop-member': async ([groupId, agentId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId), id = String(agentId)
+      if (!groups.isGroupMember(gid, id)) throw uiError(UI.rpcAgentNotFound)
+      if (groups.stopMember(gid, id)) interrupt(id)
+      emit({ type: 'groups' })
+      worker.poke()
     },
 
     // ---- fase 16b (S1.3): squadre create e modificate dalla UI ----

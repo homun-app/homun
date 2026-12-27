@@ -1167,6 +1167,33 @@ export function cancelGroupJobs(dbs: DatabaseSync, groupId: number): number {
   return Number(r.changes)
 }
 
+/**
+ * The user stops one bot in one team: what it had not started there is dropped and counts as read.
+ * Says whether the turn it is doing right now is of this team, so that nothing else it does is touched.
+ * Missions have their own pause.
+ */
+export function stopMember(groupId: number, memberId: string): boolean {
+  return deliveryTransaction(db(), () => {
+    const turns = (db().prepare(`SELECT j.id, j.status, j.payload_json AS payload, t.nonce, t.started_at AS started, t.source_message_id AS source
+      FROM group_turns t JOIN jobs j ON j.agent_id=t.member_id AND j.kind='group-turn' AND json_extract(j.payload_json,'$.nonce')=t.nonce
+      WHERE t.group_id=? AND t.member_id=? AND t.outcome IS NULL AND j.status IN ('queued','leased')
+        AND json_extract(j.payload_json,'$.missionId') IS NULL`).all(groupId, memberId))
+    const busy = turns.some((t) => t.status === 'leased' && t.started !== null)
+    const waiting = turns.filter((t) => t.status === 'queued')
+    for (const t of waiting) {
+      db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(Date.now(), t.nonce!)
+      db().prepare('DELETE FROM jobs WHERE id=?').run(t.id!)
+    }
+    if (waiting.length) {
+      const last = lastGroupMessageId(groupId)
+      setGroupCursor(groupId, memberId, last)
+      setDirectCursor(groupId, memberId, last)
+    }
+    closeAfterWaiting(waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null))
+    return busy
+  })
+}
+
 /** Annulla i job group-turn di un membro rimosso da un gruppo. */
 export function cancelMemberGroupJobs(dbs: DatabaseSync, groupId: number, memberId: string): number {
   const r = dbs.prepare(`

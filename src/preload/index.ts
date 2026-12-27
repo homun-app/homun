@@ -190,6 +190,7 @@ const api: SandbotApi = {
   groupMission: (groupId, command) => ipcRenderer.invoke('groups:mission', groupId, command),
   chatFiles: () => ipcRenderer.invoke('groups:chat-files'),
   groupAttachment: (request) => ipcRenderer.invoke('groups:attachment', request),
+  groupStopMember: (groupId, agentId) => ipcRenderer.invoke('groups:stop-member', groupId, agentId),
   groupSendUser: (groupId, text, submission, to) => ipcRenderer.invoke('groups:send-user', groupId, text, submission, to),
   // fase 16b (S1.3): squadre create e modificate dalla UI
   groupCreate: (name, memberIds, coordinatorId, description) =>

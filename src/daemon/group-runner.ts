@@ -549,7 +549,8 @@ export async function runGroupTurnJob(
     db.prepare(`INSERT INTO mission_cursors(root,member,last_seen) VALUES(?,?,?)
       ON CONFLICT(root,member) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen)`).run(missionId, p.memberId, win.lastId)
   } else if (direct) setDirectCursor(group.id, p.memberId, shownTo)
-  else setGroupCursor(group.id, p.memberId, later ? Math.min(shownTo, later.id - 1) : shownTo)
+  // stopped meanwhile: what was dropped stays read
+  else setGroupCursor(group.id, p.memberId, Math.max(getGroupCursor(group.id, p.memberId), later ? Math.min(shownTo, later.id - 1) : shownTo))
 
   closeIfReady(db, p, chainRootId, missionId, emit)
 }
