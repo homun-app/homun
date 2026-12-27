@@ -277,7 +277,7 @@ describe('barra: i titoli di sezione', () => {
       expect(has(r.parent!, 'h-row-side')).toBe(true)
       expect(svgIn(r.parent!)).toBeTruthy()
     }
-    expect(textOf(tree)).toContain('Eliminati, ancora 30 giorni')
+    expect(textOf(tree)).toContain('Eliminati, si recuperano per 30 giorni')
   })
 })
 

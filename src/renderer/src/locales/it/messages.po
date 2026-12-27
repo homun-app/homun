@@ -3992,8 +3992,8 @@ msgid "eliminate"
 msgstr "eliminate"
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Eliminati, ancora 30 giorni"
-msgstr "Eliminati, ancora 30 giorni"
+msgid "Eliminati, si recuperano per 30 giorni"
+msgstr "Eliminati, si recuperano per 30 giorni"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Eliminato"

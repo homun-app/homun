@@ -1190,7 +1190,7 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false, <Portrait agent={a} size={18} />))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
             <div className={SECTION}>
-              <Text size="small" tone="muted" className="flex h-row-side shrink-0 items-center px-nav-inset"><Trans>Eliminati, ancora 30 giorni</Trans></Text>
+              <Text size="small" tone="muted" className="flex h-row-side shrink-0 items-center px-nav-inset"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
               {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team(g)))}
               {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true, <Portrait agent={a} size={18} />))}
             </div>
