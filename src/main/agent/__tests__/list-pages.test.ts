@@ -113,12 +113,17 @@ describe('long lists from connectors', () => {
 
   it('says how many entries are missing when the rest cannot be kept', async () => {
     const text = JSON.stringify(products(900))
-    for (const [body, tool] of [[text, 'composio__SHOP_LIST'], [JSON.stringify(products(5000)), 'mcp__shop__prices']] as const) {
+    for (const [body, tool] of [[text, 'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS'], [JSON.stringify(products(5000)), 'mcp__shop__prices']] as const) {
       const { notes, bodies } = await readAll(body, tool)
       expect(bodies).toHaveLength(1)
       expect(bodies[0]!.endsWith('},')).toBe(true)
       expect(notes[0]).toMatch(/^\[Entries 1-\d+ of \d+, \d+ still missing\. Do not present this as the whole list\.\]$/)
     }
+  })
+
+  it.each(['composio__shop__SHOP_LIST', 'mcp__composio__COMPOSIO_PROXY_EXECUTE', 'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL'])('keeps the rest of %s for the next pages', async tool => {
+    const text = JSON.stringify(products(900))
+    expect((await readAll(text, tool)).bodies.join('')).toBe(text)
   })
 
   it('leaves a short or unstructured result as it was', async () => {

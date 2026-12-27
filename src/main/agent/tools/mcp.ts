@@ -23,7 +23,9 @@ export async function runMcpTool(
       const layout = listLayout(out)
       const end = pageEnd(out, layout, 0, limit)
       if (end === out.length) return { output: out, meta: { mcp: true } }
-      if (tool.startsWith('mcp__') && !tool.split('__').slice(2).join('__').toUpperCase().startsWith('COMPOSIO_')) {
+      const name = tool.split('__').slice(2).join('__').toUpperCase()
+      // Composio's own tools answer with connection links and instructions, except these two, which carry app data.
+      if (!name.startsWith('COMPOSIO_') || name === 'COMPOSIO_PROXY_EXECUTE' || name === 'COMPOSIO_MULTI_EXECUTE_TOOL') {
         ctx.keepConnectorText?.(out, end)
       }
       return { output: pageNote(out, layout, 0, end) + out.slice(0, end), meta: { mcp: true, mcpTruncated: true } }

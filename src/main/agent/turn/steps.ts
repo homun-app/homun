@@ -120,8 +120,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let reading = opts.readingPage
   const displayedVersion = (id: unknown) => reading && reading.id === String(id ?? '').trim() ? reading.version : undefined
   const direct = ctx.userDelegationTurn && !squad && !ctx.untrustedTurn && !opts.resume && !agent.parentId && !currentMission()
-  const pages = direct && source === 'user' && !ctx.automatic && !opts.groupTurn && !opts.subagent && !opts.taskId
-    ? new ConnectorPages() : undefined
+  // Reading on adds no authority: the call was already allowed and its result
+  // already counts as external data.
+  const pages = ctx.run.lookAround ? undefined : new ConnectorPages()
   const pageRoute = () => JSON.stringify([turnPrep.activeRoute.providerId, turnPrep.activeRoute.model])
   const pageHint = (cursor: string) => 'Continue with read_tool_result cursor=' + cursor + '.'
   const linked = direct && opts.respondedTo !== undefined

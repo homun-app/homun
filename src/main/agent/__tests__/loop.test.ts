@@ -2834,6 +2834,34 @@ describe('fase 5: funnel dei connettori (offer_connector) e card Riconnetti', ()
     } finally { Object.assign(mock,{callTool,activeTools}) }
   })
 
+  it.each([
+    ['a routine', 'mcp__fake__search', { source: 'routine', title: 'Prices' }],
+    ['an automatic turn', 'mcp__fake__search', { automatic: true }],
+    ['a squad turn', 'mcp__fake__search', { groupTurn: { groupId: 1, readMaxDepth: 0, rootId: 1 } }],
+    ['a Composio app', 'composio__shop__SHOP_LIST_PRICES', {}]
+  ])('reads the rest of a long list in %s too', async (_, name, opts) => {
+    const mock = mcpMock as unknown as { callTool: unknown; activeTools: unknown }
+    const { callTool, activeTools } = mock
+    const rows = JSON.stringify(Array.from({ length: 700 }, (_, i) => ({ code: `P-${i + 1}`, price: i, name: 'Vite zincata' })))
+    const answer = vi.fn(async () => rows)
+    const next = (msgs: Array<{ content: string }>) => {
+      const cursor = /cursor=([a-f0-9-]{36})/.exec(msgs.at(-1)!.content)?.[1]
+      return { toolCalls: [{ id: 'rest', name: 'read_tool_result', arguments: JSON.stringify({ cursor }) }] }
+    }
+    try {
+      mock.callTool = answer
+      mock.activeTools = async () => [{ name, description: 'prices', parameters: { type: 'object', properties: {} } }]
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: name, pattern: '*', mode: 'always_allow' }] })
+      h.llm.queue = [{ toolCalls: [{ id: 'large', name, arguments: '{}' }] }, next, { text: 'ok' }]
+      await runTurn(AGENT, 'prices', emit, undefined, opts as never)
+      const entry = h.db.entries.find(e => e.kind === 'tool-result' && e.meta?.callId === 'rest')
+      expect(entry?.content).toContain('"P-700"')
+      expect(entry?.content).toContain('none missing')
+      expect(entry?.meta?.mcpEvidence).toBe(true)
+      expect(answer).toHaveBeenCalledOnce()
+    } finally { Object.assign(mock, { callTool, activeTools }) }
+  })
+
   it('tool MCP con token scaduto → tool-result con meta.needsReconnect e card connector (needsAuth)', async () => {
     class FakeReconnectError extends Error {
       constructor(
