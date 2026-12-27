@@ -379,7 +379,7 @@ The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px hig
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
 ### card
-The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
+The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). `soft` is a grey ground without a border, for what explains a choice (what a team does alone). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
 Gallery: superfici.
 
 ### filter-chips

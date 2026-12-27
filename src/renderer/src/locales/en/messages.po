@@ -205,6 +205,11 @@ msgstr "{0, plural, one {It works, # model available} other {It works, # models 
 msgid "{0, plural, one {Squadra, # agente} other {Squadra, # agenti}}"
 msgstr "{0, plural, one {Team, # agent} other {Team, # agents}}"
 
+#. placeholder {0}: members.length
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "{0, plural, one {Un bot} =2 {Due bot} =3 {Tre bot} =4 {Quattro bot} =5 {Cinque bot} =6 {Sei bot} =7 {Sette bot} =8 {Otto bot} =9 {Nove bot} =10 {Dieci bot} other {# bot}}"
+msgstr "{0, plural, one {One bot} =2 {Two bots} =3 {Three bots} =4 {Four bots} =5 {Five bots} =6 {Six bots} =7 {Seven bots} =8 {Eight bots} =9 {Nine bots} =10 {Ten bots} other {# bots}}"
+
 #. placeholder {0}: spec.cloud
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
@@ -1076,6 +1081,7 @@ msgid "Aggiungi un altro account"
 msgstr "Add another account"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Aggiungi un bot"
 msgstr "Add a bot"
 
@@ -1271,6 +1277,7 @@ msgstr "other"
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Altro"
 msgstr "Other"
 
@@ -1338,6 +1345,7 @@ msgstr "nothing yet"
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/settings/OfficeCopy.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -1614,6 +1622,7 @@ msgstr "Invalid archived value: expected true or false"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Archivia"
 msgstr "Archive"
@@ -1627,6 +1636,7 @@ msgid "Archivia il bot"
 msgstr "Archive the bot"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Archivia la squadra"
 msgstr "Archive team"
 
@@ -1900,6 +1910,10 @@ msgstr "Notify"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "azione dell'insieme fisso: chiede sempre"
 msgstr "fixed-set action: always asks"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Azioni sul tuo Mac"
+msgstr "Actions on your Mac"
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "azioni sul tuo Mac fuori dal computer"
@@ -2443,6 +2457,7 @@ msgstr "Asks first"
 msgid "Chiede prima delle azioni con effetti esterni, salvo i consensi già dati."
 msgstr "Asks before actions with external effects, except where you already gave permission."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Chiede sempre a te"
 msgstr "Always asks you"
@@ -2451,6 +2466,7 @@ msgstr "Always asks you"
 msgid "chiede tutto"
 msgstr "asks for everything"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Chiede tutto"
 msgstr "Asks for everything"
@@ -3371,9 +3387,18 @@ msgstr "Coordinating"
 msgid "Coordina «{0}»"
 msgstr "Coordinates “{0}”"
 
+#. placeholder {0}: lead.name
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "coordina {0}"
+msgstr "led by {0}"
+
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Coordina {leads}"
 msgstr "Coordinates {leads}"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Coordina e risponde quando non nomini nessuno"
+msgstr "Leads, and answers when you name nobody"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
@@ -3381,6 +3406,7 @@ msgid "coordinatore"
 msgstr "coordinator"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamMap.tsx
 msgid "Coordinatore"
 msgstr "Coordinator"
@@ -3882,6 +3908,7 @@ msgstr "description"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Descrizione"
 msgstr "Description"
 
@@ -4105,6 +4132,10 @@ msgstr "weekly downloads: {0}"
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
 msgstr "It’s what makes your bot think. It gets tested right away, before saving."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "E-mail, messaggi e post verso fuori"
+msgstr "Emails, messages and posts going out"
+
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Eccomi! Andiamo?"
 msgstr "Here I am! Shall we go?"
@@ -4125,6 +4156,7 @@ msgstr "List"
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Elimina"
@@ -4141,10 +4173,12 @@ msgid "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I docume
 msgstr "Delete {0}? Its chat, memory and routines are deleted. The documents in the Library stay."
 
 #: src/renderer/src/components/settings/BotPage.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Elimina {name}?"
 msgstr "Delete {name}?"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina anche i bot creati per questa squadra"
 msgstr "Also delete the bots created for this team"
@@ -4162,6 +4196,7 @@ msgid "Elimina il server"
 msgstr "Delete the server"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Elimina la squadra"
 msgstr "Delete team"
 
@@ -4199,6 +4234,10 @@ msgstr "Delete the team “{0}”? The team’s timeline and its settings are de
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "eliminare un bot"
 msgstr "delete a bot"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Eliminare un bot"
+msgstr "Deleting a bot"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Eliminate"
@@ -4401,9 +4440,14 @@ msgstr "exit {0}"
 msgid "card.exportLibrary"
 msgstr "export_from_library: “{name}” ({format}) → {destination}"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Fa da sola"
 msgstr "Does on its own"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Fa da sola ciò che resta nel computer isolato. Fuori dal computer chiede."
+msgstr "Does alone what stays in the isolated computer. Outside it, it asks."
 
 #: src/renderer/src/lib/activity.ts
 msgid "fa un grafico…"
@@ -4525,6 +4569,10 @@ msgstr "Bot files"
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "File della chat"
 msgstr "Chat files"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "File e comandi nel computer, senza rete"
+msgstr "Files and commands in the computer, with no network"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File non disponibile. La versione potrebbe essere stata rimossa dalla Libreria."
@@ -5911,6 +5959,10 @@ msgstr "Settings"
 msgid "Impostazioni del bot"
 msgstr "Bot settings"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Impostazioni della squadra"
+msgstr "Team settings"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "dialog.moveToApplications.replaceBody"
@@ -5998,6 +6050,10 @@ msgstr "Paused while you are away"
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta e lascia passare quelli che servono. I dubbi arrivano a te."
 msgstr "In addition, a reviewer checks every click on websites against your request and lets through the ones that serve it. Doubts come to you."
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta. I dubbi arrivano a te."
+msgstr "Also, a reviewer checks every click on websites against your request. Doubts come to you."
 
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/lib/computer-card.ts
@@ -6664,6 +6720,10 @@ msgstr "reads a web page…"
 msgid "leggere e cercare pagine web"
 msgstr "read and search web pages"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Leggere e cercare pagine web"
+msgstr "Reading and searching web pages"
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "leggere la posta, cercare sul web, preparare bozze"
 msgstr "reading mail, searching the web, drafting"
@@ -6698,9 +6758,17 @@ msgstr "Free inside the computer"
 msgid "Libera nel computer + revisore"
 msgstr "Free inside the computer + reviewer"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Libera nel computer, consigliata"
+msgstr "Free in the computer, recommended"
+
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Libera spazio"
 msgstr "Free up space"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Libera, con un revisore"
+msgstr "Free, with a reviewer"
 
 #. placeholder {0}: fmtBytes(outcome.bytes)
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
@@ -7193,6 +7261,10 @@ msgstr "change the execution of the active routine \"{title}\" — prompt: {prev
 msgid "moduli con i tuoi dati, login, Cassaforte"
 msgstr "forms with your data, logins, Vault"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Moduli con i tuoi dati, login, Cassaforte"
+msgstr "Forms with your data, logins, Vault"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.formNotFound"
@@ -7651,6 +7723,10 @@ msgstr "No “@”: it wants the server address, not an account"
 msgid "Niente «/»: serve il solo indirizzo, non un percorso"
 msgstr "No “/”: just the address, not a path"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Niente che abbia effetti"
+msgstr "Nothing that has effects"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Niente da confermare"
 msgstr "Nothing to confirm"
@@ -7863,6 +7939,10 @@ msgstr "Not now"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Non parte"
 msgstr "Not working"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Non può più rispondere. Scegli chi coordina."
+msgstr "It can no longer answer. Choose who leads."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate»."
@@ -8197,6 +8277,7 @@ msgstr "every {n} hours{withMin, select, yes { at minute {m}} other {}}"
 msgid "Ogni azione con effetti passa da te."
 msgstr "Every action with side effects goes through you."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Ogni azione con effetti passa da te. Per provare una squadra nuova."
 msgstr "Every action with side effects goes through you. For trying out a new team."
@@ -8350,6 +8431,10 @@ msgstr "Optional country · country"
 msgid "pagamenti e acquisti"
 msgstr "payments and purchases"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Pagamenti e acquisti"
+msgstr "Payments and purchases"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "pagamento"
@@ -8421,6 +8506,10 @@ msgstr "Paragraph"
 msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
 msgstr "Local model review. Check the conclusions before deciding."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Parlarsi tra bot"
+msgstr "Bots talking to each other"
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "parlarsi tra bot della squadra"
 msgstr "talk between the team's bots"
@@ -8428,6 +8517,10 @@ msgstr "talk between the team's bots"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Passa al successivo solo se la risposta manca, arriva tardi o contiene un calcolo sbagliato."
 msgstr "Moves to the next one only if the answer is missing, late or contains a wrong calculation."
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Passa il ruolo a"
+msgstr "Pass the role to"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Passaggio assente in questa versione."
@@ -9011,6 +9104,10 @@ msgstr "published on {0}"
 msgid "onboarding.mainBotDescription"
 msgstr "Main point of contact: coordinates the other bots."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Puoi coinvolgere fino a cinque altri bot per messaggio."
+msgstr "You can involve up to five other bots in a message."
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "Puoi già iniziare"
 msgstr "You can already start"
@@ -9097,6 +9194,7 @@ msgstr "when you come back to the computer after an absence"
 msgid "Quando torno al computer"
 msgstr "When I return to the computer"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Quanto fa da sola"
 msgstr "How much it does on its own"
@@ -10038,6 +10136,7 @@ msgstr "Saved"
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Salvataggio non riuscito. Riprova."
 msgstr "Could not save. Try again."
 
@@ -10273,6 +10372,10 @@ msgstr "writes a document…"
 #: src/renderer/src/lib/activity.ts
 msgid "scrive un file…"
 msgstr "writes a file…"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Scrivere documenti in Libreria"
+msgstr "Writing documents in the Library"
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "scrivere documenti nella Libreria"
@@ -10655,9 +10758,17 @@ msgstr "opens here"
 msgid "Si cambiano nella scheda di ogni plugin. Qui vedi solo quali sono, mai i valori."
 msgstr "You change them in each plugin's card. Here you only see which ones there are, never the values."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Si cancellano la chat e le impostazioni. I bot restano."
+msgstr "The chat and the settings are deleted. The bots stay."
+
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Si cancellano la chat, la memoria e le routine. I documenti nella Libreria restano."
 msgstr "The chat, the memory and the routines are deleted. Documents in the Library stay."
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Si cancellano la chat, le impostazioni e i bot creati per questa squadra."
+msgstr "The chat, the settings and the bots created for this team are deleted."
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
@@ -11187,6 +11298,7 @@ msgstr "Title"
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Togli"
 msgstr "Remove"
 
@@ -11194,6 +11306,11 @@ msgstr "Remove"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Togli {0}"
 msgstr "Remove {0}"
+
+#. placeholder {0}: m.name
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Togli {0} dalla squadra"
+msgstr "Remove {0} from the team"
 
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Togli {name}"
@@ -12293,6 +12410,10 @@ msgstr "Maximum response in tokens"
 msgid "limits.help"
 msgstr "Applies to all bots using this model on the selected service. Context includes the request and response. If you only set context, up to a quarter is reserved for the response. Homun stops requests that are estimated to exceed the limit. Model limits still apply."
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Vale per tutti i bot della squadra. Il coordinatore non approva al posto tuo."
+msgstr "It applies to every bot of the team. The coordinator does not approve in your place."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Vale per tutti i bot, {day}"
 msgstr "Applies to all bots, {day}"
@@ -12335,6 +12456,10 @@ msgstr "Saved"
 #: src/shared/ui-messages.ts
 msgid "limits.exceeded"
 msgstr "The request and space for the response exceed the context of {model} ({window} tokens). Shorten the text or adjust limits in Settings → Models."
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "La ritrovi tra gli archiviati."
+msgstr "You find it among the archived ones."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -12686,10 +12811,6 @@ msgstr "Personal copy saved in plain text."
 msgid "personal.created"
 msgstr "Bot created. Find the copy in the sidebar."
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Bot della squadra"
-msgstr "Team bots"
-
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Bot e squadre"
 msgstr "Bots and teams"
@@ -12956,6 +13077,14 @@ msgstr "Folder linked to this bot"
 msgid "Che cosa controllare"
 msgstr "What to check"
 
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Chi c'è"
+msgstr "Who is in it"
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Chi coordina"
+msgstr "Who leads"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Collega una cartella nelle impostazioni del bot, poi aggiorna l’elenco."
 msgstr "Link a folder in the bot settings, then refresh the list."
@@ -13137,6 +13266,7 @@ msgid "delivery.change"
 msgstr "Change time zone"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Cambia icona"
 msgstr "Change icon"
 
@@ -13196,6 +13326,7 @@ msgstr "Waiting for you"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Scegli un bot"
 msgstr "Choose a bot"
 
@@ -14025,6 +14156,14 @@ msgstr "All the assistants' files: their computer was not available"
 msgid "copyFile.archivedTeam"
 msgstr "archived team"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Squadra coordinatore membri autonomia"
+msgstr "Team coordinator members autonomy"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Squadra non disponibile"
+msgstr "Team not available"
+
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Squadra non più disponibile — chiudi"
 msgstr "Team no longer available — close"
@@ -14045,6 +14184,10 @@ msgstr "Almost there: I need a model to think."
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Claude. Il più affidabile nei lavori."
 msgstr "Claude. The most reliable at getting jobs done."
+
+#: src/renderer/src/components/settings/TeamPage.tsx
+msgid "Clic sui siti approvati dal revisore"
+msgstr "Clicks on websites the reviewer approves"
 
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx

@@ -409,7 +409,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           <Riga label="chi è, in testa alla pagina di un bot e di una squadra">
             <div className="flex w-full flex-col gap-group">
               <Identity mark={<Avatar family="h-creature" color="c1" size="xl" />} name="Ricerche" detail="Coordina Ufficio acquisti" action={<Button variant="secondary" size="sm">Cambia aspetto</Button>} />
-              <Identity compact mark={<TeamMark icon="shopping-cart" color="blue" boxed />} name="Ufficio acquisti" detail="Quattro bot, coordina Bot" />
+              <Identity compact mark={<TeamMark icon="shopping-cart" color="blue" boxed large />} name="Ufficio acquisti" detail="Quattro bot, coordina Bot" />
             </div>
           </Riga>
         </Section>
@@ -618,6 +618,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 <Text size="small" tone="muted">Il contenuto decide il ritmo: il catalogo decide la forma.</Text>
               </Stack>
             </Card>
+            <Card soft className="w-40"><Text size="small">soft</Text></Card>
             <Card padding="none" className="w-40">
               <div className="flex h-16 items-center justify-center text-small text-muted-foreground">senza respiro</div>
             </Card>

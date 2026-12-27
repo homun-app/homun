@@ -8,6 +8,8 @@ import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Portrait } from './BotControls'
 import { BotPage } from './settings/BotPage'
+import { TeamPage } from './settings/TeamPage'
+import { TeamMark } from './ui/team-look'
 import { MemoryPanel } from './MemoryPanel'
 import { SearchField } from './ui/search-field'
 import { ColumnHead } from './ui/column-head'
@@ -77,8 +79,8 @@ const SECTIONS: Record<string, { label: MessageDescriptor; icon: LucideIcon }> =
   uso: { label: msg`Uso e costi`, icon: Gauge }
 }
 
-/** The page of a section, of a bot or of its memory. */
-const isTab = (tab: string): boolean => tab in SECTIONS || /^(bot|memoria):/.test(tab)
+/** The page of a section, of a team, of a bot or of its memory. */
+const isTab = (tab: string): boolean => tab in SECTIONS || /^(bot|memoria|squadra):/.test(tab)
 
 /** L'ora della riga «Quando consegnare»: il campo da 32 delle righe, largo quanto basta per «23:59» senza tagliare e senza restringersi in flex (R2). */
 const ORA_CLS = cn(FIELD_ROW_CLS, 'w-20 shrink-0 px-2 text-center tabular-nums')
@@ -101,9 +103,9 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   // primo fotogramma su «Generali» che poi salta); l'effetto sotto resta per
   // i cambi a finestra aperta e consuma il setting
   const agents = useStore(s => s.agents)
-  const team = useStore(s => s.groups.find(g => g.id === s.openGroupId))
-  const bots = agents.filter(a => !a.parentId && !a.archivedAt && !a.deletedAt &&
-    (!team || team.members.some(m => m.agentId === a.id)))
+  const groups = useStore(s => s.groups)
+  const teams = groups.filter(g => !g.archivedAt && !g.deletedAt)
+  const bots = agents.filter(a => !a.parentId && !a.archivedAt && !a.deletedAt)
   const owners = bots.map(a => {
     const peers = bots.filter(b => b.name === a.name)
     const suffix = peers.length > 1 ? ' (' + (peers.indexOf(a) + 1) + ')' : ''
@@ -136,6 +138,8 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   }
   const visible = Object.keys(SECTIONS).filter(k => matches(i18n._(SECTIONS[k]!.label) + ' ' + i18n._(keywords[k]!)))
   const results = owners.filter(a => matches(a.name + ' ' + i18n._(msg`Istruzioni permanenti modello ragionamento autonomia`)))
+  const found = teams.filter(g => matches(g.name + ' ' + i18n._(msg`Squadra coordinatore membri autonomia`)))
+  const first = visible[0] ?? (found[0] ? 'squadra:' + found[0].id : results[0] && 'bot:' + results[0].id)
   const initialTab = pendingTab ? (isTab(pendingTab) ? pendingTab : 'modelli') : 'generale'
   const [tab, setTab] = useState<string>(initialTab)
 
@@ -159,10 +163,12 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   const selected = bots.find(a => tab === 'bot:' + a.id)
   // its memory is a page of the bot: the bot stays selected in the list
   const remembering = bots.find(a => tab === 'memoria:' + a.id)
+  const team = teams.find(g => tab === 'squadra:' + g.id)
   const whose = remembering?.name
-  const title = whose !== undefined ? i18n._(msg`Memoria di ${whose}`) : selected?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : i18n._(msg`Bot non disponibile`))
+  const title = whose !== undefined ? i18n._(msg`Memoria di ${whose}`) : selected?.name ?? team?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : (tab.startsWith('squadra:') ? i18n._(msg`Squadra non disponibile`) : i18n._(msg`Bot non disponibile`)))
 
   const row = 'flex h-row-side w-full shrink-0 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+  const heading = (words: ReactNode) => <Text size="small" tone="muted" shrink={false} className="min-h-9.5 px-nav-inset pt-4">{words}</Text>
   function navItem(key: string, label: string, icon: ReactNode, accessibleName?: string) {
     const here = tab === key || (remembering !== undefined && key === 'bot:' + remembering.id)
     return <button key={key} type="button" aria-label={accessibleName} onClick={() => navigate(key)} aria-current={here ? 'page' : undefined}
@@ -195,15 +201,15 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
             </button>
             <SearchField compact className="mt-3 mb-4" value={query} onChange={search} placeholder={i18n._(msg`Cerca impostazioni`)}
               ariaLabel={i18n._(msg`Cerca impostazioni`)} onEnter={() => {
-                if (visible.length || results.length) navigate(visible[0] ?? 'bot:' + results[0]!.id)
+                if (first) navigate(first)
               }} />
           </div>
           <nav id="sandbot-settings-nav" tabIndex={-1} aria-label={i18n._(msg`Impostazioni`)} className="outline-none side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pl-2">
-            {!visible.length && !results.length && <Text role="status" size="small" tone="muted" className="px-nav-inset"><Trans>Nessun risultato</Trans></Text>}
+            {!first && <Text role="status" size="small" tone="muted" className="px-nav-inset"><Trans>Nessun risultato</Trans></Text>}
             {visible.map(key => navItem(key, i18n._(SECTIONS[key]!.label), <Icon icon={SECTIONS[key]!.icon} />))}
-            {!!results.length && <Text size="small" tone="muted" shrink={false} className="min-h-9 px-nav-inset pt-4">
-              {team ? <Trans>Bot della squadra</Trans> : <Trans>Bot</Trans>}
-            </Text>}
+            {!!found.length && heading(<Trans>Squadre</Trans>)}
+            {found.map(g => navItem('squadra:' + g.id, g.name, <TeamMark icon={g.icon} color={g.color} />, i18n._(msg`Impostazioni della squadra`) + ' · ' + g.name))}
+            {!!results.length && heading(<Trans>Bot</Trans>)}
             {results.map(a => {
               const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
               return navItem('bot:' + a.id, a.name, <Portrait agent={bots.find(b => b.id === a.id)!} size={18} />, label)
@@ -231,6 +237,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
             <PageColumn width={tab === 'uso' ? 'usage' : 'settings'} className="pt-6 pb-12">
               {blocked && dirty && <Text tone="destructive" role="alert"><Trans>Salva o scarta le istruzioni prima di uscire.</Trans></Text>}
               {selected && <BotPage key={selected.id} agent={selected} dirty={setDirty} go={navigate} />}
+              {team && <TeamPage key={team.id} group={team} go={navigate} />}
               {remembering && <MemoryPanel key={remembering.id} agentId={remembering.id} onClose={() => navigate()} />}
               {tab === 'generale' && <GeneralTab />}
               {tab === 'dati' && <DataTab />}
