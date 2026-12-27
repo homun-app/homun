@@ -64,7 +64,7 @@ export function ComposerApproval({ botId = null, groupId = null, more }: {
     <div className="outline-none" data-testid="composer-approval" tabIndex={-1}>
       <ApprovalRequestContent
         docked={{ portrait: <Avatar family={family} color={color} size="sm" />, step: <>{step}{more}</> }}
-        entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} squad={r.squad !== null} testId="composer-approval-card"
+        entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} testId="composer-approval-card"
       />
     </div>
   )

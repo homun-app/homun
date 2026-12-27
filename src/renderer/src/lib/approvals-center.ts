@@ -8,6 +8,7 @@ import type { ApprovalLogRow, ApprovalsCenterRow } from '../../../shared/types'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { grantDisplayName, type GrantLike } from './approval-app'
+import { folderAskOf } from './folder-ask'
 
 /** l'ora di «Rimanda»: la richiesta resta in attesa nel bot, si nasconde solo qui */
 export const APPROVALS_SNOOZE_MS = 60 * 60 * 1000
@@ -30,7 +31,17 @@ export function byUrgency(rows: ApprovalsCenterRow[]): ApprovalsCenterRow[] {
 
 /** The requests of the open chat, the most urgent first: those attached to its writing field. */
 export function requestsOfChat(rows: ApprovalsCenterRow[], chat: { botId: string | null; groupId: number | null }): ApprovalsCenterRow[] {
-  return byUrgency(rows.filter((r) => chat.groupId !== null ? r.squad?.id === chat.groupId : r.botId === chat.botId))
+  return byUrgency(rows.filter((r) => chat.groupId !== null ? r.squad?.id === chat.groupId : r.botId === chat.botId && !answeredInMessages(r)))
+}
+
+/** Is what it asks for written in a form of its own? A yes alone would close it with nothing in it. */
+export function asksForForm(meta: Record<string, unknown> | null | undefined): boolean {
+  return (meta?.message as { type?: string } | undefined)?.type === 'secure-input'
+}
+
+/** In a bot's own chat a folder and a form have their full card among the messages: a second one would ask twice. */
+function answeredInMessages(r: ApprovalsCenterRow): boolean {
+  return !r.fromSubagent && (folderAskOf(r.meta) !== null || asksForForm(r.meta))
 }
 
 /** un gruppo del centro: una squadra o un bot singolo. */
@@ -70,7 +81,7 @@ export type ApprovalType = 'dati-tuoi' | 'invio' | 'sito-interattivo'
 export const APPROVALS_FILTERS: Array<{ id: ApprovalType; label: MessageDescriptor }> = [
   { id: 'dati-tuoi', label: msg`I tuoi dati` },
   { id: 'invio', label: msg`Invii verso fuori` },
-  { id: 'sito-interattivo', label: msg`Siti nuovi` }
+  { id: 'sito-interattivo', label: msg`Siti web` }
 ]
 
 export function approvalsFilterCounts(rows: ApprovalsCenterRow[]): Record<ApprovalType, number> {

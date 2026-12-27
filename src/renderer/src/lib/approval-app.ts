@@ -289,8 +289,6 @@ export interface ApprovalChoice {
 export interface ApprovalChoiceContext {
   /** la bozza d'invio: solo Invia/Modifica/Rifiuta, niente menu */
   isDraft?: boolean
-  /** la richiesta è di una squadra (il centro: la riga; la card: meta.squadId) */
-  squad?: boolean
   /** la categoria della card, quando il posto la conosce già */
   category?: string
 }
@@ -359,9 +357,9 @@ export function approvalChoicesOf(
   const site = siteGrantOptionOf(m)
   if (site) out.push({ kind: 'site', domain: site.domain })
   // la missione: dove Q2 la permette — squadra (o sito interattivo) CON
-  // squadra, mai create_agent/create_group; la card la offre quando il meta
-  // porta la squadra del turno (meta.squadId), il centro quando la riga ce l'ha
-  const squadOfTurn = ctx.squad === true || (typeof m.squadId === 'number' && m.squadId > 0) || typeof m.squadId === 'string'
+  // squadra, mai create_agent/create_group. The mark of the turn only: a bot of a team can also ask in its
+  // private chat, where the engine would save nothing
+  const squadOfTurn = (typeof m.squadId === 'number' && m.squadId > 0) || typeof m.squadId === 'string'
   if (
     squadOfTurn && tool !== 'create_agent' && tool !== 'create_group' &&
     (ctx.category === 'sito-interattivo' || ctx.category === 'squadra' || missionShapeOf(tool))
