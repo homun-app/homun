@@ -57,7 +57,7 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
 
   const send = (value: string | string[]): void => {
     if (closed || confirming) return
-    void respond(entry.id, value)
+    void respond(entry.agentId, entry.id, value)
   }
 
   const toggle = (value: string): void => {
@@ -139,7 +139,7 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
       {!closed && draft?.status === 'unknown' && (
         <div role="status" ref={actions} className="flex items-center gap-2">
           <Text size="small"><Trans>Esito della risposta da verificare.</Trans></Text>
-          <Button variant="secondary" surface="card" onClick={() => void respond(entry.id)}>
+          <Button variant="secondary" surface="card" onClick={() => void respond(entry.agentId, entry.id)}>
             <Trans>Verifica risposta</Trans>
           </Button>
         </div>

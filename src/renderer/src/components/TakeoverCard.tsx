@@ -7,7 +7,7 @@
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { Monitor } from 'lucide-react'
-import { useStore } from '../store'
+import { cardBotId, useStore } from '../store'
 import { useBotInfo } from '../bot/use-bot'
 import { i18n } from '../lib/i18n'
 import type { TranscriptEntry, SendMessageMeta } from '../../../shared/types'
@@ -17,16 +17,23 @@ import { Text } from './ui/text'
 
 export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
   const { t } = useLingui()
-  const activeId = useStore((s) => s.activeId)
+  const botId = useStore((s) => cardBotId(s, entry.agentId))
   const agents = useStore((s) => s.agents)
-  const info = useBotInfo(activeId)
+  const info = useBotInfo(botId)
   const setComputerPanel = useStore((s) => s.setComputerPanel)
   const meta = (entry.meta ?? {}) as Partial<SendMessageMeta>
   const message = meta.message as Extract<SendMessageMeta['message'], { type?: string }> | undefined
   const reason = (message as { reason?: string } | undefined)?.reason ?? ''
   const status = meta.takeover ?? 'pending'
-  const agent = agents.find((a) => a.id === activeId)
+  const agent = agents.find((a) => a.id === botId)
   const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
+
+  // The computer panel shows the bot of the open chat: go to the bot that asked
+  // first, or the person would take over (and sign in on) another one's screen.
+  const openScreen = async (): Promise<void> => {
+    if (botId && botId !== useStore.getState().activeId) await useStore.getState().select(botId)
+    if (useStore.getState().activeId === botId) setComputerPanel(true, 'screen', 'control')
+  }
 
   const content = (
     <>
@@ -40,7 +47,7 @@ export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
       {status === 'pending' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {/* il bottone del sistema, tinto col colore del bot: lo sfondo lo decide lo stile in linea */}
-          <Button style={{ background: color }} onClick={() => setComputerPanel(true, 'screen', 'control')}>
+          <Button disabled={!botId} style={{ background: color }} onClick={() => void openScreen()}>
             <Trans>Apri lo schermo</Trans>
           </Button>
           <Text as="span" size="small" tone="muted" className="flex-1">{t`Il bot è in attesa: chiudi con «Ho finito» quando hai terminato.`}</Text>

@@ -237,6 +237,80 @@ function keepClosedEntries(snapshot: TranscriptEntry[], current: TranscriptEntry
 
 let chatSelection = 0
 
+const NO_ENTRIES: TranscriptEntry[] = []
+type Lists = Pick<Store, 'activeId' | 'entries' | 'openSubagentId' | 'subEntries' | 'conversations'>
+
+/** The rows of ONE bot, wherever they are shown. Never those of the open chat by default. */
+export function entriesOf(s: Lists, agentId: string): TranscriptEntry[] {
+  if (s.conversations[agentId]) return s.conversations[agentId]
+  if (agentId === s.activeId) return s.entries
+  return agentId === s.openSubagentId ? s.subEntries : NO_ENTRIES
+}
+
+/**
+ * The bot a card speaks for: its own, or the open one for a helper (helpers are not
+ * listed). A conversation belongs to a listed bot: when it is gone, nobody answers.
+ */
+export function cardBotId(s: Pick<Store, 'agents' | 'activeId' | 'conversations'>, agentId: string): string | null {
+  if (s.agents.some((a) => a.id === agentId)) return agentId
+  return s.conversations[agentId] && agentId !== s.activeId ? null : s.activeId
+}
+
+/** Changes the rows of one bot in every place that shows them, and in no other. */
+function patchEntries(s: Lists, agentId: string, change: (rows: TranscriptEntry[]) => TranscriptEntry[]): Partial<Store> {
+  return {
+    ...(agentId === s.activeId ? { entries: change(s.entries) } : {}),
+    ...(agentId === s.openSubagentId ? { subEntries: change(s.subEntries) } : {}),
+    ...(s.conversations[agentId] ? { conversations: { ...s.conversations, [agentId]: change(s.conversations[agentId]) } } : {})
+  }
+}
+
+function mergeEntries(rows: TranscriptEntry[], batch: TranscriptEntry[]): TranscriptEntry[] {
+  const merged = [...rows]
+  for (const en of batch) {
+    const i = merged.findIndex((x) => x.id === en.id)
+    if (i >= 0) merged[i] = en
+    else merged.push(en)
+  }
+  return merged
+}
+
+// What arrives while the rows of a bot are being read is kept and applied again, in
+// order, on what the reading brings. `fresh` holds the rows that came with an event:
+// a piece of text may be added only to those, a row just read may already have it.
+type Change = (rows: TranscriptEntry[], fresh: Set<number>) => TranscriptEntry[]
+const reading = new Map<string, Set<Change[]>>()
+function changeEntries(s: Lists, agentId: string, change: Change): Partial<Store> {
+  for (const since of reading.get(agentId) ?? []) since.push(change)
+  return patchEntries(s, agentId, (rows) => change(rows, new Set(rows.map((e) => e.id))))
+}
+
+let readings = 0
+/** The last reading shown for each bot: an earlier one that ends later is old news. */
+const lastShown = new Map<string, number>()
+
+/** Reads the rows of one bot and puts them in every place that shows them. */
+async function loadEntries(set: (change: (s: Store) => Partial<Store>) => void, agentId: string): Promise<void> {
+  const mine = ++readings, since: Change[] = [], open = reading.get(agentId) ?? new Set()
+  reading.set(agentId, open.add(since))
+  try {
+    const snapshot = await api.getEntries(agentId)
+    if (!Array.isArray(snapshot) || mine < (lastShown.get(agentId) ?? 0)) return
+    lastShown.set(agentId, mine)
+    const fresh = new Set<number>()
+    const rows = since.reduce((list, change) => change(list, fresh), snapshot)
+    if (since.length) rows.sort((x, y) => x.id - y.id)
+    set((s) => patchEntries(s, agentId, (shown) => keepClosedEntries(rows, shown)))
+  } finally {
+    open.delete(since)
+    if (!open.size) reading.delete(agentId)
+  }
+}
+
+/** Every copy of one row on screen: the open chat and the one beside it hold different objects. */
+const copiesOf = (s: Lists, agentId: string, entryId: number): Set<TranscriptEntry> => new Set(
+  [agentId === s.activeId ? s.entries : [], agentId === s.openSubagentId ? s.subEntries : [], s.conversations[agentId] ?? []].flatMap((rows) => rows.filter((e) => e.id === entryId)))
+
 interface Store {
   agents: Agent[]
   /**
@@ -262,6 +336,10 @@ interface Store {
   boxSetupPlan: BoxSetupRowId[] | null
   activeId: string | null
   entries: TranscriptEntry[]
+  /** Rows of the bots shown BESIDE the open chat, by bot. Absent = not shown. */
+  conversations: Record<string, TranscriptEntry[]>
+  openConversation(agentId: string): Promise<void>
+  closeConversation(agentId: string): void
   promptContexts: Record<string, Extract<SandbotEvent, { type: 'prompt-context' }>>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate — jobId →
    * queued/delivered/gone — per la riga di stato in chat (una chiamata per
@@ -491,12 +569,12 @@ interface Store {
    * scrive. Ritocchi (P1): solo l'identità (id, version) — il titolo lo
    * risolve il daemon dalla libreria
    */
-  send(text: string, images?: string[], readingPage?: ReadingPageRef, nonce?: string): Promise<number | undefined>
-  interrupt(): void
+  send(agentId: string, text: string, images?: string[], readingPage?: ReadingPageRef, nonce?: string): Promise<number | undefined>
+  interrupt(agentId: string): void
   // fase 3: risposta a un widget e azioni sulle bozze
   widgetDrafts: Record<number, WidgetDraft>
   editWidget(entryId: number, draft: Pick<WidgetDraft, 'custom' | 'selected'>): void
-  widgetRespond(entryId: number, value?: string | string[]): Promise<void>
+  widgetRespond(agentId: string, entryId: number, value?: string | string[]): Promise<void>
   draftSend(agent: string, entryId: number, expected: string, body?: string, token?: string): Promise<{ok:boolean; review?:{connection:string; token:string}}>
   draftDiscard(agent: string, entryId: number, expected: string): Promise<boolean>
   draftUpdate(agent: string, entryId: number, expected: string, body: string): Promise<boolean>
@@ -508,7 +586,7 @@ interface Store {
    */
   resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads', via?: 'chat' | 'center' | 'notification', scope?: import('../../shared/types').GrantScope): void
   /** fase 8: decisione sulla regola di auto-review proposta dal bot */
-  autoreviewRuleDecision(entryId: number, action: 'add' | 'dismiss'): void
+  autoreviewRuleDecision(agentId: string, entryId: number, action: 'add' | 'dismiss'): void
   /** fase 8: "Crea regola da questa azione" — apre l'editor precompilato */
   proposeRule(text: string): void
   createAgent(name: string, avatar?: AgentAvatar): Promise<void>
@@ -716,6 +794,7 @@ export const useStore = create<Store>((set, get) => ({
   boxSetupPlan: null,
   activeId: null,
   entries: [],
+  conversations: {},
   promptContexts: {},
   widgetDrafts: {},
   delegationStatuses: {},
@@ -917,10 +996,7 @@ export const useStore = create<Store>((set, get) => ({
     // main.tsx prima del mount; qui si ricordano setting e lingua attiva)
     const uiLanguage = await api.settingsGet<UiLanguageSetting>('ui.language', 'system').catch(() => 'system' as UiLanguageSetting)
     set({ uiLanguage, activeLanguage: resolveUiLanguage(uiLanguage, navigator.languages) })
-    if (activeId) {
-      const entries = await api.getEntries(activeId)
-      if (get().activeId === activeId) set({ entries: keepClosedEntries(entries, get().entries) })
-    }
+    if (activeId) await loadEntries(set, activeId)
     // fase 16 (U4): anteprima, turnEnd e happy di ogni bot per la sidebar
     // (una lettura a avvio; poi li aggiornano gli eventi 'entries')
     for (const a of agents) {
@@ -965,13 +1041,15 @@ export const useStore = create<Store>((set, get) => ({
           // residuo fase 4 (0b): il daemon potrebbe aver aggiunto entry
           // (routine, approvazioni, risposte) mentre eravamo sconnessi —
           // si ricaricano agenti e transcript dell'agente selezionato
-          void api.listAgents().then(async (agents2) => {
+          void api.listAgents().then((agents2) => {
             set({ agents: agents2 })
-            if (s.activeId) {
-              const entries = await api.getEntries(s.activeId)
-              if (get().activeId === s.activeId) set({ entries: keepClosedEntries(entries, get().entries) })
-            }
-          })
+          }).catch(() => undefined)
+          // Each reading on its own: one that fails must not leave the others behind.
+          // An answer that ended meanwhile sends no more news: a live one comes back whole.
+          set({ liveReply: {} })
+          for (const id of new Set([s.activeId, s.openSubagentId, ...Object.keys(s.conversations)])) {
+            if (id) void loadEntries(set, id).catch(() => undefined)
+          }
           break
         }
         case 'agents':
@@ -1028,13 +1106,9 @@ export const useStore = create<Store>((set, get) => ({
           break
         }
         case 'queue-closed': {
-          if (e.agentId !== s.activeId) break
-          const index = s.entries.findIndex(en => en.kind === 'notice' && en.meta?.queueJobId === e.jobId)
-          if (index < 0 || s.entries[index]!.meta?.queueClosed) break
-          const entries = [...s.entries]
-          const notice = entries[index]!
-          entries[index] = { ...notice, meta: { ...notice.meta, queueClosed: true, queueFailed: true } }
-          set({ entries })
+          set(changeEntries(s, e.agentId, (rows) => rows.map((en) =>
+            en.kind === 'notice' && en.meta?.queueJobId === e.jobId && !en.meta.queueClosed
+              ? { ...en, meta: { ...en.meta, queueClosed: true, queueFailed: true } } : en)))
           break
         }
         case 'prompt-context':
@@ -1061,49 +1135,34 @@ export const useStore = create<Store>((set, get) => ({
           })
           if (hasSend) armHappyTimer(set)
           // fase 12: le entry del FIGLIO aperto finiscono nel suo pannello
-          if (e.agentId === s.openSubagentId) {
-            const merged = [...s.subEntries]
-            for (const en of e.entries) {
-              const i = merged.findIndex((x) => x.id === en.id)
-              if (i >= 0) merged[i] = en
-              else merged.push(en)
-            }
-            set({ subEntries: merged.sort((a, b) => a.id - b.id) })
-            if (e.agentId !== s.activeId) break
-          }
-          if (e.agentId !== s.activeId) {
+          const lists = changeEntries(s, e.agentId, (rows, fresh) => {
+            for (const en of batch) fresh.add(en.id)
+            return mergeEntries(rows, batch)
+          })
+          if (lists.subEntries) lists.subEntries.sort((a, b) => a.id - b.id)
+          set(lists)
+          if (e.agentId !== s.activeId && e.agentId !== s.openSubagentId) {
             set({ agents: s.agents.map((a) => (a.id === e.agentId ? { ...a, unread: a.unread + 1 } : a)) })
-            break
           }
-          const merged = [...s.entries]
-          for (const en of e.entries) {
-            const i = merged.findIndex((x) => x.id === en.id)
-            if (i >= 0) merged[i] = en
-            else merged.push(en)
-          }
-          set({ entries: merged })
           break
         }
         case 'delta': {
           // fase 16 (U3): il delta segna lo streaming di QUESTO bot (speaking)
           set({ lastDeltaAt: { ...s.lastDeltaAt, [e.agentId]: Date.now() } })
-          if (e.agentId !== s.activeId) break
+          if (e.agentId !== s.activeId && !s.conversations[e.agentId]) break
           if (e.reasoning) {
             set({ reasoning: { ...s.reasoning, [e.entryId]: (s.reasoning[e.entryId] ?? '') + e.text } })
             break
           }
-          set({
-            entries: s.entries.map((en) =>
-              en.id === e.entryId ? { ...en, content: en.content + e.text } : en
-            )
-          })
+          set(changeEntries(s, e.agentId, (rows, fresh) => rows.map((en) =>
+              en.id === e.entryId && fresh.has(en.id) ? { ...en, content: en.content + e.text } : en
+          )))
           break
         }
         case 'live-reply': {
           // fase risposta (R6): la risposta in diretta — testo pieno finché
           // arriva, via quando la chiamata finisce (consegnata → la entry
           // promossa la sostituisce; con strumenti → resta la riga di lavoro)
-          if (e.agentId !== s.activeId) break
           if (!e.text) {
             if (s.liveReply[e.agentId]) {
               const cleared = { ...s.liveReply }
@@ -1112,6 +1171,7 @@ export const useStore = create<Store>((set, get) => ({
             }
             break
           }
+          if (e.agentId !== s.activeId && !s.conversations[e.agentId]) break
           set({ liveReply: { ...s.liveReply, [e.agentId]: { entryId: e.entryId, text: e.text } } })
           break
         }
@@ -1119,12 +1179,8 @@ export const useStore = create<Store>((set, get) => ({
           // Q4 · C3: le card della timeline seguono le decisioni, la coda si
           // aggiorna appena una card nasce o si chiude — tutto nel refresh
           // coalescente, il merge locale dell'entry resta immediato
-          if (e.agentId === s.activeId) {
-            const merged = [...s.entries]
-            const i = merged.findIndex((x) => x.meta?.approvalId === e.approval.id)
-            if (i >= 0) merged[i] = { ...merged[i], meta: { ...merged[i].meta!, status: e.approval.status } }
-            set({ entries: merged })
-          }
+          set(changeEntries(s, e.agentId, (rows) => rows.map((x) => x.meta?.approvalId === e.approval.id
+            ? { ...x, meta: { ...x.meta!, status: e.approval.status } } : x)))
           s.refreshSquadData()
           break
         }
@@ -1222,20 +1278,18 @@ export const useStore = create<Store>((set, get) => ({
     // verifica impostazioni (navigazione): scegliere un bot riporta alla sua
     // chat — Attività e Libreria si chiudono (prima restavano sopra la chat)
     set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
-    let entries: TranscriptEntry[]
     try {
-      entries = await api.getEntries(agentId)
+      await loadEntries(set, agentId)
     } catch (error) {
       if (!jump) throw error
       if (current() && get().entryJump === jump) set({ entryJump: { ...jump, state: 'failed' } })
       return
     }
     if (!current()) return
-    const merged = keepClosedEntries(entries, get().entries)
     if (jump && get().entryJump === jump) {
-      const found = merged.some(e => e.id === entryId && e.agentId === agentId && visibleText(e))
-      set({ entries: merged, entryJump: { ...jump, state: found ? 'ready' : 'missing' } })
-    } else set({ entries: merged })
+      const found = get().entries.some(e => e.id === entryId && e.agentId === agentId && visibleText(e))
+      set({ entryJump: { ...jump, state: found ? 'ready' : 'missing' } })
+    }
     // fase 12: i sottoagenti dell'agente scelto
     api.listSubagents(agentId).then((subagents) => { if (current()) set({ subagents }) }).catch(() => undefined)
     await api.updateAgent(agentId, {})
@@ -1244,20 +1298,33 @@ export const useStore = create<Store>((set, get) => ({
     // questo agente e la sua outbox si consegna subito (finestra bypassata)
     void api.presenceViewing(agentId).catch(() => undefined)
     void api.outboxOpened(agentId)
-      .then(() => api.getEntries(agentId))
-      .then((entries) => { if (current()) set({ entries: keepClosedEntries(entries, get().entries) }) })
+      .then(() => { if (current()) return loadEntries(set, agentId) })
       .catch(() => undefined)
   },
 
-  async send(text, images, readingPage, nonce) {
-    const id = get().activeId
-    if (!id || !text.trim()) return
-    return api.sendMessage(id, text.trim(), images, readingPage, nonce)
+  async openConversation(agentId) {
+    set((s) => ({ conversations: { ...s.conversations, [agentId]: entriesOf(s, agentId) } }))
+    await loadEntries(set, agentId)
   },
 
-  interrupt() {
-    const id = get().activeId
-    if (id) api.interrupt(id)
+  closeConversation(agentId) {
+    set((s) => {
+      const conversations = { ...s.conversations }, liveReply = { ...s.liveReply }
+      delete conversations[agentId]
+      // nobody follows this answer any more: its end would go unseen
+      if (agentId !== s.activeId) delete liveReply[agentId]
+      return { conversations, liveReply }
+    })
+  },
+
+  // The addressee is always named: never «whichever chat is open now».
+  async send(agentId, text, images, readingPage, nonce) {
+    if (!text.trim()) return
+    return api.sendMessage(agentId, text.trim(), images, readingPage, nonce)
+  },
+
+  interrupt(agentId) {
+    void api.interrupt(agentId)
   },
 
   editWidget(entryId, draft) {
@@ -1266,11 +1333,11 @@ export const useStore = create<Store>((set, get) => ({
     set({ widgetDrafts: { ...drafts, [entryId]: { ...drafts[entryId], ...draft } } })
   },
 
-  async widgetRespond(entryId, value) {
-    const { activeId, entries, widgetDrafts } = get()
-    const card = entries.find(e => e.id === entryId && e.agentId === activeId)
+  async widgetRespond(agentId, entryId, value) {
+    const { widgetDrafts } = get()
+    const card = entriesOf(get(), agentId).find(e => e.id === entryId && e.agentId === agentId)
     const draft = widgetDrafts[entryId]
-    if (!activeId || !card || widgetClosed(card) || draft?.status === 'sending') return
+    if (!card || widgetClosed(card) || draft?.status === 'sending') return
     const checking = value === undefined
     if (checking ? draft?.status !== 'unknown' : draft?.status === 'unknown') return
     const pending: WidgetDraft = { ...draft, status: 'sending' }
@@ -1278,28 +1345,28 @@ export const useStore = create<Store>((set, get) => ({
     let confirmed: TranscriptEntry | undefined
     if (value !== undefined) {
       try {
-        const result = await api.widgetRespond(activeId, entryId, value)
+        const result = await api.widgetRespond(agentId, entryId, value)
         if (result?.ok) confirmed = { ...card, meta: { ...card.meta, respondedValue: value } }
       } catch { /* The reply may have been lost after commit. Read before retrying. */ }
     }
     if (get().widgetDrafts[entryId] !== pending) return
     if (!confirmed) {
       try {
-        const rows = await api.getEntries(activeId, entryId - 1)
-        confirmed = rows.find(e => e.id === entryId && e.agentId === activeId)
+        const rows = await api.getEntries(agentId, entryId - 1)
+        confirmed = rows.find(e => e.id === entryId && e.agentId === agentId)
       } catch { /* Leave the draft locked until verification succeeds. */ }
     }
     const state = get()
     if (state.widgetDrafts[entryId] !== pending) return
     const drafts = { ...state.widgetDrafts }
-    const visible = state.activeId === activeId && state.entries.find(e => e.id === entryId)
+    const visible = entriesOf(state, agentId).find(e => e.id === entryId)
     if (visible && widgetClosed(visible)) {
       delete drafts[entryId]
     } else if (confirmed && widgetClosed(confirmed)) {
       delete drafts[entryId]
       if (visible) {
         const decision = confirmed
-        set({ widgetDrafts: drafts, entries: state.entries.map(e => e.id === entryId ? decision : e) })
+        set({ widgetDrafts: drafts, ...patchEntries(state, agentId, rows => rows.map(e => e.id === entryId ? decision : e)) })
         return
       }
     } else {
@@ -1314,23 +1381,21 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async draftDiscard(agent, entryId, expected) {
-    const original = get().entries.find(e => e.id === entryId)
+    const originals = copiesOf(get(), agent, entryId)
     if (!(await api.draftDiscard(agent, entryId, expected)).ok) return false
     // A disconnected subscriber may miss the event. Never overwrite newer data.
-    if (original && get().activeId === agent) set(s => ({
-      entries: s.entries.map(e => e === original ? { ...e, meta: { ...e.meta, status: 'discarded' } } : e)
-    }))
+    set(s => patchEntries(s, agent, rows =>
+      rows.map(e => originals.has(e) ? { ...e, meta: { ...e.meta, status: 'discarded' } } : e)))
     return true
   },
 
   async draftUpdate(agent, entryId, expected, body) {
-    const original = get().entries.find(e => e.id === entryId)
+    const originals = copiesOf(get(), agent, entryId)
     if (!(await api.draftUpdate(agent, entryId, body, expected)).ok) return false
-    if (original && get().activeId === agent) set(s => ({
-      entries: s.entries.map(e => e === original && e.meta?.message
+    set(s => patchEntries(s, agent, rows =>
+      rows.map(e => originals.has(e) && e.meta?.message
         ? { ...e, meta: { ...e.meta, message: { ...(e.meta.message as Record<string, unknown>), body } } }
-        : e)
-    }))
+        : e)))
     return true
   },
 
@@ -1343,8 +1408,7 @@ export const useStore = create<Store>((set, get) => ({
       en.meta?.approvalId === approvalId
         ? { ...en, meta: { ...en.meta!, status: decision === 'allow' ? 'allowed' : 'denied', resolutionMode: mode } }
         : en
-    if (agentId === s.activeId) set({ entries: s.entries.map(decided) })
-    if (agentId === s.openSubagentId) set({ subEntries: s.subEntries.map(decided) })
+    set(patchEntries(s, agentId, (rows) => rows.map(decided)))
     // A2: il «da dove» finisce nel registro — chi non lo dice decide in chat.
     // fase comandi-mac (CM-B): l'ambito di «Consenti sempre» ('bot' | 'all', solo con mode 'always')
     // arriva al preload come sesto argomento — le altre decisioni chiamano come prima
@@ -1355,10 +1419,8 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase 8: la regola proposta si aggiunge SOLO al click (la RPC scrive nei
   // settings); l'entry si aggiorna via evento entries dal daemon
-  autoreviewRuleDecision(entryId, action) {
-    const id = get().activeId
-    if (!id) return
-    void api.autoreviewRuleDecision(id, entryId, action).catch((err: unknown) =>
+  autoreviewRuleDecision(agentId, entryId, action) {
+    void api.autoreviewRuleDecision(agentId, entryId, action).catch((err: unknown) =>
       console.error('autoreviewRuleDecision:', err instanceof Error ? err.message : err)
     )
   },
@@ -1591,7 +1653,7 @@ export const useStore = create<Store>((set, get) => ({
   openSubagent(id) {
     set({ openSubagentId: id, subEntries: [] })
     if (id !== null) {
-      void api.getEntries(id).then((subEntries) => set({ subEntries })).catch(() => undefined)
+      void loadEntries(set, id).catch(() => undefined)
     }
   },
 
