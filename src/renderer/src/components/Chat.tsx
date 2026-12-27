@@ -661,7 +661,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
     const readingPage = page && page.version > 0
       ? { id: page.id, version: page.version }
       : undefined
-    const sent = await draft.deliver(readingPage, (body, images, nonce) => send(body, images, readingPage, nonce), confirmed)
+    const sent = await draft.deliver(readingPage, (body, images, nonce) => send(agent!.id, body, images, readingPage, nonce), confirmed)
     if (!sent || useStore.getState().activeId !== activeId) return
     if (jump && useStore.getState().entryJump === jump) useStore.setState({ entryJump: undefined })
     setTyping(null)
@@ -1054,7 +1054,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                 </DropdownMenuContent>
               </DropdownMenu>}
               {busy ? (
-                <Button type="button" icon aria-label={t`Ferma`} title={t`Ferma`} onClick={interrupt}>
+                <Button type="button" icon aria-label={t`Ferma`} title={t`Ferma`} onClick={() => interrupt(agent.id)}>
                   <Square className="size-4" />
                 </Button>
               ) : (

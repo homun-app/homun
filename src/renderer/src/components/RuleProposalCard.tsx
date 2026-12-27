@@ -66,10 +66,10 @@ export function RuleProposalCard({ entry }: { entry: TranscriptEntry }) {
       {...testa}
       azioni={
         <>
-          <Button onClick={() => decide(entry.id, 'add')}>
+          <Button onClick={() => decide(entry.agentId, entry.id, 'add')}>
             <Trans>Aggiungi regola</Trans>
           </Button>
-          <Button variant="ghost" onClick={() => decide(entry.id, 'dismiss')}>
+          <Button variant="ghost" onClick={() => decide(entry.agentId, entry.id, 'dismiss')}>
             <Trans>Ignora</Trans>
           </Button>
         </>
