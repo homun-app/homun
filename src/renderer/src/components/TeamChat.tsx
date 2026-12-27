@@ -484,7 +484,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
       <div data-col-head="chat" className="@container col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head">
         <div className="flex h-full w-full min-w-0 items-center gap-3 px-4">
           <span className="flex min-w-0 flex-1 @max-[440px]:hidden">
-            <TeamLook group={group} />
+            <TeamLook key={group.id} group={group} />
             <button
               type="button"
               title={[group.name, coordinator?.name, autonomyShortLabel(group.autonomy, i18n)].filter(Boolean).join(' · ')}

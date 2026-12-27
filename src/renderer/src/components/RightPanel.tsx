@@ -1724,7 +1724,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </PanelSection>
           {/* le azioni di sotto (autonomia, archivia, elimina): un blocco solo, 20 px sotto la sezione che lo precede */}
           <div data-side-block="open" className="flex flex-col gap-4">
-            <TeamLook group={group} align="end">
+            <TeamLook key={group.id} group={group} align="end">
               <Button variant="secondary" className="w-full"><Trans>Cambia icona</Trans></Button>
             </TeamLook>
             {/* Q1 (fase squadra): il riquadro Autonomia del disegno (tavola 1) —
