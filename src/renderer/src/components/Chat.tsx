@@ -268,11 +268,10 @@ function narrationLineOfTurn(entries: TranscriptEntry[], liveEntryId: number | n
 }
 
 /** La mascotte che racconta il lavoro: mezza riga + popover dei passaggi. */
-function ActivityRow({ agentId }: { agentId: string }) {
+function ActivityRow({ agentId, entries }: { agentId: string; entries: TranscriptEntry[] }) {
   const { i18n } = useLingui()
   const info = useBotInfo(agentId)
   const activity = useStore((s) => s.activity[agentId])
-  const entries = useStore((s) => entriesOf(s, agentId))
   const liveEntryId = useStore((st) => st.liveReply[agentId]?.entryId ?? null)
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
@@ -429,7 +428,7 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
       {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
       <LiveReplyBubble agentId={agentId} />
       {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
-      {working && <ActivityRow agentId={agentId} />}
+      {working && <ActivityRow agentId={agentId} entries={entries} />}
     </>
   )
 }

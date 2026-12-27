@@ -122,7 +122,50 @@ it('what arrives while the rows are read is kept, also when it changes a row alr
   held[1]!.finish([row('c', 40, 'draft')])
   await settle()
   expect(get().entries.map((e) => e.content)).toEqual(['final', 'new'])
-  void open
+  // the second reading, after what was held back for the night
+  held[2]!.finish([row('c', 40, 'final'), row('c', 41, 'new'), row('c', 42, 'held')])
+  await open
+  await settle()
+  expect(get().entries.map((e) => e.content)).toEqual(['final', 'new', 'held'])
+})
+
+it('what closes or grows while the rows are read is applied to what the reading brings, in order', async () => {
+  const held = holdReadings()
+  const opening = get().openConversation('d')
+  emit({ type: 'queue-closed', agentId: 'd', jobId: 7 })
+  emit({ type: 'approval', agentId: 'd', approval: { id: 'p1', status: 'allowed' } as never })
+  emit({ type: 'delta', agentId: 'd', entryId: 28, text: '!' })
+  emit({ type: 'entries', agentId: 'd', entries: [row('d', 32, 'later')] })
+  emit({ type: 'entries', agentId: 'd', entries: [row('d', 31, 'Hello')] })
+  emit({ type: 'delta', agentId: 'd', entryId: 31, text: '!' })
+  held[0]!.finish([
+    row('d', 28, 'Whole!'),
+    { ...row('d', 29, 'queued', { queueJobId: 7 } as TranscriptEntry['meta']), kind: 'notice' },
+    row('d', 30, 'asks', { approvalId: 'p1', status: 'pending' } as TranscriptEntry['meta'])
+  ])
+  await opening
+  expect(words('d')).toEqual(['Whole!', 'queued', 'asks', 'Hello!', 'later'])
+  expect(entriesOf(get(), 'd').slice(1, 3).map((e) => [e.meta?.queueClosed, e.meta?.status])).toEqual([[true, undefined], [undefined, 'allowed']])
+})
+
+it('an earlier reading that ends last changes nothing, whoever asked for it', async () => {
+  const held = holdReadings()
+  emit({ type: 'reconnected' })
+  const first = held.find((h) => h.id === 'a')!
+  void get().select('c')
+  void get().select('a')
+  held.filter((h) => h.id === 'a')[1]!.finish([row('a', 90, 'latest')])
+  await settle()
+  first.finish([row('a', 90, 'stale')])
+  await settle()
+  expect(get().entries.map((e) => e.content)).toEqual(['latest'])
+})
+
+it('a bot open and beside shows the same rows in both places after any reading', async () => {
+  useStore.setState({ activeId: 'b', entries: [], conversations: { b: [] } })
+  stubApiMethod('getEntries', () => [row('b', 80, 'step')])
+  await get().openConversation('b')
+  expect([get().entries, get().conversations.b!].map((l) => l.map((e) => e.content))).toEqual([['step'], ['step']])
 })
 
 it('a closed conversation does not come back, and a reopened one ignores the earlier reading', async () => {
@@ -160,12 +203,12 @@ it('closing a conversation forgets its live answer, not that of the open chat', 
   expect(Object.keys(get().liveReply)).toEqual(['a'])
 })
 
-it('a discarded draft closes in both places when the same bot is open and beside', async () => {
+it('a discarded draft closes in every place when the same bot is open and beside', async () => {
   const draft = () => row('b', 60, 'mail', { status: 'pending', message: { type: 'text' } } as TranscriptEntry['meta'])
-  useStore.setState({ activeId: 'b', entries: [draft()], conversations: { b: [draft()] } })
+  useStore.setState({ activeId: 'b', entries: [draft()], conversations: { b: [draft()] }, openSubagentId: 'b', subEntries: [draft()] })
   stubApiMethod('draftDiscard', () => ({ ok: true }))
   await get().draftDiscard('b', 60, 'x' as never)
-  expect([get().entries, get().conversations.b!].map((l) => l[0]!.meta?.status)).toEqual(['discarded', 'discarded'])
+  expect([get().entries, get().conversations.b!, get().subEntries].map((l) => l[0]!.meta?.status)).toEqual(['discarded', 'discarded', 'discarded'])
 })
 
 it('a helper closed and opened again shows the last reading', async () => {
