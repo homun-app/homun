@@ -202,14 +202,23 @@ function firstWords(name: string, args: string[]): number[] {
   const plain = args.map(bare)
   const letters = VALUE_FLAGS[LAUNCHERS.has(name) ? name.replace(/^g/, '') : name]
   let own = LAUNCHERS_WITH_ARGUMENT.has(name) ? 1 : 0
+  /** the word after an option: its value for sure, or perhaps */
+  let value: 'yes' | 'maybe' | null = null
   for (const [i, a] of plain.entries()) {
-    // flags, assignments, durations and priorities
-    if (a.startsWith('-') || a.includes('=') || /^(?:\d+\.?\d*|\.\d+)(?:[smhd]|ms)?$/i.test(a)) continue
-    const before = plain[i - 1] ?? ''
-    const known = letters !== undefined && /^-[^-]/.test(before)
-    if (known && letters.includes(before.at(-1)!)) continue
+    const before = value
+    value = null
+    if (before === 'yes') continue
+    if (a.startsWith('-')) {
+      if (a === '-' || a === '--' || a.includes('=')) continue
+      // in `-uroot` the value is attached, in `-nu root` it is the next word
+      const takes = letters === undefined || a.startsWith('--') ? -1 : [...a.slice(1)].findIndex((c) => letters.includes(c))
+      value = letters === undefined || a.startsWith('--') ? 'maybe' : takes === a.length - 2 ? 'yes' : null
+      continue
+    }
+    // assignments, durations and priorities
+    if (a.includes('=') || /^(?:\d+\.?\d*|\.\d+)(?:[smhd]|ms)?$/i.test(a)) continue
     found.push(i)
-    if ((known || before === '--' || !before.startsWith('-')) && own-- <= 0) break
+    if (before === null && own-- <= 0) break
   }
   return found
 }
@@ -245,8 +254,8 @@ function collectNames(argv: string[], nested: (line: string) => ShellCommand[], 
     const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/i.test(bare(a)))
     const line = flag < 0 ? undefined : args.slice(flag + 1).find((a) => !a.startsWith('-'))
     if (line) inside(line)
-  // `command -v curl` and `xcrun --find curl` only look where curl is
-  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? ''))) && !(own === 'xcrun' && /^--?f(?:ind)?$/.test(bare(args[0] ?? '')))) {
+  // `command -v curl` only looks where curl is
+  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? '')))) {
     for (const i of firstWords(own, args)) start(i)
     // `env -S'curl x'`, `env --split-string='curl x'`
     if (own === 'env' || own === 'genv') for (const a of args) {
