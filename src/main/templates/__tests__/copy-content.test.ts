@@ -282,10 +282,11 @@ it('leaves out, and names, a file that got shorter while it was being packed', a
   setBoxRuntime('running')
   const lea = listAgents().find(a => a.name === 'Lea')!
   // Words of GNU tar, which fills the missing part with zeros
-  pc.tarSays(`tar: home/${lea.id}/preventivi/Rossi è qui.csv: File shrank by 9 bytes; padding with zeros\ntar: workspace/comune.md: file changed as we read it\n`)
+  pc.tarSays(`tar: home/${lea.id}/preventivi/Rossi è qui.csv: File shrank by 9 bytes; padding with zeros\ntar: home/${lea.id}/sparito.txt: Warning: Cannot stat: No such file or directory\ntar: workspace/comune.md: file changed as we read it\n`)
   const made = await exportCopy(target())
   expect(tree(join(made.folder, 'file')).filter(f => f.includes('Rossi') || f.includes('comune.md'))).toEqual(['cartella comune/comune.md'])
   expect(readFileSync(join(made.folder, 'LEGGIMI.md'), 'utf8')).toContain('Rossi è qui.csv')
+  expect(readFileSync(join(made.folder, 'LEGGIMI.md'), 'utf8')).toMatch(/sparito\.txt$/m)
 })
 
 it.each([true, false])('never lands files through a link that stands in their folder (in the box: %s)', async inBox => {

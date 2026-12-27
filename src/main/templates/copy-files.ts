@@ -102,7 +102,7 @@ for f in "$1"/*; do
 done
 rmdir "$1"`
 /** What tar says of a file that changed under it: the copy would hold zeros, or nothing, in its place. */
-const NOT_WHOLE = /^(?:\S*\/)?tar: (.+): (?:Warning: )?(?:File shrank by|File removed before|Cannot (?:open|stat|read)|Read error)/
+const NOT_WHOLE = /^(?:\S*\/)?tar: (.+?): (?:Warning: )?(?:File shrank by|File removed before|Cannot (?:open|stat|read)|Read error)/
 const script = (text: string, ...args: string[]) => ['exec', '-i', '-w', BOX_MOUNT, BOX_CONTAINER, 'sh', '-c', text, 'sh', ...args]
 
 /** The files of the shared computer. Null when that computer cannot be read now. */
