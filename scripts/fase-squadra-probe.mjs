@@ -436,7 +436,7 @@ try {
   const counters = overview.members.find((m) => m.name === 'Treni')
   check('Q5: i contatori di Treni (1 file scritto nel turno di squadra)', counters && counters.filesWritten === 1, JSON.stringify(counters))
   const producedTitles = overview.produced.map((p) => p.title).join(' | ')
-  check('Q5: «Prodotto dal team» ha la guida e il file', producedTitles.includes('Torino weekend — guida definitiva') && producedTitles.includes('01_treni.md'), producedTitles)
+  check('Q5: «Prodotto dalla squadra» ha la guida e il file', producedTitles.includes('Torino weekend — guida definitiva') && producedTitles.includes('01_treni.md'), producedTitles)
   await shot('1-chat-di-squadra.png')
 
   await waitQuiet()

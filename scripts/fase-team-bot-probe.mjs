@@ -411,7 +411,7 @@ try {
       return true
     `)
     check('K3: clic sul nome del team non attivo → la chat del team, coi membri ancora chiusi', teamNameBtn === true &&
-      await waitDom(`document.querySelector('form textarea') && (document.querySelector('form textarea').placeholder ?? '').includes('Scrivi al team')`, 5_000) &&
+      await waitDom(`document.querySelector('form textarea') && (document.querySelector('form textarea').placeholder ?? '').includes('Scrivi alla squadra')`, 5_000) &&
       await waitDom(`document.querySelector('[data-group="${group.id}"] button[aria-label="Apri i membri di Weekend Torino"]')?.getAttribute('aria-expanded') === 'false'`, 5_000))
     const freccia = (verbo) => pageEval(`
       const b = document.querySelector('[data-group="${group.id}"] button[aria-label="${verbo} i membri di Weekend Torino"]')

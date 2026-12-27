@@ -167,14 +167,14 @@ try {
   // ---- Scena 8: 1280×800 barra chiusa + squadra aperta ----
   await assicuraBarra(true)
   await s.clicRigaBarra(ctx.teamName, { team: true })
-  await s.attendi(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi al team')`, { entro: 8_000, motivo: 'si apra la chat della squadra' })
+  await s.attendi(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi alla squadra')`, { entro: 8_000, motivo: 'si apra la chat della squadra' })
   await assicuraBarra(false)
   await controllaScena('8. 1280×800 barra chiusa + squadra')
 
   // ---- Scena 9: 1280×800 pannello destro aperto ----
   await assicuraBarra(true)
   await s.clicRigaBarra(ctx.mainName)
-  await s.attendi(`!(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi al team')`, { entro: 8_000, motivo: 'torni alla chat del bot principale' })
+  await s.attendi(`!(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi alla squadra')`, { entro: 8_000, motivo: 'torni alla chat del bot principale' })
   await OVERLAYS.pannello(s)
   await controllaScena('9. 1280×800 pannello destro aperto')
   await closeOverlays(s)

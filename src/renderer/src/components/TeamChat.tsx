@@ -425,7 +425,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     return (
       <main className="flex flex-1 items-center justify-center text-muted-foreground">
         <Button variant="ghost" onClick={() => openGroup(null)}>
-          <Trans>Team non più disponibile — chiudi</Trans>
+          <Trans>Squadra non più disponibile — chiudi</Trans>
         </Button>
       </main>
     )
@@ -455,8 +455,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     .filter((a): a is Agent => !!a && (a.status === 'thinking' || a.status === 'running') && here.has(a.id))
     .slice(0, 3)
   const placeholder = coordinator
-    ? i18n.t(msg`Scrivi al team · risponde ${coordinator.name} (@ per un altro)`)
-    : i18n.t(msg`Scrivi al team (@ per un bot)`)
+    ? i18n.t(msg`Scrivi alla squadra · risponde ${coordinator.name} (@ per un altro)`)
+    : i18n.t(msg`Scrivi alla squadra (@ per un bot)`)
 
   const sendNow = (): void => {
     if (!text.trim() || conflict || session.getState().sending || useStore.getState().openGroupId !== group.id) return
@@ -468,7 +468,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     }
     session.setState({ sending: true, error: '' })
     void sendGroupMessage(addressed).then(() => setText('')).catch(() => {
-      session.setState({ error: t`Operazione non riuscita. Controlla lo stato del team e riprova.` })
+      session.setState({ error: t`Operazione non riuscita. Controlla lo stato della squadra e riprova.` })
     }).finally(() => session.setState({ sending: false }))
   }
 
@@ -587,7 +587,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               </div>
             )}
             {groupMessages.length === 0 && (
-              <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nel team.</Trans></Text>
+              <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nella squadra.</Trans></Text>
             )}
             {/* Q4 (fase squadra): la timeline fonde i messaggi e le card di
                 approvazione nate nei turni della squadra, nel punto in cui sono
@@ -681,7 +681,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   ))}
                 </div>
               )}
-              {target && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat del team. Anche il coordinatore riceve la menzione.</Trans></Text>}
+              {target && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione.</Trans></Text>}
               {conflict && <Text role="alert" size="small" tone="destructive">{overLimit ? i18n._('rpc.groupRecipients') : <Trans>Controlla il destinatario e le menzioni prima di inviare.</Trans>}</Text>}
               <form
                 className={cn('chat-composer flex items-end gap-1 rounded-surface border border-border bg-card p-3 shadow-soft', layoutCls.form)}
@@ -707,7 +707,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   onPaste={target ? undefined : sheets.onPaste}
                   ref={taRef}
                   className={cn('max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground', layoutCls.field)}
-                  placeholder={target && recipient ? t`Scrivi a ${recipient.name}` : sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi al team` : placeholder}
+                  placeholder={target && recipient ? t`Scrivi a ${recipient.name}` : sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi alla squadra` : placeholder}
                   rows={1}
                   value={text}
                   onChange={(e) => { dismiss(undefined); setMentionIdx(0); setText(e.target.value) }}

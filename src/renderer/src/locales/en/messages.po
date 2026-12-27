@@ -1503,11 +1503,11 @@ msgid "Archivia bot"
 msgstr "Archive bot"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Archivia il team"
+msgid "Archivia la squadra"
 msgstr "Archive team"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Archivia team"
+msgid "Archivia squadra"
 msgstr "Archive team"
 
 #: src/renderer/src/components/PageView.tsx
@@ -1649,9 +1649,6 @@ msgid "Autonomia"
 msgstr "Autonomy"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Autonomia del team"
-msgstr "Team autonomy"
-
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Autonomia della squadra"
 msgstr "Team autonomy"
@@ -2073,7 +2070,7 @@ msgid "Cerca (Ollama, Anthropic…)"
 msgstr "Search (Ollama, Anthropic…)"
 
 #: src/renderer/src/App.tsx
-msgid "Cerca bot e team"
+msgid "Cerca bot e squadre"
 msgstr "Search bots and teams"
 
 #: src/renderer/src/components/SearchDialog.tsx
@@ -3930,12 +3927,9 @@ msgstr "Delete {0}?"
 msgid "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 msgstr "Delete {0}? Its chat, memory and routines are deleted. The documents in the Library stay."
 
+#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina anche i bot creati per questa squadra"
-msgstr "Also delete the bots created for this team"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina anche i bot creati per questo team"
 msgstr "Also delete the bots created for this team"
 
 #: src/renderer/src/components/RightPanel.tsx
@@ -3951,7 +3945,7 @@ msgid "Elimina il server"
 msgstr "Delete the server"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina il team"
+msgid "Elimina la squadra"
 msgstr "Delete team"
 
 #. placeholder {0}: target.name
@@ -3964,7 +3958,7 @@ msgid "Elimina sezione (i bot restano)"
 msgstr "Delete section (bots stay)"
 
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina team"
+msgid "Elimina squadra"
 msgstr "Delete team"
 
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -3982,7 +3976,7 @@ msgstr "Delete {size}? The files the bots created in their computer will be gone
 
 #. placeholder {0}: group.name
 #: src/renderer/src/components/RightPanel.tsx
-msgid "Eliminare il team «{0}»? Si cancellano la timeline del team e le sue impostazioni. I bot restano."
+msgid "Eliminare la squadra «{0}»? Si cancellano la timeline della squadra e le sue impostazioni. I bot restano."
 msgstr "Delete the team “{0}”? The team’s timeline and its settings are deleted. The bots stay."
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
@@ -5278,7 +5272,7 @@ msgid "mp.notObject"
 msgstr "the marketplace is not an object"
 
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Il messaggio resta nella chat del team. Anche il coordinatore riceve la menzione."
+msgid "Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione."
 msgstr "The message stays in the team chat. The coordinator also receives the mention."
 
 #. js-lingui-explicit-id
@@ -5543,10 +5537,6 @@ msgstr "The subagent has no activity yet."
 #: src/renderer/src/components/Chat.tsx
 msgid "Il task non ha ancora attività."
 msgstr "The task has no activity yet."
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Il team"
-msgstr "The team"
 
 #: src/renderer/src/components/ComputerTerminal.tsx
 msgid "Il terminale non risponde."
@@ -6269,6 +6259,10 @@ msgstr "The skill in the repository is not valid: fix it before updating."
 #: src/shared/ui-messages.ts
 msgid "skill.err.catalogInvalidSkill"
 msgstr "The skill in the repository is not valid: it cannot be added."
+
+#: src/renderer/src/components/RightPanel.tsx
+msgid "La squadra"
+msgstr "The team"
 
 #: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -7223,7 +7217,7 @@ msgid "Nessun lavoro qui: i compiti dei bot e le loro routine finiscono in quest
 msgstr "No jobs here: the bots’ tasks and their routines end up in this list."
 
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Nessun messaggio nel team."
+msgid "Nessun messaggio nella squadra."
 msgstr "No messages in the team."
 
 #: src/renderer/src/components/BotControls.tsx
@@ -7954,9 +7948,6 @@ msgid "Operazione non riuscita."
 msgstr "The operation failed."
 
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
-msgstr "Action failed. Check the team status and try again."
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Operazione non riuscita. Controlla lo stato della squadra e riprova."
 msgstr "Action failed. Check the team status and try again."
@@ -8493,10 +8484,6 @@ msgstr "Main"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Procede quando può verificare la richiesta. Se ha dubbi, chiede."
 msgstr "Proceeds when the request can be verified. Asks when unsure."
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Prodotto dal team"
-msgstr "Produced by the team"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Profilo"
@@ -9346,6 +9333,10 @@ msgstr "Instructions"
 msgid "copyFile.processes"
 msgstr "Processes"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Prodotto dalla squadra"
+msgstr "Produced by the team"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "copyFile.memory"
@@ -9916,16 +9907,16 @@ msgid "Scrivi a {name}"
 msgstr "Write to {name}"
 
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Scrivi al team"
+msgid "Scrivi alla squadra"
 msgstr "Write to the team"
 
 #. placeholder {0}: coordinator.name
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Scrivi al team · risponde {0} (@ per un altro)"
+msgid "Scrivi alla squadra · risponde {0} (@ per un altro)"
 msgstr "Write to the team · {0} answers (@ for another)"
 
 #: src/renderer/src/components/TeamChat.tsx
-msgid "Scrivi al team (@ per un bot)"
+msgid "Scrivi alla squadra (@ per un bot)"
 msgstr "Write to the team (@ for a bot)"
 
 #: src/renderer/src/components/ui/team-board.tsx
@@ -10672,10 +10663,6 @@ msgstr "Task {id} cancelled: run skipped."
 msgid "rpc.taskNotFound"
 msgstr "Task not found"
 
-#: src/renderer/src/components/TeamChat.tsx
-msgid "Team non più disponibile — chiudi"
-msgstr "Team no longer available — close"
-
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Onda"
@@ -11152,13 +11139,10 @@ msgstr "Another server"
 msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 msgstr "A computer of its own, inside your Mac. It works there without touching your files, and you decide what it can see."
 
+#: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Un consenso di 8 ore per tutta la squadra, solo per questo"
-msgstr "An 8-hour consent for the whole team, only for this"
-
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "Un consenso di 8 ore per tutto il team, solo per questo"
 msgstr "An 8-hour consent for the whole team, only for this"
 
 #: src/renderer/src/components/TeamMission.tsx
@@ -13505,6 +13489,10 @@ msgstr "All the assistants' files: their computer was not available"
 #: src/shared/ui-messages.ts
 msgid "copyFile.archivedTeam"
 msgstr "archived team"
+
+#: src/renderer/src/components/TeamChat.tsx
+msgid "Squadra non più disponibile — chiudi"
+msgstr "Team no longer available — close"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

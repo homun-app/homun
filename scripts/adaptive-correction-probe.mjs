@@ -35,7 +35,7 @@ try {
   const { ctx } = await preparaDeterministica(s, { providerPort: await model.avvia() })
   await s.viewport(1100, 800)
   await s.clicRigaBarra(ctx.teamName, { team: true })
-  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')`)
+  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', brief)
   await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Cliente e importo')

@@ -224,9 +224,9 @@ export const openPage = async (s, page, ctx) => {
     case 'team':
       await s.clicRigaBarra(ctx.teamName, { team: true })
       // SOLO il compositore della squadra prova l'apertura: il compositore della
-      // squadra dice «Scrivi al team» (il nome della squadra sta anche nella barra,
+      // squadra dice «Scrivi alla squadra» (il nome della squadra sta anche nella barra,
       // sempre visibile, e il fallback nascondeva le aperture fallite)
-      await ok(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi al team')`, 'la chat della squadra')
+      await ok(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi alla squadra')`, 'la chat della squadra')
       break
     case 'plugin': case 'plugin-connettori': case 'plugin-skill': case 'plugin-collegati':
     case 'plugin-scheda': case 'plugin-autorizzazioni': case 'plugin-account': case 'plugin-server': case 'plugin-importa': case 'plugin-crea':

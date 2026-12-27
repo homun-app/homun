@@ -13,10 +13,6 @@ import { parsePo } from './po-helper'
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
 
-// ANCORA DA CAMBIARE: file che un'altra unione sta modificando. L'elenco può
-// solo accorciarsi: un file senza più «team» che resta qui fa fallire la prova.
-const IN_ATTESA = ['App.tsx', 'components/ApprovalCard.tsx', 'components/RightPanel.tsx', 'components/TeamChat.tsx', '../../shared/ui-messages.ts']
-
 const TEAM = /\bteams?\b/i
 /** I testi visibili di un sorgente: macro, <Trans>, forme del plurale, messaggi a id esplicito. Le espressioni ${…} e {…} non sono testo. */
 function testi(src: string): string[] {
@@ -36,10 +32,9 @@ const sorgenti = [
 const conTeam = (f: string): string[] => testi(read(`../${f}`)).filter((s) => TEAM.test(s))
 
 describe('K1: «Squadra/Squadre» al posto di «Team» nei testi italiani', () => {
-  it('il catalogo IT dice «team» solo nei testi dei file in attesa', () => {
-    const attesi = new Set(IN_ATTESA.flatMap(conTeam))
+  it('il catalogo IT non dice mai «team»', () => {
     const bad = [...parsePo('it')]
-      .filter(([, str]) => TEAM.test(str.replace(/\{\w+\}/g, '…')) && !attesi.has(str.replace(/\{\w+\}/g, '…')))
+      .filter(([, str]) => TEAM.test(str.replace(/\{\w+\}/g, '…')))
       .map(([id, str]) => `${id} → ${str}`)
     expect(bad).toEqual([])
   })
@@ -49,14 +44,10 @@ describe('K1: «Squadra/Squadre» al posto di «Team» nei testi italiani', () =
     expect(bad).toEqual([])
   })
 
-  it('nessun testo visibile dei sorgenti dice «team», tranne nei file in attesa', () => {
+  it('nessun testo visibile dei sorgenti dice «team»', () => {
     expect(sorgenti.length).toBeGreaterThan(100)
-    const bad = sorgenti.filter((f) => !IN_ATTESA.includes(f)).flatMap((f) => conTeam(f).map((s) => `${f}: ${s}`))
+    const bad = sorgenti.flatMap((f) => conTeam(f).map((s) => `${f}: ${s}`))
     expect(bad).toEqual([])
-  })
-
-  it('i file in attesa hanno ancora qualcosa da cambiare: altrimenti escono dall\'elenco', () => {
-    expect(IN_ATTESA.filter((f) => conTeam(f).length === 0)).toEqual([])
   })
 
   it('l\'etichetta di gruppo del centro è tradotta e dice «squadra · N» (non un literal)', () => {

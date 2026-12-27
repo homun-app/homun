@@ -15,7 +15,7 @@ try {
   await s.rpc(`updateAgent(${JSON.stringify(next.id)}, {providerId:'homun-local',model:'qwen3.5-4b'})`)
   await s.viewport(1100, 800)
   await s.clicRigaBarra(ctx.teamName, { team: true })
-  await s.attendi("document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')")
+  await s.attendi("document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')")
   model.mode = 'tools'
   model.script.push({toolCalls:[{name:'post_to_group',args:{text:'@' + first.name + ' verifica il totale di 40 + 2.'}}]}, {toolCalls:[{name:'pass',args:{}}]})
   await s.scrivi('form textarea', 'Controlla il totale della proposta.')
