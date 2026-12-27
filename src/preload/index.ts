@@ -133,6 +133,7 @@ const api: SandbotApi = {
   modelCapabilities: (providerId, model) => ipcRenderer.invoke('models:capabilities', providerId, model),
   // fase 18b (H6): uso e costi aggregati (per modello/bot/origine)
   workCosts: (works) => ipcRenderer.invoke('usage:works', works),
+  usageWorkCount: (fromMs, toMs) => ipcRenderer.invoke('usage:work-count', fromMs, toMs),
   usageSummary: (fromMs, toMs, groupBy) => ipcRenderer.invoke('usage:summary', fromMs, toMs, groupBy),
   // fase 11: chiave per la ricerca web (vault sigillato; il valore non torna mai alla UI)
   setWebSearchKey: (providerId, key) => ipcRenderer.invoke('providers:set-web-search-key', providerId, key),

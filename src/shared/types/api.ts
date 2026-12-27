@@ -5,7 +5,7 @@ import type { TemplateInfo } from './templates'
 import type { TranscriptEntry, TurnRetryResult } from './messages'
 import type { ReadingPageRef, ScreenStatus, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, DiskSpaceInfo, BoxRuntime, EngineStatusInfo, BoxSetupState } from './box'
 import type { ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow } from './groups'
-import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow } from './models'
+import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow, UsageWorkCount } from './models'
 import type { WebSearchStatusRpc, GlobalActivityData, AppsRegistryResult, ConnectorInfo, ComposioStatusInfo, ComposioGatewayStatusInfo, AppsConnectResult } from './connectors'
 import type { PermissionsConfig } from './permissions'
 import type { OnboardingStatus, OnboardingStepId } from './onboarding'
@@ -128,6 +128,7 @@ export interface SandbotApi {
    */
   /** What the given works cost, one row for each bot involved. */
   workCosts(works: string[]): Promise<import('../work-cost').WorkCosts>
+  usageWorkCount(fromMs?: number, toMs?: number): Promise<UsageWorkCount>
   usageSummary(fromMs?: number, toMs?: number, groupBy?: 'model' | 'agent' | 'source'): Promise<ModelUsageRow[]>
   /** fase 11: chiave per la ricerca web del provider Ollama — SOLO nel vault sigillato */
   setWebSearchKey(providerId: string, key: string | null): Promise<void>

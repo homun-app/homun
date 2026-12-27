@@ -12,7 +12,7 @@ export type { SkillCatalogEntry } from './skill-catalog'
 
 export type { AgentStatus, BotFamily, BotColor, AgentAvatar, AgentFolderMode, AgentFolderInfo, Agent } from './types/agent'
 export type { EntryKind, TurnEnd, WidgetOption, DraftVia, DraftFieldMap, DraftExtraArg, DraftSendHint, SendMessagePayload, SendMessageMeta, TranscriptEntry, TurnRetry, TurnRetryResult, UiText, Localized } from './types/messages'
-export type { ProviderKind, ProviderConfig, SealedKey, ProviderPublic, ProviderSaveInput, ProviderProbeResult, LocalModelStatusRpc, MainModel, ThinkingSetting, ModelInfo, ModelPrice, ModelPriceMap, ModelCapabilities, FallbackRoute, ModelUsageRow } from './types/models'
+export type { ProviderKind, ProviderConfig, SealedKey, ProviderPublic, ProviderSaveInput, ProviderProbeResult, LocalModelStatusRpc, MainModel, ThinkingSetting, ModelInfo, ModelPrice, ModelPriceMap, ModelCapabilities, FallbackRoute, ModelUsageRow, UsageWorkCount } from './types/models'
 export type { GrantScope, RoutineConsent, PermissionMode, PermissionRule, PermissionsConfig } from './types/permissions'
 export { grantScopeOf } from './types/permissions'
 export type { OnboardingStepId, OnboardingState, OnboardingProviderPath, OnboardingStatus } from './types/onboarding'
