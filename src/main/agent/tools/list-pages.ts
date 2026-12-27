@@ -6,6 +6,10 @@ export const PAGE_CHARS = 8000
 /** Closing brackets left after the last entry: never worth a page of their own. */
 const TAIL_CHARS = 200
 const NAMED_LISTS = 4
+/** The text comes from outside: deeper nesting than this is cut as plain text, so the scan stays linear. */
+const MAX_DEPTH = 64
+/** A list name comes from the text too, and its end is the part that tells lists apart. */
+const NAME_CHARS = 80
 
 interface List {
   name: string
@@ -56,6 +60,7 @@ function jsonLists(text: string): List[] | null {
       if (i >= text.length) return null
       if (top.open === '{') lastString = text.slice(from, Math.min(i, from + 60))
     } else if (c === '[' || c === '{') {
+      if (stack.length > MAX_DEPTH) return null
       const key = top.open === '{' ? lastString : top.open === '[' ? String(top.ends.length + 1) : ''
       stack.push({ open: c, start: i + 1, key, ends: [], inner: [] })
     } else if (c === ']' || c === '}') {
@@ -64,7 +69,7 @@ function jsonLists(text: string): List[] | null {
       if (c === ']') {
         if (text.slice(top.ends.at(-1) ?? top.start, i).trim()) top.ends.push(i)
         if (isList(top.start, top.ends)) {
-          top.inner = [{ name: stack.map(f => f.key).filter(Boolean).join('.'), unit: 'Entries', ends: top.ends }]
+          top.inner = [{ name: stack.map(f => f.key).filter(Boolean).join('.').slice(-NAME_CHARS), unit: 'Entries', ends: top.ends }]
         }
       }
       for (const list of top.inner) parent.inner.push(list)

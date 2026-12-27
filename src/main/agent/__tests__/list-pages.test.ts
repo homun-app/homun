@@ -126,6 +126,19 @@ describe('long lists from connectors', () => {
     expect((await readAll(text, tool)).bodies.join('')).toBe(text)
   })
 
+  it('keeps the note short and the work small on hostile nesting', async () => {
+    const nest = (depth: number, inner: string) => `{"${'k'.repeat(60)}":`.repeat(depth) + inner + '}'.repeat(depth)
+    const named = await readAll(nest(40, JSON.stringify(products(900))))
+    expect(named.notes[0]).toMatch(/^\[Entries 1-\d+ of 900 in "[k.]{80}", /)
+    expect(named.notes[0]!.length).toBeLessThan(300)
+    // 60,000 small lists under 60,000 levels: copied at each level, this would never end.
+    const deep = '[[1,2],'.repeat(60_000) + '0' + ']'.repeat(60_000)
+    const started = performance.now()
+    const { notes, bodies } = await readAll(deep, 'composio__SHOP_LIST')
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect([notes[0], bodies[0]!.length]).toEqual(['', LIMIT])
+  })
+
   it('leaves a short or unstructured result as it was', async () => {
     const short = JSON.stringify(products(10))
     expect(await readAll(short)).toEqual({ truncated: false, notes: [''], bodies: [short] })
