@@ -112,7 +112,7 @@ export function writeDocument(agentId: string, input: { title?: unknown; content
   insertLibraryItem({
     id: newId, kind: 'document', title, authorAgentId: agentId, createdAt: now, updatedAt: now,
     pinned: false, tainted: ctx.contaminated === true, currentVersion: 1,
-    chartKind: null, fileName: null, fileSha256: null, fileSize: null, fileMime: null, archived: false
+    chartKind: null, fileName: null, fileSha256: null, fileSize: null, fileMime: null, archived: false, seenVersion: 0
   })
   return { ok: true, value: { id: newId, title, version: 1, created: true } }
 }
@@ -287,7 +287,7 @@ export async function saveChart(agentId: string, input: { title?: unknown; kind?
   insertLibraryItem({
     id, kind: 'chart', title, authorAgentId: agentId, createdAt: now, updatedAt: now,
     pinned: false, tainted: ctx.contaminated === true, currentVersion: 1,
-    chartKind: kind, fileName: null, fileSha256: null, fileSize: null, fileMime: null, archived: false
+    chartKind: kind, fileName: null, fileSha256: null, fileSize: null, fileMime: null, archived: false, seenVersion: 0
   })
   return { ok: true, value: { id, title, kind } }
 }
@@ -469,7 +469,7 @@ export async function saveFileFromBox(
   insertLibraryItem({
     id, kind: 'file', title, authorAgentId: agentId, createdAt: now, updatedAt: now,
     pinned: false, tainted: ctx.contaminated === true, currentVersion: 1,
-    chartKind: null, fileName: name, fileSha256: sha || null, fileSize: size, fileMime: mimeOf(name), archived: false
+    chartKind: null, fileName: name, fileSha256: sha || null, fileSize: size, fileMime: mimeOf(name), archived: false, seenVersion: 0
   })
   return { ok: true, value: { id, title, name, size } }
 }

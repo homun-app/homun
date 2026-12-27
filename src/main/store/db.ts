@@ -402,6 +402,14 @@ function initializeStore(db: DatabaseSync): void {
   // i record di prima restano col default 0 = NON archiviati
   const libraryCols = db.prepare("SELECT name FROM pragma_table_info('library_items')").all() as Array<{ name: string }>
   if (!libraryCols.some((c) => c.name === 'archived')) db.exec('ALTER TABLE library_items ADD COLUMN archived INTEGER DEFAULT 0')
+  // What is already in the library is not news. Both steps or neither: a profile
+  // stopped halfway would find its whole library marked as new.
+  if (!libraryCols.some((c) => c.name === 'seen_version')) {
+    db.exec('SAVEPOINT library_seen')
+    db.exec('ALTER TABLE library_items ADD COLUMN seen_version INTEGER DEFAULT 0')
+    db.exec('UPDATE library_items SET seen_version = current_version')
+    db.exec('RELEASE library_seen')
+  }
   // C1 (fase comandi-leggibili): la descrizione breve del comando in shell_jobs
   // per i DB esistenti (additiva e idempotente).
   const shellJobCols = db.prepare("SELECT name FROM pragma_table_info('shell_jobs')").all() as Array<{ name: string }>

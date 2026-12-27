@@ -91,6 +91,8 @@ it('brings everything back in another profile, paused, asking first, and only on
   const items = allLibraryItems()
   const list = items.find(i => i.kind === 'document')!, photo = items.find(i => i.kind === 'file')!
   expect(readDocument({ id: list.id })).toMatchObject({ ok: true, value: { content: '# Listino\n\nVite 0,12' } })
+  // what comes back was already there: none of it is new
+  expect(items.map(i => i.seenVersion! < i.currentVersion)).toEqual([false, false])
   expect(list).toMatchObject({ title: 'Listino: Rossi/Bianchi', authorAgentId: lea.id, tainted: true })
   expect(photo).toMatchObject({ tainted: true, pinned: true, authorAgentId: ugo.id })
   expect([...readFileSync(fileOfItem(photo)!)]).toEqual([1, 2, 3])

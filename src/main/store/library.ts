@@ -31,7 +31,9 @@ export const LIBRARY_DDL = `
       file_sha256 TEXT,
       file_size INTEGER,
       file_mime TEXT,
-      archived INTEGER DEFAULT 0
+      archived INTEGER DEFAULT 0,
+      -- The latest version the person opened: below current_version there is something new
+      seen_version INTEGER DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS page_marks (
       page TEXT NOT NULL, version INTEGER NOT NULL, marks TEXT NOT NULL,
@@ -64,6 +66,8 @@ export interface LibraryItem {
   fileMime?: string | null
   /** B4: archiviata dall'utente — fuori dalla vista normale, si ripristina dal filtro «Archiviati» */
   archived: boolean
+  /** The latest version the person opened. Left out when inserting = already seen, as in a restored copy. */
+  seenVersion?: number
 }
 
 interface LibraryRow {
@@ -71,7 +75,7 @@ interface LibraryRow {
   created_at: number; updated_at: number; pinned: number; tainted: number
   current_version: number; chart_kind: string | null; file_name: string | null
   file_sha256: string | null; file_size: number | null; file_mime: string | null
-  archived: number | null
+  archived: number | null; seen_version: number | null
 }
 
 function rowToItem(r: LibraryRow): LibraryItem {
@@ -80,7 +84,7 @@ function rowToItem(r: LibraryRow): LibraryItem {
     createdAt: r.created_at, updatedAt: r.updated_at, pinned: !!r.pinned, tainted: !!r.tainted,
     currentVersion: r.current_version, chartKind: (r.chart_kind as LibraryItem['chartKind']) ?? null,
     fileName: r.file_name, fileSha256: r.file_sha256, fileSize: r.file_size, fileMime: r.file_mime,
-    archived: r.archived === 1
+    archived: r.archived === 1, seenVersion: r.seen_version ?? r.current_version
   }
 }
 
@@ -104,14 +108,14 @@ export function libraryItemDir(id: string): string {
 export function insertLibraryItem(item: LibraryItem): LibraryItem {
   db()
     .prepare(
-      `INSERT INTO library_items(id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO library_items(id, kind, title, author_agent_id, created_at, updated_at, pinned, tainted, current_version, chart_kind, file_name, file_sha256, file_size, file_mime, archived, seen_version)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     )
     .run(
       item.id, item.kind, item.title, item.authorAgentId, item.createdAt, item.updatedAt,
       item.pinned ? 1 : 0, item.tainted ? 1 : 0, item.currentVersion, item.chartKind ?? null,
       item.fileName ?? null, item.fileSha256 ?? null, item.fileSize ?? null, item.fileMime ?? null,
-      item.archived ? 1 : 0
+      item.archived ? 1 : 0, item.seenVersion ?? item.currentVersion
     )
   return item
 }
@@ -139,6 +143,11 @@ export function updateLibraryItem(
       (patch.pinned ?? cur.pinned) ? 1 : 0, (patch.tainted ?? cur.tainted) ? 1 : 0,
       patch.currentVersion ?? cur.currentVersion, (patch.archived ?? cur.archived) ? 1 : 0, id
     )
+}
+
+/** The person opened this version. An older one, opened from the history, leaves the latest still to see. */
+export function markLibrarySeen(id: string, version: number): void {
+  db().prepare('UPDATE library_items SET seen_version = ? WHERE id = ? AND seen_version < ? AND current_version >= ?').run(version, id, version, version)
 }
 
 /**

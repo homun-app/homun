@@ -24,6 +24,8 @@ export interface LibraryItemInfo {
    * non archiviata.
    */
   archived?: boolean
+  /** A bot created or changed it and the person has not opened the latest version yet */
+  isNew?: boolean
 }
 
 /** Il contenuto di una voce (documento: markdown della versione; grafico: sorgente; file: base64 per le immagini). */

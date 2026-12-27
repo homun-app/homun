@@ -530,6 +530,8 @@ export interface SandbotApi {
   libraryRename(id: string, title: string): Promise<{ ok: boolean }>
   libraryPin(id: string, pinned: boolean): Promise<{ ok: boolean }>
   /** B4 (fase b20-bug): archivia (`archived` true) o ripristina (false) una voce; non cancella niente */
+  /** The person has this version open in front of them. */
+  librarySeen(id: string, version: number): Promise<void>
   libraryArchive(id: string, archived: boolean): Promise<{ ok: boolean }>
   pageMarks(id: string, version: number, marks?: import('./library').PageMarks): Promise<import('./library').PageMarks>
   libraryExport(id: string, format: string, version?: number): Promise<{ ok: boolean; path: string; output: string }>

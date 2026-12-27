@@ -26,8 +26,12 @@ export function libraryMethods(ctx: ApiContext): Record<string, (params: unknown
         createdAt: i.createdAt, updatedAt: i.updatedAt, pinned: i.pinned, tainted: i.tainted,
         currentVersion: i.currentVersion, chartKind: i.chartKind ?? null,
         fileName: i.fileName ?? null, fileSize: i.fileSize ?? null, fileMime: i.fileMime ?? null,
-        archived: i.archived
+        archived: i.archived, isNew: i.seenVersion! < i.currentVersion
       }))
+    },
+    'library:seen': async ([id, version]) => {
+      const { markLibrarySeen } = await import('../../main/store/library')
+      if (Number.isSafeInteger(version)) markLibrarySeen(String(id), version as number)
     },
     'library:get': async ([id, version]) => {
       const lib = await import('../../main/agent/library')
@@ -99,6 +103,8 @@ export function libraryMethods(ctx: ApiContext): Record<string, (params: unknown
       if (!read.ok) throw new Error(read.error)
       const r = lib.writeDocument(item.authorAgentId, { id: String(id), title: item.title, content: read.value.content }, { userTurn: true })
       if (!r.ok) throw new Error(r.error)
+      // brought back by the person: not news to them
+      ;(await import('../../main/store/library')).markLibrarySeen(item.id, r.value.version)
       return { ok: true, version: r.value.version }
     },
     // Only the reader UI receives these values. They are never appended to Markdown.

@@ -344,6 +344,7 @@ const api: SandbotApi = {
   libraryDelete: (id) => ipcRenderer.invoke('library:delete', id),
   libraryRename: (id, title) => ipcRenderer.invoke('library:rename', id, title),
   libraryPin: (id, pinned) => ipcRenderer.invoke('library:pin', id, pinned),
+  librarySeen: (id, version) => ipcRenderer.invoke('library:seen', id, version),
   libraryArchive: (id, archived) => ipcRenderer.invoke('library:archive', id, archived),
   pageMarks: (id, version, marks) => ipcRenderer.invoke('library:page-marks', id, version, marks),
   libraryExport: (id, format, version) => ipcRenderer.invoke('library:export', id, format, version),
