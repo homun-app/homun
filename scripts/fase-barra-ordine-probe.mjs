@@ -954,6 +954,7 @@ try {
       db.prepare(`DELETE FROM entries WHERE kind = 'approval' AND meta LIKE '%bo-probe-appr-%'`).run()
     })
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-search"]')`, { entro: 6_000, motivo: 'barra chiusa per top-search' })
+    await sleep(500) // il centro appena chiuso sta ancora ridando il fuoco alla pillola
     await s.eval(`document.querySelector('[data-testid="top-search"]')?.click(); return true`)
     // «Cerca» è una finestra al centro, come nei mockup approvati
     await s.attendi(`document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`, { entro: 6_000, motivo: 'ricerca aperta e a fuoco' })
