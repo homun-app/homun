@@ -34,6 +34,29 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const cfgOf = (rules: PermissionsConfig['rules']): PermissionsConfig => ({ default: 'needs_approval', rules })
 
+describe('permissions:change writes one choice and nothing else', () => {
+  const rule = (tool: string, mode: string | null, pattern = '*', more = {}) => ({ tool, pattern, mode, ...more })
+  const now = () => (api['permissions:get']!([]) as PermissionsConfig).rules.map((r) => `${r.tool} ${r.pattern} ${r.mode}`)
+
+  it('two windows with an old copy of the rules do not undo each other', () => {
+    api['permissions:set']!([cfgOf([rule('run-command', 'needs_approval') as never])])
+    api['permissions:change']!([{ rules: [rule('run-command', 'blocked', 'curl')] }])
+    const next = api['permissions:change']!([{ rules: [rule('mcp__ufficio__search_emails', 'blocked')] }]) as PermissionsConfig
+    expect(next).toEqual(api['permissions:get']!([]))
+    expect(now()).toEqual(['run-command * needs_approval', 'run-command curl blocked', 'mcp__ufficio__search_emails * blocked'])
+  })
+
+  it.each([
+    [[rule('mcp__ufficio__search_emails', 'always_allow'), rule('mcp__ufficio__send_email', 'always_allow')]],
+    [[rule('run-command', 'free')]], [[rule('', 'blocked')]], [[{ tool: 'run-command', mode: 'blocked' }]], ['x'],
+    [[rule('run-command', 'always_allow', 'curl', { seen: 'needs_approval' })]]
+  ])('a refused change writes nothing (%j)', (rules) => {
+    api['permissions:set']!([cfgOf([rule('run-command', 'blocked', 'curl') as never])])
+    expect(() => api['permissions:change']!([{ rules }])).toThrow()
+    expect(now()).toEqual(['run-command curl blocked'])
+  })
+})
+
 describe('A4.5: permissions:set rifiuta always_allow sull\'insieme fisso', () => {
   it('send_email di un server MCP → ERRORE leggibile, niente scritture', () => {
     const before = (db().prepare('SELECT value FROM settings WHERE key = ?').get('permissions') as { value: string } | undefined)?.value

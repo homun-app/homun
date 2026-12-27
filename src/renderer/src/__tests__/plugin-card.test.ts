@@ -50,7 +50,7 @@ const PERMS: PermissionsConfig = {
 beforeEach(() => {
   capture.els.length = 0
   stubApiMethod('getPermissions', () => PERMS)
-  stubApiMethod('setPermissions', () => undefined)
+  stubApiMethod('changePermissions', () => PERMS)
   stubApiMethod('connectorsSetEnabledFor', () => ({ ok: true }))
   setStoreStateForRender(useStore, {
     agents: [
@@ -120,29 +120,33 @@ describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
     expect(texts).toMatch(/Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere/)
   })
 
-  it('cambiare un selettore SCRIVE la regola per strumento (permissions:set)', async () => {
+  it('cambiare un selettore SCRIVE la regola per strumento (solo quella, permissions:change)', async () => {
     render()
     const sel = capture.els.find((e) => typeof e.type === 'string' && (e.type as string) === 'select' && String(e.props['data-testid'] ?? '') === 'plugin-tool-select-search_emails')
     expect(sel).toBeDefined()
-    const before = callsOf('setPermissions').length
+    const before = callsOf('changePermissions').length
     ;(sel!.props.onChange as (v: { target: { value: string } }) => void)({ target: { value: 'always_allow' } })
     await new Promise((r) => setTimeout(r, 0))
-    const calls = callsOf('setPermissions').slice(before)
+    const calls = callsOf('changePermissions').slice(before)
     expect(calls).toHaveLength(1)
-    const cfg = calls[0]!.args[0] as PermissionsConfig
-    expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__search_emails', pattern: '*', mode: 'always_allow' })
+    expect(calls[0]!.args[0]).toEqual({ rules: [{ tool: 'mcp__ufficio__search_emails', pattern: '*', mode: 'always_allow' }] })
+  })
+
+  it('una scelta non salvata si vede', () => {
+    const root = parseHtml(renderHtml(createElement(PluginCard, { server: SERVER, initial: { tools: TOOLS, permissions: PERMS, ruleFailed: true }, onClose: () => undefined, onChanged: () => undefined })))
+    expect(findAll(root, (n) => n.attrs.role === 'alert').map(textOf)).toContain('Scelta non salvata. Riprova.')
   })
 
   it('il selettore di GRUPPO scrive la regola per tutti gli strumenti del gruppo', async () => {
     render()
     const sel = capture.els.find((e) => typeof e.type === 'string' && (e.type as string) === 'select' && String(e.props['data-testid'] ?? '') === 'plugin-group-select-read')
     expect(sel).toBeDefined()
-    const before = callsOf('setPermissions').length
+    const before = callsOf('changePermissions').length
     ;(sel!.props.onChange as (v: { target: { value: string } }) => void)({ target: { value: 'always_allow' } })
     await new Promise((r) => setTimeout(r, 0))
-    const calls = callsOf('setPermissions').slice(before)
+    const calls = callsOf('changePermissions').slice(before)
     expect(calls).toHaveLength(1)
-    const cfg = calls[0]!.args[0] as PermissionsConfig
+    const cfg = calls[0]!.args[0] as { rules: unknown[] }
     expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__search_emails', pattern: '*', mode: 'always_allow' })
     expect(cfg.rules).toContainEqual({ tool: 'mcp__ufficio__read_email', pattern: '*', mode: 'always_allow' })
   })

@@ -141,6 +141,7 @@ const api: SandbotApi = {
   webSearchStatus: () => ipcRenderer.invoke('websearch:status'),
   getPermissions: () => ipcRenderer.invoke('permissions:get'),
   setPermissions: (cfg) => ipcRenderer.invoke('permissions:set', cfg),
+  changePermissions: (change) => ipcRenderer.invoke('permissions:change', change),
   // M4 (fase 0.3.1001): standing grant in elenco/revoca + «sempre le letture di <server>»
   grantsList: () => ipcRenderer.invoke('grants:list'),
   grantRevoke: (id) => ipcRenderer.invoke('grants:revoke', id),

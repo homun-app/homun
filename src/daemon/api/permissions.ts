@@ -13,27 +13,44 @@ import { uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 // A4 (fase approvazioni-chiare): l'insieme fisso (invii, pagamenti) — puro condiviso
 import { fixedAskOf } from '../../shared/tool-classify'
+import { changePermissions, type PermissionsChange } from '../../shared/permissions-tools'
 import type { ApiContext } from './context'
 
 export function permissionsMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
   const { emit, worker, opts } = ctx
+  // A4 (fase approvazioni-chiare): difesa in profondità — la regola
+  // «Consenti sempre» NON si può sugli strumenti dell'insieme fisso
+  // (invii, pagamenti): chiedono sempre, il gate li fa chiedere anche con
+  // la regola (vedi permissions.ts). Errore leggibile, niente scritture.
+  const refuseFixedSet = (rules: ReadonlyArray<{ tool: string; mode: unknown }> | undefined): void => {
+    for (const r of rules ?? []) {
+      if (r.mode !== 'always_allow') continue
+      if ((r.tool.startsWith('mcp__') || r.tool.startsWith('composio__')) && fixedAskOf(r.tool)) {
+        throw uiError(UI.rpcFixedSetNoAlways, { tool: r.tool })
+      }
+    }
+  }
   return {
     // ---- permessi & impostazioni ----
     'permissions:get': () => store.getPermissions(),
     'permissions:set': ([cfg]) => {
       const next = cfg as Parameters<typeof store.setPermissions>[0]
-      // A4 (fase approvazioni-chiare): difesa in profondità — la regola
-      // «Consenti sempre» NON si può sugli strumenti dell'insieme fisso
-      // (invii, pagamenti): chiedono sempre, il gate li fa chiedere anche con
-      // la regola (vedi permissions.ts). Errore leggibile, niente scritture.
-      for (const r of next?.rules ?? []) {
-        if (r.mode !== 'always_allow') continue
-        if ((r.tool.startsWith('mcp__') || r.tool.startsWith('composio__')) && fixedAskOf(r.tool)) {
-          throw uiError(UI.rpcFixedSetNoAlways, { tool: r.tool })
-        }
-      }
+      refuseFixedSet(next?.rules)
       store.setPermissions(next)
       return { ok: true }
+    },
+    // One change, read and written here in one go: a window cannot undo a rule chosen in another.
+    'permissions:change': ([change]) => {
+      const c = (change ?? {}) as PermissionsChange
+      const mode = (m: unknown): boolean => m === 'always_allow' || m === 'needs_approval' || m === 'blocked'
+      const rules = c.rules ?? []
+      if (!Array.isArray(rules) || (c.default !== undefined && !mode(c.default)) || !rules.every((r) =>
+        r && typeof r.tool === 'string' && !!r.tool && typeof r.pattern === 'string' && !!r.pattern &&
+        (r.mode === null || mode(r.mode)) && (r.seen === undefined || mode(r.seen)))) throw new Error('Invalid permission change.')
+      refuseFixedSet(rules)
+      const next = changePermissions(store.getPermissions(), c)
+      store.setPermissions(next)
+      return next
     },
     // M4 (fase 0.3.1001): le standing grant («Consenti sempre» delle card) si
     // vedono e si revocano da Impostazioni → Approvazioni

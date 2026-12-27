@@ -137,6 +137,8 @@ export interface SandbotApi {
   // permessi
   getPermissions(): Promise<PermissionsConfig>
   setPermissions(cfg: PermissionsConfig): Promise<void>
+  /** One change on the rules in force now; returns them all as they are after it. */
+  changePermissions(change: import('../permissions-tools').PermissionsChange): Promise<PermissionsConfig>
   /** M4 (fase 0.3.1001): le standing grant salvate («Consenti sempre» delle card) */
   grantsList(): Promise<Array<{ id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null; agentId?: string | null; routines?: 0 | 1 | null }>>
   /** M4: revoca una standing grant da Impostazioni → Approvazioni */
