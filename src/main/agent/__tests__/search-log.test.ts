@@ -41,6 +41,14 @@ describe('what each site was asked', () => {
     expect(log.unfinished()).toEqual([])
   })
 
+  it('does not take a clear button for a second field, and takes a date on a button for one', () => {
+    const log = new SearchLog()
+    log.sent(HOME, ['Cosa cerchi: scarpe', 'Cancella'])
+    expect(log.takeNote().request).toBe('')
+    log.sent(HOME, ['Destinazione: Roma', '2 adulti · 0 bambini'])
+    expect(log.takeNote().request).not.toBe('')
+  })
+
   it('does not call unfinished a page without a search, nor a site already searched', () => {
     const log = new SearchLog()
     log.filled(HOME, '- textbox "Nome" [ref=e1]\n- button "Invia" [ref=e2]')

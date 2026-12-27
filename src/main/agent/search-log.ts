@@ -34,7 +34,8 @@ export class SearchLog {
     const name = site(url)
     if (!name) return
     this.open.delete(place(url))
-    if (facts?.length) this.read.add(name)
+    // a bare label is a button such as «Clear»; a date or a count on a button is a value
+    if (facts && facts.filter(f => f.includes(': ') || /\d/.test(f)).length > 1) this.read.add(name)
     else this.read.delete(name)
     this.told = false
     this.asked.set(name, facts?.join(' | ').slice(0, FACTS_KEPT) ?? 'the form could not be read')
