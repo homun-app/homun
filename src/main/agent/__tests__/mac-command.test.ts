@@ -195,7 +195,7 @@ describe('fase comandi-mac (CM-A): cd, pwd, echo, printf, basename, dirname, tru
     for (const riga of ['printf -v x y', 'printf -v x']) {
       const c = await cls(riga)
       expect(c.readOnly, riga).toBe(false)
-      expect(c.reasons[0], riga).toMatch(/printf -v writes a file or runs a command/)
+      expect(c.reasons[0], riga).toMatch(/printf changes the command's environment/)
     }
     expect((await cls("printf '%s\\n' a b")).readOnly).toBe(true)
   })

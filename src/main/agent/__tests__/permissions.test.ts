@@ -545,8 +545,8 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect(await blocksNow(tool, input)).toHaveLength(1)
   })
 
-  it.each(['for f in a b; do ls $f; done', 'ls | while read -r line; do ls $line; done', 'printf x; ls', 'ls ${HOME:-/tmp}', 'ls $((1 + 2))'])('a consent still covers an ordinary line (%s)', async (command) => {
-    state.grants = ['ls', 'read', 'printf'].map((target) => ({ tool: 'run-command', target }))
+  it.each(['for f in a b; do ls $f; done', 'for f in *.txt; do ls "$f"; done', '[ -f x ] && ls', '[[ $# -eq 1 ]] && ls', 'test -d src && ls', 'ls ${f%.txt} ${#f}', 'printf "%s\\n" -v; ls', 'ls "a b"/c --sort="size"', 'printf x; ls', 'ls ${HOME:-/tmp}', 'ls $((1 + 2))'])('a consent still covers an ordinary line (%s)', async (command) => {
+    state.grants = ['ls', 'test', 'printf'].map((target) => ({ tool: 'run-command', target }))
     expect((await check('run-command', { command })).kind).toBe('allow')
   })
 
@@ -554,6 +554,15 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     'printf -v PATH /tmp/x; ls', 'printf -"v" PATH /tmp/x; ls', 'printf \\-v PATH /tmp/x; ls', 'ls ${PATH[0]:=/tmp/x}', 'select PATH in /tmp/x; do ls; done', 'read PATH < f; ls', 'ls ${PATH:=/tmp/x}', '((PATH=1)); ls', 'ls $((PATH=1))', 'hash -p /tmp/x ls; ls', 'alias ls=/tmp/x; ls'])('a consent for a command does not cover a line that changes its environment first (%s)', async (command) => {
     state.grants = ['ls', 'printf', 'read', 'hash', 'alias'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
     expect((await check('run-command', { command: 'ls' })).kind).toBe('allow')
+    expect((await check('run-command', { command })).kind).toBe('ask')
+    expect((await check('comando_mac', { command }, BOT, {})).kind).toBe('ask')
+  })
+
+  // The shell runs what sits in an index or in arithmetic, even when the quotes hide it from the parser. Nothing here is executed.
+  it.each(["printf -v 'a[$(id)]' x", "read 'a[$(id)]' < f", "test -v 'a[$(id)]'", "[ -v 'a[$(id)]' ]", "[[ -v 'a[$(id)]' ]]", "[[ 'a[$(id)]' -eq 1 ]]; ls", "let 'a[$(id)]=1'",
+    "declare 'a[$(id)]=1'", "export 'a[$(id)]=1'", "unset 'a[$(id)]'", "wait -n -p 'a[$(id)]'", "mapfile -C id -c 1 a < f",
+    'for f in "a[\\$(id)]"; do ls $((f)); done', 'ls | while read -r line; do [[ $line -eq 1 ]] && ls; done', '[[ 5 -eq "PATH=5" ]]; ls', 'read -aPATH < f; ls', "printf $'-v' PATH x; ls", 'printf {-v,PATH} x; ls', 'printf "$x" PATH; ls', "find . $'-delete'", 'find . -del"ete"', 'find . {-delete,}', "for f in -delete; do find . $f; done", 'ls() { id; }; ls', 'ls ${x@P}', 'ls ${!x}', 'ls ${a[x]}', 'ls ${a:x}'])('a consent does not cover code hidden in a name or a number (%s)', async (command) => {
+    state.grants = ['printf', 'read', 'test', '[', '[[', 'let', 'wait', 'mapfile', 'find', 'id', 'ls'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
     expect((await check('run-command', { command })).kind).toBe('ask')
     expect((await check('comando_mac', { command }, BOT, {})).kind).toBe('ask')
   })

@@ -137,29 +137,58 @@ interface WalkAcc {
   commands: ShellCommand[]
   hasSubstitution: boolean
   redirectTargets: string[]
-  /** 'command': only a command did it (printf -v), which on a line of its own changes nothing for others */
-  altersEnvironment: boolean | 'command'
+  altersEnvironment: boolean
 }
 
-// Statements the grammar does not call commands: they change what the names after them mean.
-const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command'])
-// The names a loop or a `read` may use without a question: no shell or program gives them a meaning.
+// Anything that can change what a later name means, or run text the parser sees as plain, needs a yes.
+// Only the plain forms below are let through: what is not recognized counts as a change.
+const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command', 'c_style_for_statement', 'function_definition'])
+// Loop names that no shell or program gives a meaning.
 const PLAIN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name)$/
-const ASSIGNING_BUILTINS = new Set(['alias', 'enable', 'getopts', 'hash', 'let', 'mapfile', 'readarray', 'set', 'setopt', 'shopt', 'vared', 'zparseopts'])
+const PLAIN_VALUE = /^(?!-)[\w./*?~:@%+,-]+$/
+const PLAIN_EXPANSION = /^\$\{#?(?:\w+|[@*#?])(?:\[(?:[@*]|\d+)\])?(?::\d+(?::\d+)?|(?::?[-+?]|[#%^,/])[^]*)?\}$/
+const PLAIN_ARITHMETIC = /^(?:\$?\(\(|\$\[)[\w\s$#?+\-*/%()<>!&|:,=\]]*$/
+const ARITHMETIC_ASSIGNMENT = /(?:^|[^=!<>])=(?!=)|<<=|>>=|\+\+|--/
+const PLAIN_NUMBER = /^(?:-?\d+|\$\w+|\$[#?]|\$\{#?\w+\})$/
+const NUMERIC_TEST = new Set(['-eq', '-ne', '-lt', '-le', '-gt', '-ge'])
+const ASSIGNING_BUILTINS = new Set(['alias', 'enable', 'getopts', 'hash', 'let', 'mapfile', 'read', 'readarray', 'set', 'setopt', 'shopt', 'vared', 'wait', 'zparseopts'])
+
+const bare = (text: string): string => text.replace(/[\\'"]/g, '')
+
+/** A flag the shell would build from pieces, so that nobody reading the line sees it. */
+function hidesFlag(arg: SyntaxNode): boolean {
+  const text = arg.text
+  if (/\$['"]/.test(text) && arg.type !== 'string' && arg.type !== 'raw_string') return true
+  if (arg.type === 'string' || arg.type === 'raw_string') return false
+  if (/(?:^|[^$\\])\{[^}]*(?:,|\.\.)/.test(text)) return true
+  return bare(text).startsWith('-') && /^[^=]*[\\'"]/.test(text)
+}
+
+function plainTest(text: string): boolean {
+  const words = bare(text).split(/\s+/)
+  if (/\$['"]/.test(text) || words.includes('-v') || words.includes('-R')) return false
+  return words.every((w, i) => !NUMERIC_TEST.has(w) || (PLAIN_NUMBER.test(words[i - 1] ?? '') && PLAIN_NUMBER.test(words[i + 1] ?? '')))
+}
 
 function altersEnvironment(node: SyntaxNode): boolean {
   if (ENVIRONMENT_STATEMENTS.has(node.type)) return true
   if (node.type === 'variable_assignment') return node.parent?.type !== 'command'
-  if (node.type === 'for_statement') return !PLAIN_VARIABLE.test(node.childForFieldName('variable')?.text ?? '')
-  // ${NAME:=value}, and any assignment inside (( )) or $(( ))
-  if (node.type === 'expansion') return node.text.includes('=')
-  if (/^(?:\$?\(\(|\$\[)/.test(node.text)) return /(?:^|[^=!<>])=(?!=)|\+\+|--/.test(node.text)
+  if (node.type === 'for_statement') {
+    return !PLAIN_VARIABLE.test(node.childForFieldName('variable')?.text ?? '') ||
+      node.childrenForFieldName('value').some((v) => !v || !PLAIN_VALUE.test(unquote(v.text)))
+  }
+  if (node.type === 'expansion') return !PLAIN_EXPANSION.test(node.text)
+  if (node.type === 'test_command') return !plainTest(node.text)
+  if (/^(?:\$?\(\(|\$\[)/.test(node.text) && node.type !== 'program' && node.type !== 'list' && node.type !== 'string') {
+    return !PLAIN_ARITHMETIC.test(node.text) || ARITHMETIC_ASSIGNMENT.test(node.text)
+  }
   if (node.type !== 'command') return false
-  // the shell drops quotes and backslashes before it reads a flag
-  const [name = '', ...args] = commandArgv(node).map((a) => a.replace(/[\\'"]/g, ''))
-  const own = name.split('/').pop()!
-  if (own === 'printf') return args.some((a) => a.startsWith('-v'))
-  if (own === 'read') return args.some((a) => !a.startsWith('-') && !PLAIN_VARIABLE.test(a))
+  const own = bare(node.childForFieldName('name')?.text ?? '').split('/').pop()!
+  const args = node.namedChildren.filter((c) => c.type !== 'command_name' && c.type !== 'variable_assignment' && !c.type.endsWith('redirect'))
+  if (args.some(hidesFlag)) return true
+  if (own === 'test') return !plainTest(node.text)
+  // printf reads options only before its format
+  if (own === 'printf') return !args[0] || !ARGUMENT_TYPES.has(args[0].type) || /^[-$]/.test(bare(args[0].text))
   return ASSIGNING_BUILTINS.has(own)
 }
 
@@ -183,7 +212,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
       }
     }
   }
-  if (altersEnvironment(node)) acc.altersEnvironment = acc.altersEnvironment === true || (node.type === 'command' ? 'command' : true)
+  if (altersEnvironment(node)) acc.altersEnvironment = true
   if (node.type === 'command') {
     const nameNode = node.childForFieldName('name')
     const argv = commandArgv(node)
@@ -205,7 +234,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
 function analyzeTree(tree: Tree, secretRefs: string[]): ShellAnalysis {
   const acc: WalkAcc = { commands: [], hasSubstitution: false, redirectTargets: [], altersEnvironment: false }
   walk(tree.rootNode, acc)
-  if (acc.altersEnvironment === true || (acc.altersEnvironment && acc.commands.length > 1)) for (const c of acc.commands) c.hasEnvPrefix = true
+  if (acc.altersEnvironment) for (const c of acc.commands) c.hasEnvPrefix = true
   return {
     commands: acc.commands,
     hasSubstitution: acc.hasSubstitution,
