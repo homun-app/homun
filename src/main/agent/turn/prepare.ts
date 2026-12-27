@@ -865,8 +865,9 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     ? { messages: [{ role: 'system', content: systemText }, { role: 'user', content: stampedUserContent(userText, Date.now(), sentZone, null) }] }
     : buildTurnMessages(systemText, turnEntries, images, { timeZone: sentZone, openingId: st.turnEntryId })
   // A request that waited for a model can come after the answer to another
-  // one. Without this the conversation would end on that answer.
-  if (heldUntil !== undefined && turnEntries.some(e => e.id > st.turnEntryId && e.id <= heldUntil && e.meta?.turnEnd)) {
+  // one, or before other requests that waited too. Without this the
+  // conversation would end on those.
+  if (heldUntil !== undefined && turnEntries.some(e => e.id > st.turnEntryId && e.id <= heldUntil && (e.meta?.turnEnd || (e.kind === 'message' && e.role === 'user')))) {
     const waiting = String(turnEntries.find(e => e.id === st.turnEntryId)?.content ?? '')
     messages.push({ role: 'user', content: `[System note: this earlier message waited until a model was connected, and this turn is for it. Carry it out now. If a reply above already did, say so in one short sentence and do not repeat any action.]\n\n${waiting}` })
   }
