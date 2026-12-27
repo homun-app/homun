@@ -34,15 +34,42 @@ export function toolRuleOf(cfg: PermissionsConfig, tool: string): PermissionMode
   return best?.mode ?? cfg.default
 }
 
+/** One change to the rules: only what it names is touched. */
+export interface PermissionsChange {
+  /** `mode: null` takes the rule away. `seen`: what the person was looking at; if it is no longer so, nothing is written. */
+  rules?: Array<{ tool: string; pattern: string; mode: PermissionMode | null; seen?: PermissionMode }>
+  default?: PermissionMode
+}
+
+const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approval: 1, blocked: 2 }
+
+/** What holds today for this exact tool or command: its own rule, or the wider one that covers it. */
+export function ruleInForce(cfg: PermissionsConfig, target: { tool: string; pattern: string }): PermissionMode {
+  const of = (...patterns: string[]): PermissionMode | undefined => cfg.rules.find((r) => r.tool === target.tool && patterns.includes(r.pattern))?.mode
+  // «git» and «git *» also cover «git push»
+  const name = target.pattern.split(' ')[0]!
+  return of(target.pattern) ?? (target.tool === 'run-command' ? of(name, `${name} *`) : undefined) ?? toolRuleOf(cfg, target.tool)
+}
+
 /**
- * La scelta del selettore scrive la regola SPECIFICA dello strumento
- * (upsert: la vecchia specifica si sostituisce, le altre regole non si
- * toccano). Tornare al default della configurazione TOGLIE la specifica
- * inutile: quello che resta è più facile da leggere.
+ * Applies a change to the rules in force. The choice is always written, also when it equals the
+ * default: without it a wider rule, or what a plugin says of its own tool, would decide instead.
+ * Throws, and changes nothing, when a rule is no longer the one the person saw.
  */
-export function withToolRule(cfg: PermissionsConfig, tool: string, mode: PermissionMode): PermissionsConfig {
-  const rules = cfg.rules.filter((r) => !(r.tool === tool && r.pattern === '*'))
-  if (mode === cfg.default) return { ...cfg, rules }
-  const rule: PermissionRule = { tool, pattern: '*', mode }
-  return { ...cfg, rules: [...rules, rule] }
+export function changePermissions(cfg: PermissionsConfig, change: PermissionsChange): PermissionsConfig {
+  let rules = [...cfg.rules]
+  for (const { tool, pattern, mode, seen } of change.rules ?? []) {
+    if (seen !== undefined && ruleInForce(cfg, { tool, pattern }) !== seen) throw new Error('the rule changed meanwhile')
+    const at = rules.findIndex((r) => r.tool === tool && r.pattern === pattern)
+    rules = rules.filter((r) => r.tool !== tool || r.pattern !== pattern)
+    if (mode === null) continue
+    rules.splice(at < 0 ? rules.length : at, 0, { tool, pattern, mode })
+    if (tool !== 'run-command' || pattern === '*') continue
+    // «git» and «git push» are equally precise and the first one wins: the strictest goes first
+    const name = pattern.split(' ')[0]
+    const own = (r: PermissionRule): boolean => r.tool === tool && r.pattern.split(' ')[0] === name
+    const sorted = rules.filter(own).sort((a, b) => SEVERITY[b.mode] - SEVERITY[a.mode])
+    rules = rules.map((r) => own(r) ? sorted.shift()! : r)
+  }
+  return { ...cfg, rules, ...(change.default ? { default: change.default } : {}) }
 }

@@ -13292,6 +13292,7 @@ msgid "Scegli una posizione esterna al profilo."
 msgstr "Scegli una posizione esterna al profilo."
 
 #: src/renderer/src/components/BotTeamModels.tsx
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Scelta non salvata. Riprova."

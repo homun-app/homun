@@ -11,7 +11,7 @@ import { resolveBoxPath } from '../sandbox/box-paths'
 import type { PermissionMode } from '../../shared/types'
 import type { ZoneCommit } from './delivery-zone'
 import type { ModelCommit } from './member-model'
-import { isInsideBox, targetKey, runCommandVerdict, commandKey, commandRuleMatches, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
+import { isInsideBox, targetKey, runCommandVerdict, commandKey, strictRuleMatches, ruleBlocksLine, hidesRuledCommand, isNeverAuto, ruleToolMatches, mcpAnnotationMode, serverReadGrantCovers, grantActive, useAppAlwaysAsk, useAppTargetsMatch, type McpAnnotationsLike } from './permission-rules'
 import { botMode } from './autonomy'
 // fase app (A6): la classificazione delle azioni di Composio (pura)
 // A4 (fase approvazioni-chiare): l'insieme fisso dei PLUGIN (invii, pagamenti)
@@ -25,7 +25,7 @@ import {
   batchActions, composioActionKey, composioBatchGate, manageConnectionsGate, proxyExecuteGate, toolBatchOf
 } from '../connectors/tool-batch'
 import { connectorReadRequiresApproval, composioTrustKeyOfToolName } from './composio-trust'
-import { analyzeCommand } from './shell-ast'
+import { analyzeCommand, type ShellCommand } from './shell-ast'
 // fase cartelle-mac (CM6): la decisione PURA del gate di comando_mac (due livelli)
 // fase comandi-mac (CM-B): il «Consenti sempre» della card (offerto o spento, e perché)
 import { macAlwaysOf, macCommandClass, macCommandVerdict, type MacAlwaysDecision } from './mac-command'
@@ -215,7 +215,6 @@ export async function blocksNow(tool: string, input: Record<string, unknown>): P
   const cfg = getPermissions()
   const command = tool === 'comando_mac' || tool === 'run-command'
   const analysis = command ? await analyzeCommand(String(input.command ?? '')) : null
-  const keys = analysis?.commands.map(commandKey) ?? []
   const connector = tool.startsWith('mcp__') || tool.startsWith('composio__')
   const target = connector ? '*' : targetKey(tool, input)
   const batch = connector ? toolBatchOf(tool.split('__').slice(2).join('__')) : undefined
@@ -223,7 +222,7 @@ export async function blocksNow(tool: string, input: Record<string, unknown>): P
   const found = cfg.rules
     .filter((r) => r.mode === 'blocked' && (
       (connector && (ruleToolMatches(r.tool, tool) || actions.includes(r.tool))) ||
-      (r.tool === 'run-command' && keys.some((k) => commandRuleMatches(r.pattern, k))) ||
+      (!!analysis && ruleBlocksLine(r, analysis)) ||
       (tool !== 'run-command' && !!matchRuleEntry(tool, target, [r]))))
     .map((r) => JSON.stringify([r.tool, r.pattern]))
   const byDefault = tool === 'run-command'
@@ -285,8 +284,8 @@ export function localGrantCheck(verdict: Verdict): (() => boolean) | undefined {
 }
 
 /** A rule names one of these commands and asks: isolation does not override it. The '*' rule is the factory default, not a choice. */
-const asksByName = (rules: readonly import('../../shared/types').PermissionRule[], keys: readonly string[]): boolean =>
-  rules.some(r => r.tool === 'run-command' && r.mode === 'needs_approval' && r.pattern !== '*' && keys.some(k => commandRuleMatches(r.pattern, k)))
+const asksByName = (rules: readonly import('../../shared/types').PermissionRule[], commands: readonly ShellCommand[]): boolean =>
+  hidesRuledCommand(rules, commands) || rules.some(r => r.tool === 'run-command' && r.mode === 'needs_approval' && r.pattern !== '*' && commands.some(c => strictRuleMatches(r.pattern, c)))
 
 /** U7: la concessione vale per il bot (o per tutti, quando agent_id è NULL). */
 function grantForAgent(g: { agentId?: string | null }, owner: string | null): boolean {
@@ -362,7 +361,7 @@ export async function check(
   if (tool === 'comando_mac') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
     const keys = [...new Set(analysis.commands.map(commandKey))]
-    if (actionBlocked(tool, input) || keys.some((k) => cfg.rules.some((r) => r.tool === 'run-command' && commandRuleMatches(r.pattern, k) && r.mode === 'blocked'))) {
+    if (actionBlocked(tool, input) || cfg.rules.some((r) => ruleBlocksLine(r, analysis))) {
       return { kind: 'deny', reason: 'Command blocked by permissions configuration' }
     }
     // Q1 (fase squadra): l'insieme FISSO chiede SEMPRE, PRIMA delle concessioni
@@ -373,6 +372,12 @@ export async function check(
     // A consent from the chat does not speak for the moments nobody is there.
     const cmdGrants = turn.unattended ? given.filter((g) => g.routines !== 0) : given
     const d = macCommandVerdict(analysis, cmdGrants.map((g) => g.target))
+    if (hidesRuledCommand(cfg.rules, analysis.commands)) {
+      return {
+        kind: 'ask', reason: `${tool}: the line does not show which command runs, and some commands have a rule`,
+        ui: ui(UI.approvalToolRequires, { tool }), keys: [], macAlways: { offered: false, readOnly: false, reason: 'neverAuto' }
+      }
+    }
     if (d.kind === 'allow') {
       // F8 (come run-command): nel turno che ha letto contenuti web non
       // fidati una riga che NON è di sola lettura non passa per concessione —
@@ -492,7 +497,7 @@ export async function check(
     if (d.kind === 'deny') return { kind: 'deny', reason: d.reasons[0] ?? 'Command blocked by permissions configuration' }
     // Freedom follows what a command can touch, whatever the approval mode.
     // Credentials, a rule the user wrote and a team set to ask still decide.
-    const free = !d.secretRefs.length && turn.squad?.autonomy !== 'ask' && !asksByName(cfg.rules, d.keys)
+    const free = !d.secretRefs.length && turn.squad?.autonomy !== 'ask' && !asksByName(cfg.rules, analysis.commands)
     if (free && sandboxMode() === 'host' && confinementAvailable() && runsConfined(analysis, input)) {
       return { kind: 'allow', via: 'rule', confined: true }
     }

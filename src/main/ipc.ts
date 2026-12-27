@@ -144,7 +144,7 @@ export const DAEMON_RPC_CHANNELS = [
   'providers:set-web-search-key', 'providers:web-search-key-set',
   // fase 15: stato dei provider di ricerca (sola lettura, per le Impostazioni)
   'websearch:status',
-  'permissions:get', 'permissions:set', 'settings:get', 'settings:set',
+  'permissions:get', 'permissions:set', 'permissions:change', 'settings:get', 'settings:set',
   // M4 (fase 0.3.1001): standing grant in elenco/revoca + «sempre le letture di <server>»
   'grants:list', 'grants:revoke', 'grants:routines', 'grants:routine-consents', 'grants:answer-routine-consents', 'permissions:grant-server-reads',
   // fase rilascio (A7): lo stato di docker per la UI (installato? avviato?)

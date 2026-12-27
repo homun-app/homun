@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Parser, Language, type Node as SyntaxNode, type Tree } from 'web-tree-sitter'
 import { SECRET_REF } from './secrets'
+import { LAUNCHERS, LAUNCHERS_WITH_ARGUMENT, VALUE_FLAGS } from './launchers'
 
 export interface ShellCommand {
   name: string
@@ -28,6 +29,13 @@ export interface ShellCommand {
   argv: string[]
   /** true se il comando è preceduto da una o più assegnazioni (FOO=x cmd), o se la riga ne contiene (export PATH=x; cmd): modifica l'ambiente del comando */
   hasEnvPrefix?: boolean
+  /**
+   * The other names this command answers to: without its path, and what a launcher or a nested
+   * line starts. Only for the rules that block or ask: a permission holds for `name` alone.
+   */
+  also?: string[]
+  /** The line does not show which program starts (`$tool x`, `/usr/bin/cur?`): no rule on a name can be sure. */
+  hidden?: boolean
 }
 
 export interface ShellAnalysis {
@@ -121,12 +129,12 @@ function unquote(text: string): string {
   return text
 }
 
-function commandArgv(node: SyntaxNode): string[] {
+function commandArgv(node: SyntaxNode, numbers = true): string[] {
   const argv: string[] = []
   for (const child of node.namedChildren) {
     // command_name è il primo argomento; variable_assignment (FOO=bar cmd) e
     // i redirect non sono argomenti posizionali
-    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type)) {
+    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type) || (numbers && child.type === 'number')) {
       argv.push(unquote(child.text))
     }
   }
@@ -181,6 +189,80 @@ function plainTest(text: string): boolean {
   const words = bare(text).split(/\s+/)
   if (/\$['"]/.test(text) || !simpleVariablesOnly(text) || words.includes('-v') || words.includes('-R')) return false
   return words.every((w, i) => !NUMERIC_TEST.has(w) || (PLAIN_NUMBER.test(words[i - 1] ?? '') && PLAIN_NUMBER.test(words[i + 1] ?? '')))
+}
+
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'su'])
+const FIND_LAUNCHES = new Set(['-exec', '-execdir', '-ok', '-okdir'])
+/** Launchers inside launchers: deeper than this nobody writes by hand. */
+const MAX_NESTING = 4
+
+/** The words that may be the program, or the subcommand, that `name` is given. */
+function firstWords(name: string, args: string[]): number[] {
+  const found: number[] = []
+  const plain = args.map(bare)
+  const letters = VALUE_FLAGS[LAUNCHERS.has(name) ? name.replace(/^g/, '') : name]
+  let own = LAUNCHERS_WITH_ARGUMENT.has(name) ? 1 : 0
+  /** the word after an option: its value for sure, or perhaps */
+  let value: 'yes' | 'maybe' | null = null
+  for (const [i, a] of plain.entries()) {
+    const before = value
+    value = null
+    if (before === 'yes') continue
+    if (a.startsWith('-')) {
+      if (a === '-' || a === '--' || a.includes('=')) continue
+      // in `-uroot` the value is attached, in `-nu root` it is the next word
+      const takes = letters === undefined || a.startsWith('--') ? -1 : [...a.slice(1)].findIndex((c) => letters.includes(c))
+      value = letters === undefined || a.startsWith('--') ? 'maybe' : takes === a.length - 2 ? 'yes' : null
+      continue
+    }
+    // assignments, durations and priorities
+    if (a.includes('=') || /^(?:\d+\.?\d*|\.\d+)(?:[smhd]|ms)?$/i.test(a)) continue
+    found.push(i)
+    if (before === null && own-- <= 0) break
+  }
+  return found
+}
+
+interface OtherNames { names: Set<string>; hidden: boolean }
+
+/** Collects every name a command answers to, in lower case: the disk of a Mac does not tell CURL from curl. */
+function collectNames(argv: string[], nested: (line: string) => ShellCommand[], found: OtherNames, depth = 0): void {
+  const word = argv[0] ?? ''
+  // the shell, or xargs and find with their {}, decide the name only when the line runs
+  if (/[$`*?{]|\[.*\]/.test(word)) found.hidden = true
+  const own = bare(word).split('/').pop()!.toLowerCase()
+  const args = argv.slice(1)
+  if (!own) return
+  found.names.add(own)
+  if (SUBCOMMAND_TOOLS.has(own)) for (const i of firstWords(own, args)) found.names.add(`${own} ${bare(args[i]!).toLowerCase()}`)
+  const inside = (line: string): void => {
+    if (depth >= MAX_NESTING) found.hidden = true
+    else for (const c of nested(line)) collectNames(c.argv, nested, found, depth + 1)
+  }
+  const start = (from: number): void => {
+    const first = args[from]
+    if (!first) return
+    // a whole line in one argument, as in `env -S 'curl x'`
+    if (/\s/.test(first)) inside(first)
+    else if (depth >= MAX_NESTING) found.hidden = true
+    else collectNames(args.slice(from), nested, found, depth + 1)
+  }
+  if (own === 'find') args.forEach((a, i) => { if (FIND_LAUNCHES.has(bare(a))) start(i + 1) })
+  else if (own === 'eval') inside(args.join(' '))
+  else if (own === 'trap') inside(args[0] ?? '')
+  else if (SHELLS.has(own)) {
+    const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/i.test(bare(a)))
+    const line = flag < 0 ? undefined : args.slice(flag + 1).find((a) => !a.startsWith('-'))
+    if (line) inside(line)
+  // `command -v curl` only looks where curl is
+  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? '')))) {
+    for (const i of firstWords(own, args)) start(i)
+    // `env -S'curl x'`, `env --split-string='curl x'`
+    if (own === 'env' || own === 'genv') for (const a of args) {
+      const line = /^(?:-S|--split-string=)([^]+)$/.exec(a)?.[1]
+      if (line) inside(line.replace(/^(['"])([^]*)\1$/, '$2'))
+    }
+  }
 }
 
 function altersEnvironment(node: SyntaxNode): boolean {
@@ -240,7 +322,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
       const name = unquote(nameNode.text)
       let sub: string | undefined
       if (SUBCOMMAND_TOOLS.has(name)) {
-        const arg = argv.slice(1).find((a) => !a.startsWith('-'))
+        const arg = commandArgv(node, false).slice(1).find((a) => !a.startsWith('-'))
         if (arg) sub = arg
       }
       acc.commands.push({ name, sub, argv, hasEnvPrefix })
@@ -263,6 +345,23 @@ function analyzeTree(tree: Tree, secretRefs: string[]): ShellAnalysis {
   }
 }
 
+/** Adds to each command the other names it answers to. */
+function withOtherNames(a: ShellAnalysis, parser: Parser): ShellAnalysis {
+  const nested = (line: string): ShellCommand[] => {
+    const tree = parser.parse(line)
+    return tree ? analyzeTree(tree, []).commands : []
+  }
+  for (const c of a.commands) {
+    const key = c.sub ? `${c.name} ${c.sub}` : c.name
+    const found: OtherNames = { names: new Set(), hidden: false }
+    collectNames(c.argv, nested, found)
+    const also = [...found.names].filter((n) => n !== c.name && n !== key)
+    if (also.length) c.also = also
+    if (found.hidden) c.hidden = true
+  }
+  return a
+}
+
 /**
  * Analizza una riga di comando shell ed estrae OGNI comando semplice
  * (pipeline, ;, &&, ||, subshell, $(...), backtick). Funzione deterministica:
@@ -277,5 +376,5 @@ export async function analyzeCommand(src: string): Promise<ShellAnalysis> {
   if (!tree) {
     return { commands: [], hasSubstitution: false, redirectTargets: [], hasRedirectToFile: false, secretRefs, parseError: true }
   }
-  return analyzeTree(tree, secretRefs)
+  return withOtherNames(analyzeTree(tree, secretRefs), parser)
 }
