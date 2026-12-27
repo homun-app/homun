@@ -4911,11 +4911,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (meta.libraryCard) {
           // Q4 (fase squadra): il documento scritto in un turno della
           // squadra entra nella timeline come card che si apre
-          const lib = meta.libraryCard as { type?: string; id?: string; title?: string }
+          const lib = meta.libraryCard as { type?: string; id?: string; title?: string; missing?: string[]; unread?: unknown }
+          // a chart opens only from the private chat, and only there it says what a document lacks
+          const inTeam = opts.squadId !== undefined && !!lib.id && lib.type === 'document' && !lib.missing?.length && !lib.unread
           if (opts.squadId !== undefined && lib.id) {
-            ctx.addTimelineRow('artifact', JSON.stringify({ kind: 'document', id: lib.id, title: lib.title ?? lib.id }), true)
+            ctx.addTimelineRow('artifact', JSON.stringify({ kind: 'document', id: lib.id, title: lib.title ?? lib.id }), inTeam)
           }
-          appendSend(agentId, call, meta.libraryCard as SendMessagePayload, emit, opts.squadId !== undefined && lib.id ? { inTeam: opts.squadId } : {}, opts.taskId)
+          appendSend(agentId, call, meta.libraryCard as SendMessagePayload, emit, inTeam ? { inTeam: opts.squadId } : {}, opts.taskId)
         }
         // fase 5: il tool MCP ha rifiutato perché il connettore ha il token
         // scaduto → card "Riconnetti" in chat (il click dell'utente riavvia l'OAuth)

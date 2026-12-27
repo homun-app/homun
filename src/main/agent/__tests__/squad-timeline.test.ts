@@ -176,6 +176,17 @@ describe('what is left to read after a team turn', () => {
     expect(await turn(message)).toEqual({ bot: 1, team: 0, cards: 0 })
   })
 
+  it('a chart opens only from the private chat, and stays to read there', async () => {
+    const chart = { tool: { name: 'visualize', args: { title: 'Spese', kind: 'mermaid', spec: 'graph TD\n A-->B' } } }
+    // the first call only makes the tool available
+    expect(await turn(chart, chart)).toEqual({ bot: 1, team: 0, cards: 0 })
+  })
+
+  it('a document that lacks something says it only in the private chat, and stays to read there', async () => {
+    const lacking = { tool: { name: 'write_document', args: { title: 'Listini', content: '# Listini', parts: [{ asked: 'Verdi' }] } } }
+    expect(await turn(lacking)).toEqual({ bot: 1, team: 0, cards: 1 })
+  })
+
   it('a file in the shared folder is not news by itself', async () => {
     expect(await turn({ tool: { name: 'write-file', args: { path: '/workspace/bozza.md', content: 'x' } } })).toEqual({ bot: 0, team: 0, cards: 0 })
   })
