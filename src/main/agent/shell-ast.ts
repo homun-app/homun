@@ -137,11 +137,31 @@ interface WalkAcc {
   commands: ShellCommand[]
   hasSubstitution: boolean
   redirectTargets: string[]
-  altersEnvironment: boolean
+  /** 'command': only a command did it (printf -v), which on a line of its own changes nothing for others */
+  altersEnvironment: boolean | 'command'
 }
 
 // Statements the grammar does not call commands: they change what the names after them mean.
 const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command'])
+// The names a loop or a `read` may use without a question: no shell or program gives them a meaning.
+const PLAIN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name)$/
+const ASSIGNING_BUILTINS = new Set(['alias', 'enable', 'getopts', 'hash', 'let', 'mapfile', 'readarray', 'set', 'setopt', 'shopt', 'vared', 'zparseopts'])
+
+function altersEnvironment(node: SyntaxNode): boolean {
+  if (ENVIRONMENT_STATEMENTS.has(node.type)) return true
+  if (node.type === 'variable_assignment') return node.parent?.type !== 'command'
+  if (node.type === 'for_statement') return !PLAIN_VARIABLE.test(node.childForFieldName('variable')?.text ?? '')
+  // ${NAME:=value}, and any assignment inside (( )) or $(( ))
+  if (node.type === 'expansion') return node.text.includes('=')
+  if (/^(?:\$?\(\(|\$\[)/.test(node.text)) return /(?:^|[^=!<>])=(?!=)|\+\+|--/.test(node.text)
+  if (node.type !== 'command') return false
+  // the shell drops quotes and backslashes before it reads a flag
+  const [name = '', ...args] = commandArgv(node).map((a) => a.replace(/[\\'"]/g, ''))
+  const own = name.split('/').pop()!
+  if (own === 'printf') return args.some((a) => a.startsWith('-v'))
+  if (own === 'read') return args.some((a) => !a.startsWith('-') && !PLAIN_VARIABLE.test(a))
+  return ASSIGNING_BUILTINS.has(own)
+}
 
 // operatori di redirect che scrivono su file ('>&' con destinazione a parola
 // è comunque una scrittura; con fd numerico è una duplicazione, esclusa sotto)
@@ -163,9 +183,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
       }
     }
   }
-  if (ENVIRONMENT_STATEMENTS.has(node.type) || (node.type === 'variable_assignment' && node.parent?.type !== 'command')) {
-    acc.altersEnvironment = true
-  }
+  if (altersEnvironment(node)) acc.altersEnvironment = acc.altersEnvironment === true || (node.type === 'command' ? 'command' : true)
   if (node.type === 'command') {
     const nameNode = node.childForFieldName('name')
     const argv = commandArgv(node)
@@ -187,7 +205,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
 function analyzeTree(tree: Tree, secretRefs: string[]): ShellAnalysis {
   const acc: WalkAcc = { commands: [], hasSubstitution: false, redirectTargets: [], altersEnvironment: false }
   walk(tree.rootNode, acc)
-  if (acc.altersEnvironment) for (const c of acc.commands) c.hasEnvPrefix = true
+  if (acc.altersEnvironment === true || (acc.altersEnvironment && acc.commands.length > 1)) for (const c of acc.commands) c.hasEnvPrefix = true
   return {
     commands: acc.commands,
     hasSubstitution: acc.hasSubstitution,

@@ -545,8 +545,14 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect(await blocksNow(tool, input)).toHaveLength(1)
   })
 
-  it.each(['export PATH=/tmp/x; ls', 'PATH=/tmp/x; ls', 'declare -x PATH=/tmp/x && ls', 'unset HOME; ls'])('a consent for a command does not cover a line that changes its environment first (%s)', async (command) => {
-    state.grants = [{ tool: 'run-command', target: 'ls' }, { tool: 'comando_mac', target: 'ls', agentId: BOT }]
+  it.each(['for f in a b; do ls $f; done', 'ls | while read -r line; do ls $line; done', 'printf x; ls', 'ls ${HOME:-/tmp}', 'ls $((1 + 2))'])('a consent still covers an ordinary line (%s)', async (command) => {
+    state.grants = ['ls', 'read', 'printf'].map((target) => ({ tool: 'run-command', target }))
+    expect((await check('run-command', { command })).kind).toBe('allow')
+  })
+
+  it.each(['export PATH=/tmp/x; ls', 'PATH=/tmp/x; ls', 'declare -x PATH=/tmp/x && ls', 'unset HOME; ls', 'for PATH in /tmp/x; do ls; done', 'for path in /tmp/x; do ls; done',
+    'printf -v PATH /tmp/x; ls', 'printf -"v" PATH /tmp/x; ls', 'printf \\-v PATH /tmp/x; ls', 'ls ${PATH[0]:=/tmp/x}', 'select PATH in /tmp/x; do ls; done', 'read PATH < f; ls', 'ls ${PATH:=/tmp/x}', '((PATH=1)); ls', 'ls $((PATH=1))', 'hash -p /tmp/x ls; ls', 'alias ls=/tmp/x; ls'])('a consent for a command does not cover a line that changes its environment first (%s)', async (command) => {
+    state.grants = ['ls', 'printf', 'read', 'hash', 'alias'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
     expect((await check('run-command', { command: 'ls' })).kind).toBe('allow')
     expect((await check('run-command', { command })).kind).toBe('ask')
     expect((await check('comando_mac', { command }, BOT, {})).kind).toBe('ask')
