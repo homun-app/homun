@@ -6,7 +6,7 @@
 // ConnectorCards13.tsx restano LOGICA: i dati e i clic, sopra questa card.
 //
 // K2 (fase conversione-chat): sta SOPRA ChatCard, il guscio di ogni card in
-// chat (la superficie, l'85% della colonna, la testata con il segno e il
+// chat (la superficie, larga quanto la colonna, la testata con il segno e il
 // titolo, la riga delle azioni in fondo): qui restano solo gli slot della
 // PROPOSTA. Il ritmo è chiuso: i blocchi a 8 px, le righe grigie a 4, lo
 // stato e il modulo a 12 da ciò che li precede, le azioni a 16.

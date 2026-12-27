@@ -13,7 +13,7 @@ const cls = (props: Record<string, unknown>) => {
 describe('C1: Card — una forma sola, senza ombra', () => {
   it('rounded-surface, bordo del tema, fondo card, NESSUNA ombra', () => {
     const c = cls({ children: 'x' })
-    for (const k of ['rounded-surface', 'border', 'border-border', 'bg-card', 'p-4']) expect(c).toContain(k)
+    for (const k of ['rounded-surface', 'border', 'border-input', 'bg-card', 'px-card-inset', 'py-4']) expect(c).toContain(k)
     expect(c.filter((x) => x.startsWith('shadow'))).toEqual([])
   })
 

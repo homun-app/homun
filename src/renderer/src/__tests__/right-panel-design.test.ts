@@ -121,7 +121,7 @@ describe('DS4/CD1 · il pannello del bot: la testata di una riga (DS3)', () => {
       const close = byTestid(row, 'bot-panel-close')[0]!
       expect(close.attrs['aria-label']).toBe('Chiudi il pannello')
       expect(close.attrs['title']).toBe('Chiudi il pannello')
-      for (const cls of ['h-control-sm', 'w-control-sm', 'rounded-full', 'no-drag']) expect(has(close, cls), cls).toBe(true)
+      for (const cls of ['h-control-sm', 'w-control-sm', 'rounded-control', 'no-drag']) expect(has(close, cls), cls).toBe(true)
     }
   })
 })
@@ -214,14 +214,13 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
       expect(has(t, 'whitespace-nowrap')).toBe(true)
       expect(has(t, 'text-body')).toBe(true)
       expect(has(t, 'h-control')).toBe(true)
-      expect(has(t, 'font-medium')).toBe(true)
-      // quiet: nessuna scheda porta un bordo (l'attiva non ha la sottolineatura)
-      expect(classes(t).some((c) => c.startsWith('border-')), `bordo: ${textOf(t)}`).toBe(false)
+      // solo la scheda scelta ha un bordo che si vede
+      expect(classes(t).filter((c) => c.startsWith('border-')), `bordo: ${textOf(t)}`).toEqual([t.attrs['aria-selected'] === 'true' ? 'border-input' : 'border-transparent'])
       expect(classes(t).some((c) => /^bg-/.test(c))).toBe(false)
       expect(clickFocus(t)).toBe(false)
       // l'attiva in primary, le altre grigie (tutte body/500 — G2)
       const active = t.attrs['aria-selected'] === 'true'
-      expect(has(t, 'text-primary'), `primary: ${textOf(t)}`).toBe(active)
+      expect(has(t, 'text-foreground'), `primo piano: ${textOf(t)}`).toBe(active)
       expect(has(t, 'text-muted-foreground'), `grigia: ${textOf(t)}`).toBe(!active)
     }
   })
@@ -248,8 +247,8 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(has(trigger, 'no-drag')).toBe(true)
     expect(clickFocus(trigger)).toBe(false)
     // il bottone della mascotte è un'icona tonda da 36 (md) con mascotte da 20 (G2) e -ml-row-inset per allineare la mascotte su L
-    for (const cls of ['h-control', 'w-control', 'rounded-full', '-ml-row-inset']) expect(has(trigger, cls), cls).toBe(true)
-    expect(classes(trigger).some((c) => /^(bg|border)-/.test(c))).toBe(false)
+    for (const cls of ['h-control', 'w-control', 'rounded-control', '-ml-row-inset']) expect(has(trigger, cls), cls).toBe(true)
+    expect(classes(trigger).filter((c) => /^(bg|border)-/.test(c))).toEqual(['border-transparent'])
     // la mascotte: da 20, ferma (stato idle, senza traccia del puntatore), decorativa — e dentro .bot-ferma .panel-mascot
     const bot = first(trigger, (n) => classes(n).includes('bot'))
     expect(classes(bot)).toContain('bot--idle')
@@ -272,7 +271,7 @@ describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
     expect(model.attrs['data-slot']).toBe('button')
     expect(model.attrs['aria-haspopup']).toBe('listbox')
     expect(model.attrs['aria-expanded']).toBe('false')
-    for (const cls of ['rounded-full', 'h-control-sm', 'no-drag', 'shrink-0']) expect(has(model, cls), cls).toBe(true)
+    for (const cls of ['rounded-button', 'h-control-sm', 'no-drag', 'shrink-0']) expect(has(model, cls), cls).toBe(true)
     expect(has(model.children[0]!, 'truncate')).toBe(false)
     const at = documentIndex(root)
     expect(at(trigger)).toBeLessThan(at(model))
@@ -436,10 +435,10 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(buttons.map((b) => b.tag)).toEqual(['button', 'button', 'button'])
     expect(buttons.map(textOf)).toEqual(['Tutti', 'Pagine', 'Media'])
     // la scelta ha il fondo («secondary»), le altre no («ghost»), con aria-pressed e data-active
-    expect(buttons.map((b) => classes(b).includes('bg-muted'))).toEqual([true, false, false])
+    expect(buttons.map((b) => classes(b).includes('border-input'))).toEqual([true, false, false])
     expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false'])
     expect(buttons.map((b) => b.attrs['data-active'])).toEqual(['true', undefined, undefined])
-    for (const b of buttons) for (const cls of ['rounded-full', 'h-7', 'text-small', 'px-row-inset']) expect(has(b, cls), cls).toBe(true)
+    for (const b of buttons) for (const cls of ['rounded-button', 'h-control-sm', 'text-body', 'px-nav-inset']) expect(has(b, cls), cls).toBe(true)
     // e tutto sta dentro il contenitore che la sonda legge (bot-library)
     expect(hasAncestor(filters, (n) => n.attrs['data-testid'] === 'bot-library')).toBe(true)
   })
@@ -600,9 +599,9 @@ describe('DS4 · la memoria del bot', () => {
       expect(texts, `il bottone «${label}»`).toContain(label)
     }
     const filters = findAll(root, (n) => n.tag === 'button' && ['del bot', 'eliminate'].includes(textOf(n)))
-    for (const b of filters) for (const cls of ['rounded-full', 'h-control-sm']) expect(has(b, cls), cls).toBe(true)
+    for (const b of filters) for (const cls of ['rounded-button', 'h-control-sm']) expect(has(b, cls), cls).toBe(true)
     // «del bot» è la scelta (fondo), «eliminate» no
-    expect(classes(filters[0]!).includes('bg-muted')).toBe(true)
+    expect(classes(filters[0]!).includes('border-input')).toBe(true)
     expect(classes(filters[1]!).includes('bg-muted')).toBe(false)
   })
 
@@ -612,7 +611,7 @@ describe('DS4 · la memoria del bot', () => {
     for (const cls of ['text-small', 'text-muted-foreground']) expect(has(description, cls), cls).toBe(true)
     // C4: la ricerca è SearchField — la casa porta h-control-sm (la classe che il pannello le dà), raggio dei controlli e testo del corpo
     const input = first(root, (n) => n.tag === 'input')
-    for (const cls of ['h-control-sm', 'rounded-control', 'bg-muted']) expect(has(input.parent!, cls), cls).toBe(true)
+    for (const cls of ['h-control-sm', 'rounded-field', 'border-input', 'bg-popover']) expect(has(input.parent!, cls), cls).toBe(true)
     expect(clickFocus(input.parent!)).toBe(false)
   })
 })

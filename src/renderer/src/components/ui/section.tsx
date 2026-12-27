@@ -26,7 +26,7 @@ import { cn } from '../../lib/utils'
 /** Le tre misure del titolo: dimensione, peso, colore. */
 const TITLE = {
   caption: 'text-label text-muted-foreground',
-  body: 'text-body font-medium text-muted-foreground',
+  body: 'text-label text-muted-foreground',
   title: 'text-title font-semibold text-foreground'
 } as const
 
@@ -45,7 +45,7 @@ export function Section({ title, action, children, size = 'caption', className, 
   testId?: string
 }): ReactNode {
   return (
-    <section className={cn('flex flex-col gap-section-head', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <section className={cn('flex flex-col gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {(title !== undefined || action !== undefined) && (
         <div className="flex items-center gap-3">
           {title !== undefined && <h2 className={TITLE[size]}>{title}</h2>}

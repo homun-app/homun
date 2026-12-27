@@ -18,7 +18,7 @@ export function PageToolbar({ ricerca, pillole, vista, className, testId }: {
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('flex min-h-10 w-full items-center gap-3', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('flex min-h-control w-full items-center gap-nav-inset', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {ricerca}
       {pillole !== undefined && <div className="flex min-w-0 flex-wrap items-center gap-2">{pillole}</div>}
       {vista !== undefined && <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2 pl-3">{vista}</div>}

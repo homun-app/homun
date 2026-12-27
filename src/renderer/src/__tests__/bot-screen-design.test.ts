@@ -68,7 +68,7 @@ describe('DS4 barra: la testata dello schermo del bot', () => {
     const tree = renderScreen('view')
     const detach = byId(tree, 'bot-screen-detach')
     expect(textOf(detach)).toBe('Stacca')
-    for (const c of ['h-control-sm', 'rounded-full', 'text-body', 'font-medium']) expect(has(detach, c), c).toBe(true)
+    for (const c of ['h-control-sm', 'rounded-button', 'text-body', 'font-normal']) expect(has(detach, c), c).toBe(true)
     expect(has(svgIn(detach), 'size-4')).toBe(true)
     expect(detach.attrs['data-slot']).toBe('button')
   })
@@ -77,7 +77,7 @@ describe('DS4 barra: la testata dello schermo del bot', () => {
     const tree = renderScreen('control')
     const done = byId(tree, 'bot-screen-done')
     expect(textOf(done)).toBe('Ho finito')
-    for (const c of ['h-control-sm', 'rounded-full', 'text-body', 'font-medium']) expect(has(done, c), c).toBe(true)
+    for (const c of ['h-control-sm', 'rounded-button', 'text-body', 'font-medium']) expect(has(done, c), c).toBe(true)
     expect(String(done.attrs.style ?? '')).toContain('var(--bot-')
   })
 
@@ -86,7 +86,7 @@ describe('DS4 barra: la testata dello schermo del bot', () => {
     const close = findAll(tree, (n) => n.tag === 'button' && n.attrs.title === 'Chiudi')[0]!
     expect(textOf(close)).toBe('')
     // Button scrive il quadrato dell'icona come altezza e larghezza (h-control-sm w-control-sm)
-    for (const c of ['h-control-sm', 'w-control-sm', 'rounded-full']) expect(has(close, c), c).toBe(true)
+    for (const c of ['h-control-sm', 'w-control-sm', 'rounded-control']) expect(has(close, c), c).toBe(true)
     expect(has(svgIn(close), 'size-4')).toBe(true)
     const section = findAll(tree, (n) => n.tag === 'section')[0]!
     expect(has(section, 'rounded-surface')).toBe(true)

@@ -62,7 +62,7 @@ const GROW_MIN = 160
  * px, centrati. Un'icona da 16 e un logo da 32 mettono il testo alla stessa
  * ascissa, riga dopo riga.
  */
-const SLOT = 'grid size-8 shrink-0 place-items-center'
+const SLOT = 'grid min-w-6 shrink-0 place-items-center'
 
 /** Il testo intero da mostrare al passaggio: solo una stringa lo ha. */
 const titleOf = (content: ReactNode): string | undefined => (typeof content === 'string' ? content : undefined)
@@ -86,19 +86,19 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
   const minWidth = columns.reduce((sum, c) => sum + (c.grow ? GROW_MIN : c.width ?? DEFAULT_WIDTH), 0)
   return (
     <div className={reading ? 'w-full' : 'overflow-x-auto scroll-thin'} {...(testId ? { 'data-testid': testId } : {})}>
-      <table className={reading ? 'w-full border-separate border-spacing-0 text-left tabular-nums' : 'w-full table-fixed border-collapse text-left'}
+      <table className={reading ? 'w-full border-separate border-spacing-0 text-left text-body tabular-nums' : 'w-full table-fixed border-collapse text-left text-body tabular-nums'}
         style={reading ? undefined : { minWidth }}>
         {!reading && <colgroup>
           {columns.map((c) => <col key={c.id} style={c.grow ? undefined : { width: c.width ?? DEFAULT_WIDTH }} />)}
         </colgroup>}
         <thead className={reading ? 'sticky top-0 bg-card' : undefined}>
-          <tr className="border-b border-border/50">
+          <tr className="border-b border-border">
             {columns.map((c) => (
               <th
                 key={c.id}
                 scope="col"
                 // clsx e non cn: qui stanno insieme text-caption e un colore (vedasi in testa)
-                className={clsx('py-2 pr-4 align-middle font-normal text-caption text-muted-foreground whitespace-nowrap',
+                className={clsx('py-item-pad pr-btn-inset align-middle font-normal text-body text-muted-foreground whitespace-nowrap',
                   reading && 'border-b border-border', c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')}
               >
                 {c.header}
@@ -110,8 +110,8 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              className={cn(reading ? 'even:bg-muted/40 hover:bg-muted' : 'h-row border-t border-border/50',
-                openable && 'cursor-pointer transition hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}
+              className={cn(!reading && 'border-b border-border',
+                openable && 'cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}
               tabIndex={openable ? 0 : undefined}
               {...(rowTestId ? { 'data-testid': rowTestId(row) } : {})}
               onClick={openable ? () => onRowClick(row) : undefined}
@@ -125,7 +125,7 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
             >
               {columns.map((c) => (
                 <td key={c.id} className={clsx(
-                  reading ? 'py-2 pr-4 align-top text-body border-b border-border/50 break-words' : 'py-row-pad pr-4 align-middle',
+                  reading ? 'py-item-pad pr-btn-inset align-top text-body border-b border-border break-words' : 'py-item-pad pr-btn-inset align-middle',
                   c.align === 'right' && 'text-right', c.align === 'center' && 'text-center'
                 )}>
                   {c.cell(row)}
@@ -239,6 +239,6 @@ export function ReadingTable({ children, ...props }: React.ComponentPropsWithout
 
 export function ReadingCell(p: React.ComponentPropsWithoutRef<'td'>) {
   return (
-    <td {...p} className="border-b border-border/50 px-3 py-2 text-start align-top text-body first:ps-0 min-w-[14ch] max-w-[32ch] wrap-break-word" />
+    <td {...p} className="border-b border-border px-3 py-item-pad text-start align-top text-body first:ps-0 min-w-[14ch] max-w-[32ch] wrap-break-word" />
   )
 }

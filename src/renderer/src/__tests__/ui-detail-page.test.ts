@@ -17,7 +17,7 @@ describe('C2: DetailPage — la scheda di una cosa', () => {
     const guscio = findAll(tree, (n) => n.attrs['data-page-shell'] === 'root')[0]!
     expect(guscio.attrs.class).toContain('z-30')
     const contenuto = findAll(guscio, (n) => n.attrs['data-page-content'] !== undefined).at(-1)!
-    expect(contenuto.attrs.style).toBe('max-width:var(--w-wide)')
+    expect(contenuto.attrs.style).toBe('max-width:var(--w-page)')
     const indietro = findAll(tree, (n) => n.attrs['aria-label'] === 'Torna ai plugin')[0]!
     expect(indietro).toBeTruthy()
   })

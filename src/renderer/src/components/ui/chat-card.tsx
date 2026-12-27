@@ -3,7 +3,7 @@
 // CardShell (DecidedRow.tsx) e poi, card per card, la testata, le righe e la
 // riga delle azioni, ciascuna con le sue misure. Ora il guscio sta QUI, una
 // volta sola: la superficie (il raggio di superficie, il respiro di 16, larga
-// al massimo l'85% della colonna — il testo lungo va a capo DENTRO), il tono
+// larga quanto la colonna — il testo lungo va a capo DENTRO), il tono
 // del fondo, la TESTATA (il segno da 32 — il file del logo, l'iniziale o
 // un'icona — · il titolo · ciò che completa il titolo, contro il bordo
 // destro) e la RIGA DELLE AZIONI, in fondo. La card porta solo il corpo e i
@@ -22,15 +22,15 @@ export type ChatCardTone = 'match' | 'muted' | 'waiting' | 'error'
 
 /** Il fondo, per tono: tenue (il default) · l'attesa (ambra) · l'errore (rosso). */
 const TONE: Record<ChatCardTone, string> = {
-  match: 'bg-primary/10',
-  muted: 'bg-muted',
-  waiting: 'bg-waiting/10',
-  error: 'bg-destructive/10'
+  match: 'bg-muted',
+  muted: 'border-input bg-card',
+  waiting: 'border-input bg-card',
+  error: 'border-transparent bg-destructive-soft'
 }
 
 /**
  * K3 (fase conversione-chat): la SUPERFICIE da sola — la stessa di ChatCard
- * (raggio di superficie, respiro 16, l'85% della colonna, il testo che va a
+ * (raggio di superficie, respiro 16 e 18 ai lati, larga quanto la colonna, il testo che va a
  * capo DENTRO, il fondo del tono) SENZA testata, ritmo né azioni. La usano
  * solo i gusci di prima ancora non convertiti (K4, K5: CardBlock e i suoi
  * fratelli in DecidedRow.tsx), così una fonte sola decide la superficie di
@@ -45,7 +45,7 @@ export function ChatSurface({ tone = 'muted', className, testId, children }: {
 }): ReactNode {
   return (
     <div
-      className={cn(tone === 'match' ? 'min-w-0 rounded-surface' : 'max-w-[85%] min-w-0 rounded-surface p-4 wrap-anywhere', TONE[tone], className)}
+      className={cn(tone === 'match' ? 'min-w-0 rounded-surface' : 'w-full min-w-0 rounded-surface border px-card-inset py-4 wrap-anywhere', TONE[tone], className)}
       {...(testId ? { 'data-testid': testId } : {})}
     >
       {children}
@@ -88,7 +88,7 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
   return (
     <ChatSurface
       tone={tone}
-      className={cn('flex flex-col gap-2', className)}
+      className={cn('flex flex-col gap-nav-inset', className)}
       testId={testId}
     >
       {avviso}
@@ -103,7 +103,7 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
           ) : null}
           {titolo !== undefined && (
             <span className="min-w-0 flex-1">
-              {titoloGrande ? <Text size="title" weight="semibold" className="wrap-anywhere">{titolo}</Text> : <Text weight="medium">{titolo}</Text>}
+              <Text size="inherit" weight="semibold" className={cn('text-chat', titoloGrande && 'wrap-anywhere')}>{titolo}</Text>
               {sottotitolo !== undefined && <Text size="small" tone="muted" truncate>{sottotitolo}</Text>}
             </span>
           )}
@@ -111,7 +111,7 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
         </div>
       )}
       {children}
-      {azioni !== undefined && <div className="mt-2 flex flex-wrap items-center gap-2">{azioni}</div>}
+      {azioni !== undefined && <div className="flex flex-wrap items-center gap-2">{azioni}</div>}
     </ChatSurface>
   )
 }
@@ -119,7 +119,7 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
 /**
  * K3 (fase conversione-chat): il blocco DENTRO una card (l'incavo): il
  * comando da approvare, gli argomenti di un'azione, i dettagli di una
- * routine — su fondo card, col raggio di controllo (8: dentro una superficie
+ * routine — su fondo tenue, col raggio dei menu (12: dentro una superficie
  * da 14) e il respiro di 12. Le righe dentro si scrivono con Text; il ritmo
  * lo decide chi lo riempie (flex-col e le distanze dei token).
  * K4a: `tone` decide il fondo — `card`, l'incavo (il default) · `waiting`, la
@@ -127,14 +127,14 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
  * (l'aiutante fermo su un'approvazione), lo stesso ambra del tono della card.
  */
 export function CardBlock({ tone = 'card', className, testId, children }: {
-  /** il fondo: card, l'incavo su fondo card (il default) · waiting, la fascia d'attesa */
+  /** il fondo: card, il riquadro tenue (il default) · waiting, lo stesso con le parole del colore dell'attesa */
   tone?: 'card' | 'waiting'
   className?: string
   testId?: string
   children: ReactNode
 }): ReactNode {
   return (
-    <div className={cn('rounded-control', tone === 'card' ? 'bg-card' : 'bg-waiting/10', 'p-3', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('rounded-menu bg-muted px-4 py-btn-inset text-body', tone === 'waiting' && 'text-waiting', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {children}
     </div>
   )

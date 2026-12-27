@@ -13,7 +13,7 @@ function Select({ className, children, ...props }: React.ComponentProps<'select'
   return (
     <select
       data-slot="select"
-      className={cn('h-control w-full', FIELD_CLASS, className)}
+      className={cn(FIELD_CLASS, 'h-control w-full rounded-button px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', className)}
       {...props}
     >
       {children}

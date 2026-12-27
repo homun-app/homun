@@ -400,7 +400,7 @@ describe('DS4 + A2.5 barra: i titoli di sezione', () => {
     expect(bottoni[0]).toBe(button)
     expect(bottoni[1]!.attrs['data-testid']).toBe('section-more')
     expect(bottoni[1]!.attrs['data-slot']).toBe('button')
-    for (const c of ['opacity-0', 'group-hover:opacity-100', 'size-6', 'rounded-full']) expect(has(bottoni[1]!, c), `il «…»: ${c}`).toBe(true)
+    for (const c of ['opacity-0', 'group-hover:opacity-100', 'size-6', 'rounded-control']) expect(has(bottoni[1]!, c), `il «…»: ${c}`).toBe(true)
     expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
   })
 
@@ -421,7 +421,7 @@ describe('DS4 + A2.5 barra: i titoli di sezione', () => {
     expect(restores).toHaveLength(2)
     for (const r of restores) {
       expect(has(r, 'h-control-sm'), 'Ripristina').toBe(true)
-      expect(has(r, 'rounded-full')).toBe(true)
+      expect(has(r, 'rounded-button')).toBe(true)
       expect(has(r, 'text-body')).toBe(true)
       expect(has(r.parent!, 'h-row-side'), 'la riga dell’archiviato è alta come le voci della barra').toBe(true)
       expect(has(r.parent!.parent!, 'pl-8'), 'le righe rientrate sotto il testo del titolo').toBe(true)
@@ -443,10 +443,10 @@ describe('DS4 + A2.6 barra: le righe di solo testo e le azioni in riga', () => {
     expect(altri.children[0]!.children).toHaveLength(0)
   })
 
-  it('i token della barra: --spacing-row-side 32 px e --spacing-side-pad 12 px, e le utility li usano (A1)', async () => {
+  it('i token della barra: --spacing-row-side 34 px e --spacing-side-pad 12 px, e le utility li usano (A1)', async () => {
     const { compileRenderer } = await import('./tailwind-compile')
     const css = await compileRenderer(['h-row-side', 'px-side-pad', 'px-row-inset', 'mt-side-group'])
-    expect(css).toMatch(/--spacing-row-side:\s*32px/)
+    expect(css).toMatch(/--spacing-row-side:\s*34px/)
     expect(css).toMatch(/\.h-row-side\s*\{[^}]*height:\s*var\(--spacing-row-side\)/)
     expect(css).toMatch(/--spacing-side-pad:\s*12px/)
     expect(css).toMatch(/--spacing-row-inset:\s*8px/)

@@ -13,8 +13,8 @@ const svgOf = (props: Record<string, unknown>) => {
 }
 
 describe('C1: Icon — solo lucide, la misura scritta dal pezzo', () => {
-  it('sm (default) è 16 px (size-4), lg è 20 px (size-5): mai i 24 di fabbrica', () => {
-    expect((svgOf({ icon: Plus }).attrs.class ?? '').split(/\s+/)).toContain('size-4')
+  it('sm (default) è 18 px (size-icon), lg è 20 px (size-5): mai i 24 di fabbrica', () => {
+    expect((svgOf({ icon: Plus }).attrs.class ?? '').split(/\s+/)).toContain('size-icon')
     expect((svgOf({ icon: Plus, size: 'lg' }).attrs.class ?? '').split(/\s+/)).toContain('size-5')
     expect((svgOf({ icon: Settings }).attrs.class ?? '')).not.toContain('size-6')
   })

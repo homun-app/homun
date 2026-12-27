@@ -185,19 +185,16 @@ describe('DS4 Libreria: il guscio (PageShell, larghezza «page»)', () => {
 })
 
 describe('DS4 Libreria: la testata', () => {
-  it('è la testata di PageHeader sulla riga dei 52 (la fascia che trascina la finestra), e la colonna dentro è LARGA QUANTO LA TESTATA: il titolo a sinistra, le azioni al bordo destro (DS3)', () => {
+  it('è la testata di PageHeader sulla riga dei 52 (la fascia che trascina la finestra), larga quanto l’area: il titolo a sinistra, le azioni al bordo destro', () => {
     const { root } = renderLibrary({ items: [DOC] })
     const h = head(root)
     hasAll(h, ['drag-region', 'h-col-head', 'shrink-0', 'items-center'])
     // la testata sta nello slot «header» del guscio (fra lei e lo slot, la radice di PageHeader)
     expect(h.parent!.parent!.attrs['data-page-shell']).toBe('header')
-    const gutter = findAll(h, (n) => 'data-page-gutter' in n.attrs)[0]!
-    expect(gutter.parent, 'la colonna è figlia diretta della testata').toBe(h)
-    hasAll(gutter, ['w-full', 'min-w-0'])
-    const content = gutter.children[0]!
-    hasAll(content, ['w-full', 'mx-auto'])
-    // la riga dei controlli riempie la colonna: è lei che tiene le azioni attaccate al bordo destro
-    hasAll(content.children[0]!, ['flex', 'min-w-0', 'flex-1', 'items-center'])
+    // nessuna colonna centrata dentro: la riga è la testata stessa, larga quanto l'area, col filetto sotto
+    expect(findAll(h, (n) => 'data-page-gutter' in n.attrs)).toHaveLength(0)
+    hasAll(h, ['flex', 'border-b', 'border-border', 'pl-5', 'pr-3'])
+    hasAll(findAll(h, (n) => n.tag === 'h1')[0]!, ['min-w-0', 'flex-1'])
   })
 
   it('indietro · icona · «Libreria» — e nient\'altro: né i filtri né il selettore della vista stanno in testata (R2, fase linguaggio-ritocchi: il selettore è UNO, nella barra)', () => {
@@ -206,15 +203,15 @@ describe('DS4 Libreria: la testata', () => {
     expect(buttonsIn(h).map((b) => b.attrs['aria-label'])).toEqual(['Torna alla chat'])
     // indietro è il PRIMO bottone della pagina (è lui che la sonda preme per l'anello di fuoco)
     expect(buttonsIn(root)[0]).toBe(buttonsIn(h)[0])
-    // l'icona della pagina (quella fuori dai bottoni) è da 20, la misura delle testate;
-    // il titolo di pagina in Bricolage Grotesque
+    // l'icona della pagina (quella fuori dai bottoni) è da 18, e la misura gliela dà lo slot;
+    // il titolo ha la taglia del testo, peso 500
     const icons = svgsIn(h).filter((s) => !hasAncestor(s, (n) => n.tag === 'button'))
     expect(icons).toHaveLength(1)
-    hasAll(icons[0]!, ['size-5'])
+    hasAll(icons[0]!.parent!, ['[&>svg]:size-icon'])
     const h1 = findAll(h, (n) => n.tag === 'h1')
     expect(h1).toHaveLength(1)
     expect(textOf(h1[0]!)).toBe('Libreria')
-    hasAll(h1[0]!, ['font-display', 'font-semibold', 'text-page'])
+    hasAll(h1[0]!, ['text-chat', 'font-medium'])
     // in testata nessun campo: la ricerca e i filtri stanno nella barra degli strumenti
     expect(findAll(h, (n) => n.tag === 'select' || n.tag === 'input')).toHaveLength(0)
     // la larghezza non è più una colonna scritta a mano: la dà PageShell
@@ -228,7 +225,7 @@ describe('DS4 Libreria: la testata', () => {
       expect(buttons.map((b) => b.attrs['aria-label'])).toEqual(['Torna alla chat', 'Griglia', 'Elenco'])
       for (const b of buttons) {
         expect(has(b, 'no-drag'), `no-drag su «${b.attrs['aria-label']}»`).toBe(true)
-        expect(has(b, 'size-control-sm') || has(b, 'h-control-sm'), `32 px su «${b.attrs['aria-label']}»`).toBe(true)
+        expect(has(b, 'h-control-sm'), `32 px su «${b.attrs['aria-label']}»`).toBe(true)
       }
     }
   })
@@ -236,7 +233,7 @@ describe('DS4 Libreria: la testata', () => {
   it('«indietro» chiude la Libreria (il VERO handler); griglia ed elenco hanno il loro', () => {
     renderLibrary({ items: [DOC] })
     const back = capture.els.find((e) => e.props['aria-label'] === 'Torna alla chat')!
-    expect(back.type).toBe('button')
+    expect(back.type).toBeTypeOf('function')
     ;(back.props.onClick as () => void)()
     expect(useStore.getState().openLibraryId).toBeNull()
     for (const label of ['Griglia', 'Elenco']) {
@@ -256,7 +253,7 @@ describe('DS4 Libreria: la barra degli strumenti', () => {
     // la ricerca è l'UNICA dell'app: SearchField, 36 px, fondo tenue
     const search = findAll(toolbar, (n) => n.tag === 'input')[0]!
     expect(search.attrs.placeholder).toBe('Cerca per titolo…')
-    hasAll(search.parent!, ['h-control', 'rounded-control', 'bg-muted'])
+    hasAll(search.parent!, ['h-row-side', 'rounded-field', 'border-input', 'bg-popover'])
     // i filtri per bot e tipo sono pillole-MENU («Bot: tutti ▾»): il testid del filtro bot resta
     const menuBot = byId(root, 'library-filter-bot')[0]!
     expect(textOf(menuBot)).toContain('Bot: ')
@@ -267,7 +264,7 @@ describe('DS4 Libreria: la barra degli strumenti', () => {
     expect(archived.attrs['data-slot']).toBe('button')
     expect(archived.attrs['aria-pressed']).toBe('false')
     expect(textOf(archived)).toBe('Archiviati')
-    hasAll(archived, ['rounded-full', 'h-control-sm'])
+    hasAll(archived, ['rounded-button', 'h-control-sm'])
     // l'icona della ricerca è da 16, dentro il campo
     hasAll(svgsIn(toolbar)[0]!, ['size-4'])
   })
@@ -329,7 +326,7 @@ describe('DS4 Libreria: le schede della griglia', () => {
   it('il «⋯» della scheda è il bottone tondo da 32 di Button, no-drag, in alto a destra — e senza ombra (dopo un clic del mouse nessun anello)', () => {
     const { root } = renderLibrary({ items: [DOC] })
     const trigger = byId(root, 'library-menu-grid-lib_1')[0]!
-    hasAll(trigger, ['h-control-sm', 'w-control-sm', 'rounded-full', 'no-drag'])
+    hasAll(trigger, ['h-control-sm', 'w-control-sm', 'rounded-control', 'no-drag'])
     // il contenitore del menu (sopra il bottone e il menu passante dei test) è quello inchiodato all'angolo della scheda
     hasAll(trigger.parent!.parent!.parent!, ['absolute', 'top-2', 'right-2'])
     expect((trigger.attrs.class ?? '').split(/\s+/).filter((c) => /^(shadow|ring)/.test(c))).toEqual([])
@@ -342,7 +339,7 @@ describe('DS4 Libreria: la lista', () => {
     const rows = byId(root, 'library-row')
     expect(rows.map((r) => r.attrs['data-id'])).toEqual(['lib_1', 'lib_c', 'lib_f'])
     // FlatList: un filetto fra una riga e l'altra
-    hasAll(rows[0]!.parent!, ['divide-y', 'divide-border/50'])
+    hasAll(rows[0]!.parent!, ['divide-y', 'divide-border'])
     for (const row of rows) {
       const open = openButtonIn(row)
       expect(open.tag).toBe('button')
@@ -350,9 +347,9 @@ describe('DS4 Libreria: la lista', () => {
       const flat = open.children[0]!
       hasAll(flat, ['flex', 'w-full', 'items-center', 'gap-row-gap', 'py-row-pad', 'min-h-row'])
       const [slot, text, trailing] = flat.children
-      hasAll(slot!, ['size-8'])
+      hasAll(slot!, ['min-w-6'])
       hasAll(svgsIn(slot!)[0]!, ['size-4'])
-      hasAll(text!.children[0]!, ['truncate', 'text-body', 'font-medium'])
+      hasAll(text!.children[0]!, ['truncate', 'text-chat', 'font-medium'])
       hasAll(text!.children[1]!, ['truncate', 'text-small', 'text-muted-foreground'])
       hasAll(trailing!.children[0]!, ['text-caption', 'text-muted-foreground'])
     }
@@ -397,14 +394,14 @@ describe('DS4 Libreria: i dialoghi', () => {
     expect(dialogTitle).toBeDefined()
     expect(dialogTitle.attrs.class ?? '').not.toMatch(/\b(font-display|text-(?:page|title))\b/)
     // Annulla è secondario, Elimina distruttivo (pieno: è l'azione che non si annulla)
-    hasAll(byId(conferma, 'library-delete-confirm-cancel')[0]!, ['h-control', 'rounded-full', 'bg-muted'])
-    hasAll(byId(conferma, 'library-delete-confirm-ok')[0]!, ['h-control', 'bg-destructive', 'text-destructive-foreground'])
+    hasAll(byId(conferma, 'library-delete-confirm-cancel')[0]!, ['h-control', 'rounded-button', 'border-input'])
+    hasAll(byId(conferma, 'library-delete-confirm-ok')[0]!, ['h-control', 'border-input', 'text-destructive'])
 
     const rinomina = renderLibrary({ items: [DOC], rename: { id: 'lib_1', title: 'Pastiera della domenica' } }).root
     hasAll(byId(rinomina, 'library-rename-input')[0]!, ['h-control', 'w-full', 'rounded-control', 'text-body'])
-    hasAll(byId(rinomina, 'library-rename-cancel')[0]!, ['bg-muted'])
+    hasAll(byId(rinomina, 'library-rename-cancel')[0]!, ['border-input'])
     // Salva è l'azione principale: una pillola
-    hasAll(byId(rinomina, 'library-rename-save')[0]!, ['rounded-full', 'bg-primary'])
+    hasAll(byId(rinomina, 'library-rename-save')[0]!, ['rounded-button', 'bg-primary'])
   })
 })
 
@@ -415,13 +412,13 @@ describe('DS4 Libreria: la vista di una voce', () => {
     const back = buttonsIn(h)[0]!
     expect(back.attrs['aria-label']).toBe('torna alla lista')
     expect(buttonsIn(root)[0]).toBe(back)
-    hasAll(back, ['size-control-sm', 'no-drag'])
+    hasAll(back, ['h-control-sm', 'w-control-sm', 'no-drag'])
     // l'icona del tipo (fuori dai bottoni) è da 20
     const icons = svgsIn(h).filter((s) => !hasAncestor(s, (n) => n.tag === 'button'))
     expect(icons).toHaveLength(1)
-    hasAll(icons[0]!, ['size-5'])
+    hasAll(icons[0]!.parent!, ['[&>svg]:size-icon'])
     const h1 = findAll(h, (n) => n.tag === 'h1')[0]!
-    hasAll(h1, ['font-display', 'text-page'])
+    hasAll(h1, ['text-chat', 'font-medium'])
     expect(textOf(h1)).toBe('lib_c')
     expect(html).not.toContain('←')
   })
@@ -441,18 +438,13 @@ describe('DS4 il documento aperto: il guscio e la testata', () => {
     for (const gone of ['max-w-[720px]', 'pt-[76px]']) expect(html).not.toContain(gone)
   })
 
-  it('DS3 — la colonna dentro la testata è LARGA QUANTO LA TESTATA (w-full): il titolo parte da sinistra e «Esporta» e il «⋯» arrivano al bordo destro del contenuto', () => {
+  it('DS3 — la testata va da bordo a bordo: il titolo parte da sinistra e «Esporta» e il «⋯» arrivano al bordo destro', () => {
     const { root } = renderPage({ content: CONTENT, item: DOC })
     const h = head(root)
     hasAll(h, ['drag-region', 'h-col-head'])
-    const gutter = findAll(h, (n) => 'data-page-gutter' in n.attrs)[0]!
-    expect(gutter.parent, 'la colonna è figlia diretta della testata').toBe(h)
-    hasAll(gutter, ['w-full', 'min-w-0'])
-    const content = gutter.children[0]!
-    hasAll(content, ['w-full'])
-    const row = content.children[0]!
-    hasAll(row, ['flex', 'min-w-0', 'flex-1', 'items-center'])
-    // in fondo alla riga: lo spazio che resta, poi le azioni — che così restano attaccate al bordo destro del contenuto
+    expect(findAll(h, (n) => 'data-page-gutter' in n.attrs)).toHaveLength(0)
+    const row = h
+    // in fondo alla riga: il titolo che prende lo spazio, poi le azioni — che così restano attaccate al bordo destro
     const actions = row.children[row.children.length - 1]!
     expect(has(actions, 'shrink-0') && actions.children.length >= 2).toBe(true)
     expect(has(row.children[row.children.length - 2]!, 'flex-1')).toBe(true)
@@ -474,7 +466,7 @@ describe('DS4 il documento aperto: il guscio e la testata', () => {
       expect(buttonsIn(root)[0]).toBe(back)
       for (const b of buttonsIn(h)) {
         expect(has(b, 'no-drag'), `no-drag su «${b!.attrs['data-testid'] ?? ''}»`).toBe(true)
-        expect(has(b, 'size-control-sm') || has(b, 'h-control-sm'), `32 px su «${b!.attrs['data-testid'] ?? ''}»`).toBe(true)
+        expect(has(b, 'h-control-sm'), `32 px su «${b!.attrs['data-testid'] ?? ''}»`).toBe(true)
       }
       expect(rest.map((b) => b.attrs['data-testid'])).toEqual(['page-export', 'library-menu-page-lib_1'])
       const pill = byId(root, 'page-title-pill')[0]!
@@ -591,7 +583,7 @@ describe('DS4 la scheda del documento in chat', () => {
     for (const input of inputs) hasAll(input, ['h-control', 'rounded-control', 'text-body'])
     const buttons = buttonsIn(root)
     expect(buttons.map(textOf)).toEqual(['Salva nel vault', 'Annulla'])
-    hasAll(buttons[0]!, ['rounded-full', 'bg-primary', 'h-control'])
+    hasAll(buttons[0]!, ['rounded-button', 'bg-primary', 'h-control'])
   })
 })
 

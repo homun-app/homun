@@ -12,7 +12,7 @@ const rootOf = (props: Record<string, unknown>) => {
 
 describe('C1: PageToolbar — ricerca a sinistra, pillole, vista a destra', () => {
   it('è una riga alta ALMENO 40 (min-h-10), ferma sopra il corpo', () => {
-    expect((rootOf({ ricerca: 'q' }).attrs.class ?? '').split(/\s+/)).toContain('min-h-10')
+    expect((rootOf({ ricerca: 'q' }).attrs.class ?? '').split(/\s+/)).toContain('min-h-control')
   })
 
   it('la vista sta a DESTRA (ml-auto): la ricerca e le pillole restano a sinistra', () => {

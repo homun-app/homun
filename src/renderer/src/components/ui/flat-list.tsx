@@ -31,7 +31,7 @@ export function FlatList({ children, bleed = false, className, testId }: {
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('divide-y divide-border/50', bleed && '-mx-row-inset', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('divide-y divide-border', bleed && '-mx-row-inset', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {children}
     </div>
   )
@@ -74,7 +74,7 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
           className={
             compact
               ? (twoLine ? 'grid h-5 w-4 shrink-0 place-items-center self-start text-muted-foreground' : 'grid size-4 shrink-0 place-items-center text-muted-foreground')
-              : 'grid size-8 shrink-0 place-items-center'
+              : 'grid min-w-6 shrink-0 place-items-center'
           }
         >
           {leading}
@@ -83,9 +83,9 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
       <span className="min-w-0 flex-1">
         {/* Stringhe fisse, NON cn(): qui non c'è nulla da fondere, si scrivono
             e basta (una riga grigia resta text-body anche davanti al colore). */}
-        <span className={compact ? 'block truncate text-body font-normal text-foreground' : 'block truncate text-body font-medium'}>{title}</span>
+        <span className={compact ? 'block truncate text-body font-normal text-foreground' : 'block truncate text-chat font-medium'}>{title}</span>
         {subtitle !== undefined && (
-          <span className={compact ? 'block truncate text-caption text-muted-foreground' : 'block truncate text-small text-muted-foreground'}>{subtitle}</span>
+          <span className="block truncate text-small text-muted-foreground">{subtitle}</span>
         )}
       </span>
       {trailing !== undefined && (
@@ -107,7 +107,7 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
       : 'flex w-full items-center gap-row-gap py-row-pad',
     !compact && (conLeading ? 'min-h-row' : 'min-h-row-text'),
     inset && 'rounded-control px-row-inset',
-    (clickable || onClick) && 'cursor-pointer transition hover:bg-muted/50',
+    (clickable || onClick) && 'cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
     className
   )
   const extra = {
@@ -118,7 +118,7 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
     <div
       data-flat-row-detail
       className={cn(
-        'mt-1 mb-2 mr-row-inset max-h-56 overflow-y-auto scroll-thin rounded-control bg-muted/40 py-2 pr-3',
+        'mt-1 mb-2 mr-row-inset max-h-56 overflow-y-auto scroll-thin rounded-control bg-muted py-2 pr-3',
         conLeading ? 'pl-8' : 'pl-row-inset'
       )}
     >
@@ -165,9 +165,9 @@ export function ScheduleLine({ name, owner, when, toggle, expanded }: {
     <span className="flex min-w-0 items-center gap-2 wrap-anywhere">{owner}</span>
     <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-end tabular-nums">{when}</span>
   </>
-  if (!toggle) return <div className={cn(grid, 'py-2 text-caption text-muted-foreground')}>{cells}</div>
+  if (!toggle) return <div className={cn(grid, 'py-2 text-small text-muted-foreground')}>{cells}</div>
   return <button type="button" onClick={toggle} aria-expanded={expanded}
-    className={cn(grid, 'min-h-row cursor-pointer py-row-pad text-body transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}>
+    className={cn(grid, 'min-h-row cursor-pointer py-row-pad text-body transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}>
     {cells}
     <span className={cn('text-muted-foreground', expanded && 'rotate-90')}>
       <ChevronRight className="size-4" aria-hidden="true" />
@@ -187,7 +187,7 @@ export function ChoiceRow({ label, description, selected, disabled, onClick, tes
   return (
     <Button variant="ghost" aria-pressed={selected} data-testid={testId}
       disabled={disabled} onClick={onClick}
-      className="h-auto w-full items-start gap-2 rounded-control px-3 py-2 whitespace-normal text-start font-normal text-foreground">
+      className="h-auto w-full items-start gap-2 rounded-field px-3 py-item-pad whitespace-normal text-start">
       <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
         <Text as="span" weight="medium">{label}</Text>
         <Text as="span" size="caption" tone="muted">{description}</Text>

@@ -24,7 +24,7 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     expect(n.attrs['data-slot']).toBe('button')
     expect(n.attrs['aria-expanded']).toBe('false')
     // RC4 (fase chat-leggera) + G6 (fase gerarchia-pannello): testo a sinistra, nessun sfondo in hover, testo verde --primary in hover
-    for (const k of ['w-full', 'justify-start', 'gap-row-gap', 'px-0', 'text-left', 'font-normal', 'text-small', 'h-control-sm', 'hover:bg-transparent', 'hover:text-primary', 'active:bg-transparent']) expect(has(n, k), k).toBe(true)
+    for (const k of ['w-full', 'justify-start', 'gap-2', 'px-2', 'rounded-control', 'text-left', 'font-normal', 'text-small', 'h-control-sm', 'hover:bg-accent']) expect(has(n, k), k).toBe(true)
     expect(has(n, 'hover:bg-muted')).toBe(false)
     expect(has(n, 'font-medium')).toBe(false)
     expect(has(n, 'text-body')).toBe(false)
@@ -69,8 +69,8 @@ describe('K3: Disclosure — la riga di sistema che si apre', () => {
     expect(classes(n).some((c) => c.includes('details-marker'))).toBe(true)
     const notice = findAll(n, (x) => 'data-notice' in x.attrs)[0]!
     expect(has(notice, 'text-waiting')).toBe(true)
-    expect(has(n, 'hover:text-primary')).toBe(true)
-    expect(has(notice, 'hover:text-primary')).toBe(true)
+    expect(has(n, 'hover:bg-accent')).toBe(true)
+    expect(has(notice, 'hover:text-primary')).toBe(false)
     expect(textOf(notice)).toBe('Riepilogo turni precedenti')
     expect(findAll(notice, (x) => x.tag === 'svg')).toHaveLength(2)
     expect('data-testid' in parseHtml(renderHtml(ce(DisclosureSummary, { icon: ScrollText }, 'x'))).children[0]!.attrs).toBe(false)

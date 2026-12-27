@@ -21,14 +21,14 @@ export function ListGroup({ titolo, azione, children, className, testId }: {
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('flex flex-col gap-section-head', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('flex flex-col gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {(titolo !== undefined || azione !== undefined) && (
-        <div className="flex min-h-6 items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           {titolo !== undefined && <h3 className="text-label text-muted-foreground">{titolo}</h3>}
           {azione !== undefined && <span className="flex shrink-0 items-center gap-2">{azione}</span>}
         </div>
       )}
-      <div className="divide-y divide-border/50">{children}</div>
+      <div className="[&>:not([role=button]):not(:last-child)]:border-b [&>[role=button]+[role=button]]:mt-1">{children}</div>
     </div>
   )
 }

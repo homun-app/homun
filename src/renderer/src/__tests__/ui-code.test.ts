@@ -18,25 +18,25 @@ describe('K3: Code — il codice della chat', () => {
   it('la riga che scorre (il default): un <code> a blocco, che non va a capo da solo ma tiene gli a capo del comando, e scorre in orizzontale — raggio di controllo, respiro 12, monospazio in didascalia', () => {
     const n = render({})
     expect(n.tag).toBe('code')
-    for (const k of ['block', 'overflow-x-auto', 'whitespace-pre', 'rounded-control', 'p-3', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
+    for (const k of ['block', 'overflow-x-auto', 'whitespace-pre', 'rounded-field', 'border-input', 'px-3', 'py-item-pad', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
     expect(textOf(n)).toBe('rm -rf vecchi')
   })
 
   it('il fondo è chiuso: su fondo card, dentro una card (la cosa da approvare si distingue dal fondo ambra) · su fondo tenue, col testo grigio (il default)', () => {
     const suCard = render({ tone: 'card' })
-    expect(has(suCard, 'bg-card')).toBe(true)
+    expect(has(suCard, 'bg-popover')).toBe(true)
     expect(classes(suCard).some((c) => c === 'bg-muted' || c === 'text-muted-foreground')).toBe(false)
     const tenue = render({})
-    for (const k of ['bg-muted', 'text-muted-foreground']) expect(has(tenue, k), k).toBe(true)
+    for (const k of ['bg-popover', 'border-input']) expect(has(tenue, k), k).toBe(true)
     expect(has(tenue, 'bg-card')).toBe(false)
   })
 
   it('il blocco che va a capo (aCapo): un <pre> che va a capo e scorre dentro se stesso, sullo stesso fondo', () => {
     const n = render({ aCapo: true })
     expect(n.tag).toBe('pre')
-    for (const k of ['scroll-thin', 'overflow-auto', 'whitespace-pre-wrap', 'wrap-anywhere', 'rounded-control', 'p-3', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
+    for (const k of ['scroll-thin', 'overflow-auto', 'whitespace-pre-wrap', 'wrap-anywhere', 'rounded-field', 'border-input', 'px-3', 'py-item-pad', 'font-mono', 'text-small']) expect(has(n, k), k).toBe(true)
     expect(has(n, 'whitespace-pre')).toBe(false)
-    expect(has(render({ aCapo: true, tone: 'card' }), 'bg-card')).toBe(true)
+    expect(has(render({ aCapo: true, tone: 'card' }), 'bg-popover')).toBe(true)
   })
 
   it('inline: il pezzo dentro una frase — un <code> monospazio in didascalia, niente riquadro; grigio col tono muted, del colore del testo con card', () => {

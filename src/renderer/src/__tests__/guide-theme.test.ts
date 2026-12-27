@@ -84,15 +84,15 @@ describe('G7: i testi della guida hanno contrasto ≥ 4,5:1 in chiaro e in scuro
     }
   })
 
-  it('la riga verde della guida (--guide-good) ha il suo contrasto, anche nel chiaro (il chart-2 no)', () => {
+  it('la riga verde della guida (--guide-good) ha il suo contrasto, anche nel chiaro', () => {
     // il token dedicato ESISTE nei due temi
     const goodLight = tokenOf(root, 'guide-good')
     const goodDark = tokenOf(dark, 'guide-good')
     expect(contrastRatio(goodLight, tokenOf(root, 'card'))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(goodDark, tokenOf(dark, 'card'))).toBeGreaterThanOrEqual(4.5)
-    // nel tema chiaro chart-2 NON basta per un testo: per questo la guida
-    // usa il token dedicato
-    expect(contrastRatio(tokenOf(root, 'chart-2'), tokenOf(root, 'card'))).toBeLessThan(4.5)
+    // è lo stesso verde delle parole di esito nel resto dell'app
+    expect(tokenOf(root, 'chart-2')).toBe(goodLight)
+    expect(tokenOf(dark, 'chart-2')).toBe(goodDark)
   })
 
   it('destructive (la riga dell\'errore) su card nei due temi', () => {
@@ -100,11 +100,13 @@ describe('G7: i testi della guida hanno contrasto ≥ 4,5:1 in chiaro e in scuro
     expect(contrastRatio(tokenOf(dark, 'destructive'), tokenOf(dark, 'card'))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('nel tema SCURO le schede si staccano dal fondo unico anche per luminanza (ΔL ≥ 0,05)', () => {
+  it('le schede stanno sul fondo della pagina e si staccano col bordo; menu e finestre, nello scuro, sono più chiari', () => {
     const L = (v: string) => Number(/oklch\(([\d.]+)/.exec(v)![1])
-    const dCard = L(tokenOf(dark, 'card'))
-    const dBg = L(tokenOf(dark, 'background'))
-    expect(dCard - dBg).toBeGreaterThanOrEqual(0.05)
+    for (const tema of [root, dark]) {
+      expect(tokenOf(tema, 'card')).toBe(tokenOf(tema, 'background'))
+      expect(Math.abs(L(tokenOf(tema, 'input')) - L(tokenOf(tema, 'background')))).toBeGreaterThanOrEqual(0.1)
+    }
+    expect(L(tokenOf(dark, 'popover')) - L(tokenOf(dark, 'background'))).toBeGreaterThanOrEqual(0.03)
   })
 })
 

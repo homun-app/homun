@@ -5,11 +5,6 @@
     "perché": "compensa i 6 px per lato della barra scroll-thin (scrollbar-gutter: stable both-edges) per allineare testata, descrizione e toolbar al corpo che scorre"
   },
   {
-    "file": "src/renderer/src/components/ui/tag.tsx",
-    "classe": "py-0.5",
-    "perché": "pillola text-caption (16 px) alta 20 px (2+16+2): py-1 la porterebbe a 24 px e py-0 toglierebbe il respiro verticale"
-  },
-  {
     "file": "src/renderer/src/components/ActivityPanel.tsx",
     "classe": "-mt-1.5",
     "perché": "centra otticamente lo slot avatar da 32 px sul rigo del nome da 20 px (-(32-20)/2 = -6 px)"
@@ -38,5 +33,30 @@
     "file": "src/renderer/src/components/ui/flat-list.tsx",
     "classe": "py-1.5",
     "perché": "FlatRow compatta con la seconda riga (chi ha fatto il comando): 2 linee body 20 + caption 16 = 36, con lo stesso padding sopra e sotto 6+6 viene 48, alta quanto il contenuto (py-1 la farebbe 44 e py-2 52, la misura del default)"
+  },
+  {
+    "file": "src/renderer/src/components/ui/field.tsx",
+    "classe": "gap-1.5",
+    "perché": "6 px fra l'etichetta e il suo campo, la misura dei mockup approvati il 27 dicembre 2026"
+  },
+  {
+    "file": "src/renderer/src/components/ui/dropdown-menu.tsx",
+    "classe": "pb-0.5",
+    "perché": "2 px fra il titolo di un gruppo di menu e la prima voce, la misura dei mockup approvati il 27 dicembre 2026"
+  },
+  {
+    "file": "src/renderer/src/components/ui/list-row.tsx",
+    "classe": "pt-0.5",
+    "perché": "2 px fra il nome di una riga e la sua descrizione, la misura dei mockup approvati il 27 dicembre 2026"
+  },
+  {
+    "file": "src/renderer/src/components/ui/empty-state.tsx",
+    "classe": "gap-1.5",
+    "perché": "6 px fra il titolo di uno stato vuoto e la sua frase, la misura dei mockup approvati il 27 dicembre 2026"
+  },
+  {
+    "file": "src/renderer/src/components/ui/empty-state.tsx",
+    "classe": "pt-1.5",
+    "perché": "12 px fra la frase e il bottone (6 di distanza più 6), la misura dei mockup approvati il 27 dicembre 2026"
   }
 ]

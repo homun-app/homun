@@ -33,7 +33,7 @@ const bottone = (root: HtmlNode, nome: string): HtmlNode | undefined => bottoni(
 const posto = (root: HtmlNode, pred: (n: HtmlNode) => boolean): number => findAll(root, () => true).findIndex(pred)
 const precede = (root: HtmlNode, a: (n: HtmlNode) => boolean, b: (n: HtmlNode) => boolean): boolean => posto(root, a) < posto(root, b)
 /** Le classi del guscio di ChatCard, come le dà il catalogo alla radice di ogni card. */
-const GUSCIO = ['max-w-[85%]', 'rounded-surface', 'p-4', 'flex', 'flex-col', 'gap-2']
+const GUSCIO = ['w-full', 'rounded-surface', 'border-input', 'px-card-inset', 'py-4', 'flex', 'flex-col', 'gap-nav-inset']
 
 describe('K4a: DraftCard — la bozza da inviare: stessi dati, testi, azioni e testid', () => {
   it('in attesa, un’email: canale, stato, destinatario, oggetto e corpo; Invia · Scarta · Modifica; il testid sulla card', () => {
@@ -103,7 +103,7 @@ describe('K4a: DraftCard — la bozza da inviare: stessi dati, testi, azioni e t
   it('la card è il GUSCIO di ChatCard: superficie, respiro 16, la colonna dei blocchi a 8 px, fondo tenue', () => {
     const card = conId(bozza(EMAIL), 'draft-card')!
     for (const k of GUSCIO) expect(cls(card), k).toContain(k)
-    expect(cls(card)).toContain('bg-muted')
+    expect(cls(card)).toContain('bg-card')
   })
 
   it('il corpo della bozza è testo del catalogo (Text) dentro l’incavo (CardBlock): conserva gli a capo e scorre dentro se è lungo', () => {
@@ -112,7 +112,7 @@ describe('K4a: DraftCard — la bozza da inviare: stessi dati, testi, azioni e t
     expect(corpo, 'il corpo è un <p> di Text, non un <pre> scritto a mano').toBeTruthy()
     expect(cls(corpo)).toContain('whitespace-pre-wrap')
     const incavo = corpo.parent!
-    for (const k of ['rounded-control', 'bg-card', 'p-3', 'max-h-64', 'overflow-auto']) expect(cls(incavo), k).toContain(k)
+    for (const k of ['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset', 'max-h-64', 'overflow-auto']) expect(cls(incavo), k).toContain(k)
   })
 })
 

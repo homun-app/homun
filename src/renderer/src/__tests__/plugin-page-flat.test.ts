@@ -183,12 +183,12 @@ describe('PP4: la lista — righe a filo, un solo pieno, segmenti come testo', (
     // nessun fondo né riquadro: l'unico bg- è l'hover tenue della riga cliccabile
     const tokens = (r.attrs.class ?? '').split(/\s+/)
     expect(tokens.filter((c) => c.startsWith('bg-') || c.startsWith('rounded-'))).toEqual([])
-    expect(tokens).toContain('hover:bg-muted/50')
+    expect(tokens).toContain('hover:bg-accent')
     expect(PANEL_SRC).toMatch(/<FlatRow[\s\S]*?testId=\{`plugin-row-\$\{row\.key\}`\}/)
     // il logo: 32px (size-8), nella casa da 32 di FlatRow. Fase design (DS4):
     // il raggio non si scrive più in questa riga (era un rounded-[9px] a
     // mano): sta in lib/app-logos, con quello di ogni altro logo
-    expect(has(r.children[0]!, 'size-8')).toBe(true)
+    expect(has(r.children[0]!, 'min-w-6')).toBe(true)
     const rowSrc = PANEL_SRC.slice(PANEL_SRC.indexOf('function YourRow('))
     expect(rowSrc).toContain('<RowLogo row={row} name={shown} className="size-8 text-body" />')
     expect(rowSrc).not.toMatch(/rounded-\[\d+px\]/)
@@ -275,20 +275,20 @@ describe('DS4 (fase design): la pagina è nel guscio di sistema', () => {
     for (const cls of ['h-col-head', 'drag-region']) expect(has(heads[0]!, cls)).toBe(true)
     const back = findAll(heads[0]!, (n) => n.tag === 'button')[0]!
     expect(back.attrs['aria-label']).toBe('Torna alla chat')
-    expect(has(back, 'size-control-sm')).toBe(true)
+    expect(has(back, 'h-control-sm') && has(back, 'w-control-sm')).toBe(true)
     expect(has(back, 'no-drag')).toBe(true)
     const title = findAll(heads[0]!, (n) => n.tag === 'h1')[0]!
-    expect(has(title, 'text-page')).toBe(true)
-    expect(has(title, 'font-display')).toBe(true)
+    expect(has(title, 'text-chat')).toBe(true)
+    expect(has(title, 'font-medium')).toBe(true)
     expect(textOf(title)).toBe('Plugin')
-    // l'icona di pagina: 20 px (la misura la dà la testata; indietro, accanto, resta a 16)
-    const icon = findAll(heads[0]!, (n) => n.tag === 'svg').find((n) => has(n, 'size-5'))
+    // l'icona di pagina: 18 px (la misura la dà la testata, dal suo slot)
+    const icon = findAll(heads[0]!, (n) => n.tag === 'svg').find((n) => n.parent !== null && has(n.parent!, '[&>svg]:size-icon'))
     expect(icon).toBeTruthy()
     expect(icon!.attrs.class).toContain('lucide-puzzle')
     const add = byId(root, 'plugin-add')[0]!
     expect(add.attrs['data-slot']).toBe('button')
     expect(textOf(add)).toBe('Aggiungi')
-    for (const cls of ['bg-primary', 'rounded-full', 'h-control-sm']) expect(has(add, cls)).toBe(true)
+    for (const cls of ['bg-primary', 'rounded-button', 'h-control-sm']) expect(has(add, cls)).toBe(true)
     // l'azione principale è UNA: nel corpo non c'è altro pieno
     expect(findAll(page, (n) => (has(n, 'bg-foreground') || has(n, 'bg-primary')) && !has(n, 'bg-foreground/20')).map((n) => n.attrs['data-testid'])).toEqual(['plugin-add'])
     // la fascia trascina la finestra: l'azione — e il menu che ne scende — sono no-drag
@@ -330,11 +330,11 @@ describe('DS4 (fase design): la pagina è nel guscio di sistema', () => {
     const column = toolbar.children[0]!.children[0]!
     expect(column.children).toHaveLength(1)
     const row = column.children[0]!
-    for (const cls of ['flex', 'min-h-10', 'items-center']) expect(has(row, cls)).toBe(true)
+    for (const cls of ['flex', 'min-h-control', 'items-center']) expect(has(row, cls)).toBe(true)
     expect(byId(row, 'plugin-segments')).toHaveLength(1)
     const search = byId(row, 'plugin-search')[0]!
     expect(search.attrs.placeholder).toBe('Cerca tra plugin e skill')
-    for (const cls of ['h-control', 'rounded-control']) expect(has(search.parent!, cls)).toBe(true)
+    for (const cls of ['h-row-side', 'rounded-field']) expect(has(search.parent!, cls)).toBe(true)
     expect(has(search.parent!, 'rounded-full')).toBe(false)
     expect(has(search, 'text-body')).toBe(true)
   })

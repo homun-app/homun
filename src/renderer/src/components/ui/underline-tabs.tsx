@@ -137,7 +137,7 @@ export function tabVeil(side: 'left' | 'right', on: boolean): { 'aria-hidden': '
   return {
     'aria-hidden': 'true',
     hidden: !on,
-    className: `pointer-events-none absolute top-0 -bottom-px w-6 ${
+    className: `pointer-events-none absolute inset-y-0 w-6 ${
       side === 'left'
         ? 'left-0 bg-[linear-gradient(to_right,var(--color-background),transparent)]'
         : 'right-0 bg-[linear-gradient(to_left,var(--color-background),transparent)]'
@@ -148,7 +148,7 @@ export function tabVeil(side: 'left' | 'right', on: boolean): { 'aria-hidden': '
 /** A riposo, prima di misurare: nessun velo (se tutto ci sta, restano spenti). */
 const NO_EDGES: TabEdges = { left: false, right: false }
 
-export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, size = 'default', variant = 'underline', testId, tabTestId, className }: {
+export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, testId, tabTestId, className }: {
   tabs: ReadonlyArray<UnderlineTab<T>>
   /** la scheda attiva */
   value: T
@@ -227,14 +227,13 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
     const buttons = (e.currentTarget.parentElement ?? e.currentTarget).querySelectorAll<HTMLElement>('[role="tab"]')
     buttons[next]?.focus()
   }
-  const quiet = variant === 'quiet'
   return (
     // quiet: niente filetto di base — l'involucro resta il contenitore dei veli
-    <div className={cn(quiet ? 'relative' : 'relative border-b border-border/50', className)}>
+    <div className={cn('relative', className)}>
       <div
         role="tablist"
         ref={scroller}
-        className={clsx('flex flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', !quiet && '-mb-px', size === 'compact' ? 'gap-4' : 'gap-5')}
+        className={'flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none]'}
         {...(label ? { 'aria-label': label } : {})}
         {...(testId ? { 'data-testid': testId } : {})}
       >
@@ -251,11 +250,8 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
               {...(tabTestId ? { 'data-testid': tabTestId(id) } : {})}
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
-                'shrink-0 whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                size === 'compact' ? 'py-1 text-small' : quiet ? 'h-control py-2 text-body' : 'py-2 text-body',
-                quiet
-                  ? clsx('font-medium', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')
-                  : clsx('border-b-2', active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')
+                'inline-flex h-control shrink-0 cursor-pointer items-center rounded-button border px-nav-inset text-body whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                active ? 'border-input text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent'
               )}
               onClick={() => onChange(id)}
               onKeyDown={(e) => onKey(e, i)}

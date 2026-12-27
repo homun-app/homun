@@ -31,7 +31,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
       role="radiogroup"
       {...(label ? { 'aria-label': label } : {})}
       {...(testId ? { 'data-testid': testId } : {})}
-      className={cn('inline-flex h-control max-w-full items-center gap-1 rounded-full border border-border bg-card p-1', fill && 'flex w-full')}
+      className={cn('inline-flex h-row-side max-w-full items-center gap-1 rounded-segment border border-input p-seg-pad', fill && 'flex w-full')}
     >
       {options.map((o) => {
         const active = o.value === value
@@ -44,11 +44,11 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
             disabled={disabled}
             {...(o.testId ? { 'data-testid': o.testId } : {})}
             className={cn(
-              'inline-flex h-full min-w-0 shrink-0 items-center justify-center rounded-full px-3 text-body transition',
-              'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              'disabled:pointer-events-none disabled:opacity-50',
+              'inline-flex h-full min-w-0 shrink-0 items-center justify-center rounded-control px-3 text-body transition-colors',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'disabled:pointer-events-none disabled:opacity-45',
               fill && 'flex-1',
-              active ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:text-foreground'
+              active ? 'bg-secondary' : 'hover:bg-accent'
             )}
             onClick={() => onChange(o.value)}
           >

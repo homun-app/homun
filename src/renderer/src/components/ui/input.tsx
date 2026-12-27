@@ -10,7 +10,7 @@ import { cn } from '../../lib/utils'
 
 /** Le classi del campo: le stesse per Input e Select, così su una riga hanno la stessa altezza e lo stesso corpo del testo. */
 export const FIELD_CLASS =
-  'flex min-w-0 rounded-control border border-input bg-transparent px-3 text-body shadow-xs transition-[color,box-shadow] outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20'
+  'flex min-w-0 rounded-field border border-input bg-popover px-3 text-body transition-colors outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus-visible:border-ring aria-invalid:border-destructive'
 
 function Input({ className, type, dashed = false, ...props }: React.ComponentProps<'input'> & {
   /**
@@ -25,9 +25,9 @@ function Input({ className, type, dashed = false, ...props }: React.ComponentPro
       type={type}
       data-slot="input"
       className={cn(
-        'h-control w-full py-1 file:inline-flex file:h-7 file:border-0 file:bg-transparent file:font-medium file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground',
+        'h-field w-full py-1 file:inline-flex file:h-7 file:border-0 file:bg-transparent file:font-medium file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground',
         FIELD_CLASS,
-        dashed && 'border-dashed border-border',
+        dashed && 'border-dashed',
         className
       )}
       {...props}

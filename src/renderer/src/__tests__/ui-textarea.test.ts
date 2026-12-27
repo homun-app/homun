@@ -19,7 +19,7 @@ const tutteLeClassi = async (): Promise<string[]> => {
 describe('C1: Textarea — l\'area di testo, gemella dell\'Input', () => {
   it('porta le classi del campo (FIELD_CLASS): bordo, raggio dei controlli, testo del corpo', () => {
     const c = cls({ min: undefined })
-    for (const k of ['rounded-control', 'border-input', 'text-body', 'outline-none']) expect(c).toContain(k)
+    for (const k of ['rounded-field', 'border-input', 'text-body', 'outline-none']) expect(c).toContain(k)
     expect(c).not.toContain('h-control') // l'altezza NON è fissa: cresce col testo
   })
 
@@ -39,16 +39,16 @@ describe('C1: Textarea — l\'area di testo, gemella dell\'Input', () => {
 describe('K4a (fase conversione-chat): Textarea surface="card" — l\'area DENTRO una card in chat', () => {
   it('la bozza in modifica: lo stesso incavo di CardBlock (fondo card, nessun bordo visibile) con l\'anello del fuoco del sistema; il resto del campo non cambia', () => {
     const c = cls({ surface: 'card' })
-    for (const k of ['bg-card', 'border', 'border-transparent', 'rounded-control', 'text-body', 'resize-y', 'outline-none', 'focus-visible:ring-2', 'focus-visible:border-ring']) expect(c, k).toContain(k)
-    expect(c).not.toContain('border-input')
+    for (const k of ['bg-popover', 'border', 'border-input', 'rounded-field', 'text-body', 'resize-y', 'outline-none', 'focus-visible:border-ring']) expect(c, k).toContain(k)
+    expect(c).not.toContain('border-transparent')
     expect(c).not.toContain('bg-transparent')
     // un fondo e un colore del bordo, uno solo
-    expect(c.filter((x) => /^bg-/.test(x))).toEqual(['bg-card'])
-    expect(c.filter((x) => /^border-[a-z]/.test(x))).toEqual(['border-transparent'])
+    expect(c.filter((x) => /^bg-/.test(x))).toEqual(['bg-popover'])
+    expect(c.filter((x) => /^border-[a-z]/.test(x))).toEqual(['border-input'])
   })
 
   it('senza surface resta il campo di sempre: bordo input, fondo trasparente', () => {
-    for (const k of ['border-input', 'bg-transparent']) expect(cls({})).toContain(k)
+    for (const k of ['border-input', 'bg-popover']) expect(cls({})).toContain(k)
     expect(cls({})).not.toContain('bg-card')
     expect(cls({})).not.toContain('border-transparent')
   })

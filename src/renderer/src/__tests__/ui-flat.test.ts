@@ -57,7 +57,7 @@ describe('PP4: FlatList / FlatRow — righe a filo', () => {
     })))
     const list = first(root, (n) => n.attrs['data-testid'] === 'lista')
     expect(has(list, 'divide-y')).toBe(true)
-    expect(has(list, 'divide-border/50')).toBe(true)
+    expect(has(list, 'divide-border')).toBe(true)
     expect(has(list, 'mt-2')).toBe(true)
     expect((list.attrs.class ?? '')).not.toMatch(/\bbg-/)
     expect(list.children).toHaveLength(2)
@@ -105,7 +105,7 @@ describe('PP4: FlatList / FlatRow — righe a filo', () => {
     expect(row.attrs.role).toBe('button')
     expect(row.attrs.tabindex).toBe('0')
     expect(has(row, 'cursor-pointer')).toBe(true)
-    expect(has(row, 'hover:bg-muted/50')).toBe(true)
+    expect(has(row, 'hover:bg-accent')).toBe(true)
     const captured = capture.els.find((e) => e.props['data-testid'] === 'riga')!
     ;(captured.props.onClick as (e: { stopPropagation(): void }) => void)({ stopPropagation: () => undefined })
     // Invio e spazio: il clic — e lo spazio non fa scorrere la pagina (preventDefault)
@@ -122,15 +122,14 @@ describe('PP4: UnderlineTabs — schede come testo', () => {
   const render = (value: string, onChange: (id: string) => void): HtmlNode => parseHtml(renderHtml(createElement(UnderlineTabs, { tabs: TABS, value, onChange, testId: 'schede' } as never)))
   const tabsOf = (root: HtmlNode): HtmlNode[] => findAll(root, (n) => n.attrs.role === 'tab')
 
-  it('un tablist di tab: l\'attiva ha aria-selected, primo piano e la sottolineatura di 2px; le altre sono grigie; nessuna pillola nera', () => {
+  it('un tablist di tab: l\'attiva ha aria-selected, primo piano e un bordo sottile; le altre sono grigie; nessuna pillola nera', () => {
     const root = render('permissions', () => undefined)
     const list = first(root, (n) => n.attrs.role === 'tablist')
     expect(list.attrs['data-testid']).toBe('schede')
     const tabs = tabsOf(root)
     expect(tabs.map((t) => textOf(t))).toEqual(['Panoramica', 'Autorizzazioni', 'Account e bot'])
     expect(tabs.map((t) => t.attrs['aria-selected'])).toEqual(['false', 'true', 'false'])
-    expect(has(tabs[1]!, 'border-b-2')).toBe(true)
-    expect(has(tabs[1]!, 'border-foreground')).toBe(true)
+    for (const c of ['border', 'border-input', 'rounded-button', 'h-control']) expect(has(tabs[1]!, c), c).toBe(true)
     expect(has(tabs[1]!, 'text-foreground')).toBe(true)
     for (const other of [tabs[0]!, tabs[2]!]) {
       expect(has(other, 'text-muted-foreground')).toBe(true)
@@ -197,18 +196,18 @@ describe('DS2: FlatRow ai token di DS1 (fase design)', () => {
   it('il leading sta nello slot da 32 (grid size-8, centrato): icone da 16 e loghi da 32 hanno la stessa casa, e il testo parte sempre dallo stesso punto', () => {
     const row = rowOf({ title: 'a', leading: createElement('img', { src: 'x.svg', alt: '' }) })
     const slot = row.children[0]!
-    for (const cls of ['grid', 'size-8', 'shrink-0', 'place-items-center']) expect(has(slot, cls), cls).toBe(true)
+    for (const cls of ['grid', 'min-w-6', 'shrink-0', 'place-items-center']) expect(has(slot, cls), cls).toBe(true)
     expect(slot.children.map((c) => c.tag)).toEqual(['img'])
     // senza leading nessun nodo vuoto
     expect(rowOf({ title: 'a' }).children).toHaveLength(1)
   })
 
-  it('titolo text-body in peso medio e sottotitolo text-small grigio, tutti e due troncati; niente text-[…]', () => {
+  it('titolo text-chat in peso medio e sottotitolo text-small grigio, tutti e due troncati; niente text-[…]', () => {
     const row = rowOf({ title: 'Notion', subtitle: 'tramite Composio' })
     const [titolo, sotto] = row.children[0]!.children as [HtmlNode, HtmlNode]
     // la taglia DEVE restare accanto al colore: sul cn di questa base (18d09f22) twMerge scambia text-small
     // per un colore e lo toglierebbe (626750e2 lo corregge). Il test vale con entrambi i cn.
-    for (const cls of ['block', 'truncate', 'text-body', 'font-medium']) expect(has(titolo, cls), cls).toBe(true)
+    for (const cls of ['block', 'truncate', 'text-chat', 'font-medium']) expect(has(titolo, cls), cls).toBe(true)
     for (const cls of ['block', 'truncate', 'text-small', 'text-muted-foreground']) expect(has(sotto, cls), cls).toBe(true)
     for (const nodo of [titolo, sotto]) expect((nodo.attrs.class ?? '').split(/\s+/).some((c) => /^text-\[/.test(c))).toBe(false)
   })
@@ -252,16 +251,10 @@ describe('DS2: UnderlineTabs — una riga sola, che scorre (fase design)', () =>
     expect(classes(wrapper)).not.toContain('flex')
   })
 
-  it('il filetto di base è dell’involucro e la tablist lo copre di un pixel (-mb-px): la sottolineatura di 2px resta intera dentro la riga che ritaglia', () => {
+  it('nessun filetto di base: né sull’involucro né sulla tablist', () => {
     const root = render()
-    const wrapper = root.children[0]!
-    expect(has(wrapper, 'border-b')).toBe(true)
-    expect(has(wrapper, 'border-border/50')).toBe(true)
-    const list = tablist(root)
-    expect(has(list, '-mb-px')).toBe(true)
-    expect(has(list, 'border-b')).toBe(false)
-    // le schede non hanno più il margine negativo: il loro bordo sta dentro la tablist, dove niente lo ritaglia
-    for (const tab of list.children) expect(has(tab, '-mb-px')).toBe(false)
+    expect(has(root.children[0]!, 'border-b')).toBe(false)
+    expect(has(tablist(root), 'border-b')).toBe(false)
   })
 
   it('tabEdges (pura): a riposo nessun velo; all’inizio di una riga che non ci sta solo il destro; in mezzo tutti e due; in fondo solo il sinistro', () => {
@@ -287,8 +280,8 @@ describe('DS2: UnderlineTabs — una riga sola, che scorre (fase design)', () =>
     expect(destra['aria-hidden']).toBe('true')
     const veliDi = (side: 'left' | 'right'): string[] => tabVeil(side, true).className.split(/\s+/).sort()
     // il velo di destra: dal fondo della pagina (al bordo) al trasparente (verso l’interno)
-    expect(veliDi('right')).toEqual(['-bottom-px', 'absolute', 'bg-[linear-gradient(to_left,var(--color-background),transparent)]', 'pointer-events-none', 'right-0', 'top-0', 'w-6'])
-    expect(veliDi('left')).toEqual(['-bottom-px', 'absolute', 'bg-[linear-gradient(to_right,var(--color-background),transparent)]', 'left-0', 'pointer-events-none', 'top-0', 'w-6'])
+    expect(veliDi('right')).toEqual(['absolute', 'bg-[linear-gradient(to_left,var(--color-background),transparent)]', 'inset-y-0', 'pointer-events-none', 'right-0', 'w-6'])
+    expect(veliDi('left')).toEqual(['absolute', 'bg-[linear-gradient(to_right,var(--color-background),transparent)]', 'inset-y-0', 'left-0', 'pointer-events-none', 'w-6'])
     // quando non servono sono nascosti
     expect(tabVeil('left', false).hidden).toBe(true)
     expect(tabVeil('right', false).hidden).toBe(true)
@@ -408,7 +401,7 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     expect(has(row.children[0]!, 'self-start')).toBe(true)
     const [titolo, sotto] = row.children[1]!.children
     expect(has(titolo!, 'font-normal')).toBe(true)
-    expect(has(sotto!, 'text-caption')).toBe(true)
+    expect(has(sotto!, 'text-small')).toBe(true)
     expect(has(sotto!, 'text-muted-foreground')).toBe(true)
     // la riga a UNA linea resta com'era: 36 fissi, centrata
     const una = first(parseHtml(renderHtml(createElement(FlatRow, { size: 'compact', title: 'a', testId: 'riga-1' }))), (n) => n.attrs['data-testid'] === 'riga-1')
@@ -438,59 +431,16 @@ describe('CD3: FlatRow e UnderlineTabs — variante compact (fase colonna-destra
     expect(has(detSenza, 'pl-8')).toBe(false)
   })
 
-  it('UnderlineTabs size="compact": py-1 text-small e gap-4 senza cambiare il default', () => {
-    const root = parseHtml(renderHtml(createElement(UnderlineTabs as never, {
-      tabs: [['activity', 'Riepilogo'], ['computer', 'Computer'], ['library', 'Libreria']] as never,
-      value: 'activity',
-      onChange: () => undefined,
-      size: 'compact'
-    } as never)))
-    const list = first(root, (n) => n.attrs.role === 'tablist')
-    expect(has(list, 'gap-4')).toBe(true)
-    for (const tab of list.children) {
-      expect(has(tab, 'py-1')).toBe(true)
-      expect(has(tab, 'text-small')).toBe(true)
-    }
-  })
-
-  it('A3.2 (fase aspetto): UnderlineTabs variant="quiet" — l\'attiva in primary e medium, SENZA sottolineatura, le altre grigie, niente filetto di base; il default non cambia', () => {
-    const render = (variant?: string) => parseHtml(renderHtml(createElement(UnderlineTabs as never, {
+  it('UnderlineTabs: size e variant non cambiano più niente, le schede sono uguali ovunque', () => {
+    const render = (props: Record<string, unknown>): string => renderHtml(createElement(UnderlineTabs as never, {
       tabs: [['activity', 'Riepilogo'], ['computer', 'Computer']] as never,
       value: 'activity',
       onChange: () => undefined,
-      size: 'compact',
-      variant,
-      className: 'w-full px-row-inset'
-    } as never)))
-    const bordo = (tab: HtmlNode): boolean => (tab.attrs.class ?? '').split(/\s+/).some((c) => c.startsWith('border-'))
-    const quiet = render('quiet')
-    const list = first(quiet, (n) => n.attrs.role === 'tablist')
-    const [attiva, altra] = list.children
-    expect(has(attiva!, 'text-primary')).toBe(true)
-    expect(has(attiva!, 'font-medium')).toBe(true)
-    expect(has(altra!, 'text-muted-foreground')).toBe(true)
-    expect(has(altra!, 'text-primary')).toBe(false)
-    for (const tab of [attiva!, altra!]) {
-      expect(bordo(tab)).toBe(false)
-      expect(has(tab, 'whitespace-nowrap')).toBe(true)
-    }
-    // niente filetto di base sull'involucro; le classi del chiamante restano
-    const wrap = list.parent!
-    expect(has(wrap, 'relative')).toBe(true)
-    expect(bordo(wrap)).toBe(false)
-    expect(has(wrap, 'w-full')).toBe(true)
-    expect(has(wrap, 'px-row-inset')).toBe(true)
-    // la tastiera è quella di sempre: solo l'attiva nel giro di Tab
-    expect(attiva!.attrs.tabindex).toBe('0')
-    expect(altra!.attrs.tabindex).toBe('-1')
-    // il default (underline) è quello di sempre: filetto di base e sottolineatura sull'attiva, in primo piano
-    const base = render()
-    const baseList = first(base, (n) => n.attrs.role === 'tablist')
-    expect(has(baseList.parent!, 'border-b')).toBe(true)
-    const baseActive = baseList.children[0]!
-    expect(has(baseActive, 'border-b-2')).toBe(true)
-    expect(has(baseActive, 'border-foreground')).toBe(true)
-    expect(has(baseActive, 'text-primary')).toBe(false)
-    expect(has(baseList.children[1]!, 'text-muted-foreground')).toBe(true)
+      className: 'w-full px-row-inset',
+      ...props
+    } as never))
+    const base = render({})
+    expect(base).toContain('px-row-inset')
+    for (const props of [{ size: 'compact' }, { variant: 'quiet' }, { size: 'compact', variant: 'quiet' }]) expect(render(props)).toBe(base)
   })
 })

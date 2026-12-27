@@ -71,12 +71,11 @@ describe('G1: la bolla utente è neutra (token in chiaro e in scuro)', () => {
     }
   })
 
-  it('la bolla utente ha i valori neutri esatti in chiaro e in scuro', () => {
-    // fase chat-leggera (RC1): chiara in entrambi i temi — in chiaro il grigio attenuato delle superfici
-    expect(token(light, 'bubble-user')).toBe('oklch(0.955 0.003 240)')
-    expect(token(light, 'bubble-user-foreground')).toBe('oklch(0.16 0.008 250)')
-    expect(token(dark, 'bubble-user')).toBe('oklch(0.21 0.005 260)')
-    expect(token(dark, 'bubble-user-foreground')).toBe('oklch(0.96 0.003 250)')
+  it('la bolla utente ha i valori dei mockup, esatti, in chiaro e in scuro', () => {
+    expect(token(light, 'bubble-user')).toBe('oklch(0.954 0.013 179)')
+    expect(token(light, 'bubble-user-foreground')).toBe('oklch(0.224 0.003 197)')
+    expect(token(dark, 'bubble-user')).toBe('oklch(0.306 0.027 177)')
+    expect(token(dark, 'bubble-user-foreground')).toBe('oklch(0.948 0.002 197)')
   })
 
   it('contrasto testo/sfondo ≥ 4,5:1 in chiaro e in scuro', () => {

@@ -17,7 +17,7 @@ const etichettaOf = (props: Record<string, unknown>) => {
 describe('C1: SearchField — l\'unica ricerca', () => {
   it('36 px (h-control), fondo tenue, raggio dei controlli, la lente dentro', () => {
     const c = (etichettaOf({}).attrs.class ?? '').split(/\s+/)
-    for (const k of ['h-control', 'bg-muted', 'rounded-control', 'w-72']) expect(c).toContain(k)
+    for (const k of ['h-row-side', 'bg-popover', 'border-input', 'rounded-field', 'w-72']) expect(c).toContain(k)
     const tree = parseHtml(renderHtml(createElement(SearchField, { value: '', onChange: () => undefined } as never)))
     expect(findAll(tree, (n) => n.tag === 'svg').length).toBe(1)
   })

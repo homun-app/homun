@@ -41,11 +41,11 @@ describe('K3 (c): la card scaduta dice una frase del catalogo, mai lo stato grez
 })
 
 describe('K3 (e): «Rifiuta» è UNA regola sola, quella del catalogo (Button destructive)', () => {
-  /** Per ogni bottone «Rifiuta» il suo fondo: rosso pieno (destructive), fondo card o tenue (secondario). */
+  /** Per ogni bottone «Rifiuta» il suo colore: la parola rossa (destructive) o quella del testo (secondario), e il fondo se ce n’è uno. */
   const fondi = (root: HtmlNode): string[][] => findAll(root, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta')
-    .map((b) => classes(b).filter((c) => c === 'bg-destructive' || c === 'bg-card' || c === 'bg-muted'))
+    .map((b) => classes(b).filter((c) => c === 'text-destructive' || c === 'text-foreground' || c.startsWith('bg-')))
 
-  it('nella card dei messaggi, nel riquadro sopra il campo e nella coda della squadra «Rifiuta» è lo STESSO bottone: rosso pieno, mai secondario', () => {
+  it('nella card dei messaggi, nel riquadro sopra il campo e nella coda della squadra «Rifiuta» è lo STESSO bottone: la parola rossa, mai secondario', () => {
     const card = fondi(albero(ApprovalCard, { entry: COMANDO() }))
     const riquadro = fondi(albero(ApprovalRequestContent, { entry: COMANDO(), agentName: 'Nora' }))
     setStoreStateForRender(useStore, {
@@ -59,7 +59,7 @@ describe('K3 (e): «Rifiuta» è UNA regola sola, quella del catalogo (Button de
     expect(riquadro).toHaveLength(1)
     expect(coda).toHaveLength(1)
     for (const [dove, f] of [['card', card], ['riquadro', riquadro], ['coda', coda]] as const) {
-      expect(f[0], dove).toEqual(['bg-destructive'])
+      expect(f[0], dove).toEqual(['text-destructive'])
     }
   })
 })
@@ -70,7 +70,7 @@ describe('K3: la riga delle azioni della card porta solo bottoni', () => {
       ['card', ApprovalCard, { entry: COMANDO() }],
       ['riquadro', ApprovalRequestContent, { entry: COMANDO(), agentName: 'Nora' }]
     ] as const) {
-      const azioni = findAll(albero(tipo, props), (n) => classes(n).includes('mt-2') && findAll(n, (x) => x.tag === 'button').length > 0)
+      const azioni = findAll(albero(tipo, props), (n) => classes(n).includes('flex-wrap') && findAll(n, (x) => x.tag === 'button').length > 0)
       expect(azioni, dove).toHaveLength(1)
       expect(azioni[0]!.text.trim(), `${dove}: testo fuori dai bottoni`).toBe('')
       expect(azioni[0]!.children.map((c) => c.tag), dove).toEqual(['button', 'button', 'button'])

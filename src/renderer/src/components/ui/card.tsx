@@ -9,12 +9,12 @@ export type CardPadding = 'none' | 'block'
 
 const PAD: Record<CardPadding, string> = {
   none: '',
-  block: 'p-4'
+  block: 'px-card-inset py-4'
 }
 
 /** La superficie: una forma sola per le card in chat e le schede della griglia. */
 export function Card({ padding = 'block', children, className, testId, ...rest }: {
-  /** il respiro interno: block 16 (default) · none (chi lo decide da sé) */
+  /** il respiro interno: block 16 sopra e sotto, 18 ai lati (default) · none (chi lo decide da sé) */
   padding?: CardPadding
   children: ReactNode
   className?: string
@@ -22,7 +22,7 @@ export function Card({ padding = 'block', children, className, testId, ...rest }
 } & React.HTMLAttributes<HTMLDivElement>): ReactNode {
   return (
     <div
-      className={cn('rounded-surface border border-border bg-card', PAD[padding], className)}
+      className={cn('rounded-surface border border-input bg-card', PAD[padding], className)}
       {...(testId ? { 'data-testid': testId } : {})}
       {...rest}
     >

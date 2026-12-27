@@ -111,7 +111,7 @@ describe('DS2: PageShell — l’invaso di ogni pagina a tutta area', () => {
     expect(page.children.map((c) => c.attrs['data-page-shell'])).toEqual(['header', 'description', 'toolbar', 'scroll'])
     // testata, descrizione e barra degli strumenti restano FERME (non si accartocciano) e riservano 6 px per lato
     for (const name of ['header', 'description', 'toolbar']) {
-      expectHasAll(slot(root, name), ['shrink-0', 'px-1.5'])
+      expectHasAll(slot(root, name), name === 'header' ? ['shrink-0'] : ['shrink-0', 'px-1.5'])
       expect(slot(root, name).parent).toBe(page)
     }
     // il corpo che scorre: lo schema di PP1 — prende lo spazio che resta, il di più scorre
@@ -146,7 +146,7 @@ describe('DS2: PageShell — l’invaso di ogni pagina a tutta area', () => {
     expect(desc.children.map(isGutter)).toEqual([true])
     const content = desc.children[0]!.children[0]!
     expect(isContent(content)).toBe(true)
-    expectHasAll(content, ['text-small', 'text-muted-foreground', 'pb-3'])
+    expectHasAll(content, ['text-small', 'text-muted-foreground', 'pt-5'])
     expect(textOf(content)).toBe('La descrizione della pagina')
   })
 
@@ -157,7 +157,7 @@ describe('DS2: PageShell — l’invaso di ogni pagina a tutta area', () => {
     for (const root of [viaGuscio, viaTestata]) {
       const marked = findAll(root, (n) => classes(n).some((c) => c === 'text-small' || c === 'text-muted-foreground'))
       // un elemento solo, con tutte e due: 13 px E grigio
-      expect(marked.map(classes)).toEqual([['mx-auto', 'w-full', 'pb-3', 'text-small', 'text-muted-foreground']])
+      expect(marked.map(classes)).toEqual([['mx-auto', 'w-full', 'pt-5', 'text-small', 'text-muted-foreground']])
     }
   })
 
@@ -168,7 +168,7 @@ describe('DS2: PageShell — l’invaso di ogni pagina a tutta area', () => {
     const row = byTestid(root, 'ricerca').parent!
     expect(row.parent).toBe(bar.children[0]!.children[0]!)
     expect(isContent(row.parent!)).toBe(true)
-    expectHasAll(row, ['flex', 'min-h-10', 'items-center', 'gap-3'])
+    expectHasAll(row, ['flex', 'min-h-control', 'items-center', 'gap-nav-inset'])
   })
 
   it('senza testata, descrizione e barra gli slot non nascono: resta solo il corpo che scorre (e niente attributi vuoti)', async () => {
@@ -243,10 +243,10 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     const { PageHeader } = await pieces()
     return parseHtml(renderHtml(createElement(PageHeader, props as never)))
   }
-  /** La riga dentro la testata: ColumnHead > gutter > contenuto > riga. */
+  /** La riga dentro la testata è ColumnHead stessa. */
   const rowOf = (root: HtmlNode): { col: HtmlNode; row: HtmlNode } => {
     const col = first(root, isColHead)
-    return { col, row: col.children[0]!.children[0]!.children[0]! }
+    return { col, row: col }
   }
 
   it('la riga dei 52 — fascia di trascinamento, larga quanto l’area — con dentro la colonna e la riga: indietro · icona · titolo · spazio · azioni', async () => {
@@ -262,14 +262,12 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     const { col, row } = rowOf(head)
     expect(isColHead(col)).toBe(true)
     expectHasAll(col, ['drag-region', 'flex', 'h-col-head', 'shrink-0', 'items-center'])
-    // la colonna è figlia UNICA della riga dei 52, e la riempie (altrimenti le azioni restano appiccicate al titolo)
-    expect(col.children.map(isGutter)).toEqual([true])
-    expectHasAll(col.children[0]!, ['w-full', 'min-w-0', 'px-page-margin'])
-    expect(isContent(row.parent!)).toBe(true)
-    expectHasAll(row, ['flex', 'min-w-0', 'flex-1', 'items-center', 'gap-3'])
-    expect(row.children.map((c) => c.tag)).toEqual(['button', 'span', 'h1', 'span', 'div'])
+    // nessuna colonna centrata: la riga va da bordo a bordo, col filetto sotto
+    expect(findAll(col, isGutter)).toHaveLength(0)
+    expectHasAll(row, ['gap-2', 'border-b', 'border-border', 'pl-5', 'pr-3'])
+    expect(row.children.map((c) => c.tag)).toEqual(['button', 'span', 'h1', 'div'])
     expect(textOf(row.children[2]!)).toBe('Plugin')
-    expect(textOf(row.children[4]!)).toBe('Aggiungi')
+    expect(textOf(row.children[3]!)).toBe('Aggiungi')
   })
 
   it('indietro: bottone tondo da 32 (size-control-sm), no-drag, ChevronLeft a 16, aria-label e type=button — e il clic VERO chiama onClick', async () => {
@@ -279,13 +277,12 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(button.attrs.type).toBe('button')
     expect(button.attrs['aria-label']).toBe('Torna ai plugin')
     // no-drag: sta nella fascia di trascinamento; shrink-0: quando il titolo tronca non si schiaccia in un ovale
-    expectHasAll(button, ['no-drag', 'grid', 'size-control-sm', 'shrink-0', 'place-items-center', 'rounded-full', 'text-muted-foreground', 'transition', 'hover:bg-muted', 'hover:text-foreground'])
+    expectHasAll(button, ['no-drag', 'h-control-sm', 'w-control-sm', 'shrink-0', 'items-center', 'justify-center', 'rounded-control', 'text-muted-foreground', 'hover:bg-accent'])
     const svg = button.children[0]!
     expect(svg.tag).toBe('svg')
-    expect(has(svg, 'size-4')).toBe(true)
     expect(svg.attrs.class).toContain('lucide-chevron-left')
     // il VERO handler, preso dal runtime JSX mentre la testata si rendeva
-    const captured = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Torna ai plugin')
+    const captured = capture.els.find((e) => typeof e.type === 'function' && e.props['aria-label'] === 'Torna ai plugin')
     expect(captured, 'il bottone reso').toBeDefined()
     ;(captured!.props.onClick as () => void)()
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -300,25 +297,25 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(first(senza, (n) => n.tag === 'button').attrs['data-testid']).toBeUndefined()
   })
 
-  it('il titolo: h1 in font-display, 600, text-page, che tronca; se è una stringa porta anche title (il nome intero al passaggio), se è un nodo no', async () => {
+  it('il titolo: h1 in text-chat, 500, che tronca; se è una stringa porta anche title (il nome intero al passaggio), se è un nodo no', async () => {
     const asString = await renderHeader({ title: 'Server MCP' })
     const h1 = first(asString, (n) => n.tag === 'h1')
-    expectHasAll(h1, ['min-w-0', 'truncate', 'font-display', 'font-semibold', 'text-page'])
+    expectHasAll(h1, ['min-w-0', 'flex-1', 'truncate', 'text-chat', 'font-medium'])
     expect(h1.attrs.title).toBe('Server MCP')
     expect(textOf(h1)).toBe('Server MCP')
     const asNode = await renderHeader({ title: createElement('span', null, 'Server MCP') })
     expect(first(asNode, (n) => n.tag === 'h1').attrs.title).toBeUndefined()
   })
 
-  it('l’icona è 20 px e grigia (size-5): la misura la dà la testata, non chi la passa', async () => {
+  it('l’icona è 18 px e grigia: la misura la dà la testata, non chi la passa', async () => {
     const root = await renderHeader({ title: 'Plugin', icon: createElement(Puzzle) })
     const { row } = rowOf(root)
     const icon = row.children[0]!
-    expectHasAll(icon, ['size-5', 'shrink-0', 'text-muted-foreground'])
+    expectHasAll(icon, ['[&>svg]:size-icon', 'shrink-0', 'text-muted-foreground'])
     expect(first(icon, (n) => n.tag === 'svg')).toBeTruthy()
   })
 
-  it('il logo è 40 px (size-10) e prende il posto dell’icona: se ci sono tutti e due vince il logo (le testate di scheda)', async () => {
+  it('il logo è 24 px (size-6) e prende il posto dell’icona: se ci sono tutti e due vince il logo (le testate di scheda)', async () => {
     const { PageHeader } = await pieces()
     const root = parseHtml(renderHtml(createElement(PageHeader, {
       title: 'Notion',
@@ -327,18 +324,18 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     })))
     const { row } = rowOf(root)
     expect(row.children.map((c) => c.tag)).toEqual(['span', 'h1'])
-    expectHasAll(row.children[0]!, ['size-10', 'shrink-0'])
-    expect(has(row.children[0]!, 'size-5')).toBe(false)
+    expectHasAll(row.children[0]!, ['size-6', 'shrink-0'])
+    expect(has(row.children[0]!, '[&>svg]:size-icon')).toBe(false)
     expect(first(row.children[0]!, (n) => n.tag === 'svg')).toBeUndefined()
   })
 
-  it('le azioni a destra: dopo il titolo viene lo spazio che resta, poi le azioni (flex shrink-0 items-center gap-2), che non si schiacciano', async () => {
+  it('le azioni a destra: il titolo prende lo spazio che resta, poi le azioni (flex shrink-0 items-center gap-2), che non si schiacciano', async () => {
     const root = await renderHeader({ title: 'Plugin', actions: createElement('button', { 'data-testid': 'azione' }, 'Aggiungi') })
     const { row } = rowOf(root)
-    expect(row.children.map((c) => c.tag)).toEqual(['h1', 'span', 'div'])
-    expectHasAll(row.children[1]!, ['flex-1'])
-    expectHasAll(row.children[2]!, ['flex', 'shrink-0', 'items-center', 'gap-2'])
-    expect(byTestid(row.children[2]!, 'azione')).toBeTruthy()
+    expect(row.children.map((c) => c.tag)).toEqual(['h1', 'div'])
+    expectHasAll(row.children[0]!, ['flex-1'])
+    expectHasAll(row.children[1]!, ['flex', 'shrink-0', 'items-center', 'gap-2'])
+    expect(byTestid(row.children[1]!, 'azione')).toBeTruthy()
   })
 
   it('solo il titolo: nella riga c’è l’h1 e nient’altro (nessun nodo vuoto), sotto la riga non c’è nulla', async () => {
@@ -362,7 +359,7 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(head.children[0]).toBe(col)
     const content = head.children[1]!.children[0]!
     expect(isContent(content)).toBe(true)
-    expectHasAll(content, ['text-small', 'text-muted-foreground', 'pb-3'])
+    expectHasAll(content, ['text-small', 'text-muted-foreground', 'pt-5'])
     expect(textOf(content)).toBe('Tutto quello che Homun può usare')
   })
 
@@ -380,8 +377,9 @@ describe('DS2: PageHeader — indietro · icona · titolo · azioni, sotto la de
     expect(col.attrs['data-col-head']).toBe('pannello')
     // la testata sta nello slot della testata, a stare sopra tutto il resto
     expect(hasAncestor(col, (n) => n.attrs['data-page-shell'] === 'header')).toBe(true)
-    // e dentro il guscio la sua colonna è larga quanto il guscio (page: 880)
-    expect(first(col, isContent).attrs.style).toBe('max-width:var(--w-wide)')
+    // la larghezza scelta vale per il contenuto, non per la testata
+    expect(findAll(col, isContent)).toHaveLength(0)
+    expect(first(root, isContent).attrs.style).toBe('max-width:var(--w-wide)')
   })
 })
 
@@ -420,7 +418,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     })
     const section = byTestid(root, 'sezione')
     expect(section.tag).toBe('section')
-    expectHasAll(section, ['flex', 'flex-col', 'gap-section-head'])
+    expectHasAll(section, ['flex', 'flex-col', 'gap-1'])
     expect(section.children).toHaveLength(2)
     const [head, body] = section.children as [HtmlNode, HtmlNode]
     // la riga di testa: titolo, poi l'azione spinta a destra
@@ -445,7 +443,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     expectHasAll(cap, ['text-label', 'text-muted-foreground'])
     expect(has(cap, 'text-foreground')).toBe(false)
     const body = await titleOf('body')
-    expectHasAll(body, ['text-body', 'font-medium', 'text-muted-foreground'])
+    expectHasAll(body, ['text-label', 'text-muted-foreground'])
     expect(has(body, 'text-foreground')).toBe(false)
     const big = await titleOf('title')
     expectHasAll(big, ['text-title', 'font-semibold', 'text-foreground'])
@@ -460,7 +458,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     })
     const section = root.children[0]!
     // sulla radice solo il ritmo interno: nessun margine, nessun padding
-    expect(classes(section)).toEqual(['flex', 'flex-col', 'gap-section-head'])
+    expect(classes(section)).toEqual(['flex', 'flex-col', 'gap-1'])
     const body = section.children[1]!
     expect(classes(body)).toEqual(['flex', 'flex-col', 'gap-block'])
     expect(body.children.map(textOf)).toEqual(['uno', 'due'])
@@ -471,7 +469,7 @@ describe('DS2: Section — titolo · azione a destra · contenuto, con le distan
     const section = byTestid(root, 'sezione')
     expect(section.children).toHaveLength(1)
     expect(textOf(section)).toBe('solo contenuto')
-    expectHasAll(section, ['rounded-surface', 'bg-card', 'p-4', 'gap-section-head'])
+    expectHasAll(section, ['rounded-surface', 'bg-card', 'p-4', 'gap-1'])
   })
 })
 
@@ -484,18 +482,17 @@ describe('DS2: il CSS compilato (il CSS vero di styles.css, compilato da Tailwin
     expect(css).toContain('@container (width < 900px) { .\\@max-\\[900px\\]\\:px-page-margin-narrow { padding-inline: var(--spacing-page-margin-narrow); } }')
     // stessa specificità: vince la regola che viene dopo, e deve essere quella stretta
     expect(css.indexOf('@container (width < 900px)')).toBeGreaterThan(css.indexOf('.px-page-margin {'))
-    // i valori: 32, e 24 sotto i 900 px
-    expect(css).toContain('--spacing-page-margin: 32px;')
-    expect(css).toContain('--spacing-page-margin-narrow: 24px;')
+    // i valori: 28 in ogni area
+    expect(css).toContain('--spacing-page-margin: 28px;')
+    expect(css).toContain('--spacing-page-margin-narrow: 28px;')
   })
 
-  it('le DUE larghezze escono SEMPRE nel CSS (C2: la page 880 è via): la colonna le legge con var(…) in uno stile in linea, senza chiedere nessuna utility', async () => {
+  it('le quattro larghezze escono SEMPRE nel CSS: la colonna le legge con var(…) in uno stile in linea, senza chiedere nessuna utility', async () => {
     const css = await compileRenderer([])
-    for (const [name, px] of [['reading', 720], ['wide', 1120]]) expect(css).toContain(`--w-${name}: ${px}px;`)
-    expect(css).not.toContain('--w-page:')
+    for (const [name, px] of [['reading', 744], ['settings', 664], ['page', 804], ['wide', 924]]) expect(css).toContain(`--w-${name}: ${px}px;`)
   })
 
-  it('le misure dei pezzi, compilate: la riga in cima 52 (col-head), indietro 32 (control-sm), la barra degli strumenti 40 (min-h-10), dal titolo di sezione al contenuto 12, fra blocchi 16, fra sezioni 32', async () => {
+  it('le misure dei pezzi, compilate: la riga in cima 46 (col-head), indietro 32 (control-sm), la barra degli strumenti 40 (min-h-10), dal titolo di sezione al contenuto 12, fra blocchi 16, fra sezioni 32', async () => {
     const css = await compileRenderer(['h-col-head', 'size-control-sm', 'min-h-10', 'gap-section-head', 'gap-block', 'gap-section'])
     const rule = (cls: string, decl: string): void => expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{[^}]*${decl}`))
     rule('h-col-head', 'height:\\s*var\\(--spacing-col-head\\)')
@@ -505,7 +502,7 @@ describe('DS2: il CSS compilato (il CSS vero di styles.css, compilato da Tailwin
     rule('gap-section-head', 'gap:\\s*var\\(--spacing-section-head\\)')
     rule('gap-block', 'gap:\\s*var\\(--spacing-block\\)')
     rule('gap-section', 'gap:\\s*var\\(--spacing-section\\)')
-    for (const [name, px] of [['col-head', 52], ['control-sm', 32], ['section-head', 12], ['block', 16], ['section', 32]]) {
+    for (const [name, px] of [['col-head', 46], ['control-sm', 32], ['section-head', 12], ['block', 16], ['section', 32]]) {
       expect(css).toContain(`--spacing-${name}: ${px}px;`)
     }
     // drag-region e no-drag sono le due fasce (stanno in styles.css, fuori dalle utility)

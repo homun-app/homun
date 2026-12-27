@@ -16,7 +16,7 @@ describe('C2: ListPage — il modello della pagina di elenco', () => {
     expect(guscio).toBeTruthy()
     // wide: la colonna del corpo è larga al più 1120
     const contenuto = findAll(guscio, (n) => n.attrs['data-page-content'] !== undefined).at(-1)!
-    expect(contenuto.attrs.style).toBe('max-width:var(--w-wide)')
+    expect(contenuto.attrs.style).toBe('max-width:var(--w-page)')
     expect(findAll(tree, (n) => n.tag === 'h1').length).toBe(1)
   })
 

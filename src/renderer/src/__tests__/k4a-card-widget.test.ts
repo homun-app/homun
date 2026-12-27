@@ -40,7 +40,7 @@ const suConClasse = (n: HtmlNode, classe: string): HtmlNode | undefined => {
   return undefined
 }
 /** Le classi del guscio di ChatCard, come le dà il catalogo alla radice di ogni card. */
-const GUSCIO = ['max-w-[85%]', 'rounded-surface', 'p-4', 'flex', 'flex-col', 'gap-2']
+const GUSCIO = ['w-full', 'rounded-surface', 'border-input', 'px-card-inset', 'py-4', 'flex', 'flex-col', 'gap-nav-inset']
 
 describe('K4a: WidgetCard — la domanda con le scelte: stessi dati, testi, azioni e testid', () => {
   it('la domanda è il titolo grande; la scelta raccomandata è piena; ogni opzione porta la sua lettera e il suo testid', () => {
@@ -48,7 +48,7 @@ describe('K4a: WidgetCard — la domanda con le scelte: stessi dati, testi, azio
     expect(textOf(t)).toContain('Con chi preparo il preventivo?')
     expect(textOf(t)).toContain('Una sola risposta.')
     const titolo = findAll(t, (n) => n.text === 'Con chi preparo il preventivo?')[0]!
-    for (const k of ['text-title', 'font-semibold']) expect(cls(titolo), k).toContain(k)
+    for (const k of ['text-chat', 'font-semibold', 'wrap-anywhere']) expect(cls(titolo), k).toContain(k)
 
     const [fatture, commercialista, io] = ['fatture', 'commercialista', 'io'].map((v) => conId(t, `widget-option-${v}`)!)
     for (const o of [fatture, commercialista, io]) expect(o.tag).toBe('button')
@@ -57,7 +57,7 @@ describe('K4a: WidgetCard — la domanda con le scelte: stessi dati, testi, azio
     expect(textOf(commercialista)).toContain('Sentire il commercialista')
     expect(textOf(io)).toContain('Ci penso io')
     for (const k of ['bg-primary', 'text-primary-foreground']) expect(cls(commercialista), k).toContain(k)
-    for (const k of ['bg-card', 'rounded-control', 'min-h-control']) expect(cls(fatture), k).toContain(k)
+    for (const k of ['border-input', 'rounded-button', 'min-h-control']) expect(cls(fatture), k).toContain(k)
     expect(fatture.attrs.title).toBeUndefined()
     expect(commercialista.attrs.title).toBe('Gli chiedo i documenti mancanti')
   })

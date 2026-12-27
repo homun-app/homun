@@ -16,20 +16,21 @@ const render = (props: Record<string, unknown>): HtmlNode => {
 const classes = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter((t) => t !== '')
 
 describe('K2: Tag — l’etichetta di stato', () => {
-  it('uno span segnato data-slot, testo didascalia sul raggio dei controlli, che si legge e basta (non è un bottone)', () => {
+  it('uno span segnato data-slot, parole senza riquadro, che si legge e basta (non è un bottone)', () => {
     const n = render({})
     expect(n.tag).toBe('span')
     expect(n.attrs['data-slot']).toBe('tag')
     expect(textOf(n)).toBe('token scaduto')
-    for (const k of ['inline-flex', 'shrink-0', 'items-center', 'rounded-control', 'px-2', 'py-0.5', 'text-caption']) expect(classes(n), k).toContain(k)
+    for (const k of ['inline-flex', 'shrink-0', 'items-center', 'text-body']) expect(classes(n), k).toContain(k)
+    expect(classes(n).filter((k) => /^(bg|border|rounded|px)/.test(k))).toEqual([])
   })
 
-  it('il tono è chiuso: neutro (il default) · attesa · errore · riuscito — fondo tenue e colore del testo, e nessun fondo pieno', () => {
+  it('il tono è chiuso: neutro (il default) · attesa · errore · riuscito — solo il colore del testo', () => {
     const FIRME: Record<string, string[]> = {
-      muted: ['bg-muted', 'text-muted-foreground'],
-      waiting: ['bg-waiting/15', 'text-waiting'],
-      error: ['bg-destructive/15', 'text-destructive'],
-      ok: ['bg-chart-2/15', 'text-chart-2']
+      muted: ['text-muted-foreground'],
+      waiting: ['text-waiting'],
+      error: ['text-destructive'],
+      ok: ['text-chart-2']
     }
     for (const [tone, firma] of Object.entries(FIRME)) {
       const c = classes(render({ tone }))

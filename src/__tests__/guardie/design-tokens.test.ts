@@ -1,57 +1,62 @@
 // Fase design (DS1): i TOKEN del sistema, in styles.css. «Un sistema di
 // regole piccolo, scritto in un posto solo»: questo test guarda il POSTO
 // (il blocco @theme) e, con il CSS compilato da Tailwind, che ogni token
-// generi davvero la sua utility con il valore deciso. Valori decisi in DS1:
-//   tipografia  — sette dimensioni, ognuna con la sua interlinea:
-//                 caption 12/16 · small 13/18 · body 14/20 · chat 15/24 · reading 16/26 · title 20/28 · page 28/34;
-//                 il carattere del sistema per tutto (fase chat-carattere: prima Figtree), Bricolage Grotesque (font-display) per i titoli;
-//   spaziatura  — la scala di Tailwind; con un NOME: margine della pagina (32, 24 stretta),
-//                 tra sezioni 32, titolo→contenuto 12, tra blocchi 16, riga 52 (40 solo testo),
-//                 respiro della riga 12, icona→testo 12, controlli 36 e 32,
-//                 la riga in cima a ogni colonna 52;
-//   raggi       — tre: control 8, surface 14, full;
-//   larghezze   — reading 720, wide 1120 (C2: la page 880 è via, una larghezza sola per gli elenchi).
+// generi davvero la sua utility con il valore deciso. I valori sono quelli dei
+// mockup approvati il 27 dicembre 2026: stanno nelle quattro tabelle qui sotto,
+// e in nessun altro posto di questo file.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { compileRenderer, CSS_PATH, deadClasses } from '../../renderer/src/__tests__/tailwind-compile'
 
 const CSS = readFileSync(CSS_PATH, 'utf8')
 
-/** Le otto dimensioni di testo: nome → [dimensione, interlinea]. `label` (11/16, mono maiuscolo) è SOLO dei titoli di sezione (A1); `chat` (15/24) è dei messaggi della chat. */
+/** Le otto dimensioni di testo: nome → [dimensione, interlinea]. `label` (14/20, peso 400) è dei titoli di sezione; `chat` (15/22) è dei messaggi della chat, dei titoli e delle righe. */
 export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
-  label: [11, 16],
+  label: [14, 20],
   caption: [12, 16],
   small: [13, 18],
   body: [14, 20],
-  chat: [15, 24],
+  chat: [15, 22],
   reading: [16, 26],
   title: [20, 28],
-  page: [28, 34]
+  page: [24, 32]
 }
 /** Le distanze con un nome (px). */
 export const NAMED_SPACING: Readonly<Record<string, number>> = {
-  'page-margin': 32,
-  'page-margin-narrow': 24,
+  'page-margin': 28,
+  'page-margin-narrow': 28,
   section: 32,
   'section-head': 12,
   block: 16,
   row: 52,
   'row-text': 40,
-  'row-pad': 12,
+  'row-pad': 13,
   'row-gap': 12,
-  control: 36,
+  control: 32,
   'control-sm': 32,
-  'col-head': 52,
+  'col-head': 46,
   'side-pad': 12,
   'row-inset': 8,
-  'row-side': 32,
+  'row-side': 34,
+  'row-nav': 34,
+  field: 38,
+  chip: 30,
+  icon: 18,
+  'btn-inset': 14,
+  'btn-gap': 7,
+  'nav-inset': 10,
+  'item-pad': 9,
+  'menu-pad': 5,
+  'seg-pad': 3,
+  'card-inset': 18,
+  empty: 96,
   'side-section': 20,
   'side-group': 24
 }
-/** I tre raggi (px). */
-export const RADII: Readonly<Record<string, number>> = { control: 8, surface: 14 }
+/** I raggi (px), dal più piccolo; il cerchio è `full`. */
+export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, surface: 14, dialog: 16 }
 /** Le larghezze del contenuto (px). */
-export const WIDTHS: Readonly<Record<string, number>> = { reading: 720, wide: 1120 }
+export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, page: 804, wide: 924 }
 
 /** Il valore di una variabile del tema nel CSS compilato (`--nome: valore;`). */
 const themeValue = (css: string, name: string): string | null => {
@@ -68,9 +73,9 @@ describe('DS1: i token di tipografia', () => {
     // nessuna NONA dimensione di testo nel tema
     const declared = [...CSS.matchAll(/--text-([a-z]+):/g)].map((m) => m[1])
     expect([...new Set(declared)].sort()).toEqual(Object.keys(TEXT_SIZES).sort())
-    // A1: label porta anche letter-spacing 0.06em, peso 500, font-mono e maiuscolo
-    expect(CSS).toMatch(/--text-label--letter-spacing:\s*0\.06em;/)
-    expect(CSS).toMatch(/--text-label--font-weight:\s*500;/)
+    // label è testo normale: nessuna spaziatura delle lettere, peso 400
+    expect(CSS).not.toMatch(/--text-label--letter-spacing:/)
+    expect(CSS).toMatch(/--text-label--font-weight:\s*400;/)
     expect(CSS).toMatch(/--font-mono:\s*ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;/)
   })
 
@@ -82,10 +87,8 @@ describe('DS1: i token di tipografia', () => {
       expect(css).toMatch(new RegExp(`\\.text-${name}\\s*\\{[^}]*font-size:\\s*var\\(--text-${name}\\)`))
       expect(css).toMatch(new RegExp(`\\.text-${name}\\s*\\{[^}]*line-height:\\s*var\\(--tw-leading,\\s*var\\(--text-${name}--line-height\\)\\)`))
     }
-    expect(css).toMatch(/\.text-label\s*\{[^}]*letter-spacing:\s*var\(--tw-tracking,\s*var\(--text-label--letter-spacing\)\)/)
     expect(css).toMatch(/\.text-label\s*\{[^}]*font-weight:\s*var\(--tw-font-weight,\s*var\(--text-label--font-weight\)\)/)
-    expect(css).toMatch(/\.text-label\s*\{[^}]*font-family:\s*var\(--font-mono\)/)
-    expect(css).toMatch(/\.text-label\s*\{[^}]*text-transform:\s*uppercase/)
+    expect(css).not.toMatch(/\.text-label\s*\{[^}]*(font-family|text-transform|letter-spacing):/)
   })
 
   it('il default dell’interfaccia è text-body: 14/20 sul body (senza toccare la radice, che porta la scala dei 4 px)', () => {
@@ -94,12 +97,11 @@ describe('DS1: i token di tipografia', () => {
     expect(CSS).not.toMatch(/(:root|html)\s*\{[^}]*font-size:/)
   })
 
-  it('il carattere del sistema per tutto (la pila di ChatGPT: ui-sans-serif prima, nessun font impacchettato), Bricolage Grotesque come font-display', () => {
+  it('il carattere del sistema per tutto (la pila di ChatGPT: ui-sans-serif prima, nessun font impacchettato), titoli compresi', () => {
     expect(CSS).toMatch(/--font-sans:\s*ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;/)
-    expect(CSS).toMatch(/--font-display:\s*"Bricolage Grotesque Variable"/)
-    // il testo dell'interfaccia non ha più un font impacchettato: resta il solo import di Bricolage (titoli di pagina)
-    expect(CSS).toMatch(/@import "@fontsource-variable\/bricolage-grotesque";/)
-    expect(CSS).not.toMatch(/@import\s+"@fontsource-variable\/figtree"/)
+    expect(CSS).toMatch(/--font-display:\s*var\(--font-sans\);/)
+    // nessun font impacchettato, nemmeno per i titoli
+    expect(CSS).not.toMatch(/@fontsource/)
   })
 
   it('le taglie di Tailwind NON sono nel tema (text-xs, text-sm… non hanno più una dimensione propria)', () => {
@@ -127,8 +129,8 @@ describe('DS1: le distanze con un nome', () => {
 })
 
 describe('DS1: i raggi', () => {
-  it('tre: control 8, surface 14, full — e le utility compilate', async () => {
-    const css = await compileRenderer(['rounded-control', 'rounded-surface', 'rounded-full'])
+  it('sette, uno per ruolo, più full — e le utility compilate', async () => {
+    const css = await compileRenderer([...Object.keys(RADII).map((n) => `rounded-${n}`), 'rounded-full'])
     for (const [name, px] of Object.entries(RADII)) {
       expect(CSS, `--radius-${name}`).toMatch(new RegExp(`--radius-${name}:\\s*${px}px;`))
       expect(themeValue(css, `radius-${name}`), `compilata --radius-${name}`).toBe(`${px}px`)
@@ -139,17 +141,16 @@ describe('DS1: i raggi', () => {
 })
 
 describe('DS1: le larghezze del contenuto', () => {
-  it('reading 720, wide 1120 — come variabili e come max-w- (e la page 880 NON esiste più)', async () => {
-    const css = await compileRenderer(['max-w-reading', 'max-w-wide'])
+  it('quattro, una per tipo di pagina — come variabili e come max-w-', async () => {
+    const css = await compileRenderer(Object.keys(WIDTHS).map((n) => `max-w-${n}`))
     for (const [name, px] of Object.entries(WIDTHS)) {
       expect(CSS, `--w-${name}`).toMatch(new RegExp(`--w-${name}:\\s*${px}px;`))
       expect(themeValue(css, `w-${name}`), `compilata --w-${name}`).toBe(`${px}px`)
       expect(css).toMatch(new RegExp(`\\.max-w-${name}\\s*\\{[^}]*max-width:\\s*var\\(--container-${name}\\)`))
       expect(themeValue(css, `container-${name}`)).toBe(`var(--w-${name})`)
     }
-    // C2 (fase linguaggio): la terza larghezza è vietata — nel css e come utility
-    expect(CSS).not.toMatch(/--w-page:/)
-    expect(css).not.toMatch(/\.max-w-page\b/)
+    // nessuna quinta larghezza
+    expect([...new Set([...CSS.matchAll(/--w-([a-z]+):/g)].map((m) => m[1]))].sort()).toEqual(Object.keys(WIDTHS).sort())
   })
 })
 
@@ -173,8 +174,8 @@ describe('DS6: le misure di fabbrica sono fuori dal tema', () => {
     // e il CSS compilato non ha nessuna regola per loro
     expect(deadClasses(css, FACTORY_CLASSES).sort()).toEqual([...FACTORY_CLASSES].sort())
   })
-  it('restano le sette dimensioni, i tre raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
-    const vive = [...Object.keys(TEXT_SIZES).map((n) => `text-${n}`), 'rounded-control', 'rounded-surface', 'rounded-full', 'font-normal', 'font-medium', 'font-semibold', 'font-display', 'font-sans', 'font-mono']
+  it('restano le otto dimensioni, i raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
+    const vive = [...Object.keys(TEXT_SIZES).map((n) => `text-${n}`), ...Object.keys(RADII).map((n) => `rounded-${n}`), 'rounded-full', 'font-normal', 'font-medium', 'font-semibold', 'font-display', 'font-sans', 'font-mono']
     const css = await compileRenderer(vive)
     expect(deadClasses(css, vive)).toEqual([])
     for (const [name, value] of [['normal', 400], ['medium', 500], ['semibold', 600]] as const) {
@@ -182,6 +183,6 @@ describe('DS6: le misure di fabbrica sono fuori dal tema', () => {
     }
     const nomiDi = (variabile: string): string[] => [...new Set([...css.matchAll(new RegExp(`${variabile}-([a-z]+):`, 'g'))].map((m) => String(m[1])))].sort()
     expect(nomiDi('--font-weight')).toEqual(['medium', 'normal', 'semibold'])
-    expect(nomiDi('--radius')).toEqual(['control', 'surface'])
+    expect(nomiDi('--radius')).toEqual(Object.keys(RADII).sort())
   })
 })

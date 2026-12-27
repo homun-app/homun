@@ -292,7 +292,7 @@ describe('DS4 Impostazioni: il guscio del dialogo', () => {
       const chiudi = byTag(root, 'button').filter((b) => accessibleName(b) === 'Chiudi')
       expect(chiudi, tab).toHaveLength(1)
       const x = chiudi[0]!
-      expect(has(x, 'h-control-sm', 'w-control-sm', 'rounded-full', 'outline-none', 'focus-visible:ring-2'), tab).toBe(true)
+      expect(has(x, 'h-control-sm', 'w-control-sm', 'rounded-control', 'focus-visible:outline-2', 'focus-visible:outline-ring'), tab).toBe(true)
       expect(classes(x), tab).not.toContain('size-9')
       expect(has(byTag(x, 'svg')[0]!, 'size-4'), tab).toBe(true)
       expect(hasAncestor(x, (a) => has(a, 'h-col-head')), tab).toBe(true)
@@ -349,7 +349,7 @@ describe('DS4 Impostazioni: il guscio del dialogo', () => {
     const [torna] = byTestId(root, 'settings-back-to-guide')
     expect(torna, 'il bottone dev\u2019esserci quando la guida aspetta il modello').toBeTruthy()
     expect(textOf(torna!)).toBe('Torna alla guida')
-    expect(has(torna!, 'h-control-sm', 'bg-muted', 'text-foreground'), 'un\u2019azione secondaria da 32').toBe(true)
+    expect(has(torna!, 'h-control-sm', 'border-input', 'text-foreground'), 'un\u2019azione secondaria da 32').toBe(true)
     expect(hasAncestor(torna!, (a) => has(a, 'h-col-head'))).toBe(true)
     expect(hasAncestor(torna!, (a) => has(a, 'overflow-y-auto'))).toBe(false)
     // e sta dopo il titolo, con la ✕ (le azioni a destra)
@@ -382,9 +382,10 @@ describe('DS4 Impostazioni: Generali', () => {
     expect(findAll(group!, (n) => n.tag === 'button' && has(n, 'bg-foreground'))).toHaveLength(1)
   })
 
-  it('i campi sono Input e Select da 32 (h-control-sm, rounded-control, text-body); il testid della lingua resta', () => {
+  it('i campi delle righe sono Input e Select alti 32 (accanto ai bottoni), in text-body; il testid della lingua resta', () => {
     const root = renderGenerale()
-    const campi = [...byTag(root, 'input'), ...byTag(root, 'select')]
+    // la ricerca in cima alla barra è SearchField: la casa è la sua etichetta, provata in ui-search-field
+    const campi = [...byTag(root, 'input').filter((n) => n.attrs.type !== 'search'), ...byTag(root, 'select')]
     expect(campi.length).toBeGreaterThanOrEqual(4)
     for (const el of campi) {
       expect(has(el, 'h-control-sm', 'rounded-control', 'text-body'), `${el.tag} ${el.attrs['aria-label'] ?? el.attrs.placeholder ?? ''}`).toBe(true)
@@ -398,11 +399,11 @@ describe('DS4 Impostazioni: Generali', () => {
     const root = renderGenerale()
     const dentro = (nome: string): HtmlNode => byTag(settingsScroller(root), 'button').filter((b) => textOf(b) === nome)[0]!
     const controlla = dentro('Controlla aggiornamenti')
-    expect(has(controlla, 'h-control-sm', 'rounded-full', 'bg-primary', 'text-primary-foreground')).toBe(true)
+    expect(has(controlla, 'h-control-sm', 'rounded-button', 'bg-primary', 'text-primary-foreground')).toBe(true)
     const rifai = dentro('Rifai da capo')
-    expect(has(rifai, 'h-control-sm', 'rounded-full', 'bg-muted', 'text-foreground')).toBe(true)
+    expect(has(rifai, 'h-control-sm', 'rounded-button', 'border-input', 'text-foreground')).toBe(true)
     const riprendi = dentro('Riprendi')
-    expect(has(riprendi, 'h-control-sm', 'rounded-full', 'bg-primary')).toBe(true)
+    expect(has(riprendi, 'h-control-sm', 'rounded-button', 'bg-primary')).toBe(true)
     // la riga della versione porta LEI il testid (prima un div intorno: la riga era il primo figlio di quel div, e sopra non c'era il filetto)
     const versione = byTestId(root, 'settings-update-row')[0]!
     expect(has(versione, 'min-h-row')).toBe(true)
@@ -422,7 +423,8 @@ describe('DS4 Impostazioni: Generali', () => {
     const root = renderGenerale()
     const classi = classesInsideDialog(root).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-/.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
@@ -468,16 +470,17 @@ describe('DS4 Impostazioni: Routine', () => {
     expect(byTag(owner, 'option').find(n => n.attrs.value === 'a_1')?.attrs).toHaveProperty('selected')
     const buttons = byTag(page, 'button')
     const create = buttons.find(b => textOf(b) === '+ Nuova routine')!
-    expect(has(create, 'h-control', 'rounded-full', 'bg-muted', 'text-foreground')).toBe(true)
+    expect(has(create, 'h-control', 'rounded-button', 'border-input', 'text-foreground')).toBe(true)
     const bottone = buttons.find(b => textOf(b) === 'Suggerisci dal transcript')
     expect(bottone).toBeTruthy()
-    expect(has(bottone!, 'h-control', 'rounded-full', 'text-muted-foreground', 'hover:bg-muted', 'hover:text-foreground')).toBe(true)
+    expect(has(bottone!, 'h-control', 'rounded-button', 'text-foreground', 'hover:bg-accent')).toBe(true)
     const svg = byTag(bottone!, 'svg')[0]!
     expect(has(svg, 'size-4')).toBe(true)
     expect(classes(svg).some((c) => c.includes('sparkles'))).toBe(true)
     const classi = classesInsideDialog(root).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -508,7 +511,7 @@ describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Genera
     expect(has(modello, 'min-h-row', 'py-row-pad')).toBe(true)
     const bottone = byTag(modello, 'button')[0]!
     expect(textOf(bottone)).toBe('Rimuovi')
-    expect(has(bottone, 'h-control-sm', 'rounded-full', 'bg-primary', 'text-primary-foreground', 'text-body')).toBe(true)
+    expect(has(bottone, 'h-control-sm', 'rounded-button', 'bg-primary', 'text-primary-foreground', 'text-body')).toBe(true)
 
     // la riga senza misura: il bottone c\u2019è lo stesso, spento
     const recuperabile = byTestId(root, 'disk-space-reclaimable')[0]!
@@ -556,7 +559,7 @@ describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Genera
     expect(has(byTag(stato, 'p')[0]!, 'text-body', 'font-medium', 'truncate')).toBe(true)
     const installa = byTestId(root, 'engine-install')[0]!
     expect(textOf(installa)).toBe('Installa')
-    expect(has(installa, 'h-control-sm', 'rounded-full', 'bg-primary')).toBe(true)
+    expect(has(installa, 'h-control-sm', 'rounded-button', 'bg-primary')).toBe(true)
     expect(textOf(byTestId(root, 'engine-install-hint')[0]!)).toContain('Dettagli')
 
     // «Dove girano i comandi»: un radiogroup, le due voci coi testid di sempre; finché non si è letto il valore nessuna è scelta
@@ -608,7 +611,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
         ['tab', 'Login', 'false'], ['tab', 'Segreti', 'false'], ['tab', 'Dei plugin', 'false'], ['tab', 'Contatti', 'false'], ['tab', 'Concessioni', 'false']
       ].map(([role, nome]) => [role, nome, nome === attiva ? 'true' : 'false']))
       // una sola scheda piena
-      expect(byTag(lista!, 'button').filter((b) => has(b, 'border-foreground', 'text-foreground')), tab).toHaveLength(1)
+      expect(byTag(lista!, 'button').filter((b) => has(b, 'border-input', 'text-foreground')), tab).toHaveLength(1)
     }
   })
 
@@ -619,7 +622,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     const pannello = byTestId(root, 'vault-plugins')[0]!
     const lista = pannello.children.find((c) => has(c, 'divide-y'))!
     expect(lista, 'l\u2019elenco a filo').toBeTruthy()
-    expect(has(lista, 'divide-y', 'divide-border/50')).toBe(true)
+    expect(has(lista, 'divide-y', 'divide-border')).toBe(true)
     const riga = byTestId(root, 'vault-plugin-row-srv-token')[0]!
     expect(riga.parent).toBe(lista)
     // a filo: la riga non è un riquadro (niente fondo, niente raggio, niente bordo) — solo il filetto dell'elenco
@@ -631,12 +634,12 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     expect(textOf(byTestId(riga, 'vault-plugin-name-srv-token')[0]!)).toBe('token')
     expect(textOf(byTestId(riga, 'vault-plugin-type-srv-token')[0]!)).toBe('token')
     // il logo di ripiego (nessun file per questo nome): l\u2019iniziale in una piastrella da 32
-    expect(has(byTag(riga, 'span')[0]!, 'size-8', 'shrink-0', 'place-items-center')).toBe(true)
+    expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center')).toBe(true)
     const apri = byTestId(root, 'vault-plugin-open-srv-token')[0]!
     expect(riga.children.map((c) => c.tag).includes('span')).toBe(true)
     expect(hasAncestor(apri, (a) => a === riga)).toBe(true)
     expect(textOf(apri)).toBe('Apri nella scheda ›')
-    expect(has(apri, 'h-control-sm', 'text-body', 'outline-none')).toBe(true)
+    expect(has(apri, 'h-control-sm', 'text-body', 'focus-visible:outline-ring')).toBe(true)
     expect(byTestId(root, 'vault-plugin-open-srv-h')).toHaveLength(1)
     // il VERO handler: chiude le Impostazioni e apre la pagina Plugin su quel server, «Account e bot»
     const choisie = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'vault-plugin-open-srv-h')
@@ -663,18 +666,18 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     expect(has(svg!.parent!.parent!, 'min-h-row', 'py-row-pad')).toBe(true)
     const elimina = byTag(root, 'button').filter((b) => textOf(b) === 'elimina')[0]!
     // com'era: grigia a riposo, rossa solo al passaggio — e mai un fondo rosso (non è una conferma)
-    expect(has(elimina, 'h-control-sm', 'rounded-full', 'text-muted-foreground', 'hover:text-destructive')).toBe(true)
+    expect(has(elimina, 'h-control-sm', 'rounded-button', 'hover:text-destructive')).toBe(true)
     expect(has(elimina, 'bg-destructive', 'text-destructive'), 'quieta: non è una conferma').toBe(false)
     for (const campo of byTag(root, 'input')) expect(has(campo, 'h-control', 'rounded-control', 'text-body'), campo.attrs.placeholder ?? '').toBe(true)
     const salva = byTag(root, 'button').filter((b) => textOf(b) === 'Salva')[0]!
-    expect(has(salva, 'h-control', 'rounded-full', 'bg-primary')).toBe(true)
+    expect(has(salva, 'h-control', 'rounded-button', 'bg-primary')).toBe(true)
     expect(iconsOffSize(root)).toEqual([])
   })
 
   it('le azioni della scheda (Aggiungi, Annulla, Salva) sono Button; i segni + restano nel testo, dove li cercano le sonde', () => {
     const root = htmlOf(createElement(VaultTab))
     const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === '+ Aggiungi login')[0]!
-    expect(has(aggiungi, 'h-control', 'rounded-full', 'bg-muted', 'w-full')).toBe(true)
+    expect(has(aggiungi, 'h-control', 'rounded-button', 'border-input', 'w-full')).toBe(true)
     expect(byTag(aggiungi, 'svg')).toEqual([])
     const contatti = htmlOf(createElement(VaultTab, { initial: { tab: 'contatti' } }))
     expect(byTag(contatti, 'button').map((b) => textOf(b))).toContain('+ Aggiungi contatto')
@@ -727,16 +730,17 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     // togliere una regola: un bottone solo-icona da 32, col suo nome accessibile
     const togli = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Rimuovi')
     expect(togli).toHaveLength(1)
-    expect(has(togli[0]!, 'h-control-sm', 'w-control-sm', 'rounded-full')).toBe(true)
+    expect(has(togli[0]!, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
     ;(capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Rimuovi')!.props.onClick as () => void)()
     expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['autoReview', { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: [] }] })
     // «Aggiungi» della regola: secondario, da 32
     const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === 'Aggiungi')
     expect(aggiungi).toHaveLength(2)
-    for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-full', 'bg-muted')).toBe(true)
+    for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-button', 'border-input')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -757,7 +761,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     const revoca = byTag(root, 'button').filter((b) => textOf(b) === 'Revoca')
     expect(revoca).toHaveLength(2)
     for (const b of revoca) {
-      expect(has(b, 'h-control-sm', 'rounded-full', 'text-muted-foreground'), 'quieta: grigia finché non ci si passa sopra').toBe(true)
+      expect(has(b, 'h-control-sm', 'rounded-button', 'border-transparent'), 'quieta: senza bordo finché non ci si passa sopra').toBe(true)
       expect(has(b, 'hover:text-destructive')).toBe(true)
     }
     // i nomi tecnici in monospazio, alla misura dei dettagli (il gruppo «Tutti i bot» viene per ultimo)
@@ -805,7 +809,7 @@ describe('DS4 Impostazioni: Modelli', () => {
       expect(has(riga, 'focus-visible:outline-2', 'focus-visible:-outline-offset-2', 'focus-visible:outline-ring'), String(i)).toBe(true)
       expect(has(riga, 'outline-none'), String(i)).toBe(false)
       expect(classes(riga).filter((c) => /(?:^|\s)focus:/.test(c)), String(i)).toEqual([])
-      expect(has(byTag(riga, 'span')[0]!, 'size-8', 'shrink-0', 'place-items-center'), String(i)).toBe(true)
+      expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center'), String(i)).toBe(true)
     }
     expect(textOf(righe[0])).toContain('Ollama (locale)')
     expect(textOf(righe[0])).toContain('Sul tuo Mac · … modelli · gratis e privato')
@@ -836,7 +840,8 @@ describe('DS4 Impostazioni: Modelli', () => {
     expect(has(scheda, 'divide-y', 'divide-border/50')).toBe(true)
     const classi = findAll(scheda, () => true).flatMap(classes)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-/.test(c))).toEqual([])
     expect(iconsOffSize(scheda)).toEqual([])
@@ -848,16 +853,17 @@ describe('DS4 Impostazioni: Modelli', () => {
     for (const campo of byTag(root, 'input')) expect(has(campo, 'h-control', 'rounded-control', 'text-body'), campo.attrs.placeholder ?? '').toBe(true)
     expect(findAll(root, (n) => n.attrs.placeholder === 'Nome')).toHaveLength(1)
     const salva = byTag(root, 'button').filter((b) => textOf(b) === 'Salva')[0]!
-    expect(has(salva, 'h-control', 'rounded-full', 'bg-primary')).toBe(true)
+    expect(has(salva, 'h-control', 'rounded-button', 'bg-primary')).toBe(true)
     const scollega = byTag(root, 'button').filter((b) => textOf(b) === 'Scollega')[0]!
     expect(has(scollega, 'h-control-sm', 'text-destructive')).toBe(true)
     expect(has(scollega, 'bg-destructive'), 'quieta: la conferma viene dopo').toBe(false)
     const chiudi = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Chiudi')[0]!
-    expect(has(chiudi, 'h-control-sm', 'w-control-sm', 'rounded-full')).toBe(true)
+    expect(has(chiudi, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
     expect(has(byTag(chiudi, 'svg')[0]!, 'size-4')).toBe(true)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -894,7 +900,7 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     // C4: la ricerca è SearchField (l'unica dell'app): la casa da 36 col fondo tenue e il raggio dei controlli
     const cerca = byTag(root, 'input')[0]!
     expect(cerca.attrs.placeholder).toBe('Cerca (Ollama, Anthropic…)')
-    expect(has(cerca.parent!, 'h-control', 'rounded-control', 'bg-muted')).toBe(true)
+    expect(has(cerca.parent!, 'h-row-side', 'rounded-field', 'border-input', 'bg-popover')).toBe(true)
     // le etichette di gruppo: l\u2019intestazione di gruppo del sistema
     for (const nome of ['Sul tuo Mac', 'Con una chiave', 'Un altro server']) {
       const etichetta = byTag(root, 'h3').filter((n) => textOf(n) === nome)[0]
@@ -906,7 +912,7 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     expect(righe.length).toBeGreaterThanOrEqual(5)
     for (const riga of righe) {
       expect(has(riga, 'min-h-row', 'py-row-pad', 'gap-row-gap'), textOf(riga)).toBe(true)
-      expect(has(byTag(riga, 'span')[0]!, 'size-8', 'shrink-0', 'place-items-center')).toBe(true)
+      expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center')).toBe(true)
       expect(textOf(riga)).toContain('Collega')
     }
     // il nome è il titolo della riga (le sonde leggono i bottoni per nome: qui è un nodo suo)
@@ -917,7 +923,8 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     expect(findAll(righe[0]!.parent!, () => true).filter((n) => n !== righe[0]).length).toBeGreaterThan(0)
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -927,14 +934,15 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
     const chiave = findAll(root, (n) => n.attrs.id === 'sandbot-addprovider-key')[0]!
     expect(has(chiave, 'h-control', 'rounded-control', 'text-body')).toBe(true)
     const indietro = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Indietro')[0]!
-    expect(has(indietro, 'h-control-sm', 'w-control-sm', 'rounded-full')).toBe(true)
+    expect(has(indietro, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
     expect(has(byTag(indietro, 'svg')[0]!, 'size-4')).toBe(true)
     const collega = byTag(root, 'button').filter((b) => textOf(b).startsWith('Collega Anthropic'))[0]!
-    expect(has(collega, 'h-control', 'rounded-full', 'bg-primary', 'w-full')).toBe(true)
+    expect(has(collega, 'h-control', 'rounded-button', 'bg-primary', 'w-full')).toBe(true)
     expect(textOf(root)).toContain('La chiave resta nel Portachiavi del Mac.')
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
   })
@@ -942,7 +950,7 @@ describe('DS4 Impostazioni: il foglio «Aggiungi provider»', () => {
   it('passo 2 (sul tuo Mac): «Cerca di nuovo» la pillola piena; i risultati righe a filo con «Collegato»', () => {
     const root = htmlOf(createElement(AddProviderSheet, { initialKind: 'ollama', onClose: () => undefined, onSaved: () => undefined }))
     const cerca = byTag(root, 'button').filter((b) => textOf(b) === 'Cerca di nuovo')[0]!
-    expect(has(cerca, 'h-control', 'rounded-full', 'bg-primary', 'w-full')).toBe(true)
+    expect(has(cerca, 'h-control', 'rounded-button', 'bg-primary', 'w-full')).toBe(true)
     expect(textOf(root)).toContain('Cerco Ollama sul tuo Mac (porta 11434).')
   })
 })
@@ -972,7 +980,8 @@ describe('DS4 Impostazioni: «Uso e costi»', () => {
     const classi = everyClass(dentro).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(classi.filter((c) => /(?:^|\s)uppercase$|tracking-|font-display/.test(c)), 'niente maiuscoletto, e il font dei titoli solo sul titolo').toEqual([])
-    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c))).toEqual([])
+    // il bottone di parole non ha riquadro: rounded-none è il suo solo raggio ammesso
+    expect(classi.filter((c) => RADIUS_OFF_SYSTEM.test(c) && c !== 'rounded-none')).toEqual([])
     expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
   })
 
@@ -989,16 +998,16 @@ describe('DS4 Impostazioni: «Uso e costi»', () => {
     const th = byTag(table, 'th')
     expect(th.map(textOf)).toEqual(['modello', 'chiamate', 'token in', 'token out', 'cache', 'costo'])
     for (const h of th) {
-      expect(has(h, 'text-caption', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap'), textOf(h)).toBe(true)
+      expect(has(h, 'text-body', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap'), textOf(h)).toBe(true)
       expect(classes(h), textOf(h)).not.toContain('uppercase')
     }
     expect(th.map((h) => classes(h).includes('text-right'))).toEqual([false, true, true, true, true, true])
     const righe = byTag(byTag(table, 'tbody')[0]!, 'tr')
     expect(righe).toHaveLength(2)
-    for (const r of righe) expect(has(r, 'h-row', 'border-t', 'border-border/50')).toBe(true)
+    for (const r of righe) expect(has(r, 'border-b', 'border-border')).toBe(true)
     const celle = byTag(righe[0]!, 'td')
     expect(celle.map((c) => classes(c).includes('text-right'))).toEqual([false, true, true, true, true, true])
-    for (const c of celle) expect(has(c, 'py-row-pad')).toBe(true)
+    for (const c of celle) expect(has(c, 'py-item-pad')).toBe(true)
     expect(textOf(celle[0]!)).toBe('openai-compatible:finto')
     expect(has(byTag(celle[0]!, 'span')[1]!, 'font-mono')).toBe(true)
     // i numeri come li scrive la lingua dell'interfaccia (in italiano: 2.496)
