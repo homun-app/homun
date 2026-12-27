@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { useStore, api } from '../store'
-import type { AutoReviewSettings, MainModel } from '../../../shared/types'
+import type { MainModel } from '../../../shared/types'
 import { DEFAULT_AUTO_REVIEW } from '../../../shared/types'
 import { appearance } from '../bot/use-bot'
 import { BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
@@ -20,7 +20,7 @@ import type { UiLanguageSetting } from '../../../shared/ui-language'
 import { SUPPORTED_UI_LANGUAGES } from '../../../shared/ui-language'
 // fase design (DS3): lo spazio dei semafori di macOS, la stessa costante del main
 import { SIDEBAR_HEAD_PAD } from '../../../shared/window-frame'
-import { approvalsChoices } from '../lib/guide-steps'
+import { approvalsChoices, saveApprovalsChoice } from '../lib/guide-steps'
 import { guideMood, guideBubble, guideBubbleKey, EMPTY_GUIDE_FACTS, type GuideFacts, type GuideUiStep } from '../lib/guide-scene'
 import { boxSetupActive } from '../lib/box-setup-rows'
 import { Bot } from '../bot/Bot'
@@ -544,10 +544,7 @@ export function GuideView() {
     // finché non è tutto scritto non c'è una scelta: Continua resta spento
     setChosenApprovals(null)
     try {
-      const cfg = await api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW)
-      await api.settingsSet('approvals.mode', mode)
-      await api.settingsSet('approvals.modeSet', true)
-      await api.settingsSet('autoReview', { ...cfg, enabled: mode === 'auto' })
+      await saveApprovalsChoice(mode, { get: (k, d) => api.settingsGet(k, d), set: (k, v) => api.settingsSet(k, v) }, DEFAULT_AUTO_REVIEW)
       setChosenApprovals(mode)
     } catch {
       setApprovalsFailed(true)
