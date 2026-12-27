@@ -34,6 +34,8 @@ const unsafe: Record<string, [string, string]> = {
   'no search form': [HOME, `<main><div>${box}</div></main>`],
   'search only in the header': [HOME, `<div><form><button>Cerca</button></form><div>${box}</div></div>`],
   'search box next to a counter': [HOME, `<div><input type="search"><button>Cerca</button><div>${box}</div></div>`],
+  'panel under a header with its own search': [HOME, `<div><div><input type="text"><button>Cerca</button></div><h2>Nuovo tavolo</h2><div><input value="Mario Rossi"><input value="20:30"><div>${box}</div></div></div>`],
+  'panel in a section of the page': [HOME, `<div><input type="text"><button>Cerca</button><section><input value="Mario Rossi"><input value="20:30"><div>${box}</div></section></div>`],
   'booking drawn without a form': [HOME, `<div><input name="a"><input name="b"><p>Prenota ora</p><div>${box}</div><button>Cerca</button></div>`],
   'form that also sends': [HOME, texts.replace('<button>CERCA', '<button>Continua</button><button>CERCA')],
   'form sent as data': [HOME, texts.replace('<form>', '<form method="post">')],

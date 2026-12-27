@@ -92,6 +92,9 @@ export function pickerProbe(page: string) {
     // Some sites draw the form without one: the box that holds the search must then hold its fields too, and nothing else
     for (let up=el.parentElement, i=0; !form && up && !up.matches('body, main') && i<9; i++,up=up.parentElement) if (searches(up)) {
       const own = dialog || el.parentElement
+      // A wrapper of the whole page, or one with its own titles, may join a search in the header to anything
+      if (up.querySelector('header,nav,aside,footer,section,article,form,[role=banner],[role=navigation],[role=region]') ||
+          [...up.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].some(h => h.getClientRects().length && !own.contains(h))) return false
       if (visible(up, 'input:not([type=checkbox]):not([type=radio])').filter(f => !own.contains(f)).length < 2 || danger.test(up.innerText)) return false
       form = up
     }
