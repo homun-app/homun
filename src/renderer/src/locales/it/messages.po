@@ -78,6 +78,10 @@ msgstr "…e una voce senza nome: chiede sempre l'approvazione"
 msgid "…grafico…"
 msgstr "…grafico…"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid ".{ext}"
+msgstr ".{ext}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "folders.isProtectedRoot"
@@ -178,11 +182,6 @@ msgstr "[task n. {id}{hasTitle, select, yes { \"{title}\"} other {}} — per chi
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{0, plural, one {, # modello} other {, # modelli}}"
 msgstr "{0, plural, one {, # modello} other {, # modelli}}"
-
-#. placeholder {0}: i.fileSize ?? 0
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "{0, plural, one {# byte} other {# byte}}"
-msgstr "{0, plural, one {# byte} other {# byte}}"
 
 #. placeholder {0}: group.steps.length
 #. placeholder {0}: rows.length
@@ -497,6 +496,10 @@ msgstr "{bot} vuole cercare in {folder}"
 #: src/renderer/src/components/OwnRequest.tsx
 msgid "{bot} vuole leggere i file in {folder}"
 msgstr "{bot} vuole leggere i file in {folder}"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "{bot}, {date}"
+msgstr "{bot}, {date}"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# comando nel computer, senza rete} other {# comandi nel computer, senza rete}}"
@@ -1451,6 +1454,10 @@ msgstr "anche in {0}"
 msgid "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 msgstr "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Ancora nessun documento"
+msgstr "Ancora nessun documento"
+
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Ancora nessun lavoro"
 msgstr "Ancora nessun lavoro"
@@ -1708,6 +1715,7 @@ msgstr "Apri la barra (⌘\\)"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/LibraryPanel.tsx
 msgid "Apri la chat"
 msgstr "Apri la chat"
 
@@ -1801,6 +1809,7 @@ msgstr "Archivia la squadra"
 msgid "Archivia squadra"
 msgstr "Archivia squadra"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Archiviata: non compare in Libreria finché non la ripristini."
 msgstr "Archiviata: non compare in Libreria finché non la ripristini."
@@ -2455,8 +2464,8 @@ msgid "Cerca per nome…"
 msgstr "Cerca per nome…"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "Cerca per titolo…"
-msgstr "Cerca per titolo…"
+msgid "Cerca per titolo"
+msgstr "Cerca per titolo"
 
 #: src/renderer/src/lib/activity.ts
 msgid "cerca sul web…"
@@ -2664,6 +2673,16 @@ msgstr "chiedi"
 msgid "Chiedi"
 msgstr "Chiedi"
 
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Chiedi a {0}"
+msgstr "Chiedi a {0}"
+
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Chiedi a {0} di cambiarlo"
+msgstr "Chiedi a {0} di cambiarlo"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Chiedi al bot di ricordare una preferenza."
 msgstr "Chiedi al bot di ricordare una preferenza."
@@ -2736,6 +2755,7 @@ msgstr "Chiudi confronto"
 msgid "Chiudi i membri di {0}"
 msgstr "Chiudi i membri di {0}"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Chiudi il pannello"
 msgstr "Chiudi il pannello"
@@ -4202,6 +4222,10 @@ msgstr "documento non trovato"
 msgid "documento non trovato"
 msgstr "documento non trovato"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Documento non trovato."
+msgstr "Documento non trovato."
+
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "C’è una domanda più recente. Routine invariate."
 msgstr "C’è una domanda più recente. Routine invariate."
@@ -4687,7 +4711,6 @@ msgstr "Fermo"
 msgid "fiducia: {pluginTrust} · commit {0}{1}"
 msgstr "fiducia: {pluginTrust} · commit {0}{1}"
 
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "file"
 msgstr "file"
@@ -4793,11 +4816,13 @@ msgstr "File, comandi e letture fanno da soli; i clic sui siti li controlla il r
 msgid "File, comandi e letture fanno da soli. Dati tuoi, pagamenti e invii chiedono sempre a te."
 msgstr "File, comandi e letture fanno da soli. Dati tuoi, pagamenti e invii chiedono sempre a te."
 
-#. placeholder {0}: item?.fileName
-#. placeholder {1}: item?.fileSize
+#. placeholder {0}: i.fileName
+#. placeholder {0}: item.fileName
+#. placeholder {1}: i.fileSize
+#. placeholder {1}: item.fileSize
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "File: {0} ({1} byte) — esportalo per vederlo."
-msgstr "File: {0} ({1} byte) — esportalo per vederlo."
+msgid "File: {0} ({1} byte)"
+msgstr "File: {0} ({1} byte)"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Filtra per esito"
@@ -4861,6 +4886,10 @@ msgstr "Fissa in alto"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Fissati"
 msgstr "Fissati"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Fissato"
+msgstr "Fissato"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5029,6 +5058,10 @@ msgstr "Giudizio iniziale"
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Grafica"
 msgstr "Grafica"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Grafici"
+msgstr "Grafici"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "grafico"
@@ -6260,6 +6293,7 @@ msgstr "In preparazione…"
 msgid "In preparazione… {pct}%"
 msgstr "In preparazione… {pct}%"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "In questa pagina"
 msgstr "In questa pagina"
@@ -6434,6 +6468,7 @@ msgstr "Intestazioni: {0}"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/DraftCard.tsx
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 #: src/renderer/src/components/WidgetCard.tsx
@@ -6505,6 +6540,7 @@ msgstr "Invio non riuscito: {error}"
 msgid "Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore."
 msgstr "Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore."
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Invio non riuscito. Riprova."
@@ -6716,10 +6752,6 @@ msgstr "La disinstallazione non è riuscita: prova di nuovo."
 #: src/shared/ui-messages.ts
 msgid "boxSetup.verifySignature"
 msgstr "La firma del pacchetto non risulta di Apple: l’ho cancellato."
-
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "La libreria è vuota: i documenti, i grafici e i file che i bot preparano finiscono qui."
-msgstr "La libreria è vuota: i documenti, i grafici e i file che i bot preparano finiscono qui."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "La libreria supera 2 GB: valuta cosa cancellare (nessun blocco automatico)."
@@ -7000,7 +7032,6 @@ msgstr "Libreria · v{0}"
 msgid "Libreria non disponibile"
 msgstr "Libreria non disponibile"
 
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Libreria non disponibile."
 msgstr "Libreria non disponibile."
@@ -7286,6 +7317,11 @@ msgstr "Messaggio"
 msgid "Messaggio dalla mappa"
 msgstr "Messaggio dalla mappa"
 
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Messaggio inviato a {0}."
+msgstr "Messaggio inviato a {0}."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.unknownMethod"
@@ -7560,6 +7596,7 @@ msgid "Mostra tutte le regole ({count})"
 msgstr "Mostra tutte le regole ({count})"
 
 #. placeholder {0}: headings.length
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Mostra tutti ({0})"
 msgstr "Mostra tutti ({0})"
@@ -7790,6 +7827,7 @@ msgstr "Nessun plugin con un segreto salvato."
 msgid "Nessun revisore. Le azioni non verificabili richiedono conferma."
 msgstr "Nessun revisore. Le azioni non verificabili richiedono conferma."
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessun risultato"
@@ -8187,6 +8225,10 @@ msgstr "Non riesco a collegarmi: riprova."
 msgid "Non riesco a leggere che cosa serve su questo Mac."
 msgstr "Non riesco a leggere che cosa serve su questo Mac."
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Non riesco a leggere i file della chat."
+msgstr "Non riesco a leggere i file della chat."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Non riesco a leggere l’uso dei modelli."
 msgstr "Non riesco a leggere l’uso dei modelli."
@@ -8473,6 +8515,7 @@ msgstr "Occupato"
 msgid "Ocra"
 msgstr "Ocra"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "oggi"
@@ -8671,7 +8714,6 @@ msgid "pagina"
 msgstr "pagina"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Pagina"
@@ -8708,6 +8750,12 @@ msgstr "Pagina precedente"
 msgid "Pagina successiva"
 msgstr "Pagina successiva"
 
+#. placeholder {0}: i.currentVersion
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Pagina, versione {0}"
+msgstr "Pagina, versione {0}"
+
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
 msgstr "Pagine"
@@ -9242,6 +9290,10 @@ msgstr "Protezione"
 msgid "Prova"
 msgstr "Prova"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Prova a cambiare la ricerca o i filtri."
+msgstr "Prova a cambiare la ricerca o i filtri."
+
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Prova con altre parole."
@@ -9462,6 +9514,10 @@ msgstr "Quasi dimenticato: alcuni byte restano nel registro delle scritture e ve
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Quelle che elimini restano qui finché non le dimentichi per sempre."
 msgstr "Quelle che elimini restano qui finché non le dimentichi per sempre."
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Quello che i bot scrivono per te arriva qui."
+msgstr "Quello che i bot scrivono per te arriva qui."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Quello del bot"
@@ -11705,8 +11761,8 @@ msgid "Torna alla libreria"
 msgstr "Torna alla libreria"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "torna alla lista"
-msgstr "torna alla lista"
+msgid "Torna alla lista"
+msgstr "Torna alla lista"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Torna alla squadra"
@@ -12171,6 +12227,10 @@ msgstr "Uscita, dollari per milione di token"
 msgid "Uso e costi"
 msgstr "Uso e costi"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "v{v}"
+msgstr "v{v}"
+
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Va bene, uso quello nel cloud di Ollama."
 msgstr "Va bene, uso quello nel cloud di Ollama."
@@ -12328,6 +12388,17 @@ msgstr "versione {version}"
 msgid "Versione {version}"
 msgstr "Versione {version}"
 
+#. placeholder {0}: content.authorName
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versione {version} di {0}"
+msgstr "Versione {version} di {0}"
+
+#. placeholder {0}: formatDate(item.updatedAt, { day: 'numeric', month: 'long' })
+#. placeholder {1}: content.authorName
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versione {version}, aggiornata il {0} da {1}"
+msgstr "Versione {version}, aggiornata il {0} da {1}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione e aggiornamenti"
 msgstr "Versione e aggiornamenti"
@@ -12349,14 +12420,14 @@ msgstr "Versione originale confermata"
 msgid "versione ripristinata"
 msgstr "versione ripristinata"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versioni"
+msgstr "Versioni"
+
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Versioni precedenti"
 msgstr "Versioni precedenti"
-
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "Versioni:"
-msgstr "Versioni:"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -12527,6 +12598,7 @@ msgstr "squadra · {0}"
 msgid "Squadre"
 msgstr "Squadre"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Esportazione non riuscita. Riprova."
 msgstr "Esportazione non riuscita. Riprova."
@@ -13317,6 +13389,10 @@ msgstr "Destinazione"
 msgid "Esporta skill"
 msgstr "Esporta skill"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Esportalo per vederlo."
+msgstr "Esportalo per vederlo."
+
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Esportazione non completata. Riapri l’anteprima."
 msgstr "Esportazione non completata. Riapri l’anteprima."
@@ -13907,6 +13983,7 @@ msgstr "Aggiungi al bot"
 msgid "API di lettura"
 msgstr "API di lettura"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Caricamento…"

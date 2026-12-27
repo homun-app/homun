@@ -772,12 +772,13 @@ try {
     check('B4: la Libreria si apre dalla barra', opened)
     if (!opened) return
     // se la vista è quella a lista, si torna alla griglia (il pulsante «Griglia»)
-    await sonda.eval(`document.querySelector('[data-testid="library-panel"] button[aria-label="Griglia"]')?.click(); return true`)
+    await sonda.eval(`document.querySelector('[data-testid="library-grid"]')?.click(); return true`)
     await sonda.attendi(`!!document.querySelector('[data-testid="library-card"]')`, { entro: 5_000, motivo: 'la vista a griglia' }).catch(() => undefined)
     const cards = await sonda.eval(`return [...document.querySelectorAll('[data-testid="library-card"]')].length`)
     const gridMenus = await sonda.eval(`return [...document.querySelectorAll('[data-testid^="library-menu-grid-"]')].length`)
     check('B4: OGNI documento in griglia ha il menu ⋯', cards >= 3 && gridMenus === cards, `${cards} schede, ${gridMenus} menu`)
-    const previews = await sonda.eval(`return [...document.querySelectorAll('[data-testid="page-card-preview"]')].map((p) => (p.textContent ?? '').replace(/\\s+/g, ' ').trim())`)
+    await sonda.attendi(`document.querySelector('[data-testid="library-open-${ricette?.id}"] svg title')?.textContent.includes('Pastiera · 21/11')`, { entro: 5_000, motivo: 'l’anteprima della tabella' })
+    const previews = await sonda.eval(`return [...document.querySelectorAll('[data-testid="page-card-preview"], [data-testid="library-card"] svg title')].map((p) => (p.textContent ?? '').replace(/\\s+/g, ' ').trim())`)
     const rawTable = previews.filter((t) => t.includes('|---|') || t.includes('| Ricetta |'))
     check('B4: anteprima — le righe separatrici delle tabelle spariscono, le righe di tabella diventano celle separate da « · »', rawTable.length === 0 && previews.some((t) => t.includes('Ricetta · Data') && t.includes('Pastiera · 21/11')),
       JSON.stringify(previews.find((t) => /Ricetta/.test(t)) ?? previews).slice(0, 260))
@@ -842,7 +843,7 @@ try {
     check('B4: confermato, il documento è eliminato (library:delete: nemmeno tra gli archiviati)', deleted === true, deleted === null ? 'ancora in elenco' : 'assente')
 
     // ---- la lista: la casella, la barra «N selezionati», Archivia ed Elimina per tutti ----
-    await sonda.eval(`document.querySelector('[data-testid="library-panel"] button[aria-label="Elenco"]')?.click(); return true`)
+    await sonda.eval(`document.querySelector('[data-testid="library-list"]')?.click(); return true`)
     await sonda.attendi(`!!document.querySelector('[data-testid="library-row"]')`, { entro: 5_000, motivo: 'la vista a elenco' }).catch(() => undefined)
     const rest = (await sonda.rpc(`libraryList()`)).filter((d) => DOCS.some(([title]) => title === d.title))
     const rows = await sonda.eval(`return document.querySelectorAll('[data-testid="library-row"]').length`)
@@ -868,7 +869,7 @@ try {
       await sonda.attendi(`(await window.sandbot.libraryList()).find((x) => x.id === ${JSON.stringify(d.id)})?.archived === false`, { entro: 5_000, motivo: 'il documento torni in vista' }).catch(() => false)
     }
     await clic('library-filter-archived')
-    await sonda.eval(`document.querySelector('[data-testid="library-panel"] button[aria-label="Griglia"]')?.click(); return true`)
+    await sonda.eval(`document.querySelector('[data-testid="library-grid"]')?.click(); return true`)
     // la Libreria si chiude: si torna alla chat per B5
     await clicAria('Libreria')
     await sonda.attendi(`!document.querySelector('[data-testid="library-panel"]')`, { entro: 4_000, motivo: 'la Libreria si chiuda' }).catch(() => undefined)
@@ -914,9 +915,9 @@ try {
     }
     await ringChecks('la riga «Novità AI» della barra di sinistra', `[...document.querySelectorAll('aside button')].find((b) => (b.querySelector('span.truncate')?.textContent ?? '').trim() === 'Novità AI')`, 'Novità AI')
     // i bottoni griglia/lista della Libreria (l'altro posto del sintomo)
-    if (await clicAria('Libreria') && await sonda.attendi(`!!document.querySelector('[data-testid="library-panel"] button[aria-label="Elenco"]')`, { entro: 8_000, motivo: 'la Libreria con i suoi bottoni' }).catch(() => false)) {
-      await ringChecks('il bottone «Elenco» della Libreria', `document.querySelector('[data-testid="library-panel"] button[aria-label="Elenco"]')`, '')
-      await ringChecks('il bottone «Griglia» della Libreria', `document.querySelector('[data-testid="library-panel"] button[aria-label="Griglia"]')`, '')
+    if (await clicAria('Libreria') && await sonda.attendi(`!!document.querySelector('[data-testid="library-list"]')`, { entro: 8_000, motivo: 'la Libreria con i suoi bottoni' }).catch(() => false)) {
+      await ringChecks('il bottone «Elenco» della Libreria', `document.querySelector('[data-testid="library-list"]')`, 'Elenco')
+      await ringChecks('il bottone «Griglia» della Libreria', `document.querySelector('[data-testid="library-grid"]')`, 'Griglia')
       await clicAria('Libreria')
     } else {
       check('B5: la Libreria si apre per provare i bottoni griglia/lista', false, 'Libreria non aperta')

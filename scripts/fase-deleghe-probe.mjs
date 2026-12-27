@@ -519,10 +519,6 @@ try {
   await pageEval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Libreria')?.click(); return true`)
   const libSeen = await waitDom(`document.body.textContent.includes('Ricettario — indice')`, 10_000, 400)
   check('D6: l\'indice è nella Libreria', libSeen)
-  // R3 (fase ritocchi-beta18): il clic mira la RIGA della Libreria — il
-  // bottone omonimo nella chat (la DocumentCard, PRIMA nel DOM) aprirebbe la
-  // pagina SENZA chiudere la Libreria, che resta SOPRA a coprirla: era il
-  // difetto della cattura 2 (la griglia a schermo col documento nel DOM)
   const opened = await pageEval(`
     const panel = document.querySelector('[data-testid="library-panel"]')
     const b = panel ? [...panel.querySelectorAll('button')].find((x) => x.textContent.trim().includes('Ricettario — indice')) : null
@@ -530,12 +526,17 @@ try {
     b.click()
     return true
   `)
-  // «a pagina intera» vuol dire DAVVERO a schermo: la pagina copre il centro
-  // (elementFromPoint), non solo esiste nel DOM
+  // Check visibility at the center of the actual column, including the overlay layout.
+  const indexVisible = `(() => {
+    const panel = document.querySelector('[data-testid="library-panel"] aside[data-testid="page-view"]')
+    if (!panel?.innerText.includes('Dolci')) return false
+    const box = panel.getBoundingClientRect()
+    return panel.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+  })()`
   const pageOpen = opened && await waitDom(
-    `document.querySelector('[data-testid="page-view"]') !== null && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[data-testid="page-view"]') !== null && document.body.textContent.includes('Dolci')`,
+    indexVisible,
     10_000, 400)
-  check('D6: il clic apre l\'indice a pagina intera (la pagina COPRE lo schermo)', pageOpen)
+  check('D6: il clic apre l\'indice nella colonna visibile', pageOpen)
   if (pageOpen) {
     // NESSUN anchor con href relativo: solo http(s)/mailto possono avere href
     const badHrefs = await pageEval(`
@@ -558,13 +559,8 @@ try {
     const rightDoc = libClick && await waitDom(`document.querySelector('[data-testid="page-title-pill"]')?.textContent.includes('Pastiera napoletana')`, 10_000, 400)
     check('D6: il clic su lib_… apre il documento GIUSTO (Pastiera napoletana)', rightDoc)
     // torna all'indice per il link https
-    await pageEval(`document.querySelector('[data-testid="page-close"]')?.click(); return true`)
+    await pageEval(`document.querySelector('[data-testid="page-view"] [data-col-head="colonna"] > button')?.click(); return true`)
     await sleep(400)
-    // R3 (fase ritocchi-beta18): la RIAPERTURA dell'indice prima dello scatto
-    // è un CHECK («D6: l'indice riaperto prima della cattura»), non
-    // un'attesa muta — la cattura scatta SOLO a documento aperto E a schermo
-    // (la pagina copre il centro), coi TRE tipi di link. Il clic mira la riga
-    // della Libreria, non la DocumentCard della chat (vedi sopra)
     const reopened = await pageEval(`
       const panel = document.querySelector('[data-testid="library-panel"]')
       const b = panel ? [...panel.querySelectorAll('button')].find((x) => x.textContent.trim().includes('Ricettario — indice')) : null
@@ -572,7 +568,7 @@ try {
       return false
     `)
     const viewAperta = reopened === true && await waitDom(
-      `document.querySelector('[data-testid="page-view"]') !== null && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[data-testid="page-view"]') !== null && document.body.textContent.includes('Dolci')`,
+      indexVisible,
       10_000, 400)
     check('D6: l\'indice riaperto prima della cattura', viewAperta, reopened === true ? 'page-view aperta' : 'bottone dell\'indice non trovato')
     // la cattura si scatta solo a documento APERTO, coi TRE tipi di link

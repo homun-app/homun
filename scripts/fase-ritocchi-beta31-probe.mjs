@@ -1225,12 +1225,12 @@ try {
         await s.attendi(`!!document.querySelector('[data-testid="library-panel"]')`, { entro: 8_000, motivo: 'pannello Libreria aperto ' + JSON.stringify(libClicked) })
         await s.attendi(`!!document.querySelector('[data-testid="library-open-${r8DocId}"]')`, { entro: 8_000, motivo: 'documento lungo in Libreria' })
         await s.eval(`document.querySelector('[data-testid="library-open-${r8DocId}"]')?.click(); return true`)
-        await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 8_000, motivo: 'documento lungo aperto' })
+        await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="colonna"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="colonna"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 8_000, motivo: 'documento lungo aperto' })
         await chiudiBarraOCassetto()
         const mDoc = await misuraTestata(`${tag}/${w}/documento`)
         checked++
         if (mDoc.error || mDoc.textCount === 0 || mDoc.hits.length > 0) violations.push(mDoc)
-        await s.eval(`document.querySelector('[data-testid="page-close"]')?.click(); return true`)
+        await s.eval(`document.querySelector('[data-testid="page-view"] [data-col-head="colonna"] > button').click(); return true`)
         await s.attendi(`!document.querySelector('[data-testid="page-view"]')`, { entro: 5_000, motivo: 'documento chiuso' }).catch(() => undefined)
 
         // 4) Plugin
