@@ -40,7 +40,7 @@ beforeEach(() => { capture.els.length = 0 })
 
 /** Ciò che rende riconoscibile ogni variante: fondo, colore del testo, il passaggio del mouse. */
 const FIRME: Record<string, string[]> = {
-  primary: ['bg-primary', 'text-primary-foreground', 'hover:bg-primary-hover', 'font-medium', 'border-transparent'],
+  primary: ['bg-primary', 'text-primary-foreground', 'hover:bg-primary-hover', 'font-medium', 'border-primary'],
   secondary: ['border-input', 'text-foreground', 'hover:bg-accent', 'font-normal'],
   ghost: ['border-transparent', 'text-foreground', 'hover:bg-accent', 'font-normal'],
   destructive: ['border-input', 'text-destructive', 'hover:bg-accent', 'font-normal']

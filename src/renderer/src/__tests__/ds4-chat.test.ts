@@ -129,7 +129,7 @@ describe('fase aspetto (A4): i due ritocchi minimi della colonna chat', () => {
     // nessuna variante scritta: è il default di Button (primary)
     expect(source('../components/Chat.tsx')).toMatch(/<Button type="submit" icon aria-label=\{t`Invia`\} title=\{t`Invia`\} disabled=\{!text\.trim\(\) \|\| draft\.busy\}>/)
     // e il primary ha il suo verde anche al passaggio
-    expect(source('../components/ui/button.tsx')).toMatch(/primary:\s*'bg-primary text-primary-foreground hover:bg-primary-hover/)
+    expect(source('../components/ui/button.tsx')).toMatch(/primary:\s*'border-primary bg-primary text-primary-foreground hover:bg-primary-hover/)
     // spento è lo stesso bottone al 45%; mentre lavora resta pieno
     expect(source('../components/ui/button.tsx')).toMatch(/disabled:pointer-events-none disabled:opacity-45 disabled:aria-busy:opacity-100/)
   })

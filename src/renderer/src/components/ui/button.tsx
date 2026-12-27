@@ -36,7 +36,7 @@ const buttonClasses = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover font-medium text-body',
+        primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover font-medium text-body',
         secondary: 'border-input text-foreground hover:bg-accent text-body',
         ghost: 'text-foreground hover:bg-accent text-body',
         destructive: 'border-input text-destructive hover:bg-accent text-body',
