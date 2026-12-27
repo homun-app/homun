@@ -870,7 +870,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     }
   }
   // The files of a copy opened just before a stop: on this Mac they land now, in the box when it starts.
-  if (existsSync(join(dataDir(), COPY_FILES_DIR))) void import('../main/templates/copy-files').then(m => m.landNow())
+  if (existsSync(join(dataDir(), COPY_FILES_DIR))) void import('../main/templates/copy-files').then(m => m.resumeFiles()).catch(e => console.warn('[copy]', e))
   // fase mcp-setup (M5.3): il gateway può finalmente svegliare il worker
   gatewayWorker = worker
 

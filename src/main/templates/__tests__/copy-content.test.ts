@@ -6,7 +6,7 @@ import { TEST_TMP_BASE } from '../../../test-tmp'
 import { exportCopy, importCopy, previewCopy } from '../copy'
 import { landFiles, plainPath } from '../copy-files'
 import { addGrant, appendEntry, createAgent, dataDir, db, getEntries, listAgents, memoryContextFloor, setDataDir, setSetting, updateAgent } from '../../store/db'
-import { addGroupMessage, createGroup, getGroupCursor, groupMessages, listGroups } from '../../store/groups'
+import { addGroupMessage, botPostsLastHour, createGroup, getGroupCursor, groupMessages, listGroups } from '../../store/groups'
 import { closeMemoryEngine, openMemoryEngine } from '../../memory/engine'
 import { backfillStory, searchHistory, storyRefOf } from '../../memory/history-store'
 import { boxRoot, ensureBoxContainer, setDockerRunnerForTests } from '../../sandbox'
@@ -39,6 +39,7 @@ function seed(box: string, lea: string) {
   put(join(box, 'home', lea, '.netrc'), 'machine x')
   put(join(box, 'home', lea, 'chiave.txt'), '-----BEGIN OPENSSH PRIVATE KEY-----')
   put(join(box, 'home', lea, 'credentials.json'), '{}')
+  put(join(box, 'home', lea, 'registro.log'), 'x'.repeat(3_000_000) + '\npassword: segretissima')
   put(join(box, 'home', lea, 'app', 'node_modules', 'x.js'), '1')
   symlinkSync('/etc/hosts', join(box, 'home', lea, 'fuori'))
   put(join(box, 'workspace', 'comune.md'), '# Comune')
@@ -87,7 +88,7 @@ it('writes chats and files anyone can read, without steps, waiting sends, keys o
   const all = files.map(f => readFileSync(join(made.folder, f), 'utf8')).join('\n')
   for (const no of ['segretissima', 'ROUTINE DI SISTEMA', 'DETTO DA UGO', 'NON ANCORA CONSEGNATO', 'CARD', 'web_fetch', 'BEGIN OPENSSH', 'machine x', 'comando_mac']) expect(all).not.toContain(no)
   const readme = readFileSync(join(made.folder, 'LEGGIMI.md'), 'utf8')
-  for (const said of ['Lea: conversazioni (1)', 'file/Lea/chiave.txt', 'file/Lea/credentials.json']) expect(readme).toContain(said)
+  for (const said of ['Lea: conversazioni (1)', 'file/Lea/chiave.txt', 'file/Lea/credentials.json', 'file/Lea/registro.log', 'file/Lea/fuori']) expect(readme).toContain(said)
 })
 
 it('brings chats and files into an empty profile, where old requests and permissions stay dead', async () => {
@@ -102,7 +103,7 @@ it('brings chats and files into an empty profile, where old requests and permiss
   expect(rows.map(e => [e.kind, e.role, e.content])).toEqual([
     ['message', 'user', 'Quanto costano le viti di Rossi?'], ['send-message', 'assistant', 'Dodici euro.'],
     ['message', 'user', '[Messaggio non incluso: sembra contenere una chiave o una password]'],
-    ['send-message', 'assistant', 'rossi@example.com: Viti\n\nBuongiorno'], ['send-message', 'assistant', 'Quale misura?\n- M4\n- M6'], ['notice', 'system', '']])
+    ['send-message', 'assistant', 'rossi@example.com: Viti\n\nBuongiorno'], ['send-message', 'assistant', 'Quale misura?\n- M4\n- M6'], ['notice', 'system', expect.stringMatching(/^Fin qui la conversazione arriva dalla copia/)]])
   expect(rows.slice(0, -1).every(e => e.meta?.imported === true && e.meta.approvalId === undefined && e.meta.status === undefined)).toBe(true)
   for (const digest of ['offline', 'any']) expect(getEntries(lea.id, memoryContextFloor(lea.id, digest, false))).toEqual([])
   for (const t of ['grants', 'approvals']) expect(db().prepare('SELECT * FROM ' + t).all()).toEqual([])
@@ -111,7 +112,8 @@ it('brings chats and files into an empty profile, where old requests and permiss
   const team = listGroups()[0]!
   const posts = groupMessages(team.id)
   expect(posts.map(m => [m.author_kind, m.author_id, m.text])).toEqual([['user', null, 'Chi compra?'], ['agent', ugo.id, 'Compro io.'], ['system', null, 'Pia: Ciao a tutti']])
-  for (const id of [lea.id, ugo.id]) expect(groupMessages(team.id, getGroupCursor(team.id, id))).toEqual([])
+  for (const id of [lea.id, ugo.id, createAgent('Nuovo', '').id]) expect(groupMessages(team.id, getGroupCursor(team.id, id))).toEqual([])
+  expect(botPostsLastHour(team.id, Date.now())).toBe(0)
 
   const home = join(boxRoot(), 'home', lea.id)
   expect(readFileSync(join(home, 'foto.bin'))).toEqual(bytes)
@@ -214,7 +216,7 @@ function computer() {
   const box = join(root, 'box' + ++round)
   mkdirSync(join(box, 'home'), { recursive: true }); mkdirSync(join(box, 'workspace'))
   const bin = join(root, 'bin' + round)
-  put(join(bin, 'tar'), `#!/bin/dash\nfor a do shift; case $a in --format=gnu) a=--format=gnutar;; --ignore-failed-read) continue;; esac; set -- "$@" "$a"; done\nexec /usr/bin/tar "$@"\n`, 0o755)
+  put(join(bin, 'tar'), `#!/bin/dash\nfor a do shift; case $a in --format=gnu) a=--format=gnutar;; --ignore-failed-read) continue;; --hard-dereference) continue;; esac; set -- "$@" "$a"; done\nexec /usr/bin/tar "$@"\n`, 0o755)
   const here = (s: string) => s.replaceAll('/box', box)
   const state = { on: true, calls: 0, moves: Infinity }
   setActiveEngineForTests('docker')
@@ -299,12 +301,17 @@ it('finishes a landing that stopped halfway, without losing or doubling a file',
   pc.state.on = false
   await importCopy(folder, (await previewCopy(folder)).digest)
   pc.state.on = true
-  pc.state.moves = 2
+  pc.state.moves = 3
   expect(await landFiles(Date.now() + 120_000)).toBe(false)
   const lea = listAgents().find(a => a.name === 'Lea')!, home = join(pc.box, 'home', lea.id)
   expect(readdirSync(home).length).toBe(2)
+  // Meanwhile the bot takes a name that was still on its way.
+  put(join(home, 'preventivi'), 'del bot')
   pc.state.moves = Infinity
   expect(await landFiles(Date.now() + 240_000)).toBe(true)
+  expect(readFileSync(join(home, 'preventivi'), 'utf8')).toBe('del bot')
+  const aside = tree(pc.box).filter(f => f.includes('/Homun '))
+  expect(aside).toEqual([expect.stringMatching(/\/Homun [\d-]+\/preventivi\/Rossi è qui\.csv$/)])
   expect(tree(pc.box)).toEqual([
-    `home/${lea.id}/${'a'.repeat(60)}/${'b'.repeat(60)}.txt`, `home/${lea.id}/calcola.sh`, `home/${lea.id}/foto.bin`, `home/${lea.id}/preventivi/Rossi è qui.csv`, 'workspace/comune.md'])
+    `home/${lea.id}/${'a'.repeat(60)}/${'b'.repeat(60)}.txt`, `home/${lea.id}/calcola.sh`, `home/${lea.id}/foto.bin`, `home/${lea.id}/preventivi`, 'workspace/comune.md'].concat(aside).sort())
 })

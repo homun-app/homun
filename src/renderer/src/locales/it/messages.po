@@ -13180,3 +13180,8 @@ msgstr "Tu"
 #: src/shared/ui-messages.ts
 msgid "copyFile.off"
 msgstr "Tutti i file degli assistenti: il loro computer non era disponibile"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.archivedTeam"
+msgstr "team archiviato"

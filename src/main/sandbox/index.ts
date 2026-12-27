@@ -724,8 +724,14 @@ export async function ensureBoxContainer(): Promise<void> {
     await refreshBoxRuntime().catch(() => undefined)
     throw e
   }
-  // Files of an opened copy land before anyone looks for them. Its own commands skip this chain.
-  if (sandboxMode() === 'box' && existsSync(join(dataDir(), COPY_FILES_DIR))) await (await import('../templates/copy-files')).landFiles()
+  // Files of an opened copy land now. A small copy is there before anyone looks for it, a large one
+  // goes on by itself: the computer never waits for it. Its own commands skip this chain.
+  if (sandboxMode() === 'box' && existsSync(join(dataDir(), COPY_FILES_DIR))) {
+    const { landFiles } = await import('../templates/copy-files')
+    let timer: NodeJS.Timeout | undefined
+    await Promise.race([landFiles(), new Promise(done => { timer = setTimeout(done, 10_000) })])
+    clearTimeout(timer)
+  }
 }
 
 async function ensureBoxContainerUnchecked(): Promise<void> {

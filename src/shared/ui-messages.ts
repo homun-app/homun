@@ -1144,6 +1144,7 @@ export const UI = {
   copyFileYou: msg({ id: 'copyFile.you', message: 'Tu' }),
   copyFileSecret: msg({ id: 'copyFile.secret', message: '[Messaggio non incluso: sembra contenere una chiave o una password]' }),
   copyFileArchived: msg({ id: 'copyFile.archived', message: 'assistente archiviato' }),
+  copyFileArchivedTeam: msg({ id: 'copyFile.archivedTeam', message: 'team archiviato' }),
   copyFileOff: msg({ id: 'copyFile.off', message: 'Tutti i file degli assistenti: il loro computer non era disponibile' }),
   copyChatEnd: msg({ id: 'notice.copyChatEnd', message: 'Fin qui la conversazione arriva dalla copia. L’assistente può cercarci, ma le richieste di prima non valgono più: scrivigli da qui.' })
 } as const

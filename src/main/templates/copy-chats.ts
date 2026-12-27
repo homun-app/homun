@@ -2,9 +2,10 @@
 // requests, forms and drafts to send never travel: none of them can be answered elsewhere.
 import type { SendMessageMeta, TranscriptEntry } from '../../shared/types'
 import { fields, text } from '../../shared/portable-role'
-import { db, getEntries, raiseHistoryFloor } from '../store/db'
-import { groupMessages, setGroupCursor } from '../store/groups'
+import { appendEntry, db, getEntries, raiseHistoryFloor } from '../store/db'
+import { groupMessages, raiseTeamFloor } from '../store/groups'
 import { ui } from '../ui-language'
+import { uiSystemEntry } from '../agent/turn/shared'
 import { UI } from '../../shared/ui-messages'
 
 /** `by`: the key of the assistant that spoke in a team, or its name when the copy does not hold it. */
@@ -65,31 +66,33 @@ export function checkedChat(raw: string): Said[] {
 /** Inside the transaction of the import. `imported` marks every line: the words of a file are never a request. */
 export function restoreChat(agentId: string, said: Said[]): void {
   const add = db().prepare('INSERT INTO entries(agent_id, kind, role, content, meta, created_at) VALUES(?,?,?,?,?,?)')
+  const now = Date.now()
   for (const s of said) {
+    const at = Math.min(s.at, now)
     const r = s.who === 'user'
-      ? add.run(agentId, 'message', 'user', s.text, JSON.stringify({ imported: true }), s.at)
-      : add.run(agentId, 'send-message', 'assistant', s.text, JSON.stringify({ imported: true, final: true, contaminated: true, message: { type: 'text', text: s.text } }), s.at)
+      ? add.run(agentId, 'message', 'user', s.text, JSON.stringify({ imported: true }), at)
+      : add.run(agentId, 'send-message', 'assistant', s.text, JSON.stringify({ imported: true, final: true, contaminated: true, message: { type: 'text', text: s.text } }), at)
     if (r.changes !== 1) throw Error('Message not saved')
   }
-  const end = ui(UI.copyChatEnd)
-  add.run(agentId, 'notice', 'system', '', JSON.stringify({ imported: true, ui: end }), Date.now())
+  appendEntry(uiSystemEntry(agentId, 'notice', ui(UI.copyChatEnd), { imported: true }))
   raiseHistoryFloor(agentId)
 }
 
 export function restoreTeamChat(groupId: number, said: Said[], ids: Map<string, string>, names: Map<string, string>): void {
   const add = db().prepare(`INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at)
     VALUES(?,?,?,?,?,NULL,NULL,0,0,0,?)`)
+  const now = Date.now()
   let last = 0
   for (const s of said) {
-    const by = s.by ?? ''
+    const by = s.by ?? '', at = Math.min(s.at, now)
     const id = ids.get(by)
     // An assistant the copy does not hold cannot sign a message: its name goes in the text.
-    const r = s.who === 'user' ? add.run(groupId, 'user', null, 'user', s.text, s.at)
-      : id ? add.run(groupId, 'agent', id, names.get(by)!, s.text, s.at)
-      : add.run(groupId, 'system', null, 'system', by ? `${by}: ${s.text}` : s.text, s.at)
+    const r = s.who === 'user' ? add.run(groupId, 'user', null, 'user', s.text, at)
+      : id ? add.run(groupId, 'agent', id, names.get(by)!, s.text, at)
+      : add.run(groupId, 'system', null, 'system', by ? `${by}: ${s.text}` : s.text, at)
     if (r.changes !== 1) throw Error('Message not saved')
     last = Number(r.lastInsertRowid)
   }
-  // Nobody in the team wakes up for these, nor reads them as something just asked.
-  for (const id of new Set(ids.values())) if (last) setGroupCursor(groupId, id, last)
+  // Nobody in the team reads these as something just asked, not even who joins later.
+  if (last) raiseTeamFloor(groupId, last)
 }

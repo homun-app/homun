@@ -26,7 +26,7 @@ import { uiLanguage, uiText } from '../ui-language'
 import { COPY_INTO_BOX_MAX_BYTES } from '../sandbox'
 import { cleanup, retire, serial, stage } from './personal'
 import { SHARED, dropAbandoned, exportFiles, keepFiles, landNow, plainPath, roomFor, verifiedFile, type CopiedFile } from './copy-files'
-import { chatLines, chatOf, checkedChat, portable, restoreChat, restoreTeamChat, teamChatOf, type Said } from './copy-chats'
+import { SAID_MAX_CHARS, chatLines, chatOf, checkedChat, portable, restoreChat, restoreTeamChat, teamChatOf, type Said } from './copy-chats'
 
 type Note = { body: string; tier: 'core' | 'log'; confidence: 'stated' | 'inferred' | 'external'; createdAt: string; validFrom?: string; validTo?: string }
 type Process = { title: string; prompt: string; description: string; schedule: string; timezone: string; trigger?: RoutineTrigger }
@@ -44,7 +44,9 @@ type Manifest = { format: 'homun-copy'; version: 1 | 2; createdAt: string; bots:
 const MANIFEST = 'homun.json'
 const SOURCE = 'homun:copy-import'
 const MANIFEST_BYTES = 64 * 1024 * 1024
-const CHAT_BYTES = 256 * 1024 * 1024
+// Every chat is loaded whole when it opens: past these, one stays out and is listed.
+const CHAT_BYTES = 128 * 1024 * 1024
+const CHAT_MESSAGES = 200_000
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 
 const words = () => ({
@@ -67,6 +69,7 @@ const words = () => ({
   you: uiText(UI.copyFileYou),
   secret: uiText(UI.copyFileSecret),
   archived: uiText(UI.copyFileArchived),
+  archivedTeam: uiText(UI.copyFileArchivedTeam),
   off: uiText(UI.copyFileOff),
   out: uiText(UI.copyFileOut),
 })
@@ -153,6 +156,7 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
       talks.push({ of: 's' + squads.length, name: g.name, said: teamChatOf(g.id, keys) })
     }
     for (const a of listAgentsIncludingRemoved()) if (a.archivedAt != null && a.deletedAt == null) left.push(`${a.name}: ${w.archived}`)
+    for (const g of listGroups()) if (g.archived_at && !g.deleted_at) left.push(`${g.name}: ${w.archivedTeam}`)
 
     await mkdir(join(folder, w.docs), { mode: 0o700 })
     await mkdir(join(folder, w.bots), { mode: 0o700 })
@@ -185,13 +189,14 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
       let hiddenOnes = 0
       const said = talk.said.map(({ by, ...s }): Said => {
         const body = portable(s.text)
-        if (body === null) hiddenOnes++
+        if (body === null || s.text.length > SAID_MAX_CHARS) hiddenOnes++
         return { ...s, text: body ?? w.secret, ...(by && passes(by, 200, true) ? { by: by.trim() } : {}) }
       })
       if (hiddenOnes) left.push(`${talk.name}: ${w.chats} (${hiddenOnes})`)
       if (!said.length) continue
       const name = chatName(talk.name), file = `${w.chats}/${name}.jsonl`, raw = chatLines(said)
-      if (Buffer.byteLength(raw) > CHAT_BYTES) { left.push(`${talk.name}: ${w.chats}`); continue }
+      const total = (k: 'bytes' | 'messages') => chats.reduce((n, c) => n + c[k], 0)
+      if (total('bytes') + Buffer.byteLength(raw) > CHAT_BYTES || total('messages') + said.length > CHAT_MESSAGES) { left.push(`${talk.name}: ${w.chats}`); continue }
       await put(`${w.chats}/${name}.md`, `# ${talk.name}\n\n` + said.map(s =>
         `**${s.who === 'user' ? w.you : s.by ? nameOf(s.by) ?? s.by : talk.name}**, ${new Date(s.at).toLocaleString(uiLanguage())}\n\n${s.text}`).join('\n\n') + '\n')
       await put(file, raw)
@@ -288,10 +293,10 @@ function checked(raw: string): Manifest {
     const parts = typeof v.file === 'string' ? v.file.split('/') : []
     if (parts.length !== 2 || !plainPath(v.file)) throw Error('Invalid path')
     if (!bots.some(b => b.key === v.of) && !squads.some((_, i) => v.of === 's' + (i + 1))) throw Error('Unknown chat')
-    if (stamp(v.bytes) > CHAT_BYTES) throw Error('Invalid chat')
     return { of: v.of as string, file: v.file, sha256: hash(v.sha256), bytes: v.bytes as number, messages: stamp(v.messages) }
   })
   if (new Set(chats.map(c => c.of)).size !== chats.length) throw Error('Repeated chat')
+  if (chats.reduce((n, c) => n + c.bytes, 0) > CHAT_BYTES || chats.reduce((n, c) => n + c.messages, 0) > CHAT_MESSAGES) throw Error('Too many messages')
   const files = list(m.version === 1 ? [] : m.files, 50_000).map(v => {
     fields(v, ['of', 'path', 'file', 'sha256', 'bytes', 'run'])
     const top = typeof v.file === 'string' && plainPath(v.path) && v.file.endsWith('/' + v.path) ? v.file.slice(0, -v.path.length - 1).split('/') : []
@@ -306,7 +311,7 @@ function checked(raw: string): Manifest {
 async function regular(root: string, path: string, limit: number): Promise<Buffer> {
   const wanted = join(root, path)
   if (!(await realpath(dirname(wanted)) + sep).startsWith(root + sep)) throw Error('Outside the copy')
-  const handle = await open(wanted, constants.O_RDONLY | constants.O_NOFOLLOW)
+  const handle = await open(wanted, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const s = await handle.stat()
     if (!s.isFile() || s.size > limit) throw Error('Invalid file')
@@ -327,7 +332,7 @@ async function read(folder: string) {
   }
   const chat = async (c: Chat) => {
     const data = await regular(root, c.file, c.bytes)
-    if (sha(data) !== c.sha256) throw Error('Changed chat')
+    if (sha(data) !== c.sha256 || data.reduce((n, b) => b === 10 ? n + 1 : n, 0) !== c.messages) throw Error('Changed chat')
     const said = checkedChat(new TextDecoder('utf-8', { fatal: true }).decode(data))
     if (said.length !== c.messages) throw Error('Changed chat')
     return said

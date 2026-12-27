@@ -9,6 +9,8 @@ export type PortableRole = {
   routine?: RoleRoutine
 }
 
+/** What looks like a key or a password. Nothing that matches leaves with a role, a copy or its files. */
+export const SECRET_TEXT = /-----BEGIN [\w ]*PRIVATE KEY-----|\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|\bBearer\s+\S{8,}|\b(?:password|api[_ -]?key|token|secret)\s*[:=]\s*\S+|:\/\/[^/\s]+:[^/\s]+@/i
 export const ROLE_BYTES = 128 * 1024
 
 export function fields(value: unknown, keys: string[]): asserts value is Record<string, unknown> {
@@ -21,7 +23,7 @@ export function text(value: unknown, limit: number, single = false): string {
   if (typeof value !== 'string' || !value.trim() || value.length > limit ||
     /[\p{Bidi_Control}\u200b\ufeff]/u.test(value) ||
     /\p{Cc}/u.test(single ? value : value.replace(/[\t\n\r]/g, '')) ||
-    /-----BEGIN [\w ]*PRIVATE KEY-----|\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|\bBearer\s+\S{8,}|\b(?:password|api[_ -]?key|token|secret)\s*[:=]\s*\S+|:\/\/[^/\s]+:[^/\s]+@/i.test(value)) {
+    SECRET_TEXT.test(value)) {
     throw Error('Invalid role text')
   }
   return value.trim()

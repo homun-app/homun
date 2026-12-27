@@ -9,6 +9,8 @@ import { COPY_FILES_DIR, COPY_INTO_BOX_MAX_BYTES, boxRoot, runDockerArgv, runDoc
 import { boxRuntime } from '../sandbox/box-runtime'
 import { requireBoxEngine } from '../sandbox/engine'
 import { BOX_CONTAINER, BOX_MOUNT } from '../sandbox/docker-argv'
+import { SECRET_TEXT } from '../../shared/portable-role'
+import { serial } from './personal'
 import { tarEnd, tarEntries, tarFile } from './tar'
 
 /** `of`: the key of the assistant, or 'shared' for the common folder. */
@@ -20,8 +22,6 @@ const SLICE = 32 * 1024 * 1024
 // Tools rebuild these, and hidden files are where programs keep their sign-ins.
 const REBUILT = new Set(['node_modules', '__pycache__'])
 const KEY_NAME = /\.(?:pem|p12|pfx|jks|keystore|kdbx|ppk)$|^id_(?:rsa|dsa|ecdsa|ed25519)|^(?:credentials|secrets?|passwords?|cookies|tokens?)\.(?:json|txt|ya?ml|csv|ini|toml|db|sqlite)$/i
-const KEY_TEXT = /-----BEGIN [\w ]*PRIVATE KEY(?: BLOCK)?-----|\bsk-[\w-]{20,}|\b(?:ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|\bAKIA[0-9A-Z]{16}\b/
-const TEXT_BYTES = 2 * 1024 * 1024
 
 /** A path below the folder it belongs to, with nothing hidden, nothing above and nothing a disk refuses. PURE. */
 export function plainPath(path: unknown): path is string {
@@ -30,13 +30,19 @@ export function plainPath(path: unknown): path is string {
   return parts.length <= 40 && parts.every(p => p !== '' && !p.startsWith('.') && !REBUILT.has(p) && Buffer.byteLength(p) <= 255 && !/[\\\p{Cc}]/u.test(p))
 }
 
-async function fingerprint(path: string): Promise<{ sha256: string; bytes: number }> {
+async function fingerprint(path: string): Promise<{ sha256: string; bytes: number; secret: boolean }> {
   const hash = createHash('sha256')
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
-  let bytes = 0
-  try { for await (const part of file.createReadStream({ autoClose: false })) { hash.update(part as Buffer); bytes += (part as Buffer).length } }
+  let bytes = 0, secret = false, tail = ''
+  try { for await (const part of file.createReadStream({ autoClose: false })) { 
+    hash.update(part as Buffer); bytes += (part as Buffer).length
+    // A key may sit across two reads: each one is looked at with the end of the one before.
+    const seen = tail + (part as Buffer).toString('latin1')
+    secret ||= SECRET_TEXT.test(seen)
+    tail = seen.slice(-512)
+  } }
   finally { await file.close() }
-  return { sha256: hash.digest('hex'), bytes }
+  return { sha256: hash.digest('hex'), bytes, secret }
 }
 
 // ---- out ----
@@ -54,10 +60,11 @@ async function* onThisMac(root: string, roots: string[]): AsyncGenerator<Found> 
     for (const e of inside.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (e.name.startsWith('.') || REBUILT.has(e.name)) continue
       const path = below ? `${below}/${e.name}` : e.name
-      if (e.isDirectory()) yield* walk(top, path)
+      if (e.isSymbolicLink()) yield { root: top, path, run: false, size: Infinity, write: async () => undefined }
+      else if (e.isDirectory()) yield* walk(top, path)
       else if (e.isFile()) {
-        const from = join(root, top, path), s = await lstat(from)
-        yield { root: top, path, run: (s.mode & 0o100) !== 0, size: s.size, write: to => copyFile(from, to, constants.COPYFILE_EXCL) }
+        const from = join(root, top, path), s = await lstat(from).catch(() => null)
+        yield { root: top, path, run: !!s && (s.mode & 0o100) !== 0, size: s?.size ?? Infinity, write: to => copyFile(from, to, constants.COPYFILE_EXCL) }
       }
     }
   }
@@ -67,18 +74,24 @@ async function* onThisMac(root: string, roots: string[]): AsyncGenerator<Found> 
 // Constant scripts: names enter as arguments, never as text of the shell.
 const PACK = `cd ${BOX_MOUNT} || exit 3
 out=$1; limit=$2; shift 2
+rm -f workspace/.homun-copy-*.tar
 for d do shift; [ -d "$d" ] && [ ! -L "$d" ] && set -- "$@" "$d"; done
 [ $# -gt 0 ] || { tar --format=gnu -cf "$out" -T /dev/null; exit; }
-find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o -type f -size +"$limit"c -printf '%p\\n'
+find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o \\( -type l -o -type d ! -readable -o -type f \\( -size +"$limit"c -o ! -readable \\) \\) -printf '%p\\n'
 find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o -type f ! -size +"$limit"c -print0 |
-  tar --format=gnu --ignore-failed-read --no-recursion --null -T - -cf "$out"
+  tar --format=gnu --ignore-failed-read --hard-dereference --no-recursion --null -T - -cf "$out"
 s=$?; [ $s -le 1 ]`
 const LAND = `mkdir -p "$1" && tar --no-same-owner -xf - -C "$1"`
 const FREE = `mkdir -p "$1" && find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit | wc -l`
+// One name at a time. A name taken in the meantime keeps its place, and ours goes in a folder beside it.
 const SETTLE = `[ -d "$1" ] || exit 0
-mkdir -p "$2" || exit 3
-for f in "$1"/*; do n="$2/\${f##*/}"; [ -e "$f" ] || continue; [ -e "$n" ] || mv "$f" "$n" || exit 3; done
-rm -rf "$1"`
+for f in "$1"/*; do
+  [ -e "$f" ] || continue
+  b=\${f##*/}; to=$2; n=1
+  while [ -e "$to/$b" ] || [ -L "$to/$b" ]; do to="$2/$3"; [ $n -eq 1 ] || to="$to $n"; n=$((n+1)); done
+  mkdir -p "$to" && mv "$f" "$to/$b" || exit 3
+done
+rmdir "$1"`
 const script = (text: string, ...args: string[]) => ['exec', '-i', '-w', BOX_MOUNT, BOX_CONTAINER, 'sh', '-c', text, 'sh', ...args]
 
 /** The files of the shared computer. Null when that computer cannot be read now. */
@@ -127,14 +140,13 @@ export async function exportFiles(folder: string, agents: Map<string, string>, n
       const skip = !plainPath(f.path) || f.size > COPY_INTO_BOX_MAX_BYTES || KEY_NAME.test(f.path.split('/').at(-1)!) || files.length >= FILES_MAX
       if (skip) { left(label(f.root, f.path)); continue }
       const of = owners.get(f.root)!, file = `${names.get(of)}/${f.path}`, to = join(folder, file)
-      await mkdir(dirname(to), { recursive: true, mode: 0o700 })
-      try { await f.write(to) } catch (e) {
+      try { await mkdir(dirname(to), { recursive: true, mode: 0o700 }); await f.write(to) } catch (e) {
         // A bot may be at work: a file gone or unreadable is left out. A full disk is not.
-        if (!['ENOENT', 'EACCES', 'EPERM', 'EEXIST', 'EINVAL', 'EILSEQ'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+        if (!['ENOENT', 'EACCES', 'EPERM', 'EEXIST', 'EINVAL', 'EILSEQ', 'ENOTDIR', 'ENAMETOOLONG', 'EISDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
         left(label(f.root, f.path)); continue
       }
-      const kept = await fingerprint(to)
-      if (kept.bytes > COPY_INTO_BOX_MAX_BYTES || (kept.bytes <= TEXT_BYTES && KEY_TEXT.test(await readFile(to, 'latin1')))) {
+      const { secret, ...kept } = await fingerprint(to)
+      if (secret || kept.bytes > COPY_INTO_BOX_MAX_BYTES) {
         await rm(to); left(label(f.root, f.path)); continue
       }
       await chmod(to, f.run ? 0o700 : 0o600).catch(() => undefined)
@@ -150,7 +162,7 @@ export async function exportFiles(folder: string, agents: Map<string, string>, n
 export async function verifiedFile(root: string, f: CopiedFile, to?: string): Promise<void> {
   const wanted = join(root, f.file)
   if (!(await realpath(dirname(wanted)) + sep).startsWith(root + sep)) throw Error('Outside the copy')
-  const from = await open(wanted, constants.O_RDONLY | constants.O_NOFOLLOW)
+  const from = await open(wanted, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const s = await from.stat()
     if (!s.isFile() || s.size !== f.bytes) throw Error('Changed file')
@@ -164,8 +176,8 @@ export async function verifiedFile(root: string, f: CopiedFile, to?: string): Pr
   } finally { await from.close() }
 }
 
-/** `into`: where each folder lands, decided once so that a second attempt continues the first. */
-type Waiting = { id: string; day: string; into?: Record<string, string> }
+/** `into`: where each folder lands, decided once so that a second attempt continues the first. `sent`: already in the box, only to be moved in place. */
+type Waiting = { id: string; day: string; into?: Record<string, string>; sent?: string[] }
 const WAITING = 'copy.files'
 const waitingRoot = () => join(dataDir(), COPY_FILES_DIR)
 const waiting = () => getSetting<Waiting[]>(WAITING, [])
@@ -213,24 +225,40 @@ async function isFree(top: string): Promise<boolean> {
   return (await readdir(dir).catch(() => [])).every(n => n.startsWith('.'))
 }
 
+const change = (id: string, to: (w: Waiting) => Waiting) => setSetting(WAITING, waiting().map(w => w.id === id ? to(w) : w))
+
 async function land(from: string, top: string, id: string): Promise<void> {
+  const into = await targetOf(id, top), { day, sent } = waiting().find(w => w.id === id)!
+  const aside = `Homun ${day}`
   if (sandboxMode() === 'host') {
-    const to = join(boxRoot(), top)
-    await mkdir(to, { recursive: true })
-    for (const name of await readdir(from)) if (!existsSync(join(to, name))) await rename(join(from, name), join(to, name))
+    const target = join(boxRoot(), into), taken = (path: string) => lstat(path).then(() => true, () => false)
+    await mkdir(target, { recursive: true })
+    for (const name of await readdir(from)) {
+      let to = target
+      for (let n = 1; await taken(join(to, name)); n++) to = join(target, n > 1 ? `${aside} ${n}` : aside)
+      await mkdir(to, { recursive: true })
+      await rename(join(from, name), join(to, name))
+    }
     return
   }
-  const tmp = `${BOX_MOUNT}/workspace/.homun-in-${id}`, target = `${BOX_MOUNT}/${top}`
-  await must(inBox('rm -rf "$1"', [tmp]))
-  let slice: Buffer[] = [], size = 0
-  const send = async () => { if (size) await must(inBox(LAND, [tmp], Buffer.concat([...slice, tarEnd]))); slice = []; size = 0 }
-  for await (const f of staged(from)) {
-    slice.push(...tarFile(f.path, await readFile(join(from, f.path)), f.run))
-    size += f.size + 1024
-    if (size >= SLICE) await send()
+  const tmp = `${BOX_MOUNT}/workspace/.homun-in-${id}-${top.replace('/', '-')}`, ready = tmp + '-ready'
+  if (!sent?.includes(top)) {
+    if ((await must(inBox('[ ! -d "$1" ] || echo yes', [ready]))).stdout.trim() !== 'yes') {
+      await must(inBox('rm -rf "$1" && mkdir -p "$1"', [tmp]))
+      let slice: Buffer[] = [], size = 0
+      const send = async () => { if (size) await must(inBox(LAND, [tmp], Buffer.concat([...slice, tarEnd]))); slice = []; size = 0 }
+      for await (const f of staged(from)) {
+        slice.push(...tarFile(f.path, await readFile(join(from, f.path)), f.run))
+        size += f.size + 1024
+        if (size >= SLICE) await send()
+      }
+      await send()
+      await must(inBox('mv "$1" "$2"', [tmp, ready]))
+    }
+    // From here the files are whole in the box: a second attempt only moves what is left.
+    change(id, w => ({ ...w, sent: [...w.sent ?? [], top] }))
   }
-  await send()
-  await must(inBox(SETTLE, [tmp, target]))
+  await must(inBox(SETTLE, [ready, `${BOX_MOUNT}/${into}`, aside]))
 }
 
 async function targetOf(id: string, top: string): Promise<string> {
@@ -242,7 +270,7 @@ async function targetOf(id: string, top: string): Promise<string> {
     if (n > 99) throw Error('No free folder')
     into = `${top}/Homun ${w.day}${n > 1 ? ` ${n}` : ''}`
   }
-  setSetting(WAITING, waiting().map(x => x.id === id ? { ...x, into: { ...x.into, [top]: into } } : x))
+  change(id, x => ({ ...x, into: { ...x.into, [top]: into } }))
   return into
 }
 
@@ -253,7 +281,7 @@ async function landAll(): Promise<void> {
     for (const { top, gone } of [...homes, { top: 'workspace', gone: false }]) {
       const from = join(base, top)
       if (!existsSync(from)) continue
-      if (!gone) await land(from, await targetOf(id, top), id)
+      if (!gone) await land(from, top, id)
       await rm(from, { recursive: true, force: true })
     }
     setSetting(WAITING, waiting().filter(x => x.id !== id))
@@ -263,20 +291,23 @@ async function landAll(): Promise<void> {
 }
 
 let landing: Promise<boolean> | null = null
-let retryAt = 0
+let retryAt = 0, failures = 0
 
 /** Brings the waiting files to the bots' computer. False when some still wait: the next start of that computer tries again. */
 export function landFiles(now = Date.now()): Promise<boolean> {
   if (landing) return landing
   if (!waiting().length) return Promise.resolve(true)
   if (now < retryAt) return Promise.resolve(false)
-  landing = landAll().then(() => true, e => {
-    retryAt = Date.now() + 60_000
+  landing = landAll().then(() => { failures = 0; return true }, e => {
+    retryAt = Date.now() + 60_000 * Math.min(2 ** failures++, 60)
     console.warn(`[copy] files still waiting for the bots' computer: ${e instanceof Error ? e.message : String(e)}`)
     return false
   }).finally(() => { landing = null })
   return landing
 }
+
+/** At start: what a stop left behind is finished or thrown away, never while a copy is opening. */
+export const resumeFiles = () => serial(dropAbandoned).then(landNow)
 
 /** Right after an opening: at once on this Mac, or if the computer of the bots is already on. */
 export async function landNow(): Promise<boolean> {
