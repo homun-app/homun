@@ -1641,9 +1641,14 @@ export const UPLOAD_TARGET_FN = `(el) => {
   const form = el.form || el.closest('form')
   const at = a => { try { return new URL(a || location.href, a ? document.baseURI : location.href) } catch { return { host: '?', href: String(a) } } }
   // A button may send the form somewhere else than the form says.
-  const ends = form ? [at(form.getAttribute('action')), ...Array.from(document.querySelectorAll('[formaction]')).filter(b => b.form === form).map(b => at(b.getAttribute('formaction')))] : []
+  const own = form ? [at(form.getAttribute('action')), ...Array.from(document.querySelectorAll('[formaction]')).filter(b => b.form === form).map(b => at(b.getAttribute('formaction')))] : []
+  const field = el.tagName === 'INPUT' && el.type === 'file'
+  // A button opens the picker of a field that may be in any form of the page: which one is not known before the click.
+  const others = field ? [] : Array.from(document.querySelectorAll('input[type=file]')).map(f => f.form).filter(f => f && f !== form)
+    .flatMap(f => [at(f.getAttribute('action')), ...Array.from(document.querySelectorAll('[formaction]')).filter(b => b.form === f).map(b => at(b.getAttribute('formaction')))])
+  const ends = [...own, ...others]
   const to = Array.from(new Set(ends.map(u => u.host))).filter(h => h !== location.host).join(', ') || (form ? location.host : '')
-  return { site: location.host, to, field: el.tagName === 'INPUT' && el.type === 'file',
+  return { site: location.host, to, field,
     mark: JSON.stringify([location.href, ends.map(u => u.href), el.tagName, el.type || '', el.name || '', el.id || '', el.getAttribute('aria-label') || '', (el.innerText || '').slice(0, 200)]) }
 }`
 export async function uploadTarget(agentId: string, ref: string): Promise<UploadTarget | null> {
