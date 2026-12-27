@@ -48,16 +48,35 @@ describe('OA5 jobs puri: trattenere e rilasciare il job che aspetta il modello',
     expect(listJobs(db).filter((j) => j.run_at === 2_000).map((j) => j.agent_id)).toEqual(['a_2'])
   })
 
-  it('remembers where the transcript stood, once per wait', () => {
-    const { id } = enqueueJob(db, { agentId: 'a_1', kind: 'user-message', payload: { text: 'due', entryId: 2, heldForModel: true }, runAt: 1, now: 1 })!
-    const job = () => listJobs(db).find((j) => j.id === id)!
-    db.exec("INSERT INTO entries VALUES (2,'a_1'),(5,'a_1'),(9,'a_2')")
-    expect(markJobHeldUntil(db, job())).toBe(5)
-    db.exec("INSERT INTO entries VALUES (10,'a_1')")
-    expect(markJobHeldUntil(db, job())).toBe(5)
-    db.exec("UPDATE jobs SET status='leased', lease_until=2000")
-    holdJobForModel(db, job(), 1_000)
-    expect(job().payload.heldUntil).toBeUndefined()
+  describe('where the transcript stood when a waiting request starts', () => {
+    const job = () => listJobs(db)[0]!
+    const lease = () => db.exec("UPDATE jobs SET status='leased', lease_until=2000")
+    const entries = (...ids: number[]) => ids.forEach((id) => db.exec(`INSERT INTO entries VALUES (${id},'a_1')`))
+
+    it('is marked once, and again if it had to wait before doing anything', () => {
+      enqueueJob(db, { agentId: 'a_1', kind: 'user-message', payload: { text: 'due' }, runAt: 1, now: 1 })
+      lease(); holdJobForModel(db, job(), 1_000)
+      db.exec("UPDATE jobs SET payload_json=json_set(payload_json,'$.entryId',2)")
+      entries(2, 5)
+      const claimed = job()
+      expect(markJobHeldUntil(db, claimed)).toBe(5)
+      entries(6)
+      expect(markJobHeldUntil(db, job())).toBe(5)
+      // the same attempt finds no model: nothing was done, the mark goes
+      lease(); holdJobForModel(db, claimed, 1_000)
+      expect(markJobHeldUntil(db, job())).toBe(6)
+      // a later attempt waits after one that worked: the mark stays
+      lease(); holdJobForModel(db, job(), 1_000)
+      entries(9)
+      expect(markJobHeldUntil(db, job())).toBe(6)
+    })
+
+    it('is not marked for a request interrupted before it waited: its own reading must still count', () => {
+      enqueueJob(db, { agentId: 'a_1', kind: 'user-message', payload: { text: 'uno', entryId: 1 }, runAt: 1, now: 1 })
+      entries(1, 2, 3)
+      lease(); holdJobForModel(db, job(), 1_000)
+      expect(markJobHeldUntil(db, job())).toBeUndefined()
+    })
   })
 
   it('HELD_FOR_MODEL_MS è lontano (un anno: nessun worker lo prende per caso)', () => {

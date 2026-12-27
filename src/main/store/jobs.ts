@@ -143,8 +143,10 @@ export function setJobEntryId(db: DatabaseSync, jobId: number, entryId: number):
  * Remember where the transcript stood, once, so a retry can tell its own end
  * from theirs.
  */
-export function markJobHeldUntil(db: DatabaseSync, job: Job): number {
+export function markJobHeldUntil(db: DatabaseSync, job: Job): number | undefined {
   if (typeof job.payload.heldUntil === 'number') return job.payload.heldUntil
+  // Interrupted before it waited: what follows its opening may be its own work.
+  if (job.payload.unstarted !== true) return undefined
   assertAttempt()
   const last = db.prepare('SELECT MAX(id) AS id FROM entries WHERE agent_id=?').get(job.agent_id) as { id: number | null }
   const heldUntil = Math.max(Number(job.payload.entryId), last.id ?? 0)
@@ -430,9 +432,13 @@ export const HELD_FOR_MODEL_MS = 365 * 24 * 3600 * 1000
  * riprenderà da lì (payload.entryId, resume quiet) appena il modello c'è.
  */
 export function holdJobForModel(db: DatabaseSync, job: Job, now: number): void {
+  // The attempt that waits has done nothing. `job` is as it was claimed: an
+  // opening or a mark already there comes from an earlier attempt, which may
+  // have worked and read outside content that must stay part of this request.
+  const unstarted = job.payload.entryId === undefined || (job.payload.unstarted === true && job.payload.heldUntil === undefined)
   db.prepare(`UPDATE jobs SET status='queued', lease_until=NULL, run_at=?,
-    payload_json=json_set(json_remove(payload_json,'$.heldUntil'),'$.waitingModel',json('true'),'$.heldForModel',json('true'))
-    WHERE ${owned}`).run(now + HELD_FOR_MODEL_MS, job.id, job.attempts, now)
+    payload_json=json_set(json_remove(payload_json,?),'$.waitingModel',json('true'),'$.heldForModel',json('true'),'$.unstarted',json(?))
+    WHERE ${owned}`).run(now + HELD_FOR_MODEL_MS, unstarted ? '$.heldUntil' : '$.none', String(unstarted), job.id, job.attempts, now)
 }
 
 /** The user paused the mission: the job waits in the queue, and claimDueJobs leaves it there until the resume. */
