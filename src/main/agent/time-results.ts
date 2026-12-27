@@ -9,6 +9,13 @@ export function requestedMinutes(text: string): number | undefined {
 
 export const clockLabel = (minutes: number) => [Math.floor(minutes/60), minutes%60].map(n => String(n).padStart(2, '0')).join(':')
 
+/** The time a search form is set to, when it states one and none is within an hour of the one asked. */
+export function otherTime(facts: string[], minutes: number): string | undefined {
+  const set = facts.map(f => /(?:^|\s)(([01]?\d|2[0-3]):([0-5]\d))$/.exec(f.trim())).filter(m => m !== null)
+  if (set.some(m => Math.abs(Number(m[2]) * 60 + Number(m[3]) - minutes) <= 60)) return
+  return set[0]?.[1]
+}
+
 /**
  * The options of the page around the requested time, each one whole. A piece cut
  * around one time showed an arrival without its departure, and was read as a departure.

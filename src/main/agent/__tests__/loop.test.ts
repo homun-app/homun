@@ -6984,6 +6984,25 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it('insists once more on a form still set to another time than the one asked', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'searchForm').mockResolvedValue(['Da: Milano','A: Napoli','Orario: Seleziona orario 1:00']),
+      vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'button',name:'Cerca',text:''})
+    ]
+    const press = (id: string) => ({toolCalls:[{id, name:'browser_click',arguments:'{"ref":"e9"}'}]})
+    try {
+      h.llm.queue = [{toolCalls:[{id:'t0', name:'browser_snapshot',arguments:'{}'}]}, press('t1'), press('t2'), press('t3'), {text:'Fatto'}]
+      await runTurn(AGENT,'Cerca un treno da Milano a Napoli il 4 gennaio intorno alle 12',emit)
+      const shown = h.db.entries.filter(e=>e.kind === 'tool-result' && e.meta?.formCompared)
+      expect(shown).toHaveLength(2)
+      for (const e of shown) expect(e.content).toContain('The form is set to 1:00 and the person asked for 12:00')
+      // It never blocks for good: a site without that choice can still be searched
+      expect(browserState.calls.at(-1)?.tool).toBe('browser_click')
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('tells what each search held, right beside its results', async () => {
     const browser = await import('../browser')
     browserState.available = true

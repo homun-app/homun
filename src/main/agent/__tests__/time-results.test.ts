@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { requestedMinutes, timeExcerpt } from '../time-results'
+import { otherTime, requestedMinutes, timeExcerpt } from '../time-results'
 
 it('separates the time from the date and surfaces late rows on long pages', () => {
   const wanted = requestedMinutes('intorno alle 8 del mattino per il 10 gennaio')
@@ -33,4 +33,12 @@ it('keeps the departure when the duration is written like a time', () => {
   expect(found).toMatch(/^No option here starts around the requested time/)
   expect(found).toContain('cell "10:30"')
   expect(found).not.toContain('14:00')
+})
+
+it('tells the time a form is set to only when none is near the one asked', () => {
+  expect(otherTime(['Da: Milano', 'Orario: Seleziona orario 1:00', 'Orario: Seleziona orario di ritorno'], 720)).toBe('1:00')
+  expect(otherTime(['orario: 19:00'], 1230)).toBe('19:00')
+  expect(otherTime(['Orario: 11:30'], 720)).toBeUndefined()
+  expect(otherTime(['Andata: 12:00', 'Ritorno: 18:00'], 720)).toBeUndefined()
+  expect(otherTime(['Da: Milano', '4 Gennaio 2027'], 720)).toBeUndefined()
 })

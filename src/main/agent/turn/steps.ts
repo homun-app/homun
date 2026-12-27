@@ -11,7 +11,7 @@ import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
 import { reclaimObservations } from '../../store/work-cleanup'
 import { compareForm, direction, hidesField, nestedField, wordsUnder, pendingAction, reversedResults, searchLanded, startsSearch, wrongField } from '../search-intent'
-import { clockLabel, requestedMinutes, timeExcerpt } from '../time-results'
+import { clockLabel, otherTime, requestedMinutes, timeExcerpt } from '../time-results'
 import { linkedRequest } from '../request-context'
 import { unsupportedAccountClaim, signupGuide, formAdvice, requestedSignup, signupHost, signupLabel, optionalPurpose, registrationRefs, passwordQuestion, recoveryAction, type FormState, refusedForm, sameRegistration, type RegistrationForm } from '../registration'
 import { beginCall } from '../call-usage'
@@ -298,7 +298,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const removedPages: string[] = []
   // Every page the browser showed in this turn: a comparison spans more than one site
   const shownPages = new Set<string>()
-  const comparedForms = new Set<string>()
+  const comparedForms = new Map<string, number>()
   const searches = new SearchLog()
   // Only for a dated or routed lookup: elsewhere a search box beside a form means nothing
   const unfinishedSearches = (): string[] => calendar || goal ? searches.unfinished() : []
@@ -1923,8 +1923,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             startsSearch(label) && !permissions.actionBlocked('browser_snapshot', {})) {
           const facts = await browser.searchForm(agentId, String(input.ref), page)
           searchFacts = facts
-          if (facts && !comparedForms.has(place)) {
-            comparedForms.add(place)
+          const set = facts && requestedTime !== undefined ? otherTime(facts, requestedTime) : undefined
+          const shown = comparedForms.get(place) ?? 0
+          // A time still wrong is a fact, not a judgment: say it once more, then let the search go
+          if (facts && shown < (set ? 2 : 1)) {
+            comparedForms.set(place, shown + 1)
             const now = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
             if (now?.meta.browserPage && !now.meta.browserError && !now.meta.error && !now.meta.challenge && !ctx.controller.signal.aborted) {
               if (!st.contaminated) {
@@ -1933,7 +1936,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               }
               st.contaminated = true
               observedPage = browser.lastSnapshotOf(agentId) ?? now.output
-              pushResult(compareForm(target) + '\n' + formatWebBrowserEvidence(String(now.meta.url ?? ''), 'The form holds now:\n' + facts.map(f => '- ' + f).join('\n') + '\n---\n' + now.output), { ...now.meta, webEvidence: true, formCompared: true })
+              pushResult(compareForm(target, set ? { set, asked: clockLabel(requestedTime!) } : undefined) + '\n' + formatWebBrowserEvidence(String(now.meta.url ?? ''), 'The form holds now:\n' + facts.map(f => '- ' + f).join('\n') + '\n---\n' + now.output), { ...now.meta, webEvidence: true, formCompared: true })
               continue
             }
           }
