@@ -1324,6 +1324,7 @@ msgstr "ancora niente"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
@@ -2534,10 +2535,6 @@ msgstr "Chiedi correzione"
 msgid "Chiedi qualcosa a {0} senza inquinare la conversazione…"
 msgstr "Chiedi qualcosa a {0} senza inquinare la conversazione…"
 
-#: src/renderer/src/components/BotTeamModels.tsx
-msgid "Chiedi sempre"
-msgstr "Chiedi sempre"
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiedi un piano"
 msgstr "Chiedi un piano"
@@ -3011,6 +3008,7 @@ msgstr "Condivise"
 msgid "Condizione"
 msgstr "Condizione"
 
+#: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/routine-tz-ask.tsx
 #: src/renderer/src/components/settings/RoutineConsents.tsx
@@ -4667,6 +4665,16 @@ msgstr "finestra chiusa: autorizzazione rinviata"
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "finito"
 msgstr "finito"
+
+#. placeholder {0}: money.format(asked)
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Fino a {0} per ogni lavoro?"
+msgstr "Fino a {0} per ogni lavoro?"
+
+#. placeholder {0}: money.format(cap)
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Fino a questa cifra il bot spende senza chiedere. Finché non confermi vale ancora {0}."
+msgstr "Fino a questa cifra il bot spende senza chiedere. Finché non confermi vale ancora {0}."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Fissa"
@@ -8354,10 +8362,6 @@ msgstr "ogni settimana il {day} {at}"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
 msgstr "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
-
-#: src/renderer/src/components/BotTeamModels.tsx
-msgid "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
-msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 
 #: src/renderer/src/bot/bot-state.ts
 #: src/renderer/src/components/ui/ModelSelect.tsx
@@ -14236,6 +14240,10 @@ msgstr "Manca il sistema Linux consigliato da Apple"
 msgid "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
 msgstr "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
 
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima. Con 0 chiede sempre."
+msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima. Con 0 chiede sempre."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobTalk"
@@ -14275,6 +14283,11 @@ msgstr "Scrivi un messaggio gentile per spostare una riunione"
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobReminder"
 msgstr "Scrivi un modello di sollecito gentile per una fattura non pagata"
+
+#. placeholder {0}: money.format(cap)
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Scrivi una cifra da 0 in su, con al massimo due decimali. Vale ancora {0}."
+msgstr "Scrivi una cifra da 0 in su, con al massimo due decimali. Vale ancora {0}."
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat."

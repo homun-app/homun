@@ -11,6 +11,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
   return { ...m, jsxDEV: (type: unknown, props: Record<string, unknown>, ...rest: unknown[]) => { capture.els.push(props); return m.jsxDEV!(type, props, ...rest) } }
 })
 const { BotPage } = await import('../components/settings/BotPage')
+const { BotTeamModels } = await import('../components/BotTeamModels')
 const { useStore } = await import('../store')
 
 const bot = (id: string, o: object = {}): object => ({ id, name: id, description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1, avatar: { family: 'h-creature', color: 'c1' }, ...o })
@@ -56,5 +57,23 @@ describe('the page of a bot', () => {
     expect(update).not.toHaveBeenCalled()
     choose({ target: { value: 'ask' } })
     expect(update).toHaveBeenCalledWith('r', { approvalMode: 'ask' })
+  })
+
+  it('writes the team limit only when it is an amount, and asks first when it is large', () => {
+    const set = vi.fn(() => Promise.resolve())
+    stubApiMethod('settingsSet', set)
+    setStoreStateForRender(useStore, { providers: [] } as never)
+    const leave = (draftCap?: string): Record<string, unknown> => {
+      capture.els.length = 0
+      renderHtml(createElement(BotTeamModels, { agent: bot('r') as never, initial: { routes: [], cap: 0.2 }, draftCap }))
+      const field = capture.els.find((p) => p.id === 'team-cap')!
+      ;(field.onBlur as () => void)()
+      return field
+    }
+    expect(leave().value).toBe('0,20')
+    for (const text of ['', '-1', 'due', '0,123', '12']) leave(text)
+    expect(set).not.toHaveBeenCalled()
+    leave('0'); leave('0,35')
+    expect(set.mock.calls).toEqual([['agent.teamModels.r', { routes: [], cap: 0 }], ['agent.teamModels.r', { routes: [], cap: 0.35 }]])
   })
 })
