@@ -15,7 +15,8 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 i18n.load('it', itCatalogEntries())
 i18n.activate('it')
 const { TeamLookChoice, TeamLookPicker, TeamMark } = await import('../components/ui/team-look')
-const { TeamLook, lookSaver } = await import('../components/TeamLook')
+const { TeamLook } = await import('../components/TeamLook')
+const { saveLook, lookSaving } = await import('../lib/team-look-saves')
 const { useStore } = await import('../store')
 
 const page = (el: Parameters<typeof renderHtml>[0]) => { made.length = 0; return parseHtml(renderHtml(el)) }
@@ -43,7 +44,7 @@ it('offers every icon and color with a name of its own', () => {
 it('saves only what changed, and both when going back to nothing chosen', async () => {
   const update = vi.fn(async (_id: number, _look: object) => undefined)
   setStoreStateForRender(useStore, { groupUpdate: update } as never)
-  page(createElement(TeamLook, { group: { id: 7, name: 'Acquisti', icon: 'store', color: 'red' } as never }))
+  page(createElement(TeamLook, { group: { id: 7, createdAt: 1, name: 'Acquisti', icon: 'store', color: 'red' } as never }))
   const save = made.find((e) => e.type === TeamLookPicker)!.props.onChange as (look: object) => void
   page(createElement(TeamLookChoice, { icon: 'store', color: 'red', onChange: save }))
   const [icons, colors] = made.filter((e) => typeof e.props.onValueChange === 'function').map((e) => e.props.onValueChange as (v: string) => void)
@@ -57,36 +58,61 @@ it('saves only what changed, and both when going back to nothing chosen', async 
   expect(update.mock.calls).toEqual([[7, { icon: 'truck' }], [7, { color: 'sky' }], [7, { color: null }], [7, { icon: null, color: null }]])
 })
 
-it('lets the last click win when the engine is slow, and shows it meanwhile', async () => {
-  const waiting: Array<() => void> = []
+it('keeps one queue for each team: the last click wins from any picker, and the other teams do not wait', async () => {
+  const answer: Array<() => void> = []
   const sent: unknown[] = []
-  const shown: unknown[] = []
-  const save = lookSaver((look) => { sent.push(look.color); return new Promise((done) => waiting.push(done)) }, (look) => shown.push(look.color), () => undefined)
-  void save({ color: 'red' })
-  void save({ color: 'blue' })
-  const end = save({ color: 'red' })
-  for (let i = 0; i < 3; i++) {
-    await vi.waitFor(() => expect(waiting).toHaveLength(i + 1))
-    waiting[i]!()
+  setStoreStateForRender(useStore, { groupUpdate: (id: number, look: { color?: string }) => { sent.push([id, look.color]); return new Promise<void>((done) => answer.push(done)) } } as never)
+  // each call draws a picker anew, as when the person leaves the team and comes back
+  const picker = (id: number) => {
+    page(createElement(TeamLook, { group: { id, createdAt: 2, name: 'x', color: 'green' } as never }))
+    return made.find((e) => e.type === TeamLookPicker)!.props as { color: string; onChange: (look: object) => void }
   }
-  await end
-  expect(sent).toEqual(['red', 'blue', 'red'])
+  picker(1).onChange({ color: 'red' })
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(picker(2).color).toBe('green')
+  picker(2).onChange({ color: 'sky' })
+  picker(1).onChange({ color: 'blue' })
+  await vi.waitFor(() => expect(sent).toHaveLength(2))
+  // blue waits for the answer about red, and is already the one on show
+  expect(sent).toEqual([[1, 'red'], [2, 'sky']])
+  expect(picker(1).color).toBe('blue')
+  answer[0]!()
+  await vi.waitFor(() => expect(sent).toHaveLength(3))
+  expect(sent[2]).toEqual([1, 'blue'])
+  expect(picker(1).color).toBe('blue')
+  answer[1]!()
+  answer[2]!()
   // nothing of its own once saved: from here the team says it
-  expect(shown).toEqual(['red', 'blue', 'red', undefined])
+  await vi.waitFor(() => expect([picker(1).color, picker(2).color]).toEqual(['green', 'green']))
 })
 
-it('says when a choice was refused, goes back to the saved one, and forgets the refusal at the next click', async () => {
+it('says when a choice was refused and goes back to the saved one; the next click saves', async () => {
   let refuse = true
-  const shown: object[] = []
-  const failed: boolean[] = []
-  const save = lookSaver(async () => { if (refuse) throw new Error('no') }, (look) => shown.push(look), (v) => failed.push(v))
-  await save({ icon: 'truck' })
-  expect(failed).toEqual([false, true])
-  expect(shown).toEqual([{ icon: 'truck' }, {}])
+  const sent: object[] = []
+  const send = async (look: object) => { sent.push(look); if (refuse) throw new Error('no') }
+  const first = saveLook('a', { icon: 'truck' }, send)
+  expect(lookSaving('a')).toEqual({ picked: { icon: 'truck' }, failed: false })
+  await first
+  expect(lookSaving('a')).toEqual({ picked: {}, failed: true })
   refuse = false
-  await save({ icon: 'store' })
-  expect(failed).toEqual([false, true, false])
+  const second = saveLook('a', { icon: 'store' }, send)
+  expect(lookSaving('a')).toEqual({ picked: { icon: 'store' }, failed: false })
+  await second
+  expect(sent).toEqual([{ icon: 'truck' }, { icon: 'store' }])
+  expect(lookSaving('a')).toEqual({ picked: {}, failed: false })
+})
 
+it('forgets a refusal only when the same thing was chosen again', async () => {
+  const refuseRed = async (look: { color?: unknown }) => { if (look.color === 'red') throw new Error('no') }
+  void saveLook('b', { color: 'red' }, refuseRed)
+  await saveLook('b', { color: 'blue' }, refuseRed)
+  expect(lookSaving('b')).toEqual({ picked: {}, failed: false })
+  void saveLook('c', { color: 'red' }, refuseRed)
+  await saveLook('c', { icon: 'truck' }, refuseRed)
+  expect(lookSaving('c')).toEqual({ picked: {}, failed: true })
+})
+
+it('shows the sentence of a refusal', () => {
   const words = 'Non riesco a salvare la scelta. Riprova.'
   const alerts = (error?: string) => findAll(page(createElement(TeamLookChoice, { onChange: () => undefined, error })), (n) => n.attrs.role === 'alert').map(textOf)
   expect(alerts(words)).toEqual([words])
