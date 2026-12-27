@@ -7493,7 +7493,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
 
   it.each([['listino.csv', true], ['mio.txt', false]])('a file that came from outside makes the turn as careful as a page does (%s)', async (name, external) => {
     h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
-    h.db.settings.set(`files.external.${AGENT}`, ['listino.csv'])
+    h.db.settings.set(`files.external`, ['listino.csv'])
     h.llm.queue = [
       { toolCalls: [{ id: 'r1', name: 'run-command', arguments: JSON.stringify({ command: `cat ${name}` }) }] },
       { toolCalls: [{ id: 'r2', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }

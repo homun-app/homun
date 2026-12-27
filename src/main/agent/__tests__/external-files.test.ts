@@ -5,35 +5,36 @@ vi.mock('../../store/db', () => ({
   getSetting: (k: string, d: unknown) => settings.get(k) ?? d,
   setSetting: (k: string, v: unknown) => { settings.set(k, v) }
 }))
-const { followExternalFile, noteExternalFiles, readsExternalFile, SHARED_FILES } = await import('../external-files')
+const { followExternalFile, noteExternalFiles, readsExternalFile } = await import('../external-files')
 beforeEach(() => settings.clear())
 
 it('a computer without files of others reads everything as before', () => {
-  expect(readsExternalFile('bot', 'cat *', 'x')).toBe(false)
+  expect(readsExternalFile('cat *', 'x')).toBe(false)
 })
 
 it.each(['cat Downloads/listino.csv', "cat 'Downloads/list'ino.csv", 'cat *.csv', 'grep -rn viti .', 'cat $(ls)', 'cat Rossi\\ srl/nota.txt', 'python3 x.py < listino.csv'])('sees a line that reads one (%s)', (line) => {
-  noteExternalFiles('bot', ['listino.csv', 'Rossi srl'])
-  expect(readsExternalFile('bot', line, '')).toBe(true)
+  noteExternalFiles(['listino.csv', 'Rossi srl'])
+  expect(readsExternalFile(line, '')).toBe(true)
 })
 
-it('sees one named only by the answer, and leaves the rest and the other bots alone', () => {
-  noteExternalFiles('bot', ['listino.csv'])
-  expect(readsExternalFile('bot', 'ls', 'mio.txt\nlistino.csv')).toBe(true)
-  expect(readsExternalFile('bot', 'cat mio-listino.csv', 'ok')).toBe(false)
-  expect(readsExternalFile('altro', 'cat listino.csv', '')).toBe(false)
-  noteExternalFiles(SHARED_FILES, ['comune.md'])
-  expect(readsExternalFile('altro', 'cat /workspace/comune.md', '')).toBe(true)
+it('sees one named only by the answer, and leaves the rest alone', () => {
+  noteExternalFiles(['listino.csv'])
+  expect(readsExternalFile('ls', 'mio.txt\nlistino.csv')).toBe(true)
+  expect(readsExternalFile('cat mio-listino.csv', 'ok')).toBe(false)
 })
 
-it.each([['mv listino.csv prezzi', 'cat prezzi'], ["cp Downloads/listino.csv 'a b.csv'", 'cat "a b.csv"'], ['grep viti listino.csv > /box/home/bot/viti.txt', 'cat viti.txt']])('follows a file to its new name (%s)', (line, later) => {
-  noteExternalFiles('bot', ['listino.csv'])
-  followExternalFile('bot', line)
-  expect(readsExternalFile('bot', later, '')).toBe(true)
-  expect(readsExternalFile('bot', 'cat mio.txt', '')).toBe(false)
+it.each([['mv listino.csv prezzi', 'cat prezzi'], ["cp Downloads/listino.csv 'a b.csv'", 'cat "a b.csv"'], ['cp listino.csv /workspace/.nota', 'cat /workspace/.nota'], ['cp listino.csv x', 'cat x'], ['mv listino.csv cat', 'less cat'], ['> tmp cat listino.csv', 'cat tmp'], ['cat listino.csv 2>/dev/null >y', 'cat y'], ['cp listino.csv "$D"', 'cat altro'], ['dd if=listino.csv of=copia', 'cat copia'], ['grep viti listino.csv > /box/home/bot/viti.txt', 'cat viti.txt']])('follows a file to its new name (%s)', (line, later) => {
+  noteExternalFiles(['listino.csv'])
+  followExternalFile(line)
+  expect(readsExternalFile(later, '')).toBe(true)
+})
+
+it('a copy inside the usual folders does not mark the folders', () => {
+  followExternalFile('cp listino.csv Downloads/ && cp listino.csv /box/home/bot/Downloads && cp listino.csv /workspace 2>/dev/null')
+  expect(readsExternalFile('cat /workspace/mio.txt Downloads/altro.txt', '')).toBe(false)
 })
 
 it('with more names than it can list, everything counts', () => {
-  noteExternalFiles('bot', Array.from({ length: 501 }, (_, i) => `f${i}.txt`))
-  expect(readsExternalFile('bot', 'cat mio.txt', '')).toBe(true)
+  noteExternalFiles(Array.from({ length: 501 }, (_, i) => `f${i}.txt`))
+  expect(readsExternalFile('cat mio.txt', '')).toBe(true)
 })

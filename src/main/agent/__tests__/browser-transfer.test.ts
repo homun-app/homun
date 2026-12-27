@@ -22,7 +22,7 @@ vi.mock('../../sandbox/engine', () => ({ requireBoxEngine: () => ({ argv: {
   browserRmFile: verb('rm'), browserRmDir: verb('rm'), testPath: verb('test')
 } }) }))
 const noted = vi.hoisted(() => [] as string[])
-vi.mock('../external-files', () => ({ noteExternalFiles: (owner: string, names: string[]) => { noted.push(...names.map((n) => `${owner}:${n}`)) } }))
+vi.mock('../external-files', () => ({ noteExternalFiles: (names: string[]) => { noted.push(...names) } }))
 vi.mock('../computer-files', () => ({
   resolveBoxPath: async (_a: string, path: string) => path.startsWith('/box/') ? { ok: true, rel: path } : { ok: false, error: 'show_images paths must be in the computer' },
   readBoxFile: async (rel: string, max: number) => { const f = h.files.get(rel); return !f ? null : f.length > max ? 'too-large' : Buffer.from(f) }
@@ -44,7 +44,7 @@ describe('files from a site', () => {
     expect(h.files.get(saved('listino.pdf'))!.toString()).toBe('mine')
     expect(h.files.get(saved('listino (2).pdf'))).toEqual(Buffer.from([0, 255, 10]))
     expect(h.files.has(from('a'))).toBe(false)
-    expect(noted).toEqual(['bot:listino (2).pdf', 'bot:listino (3).pdf'])
+    expect(noted).toEqual(['listino (2).pdf', 'listino (3).pdf'])
   })
 
   it.each([

@@ -4779,8 +4779,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         // A file that came from a site or from a copy was written by somebody else, like a page
         if ((call.name === 'run-command' || call.name === 'read-file' || call.name === 'await_shell') &&
-            readsExternalFile(boxOwnerOf(agentId), String(input.command ?? input.path ?? ''), output)) {
-          if (call.name === 'run-command') followExternalFile(boxOwnerOf(agentId), String(input.command ?? ''))
+            readsExternalFile(String(input.command ?? input.path ?? ''), output)) {
+          if (call.name === 'run-command') followExternalFile(String(input.command ?? ''))
           finalOutput = formatExternalDataEvidence('file', finalOutput)
           if (!st.contaminated) {
             for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)

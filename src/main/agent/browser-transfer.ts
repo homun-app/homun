@@ -54,7 +54,7 @@ async function take(owner: string, file: BrowserDownload): Promise<Taken> {
     if (there === 0) continue
     if (there !== 1) break
     // Known as external before it is there: a stop in between must not leave it unmarked.
-    noteExternalFiles(owner, [posix.basename(path)])
+    noteExternalFiles([posix.basename(path)])
     const wrote = await run(engine.browserWriteB64(BOX_CONTAINER, path), read.stdout)
     if (!wrote.ok) break
     await discard()

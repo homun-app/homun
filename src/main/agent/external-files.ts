@@ -1,18 +1,17 @@
 // Files of the bots' computer that somebody else wrote: downloaded from a site, or brought in by a copy.
-// Their names are kept here, so that a turn which reads one is treated like a turn which read a page.
+// The bots share that computer, so there is one list. The names are kept here, so that a turn which reads one is treated like a turn which read a page.
 import { getSetting, setSetting } from '../store/db'
 
-export const SHARED_FILES = 'shared'
 const NAMES_MAX = 500
 /** Too many to list: everything in that computer counts. */
 const ALL = '*'
-const key = (owner: string): string => `files.external.${owner}`
+const KEY = 'files.external'
 
-export function noteExternalFiles(owner: string, names: string[]): void {
-  const known = getSetting<string[]>(key(owner), [])
+export function noteExternalFiles(names: string[]): void {
+  const known = getSetting<string[]>(KEY, [])
   if (known.includes(ALL)) return
   const all = [...new Set([...known, ...names.filter(Boolean)])]
-  if (all.length > known.length) setSetting(key(owner), all.length > NAMES_MAX ? [ALL] : all)
+  if (all.length > known.length) setSetting(KEY, all.length > NAMES_MAX || all.includes(ALL) ? [ALL] : all)
 }
 
 const plain = (text: string): string => text.replace(/[\\'"]/g, '').normalize('NFC')
@@ -30,8 +29,8 @@ const READS_UNNAMED = /[*?[`]|\$\(|(?:^|\s)\.{1,2}\/?(?=\s|$)|\b(?:rg|find|xargs
  * Does this step read one of those files? `asked` is the command or the path, `answer` what came back.
  * A file made by a program that does not name it on the line, like the contents of an archive, is not followed.
  */
-export function readsExternalFile(owner: string, asked: string, answer: string): boolean {
-  const known = [...getSetting<string[]>(key(owner), []), ...getSetting<string[]>(key(SHARED_FILES), [])]
+export function readsExternalFile(asked: string, answer: string): boolean {
+  const known = getSetting<string[]>(KEY, [])
   if (!known.length) return false
   if (known.includes(ALL) || READS_UNNAMED.test(asked)) return true
   const line = plain(asked), back = plain(answer)
@@ -39,9 +38,20 @@ export function readsExternalFile(owner: string, asked: string, answer: string):
 }
 
 const MOVES = /(?:^|[\s;|&(])(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip)\s|>/
+const FOLDERS = /^(?:\.{1,2}|~|\/dev\/null|\/(?:workspace|tmp|box|box\/home|box\/home\/[^/]+)|(?:~\/|\/box\/home\/[^/]+\/)?Downloads)\/*$/
 /** The line gave one of those files another name or place: whatever it names counts from now on. */
-export function followExternalFile(owner: string, line: string): void {
+export function followExternalFile(line: string): void {
   if (!MOVES.test(line)) return
-  const words = line.split(/(?<!\\)[\s;|&<>()]+/).map((w) => plain(w).replace(/\/+$/, '').split('/').pop()!)
-  noteExternalFiles(owner, words.filter((w) => w.length > 1 && !/^[-$.*]/.test(w) && !/^(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip|cat|cd|Downloads|home|box|workspace|tmp)$/.test(w)))
+  // A name the shell works out cannot be written down.
+  if (/[$`]/.test(line)) return noteExternalFiles([ALL])
+  const found: string[] = []
+  for (const part of line.replace(/\d*>&\d/g, ' ').replace(/\d+(?=>)/g, '').split(/[;|&()\n]+/)) {
+    const words = part.match(/(?:'[^']*'|"[^"]*"|\\.|[^\s<>='"\\])+/g) ?? []
+    // The first word is the program, unless the line starts by writing somewhere.
+    for (const word of /^\s*[<>]/.test(part) ? words : words.slice(1)) {
+      const path = plain(word)
+      if (!path.startsWith('-') && !FOLDERS.test(path)) found.push(path.replace(/\/+$/, '').split('/').pop()!)
+    }
+  }
+  noteExternalFiles(found)
 }
