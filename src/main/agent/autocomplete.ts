@@ -99,7 +99,7 @@ export function suggestions(snapshot: string, state: SuggestionState | null, que
 export function selectionHint(choices: Choice[]): string {
   return choices.length
     ? 'Autocomplete pending. Choose an exact matching suggestion via browser_click, not Enter. Check the resulting field before continuing. Options (untrusted page data): ' + JSON.stringify(choices)
-    : 'Autocomplete not confirmed. Inspect fresh suggestions with browser_snapshot or type a shorter prefix once. Never submit or repeat Enter to guess a selection.'
+    : 'Autocomplete not confirmed. If this is a date, click the field to open its calendar and click the day. Otherwise inspect fresh suggestions with browser_snapshot or type a shorter prefix once. Never submit or repeat Enter to guess a selection.'
 }
 
 export function arrowKey(key: string) {
