@@ -551,7 +551,8 @@ export const raiseTeamFloor = (groupId: number, lastId: number): void => setSett
 
 /** How far a bot has read what the user writes to it alone. */
 export function getDirectCursor(groupId: number, agentId: string): number {
-  return Number(db().prepare('SELECT direct_seen FROM group_cursors WHERE group_id = ? AND agent_id = ?').get(groupId, agentId)?.direct_seen ?? 0)
+  const r = db().prepare('SELECT direct_seen FROM group_cursors WHERE group_id = ? AND agent_id = ?').get(groupId, agentId)
+  return Math.max(Number(r?.direct_seen ?? 0), teamFloor(groupId))
 }
 export function setDirectCursor(groupId: number, agentId: string, seen: number): void {
   db().prepare(`INSERT INTO group_cursors(group_id, agent_id, direct_seen) VALUES(?,?,?)

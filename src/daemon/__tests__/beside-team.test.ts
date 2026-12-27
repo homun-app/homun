@@ -123,6 +123,11 @@ it('an office copy keeps it between the user and that bot, and leaves it out wit
     ['buongiorno a tutti', null], ['il budget vero è 900', back.lia], ['Lo tengo per me', back.lia]
   ])
   expect(teams.publicGroupMessage(back.id, rows[1]!.id, back.marco)).toBeNull()
+  // the words of a file are history, never something just asked
+  await back.send('e adesso?', back.lia)
+  const { shown } = await back.turn(back.lia)
+  expect(shown).toContain('e adesso?')
+  expect(shown).not.toContain('900')
   expect(teamChatOf(t.id, new Map([[t.ada, 'k1'], [t.marco, 'k3']])).map((s) => s.text)).toEqual(['buongiorno a tutti'])
   const other = team()
   restoreTeamChat(other.id, said, new Map([['k1', other.ada]]), names)
