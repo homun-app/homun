@@ -32,7 +32,8 @@ export type StepMark = 'done' | 'missing' | 'todo' | 'running' | 'skipped' | 'er
  * l'avviso sopra le righe.
  */
 function Mark({ stato }: { stato: StepMark }): ReactNode {
-  if (stato === 'done') return <span className="text-primary"><Icon icon={Check} size="sm" /></span>
+  // il verde dei riempimenti, come nei mockup: text-primary è quello delle parole
+  if (stato === 'done') return <Icon icon={Check} className="stroke-primary" />
   if (stato === 'missing') return <span className="text-waiting"><Icon icon={Ellipsis} size="sm" /></span>
   if (stato === 'running') return <span className="guide-spin" />
   if (stato === 'skipped') return <span className="text-muted-foreground">–</span>
