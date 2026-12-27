@@ -960,7 +960,6 @@ try {
     const searchFocused = await s.eval(`return document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('[role="dialog"]')`)
     await premiEsc(s)
     await s.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'ricerca chiusa' })
-    await premiCmdBackslash(s)
     await s.attendi(`${NO_VISIBLE_ASIDE} && !!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa per top-new' })
     await s.eval(`document.querySelector('[data-testid="top-new"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[role="dialog"]')`, { entro: 6_000, motivo: 'dialogo Nuovo aperto da top-new' })
