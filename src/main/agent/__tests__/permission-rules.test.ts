@@ -486,3 +486,10 @@ it('a saved mode nobody recognizes asks, it never lets a command go', async () =
   expect(runCommandVerdict(await analyzeCommand('ls'), [], rules, 'always_allow').kind).toBe('ask')
   expect(runCommandVerdict(await analyzeCommand('pwd'), [], [], 'invalid' as never).kind).toBe('ask')
 })
+
+it.each(['coproc curl x', 'noglob curl x', 'runuser -u ada -- curl x', 'setpriv --reuid 5 curl x', 'unshare -r curl x', 'entr -r curl x', 'tini -- curl x', 'systemd-run --user curl x'])(
+  'a blocked command stays blocked behind what starts it: %s', async (line) => {
+    const { analyzeCommand } = await import('../shell-ast')
+    const rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' as const }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' as const }]
+    expect(runCommandVerdict(await analyzeCommand(line), [], rules, 'needs_approval').kind).toBe('deny')
+  })
