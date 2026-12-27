@@ -58,7 +58,7 @@ const ROW_LABEL: Record<string, MessageDescriptor> = {
   verify: msg`Controllo che sia autentico`,
   installer: msg`Installazione`,
   service: msg`Accendo il servizio`,
-  kernel: msg`Kernel`,
+  kernel: msg`Scarico il sistema`,
   image: msg`Preparo il computer`
 }
 

@@ -60,7 +60,8 @@ describe('G2 guideMood (pura): l\'umore della mascotte per passo e fatti', () =>
 
   it('passo Permessi: speaking. Passo Pronto: happy', () => {
     expect(guideMood('approvals', facts({}))).toBe('speaking')
-    expect(guideMood('ready', facts({}))).toBe('happy')
+    expect(guideMood('ready', facts({ modelReady: true }))).toBe('happy')
+    expect(guideMood('ready', facts({}))).toBe('waiting')
   })
 })
 
@@ -108,9 +109,10 @@ describe('G2 guideBubble (pura): le frasi della nuvoletta, in it e en', () => {
 
   it('passo Permessi e Pronto', () => {
     expect(phrase('it', 'approvals', facts({}))).toBe('Quanto posso fare senza chiederti?')
-    expect(phrase('it', 'ready', facts({}))).toBe('Eccomi! Andiamo?')
+    expect(phrase('it', 'ready', facts({ modelReady: true }))).toBe('Eccomi! Andiamo?')
+    expect(phrase('it', 'ready', facts({}))).toBe('Ci siamo quasi: mi manca un modello per pensare.')
     expect(phrase('en', 'approvals', facts({}))).toBe('How much can I do without asking you?')
-    expect(phrase('en', 'ready', facts({}))).toBe('Here I am! Shall we go?')
+    expect(phrase('en', 'ready', facts({ modelReady: true }))).toBe('Here I am! Shall we go?')
   })
 })
 

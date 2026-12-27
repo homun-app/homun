@@ -2393,10 +2393,6 @@ msgstr "Claude Code"
 msgid "Claude Desktop"
 msgstr "Claude Desktop"
 
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Claude. Il più affidabile coi tool."
-msgstr "Claude. Il più affidabile coi tool."
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Cliccando una riga si apre la sua scheda. «Da sistemare» raccoglie quelli che non partono o hanno l'accesso scaduto, così non restano rotti in silenzio."
 msgstr "Cliccando una riga si apre la sua scheda. «Da sistemare» raccoglie quelli che non partono o hanno l'accesso scaduto, così non restano rotti in silenzio."
@@ -2723,10 +2719,6 @@ msgstr "con la chiave di progetto"
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Con una chiave"
 msgstr "Con una chiave"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Con una chiave API."
-msgstr "Con una chiave API."
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Concessioni"
@@ -5053,12 +5045,12 @@ msgstr "Il download del modello non è riuscito. Controlla la connessione e lo s
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.downloadTimeout"
-msgstr "Il download dello strumento di Apple ci sta mettendo troppo: riprova."
+msgstr "Il download dello strumento di Apple ci sta mettendo troppo. Controlla la connessione, poi riprova: riparte da dove era arrivato."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.downloadFailed"
-msgstr "Il download dello strumento di Apple non è riuscito."
+msgstr "Il download dello strumento di Apple non è riuscito. Controlla la connessione, poi riprova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5709,11 +5701,6 @@ msgstr "Inserisci un valore"
 msgid "Installa"
 msgstr "Installa"
 
-#: src/renderer/src/components/ComputerPanel.tsx
-#: src/renderer/src/components/settings/EngineSection.tsx
-msgid "Installa il kernel"
-msgstr "Installa il kernel"
-
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Installa il modello integrato"
 msgstr "Installa il modello integrato"
@@ -5735,11 +5722,6 @@ msgstr "Installa plugin: {name}"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Installare {0} ({1} GB) da {2}, licenza {3}?"
 msgstr "Installare {0} ({1} GB) da {2}, licenza {3}?"
-
-#: src/renderer/src/components/ComputerPanel.tsx
-#: src/renderer/src/components/settings/EngineSection.tsx
-msgid "Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB)."
-msgstr "Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB)."
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Installazione"
@@ -5914,10 +5896,6 @@ msgstr "Istruzioni permanenti"
 #: src/renderer/src/components/Settings.tsx
 msgid "Istruzioni permanenti modello ragionamento autonomia"
 msgstr "Istruzioni permanenti modello ragionamento autonomia"
-
-#: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Kernel"
-msgstr "Kernel"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6471,10 +6449,6 @@ msgstr "Maggiore di"
 msgid "mai"
 msgstr "mai"
 
-#: src/renderer/src/lib/engine-status.ts
-msgid "Manca il kernel di Linux"
-msgstr "Manca il kernel di Linux"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "memory.error.modelMissing"
@@ -6646,7 +6620,7 @@ msgstr "Mi serve un cervello. Con cosa penso?"
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.noSpace"
-msgstr "Mi servono circa {needed} GB liberi, ne vedo {free}."
+msgstr "Mi servono circa {needed} GB liberi, ne vedo {free}. Libera spazio sul Mac, poi riprova."
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Migliora la ricerca: scarica il modello (circa 400 MB)"
@@ -7070,10 +7044,6 @@ msgstr "nessun modello in elenco: scrivi l'id e premi Invio"
 msgid "Nessun modello trovato."
 msgstr "Nessun modello trovato."
 
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Nessun modello: aprilo e ricrea uno di questi modelli, poi riprova."
-msgstr "Nessun modello: aprilo e ricrea uno di questi modelli, poi riprova."
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessun passo saltato da riprendere"
 msgstr "Nessun passo saltato da riprendere"
@@ -7447,7 +7417,7 @@ msgstr "Non riesco a collegarmi: riprova."
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.kernelFailed"
-msgstr "Non riesco a installare il kernel Linux consigliato da Apple."
+msgstr "Non riesco a scaricare il sistema Linux consigliato da Apple. Controlla la connessione, poi riprova."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Non riesco a leggere la libreria"
@@ -7460,7 +7430,7 @@ msgstr "Non riesco a leggere le attività"
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.imageFailed"
-msgstr "Non riesco a preparare il computer del bot."
+msgstr "Non riesco a preparare il computer del bot. Controlla la connessione e lo spazio libero, poi riprova."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Non riesco a raggiungere {providerLabel}. Controlla la connessione e riprova."
@@ -7474,12 +7444,12 @@ msgstr "Il computer dei bot non si è acceso. Riprova tra qualche minuto. Se non
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.serviceFailed"
-msgstr "Non riesco ad accendere il servizio del computer dei bot."
+msgstr "Non riesco ad accendere il computer dei bot. Riprova. Se non basta, riavvia il Mac."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.installerOpenFailed"
-msgstr "Non riesco ad aprire l’installazione di Apple."
+msgstr "Non riesco ad aprire l’installazione di Apple. Riprova: non serve scaricarla di nuovo."
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
@@ -7584,10 +7554,6 @@ msgstr "Non trovato nel catalogo: controlla l’indirizzo esatto"
 #: src/shared/ui-messages.ts
 msgid "boxUninstall.noScript"
 msgstr "Non trovo lo script di disinstallazione di Apple: non rimuovo nulla."
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "non usa i tool: non adatto"
-msgstr "non usa i tool: non adatto"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Non usarlo"
@@ -9478,14 +9444,6 @@ msgstr "Scaricato: {0}"
 msgid "Scaricato: penso da qui."
 msgstr "Scaricato: penso da qui."
 
-#: src/renderer/src/components/GuideComputerStep.tsx
-msgid "scarico da GitHub lo strumento container di Apple (170 MB, firmato da Apple)"
-msgstr "scarico da GitHub lo strumento container di Apple (170 MB, firmato da Apple)"
-
-#: src/renderer/src/components/GuideComputerStep.tsx
-msgid "scarico il kernel Linux consigliato da Apple"
-msgstr "scarico il kernel Linux consigliato da Apple"
-
 #. placeholder {0}: fmtBytes(p.bytes)
 #. placeholder {1}: fmtBytes(p.total)
 #: src/renderer/src/components/BoxSetupProgress.tsx
@@ -10972,14 +10930,6 @@ msgstr "Usa come bozza"
 #: src/shared/ui-messages.ts
 msgid "approval.rcCredentials"
 msgstr "usa credenziali: {names}"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "usa i tool"
-msgstr "usa i tool"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "usa i tool · consigliato"
-msgstr "usa i tool · consigliato"
 
 #: src/renderer/src/lib/activity.ts
 msgid "usa il computer…"
@@ -13190,3 +13140,103 @@ msgstr "Tutti i file degli assistenti: il loro computer non era disponibile"
 #: src/shared/ui-messages.ts
 msgid "copyFile.archivedTeam"
 msgstr "team archiviato"
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "adatto ai lavori"
+msgstr "adatto ai lavori"
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "adatto ai lavori · consigliato"
+msgstr "adatto ai lavori · consigliato"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobNews"
+msgstr "Cerca sul web tre novità recenti utili a una piccola azienda, con le fonti"
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "ChatGPT, con la tua chiave."
+msgstr "ChatGPT, con la tua chiave."
+
+#: src/renderer/src/lib/guide-scene.ts
+msgid "Ci siamo quasi: mi manca un modello per pensare."
+msgstr "Ci siamo quasi: mi manca un modello per pensare."
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Claude. Il più affidabile nei lavori."
+msgstr "Claude. Il più affidabile nei lavori."
+
+#: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Installa il sistema"
+msgstr "Installa il sistema"
+
+#: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Installare il sistema Linux consigliato da Apple? Verrà scaricato (circa 1 GB)."
+msgstr "Installare il sistema Linux consigliato da Apple? Verrà scaricato (circa 1 GB)."
+
+#: src/renderer/src/lib/engine-status.ts
+msgid "Manca il sistema Linux consigliato da Apple"
+msgstr "Manca il sistema Linux consigliato da Apple"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Manca solo il modello."
+msgstr "Manca solo il modello."
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "non adatto ai lavori"
+msgstr "non adatto ai lavori"
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
+msgstr "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobTalk"
+msgstr "Prepara la scaletta di una presentazione aziendale di 10 minuti"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobWeek"
+msgstr "Prepara una lista di controllo per iniziare bene la settimana in ufficio"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Puoi già iniziare."
+msgstr "Puoi già iniziare."
+
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)"
+msgstr "scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)"
+
+#: src/renderer/src/components/BoxSetupProgress.tsx
+msgid "Scarico il sistema"
+msgstr "Scarico il sistema"
+
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "scarico il sistema Linux consigliato da Apple"
+msgstr "scarico il sistema Linux consigliato da Apple"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Scegli il modello"
+msgstr "Scegli il modello"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobMeeting"
+msgstr "Scrivi un messaggio gentile per spostare una riunione"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobReminder"
+msgstr "Scrivi un modello di sollecito gentile per una fattura non pagata"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat."
+msgstr "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "onboarding.firstJobPrompt"
+msgstr "Vuoi vedermi al lavoro? Per questi non serve collegare niente."

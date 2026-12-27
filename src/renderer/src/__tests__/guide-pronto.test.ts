@@ -31,7 +31,7 @@ const byTestId = (tree: ReturnType<typeof parseHtml>, testId: string) =>
   findAll(tree, (n) => n.attrs['data-testid'] === testId)
 
 describe('G6: il passo «Pronto» (solo UI, la sequenza del daemon non cambia)', () => {
-  it('«Tutto pronto.» con le tre righe: il bot (nome, faccia, colore), il modello «da scegliere», i permessi', async () => {
+  it('senza modello non dice «Tutto pronto»: offre di sceglierlo, con le tre righe di riepilogo', async () => {
     stubApiMethod('settingsGet', (...args: unknown[]) => Promise.resolve(args[1]))
     const { GuideView } = await import('../components/GuideView')
     setStoreStateForRender(useStore, {
@@ -43,7 +43,13 @@ describe('G6: il passo «Pronto» (solo UI, la sequenza del daemon non cambia)',
     })
     const html = renderHtml(createElement(GuideView))
     const tree = parseHtml(html)
-    expect(html).toContain('Tutto pronto.')
+    expect(html).not.toContain('Tutto pronto.')
+    expect(html).toContain('Manca solo il modello.')
+    expect(byTestId(tree, 'guide-ready-model')).toHaveLength(1)
+    setStoreStateForRender(useStore, { onboarding: { ...readyStatus(), modelReady: true } })
+    const done = renderHtml(createElement(GuideView))
+    expect(done).toContain('Tutto pronto.')
+    expect(done).not.toContain('guide-ready-model')
     expect(byTestId(tree, 'guide-step-ready').length).toBe(1)
     const bot = byTestId(tree, 'guide-summary-bot')[0]!
     expect(findAll(bot, () => true).map((n) => n.text ?? '').join(' ')).toContain('Nanna')

@@ -125,7 +125,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
     setBusy(true)
     setActionError(null)
     // il kernel si installa SOLO dopo il SÌ esplicito (la stessa conferma della riga)
-    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB).`))) {
+    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il sistema Linux consigliato da Apple? Verrà scaricato (circa 1 GB).`))) {
       setBusy(false)
       return
     }
@@ -259,7 +259,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
                   )}
                   {notice.kind === 'engine' && notice.action === 'kernel' && (
                     <Button size="sm" disabled={busy} data-testid="computer-engine-kernel" onClick={() => runEngine('kernel')}>
-                      <Trans>Installa il kernel</Trans>
+                      <Trans>Installa il sistema</Trans>
                     </Button>
                   )}
                   {notice.kind === 'engine' && notice.action === 'install' && (

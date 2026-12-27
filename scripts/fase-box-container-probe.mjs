@@ -322,7 +322,7 @@ const isSafePrune = (argv) => (argv[0] === 'image' && argv[1] === 'prune' && !ar
 const GIRI = [
   { mode: 'not-installed', expect: (f) => f.status.includes('Da installare') && f.hasGithubLink },
   { mode: 'stopped', expect: (f) => f.status.includes('Spento') && f.buttons.includes('Accendi') },
-  { mode: 'kernel-missing', expect: (f) => f.status.includes('kernel') && f.buttons.includes('Installa il kernel') },
+  { mode: 'kernel-missing', expect: (f) => f.status.includes('sistema Linux') && f.buttons.includes('Installa il sistema') },
   { mode: 'ready', expect: (f) => f.status.includes('Pronto') && f.status.includes('Apple container') }
 ]
 

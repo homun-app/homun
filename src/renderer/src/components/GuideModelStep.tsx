@@ -436,7 +436,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
         <div className="flex flex-col gap-2 rounded-surface bg-card p-5">
           <Text as="span" weight="semibold" shrink={false}>{t`Ho trovato questi modelli sul tuo Mac`}</Text>
           {ollamaModels === null && <Text tone="muted" shrink={false} className="m-0">{t`Cerco…`}</Text>}
-          {ollamaModels?.length === 0 && <Text tone="muted" shrink={false} className="m-0">{t`Nessun modello: aprilo e ricrea uno di questi modelli, poi riprova.`}</Text>}
+          {ollamaModels?.length === 0 && <Text tone="muted" shrink={false} className="m-0">{t`Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada.`}</Text>}
           {ollamaModels?.map((m) => {
             const withTools = m.tools !== false
             const firstWithTools = ollamaModels.find((x) => x.tools !== false)?.id
@@ -452,7 +452,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
               >
                 <Text as="span" size="inherit" weight="semibold" truncate>{m.id}</Text>
                 <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0">
-                  {withTools ? (m.id === firstWithTools ? t`usa i tool · consigliato` : t`usa i tool`) : t`non usa i tool: non adatto`}
+                  {withTools ? (m.id === firstWithTools ? t`adatto ai lavori · consigliato` : t`adatto ai lavori`) : t`non adatto ai lavori`}
                 </Text>
               </button>
             )
@@ -539,8 +539,8 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
 
   // ---- la griglia ----
   const cardDefs: Record<GuideProviderCardId, { label: string; desc: string; badge?: string; icon?: React.ReactNode }> = {
-    anthropic: { label: 'Anthropic', desc: t`Claude. Il più affidabile coi tool.`, badge: t`consigliato` },
-    openai: { label: 'OpenAI', desc: t`Con una chiave API.` },
+    anthropic: { label: 'Anthropic', desc: t`Claude. Il più affidabile nei lavori.`, badge: t`consigliato` },
+    openai: { label: 'OpenAI', desc: t`ChatGPT, con la tua chiave.` },
     openrouter: { label: 'OpenRouter', desc: t`Molti modelli, una chiave.` },
     others: { label: t`Altri…`, desc: t`xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI.`, icon: <MoreHorizontal className="size-5" /> },
     ollama: { label: 'Ollama', desc: t`Già sul tuo Mac.`, badge: t`trovato` },

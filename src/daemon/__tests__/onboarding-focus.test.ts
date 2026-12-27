@@ -214,6 +214,16 @@ describe('OA4 answerOnboardingFocus: la scelta è DETERMINISTICA, zero token', (
     expect(log.sends.every((s) => s.meta?.onboardingFocus || s.message.type !== 'widget' || true)).toBe(true)
   })
 
+  it('ends with first jobs that need no app; a choice is the whole request', async () => {
+    await answerOnboardingFocus(deps, cardId(), 'posta')
+    const last = log.sends.at(-1)!
+    expect(last.meta?.onboardingFocus).toBeUndefined()
+    const w = last.message as Extract<SendMessagePayload, { type: 'widget' }>
+    expect(w).toMatchObject({ type: 'widget', allowCustom: true, dismissOnMoveOn: true })
+    expect(w.options).toHaveLength(3)
+    expect(w.options[0]).toEqual({ label: 'Scrivi un modello di sollecito gentile per una fattura non pagata', value: 'Scrivi un modello di sollecito gentile per una fattura non pagata' })
+  })
+
   it('app già collegate NON si offrono di nuovo; tutte collegate → «Da cosa vuoi partire?» e NESSUNA card app', async () => {
     log.connected = new Set(['gmail', 'gcalendar'])
     await answerOnboardingFocus(deps, cardId(), 'posta')

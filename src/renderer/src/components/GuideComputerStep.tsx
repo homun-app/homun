@@ -75,13 +75,13 @@ export function GuideComputerStep() {
               partenza: non può promettere quello che non farà) */}
           <ul className="m-0 flex list-none flex-col gap-2 pl-0 text-small text-muted-foreground" data-testid="guide-computer-consent">
             {inPlan('download') && (
-              <li>{i18n.t(msg`scarico da GitHub lo strumento container di Apple (170 MB, firmato da Apple)`)}</li>
+              <li>{i18n.t(msg`scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)`)}</li>
             )}
             {inPlan('installer') && (
               <li>{i18n.t(msg`si apre l'installazione di Apple, che ti chiederà la password del Mac`)}</li>
             )}
             {inPlan('kernel') && (
-              <li>{i18n.t(msg`scarico il kernel Linux consigliato da Apple`)}</li>
+              <li>{i18n.t(msg`scarico il sistema Linux consigliato da Apple`)}</li>
             )}
             {planKnown && (
               <li>{gb > 0 ? i18n.t(msg`preparo il computer del bot (circa ${gb} GB)`) : i18n.t(msg`preparo il computer del bot`)}</li>

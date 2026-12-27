@@ -78,7 +78,7 @@ export function guideMood(step: GuideUiStep, f: GuideFacts): BotState {
     case 'approvals':
       return 'speaking'
     case 'ready':
-      return 'happy'
+      return f.modelReady ? 'happy' : 'waiting'
   }
 }
 
@@ -126,7 +126,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
     case 'approvals':
       return msg`Quanto posso fare senza chiederti?`
     case 'ready':
-      return msg`Eccomi! Andiamo?`
+      return f.modelReady ? msg`Eccomi! Andiamo?` : msg`Ci siamo quasi: mi manca un modello per pensare.`
   }
 }
 

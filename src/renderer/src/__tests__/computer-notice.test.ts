@@ -50,9 +50,9 @@ describe('AM1: computerNotice — l’avviso del pannello dallo stato VERO del m
     expect(n.action).toBe('start')
   })
 
-  it('Apple senza kernel → «Manca il kernel di Linux» con l’azione «Installa il kernel»', () => {
+  it('Apple senza kernel → «Manca il sistema Linux consigliato da Apple» con l’azione «Installa il sistema»', () => {
     const n = motore(apple({ appleState: 'kernel-missing' }))
-    expect(i18n.t(n.text)).toBe('Manca il kernel di Linux')
+    expect(i18n.t(n.text)).toBe('Manca il sistema Linux consigliato da Apple')
     expect(n.action).toBe('kernel')
   })
 

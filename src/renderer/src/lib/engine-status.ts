@@ -56,7 +56,7 @@ export function engineStatusText(st: EngineStatusInfo): { text: MessageDescripto
     case 'stopped':
       return { text: msg`Spento`, action: 'start' }
     case 'kernel-missing':
-      return { text: msg`Manca il kernel di Linux`, action: 'kernel' }
+      return { text: msg`Manca il sistema Linux consigliato da Apple`, action: 'kernel' }
     case 'not-installed':
       return { text: msg`Da installare: serve macOS 26 o successivo`, action: 'install' }
     default:

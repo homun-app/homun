@@ -75,6 +75,31 @@ export function focusAppCards(
   return apps.length ? { kind: 'cards', apps } : { kind: 'ask' }
 }
 
+/**
+ * First jobs that end in a result with no app connected: new people see
+ * finished work before they are asked to connect anything.
+ */
+const FIRST_JOBS = {
+  lavoro: [UI.onboardingFirstJobWeek, UI.onboardingFirstJobMeeting, UI.onboardingFirstJobTalk],
+  posta: [UI.onboardingFirstJobReminder, UI.onboardingFirstJobMeeting, UI.onboardingFirstJobWeek],
+  ricerca: [UI.onboardingFirstJobNews, UI.onboardingFirstJobTalk, UI.onboardingFirstJobReminder],
+  tutto: [UI.onboardingFirstJobReminder, UI.onboardingFirstJobWeek, UI.onboardingFirstJobNews]
+} as const satisfies Record<FocusCode, unknown>
+
+/** An ordinary question card: a click sends the label as the first request. */
+export function firstJobCard(code: FocusCode, lang: Lang): Extract<SendMessagePayload, { type: 'widget' }> {
+  return {
+    type: 'widget',
+    prompt: formatUi(ui(UI.onboardingFirstJobPrompt), lang),
+    options: FIRST_JOBS[code].map((job) => {
+      const label = formatUi(ui(job), lang)
+      return { label, value: label }
+    }),
+    allowCustom: true,
+    dismissOnMoveOn: true
+  }
+}
+
 /** La entry è la card del focus (qualunque stato). */
 export function focusCardIn(entries: readonly TranscriptEntry[]): TranscriptEntry | null {
   return entries.find((e) => e.kind === 'send-message' && e.meta?.onboardingFocus === true) ?? null
@@ -206,6 +231,7 @@ export async function answerOnboardingFocus(deps: FocusFlowDeps, entryId: number
   } else {
     deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusAskAny), l) })
   }
+  deps.appendSystemSend(mainId, firstJobCard(code, l))
   return true
 }
 

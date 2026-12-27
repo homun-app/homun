@@ -20,6 +20,31 @@ export type ModelProbeEvent =
   | { type: 'result'; revision: number; ok: false; error: string }
   | { type: 'reset' }
 
+export type ModelProbeAnswer = { ok: true; models: string[] } | { ok: false; error: string }
+
+/**
+ * Runs probes one at a time: only the latest answer counts, and editing the
+ * key or the address (`clear`) discards the one still in flight.
+ */
+export function createModelProbeRunner(update: (change: (s: ModelProbeState) => ModelProbeState) => void): {
+  run(ask: () => Promise<ModelProbeAnswer>): Promise<void>
+  clear(): void
+} {
+  let latest = 0
+  return {
+    async run(ask) {
+      const revision = ++latest
+      update((s) => nextModelProbe(s, { type: 'start', revision }, latest))
+      const answer = await ask().catch((): ModelProbeAnswer => ({ ok: false, error: 'unreachable' }))
+      update((s) => nextModelProbe(s, { type: 'result', revision, ...answer }, latest))
+    },
+    clear() {
+      latest++
+      update((s) => nextModelProbe(s, { type: 'reset' }, latest))
+    }
+  }
+}
+
 /**
  * PURA: il nuovo stato della prova. La risposta di una revisione che non è
  * l'ULTIMA si scarta (una prova più recente è partita o il campo è cambiato):

@@ -124,7 +124,7 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
     setBusy(true)
     setError(null)
     // il kernel si installa SOLO dopo il SÌ esplicito (la riga lo chiede)
-    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il kernel di Linux raccomandato? Verrà scaricato da Apple (circa 1 GB).`))) {
+    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il sistema Linux consigliato da Apple? Verrà scaricato (circa 1 GB).`))) {
       setBusy(false)
       return
     }
@@ -181,7 +181,7 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
           )}
           {rowAction === 'kernel' && (
             <Button size="sm" disabled={busy} onClick={() => runEngine('kernel')}>
-              {i18n._(msg`Installa il kernel`)}
+              {i18n._(msg`Installa il sistema`)}
             </Button>
           )}
           {/* OB3: «Installa» avvia la STESSA preparazione della guida.

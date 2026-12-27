@@ -33,6 +33,7 @@ import { GuideModelStep, type ModelStepFacts } from './GuideModelStep'
 import { GuideComputerStep } from './GuideComputerStep'
 // G6: l'arrivo in chat — la mascotte vola dalla scena al pannello del bot
 import { stashMascotFlight } from '../lib/guide-arrival'
+import { Button } from './ui/button'
 import { Text } from './ui/text'
 
 /**
@@ -332,7 +333,7 @@ function ApprovalsStep({ modelReady, chosen, onChoose }: {
  * scegliere», i permessi) e il bottone «Apri la chat», che fa l'avanzare di
  * approvals e porta in chat (la mascotte ci vola, FLIP in lib/guide-arrival).
  */
-function ReadyStep({ modelReady, chosen, computer }: { modelReady: boolean; chosen: 'ask' | 'auto' | null; computer: 'off' | 'ready' | 'preparing' | 'todo' }) {
+function ReadyStep({ modelReady, chosen, computer, onChooseModel }: { modelReady: boolean; chosen: 'ask' | 'auto' | null; computer: 'off' | 'ready' | 'preparing' | 'todo'; onChooseModel(): void }) {
   const { t } = useLingui()
   const [summary, setSummary] = useState<{ model: string; approvals: 'ask' | 'auto' } | null>(null)
   const agents = useStore((st) => st.agents)
@@ -373,7 +374,15 @@ function ReadyStep({ modelReady, chosen, computer }: { modelReady: boolean; chos
   ]
   return (
     <StepPanel stepKey="ready" testId="guide-step-ready">
-      <h1 className="m-0 font-display text-page font-semibold">{t`Tutto pronto.`}</h1>
+      <h1 className="m-0 font-display text-page font-semibold">{!modelReady ? t`Manca solo il modello.` : computer === 'off' || computer === 'ready' ? t`Tutto pronto.` : t`Puoi già iniziare.`}</h1>
+      {!modelReady && (
+        <div className="flex flex-col items-start gap-4">
+          <Text size="reading" tone="muted" shrink={false} className="m-0 max-w-md">
+            {t`Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat.`}
+          </Text>
+          <Button className="min-h-11" data-testid="guide-ready-model" onClick={onChooseModel}>{t`Scegli il modello`}</Button>
+        </div>
+      )}
       <div className="flex flex-col gap-3">
         {rows.map((r) => (
           <div key={r.test} data-testid={r.test} className="flex items-center gap-3 rounded-surface bg-card px-4 py-3">
@@ -595,7 +604,9 @@ export function GuideView() {
       if (e.key === 'Enter') {
         const el = e.target as HTMLElement | null
         const inField = !!el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
-        if (!inField && !nextDisabled && continueRef.current) {
+        // On the last step Enter on another button must not open the chat.
+        const ownButton = uiStep === 'ready' && el?.tagName === 'BUTTON'
+        if (!inField && !ownButton && !nextDisabled && continueRef.current) {
           e.preventDefault()
           continueRef.current.click()
         }
@@ -692,6 +703,7 @@ export function GuideView() {
               modelReady={modelReady}
               chosen={chosenApprovals}
               computer={sequence.includes('computer') || state.done.includes('computer') ? computerDoneForSummary : 'off'}
+              onChooseModel={() => setBackTo('model')}
             />
           )}
           {uiStep === 'computer' && <GuideComputerStep />}

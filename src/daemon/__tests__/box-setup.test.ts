@@ -660,6 +660,40 @@ describe('OB1 createBoxSetup: l\'esecutore, dal download al ready', () => {
     await waitForState(ctl, (s) => s.phase === 'ready')
   })
 
+  it('reopening a vanished installer downloads and opens it again', async () => {
+    const h = harness()
+    const ctl = createBoxSetup(h.deps)
+    void ctl.start()
+    await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
+    rmSync(h.opened[0]!)
+    await ctl.openInstallerNow()
+    await vi.waitFor(() => expect(h.opened).toHaveLength(2))
+    expect((await waitForState(ctl, (s) => s.phase === 'awaiting-installer')).error).toBeNull()
+    h.containerAppears()
+    await waitForState(ctl, (s) => s.phase === 'ready')
+  })
+
+  it('an installer that does not reopen says so, and Retry uses the file already downloaded', async () => {
+    const h = harness()
+    let opens = true
+    let downloads = 0
+    const ctl = createBoxSetup({
+      ...h.deps,
+      fetch: (...args: Parameters<typeof fetch>) => { downloads++; return h.deps.fetch(...args) },
+      openInstaller: async (path) => (opens ? h.deps.openInstaller(path) : { ok: false, error: 'no' })
+    })
+    void ctl.start()
+    await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
+    opens = false
+    expect((await ctl.openInstallerNow()).error).toMatchObject({ code: 'open' })
+    opens = true
+    void ctl.retry()
+    await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
+    expect(downloads).toBe(1)
+    h.containerAppears()
+    await waitForState(ctl, (s) => s.phase === 'ready')
+  })
+
   it('la ripresa del riavvio su awaiting-installer: stesso punto, NESSUN open automatico', async () => {
     const h = harness()
     const ctl = createBoxSetup(h.deps)

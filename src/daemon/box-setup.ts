@@ -93,6 +93,7 @@ export type BoxSetupEvent =
   | { type: 'verify-fail'; code: 'size' | 'sha256' | 'signature' | 'gatekeeper'; message: string }
   | { type: 'installer-opened' }
   | { type: 'installer-open-fail'; message: string }
+  | { type: 'installer-missing' }
   | { type: 'installed' }
   | { type: 'service-ok' }
   | { type: 'service-fail'; message: string }
@@ -143,9 +144,11 @@ export function boxSetupNext(state: BoxSetupState, event: BoxSetupEvent): BoxSet
     case 'installer-opened':
       return state.phase === 'verifying' ? { ...state, ...CLEAN, phase: 'awaiting-installer' } : state
     case 'installer-open-fail':
-      return state.phase === 'verifying'
+      return state.phase === 'verifying' || state.phase === 'awaiting-installer'
         ? { ...state, phase: 'error', error: { phase: 'verifying', code: 'open', message: event.message } }
         : state
+    case 'installer-missing':
+      return state.phase === 'awaiting-installer' ? { ...state, ...CLEAN, phase: 'checking-space' } : state
     case 'installed':
       return state.phase === 'awaiting-installer' ? { ...state, ...CLEAN, phase: 'starting-service' } : state
     case 'service-ok':
@@ -617,14 +620,18 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
     return true
   }
 
+  /** Hands the package back to the download step, so Retry verifies it again instead of fetching it. */
+  function installerOpenFailed(reason: string): void {
+    if (state.phase !== 'verifying' && state.phase !== 'awaiting-installer') return
+    try { renameSync(pkgPath(), `${pkgPath()}.part`) } catch { /* gone: Retry downloads it */ }
+    apply({ type: 'installer-open-fail', message: uiText(UI.boxSetupInstallerOpenFailed) })
+    deps.log(`[box-setup] apertura dell'Installer non riuscita: ${reason}`)
+  }
+
   async function openInstaller(): Promise<void> {
     const r = await deps.openInstaller(pkgPath())
-    if (!r.ok) {
-      apply({ type: 'installer-open-fail', message: uiText(UI.boxSetupInstallerOpenFailed) })
-      deps.log(`[box-setup] apertura dell'Installer non riuscita: ${r.error ?? ''}`)
-      return
-    }
-    apply({ type: 'installer-opened' })
+    if (!r.ok) installerOpenFailed(r.error ?? '')
+    else apply({ type: 'installer-opened' })
   }
 
   /**
@@ -636,7 +643,9 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
     while (state.phase === 'awaiting-installer') {
       await sleep(timings.pollInstallerMs)
       if (state.phase !== 'awaiting-installer') return
-      if (await containerInstalled()) {
+      const installed = await containerInstalled()
+      if (state.phase !== 'awaiting-installer') return
+      if (installed) {
         // installato: il pacchetto si cancella e si passa al servizio
         try { unlinkSync(pkgPath()) } catch { /* già via */ }
         apply({ type: 'installed' })
@@ -779,14 +788,20 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
     },
     async retry(): Promise<BoxSetupState> {
       if (state.phase !== 'error' && state.phase !== 'cancelled') return state
+      // The previous run may still be leaving its last wait.
+      for (let i = 0; i < 1_000 && running; i++) await sleep(10)
       apply({ type: 'retry' })
       return await this.start()
     },
     async openInstallerNow(): Promise<BoxSetupState> {
       if (state.phase !== 'awaiting-installer') return state
-      if (!existsSync(pkgPath())) return state
+      if (!existsSync(pkgPath())) {
+        // The waiting loop notices either outcome: tool installed meanwhile, or download again.
+        if (!(await containerInstalled())) apply({ type: 'installer-missing' })
+        return state
+      }
       const r = await deps.openInstaller(pkgPath())
-      if (!r.ok) deps.log(`[box-setup] riapertura dell'Installer non riuscita: ${r.error ?? ''}`)
+      if (!r.ok) installerOpenFailed(r.error ?? '')
       return state
     },
     async resumeAtBoot(): Promise<void> {

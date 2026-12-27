@@ -869,6 +869,16 @@ export const UI = {
     id: 'onboarding.focusClosing',
     message: 'Quando colleghi un’app, la sua card qui sopra diventa «Collegata».'
   }),
+  onboardingFirstJobPrompt: msg({
+    id: 'onboarding.firstJobPrompt',
+    message: 'Vuoi vedermi al lavoro? Per questi non serve collegare niente.'
+  }),
+  // The label is the whole request the bot receives.
+  onboardingFirstJobReminder: msg({ id: 'onboarding.firstJobReminder', message: 'Scrivi un modello di sollecito gentile per una fattura non pagata' }),
+  onboardingFirstJobMeeting: msg({ id: 'onboarding.firstJobMeeting', message: 'Scrivi un messaggio gentile per spostare una riunione' }),
+  onboardingFirstJobWeek: msg({ id: 'onboarding.firstJobWeek', message: 'Prepara una lista di controllo per iniziare bene la settimana in ufficio' }),
+  onboardingFirstJobTalk: msg({ id: 'onboarding.firstJobTalk', message: 'Prepara la scaletta di una presentazione aziendale di 10 minuti' }),
+  onboardingFirstJobNews: msg({ id: 'onboarding.firstJobNews', message: 'Cerca sul web tre novità recenti utili a una piccola azienda, con le fonti' }),
   onboardingFocusDescription: msg({
     id: 'onboarding.focusDescription',
     message: 'Focus iniziale: {focus}'
@@ -1062,19 +1072,19 @@ export const UI = {
   // ---- OB1 (fase onboarding-b): gli errori in parole della preparazione del computer del bot ----
   boxSetupNoSpace: msg({
     id: 'boxSetup.noSpace',
-    message: 'Mi servono circa {needed} GB liberi, ne vedo {free}.'
+    message: 'Mi servono circa {needed} GB liberi, ne vedo {free}. Libera spazio sul Mac, poi riprova.'
   }),
-  boxSetupDownloadFailed: msg({ id: 'boxSetup.downloadFailed', message: 'Il download dello strumento di Apple non è riuscito.' }),
-  boxSetupDownloadTimeout: msg({ id: 'boxSetup.downloadTimeout', message: 'Il download dello strumento di Apple ci sta mettendo troppo: riprova.' }),
+  boxSetupDownloadFailed: msg({ id: 'boxSetup.downloadFailed', message: 'Il download dello strumento di Apple non è riuscito. Controlla la connessione, poi riprova.' }),
+  boxSetupDownloadTimeout: msg({ id: 'boxSetup.downloadTimeout', message: 'Il download dello strumento di Apple ci sta mettendo troppo. Controlla la connessione, poi riprova: riparte da dove era arrivato.' }),
   boxSetupVerifySize: msg({ id: 'boxSetup.verifySize', message: 'Il pacchetto scaricato ha la dimensione sbagliata: l’ho cancellato.' }),
   boxSetupVerifySha: msg({ id: 'boxSetup.verifySha', message: 'Il pacchetto scaricato non è quello atteso: l’ho cancellato.' }),
   boxSetupVerifySignature: msg({ id: 'boxSetup.verifySignature', message: 'La firma del pacchetto non risulta di Apple: l’ho cancellato.' }),
   boxSetupVerifyGatekeeper: msg({ id: 'boxSetup.verifyGatekeeper', message: 'macOS non approva il pacchetto: l’ho cancellato.' }),
-  boxSetupInstallerOpenFailed: msg({ id: 'boxSetup.installerOpenFailed', message: 'Non riesco ad aprire l’installazione di Apple.' }),
+  boxSetupInstallerOpenFailed: msg({ id: 'boxSetup.installerOpenFailed', message: 'Non riesco ad aprire l’installazione di Apple. Riprova: non serve scaricarla di nuovo.' }),
   boxEngineStartFailed: msg({ id: 'box.engineStartFailed', message: 'Il computer dei bot non si è acceso. Riprova tra qualche minuto. Se non basta, manda questo dettaglio all’assistenza: {reason}' }),
-  boxSetupServiceFailed: msg({ id: 'boxSetup.serviceFailed', message: 'Non riesco ad accendere il servizio del computer dei bot.' }),
-  boxSetupKernelFailed: msg({ id: 'boxSetup.kernelFailed', message: 'Non riesco a installare il kernel Linux consigliato da Apple.' }),
-  boxSetupImageFailed: msg({ id: 'boxSetup.imageFailed', message: 'Non riesco a preparare il computer del bot.' }),
+  boxSetupServiceFailed: msg({ id: 'boxSetup.serviceFailed', message: 'Non riesco ad accendere il computer dei bot. Riprova. Se non basta, riavvia il Mac.' }),
+  boxSetupKernelFailed: msg({ id: 'boxSetup.kernelFailed', message: 'Non riesco a scaricare il sistema Linux consigliato da Apple. Controlla la connessione, poi riprova.' }),
+  boxSetupImageFailed: msg({ id: 'boxSetup.imageFailed', message: 'Non riesco a preparare il computer del bot. Controlla la connessione e lo spazio libero, poi riprova.' }),
   // OBV3 (fase onboarding-b-dal-vivo): il build dell'immagine non cade MAI
   // su Docker: se dopo il rinfresco Apple non è pronto, lo si dice in parole
   boxSetupAppleNotReady: msg({ id: 'boxSetup.appleNotReady', message: 'Lo strumento di Apple è installato ma non risponde ancora: riprova fra poco.' }),

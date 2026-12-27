@@ -67,10 +67,10 @@ describe('OB2: il pannello del passo Computer', () => {
     expect(html).toContain('Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.')
     expect(byTestId(tree, 'guide-computer-prepare').length).toBe(1)
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
-    expect(consent).toContain('container')
+    expect(consent).toContain('da GitHub lo strumento di Apple')
     expect(consent).toContain('170 MB')
     expect(consent).toContain('password del Mac')
-    expect(consent).toContain('kernel Linux consigliato')
+    expect(consent).toContain('sistema Linux consigliato')
     // i GB CALCOLATI dalla stima del piano (2,84 GB → 3 per eccesso), mai inventati
     expect(consent).toContain('3 GB')
   })
@@ -223,7 +223,7 @@ describe('OBR4: nell\'errore UN solo bottone — «Riprova»', () => {
     const text = textOf(consent[0]!)
     expect(text).toContain('170 MB')
     expect(text).toContain('password del Mac')
-    expect(text).toContain('kernel Linux consigliato')
+    expect(text).toContain('sistema Linux consigliato')
     expect(text).toContain('3 GB')
     // nessun bottone dentro (né attorno, nello stesso riquadro) al consenso
     expect(findAll(consent[0]!.parent!, (n) => n.tag === 'button').length).toBe(0)
@@ -299,7 +299,7 @@ describe('OB2: la navigazione del passo Computer', () => {
 describe('OB2: il riepilogo di «Pronto» con la riga Computer', () => {
   it('«Computer: pronto» quando la preparazione è finita', () => {
     setStoreStateForRender(useStore, {
-      onboarding: { ...computerStatus(), state: { step: 'approvals', done: ['welcome', 'model', 'computer'], skipped: [], startedAt: 777 } },
+      onboarding: { ...computerStatus(), modelReady: true, state: { step: 'approvals', done: ['welcome', 'model', 'computer'], skipped: [], startedAt: 777 } },
       boxSetup: setupState({ phase: 'ready' }),
       agents: [AGENT],
       mainAgentId: 'a_1',

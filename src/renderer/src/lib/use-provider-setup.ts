@@ -3,14 +3,14 @@
 // Impostazioni (settings/AddProviderSheet.tsx), che lo usa com'era, e usato
 // anche dalla guida del primo avvio. Qui stanno: KIND_LABELS, la regola
 // dell'indirizzo effettivo (KNOWN_BASE_URLS), la prova con revisione che
-// scarta le risposte vecchie (nextModelProbe) e il salvataggio (saveProvider
+// scarta le risposte vecchie (createModelProbeRunner) e il salvataggio (saveProvider
 // + refresh). La chiave NON si logga mai e NON torna alla UI.
 import { useRef, useState } from 'react'
 import { api, useStore } from '../store'
 import type { ProviderKind } from '../../../shared/types'
 import { KNOWN_BASE_URLS, openAiCompatBase } from '../../../main/agent/live-models'
 import { hostOfBaseUrl } from '../../../shared/network-host'
-import { nextModelProbe, EMPTY_MODEL_PROBE, type ModelProbeState } from './model-probe'
+import { createModelProbeRunner, EMPTY_MODEL_PROBE, type ModelProbeState } from './model-probe'
 import { CONNECTABLE_KINDS } from './model-select'
 
 /** I nomi dei tipi (i marchi non si traducono). */
@@ -104,7 +104,7 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
   const [baseUrl, setBaseUrlState] = useState('')
   const [busy, setBusy] = useState(false)
   const [probe, setProbe] = useState<ModelProbeState>(EMPTY_MODEL_PROBE)
-  const probeRevision = useRef(0)
+  const [probes] = useState(() => createModelProbeRunner(setProbe))
   const probeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const group = kind ? providerGroupOf(kind) : null
   const effectiveBaseUrl = effectiveBaseUrlOf(kind, baseUrl)
@@ -113,23 +113,16 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
   const runProbe = (key: string, url: string): void => {
     // U6: la chiave è FACOLTATIVA — basta l'indirizzo (i server locali non la chiedono)
     if (!url.trim()) return
-    const revision = ++probeRevision.current
-    setProbe((s) => nextModelProbe(s, { type: 'start', revision }, probeRevision.current))
-    void api.probeProvider({ kind: kind ?? 'openai-compatible', baseUrl: url.trim(), ...(key.trim() ? { apiKey: key.trim() } : {}) })
-      .then((r) => setProbe((s) => nextModelProbe(
-        s,
-        r.ok
-          ? { type: 'result', revision, ok: true, models: r.models ?? [] }
-          : { type: 'result', revision, ok: false, error: r.error ?? 'error' },
-        probeRevision.current
-      )))
-      .catch(() => setProbe((s) => nextModelProbe(s, { type: 'result', revision, ok: false, error: 'unreachable' }, probeRevision.current)))
+    void probes.run(async () => {
+      const r = await api.probeProvider({ kind: kind ?? 'openai-compatible', baseUrl: url.trim(), ...(key.trim() ? { apiKey: key.trim() } : {}) })
+      return r.ok ? { ok: true, models: r.models ?? [] } : { ok: false, error: r.error ?? 'error' }
+    })
   }
 
   /** La prova programmata (debounce): vale solo l'ultima. */
   const scheduleProbe = (nextKey: string, url: string): void => {
     if (probeTimer.current) clearTimeout(probeTimer.current)
-    setProbe(EMPTY_MODEL_PROBE)
+    probes.clear()
     if (!url.trim()) return
     probeTimer.current = setTimeout(() => runProbe(nextKey, url), debounceMs)
   }
@@ -137,7 +130,7 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
   const setApiKey = (v: string): void => {
     setApiKeyState(v)
     if (autoProbe) scheduleProbe(v, effectiveBaseUrl)
-    else setProbe(EMPTY_MODEL_PROBE)
+    else probes.clear()
   }
   const suggestedName = suggestedNameOf(effectiveBaseUrl)
   const setBaseUrl = (v: string): void => {
@@ -146,7 +139,7 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
     const nextSuggestion = suggestedNameOf(effectiveBaseUrlOf(kind, v))
     setNameState((cur) => (cur === '' || cur === suggestedName ? nextSuggestion : cur))
     if (autoProbe) scheduleProbe(apiKey, effectiveBaseUrlOf(kind, v))
-    else setProbe(EMPTY_MODEL_PROBE)
+    else probes.clear()
   }
   const setName = (v: string): void => setNameState(v)
   const probeNow = (): void => runProbe(apiKey, effectiveBaseUrl)
@@ -154,7 +147,7 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
     if (probeTimer.current) clearTimeout(probeTimer.current)
     setApiKeyState('')
     setBaseUrlState('')
-    setProbe(EMPTY_MODEL_PROBE)
+    probes.clear()
   }
 
   const save = async (over?: { name?: string; baseUrl?: string; apiKey?: string }): Promise<string | null> => {
@@ -175,7 +168,7 @@ export function useProviderSetup(kind: ProviderKind | null, opts: UseProviderSet
         ...(key ? { apiKey: key } : {})
       })
       setApiKeyState('')
-      setProbe(EMPTY_MODEL_PROBE)
+      probes.clear()
       await refreshProviders()
       return id
     } finally {
