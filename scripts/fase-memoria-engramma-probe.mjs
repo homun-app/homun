@@ -335,12 +335,19 @@ try {
       return 'ok'
     `)
     await sleep(600)
-    // chiude il foglio (Esc): sotto c'è la sezione Memoria della chat
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    // the memory is a page of Settings, which opens in place of the sheet
     await sleep(1200)
     await shot('memoria-elenco.png')
-    await clickByText('Perché lo so?').catch(() => undefined)
+    await pageEval(`
+      document.querySelector('[data-memory-id] [aria-label="Altre azioni"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      return 'ok'
+    `)
+    await sleep(300)
+    await pageEval(`
+      [...document.querySelectorAll('[role=menuitem]')].find((x) => (x.textContent ?? '').trim() === 'Perché lo so?')?.click()
+      return 'ok'
+    `)
+    check('«Perché lo so?» apre da dove viene la nota', await waitDom(`!!document.querySelector('[data-testid="memory-why"]')`, 5_000))
     await sleep(900)
     await shot('memoria-perche.png')
   } else {

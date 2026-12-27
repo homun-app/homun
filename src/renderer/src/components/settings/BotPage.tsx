@@ -110,7 +110,7 @@ export function BotPage({ agent, dirty, go, initial }: {
         <SettingsRow title={<Trans>Memoria</Trans>}
           description={notes === null ? '…' : notes === false ? <Trans>Non disponibile</Trans> : <Plural value={notes} one="# nota" other="# note" />}
           control={<Button variant="secondary" size="sm" aria-label={t`Apri la memoria di ${name}`} data-testid="bot-memory"
-            onClick={() => { if (go()) useStore.getState().setMemoryOpen(true) }}><Trans>Apri</Trans></Button>} />
+            onClick={() => go('memoria:' + id)}><Trans>Apri</Trans></Button>} />
         <SettingsRow title={<Trans>Skill</Trans>}
           description={skills === null ? '…' : skills === false ? <Trans>Non disponibili</Trans> : <Plural value={skills} one="# attiva" other="# attive" />}
           control={<Button variant="secondary" size="sm" aria-label={t`Apri le skill di ${name}`} data-testid="bot-skills" onClick={() => {

@@ -13,11 +13,6 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#. js-lingui-explicit-id
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Cerca nella memoria…"
-msgstr "Cerca nella memoria…"
-
 #: src/renderer/src/components/TaskCard.tsx
 msgid " — rispondi dalla vista del task (Apri)"
 msgstr " — rispondi dalla vista del task (Apri)"
@@ -270,10 +265,11 @@ msgstr "{0} byte"
 #. placeholder {0}: fmtBytes(row.bytes)
 #. placeholder {0}: i + 1
 #. placeholder {1}: ordered.length
+#. placeholder {1}: progress.total
 #. placeholder {1}: totalOf(p.bytes, p.total)
-#. placeholder {1}: totalOf(row.bytes, row.total)
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ComposerApproval.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 msgid "{0} di {1}"
 msgstr "{0} di {1}"
 
@@ -282,11 +278,6 @@ msgstr "{0} di {1}"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "{0} e {1} per milione"
 msgstr "{0} e {1} per milione"
-
-#. placeholder {0}: overview.counts.deleted
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "{0} eliminate"
-msgstr "{0} eliminate"
 
 #. placeholder {0}: Math.round(s / 3600)
 #: src/renderer/src/components/SubagentCard.tsx
@@ -302,11 +293,6 @@ msgstr "{0} h fa"
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "{0} ha bisogno di te sullo schermo"
 msgstr "{0} ha bisogno di te sullo schermo"
-
-#. placeholder {0}: overview.counts.pending
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "{0} in attesa di conferma"
-msgstr "{0} in attesa di conferma"
 
 #. placeholder {0}: Math.round(s / 60)
 #: src/renderer/src/components/SubagentCard.tsx
@@ -989,14 +975,6 @@ msgstr "Adesso · aggiunte sottolineate"
 msgid "Affida una missione alla squadra"
 msgstr "Affida una missione alla squadra"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "affidabilità:"
-msgstr "affidabilità:"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "agente"
-msgstr "agente"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.agentNotFound"
@@ -1238,6 +1216,7 @@ msgid "Alto"
 msgstr "Alto"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -1573,8 +1552,8 @@ msgid "Apri la chat"
 msgstr "Apri la chat"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "apri la conversazione"
-msgstr "apri la conversazione"
+msgid "Apri la conversazione"
+msgstr "Apri la conversazione"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Apri la finestra dell'app per autorizzare."
@@ -1731,7 +1710,6 @@ msgstr "Attendi…"
 msgid "Attenzione: con meno di {0} GB di RAM sarà lento e potrebbe bloccare il Mac."
 msgstr "Attenzione: con meno di {0} GB di RAM sarà lento e potrebbe bloccare il Mac."
 
-#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "attiva"
 msgstr "attiva"
@@ -1751,6 +1729,10 @@ msgstr "Attiva {name}"
 msgid "Attiva con la chiave ak_ del tuo progetto."
 msgstr "Attiva con la chiave ak_ del tuo progetto."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Attiva, il modello occupa {size}."
+msgstr "Attiva, il modello occupa {size}."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.usResume"
@@ -1765,8 +1747,12 @@ msgid "Attivazione…"
 msgstr "Attivazione…"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "attive"
-msgstr "attive"
+msgid "Attive"
+msgstr "Attive"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Attive, {active}"
+msgstr "Attive, {active}"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -1922,10 +1908,6 @@ msgstr "azioni sul tuo Mac fuori dal computer"
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Azioni sulle voci selezionate"
 msgstr "Azioni sulle voci selezionate"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Azzera"
-msgstr "Azzera"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Azzera filtri e ordine"
@@ -2215,7 +2197,6 @@ msgstr "Categorie"
 msgid "Categorie delle skill"
 msgstr "Categorie delle skill"
 
-#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -2310,6 +2291,10 @@ msgstr "Cerca tra plugin e skill"
 msgid "Cerca un modello"
 msgstr "Cerca un modello"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Cercate quando servono"
+msgstr "Cercate quando servono"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Cerco nel registro…"
 msgstr "Cerco nel registro…"
@@ -2319,6 +2304,7 @@ msgid "cerco…"
 msgstr "cerco…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
@@ -2509,6 +2495,10 @@ msgstr "chiedi"
 msgid "Chiedi"
 msgstr "Chiedi"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Chiedi al bot di ricordare una preferenza."
+msgstr "Chiedi al bot di ricordare una preferenza."
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Chiedi approvazione"
 msgstr "Chiedi approvazione"
@@ -2552,6 +2542,7 @@ msgstr "chiudi"
 #: src/renderer/src/components/ChatFind.tsx
 #: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
@@ -2580,10 +2571,6 @@ msgstr "Chiudi confronto"
 msgid "Chiudi i membri di {0}"
 msgstr "Chiudi i membri di {0}"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Chiudi il dettaglio"
-msgstr "Chiudi il dettaglio"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Chiudi il pannello"
 msgstr "Chiudi il pannello"
@@ -2591,10 +2578,6 @@ msgstr "Chiudi il pannello"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Chiudi la barra (⌘\\)"
 msgstr "Chiudi la barra (⌘\\)"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Chiudi la memoria"
-msgstr "Chiudi la memoria"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
@@ -2634,6 +2617,10 @@ msgstr "Cifrato sul Mac. Il bot non vedrà mai la password."
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Ciò che i bot possono fare senza chiedere. Revoca e la chiamata successiva torna a chiedere."
 msgstr "Ciò che i bot possono fare senza chiedere. Revoca e la chiamata successiva torna a chiedere."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Ciò che il bot impara leggendo il web arriva qui, finché non lo confermi."
+msgstr "Ciò che il bot impara leggendo il web arriva qui, finché non lo confermi."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Circa, 15 minuti"
@@ -2827,6 +2814,10 @@ msgstr "Come si chiama?"
 msgid "Come si risolve"
 msgstr "Come si risolve"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "compatibilità sconosciuta"
+msgstr "compatibilità sconosciuta"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "card.fill"
@@ -2991,12 +2982,8 @@ msgid "Conclusione da correggere"
 msgstr "Conclusione da correggere"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "condivisa"
-msgstr "condivisa"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "condivise"
-msgstr "condivise"
+msgid "Condivise"
+msgstr "Condivise"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Condizione"
@@ -3410,6 +3397,10 @@ msgstr "Copia"
 msgid "Copia il passaggio esatto della bozza"
 msgstr "Copia il passaggio esatto della bozza"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "copia incompleta o illeggibile"
+msgstr "copia incompleta o illeggibile"
+
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Copia la cartella in ~/Downloads/Homun/skills/"
 msgstr "Copia la cartella in ~/Downloads/Homun/skills/"
@@ -3447,8 +3438,8 @@ msgid "Copiato sul Mac {name}"
 msgstr "Copiato sul Mac {name}"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "core"
-msgstr "core"
+msgid "Copie della memoria"
+msgstr "Copie della memoria"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Correggi il criterio {criterion}"
@@ -3580,12 +3571,6 @@ msgstr "Attivare «{title}» per {recipient} nella squadra {team}? {recipient} l
 msgid "approval.usCreateActive"
 msgstr "creare la routine \"{title}\" ATTIVA: partirà da sola alla sua schedule — prompt: {preview}"
 
-#. placeholder {0}: fmt(detail.note.createdAt)
-#. placeholder {1}: fmt(detail.note.updatedAt)
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "creata {0} · aggiornata {1}"
-msgstr "creata {0} · aggiornata {1}"
-
 #. placeholder {0}: agentName(meta.createdBy)
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "creata da {0}"
@@ -3704,6 +3689,14 @@ msgstr "da compilare"
 msgid "Da completare"
 msgstr "Da completare"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Da confermare"
+msgstr "Da confermare"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Da confermare, {pending}"
+msgstr "Da confermare, {pending}"
+
 #. placeholder {0}: message.settings.map((st) => st.key).join(', ')
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "da configurare: {0} (Impostazioni)"
@@ -3712,10 +3705,6 @@ msgstr "da configurare: {0} (Impostazioni)"
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Da conservare"
 msgstr "Da conservare"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "da contenuti esterni"
-msgstr "da contenuti esterni"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Da correggere"
@@ -3775,6 +3764,10 @@ msgstr "Da solo"
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Da te"
 msgstr "Da te"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Da un contenuto esterno"
+msgstr "Da un contenuto esterno"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Da verificare"
@@ -3850,16 +3843,12 @@ msgid "decisione precedente al registro"
 msgstr "decisione precedente al registro"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "dedotto dal bot"
-msgstr "dedotto dal bot"
+msgid "Dedotto dal bot"
+msgstr "Dedotto dal bot"
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Dei plugin"
 msgstr "Dei plugin"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "del bot"
-msgstr "del bot"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Delega interrotta"
@@ -3923,8 +3912,8 @@ msgid "Dettagli tecnici"
 msgstr "Dettagli tecnici"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "detto dall'utente"
-msgstr "detto dall'utente"
+msgid "Detto da te"
+msgstr "Detto da te"
 
 #. placeholder {0}: h.rows[0]!.botName
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -3935,6 +3924,10 @@ msgstr "di {0}"
 #: src/shared/ui-messages.ts
 msgid "chart.metaLine"
 msgstr "di {author} · versione {version} · esportato da Homun"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Di chi"
+msgstr "Di chi"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Diamo una faccia al tuo bot"
@@ -4094,20 +4087,14 @@ msgstr "Download"
 msgid "Download {pct}%"
 msgstr "Download {pct}%"
 
-#. placeholder {0}: Math.round((memoryProgress.done / Math.max(1, memoryProgress.total)) * 100)
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "download del modello… {0}%"
-msgstr "download del modello… {0}%"
-
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Download in pausa, {pct}%"
 msgstr "Download in pausa, {pct}%"
 
-#. placeholder {0}: memoryProgress.error
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "Download non riuscito: {0}"
-msgstr "Download non riuscito: {0}"
+msgid "Download non riuscito: {failed}"
+msgstr "Download non riuscito: {failed}"
 
 #. placeholder {0}: message.npmMeta.weeklyDownloads.toLocaleString()
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -4214,12 +4201,8 @@ msgid "eliminare un bot"
 msgstr "eliminare un bot"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "eliminata"
-msgstr "eliminata"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "eliminate"
-msgstr "eliminate"
+msgid "Eliminate"
+msgstr "Eliminate"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Eliminati, si recuperano per 30 giorni"
@@ -4450,10 +4433,6 @@ msgstr "fallito"
 msgid "Fallito"
 msgstr "Fallito"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Fatti e regole che il bot ricorda tra i turni, sul motore Engramma. «Condivise» valgono per tutti i bot."
-msgstr "Fatti e regole che il bot ricorda tra i turni, sul motore Engramma. «Condivise» valgono per tutti i bot."
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Fatto"
@@ -4677,10 +4656,10 @@ msgstr "Fonte {0}"
 msgid "Fonte da citare (facoltativa)"
 msgstr "Fonte da citare (facoltativa)"
 
-#. placeholder {0}: detail.note.source
+#. placeholder {0}: note.source
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "fonte: {0}"
-msgstr "fonte: {0}"
+msgid "Fonte: {0}"
+msgstr "Fonte: {0}"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Fonti collegate"
@@ -4850,10 +4829,6 @@ msgstr "grafico non disponibile"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Lavanda"
 msgstr "Lavanda"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "grafo"
-msgstr "grafo"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "gratis"
@@ -5131,6 +5106,10 @@ msgstr "Homun non ha il permesso di Accessibilità: clic e digitazione sul tuo M
 msgid "rpc.masterKeyUnavailable"
 msgstr "Homun non riesce a leggere le chiavi che proteggono i tuoi segreti. Se macOS ha chiesto l’accesso al Portachiavi, consentilo e premi Riprova."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Homun tiene fino a cinque copie precedenti agli aggiornamenti."
+msgstr "Homun tiene fino a cinque copie precedenti agli aggiornamenti."
+
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "http (URL)"
 msgstr "http (URL)"
@@ -5241,6 +5220,10 @@ msgstr "Idee"
 #: src/renderer/src/components/Settings.tsx
 msgid "idField (es. \"messages[].id\")"
 msgstr "idField (es. \"messages[].id\")"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "ieri"
+msgstr "ieri"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
@@ -5455,6 +5438,10 @@ msgstr "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annul
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni della squadra."
 msgstr "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni della squadra."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Il dettaglio non si legge. Chiudi e riprova."
+msgstr "Il dettaglio non si legge. Chiudi e riprova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5843,10 +5830,6 @@ msgstr "Il testo della bozza"
 msgid "Il testo può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
 msgstr "Il testo può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Il testo sparisce del tutto e non si torna indietro. Continuare?"
-msgstr "Il testo sparisce del tutto e non si torna indietro. Continuare?"
-
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Il titolo sotto cui sta nella barra."
 msgstr "Il titolo sotto cui sta nella barra."
@@ -5953,10 +5936,6 @@ msgstr "In attesa della risposta dell’utente"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "In attesa della tua scelta · qui sotto"
 msgstr "In attesa della tua scelta · qui sotto"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "in attesa di conferma"
-msgstr "in attesa di conferma"
 
 #: src/renderer/src/lib/computer-card.ts
 msgid "In avvio"
@@ -6078,12 +6057,6 @@ msgstr "Indica la fonte e usa un estratto su una sola riga."
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Indicazioni aggiuntive (facoltative)"
 msgstr "Indicazioni aggiuntive (facoltative)"
-
-#. placeholder {0}: memoryProgress.done
-#. placeholder {1}: memoryProgress.total
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "indicizzazione delle conversazioni: {0}/{1}"
-msgstr "indicizzazione delle conversazioni: {0}/{1}"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
@@ -6514,6 +6487,10 @@ msgstr "La memoria è vuota: non ho salvato nulla."
 msgid "memory.error.generic"
 msgstr "La memoria non ha risposto: riprova."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "La memoria non si legge"
+msgstr "La memoria non si legge"
+
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "La password la chiede Apple, Homun non la vede."
 msgstr "La password la chiede Apple, Homun non la vede."
@@ -6850,10 +6827,6 @@ msgstr "Lo strumento di Apple è installato ma non risponde ancora: riprova fra 
 msgid "locale"
 msgstr "locale"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "log"
-msgstr "log"
-
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Login"
@@ -7015,10 +6988,6 @@ msgstr "Membri"
 msgid "Memoria"
 msgstr "Memoria"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Memoria di questo bot"
-msgstr "Memoria di questo bot"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.awayLine"
@@ -7073,10 +7042,6 @@ msgstr "Mi serve un cervello. Con cosa penso?"
 #: src/shared/ui-messages.ts
 msgid "boxSetup.noSpace"
 msgstr "Mi servono circa {needed} GB liberi, ne vedo {free}. Libera spazio sul Mac, poi riprova."
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Migliora la ricerca: scarica il modello (circa 400 MB)"
-msgstr "Migliora la ricerca: scarica il modello (circa 400 MB)"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "migrata dalla libreria per bot"
@@ -7265,6 +7230,10 @@ msgstr "Molto alto"
 msgid "Mondo"
 msgstr "Mondo"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Mostra altre"
+msgstr "Mostra altre"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Mostra altro"
 msgstr "Mostra altro"
@@ -7332,10 +7301,9 @@ msgstr "Motivo della decisione"
 msgid "Motore"
 msgstr "Motore"
 
-#. placeholder {0}: overview.engine.version
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "motore {0}"
-msgstr "motore {0}"
+msgid "Motore della memoria"
+msgstr "Motore della memoria"
 
 #: src/renderer/src/components/MemoryEngineNotice.tsx
 msgid "Motore della memoria non disponibile: le memorie non si leggono né si scrivono finché non torna."
@@ -7540,11 +7508,11 @@ msgstr "Nessun plugin con un segreto salvato."
 msgid "Nessun revisore. Le azioni non verificabili richiedono conferma."
 msgstr "Nessun revisore. Le azioni non verificabili richiedono conferma."
 
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessun risultato"
 msgstr "Nessun risultato"
 
-#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
@@ -7599,14 +7567,6 @@ msgstr "Nessuna icona con questo nome"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "nessuna in programma"
 msgstr "nessuna in programma"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Nessuna memoria eliminata: quelle che elimini restano qui finché non le dimentichi per sempre."
-msgstr "Nessuna memoria eliminata: quelle che elimini restano qui finché non le dimentichi per sempre."
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Nessuna memoria: chiedi al bot di ricordare una preferenza."
-msgstr "Nessuna memoria: chiedi al bot di ricordare una preferenza."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te."
@@ -7692,8 +7652,12 @@ msgid "Niente «/»: serve il solo indirizzo, non un percorso"
 msgstr "Niente «/»: serve il solo indirizzo, non un percorso"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "Niente in attesa di conferma: ciò che il bot scrive leggendo il web arriva qui, finché non lo confermi."
-msgstr "Niente in attesa di conferma: ciò che il bot scrive leggendo il web arriva qui, finché non lo confermi."
+msgid "Niente da confermare"
+msgstr "Niente da confermare"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Niente di eliminato"
+msgstr "Niente di eliminato"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Niente spazi nell'indirizzo"
@@ -8062,6 +8026,10 @@ msgstr "Non si può collegare"
 msgid "proposta.nonInstallabile"
 msgstr "Non si può installare qui: il pacchetto non ha né una sorgente scaricabile né un pacchetto npm"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Non si ripristinano da qui: potrebbero riattivare permessi revocati."
+msgstr "Non si ripristinano da qui: potrebbero riattivare permessi revocati."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova."
 msgstr "Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova."
@@ -8195,6 +8163,7 @@ msgstr "Occupato"
 msgid "Ocra"
 msgstr "Ocra"
 
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "oggi"
 msgstr "oggi"
@@ -8794,6 +8763,10 @@ msgstr "Preparo il computer del bot, circa {gb} GB."
 msgid "Preparo il computer del bot."
 msgstr "Preparo il computer del bot."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Preparo la ricerca nelle conversazioni"
+msgstr "Preparo la ricerca nelle conversazioni"
+
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "preparo…"
 msgstr "preparo…"
@@ -8949,6 +8922,10 @@ msgstr "Protezione"
 msgid "Prova"
 msgstr "Prova"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Prova con altre parole."
+msgstr "Prova con altre parole."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Prova da integrare"
 msgstr "Prova da integrare"
@@ -9062,6 +9039,10 @@ msgstr "Quale modello usa?"
 msgid "Quale prova conferma questo passaggio?"
 msgstr "Quale prova conferma questo passaggio?"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Quali mostrare"
+msgstr "Quali mostrare"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Qualsiasi servizio compatibile OpenAI."
 msgstr "Qualsiasi servizio compatibile OpenAI."
@@ -9140,6 +9121,10 @@ msgstr "Quanto ragiona"
 msgid "Quasi dimenticato: alcuni byte restano nel registro delle scritture e vengono rimossi alla prossima scrittura del motore."
 msgstr "Quasi dimenticato: alcuni byte restano nel registro delle scritture e vengono rimossi alla prossima scrittura del motore."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Quelle che elimini restano qui finché non le dimentichi per sempre."
+msgstr "Quelle che elimini restano qui finché non le dimentichi per sempre."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Quello del bot"
 msgstr "Quello del bot"
@@ -9182,10 +9167,6 @@ msgstr "Questa fonte esterna confermata è di sola lettura. Salva la modifica in
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Questa fonte serve per"
 msgstr "Questa fonte serve per"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto."
-msgstr "Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9459,18 +9440,13 @@ msgstr "Riattiva tutte"
 msgid "onboarding.focusResearch"
 msgstr "Ricerca e scrittura"
 
-#. placeholder {0}: fmtBytes(overview.model.bytes ?? 0)
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "ricerca ibrida · modello {0}"
-msgstr "ricerca ibrida · modello {0}"
-
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Ricerca non disponibile."
 msgstr "Ricerca non disponibile."
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "ricerca testo+grafo"
-msgstr "ricerca testo+grafo"
+msgid "Ricerca per significato"
+msgstr "Ricerca per significato"
 
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -9796,6 +9772,7 @@ msgstr "Impossibile verificare le cartelle collegate."
 #: src/renderer/src/components/GuideComputerStep.tsx
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -10114,6 +10091,7 @@ msgid "Scaduto"
 msgstr "Scaduto"
 
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 msgid "Scarica"
 msgstr "Scarica"
 
@@ -10137,6 +10115,10 @@ msgstr "Scaricato: penso da qui."
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple."
 msgstr "Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Scarico il modello, {percent}%"
+msgstr "Scarico il modello, {percent}%"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Scarico lo strumento di Apple"
@@ -10458,6 +10440,10 @@ msgstr "sempre a te"
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Sempre per questo sito"
 msgstr "Sempre per questo sito"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Sempre presenti"
+msgstr "Sempre presenti"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -10974,6 +10960,7 @@ msgstr "Stacca in una finestra"
 msgid "Stai controllando lo schermo di {0}"
 msgstr "Stai controllando lo schermo di {0}"
 
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Stato"
@@ -11006,10 +10993,6 @@ msgstr "Sto scaricando il mio cervello."
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Sto sistemando la scrivania…"
 msgstr "Sto sistemando la scrivania…"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Storico delle versioni"
-msgstr "Storico delle versioni"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Strada"
@@ -11069,11 +11052,6 @@ msgstr "Sulla tua rete"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sulla tua rete{count}"
 msgstr "Sulla tua rete{count}"
-
-#. placeholder {0}: h.support ?? '—'
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "support {0}"
-msgstr "support {0}"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Tabella incollata"
@@ -11135,6 +11113,10 @@ msgstr "Test della connessione"
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "test in corso…"
 msgstr "test in corso…"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Testo della memoria"
+msgstr "Testo della memoria"
 
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Testo invariato rispetto alla bozza precedente."
@@ -11372,6 +11354,10 @@ msgstr "Troppi terminali aperti: al massimo 3 per bot e 8 in tutto."
 msgid "Troppo grande per l'anteprima ({0})"
 msgstr "Troppo grande per l'anteprima ({0})"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Trova una nota anche se usi altre parole. Il modello pesa circa 400 MB."
+msgstr "Trova una nota anche se usi altre parole. Il modello pesa circa 400 MB."
+
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Trovato"
@@ -11452,12 +11438,12 @@ msgstr "Turno sostituito da un nuovo messaggio"
 msgid "Tutta la consegna"
 msgstr "Tutta la consegna"
 
-#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "tutte"
 msgstr "tutte"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Tutte"
@@ -11777,12 +11763,6 @@ msgstr "Vale per lo stesso tool fino alla fine di questo turno"
 msgid "Vale per questo bot, in tutte le sue chat."
 msgstr "Vale per questo bot, in tutte le sue chat."
 
-#. placeholder {0}: detail.note.validFrom ?? '…'
-#. placeholder {1}: detail.note.validTo ?? '…'
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "validità: {0} → {1}"
-msgstr "validità: {0} → {1}"
-
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/ui/sheet-grid.tsx
@@ -11887,20 +11867,24 @@ msgstr "verificato"
 msgid "Verificato"
 msgstr "Verificato"
 
-#. placeholder {0}: detail.note.version
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "versione {0}"
-msgstr "versione {0}"
-
 #. placeholder {0}: message.npmMeta.version
 #. placeholder {1}: message.npmMeta.author ?? message.publisher ?? message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "versione {0} · di {1}"
 msgstr "versione {0} · di {1}"
 
+#. placeholder {0}: note.version
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Versione {0}, creata {created}, aggiornata {updated}"
+msgstr "Versione {0}, creata {created}, aggiornata {updated}"
+
 #: src/renderer/src/components/PageView.tsx
 msgid "versione {version}"
 msgstr "versione {version}"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Versione {version}"
+msgstr "Versione {version}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione e aggiornamenti"
@@ -11923,6 +11907,7 @@ msgstr "Versione originale confermata"
 msgid "versione ripristinata"
 msgstr "versione ripristinata"
 
+#: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Versioni precedenti"
 msgstr "Versioni precedenti"
@@ -12149,6 +12134,10 @@ msgstr "Riassunto delle chat lunghe"
 msgid "Cerca nella chat"
 msgstr "Cerca nella chat"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Cerca nella memoria"
+msgstr "Cerca nella memoria"
+
 #: src/renderer/src/components/ChatFind.tsx
 msgid "Precedente"
 msgstr "Precedente"
@@ -12298,6 +12287,10 @@ msgstr "Risposta massima in token"
 #: src/renderer/src/components/settings/ModelLimits.tsx
 msgid "limits.help"
 msgstr "Vale per tutti i bot che usano questo modello sul servizio scelto. Il contesto include richiesta e risposta. Se imposti solo il contesto, fino a un quarto è riservato alla risposta. Se la stima supera il limite, Homun ferma la richiesta. I limiti del modello restano validi."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Vale per tutti i bot, {day}"
+msgstr "Vale per tutti i bot, {day}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Valgono da qui in avanti, lo storico non cambia."
@@ -13073,6 +13066,10 @@ msgstr "Controllo non riuscito. Verifica la cartella e i permessi del bot."
 msgid "Incarico rifiutato dallo specialista"
 msgstr "Incarico rifiutato dallo specialista"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "include permessi precedenti"
+msgstr "include permessi precedenti"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Automatica da regola"
 msgstr "Automatica da regola"
@@ -13359,6 +13356,14 @@ msgstr "Codice articolo esatto"
 msgid "trigger.restock"
 msgstr "Di nuovo disponibile · {sku} · {connector} · {field}"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Di questo bot"
+msgstr "Di questo bot"
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Di questo bot, {day}"
+msgstr "Di questo bot, {day}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. BLU-42"
 msgstr "Es. BLU-42"
@@ -13484,6 +13489,10 @@ msgstr "Indirizzo GraphQL"
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Nessuna lettura compatibile in questo file."
 msgstr "Nessuna lettura compatibile in questo file."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Nessuna memoria"
+msgstr "Nessuna memoria"
 
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Nessuna operazione attiva."
@@ -13668,6 +13677,10 @@ msgstr "Cifra i messaggi"
 msgid "Alcune chat non sono disponibili. Riprova."
 msgstr "Alcune chat non sono disponibili. Riprova."
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Alcune il bot le ha sempre presenti, le altre le cerca quando servono."
+msgstr "Alcune il bot le ha sempre presenti, le altre le cerca quando servono."
+
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Nessun messaggio trovato"
 msgstr "Nessun messaggio trovato"
@@ -13677,28 +13690,8 @@ msgid "Ricerca in corso…"
 msgstr "Ricerca in corso…"
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "Compatibilità sconosciuta"
-msgstr "Compatibilità sconosciuta"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Copia incompleta o illeggibile"
-msgstr "Copia incompleta o illeggibile"
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Copie recenti della memoria"
-msgstr "Copie recenti della memoria"
-
-#: src/renderer/src/components/MemoryPanel.tsx
 msgid "Elenco delle copie non disponibile."
 msgstr "Elenco delle copie non disponibile."
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Fino a cinque copie precedenti agli aggiornamenti. Il ripristino è bloccato perché potrebbe riattivare permessi revocati."
-msgstr "Fino a cinque copie precedenti agli aggiornamenti. Il ripristino è bloccato perché potrebbe riattivare permessi revocati."
-
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Include permessi precedenti"
-msgstr "Include permessi precedenti"
 
 #. placeholder {0}: copy.schema
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -13774,6 +13767,10 @@ msgstr "{bots, plural, one {# assistente} other {# assistenti}}"
 msgid "{notes, plural, one {# ricordo} other {# ricordi}}"
 msgstr "{notes, plural, one {# ricordo} other {# ricordi}}"
 
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "{origin}, vale per tutti i bot"
+msgstr "{origin}, vale per tutti i bot"
+
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{routines, plural, one {# processo} other {# processi}}"
 msgstr "{routines, plural, one {# processo} other {# processi}}"
@@ -13807,6 +13804,10 @@ msgstr "Questa chiave non funziona: {providerLabel} risponde «non autorizzata»
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:"
 msgstr "Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Memoria di {whose}"
+msgstr "Memoria di {whose}"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{waiting, plural, one {# ricordo attende la tua conferma in Memoria.} other {# ricordi attendono la tua conferma in Memoria.}}"
@@ -13910,6 +13911,12 @@ msgstr "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Vale anche nelle routine"
 msgstr "Vale anche nelle routine"
+
+#. placeholder {0}: note.validFrom ? dayOf(note.validFrom) : '…'
+#. placeholder {1}: note.validTo ? dayOf(note.validTo) : '…'
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Vale da {0} a {1}"
+msgstr "Vale da {0} a {1}"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Vale per chi non ha una regola sua."

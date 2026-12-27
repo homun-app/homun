@@ -8,6 +8,7 @@ import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Portrait } from './BotControls'
 import { BotPage } from './settings/BotPage'
+import { MemoryPanel } from './MemoryPanel'
 import { SearchField } from './ui/search-field'
 import { ColumnHead } from './ui/column-head'
 import { ChevronLeft, ChevronRight, Cpu, Ellipsis, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
@@ -76,6 +77,9 @@ const SECTIONS: Record<string, { label: MessageDescriptor; icon: LucideIcon }> =
   uso: { label: msg`Uso e costi`, icon: Gauge }
 }
 
+/** The page of a section, of a bot or of its memory. */
+const isTab = (tab: string): boolean => tab in SECTIONS || /^(bot|memoria):/.test(tab)
+
 /** L'ora della riga «Quando consegnare»: il campo da 32 delle righe, largo quanto basta per «23:59» senza tagliare e senza restringersi in flex (R2). */
 const ORA_CLS = cn(FIELD_ROW_CLS, 'w-20 shrink-0 px-2 text-center tabular-nums')
 
@@ -132,7 +136,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   }
   const visible = Object.keys(SECTIONS).filter(k => matches(i18n._(SECTIONS[k]!.label) + ' ' + i18n._(keywords[k]!)))
   const results = owners.filter(a => matches(a.name + ' ' + i18n._(msg`Istruzioni permanenti modello ragionamento autonomia`)))
-  const initialTab = pendingTab ? (pendingTab in SECTIONS || pendingTab.startsWith('bot:') ? pendingTab : 'modelli') : 'generale'
+  const initialTab = pendingTab ? (isTab(pendingTab) ? pendingTab : 'modelli') : 'generale'
   const [tab, setTab] = useState<string>(initialTab)
 
 
@@ -144,7 +148,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   useEffect(() => {
     if (pendingTab) {
       search('')
-      setTab(pendingTab in SECTIONS || pendingTab.startsWith('bot:') ? pendingTab : 'modelli')
+      setTab(isTab(pendingTab) ? pendingTab : 'modelli')
       setSettingsTab(null)
     }
   }, [pendingTab, setSettingsTab])
@@ -153,12 +157,16 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   const [menu, setMenu] = useState(false)
   // il titolo della sezione è la voce della navigazione (stesso msgid): una sola verità
   const selected = bots.find(a => tab === 'bot:' + a.id)
-  const title = selected?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : i18n._(msg`Bot non disponibile`))
+  // its memory is a page of the bot: the bot stays selected in the list
+  const remembering = bots.find(a => tab === 'memoria:' + a.id)
+  const whose = remembering?.name
+  const title = whose !== undefined ? i18n._(msg`Memoria di ${whose}`) : selected?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : i18n._(msg`Bot non disponibile`))
 
   const row = 'flex h-row-side w-full shrink-0 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
   function navItem(key: string, label: string, icon: ReactNode, accessibleName?: string) {
-    return <button key={key} type="button" aria-label={accessibleName} onClick={() => navigate(key)} aria-current={tab === key ? 'page' : undefined}
-      className={cn(row, tab === key ? 'bg-sidebar-accent' : 'hover:bg-sidebar-hover')}>
+    const here = tab === key || (remembering !== undefined && key === 'bot:' + remembering.id)
+    return <button key={key} type="button" aria-label={accessibleName} onClick={() => navigate(key)} aria-current={here ? 'page' : undefined}
+      className={cn(row, here ? 'bg-sidebar-accent' : 'hover:bg-sidebar-hover')}>
       {icon}
       <span className="truncate">{label}</span>
     </button>
@@ -223,6 +231,7 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
             <PageColumn width={tab === 'uso' ? 'usage' : 'settings'} className="pt-6 pb-12">
               {blocked && dirty && <Text tone="destructive" role="alert"><Trans>Salva o scarta le istruzioni prima di uscire.</Trans></Text>}
               {selected && <BotPage key={selected.id} agent={selected} dirty={setDirty} go={navigate} />}
+              {remembering && <MemoryPanel key={remembering.id} agentId={remembering.id} onClose={() => navigate()} />}
               {tab === 'generale' && <GeneralTab />}
               {tab === 'dati' && <DataTab />}
               {tab === 'modelli' && <ModelsPage />}

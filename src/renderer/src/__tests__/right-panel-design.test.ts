@@ -51,7 +51,6 @@ const { RightPanel } = await import('../components/RightPanel')
 const { ComputerPrepRow } = await import('../components/ComputerPrepRow')
 const { ComputerActivity } = await import('../components/ComputerActivity')
 const { ComputerFiles } = await import('../components/ComputerFiles')
-const { MemoryPanel } = await import('../components/MemoryPanel')
 const { useStore } = await import('../store')
 
 const classes = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter(Boolean)
@@ -555,65 +554,6 @@ describe('DS4 · il computer del bot', () => {
     expect(g).toHaveLength(1)
     expect(g[0]!.parent).toBe(feed)
     expect(has(g[0]!, 'panel-edge-scroll')).toBe(true)
-  })
-})
-
-describe('DS4 · la memoria del bot', () => {
-  const memory = (): HtmlNode => {
-    setStoreStateForRender(useStore, { memoryProgress: null, memoryFocusId: null })
-    return render(createElement(MemoryPanel, { agentId: 'bot-1', onClose: () => undefined }))
-  }
-
-  it('il titolo non ha più l\'emoji: un\'icona lucide da 16 davanti a «Memoria di questo bot»; e nessun testo dell\'interfaccia porta emoji', () => {
-    const root = memory()
-    const h2 = first(root, (n) => n.tag === 'h2')
-    expect(textOf(h2)).toBe('Memoria di questo bot')
-    const icon = first(h2, (n) => n.tag === 'svg')
-    expect(has(icon, 'lucide')).toBe(true)
-    expect(has(icon, 'size-4')).toBe(true)
-    const emoji = /[\p{Extended_Pictographic}]/u
-    expect(findAll(root, (n) => emoji.test(n.text)).map((n) => n.text)).toEqual([])
-    expect(findAll(root, (n) => Object.values(n.attrs).some((v) => emoji.test(v))).length).toBe(0)
-  })
-
-  it('il «✕» della memoria (che aveva per nome accessibile il solo segno) è un bottone d\'icona con il suo nome; la chiusura è quella VERA', () => {
-    capture.els.length = 0
-    let closed = 0
-    setStoreStateForRender(useStore, { memoryProgress: null, memoryFocusId: null })
-    const root = render(createElement(MemoryPanel, { agentId: 'bot-1', onClose: () => { closed += 1 } }))
-    const close = first(root, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Chiudi la memoria')
-    expect(close).toBeTruthy()
-    expect(close.attrs['title']).toBe('Chiudi la memoria')
-    expect(has(close, 'w-control-sm')).toBe(true)
-    // il bottone d'icona è quadrato (32 × 32) con l'icona da 16 dentro
-    const icon = first(close, (n) => n.tag === 'svg')
-    expect(has(icon, 'size-4')).toBe(true)
-    const el = capture.els.find((e) => e.props['aria-label'] === 'Chiudi la memoria')!
-    ;(el.props.onClick as () => void)()
-    expect(closed).toBe(1)
-  })
-
-  it('i filtri restano <button> col testo esatto (la sonda di fase memoria cerca «eliminate» così), e sono i bottoni del sistema', () => {
-    const root = memory()
-    const texts = findAll(root, (n) => n.tag === 'button').map(textOf)
-    for (const label of ['del bot', 'condivise', 'tutte', 'core', 'log', 'attive', 'in attesa di conferma', 'eliminate', 'Cerca']) {
-      expect(texts, `il bottone «${label}»`).toContain(label)
-    }
-    const filters = findAll(root, (n) => n.tag === 'button' && ['del bot', 'eliminate'].includes(textOf(n)))
-    for (const b of filters) for (const cls of ['rounded-button', 'h-control-sm']) expect(has(b, cls), cls).toBe(true)
-    // «del bot» è la scelta (fondo), «eliminate» no
-    expect(classes(filters[0]!).includes('border-input')).toBe(true)
-    expect(classes(filters[1]!).includes('border-input')).toBe(false)
-  })
-
-  it('i testi ai token: la descrizione e gli stati in text-small, il campo di ricerca alto 32 con il raggio dei campi', () => {
-    const root = memory()
-    const description = first(root, (n) => textOf(n).startsWith('Fatti e regole che il bot ricorda'))
-    for (const cls of ['text-small', 'text-muted-foreground']) expect(has(description, cls), cls).toBe(true)
-    // C4: la ricerca è SearchField — la casa porta h-control-sm (la classe che il pannello le dà), raggio dei controlli e testo del corpo
-    const input = first(root, (n) => n.tag === 'input')
-    for (const cls of ['h-control-sm', 'rounded-field', 'border-input', 'bg-popover']) expect(has(input.parent!, cls), cls).toBe(true)
-    expect(clickFocus(input.parent!)).toBe(false)
   })
 })
 

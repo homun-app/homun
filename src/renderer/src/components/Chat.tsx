@@ -91,7 +91,6 @@ import { PageView } from './PageView'
 // fase 19a (V4/V5): la card della presa di controllo chiesta dal bot
 import { TakeoverCard } from './TakeoverCard'
 import { FolderAskCard } from './FolderAskCard'
-import { MemoryPanel } from './MemoryPanel'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
 // fase 16b (S3.3): la mezza riga d'attività e i passaggi del turno
@@ -452,9 +451,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   const composerPrefill = useStore((s) => s.composerPrefill)
   const setComposerPrefill = useStore((s) => s.setComposerPrefill)
   const composerRef = useRef<HTMLTextAreaElement>(null)
-  const memoryOpen = useStore((s) => s.memoryOpen)
   const pluginOpen = useStore((s) => s.pluginOpen)
-  const setMemoryOpen = useStore((s) => s.setMemoryOpen)
   const rightPanel = useStore((s) => s.rightPanel)
   const setRightPanel = useStore((s) => s.setRightPanel)
   const openTaskId = useStore((s) => s.openTaskId)
@@ -798,7 +795,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
         </div>
       </div>
 
-      {memoryOpen && activeId && <MemoryPanel agentId={activeId} onClose={() => setMemoryOpen(false)} />}
 
       {/* Chiedi al volo (⌘K): la finestra di oggi, sospesa sotto l'etichetta.
           Fase design (DS4): una superficie (rounded-surface), larga 576 e mai
