@@ -9,8 +9,9 @@ import { ui } from '../ui-language'
 import { uiSystemEntry } from '../agent/turn/shared'
 import { UI } from '../../shared/ui-messages'
 
-/** `by`: the key of the assistant that spoke in a team, or its name when the copy does not hold it. */
-export type Said = { who: 'user' | 'bot'; text: string; at: number; by?: string }
+/** `by`: the key of the assistant that spoke in a team, or its name when the copy does not hold it.
+ * `to`: the assistant the person was talking to beside the team chat. */
+export type Said = { who: 'user' | 'bot'; text: string; at: number; by?: string; to?: string }
 
 export const SAID_MAX_CHARS = 400_000
 
@@ -42,7 +43,10 @@ export function chatOf(agentId: string): Said[] {
 export function teamChatOf(groupId: number, keys: Map<string, string>): Said[] {
   return groupMessages(groupId).flatMap((m): Said[] => {
     if ((m.author_kind !== 'user' && m.author_kind !== 'agent') || !m.text.trim()) return []
-    return [{ who: m.author_kind === 'user' ? 'user' : 'bot', text: m.text, at: m.created_at,
+    // said to one bot alone: without that bot in the copy it would come back for the whole team to read
+    const to = m.direct ? keys.get(m.direct) : undefined
+    if (m.direct && !to) return []
+    return [{ who: m.author_kind === 'user' ? 'user' : 'bot', text: m.text, at: m.created_at, ...(to ? { to } : {}),
       ...(m.author_kind === 'agent' ? { by: keys.get(m.author_id ?? '') ?? m.author_name } : {}) }]
   })
 }
@@ -59,9 +63,9 @@ export const chatLines = (said: Said[]): string => said.map(s => JSON.stringify(
 export function checkedChat(raw: string): Said[] {
   return raw.split('\n').filter(Boolean).map(line => {
     const s: unknown = JSON.parse(line)
-    fields(s, ['who', 'text', 'at', 'by'])
+    fields(s, ['who', 'text', 'at', 'by', 'to'])
     if ((s.who !== 'user' && s.who !== 'bot') || !Number.isSafeInteger(s.at) || (s.at as number) < 0) throw Error('Invalid message')
-    return { who: s.who, text: text(s.text, SAID_MAX_CHARS), at: s.at as number, ...(s.by !== undefined ? { by: text(s.by, 200, true) } : {}) }
+    return { who: s.who, text: text(s.text, SAID_MAX_CHARS), at: s.at as number, ...(s.by !== undefined ? { by: text(s.by, 200, true) } : {}), ...(s.to !== undefined ? { to: text(s.to, 200) } : {}) }
   })
 }
 
@@ -81,17 +85,19 @@ export function restoreChat(agentId: string, said: Said[]): void {
 }
 
 export function restoreTeamChat(groupId: number, said: Said[], ids: Map<string, string>, names: Map<string, string>): void {
-  const add = db().prepare(`INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at)
-    VALUES(?,?,?,?,?,NULL,NULL,0,0,0,?)`)
+  const add = db().prepare(`INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at, to_agent)
+    VALUES(?,?,?,?,?,NULL,NULL,0,0,0,?,?)`)
   const now = Date.now()
   let last = 0
   for (const s of said) {
     const by = s.by ?? '', at = Math.min(s.at, now)
     const id = ids.get(by)
+    const to = s.to === undefined ? null : ids.get(s.to)
+    if (to === undefined) continue
     // An assistant the copy does not hold cannot sign a message: its name goes in the text.
-    const r = s.who === 'user' ? add.run(groupId, 'user', null, 'user', s.text, at)
-      : id ? add.run(groupId, 'agent', id, names.get(by)!, s.text, at)
-      : add.run(groupId, 'system', null, 'system', by ? `${by}: ${s.text}` : s.text, at)
+    const r = s.who === 'user' ? add.run(groupId, 'user', null, 'user', s.text, at, to)
+      : id ? add.run(groupId, 'agent', id, names.get(by)!, s.text, at, to)
+      : add.run(groupId, 'system', null, 'system', by ? `${by}: ${s.text}` : s.text, at, to)
     if (r.changes !== 1) throw Error('Message not saved')
     last = Number(r.lastInsertRowid)
   }

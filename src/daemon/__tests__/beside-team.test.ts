@@ -108,3 +108,23 @@ it('another member cannot quote it', async () => {
   expect(teams.publicGroupMessage(t.id, said, t.marco)).toBeNull()
   expect(teams.publicGroupMessage(t.id, said, t.lia)?.id).toBe(said)
 })
+
+it('an office copy keeps it between the user and that bot, and leaves it out without that bot', async () => {
+  const { teamChatOf, chatLines, checkedChat, restoreTeamChat } = await import('../../main/templates/copy-chats')
+  const t = team(), back = team()
+  await t.send('buongiorno a tutti')
+  await t.send('il budget vero è 900', t.lia)
+  await t.turn(t.lia, 'Lo tengo per me')
+  const names = new Map([['k1', 'Ada'], ['k2', 'Lia'], ['k3', 'Marco']])
+  const said = checkedChat(chatLines(teamChatOf(t.id, new Map([[t.ada, 'k1'], [t.lia, 'k2'], [t.marco, 'k3']]))))
+  restoreTeamChat(back.id, said, new Map([['k1', back.ada], ['k2', back.lia], ['k3', back.marco]]), names)
+  const rows = teams.groupMessages(back.id)
+  expect(rows.map((m) => [m.text, m.direct])).toEqual([
+    ['buongiorno a tutti', null], ['il budget vero è 900', back.lia], ['Lo tengo per me', back.lia]
+  ])
+  expect(teams.publicGroupMessage(back.id, rows[1]!.id, back.marco)).toBeNull()
+  expect(teamChatOf(t.id, new Map([[t.ada, 'k1'], [t.marco, 'k3']])).map((s) => s.text)).toEqual(['buongiorno a tutti'])
+  const other = team()
+  restoreTeamChat(other.id, said, new Map([['k1', other.ada]]), names)
+  expect(teams.groupMessages(other.id).map((m) => m.text)).toEqual(['buongiorno a tutti'])
+})
