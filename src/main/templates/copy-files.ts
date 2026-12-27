@@ -87,11 +87,13 @@ find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -
   LC_ALL=C tar --format=gnu --quoting-style=literal --ignore-failed-read --hard-dereference --no-recursion --null -T - -cf "$out"
 s=$?; [ $s -le 1 ]`
 const LAND = `mkdir -p "$1" && tar --no-same-owner -xf - -C "$1"`
-// A link in place of the folder would lead the files somewhere else.
-const FREE = `if [ -L "$1" ] || { [ -e "$1" ] && [ ! -d "$1" ]; }; then echo 1; exit; fi
+// A link in place of the folder, or of the one that holds it, would lead the files somewhere else.
+const FREE = `[ ! -L "\${1%/*}" ] || exit 3
+if [ -L "$1" ] || { [ -e "$1" ] && [ ! -d "$1" ]; }; then echo 1; exit; fi
 mkdir -p "$1" && find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit | wc -l`
 // One name at a time. A name taken in the meantime keeps its place, and ours goes in a folder beside it.
 const SETTLE = `[ -d "$1" ] || exit 0
+[ ! -L "$2" ] && [ ! -L "\${2%/*}" ] || exit 4
 for f in "$1"/*; do
   [ -e "$f" ] || continue
   b=\${f##*/}; to=$2; n=1
@@ -229,9 +231,12 @@ async function must(r: ReturnType<typeof inBox>) {
   return done
 }
 
+const isLink = (path: string) => lstat(path).then(s => s.isSymbolicLink(), () => false)
+
 async function isFree(top: string): Promise<boolean> {
   if (sandboxMode() === 'box') return (await must(inBox(FREE, [`${BOX_MOUNT}/${top}`]))).stdout.trim() === '0'
   const dir = join(boxRoot(), top)
+  if (await isLink(dirname(dir))) throw Error('Linked folder')
   if (await lstat(dir).then(s => !s.isDirectory(), () => false)) return false
   return (await readdir(dir).catch(() => [])).every(n => n.startsWith('.'))
 }
@@ -243,11 +248,11 @@ async function land(from: string, top: string, id: string): Promise<void> {
   const aside = `Homun ${day}`
   if (sandboxMode() === 'host') {
     const target = join(boxRoot(), into), taken = (path: string) => lstat(path).then(() => true, () => false)
-    const linked = (path: string) => lstat(path).then(s => s.isSymbolicLink(), () => false)
+    if (await isLink(target) || await isLink(dirname(target))) throw Error('Linked folder')
     await mkdir(target, { recursive: true })
     for (const name of await readdir(from)) {
       let to = target
-      for (let n = 1; await linked(to) || await taken(join(to, name)); n++) to = join(target, n > 1 ? `${aside} ${n}` : aside)
+      for (let n = 1; await isLink(to) || await taken(join(to, name)); n++) to = join(target, n > 1 ? `${aside} ${n}` : aside)
       await mkdir(to, { recursive: true })
       await rename(join(from, name), join(to, name))
     }

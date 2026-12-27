@@ -304,6 +304,30 @@ it.each([true, false])('never lands files through a link that stands in their fo
   expect(readFileSync(join(box, 'workspace', `Homun ${today} 2`, 'comune.md'), 'utf8')).toBe('# Comune')
 })
 
+it('lands nothing through a link put in place of the folder itself, not even at a second attempt', async () => {
+  await office()
+  const { folder } = await exportCopy(target())
+  await profile()
+  const pc = computer(), elsewhere = target()
+  pc.state.on = false
+  await importCopy(folder, (await previewCopy(folder)).digest)
+  pc.state.on = true
+  const lea = listAgents().find(a => a.name === 'Lea')!, home = join(pc.box, 'home', lea.id)
+  symlinkSync(elsewhere, home)
+  expect(await landFiles(Date.now() + 120_000)).toBe(false)
+  rmSync(home)
+  // Stopped halfway, then its folder is swapped for a link
+  pc.state.moves = 1
+  expect(await landFiles(Date.now() + 240_000)).toBe(false)
+  pc.state.moves = Infinity
+  rmSync(home, { recursive: true }); symlinkSync(elsewhere, home)
+  expect(await landFiles(Date.now() + 360_000)).toBe(false)
+  expect(tree(elsewhere)).toEqual([])
+  rmSync(home)
+  expect(await landFiles(Date.now() + 480_000)).toBe(true)
+  expect(tree(home).length).toBeGreaterThan(0)
+})
+
 it('puts the files of a copy beside what the bot has already made', async () => {
   await office()
   const { folder } = await exportCopy(target())
