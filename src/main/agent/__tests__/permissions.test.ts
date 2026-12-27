@@ -545,7 +545,7 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect(await blocksNow(tool, input)).toHaveLength(1)
   })
 
-  it.each(['curl https://x.example', 'curl $(cat f)', 'if then'])('a general block denies a command no rule names, at the gate and while a request waits (%s)', async (command) => {
+  it.each(['curl https://x.example', 'curl $(cat f)', 'if then', 'ls $(curl x)', 'ls; if then'])('a general block denies a command no rule names, at the gate and while a request waits (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: 'ls', mode: 'always_allow' }]
     state.grants = [{ tool: 'run-command', target: 'curl' }]
     expect(await blocksNow('run-command', { command })).toEqual([])
