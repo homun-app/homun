@@ -4133,7 +4133,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // C4: la fiducia per app del turno (toolkit usati/approvati + contaminazione)
           composioTrust: { tainted: st.contaminated, trustedApps: [...ctx.run.composioTrustedApps] },
           // Q1 (fase squadra): l'autonomia del gruppo e l'insieme fisso
-          ...(squad ? { squad: squad } : {})
+          ...(squad ? { squad: squad } : {}),
+          ...(ctx.automatic ? { unattended: true } : {})
         })
       }
       // F8: nel turno contaminato un allow (regola dell'utente o bypass del
@@ -4309,6 +4310,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               // fase comandi-mac (CM-B): la card di comando_mac — «Consenti sempre» offerto (con l'ambito: questo bot o tutti) o spento col motivo.
               // Prende il posto di macCommandAlwaysAsk (CM6): le card di prima restano «solo una volta» (resolveApproval non salva per loro)
               ...(verdict.macAlways ? { macCommandAlways: verdict.macAlways } : {}),
+              ...(ctx.automatic ? { unattended: true } : {}),
               // Q1/Q2 (fase squadra): la card nata dall'insieme fisso in un
               // turno di squadra offre solo «Consenti una volta»
               ...(squadFixedAsk ? { squadAlwaysAsk: true } : {}),

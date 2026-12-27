@@ -44,6 +44,14 @@ describe('fase comandi-mac (CM-B): l’ambito di «Consenti sempre» passa dall�
     expect(ultima()).toEqual([c.agentId, c.approvalId, 'allow', 'always', 'all'])
   })
 
+  it('«anche nelle routine» arriva con il suo ambito', () => {
+    for (const scope of ['bot-routines', 'all-routines']) {
+      const c = card()
+      api['approvals:resolve']([c.agentId, c.approvalId, 'allow', 'always', 'chat', scope])
+      expect(ultima()).toEqual([c.agentId, c.approvalId, 'allow', 'always', scope])
+    }
+  })
+
   it('senza ambito (le card di oggi): always resta del bot', () => {
     const c = card()
     api['approvals:resolve']([c.agentId, c.approvalId, 'allow', 'always', 'center'])

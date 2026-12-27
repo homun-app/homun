@@ -330,6 +330,12 @@ function initializeStore(db: DatabaseSync): void {
   // NULL = «tutti i bot» (le righe di oggi); i doppioni si fondono e l'indice
   // UNICO li rende impossibili in futuro
   if (!grantCols.some((c) => c.name === 'agent_id')) db.exec('ALTER TABLE grants ADD COLUMN agent_id TEXT')
+  if (!grantCols.some((c) => c.name === 'routines')) {
+    db.exec('ALTER TABLE grants ADD COLUMN routines INTEGER')
+    // Without a routine there is nothing to keep running and nothing to ask.
+    db.exec(`UPDATE grants SET routines = 0 WHERE tool = 'comando_mac' AND NOT EXISTS (
+      SELECT 1 FROM routines r WHERE grants.agent_id IS NULL OR r.agent_id = grants.agent_id)`)
+  }
   dedupeGrants()
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_grants_unique ON grants(tool, target, coalesce(scope,''), coalesce(agent_id,''))")
   migrateUseAppActionGrants()
@@ -883,6 +889,8 @@ export interface Grant {
   expiresAt?: number | null
   /** U7 (fase prima-release): il bot per cui vale la concessione; null = tutti i bot (le righe di oggi) */
   agentId?: string | null
+  /** comando_mac: 1 also in routines, 0 only in chat, null given before the two were separate and not answered yet */
+  routines?: 0 | 1 | null
 }
 
 /**
@@ -945,7 +953,7 @@ export function purgeExpiredGrants(): void {
 
 export function listGrants(): Grant[] {
   purgeExpiredGrants()
-  return db().prepare('SELECT id, tool, target, created_at AS createdAt, scope, expires_at AS expiresAt, agent_id AS agentId FROM grants').all() as unknown as Grant[]
+  return db().prepare('SELECT id, tool, target, created_at AS createdAt, scope, expires_at AS expiresAt, agent_id AS agentId, routines FROM grants').all() as unknown as Grant[]
 }
 
 /**
@@ -996,13 +1004,15 @@ export function dedupeGrants(): { removed: number } {
  * tempo, né restarlo, per l'arrivo di una scadenza); altrimenti la più
  * lontana.
  */
-export function addGrant(tool: string, target: string, scope?: 'readOnly', expiresAt?: number, agentId?: string | null): void {
-  db().prepare(`INSERT INTO grants(tool, target, created_at, scope, expires_at, agent_id) VALUES(?,?,?,?,?,?)
+export function addGrant(tool: string, target: string, scope?: 'readOnly', expiresAt?: number, agentId?: string | null, routines?: boolean): void {
+  // Only an explicit yes changes the routine side: a consent given again in chat leaves it as it was.
+  db().prepare(`INSERT INTO grants(tool, target, created_at, scope, expires_at, agent_id, routines) VALUES(?,?,?,?,?,?,?)
     ON CONFLICT(tool, target, coalesce(scope,''), coalesce(agent_id,'')) DO UPDATE SET
       expires_at = CASE WHEN excluded.expires_at IS NULL OR grants.expires_at IS NULL THEN NULL
                         WHEN excluded.expires_at > grants.expires_at THEN excluded.expires_at
-                        ELSE grants.expires_at END`)
-    .run(tool, target, Date.now(), scope ?? null, expiresAt ?? null, agentId ?? null)
+                        ELSE grants.expires_at END,
+      routines = CASE WHEN excluded.routines = 1 THEN 1 ELSE grants.routines END`)
+    .run(tool, target, Date.now(), scope ?? null, expiresAt ?? null, agentId ?? null, routines === undefined ? null : routines ? 1 : 0)
 }
 
 export function removeGrant(id: number): void {

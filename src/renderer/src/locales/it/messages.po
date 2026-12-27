@@ -466,6 +466,11 @@ msgstr "{key} modifica l’ambiente del comando"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "approval.macChatOnly"
+msgstr "consentito solo in chat, non quando il bot lavora da solo"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "approval.macNotReadOnly"
 msgstr "{key} non è nell’elenco dei comandi di sola lettura sul Mac"
 
@@ -13049,3 +13054,46 @@ msgstr "Già fatto: {actions}. «Riprova» continua da qui."
 #: src/renderer/src/components/Chat.tsx
 msgid "Il bot ha altro lavoro in coda. Riprova quando ha finito."
 msgstr "Il bot ha altro lavoro in coda. Riprova quando ha finito."
+
+#: src/renderer/src/components/ApprovalCard.tsx
+msgid "Consenti sempre a {agentName}, anche nelle routine"
+msgstr "Consenti sempre a {agentName}, anche nelle routine"
+
+#: src/renderer/src/components/ApprovalCard.tsx
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Consenti sempre a tutti i bot, anche nelle routine"
+msgstr "Consenti sempre a tutti i bot, anche nelle routine"
+
+#. placeholder {0}: r.botName
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Consenti sempre a {0}, anche nelle routine"
+msgstr "Consenti sempre a {0}, anche nelle routine"
+
+#: src/renderer/src/components/ApprovalCard.tsx
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi."
+msgstr "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Vale anche nelle routine"
+msgstr "Vale anche nelle routine"
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "Comandi sul Mac nelle routine"
+msgstr "Comandi sul Mac nelle routine"
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "I comandi spuntati continueranno da soli nelle routine. Per gli altri la routine ti chiederà ogni volta. Finché non confermi non cambia niente."
+msgstr "I comandi spuntati continueranno da soli nelle routine. Per gli altri la routine ti chiederà ogni volta. Finché non confermi non cambia niente."
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "Usato da: {used}"
+msgstr "Usato da: {used}"
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "Nessuna routine l’ha usato finora"
+msgstr "Nessuna routine l’ha usato finora"
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "Continueranno nelle routine: {kept} su {total}"
+msgstr "Continueranno nelle routine: {kept} su {total}"

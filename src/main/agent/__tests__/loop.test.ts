@@ -12505,6 +12505,26 @@ describe('fase cartelle-mac (CM6): comando_mac nel loop — due livelli di appro
     expect(toolResults().some((c) => c.includes('Denied by user'))).toBe(true)
   })
 
+  it('in a routine the card says nobody is watching, and only its own choice reaches routines', async () => {
+    const permissions = await import('../permissions')
+    const spy = vi.spyOn(permissions, 'grantStanding').mockImplementation(async () => undefined)
+    try {
+      for (const source of ['routine', 'user'] as const) {
+        h.db.entries.length = 0
+        h.llm.queue = queue({ command: 'git status' }, 2)
+        const turn = runTurn(AGENT, 'stato', emit, undefined, { source, title: 'Mattina' })
+        await vi.waitFor(() => expect(cards().find((e) => e.meta?.status === 'pending')).toBeTruthy(), { timeout: 5000 })
+        const card = cards()[0]!
+        expect(card.meta?.unattended).toBe(source === 'routine' ? true : undefined)
+        resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'always', 'bot-routines')
+        expect(spy).toHaveBeenLastCalledWith('comando_mac', { command: 'git status' }, { agentId: AGENT, scope: 'bot', ...(source === 'routine' ? { routines: true } : {}) })
+        await turn
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('l’ambito di «Consenti sempre» (bot | tutti) passa da resolveApproval a grantStanding sulla via di oggi: il bot è il default', async () => {
     const permissions = await import('../permissions')
     // la concessione NON si salva davvero: così ogni chiamata torna a chiedere e si vede che cosa passa a grantStanding

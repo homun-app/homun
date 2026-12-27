@@ -119,6 +119,13 @@ describe('fase comandi-mac: la card di comando_mac col meta nuovo', () => {
     expect(byTestid(c, 'approval-choice-always-all')).toHaveLength(0)
   })
 
+  it('a request born in a routine offers only the consent that covers routines, each with its own id', async () => {
+    const { approvalChoicesOf, approvalChoiceId } = await import('../lib/approval-app')
+    const choices = approvalChoicesOf('comando_mac', { ...LIVELLO_2_NUOVO, unattended: true })
+    expect(choices).toEqual([{ kind: 'always', scope: 'bot-routines' }, { kind: 'always', scope: 'all-routines' }])
+    expect(choices.map(approvalChoiceId)).toEqual(['always-bot-routines', 'always-all-routines'])
+  })
+
   it('il modello puro: col meta nuovo livello 1 e livello 2 offrono le due voci; senza «sempre» una voce spenta col motivo', async () => {
     const { approvalChoicesOf, approvalRuleOffered, grantDisplayName } = await import('../lib/approval-app')
     expect(approvalChoicesOf('comando_mac', LIVELLO_2_NUOVO)).toEqual([{ kind: 'always', scope: 'bot' }, { kind: 'always', scope: 'all' }])

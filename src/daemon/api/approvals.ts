@@ -2,7 +2,7 @@
 import * as store from '../../main/store/db'
 import * as loop from '../../main/agent/loop'
 import type { SendMessagePayload, AutoReviewSettings } from '../../shared/types'
-import { DEFAULT_AUTO_REVIEW } from '../../shared/types'
+import { DEFAULT_AUTO_REVIEW, grantScopeOf } from '../../shared/types'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
 // resta inglese) e sulle notice
@@ -45,7 +45,7 @@ export function approvalsMethods(ctx: ApiContext): Record<string, (params: unkno
       // fase comandi-mac (CM-B): l'AMBITO di «Consenti sempre» — solo per il bot
       // della card ('bot', anche quando non arriva o è sconosciuto) o per
       // tutti i bot ('all'); gli altri modi non lo portano
-      const ambito: 'bot' | 'all' | undefined = m === 'always' ? (scope === 'all' ? 'all' : 'bot') : undefined
+      const ambito = m === 'always' ? grantScopeOf(scope) : undefined
       // fase 16b (S6): la modalità finisce nel meta dell'entry — la riga dopo
       // la decisione dice «Consentito una volta / per il turno / sempre»
       const aid = String(agentId)

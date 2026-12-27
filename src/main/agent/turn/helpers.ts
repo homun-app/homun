@@ -56,7 +56,8 @@ const addBase = (e: AppendEntry): import('../../../shared/types').TranscriptEntr
   }
 
 const add = (e: AppendEntry): import('../../../shared/types').TranscriptEntry => {
-    const entry = addBase(e)
+    // Every request says when the bot had read content from outside before asking.
+    const entry = addBase(e.kind === 'approval' && st.contaminated ? { ...e, meta: { ...e.meta, readExternal: true } } : e)
     // T5 (fase web-strategia): OGNI result semina gli URL visti nel turno —
     // i risultati di web_search, i link delle pagine lette (web_fetch e
     // browser portano la pagina nel result), e ciò che entra dalla memoria,

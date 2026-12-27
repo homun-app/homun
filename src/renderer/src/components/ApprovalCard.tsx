@@ -31,6 +31,7 @@
 // la riga compatta e la riga dopo la decisione sono Disclosure. Il ritmo è
 // quello del guscio: i blocchi a 8 px, le azioni a 16. Stesse RPC, stessi
 // testi, stessi testid.
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowDown } from 'lucide-react'
@@ -145,7 +146,7 @@ export function ApprovalRequestContent({
 
   // fase 17c (C2): il testo del motivo nella lingua attiva (meta.ui);
   // P2 (fase pulizia): il valore {tool} in parole, mai il nome tecnico
-  const reasonText = uiTextOfMetaTools(entry.meta, activeLang) ?? entry.content
+  const reasonText = markHiddenCharacters(uiTextOfMetaTools(entry.meta, activeLang) ?? entry.content)
 
   // M4 (fase 0.3.1001): tool MCP readOnly di un server manuale — la scelta
   // «Consenti sempre le letture di <server>» vive nel modello unico A1
@@ -219,6 +220,8 @@ export function ApprovalRequestContent({
       case 'always':
         // fase comandi-mac (CM-B): «Consenti sempre a tutti i bot» — l'ambito della concessione
         if (c.scope === 'all') return t`Consenti sempre a tutti i bot`
+        if (c.scope === 'all-routines') return t`Consenti sempre a tutti i bot, anche nelle routine`
+        if (c.scope === 'bot-routines') return t`Consenti sempre a ${agentName}, anche nelle routine`
         // U7 (fase prima-release): la concessione vale per il BOT — il nome
         // lo dice (per un aiutante: il bot che l'ha lanciato)
         return useApp?.kind === 'app' && useApp.app && !useAppSend
@@ -278,7 +281,7 @@ export function ApprovalRequestContent({
         ? <Trans id="team.modelProposal">{agentName} propone un cambio di modello</Trans>
         : useApp?.kind === 'url' && useApp.host
         // U2: l'host in evidenza — «Aprire sora.chatgpt.com nel tuo browser»
-        ? <Trans>Aprire <b>{useApp.host}</b> nel tuo browser</Trans>
+        ? <Trans>Aprire <b>{markHiddenCharacters(useApp.host)}</b> nel tuo browser</Trans>
         : useApp?.kind === 'app' && useApp.app
           ? <Trans>{agentName} vuole usare {useApp.app} sul tuo Mac</Trans>
           : (resolvedTitle ?? i18n.t(approvalAskTitle(tool, entry.meta, agentName, activeLang)))}
@@ -356,10 +359,10 @@ export function ApprovalRequestContent({
         // fase cartelle-mac (CM4): il corpo della card di scrivi_file — pezzi del catalogo soli
         <CardBlock testId="file-write" className="flex flex-col gap-2">
           <Tag tone={fileWrite.replacing ? 'waiting' : 'ok'}>{fileWrite.replacing ? <Trans>Sostituisce il file esistente</Trans> : <Trans>File nuovo</Trans>}</Tag>
-          <Code testId="file-write-path">{fileWrite.shortPath ?? ''}</Code>
+          <Code testId="file-write-path">{markHiddenCharacters(fileWrite.shortPath ?? '')}</Code>
           <Text size="small" tone="muted"><Trans>{fileWrite.size ?? 0} byte</Trans></Text>
           {Array.isArray(fileWrite.preview) && fileWrite.preview.length > 0 && (
-            <Code aCapo tone="card" testId="file-write-preview" className="max-h-40">{fileWrite.preview.join('\n')}</Code>
+            <Code aCapo tone="card" testId="file-write-preview" className="max-h-40">{markHiddenCharacters(fileWrite.preview.join('\n'))}</Code>
           )}
           {fileWrite.replacing && (
             <Text size="small" tone="muted"><Trans>Il file precedente va nel Cestino: si può ripristinare.</Trans></Text>
@@ -387,7 +390,7 @@ export function ApprovalRequestContent({
                 {lines.first.map(([k, v]) => (
                   <div key={k} className="flex gap-2">
                     <Text size="small" tone="muted" className="shrink-0">{k}:</Text>
-                    <Text size="small" className="break-all">{v}</Text>
+                    <Text size="small" className="break-all">{markHiddenCharacters(v)}</Text>
                   </div>
                 ))}
               </div>
@@ -397,7 +400,7 @@ export function ApprovalRequestContent({
             approvalBatchArgumentLines(a.arguments ?? {}).last.map(([k, v]) => (
               <div key={`${a.slug}-${k}`} className="flex gap-2">
                 <Text size="small" tone="muted" className="shrink-0">{a.action || a.slug} {k}:</Text>
-                <Text size="small" className="whitespace-pre-wrap break-all">{v}</Text>
+                <Text size="small" className="whitespace-pre-wrap break-all">{markHiddenCharacters(v)}</Text>
               </div>
             ))
           )}
@@ -411,13 +414,13 @@ export function ApprovalRequestContent({
           {composioArgs.map(([k, v]) => (
             <div key={k} className="flex gap-2">
               <Text size="small" tone="muted" className="shrink-0">{k}:</Text>
-              <Text size="small" className="break-all">{typeof v === 'string' ? v : JSON.stringify(v)}</Text>
+              <Text size="small" className="break-all">{markHiddenCharacters(typeof v === 'string' ? v : JSON.stringify(v))}</Text>
             </div>
           ))}
         </CardBlock>
       )}
-      {command !== null && <Code tone="card">{command}</Code>}
-      {filePath !== null && <Code tone="card">{filePath}</Code>}
+      {command !== null && <Code tone="card">{markHiddenCharacters(command)}</Code>}
+      {filePath !== null && <Code tone="card">{markHiddenCharacters(filePath)}</Code>}
       {/* R3: per Composio e MCP la frase umana; gli altri motivi del gate
           restano i testi di sempre (sono già umani). C7: per il blocco la
           frase nomina le app (e dice quando non si può annullare); il motivo
@@ -449,11 +452,14 @@ export function ApprovalRequestContent({
           {routine?.prompt && (
             <div className="flex gap-1">
               <Text size="small" tone="muted" className="shrink-0">{t`Prompt:`}</Text>
-              <Text size="small" className="whitespace-pre-wrap">{routine.prompt}</Text>
+              <Text size="small" className="whitespace-pre-wrap">{markHiddenCharacters(routine.prompt)}</Text>
             </div>
           )}
           {isCreateActive && <Text size="small" weight="medium"><Trans>Approvata, la routine nasce attiva e partirà da sola.</Trans></Text>}
         </CardBlock>
+      )}
+      {entry.meta?.readExternal === true && (
+        <Text size="small" tone="muted" testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>
       )}
       {secretRefs.length > 0 && (
         <Text size="small" tone="muted"><Trans>Credenziali usate: {secretRefs.join(', ')}</Trans></Text>

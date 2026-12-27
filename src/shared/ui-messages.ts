@@ -298,6 +298,7 @@ export const UI = {
   approvalRcRequires: msg({ id: 'approval.rcRequires', message: '{key} richiede approvazione' }),
   approvalRcRedirect: msg({ id: 'approval.rcRedirect', message: 'scrive su un file' }),
   // fase cartelle-mac (CM6): la card di comando_mac per ciò che NON è una lettura
+  approvalMacChatOnly: msg({ id: 'approval.macChatOnly', message: 'consentito solo in chat, non quando il bot lavora da solo' }),
   approvalMacNotReadOnly: msg({ id: 'approval.macNotReadOnly', message: '{key} non è nell’elenco dei comandi di sola lettura sul Mac' }),
   approvalUsResume: msg({ id: 'approval.usResume', message: 'attivare la routine "{title}" — prompt: {preview}' }),
   // M3 (fase 0.3.1001): la routine chiesta dall'utente nasce con UN solo

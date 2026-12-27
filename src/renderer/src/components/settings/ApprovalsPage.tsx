@@ -39,6 +39,8 @@ import { SettingsPage } from './SettingsPage'
 import { SettingsGroup } from './SettingsGroup'
 import { SettingsRow, SettingsSegments, FIELD_ROW_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './SettingsRow'
 import { SettingsAdvanced } from './SettingsAdvanced'
+import { Switch } from '../ui/switch'
+import { RoutineConsents } from './RoutineConsents'
 import { Text } from '../ui/text'
 
 const MODES: ReadonlyArray<{ id: ApprovalsMode; label: MessageDescriptor }> = [
@@ -56,7 +58,7 @@ const MODE_SENTENCES: Record<ApprovalsMode, MessageDescriptor> = {
 }
 
 /** Una concessione salvata, come arriva da grantsList. */
-type GrantRow = { id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null }
+type GrantRow = { id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null; routines?: 0 | 1 | null }
 
 /** I dati di partenza (per i test senza effect; nel prodotto si caricano dall'api). */
 export interface ApprovalsPageInitial {
@@ -163,6 +165,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
 
   return (
     <SettingsPage>
+      <RoutineConsents onAnswered={() => void loadGrants()} />
       {/* ---- I4.2 · Quando chiedere ---- */}
       <SettingsGroup label={<Trans>Quando chiedere</Trans>}>
         <div className="px-4 py-row-pad">
@@ -270,8 +273,15 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
                     )}
                   </span>
                 }
-                control={
-                  // quieta: grigia finché non ci si passa sopra (è lei che toglie, senza conferma)
+                control={<>
+                  {g.tool === 'comando_mac' && (g as GrantRow).routines != null && (
+                    <span className="flex items-center gap-2">
+                      <Text as="span" size="caption" tone="muted" shrink={false}><Trans>Vale anche nelle routine</Trans></Text>
+                      <Switch label={t`Vale anche nelle routine`} testId="grant-routines" disabled={checking} checked={(g as GrantRow).routines === 1}
+                        onChange={(on) => { void api.grantRoutines(g.id, on).catch(() => undefined).then(() => loadGrants()) }} />
+                    </span>
+                  )}
+                  {/* quieta: grigia finché non ci si passa sopra (è lei che toglie, senza conferma) */}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -282,7 +292,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
                   >
                     <Trans>Revoca</Trans>
                   </Button>
-                }
+                </>}
               />
             ))}
           </div>

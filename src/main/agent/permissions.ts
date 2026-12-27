@@ -289,7 +289,7 @@ export async function check(
   tool: string,
   input: Record<string, unknown>,
   agentId?: string,
-  turn: { teamScope?: import('./team-member').TeamScope; userDirectTurn?: boolean; composioTrust?: ComposioTurnTrust; squad?: SquadTurnInfo } = {}
+  turn: { teamScope?: import('./team-member').TeamScope; userDirectTurn?: boolean; composioTrust?: ComposioTurnTrust; squad?: SquadTurnInfo; unattended?: boolean } = {}
 ): Promise<Verdict> {
   const cfg = getPermissions()
   // U7 (fase prima-release): le concessioni salvate valgono per il BOT del
@@ -341,7 +341,9 @@ export async function check(
     if (turn.squad && squadAlwaysAsks(tool, input)) {
       return { kind: 'ask', reason: `${tool}: in a team this action always needs the user's approval`, ui: ui(UI.approvalSquadFixed, { tool }), keys: [tool] }
     }
-    const cmdGrants = listGrants().filter((g) => g.tool === tool && grantForAgent(g, owner))
+    const given = listGrants().filter((g) => g.tool === tool && grantForAgent(g, owner))
+    // A consent from the chat does not speak for the moments nobody is there.
+    const cmdGrants = turn.unattended ? given.filter((g) => g.routines !== 0) : given
     const d = macCommandVerdict(analysis, cmdGrants.map((g) => g.target))
     if (d.kind === 'allow') {
       // F8 (come run-command): nel turno che ha letto contenuti web non
@@ -356,6 +358,12 @@ export async function check(
       }
       const localGrantIds = d.keys.map(key => cmdGrants.find(g => g.target === key)!.id)
       return { kind: 'allow', via: 'grant', grantId: localGrantIds[0], localGrantIds }
+    }
+    if (cmdGrants.length < given.length && macCommandVerdict(analysis, given.map((g) => g.target)).kind === 'allow') {
+      return {
+        kind: 'ask', reason: `${tool}: allowed in chat only, not in routines`,
+        ui: ui(UI.approvalMacChatOnly), keys: d.keys, macAlways: d.always
+      }
     }
     return {
       kind: 'ask',
@@ -859,7 +867,7 @@ export async function check(
  * lanciato. Fase comandi-mac (CM-B): `scope: 'all'` («per tutti i bot»)
  * salva con agent_id NULL; vale SOLO per comando_mac, l'unico che lo offre.
  */
-export async function grantStanding(tool: string, input: Record<string, unknown>, opts: { expiresAtMs?: number; agentId?: string; scope?: 'bot' | 'all' } = {}): Promise<void> {
+export async function grantStanding(tool: string, input: Record<string, unknown>, opts: { expiresAtMs?: number; agentId?: string; scope?: 'bot' | 'all'; routines?: boolean } = {}): Promise<void> {
   // U7: si salva per il BOT della card — per un aiutante, il bot che l'ha lanciato
   const owner = opts.scope === 'all' && tool === 'comando_mac' ? null : ownerAgentIdOf(opts.agentId)
   if (tool === 'update_state') return
@@ -876,7 +884,7 @@ export async function grantStanding(tool: string, input: Record<string, unknown>
     const analysis = await analyzeCommand(String(input.command ?? ''))
     if (!macAlwaysOf(analysis).offered) return
     const cls = macCommandClass(analysis)
-    for (const key of new Set(cls.keys)) addGrant(tool, key, undefined, undefined, owner)
+    for (const key of new Set(cls.keys)) addGrant(tool, key, undefined, undefined, owner, opts.routines === true)
     return
   }
   // fase Composio OAuth (C7 punto 2): «Consenti sempre» su un blocco salva un

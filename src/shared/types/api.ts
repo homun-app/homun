@@ -72,7 +72,7 @@ export interface SandbotApi {
   /** fase 8: mode 'once' (una volta), 'always' (standing grant), 'turn' (fino a fine turno, in memoria) */
   /** mode: 'link' = la card di permesso di una cartella (CM5): la cartella la collega la card con l'RPC di CM1, qui si ricorda il modo */
   /** scope (fase comandi-mac, CM-B): l'ambito di «Consenti sempre» con mode 'always' — 'bot' (default) o 'all' (tutti i bot) */
-  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link', via?: 'chat' | 'center' | 'notification', scope?: 'bot' | 'all'): Promise<void>
+  resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link', via?: 'chat' | 'center' | 'notification', scope?: import('../types').GrantScope): Promise<void>
   /** A2 (fase approvazioni-chiare): il registro — decisioni e chiamate passate da sole */
   approvalsLog(limit?: number): Promise<ApprovalLogRow[]>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate (riga di stato in chat) */
@@ -136,9 +136,14 @@ export interface SandbotApi {
   getPermissions(): Promise<PermissionsConfig>
   setPermissions(cfg: PermissionsConfig): Promise<void>
   /** M4 (fase 0.3.1001): le standing grant salvate («Consenti sempre» delle card) */
-  grantsList(): Promise<Array<{ id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null; agentId?: string | null }>>
+  grantsList(): Promise<Array<{ id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null; agentId?: string | null; routines?: 0 | 1 | null }>>
   /** M4: revoca una standing grant da Impostazioni → Approvazioni */
   grantRevoke(id: number): Promise<{ ok: boolean }>
+  /** Whether a saved Mac command consent also covers routines. */
+  grantRoutines(id: number, on: boolean): Promise<{ ok: boolean }>
+  /** The consents that routines still use and the person has not answered yet. */
+  routineConsents(): Promise<import('../types').RoutineConsent[]>
+  answerRoutineConsents(shown: number[], keep: number[]): Promise<{ ok: boolean }>
   /** M4: «Consenti sempre le letture di <server>» (grant mcp__<server>__* scope readOnly) */
   grantServerReads(slug: string): Promise<{ ok: boolean }>
   // impostazioni generiche (fase 6: fuso orario, finestre di consegna, assenza, notifiche)

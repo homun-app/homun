@@ -273,7 +273,7 @@ export interface ApprovalChoice {
   /** offerta ma spenta (il titolo del posto che la rende spiega perché) */
   disabled?: boolean
   /** fase comandi-mac (CM-B): l'ambito di «Consenti sempre» (solo kind 'always') — 'bot' la concessione del bot della card, 'all' tutti i bot */
-  scope?: 'bot' | 'all'
+  scope?: import('../../../shared/types').GrantScope
   /** fase comandi-mac (CM-B): il motivo di una voce spenta, un testo del catalogo (il posto lo mostra: sotto la voce e nel title) */
   reason?: MessageDescriptor
   /** minutes10: l'app dei 10 minuti */
@@ -430,7 +430,9 @@ function macAlwaysChoicesOf(tool: string, m: Record<string, unknown>): { meta: M
   const meta = macCommandAlwaysOf(tool, m)
   if (!meta) return null
   if (meta.offered) {
-    return { meta, choices: [{ kind: 'always', scope: 'bot' }, { kind: 'always', scope: 'all' }] }
+    // A request born in a routine offers the consent that routines need, by name.
+    const scopes = m.unattended === true ? ['bot-routines', 'all-routines'] as const : ['bot', 'all'] as const
+    return { meta, choices: scopes.map(scope => ({ kind: 'always', scope })) }
   }
   const reason = meta.reason === 'service' && meta.key ? msgMacServiceReason(meta.key) : catalogMessageOf(meta.ui)
   return { meta, choices: [{ kind: 'always', scope: 'bot', disabled: true, ...(reason ? { reason } : {}) }] }
@@ -442,7 +444,7 @@ function macAlwaysChoicesOf(tool: string, m: Record<string, unknown>): { meta: M
  * suffisso dell'ambito, così le due voci di «sempre» non si sovrascrivono.
  */
 export function approvalChoiceId(c: ApprovalChoice): string {
-  return c.kind === 'always' && c.scope === 'all' ? 'always-all' : c.kind
+  return c.kind === 'always' && c.scope && c.scope !== 'bot' ? `always-${c.scope}` : c.kind
 }
 
 /** Il testo del motivo di una voce spenta (dal catalogo), nella lingua attiva; null se la voce non ce l'ha. */

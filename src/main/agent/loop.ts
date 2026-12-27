@@ -456,7 +456,7 @@ export function resolveApproval(
   approvalId: string,
   decision: 'allow' | 'deny',
   mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link' = 'once',
-  scope?: 'bot' | 'all'
+  scope?: import('../../shared/types').GrantScope
 ): void {
   const run = running.get(agentId)
   const cb = run?.approvals.get(approvalId)
@@ -504,7 +504,11 @@ export function resolveApproval(
         void permissions.grantStanding(
           String(entry.meta?.tool),
           entry.meta?.input as Record<string, unknown>,
-          mode === 'minutes10' ? { expiresAtMs: Date.now() + 10 * 60_000, agentId } : { agentId, ...(mode === 'always' ? { scope: scope === 'all' ? 'all' : 'bot' } : {}) }
+          mode === 'minutes10' ? { expiresAtMs: Date.now() + 10 * 60_000, agentId } : {
+            agentId,
+            // Only a request made by unattended work can ask for unattended consent.
+            ...(mode === 'always' ? { scope: scope?.startsWith('all') ? 'all' : 'bot', ...(scope?.endsWith('-routines') && entry.meta?.unattended === true ? { routines: true } : {}) } : {})
+          }
         )
       }
     }

@@ -23,6 +23,7 @@
 // righe a filo (FlatRow), i bottoni Button. Testid, nomi accessibili e testi
 // restano quelli di oggi: li cercano le sonde delle fasi centro e
 // uso-permessi (e li tiene ds4-approvazioni.test.ts).
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -106,7 +107,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
     switch (c.kind) {
       case 'turn': return t`Per questo turno`
       case 'minutes10': return t`Consenti per 10 minuti a ${c.app ?? ''}`
-      case 'always': return c.scope === 'all' ? t`Consenti sempre a tutti i bot` : t`Consenti sempre a ${r.botName}` // fase comandi-mac (CM-B): l'ambito «tutti i bot»
+      case 'always': return c.scope === 'all-routines' ? t`Consenti sempre a tutti i bot, anche nelle routine` : c.scope === 'bot-routines' ? t`Consenti sempre a ${r.botName}, anche nelle routine` : c.scope === 'all' ? t`Consenti sempre a tutti i bot` : t`Consenti sempre a ${r.botName}` // fase comandi-mac (CM-B): l'ambito «tutti i bot»
       case 'server-reads': return t`Consenti sempre le letture di ${c.name ?? c.slug ?? ''}`
       case 'site': return t`Consenti sempre su ${c.domain ?? ''}`
       case 'mission': return t`Consenti per questa missione`
@@ -128,7 +129,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
   // letture del server la grant dedicata + once, come la card in chat (fase comandi-mac, CM-B: con «Consenti sempre» anche l'ambito 'bot' | 'all', fino al preload)
   const notificationFocus = useStore((s) => s.approvalsNotificationFocus)
   const clearNotificationFocus = useStore((s) => s.clearApprovalsNotificationFocus)
-  const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: 'bot' | 'all'): void => {
+  const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: import('../../../shared/types').GrantScope): void => {
     // A2: la richiesta su cui ha portato il clic della notifica, decisa qui,
     // si registra con via 'notification'; le altre del centro con 'center'
     const via = notificationFocus === r.approvalId ? 'notification' : 'center'
@@ -162,13 +163,14 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
         {r.fromSubagent && <Text as="span" size="small" tone="muted" shrink={false}> · <Trans>tramite un sottoagente</Trans></Text>}
         <Text as="span" size="small" tone="muted" shrink={false}> · <Trans>aspetta da {timeAgo(r.when, now)}</Trans></Text>
       </Text>
-      <Text shrink={false} className="mt-1">{r.phrase}</Text>
+      <Text shrink={false} className="mt-1">{markHiddenCharacters(r.phrase)}</Text>
+      {r.meta?.readExternal === true && <Text size="small" tone="muted" shrink={false} testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
       {r.preview && (
         <Text size="small" tone="muted" shrink={false} className="mt-1">
           {r.preview.to && <Trans>A: {r.preview.to}</Trans>}
           {r.preview.to && r.preview.subject ? ' · ' : ''}
           {r.preview.subject && <Trans>Oggetto: {r.preview.subject}</Trans>}
-          {r.preview.url && (r.preview.url.startsWith('http') ? r.preview.url.replace(/^https?:\/\//, '') : r.preview.url)}
+          {r.preview.url && markHiddenCharacters(r.preview.url.replace(/^https?:\/\//, ''))}
           {r.preview.origin && r.preview.origin.replace(/^https?:\/\//, '')}
         </Text>
       )}

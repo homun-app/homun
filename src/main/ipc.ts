@@ -145,7 +145,7 @@ export const DAEMON_RPC_CHANNELS = [
   'websearch:status',
   'permissions:get', 'permissions:set', 'settings:get', 'settings:set',
   // M4 (fase 0.3.1001): standing grant in elenco/revoca + «sempre le letture di <server>»
-  'grants:list', 'grants:revoke', 'permissions:grant-server-reads',
+  'grants:list', 'grants:revoke', 'grants:routines', 'grants:routine-consents', 'grants:answer-routine-consents', 'permissions:grant-server-reads',
   // fase rilascio (A7): lo stato di docker per la UI (installato? avviato?)
   'box:docker-status', 'box:docker-retry',
   // fase box-container (BX3): lo spazio su disco del computer dei bot

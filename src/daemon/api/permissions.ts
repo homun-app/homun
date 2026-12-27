@@ -44,6 +44,17 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
       // An ignored DELETE is not a successful revocation. Already absent is idempotent.
       return { ok: !db().prepare('SELECT 1 FROM grants WHERE id=?').get(id) }
     },
+    'grants:routines': async ([id, on]) => {
+      if (!Number.isSafeInteger(id) || typeof on !== 'boolean') return { ok: false }
+      return { ok: (await import('../routine-consents')).setRoutineConsent(id as number, on) }
+    },
+    'grants:routine-consents': async () => (await import('../routine-consents')).routineConsents(),
+    'grants:answer-routine-consents': async ([shown, keep]) => {
+      const ids = (v: unknown): v is number[] => Array.isArray(v) && v.every(x => Number.isSafeInteger(x))
+      if (!ids(shown) || !ids(keep)) return { ok: false }
+      ;(await import('../routine-consents')).answerRoutineConsents(shown, keep)
+      return { ok: true }
+    },
     // D2 (fase deleghe): lo stato dei job delle deleghe accodate (per la riga
     // di stato in chat: «in coda» finché il job è queued, «consegnato» quando
     // parte, via quando il job non c'è più — annullato o mai nato)

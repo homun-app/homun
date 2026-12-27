@@ -71,6 +71,7 @@ import { ModelPicker, THINKING_LABELS } from './ui/ModelPicker'
 // fase 16c (C4): la vista condivisa con la finestra «Collega app»
 // fase impostazioni (I2/I4/I5): le pagine nuove e i pezzi comuni
 import { ModelsPage } from './settings/ModelsPage'
+import { RoutineConsents } from './settings/RoutineConsents'
 import { ApprovalsPage } from './settings/ApprovalsPage'
 import { SettingsPage } from './settings/SettingsPage'
 import { FlatList, ScheduleLine } from './ui/flat-list'
@@ -1107,6 +1108,7 @@ function RoutinesTab() {
       </div>}
       {!rows && !loadError && <Text role="status"><Trans>caricamento…</Trans></Text>}
       {!editing && !creating && <>
+        <RoutineConsents />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SettingsSegments label={t`Routine`} value={view} onChange={(v: 'list' | 'calendar') => { setView(v); expand('') }}
             options={[{ value: 'list', label: t`Elenco` }, { value: 'calendar', label: t`Calendario`, testId: 'routine-calendar' }]} />

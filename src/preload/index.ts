@@ -143,6 +143,9 @@ const api: SandbotApi = {
   // M4 (fase 0.3.1001): standing grant in elenco/revoca + «sempre le letture di <server>»
   grantsList: () => ipcRenderer.invoke('grants:list'),
   grantRevoke: (id) => ipcRenderer.invoke('grants:revoke', id),
+  grantRoutines: (id, on) => ipcRenderer.invoke('grants:routines', id, on),
+  routineConsents: () => ipcRenderer.invoke('grants:routine-consents'),
+  answerRoutineConsents: (shown, keep) => ipcRenderer.invoke('grants:answer-routine-consents', shown, keep),
   grantServerReads: (slug) => ipcRenderer.invoke('permissions:grant-server-reads', slug),
   settingsGet: <T,>(key: string, fallback: T) => ipcRenderer.invoke('settings:get', key, fallback) as Promise<T>,
   // OA1 (fase onboarding-a): lo stato del primo avvio (caricamento finché non risponde).

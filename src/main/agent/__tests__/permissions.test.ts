@@ -18,7 +18,7 @@ const DEFAULT_RULES: PermissionRule[] = [
 const state = {
   sandboxMode: 'host' as 'host' | 'docker',
   rules: DEFAULT_RULES.map((r) => ({ ...r })),
-  grants: [] as Array<{ tool: string; target: string; expiresAt?: number | null; agentId?: string | null }>,
+  grants: [] as Array<{ tool: string; target: string; expiresAt?: number | null; agentId?: string | null; routines?: 0 | 1 | null }>,
   routines: [] as Array<{ agent_id: string; id: number; title: string; prompt: string; schedule: string; enabled: number }>,
   agents: [] as Array<{ id: string; parentId: string | null }>
 }
@@ -29,8 +29,8 @@ const OUTSIDE = join(TMP, 'outside')
 
 vi.mock('../../store/db', () => ({
   getPermissions: () => ({ default: 'needs_approval' as const, rules: state.rules }),
-  listGrants: () => state.grants.map((g, i) => ({ id: i + 1, tool: g.tool, target: g.target, createdAt: 0, expiresAt: g.expiresAt ?? null, agentId: g.agentId ?? null })),
-  addGrant: (tool: string, target: string, scope?: 'readOnly', expiresAt?: number, agentId?: string | null) => { state.grants.push({ tool, target, expiresAt, agentId: agentId ?? null }) },
+  listGrants: () => state.grants.map((g, i) => ({ id: i + 1, tool: g.tool, target: g.target, createdAt: 0, expiresAt: g.expiresAt ?? null, agentId: g.agentId ?? null, routines: g.routines ?? null })),
+  addGrant: (tool: string, target: string, scope?: 'readOnly', expiresAt?: number, agentId?: string | null, routines?: boolean) => { state.grants.push({ tool, target, expiresAt, agentId: agentId ?? null, ...(routines === undefined ? {} : { routines: routines ? 1 as const : 0 as const }) }) },
   getRoutine: (id: number) => state.routines.find((r) => r.id === id) ?? null,
   getAgent: (id: string) => state.agents.find((a) => a.id === id) ?? null,
   // K2: il cancello del blocco Composio legge la lingua della UI (getSetting)
@@ -539,6 +539,41 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     state.grants = [{ tool: 'comando_mac', target: 'ls', agentId: BOT }]
     const v = await check('comando_mac', { command: 'ls ~/Projects' }, BOT, { squad: { id: 1, autonomy: 'box' } as never })
     expect(v).toMatchObject({ kind: 'ask' })
+  })
+})
+
+describe('a standing consent for a Mac command, in chat and in routines', () => {
+  const A = 'bot-a'
+  const line = { command: 'git status' }
+  const grant = (routines: 0 | 1 | null, agentId: string | null = A) => ({ tool: 'comando_mac', target: 'git status', agentId, routines })
+  beforeEach(() => { state.agents = [{ id: A, parentId: null }] })
+
+  it('given in chat, the same command passes in chat and asks in a routine', async () => {
+    await grantStanding('comando_mac', line, { agentId: A })
+    expect(await check('comando_mac', line, A, {})).toMatchObject({ kind: 'allow', via: 'grant' })
+    expect(await check('comando_mac', line, A, { unattended: true })).toMatchObject({
+      kind: 'ask', keys: ['git status'], ui: { id: 'approval.macChatOnly' }, macAlways: { offered: true }
+    })
+  })
+
+  it('given for routines too, it passes in both', async () => {
+    await grantStanding('comando_mac', line, { agentId: A, routines: true })
+    for (const unattended of [false, true]) expect(await check('comando_mac', line, A, { unattended })).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+
+  it('a consent from before the change keeps working in routines until the person has answered', async () => {
+    state.grants = [grant(null)]
+    expect(await check('comando_mac', line, A, { unattended: true })).toMatchObject({ kind: 'allow', via: 'grant' })
+  })
+
+  it('one consent for routines is enough when another covers only the chat', async () => {
+    state.grants = [grant(0), grant(1, null)]
+    expect(await check('comando_mac', line, A, { unattended: true })).toMatchObject({ kind: 'allow', grantId: 2 })
+  })
+
+  it('a command never allowed keeps its own reason, not the one about the chat', async () => {
+    const v = await check('comando_mac', line, A, { unattended: true })
+    expect(v.kind === 'ask' && [v.ui, ...(v.uis ?? [])].some(u => u?.id === 'approval.macChatOnly')).toBe(false)
   })
 })
 
