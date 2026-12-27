@@ -534,6 +534,27 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect((await blocksNow('write-file', { path: '/x' })).filter((b) => !before.includes(b))).toHaveLength(1)
   })
 
+  it.each([
+    ['mcp__srv__send', { to: 'a' }, { tool: 'mcp__srv__send', pattern: 'only-this' }],
+    ['composio__gmail__send', { to: 'a' }, { tool: 'composio__*', pattern: 'only-this' }],
+    ['mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: 'NOTION_CREATE_PAGE', arguments: {} }] }, { tool: 'composio-action:NOTION_CREATE_PAGE', pattern: '*' }]
+  ])('a block on a connector is seen while a request waits, exactly as its own gate reads it (%s)', async (tool, input, rule) => {
+    expect(await blocksNow(tool, input)).toEqual([])
+    state.rules = [...state.rules, { ...rule, mode: 'blocked' }]
+    expect((await check(tool, input, BOT, {})).kind).toBe('deny')
+    expect(await blocksNow(tool, input)).toHaveLength(1)
+  })
+
+  it.each(['curl https://x.example', 'curl $(cat f)', 'if then'])('a general block denies a command no rule names, at the gate and while a request waits (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: 'ls', mode: 'always_allow' }]
+    state.grants = [{ tool: 'run-command', target: 'curl' }]
+    expect(await blocksNow('run-command', { command })).toEqual([])
+    state.default = 'blocked'
+    expect((await check('run-command', { command })).kind).toBe('deny')
+    expect(await blocksNow('run-command', { command })).toEqual(['default'])
+    expect((await check('run-command', { command: 'ls' })).kind).toBe('allow')
+  })
+
   it('`echo x > file` (livello 2) chiede la prima volta con la chiave e offre «Consenti sempre»; la concessione di `echo` lo fa passare (scrive solo dove il profilo permette)', async () => {
     const v = await check('comando_mac', { command: 'echo x > file' }, BOT, {})
     expect(v).toMatchObject({ kind: 'ask', keys: ['echo'], macAlways: { offered: true, readOnly: false } })

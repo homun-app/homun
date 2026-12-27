@@ -349,6 +349,10 @@ export function runCommandVerdict(
   fallback: PermissionMode
 ): RunCommandDecision {
   const keys = [...new Set(a.commands.map(commandKey))]
+  // With everything blocked by default, only what a rule names may go on: a line that names nothing does not.
+  if (fallback === 'blocked' && (!keys.length || keys.some((k) => (bestRuleMode(k, rules, 'run-command') ?? fallback) === 'blocked'))) {
+    return { kind: 'deny', reasons: ['Command blocked by permissions configuration'], uis: [], keys, secretRefs: a.secretRefs }
+  }
   if (a.parseError) {
     return { kind: 'ask', reasons: ['command cannot be parsed reliably'], uis: [ui(UI.approvalRcUnparsable)], keys, secretRefs: a.secretRefs }
   }

@@ -22,7 +22,7 @@ import { squadAlwaysAsks, type GroupAutonomy } from './squad-autonomy'
 // fase Composio OAuth (C2/C3/C5/C4): il gate del blocco e degli strumenti
 // del server «For You», riconosciuti PER NOME su qualunque server MCP
 import {
-  composioBatchGate, manageConnectionsGate, proxyExecuteGate, toolBatchOf
+  batchActions, composioActionKey, composioBatchGate, manageConnectionsGate, proxyExecuteGate, toolBatchOf
 } from '../connectors/tool-batch'
 import { connectorReadRequiresApproval, composioTrustKeyOfToolName } from './composio-trust'
 import { analyzeCommand } from './shell-ast'
@@ -216,9 +216,13 @@ export async function blocksNow(tool: string, input: Record<string, unknown>): P
   const command = tool === 'comando_mac' || tool === 'run-command'
   const analysis = command ? await analyzeCommand(String(input.command ?? '')) : null
   const keys = analysis?.commands.map(commandKey) ?? []
-  const target = targetKey(tool, input)
+  const connector = tool.startsWith('mcp__') || tool.startsWith('composio__')
+  const target = connector ? '*' : targetKey(tool, input)
+  const batch = connector ? toolBatchOf(tool.split('__').slice(2).join('__')) : undefined
+  const actions = batch ? batchActions(batch, input).actions.map(composioActionKey) : []
   const found = cfg.rules
     .filter((r) => r.mode === 'blocked' && (
+      (connector && (ruleToolMatches(r.tool, tool) || actions.includes(r.tool))) ||
       (r.tool === 'run-command' && keys.some((k) => commandRuleMatches(r.pattern, k))) ||
       (tool !== 'run-command' && !!matchRuleEntry(tool, target, [r]))))
     .map((r) => JSON.stringify([r.tool, r.pattern]))
@@ -922,7 +926,6 @@ export async function grantStanding(tool: string, input: Record<string, unknown>
     if (!mcpAnnotationsLookup(tool)) return
     const shape = toolBatchOf(tool.split('__').slice(2).join('__'))
     if (shape) {
-      const { batchActions, composioActionKey } = await import('../connectors/tool-batch')
       const parsed = batchActions(shape, input)
       for (const slug of parsed.actions) addGrant(composioActionKey(slug), '*', undefined, undefined, owner)
       return
