@@ -146,10 +146,11 @@ const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command', 
 // Loop names that no shell or program gives a meaning.
 const PLAIN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name)$/
 // The variables whose value nobody chose on this line or the one before: `$_` and `$IFS` are not among them.
-const KNOWN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name|HOME|PWD|USER|LOGNAME|TMPDIR|LANG|WORKSPACE|[#?@*\d])$/
-// A pattern may match a file named like a flag of these.
+const KNOWN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name|HOME|USER|LOGNAME|TMPDIR|LANG|WORKSPACE|[#?@*\d])$/
+// For these a file named like a flag, or a value split into words, would be an order.
 const FLAGS_THAT_ACT = new Set(['file', 'find', 'git', 'rg', 'rsync', 'sort', 'tar', 'test'])
-const PLAIN_VALUE = /^(?![-*?])[\w./*?~:@%+,-]+$/
+// No patterns: a file name chosen by somebody else would become the value.
+const PLAIN_VALUE = /^(?!-)[\w./~:@%+,-]+$/
 const PLAIN_EXPANSION = /^\$\{#?(?:\w+|[@*#?])(?:\[(?:[@*]|\d+)\])?(?::\d+(?::\d+)?|(?::?[-+?]|[#%^,/])[^]*)?\}$/
 const PLAIN_ARITHMETIC = /^(?:\$?\(\(|\$\[)[\w\s$#?+\-*/%()<>!&|:,=\]]*$/
 const ARITHMETIC_ASSIGNMENT = /(?:^|[^=!<>])=(?!=)|<<=|>>=|\+\+|--/
@@ -202,7 +203,7 @@ function altersEnvironment(node: SyntaxNode): boolean {
   const own = bare(node.childForFieldName('name')?.text ?? '').split('/').pop()!
   const args = node.namedChildren.filter((c) => c.type !== 'command_name' && c.type !== 'variable_assignment' && !c.type.endsWith('redirect'))
   if (!args.every(readableArgument)) return true
-  if (FLAGS_THAT_ACT.has(own) && args.some((a) => /^[*?[]/.test(a.text))) return true
+  if (FLAGS_THAT_ACT.has(own) && args.some((a) => a.type !== 'string' && a.type !== 'raw_string' && (/^[*?[]/.test(bare(a.text)) || a.text.includes('$')))) return true
   if (own === 'test') return !plainTest(node.text)
   // printf reads options only before its format
   if (own === 'printf') return !args[0] || !ARGUMENT_TYPES.has(args[0].type) || /^[-$]/.test(bare(args[0].text))
