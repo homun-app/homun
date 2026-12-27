@@ -40,7 +40,8 @@ export function readsExternalFile(asked: string, answer: string): boolean {
 }
 
 const MOVES = /(?:^|[\s;|&(])(?:cp|mv|ln|install|rsync|dd|tee|tar|zip|unzip|gunzip)\s|>/
-const OPENS = /(?:^|[\s;|&(/])(?:unzip|bsdtar|7z[azr]?|7zz|unar|unrar|gunzip|bunzip2|unxz|unzstd|unlz4|uncompress|cpio|pax|ar|jar|binwalk|foremost|patch|git)\s|(?:^|[\s;|&(/])(?:gzip|bzip2|xz|zstd|lz4|pigz)\s[^;|&]*-\w*d|(?:^|[\s;|&(/])tar\s+(?:-?[a-z]*x|[^;|&]*(?:\s-[a-zA-Z]*x|--(?:extract|get)))|unpack_archive|zipfile|tarfile|extractall/
+// Whatever the options: the ways to write «extract» are too many to list.
+const OPENS = /(?:^|[\s;|&(/])(?:(?:bsd|g)?tar|unzip|7z[azr]?|7zz|unar|unrar|p?gzip|pigz|unpigz|gunzip|p?bzip2|bunzip2|xz|unxz|zstd|unzstd|lz4|unlz4|lzip|lzma|unlzma|brotli|uncompress|cpio|pax|ar|jar|binwalk|foremost|patch|git)\s|unpack_archive|zipfile|tarfile|extractall/
 const FOLDERS = /^(?:\.{1,2}|~|\/dev\/null|\/(?:workspace|tmp|box|box\/home|box\/home\/[^/]+)|(?:~\/|\/box\/home\/[^/]+\/)?Downloads)\/*$/
 /** The line gave one of those files another name or place: whatever it names counts from now on. */
 export function followExternalFile(line: string): void {
