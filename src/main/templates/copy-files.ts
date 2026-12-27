@@ -84,19 +84,23 @@ for d do shift; [ -d "$d" ] && [ ! -L "$d" ] && set -- "$@" "$d"; done
 [ $# -gt 0 ] || { tar --format=gnu -cf "$out" -T /dev/null; exit; }
 find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o \\( -type l -o -type d ! -readable -o -type f \\( -size +"$limit"c -o ! -readable \\) \\) -printf '%p\\n'
 find "$@" \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o -type f ! -size +"$limit"c -print0 |
-  tar --format=gnu --ignore-failed-read --hard-dereference --no-recursion --null -T - -cf "$out"
+  LC_ALL=C tar --format=gnu --quoting-style=literal --ignore-failed-read --hard-dereference --no-recursion --null -T - -cf "$out"
 s=$?; [ $s -le 1 ]`
 const LAND = `mkdir -p "$1" && tar --no-same-owner -xf - -C "$1"`
-const FREE = `mkdir -p "$1" && find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit | wc -l`
+// A link in place of the folder would lead the files somewhere else.
+const FREE = `if [ -L "$1" ] || { [ -e "$1" ] && [ ! -d "$1" ]; }; then echo 1; exit; fi
+mkdir -p "$1" && find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit | wc -l`
 // One name at a time. A name taken in the meantime keeps its place, and ours goes in a folder beside it.
 const SETTLE = `[ -d "$1" ] || exit 0
 for f in "$1"/*; do
   [ -e "$f" ] || continue
   b=\${f##*/}; to=$2; n=1
-  while [ -e "$to/$b" ] || [ -L "$to/$b" ]; do to="$2/$3"; [ $n -eq 1 ] || to="$to $n"; n=$((n+1)); done
+  while [ -L "$to" ] || [ -e "$to/$b" ] || [ -L "$to/$b" ]; do to="$2/$3"; [ $n -eq 1 ] || to="$to $n"; n=$((n+1)); done
   mkdir -p "$to" && mv "$f" "$to/$b" || exit 3
 done
 rmdir "$1"`
+/** What tar says of a file that changed under it: the copy would hold zeros, or nothing, in its place. */
+const NOT_WHOLE = /^(?:\S*\/)?tar: (.+): (?:Warning: )?(?:File shrank by|File removed before|Cannot (?:open|stat|read)|Read error)/
 const script = (text: string, ...args: string[]) => ['exec', '-i', '-w', BOX_MOUNT, BOX_CONTAINER, 'sh', '-c', text, 'sh', ...args]
 
 /** The files of the shared computer. Null when that computer cannot be read now. */
@@ -104,11 +108,13 @@ async function inTheBox(roots: string[], tmp: string, tooBig: (path: string) => 
   // Never build or download a computer only to look inside it.
   if (!['running', 'stopped'].includes(boxRuntime().state)) return null
   const inside = `${BOX_MOUNT}/workspace/.homun-copy-${randomUUID()}.tar`
+  const broken = new Set<string>()
   try {
-    const packed = await runDockerArgv(script(PACK, inside, String(COPY_INTO_BOX_MAX_BYTES), ...roots), { timeoutMs: 15 * 60_000 })
+    const packed = await runDockerArgv(script(PACK, inside, String(COPY_INTO_BOX_MAX_BYTES), ...roots), { timeoutMs: 15 * 60_000, wholeStdout: 64_000_000 })
     if (packed.exitCode !== 0) return null
     await takeOutOfBox(inside, tmp, 15 * 60_000)
-    packed.stdout.split('\n').filter(Boolean).forEach(tooBig)
+    for (const line of packed.stderr.split('\n')) { const path = NOT_WHOLE.exec(line)?.[1]; if (path) broken.add(path) }
+    new Set([...packed.stdout.split('\n').filter(Boolean), ...broken]).forEach(tooBig)
   } catch { return null }
   finally { await runDockerRaw(script('rm -f "$1"', inside), { timeoutMs: 30_000 }).catch(() => undefined) }
   return (async function* () {
@@ -116,7 +122,7 @@ async function inTheBox(roots: string[], tmp: string, tooBig: (path: string) => 
     try {
       for await (const e of tarEntries(file)) {
         const top = roots.find(r => e.path.startsWith(r + '/'))
-        if (top) yield { root: top, path: e.path.slice(top.length + 1), run: e.run, size: e.size, write: async to => {
+        if (top && !broken.has(e.path)) yield { root: top, path: e.path.slice(top.length + 1), run: e.run, size: e.size, write: async to => {
           const target = await open(to, 'wx', 0o600)
           try { await e.read(async part => { await target.writeFile(part) }) } finally { await target.close() }
         } }
@@ -226,6 +232,7 @@ async function must(r: ReturnType<typeof inBox>) {
 async function isFree(top: string): Promise<boolean> {
   if (sandboxMode() === 'box') return (await must(inBox(FREE, [`${BOX_MOUNT}/${top}`]))).stdout.trim() === '0'
   const dir = join(boxRoot(), top)
+  if (await lstat(dir).then(s => !s.isDirectory(), () => false)) return false
   return (await readdir(dir).catch(() => [])).every(n => n.startsWith('.'))
 }
 
@@ -236,10 +243,11 @@ async function land(from: string, top: string, id: string): Promise<void> {
   const aside = `Homun ${day}`
   if (sandboxMode() === 'host') {
     const target = join(boxRoot(), into), taken = (path: string) => lstat(path).then(() => true, () => false)
+    const linked = (path: string) => lstat(path).then(s => s.isSymbolicLink(), () => false)
     await mkdir(target, { recursive: true })
     for (const name of await readdir(from)) {
       let to = target
-      for (let n = 1; await taken(join(to, name)); n++) to = join(target, n > 1 ? `${aside} ${n}` : aside)
+      for (let n = 1; await linked(to) || await taken(join(to, name)); n++) to = join(target, n > 1 ? `${aside} ${n}` : aside)
       await mkdir(to, { recursive: true })
       await rename(join(from, name), join(to, name))
     }

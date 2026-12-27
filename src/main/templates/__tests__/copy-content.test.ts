@@ -221,7 +221,7 @@ function computer() {
   const box = join(root, 'box' + ++round)
   mkdirSync(join(box, 'home'), { recursive: true }); mkdirSync(join(box, 'workspace'))
   const bin = join(root, 'bin' + round)
-  put(join(bin, 'tar'), `#!/bin/dash\nfor a do shift; case $a in --format=gnu) a=--format=gnutar;; --ignore-failed-read) continue;; --hard-dereference) continue;; esac; set -- "$@" "$a"; done\nexec /usr/bin/tar "$@"\n`, 0o755)
+  put(join(bin, 'tar'), `#!/bin/dash\nfor a do shift; case $a in --format=gnu) a=--format=gnutar;; --ignore-failed-read) continue;; --quoting-style=literal) continue;; --hard-dereference) continue;; esac; set -- "$@" "$a"; done\n[ ! -f ${bin}/says ] || cat ${bin}/says >&2\nexec /usr/bin/tar "$@"\n`, 0o755)
   const here = (s: string) => s.replaceAll('/box', box)
   const state = { on: true, calls: 0, moves: Infinity }
   setActiveEngineForTests('docker')
@@ -241,7 +241,7 @@ function computer() {
     const r = spawnSync('/bin/dash', ['-c', ...argv.slice(sh + 2).map(here)], { input: opts?.input ?? '', env: { ...process.env, PATH: bin + ':/usr/bin:/bin', LC_ALL: 'en_US.UTF-8' } })
     return done(r.stdout.toString().replaceAll(box, '/box'), r.status ?? 1, r.stderr.toString())
   })
-  return { box, state }
+  return { box, state, tarSays: (text: string) => put(join(bin, 'says'), text) }
 }
 
 it('reads the files from the bots\' computer, and lands them there once it is on', async () => {
@@ -274,6 +274,34 @@ it('reads the files from the bots\' computer, and lands them there once it is on
   expect(readFileSync(join(other.box, 'home', lea.id, 'foto.bin'))).toEqual(bytes)
   expect(statSync(join(other.box, 'home', lea.id, 'calcola.sh')).mode & 0o111).not.toBe(0)
   expect(existsSync(join(dataDir(), 'copy-files'))).toBe(false)
+})
+
+it('leaves out, and names, a file that got shorter while it was being packed', async () => {
+  let pc!: ReturnType<typeof computer>
+  await office(() => { pc = computer(); return pc.box })
+  setBoxRuntime('running')
+  const lea = listAgents().find(a => a.name === 'Lea')!
+  // Words of GNU tar, which fills the missing part with zeros
+  pc.tarSays(`tar: home/${lea.id}/preventivi/Rossi è qui.csv: File shrank by 9 bytes; padding with zeros\ntar: workspace/comune.md: file changed as we read it\n`)
+  const made = await exportCopy(target())
+  expect(tree(join(made.folder, 'file')).filter(f => f.includes('Rossi') || f.includes('comune.md'))).toEqual(['cartella comune/comune.md'])
+  expect(readFileSync(join(made.folder, 'LEGGIMI.md'), 'utf8')).toContain('Rossi è qui.csv')
+})
+
+it.each([true, false])('never lands files through a link that stands in their folder (in the box: %s)', async inBox => {
+  await office()
+  const { folder } = await exportCopy(target())
+  await profile()
+  const pc = inBox ? computer() : null, box = pc?.box ?? boxRoot(), elsewhere = target()
+  if (pc) pc.state.on = false
+  const day = (await previewCopy(folder)).digest
+  put(join(box, 'workspace', 'uso.md'), 'in uso')
+  const today = readFileSync(join(folder, 'homun.json'), 'utf8').match(/\d{4}-\d\d-\d\d/)![0]
+  symlinkSync(elsewhere, join(box, 'workspace', `Homun ${today}`))
+  await importCopy(folder, day)
+  if (pc) { pc.state.on = true; expect(await landFiles(Date.now() + 120_000)).toBe(true) }
+  expect(tree(elsewhere)).toEqual([])
+  expect(readFileSync(join(box, 'workspace', `Homun ${today} 2`, 'comune.md'), 'utf8')).toBe('# Comune')
 })
 
 it('puts the files of a copy beside what the bot has already made', async () => {
