@@ -84,7 +84,8 @@ export async function prepareUpload(agentId: string, path: unknown): Promise<{ o
   if (bytes === 'too-large') return { ok: false, error: `File too large to send to a site (limit ${BROWSER_FILE_MAX_BYTES} bytes).` }
   if (!bytes) return { ok: false, error: `File not found in the computer: "${String(path).slice(0, 200)}".` }
   if (!bytes.length) return { ok: false, error: 'The file is empty: nothing to send.' }
-  return { ok: true, file: { name: posix.basename(String(path)), path: String(path), size: bytes.length, bytes } }
+  // The name of what was read: a name with a space at the end is another file.
+  return { ok: true, file: { name: posix.basename(place.rel), path: String(path).trim(), size: bytes.length, bytes } }
 }
 
 const uploadsDir = (agentId: string): string => `${browserStateDir(boxOwnerOf(agentId))}/uploads-${agentId}`

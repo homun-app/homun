@@ -27,7 +27,7 @@ const noted = vi.hoisted(() => [] as string[])
 vi.mock('../external-files', () => ({ noteExternalFiles: (names: string[]) => { noted.push(...names) } }))
 vi.mock('../computer-files', () => ({
   WHOLE_FILE_B64: 36_000_000,
-  resolveBoxPath: async (_a: string, path: string) => path.startsWith('/box/') ? { ok: true, rel: path } : { ok: false, error: 'show_images paths must be in the computer' },
+  resolveBoxPath: async (_a: string, path: string) => path.startsWith('/box/') ? { ok: true, rel: path.trim() } : { ok: false, error: 'show_images paths must be in the computer' },
   readBoxFile: async (rel: string, max: number) => { const f = h.files.get(rel); return !f ? null : f.length > max ? 'too-large' : Buffer.from(f) }
 }))
 
@@ -89,6 +89,8 @@ describe('a file for a site', () => {
     h.files.set('/box/cv.pdf', Buffer.from('changed later'))
     if (!p.ok) throw new Error(p.error)
     expect(h.files.get(await stageUpload('bot', p.file))!.toString()).toBe('as shown')
+    // The real path drops the space at the end: the card names the file that was read
+    expect(await prepareUpload('bot', '/box/cv.pdf ')).toMatchObject({ file: { name: 'cv.pdf', path: '/box/cv.pdf' } })
     expect(await prepareUpload('bot', '/etc/passwd')).toMatchObject({ ok: false })
     expect(await prepareUpload('bot', '/box/none')).toMatchObject({ ok: false })
   })
