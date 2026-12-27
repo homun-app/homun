@@ -84,10 +84,10 @@ const COLORS: Record<TeamColor | typeof NONE, [string, MessageDescriptor]> = {
 const PER_ROW = 8
 const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 
-/** Il segno della squadra: 18 px; `boxed` lo mette nel riquadro da 28 tinto del suo colore. */
-export function TeamMark({ icon, color, boxed, className }: TeamLook & { boxed?: boolean; className?: string }): ReactNode {
+/** Il segno della squadra: 18 px; `boxed` lo mette nel riquadro da 28 tinto del suo colore, `large` lo riempie (la pagina della squadra). */
+export function TeamMark({ icon, color, boxed, large, className }: TeamLook & { boxed?: boolean; large?: boolean; className?: string }): ReactNode {
   const tint = COLORS[teamColorOf(color) ?? NONE][0]
-  const mark = <Icon icon={ICONS[teamIconOf(icon) ?? 'users'][0]} strokeWidth={1.7} className={cn('shrink-0', !boxed && tint, !boxed && className)} />
+  const mark = <Icon icon={ICONS[teamIconOf(icon) ?? 'users'][0]} strokeWidth={1.7} className={cn('shrink-0', large && 'size-6.5', !boxed && tint, !boxed && className)} />
   return boxed ? <span className={cn('grid size-7 shrink-0 place-items-center rounded-control bg-current/12', tint, className)}>{mark}</span> : mark
 }
 

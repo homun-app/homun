@@ -10,7 +10,7 @@ import { compileRenderer, CSS_PATH, deadClasses } from '../../renderer/src/__tes
 
 const CSS = readFileSync(CSS_PATH, 'utf8')
 
-/** Le nove dimensioni di testo: nome → [dimensione, interlinea]. `label` (14/20, peso 400) è dei titoli di sezione; `chat` (15/22) è dei messaggi della chat, dei titoli e delle righe. */
+/** Le dieci dimensioni di testo: nome → [dimensione, interlinea]. `label` (14/20, peso 400) è dei titoli di sezione; `chat` (15/22) è dei messaggi della chat, dei titoli e delle righe. */
 export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
   label: [14, 20],
   caption: [12, 16],
@@ -19,7 +19,8 @@ export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
   chat: [15, 22], bubble: [16, 23],
   reading: [16, 26],
   title: [20, 28],
-  page: [24, 32]
+  page: [24, 32],
+  figure: [30, 38]
 }
 /** Le distanze con un nome (px). */
 export const NAMED_SPACING: Readonly<Record<string, number>> = {
@@ -57,7 +58,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
 /** I raggi (px), dal più piccolo; il cerchio è `full`. */
 export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, dialog: 16 }
 /** Le larghezze del contenuto (px). */
-export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, page: 804, wide: 924 }
+export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, usage: 704, page: 804, wide: 924 }
 
 /** Il valore di una variabile del tema nel CSS compilato (`--nome: valore;`). */
 const themeValue = (css: string, name: string): string | null => {

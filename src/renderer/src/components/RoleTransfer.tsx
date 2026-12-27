@@ -4,6 +4,7 @@ import { describeCron } from '../../../shared/cron-human'
 import { parseRole, roleRoutine, ROLE_BYTES, type PortableRole, type RoleRoutine } from '../../../shared/portable-role'
 import type { Agent } from '../../../shared/types'
 import { api, useStore } from '../store'
+import { SettingsRow } from './settings/SettingsRow'
 import { Button } from './ui/button'
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
@@ -81,10 +82,12 @@ export function RoleTransfer({ agent, close, disabled }: { agent?: Agent; close?
     if (draft) set({ ...draft, role: { ...draft.role, ...patch } })
     fail(undefined)
   }
-  return <div className="space-y-2">
-    {agent ? <Button variant="secondary" size="sm" data-testid="export-role" disabled={busy || disabled} onClick={() => prepare()}>
-      <Trans id="role.export">Esporta ruolo</Trans>
-    </Button> : <>
+  return <div className={agent ? undefined : 'space-y-2'}>
+    {agent ? <SettingsRow title={<Trans>Esporta il ruolo</Trans>}
+      description={<><Trans>Istruzioni e compito, senza conversazioni.</Trans>{agent.importedRole && <> <Trans id="role.origin">Da file Homun 1 · Autore non verificato</Trans></>}</>}
+      control={<Button variant="secondary" size="sm" data-testid="export-role" disabled={busy || disabled} onClick={() => prepare()}>
+        <Trans>Esporta</Trans>
+      </Button>} /> : <>
       <Input className="hidden" hidden type="file" id="role-file" accept=".json" disabled={busy || disabled}
         onChange={e => {
           const file = e.target.files?.[0]
@@ -96,7 +99,6 @@ export function RoleTransfer({ agent, close, disabled }: { agent?: Agent; close?
         <Trans id="role.import">Importa ruolo da file</Trans>
       </Button>
     </>}
-    {agent?.importedRole && <Text size="small" tone="muted"><Trans id="role.origin">Da file Homun 1 · Autore non verificato</Trans></Text>}
     {saved && <Text role="status"><Trans id="role.saved">Ruolo salvato in locale.</Trans></Text>}
     {!draft && warning}
     {draft && role && <Dialog open onOpenChange={v => { if (!v && !busy) reset() }}>

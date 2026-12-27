@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
 export type TextSize = 'page' | 'title' | 'body' | 'small' | 'caption' | 'label' | 'reading' | 'inherit'
-export type TextTone = 'normal' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'working' | 'primary'
+export type TextTone = 'normal' | 'foreground' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'working' | 'primary'
 export type TextWeight = 'normal' | 'medium' | 'semibold'
 /** Il tag che il testo è davvero: un paragrafo (il default), un pezzo di riga, un'etichetta, un titolo, una voce… */
 export type TextTag = 'p' | 'span' | 'div' | 'label' | 'h2' | 'h3' | 'strong' | 'li' | 'figcaption' | 'legend'
@@ -33,6 +33,8 @@ const SIZE: Record<Exclude<TextSize, 'inherit'>, string> = {
 
 const TONE: Record<TextTone, string> = {
   normal: '',
+  // normal inside a grey sentence: the words that must stand out
+  foreground: 'text-foreground',
   muted: 'text-muted-foreground',
   destructive: 'text-destructive',
   // K2 (fase conversione-chat): l'esito in cima alle card in chat — riuscito

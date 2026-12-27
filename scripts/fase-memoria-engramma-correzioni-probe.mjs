@@ -415,15 +415,12 @@ try {
       return 'ok'
     `)
     await sleep(600)
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(1200)
-    const pill = await waitDom(`[...document.querySelectorAll('button')].some((b) => (b.textContent ?? '').trim() === 'eliminate')`, 10_000)
-    check('C4 UI: il filtro «eliminate» c\'è nella sezione Memoria', pill)
+    const pill = await waitDom(`!!document.querySelector('[data-testid="memory-deleted"]')`, 10_000)
+    check('C4 UI: il filtro «Eliminate» c\'è nella sezione Memoria', pill)
     if (pill) {
       await pageEval(`
-        const b = [...document.querySelectorAll('button')].find((x) => (x.textContent ?? '').trim() === 'eliminate')
-        b.click()
+        document.querySelector('[data-testid="memory-deleted"]').click()
         return 'ok'
       `)
       await sleep(1000)

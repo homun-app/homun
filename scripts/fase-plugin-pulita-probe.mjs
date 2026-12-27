@@ -618,13 +618,13 @@ try {
     // PP3: la colonna delle sezioni — niente «App e skill»
     const sezioni = await sonda.eval(`return [...document.querySelectorAll('[role="dialog"] nav button')].map((b) => (b.textContent ?? '').trim())`)
     check('PP3: la colonna delle Impostazioni NON ha «App e skill»', Array.isArray(sezioni) && sezioni.length > 0 && !sezioni.includes('App e skill'), JSON.stringify(sezioni))
-    check('PP3: le sezioni sono Generali · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni) === JSON.stringify(['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
+    check('PP3: le sezioni sono Generali · Dati e computer · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni) === JSON.stringify(['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
     check('Cassaforte: la sezione si apre', await clickText('Cassaforte', { scope: 'document.querySelector(\'[role="dialog"] nav\')' }) && await sonda.attendi(`document.querySelector('[role="dialog"]')?.textContent?.includes('Concessioni')`, { entro: 5_000, motivo: 'la sezione Cassaforte' }).catch(() => false))
     check('PP2: la Cassaforte ha la scheda «Dei plugin»', await clickText('Dei plugin', { scope: 'document.querySelector(\'[role="dialog"]\')' }) && await sonda.attendi(`!!document.querySelector('[data-testid="vault-plugins"]')`, { entro: 5_000, motivo: 'la scheda «Dei plugin»' }).catch(() => false))
     // le righe: nome e tipo letti separatamente (il logo di ripiego porta l'iniziale del nome)
     const listed = await sonda.attendi(`(() => { const rows = [...document.querySelectorAll('[data-testid="vault-plugins"] [data-testid^="vault-plugin-row-"]')].map((r) => ({ name: r.querySelector('[data-testid^="vault-plugin-name-"]')?.textContent?.trim() ?? '', type: r.querySelector('[data-testid^="vault-plugin-type-"]')?.textContent?.trim() ?? '', text: (r.textContent ?? '').trim() })); return rows.some((r) => r.name === 'token') ? rows : null })()`, { entro: 10_000, passo: 300, motivo: 'le righe di «Dei plugin»' }).catch(() => null)
     log('righe «Dei plugin»:', JSON.stringify(listed))
-    check('PP2: «Dei plugin» elenca il server col segreto (nome «token», tipo «token») — e solo lui: gli altri plugin non hanno segreti', listed !== null && listed.length === 1 && listed[0].name === 'token' && listed[0].type === 'token', JSON.stringify(listed))
+    check('PP2: «Dei plugin» elenca il server col segreto (nome «token», tipo «Chiave di accesso») — e solo lui: gli altri plugin non hanno segreti', listed !== null && listed.length === 1 && listed[0].name === 'token' && listed[0].type === 'Chiave di accesso', JSON.stringify(listed))
     check('PP2: «Dei plugin» non mostra mai un valore (né il token né «Bearer »)', listed !== null && !listed.some((r) => r.text.includes('Bearer ') || r.text.includes('sonda-token')), JSON.stringify(listed))
     if (listed !== null) {
       await shot('3-cassaforte-dei-plugin-1200x800-chiaro')
@@ -632,7 +632,7 @@ try {
       await shot('3-cassaforte-dei-plugin-1200x800-scuro')
       await sonda.tema('chiaro')
     }
-    check('PP2: la riga del server ha «Apri nella scheda ›»', await clickTestid('vault-plugin-open-srv-token'))
+    check('PP2: la riga del server ha «Apri la scheda»', await clickTestid('vault-plugin-open-srv-token'))
     check('PP2: «Apri nella scheda» chiude le Impostazioni', await sonda.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 5_000, motivo: 'le Impostazioni chiuse' }).catch(() => false))
     check('PP2: «Apri nella scheda» apre la pagina Plugin con la scheda del server', await sonda.attendi(`!!(document.querySelector('[data-testid="plugin-page"]') && document.querySelector('[data-testid="plugin-card"]')?.textContent?.includes('token'))`, { entro: 5_000, motivo: 'la pagina Plugin con la scheda del server' }).catch(() => false))
     check('PP2: la scheda si apre su «Account e bot»', (await activeCardTab()) === 'Account e bot', String(await activeCardTab()))

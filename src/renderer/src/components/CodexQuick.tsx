@@ -1,15 +1,16 @@
 import { X } from 'lucide-react'
 import { Text } from './ui/text'
 import { Textarea } from './ui/textarea'
-import { FlatRow } from './ui/flat-list'
+import { SettingsGroup } from './settings/SettingsGroup'
+import { SettingsNote, SettingsRow } from './settings/SettingsRow'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { QuickAction, QuickReply } from '../../../shared/codex-quick'
 import { api } from '../store'
 import { Button } from './ui/button'
 
-function useSession() {
-  const [info, setInfo] = useState<QuickReply>()
+function useSession(initial?: QuickReply) {
+  const [info, setInfo] = useState(initial)
   const sequence = useRef(0)
   async function run(action: QuickAction): Promise<void> {
     const current = ++sequence.current
@@ -29,34 +30,35 @@ function useSession() {
   return { info, run }
 }
 
-export function CodexSubscription(): React.ReactElement | null {
-  const { info, run } = useSession()
+export function CodexSubscription({ initial }: { initial?: QuickReply }): React.ReactElement | null {
+  const { info, run } = useSession(initial)
   if (!info || info.status === 'unavailable') return null
   const ready = info.status === 'ready' || info.status === 'busy'
   const pending = info.status === 'waiting' || info.status === 'connecting'
   return (
-    <FlatRow inset title={<Trans>ChatGPT · Codex</Trans>}
-      trailing={
-        <Button size="sm" variant="secondary" onClick={() => void run(ready || pending ? 'disconnect' : 'connect')}>
-          {ready ? <Trans>Disconnetti</Trans> : pending ? <Trans>Annulla</Trans> : <Trans>Collega abbonamento</Trans>}
-        </Button>
-      }
-      detail={
-      <Text as="div" size="small" tone="muted" role="status" className="space-y-2">
-        {info.status === 'failed' && <p><Trans>Sessione interrotta. Verifica la versione di Codex e l’accesso con codice dispositivo.</Trans></p>}
-        {info.status === 'connecting' && <p><Trans>Verifico la sessione…</Trans></p>}
-        {info.status === 'waiting' && <div>
-          <p><Trans>Inserisci il codice solo su auth.openai.com. Non condividerlo.</Trans></p>
-          <div className="mt-2 flex items-center gap-3">
-            <Text as="span" weight="medium" className="select-text">{info.code}</Text>
-            <Button size="sm" variant="secondary" onClick={() => void run('open')}><Trans>Apri ChatGPT</Trans></Button>
-          </div>
-        </div>}
-        {ready && <p><Trans>Collegato fino alla chiusura di Homun. In chat premi ⌘K e scegli Codex.</Trans></p>}
-        <p><Trans>Solo per domande al volo. OpenAI riceve il testo che invii. Si applicano limiti ed eventuali costi del piano. Nessun passaggio alle API.</Trans></p>
-      </Text>
-      }
-    />
+    <SettingsGroup label={<Trans>Abbonamento ChatGPT</Trans>}>
+      <div>
+        <SettingsRow
+          title={<Trans>ChatGPT, Codex</Trans>}
+          description={<Trans>Solo per domande al volo, non per i bot. OpenAI riceve il testo che invii e valgono i limiti del tuo piano.</Trans>}
+          control={<Button size="sm" variant="secondary" onClick={() => void run(ready || pending ? 'disconnect' : 'connect')}>
+            {ready ? <Trans>Disconnetti</Trans> : pending ? <Trans>Annulla</Trans> : <Trans>Collega abbonamento</Trans>}
+          </Button>}
+        />
+        <div role="status">
+          {info.status === 'failed' && <SettingsNote tone="destructive"><Trans>Sessione interrotta. Verifica la versione di Codex e l’accesso con codice dispositivo.</Trans></SettingsNote>}
+          {info.status === 'connecting' && <SettingsNote><Trans>Verifico la sessione…</Trans></SettingsNote>}
+          {info.status === 'waiting' && <>
+            <SettingsNote><Trans>Inserisci il codice solo su auth.openai.com. Non condividerlo.</Trans></SettingsNote>
+            <SettingsNote><span className="flex items-center gap-3">
+              <Text as="span" weight="medium" className="select-text">{info.code}</Text>
+              <Button size="sm" variant="secondary" onClick={() => void run('open')}><Trans>Apri ChatGPT</Trans></Button>
+            </span></SettingsNote>
+          </>}
+          {ready && <SettingsNote><Trans>Collegato fino alla chiusura di Homun. In chat premi ⌘K e scegli Codex.</Trans></SettingsNote>}
+        </div>
+      </div>
+    </SettingsGroup>
   )
 }
 

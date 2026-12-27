@@ -13,6 +13,9 @@ import { Folder, FolderPlus, X } from 'lucide-react'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import type { AgentFolderInfo, AgentFolderMode } from '../../../shared/types'
+import { SettingsGroup } from './settings/SettingsGroup'
+import { SettingsRow, FIELD_ROW_CLS } from './settings/SettingsRow'
+import { cn } from '../lib/utils'
 import { Button } from './ui/button'
 import { FlatList, FlatRow } from './ui/flat-list'
 import { Icon } from './ui/icon'
@@ -106,6 +109,29 @@ export function BotFoldersSection({ folders, error, busy, unavailable, onRetry, 
   )
 }
 
+/** The same folders as a group of Settings. */
+export function FolderRows({ folders, error, busy, unavailable, onRetry, onLink, onRemove, onMode }: BotFoldersProps) {
+  const { t } = useLingui()
+  return <SettingsGroup label={<Trans>Cartelle</Trans>} footer={<Trans>Senza cartelle, il bot non cerca né legge i file del Mac.</Trans>}
+    action={unavailable
+      ? <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry} data-testid="bot-folders-retry"><Trans>Riprova</Trans></Button>
+      : <Button variant="secondary" size="sm" disabled={busy || folders === null} onClick={onLink} data-testid="bot-folder-add"><Trans>Collega una cartella</Trans></Button>}>
+    {folders?.map(f => {
+      const name = f.name
+      return <SettingsRow key={f.path} testId="bot-folder" title={name} description={f.shortPath} control={<>
+        <Select className={cn(FIELD_ROW_CLS, 'w-auto')} aria-label={t`Il permesso su ${name}`} disabled={busy} value={f.mode} data-testid="bot-folder-mode"
+          onChange={e => onMode(f.path, e.target.value as AgentFolderMode)}>
+          <option value="read">{t`Solo lettura`}</option>
+          <option value="write">{t`Lettura e scrittura`}</option>
+        </Select>
+        <Button variant="ghost" size="sm" icon aria-label={t`Togli ${name}`} disabled={busy} onClick={() => onRemove(f.path)} data-testid="bot-folder-remove"><Icon icon={X} /></Button>
+      </>} />
+    })}
+    {unavailable && <Text role="alert" size="small" tone="destructive" shrink={false}><Trans>Impossibile verificare le cartelle collegate.</Trans></Text>}
+    {error && <Text role="alert" size="small" tone="destructive" shrink={false} testId="bot-folder-error">{error}</Text>}
+  </SettingsGroup>
+}
+
 type FolderClient = Pick<typeof api, 'listAgentFolders' | 'pickFolder' | 'addAgentFolder' | 'removeAgentFolder' | 'setAgentFolderMode'>
 type FolderState = Pick<BotFoldersProps, 'folders' | 'error' | 'unavailable' | 'busy'>
 
@@ -158,7 +184,7 @@ export function createFolderSession(agentId: string, client: FolderClient, publi
   }
 }
 
-export function BotFolders({ agentId }: { agentId: string }) {
+export function BotFolders({ agentId, rows }: { agentId: string; rows?: boolean }) {
   const [state, setState] = useState<FolderState>({ folders: null })
   const session = useRef<ReturnType<typeof createFolderSession> | null>(null)
   useLayoutEffect(() => {
@@ -167,8 +193,9 @@ export function BotFolders({ agentId }: { agentId: string }) {
     void current.refresh()
     return current.close
   }, [agentId])
+  const View = rows ? FolderRows : BotFoldersSection
   return (
-    <BotFoldersSection
+    <View
       {...state}
       onRetry={() => void session.current?.refresh()}
       onLink={() => void session.current?.link()}

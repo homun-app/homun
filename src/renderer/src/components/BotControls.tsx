@@ -1,7 +1,6 @@
 import { ReplySurface } from './ui/chat-card'
 import { Text } from './ui/text'
-import { InstructionEditor } from './InstructionEditor'
-import { SegmentBar, FaceFrame } from './ui/team-board'
+import { FaceFrame } from './ui/team-board'
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import type { Agent, ThinkingSetting } from '../../../shared/types'
@@ -12,8 +11,8 @@ import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { THINKING_LABELS, PromptLevels } from './ui/ModelPicker'
 import { BotModelSelect, shortModelName } from './RightPanel'
-import { SavedBotAutonomy } from './BotAutonomy'
-import { BotTeamModels } from './BotTeamModels'
+import { SettingsRow, FIELD_ROW_CLS } from './settings/SettingsRow'
+import { Select } from './ui/select'
 
 /** Static identity for the transcript and navigation, independent of live activity. */
 export function Portrait({ agent, size }: { agent: Agent; size: number }) {
@@ -52,12 +51,14 @@ export function ReasoningControl({ agent, expanded = false }: { agent: Agent; ex
     setLevels(undefined)
     failed(false)
     if (provider && model) void api.listModels(provider).then(rows => {
-      if (current) setLevels(rows.find(m => m.id === model)?.thinkingLevels ?? [])
+      if (current) setLevels(rows.find(m => m.id === model)?.thinkingLevels)
     }).catch(() => { if (current) failed(true) })
     return () => { current = false }
   }, [provider, model])
   const choices = [...new Set<ThinkingSetting>(['default', ...levels ?? []])]
   const active = agent.thinking ?? 'default'
+  // saved with another model: the engine uses the closest one this model has, or none
+  const unknown = active !== 'default' && !!levels && !levels.includes(active)
   const apply = (thinking: ThinkingSetting) => {
     failed(false)
     void api.updateAgent(agent.id, { thinking }).catch(() => failed(true))
@@ -69,15 +70,15 @@ export function ReasoningControl({ agent, expanded = false }: { agent: Agent; ex
   const modelLabel = model ? shortModelName(model) : t`Nessun modello`
   const content = <><span className="truncate">{modelLabel}</span>
     {active !== 'default' && <span className="shrink-0 @max-pill:hidden">{label}</span>}</>
-  if (!expanded && choosing) return <PromptPicker agent={agent} close={() => choose(false)}>{content}</PromptPicker>
+  if (expanded) return <SettingsRow title={caption}
+    description={error ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text>
+      : unknown ? <Trans>Questo modello non ha il livello scelto: Homun lo adatta.</Trans> : undefined}
+    control={<Select className={FIELD_ROW_CLS} aria-label={caption} value={active} data-testid="bot-reasoning" onChange={e => apply(e.target.value as ThinkingSetting)}>
+      {[...new Set([...choices, active])].map(l => <option key={l} value={l} disabled={unknown && l === active}>{THINKING_LABELS[l] ? i18n._(THINKING_LABELS[l]) : l}</option>)}
+    </Select>} />
+  if (choosing) return <PromptPicker agent={agent} close={() => choose(false)}>{content}</PromptPicker>
   return <>
-    {expanded ? <div className="flex flex-wrap items-center justify-between gap-2">
-      {caption}
-      <SegmentBar>
-        {choices.map(l => <Button key={l} size="sm" variant={active === l ? 'primary' : 'ghost'}
-          aria-pressed={active === l} onClick={() => apply(l)}>{i18n._(THINKING_LABELS[l])}</Button>)}
-      </SegmentBar>
-    </div> : <DropdownMenu modal={false}>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant="ghost" className="prompt-model" data-prompt-hint={t`Seleziona modello`} aria-label={t`Modello di ${name}` + ' · ' + modelLabel + ' · ' + label}>
           {content}
@@ -86,37 +87,9 @@ export function ReasoningControl({ agent, expanded = false }: { agent: Agent; ex
       <DropdownMenuContent side="top" align="end" sideOffset={8}>
         <PromptLevels model={modelLabel} selectModel={() => choose(true)} options={choices} value={active} apply={apply} />
       </DropdownMenuContent>
-    </DropdownMenu>}
+    </DropdownMenu>
     {error && <Text as="span" size="caption" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text>}
   </>
-}
-
-export function BotPreferences({ agent, team, dirty }: {
-  agent: Agent
-  team?: string
-  dirty: (pending: boolean) => void
-}) {
-  return <div className="flex flex-col gap-6">
-    {team && <Text tone="muted"><Trans>Squadra</Trans> · {team}</Text>}
-    <section className="space-y-2">
-      <Text as="label" htmlFor="permanent-instructions" weight="medium"><Trans>Istruzioni permanenti</Trans></Text>
-      <Text size="small" tone="muted"><Trans>Valgono per ogni conversazione con questo bot. Scrivi le richieste di oggi nella chat.</Trans></Text>
-      <InstructionEditor key={agent.id} agent={agent} dirty={dirty} />
-    </section>
-    <section className="space-y-4">
-      <strong><Trans>Modello e ragionamento</Trans></strong>
-      <BotModelSelect agentId={agent.id} popoverClassName="bottom-full top-auto mb-2 max-h-64 max-w-full" />
-      <ReasoningControl agent={agent} expanded />
-    </section>
-    <section className="space-y-3">
-      <strong><Trans>Modelli nei lavori di squadra</Trans></strong>
-      <BotTeamModels key={agent.id} agent={agent} />
-    </section>
-    <section className="space-y-3">
-      <strong><Trans>Permessi</Trans></strong>
-      <SavedBotAutonomy agent={agent} />
-    </section>
-  </div>
 }
 
 export function PromptPicker({ agent, close, children }: {

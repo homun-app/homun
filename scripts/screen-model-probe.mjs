@@ -69,9 +69,13 @@ try {
   const picker = '[data-testid=screen-models] [role=combobox]'
   await wait(`!!document.querySelector('${picker}')`, 'picker')
   await s.eval(`const b=document.querySelector('${picker}');b.scrollIntoView({block:'center'});b.click();return true`)
+  // the search looks in every source: first the model that does not see, then the one that does
+  await s.scrivi('[data-slot=model-select-popover] input', 'finto')
+  await wait("document.querySelector('[data-slot=model-select-popover]').textContent.includes('Nessun modello trovato')", 'no model without vision')
+  await s.scrivi('[data-slot=model-select-popover] input', 'advanced')
   await wait("Array.from(document.querySelectorAll('[role=option]')).some(e=>e.textContent.includes('advanced:cloud'))", 'vision choice')
   assert.equal(await s.eval("return Array.from(document.querySelectorAll('[role=option]')).some(e=>e.textContent.includes('finto'))"), false)
-  await s.eval("Array.from(document.querySelectorAll('[role=option]')).find(e=>e.textContent.includes('advanced:cloud')).dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return true")
+  await s.eval("Array.from(document.querySelectorAll('[role=option]')).find(e=>e.textContent.includes('advanced:cloud')).click();return true")
   await wait(`document.querySelectorAll('${picker}').length===2`, 'saved')
   const routes = await s.rpc("settingsGet('models.screen',[])")
   assert.deepEqual(routes,[{providerId:'esempio',model:'advanced:cloud'}])

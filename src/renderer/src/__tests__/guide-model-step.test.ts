@@ -243,16 +243,16 @@ describe('la tendina dei modelli del pannello con chiave', () => {
   })
 })
 
-describe('G4: il foglio «Aggiungi provider» resta com\'era (hook condiviso)', () => {
-  it('l\'elenco dei tipi coi tre gruppi, il campo chiave e la nota del Portachiavi', () => {
+describe('G4: «Aggiungi una fonte» usa l\'hook condiviso', () => {
+  it('i tre modi, i servizi con una chiave, il campo chiave e la nota del Portachiavi', () => {
     capture.els.length = 0
     setStoreStateForRender(useStore, { providers: [], agents: [AGENT], mainAgentId: 'a_1' })
     const html = renderHtml(createElement(AddProviderSheet, { onClose: () => undefined, onSaved: () => undefined }))
-    expect(html).toContain('Aggiungi provider')
+    expect(html).toContain('Aggiungi una fonte')
     expect(html).toContain('Sul tuo Mac')
     expect(html).toContain('Con una chiave')
     expect(html).toContain('Un altro server')
-    expect(html).toContain('Cerca (Ollama, Anthropic…)')
+    for (const nome of ['Anthropic', 'OpenAI', 'OpenRouter', 'Mistral', 'DeepSeek', 'Groq', 'xAI', 'Z.ai']) expect(html).toContain(`>${nome}</option>`)
     void findAll
   })
 

@@ -18,7 +18,7 @@
 // passa il chiamante. Lo slot c'è SOLO con il leading, ed è il leading a
 // decidere se la riga è da 52 (min-h-row) o da 40 (min-h-row-text).
 import type { ReactNode } from 'react'
-import { Check, ChevronRight } from './glyphs'
+import { Check } from './glyphs'
 import { Button } from './button'
 import { Text } from './text'
 import { cn } from '../../lib/utils'
@@ -149,30 +149,6 @@ export function FlatRow({ leading, title, subtitle, trailing, detail, onClick, c
   const row = <div className={cls} {...extra}>{body}</div>
   if (detailNode) return <>{row}{detailNode}</>
   return row
-}
-
-// Shared tracks keep the header and expandable rows aligned, even with one item.
-export function ScheduleLine({ name, owner, when, toggle, expanded }: {
-  name: ReactNode
-  owner: ReactNode
-  when: ReactNode
-  toggle?: () => void
-  expanded?: boolean
-}) {
-  const grid = 'grid w-full grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(8rem,0.7fr)_1rem] items-center gap-row-gap px-row-inset text-start'
-  const cells = <>
-    <span className="min-w-0 wrap-anywhere">{name}</span>
-    <span className="flex min-w-0 items-center gap-2 wrap-anywhere">{owner}</span>
-    <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-end tabular-nums">{when}</span>
-  </>
-  if (!toggle) return <div className={cn(grid, 'py-2 text-small text-muted-foreground')}>{cells}</div>
-  return <button type="button" onClick={toggle} aria-expanded={expanded}
-    className={cn(grid, 'min-h-row cursor-pointer py-row-pad text-body transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}>
-    {cells}
-    <span className={cn('text-muted-foreground', expanded && 'rotate-90')}>
-      <ChevronRight className="size-4" aria-hidden="true" />
-    </span>
-  </button>
 }
 
 /** A multiline choice keeps the same text width when the selection changes. */

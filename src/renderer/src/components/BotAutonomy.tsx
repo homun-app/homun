@@ -1,11 +1,13 @@
 import { ChoiceRow } from './ui/flat-list'
 import { useState } from 'react'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { Agent, ApprovalsMode } from '../../../shared/types'
 import { Select } from './ui/select'
 import { Text } from './ui/text'
 import { Button } from './ui/button'
 import { api } from '../store'
+import { cn } from '../lib/utils'
+import { SettingsRow, FIELD_ROW_CLS } from './settings/SettingsRow'
 
 export function BotAutonomy({ value, onChange, disabled, onPending }: {
   value: ApprovalsMode
@@ -25,7 +27,7 @@ export function BotAutonomy({ value, onChange, disabled, onPending }: {
             setConfirm(next === 'never' && value !== 'never')
             if (next !== 'never') onChange(next)
           }}>
-          <option value="ask"><Trans>Richiedi approvazione</Trans></option>
+          <option value="ask"><Trans>Chiede prima</Trans></option>
           <option value="auto"><Trans>Approva per me</Trans></option>
           <option value="never"><Trans>Accesso completo</Trans></option>
         </Select>
@@ -72,7 +74,7 @@ export function SavedBotAutonomy({ agent, onSaved }: { agent: Agent; onSaved?: (
         return <ChoiceRow key={mode} selected={current} testId={'prompt-mode-' + mode}
           disabled={busy || reset}
           onClick={() => current ? onSaved() : mode === 'never' ? setConfirming(true) : void save(mode)}
-          label={mode === 'ask' ? <Trans>Richiedi approvazione</Trans> : mode === 'auto' ? <Trans>Approva per me</Trans> : <Trans>Accesso completo</Trans>}
+          label={mode === 'ask' ? <Trans>Chiede prima</Trans> : mode === 'auto' ? <Trans>Approva per me</Trans> : <Trans>Accesso completo</Trans>}
           description={mode === 'ask' ? <Trans>Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.</Trans>
                 : mode === 'auto' ? <Trans>Procede quando può verificare la richiesta. Se ha dubbi, chiede.</Trans>
                 : <Trans>Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.</Trans>}
@@ -90,4 +92,44 @@ export function SavedBotAutonomy({ agent, onSaved }: { agent: Agent; onSaved?: (
       : onSaved ? null : <Text size="caption" tone="muted"><Trans>Segue le impostazioni generali.</Trans></Text>}
     {error && <Text role="alert" size="caption" tone="destructive" shrink={false}><Trans>Permesso non salvato. Riprova.</Trans></Text>}
   </div>
+}
+
+/** The same permission as a row of Settings. Full access, also as the general one, asks before saving. */
+export function AutonomyRow({ agent }: { agent: Agent }) {
+  const { t } = useLingui()
+  const [asking, ask] = useState<'never' | 'general' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, fail] = useState(false)
+  const fallback = agent.defaultApprovalMode ?? 'ask'
+  const mode = asking ? 'never' : agent.approvalMode ?? fallback
+  const save = async (approvalMode: ApprovalsMode | null) => {
+    ask(null)
+    setBusy(true)
+    fail(false)
+    try { await api.updateAgent(agent.id, { approvalMode }) }
+    catch { fail(true) }
+    finally { setBusy(false) }
+  }
+  return <SettingsRow title={<Trans>Autonomia</Trans>}
+    description={<>
+      {!agent.approvalMode && !asking ? <Trans>Segue le impostazioni generali.</Trans>
+        : mode === 'never' ? <Trans>Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.</Trans>
+        : mode === 'auto' ? <Trans>Procede quando può verificare la richiesta. Se ha dubbi, chiede.</Trans>
+        : <Trans>Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.</Trans>}
+      {failed && <Text role="alert" size="small" tone="destructive"><Trans>Permesso non salvato. Riprova.</Trans></Text>}
+    </>}
+    control={asking ? <>
+      <Button size="sm" variant="ghost" autoFocus onClick={() => ask(null)}><Trans>Annulla</Trans></Button>
+      <Button size="sm" onClick={() => void save(asking === 'never' ? 'never' : null)}><Trans>Conferma accesso completo</Trans></Button>
+    </> : <>
+      {agent.approvalMode && <Button size="sm" variant="ghost" disabled={busy} onClick={() => fallback === 'never' ? ask('general') : void save(null)}>
+        <Trans>Usa impostazione generale</Trans>
+      </Button>}
+      <Select data-testid="bot-autonomy" aria-label={t`Autonomia`} className={cn(FIELD_ROW_CLS, 'w-auto')} value={mode} disabled={busy}
+        onChange={e => { const next = e.target.value as ApprovalsMode; if (next === 'never') ask('never'); else void save(next) }}>
+        <option value="ask">{t`Chiede prima`}</option>
+        <option value="auto">{t`Approva per me`}</option>
+        <option value="never">{t`Accesso completo`}</option>
+      </Select>
+    </>} />
 }

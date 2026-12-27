@@ -1,53 +1,37 @@
-// Sezione "Memoria" della vista dell'agente — fase memoria-engramma (M6):
-// un'interfaccia sul motore Engramma (RPC memory:* del demone).
-//   elenco    per bot e condiviso; filtri core/log e stato (attive, in attesa
-//             di conferma);
-//   ricerca   lo stesso motore del bot;
-//   dettaglio «Perché lo so?»: fonte (link alla conversazione), affidabilità,
-//             date di validità, storico delle versioni e, per un richiamo,
-//             la spiegazione (explain);
-//   in attesa di conferma: Conferma o Scarta;
-//   Elimina  lapide, si ripristina dallo storico; il filtro «eliminate» le
-//             mostra (correzioni C4) e Dimentica per sempre: purge (conferma
-//             che spiega che non si torna indietro), anche dalla lapide;
-//   modello  stato e download SOLO dal click (circa 400 MB), con avanzamento;
-//   errori   un'azione rifiutata lo dice (run → MemoryNotice): la frase è del
-//            catalogo UI e arriva dal demone nella lingua dell'interfaccia,
-//            così come quella di un download non riuscito (v0.6.19, E3).
-//
-// Fase design (DS4): i testi ai token di DS1 — il corpo di una nota è
-// text-body (è il contenuto che si legge), le righe attorno text-small
-// grigie, i contrassegni (proprietario, livello, stato, date) text-caption —
-// e le azioni sono i bottoni del sistema: le pillole scritte a mano, di 11 px
-// e 20 px, diventano Button da 32. L'emoji del titolo diventa un'icona lucide
-// e i due «✕» (che avevano per nome accessibile il solo segno) due bottoni
-// d'icona con il loro nome. I colori fuori tema (ambra, rosso e bianco di
-// Tailwind) tornano ai token: l'attesa è «waiting», il resto è destructive.
-import { useEffect, useState } from 'react'
-import { Trans, useLingui } from '@lingui/react/macro'
+// The memory of a bot, a page of Settings on the mockups approved on 27 December 2026: search, whose
+// notes, their state, and one row for each with what you can do. Everything that is not needed
+// every day (which notes the bot always has at hand, the search model, the copies) is under Advanced.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { msg } from '@lingui/core/macro'
-import { Brain, X } from 'lucide-react'
-import { formatDate } from '../lib/i18n'
-
-/** Le date del motore sono RFC 3339: formatDate vuole un istante. */
-const fmt = (iso: string): string => formatDate(new Date(iso), { year: 'numeric', month: 'numeric', day: 'numeric' })
+import { Trans, useLingui } from '@lingui/react/macro'
+import type { MemoryNoteDetail, MemoryNoteInfo, MemoryOverview, MemorySearchHitInfo } from '../../../shared/types'
+import { formatDate, i18n as activeI18n } from '../lib/i18n'
 import { api, useStore } from '../store'
-import type { MemoryNoteInfo, MemoryNoteDetail, MemorySearchHitInfo, MemoryOverview } from '../../../shared/types'
-import { cn } from '../lib/utils'
-import { Button } from './ui/button'
-import { SearchField } from './ui/search-field'
 import { MemoryEngineNotice, MemoryNotice } from './MemoryEngineNotice'
 import type { MemoryNoticeState } from './MemoryEngineNotice'
+import { SettingsAdvanced } from './settings/SettingsAdvanced'
+import { SettingsGroup } from './settings/SettingsGroup'
+import { SettingsPage } from './settings/SettingsPage'
+import { FIELD_ROW_CLS, SettingsNote, SettingsRow } from './settings/SettingsRow'
+import { Button } from './ui/button'
+import { Card } from './ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { EmptyState } from './ui/empty-state'
+import { Ellipsis } from './ui/glyphs'
+import { Icon } from './ui/icon'
+import { SearchField } from './ui/search-field'
+import { Segmented } from './ui/segmented'
+import { Select } from './ui/select'
 import { Text } from './ui/text'
+import { Textarea } from './ui/textarea'
 
-/** Un contrassegno (proprietario, livello, stato): una pillola in text-caption, il colore la dà chi la usa. */
-const TAG = 'rounded-full px-2 py-1'
-/** Il campo di testo della memoria (ricerca, modifica): 32 px di altezza o le sue righe, l'anello solo da tastiera. */
-const FIELD = 'rounded-control border border-border bg-background text-body text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+type Owner = 'all' | 'bot' | 'user'
+type Tier = 'all' | 'core' | 'log'
+type Status = 'active' | 'quarantined' | 'deleted'
+/** A note of the list, or a result of the search, whose body is only an extract. */
+type Item = MemoryNoteInfo | MemorySearchHitInfo
 
-type Owner = 'bot' | 'user'
-type TierFilter = 'all' | 'core' | 'log'
-type StatusFilter = 'active' | 'quarantined' | 'deleted'
+const PAGE = 200
 
 function fmtBytes(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)} GB`
@@ -55,82 +39,125 @@ function fmtBytes(n: number): string {
   return `${Math.round(n / 1000)} kB`
 }
 
-export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: () => void }) {
-  const { i18n, t } = useLingui()
+/** «oggi», «ieri», «12 dicembre», with the year when it is another one. */
+function dayOf(iso: string): string {
+  const at = new Date(iso)
+  const now = new Date()
+  const start = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const ago = Math.round((start(now) - start(at)) / 86_400_000)
+  if (ago === 0) return activeI18n._(msg`oggi`)
+  if (ago === 1) return activeI18n._(msg`ieri`)
+  return formatDate(at, { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
+}
+
+/** The engine of the memory may answer with the end of an id only. */
+const same = (id: string, wanted: string): boolean => id.endsWith(wanted) || wanted.endsWith(id)
+
+/** Where the page starts, for scenes and tests. */
+export interface MemoryInitial {
+  overview?: MemoryOverview
+  notes?: MemoryNoteInfo[]
+  hits?: MemorySearchHitInfo[]
+  query?: string
+  status?: Status
+  detail?: MemoryNoteDetail & { id: string }
+  purging?: string
+  editing?: { id: string; tier: 'core' | 'log'; body: string }
+  advanced?: boolean
+}
+
+export function MemoryPanel({ agentId, onClose, initial }: {
+  agentId: string
+  /** closes Settings, to show a conversation */
+  onClose(): void
+  initial?: MemoryInitial
+}): ReactNode {
+  const { t } = useLingui()
   const memoryProgress = useStore((s) => s.memoryProgress)
-  const select = useStore((s) => s.select)
-  const [overview, setOverview] = useState<MemoryOverview | null>(null)
-  const [owner, setOwner] = useState<Owner>('bot')
-  const [tier, setTier] = useState<TierFilter>('all')
-  const [status, setStatus] = useState<StatusFilter>('active')
-  const [notes, setNotes] = useState<MemoryNoteInfo[]>([])
-  const [loading, setLoading] = useState(true)
-  const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<MemorySearchHitInfo[] | null>(null)
-  const [detail, setDetail] = useState<MemoryNoteDetail | null>(null)
-  const [detailId, setDetailId] = useState<string | null>(null)
-  const [confirmPurge, setConfirmPurge] = useState<string | null>(null)
+  const memoryFocusId = useStore((s) => s.memoryFocusId)
+  const [overview, setOverview] = useState<MemoryOverview | null>(initial?.overview ?? null)
+  const [owner, setOwner] = useState<Owner>('all')
+  const [tier, setTier] = useState<Tier>('all')
+  const [status, setStatus] = useState<Status>(initial?.status ?? (memoryFocusId ? 'quarantined' : 'active'))
+  const [limit, setLimit] = useState(PAGE)
+  /** null while they load, false when they cannot be read */
+  const [notes, setNotes] = useState<MemoryNoteInfo[] | null | false>(initial?.notes ?? null)
+  const [more, setMore] = useState(false)
+  const [query, setQuery] = useState(initial?.query ?? '')
+  const [hits, setHits] = useState<MemorySearchHitInfo[] | null | false>(initial?.hits ?? null)
+  const [detailId, setDetailId] = useState<string | null>(initial?.detail?.id ?? null)
+  const [detail, setDetail] = useState<MemoryNoteDetail | null | false>(initial?.detail ?? null)
+  const [purging, setPurging] = useState<string | null>(initial?.purging ?? null)
+  const [editing, setEditing] = useState(initial?.editing ?? null)
   const [notice, setNotice] = useState<MemoryNoticeState>(null)
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
+  // only the last request of each kind may write on the page
+  const listing = useRef(0)
+  const searching = useRef(0)
+  const opening = useRef(0)
+  const term = query.trim()
 
   const reloadOverview = () => {
     void api.memoryOverview(agentId).then(setOverview).catch(() => setOverview(null))
   }
   const reload = () => {
-    setLoading(true)
-    void api
-      .memoryList(agentId, { owner, ...(tier !== 'all' ? { tier } : {}), status, limit: 200 })
-      .then((r) => setNotes(r.notes))
-      .catch(() => setNotes([]))
-      .finally(() => setLoading(false))
+    const turn = ++listing.current
+    const owners = owner === 'all' ? (['bot', 'user'] as const) : [owner]
+    void Promise.all(owners.map((o) => api.memoryList(agentId, { owner: o, ...(tier !== 'all' ? { tier } : {}), status, limit }))).then((all) => {
+      if (turn !== listing.current) return
+      setNotes(all.flatMap((r) => r.notes).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+      setMore(all.some((r) => r.more))
+    }).catch(() => { if (turn === listing.current) setNotes(false) })
     reloadOverview()
   }
-  useEffect(reload, [agentId, owner, tier, status])
+  const search = () => {
+    const turn = ++searching.current
+    if (!term) return setHits(null)
+    void api.memorySearch(agentId, term, { explain: true })
+      .then((r) => { if (turn === searching.current) setHits(r) })
+      .catch(() => { if (turn === searching.current) setHits(false) })
+  }
+  useEffect(reload, [agentId, owner, tier, status, limit])
+  useEffect(() => {
+    if (!term) { search(); return }
+    const wait = setTimeout(search, 250)
+    return () => clearTimeout(wait)
+  }, [agentId, term])
 
-  // fase chat-limiti (CL7): aperto SU UNA nota (la riga di sistema della
-  // quarantena) → filtro «in attesa di conferma» e la nota in evidenza
-  const memoryFocusId = useStore((s) => s.memoryFocusId)
+  // opened on one note, from the line of a chat: it waits for a confirmation
   useEffect(() => {
     if (memoryFocusId) setStatus('quarantined')
   }, [memoryFocusId])
   useEffect(() => {
-    if (!memoryFocusId || loading || !notes.length) return
-    const el =
-      document.querySelector(`[data-memory-id="${CSS.escape(memoryFocusId)}"]`) ??
-      [...document.querySelectorAll('[data-memory-id]')].find((n) => {
-        const id = n.getAttribute('data-memory-id') ?? ''
-        return id.endsWith(memoryFocusId) || memoryFocusId.endsWith(id)
-      })
-    el?.scrollIntoView({ block: 'center' })
-  }, [memoryFocusId, loading, notes])
+    if (!memoryFocusId || !notes) return
+    const row = [...document.querySelectorAll('[data-memory-id]')].find((n) => same(n.getAttribute('data-memory-id')!, memoryFocusId))
+    row?.scrollIntoView({ block: 'center' })
+  }, [memoryFocusId, notes])
 
-  // quando il download del modello finisce (bene o male), si rilesce lo stato
   useEffect(() => {
-    if (memoryProgress?.phase === 'model-pull' && memoryProgress.finished) reloadOverview()
-    if (memoryProgress?.phase === 'story-backfill' && memoryProgress.finished) reloadOverview()
+    if (memoryProgress && 'finished' in memoryProgress && memoryProgress.finished) reloadOverview()
   }, [memoryProgress])
 
   const openDetail = (id: string) => {
+    const turn = ++opening.current
     setDetailId(id)
     setDetail(null)
-    void api.memoryNote(agentId, id).then(setDetail).catch(() => setDetail(null))
+    void api.memoryNote(agentId, id)
+      .then((d) => { if (turn === opening.current) setDetail(d) })
+      .catch(() => { if (turn === opening.current) setDetail(false) })
+  }
+  const closeDetail = () => {
+    opening.current++
+    setDetailId(null)
+    setDetail(null)
   }
 
   const after = () => {
     reload()
+    if (term) search()
     if (detailId) openDetail(detailId)
   }
 
-  /**
-   * Fase memoria-engramma v0.6.19 (E3): ogni azione sulla memoria (salva,
-   * conferma, scarta, elimina, ripristina, dimentica per sempre) passa di
-   * qui. A riuscita ricarica e toglie l'avviso; se il demone rifiuta lo dice
-   * — la frase arriva dal catalogo UI, già nella lingua dell'interfaccia
-   * (memory-rpc.ts: dal e.code del motore, mai il suo messaggio inglese) — e
-   * ricarica lo stesso (una memoria che non c'è più sparisce dall'elenco).
-   * Prima il rifiuto non aveva voce: una promessa rifiutata e nulla a schermo.
-   */
+  /** Every action on the memory goes through here: it reloads, and a refusal is shown in the words of the app. */
   const run = <T,>(p: Promise<T>, done?: (r: T) => void) => {
     void p.then(
       (r) => { setNotice(null); done?.(r); after() },
@@ -138,376 +165,207 @@ export function MemoryPanel({ agentId, onClose }: { agentId: string; onClose: ()
     )
   }
 
+  const save = () => {
+    if (!editing) return
+    run(api.memorySave(agentId, editing), () => setEditing(null))
+  }
+  /** From a result of the search the whole note is read first: saving the extract would cut it. */
+  const edit = (item: Item) => {
+    setNotice(null)
+    if ('status' in item) return setEditing({ id: item.id, tier: item.tier, body: item.body })
+    void api.memoryNote(agentId, item.id)
+      .then((d) => { if (d.note) setEditing({ id: item.id, tier: d.note.tier, body: d.note.body }); else setNotice('error') })
+      .catch(() => setNotice('error'))
+  }
   const purge = (id: string) => {
-    setConfirmPurge(null)
+    setPurging(null)
     run(api.memoryPurge(agentId, id), (r) => {
-      setNotice(r.scrubbed ? null : 'pending')
-      setDetailId(null)
-      setDetail(null)
+      closeDetail()
+      if (!r.scrubbed) setNotice('pending')
     })
   }
 
-  const save = (id: string) => {
-    run(api.memorySave(agentId, { id, body: draft, tier: editing === 'core' ? 'core' : 'log' }), () => setEditing(null))
+  const about = (item: Item): ReactNode => {
+    const day = dayOf(item.updatedAt)
+    const shared = item.owner === 'user'
+    if (!('confidence' in item)) return shared ? <Trans>Vale per tutti i bot, {day}</Trans> : <Trans>Di questo bot, {day}</Trans>
+    const origin = item.confidence === 'stated' ? t`Detto da te` : item.confidence === 'external' ? t`Da un contenuto esterno` : t`Dedotto dal bot`
+    return shared ? <Trans>{origin}, vale per tutti i bot</Trans> : <>{origin}, {day}</>
   }
 
-  const search = () => {
-    const q = query.trim()
-    if (!q) {
-      setHits(null)
-      return
-    }
-    void api.memorySearch(agentId, q, { explain: true }).then(setHits).catch(() => setHits([]))
+  const row = (item: Item): ReactNode => {
+    const { id } = item
+    const state: Status = 'status' in item ? item.status as Status : 'active'
+    if (editing?.id === id) return (
+      <div key={id} data-memory-id={id} className="flex flex-col gap-nav-inset py-3">
+        <Textarea aria-label={t`Testo della memoria`} autoFocus rows={3} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" disabled={!editing.body.trim()} data-testid="memory-save" onClick={save}><Trans>Salva</Trans></Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><Trans>Annulla</Trans></Button>
+        </div>
+      </div>
+    )
+    const forget = <Button size="sm" variant="destructive" onClick={() => setPurging(id)}><Trans>Dimentica per sempre</Trans></Button>
+    return (
+      <div key={id} data-memory-id={id} aria-current={memoryFocusId && same(id, memoryFocusId) ? true : undefined}>
+        <SettingsRow title={item.body} description={about(item)} control={<>
+          {state === 'quarantined' ? <>
+            <Button size="sm" variant="secondary" onClick={() => run(api.memoryConfirm(agentId, id))}><Trans>Conferma</Trans></Button>
+            <Button size="sm" variant="secondary" onClick={() => run(api.memoryDiscard(agentId, id))}><Trans>Scarta</Trans></Button>
+          </> : state === 'deleted' ? <>
+            <Button size="sm" variant="secondary" onClick={() => run(api.memoryRestore(agentId, id))}><Trans>Ripristina</Trans></Button>
+            {forget}
+          </> : <>
+            <Button size="sm" variant="secondary" onClick={() => edit(item)}><Trans>Modifica</Trans></Button>
+            <Button size="sm" variant="destructive" onClick={() => run(api.memoryDelete(agentId, id))}><Trans>Elimina</Trans></Button>
+          </>}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" icon variant="ghost" aria-label={t`Altre azioni`}><Icon icon={Ellipsis} /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => openDetail(id)}><Trans>Perché lo so?</Trans></DropdownMenuItem>
+              {state === 'active' && <DropdownMenuItem variant="destructive" onClick={() => setPurging(id)}><Trans>Dimentica per sempre</Trans></DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>} />
+        {purging === id && <Card className="mb-3 flex flex-col gap-3">
+          <Text size="small" tone="destructive" shrink={false} role="alert">
+            <Trans>Dimenticare per sempre questa memoria? Il testo sparisce del tutto e non si torna indietro (l'eliminazione normale, invece, si può annullare).</Trans>
+          </Text>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" autoFocus onClick={() => setPurging(null)}><Trans>Annulla</Trans></Button>
+            <Button size="sm" variant="destructive" data-testid="memory-purge" onClick={() => purge(id)}><Trans>Dimentica per sempre</Trans></Button>
+          </div>
+        </Card>}
+        {detailId === id && <Why detail={detail} onClose={closeDetail} onConversation={(bot) => { onClose(); void useStore.getState().select(bot) }} />}
+      </div>
+    )
   }
 
-  const modelPull = () => {
-    void api.memoryModelPull().catch(() => undefined)
-  }
+  const counts = overview?.counts
+  const active = !counts ? null : owner === 'bot' ? counts.own : owner === 'user' ? counts.shared : counts.own + counts.shared
+  const pending = counts?.pending || null
+  const found = hits ? hits.filter((h) => owner === 'all' || h.owner === owner) : hits
+  const unreadable = (retry: () => void) => (
+    <SettingsRow title={<Trans>La memoria non si legge</Trans>} control={<Button size="sm" variant="secondary" onClick={retry}><Trans>Riprova</Trans></Button>} />
+  )
 
-  const goConversation = (noteAgentId: string | null) => {
-    if (!noteAgentId) return
-    void select(noteAgentId)
-    onClose()
-  }
-
+  if (overview?.engine.reason === 'migration-required') return <MemoryEngineNotice engine={overview.engine} />
   return (
-    <div className="mx-6 mt-16 rounded-surface border border-border bg-muted/40 px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-body font-medium text-foreground">
-          <Brain className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <Trans>Memoria di questo bot</Trans>
-        </h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon
-          data-testid="memory-close" aria-label={i18n._(msg`Chiudi la memoria`)}
-          title={i18n._(msg`Chiudi la memoria`)}
-          onClick={onClose}
-        >
-          <X className="size-4" />
-        </Button>
+    <SettingsPage>
+      {overview && !overview.engine.available && <MemoryEngineNotice engine={overview.engine} />}
+      <div className="flex flex-wrap items-center gap-nav-inset">
+        <SearchField className="min-w-50 flex-1" value={query} onChange={setQuery} onEnter={search}
+          placeholder={t`Cerca nella memoria`} ariaLabel={t`Cerca nella memoria`} testId="memory-search" />
+        <Select className="w-auto" aria-label={t`Di chi`} value={owner} onChange={(e) => setOwner(e.target.value as Owner)}>
+          <option value="all">{t`Tutte`}</option>
+          <option value="bot">{t`Di questo bot`}</option>
+          <option value="user">{t`Condivise`}</option>
+        </Select>
       </div>
-      <Text size="small" tone="muted" shrink={false} className="mt-1">
-        <Trans>Fatti e regole che il bot ricorda tra i turni, sul motore Engramma. «Condivise» valgono per tutti i bot.</Trans>
-      </Text>
+      {!term && <div>
+        <Segmented label={t`Stato`} value={status} onChange={(next) => { setStatus(next); setNotes(null); setLimit(PAGE) }} options={[
+          { value: 'active', label: active === null ? <Trans>Attive</Trans> : <Trans>Attive, {active}</Trans> },
+          { value: 'quarantined', label: pending === null ? <Trans>Da confermare</Trans> : <Trans>Da confermare, {pending}</Trans> },
+          { value: 'deleted', label: <Trans>Eliminate</Trans>, testId: 'memory-deleted' }
+        ]} />
+      </div>}
+      {notice && <MemoryNotice notice={notice} />}
+      {!term && status === 'quarantined' && !!notes && notes.length > 0 && <Text size="small" tone="muted" shrink={false}>
+        <Trans>Ciò che il bot impara leggendo il web arriva qui, finché non lo confermi.</Trans>
+      </Text>}
+      {term ? <SettingsGroup>
+        {found === null ? <SettingsNote><Trans>Cerco…</Trans></SettingsNote>
+          : found === false ? unreadable(search)
+          : found.length === 0 ? <EmptyState titolo={<Trans>Nessun risultato</Trans>} frase={<Trans>Prova con altre parole.</Trans>} />
+          : found.map(row)}
+      </SettingsGroup> : <SettingsGroup>
+        {notes === null ? <SettingsNote>…</SettingsNote>
+          : notes === false ? unreadable(reload)
+          : notes.length > 0 ? notes.map(row)
+          : status === 'quarantined' ? <EmptyState titolo={<Trans>Niente da confermare</Trans>} frase={<Trans>Ciò che il bot impara leggendo il web arriva qui, finché non lo confermi.</Trans>} />
+          : status === 'deleted' ? <EmptyState titolo={<Trans>Niente di eliminato</Trans>} frase={<Trans>Quelle che elimini restano qui finché non le dimentichi per sempre.</Trans>} />
+          : <EmptyState titolo={<Trans>Nessuna memoria</Trans>} frase={<Trans>Chiedi al bot di ricordare una preferenza.</Trans>} />}
+        {!!notes && more && <div className="my-3"><Button size="sm" variant="secondary" onClick={() => setLimit(limit + PAGE)}><Trans>Mostra altre</Trans></Button></div>}
+      </SettingsGroup>}
+      <Text size="small" tone="muted" shrink={false}><Trans>Homun tiene fino a cinque copie precedenti agli aggiornamenti.</Trans></Text>
+      <SettingsAdvanced defaultOpen={initial?.advanced}>
+        <SettingsGroup>
+          <SettingsRow title={<Trans>Quali mostrare</Trans>} description={<Trans>Alcune il bot le ha sempre presenti, le altre le cerca quando servono.</Trans>}
+            control={<Select className={FIELD_ROW_CLS} aria-label={t`Quali mostrare`} value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
+              <option value="all">{t`Tutte`}</option>
+              <option value="core">{t`Sempre presenti`}</option>
+              <option value="log">{t`Cercate quando servono`}</option>
+            </Select>} />
+          {overview?.engine.available && <SearchModel overview={overview} />}
+          {overview?.backups === null && <SettingsRow title={<Trans>Copie della memoria</Trans>} description={<Trans>Elenco delle copie non disponibile.</Trans>} />}
+          {!!overview?.backups?.length && <SettingsRow testId="memory-backups" title={<Trans>Copie della memoria</Trans>}
+            description={<Trans>Non si ripristinano da qui: potrebbero riattivare permessi revocati.</Trans>} />}
+          {overview?.backups?.map((copy, i) => <SettingsRow key={i} title={copy.date} description={<>
+            <Trans>Schema {copy.schema}</Trans>{', '}
+            {copy.state === 'registry' ? <Trans>include permessi precedenti</Trans>
+              : copy.state === 'incomplete' ? <Trans>copia incompleta o illeggibile</Trans> : <Trans>compatibilità sconosciuta</Trans>}
+          </>} />)}
+        </SettingsGroup>
+      </SettingsAdvanced>
+    </SettingsPage>
+  )
+}
 
-      {/* motore e modello: l'avviso del motore (E1) dice anche quanto spazio liberare quando manca */}
-      {overview && <MemoryEngineNotice engine={overview.engine} />}
-      {overview?.backups === null && <p role="status"><Trans>Elenco delle copie non disponibile.</Trans></p>}
-      {!!overview?.backups?.length && (
-        <details data-testid="memory-backups" className="mt-3">
-          <summary className="cursor-pointer"><Text as="span" weight="medium"><Trans>Copie recenti della memoria</Trans></Text></summary>
-          <Text className="my-2" size="caption" tone="muted"><Trans>Fino a cinque copie precedenti agli aggiornamenti. Il ripristino è bloccato perché potrebbe riattivare permessi revocati.</Trans></Text>
-          <ul className="max-h-36 overflow-y-auto flex flex-col gap-3">
-            {overview.backups.map((copy, i) => <li key={i} className="flex flex-wrap justify-between gap-2">
-              <span>{copy.date} · <Trans>Schema {copy.schema}</Trans></span>
-              <Text as="span" tone="muted">{copy.state === 'registry'
-                ? <Trans>Include permessi precedenti</Trans> : copy.state === 'incomplete'
-                  ? <Trans>Copia incompleta o illeggibile</Trans> : <Trans>Compatibilità sconosciuta</Trans>}</Text>
-            </li>)}
-          </ul>
-        </details>
-      )}
-      {overview?.engine.available && (
-        <Text as="div" size="caption" tone="muted" shrink={false} className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={cn(TAG, 'bg-muted')}><Trans>motore {overview.engine.version}</Trans></span>
-          {overview.model.present ? (
-            <span className={cn(TAG, 'bg-primary/15 text-primary')}>
-              <Trans>ricerca ibrida · modello {fmtBytes(overview.model.bytes ?? 0)}</Trans>
-            </span>
-          ) : memoryProgress?.phase === 'model-pull' && !memoryProgress.finished ? (
-            <span className={cn(TAG, 'bg-muted')}>
-              <Trans>download del modello… {Math.round((memoryProgress.done / Math.max(1, memoryProgress.total)) * 100)}%</Trans>
-            </span>
-          ) : (
-            <>
-              <span className={cn(TAG, 'bg-muted')}><Trans>ricerca testo+grafo</Trans></span>
-              <Button variant="secondary" size="sm" onClick={modelPull}>
-                <Trans>Migliora la ricerca: scarica il modello (circa 400 MB)</Trans>
-              </Button>
-            </>
-          )}
-          {!overview.storyIndexed && memoryProgress?.phase === 'story-backfill' && !memoryProgress.finished && (
-            <span className={cn(TAG, 'bg-muted')}>
-              <Trans>indicizzazione delle conversazioni: {memoryProgress.done}/{memoryProgress.total}</Trans>
-            </span>
-          )}
-          {/* i due conteggi sono le vie brevi ai filtri sotto: gli stessi bottoni dei filtri */}
-          {overview.counts.pending > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setStatus('quarantined')}>
-              <Trans>{overview.counts.pending} in attesa di conferma</Trans>
-            </Button>
-          )}
-          {overview.counts.deleted > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setStatus('deleted')}>
-              <Trans>{overview.counts.deleted} eliminate</Trans>
-            </Button>
-          )}
-        </Text>
-      )}
-      {memoryProgress?.phase === 'model-pull' && memoryProgress.finished && memoryProgress.error && (
-        <Text size="small" tone="destructive" shrink={false} className="mt-1"><Trans>Download non riuscito: {memoryProgress.error}</Trans></Text>
-      )}
+/** The model that finds a note also with other words, and what the engine is doing now. */
+function SearchModel({ overview }: { overview: MemoryOverview }): ReactNode {
+  const progress = useStore((s) => s.memoryProgress)
+  const size = fmtBytes(overview.model.bytes ?? 0)
+  const version = overview.engine.version
+  const pulling = progress?.phase === 'model-pull' && !progress.finished
+  const failed = progress?.phase === 'model-pull' && progress.finished && progress.error
+  const percent = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : 0
+  return <>
+    <SettingsRow title={<Trans>Ricerca per significato</Trans>}
+      description={overview.model.present ? <Trans>Attiva, il modello occupa {size}.</Trans>
+        : pulling ? <Trans>Scarico il modello, {percent}%</Trans>
+        : failed ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Download non riuscito: {failed}</Trans></Text>
+        : <Trans>Trova una nota anche se usi altre parole. Il modello pesa circa 400 MB.</Trans>}
+      control={overview.model.present || pulling ? undefined
+        : <Button size="sm" variant="secondary" onClick={() => void api.memoryModelPull().catch(() => undefined)}><Trans>Scarica</Trans></Button>} />
+    {!overview.storyIndexed && progress?.phase === 'story-backfill' && !progress.finished && <SettingsRow
+      title={<Trans>Preparo la ricerca nelle conversazioni</Trans>} description={<Trans>{progress.done} di {progress.total}</Trans>} />}
+    <SettingsRow title={<Trans>Motore della memoria</Trans>} description={<Trans>Versione {version}</Trans>} />
+  </>
+}
 
-      {overview?.engine.reason !== 'migration-required' && <>
-      <div className="mt-2 flex gap-2">
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={i18n.t('Cerca nella memoria…')}
-          ariaLabel={i18n.t('Cerca nella memoria…')}
-          className="h-control-sm w-full flex-1"
-          testId="memory-search"
-        />
-        <Button variant="secondary" size="sm" onClick={search}>
-          <Trans>Cerca</Trans>
-        </Button>
-        {hits !== null && (
-          <Button variant="ghost" size="sm" onClick={() => { setHits(null); setQuery('') }}>
-            <Trans>Azzera</Trans>
-          </Button>
-        )}
-      </div>
-
-      {hits !== null && (
-        <div className="mt-2 flex flex-col gap-2">
-          {hits.length === 0 && <Text size="small" tone="muted" shrink={false}><Trans>Nessun risultato.</Trans></Text>}
-          {hits.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              className="block w-full cursor-pointer rounded-surface border border-border bg-muted px-3 py-2 text-left transition hover:border-muted-foreground/40"
-              onClick={() => openDetail(h.id)}
-            >
-              <Text as="div" size="caption" tone="muted" shrink={false} className="flex flex-wrap items-center gap-2">
-                <span className={cn(TAG, 'bg-muted')}>{h.owner === 'user' ? <Trans>condivisa</Trans> : <Trans>agente</Trans>}</span>
-                <span className={cn(TAG, h.tier === 'core' && 'bg-destructive/15 text-destructive')}>{h.tier}</span>
-                <span><Trans>support {h.support ?? '—'}</Trans></span>
-                <span className="flex-1" />
-                <span>{fmt(h.updatedAt)}</span>
-              </Text>
-              <p className="mt-1 line-clamp-2 text-body text-foreground">{h.body}</p>
-              {h.explain && (
-                <Text size="caption" tone="muted" shrink={false} className="mt-1">
-                  {h.explain.lists?.join(' + ') ?? ''}
-                  {h.explain.matchedTerms?.length ? ` · ${h.explain.matchedTerms.join(', ')}` : ''}
-                  {h.explain.cosine !== undefined ? ` · cos ${h.explain.cosine.toFixed(3)}` : ''}
-                  {h.explain.graph ? ` · ${t`grafo`} ${h.explain.graph.weight}` : ''}
-                </Text>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* filtri */}
-      {hits === null && (
-        <>
-          {/* i bottoni del sistema: la scelta «secondary», gli altri «ghost». Restano
-              <button> col solo testo: le sonde di fase memoria li cercano per
-              testo esatto fra i «button» («eliminate») */}
-          <div className="mt-2 flex flex-wrap items-center gap-1">
-            <Button variant={owner === 'bot' ? 'secondary' : 'ghost'} size="sm" onClick={() => setOwner('bot')}><Trans>del bot</Trans></Button>
-            <Button variant={owner === 'user' ? 'secondary' : 'ghost'} size="sm" onClick={() => setOwner('user')}><Trans>condivise</Trans></Button>
-            <span className="mx-1 text-border" aria-hidden="true">|</span>
-            <Button variant={tier === 'all' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('all')}><Trans>tutte</Trans></Button>
-            <Button variant={tier === 'core' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('core')}><Trans>core</Trans></Button>
-            <Button variant={tier === 'log' ? 'secondary' : 'ghost'} size="sm" onClick={() => setTier('log')}><Trans>log</Trans></Button>
-            <span className="mx-1 text-border" aria-hidden="true">|</span>
-            <Button variant={status === 'active' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('active')}><Trans>attive</Trans></Button>
-            <Button variant={status === 'quarantined' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('quarantined')}><Trans>in attesa di conferma</Trans></Button>
-            {/* correzioni C4: le lapidi si vedono (e si dimenticano per davvero) */}
-            <Button variant={status === 'deleted' ? 'secondary' : 'ghost'} size="sm" onClick={() => setStatus('deleted')}><Trans>eliminate</Trans></Button>
-          </div>
-
-          <MemoryNotice notice={notice} />
-
-          {loading && <Text size="small" tone="muted" shrink={false} className="mt-2">…</Text>}
-          {!loading && notes.length === 0 && (
-            <Text size="small" tone="muted" shrink={false} className="mt-2">
-              {status === 'quarantined'
-                ? <Trans>Niente in attesa di conferma: ciò che il bot scrive leggendo il web arriva qui, finché non lo confermi.</Trans>
-                : status === 'deleted'
-                  ? <Trans>Nessuna memoria eliminata: quelle che elimini restano qui finché non le dimentichi per sempre.</Trans>
-                  : <Trans>Nessuna memoria: chiedi al bot di ricordare una preferenza.</Trans>}
-            </Text>
-          )}
-          <div className="mt-2 flex flex-col gap-2">
-            {notes.map((m) => (
-              <div
-                key={m.id}
-                data-memory-id={m.id}
-                className={cn(
-                  'rounded-surface border border-border bg-muted px-3 py-2',
-                  memoryFocusId && (m.id === memoryFocusId || m.id.endsWith(memoryFocusId) || memoryFocusId.endsWith(m.id)) && 'ring-1 ring-primary/60'
-                )}
-              >
-                <Text as="div" size="caption" tone="muted" shrink={false} className="flex flex-wrap items-center gap-2">
-                  <span className={cn(TAG, m.owner === 'user' ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground')}>
-                    {m.owner === 'user' ? <Trans>condivisa</Trans> : <Trans>agente</Trans>}
-                  </span>
-                  <span className={cn(TAG, m.tier === 'core' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground')}>{m.tier}</span>
-                  {m.status === 'quarantined' && <span className={cn(TAG, 'bg-waiting/15 text-waiting')}><Trans>in attesa di conferma</Trans></span>}
-                  {m.status === 'deleted' && <span className={cn(TAG, 'bg-destructive/15 text-destructive')}><Trans>eliminata</Trans></span>}
-                  <span className="flex-1" />
-                  <span title={fmt(m.createdAt)}>{fmt(m.updatedAt)}</span>
-                </Text>
-                {editing === m.id ? (
-                  <div className="mt-2 flex flex-col gap-2">
-                    <textarea
-                      className={cn(FIELD, 'min-h-16 w-full px-3 py-2')}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      rows={Math.min(8, draft.split('\n').length)}
-                    />
-                    <div className="flex gap-2">
-                      <Button variant="primary" size="sm" onClick={() => save(m.id)}><Trans>Salva</Trans></Button>
-                      <Button variant="secondary" size="sm" onClick={() => setEditing(null)}><Trans>Annulla</Trans></Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-1">
-                    <p className="whitespace-pre-wrap text-body text-foreground">{m.body}</p>
-                    {/* le azioni sono «testo» (ghost), su una riga che va a capo da sola;
-                        -ml-3 sulla prima: la sua scritta fila col corpo della nota */}
-                    <div className="flex flex-wrap gap-1">
-                      {m.status === 'quarantined' ? (
-                        <>
-                          <Button variant="ghost" size="sm" className="-ml-3 text-foreground" onClick={() => run(api.memoryConfirm(agentId, m.id))}><Trans>Conferma</Trans></Button>
-                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => run(api.memoryDiscard(agentId, m.id))}><Trans>Scarta</Trans></Button>
-                        </>
-                      ) : m.status === 'deleted' ? (
-                        /* correzioni C4: la lapide si ripristina o si dimentica per davvero */
-                        <>
-                          <Button variant="ghost" size="sm" className="-ml-3 text-foreground" onClick={() => run(api.memoryRestore(agentId, m.id))}><Trans>Ripristina</Trans></Button>
-                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirmPurge(m.id)}><Trans>Dimentica per sempre</Trans></Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => { setEditing(m.tier); setDraft(m.body) }}>
-                            <Trans>Modifica</Trans>
-                          </Button>
-                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => run(api.memoryDelete(agentId, m.id))}>
-                            <Trans>Elimina</Trans>
-                          </Button>
-                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirmPurge(m.id)}>
-                            <Trans>Dimentica per sempre</Trans>
-                          </Button>
-                        </>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={() => openDetail(m.id)}>
-                        <Trans>Perché lo so?</Trans>
-                      </Button>
-                    </div>
-                    {confirmPurge === m.id && (
-                      <div className="mt-2 rounded-control bg-destructive/10 px-3 py-2">
-                        <Text size="small" tone="destructive" shrink={false}>
-                          <Trans>Dimenticare per sempre questa memoria? Il testo sparisce del tutto e non si torna indietro (l'eliminazione normale, invece, si può annullare).</Trans>
-                        </Text>
-                        <div className="mt-2 flex gap-2">
-                          <Button variant="destructive" size="sm" onClick={() => purge(m.id)}>
-                            <Trans>Dimentica per sempre</Trans>
-                          </Button>
-                          <Button variant="secondary" size="sm" onClick={() => setConfirmPurge(null)}>
-                            <Trans>Annulla</Trans>
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* dettaglio: perché lo so? */}
-      {detailId && (
-        <div className="mt-3 rounded-surface border border-border bg-background px-3 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-body font-medium text-foreground"><Trans>Perché lo so?</Trans></h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon
-              aria-label={i18n._(msg`Chiudi il dettaglio`)}
-              title={i18n._(msg`Chiudi il dettaglio`)}
-              onClick={() => { setDetailId(null); setDetail(null) }}
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-          {!detail && <Text size="small" tone="muted" shrink={false} className="mt-1">…</Text>}
-          {detail && (
-            <Text as="div" size="small" tone="muted" shrink={false} className="mt-2 flex flex-col gap-2">
-              {detail.note ? (
-                <>
-                  <p className="whitespace-pre-wrap text-body text-foreground">{detail.note.body}</p>
-                  <p>
-                    <Trans>fonte: {detail.note.source}</Trans>
-                    {detail.note.agentId && detail.note.entryId !== null && (
-                      <button className="ml-2 rounded-control text-primary underline underline-offset-2 transition hover:text-foreground" onClick={() => goConversation(detail.note!.agentId)}>
-                        <Trans>apri la conversazione</Trans>
-                      </button>
-                    )}
-                  </p>
-                  <p>
-                    <Trans>affidabilità:</Trans>{' '}
-                    {detail.note.confidence === 'stated' ? <Trans>detto dall'utente</Trans> : detail.note.confidence === 'external' ? <Trans>da contenuti esterni</Trans> : <Trans>dedotto dal bot</Trans>}
-                    {' '}({detail.note.confidence})
-                  </p>
-                  <p>
-                    {detail.state === 'active' ? <Trans>attiva</Trans> : detail.state === 'deleted' ? <Trans>eliminata</Trans> : <Trans>in attesa di conferma</Trans>}
-                    {' · '}<Trans>versione {detail.note.version}</Trans>
-                  </p>
-                  <p><Trans>creata {fmt(detail.note.createdAt)} · aggiornata {fmt(detail.note.updatedAt)}</Trans></p>
-                  {(detail.note.validFrom || detail.note.validTo) && (
-                    <p><Trans>validità: {detail.note.validFrom ?? '…'} → {detail.note.validTo ?? '…'}</Trans></p>
-                  )}
-                </>
-              ) : (
-                <p className="text-small text-foreground"><Trans>Questa memoria è eliminata: puoi ripristinarla dall'ultima versione qui sotto.</Trans></p>
-              )}
-              {detail.state === 'deleted' && detail.history.length > 0 && (
-                // flex w-fit: da solo in una colonna a blocchi un inline-flex
-                // lascerebbe sotto di sé lo spazio della discesa del carattere
-                <Button variant="secondary" size="sm" className="flex w-fit" onClick={() => run(api.memoryRestore(agentId, detailId))}>
-                  <Trans>Ripristina</Trans>
-                </Button>
-              )}
-              {detail.history.length > 0 && (
-                <div>
-                  <p className="mt-1 text-body font-medium text-foreground"><Trans>Storico delle versioni</Trans></p>
-                  <ul className="mt-1 flex flex-col gap-1">
-                    {detail.history.slice().reverse().map((v) => (
-                      <li key={v.version} className="rounded-control bg-muted px-2 py-1">
-                        <Text as="span" size="inherit" tone="muted" shrink={false}>v{v.version} · {fmt(v.note.updatedAt)}</Text>
-                        <p className="line-clamp-2 text-small text-foreground">{v.note.body}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {/* correzioni C4: anche dalla lapide — un memoria eliminata si può dimenticare per davvero */}
-              <Button variant="ghost" size="sm" className="-ml-3 flex w-fit text-destructive hover:text-destructive" onClick={() => setConfirmPurge(detailId)}>
-                <Trans>Dimentica per sempre</Trans>
-              </Button>
-              {confirmPurge === detailId && (
-                <div className="mt-2 rounded-control bg-destructive/10 px-3 py-2">
-                  <Text size="small" tone="destructive" shrink={false}><Trans>Il testo sparisce del tutto e non si torna indietro. Continuare?</Trans></Text>
-                  <div className="mt-2 flex gap-2">
-                    <Button variant="destructive" size="sm" onClick={() => purge(detailId)}><Trans>Dimentica per sempre</Trans></Button>
-                    <Button variant="secondary" size="sm" onClick={() => setConfirmPurge(null)}><Trans>Annulla</Trans></Button>
-                  </div>
-                </div>
-              )}
-            </Text>
-          )}
-        </div>
-      )}
+/** Where a note comes from, and what it said before. */
+function Why({ detail, onClose, onConversation }: {
+  detail: MemoryNoteDetail | null | false
+  onClose(): void
+  onConversation(agentId: string): void
+}): ReactNode {
+  const note = detail ? detail.note : null
+  const created = note && dayOf(note.createdAt)
+  const updated = note && dayOf(note.updatedAt)
+  return (
+    <Card className="mb-3 flex flex-col gap-2" testId="memory-why">
+      <Text weight="medium"><Trans>Perché lo so?</Trans></Text>
+      {detail === null && <Text size="small" tone="muted" role="status">…</Text>}
+      {detail === false && <Text size="small" tone="destructive" role="alert"><Trans>Il dettaglio non si legge. Chiudi e riprova.</Trans></Text>}
+      {note && <>
+        <Text size="small" shrink={false}><Trans>Fonte: {note.source}</Trans></Text>
+        <Text size="small" shrink={false}><Trans>Versione {note.version}, creata {created}, aggiornata {updated}</Trans></Text>
+        {(note.validFrom || note.validTo) && <Text size="small" shrink={false}>
+          <Trans>Vale da {note.validFrom ? dayOf(note.validFrom) : '…'} a {note.validTo ? dayOf(note.validTo) : '…'}</Trans>
+        </Text>}
       </>}
-    </div>
+      {!!detail && detail.history.length > 0 && <>
+        <Text size="small" weight="medium"><Trans>Versioni precedenti</Trans></Text>
+        {detail.history.slice().reverse().map((v) => <Text key={v.version} size="small" tone="muted" shrink={false} className="wrap-break-word">
+          {v.version}, {dayOf(v.note.updatedAt)}: {v.note.body}
+        </Text>)}
+      </>}
+      <div className="flex justify-end gap-2">
+        {note?.agentId && note.entryId !== null && <Button size="sm" variant="secondary" onClick={() => onConversation(note.agentId!)}><Trans>Apri la conversazione</Trans></Button>}
+        <Button size="sm" variant="ghost" onClick={onClose}><Trans>Chiudi</Trans></Button>
+      </div>
+    </Card>
   )
 }

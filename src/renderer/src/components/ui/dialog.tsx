@@ -40,9 +40,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  full = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** the dialog is the whole window (Settings): no frame, no zoom, and its own columns lay it out */
+  full?: boolean
 }) {
   const contentRef = React.useRef<HTMLDivElement>(null)
   const closeRef = React.useRef<HTMLButtonElement>(null)
@@ -85,7 +88,10 @@ function DialogContent({
           // sostituisce davvero. La colonna della griglia è minmax(0,1fr):
           // senza il minimo 0 la colonna prenderebbe la larghezza minima del
           // contenuto e «Nuovo bot» sforava in orizzontale.
-          'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] w-full max-w-[min(32rem,calc(100%-2rem))] translate-x-[-50%] translate-y-[-50%] gap-card-inset overflow-y-auto scroll-thin rounded-dialog border border-input p-6 pb-5 shadow-dialog duration-200 outline-none',
+          full
+            // no-drag: it covers the drag bands of the columns underneath, and its own heads declare theirs
+            ? 'no-drag fixed inset-0 z-50 flex h-dvh w-screen overflow-hidden bg-background outline-none'
+            : 'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] w-full max-w-[min(32rem,calc(100%-2rem))] translate-x-[-50%] translate-y-[-50%] gap-card-inset overflow-y-auto scroll-thin rounded-dialog border border-input p-6 pb-5 shadow-dialog duration-200 outline-none',
           className
         )}
         {...props}

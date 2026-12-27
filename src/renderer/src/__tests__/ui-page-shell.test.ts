@@ -499,7 +499,7 @@ describe('DS2: il CSS compilato (il CSS vero di styles.css, compilato da Tailwin
 
   it('le quattro larghezze escono SEMPRE nel CSS: la colonna le legge con var(…) in uno stile in linea, senza chiedere nessuna utility', async () => {
     const css = await compileRenderer([])
-    for (const [name, px] of [['reading', 744], ['settings', 664], ['page', 804], ['wide', 924]]) expect(css).toContain(`--w-${name}: ${px}px;`)
+    for (const [name, px] of [['reading', 744], ['settings', 664], ['usage', 704], ['page', 804], ['wide', 924]]) expect(css).toContain(`--w-${name}: ${px}px;`)
   })
 
   it('le misure dei pezzi, compilate: la riga in cima 46 (col-head), indietro 32 (control-sm), la barra degli strumenti 32 (min-h-control), dal titolo di sezione al contenuto 4 (gap-1), fra blocchi 16, fra sezioni 32', async () => {

@@ -4,15 +4,13 @@ import { useEffect, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { RoutineConsent } from '../../../../shared/types'
 import { api, useStore } from '../../store'
-import { grantDisplayName } from '../../lib/approval-app'
 import { Button } from '../ui/button'
-import { Checkbox } from '../ui/checkbox'
-import { Text } from '../ui/text'
+import { Switch } from '../ui/switch'
 import { SettingsGroup } from './SettingsGroup'
-import { SettingsRow } from './SettingsRow'
+import { SettingsNote, SettingsRow } from './SettingsRow'
 
 export function RoutineConsents({ initial, onAnswered }: { initial?: RoutineConsent[]; onAnswered?: () => void }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const [list, setList] = useState<RoutineConsent[]>(initial ?? [])
   const [keep, setKeep] = useState<number[]>([])
@@ -25,7 +23,6 @@ export function RoutineConsents({ initial, onAnswered }: { initial?: RoutineCons
   }, [])
   if (!list.length) return null
 
-  const [kept, total] = [keep.length, list.length]
   const nameOf = (id: string): string => agents.find(a => a.id === id)?.name ?? id
   const confirm = async (): Promise<void> => {
     setBusy(true)
@@ -41,27 +38,23 @@ export function RoutineConsents({ initial, onAnswered }: { initial?: RoutineCons
     <div data-testid="routine-consents">
       <SettingsGroup
         label={<Trans>Comandi sul Mac nelle routine</Trans>}
-        footer={<Trans>I comandi spuntati continueranno da soli nelle routine. Per gli altri la routine ti chiederà ogni volta. Finché non confermi non cambia niente.</Trans>}
+        footer={<Trans>I comandi accesi continuano da soli nelle routine. Per gli altri la routine ti chiede ogni volta. Finché non confermi non cambia niente.</Trans>}
+        action={<Button variant="secondary" disabled={busy} data-testid="routine-consents-confirm" onClick={() => void confirm()}><Trans>Conferma</Trans></Button>}
       >
         {list.map(c => {
           const who = c.agentId === null ? t`Tutti i bot` : nameOf(c.agentId)
           const used = c.routines.map(r => `${r.title} (${nameOf(r.agentId)})`).join(', ')
-          const title = grantDisplayName({ tool: 'comando_mac', target: c.target, scope: null }, i18n.locale === 'en' ? 'en' : 'it')
           return (
             <SettingsRow
               key={c.id}
-              title={title}
-              description={<>{who} · {used ? <Trans>Usato da: {used}</Trans> : <Trans>Nessuna routine l’ha usato finora</Trans>}</>}
-              control={<Checkbox aria-label={title} disabled={busy} checked={keep.includes(c.id)}
-                onChange={() => setKeep(k => k.includes(c.id) ? k.filter(id => id !== c.id) : [...k, c.id])} />}
+              title={c.target}
+              description={used ? <Trans>{who}. Usato da: {used}</Trans> : <Trans>{who}. Nessuna routine l’ha usato finora.</Trans>}
+              control={<Switch label={c.target} disabled={busy} checked={keep.includes(c.id)}
+                onChange={(on) => setKeep(k => on ? [...k, c.id] : k.filter(id => id !== c.id))} />}
             />
           )
         })}
-        <SettingsRow
-          title={<Trans>Continueranno nelle routine: {kept} su {total}</Trans>}
-          description={failed ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Scelta non salvata. Riprova.</Trans></Text> : undefined}
-          control={<Button size="sm" disabled={busy} data-testid="routine-consents-confirm" onClick={() => void confirm()}><Trans>Conferma</Trans></Button>}
-        />
+        {failed && <SettingsNote tone="destructive"><span role="alert"><Trans>Scelta non salvata. Riprova.</Trans></span></SettingsNote>}
       </SettingsGroup>
     </div>
   )

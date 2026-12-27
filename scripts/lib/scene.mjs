@@ -334,6 +334,7 @@ export const PAGES = [
   { id: 'registro', label: 'Registro', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'wide', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
   { id: 'attivita', label: 'Attività', group: 'Attività', root: `document.querySelector('[data-testid="activity-panel"]')`, sizes: 'all', scroll: 'wide', open: 'attivita', focus: `document.querySelector('[data-testid="activity-panel"] input, [data-testid="activity-panel"] button')` },
   { id: 'impostazioni-generali', label: 'Impostazioni › Generali', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Generali'), focus: `[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => b.getClientRects().length > 0) ?? null` },
+  { id: 'impostazioni-dati', label: 'Impostazioni › Dati e computer', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Dati e computer'), focus: null },
   { id: 'impostazioni-modelli', label: 'Impostazioni › Modelli', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Modelli'), focus: null },
   { id: 'impostazioni-approvazioni', label: 'Impostazioni › Approvazioni', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Approvazioni'), focus: null },
   { id: 'impostazioni-cassaforte', label: 'Impostazioni › Cassaforte', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Cassaforte'), focus: null },
@@ -715,7 +716,7 @@ export const GALLERIA_PAGES = [
     root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: async (s) => {
       await impostazioni('Approvazioni')(s)
       // The grant list arrives over IPC, independently of network idle.
-      await s.attendi(`[...document.querySelectorAll('[role="dialog"] [data-testid="grants-bot-group"] code')].some(el => el.textContent.trim() === 'git')`, { entro: 8_000, motivo: 'il consenso salvato per git sia caricato' })
+      await s.attendi(`[...document.querySelectorAll('[role="dialog"] [data-testid="grants-row"]')].some(el => /: git/.test(el.textContent))`, { entro: 8_000, motivo: 'il consenso salvato per git sia caricato' })
     },
     seed: seminaConcessioni, unseed: pulisciConcessioni, focus: null
   },
@@ -1221,8 +1222,8 @@ export const GERARCHIA_FAKE_LOG = [
 export const seminaGerarchiaPannello = async (s, ctx, { urlOllama } = {}) => {
   const { mkdirSync, writeFileSync: wf } = await import('node:fs')
   // G7.1 (controllo 9): un secondo provider FINTO — Ollama sul servizio locale finto
-  // (sempre 127.0.0.1) — così il selettore del modello ha due gruppi e la ricerca
-  // «piccolo» lascia solo «prova:piccolo (1B)»
+  // (sempre 127.0.0.1) — così il selettore del modello ha due fonti e la ricerca
+  // «piccolo» lascia solo «prova:piccolo»
   if (urlOllama) {
     await s.rpc(`saveProvider(${JSON.stringify({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: urlOllama, apiKey: '', enabled: true })})`).catch(() => undefined)
   }
