@@ -2,7 +2,7 @@
 // approvati: il titolo con la sua frase, la riga con il segno di stato (il
 // riepilogo e la preparazione del computer) e il segno di un servizio.
 import type { ReactNode } from 'react'
-import { Check, Ellipsis } from 'lucide-react'
+import { Check, Ellipsis } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Icon } from './icon'
 
