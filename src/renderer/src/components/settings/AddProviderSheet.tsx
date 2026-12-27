@@ -31,7 +31,7 @@ import { suggestedNameOf } from '../../lib/use-provider-setup'
 import { CONNECTABLE_KINDS } from '../../lib/model-select'
 // i nomi dei tipi e la logica di prova/salvataggio: hook condiviso (G4), usato
 // anche dalla guida del primo avvio
-import { KIND_LABELS, useProviderSetup } from '../../lib/use-provider-setup'
+import { KIND_LABELS, providerForm, useProviderSetup } from '../../lib/use-provider-setup'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { SearchField } from '../ui/search-field'
@@ -149,16 +149,13 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
       : code === 'unreachable' ? t`Il servizio non risponde`
         : t`La prova non è riuscita`
 
-  // What the name field shows, typed or suggested, is what gets saved.
-  const shownName = serverName.trim() || suggestedNameOf(effectiveBaseUrl)
-  const needsModelName = probe.ok === true && probe.models.length === 0
+  const form = providerForm({ group, serverName, baseUrl: effectiveBaseUrl, manualModel, probe })
   const connect = async (): Promise<void> => {
     if (!kind) return
-    const id = await setup.save({ name: group === 'server' ? shownName || 'Server' : undefined })
+    const id = await setup.save({ name: group === 'server' ? form.name || 'Server' : undefined })
     if (!id) return
-    const model = manualModel.trim()
-    if (needsModelName && model && !(await api.settingsGet<MainModel | null>('models.main', null))) {
-      await api.settingsSet('models.main', { providerId: id, model, thinking: null })
+    if (form.model && !(await api.settingsGet<MainModel | null>('models.main', null))) {
+      await api.settingsSet('models.main', { providerId: id, model: form.model, thinking: null })
     }
     onSaved(id)
   }
@@ -341,10 +338,10 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
             <Text size="small" tone="muted" shrink={false}><Trans>La chiave resta nel Portachiavi del Mac.</Trans></Text>
             <Button
               className="w-full"
-              disabled={busy || !probe.ok || !effectiveBaseUrl.trim() || (group === 'server' && !shownName) || (needsModelName && !manualModel.trim())}
+              disabled={busy || !form.complete}
               onClick={() => void connect()}
             >
-              <Trans>Collega {group === 'server' ? (shownName || t`il server`) : (KIND_LABELS[kind] ?? '')}</Trans>
+              <Trans>Collega {group === 'server' ? (form.name || t`il server`) : (KIND_LABELS[kind] ?? '')}</Trans>
             </Button>
           </div>
         )}

@@ -43,6 +43,23 @@ export function probeButtonDisabled(input: { probing: boolean; apiKey: string; b
   return input.needsAddress ? !input.baseUrl.trim() : !input.apiKey.trim()
 }
 
+/**
+ * What the Settings form shows and accepts: the suggested name counts as
+ * written, and a service that lists no models needs the name of one.
+ */
+export function providerForm(input: {
+  group: 'mac' | 'key' | 'server' | null; serverName: string; baseUrl: string; manualModel: string
+  probe: Pick<ModelProbeState, 'ok' | 'models'>
+}): { name: string; model: string | null; complete: boolean } {
+  const name = input.group === 'server' ? input.serverName.trim() || suggestedNameOf(input.baseUrl) : ''
+  const needsModel = input.probe.ok === true && input.probe.models.length === 0
+  const model = needsModel ? input.manualModel.trim() || null : null
+  return {
+    name, model,
+    complete: input.probe.ok === true && !!input.baseUrl.trim() && (input.group !== 'server' || !!name) && (!needsModel || !!model)
+  }
+}
+
 /** Il gruppo del foglio di collegamento: sul Mac / con chiave / altro server. */
 export function providerGroupOf(kind: ProviderKind | string): 'mac' | 'key' | 'server' {
   return CONNECTABLE_KINDS.find((c) => c.kind === kind)?.group ?? 'key'

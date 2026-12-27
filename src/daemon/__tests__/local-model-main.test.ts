@@ -12,7 +12,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import type { SandbotEvent, MainModel, OnboardingStatus } from '../../shared/types'
-import { setDataDir, dataDir, db, setSetting } from '../../main/store/db'
+import { setDataDir, dataDir, db, getSetting, setSetting } from '../../main/store/db'
 import { buildApiMethods } from '../api'
 import type { JobWorker } from '../worker'
 import type { LocalCatalogEntry } from '../../main/agent/local-catalog'
@@ -25,13 +25,15 @@ const emit: (e: SandbotEvent) => void = (e) => events.push(e)
 
 /** la facciata onboarding che CONTA le chiusure del passo model */
 let closed = 0
+/** the main model as the guide would read it at that moment */
+let mainWhenClosed: MainModel | null = null
 const onboardingFacade = {
   start: async () => undefined,
   status: (): OnboardingStatus => ({ needed: false, state: null, sequence: ['welcome', 'model', 'approvals', 'chat'], modelReady: false, guideOpen: false }),
   advance: (): false => false,
   reopen: (): false => false,
   providerPaths: async (): Promise<[]> => [],
-  modelBecameReady: () => { closed++; return false },
+  modelBecameReady: () => { closed++; mainWhenClosed = getSetting<MainModel | null>('models.main', null); return false },
   answerFocus: async () => false,
   dismissFocus: () => undefined
 }
@@ -56,6 +58,7 @@ beforeEach(() => {
   mkdirSync(modelsDir(), { recursive: true })
   events.length = 0
   closed = 0
+  mainWhenClosed = null
   lm.setLocalModelCatalogForTest(null) // il catalogo VERO: id qwen3.5-4b
   lm.setLocalModelEligibilityFactsForTest(null)
   lm.resetLocalModelDownloadForTest()
@@ -176,11 +179,13 @@ describe('OBV4: chi sa che il modello è pronto scrive models.main', () => {
       let main: MainModel | null = null
       while (Date.now() < deadline) {
         main = (await apiLd['settings:get']!(['models.main', null])) as MainModel | null
-        if (main) break
+        if (main && closed > 0) break
         await new Promise((resolve2) => setTimeout(resolve2, 50))
       }
       expect(main).toEqual({ providerId: 'homun-local', model: 'test-0.5b', thinking: null })
       expect(closed).toBeGreaterThan(0)
+      // The last step of the guide must not still say that a model is missing.
+      expect(mainWhenClosed).toEqual(main)
     } finally {
       server.closeAllConnections?.()
       await new Promise<void>((resolve) => server?.close(() => resolve()))

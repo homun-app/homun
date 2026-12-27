@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderHtml } from './render-helper'
 import { ProviderMark } from '../components/settings/AddProviderSheet'
-import { suggestedNameOf, probeButtonDisabled } from '../lib/use-provider-setup'
+import { suggestedNameOf, probeButtonDisabled, providerForm } from '../lib/use-provider-setup'
 
 const GUIDE = readFileSync(fileURLToPath(new URL('../components/GuideModelStep.tsx', import.meta.url)), 'utf8')
 const SHEET = readFileSync(fileURLToPath(new URL('../components/settings/AddProviderSheet.tsx', import.meta.url)), 'utf8')
@@ -23,6 +23,21 @@ describe('U6: il Nome si precompila con l\'host (pura)', () => {
     expect(suggestedNameOf('http://nas.local:8080')).toBe('nas.local')
     expect(suggestedNameOf('https://api.together.xyz/v1')).toBe('api.together.xyz')
     expect(suggestedNameOf('')).toBe('')
+  })
+})
+
+describe('the Settings form saves what it shows', () => {
+  const server = { group: 'server' as const, serverName: '', baseUrl: 'http://nas.local:8080/v1', manualModel: '', probe: { ok: true, models: ['uno'] } }
+  it('accepts the suggested name without typing it again', () => {
+    expect(providerForm(server)).toEqual({ name: 'nas.local', model: null, complete: true })
+  })
+  it('asks for a model name when the service lists none, and keeps it', () => {
+    const none = { ...server, probe: { ok: true, models: [] } }
+    expect(providerForm(none).complete).toBe(false)
+    expect(providerForm({ ...none, manualModel: ' llama-3 ' })).toMatchObject({ model: 'llama-3', complete: true })
+  })
+  it('stays closed until the test succeeds', () => {
+    expect(providerForm({ ...server, probe: { ok: null, models: [] } }).complete).toBe(false)
   })
 })
 

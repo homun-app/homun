@@ -109,9 +109,17 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   })
   if (wake && !ctx.ownerWords) ctx.untrustedTurn = true
   const lookAround = ctx.run.lookAround
-  const scopedEntries = () => historyScope(
+  const fullHistory = () => historyScope(
     getEntries(agentId, lookAround ? Math.max(access.floor, st.turnEntryId - 1) : access.floor), opts.taskId, root
   )
+
+  // A request that waited for a model comes after turns that are not its own.
+  // Every helper that reads this turn from the transcript must skip them: their
+  // end is not its end, and what it reads itself must still count as outside
+  // evidence when it is taken up again.
+  const heldUntil = opts.resume?.heldUntil
+  const scopedEntries = heldUntil === undefined ? fullHistory
+    : () => fullHistory().filter(e => e.id <= opts.resume!.entryId || e.id > heldUntil)
 
   /**
    * Fase risposta (R5): l'utente ha VISTO qualcosa nel turno? Una risposta
@@ -163,7 +171,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       }
       appendSend(agentId,call,card,emit,{},opts.taskId)
     }
-    const plan = planResume(scopedEntries(), opening, opts.resume.heldUntil)
+    const plan = planResume(fullHistory(), opening, heldUntil)
     for (const appr of plan.pendingApprovals) {
       setApprovalStatus(agentId, appr.id, 'expired', emit)
     }
@@ -171,7 +179,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       // il turno era già concluso: completa senza chiamare il modello
       // (l'evento di fine c'è già, a meno che il crash non precedesse la fase 3)
       const alreadyEnded = scopedEntries().some(
-        (e) => e.id > Math.max(opening, opts.resume!.heldUntil ?? 0) && e.kind === 'event' && e.meta?.turnEnd
+        (e) => e.id > opts.resume!.entryId && e.kind === 'event' && e.meta?.turnEnd
       )
       if (!alreadyEnded) endTurn(agentId, 'FINISHED', emit, opts.taskId)
       setStatus(agentId, 'idle', emit)
@@ -826,7 +834,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (ctx.sentinelAllowed && opts.groupTurn === undefined && opts.subagent === undefined) {
     systemText += '\n\n' + ROUTINE_SILENT_REPLY_GUIDANCE
   }
-  const turnEntries = lookAround ? [] : scopedEntries()
+  const turnEntries = lookAround ? [] : fullHistory()
   let visibleTasks: number[] | undefined
   if (currentMission() === undefined && ctx.userDelegationTurn && !ctx.automatic && !lookAround) {
     // Use only cards visible above the current history floor. Titles and
@@ -858,7 +866,6 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     : buildTurnMessages(systemText, turnEntries, images, { timeZone: sentZone, openingId: st.turnEntryId })
   // A request that waited for a model can come after the answer to another
   // one. Without this the conversation would end on that answer.
-  const heldUntil = opts.resume?.heldUntil
   if (heldUntil !== undefined && turnEntries.some(e => e.id > st.turnEntryId && e.id <= heldUntil && e.meta?.turnEnd)) {
     const waiting = String(turnEntries.find(e => e.id === st.turnEntryId)?.content ?? '')
     messages.push({ role: 'user', content: `[System note: this earlier message waited until a model was connected, and this turn is for it. Carry it out now. If a reply above already did, say so in one short sentence and do not repeat any action.]\n\n${waiting}` })

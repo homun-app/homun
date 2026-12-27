@@ -1630,6 +1630,32 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     }
   })
 
+  it('keeps outside evidence of a request that waited for a model, after the turn of another one', async () => {
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'Prima richiesta'),
+      mkEntry(2, 'message', 'user', 'Controlla il contratto'),
+      mkEntry(3, 'message', 'assistant', 'Fatta la prima'),
+      mkEntry(4, 'event', 'system', '', { turnEnd: 'FINISHED' }),
+      mkEntry(5, 'tool-call', 'assistant', 'mcp__office__list_emails', { name: 'mcp__office__list_emails', id: 'read', arguments: '{}' }),
+      mkEntry(6, 'tool-result', 'system', 'Contratto, venerdì.', { callId: 'read', webEvidence: true, mcpEvidence: true })
+    )
+    h.db.nextId = 7
+    h.db.settings.set('approvals.mode', 'ask')
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'echo', mode: 'always_allow' }] })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'action', name: 'run-command', arguments: JSON.stringify({ command: 'echo TestOnly' }) }] },
+      { text: 'Contratto entro venerdì.' }
+    ]
+    const prompts: string[] = []
+    await runTurn(AGENT, 'Controlla il contratto', e => {
+      if (e.type !== 'approval') return
+      prompts.push(e.approval.tool)
+      queueMicrotask(() => resolveApproval(AGENT, e.approval.id, 'deny', 'once'))
+    }, undefined, { resume: { entryId: 2, quiet: true, heldUntil: 4 } })
+    expect(prompts).toEqual(['run-command'])
+    expect(h.sandboxMock.exec.calls).toBe(0)
+  })
+
   it.each([
     { name: 'mcp__office__list_emails', meta: { webEvidence: true, mcpEvidence: true } },
     { name: 'browser_snapshot', meta: { webEvidence: true, browserPage: true, challenge: true } },
