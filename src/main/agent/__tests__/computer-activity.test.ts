@@ -64,7 +64,7 @@ describe('fase 19b (T4.1): la tabella computer_actions', () => {
 describe('fase 19b (T7, puro): l\'unione e l\'ordinamento delle due fonti', () => {
   it('shellItem e actionItem mappano le righe (status, exitCode, bytes, testo troncato a 500)', () => {
     const sh = shellItem(
-      { id: 'sh-1', agent_id: 'papà', command: 'x'.repeat(600), description: 'Scarica i dati della gara', secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-1.log', started_at: 1, status: 'done', exit_code: 3, finished_at: 2, awaited: true, notified: true },
+      { id: 'sh-1', agent_id: 'papà', command: 'x'.repeat(600), description: 'Scarica i dati della gara', secret_names: [], mode: 'box', pid: null, log_path: '.sandbot/shells/sh-1.log', started_at: 1, status: 'done', exit_code: 3, finished_at: 2, awaited: true, notified: true, automatic: false },
       'Papà'
     )
     expect(sh).toMatchObject({ source: 'shell', kind: 'shell', status: 'done', exitCode: 3, bytes: null, text: 'x'.repeat(500), description: 'Scarica i dati della gara' })
@@ -77,7 +77,7 @@ describe('fase 19b (T7, puro): l\'unione e l\'ordinamento delle due fonti', () =
   })
 
   it('mergeActivity ordina dalla più recente e ferma al limite', () => {
-    const shell = (id: string, at: number): ShellJob => ({ id, agent_id: 'papà', command: `cmd ${id}`, description: null, secret_names: [], mode: 'box', pid: null, log_path: 'l', started_at: at, status: 'running', exit_code: null, finished_at: null, awaited: false, notified: false })
+    const shell = (id: string, at: number): ShellJob => ({ id, agent_id: 'papà', command: `cmd ${id}`, description: null, secret_names: [], mode: 'box', pid: null, log_path: 'l', started_at: at, status: 'running', exit_code: null, finished_at: null, awaited: false, notified: false, automatic: false })
     const action = (id: string, at: number): ComputerAction => ({ id, agent_id: 'papà', owner_id: 'papà', actor: 'bot', kind: 'write_file', target: 't', bytes: 1, error: null, created_at: at })
     const merged = mergeActivity(
       [shell('sh-a', 100), shell('sh-b', 300)],

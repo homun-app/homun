@@ -491,6 +491,19 @@ it('stops a compound local command when the second grant changes before launch',
   expect(SPAWNED).toHaveLength(0)
 })
 
+it('a routine loses its consent when the person switches it off before launch, the chat keeps it', async () => {
+  const { addGrant, listGrants } = await import('../../store/db')
+  const { check, localGrantCheck } = await import('../permissions')
+  const { setRoutineConsent } = await import('../../../daemon/routine-consents')
+  const id = 'switched-off'
+  addGrant('comando_mac', 'ls', undefined, undefined, id, true)
+  const [routine, chat] = await Promise.all([true, false].map(async unattended =>
+    localGrantCheck(await check('comando_mac', { command: 'ls ~' }, id, { unattended }))))
+  expect([routine?.(), chat?.()]).toEqual([true, true])
+  setRoutineConsent(listGrants().find(g => g.agentId === id)!.id, false)
+  expect([routine?.(), chat?.()]).toEqual([false, true])
+})
+
 it('signals the running sandbox and withholds output after a downgrade', async () => {
   const id = 'in-progress'
   addAgentFolder(id, A, 'write')

@@ -26,13 +26,13 @@ const OTHER = 'agent_altro'
 
 /** Deps per i test: enqueue catturata, orologio e sleep rapidi. */
 function testDeps() {
-  const enqueued: Array<{ agentId: string; text: string; meta: Record<string, unknown> }> = []
+  const enqueued: Array<{ agentId: string; text: string; meta: Record<string, unknown>; automatic: boolean }> = []
   return {
     enqueued,
     deps: {
       db,
       now: () => Date.now(),
-      enqueue: (agentId: string, text: string, meta: Record<string, unknown>) => { enqueued.push({ agentId, text, meta }) },
+      enqueue: (agentId: string, text: string, meta: Record<string, unknown>, automatic: boolean) => { enqueued.push({ agentId, text, meta, automatic }) },
       sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 50)))
     }
   }
@@ -173,6 +173,18 @@ describe('notifica SHELL_DONE e riconciliazione al riavvio', () => {
     // fase 17c (C2): extraMeta porta anche la ui (riga SHELL_DONE tradotta in vista)
     expect(note.meta).toMatchObject({ shellId: started.shellId, shellStatus: 'done', ui: { id: 'open.shellDoneLine' } })
     expect(note.text).toContain('or reply to the user with your final reply text; if there is nothing to report, reply with exactly NO_RESPONSE')
+  })
+
+  it('the wake-up remembers whether anybody was there when the command started', async () => {
+    for (const automatic of [true, false]) {
+      const t = testDeps()
+      const started = await startBackgroundShell(AGENT, 'echo ok', {}, [], t.deps, { automatic })
+      if (!started.ok) throw new Error('start failed')
+      const exitPath = join(TMP, 'box', 'home', AGENT, '.sandbot/shells', `${started.shellId}.exit`)
+      await vi.waitFor(() => expect(readFileSync(exitPath, 'utf8').trim()).toBe('0'), { timeout: 10_000, interval: 50 })
+      await tickShellJobs(t.deps)
+      expect(t.enqueued.map(e => e.automatic)).toEqual([automatic])
+    }
   })
 
   it('F3(a): il comando sopravvive a un "riavvio" del daemon e viene finalizzato dall\'exit file', async () => {

@@ -4522,6 +4522,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           },
           turnInitiator: opts.initiator,
           ...(confined ? { confined: true } : {}),
+          ...(ctx.automatic ? { automatic: true } : {}),
           // fase cartelle-mac (CM5): le cartelle concesse per il turno («Solo questa volta»)
           turnFolders: [...ctx.run.turnFolders],
           // fase memoria-engramma (M3): la fonte delle memorie scritte nel

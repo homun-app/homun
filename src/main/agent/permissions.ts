@@ -106,6 +106,8 @@ export type Verdict =
        */
       grantId?: number
       localGrantIds?: number[]
+      /** Nobody was watching: the grants must still cover routines when the command starts. */
+      unattended?: true
       /** On the user's computer: the command or the write must happen confined (confined-command.ts), never outside. */
       confined?: true
       ruleTool?: string
@@ -253,7 +255,7 @@ function ownerAgentIdOf(agentId: string | undefined): string | null {
 export function localGrantCheck(verdict: Verdict): (() => boolean) | undefined {
   if (verdict.kind !== 'allow' || verdict.via !== 'grant') return undefined
   const ids = verdict.localGrantIds ?? (verdict.grantId == null ? [] : [verdict.grantId])
-  return () => grantsCurrent(ids, listGrants(), Date.now())
+  return () => grantsCurrent(ids, verdict.unattended ? listGrants().filter(g => g.routines !== 0) : listGrants(), Date.now())
 }
 
 /** A rule names one of these commands and asks: isolation does not override it. The '*' rule is the factory default, not a choice. */
@@ -357,7 +359,7 @@ export async function check(
         }
       }
       const localGrantIds = d.keys.map(key => cmdGrants.find(g => g.target === key)!.id)
-      return { kind: 'allow', via: 'grant', grantId: localGrantIds[0], localGrantIds }
+      return { kind: 'allow', via: 'grant', grantId: localGrantIds[0], localGrantIds, ...(turn.unattended ? { unattended: true as const } : {}) }
     }
     if (cmdGrants.length < given.length && macCommandVerdict(analysis, given.map((g) => g.target)).kind === 'allow') {
       return {

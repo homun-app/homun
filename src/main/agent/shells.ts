@@ -114,7 +114,7 @@ export interface ShellHostDeps {
   /** rivela un segreto del vault per redarre l'output (default: vault reale) */
   reveal?(name: string): Promise<string>
   /** accoda il job user-message SHELL_DONE (default: enqueueJob della coda) */
-  enqueue?(agentId: string, text: string, extraMeta: Record<string, unknown>): void
+  enqueue?(agentId: string, text: string, extraMeta: Record<string, unknown>, automatic: boolean): void
   sleep?(ms: number): Promise<void>
   /** avvio del processo in background (default: spawn host / docker exec -d); H2: in docker l'esito porta l'exit code di exec -d */
   launch?(agentId: string, command: string, env: Record<string, string>, paths: { log: string; exit: string; pid: string }, confined?: boolean): Promise<ShellLaunch>
@@ -137,13 +137,13 @@ const defaultDeps = (): ShellHostDeps => ({
     const { revealSecret } = await import('../vault')
     return revealSecret(name)
   },
-  enqueue: (agentId, text, extraMeta) => {
+  enqueue: (agentId, text, extraMeta, automatic) => {
     void import('../store/jobs').then(({ enqueueJob }) => {
       const now = Date.now()
       enqueueJob(dbFn(), {
         agentId,
         kind: 'user-message',
-        payload: { text, initiator: 'SHELL_DONE', untrusted: true, extraMeta },
+        payload: { text, initiator: 'SHELL_DONE', untrusted: true, ...(automatic ? { automatic: true } : {}), extraMeta },
         runAt: now,
         now
       })
@@ -265,7 +265,7 @@ export async function startBackgroundShell(
   env: Record<string, string>,
   secretNames: string[],
   depsIn: Partial<ShellHostDeps> = {},
-  opts: { description?: string | null; confined?: boolean } = {}
+  opts: { description?: string | null; confined?: boolean; automatic?: boolean } = {}
 ): Promise<{ ok: true; shellId: string } | { ok: false; error: string }> {
   const deps = { ...defaultDeps(), ...depsIn }
   const database = deps.db()
@@ -291,7 +291,7 @@ export async function startBackgroundShell(
   createShellJob(database, {
     id, agent_id: agentId, command: rawCommand, secret_names: secretNames,
     mode, pid: started.pid, log_path: paths.log, started_at: deps.now(),
-    description: opts.description ?? null
+    description: opts.description ?? null, automatic: opts.automatic === true
   })
   emitComputerActivity(agentId) // fase 19b (T4): avvio di un comando
   return { ok: true, shellId: id }
@@ -423,7 +423,7 @@ export async function runForegroundShell(
   rawCommand: string,
   env: Record<string, string>,
   secretNames: string[],
-  opts: { timeoutMs?: number; description?: string | null; confined?: boolean } = {},
+  opts: { timeoutMs?: number; description?: string | null; confined?: boolean; automatic?: boolean } = {},
   depsIn: Partial<ShellHostDeps> = {}
 ): Promise<ForegroundResult> {
   const deps = { ...defaultDeps(), ...depsIn }
@@ -470,7 +470,7 @@ export async function runForegroundShell(
   createShellJob(database, {
     id, agent_id: agentId, command: rawCommand, secret_names: secretNames,
     mode, pid: started.pid, log_path: paths.log, started_at: deps.now(),
-    description: opts.description ?? null
+    description: opts.description ?? null, automatic: opts.automatic === true
   })
   emitComputerActivity(agentId) // fase 19b (T4): avvio di un comando
   // la soglia di promozione: promoteAfterSec, MAI oltre il timeout chiesto
@@ -552,7 +552,7 @@ async function finishShell(deps: ShellHostDeps, job: ShellJob, status: 'done' | 
     // fase risposta: la risposta all'utente è il testo finale; il silenzio è
     // il segnale esatto (R4)
     'The background command has finished: decide whether to continue the work, or reply to the user with your final reply text; if there is nothing to report, reply with exactly NO_RESPONSE.'
-  ].join('\n'), { shellId: job.id, shellStatus: status, ui: ui(UI.shellDoneLine) })
+  ].join('\n'), { shellId: job.id, shellStatus: status, ui: ui(UI.shellDoneLine) }, job.automatic)
   updateShellJob(deps.db(), job.id, { notified: true })
 }
 

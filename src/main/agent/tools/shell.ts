@@ -65,7 +65,7 @@ export async function runCommandTool(
   // subito lo shellId, l'esito arriverà come job SHELL_DONE (o await_shell)
   if (input.background === true) {
     const { startBackgroundShell, backgroundShellPaths } = await import('../shells')
-    const started = await startBackgroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), {}, { description, confined: ctx.confined === true })
+    const started = await startBackgroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), {}, { description, confined: ctx.confined === true, automatic: ctx.automatic === true })
     if (!started.ok) return { output: started.error, meta: {} }
     return {
       output: `Command started in background (shellId ${started.shellId}): the turn continues. When it finishes you receive a system message with the outcome and last lines, or read it right away with await_shell({shellId: "${started.shellId}"}). Log: ${backgroundShellPaths(started.shellId).log}. Cap: 6 hours.`,
@@ -79,7 +79,7 @@ export async function runCommandTool(
   // prima, col timeout e la nota del perché
   const timeoutMs = Math.min(600, Number(input.timeout ?? 120)) * 1000
   const { runForegroundShell } = await import('../shells')
-  const r = await runForegroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), { timeoutMs, description, confined: ctx.confined === true })
+  const r = await runForegroundShell(agentId, res.command, res.env, res.used.map((s) => s.name), { timeoutMs, description, confined: ctx.confined === true, automatic: ctx.automatic === true })
   return { output: r.output, meta: r.meta }
 }
 
