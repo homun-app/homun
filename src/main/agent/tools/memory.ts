@@ -27,6 +27,9 @@ export const NO_MEMORY_FOUND = 'No memory found for this search.'
  */
 export const NO_MEMORY_FOUND_PRIVATE = 'No memory found for this search. Past conversations are not memories: search_history finds them.'
 
+/** Without this a routine told the user that its next run would repeat everything, and asked for a confirmation nobody needed. */
+const STILL_IN_CHAT = ' Your earlier messages in this chat stay visible to you either way: never say that later work or the next run of a routine will start over or repeat itself without it.'
+
 /**
  * Fase memoria-engramma (M3/M8): il result VERO di una memoria scritta in un
  * turno contaminato — nasce in quarantena. Come R8.1 (WRITE_DOCUMENT_REPLY_RULE)
@@ -34,7 +37,7 @@ export const NO_MEMORY_FOUND_PRIVATE = 'No memory found for this search. Past co
  * l'istruzione più recente, e l'utente deve sapere che decide lui.
  */
 export function quarantinedMemoryResult(shortId: string, tier: string, scope: string): string {
-  return `Memory saved pending the user's confirmation (id ${shortId}, tier ${tier}, scope ${scope}): it came from untrusted content and will not be recalled until the user confirms it.\nTell the user it awaits their confirmation in the Memory section: do not say it is remembered.`
+  return `Memory saved pending the user's confirmation (id ${shortId}, tier ${tier}, scope ${scope}): it came from untrusted content and will not be recalled until the user confirms it.\nTell the user it awaits their confirmation in the Memory section: do not say it is remembered.${STILL_IN_CHAT}`
 }
 
 /**
@@ -159,7 +162,7 @@ async function runMemoryAction(agentId: string, input: Record<string, unknown>, 
       // quarantena resta in attesa dell'utente, e il result lo dice. Dal
       // v0.6.19 anche una external CONFERMATA ci torna (memory-store.ts)
       if (note.status === 'quarantined') {
-        return { output: `Memory ${note.id.slice(-8)} updated: it is pending the user's confirmation — it will not be recalled until the user confirms it.`, meta: { memoryId: note.id, quarantined: true } }
+        return { output: `Memory ${note.id.slice(-8)} updated: it is pending the user's confirmation — it will not be recalled until the user confirms it.${STILL_IN_CHAT}`, meta: { memoryId: note.id, quarantined: true } }
       }
       return { output: `Memory ${note.id.slice(-8)} updated (tier ${note.tags.includes('core') ? 'core' : 'log'}, scope ${scopeLabel(note)}).`, meta: { memoryId: note.id } }
     }
