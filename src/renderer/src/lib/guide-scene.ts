@@ -109,7 +109,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
         return ready ? msg`Perfetto, uso quello sul Mac.` : msg`Hai già Ollama: scegli un modello.`
       }
       // Integrato
-      if (f.download === 'running') return msg`Scarico… ci vuole qualche minuto.`
+      if (f.download === 'running') return msg`Sto scaricando il mio cervello.`
       if (ready) return msg`Scaricato: penso da qui.`
       return msg`Posso pensare tutto qui sul Mac.`
     }
@@ -119,7 +119,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
       const phase = f.boxSetup?.phase ?? 'idle'
       if (phase === 'ready') return msg`Ho il mio computer!`
       if (phase === 'awaiting-installer') return msg`Mi serve la tua password del Mac per installare lo strumento di Apple.`
-      if (phase === 'error') return msg`Qualcosa non è andato: te lo dico qui sotto.`
+      if (phase === 'error') return msg`Qualcosa non è andato, te lo dico qui.`
       if (phase === 'idle' || phase === 'cancelled') return msg`Mi preparo un computer tutto mio?`
       return msg`Sto sistemando la scrivania…`
     }

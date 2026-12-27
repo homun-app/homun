@@ -1,7 +1,7 @@
 // G3 (fase guida): il passo «Tu» — nome e faccia del bot principale. Il nome
 // si normalizza in UNA funzione pura (guideNameOf); il pannello ha il campo
 // nome (max 40, segnaposto «Bot»), le 5 famiglie come piastrelle col Bot
-// piccolo (62 px) nel colore scelto, i 7 colori come tondi; ogni scelta è
+// piccolo (36 px) nel colore scelto, i 7 colori come tondi; ogni scelta è
 // immediata sulla scena (anteprima) e «Continua» salva con agents:update.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
@@ -63,7 +63,7 @@ describe('G3: il pannello del passo «Tu»', () => {
     const panel = byTestId(tree, 'guide-step-welcome')[0]!
     const text = findAll(panel, () => true).map((n) => n.text ?? '').join(' ')
     expect(text).toContain('Diamo una faccia al tuo bot')
-    expect(text).toContain('punto di contatto in Homun')
+    expect(text).toContain('Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi.')
   })
 
   it('il campo nome: segnaposto «Bot», tetto 40, parte vuoto col nome di default', () => {
@@ -75,7 +75,7 @@ describe('G3: il pannello del passo «Tu»', () => {
     expect(input.attrs['value'] ?? '').toBe('')
   })
 
-  it('le 5 facce: bottoni veri con aria-pressed, ognuna col suo Bot da 62 px nel colore scelto', () => {
+  it('le 5 facce: bottoni veri con aria-pressed, ognuna col suo Bot da 36 px nel colore scelto', () => {
     const { tree, html } = renderWelcome()
     for (const f of BOT_FAMILIES) {
       const btn = byTestId(tree, `guide-family-${f}`)[0]
@@ -83,8 +83,8 @@ describe('G3: il pannello del passo «Tu»', () => {
       expect(btn!.tag).toBe('button')
       expect(btn!.attrs['aria-pressed']).toBe(f === 'h-creature' ? 'true' : 'false')
     }
-    // ogni piastrella contiene un Bot (svg) da 62 px
-    expect(html.match(/width:62px/g)?.length ?? 0).toBe(BOT_FAMILIES.length)
+    // ogni piastrella contiene un Bot (svg) da 36 px
+    expect(html.match(/width:36px/g)?.length ?? 0).toBe(BOT_FAMILIES.length)
     expect(html).toContain('Arco')
     expect(html).toContain('Capsula')
     expect(html).toContain('Cerchio')
@@ -93,7 +93,7 @@ describe('G3: il pannello del passo «Tu»', () => {
     expect(html).toContain('var(--bot-main)')
   })
 
-  it('i 7 colori: tondi da 34 px, aria-label col nome, il selezionato col doppio anello', () => {
+  it('i 7 colori: tondi da 34 px, aria-label col nome, il selezionato con l\'anello', () => {
     const { tree, html } = renderWelcome()
     for (const c of BOT_COLORS) {
       const btn = byTestId(tree, `guide-color-${c}`)[0]
@@ -102,8 +102,14 @@ describe('G3: il pannello del passo «Tu»', () => {
       expect(btn!.attrs['aria-label']).toBeTruthy()
     }
     expect(html).toContain('var(--bot-soft-c1)')
-    // il doppio anello del selezionato (c3 di default)
-    expect(html).toContain('shadow-[0_0_0_3px_var(--background),0_0_0_5px_var(--foreground)]')
+    // l'anello sta SOLO sul selezionato (c3 di default), e lo spazio c'è già negli altri
+    for (const c of BOT_COLORS) {
+      const cls = byTestId(tree, `guide-color-${c}`)[0]!.attrs['class']!.split(' ')
+      expect(cls).toContain('size-8.5')
+      expect(cls).toContain('border-2')
+      expect(cls.includes('border-foreground'), c).toBe(c === 'c3')
+      expect(cls.includes('border-transparent'), c).toBe(c !== 'c3')
+    }
   })
 
   it('anteprima IMMEDIATA: la scena del passo Tu disegna la BOZZA (famiglia, colore, nome digitato)', () => {
@@ -130,11 +136,11 @@ describe('G3: il pannello del passo «Tu»', () => {
 })
 
 describe('GC6.3: gli anelli di selezione non si tagliano MAI', () => {
-  it('la colonna dei passi ha il margine interno orizzontale per l\'anello (px, non solo py)', () => {
+  it('la colonna dei passi ha il margine interno orizzontale per l\'anello (px-8, 32)', () => {
     // il contenitore che scorre (overflow-y-auto) taglia anche in orizzontale
     // (visible → auto per CSS): il suo padding orizzontale deve coprire
     // l'anello di selezione (2px) e quello di focus (3px) delle schede della
     // PRIMA colonna — altrimenti la faccia scelta resta mozzata a sinistra
-    expect(GUIDE_SRC).toMatch(/overflow-y-auto scroll-thin py-4 px-1/)
+    expect(GUIDE_SRC).toMatch(/overflow-y-auto">\s*<div [^>]*guide-column[^>]*px-8 py-6/)
   })
 })

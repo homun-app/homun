@@ -1,32 +1,31 @@
-// G4 (fase guida): il passo «Modello» — si collega e si prova DENTRO la
-// guida, mai più le Impostazioni. La griglia dei provider (Anthropic
-// consigliato, OpenAI, OpenRouter, Altri…, Ollama solo se trovato, Integrato
-// solo se la macchina lo consente), il pannello del provider scelto che
-// PRENDE il posto della griglia (con «← Altri provider»), la chiave con la
-// prova PRIMA di salvare (useProviderSetup condiviso col foglio
-// Impostazioni), i modelli come pillole col consigliato già scelto
-// (recommendedModel), Ollama con i tool letti dalle capability, e il modello
+// Il passo «Modello»: si collega e si prova DENTRO la guida, mai nelle
+// Impostazioni. L'elenco dei servizi (Ollama solo se trovato, Integrato solo se
+// la macchina lo consente), poi il pannello di quello scelto, che PRENDE il
+// posto dell'elenco: la chiave con la prova PRIMA di salvare (useProviderSetup
+// condiviso col foglio Impostazioni) e la tendina dei modelli, col consigliato
+// già scelto; Ollama con i modelli adatti letti dalle capability; il modello
 // integrato con la dimensione VERA del catalogo e la barra di avanzamento.
 // La chiave non si logga mai e non torna alla UI.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-// GC4: icone vere per «Altri…» e «Integrato» (lucide, già nel progetto)
-import { MoreHorizontal, Cpu } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { api, useStore } from '../store'
 import type { ModelInfo, OnboardingProviderPath, ProviderKind, ProviderPublic } from '../../../shared/types'
 import { KIND_LABELS, useProviderSetup, probeButtonDisabled, suggestedNameOf } from '../lib/use-provider-setup'
 import { guideProviderCards, GUIDE_OTHER_KINDS, type GuideProviderCardId } from '../lib/guide-provider-cards'
 import { providerKeyUrl } from '../lib/provider-key-urls'
 import { recommendedModel } from '../lib/recommended-model'
-import { guideModelPills } from '../lib/guide-model-pills'
 import { openAiCompatBase } from '../../../main/agent/live-models'
 import { runLocalModelPolling, type LocalModelUiState } from '../lib/guide-local-model'
-import { ModelPicker } from './ui/ModelPicker'
-// C0 (fase linguaggio): le pillole dei modelli del pannello con chiave, in un file loro
-import { GuideModelPills } from './guide-model-pills'
-import { ProviderMark } from './settings/AddProviderSheet'
+import { GuideModelSelect } from './guide-model-select'
+import { GuideStep, ServiceMark } from './ui/step-row'
 import { Button } from './ui/button'
-import { Text } from './ui/text'
+import { Card } from './ui/card'
+import { Field } from './ui/field'
+import { Icon } from './ui/icon'
+import { Input } from './ui/input'
+import { ListRow } from './ui/list-row'
+import { Select } from './ui/select'
 
 /** I fatti del passo modello per la scena (umore e nuvoletta). */
 export interface ModelStepFacts {
@@ -47,52 +46,39 @@ export interface GuideModelStepProps {
   registerContinue(fn: (() => Promise<boolean>) | null): void
 }
 
-/** La scheda di un provider della griglia (mockup: min 124 px, logo o iniziale). */
-function ProviderCard({ id, label, desc, badge, logoKind, icon, onPick }: {
-  id: GuideProviderCardId | ProviderKind
-  label: string
-  desc: string
-  badge?: string
-  logoKind: string
-  /** GC4: icona vera per le schede senza logo (Altri…, Integrato) */
-  icon?: React.ReactNode
+/** La riga di un servizio: la lettera, nome e frase, la nota verde e la freccia. */
+function ServiceRow({ testId, lettera, nome, frase, nota, onPick }: {
+  testId: string
+  lettera: string
+  nome: string
+  frase?: string
+  nota?: string
   onPick(): void
 }) {
   return (
-    <button
-      type="button"
-      data-testid={`guide-provider-${id}`}
+    <ListRow
+      testId={testId}
+      segno={<ServiceMark lettera={lettera} />}
+      titolo={nome}
+      sottotitolo={frase}
+      metadato={nota === undefined ? undefined : <span className="text-primary">{nota}</span>}
+      azione={<ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
       onClick={onPick}
-      className="flex min-h-[124px] flex-col items-start gap-3 rounded-surface bg-card/55 p-4 text-left transition hover:-translate-y-px hover:bg-card dark:bg-card/80"
-    >
-      <span className="flex w-full items-center justify-between gap-2">
-        {icon ? (
-          // la stessa piastrella dei loghi, con l'icona lucide (mai una lettera)
-          <span className="grid size-11 shrink-0 place-items-center rounded-surface bg-card text-foreground" aria-hidden>
-            {icon}
-          </span>
-        ) : (
-          <ProviderMark kind={logoKind as ProviderKind} name={label} />
-        )}
-        {badge && (
-          <span className="rounded-full bg-guide-good/15 px-2 py-1 text-caption font-semibold text-guide-good">{badge}</span>
-        )}
-      </span>
-      <Text as="span" weight="semibold" shrink={false}>{label}</Text>
-      <Text as="span" size="small" tone="muted" shrink={false}>{desc}</Text>
-    </button>
+    />
   )
 }
 
-/**
- * GC2: le pillole dei modelli del pannello con chiave — al massimo 4 (il
- * consigliato per primo, poi gli altri nell'ordine dell'elenco: funzione
- * pura guideModelPills) più una pillola «Altri modelli…» con lo STESSO
- * stile, che apre il ModelPicker. Il trigger non mostra MAI il valore
- * scelto: era quello il «quarto controllo» che sembrava una pillola rotta.
- * Un modello scelto dal picker che non è fra le pillole diventa una pillola,
- * selezionata, al posto dell'ultima.
- */
+/** La cornice di ogni pannello del passo: il titolo e, dentro un servizio, il ritorno all'elenco. */
+function ModelPanelFrame({ onBack, children }: { onBack?(): void; children: React.ReactNode }) {
+  const { t } = useLingui()
+  return (
+    <GuideStep testId="guide-step-model" titolo={t`Collega un modello`} frase={t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}>
+      {onBack && <div className="flex"><Button variant="secondary" data-testid="guide-back-providers" onClick={onBack}><Trans>Altri servizi</Trans></Button></div>}
+      {children}
+    </GuideStep>
+  )
+}
+
 export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerContinue }: GuideModelStepProps) {
   const { t } = useLingui()
   const providers = useStore((s) => s.providers)
@@ -104,9 +90,6 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
   // la prova/salvataggio della chiave: l'hook condiviso col foglio Impostazioni
   const setup = useProviderSetup(panel !== 'grid' && panel !== 'others' && panel !== 'ollama' && panel !== 'local' ? panel : null)
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  // U6: il campo «Nome del modello» scritto a mano (aperto da «Altro…», o
-  // obbligatorio quando /models manca o è vuoto)
-  const [manualModelOpen, setManualModelOpen] = useState(false)
   // Ollama: il provider scoperto e i suoi modelli (con i tool)
   const [ollamaModels, setOllamaModels] = useState<ModelInfo[] | null>(null)
   const [ollamaModel, setOllamaModel] = useState<string | null>(null)
@@ -285,325 +268,219 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
     const keyUrl = providerKeyUrl(kind!)
     const probeErrorText =
       setup.probe.error === 'invalid-key'
-        ? t`Questa chiave non funziona: ${providerLabel} risponde “non autorizzata”. Controlla di averla copiata intera.`
+        ? t`Questa chiave non funziona: ${providerLabel} risponde «non autorizzata». Controlla di averla copiata intera.`
         : setup.probe.error === 'unreachable'
           ? t`Non riesco a raggiungere ${providerLabel}. Controlla la connessione e riprova.`
           : t`La prova non è riuscita. Controlla la chiave e riprova.`
     return (
-      <div key={panel} className="guide-stepin flex w-full max-w-xl flex-col gap-5 text-left" data-testid="guide-step-model">
-        <div>
-          <h1 className="m-0 font-display text-page font-semibold">{t`Collega un modello`}</h1>
-          <Text size="reading" tone="muted" shrink={false} className="m-0 mt-3">
-            {t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}
-          </Text>
-        </div>
-        <button
-          type="button"
-          data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-          onClick={() => { setPanel(kind === 'xai' || kind === 'mistral' || kind === 'deepseek' || kind === 'groq' || kind === 'zai' || kind === 'openai-compatible' ? 'others' : 'grid'); setup.reset(); setSelectedModel(null) }}
-        >
-          ← <Trans>Altri provider</Trans>
-        </button>
-        <div className="flex flex-col gap-3 rounded-surface bg-card p-5">
-          {needsAddress && (
-            <>
-              {/* U6: il Nome — precompilato con l'host dell'indirizzo, modificabile */}
-              <Text as="label" weight="semibold" shrink={false} className="flex flex-col gap-2">
-                {t`Il nome del servizio`}
-                <input
-                  data-testid="guide-name-input"
-                  className="rounded-surface bg-background px-4 py-3 text-reading font-medium text-foreground outline-none"
-                  placeholder={setup.suggestedName || t`es. Il mio gateway`}
-                  value={setup.name}
-                  onChange={(e) => setup.setName(e.target.value)}
-                />
-              </Text>
-              <Text as="label" weight="semibold" shrink={false} className="flex flex-col gap-2">
-                {t`L'indirizzo del servizio`}
-                <input
-                  data-testid="guide-baseurl-input"
-                  className="rounded-surface bg-background px-4 py-3 text-reading font-medium text-foreground outline-none"
-                  placeholder={t`Indirizzo (es. http://127.0.0.1:8000/v1)`}
-                  value={setup.baseUrl}
-                  onChange={(e) => setup.setBaseUrl(e.target.value)}
-                />
-                {/* U6: l'URL che la prova chiama DAVVERO — si vede se manca /v1, niente correzioni silenziose */}
-                <span className="text-caption font-normal text-muted-foreground" data-testid="guide-probe-url">
-                  <Trans>La prova chiama {openAiCompatBase({ baseUrl: setup.baseUrl || 'http://…' }) + '/models'}</Trans>
-                </span>
-              </Text>
-            </>
-          )}
-          <Text as="label" weight="semibold" shrink={false} className="flex flex-col gap-2">
-            <span className="flex items-center justify-between gap-3">
-              {needsAddress ? t`La chiave (facoltativa)` : t`La chiave di ${providerLabel}`}
-              {keyUrl && (
-                <a href={keyUrl} target="_blank" rel="noreferrer" className="text-small font-medium text-primary hover:underline">
-                  <Trans>Dove la trovo?</Trans>
-                </a>
-              )}
-            </span>
-            <span className="flex gap-2">
-              <input
-                data-testid="guide-key-input"
-                type="password"
-                autoComplete="off"
-                className="min-w-0 flex-1 rounded-surface bg-background px-4 py-3 text-reading font-medium text-foreground outline-none"
-                placeholder={needsAddress ? t`lasciala vuota se il server non la chiede` : t`Incolla qui la chiave`}
-                value={setup.apiKey}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setup.probeNow() } }}
-                onChange={(e) => setup.setApiKey(e.target.value)}
+      <ModelPanelFrame
+        key={panel}
+        onBack={() => { setPanel(GUIDE_OTHER_KINDS.some((k) => k === kind) ? 'others' : 'grid'); setup.reset(); setSelectedModel(null) }}
+      >
+        {needsAddress && (
+          <>
+            {/* U6: il Nome — precompilato con l'host dell'indirizzo, modificabile */}
+            <Field label={t`Il nome del servizio`} htmlFor="guide-service-name">
+              <Input
+                id="guide-service-name"
+                data-testid="guide-name-input"
+                placeholder={setup.suggestedName || t`es. Il mio gateway`}
+                value={setup.name}
+                onChange={(e) => setup.setName(e.target.value)}
               />
-              <button
-                type="button"
-                data-testid="guide-key-probe"
-                className="shrink-0 rounded-surface bg-primary px-5 text-body font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-                disabled={probeButtonDisabled({ probing: setup.probe.probing, apiKey: setup.apiKey, baseUrl: needsAddress ? setup.effectiveBaseUrl : setup.apiKey, needsAddress })}
-                onClick={() => setup.probeNow()}
-              >
-                {setup.probe.probing ? t`Provo…` : t`Prova`}
-              </button>
-            </span>
-          </Text>
-          {setup.probe.ok === true && (
-            <div className="guide-stepin flex flex-col gap-3">
-              <p className="m-0 rounded-surface bg-guide-good/15 px-3 py-2 text-body text-guide-good" data-testid="guide-probe-ok">
-                <Trans>Funziona. La chiave resta nel Portachiavi del Mac.</Trans>
-              </p>
-              {/* GC2: le pillole (max 4, consigliato per primo) + «Altri modelli…» */}
-              <div className="flex flex-wrap gap-2" data-testid="guide-model-pills">
-                <GuideModelPills
-                  kind={kind!}
-                  models={setup.probe.models}
-                  selected={selectedModel}
-                  onSelect={setSelectedModel}
-                  pickerLabel={t`Altri modelli…`}
-                />
-                {/* U6: «Altro…» accanto alle pillole per scrivere il modello a mano */}
-                <button
-                  type="button"
-                  data-testid="guide-model-other"
-                  className={`min-h-[36px] rounded-full px-4 text-small font-medium transition ${manualModelOpen || selectedModel === null ? 'bg-muted text-foreground' : 'bg-muted/50 text-muted-foreground hover:text-foreground'}`}
-                  onClick={() => setManualModelOpen((v) => !v)}
-                >
-                  <Trans>Altro…</Trans>
-                </button>
-              </div>
-              {(manualModelOpen || setup.probe.models.length === 0) && (
-                /* U6: /models manca o è vuoto, o l'utente vuole scrivere a mano */
-                <Text as="label" weight="semibold" shrink={false} className="flex flex-col gap-2">
-                  {setup.probe.models.length === 0 ? t`Il servizio non elenca i modelli: scrivi il nome del modello` : t`Il nome del modello`}
-                  <input
-                    data-testid="guide-manual-model"
-                    className="rounded-surface bg-background px-4 py-3 text-reading font-medium text-foreground outline-none"
-                    placeholder={t`es. llama-3.2-3b-instruct`}
-                    value={selectedModel ?? ''}
-                    onChange={(e) => setSelectedModel(e.target.value.trim() || null)}
-                  />
-                </Text>
-              )}
-            </div>
-          )}
-          {setup.probe.ok === false && (
-            <p className="guide-stepin m-0 rounded-surface bg-destructive/10 px-3 py-2 text-body text-destructive" data-testid="guide-probe-error">
-              {probeErrorText}
-            </p>
-          )}
+            </Field>
+            <Field
+              label={t`L'indirizzo del servizio`}
+              htmlFor="guide-service-url"
+              // U6: l'URL che la prova chiama DAVVERO — si vede se manca /v1, niente correzioni silenziose
+              aiuto={<span data-testid="guide-probe-url"><Trans>La prova chiama {openAiCompatBase({ baseUrl: setup.baseUrl || 'http://…' }) + '/models'}</Trans></span>}
+            >
+              <Input
+                id="guide-service-url"
+                data-testid="guide-baseurl-input"
+                placeholder={t`Indirizzo (es. http://127.0.0.1:8000/v1)`}
+                value={setup.baseUrl}
+                onChange={(e) => setup.setBaseUrl(e.target.value)}
+              />
+            </Field>
+          </>
+        )}
+        <div className="flex items-end gap-2">
+          <Field label={needsAddress ? t`La chiave (facoltativa)` : t`La chiave di ${providerLabel}`} htmlFor="guide-key" className="min-w-0 flex-1">
+            <Input
+              id="guide-key"
+              data-testid="guide-key-input"
+              type="password"
+              autoComplete="off"
+              placeholder={needsAddress ? t`lasciala vuota se il server non la chiede` : t`Incolla qui la chiave`}
+              value={setup.apiKey}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setup.probeNow() } }}
+              onChange={(e) => setup.setApiKey(e.target.value)}
+            />
+          </Field>
+          <Button
+            variant="secondary"
+            className="h-field"
+            data-testid="guide-key-probe"
+            disabled={probeButtonDisabled({ probing: setup.probe.probing, apiKey: setup.apiKey, baseUrl: needsAddress ? setup.effectiveBaseUrl : setup.apiKey, needsAddress })}
+            onClick={() => setup.probeNow()}
+          >
+            {setup.probe.probing ? t`Provo…` : t`Prova`}
+          </Button>
         </div>
-      </div>
+        {keyUrl && (
+          <Button asChild variant="secondary" className="self-start">
+            <a href={keyUrl} target="_blank" rel="noreferrer"><Trans>Dove la trovo?</Trans></a>
+          </Button>
+        )}
+        {setup.probe.ok === true && (
+          <>
+            <div role="status" className="flex gap-2 text-primary" data-testid="guide-probe-ok">
+              <Icon icon={Check} size="sm" className="shrink-0" />
+              <Trans>Funziona. La chiave resta nel Portachiavi del Mac.</Trans>
+            </div>
+            <GuideModelSelect kind={kind!} models={setup.probe.models} selected={selectedModel} onSelect={setSelectedModel} />
+          </>
+        )}
+        {setup.probe.ok === false && (
+          <div role="alert" className="rounded-menu bg-destructive-soft px-4 py-btn-inset text-destructive" data-testid="guide-probe-error">
+            {probeErrorText}
+          </div>
+        )}
+      </ModelPanelFrame>
     )
   }
 
   // ---- il pannello di Ollama ----
   if (panel === 'ollama') {
+    const firstWithTools = ollamaModels?.find((m) => m.tools !== false)?.id
     return (
-      <div key="ollama" className="guide-stepin flex w-full max-w-xl flex-col gap-5 text-left" data-testid="guide-step-model">
-        <div>
-          <h1 className="m-0 font-display text-page font-semibold">{t`Collega un modello`}</h1>
-          <Text size="reading" tone="muted" shrink={false} className="m-0 mt-3">
-            {t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}
-          </Text>
-        </div>
-        <button
-          type="button"
-          data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-          onClick={() => { setPanel('grid'); setOllamaModels(null); setOllamaModel(null) }}
-        >
-          ← <Trans>Altri provider</Trans>
-        </button>
-        <div className="flex flex-col gap-2 rounded-surface bg-card p-5">
-          <Text as="span" weight="semibold" shrink={false}>{t`Ho trovato questi modelli sul tuo Mac`}</Text>
-          {ollamaModels === null && <Text tone="muted" shrink={false} className="m-0">{t`Cerco…`}</Text>}
-          {ollamaModels?.length === 0 && <Text tone="muted" shrink={false} className="m-0">{t`Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada.`}</Text>}
-          {ollamaModels?.map((m) => {
-            const withTools = m.tools !== false
-            const firstWithTools = ollamaModels.find((x) => x.tools !== false)?.id
-            return (
-              <button
-                key={m.id}
-                type="button"
-                data-testid={`guide-ollama-${m.id}`}
-                disabled={!withTools}
-                aria-pressed={ollamaModel === m.id}
-                className={`flex min-h-[44px] items-center justify-between gap-3 rounded-surface px-4 py-2 text-left transition ${ollamaModel === m.id ? 'bg-background shadow-[inset_0_0_0_2px_var(--foreground)]' : 'hover:bg-background/60'} ${withTools ? '' : 'cursor-not-allowed opacity-45'}`}
-                onClick={() => setOllamaModel(m.id)}
-              >
-                <Text as="span" size="inherit" weight="semibold" truncate>{m.id}</Text>
-                <Text as="span" size="small" tone="muted" shrink={false} className="shrink-0">
-                  {withTools ? (m.id === firstWithTools ? t`adatto ai lavori · consigliato` : t`adatto ai lavori`) : t`non adatto ai lavori`}
-                </Text>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <ModelPanelFrame key="ollama" onBack={() => { setPanel('grid'); setOllamaModels(null); setOllamaModel(null) }}>
+        {!ollamaModels?.length ? (
+          <p className="m-0 text-muted-foreground" role="status">
+            {ollamaModels === null ? t`Cerco…` : t`Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada.`}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="guide-ollama" className="flex h-5.5 items-center text-body font-medium">{t`Quale modello usa?`}</label>
+            <Select id="guide-ollama" data-testid="guide-ollama-list" value={ollamaModel ?? ''} onChange={(e) => setOllamaModel(e.target.value)}>
+              {!ollamaModel && <option value="" disabled>{t`Nessuno adatto ai lavori`}</option>}
+              {ollamaModels.map((m) => (
+                <option key={m.id} value={m.id} disabled={m.tools === false}>
+                  {m.tools === false ? t`${m.id}, non adatto ai lavori` : m.id === firstWithTools ? t`${m.id}, adatto ai lavori, consigliato` : t`${m.id}, adatto ai lavori`}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+      </ModelPanelFrame>
     )
   }
 
   // ---- il pannello del modello Integrato ----
   if (panel === 'local') {
-    const pct = localState === 'ready' ? 100 : localPct
     return (
-      <div key="local" className="guide-stepin flex w-full max-w-xl flex-col gap-5 text-left" data-testid="guide-step-model">
-        <div>
-          <h1 className="m-0 font-display text-page font-semibold">{t`Collega un modello`}</h1>
-          <Text size="reading" tone="muted" shrink={false} className="m-0 mt-3">
-            {t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}
-          </Text>
-        </div>
-        <button
-          type="button"
-          data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-          onClick={() => setPanel('grid')}
-        >
-          ← <Trans>Altri provider</Trans>
-        </button>
-        <div className="flex flex-col gap-3 rounded-surface bg-card p-5" data-testid="guide-local-panel">
-          <Text shrink={false} className="m-0">
-            <Trans>Scarico un modello adatto a questo Mac ({localSizeGb ?? '—'} GB). Gira tutto qui: niente costi, ma è più lento dei modelli cloud.</Trans>
-          </Text>
-          <div className="h-2.5 overflow-hidden rounded-full bg-background">
-            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
-          </div>
-          <LocalDownloadControls
-            state={localState}
-            pct={pct}
-            installError={localInstallError}
-            onInstall={() => { void localInstall() }}
-            onCancel={() => { void api.localModelCancel().catch(() => undefined) }}
-          />
-        </div>
-      </div>
+      <ModelPanelFrame key="local" onBack={() => setPanel('grid')}>
+        <LocalDownloadControls
+          state={localState}
+          pct={localState === 'ready' ? 100 : localPct}
+          sizeGb={localSizeGb}
+          installError={localInstallError}
+          onInstall={() => { void localInstall() }}
+          onCancel={() => { void api.localModelCancel().catch(() => undefined) }}
+        />
+        <p className="m-0 text-muted-foreground">{t`Gira tutto qui: niente costi, ma è più lento dei modelli online.`}</p>
+      </ModelPanelFrame>
     )
   }
 
-  // ---- l'elenco «Altri…» ----
+  // ---- l'elenco «Altri» ----
   if (panel === 'others') {
     return (
-      <div key="others" className="guide-stepin flex w-full max-w-xl flex-col gap-5 text-left" data-testid="guide-step-model">
-        <div>
-          <h1 className="m-0 font-display text-page font-semibold">{t`Collega un modello`}</h1>
-          <Text size="reading" tone="muted" shrink={false} className="m-0 mt-3">
-            {t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}
-          </Text>
+      <ModelPanelFrame key="others" onBack={() => setPanel('grid')}>
+        <div className="flex flex-col gap-1">
+          {GUIDE_OTHER_KINDS.map((k) => {
+            const nome = KIND_LABELS[k] ?? k
+            return (
+              <ServiceRow
+                key={k}
+                testId={`guide-other-${k}`}
+                lettera={nome.charAt(0).toUpperCase()}
+                nome={nome}
+                frase={k === 'openai-compatible' ? t`Chiede anche l'indirizzo.` : undefined}
+                onPick={() => setPanel(k)}
+              />
+            )
+          })}
         </div>
-        <button
-          type="button"
-          data-testid="guide-back-providers"
-          className="min-h-[44px] self-start rounded-control px-2 py-2 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-          onClick={() => setPanel('grid')}
-        >
-          ← <Trans>Altri provider</Trans>
-        </button>
-        <div className="overflow-hidden rounded-surface bg-card/60">
-          {GUIDE_OTHER_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              data-testid={`guide-other-${k}`}
-              className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-accent [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/40"
-              onClick={() => setPanel(k)}
-            >
-              <ProviderMark kind={k} name={KIND_LABELS[k] ?? k} size="sm" />
-              <Text as="span" shrink={false} className="flex-1">{KIND_LABELS[k] ?? k}</Text>
-              {k === 'openai-compatible' && <Text as="span" size="small" tone="muted" shrink={false}>{t`chiede anche l'indirizzo`}</Text>}
-            </button>
-          ))}
-        </div>
-      </div>
+      </ModelPanelFrame>
     )
   }
 
-  // ---- la griglia ----
-  const cardDefs: Record<GuideProviderCardId, { label: string; desc: string; badge?: string; icon?: React.ReactNode }> = {
-    anthropic: { label: 'Anthropic', desc: t`Claude. Il più affidabile nei lavori.`, badge: t`consigliato` },
-    openai: { label: 'OpenAI', desc: t`ChatGPT, con la tua chiave.` },
-    openrouter: { label: 'OpenRouter', desc: t`Molti modelli, una chiave.` },
-    others: { label: t`Altri…`, desc: t`xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI.`, icon: <MoreHorizontal className="size-5" /> },
-    ollama: { label: 'Ollama', desc: t`Già sul tuo Mac.`, badge: t`trovato` },
-    local: { label: t`Integrato`, desc: t`Gira tutto qui, senza costi.`, icon: <Cpu className="size-5" /> }
+  // ---- l'elenco dei servizi ----
+  const services: Record<GuideProviderCardId, { lettera: string; nome: string; frase: string; nota?: string }> = {
+    anthropic: { lettera: 'A', nome: 'Anthropic', frase: t`Claude. Il più affidabile nei lavori.`, nota: t`Consigliato` },
+    openai: { lettera: 'O', nome: 'OpenAI', frase: t`ChatGPT, con la tua chiave.` },
+    openrouter: { lettera: 'R', nome: 'OpenRouter', frase: t`Molti modelli, una chiave.` },
+    ollama: { lettera: 'L', nome: 'Ollama', frase: t`Già sul tuo Mac. Gratis, nessun dato esce.`, nota: t`Trovato` },
+    local: { lettera: 'I', nome: t`Integrato`, frase: t`Gira tutto qui, senza costi. Più lento.` },
+    others: { lettera: '…', nome: t`Altri`, frase: t`xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI.` }
   }
   return (
-    <div key="grid" className="guide-stepin flex w-full max-w-xl flex-col gap-8 text-left" data-testid="guide-step-model">
-      <div>
-        <h1 className="m-0 font-display text-page font-semibold">{t`Collega un modello`}</h1>
-        <Text size="reading" tone="muted" shrink={false} className="m-0 mt-3">
-          {t`È quello che fa pensare il tuo bot. Si prova subito, prima di salvare.`}
-        </Text>
-      </div>
-      <div className="grid grid-cols-3 gap-4">
+    <ModelPanelFrame key="grid">
+      <div className="flex flex-col gap-1">
         {cards.map((c) => (
-          <ProviderCard
-            key={c}
-            id={c}
-            label={cardDefs[c].label}
-            desc={cardDefs[c].desc}
-            badge={cardDefs[c].badge}
-            logoKind={c}
-            icon={cardDefs[c].icon}
-            onPick={() => setPanel(c === 'others' ? 'others' : c as ProviderKind)}
-          />
+          <ServiceRow key={c} testId={`guide-provider-${c}`} {...services[c]} onPick={() => setPanel(c)} />
         ))}
       </div>
-    </div>
+    </ModelPanelFrame>
   )
 }
 
-export function LocalDownloadControls({ state, pct, installError, onInstall, onCancel }: {
+/** Il download del modello integrato: che cosa scarico, la barra, i numeri e il comando. */
+export function LocalDownloadControls({ state, pct, sizeGb, installError, onInstall, onCancel }: {
   state: LocalModelUiState
   pct: number
+  /** la dimensione vera del catalogo; null finché non è arrivata */
+  sizeGb: number | null
   installError: string | null
   onInstall(): void
   onCancel(): void
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const localDownloadError = state === 'error'
   const paused = state === 'paused' || (localDownloadError && pct > 0)
+  const num = (n: number): string => new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n)
+  const size = sizeGb === null ? null : num(sizeGb)
+  const got = sizeGb === null ? null : num((sizeGb * pct) / 100)
   return (
-    <>
-      <Text as="span" size="small" tone="muted" shrink={false} className="flex items-center justify-between gap-3">
-        <span data-testid="guide-local-label">
-          {state === 'ready' ? t`Scaricato e provato.`
-            : state === 'downloading' ? `${t`Scarico…`} ${pct}%`
-              : paused ? <Trans>Download in pausa · {pct}%</Trans>
-                : !localDownloadError && !installError ? t`Pronto a scaricare.` : null}
-        </span>
-        {state === 'downloading' ? (
-          <Button className="min-h-11" data-testid="guide-local-cancel" onClick={onCancel}><Trans>Annulla</Trans></Button>
-        ) : state !== 'ready' ? (
-          <Button className="min-h-11" data-testid="guide-local-install" onClick={onInstall}>
-            {paused ? t`Riprendi` : localDownloadError || installError ? t`Riprova` : t`Scarica`}
-          </Button>
-        ) : null}
-      </Text>
-      {installError ? <Text tone="destructive" role="alert">{installError}</Text> : localDownloadError && (
-        <Text tone="destructive" role="alert" data-testid="guide-local-download-error">
-          <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>
-        </Text>
-      )}
-    </>
+    <Card>
+      <div className="flex flex-col gap-nav-inset" data-testid="guide-local-panel">
+        <div>{size === null ? t`Scarico un modello adatto a questo Mac.` : t`Scarico un modello adatto a questo Mac, ${size} GB.`}</div>
+        <div role="progressbar" aria-label={t`Download`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-1.5 overflow-hidden rounded-full bg-border">
+          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-body text-muted-foreground" data-testid="guide-local-label">
+            {state === 'ready' ? t`Scaricato e provato.`
+              : state === 'downloading' ? (got === null ? `${pct}%` : t`${got} GB di ${size}`)
+                : paused ? <Trans>Download in pausa, {pct}%</Trans>
+                  : !localDownloadError && !installError ? t`Pronto a scaricare.` : null}
+          </span>
+          {state === 'downloading' ? (
+            <Button variant="secondary" data-testid="guide-local-cancel" onClick={onCancel}><Trans>Annulla</Trans></Button>
+          ) : state !== 'ready' ? (
+            <Button data-testid="guide-local-install" onClick={onInstall}>
+              {paused ? t`Riprendi` : localDownloadError || installError ? t`Riprova` : t`Scarica`}
+            </Button>
+          ) : null}
+        </div>
+        {installError ? <div className="text-body text-destructive" role="alert">{installError}</div> : localDownloadError && (
+          <div className="text-body text-destructive" role="alert" data-testid="guide-local-download-error">
+            <Trans>Il download del modello non è riuscito. Controlla la connessione e lo spazio libero sul Mac, poi riprova.</Trans>
+          </div>
+        )}
+      </div>
+    </Card>
   )
 }

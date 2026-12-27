@@ -64,10 +64,10 @@ describe('OB2: il pannello del passo Computer', () => {
   it('titolo, la riga del mockup e il bottone del consenso con le QUATTRO cose in parole', () => {
     const { html, tree } = renderComputer(setupState({}))
     expect(html).toContain('Il computer del bot')
-    expect(html).toContain('Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.')
+    expect(html).toContain('Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.')
     expect(byTestId(tree, 'guide-computer-prepare').length).toBe(1)
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
-    expect(consent).toContain('da GitHub lo strumento di Apple')
+    expect(consent).toContain('Scarico da GitHub lo strumento di Apple')
     expect(consent).toContain('170 MB')
     expect(consent).toContain('password del Mac')
     expect(consent).toContain('sistema Linux consigliato')
@@ -82,20 +82,20 @@ describe('OB2: il pannello del passo Computer', () => {
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
     expect(consent).not.toContain('GitHub')
     expect(consent).not.toContain('170 MB')
-    expect(consent).not.toContain('ti chiederà la password')
-    expect(consent).not.toContain('kernel')
+    expect(consent).not.toContain('chiede la password')
+    expect(consent).not.toContain('sistema Linux')
     // la riga in più che dice la verità: niente password stavolta
-    expect(consent).toContain('non serve la password del Mac')
+    expect(consent).toContain('Non serve la password del Mac.')
     // solo la riga dell'immagine, coi GB del piano (1,5 GB → 2 per eccesso)
     expect(findAll(byTestId(tree, 'guide-computer-consent')[0]!, (n) => n.tag === 'li').length).toBe(2)
-    expect(consent).toContain('preparo il computer del bot (circa 2 GB)')
+    expect(consent).toContain('Preparo il computer del bot, circa 2 GB.')
   })
 
   it('OBD2: con l\'Installer nel piano la riga della password RESTA (e niente «non serve la password»)', () => {
     const { tree } = renderComputer(setupState({}), ['download', 'verify', 'installer', 'service', 'kernel', 'image'])
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
-    expect(consent).toContain('ti chiederà la password del Mac')
-    expect(consent).not.toContain('non serve la password del Mac')
+    expect(consent).toContain('ti chiede la password del Mac')
+    expect(consent).not.toContain('Non serve la password')
     // e i GB sono della stima intera (2,84 GB → 3)
     expect(consent).toContain('3 GB')
   })
@@ -106,20 +106,23 @@ describe('OB2: il pannello del passo Computer', () => {
     expect(byTestId(tree, 'guide-scene')[0] && html).toContain('data-mood="thinking"')
   })
 
-  it('l\'avanzamento durante il download: la prima riga in corso con la percentuale', () => {
-    const { tree } = renderComputer(setupState({ phase: 'downloading', bytes: 850, total: 1000 }))
+  it('l\'avanzamento durante il download: la prima riga in corso con quanto è arrivato', () => {
+    const { tree } = renderComputer(setupState({ phase: 'downloading', bytes: 85_000_000, total: 170_000_000 }))
     const download = byTestId(tree, 'box-setup-row-download')[0]!
     expect(download.attrs['data-status']).toBe('running')
-    expect(textOf(download)).toContain('85%')
+    expect(textOf(download)).toMatch(/85 MB di 170$/)
     expect(byTestId(tree, 'box-setup-cancel').length).toBe(1)
     // il bottone del consenso NON c\'è più: la preparazione corre
     expect(byTestId(tree, 'guide-computer-prepare').length).toBe(0)
   })
 
-  it('sull\'attesa dell\'Installer la riga diventa il bottone «Apri l\'installazione»', () => {
+  it('sull\'attesa dell\'Installer la riga dice chi chiede la password e porta il bottone «Apri l\'installazione»', () => {
     const { tree, html } = renderComputer(setupState({ phase: 'awaiting-installer' }))
     expect(byTestId(tree, 'box-setup-open-installer').length).toBe(1)
     expect(html).toContain('Mi serve la tua password del Mac per installare lo strumento di Apple.')
+    const row = byTestId(tree, 'box-setup-row-installer')[0]!
+    expect(row.attrs['data-status']).toBe('action')
+    expect(textOf(row)).toContain('La password la chiede Apple, Homun non la vede.')
     // niente «Annulla» sull'attesa: serve l'utente
     expect(byTestId(tree, 'box-setup-cancel').length).toBe(0)
   })
@@ -129,7 +132,7 @@ describe('OB2: il pannello del passo Computer', () => {
       phase: 'error',
       error: { phase: 'verifying', code: 'sha256', message: 'Il pacchetto scaricato non è quello atteso: l’ho cancellato.' }
     }))
-    expect(html).toContain('Qualcosa non è andato: te lo dico qui sotto.')
+    expect(html).toContain('Qualcosa non è andato, te lo dico qui.')
     expect(html).toContain('Il pacchetto scaricato non è quello atteso')
     expect(byTestId(tree, 'guide-computer-retry').length).toBe(1)
   })
@@ -143,31 +146,29 @@ describe('OB2: il pannello del passo Computer', () => {
 
   // OBD3: il dettaglio della riga dell'immagine, in PAROLE del catalogo —
   // mai il testo dei comandi, mai URL: solo l'attività e i numeri
-  it('OBD3: download della base → «Scarico la base: …» con la BARRA e i MB/GB calcolati', () => {
+  it('OBD3: download della base → i MB/GB calcolati', () => {
     const { tree } = renderComputer(setupState({
       phase: 'building-image',
       buildPhase: { activity: 'downloading', step: null, steps: null, bytes: 640_000_000, total: 1_400_000_000 }
     }))
     const img = byTestId(tree, 'box-setup-row-image')[0]!
-    expect(textOf(img)).toContain('Scarico la base: 640 MB di 1,4 GB')
-    // la barra è QUELLA della riga del download (percentuale calcolata)
-    expect(findAll(img, (n) => n.tag === 'span' && /width:\s*46%/.test(n.attrs.style ?? ''))[0]).toBeTruthy()
+    expect(textOf(img)).toContain('640 MB di 1,4 GB')
   })
 
-  it('OBD3: extracting/running/exporting/preparing → le loro parole; sotto, il tempo della fase', () => {
+  it('OBD3: extracting/running/exporting/preparing → le loro parole; prima, il tempo della fase', () => {
     const cases: Array<[BuildProgress | null, string]> = [
-      [{ activity: 'extracting', step: null, steps: null, bytes: null, total: null }, 'Estraggo la base'],
-      [{ activity: 'running', step: 2, steps: 4, bytes: null, total: null }, 'Passo 2 di 4'],
-      [{ activity: 'exporting', step: 3, steps: 4, bytes: null, total: null }, 'Salvo il computer'],
-      [{ activity: 'preparing', step: null, steps: null, bytes: null, total: null }, 'Preparo…'],
-      [null, 'Preparo…']
+      [{ activity: 'extracting', step: null, steps: null, bytes: null, total: null }, 'estraggo la base'],
+      [{ activity: 'running', step: 2, steps: 4, bytes: null, total: null }, 'passo 2 di 4'],
+      [{ activity: 'exporting', step: 3, steps: 4, bytes: null, total: null }, 'salvo il computer'],
+      [{ activity: 'preparing', step: null, steps: null, bytes: null, total: null }, 'preparo…'],
+      [null, 'preparo…']
     ]
     for (const [buildPhase, text] of cases) {
       const { tree } = renderComputer(setupState({ phase: 'building-image', buildPhase, phaseStartedAt: Date.now() - 190_000 }))
       const img = byTestId(tree, 'box-setup-row-image')[0]!
       expect(textOf(img), JSON.stringify(buildPhase)).toContain(text)
-      // sotto, in piccolo: il tempo dall'inizio della fase immagine
-      expect(textOf(img)).toContain('da 3 min')
+      // prima, il tempo dall'inizio della fase immagine
+      expect(textOf(img)).toContain('Da 3 minuti')
     }
   })
 
@@ -215,21 +216,13 @@ describe('OBR4: nell\'errore UN solo bottone — «Riprova»', () => {
     expect(findAll(step, (n) => n.tag === 'button').length).toBe(1)
   })
 
-  it('il consenso resta visibile SOPRA, in testo: le quattro righe di cosa farà, senza bottone', () => {
+  it('l\'errore sta SOPRA le righe: si vede che cosa era già fatto e quale passo si è fermato', () => {
     const { html, tree } = renderComputer(errorState())
-    const consent = byTestId(tree, 'guide-computer-consent')
-    expect(consent.length).toBe(1)
-    expect(findAll(consent[0]!, (n) => n.tag === 'li').length).toBe(4)
-    const text = textOf(consent[0]!)
-    expect(text).toContain('170 MB')
-    expect(text).toContain('password del Mac')
-    expect(text).toContain('sistema Linux consigliato')
-    expect(text).toContain('3 GB')
-    // nessun bottone dentro (né attorno, nello stesso riquadro) al consenso
-    expect(findAll(consent[0]!.parent!, (n) => n.tag === 'button').length).toBe(0)
-    // sopra: il consenso viene PRIMA del riquadro dell'errore
-    expect(html.indexOf('data-testid="guide-computer-consent"')).toBeGreaterThan(-1)
-    expect(html.indexOf('data-testid="guide-computer-consent"')).toBeLessThan(html.indexOf('data-testid="guide-computer-error"'))
+    expect(html.indexOf('data-testid="guide-computer-error"')).toBeLessThan(html.indexOf('data-testid="box-setup-progress"'))
+    expect(byTestId(tree, 'box-setup-row-download')[0]!.attrs['data-status']).toBe('done')
+    expect(byTestId(tree, 'box-setup-row-verify')[0]!.attrs['data-status']).toBe('error')
+    // il consenso (che cosa succederà) lascia il posto alle righe: mai i due insieme
+    expect(byTestId(tree, 'guide-computer-consent').length).toBe(0)
   })
 
   it('fuori dall\'errore il bottone del consenso c\'è come prima (mai partita)', () => {
@@ -297,7 +290,7 @@ describe('OB2: la navigazione del passo Computer', () => {
 })
 
 describe('OB2: il riepilogo di «Pronto» con la riga Computer', () => {
-  it('«Computer: pronto» quando la preparazione è finita', () => {
+  it('«Computer, Pronto» quando la preparazione è finita', () => {
     setStoreStateForRender(useStore, {
       onboarding: { ...computerStatus(), modelReady: true, state: { step: 'approvals', done: ['welcome', 'model', 'computer'], skipped: [], startedAt: 777 } },
       boxSetup: setupState({ phase: 'ready' }),
@@ -307,9 +300,8 @@ describe('OB2: il riepilogo di «Pronto» con la riga Computer', () => {
       guideReadyAt: 777
     })
     const html = renderHtml(createElement(GuideView))
-    expect(html).toContain('Tutto pronto.')
-    expect(html).toContain('Computer')
-    expect(html).toContain('pronto')
+    expect(html).toContain('Tutto pronto<')
+    expect(textOf(byTestId(parseHtml(html), 'guide-summary-computer')[0]!)).toMatch(/Computer.*Pronto/)
   })
 
   it('«in preparazione» quando si è andati avanti col download in background (guardia sul sorgente)', () => {

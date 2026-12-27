@@ -8,13 +8,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
 import type { OnboardingStatus } from '../../../shared/types'
 
 // i render statici non conservano lo stato tra due passate: il cambio
 // pannello (scheda → pannello del provider) qui è una guardia sul sorgente;
 // dal vivo lo prova la sonda (G8) con clic veri
 const MODEL_SRC = readFileSync(fileURLToPath(new URL('../components/GuideModelStep.tsx', import.meta.url)), 'utf8')
+const SELECT_SRC = readFileSync(fileURLToPath(new URL('../components/guide-model-select.tsx', import.meta.url)), 'utf8')
 const SHEET_SRC = readFileSync(fileURLToPath(new URL('../components/settings/AddProviderSheet.tsx', import.meta.url)), 'utf8')
 
 // cattura delle props rese per invocare i VERO handler
@@ -64,7 +65,7 @@ const byTestId = (tree: ReturnType<typeof parseHtml>, testId: string) =>
   findAll(tree, (n) => n.attrs['data-testid'] === testId)
 
 describe('G4: la griglia del passo Modello', () => {
-  it('senza strade extra: Anthropic (consigliato), OpenAI, OpenRouter, Altri… — niente Ollama, niente Integrato, mai Google', () => {
+  it('senza strade extra: Anthropic (consigliato), OpenAI, OpenRouter, Altri — niente Ollama, niente Integrato, mai Google', () => {
     const { tree } = renderModel(['cloud'])
     for (const id of ['guide-provider-anthropic', 'guide-provider-openai', 'guide-provider-openrouter', 'guide-provider-others']) {
       expect(byTestId(tree, id).length, `${id} dev'esserci`).toBe(1)
@@ -74,20 +75,20 @@ describe('G4: la griglia del passo Modello', () => {
     expect(allText(tree)).not.toContain('Google')
     // i badge del mockup
     const anthropic = byTestId(tree, 'guide-provider-anthropic')[0]!
-    expect(findAll(anthropic, (n) => n.text?.includes('consigliato')).length).toBeGreaterThan(0)
+    expect(findAll(anthropic, (n) => n.text === 'Consigliato').length).toBeGreaterThan(0)
   })
 
-  it('con Ollama trovato e Integrato idoneo: le loro schede, col badge «trovato» su Ollama', () => {
+  it('con Ollama trovato e Integrato idoneo: le loro schede, col badge «Trovato» su Ollama', () => {
     const { tree } = renderModel(['cloud', 'ollama', 'local'])
     expect(byTestId(tree, 'guide-provider-ollama').length).toBe(1)
     expect(byTestId(tree, 'guide-provider-local').length).toBe(1)
     const ollama = byTestId(tree, 'guide-provider-ollama')[0]!
-    expect(findAll(ollama, (n) => n.text?.includes('trovato')).length).toBeGreaterThan(0)
+    expect(findAll(ollama, (n) => n.text === 'Trovato').length).toBeGreaterThan(0)
   })
 
-  it('«Altri…» apre l\'elenco degli altri kind con chiave, col compatibile OpenAI che chiede l\'indirizzo', () => {
+  it('«Altri» apre l\'elenco degli altri kind con chiave, col compatibile OpenAI che chiede l\'indirizzo', () => {
     const { tree } = renderModel(['cloud'])
-    expect(findAll(tree, (n) => n.text?.includes('Altri…')).length).toBeGreaterThan(0)
+    expect(findAll(tree, (n) => n.text === 'Altri').length).toBeGreaterThan(0)
     // l'elenco completo lo prova la sonda (G8) col clic vero; qui la griglia
     // espone la scheda e la regola dei tipi è in guide-provider-cards (purа)
     void byTestId
@@ -113,17 +114,18 @@ describe('G4: la griglia del passo Modello', () => {
   })
 })
 
-describe('GC4.2: icone VERE per «Altri…» e «Integrato» (niente lettere)', () => {
-  it('le schede Altri… e Integrato hanno un\'icona (svg lucide), mai una lettera sola', () => {
-    const { tree } = renderModel(['cloud', 'local'])
-    for (const id of ['guide-provider-others', 'guide-provider-local']) {
-      const card = byTestId(tree, id)[0]!
-      // l'icona è un svg (MoreHorizontal / Cpu di lucide), non la lettera A / I
-      expect(findAll(card, (n) => n.tag === 'svg').length, `${id} senza icona`).toBeGreaterThan(0)
-      const texts = findAll(card, (n) => !!n.text).map((n) => n.text)
-      expect(texts, `${id} mostra l'iniziale`).not.toContain('A')
-      expect(texts).not.toContain('I')
-    }
+describe('l\'elenco dei servizi, nell\'ordine e con i segni dei mockup', () => {
+  it('Anthropic, OpenAI, OpenRouter, Ollama, Integrato, Altri: ognuno col suo segno, la frase e la freccia', () => {
+    const { tree } = renderModel(['cloud', 'ollama', 'local'])
+    const rows = findAll(tree, (n) => (n.attrs['data-testid'] ?? '').startsWith('guide-provider-'))
+    expect(rows.map((n) => n.attrs['data-testid'])).toEqual(['anthropic', 'openai', 'openrouter', 'ollama', 'local', 'others'].map((x) => `guide-provider-${x}`))
+    const segni = ['A', 'O', 'R', 'L', 'I', '…']
+    rows.forEach((row, i) => {
+      expect(findAll(row, (n) => n.text === segni[i]).length, segni[i]).toBe(1)
+      expect(findAll(row, (n) => n.tag === 'svg').length, 'la freccia').toBe(1)
+      expect(row.attrs['role']).toBe('button')
+      expect(row.attrs['tabIndex'] ?? row.attrs['tabindex']).toBe('0')
+    })
   })
 })
 
@@ -155,61 +157,42 @@ describe('OBV4: il pannello Integrato pronto ha la SUA Continua', () => {
   })
 })
 
-describe('GC2: le pillole dei modelli del pannello con chiave', () => {
-  it('un SOLO controllo «Altri modelli…» e nessun testo di modello ripetuto', async () => {
-    const { GuideModelPills } = await import('../components/guide-model-pills')
-    const { createElement: ce } = await import('react')
-    const html = renderHtml(ce(GuideModelPills, {
-      kind: 'anthropic',
-      models: ['claude-sonnet-4-5', 'bravo', 'sciocco'],
-      selected: 'bravo',
-      onSelect: () => undefined,
-      pickerLabel: 'Altri modelli…'
-    }))
-    const tree = parseHtml(html)
-    const texts = findAll(tree, (n) => !!n.text).map((n) => n.text ?? '')
-    // UNA sola «Altri modelli…»: il trigger del picker non mostra il valore
-    expect(texts.filter((t) => t === 'Altri modelli…')).toHaveLength(1)
-    // il modello scelto compare UNA volta sola (nella sua pillola), mai anche nel trigger
-    expect(texts.filter((t) => t === 'bravo')).toHaveLength(1)
-    expect(texts.filter((t) => t.includes('bravo'))).toHaveLength(1)
-    // niente campo di testo: il trigger è una pillola come le altre
-    expect(findAll(tree, (n) => n.tag === 'input')).toHaveLength(0)
+describe('la tendina dei modelli del pannello con chiave', () => {
+  const render = async (models: string[], selected: string | null) => {
+    const { GuideModelSelect } = await import('../components/guide-model-select')
+    return parseHtml(renderHtml(createElement(GuideModelSelect, { kind: 'anthropic', models, selected, onSelect: () => undefined })))
+  }
+  const voci = (tree: ReturnType<typeof parseHtml>): string[] =>
+    findAll(byTestId(tree, 'guide-model-list')[0]!, (n) => n.tag === 'option').map(textOf)
+
+  it('il consigliato per primo e detto, poi gli altri; in fondo la ricerca e il nome a mano', async () => {
+    const v = voci(await render(['uno', 'claude-sonnet-4-5', 'due', 'tre', 'quattro'], 'claude-sonnet-4-5'))
+    expect(v[0]).toBe('claude-sonnet-4-5, consigliato')
+    expect(v.filter((x) => x.includes('consigliato'))).toHaveLength(1)
+    // quattro modelli al massimo: gli altri si cercano, nessuno si perde
+    expect(v).toHaveLength(6)
+    expect(v.slice(-2)).toEqual(['Altri modelli…', 'Scrivi il nome…'])
   })
 
-  it('la scelta evidenzia la pillola giusta; dal picker una pillola NUOVA, selezionata, al posto dell\'ultima', async () => {
-    const { GuideModelPills } = await import('../components/guide-model-pills')
-    const { createElement: ce } = await import('react')
-    const render = (selected: string | null) => {
-      // come nel pannello: le pillole stanno nel contenitore guide-model-pills
-      const html = renderHtml(ce('div', { 'data-testid': 'guide-model-pills', className: 'contents' }, ce(GuideModelPills, {
-        kind: 'anthropic',
-        models: ['claude-sonnet-4-5', 'bravo', 'sciocco', 'lungo', 'vecchio'],
-        selected,
-        onSelect: () => undefined,
-        pickerLabel: 'Altri modelli…'
-      })))
-      return parseHtml(html)
-    }
-    // la pillola scelta è premuta, le altre no
-    let tree = render('bravo')
-    expect(byTestId(tree, 'guide-model-bravo')[0]!.attrs['aria-pressed']).toBe('true')
-    expect(byTestId(tree, 'guide-model-claude-sonnet-4-5')[0]!.attrs['aria-pressed']).toBe('false')
-    // un modello del picker che non è fra le pillole: ultima pillola, selezionata
-    tree = render('estratto-dal-picker')
-    const last = byTestId(tree, 'guide-model-estratto-dal-picker')
-    expect(last).toHaveLength(1)
-    expect(last[0]!.attrs['aria-pressed']).toBe('true')
-    // al massimo 4 pillole + il trigger «Altri modelli…»
-    const pills = byTestId(tree, 'guide-model-pills')[0]!
-    expect(findAll(pills, (n) => n.tag === 'button')).toHaveLength(5)
+  it('pochi modelli: niente «Altri modelli…», il nome a mano resta', async () => {
+    expect(voci(await render(['uno', 'due'], 'uno')).slice(-1)).toEqual(['Scrivi il nome…'])
+    expect(voci(await render(['uno', 'due'], 'uno'))).not.toContain('Altri modelli…')
   })
 
-  it('il pannello usa le pillole e il trigger NON mostra mai il valore scelto', () => {
-    // il pannello col chiave renderizza GuideModelPills (che porta il trigger
-    // pill del ModelPicker), non più il campo-elicottero col valore dentro
-    expect(MODEL_SRC).toContain('GuideModelPills')
-    expect(MODEL_SRC).not.toContain('placeholder={t`Altri modelli…`}')
+  it('un modello scelto con la ricerca entra nella tendina, al posto dell\'ultimo', async () => {
+    const v = voci(await render(['claude-sonnet-4-5', 'b', 'c', 'd', 'e', 'f'], 'f'))
+    expect(v.slice(0, 4)).toEqual(['claude-sonnet-4-5, consigliato', 'b', 'c', 'f'])
+  })
+
+  it('il servizio non elenca niente: solo il campo per scrivere il nome', async () => {
+    const tree = await render([], null)
+    expect(byTestId(tree, 'guide-model-list')).toHaveLength(0)
+    expect(byTestId(tree, 'guide-manual-model')[0]!.tag).toBe('input')
+  })
+
+  it('ogni modello dell\'elenco è raggiungibile dalla ricerca', () => {
+    expect(MODEL_SRC).toContain('<GuideModelSelect kind={kind!} models={setup.probe.models}')
+    expect(SELECT_SRC).toContain('models={models.map(')
   })
 })
 

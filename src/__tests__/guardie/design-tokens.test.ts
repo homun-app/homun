@@ -10,13 +10,13 @@ import { compileRenderer, CSS_PATH, deadClasses } from '../../renderer/src/__tes
 
 const CSS = readFileSync(CSS_PATH, 'utf8')
 
-/** Le otto dimensioni di testo: nome → [dimensione, interlinea]. `label` (14/20, peso 400) è dei titoli di sezione; `chat` (15/22) è dei messaggi della chat, dei titoli e delle righe. */
+/** Le nove dimensioni di testo: nome → [dimensione, interlinea]. `label` (14/20, peso 400) è dei titoli di sezione; `chat` (15/22) è dei messaggi della chat, dei titoli e delle righe. */
 export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
   label: [14, 20],
   caption: [12, 16],
   small: [13, 18],
   body: [14, 20],
-  chat: [15, 22],
+  chat: [15, 22], bubble: [16, 23],
   reading: [16, 26],
   title: [20, 28],
   page: [24, 32]
@@ -44,6 +44,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   icon: 18,
   'btn-inset': 14,
   'btn-gap': 7,
+  'label-gap': 6,
   'nav-inset': 10,
   'item-pad': 9,
   'menu-pad': 5,
@@ -54,7 +55,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'side-group': 24
 }
 /** I raggi (px), dal più piccolo; il cerchio è `full`. */
-export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, surface: 14, dialog: 16 }
+export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, dialog: 16 }
 /** Le larghezze del contenuto (px). */
 export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, page: 804, wide: 924 }
 
@@ -65,12 +66,12 @@ const themeValue = (css: string, name: string): string | null => {
 }
 
 describe('DS1: i token di tipografia', () => {
-  it('otto dimensioni con la loro interlinea, nel @theme di styles.css', () => {
+  it('nove dimensioni con la loro interlinea, nel @theme di styles.css', () => {
     for (const [name, [size, line]] of Object.entries(TEXT_SIZES)) {
       expect(CSS, `--text-${name}`).toMatch(new RegExp(`--text-${name}:\\s*${size}px;`))
       expect(CSS, `--text-${name}--line-height`).toMatch(new RegExp(`--text-${name}--line-height:\\s*${line}px;`))
     }
-    // nessuna NONA dimensione di testo nel tema
+    // nessuna DECIMA dimensione di testo nel tema
     const declared = [...CSS.matchAll(/--text-([a-z]+):/g)].map((m) => m[1])
     expect([...new Set(declared)].sort()).toEqual(Object.keys(TEXT_SIZES).sort())
     // label è testo normale: nessuna spaziatura delle lettere, peso 400
@@ -174,7 +175,7 @@ describe('DS6: le misure di fabbrica sono fuori dal tema', () => {
     // e il CSS compilato non ha nessuna regola per loro
     expect(deadClasses(css, FACTORY_CLASSES).sort()).toEqual([...FACTORY_CLASSES].sort())
   })
-  it('restano le otto dimensioni, i raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
+  it('restano le nove dimensioni, i raggi, i tre pesi, i caratteri — e nessun quarto peso', async () => {
     const vive = [...Object.keys(TEXT_SIZES).map((n) => `text-${n}`), ...Object.keys(RADII).map((n) => `rounded-${n}`), 'rounded-full', 'font-normal', 'font-medium', 'font-semibold', 'font-display', 'font-sans', 'font-mono']
     const css = await compileRenderer(vive)
     expect(deadClasses(css, vive)).toEqual([])

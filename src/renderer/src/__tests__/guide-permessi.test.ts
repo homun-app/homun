@@ -29,12 +29,12 @@ const byTestId = (tree: ReturnType<typeof parseHtml>, testId: string) =>
   findAll(tree, (n) => n.attrs['data-testid'] === testId)
 
 describe('G5: il passo «Permessi» — titolo, riga e le due schede del mockup', () => {
-  it('titolo «Quanto posso fare da solo?» e riga «Lo cambi quando vuoi da Impostazioni › Approvazioni»', async () => {
+  it('titolo «Quanto posso fare da solo?» e riga «Lo cambi quando vuoi da Impostazioni, Approvazioni.»', async () => {
     const { tree } = await renderApprovals(true)
     const panel = byTestId(tree, 'guide-step-approvals')[0]!
     const text = findAll(panel, () => true).map((n) => n.text ?? '').join(' ')
     expect(text).toContain('Quanto posso fare da solo?')
-    expect(text).toContain('Lo cambi quando vuoi da Impostazioni › Approvazioni')
+    expect(text).toContain('Lo cambi quando vuoi da Impostazioni, Approvazioni.')
   })
 
   it('«Chiedimi prima»: descrizione e le due righe Da solo / Ti chiedo del mockup', async () => {

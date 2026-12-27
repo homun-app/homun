@@ -88,17 +88,11 @@ describe('G2: la scena della guida — mascotte Bot, nuvoletta, niente emoji', (
     expect(byTestId(tree, 'guide-skip').length).toBe(0)
   })
 
-  it('GC4.4 la punta della nuvoletta indica la mascotte: in BASSO affiancata, a SINISTRA impilata', () => {
-    // affiancata (≥ 900): la nuvoletta sta SOPRA la mascotte, punta in giù
-    const wide = parseHtml(renderGuide(status({ step: 'welcome', done: [], skipped: [], startedAt: 1 })))
-    const wideTail = findAll(wide, (n) => (n.attrs['class'] ?? '').includes('rotate-45'))[0]!
-    // fase design: la punta è un quadrato da 16 (size-4) che sporge di 8 (prima 18 e 9, scritti a mano)
-    expect(wideTail.attrs['class']).toContain('-bottom-2')
-    // impilata (< 900): la nuvoletta sta a DESTRA della mascotte, punta a sinistra
-    const stacked = parseHtml(renderGuide(status({ step: 'welcome', done: [], skipped: [], startedAt: 1 }), 820))
-    const stackedTail = findAll(stacked, (n) => (n.attrs['class'] ?? '').includes('rotate-45'))[0]!
-    expect(stackedTail.attrs['class']).toContain('-left-2')
-    expect(stackedTail.attrs['class']).toContain('top-1/2')
+  it('la nuvoletta sta sopra la mascotte, senza punta, e il nome sotto', () => {
+    const html = renderGuide(status({ step: 'welcome', done: [], skipped: [], startedAt: 1 }))
+    expect(html).not.toContain('rotate-45')
+    expect(html.indexOf('guide-bubble')).toBeGreaterThan(-1)
+    expect(html.indexOf('guide-bubble')).toBeLessThan(html.indexOf('data-mood'))
   })
 
   it('GC1: la scena espone l\'umore come data-mood sul contenitore della mascotte', () => {
@@ -112,10 +106,11 @@ describe('G2: la scena della guida — mascotte Bot, nuvoletta, niente emoji', (
     expect(mascotBox[0]!.attrs['data-mood']).toBe('idle')
   })
 
-  it('finestra stretta (820): la scena impilata resta senza scorrimenti nascosti', () => {
-    const html = renderGuide(status({ step: 'welcome', done: [], skipped: [], startedAt: 1 }), 820)
-    const tree = parseHtml(html)
-    expect(byTestId(tree, 'guide-scene').length).toBeGreaterThan(0)
-    expect(byTestId(tree, 'guide-step-welcome').length).toBe(1)
+  it('sotto i 1000 px la scena lascia tutto lo spazio al passo, e l\'avanzamento resta', () => {
+    const at = (w: number) => parseHtml(renderGuide(status({ step: 'welcome', done: [], skipped: [], startedAt: 1 }), w))
+    expect(byTestId(at(1000), 'guide-scene').length).toBe(1)
+    const tree = at(999)
+    expect(byTestId(tree, 'guide-scene').length).toBe(0)
+    for (const id of ['guide-step-welcome', 'guide-rail', 'guide-language-select', 'guide-continue']) expect(byTestId(tree, id).length, id).toBe(1)
   })
 })

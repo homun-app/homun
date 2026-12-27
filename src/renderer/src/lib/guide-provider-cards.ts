@@ -15,9 +15,10 @@ export interface GuideProviderCardsFacts {
 
 /** Le schede visibili, in ordine fisso. */
 export function guideProviderCards(f: GuideProviderCardsFacts): readonly GuideProviderCardId[] {
-  const out: GuideProviderCardId[] = ['anthropic', 'openai', 'openrouter', 'others']
+  const out: GuideProviderCardId[] = ['anthropic', 'openai', 'openrouter']
   if (f.ollamaFound) out.push('ollama')
   if (f.localAllowed) out.push('local')
+  out.push('others')
   return out
 }
 

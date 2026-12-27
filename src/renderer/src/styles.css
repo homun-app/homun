@@ -134,6 +134,9 @@
   --text-chat--line-height: 22px;
   --text-reading: 16px;
   --text-reading--line-height: 26px;
+  /* la voce del bot nella guida e il nome di una scelta grande */
+  --text-bubble: 16px;
+  --text-bubble--line-height: 23px;
   --text-title: 20px;
   --text-title--line-height: 28px;
   --text-page: 24px;
@@ -163,6 +166,7 @@
   --spacing-icon: 18px;
   --spacing-btn-inset: 14px;
   --spacing-btn-gap: 7px;
+  --spacing-label-gap: 6px;
   --spacing-nav-inset: 10px;
   --spacing-item-pad: 9px;
   --spacing-menu-pad: 5px;
@@ -182,6 +186,7 @@
   --radius-field: 10px;
   --radius-segment: 11px;
   --radius-menu: 12px;
+  --radius-choice: 13px;
   --radius-surface: 14px;
   --radius-dialog: 16px;
   /* larghezze del contenuto */
@@ -702,27 +707,29 @@
 }
 
 /*
- * G2 (fase guida): il movimento della scena della guida — il contenuto del
- * passo entra con dissolvenza e salita di 12 px (~380 ms), la nuvoletta fa
- * un piccolo «pop» quando cambia frase, la mascotte galleggia (~4 s) e
- * l'ombra sotto respira con lei. Con prefers-reduced-motion tutto fermo
- * (l'animazione SMIL della mascotte la spegne già il componente Bot).
+ * La guida: il contenuto del passo entra con dissolvenza e salita di 12 px,
+ * la nuvoletta fa un piccolo «pop» quando cambia frase. Con
+ * prefers-reduced-motion tutto fermo.
  */
-@keyframes guide-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
-@keyframes guide-shadow { 0%,100% { transform: scaleX(1); opacity: .55 } 50% { transform: scaleX(.86); opacity: .35 } }
 @keyframes guide-step-in { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
 @keyframes guide-pop { 0% { opacity: 0; transform: translateY(6px) scale(.96) } 100% { opacity: 1; transform: none } }
-.guide-float { animation: guide-float 4.2s ease-in-out infinite }
-/* GC4 (fase guida-correzioni): il colore dell'ombra nel CSS — la variante
-   scura è un alone CHIARO molto tenue, l'ombra scura sparisce sul fondo scuro */
-.guide-shadow { animation: guide-shadow 4.2s ease-in-out infinite; background: radial-gradient(closest-side, rgba(40,30,10,.28), transparent) }
-.dark .guide-shadow { background: radial-gradient(closest-side, rgba(255,246,235,.13), transparent) }
 .guide-stepin { animation: guide-step-in .38s cubic-bezier(.2,.7,.2,1) both }
+.guide-bubble { max-width: 308px }
+.guide-column { max-width: 584px }
+/* nella guida è la nuvoletta a dire che cosa aspetta: il pallino di attenzione no */
+.guide-mascot .bot-attn { display: none }
+.guide-consent { line-height: 21px }
+.guide-limits { grid-template-columns: 76px 1fr }
+.guide-dot { width: 7px; height: 7px; border-radius: 9px }
+.guide-dot-now { width: 18px }
+/* i segni di una riga: chi lavora gira, chi aspetta ha il contorno tratteggiato */
+.guide-spin { box-sizing: border-box; width: 13px; height: 13px; border: 2px solid var(--input); border-top-color: var(--primary); border-radius: 50%; animation: state-slot-rotate 1s linear infinite }
+.guide-todo { box-sizing: border-box; width: 13px; height: 13px; border: 1.5px dashed var(--muted-foreground); border-radius: 50% }
 .guide-bubble-pop { animation: guide-pop .32s cubic-bezier(.2,.7,.2,1) both }
 
-/* con il movimento ridotto la scena della guida sta ferma, ombra compresa */
+/* con il movimento ridotto la scena della guida sta ferma */
 @media (prefers-reduced-motion: reduce) {
-  .guide-float, .guide-shadow, .guide-stepin, .guide-bubble-pop { animation: none }
+  .guide-stepin, .guide-bubble-pop, .guide-spin { animation: none }
 }
 
 /*

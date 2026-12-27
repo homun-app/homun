@@ -22,11 +22,11 @@ const merge = extendTailwindMerge({
   extend: {
     theme: {
       // le otto dimensioni di testo (A1: aggiunto label 11/16)
-      text: ['label', 'caption', 'small', 'body', 'chat', 'reading', 'title', 'page'],
+      text: ['label', 'caption', 'small', 'body', 'chat', 'bubble', 'reading', 'title', 'page'],
       // i raggi con nome (rounded-full è di fabbrica)
-      radius: ['control', 'button', 'field', 'segment', 'menu', 'surface', 'dialog'],
+      radius: ['control', 'button', 'field', 'segment', 'menu', 'choice', 'surface', 'dialog'],
       // le distanze con nome, e le larghezze del contenuto (le legge max-w-)
-      spacing: ['page-margin', 'page-margin-narrow', 'section', 'section-head', 'row', 'row-nav', 'row-text', 'row-pad', 'row-gap', 'control', 'control-sm', 'col-head', 'side-pad', 'row-inset', 'row-side', 'side-section', 'side-group', 'field', 'chip', 'icon', 'btn-inset', 'btn-gap', 'nav-inset', 'item-pad', 'menu-pad', 'seg-pad', 'card-inset', 'empty', 'reading', 'settings', 'page', 'wide']
+      spacing: ['page-margin', 'page-margin-narrow', 'section', 'section-head', 'row', 'row-nav', 'row-text', 'row-pad', 'row-gap', 'control', 'control-sm', 'col-head', 'side-pad', 'row-inset', 'row-side', 'side-section', 'side-group', 'field', 'chip', 'icon', 'btn-inset', 'btn-gap', 'label-gap', 'nav-inset', 'item-pad', 'menu-pad', 'seg-pad', 'card-inset', 'empty', 'reading', 'settings', 'page', 'wide']
     }
   }
 })

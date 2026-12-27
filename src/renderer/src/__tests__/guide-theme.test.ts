@@ -15,8 +15,8 @@ const MODEL = fileURLToPath(new URL('../components/GuideModelStep.tsx', import.m
 const css = readFileSync(CSS, 'utf8')
 const guideSrc = readFileSync(GUIDE, 'utf8')
 const modelSrc = readFileSync(MODEL, 'utf8')
-  // C0 (fase linguaggio): le pillole dei modelli stanno in un file loro
-  + readFileSync(fileURLToPath(new URL('../components/guide-model-pills.tsx', import.meta.url)), 'utf8')
+  // C0 (fase linguaggio): la tendina dei modelli sta in un file loro
+  + readFileSync(fileURLToPath(new URL('../components/guide-model-select.tsx', import.meta.url)), 'utf8')
 
 function cssBlock(selector: string): string {
   const start = css.indexOf(`${selector} {`)
@@ -110,28 +110,25 @@ describe('G7: i testi della guida hanno contrasto ≥ 4,5:1 in chiaro e in scuro
   })
 })
 
-describe('G7: bersagli ≥ 44 px e mai informazione solo dal colore', () => {
-  it('i controlli della guida dichiarano altezza minima 44 px (h-11 / min-h-11 / min-h-[44px])', () => {
-    // i tondi dei colori: bottone 44 con il cerchio visibile da 34
-    expect(guideSrc).toMatch(/guide-color-[\s\S]{0,400}size-11/)
-    // le piastrelle delle facce e le schede dei permessi
-    expect(guideSrc).toContain('min-h-[44px]')
-    // la select della lingua, i bottoni di ritorno, le pillole dei modelli
-    // (la misura sta nel className, PRIMA del testid: la vecchia espressione passava per l'«h-11» della fascia di trascinamento, che con DS3 è la riga di 52)
-    expect(guideSrc).toMatch(/min-h-\[44px\][^>]{0,300}data-testid="guide-language-select"/)
-    expect(modelSrc).toContain('min-h-[44px]')
-    // GC2: le pillole dei modelli condividono pillCls (min-h-[44px] dentro)
-    expect(modelSrc).toMatch(/const pillCls = 'max-w-full min-h-\[44px\]/)
-    expect(modelSrc).toMatch(/guide-model-\$\{m\}[\s\S]{0,300}\$\{pillCls\}/)
+describe('G7: bersagli comodi e mai informazione solo dal colore', () => {
+  it('le misure dei mockup approvati, mai sotto i 24 px di WCAG 2.2 (2.5.8)', () => {
+    // i tondi dei colori: 34 px, a 8 di distanza; le facce 88 x 92
+    expect(guideSrc).toMatch(/guide-color-[\s\S]{0,400}size-8\.5/)
+    expect(guideSrc).toMatch(/guide-family-[\s\S]{0,400}h-23 w-22/)
+    // lingua, servizi, chiave e modello sono i pezzi del catalogo (32, 38 e la riga intera)
+    expect(guideSrc).toMatch(/<Select[^>]{0,300}data-testid="guide-language-select"/)
+    expect(modelSrc).toMatch(/<ListRow[\s\S]{0,500}onClick=\{onPick\}/)
+    expect(modelSrc).toMatch(/<Select[^>]{0,200}data-testid="guide-model-list"/)
+    expect(guideSrc + modelSrc).not.toMatch(/<(input|select)\b/)
   })
 
-  it('gli stati scelti si vedono anche senza colore: aria-pressed su facce, colori, permessi, modelli e Ollama', () => {
+  it('gli stati scelti si vedono anche senza colore: aria-pressed su facce, colori e permessi; i modelli in una tendina', () => {
     expect((guideSrc.match(/aria-pressed=/g) ?? []).length).toBeGreaterThanOrEqual(3)
-    expect((modelSrc.match(/aria-pressed=/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    expect((modelSrc.match(/<Select\b/g) ?? []).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('il movimento ridotto spegne anche la scena della guida (ombra compresa)', () => {
-    expect(css).toMatch(/prefers-reduced-motion[\s\S]{0,400}\.guide-float, \.guide-shadow, \.guide-stepin, \.guide-bubble-pop \{ animation: none \}/)
+  it('il movimento ridotto spegne anche la scena della guida (segno che gira compreso)', () => {
+    expect(css).toMatch(/prefers-reduced-motion[\s\S]{0,400}\.guide-stepin, \.guide-bubble-pop, \.guide-spin \{ animation: none \}/)
   })
 })
 
@@ -145,15 +142,5 @@ describe('GC4: le sbavature viste nelle catture', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.bot \*[^}]+animation: none !important/)
     expect(css).toContain('.bots-paused .bot * { animation-play-state: paused !important; }')
     expect(botSrc).not.toContain('<animate')
-  })
-
-  it('GC4.1 l\'ombra sotto la mascotte: nel tema scuro un alone chiaro molto tenue', () => {
-    // il colore dell\'ombra sta nel CSS (non più inline): la variante .dark
-    // la rende un alone chiaro, perché quella scura sparisce sul fondo scuro
-    expect(guideSrc).not.toContain('rgba(40,30,10')
-    const darkShadow = css.indexOf('.dark .guide-shadow')
-    expect(darkShadow).toBeGreaterThanOrEqual(0)
-    const block = css.slice(darkShadow, css.indexOf('\n}', darkShadow))
-    expect(block).toMatch(/rgba\(2\d\d,/)
   })
 })

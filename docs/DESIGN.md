@@ -23,6 +23,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-chat--line-height` | 22px | the line height that goes with text-chat |
 | `--text-reading` | 16px | document text, the Guide and its fields: read as long texts |
 | `--text-reading--line-height` | 26px | the line height that goes with text-reading |
+| `--text-bubble` | 16px | what the bot says in the first-run guide, and the name of a large choice |
+| `--text-bubble--line-height` | 23px | the line height that goes with text-bubble |
 | `--text-title` | 20px | dialog, card and panel titles; large section titles |
 | `--text-title--line-height` | 28px | the line height that goes with text-title |
 | `--text-page` | 24px | the large title of the guide and of an open document |
@@ -60,6 +62,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-icon` | 18px | the icon inside a control or a row |
 | `--spacing-btn-inset` | 14px | side padding of a button |
 | `--spacing-btn-gap` | 7px | icon to words inside a button |
+| `--spacing-label-gap` | 6px | from the large title of a guide step to its sentence, and under the title of a soft box |
 | `--spacing-nav-inset` | 10px | side padding and icon gap of navigation rows, menu rows and tabs |
 | `--spacing-item-pad` | 9px | vertical padding of a list row that opens (hover, no hairline) and of a table cell |
 | `--spacing-menu-pad` | 5px | the padding of a menu |
@@ -83,6 +86,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--radius-field` | 10px | text fields, list rows that open |
 | `--radius-segment` | 11px | the frame of a segmented control |
 | `--radius-menu` | 12px | menus, soft boxes, chat bubbles |
+| `--radius-choice` | 13px | the large choice cards of the guide |
 | `--radius-surface` | 14px | cards |
 | `--radius-dialog` | 16px | dialogs |
 
@@ -423,6 +427,10 @@ Gallery: elenchi.
 ### list-row
 THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot, in a house at least 24 wide) · `titolo` (`text-chat`, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in `text-small`, on the right) · `azione` (Button secondary, or Switch only for on/off) · `below` (what sits below, at the title's abscissa). `clickable` makes the row a button: radius 10, 12 px at the sides, 9 above and below, title 500, hover on the whole row. A still row is a settings row: title 400, 13 px above and below, 20 px before what sits on the right, no hover.
 Gallery: elenchi.
+
+### step-row
+The pieces of the first-run guide. `GuideStep` is one step: `text-page` title 600, grey sentence 6 px below, 24 px between blocks, `text-chat` text. `StepRow` is a line with its state: a 20 × 22 slot, 12 px gap, 8 px above and below, `text-chat` title, detail in grey `text-small`. The mark says the state by shape too: green check (done), three dots in the waiting colour (missing), 13 px ring that turns (running), dashed ring with a grey title (todo), dash (skipped). A step that failed looks like one still to do: the alert above the lines says what happened. `ServiceMark` is the initial of a service in a 32 px bordered square. Do not use StepRow for a list that opens (ListRow).
+Gallery: passi.
 
 ### flat-list
 The flush rows: `FlatList` is the list with the hairline between rows (`bleed` adds `-mx-row-inset` so row backgrounds hang 8 px outside L and R), `FlatRow` the row (leading in a slot at least 24 wide, title `text-chat` weight 500, grey subtitle `text-small`, trailing on the right; min-h-row 52 with leading, 40 without). No background, no box: hover only where you click. `compact` (panel rows): 34 px (`h-row-nav`), 16 px muted leading icon on L, `text-body` weight 400 foreground title, `text-caption` muted `tabular-nums` trailing on R; `inset` applies `rounded-control px-row-inset` so glyphs stay on L/R while hover hangs 8 px outside. Optional `detail` renders an expanded block 4 px below the row (`mt-1`), 8 px before the next row (`mb-2`), background hanging 8 px left of L and ending on R (`mr-row-inset`), with text aligned to the parent row text (`pl-8` with leading icon, `pl-row-inset` without). Do not use it where columns are needed (DataTable) or real cards (`rounded-surface bg-card`). Activity rows (commands, file actions) show what the bot did in words (the model's `description`, else the command label, else "Wrote file.md"); the raw command is in the detail, in monospaced `pre` blocks that wrap. Success prints nothing on the right; only `errore` (destructive) and `ucciso · perso · scaduto` (muted) do. A row with a second line (who did it: a helper, another bot) stays `compact`: the `subtitle` is `text-small` muted and the row grows to its content — the same 6 px above and below (`py-1.5`) — with icon and trailing still centered on the first text line (`h-5`, `self-start`); a one-line row stays at 34.

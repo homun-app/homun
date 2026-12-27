@@ -53,7 +53,7 @@ msgstr "— connettore —"
 msgid "— modello —"
 msgstr "— modello —"
 
-#. placeholder {0}: st.timezone
+#. placeholder {0}: routine.timezone
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid ", fuso {0}"
 msgstr ", fuso {0}"
@@ -253,8 +253,13 @@ msgstr "{0} azioni aspettano te"
 msgid "{0} byte"
 msgstr "{0} byte"
 
+#. placeholder {0}: fmtBytes(p.bytes)
+#. placeholder {0}: fmtBytes(row.bytes)
 #. placeholder {0}: i + 1
 #. placeholder {1}: ordered.length
+#. placeholder {1}: totalOf(p.bytes, p.total)
+#. placeholder {1}: totalOf(row.bytes, row.total)
+#: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ComposerApproval.tsx
 msgid "{0} di {1}"
 msgstr "{0} di {1}"
@@ -341,6 +346,21 @@ msgstr "{0} tramite Composio ({1})"
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "{0} trascorsi · {1} {2}{3}"
 msgstr "{0} trascorsi · {1} {2}{3}"
+
+#. placeholder {0}: m.id
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "{0}, adatto ai lavori"
+msgstr "{0}, adatto ai lavori"
+
+#. placeholder {0}: m.id
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "{0}, adatto ai lavori, consigliato"
+msgstr "{0}, adatto ai lavori, consigliato"
+
+#. placeholder {0}: m.id
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "{0}, non adatto ai lavori"
+msgstr "{0}, non adatto ai lavori"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -445,6 +465,10 @@ msgstr "{count} richieste aspettano te"
 msgid "{g}g"
 msgstr "{g}g"
 
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "{got} GB di {size}"
+msgstr "{got} GB di {size}"
+
 #: src/renderer/src/sidebar-utils.ts
 msgid "{h}h"
 msgstr "{h}h"
@@ -496,6 +520,10 @@ msgstr "{known, select, yes {Invio non riuscito: bloccato dai permessi di {app}.
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "{l}"
 msgstr "{l}"
+
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "{m}, consigliato"
+msgstr "{m}, consigliato"
 
 #: src/renderer/src/sidebar-utils.ts
 msgid "{m}m"
@@ -1034,7 +1062,8 @@ msgstr "Aiutanti"
 msgid "al lavoro"
 msgstr "al lavoro"
 
-#: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/JobCost.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "almeno {usd}"
 msgstr "almeno {usd}"
 
@@ -1116,12 +1145,16 @@ msgstr "Altre azioni per {model}"
 msgid "Altre scelte ▾"
 msgstr "Altre scelte ▾"
 
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Altri"
+msgstr "Altri"
+
 #. placeholder {0}: cut.hidden
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Altri {0}"
 msgstr "Altri {0}"
 
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "Altri modelli…"
 msgstr "Altri modelli…"
 
@@ -1130,12 +1163,8 @@ msgid "Altri parametri (verranno inviati così):"
 msgstr "Altri parametri (verranno inviati così):"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Altri provider"
-msgstr "Altri provider"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Altri…"
-msgstr "Altri…"
+msgid "Altri servizi"
+msgstr "Altri servizi"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -1145,10 +1174,6 @@ msgstr "altro"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Altro"
 msgstr "Altro"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Altro…"
-msgstr "Altro…"
 
 #: src/renderer/src/components/ApprovalsBanner.tsx
 msgid "altrove"
@@ -1377,9 +1402,6 @@ msgid "Apri impostazioni del team"
 msgstr "Apri impostazioni del team"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Apri l'installazione"
-msgstr "Apri l'installazione"
-
 #: src/renderer/src/components/ComputerPrepRow.tsx
 msgid "Apri l’installazione"
 msgstr "Apri l’installazione"
@@ -1435,14 +1457,10 @@ msgstr "Apri Server MCP"
 msgid "Apri v{0}"
 msgstr "Apri v{0}"
 
-#. placeholder {0}: useApp.host
+#. placeholder {0}: markHiddenCharacters(useApp.host)
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Aprire <0>{0}</0> nel tuo browser"
 msgstr "Aprire <0>{0}</0> nel tuo browser"
-
-#: src/renderer/src/components/GuideView.tsx
-msgid "Arancio"
-msgstr "Arancio"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -1764,10 +1782,6 @@ msgstr "Blocco precedente"
 msgid "Blocco successivo"
 msgstr "Blocco successivo"
 
-#: src/renderer/src/components/GuideView.tsx
-msgid "Blu"
-msgstr "Blu"
-
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/team-board.tsx
@@ -2068,6 +2082,10 @@ msgstr "cerca sul web…"
 msgid "Cerca tra plugin e skill"
 msgstr "Cerca tra plugin e skill"
 
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "Cerca un modello"
+msgstr "Cerca un modello"
+
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Cerca un modello o un provider"
 msgstr "Cerca un modello o un provider"
@@ -2186,8 +2204,8 @@ msgid "chiede a un aiutante…"
 msgstr "chiede a un aiutante…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "chiede anche l'indirizzo"
-msgstr "chiede anche l'indirizzo"
+msgid "Chiede anche l'indirizzo."
+msgstr "Chiede anche l'indirizzo."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -2429,7 +2447,7 @@ msgstr "Collega"
 
 #. placeholder {0}: KIND_LABELS[kind] ?? ''
 #. placeholder {0}: apps.find((a) => a.id === appId)?.name ?? ''
-#. placeholder {0}: group === 'server' ? (serverName.trim() || t`il server`) : (KIND_LABELS[kind] ?? '')
+#. placeholder {0}: group === 'server' ? (form.name || t`il server`) : (KIND_LABELS[kind] ?? '')
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Collega {0}"
@@ -2742,6 +2760,7 @@ msgstr "Condizione"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/routine-tz-ask.tsx
+#: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Conferma"
 msgstr "Conferma"
 
@@ -3000,8 +3019,8 @@ msgid "Consigliati per il tuo lavoro"
 msgstr "Consigliati per il tuo lavoro"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "consigliato"
-msgstr "consigliato"
+msgid "Consigliato"
+msgstr "Consigliato"
 
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac."
@@ -3208,6 +3227,10 @@ msgstr "Cosa deve fare il Bot a ogni esecuzione"
 msgid "Cosa sta facendo {0}"
 msgstr "Cosa sta facendo {0}"
 
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Cosa succede"
+msgstr "Cosa succede"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costa al massimo {max}."
 msgstr "Costa al massimo {max}."
@@ -3221,11 +3244,12 @@ msgstr "costo"
 msgid "Costo {0}"
 msgstr "Costo {0}"
 
+#: src/renderer/src/components/JobCost.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costo non disponibile"
 msgstr "Costo non disponibile"
 
-#. placeholder {0}: money.format(info.cost)
+#. placeholder {0}: info.unknown > 0 && info.cost !== null ? t`almeno ${usd}` : usd
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costo registrato: {0}"
 msgstr "Costo registrato: {0}"
@@ -3358,13 +3382,13 @@ msgstr "da {0}"
 #. placeholder {0}: String(Math.floor(min / 60))
 #. placeholder {1}: String(min % 60)
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "da {0} h {1} min"
-msgstr "da {0} h {1} min"
+msgid "Da {0} h {1} min"
+msgstr "Da {0} h {1} min"
 
 #. placeholder {0}: String(min)
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "da {0} min"
-msgstr "da {0} min"
+msgid "Da {0} minuti"
+msgstr "Da {0} minuti"
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "da {accountLabel}"
@@ -3373,6 +3397,10 @@ msgstr "da {accountLabel}"
 #: src/renderer/src/components/Chat.tsx
 msgid "Da {name}"
 msgstr "Da {name}"
+
+#: src/renderer/src/components/BoxSetupProgress.tsx
+msgid "Da 1 minuto"
+msgstr "Da 1 minuto"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3429,9 +3457,13 @@ msgstr "Da cosa vuoi partire?"
 msgid "Da installare: serve macOS 26 o successivo"
 msgstr "Da installare: serve macOS 26 o successivo"
 
+#: src/renderer/src/components/BoxSetupProgress.tsx
+msgid "Da meno di un minuto"
+msgstr "Da meno di un minuto"
+
 #: src/renderer/src/components/GuideView.tsx
-msgid "da preparare"
-msgstr "da preparare"
+msgid "Da preparare"
+msgstr "Da preparare"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3442,10 +3474,13 @@ msgstr "Da qui gli aggiornamenti automatici non funzionano."
 msgid "Da ricollegare"
 msgstr "Da ricollegare"
 
-#: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "da scegliere"
 msgstr "da scegliere"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Da scegliere"
+msgstr "Da scegliere"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Da sistemare"
@@ -3737,6 +3772,7 @@ msgstr "Dove la trovo?"
 msgid "Dove la trovo? Copia la chiave API dalle impostazioni del tuo progetto su Composio (composio.dev → Settings → API Keys)."
 msgstr "Dove la trovo? Copia la chiave API dalle impostazioni del tuo progetto su Composio (composio.dev → Settings → API Keys)."
 
+#: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/lib/folder-ask.ts
 msgid "Download"
 msgstr "Download"
@@ -3757,8 +3793,8 @@ msgid "Download in pausa · {0}%"
 msgstr "Download in pausa · {0}%"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Download in pausa · {pct}%"
-msgstr "Download in pausa · {pct}%"
+msgid "Download in pausa, {pct}%"
+msgstr "Download in pausa, {pct}%"
 
 #. placeholder {0}: memoryProgress.error
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -3769,10 +3805,6 @@ msgstr "Download non riuscito: {0}"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "download settimanali: {0}"
 msgstr "download settimanali: {0}"
-
-#: src/renderer/src/components/GuideView.tsx
-msgid "È il tuo punto di contatto in Homun: ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi."
-msgstr "È il tuo punto di contatto in Homun: ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
@@ -3938,7 +3970,7 @@ msgstr "es. comandi ls e cat dentro la home del bot"
 msgid "es. Il mio gateway"
 msgstr "es. Il mio gateway"
 
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "es. llama-3.2-3b-instruct"
 msgstr "es. llama-3.2-3b-instruct"
@@ -4000,8 +4032,8 @@ msgid "esterno"
 msgstr "esterno"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Estraggo la base"
-msgstr "Estraggo la base"
+msgid "estraggo la base"
+msgstr "estraggo la base"
 
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Estratto assente. Controlla il testo e riprova."
@@ -4370,12 +4402,8 @@ msgid "già presente"
 msgstr "già presente"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Già sul tuo Mac."
-msgstr "Già sul tuo Mac."
-
-#: src/renderer/src/components/GuideView.tsx
-msgid "Giallo"
-msgstr "Giallo"
+msgid "Già sul tuo Mac. Gratis, nessun dato esce."
+msgstr "Già sul tuo Mac. Gratis, nessun dato esce."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "giorni"
@@ -4402,8 +4430,12 @@ msgid "gira sul tuo Mac"
 msgstr "gira sul tuo Mac"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Gira tutto qui, senza costi."
-msgstr "Gira tutto qui, senza costi."
+msgid "Gira tutto qui, senza costi. Più lento."
+msgstr "Gira tutto qui, senza costi. Più lento."
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Gira tutto qui: niente costi, ma è più lento dei modelli online."
+msgstr "Gira tutto qui: niente costi, ma è più lento dei modelli online."
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "GitHub"
@@ -4696,10 +4728,6 @@ msgstr "Ho messo in pausa le tue routine mentre eri via per evitare consumi inut
 #: src/shared/ui-messages.ts
 msgid "group.summaryPosted"
 msgstr "Ho pubblicato il riepilogo nel team «{name}»"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Ho trovato questi modelli sul tuo Mac"
-msgstr "Ho trovato questi modelli sul tuo Mac"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Homun crea il client e chiede a Composio l'elenco delle app: se riesce, la chiave viene salvata cifrata sul tuo Mac."
@@ -5213,7 +5241,7 @@ msgstr "Il motore della memoria non è disponibile: leggi l’avviso in cima all
 msgid "memory.error.io"
 msgstr "Il motore della memoria non ha potuto leggere o scrivere le celle: riprova."
 
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "Il nome del modello"
 msgstr "Il nome del modello"
 
@@ -5358,7 +5386,7 @@ msgstr "il server non ha un URL"
 msgid "rpc.notOauth"
 msgstr "il server non usa OAuth"
 
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Il servizio non elenca i modelli: scrivi il nome del modello"
 msgstr "Il servizio non elenca i modelli: scrivi il nome del modello"
@@ -5581,9 +5609,6 @@ msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richi
 msgstr "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta e lascia passare quelli che servono. I dubbi arrivano a te."
 
 #: src/renderer/src/components/GuideView.tsx
-msgid "in preparazione"
-msgstr "in preparazione"
-
 #: src/renderer/src/lib/computer-card.ts
 msgid "In preparazione"
 msgstr "In preparazione"
@@ -6070,6 +6095,10 @@ msgstr "La memoria è vuota: non ho salvato nulla."
 msgid "memory.error.generic"
 msgstr "La memoria non ha risposto: riprova."
 
+#: src/renderer/src/components/BoxSetupProgress.tsx
+msgid "La password la chiede Apple, Homun non la vede."
+msgstr "La password la chiede Apple, Homun non la vede."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "La prima lettura di ogni articolo salva il prezzo senza avvisare. Se i prezzi sono discordanti, resta valido l’ultimo dato affidabile."
 msgstr "La prima lettura di ogni articolo salva il prezzo senza avvisare. Se i prezzi sono discordanti, resta valido l’ultimo dato affidabile."
@@ -6342,6 +6371,10 @@ msgstr "Limite di passi raggiunto: scrivi «continua» per andare avanti."
 msgid "Lingua"
 msgstr "Lingua"
 
+#: src/renderer/src/components/GuideView.tsx
+msgid "Lingua del Mac"
+msgstr "Lingua del Mac"
+
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Livello di ragionamento"
@@ -6352,8 +6385,8 @@ msgid "Livello generale per i bot senza una scelta individuale."
 msgstr "Livello generale per i bot senza una scelta individuale."
 
 #: src/renderer/src/components/GuideView.tsx
-msgid "Lo cambi quando vuoi da Impostazioni › Approvazioni."
-msgstr "Lo cambi quando vuoi da Impostazioni › Approvazioni."
+msgid "Lo cambi quando vuoi da Impostazioni, Approvazioni."
+msgstr "Lo cambi quando vuoi da Impostazioni, Approvazioni."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6462,6 +6495,10 @@ msgstr "Manca la citazione"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Manca la consegna"
 msgstr "Manca la consegna"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Manca solo il modello"
+msgstr "Manca solo il modello"
 
 #. placeholder {0}: agent.name
 #: src/renderer/src/components/Chat.tsx
@@ -7176,6 +7213,10 @@ msgstr "Nessuna versione precedente."
 msgid "Nessuno"
 msgstr "Nessuno"
 
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Nessuno adatto ai lavori"
+msgstr "Nessuno adatto ai lavori"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "nessuno recente"
 msgstr "nessuno recente"
@@ -7510,8 +7551,8 @@ msgid "Non serve"
 msgstr "Non serve"
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "non serve la password del Mac"
-msgstr "non serve la password del Mac"
+msgid "Non serve la password del Mac."
+msgstr "Non serve la password del Mac."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Non si può annullare."
@@ -7708,6 +7749,7 @@ msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 msgid "Online"
 msgstr "Online"
 
+#: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryEngineNotice.tsx
@@ -7878,8 +7920,8 @@ msgstr "passo"
 #. placeholder {0}: String(p.step)
 #. placeholder {1}: String(p.steps)
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Passo {0} di {1}"
-msgstr "Passo {0} di {1}"
+msgid "passo {0} di {1}"
+msgstr "passo {0} di {1}"
 
 #: src/renderer/src/lib/fill-fields.ts
 msgid "password"
@@ -7956,6 +7998,10 @@ msgstr "per modello"
 #: src/shared/ui-messages.ts
 msgid "kick.6"
 msgstr "Per ogni connettore del template NON ancora connesso chiama offer_connector: UNA sola card per connettore mancante, con il perché (campo why del template). Non collegare nulla da solo: la connessione avviene solo dal click dell’utente."
+
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "Per ora: {selected}"
+msgstr "Per ora: {selected}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "per origine"
@@ -8155,16 +8201,16 @@ msgid "notice.boxPreparing"
 msgstr "Preparo il computer dei bot (immagine del box con il browser): una volta sola, qualche minuto. I bot riprendono appena è pronta."
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "preparo il computer del bot"
-msgstr "preparo il computer del bot"
+msgid "Preparo il computer del bot, circa {gb} GB."
+msgstr "Preparo il computer del bot, circa {gb} GB."
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "preparo il computer del bot (circa {gb} GB)"
-msgstr "preparo il computer del bot (circa {gb} GB)"
+msgid "Preparo il computer del bot."
+msgstr "Preparo il computer del bot."
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Preparo…"
-msgstr "Preparo…"
+msgid "preparo…"
+msgstr "preparo…"
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Presa di controllo dello schermo"
@@ -8241,9 +8287,6 @@ msgid "Prompt:"
 msgstr "Prompt:"
 
 #: src/renderer/src/components/GuideView.tsx
-msgid "pronto"
-msgstr "pronto"
-
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Pronto"
 msgstr "Pronto"
@@ -8399,13 +8442,22 @@ msgstr "Punto di contatto principale: coordina gli altri bot."
 msgid "Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
 msgstr "Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
 
+#: src/renderer/src/components/GuideView.tsx
+msgid "Puoi già iniziare"
+msgstr "Puoi già iniziare"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
 msgstr "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
 
 #: src/renderer/src/lib/guide-scene.ts
-msgid "Qualcosa non è andato: te lo dico qui sotto."
-msgstr "Qualcosa non è andato: te lo dico qui sotto."
+msgid "Qualcosa non è andato, te lo dico qui."
+msgstr "Qualcosa non è andato, te lo dico qui."
+
+#: src/renderer/src/components/guide-model-select.tsx
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Quale modello usa?"
+msgstr "Quale modello usa?"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Quale prova conferma questo passaggio?"
@@ -8497,10 +8549,6 @@ msgstr "Questa build non riceve aggiornamenti"
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura."
 msgstr "Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura."
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Questa chiave non funziona: {providerLabel} risponde “non autorizzata”. Controlla di averla copiata intera."
-msgstr "Questa chiave non funziona: {providerLabel} risponde “non autorizzata”. Controlla di averla copiata intera."
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Questa colonna non si può svuotare."
@@ -9000,6 +9048,7 @@ msgstr "Riporta qui"
 msgid "riprendi"
 msgstr "riprendi"
 
+#: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -9007,6 +9056,7 @@ msgstr "riprendi"
 msgid "Riprendi"
 msgstr "Riprendi"
 
+#: src/renderer/src/components/BoxNetworkNotice.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
@@ -9102,7 +9152,6 @@ msgstr "riprova"
 msgid "Impossibile verificare le cartelle collegate."
 msgstr "Impossibile verificare le cartelle collegate."
 
-#: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/App.tsx
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -9116,6 +9165,7 @@ msgstr "Impossibile verificare le cartelle collegate."
 #: src/renderer/src/components/ComputerTerminal.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/GuideComputerStep.tsx
+#: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
@@ -9377,8 +9427,8 @@ msgid "Salvato nel vault"
 msgstr "Salvato nel vault"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Salvo il computer"
-msgstr "Salvo il computer"
+msgid "salvo il computer"
+msgstr "salvo il computer"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9399,7 +9449,6 @@ msgstr "scade alle {0}"
 msgid "Scade: {0}"
 msgstr "Scade: {0}"
 
-#: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Scaduta: il bot non aspetta più"
@@ -9440,28 +9489,21 @@ msgstr "Scaricato: {0}"
 msgid "Scaricato: penso da qui."
 msgstr "Scaricato: penso da qui."
 
-#. placeholder {0}: fmtBytes(p.bytes)
-#. placeholder {1}: fmtBytes(p.total)
-#: src/renderer/src/components/BoxSetupProgress.tsx
-msgid "Scarico la base: {0} di {1}"
-msgstr "Scarico la base: {0} di {1}"
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple."
+msgstr "Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple."
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Scarico lo strumento di Apple"
 msgstr "Scarico lo strumento di Apple"
 
-#. placeholder {0}: localSizeGb ?? '—'
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Scarico un modello adatto a questo Mac ({0} GB). Gira tutto qui: niente costi, ma è più lento dei modelli cloud."
-msgstr "Scarico un modello adatto a questo Mac ({0} GB). Gira tutto qui: niente costi, ma è più lento dei modelli cloud."
+msgid "Scarico un modello adatto a questo Mac, {size} GB."
+msgstr "Scarico un modello adatto a questo Mac, {size} GB."
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "Scarico…"
-msgstr "Scarico…"
-
-#: src/renderer/src/lib/guide-scene.ts
-msgid "Scarico… ci vuole qualche minuto."
-msgstr "Scarico… ci vuole qualche minuto."
+msgid "Scarico un modello adatto a questo Mac."
+msgstr "Scarico un modello adatto a questo Mac."
 
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/InstructionEditor.tsx
@@ -9631,6 +9673,10 @@ msgstr "Scrivi al team (@ per un bot)"
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Scrivi al team o menziona un bot"
 msgstr "Scrivi al team o menziona un bot"
+
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "Scrivi il nome…"
+msgstr "Scrivi il nome…"
 
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Scrivi tu…"
@@ -9938,8 +9984,8 @@ msgid "Si apre il browser per accedere: è la via più semplice."
 msgstr "Si apre il browser per accedere: è la via più semplice."
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "si apre l'installazione di Apple, che ti chiederà la password del Mac"
-msgstr "si apre l'installazione di Apple, che ti chiederà la password del Mac"
+msgid "Si apre l’installazione di Apple, che ti chiede la password del Mac."
+msgstr "Si apre l’installazione di Apple, che ti chiede la password del Mac."
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "si apre qui"
@@ -9995,7 +10041,6 @@ msgstr "Simboli"
 msgid "Sintesi del contesto"
 msgstr "Sintesi del contesto"
 
-#: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Sistema"
 msgstr "Sistema"
@@ -10265,6 +10310,10 @@ msgid "Sto guardando…"
 msgstr "Sto guardando…"
 
 #: src/renderer/src/lib/guide-scene.ts
+msgid "Sto scaricando il mio cervello."
+msgstr "Sto scaricando il mio cervello."
+
+#: src/renderer/src/lib/guide-scene.ts
 msgid "Sto sistemando la scrivania…"
 msgstr "Sto sistemando la scrivania…"
 
@@ -10443,6 +10492,10 @@ msgstr "Tetto orario raggiunto (40 messaggi di bot in un’ora): i turni del gru
 msgid "Ti chiedo"
 msgstr "Ti chiedo"
 
+#: src/renderer/src/components/GuideView.tsx
+msgid "Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi."
+msgstr "Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi."
+
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tipo"
@@ -10620,8 +10673,8 @@ msgid "Troppo grande per l'anteprima ({0})"
 msgstr "Troppo grande per l'anteprima ({0})"
 
 #: src/renderer/src/components/GuideModelStep.tsx
-msgid "trovato"
-msgstr "trovato"
+msgid "Trovato"
+msgstr "Trovato"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "tu"
@@ -10729,6 +10782,7 @@ msgstr "Tutti gli allegati"
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Tutti i bot"
 msgstr "Tutti i bot"
 
@@ -10763,8 +10817,8 @@ msgid "Tutto"
 msgstr "Tutto"
 
 #: src/renderer/src/components/GuideView.tsx
-msgid "Tutto pronto."
-msgstr "Tutto pronto."
+msgid "Tutto pronto"
+msgstr "Tutto pronto"
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Tutto quello che resta nel computer isolato lo fa da sola. Fuori dal computer chiede."
@@ -10842,8 +10896,8 @@ msgid "Un altro server"
 msgstr "Un altro server"
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
-msgstr "Un computer tutto suo, dentro il tuo Mac: lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
+msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
+msgstr "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -12369,7 +12423,8 @@ msgstr "(facoltativa)"
 msgid "{step} di 3"
 msgstr "{step} di 3"
 
-#: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/JobCost.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "{tokens} token"
 msgstr "{tokens} token"
 
@@ -12378,6 +12433,7 @@ msgid "Apri bot"
 msgstr "Apri bot"
 
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/GuideView.tsx
 msgid "Azzurro"
 msgstr "Azzurro"
 
@@ -12430,6 +12486,7 @@ msgid "Menta"
 msgstr "Menta"
 
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/GuideView.tsx
 msgid "Miele"
 msgstr "Miele"
 
@@ -12442,6 +12499,7 @@ msgid "Per iniziare basta il nome."
 msgstr "Per iniziare basta il nome."
 
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/GuideView.tsx
 msgid "Pesca"
 msgstr "Pesca"
 
@@ -12704,6 +12762,7 @@ msgid "Scegli una posizione esterna al profilo."
 msgstr "Scegli una posizione esterna al profilo."
 
 #: src/renderer/src/components/BotTeamModels.tsx
+#: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Scelta non salvata. Riprova."
 msgstr "Scelta non salvata. Riprova."
 
@@ -12719,7 +12778,7 @@ msgstr "Attendi la verifica…"
 msgid "Prepara la chiave"
 msgstr "Prepara la chiave"
 
-#: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/JobCost.tsx
 msgid "Modello locale, o prezzo non noto"
 msgstr "Modello locale, o prezzo non noto"
 
@@ -12922,6 +12981,10 @@ msgstr "Copia non salvata. Controlla lo spazio e la cartella, poi riprova."
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
 msgstr "Questa cartella non è una copia di Homun, oppure è incompleta o modificata."
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Questa chiave non funziona: {providerLabel} risponde «non autorizzata». Controlla di averla copiata intera."
+msgstr "Questa chiave non funziona: {providerLabel} risponde «non autorizzata». Controlla di averla copiata intera."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Memoria comune. Vale per tutti i tuoi assistenti, anche quelli già presenti:"
@@ -13137,14 +13200,6 @@ msgstr "Tutti i file degli assistenti: il loro computer non era disponibile"
 msgid "copyFile.archivedTeam"
 msgstr "team archiviato"
 
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "adatto ai lavori"
-msgstr "adatto ai lavori"
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "adatto ai lavori · consigliato"
-msgstr "adatto ai lavori · consigliato"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobNews"
@@ -13176,14 +13231,6 @@ msgstr "Installare il sistema Linux consigliato da Apple? Verrà scaricato (circ
 msgid "Manca il sistema Linux consigliato da Apple"
 msgstr "Manca il sistema Linux consigliato da Apple"
 
-#: src/renderer/src/components/GuideView.tsx
-msgid "Manca solo il modello."
-msgstr "Manca solo il modello."
-
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "non adatto ai lavori"
-msgstr "non adatto ai lavori"
-
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
 msgstr "Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada."
@@ -13202,17 +13249,13 @@ msgstr "Prepara una lista di controllo per iniziare bene la settimana in ufficio
 msgid "Puoi già iniziare."
 msgstr "Puoi già iniziare."
 
-#: src/renderer/src/components/GuideComputerStep.tsx
-msgid "scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)"
-msgstr "scarico da GitHub lo strumento di Apple che fa funzionare questo computer (170 MB, firmato da Apple)"
-
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Scarico il sistema"
 msgstr "Scarico il sistema"
 
 #: src/renderer/src/components/GuideComputerStep.tsx
-msgid "scarico il sistema Linux consigliato da Apple"
-msgstr "scarico il sistema Linux consigliato da Apple"
+msgid "Scarico il sistema Linux consigliato da Apple."
+msgstr "Scarico il sistema Linux consigliato da Apple."
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Scegli il modello"

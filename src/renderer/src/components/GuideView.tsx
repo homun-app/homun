@@ -1,10 +1,7 @@
-// G2 (fase guida): la guida diventa una SCENA, secondo il mockup approvato
-// (fixtures/guida-mockup): a sinistra la mascotte Bot VERA del bot
-// principale (famiglia e colore veri, sguardo che segue il mouse), grande e
-// sospesa, con la nuvoletta della frase sopra e l'ombra che respira sotto;
-// a destra la colonna dei controlli — l'avanzamento a puntini con la lingua,
-// il contenuto del passo, la navigazione in basso. Fondo unico
-// (--background), aria nella colonna, niente riquadri.
+// La guida è una SCENA, secondo i mockup approvati il 27 dicembre: a sinistra
+// la mascotte VERA del bot principale (forma e colore veri, sguardo che segue
+// il mouse) con la nuvoletta della frase; a destra l'avanzamento a puntini con
+// la lingua, il contenuto del passo e la navigazione in basso.
 // L'umore e la frase vengono dalle funzioni pure guideMood/guideBubble
 // (lib/guide-scene): testi d'interfaccia Lingui, mai messaggi del bot.
 // I passi: Tu (welcome), Modello, Permessi, Pronto (solo UI) — lo stato
@@ -33,8 +30,12 @@ import { GuideModelStep, type ModelStepFacts } from './GuideModelStep'
 import { GuideComputerStep } from './GuideComputerStep'
 // G6: l'arrivo in chat — la mascotte vola dalla scena al pannello del bot
 import { stashMascotFlight } from '../lib/guide-arrival'
+import { cn } from '../lib/utils'
+import { GuideStep, StepRow } from './ui/step-row'
 import { Button } from './ui/button'
-import { Text } from './ui/text'
+import { Field } from './ui/field'
+import { Input } from './ui/input'
+import { Select } from './ui/select'
 
 /**
  * L'ordine dei passi della guida nella UI («Pronto» è solo UI, G6). OB2: il
@@ -44,77 +45,27 @@ import { Text } from './ui/text'
 const UI_STEPS: readonly GuideUiStep[] = ['welcome', 'model', 'computer', 'approvals', 'ready']
 
 /**
- * La scena a sinistra: nuvoletta, mascotte, ombra, nome. Le misure seguono
- * il mockup (460 px nella finestra larga, 320 fra 900 e 1100, 200 sotto) —
- * la larghezza arriva dallo store, che App aggiorna al resize.
+ * La scena a sinistra: nuvoletta, mascotte da 220, nome. Prende il 40% della
+ * finestra sul fondo tenue; sotto i 1000 px lascia tutto lo spazio al passo.
  */
-function SceneColumn({ phrase, bubbleKey, mood, avatar, displayName, width, mascotSize, stacked }: {
+function SceneColumn({ phrase, bubbleKey, mood, avatar, displayName }: {
   phrase: string
   bubbleKey: string
   mood: ReturnType<typeof guideMood>
   avatar: { family: ReturnType<typeof appearance>['family']; color: ReturnType<typeof appearance>['color'] }
   displayName: string
-  width: number
-  mascotSize: number
-  stacked: boolean
 }) {
-  const shadowWidth = Math.round((mascotSize / 460) * 260)
-  // GC1: l'umore è leggibile anche da fuori (data-mood), per la sonda
-  const mascot = (
-    <div className="guide-float" data-mood={mood}>
-      <Bot primary family={avatar.family} color={avatar.color} state={mood} size={mascotSize} label={displayName} />
-    </div>
-  )
-  const shadow = (
-    // GC4: il colore dell'ombra sta nel CSS (qui solo le misure): nel tema
-    // scuro la variante .dark la rende un alone chiaro molto tenue, quella
-    // scura sparisce sul fondo scuro
-    <div
-      className="guide-shadow"
-      aria-hidden
-      style={{
-        width: shadowWidth,
-        height: Math.max(12, Math.round((mascotSize / 460) * 24)),
-        borderRadius: '50%',
-        marginTop: stacked ? 4 : 6
-      }}
-    />
-  )
-  const bubble = (
-    <div key={bubbleKey} className="guide-bubble-pop relative max-w-md rounded-surface bg-card px-6 py-4 text-title shadow-soft">
-      <span className="font-display font-medium">{phrase}</span>
-      {/* la punta della nuvoletta, verso la mascotte: in basso quando la
-          nuvoletta sta SOPRA (affiancata), a sinistra quando sta a DESTRA
-          della mascotte (layout impilato, GC4) */}
-      <span
-        aria-hidden
-        // la punta: un quadrato da 16 ruotato (fase design: le misure dalla scala — prima 18 con uno sporgimento di 9, scritti a mano)
-          className={`absolute size-4 rotate-45 rounded-control bg-card ${stacked ? '-left-2 top-1/2 -translate-y-1/2' : '-bottom-2 left-1/2 -translate-x-1/2'}`}
-      />
-    </div>
-  )
-  if (stacked) {
-    // finestra stretta: la mascotte va sopra, con la nuvoletta accanto
-    return (
-      <div className="relative flex shrink-0 items-end justify-center gap-5 px-6 pt-12" data-testid="guide-scene">
-        <div data-col-head="guida" className="drag-region absolute inset-x-0 top-0 h-col-head" style={{ paddingLeft: SIDEBAR_HEAD_PAD }} aria-hidden />
-        <div className="flex flex-col items-center">{mascot}{shadow}</div>
-        <div className="flex min-w-0 flex-1 justify-start pb-8">
-          <div className="max-w-md text-reading [&_span]:text-reading">{bubble}</div>
-        </div>
-        <p className="sr-only">{displayName}</p>
-      </div>
-    )
-  }
   return (
-    <div className="relative flex shrink-0 flex-col items-center justify-center" style={{ width }} data-testid="guide-scene">
-      {/* spazio ai semafori di macOS: fascia di trascinamento — la riga di 52 di OGNI colonna (DS3) */}
+    <aside className="relative flex w-2/5 shrink-0 flex-col items-center justify-center gap-page-margin bg-muted p-10 text-chat" data-testid="guide-scene">
+      {/* spazio ai semafori di macOS: fascia di trascinamento */}
       <div data-col-head="guida" className="drag-region absolute inset-x-0 top-0 h-col-head" style={{ paddingLeft: SIDEBAR_HEAD_PAD }} aria-hidden />
-      <div className="absolute left-16 right-16 top-[62px] flex justify-center">{bubble}</div>
-      <div className="mt-16">{mascot}</div>
-      {shadow}
-      <p className="mt-4 font-display text-title font-semibold">{displayName}</p>
-    </div>
+      <div key={bubbleKey} className="guide-bubble guide-bubble-pop rounded-surface border border-input bg-popover px-card-inset py-3 text-bubble">{phrase}</div>
+      {/* GC1: l'umore è leggibile anche da fuori (data-mood), per la sonda */}
+      <div data-mood={mood} className="guide-mascot">
+        <Bot primary family={avatar.family} color={avatar.color} state={mood} size={220} label={displayName} />
+      </div>
+      <span className="font-medium">{displayName}</span>
+    </aside>
   )
 }
 
@@ -135,19 +86,14 @@ function StepDots({ current, reachedEnd, withComputer }: { current: GuideUiStep;
   }
   const idx = visible.findIndex((step) => step === current)
   return (
-    <div className="flex items-center gap-3" data-testid="guide-rail" aria-label={t`Avanzamento`}>
+    <div className="flex min-w-0 items-center gap-card-inset" data-testid="guide-rail" aria-label={t`Avanzamento`}>
       {visible.map((s, i) => {
         const cur = i === idx && !reachedEnd
         const done = i < idx || reachedEnd
         return (
-          <span key={s} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className={`h-2 rounded-full transition-all ${cur ? 'w-6' : 'w-2'} ${cur || done ? 'bg-primary' : 'bg-border'}`}
-            />
-            <span className={`text-small ${cur ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground'}`}>
-              {labels[s]}
-            </span>
+          <span key={s} aria-current={cur ? 'step' : undefined} className={cn('flex items-center gap-btn-gap', !cur && 'text-muted-foreground')}>
+            <span aria-hidden className={cn('guide-dot', cur && 'guide-dot-now', cur || done ? 'bg-primary' : 'bg-input')} />
+            {labels[s]}
           </span>
         )
       })}
@@ -155,21 +101,10 @@ function StepDots({ current, reachedEnd, withComputer }: { current: GuideUiStep;
   )
 }
 
-/** Il guscio di un passo: entra con la piccola animazione della scena. */
-function StepPanel({ stepKey, children, testId }: { stepKey: string; children: React.ReactNode; testId: string }) {
-  return (
-    <div key={stepKey} className="guide-stepin flex w-full max-w-xl flex-col gap-8 text-left" data-testid={testId}>
-      {children}
-    </div>
-  )
-}
-
 /**
- * G3: il passo «Tu» — il nome e la faccia del bot principale, secondo il
- * mockup: campo nome (max 40, vuoto = «Bot»), le 5 famiglie come piastrelle
- * col Bot piccolo da 62 px nel colore scelto, i 7 colori come tondi da 34 px
- * col doppio anello sul selezionato. Ogni scelta è IMMEDIATA sulla mascotte
- * grande (la bozza vive in GuideView) e fa il lampo felice (~1 s).
+ * G3: il passo «Tu» — il nome (max 40, vuoto = «Bot»), le 5 forme col Bot
+ * piccolo nel colore scelto e i 7 colori. Ogni scelta è IMMEDIATA sulla
+ * mascotte grande (la bozza vive in GuideView) e fa il lampo felice (~1 s).
  */
 function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, onConfirm }: {
   name: string
@@ -189,31 +124,25 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
     pixel: t`Gemma`
   }
   const colorLabels: Record<BotColor, string> = {
-    c1: t`Arancio`, c2: t`Rosa`, c3: t`Verde`, c4: t`Blu`, c5: t`Giallo`, c6: t`Turchese`, c7: t`Lavanda`
+    c1: t`Pesca`, c2: t`Rosa`, c3: t`Verde`, c4: t`Azzurro`, c5: t`Miele`, c6: t`Turchese`, c7: t`Lavanda`
   }
   return (
-    <StepPanel stepKey="welcome" testId="guide-step-welcome">
-      <div className="flex flex-col gap-4">
-        <h1 className="m-0 font-display text-page font-semibold">{t`Diamo una faccia al tuo bot`}</h1>
-        <Text size="reading" tone="muted" shrink={false} className="m-0">
-          {t`È il tuo punto di contatto in Homun: ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi.`}
-        </Text>
-      </div>
-      <Text as="label" weight="semibold" shrink={false} className="flex flex-col gap-2">
-        {t`Come si chiama?`}
-        <input
+    <GuideStep testId="guide-step-welcome" titolo={t`Diamo una faccia al tuo bot`}
+      frase={t`Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quando vuoi.`}>
+      <Field label={t`Come si chiama?`} htmlFor="guide-name">
+        <Input
+          id="guide-name"
           data-testid="guide-name-input"
-          className="rounded-surface bg-card px-4 py-3 text-title font-medium text-foreground outline-none"
           placeholder={t`Bot`}
           maxLength={GUIDE_NAME_MAX}
           value={name}
           onChange={(e) => onName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onConfirm() } }}
         />
-      </Text>
-      <div className="flex flex-col gap-4">
-        <Text as="span" weight="semibold" shrink={false}>{t`Che aspetto ha?`}</Text>
-        <div className="grid grid-cols-5 gap-4">
+      </Field>
+      <div className="flex flex-col gap-nav-inset">
+        <span className="flex h-5.5 items-center text-body font-medium">{t`Che aspetto ha?`}</span>
+        <div className="flex flex-wrap gap-2">
           {BOT_FAMILIES.map((f) => (
             <button
               key={f}
@@ -221,15 +150,15 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
               data-testid={`guide-family-${f}`}
               aria-pressed={family === f}
               aria-label={familyLabels[f]}
-              className={`flex min-h-[44px] flex-col items-center gap-2 rounded-surface px-2 pb-2 pt-3 transition ${family === f ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'hover:bg-accent/60'}`}
+              className={cn('flex h-23 w-22 cursor-pointer flex-col items-center justify-center gap-2 rounded-menu border text-small transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', family === f ? 'border-primary' : 'border-transparent')}
               onClick={() => onPickFamily(f)}
             >
-              <Bot primary family={f} color={color} state="idle" size={62} track={false} />
-              <Text as="span" size="caption" shrink={false}>{familyLabels[f]}</Text>
+              <Bot primary family={f} color={color} state="idle" size={36} track={false} />
+              <span className="flex h-5.5 items-center">{familyLabels[f]}</span>
             </button>
           ))}
         </div>
-        <div className="bot-primary-swatches mt-2 flex gap-2">
+        <div className="bot-primary-swatches flex flex-wrap gap-2">
           {BOT_COLORS.map((c) => (
             <button
               key={c}
@@ -237,19 +166,15 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
               data-testid={`guide-color-${c}`}
               aria-pressed={color === c}
               aria-label={colorLabels[c]}
-              className="grid size-11 shrink-0 place-items-center rounded-full transition hover:scale-105"
+              className={cn('size-8.5 shrink-0 cursor-pointer rounded-full border-2 p-seg-pad transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', color === c ? 'border-foreground' : 'border-transparent hover:border-input')}
               onClick={() => onPickColor(c)}
             >
-              {/* il tondo visibile è da 34 px (mockup), il bersaglio del clic 44 */}
-              <span
-                className={`size-[34px] rounded-full ${color === c ? 'shadow-[0_0_0_3px_var(--background),0_0_0_5px_var(--foreground)]' : ''}`}
-                style={{ background: `var(--bot-soft-${c})` }}
-              />
+              <span className="block size-full rounded-full" style={{ background: `var(--bot-soft-${c})` }} />
             </button>
           ))}
         </div>
       </div>
-    </StepPanel>
+    </GuideStep>
   )
 }
 
@@ -290,14 +215,8 @@ function ApprovalsStep({ modelReady, chosen, onChoose }: {
   ]
   const choices = approvalsChoices(modelReady)
   return (
-    <StepPanel stepKey="approvals" testId="guide-step-approvals">
-      <div className="flex flex-col gap-4">
-        <h1 className="m-0 font-display text-page font-semibold">{t`Quanto posso fare da solo?`}</h1>
-        <Text size="reading" tone="muted" shrink={false} className="m-0">
-          {t`Lo cambi quando vuoi da Impostazioni › Approvazioni.`}
-        </Text>
-      </div>
-      <div className="flex w-full flex-col gap-3">
+    <GuideStep testId="guide-step-approvals" titolo={t`Quanto posso fare da solo?`} frase={t`Lo cambi quando vuoi da Impostazioni, Approvazioni.`}>
+      <div className="flex flex-col gap-3">
         {cards.map((c) => {
           const enabled = c.id === 'ask' || modelReady
           return (
@@ -307,38 +226,39 @@ function ApprovalsStep({ modelReady, chosen, onChoose }: {
               data-testid={`guide-approvals-${c.id}`}
               aria-pressed={chosen === c.id}
               disabled={!enabled}
-              className={`flex min-h-[44px] flex-col gap-2 rounded-surface px-6 py-5 text-left transition ${chosen === c.id ? 'bg-card shadow-[0_0_0_2px_var(--foreground)]' : 'bg-card/55 hover:bg-card dark:bg-card'} ${enabled ? '' : 'cursor-not-allowed opacity-55'}`}
+              className={cn('w-full rounded-choice border px-4 py-btn-inset text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                chosen === c.id ? 'border-primary inset-ring-1 inset-ring-primary' : 'border-input',
+                enabled ? 'cursor-pointer hover:bg-accent' : 'cursor-not-allowed')}
               onClick={() => { if (enabled) onChoose(c.id) }}
             >
-              <span className="font-display text-title font-semibold">{c.title}</span>
-              <Text as="span" tone="muted" shrink={false}>{c.desc}</Text>
-              <Text as="span" size="small" shrink={false} className="mt-2 flex flex-col gap-1">
-                <span><b className="text-guide-good">{t`Da solo`}</b> · {c.alone}</span>
-                <span><b>{t`Ti chiedo`}</b> · {c.ask}</span>
-              </Text>
-              {!enabled && (
-                <Text as="span" size="small" tone="destructive" shrink={false}>{t`Serve un modello: torna indietro e collegane uno`}</Text>
-              )}
+              <span className={cn('block', !enabled && 'opacity-45')}>
+                <span className="flex h-6 items-start text-bubble font-medium">{c.title}</span>
+                <span className="block pb-nav-inset text-muted-foreground">{c.desc}</span>
+                <span className="guide-limits grid gap-x-2 gap-y-1 text-body">
+                  <span className="text-muted-foreground">{t`Da solo`}</span><span>{c.alone}</span>
+                  <span className="text-muted-foreground">{t`Ti chiedo`}</span><span>{c.ask}</span>
+                </span>
+              </span>
+              {!enabled && <span className="block pt-2 text-body text-destructive">{t`Serve un modello: torna indietro e collegane uno`}</span>}
             </button>
           )
         })}
       </div>
-    </StepPanel>
+    </GuideStep>
   )
 }
 
 /**
  * G6: il passo «Pronto» (SOLO della UI: la sequenza del daemon non cambia) —
- * «Tutto pronto.», tre righe di riepilogo (il tuo bot, il modello o «da
- * scegliere», i permessi) e il bottone «Apri la chat», che fa l'avanzare di
- * approvals e porta in chat (la mascotte ci vola, FLIP in lib/guide-arrival).
+ * il riepilogo (il tuo bot, il modello, il computer, i permessi) e «Apri la
+ * chat», che fa l'avanzare di approvals e porta in chat (la mascotte ci
+ * vola, FLIP in lib/guide-arrival).
  */
 function ReadyStep({ modelReady, chosen, computer, onChooseModel }: { modelReady: boolean; chosen: 'ask' | 'auto' | null; computer: 'off' | 'ready' | 'preparing' | 'todo'; onChooseModel(): void }) {
   const { t } = useLingui()
   const [summary, setSummary] = useState<{ model: string; approvals: 'ask' | 'auto' } | null>(null)
   const agents = useStore((st) => st.agents)
   const mainAgentId = useStore((st) => st.mainAgentId)
-  const providers = useStore((st) => st.providers)
   const main = agents.find((a) => a.id === mainAgentId) ?? null
   const avatar = main ? appearance(main, agents, mainAgentId) : { family: 'h-creature' as const, color: 'c3' as const }
   useEffect(() => {
@@ -347,59 +267,45 @@ function ReadyStep({ modelReady, chosen, computer, onChooseModel }: { modelReady
       const mm = await api.settingsGet<MainModel | null>('models.main', null).catch(() => null)
       const mode = chosen ?? await api.settingsGet<'ask' | 'auto' | null>('approvals.mode', null).catch(() => null)
       if (!alive) return
-      const modelName = mm && modelReady
-        ? `${providers.find((p) => p.id === mm.providerId)?.name ?? mm.providerId} · ${mm.model}`
-        : null
-      setSummary({ model: modelName ?? t`da scegliere`, approvals: mode === 'auto' ? 'auto' : 'ask' })
+      setSummary({ model: mm && modelReady ? mm.model : t`Da scegliere`, approvals: mode === 'auto' ? 'auto' : 'ask' })
     })()
     return () => { alive = false }
-  }, [chosen, modelReady, providers, t])
+  }, [chosen, modelReady, t])
   const familyLabel = avatar.family === 'h-creature' ? t`Arco`
     : avatar.family === 'h-robo' ? t`Capsula`
       : avatar.family === 'h-device' ? t`Onda`
         : avatar.family === 'jelly' ? t`Cerchio` : t`Gemma`
-  const colorLabel = avatar.color === 'c1' ? t`Arancio`
+  const colorLabel = avatar.color === 'c1' ? t`Pesca`
     : avatar.color === 'c2' ? t`Rosa`
       : avatar.color === 'c3' ? t`Verde`
-        : avatar.color === 'c4' ? t`Blu`
-          : avatar.color === 'c5' ? t`Giallo`
+        : avatar.color === 'c4' ? t`Azzurro`
+          : avatar.color === 'c5' ? t`Miele`
             : avatar.color === 'c6' ? t`Turchese` : t`Lavanda`
+  const name = main?.name ?? 'Bot'
   const rows: Array<{ test: string; k: string; v: string; ok: boolean }> = [
-    { test: 'guide-summary-bot', k: t`Il tuo bot`, v: `${main?.name ?? 'Bot'} · ${familyLabel}, ${colorLabel.toLowerCase()}`, ok: true },
+    { test: 'guide-summary-bot', k: t`Il tuo bot`, v: `${name}, ${familyLabel.toLowerCase()} ${colorLabel.toLowerCase()}`, ok: true },
+    { test: 'guide-summary-model', k: t`Modello`, v: summary?.model ?? t`Da scegliere`, ok: modelReady },
     // OB2: la riga «Computer» c'è quando il passo c'è — pronto, in
     // preparazione (la preparazione prosegue in background) o da preparare
-    ...(computer !== 'off' ? [{ test: 'guide-summary-computer', k: t`Computer`, v: computer === 'ready' ? t`pronto` : computer === 'preparing' ? t`in preparazione` : t`da preparare`, ok: computer === 'ready' }] : []),
-    { test: 'guide-summary-model', k: t`Modello`, v: summary?.model ?? t`da scegliere`, ok: modelReady },
+    ...(computer !== 'off' ? [{ test: 'guide-summary-computer', k: t`Computer`, v: computer === 'ready' ? t`Pronto` : computer === 'preparing' ? t`In preparazione` : t`Da preparare`, ok: computer === 'ready' }] : []),
     { test: 'guide-summary-permissions', k: t`Permessi`, v: (summary?.approvals ?? 'ask') === 'auto' ? t`Fai quello che ti chiedo` : t`Chiedimi prima`, ok: true }
   ]
+  const allReady = computer === 'off' || computer === 'ready'
   return (
-    <StepPanel stepKey="ready" testId="guide-step-ready">
-      <h1 className="m-0 font-display text-page font-semibold">{!modelReady ? t`Manca solo il modello.` : computer === 'off' || computer === 'ready' ? t`Tutto pronto.` : t`Puoi già iniziare.`}</h1>
+    <GuideStep
+      testId="guide-step-ready"
+      titolo={!modelReady ? t`Manca solo il modello` : allReady ? t`Tutto pronto` : t`Puoi già iniziare`}
+      frase={!modelReady
+        ? t`Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat.`
+        : allReady ? t`Puoi già iniziare.` : undefined}
+    >
       {!modelReady && (
-        <div className="flex flex-col items-start gap-4">
-          <Text size="reading" tone="muted" shrink={false} className="m-0 max-w-md">
-            {t`Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat.`}
-          </Text>
-          <Button className="min-h-11" data-testid="guide-ready-model" onClick={onChooseModel}>{t`Scegli il modello`}</Button>
-        </div>
+        <div><Button variant="secondary" data-testid="guide-ready-model" onClick={onChooseModel}>{t`Scegli il modello`}</Button></div>
       )}
-      <div className="flex flex-col gap-3">
-        {rows.map((r) => (
-          <div key={r.test} data-testid={r.test} className="flex items-center gap-3 rounded-surface bg-card px-4 py-3">
-            <span
-              aria-hidden
-              className={`grid size-[30px] place-items-center rounded-full text-body font-semibold ${r.ok ? 'bg-chart-2/15 text-chart-2' : 'bg-muted text-muted-foreground'}`}
-            >
-              {r.ok ? '✓' : '–'}
-            </span>
-            <span className="flex flex-col">
-              <Text as="span" size="small" tone="muted" shrink={false}>{r.k}</Text>
-              <Text as="span" weight="semibold" truncate shrink={false} className="max-w-full">{r.v}</Text>
-            </span>
-          </div>
-        ))}
+      <div>
+        {rows.map((r) => <StepRow key={r.test} testId={r.test} stato={r.ok ? 'done' : 'missing'} titolo={r.k}>{r.v}</StepRow>)}
       </div>
-    </StepPanel>
+    </GuideStep>
   )
 }
 
@@ -504,10 +410,8 @@ export function GuideView() {
   const bubble = i18n.t(guideBubble(uiStep, facts))
   const bubbleKey = guideBubbleKey(uiStep, facts)
 
-  // le misure della scena secondo la larghezza (mockup: 580/460, 420/320, 200)
-  const stacked = windowWidth < 900
-  const mascotSize = windowWidth >= 1100 ? 460 : windowWidth >= 900 ? 320 : 200
-  const sceneWidth = windowWidth >= 1100 ? 580 : 420
+  // la mascotte lascia il posto al passo quando la finestra è stretta
+  const withScene = windowWidth >= 1000
 
   // ---- la navigazione ----
   // G4: «Continua» del passo Modello è attivo solo col modello pronto (la
@@ -600,6 +504,8 @@ export function GuideView() {
   const continueRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      // a row or a field that already used the key keeps it
+      if (e.defaultPrevented) return
       if (e.key === 'Escape' && canBack) { e.preventDefault(); onBack() }
       if (e.key === 'Enter') {
         const el = e.target as HTMLElement | null
@@ -621,7 +527,7 @@ export function GuideView() {
   useEffect(() => {
     const root = controlsRef.current
     if (!root) return
-    const first = root.querySelector<HTMLElement>('input, select, button:not([disabled])')
+    const first = root.querySelector<HTMLElement>('input, select, button:not([disabled]), [role=button]')
     first?.focus()
   }, [uiStep, backTo])
 
@@ -635,47 +541,31 @@ export function GuideView() {
     setChosenApprovals(mode)
   }
   return (
-    <div
-      className={`${stacked ? 'flex flex-col' : 'flex'} h-screen w-screen overflow-hidden bg-background text-foreground`}
-      data-testid="guide-view"
-    >
-      <SceneColumn
-        phrase={bubble}
-        bubbleKey={bubbleKey}
-        mood={mood}
-        avatar={avatar}
-        displayName={displayName}
-        width={sceneWidth}
-        mascotSize={mascotSize}
-        stacked={stacked}
-      />
-      <div
-        ref={controlsRef}
-        className="flex min-h-0 min-w-0 flex-1 flex-col"
-        style={stacked ? { padding: '18px 32px 28px' } : { padding: '40px 96px 44px 48px' }}
-      >
+    <div className="flex h-screen w-screen overflow-hidden bg-background text-chat text-foreground" data-testid="guide-view">
+      {withScene && <SceneColumn phrase={bubble} bubbleKey={bubbleKey} mood={mood} avatar={avatar} displayName={displayName} />}
+      <main className="flex min-w-0 flex-1 flex-col">
         {/* in alto: l'avanzamento a puntini e la lingua */}
-        <div className="flex h-8 shrink-0 items-center justify-between gap-3">
+        <header className="relative flex h-15 shrink-0 items-center gap-card-inset px-8 text-small" style={withScene ? undefined : { paddingLeft: SIDEBAR_HEAD_PAD }}>
+          <div data-col-head="guida" className="drag-region absolute inset-x-0 top-0 h-col-head" aria-hidden />
           <StepDots current={uiStep} reachedEnd={uiStep === 'ready'} withComputer={sequence.includes('computer')} />
-          <Text as="label" size="small" tone="muted" shrink={false} className="flex shrink-0 items-center gap-2">
-            <Trans>Lingua</Trans>
-            <select
-              className="min-h-[44px] rounded-full bg-card px-3 py-2 text-small text-foreground outline-none"
-              aria-label={t`Lingua`}
-              data-testid="guide-language-select"
-              value={uiLanguage}
-              onChange={(e) => setUiLanguage(e.target.value as UiLanguageSetting)}
-            >
-              <option value="system">{t`Sistema`}</option>
-              {SUPPORTED_UI_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>{l.endonym}</option>
-              ))}
-            </select>
-          </Text>
-        </div>
+          <span className="flex-1" />
+          <Select
+            className="no-drag w-auto"
+            aria-label={t`Lingua`}
+            data-testid="guide-language-select"
+            value={uiLanguage}
+            onChange={(e) => setUiLanguage(e.target.value as UiLanguageSetting)}
+          >
+            {SUPPORTED_UI_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>{l.endonym}</option>
+            ))}
+            <option value="system">{t`Lingua del Mac`}</option>
+          </Select>
+        </header>
 
         {/* al centro: il contenuto del passo */}
-        <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto scroll-thin py-4 px-1">
+        <div className="scroll-thin flex min-h-0 flex-1 overflow-y-auto">
+          <div ref={controlsRef} className="guide-column m-auto flex w-full flex-col px-8 py-6">
           {uiStep === 'welcome' && (
             <WelcomeStep
               name={draftName}
@@ -708,53 +598,19 @@ export function GuideView() {
           )}
           {uiStep === 'computer' && <GuideComputerStep />}
           {daemonStep === 'memory' && (
-            <StepPanel stepKey="memory" testId="guide-step-memory">
-              <h1 className="m-0 font-display text-page font-semibold">{t`Prossimamente`}</h1>
-              <Text size="reading" tone="muted" shrink={false} className="m-0 max-w-md">
-                {t`Questo passo arriva con un aggiornamento prossimo: per ora puoi proseguire.`}
-              </Text>
-            </StepPanel>
+            <GuideStep testId="guide-step-memory" titolo={t`Prossimamente`} frase={t`Questo passo arriva con un aggiornamento prossimo: per ora puoi proseguire.`} />
           )}
+          </div>
         </div>
 
         {/* in basso: la navigazione */}
-        <div className="flex shrink-0 items-center justify-between gap-3">
-          {canBack ? (
-            <button
-              type="button"
-              className="rounded-control px-2 py-3 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-              onClick={onBack}
-              data-testid="guide-back"
-            >
-              ← <Trans>Indietro</Trans>
-            </button>
-          ) : (
-            <span />
-          )}
-          <span className="flex items-center gap-1">
-            {canSkip && (
-              <button
-                type="button"
-                data-testid="guide-skip"
-                className="rounded-control px-4 py-3 text-body font-semibold text-muted-foreground transition hover:text-foreground"
-                onClick={onSkip}
-              >
-                <Trans>Salta per ora</Trans>
-              </button>
-            )}
-            <button
-              type="button"
-              ref={continueRef}
-              data-testid="guide-continue"
-              disabled={nextDisabled}
-              className="rounded-full bg-primary px-8 py-3 text-reading font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-              onClick={onContinue}
-            >
-              {nextLabel}
-            </button>
-          </span>
-        </div>
-      </div>
+        <footer className="flex shrink-0 items-center gap-2 px-8 pt-4 pb-6">
+          {canBack && <Button variant="ghost" onClick={onBack} data-testid="guide-back"><Trans>Indietro</Trans></Button>}
+          <span className="flex-1" />
+          {canSkip && <Button variant="ghost" data-testid="guide-skip" onClick={onSkip}><Trans>Salta per ora</Trans></Button>}
+          <Button ref={continueRef} data-testid="guide-continue" disabled={nextDisabled} onClick={onContinue}>{nextLabel}</Button>
+        </footer>
+      </main>
     </div>
   )
 }
