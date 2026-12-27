@@ -337,10 +337,11 @@ export function orderRows<T extends OrderRow>(rows: T[]): T[] {
   )
 }
 
-/** Il taglio a SIDEBAR_ROW_LIMIT con «Altri N». */
-export function cutRows<T>(rows: T[], expanded: boolean): { visible: T[]; hidden: number } {
-  if (expanded || rows.length <= SIDEBAR_ROW_LIMIT) return { visible: rows, hidden: 0 }
-  return { visible: rows.slice(0, SIDEBAR_ROW_LIMIT), hidden: rows.length - SIDEBAR_ROW_LIMIT }
+/** The first SIDEBAR_ROW_LIMIT rows and, under them, the open one when it is further down: the row you are in is always in sight. */
+export function cutRows<T>(rows: T[], expanded: boolean, isOpen: (row: T) => boolean = () => false): { visible: T[]; hidden: T[] } {
+  if (expanded || rows.length <= SIDEBAR_ROW_LIMIT) return { visible: rows, hidden: [] }
+  const shown = (row: T, i: number): boolean => i < SIDEBAR_ROW_LIMIT || isOpen(row)
+  return { visible: rows.filter(shown), hidden: rows.filter((row, i) => !shown(row, i)) }
 }
 
 /** I membri della squadra aperta: al massimo TEAM_MEMBER_LIMIT più «Altri N». */

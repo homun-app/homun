@@ -147,12 +147,18 @@ describe('il taglio a 5 con «Altri N»', () => {
   it('più di 5 righe: se ne vedono 5, hidden dice quante mancano', () => {
     const cut = cutRows(mk(14), false)
     expect(cut.visible).toHaveLength(5)
-    expect(cut.hidden).toBe(9)
+    expect(cut.hidden).toHaveLength(9)
+  })
+  it('la riga aperta si vede anche se è più in basso, e non si conta fra le nascoste', () => {
+    const cut = cutRows(mk(14), false, (r) => r.id === '9')
+    expect(cut.visible.map((r) => r.id)).toEqual(['0', '1', '2', '3', '4', '9'])
+    expect(cut.hidden).toHaveLength(8)
+    expect(cutRows(mk(14), false, (r) => r.id === '2').visible).toHaveLength(5)
   })
   it('espanso si vedono tutte; 5 o meno non si taglia niente', () => {
     expect(cutRows(mk(14), true).visible).toHaveLength(14)
-    expect(cutRows(mk(3), false).hidden).toBe(0)
-    expect(cutRows(mk(5), false).hidden).toBe(0)
+    expect(cutRows(mk(3), false).hidden).toHaveLength(0)
+    expect(cutRows(mk(5), false).hidden).toHaveLength(0)
   })
 })
 

@@ -1138,6 +1138,10 @@ msgstr "Alternative: via Composio"
 msgid "Alto"
 msgstr "High"
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Altre {hidden}"
+msgstr "{hidden} more"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/RightPanel.tsx

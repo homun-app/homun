@@ -47,7 +47,8 @@ export function SearchWindow({ title, placeholder, value, onChange, onEnter, onC
         onCloseAutoFocus={(e) => { if (keepFocus?.()) e.preventDefault() }}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="flex shrink-0 items-center gap-nav-inset border-b py-2 pl-card-inset pr-2">
-          <SearchField bare value={value} onChange={onChange} onEnter={onEnter} ariaLabel={title} placeholder={placeholder} testId="search-input" autoFocus />
+          {/* no autoFocus: the window focuses its first field once it guards the focus, so what is closing cannot take it away */}
+          <SearchField bare value={value} onChange={onChange} onEnter={onEnter} ariaLabel={title} placeholder={placeholder} testId="search-input" />
           <Button icon size="sm" variant="ghost" aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}><Icon icon={X} /></Button>
         </div>
         <div ref={results} className="flex min-h-0 flex-col gap-4 overflow-y-auto scroll-thin px-2 py-3">{children}</div>
