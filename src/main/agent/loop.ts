@@ -497,8 +497,8 @@ export function resolveApproval(
     // concessione (loginId, origin) — MAI una concessione generica del tool
     const fill = entry?.meta?.fill as { loginId: string; origin: string } | undefined
     if (fill) {
-      // fase 14 (7d-3): concessione (loginId, origin) — mai generica
-      addGrant('fill_credential', `${fill.loginId}|${fill.origin}`)
+      // fase 14 (7d-3): concessione (loginId, origin) — mai generica. For the bot that asked, unless the user chose all of them
+      addGrant('fill_credential', `${fill.loginId}|${fill.origin}`, undefined, undefined, scope?.startsWith('all') ? null : agentId)
     } else if (entry) {
       // fase comandi-mac (CM-B): una card nata PRIMA della fase (il meta
       // macCommandAlwaysAsk di CM6) resta «solo una volta», qualunque cosa

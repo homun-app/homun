@@ -802,9 +802,9 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(modulo('blocked')).toContain('non ferma una copia con un altro nome')
     expect(modulo('needs_approval')).not.toContain('non ferma una copia')
     expect(modulo('always_allow')).toContain('Oggi chiede prima. Con questa regola può non chiedere più.')
-    // sudo e simili: «Consenti sempre» non basta, e la pagina non lo promette
-    expect(modulo('always_allow', 'sudo')).toContain('chiederà comunque ogni volta')
-    expect(modulo('always_allow', 'sudo')).not.toContain('può non chiedere più')
+    // sudo e simili: la regola da sola non basta, ma nel computer isolato può passare: nessuna promessa
+    expect(modulo('always_allow', 'sudo')).toContain('Homun può chiedere comunque')
+    expect(modulo('always_allow', 'sudo')).not.toContain('ogni volta')
     expect(modulo('needs_approval')).not.toContain('Oggi')
     expect(modulo('blocked')).not.toContain('Oggi')
     const fallita = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], ruleError: 'save' })

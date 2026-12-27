@@ -381,7 +381,7 @@ export function runCommandVerdict(
   // What holds for a command no rule names.
   const general = bestRuleMode('', rules, 'run-command') ?? fallback
   // With everything blocked by default, only what a rule names may go on: a line that hides part of itself, or names nothing, does not.
-  if (general === 'blocked' && (a.parseError || a.hasSubstitution || !keys.length)) return denied
+  if ((general === 'blocked' || fallback === 'blocked') && (a.parseError || a.hasSubstitution || !keys.length)) return denied
   // blocked vince su tutto: mai chiedere quello che una regola vieta, nemmeno in una riga che chiederebbe comunque
   const others = new Map(keys.map((k) => [k, otherNamesMode(k, a.commands, rules)]))
   if (keys.some((k) => others.get(k) === 'blocked' || (bestRuleMode(k, rules, 'run-command') ?? fallback) === 'blocked')) return denied
@@ -442,7 +442,8 @@ export function runCommandVerdict(
       continue
     }
     const mode = bestRuleMode(key, rules, 'run-command') ?? fallback
-    if (mode === 'needs_approval' || others.get(key) === 'needs_approval') {
+    // only an explicit yes lets a command go: a saved value nobody recognizes asks
+    if (mode !== 'always_allow' || others.get(key) === 'needs_approval') {
       allCovered = false
       reasons.push(`${key} requires approval`)
       uis.push(ui(UI.approvalRcRequires, { key }))

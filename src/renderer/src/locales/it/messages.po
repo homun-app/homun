@@ -2017,8 +2017,8 @@ msgid "Avvia all’accesso"
 msgstr "Avvia all’accesso"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Avvia altri programmi: nel computer dei bot chiederà comunque ogni volta."
-msgstr "Avvia altri programmi: nel computer dei bot chiederà comunque ogni volta."
+msgid "Avvia altri programmi, quindi Homun può chiedere comunque."
+msgstr "Avvia altri programmi, quindi Homun può chiedere comunque."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Avvia missione"
@@ -9548,6 +9548,10 @@ msgstr "Questo modello è già nell’elenco."
 msgid "Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo."
 msgstr "Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo."
 
+#: src/renderer/src/components/BotControls.tsx
+msgid "Questo modello non ha il livello scelto: Homun lo adatta."
+msgstr "Questo modello non ha il livello scelto: Homun lo adatta."
+
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Questo modello non ha livelli di ragionamento."
 msgstr "Questo modello non ha livelli di ragionamento."
@@ -10739,6 +10743,10 @@ msgstr "Sempre"
 #: src/renderer/src/components/TeamChat.tsx
 msgid "sempre a te"
 msgstr "sempre a te"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Sempre consentito"
+msgstr "Sempre consentito"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Sempre presenti"
@@ -14022,6 +14030,11 @@ msgstr "Cifra i messaggi"
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Cifra i messaggi"
 msgstr "Cifra i messaggi"
+
+#. placeholder {0}: money.format(cap)
+#: src/renderer/src/components/BotTeamModels.tsx
+msgid "Cifra non salvata. Vale ancora {0}."
+msgstr "Cifra non salvata. Vale ancora {0}."
 
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Alcune chat non sono disponibili. Riprova."
