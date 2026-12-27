@@ -41,7 +41,7 @@
 // disponibile col motivo «space» e il resto di Homun funziona.
 import { createHash } from 'node:crypto'
 import { BACKUP_MESSAGE, BACKUP_WARNING, assertLiveProfile } from './recovery-guard'
-import { writeFileSync, copyFileSync, cpSync, createReadStream, existsSync, readdirSync, renameSync, rmSync, statSync, mkdtempSync } from 'node:fs'
+import { writeFileSync, readFileSync, copyFileSync, cpSync, createReadStream, existsSync, readdirSync, renameSync, rmSync, statSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -275,10 +275,25 @@ export function backupLogLine(info: { dir: string; fromSchema: number; toSchema:
   return `[sandbotd] memoria: copia delle celle prima dell’aggiornamento del motore (schema ${info.fromSchema} → ${info.toSchema}, ${info.files} file) in ${info.dir}`
 }
 
+const VERSION_FILE = 'memory-engine-version'
+/** The engine that last opened this archive, null when nobody wrote it down. */
+export function lastEngineVersion(dataDir: string): string | null {
+  try { return readFileSync(join(dataDir, VERSION_FILE), 'utf8').trim() || null } catch { return null }
+}
+/** Only after a successful opening: until then the copy is still the one to go back to. */
+export function noteEngineVersion(dataDir: string, version: string): void {
+  if (lastEngineVersion(dataDir) === version) return
+  const tmp = join(dataDir, `.${VERSION_FILE}-${process.pid}`)
+  writeFileSync(tmp, version + '\n', { mode: 0o600 })
+  renameSync(tmp, join(dataDir, VERSION_FILE))
+}
+
 export interface BackupOpts {
   dataDir: string
   /** Lo schema delle celle che il motore sostiene (buildInfo().schema): più vecchie sono quelle da migrare. */
   engineSchema: number
+  /** The engine about to open: one that never opened this archive gets a copy first, even with the same schema. */
+  engineVersion?: string
   now?: Date
   /** La copia stessa (i test la rompono apposta): di default cpSync ricorsivo. */
   copy?: (from: string, to: string) => void
@@ -321,7 +336,11 @@ export async function backupCellsBeforeMigration(opts: BackupOpts): Promise<Back
     fromSchema = Math.max(fromSchema, read.schema)
   }
   if (tooNew) return { kind: 'too-new', file: tooNew.file, schema: tooNew.schema }
-  if (!older.length) return { kind: 'none' }
+  if (!older.length) {
+    if (opts.engineVersion === undefined || lastEngineVersion(dataDir) === opts.engineVersion) return { kind: 'none' }
+    older.push(...files)
+    fromSchema = engineSchema
+  }
   // A legacy backup without a registry remains compatible with the legacy
   // rollback. Never reuse an unmarked registry or a different registry state.
   const registryFiles = (dir: string) => readdirSync(dir).filter(name => /^grants\.db($|-)/i.test(name)).sort()

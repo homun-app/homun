@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
 import { enqueueJob } from '../store/jobs'
 import { assertLiveProfile } from './recovery-guard'
-import { backupCellsBeforeMigration, CELLS_DIR, readCellSchema } from './cell-backup'
+import { backupCellsBeforeMigration, CELLS_DIR, noteEngineVersion, readCellSchema } from './cell-backup'
 import { settleLogLine, settleStoppedArchive } from './archive-settle'
 
 // ---- il contratto (docs/node.md e index.d.ts di engramma-node v0.4.1) ----
@@ -502,9 +502,10 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
     }
     let backup: MemoryBackupInfo | undefined
     if (toSchema !== null) {
-      const copy = await backupCellsBeforeMigration({ dataDir: opts.dataDir, engineSchema: toSchema, ...(opts.now ? { now: opts.now } : {}) })
+      const copy = await backupCellsBeforeMigration({ dataDir: opts.dataDir, engineSchema: toSchema, engineVersion: mod.version(), ...(opts.now ? { now: opts.now } : {}) })
       if (copy.kind === 'no-space') {
-        const detail = `the cells are at schema ${copy.fromSchema}, this engine updates them to ${toSchema}, and the copy that must come first needs ${copy.neededBytes} bytes free (${copy.freeBytes ?? 'unknown'} free now)`
+        const why = copy.fromSchema === toSchema ? `engine ${mod.version()} never opened this memory` : `the cells are at schema ${copy.fromSchema}, this engine updates them to ${toSchema}`
+        const detail = `${why}, and the copy that must come first needs ${copy.neededBytes} bytes free (${copy.freeBytes ?? 'unknown'} free now)`
         state = { kind: 'failed', reason: 'space', detail, neededBytes: copy.missingBytes }
         return unavailable('space', detail, copy.missingBytes)
       }
@@ -534,6 +535,8 @@ export function openMemoryEngine(opts: { dataDir: string; embedder?: 'builtin' |
         await engine.close()
         return stopBeforeOpen(null)
       }
+      // A missing note only means one more copy at the next start.
+      try { noteEngineVersion(opts.dataDir, mod.version()) } catch { /* disk full or read only */ }
       state = { kind: 'open', engine, root, version: mod.version(), schema: toSchema, cells: new Map() }
       return { available: true, version: mod.version(), model: await engine.modelStatus(), ...(backup ? { backup } : {}), ...(settled ? { settled } : {}) }
     } catch (e) {

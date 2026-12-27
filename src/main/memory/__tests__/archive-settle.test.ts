@@ -269,6 +269,7 @@ describe('opening the engine on an interrupted archive', () => {
 
   it('does not settle for an engine that recovers the cells itself', async () => {
     crashedCell(cells, 'utente'); const e = await engineWith(false)
+    writeFileSync(join(dir, 'memory-engine-version'), 'test\n')
     expect((await e.openMemoryEngine({ dataDir: dir, now: NOW })).settled).toBeUndefined()
     await e.closeMemoryEngine()
     expect(existsSync(join(dir, BACKUP))).toBe(false)

@@ -54,7 +54,8 @@ const ENGINE_SCHEMA: number = (await (await eng()).engrammaModule())!.buildInfo!
 
 const sha = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
 /** I nomi dei file di una cartella, in ordine. */
-const nomi = (dir: string): string[] => readdirSync(dir).sort()
+// The note of the engine version has its own test
+const nomi = (dir: string): string[] => readdirSync(dir).filter((n) => n !== 'memory-engine-version').sort()
 /** I file di una cartella col loro hash: com'erano, byte per byte. */
 const impronta = (dir: string): string[] => nomi(dir).map((n) => (statSync(join(dir, n)).isFile() ? `${n} ${sha(join(dir, n))}` : `${n}/`))
 /** Una cartella dati con le celle v0.4.3 della cella d'oro. */
@@ -259,6 +260,36 @@ describe('E1: la copia delle celle prima della prima apertura col motore nuovo',
     expect(sha(join(dir, COPIA, COPIA_CELL))).toBe(GOLDEN_SHA)
     expect(sha(join(dir, COPIA + '-2', COPIA_CELL))).toBe(dopo)
     expect(await run()).toMatchObject({ kind: 'skipped', dir: join(dir, COPIA + '-2') })
+  })
+
+  it('a version that never opened this memory finds a checked copy made first, once, also with the same schema', async () => {
+    const e = await eng(), m = await cb()
+    const dir = join(ROOT, 'versione-nuova')
+    expect((await e.openMemoryEngine({ dataDir: dir, now: GIORNO })).backup).toBeUndefined()
+    await (await e.userCell(null)).put({ body: 'nota di oggi', source: 's', confidence: 'stated' })
+    await e.closeMemoryEngine()
+    const now = m.lastEngineVersion(dir)
+    expect(now).toBeTruthy()
+    m.noteEngineVersion(dir, '0.0.1')
+    const first = (await e.openMemoryEngine({ dataDir: dir, now: GIORNO })).backup
+    expect(first).toMatchObject({ fromSchema: ENGINE_SCHEMA, toSchema: ENGINE_SCHEMA })
+    expect(readdirSync(join(first!.dir, 'cells'))).toContain('utente.sqlite')
+    await e.closeMemoryEngine()
+    expect(m.lastEngineVersion(dir)).toBe(now)
+    expect((await e.openMemoryEngine({ dataDir: dir, now: GIORNO })).backup).toBeUndefined()
+    await e.closeMemoryEngine()
+    // The rest on an archive nobody has open: after a close the engine may still merge the last writes
+    const still = join(ROOT, 'versione-ferma')
+    cpSync(join(dir, 'memory'), join(still, 'memory'), { recursive: true })
+    m.noteEngineVersion(still, '0.0.1')
+    const asked = { dataDir: still, engineSchema: ENGINE_SCHEMA, engineVersion: '0.0.2', now: GIORNO }
+    // A copy that cannot be made leaves nothing behind and the old version noted
+    expect(await m.backupCellsBeforeMigration({ ...asked, copy: () => { throw Error('full') } })).toMatchObject({ kind: 'failed' })
+    expect(nomi(still)).toEqual(['memory'])
+    expect(m.lastEngineVersion(still)).toBe('0.0.1')
+    expect(await m.backupCellsBeforeMigration(asked)).toMatchObject({ kind: 'done' })
+    // One that is still good is not made twice
+    expect(await m.backupCellsBeforeMigration(asked)).toMatchObject({ kind: 'skipped' })
   })
 
   it('celle già allo schema del motore, o nessuna cella: nessuna copia', async () => {
