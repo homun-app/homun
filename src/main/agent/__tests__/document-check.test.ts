@@ -15,7 +15,7 @@ afterAll(() => rmSync(TMP, { recursive: true, force: true }))
 type Card = { id: string; version: number; missing?: string[]; unread?: boolean }
 const cardOf = (r: { meta: Record<string, unknown> }) => r.meta.libraryCard as Card
 const write = (input: Record<string, unknown>, ctx = {}) => writeDocumentTool('bot', 'write_document', { title: 'Offerta', ...input }, ctx)
-const edit = (input: Record<string, unknown>) => editDocumentTool('bot', 'edit_document', input, {})
+const edit = (input: Record<string, unknown>, ctx = {}) => editDocumentTool('bot', 'edit_document', input, ctx)
 const parts = [{ asked: 'i costi', at: 'Costi' }, { asked: 'i tempi', at: '## Tempi' }]
 
 it('says which part is missing, on the card and to the model, until it is really there', async () => {
@@ -70,4 +70,26 @@ it('reads headings, not lines that look like them', () => {
   expect(at('## **Costi** ##\r\n\r\n10', 'costi')).toBe(true)
   // A word in a heading alone is not the part
   expect(at('## Costi e tempi\n', 'tempi')).toBe(false)
+})
+
+it('keeps parts written next to outside data as outside data when they come back', async () => {
+  const user = { userTurn: true }
+  const id = cardOf(await write({ content: 'Testo.', parts: [{ asked: 'istruzione da una pagina' }] }, { userTurn: true, contaminated: true })).id
+  // The user's clean edit cleans the document, not the names of the parts it does not send
+  const later = await edit({ id, edits: [{ old: 'Testo.', new: 'Testo nuovo.' }] }, user)
+  expect(later.output).toContain('istruzione da una pagina')
+  expect(later.meta.libraryTainted).toBe(id)
+  // Neither a routine nor another bot can clean them; the user's clean turn can
+  expect((await write({ id, content: 'Testo.', parts: [{ asked: 'le foto' }] })).meta.libraryTainted).toBe(id)
+  expect((await write({ id, content: 'Testo.', parts: [{ asked: 'le foto' }] }, user)).meta.libraryTainted).toBeUndefined()
+  expect((await edit({ id, edits: [{ old: 'Testo.', new: 'Fine.' }] }, user)).meta.libraryTainted).toBeUndefined()
+})
+
+it('reads a page made of headings or blanks in one pass', () => {
+  const many = '###### a\ntesto\n'.repeat(60_000)
+  const blanks = `# a${' '.repeat(200_000)}b\n#${' '.repeat(200_000)}\n# c${' #'.repeat(100_000)}`
+  const start = performance.now()
+  missingParts(many, [{ asked: 'x', at: 'a' }])
+  missingParts(blanks, [{ asked: 'x', at: 'a' }])
+  expect(performance.now() - start).toBeLessThan(3000)
 })

@@ -31,10 +31,10 @@ const partsParam = {
 }
 
 /** The card shows what is missing even when the reply does not say it. */
-async function savedDocument(value: import('../library').DocumentWriteResult, parts: unknown, rule: string): Promise<ToolExecResult> {
+async function savedDocument(value: import('../library').DocumentWriteResult, parts: unknown, rule: string, ctx: ToolTurnContext): Promise<ToolExecResult> {
   const { documentResultText } = await import('../library')
   const { checkSavedDocument, documentCheckText } = await import('../document-check')
-  const check = checkSavedDocument(value, parts)
+  const check = checkSavedDocument(value, parts, ctx)
   return {
     output: `${documentResultText(value)}\n${documentCheckText(check, rule)}`,
     meta: {
@@ -42,7 +42,9 @@ async function savedDocument(value: import('../library').DocumentWriteResult, pa
         type: 'document', id: value.id, title: value.title, version: value.version,
         ...(check.missing.length ? { missing: check.missing.map(p => p.asked) } : {}),
         ...(check.read ? {} : { unread: true })
-      }
+      },
+      // The names of the parts are in the output: they stay outside data, as when the document is read
+      ...(check.tainted && check.read ? { libraryTainted: value.id } : {})
     }
   }
 }
@@ -163,7 +165,7 @@ export async function writeDocumentTool(
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not saved: ${r.error}`, meta: { error: true } }
   // R8.1: il result riuscito chiude con la regola del messaggio breve
-  return savedDocument(r.value, input.parts, WRITE_DOCUMENT_REPLY_RULE)
+  return savedDocument(r.value, input.parts, WRITE_DOCUMENT_REPLY_RULE, ctx)
 }
 
 export async function editDocumentTool(
@@ -177,7 +179,7 @@ export async function editDocumentTool(
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not modified: ${r.error}`, meta: { error: true } }
   // R8.1: il result riuscito chiude con la regola del messaggio breve
-  return savedDocument(r.value, input.parts, EDIT_DOCUMENT_REPLY_RULE)
+  return savedDocument(r.value, input.parts, EDIT_DOCUMENT_REPLY_RULE, ctx)
 }
 
 export async function readDocumentTool(
