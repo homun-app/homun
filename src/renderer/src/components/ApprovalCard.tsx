@@ -36,7 +36,7 @@ import { useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowDown } from 'lucide-react'
-import { useStore, api } from '../store'
+import { useStore, api, cardBotId } from '../store'
 import { describeCron } from '../../../shared/cron-human'
 // fase 17c (C2): il motivo della card si ritraduce dal meta.ui
 // P2 (fase pulizia): col nome dello strumento in parole (toolDisplayName)
@@ -499,13 +499,14 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
   const activeLang = i18n.locale === 'en' ? 'en' : 'it'
   const agents = useStore((s) => s.agents)
   const activeId = useStore((s) => s.activeId)
+  const botId = useStore((s) => cardBotId(s, entry.agentId))
   const approvalsAll = useStore((s) => s.approvalsAll)
   const approvalsSnoozed = useStore((s) => s.approvalsSnoozed)
   const approvalId = entry.meta?.approvalId as string | undefined
   const status = (entry.meta?.status as string | undefined) ?? 'pending'
   // AH2 (fase aiutanti): la card del figlio nella chat del padre porta il
   // TITOLO dell'aiutante, non il nome del bot attivo (il figlio non è in roster)
-  const agentName = ownerName ?? agents.find((a) => a.id === activeId)?.name ?? ''
+  const agentName = ownerName ?? agents.find((a) => a.id === botId)?.name ?? ''
 
   // R3 (fase app — ritocchi): per gli strumenti Composio e MCP il motivo è
   // una frase umana e il nome tecnico vive nei «Dettagli tecnici» chiusi
@@ -544,7 +545,8 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
   // sopra il campo c'è (il bot aperto ha richieste visibili — le sue o dei
   // suoi sottoagenti), la card nei messaggi è UNA RIGA COMPATTA: si decide
   // dal riquadro, un «Consenti» solo
-  const composerVisible = visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now())
+  // The box above the field belongs to the open chat: a card shown beside it stays whole.
+  const composerVisible = botId === activeId && visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now())
     .some((r) => r.botId === activeId)
   if (status === 'pending' && !readOnly && composerVisible) {
     return <CompactApprovalRow />

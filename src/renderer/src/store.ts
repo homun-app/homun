@@ -247,6 +247,11 @@ export function entriesOf(s: Lists, agentId: string): TranscriptEntry[] {
   return agentId === s.openSubagentId ? s.subEntries : NO_ENTRIES
 }
 
+/** The bot a card speaks for: its own, or the open one for a helper (helpers are not listed). */
+export function cardBotId(s: Pick<Store, 'agents' | 'activeId'>, agentId: string): string | null {
+  return s.agents.some((a) => a.id === agentId) ? agentId : s.activeId
+}
+
 /** Changes the rows of one bot in every place that shows them, and in no other. */
 function patchEntries(s: Lists, agentId: string, change: (rows: TranscriptEntry[]) => TranscriptEntry[]): Partial<Store> {
   return {

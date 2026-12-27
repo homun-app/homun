@@ -190,7 +190,6 @@ export function FillCard({ entry }: { entry: TranscriptEntry }) {
  */
 export function SecureInputCard({ entry }: { entry: TranscriptEntry }) {
   const { t } = useLingui()
-  const activeId = useStore((s) => s.activeId)
   const m = metaOf(entry)
   const card = m.message as Extract<SendMessagePayload, { type: 'secure-input' }> | undefined
   const [origin, setOrigin] = useState(card?.origin ?? '')
@@ -202,14 +201,14 @@ export function SecureInputCard({ entry }: { entry: TranscriptEntry }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  if (!card || !activeId) return null
+  if (!card) return null
   const done = m.status && m.status !== 'pending'
   const submit = async (): Promise<void> => {
     setBusy(true)
     setErr('')
     try {
       await api.secureInputSubmit(
-        activeId,
+        entry.agentId,
         m.approvalId!,
         card.kind === 'login'
           ? { origin, label, username, password, ...(totp ? { totp } : {}) }
