@@ -579,6 +579,64 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect((await check('run-command', { command: 'ls' })).kind).toBe('allow')
   })
 
+  const REACHES_CURL = ['/usr/bin/curl x', './curl x', '../bin/curl x', '"/usr/bin/curl" x', 'c\\url x', 'CURL x', 'ls; /usr/bin/curl x',
+    'env curl x', '/usr/bin/env A=1 curl x', 'env -i curl x', 'sudo -u root curl x', 'nice -n 5 curl x', 'timeout 5 curl x', 'nohup /usr/bin/curl x', 'exec curl x', 'command curl x',
+    'ls | xargs -n1 curl', 'find . -exec curl {} \\;', "sh -c 'curl x'", 'bash -lc "ls && /usr/bin/curl x"', "sudo sh -c 'env curl x'", 'eval curl x', "env -S 'curl x'"]
+
+  it.each(REACHES_CURL)('a block on a command holds however the line reaches it (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
+    state.grants = ['curl', '/usr/bin/curl', './curl', 'ls'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
+    for (const tool of ['run-command', 'comando_mac']) {
+      expect((await check(tool, { command }, BOT, {})).kind).toBe('deny')
+      expect(await blocksNow(tool, { command })).toHaveLength(1)
+    }
+  })
+
+  it.each(REACHES_CURL)('a command that must ask asks however the line reaches it (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'needs_approval' }]
+    expect((await check('run-command', { command }, BOT, {})).kind).toBe('ask')
+  })
+
+  it.each(['git -C /x push', '/usr/bin/git push', 'env git push'])('a block on one part of a command holds too (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'git push', mode: 'blocked' }]
+    expect((await check('run-command', { command }, BOT, {})).kind).toBe('deny')
+    expect((await check('run-command', { command: '/usr/bin/git status' }, BOT, {})).kind).toBe('allow')
+  })
+
+  it.each(['echo curl', 'grep curl notes.txt', 'ls /usr/bin/curl', 'curlx x', 'ls curl/notes.txt', '/opt/curl/run x'])('a block on a command leaves alone a line that only mentions it (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
+    expect((await check('run-command', { command }, BOT, {})).kind).toBe('allow')
+    expect(await blocksNow('run-command', { command })).toEqual([])
+    expect((await check('run-command', { command: 'command -v curl' }, BOT, {})).kind).toBe('ask')
+  })
+
+  it.each(['curl $(date)', 'curl "`date`"', 'echo $(curl x)', 'curl x; if then', 'env curl x; env ls', 'env ls; env curl x'])('a block is read before anything else in the line (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
+    for (const tool of ['run-command', 'comando_mac']) expect((await check(tool, { command }, BOT, {})).kind).toBe('deny')
+  })
+
+  it.each(['ls $(date)', '> notes.txt', 'if then', 'ls'])('a block on every command leaves nothing out (%s)', async (command) => {
+    state.rules = [{ tool: 'run-command', pattern: '*', mode: 'blocked' }]
+    for (const tool of ['run-command', 'comando_mac']) {
+      expect((await check(tool, { command }, BOT, {})).kind).toBe('deny')
+      expect(await blocksNow(tool, { command })).not.toEqual([])
+    }
+  })
+
+  it('what is allowed stays allowed for the exact command only, and the general rule is not read twice', async () => {
+    const all = (mode: 'needs_approval' | 'blocked') => ({ tool: 'run-command', pattern: '*', mode })
+    state.rules = [all('needs_approval'), { tool: 'run-command', pattern: 'curl', mode: 'always_allow' }]
+    state.grants = [{ tool: 'run-command', target: 'ls' }]
+    for (const command of ['/usr/bin/curl x', './curl x', '/bin/ls', 'env curl x']) expect((await check('run-command', { command }, BOT, {})).kind).toBe('ask')
+    state.rules = [all('blocked'), { tool: 'run-command', pattern: '/usr/bin/curl', mode: 'always_allow' }]
+    expect((await check('run-command', { command: '/usr/bin/curl x' }, BOT, {})).kind).toBe('allow')
+    expect((await check('run-command', { command: 'curl x' }, BOT, {})).kind).toBe('deny')
+    // a consent given to the path on its own card still counts, as it does for the plain name
+    state.rules = [all('needs_approval'), { tool: 'run-command', pattern: 'curl', mode: 'needs_approval' }]
+    state.grants = [{ tool: 'run-command', target: '/usr/bin/curl' }]
+    expect((await check('run-command', { command: '/usr/bin/curl x' }, BOT, {})).kind).toBe('allow')
+  })
+
   it('`echo x > file` (livello 2) chiede la prima volta con la chiave e offre «Consenti sempre»; la concessione di `echo` lo fa passare (scrive solo dove il profilo permette)', async () => {
     const v = await check('comando_mac', { command: 'echo x > file' }, BOT, {})
     expect(v).toMatchObject({ kind: 'ask', keys: ['echo'], macAlways: { offered: true, readOnly: false } })
