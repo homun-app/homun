@@ -25,9 +25,9 @@ const entry = (agentId: string, meta: Record<string, unknown>, kind = 'send-mess
   ({ id: 5, agentId, kind, role: 'system', content: '', createdAt: 1, meta }) as TranscriptEntry
 const approval = (agentId: string) => entry(agentId, { approvalId: 'x', tool: 'run-command', status: 'pending', input: { command: 'ls' } }, 'approval')
 const openChatHasOne = [{ agentId: 'a', botId: 'a', approvalId: 'y', entryId: 1, tool: 'run-command', when: Date.now(), meta: {} }]
-const show = (card: unknown, e: TranscriptEntry, queue: unknown[] = openChatHasOne) => {
+const show = (card: unknown, e: TranscriptEntry, queue: unknown[] = openChatHasOne, conversations: Record<string, never[]> = {}) => {
   capture.els.length = 0
-  setStoreStateForRender(useStore, { activeId: 'a', agents: [bot('a', 'Anna'), bot('b', 'Bruno')], approvalsAll: queue, approvalsSnoozed: {} })
+  setStoreStateForRender(useStore, { activeId: 'a', agents: [bot('a', 'Anna'), bot('b', 'Bruno')], approvalsAll: queue, approvalsSnoozed: {}, conversations })
   return renderHtml(createElement(card as never, { entry: e }))
 }
 
@@ -52,8 +52,14 @@ it('the screen that opens is the one of the bot that asked', async () => {
     const press = capture.els.find((e) => typeof e.props.onClick === 'function')!.props.onClick as () => void
     press()
     await vi.waitFor(() => expect(useStore.getState().computerPanel.open).toBe(true))
-    expect([useStore.getState().activeId, useStore.getState().computerPanel.mode]).toEqual([id, 'control'])
+    expect([useStore.getState().activeId, useStore.getState().computerPanel.tab, useStore.getState().computerPanel.mode]).toEqual([id, 'screen', 'control'])
   }
+})
+
+it('a request of a bot that is gone opens nobody else\'s screen', () => {
+  show(TakeoverCard, entry('gone', { message: { type: 'takeover-request', reason: 'login' } }), openChatHasOne, { gone: [] })
+  const press = capture.els.find((e) => typeof e.props.onClick === 'function')!
+  expect(press.props.disabled).toBe(true)
 })
 
 it('a request for the screen names the bot that needs it', () => {

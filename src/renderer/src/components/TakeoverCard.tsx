@@ -47,7 +47,7 @@ export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
       {status === 'pending' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {/* il bottone del sistema, tinto col colore del bot: lo sfondo lo decide lo stile in linea */}
-          <Button style={{ background: color }} onClick={() => void openScreen()}>
+          <Button disabled={!botId} style={{ background: color }} onClick={() => void openScreen()}>
             <Trans>Apri lo schermo</Trans>
           </Button>
           <Text as="span" size="small" tone="muted" className="flex-1">{t`Il bot è in attesa: chiudi con «Ho finito» quando hai terminato.`}</Text>
