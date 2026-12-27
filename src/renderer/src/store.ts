@@ -1070,13 +1070,9 @@ export const useStore = create<Store>((set, get) => ({
           break
         }
         case 'queue-closed': {
-          if (e.agentId !== s.activeId) break
-          const index = s.entries.findIndex(en => en.kind === 'notice' && en.meta?.queueJobId === e.jobId)
-          if (index < 0 || s.entries[index]!.meta?.queueClosed) break
-          const entries = [...s.entries]
-          const notice = entries[index]!
-          entries[index] = { ...notice, meta: { ...notice.meta, queueClosed: true, queueFailed: true } }
-          set({ entries })
+          set(patchEntries(s, e.agentId, (rows) => rows.map((en) =>
+            en.kind === 'notice' && en.meta?.queueJobId === e.jobId && !en.meta.queueClosed
+              ? { ...en, meta: { ...en.meta, queueClosed: true, queueFailed: true } } : en)))
           break
         }
         case 'prompt-context':

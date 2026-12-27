@@ -36,7 +36,7 @@ import {
   X, Circle, CircleAlert, TriangleAlert, Info, Wrench, History, Cpu, LayoutTemplate, FileText, ChevronRight,
   type LucideIcon
 } from 'lucide-react'
-import { api, useStore, useResolvedModel } from '../store'
+import { api, cardBotId, entriesOf, useStore, useResolvedModel } from '../store'
 // fase 17c (C2): il testo di notice/eventi/system dal meta.ui (lingua attiva)
 import { uiTextOf, uiTextOfTools } from '../lib/ui-text'
 // M2 (fase 0.3.1001): l'apertura di un turno con initiator è una riga di sistema
@@ -272,7 +272,7 @@ function ActivityRow({ agentId }: { agentId: string }) {
   const { i18n } = useLingui()
   const info = useBotInfo(agentId)
   const activity = useStore((s) => s.activity[agentId])
-  const entries = useStore((s) => s.entries)
+  const entries = useStore((s) => entriesOf(s, agentId))
   const liveEntryId = useStore((st) => st.liveReply[agentId]?.entryId ?? null)
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
@@ -376,7 +376,7 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
 function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: ReactNode }) {
   const [cost, setCost] = useState<TurnCost | null>(null)
   const load = () => {
-    const window = entry.meta?.workKey ? null : turnWindow(useStore.getState().entries, entry.id)
+    const window = entry.meta?.workKey ? null : turnWindow(chatOf(useStore.getState(), entry), entry.id)
     if (window) void api.usageSummary(window[0], window[1], 'agent').then(rows => setCost(turnCost(rows, entry.agentId)), () => undefined)
   }
   return (
@@ -385,6 +385,59 @@ function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: Reac
       <MessageActions entry={entry} cost={cost} />
     </div>
   )
+}
+
+const isBusy = (status: string | undefined): boolean => status === 'thinking' || status === 'running' || status === 'paused-for-approval'
+
+/** The rows of ONE bot, for the open chat and for a conversation shown beside it: nothing here looks at which chat is open. */
+export function ConversationRows({ agentId, entries, showReasoning, debugSteps, jump }: {
+  agentId: string
+  entries: TranscriptEntry[]
+  showReasoning: boolean
+  debugSteps: boolean
+  jump?: { agentId: string; entryId: number; state: string }
+}) {
+  const busy = useStore((s) => isBusy(s.agents.find((a) => a.id === agentId)?.status))
+  const live = useStore((s) => Boolean(s.liveReply?.[agentId]?.text))
+  const working = busy && !live
+  const spots = useMemo(() => workSpots(entries, busy), [entries, busy])
+  // B2: cosa si vede in chat — decide sia le righe nascoste sia il raggruppamento degli avvisi
+  const rowView: ChatRowView = { showReasoning, debugSteps }
+  return (
+    <>
+      <JobCosts spots={spots}>{groupDecisions(groupChatRows(
+        entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
+        { working, debugSteps, transcript: entries }
+      )).map((item) =>
+        item.kind === 'decisions' ? (
+          <DecisionHistory key={`decisions-${agentId}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
+        ) : item.kind === 'system-group' ? (
+          <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
+        ) : jump && (jump.state === 'ready' || jump.state === 'shown') && jump.entryId === item.entry.id && jump.agentId === item.entry.agentId ? (
+          <div key={item.entry.id} data-entry-id={item.entry.id} tabIndex={-1} className="min-w-0">
+            <ChatSurface tone="match"><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} /></ChatSurface>
+          </div>
+        ) : rigaDiSistema(item.entry) ? (
+          // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
+          <div key={item.entry.id} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
+            <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
+          </div>
+        ) : (
+          <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums" />}</Fragment>
+        )
+      )}</JobCosts>
+      {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
+      <LiveReplyBubble agentId={agentId} />
+      {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
+      {working && <ActivityRow agentId={agentId} />}
+    </>
+  )
+}
+
+/** The conversation a row stands in: its bot's, or the open chat for a helper's row. */
+const chatOf = (s: ReturnType<typeof useStore.getState>, entry: TranscriptEntry): TranscriptEntry[] => {
+  const id = cardBotId(s, entry.agentId)
+  return id === null ? s.entries : entriesOf(s, id)
 }
 
 export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDrafts?: Map<string, DirectDraft> }) {
@@ -444,9 +497,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
     const svg = mascotRef.current?.querySelector('svg') as (SVGSVGElement & { pauseAnimations?: () => void }) | null
     svg?.pauseAnimations?.()
   }, [info?.avatar.family])
-  const busy = agent?.status === 'thinking' || agent?.status === 'running' || agent?.status === 'paused-for-approval'
-  const liveReplyActive = Boolean(useStore((s) => (activeId ? s.liveReply?.[activeId]?.text : '')))
-  const working = busy && !liveReplyActive; const spots = useMemo(() => workSpots(entries, busy), [entries, busy])
+  const busy = isBusy(agent?.status)
   const draft = useDirectDraft(activeId, imageDrafts)
   const { text, setText } = draft
   // Keep the command row stable while the writing area grows with wrapped text.
@@ -670,8 +721,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   if (!agent || !info) {
     return <main className="flex flex-1 items-center justify-center text-muted-foreground"><Trans>Nessun agente</Trans></main>
   }
-  // B2: cosa si vede in chat — decide sia le righe nascoste sia il raggruppamento degli avvisi
-  const rowView: ChatRowView = { showReasoning, debugSteps }
 
   const modelLabel = visionModel ? shortModelName(visionModel) : t`Nessun modello`
   const levelLabel = THINKING_LABELS[agent.thinking ?? 'default']
@@ -859,31 +908,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                   fra due contenuti si raccolgono in una riga sola richiudibile;
                   l'eventuale errore con azione in fondo (senza risposta dopo)
                   resta fuori sotto, da solo */}
-              <JobCosts spots={spots}>{groupDecisions(groupChatRows(
-                entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId && !chatRowHidden(e, rowView)),
-                { working, debugSteps, transcript: entries }
-              )).map((item) =>
-                item.kind === 'decisions' ? (
-                  <DecisionHistory key={`decisions-${agent.id}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
-                ) : item.kind === 'system-group' ? (
-                  <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
-                ) : jump && (jump.state === 'ready' || jump.state === 'shown') && jump.entryId === item.entry.id && jump.agentId === item.entry.agentId ? (
-                  <div key={item.entry.id} data-entry-id={item.entry.id} tabIndex={-1} className="min-w-0">
-                    <ChatSurface tone="match"><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} /></ChatSurface>
-                  </div>
-                ) : rigaDiSistema(item.entry) ? (
-                  // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
-                  <div key={item.entry.id} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
-                    <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
-                  </div>
-                ) : (
-                  <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agent.id} className="-mt-4 tabular-nums" />}</Fragment>
-                )
-              )}</JobCosts>
-              {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
-              <LiveReplyBubble agentId={agent.id} />
-              {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
-              {working && <ActivityRow agentId={agent.id} />}
+              <ConversationRows agentId={agent.id} entries={entries} showReasoning={showReasoning} debugSteps={debugSteps} jump={jump} />
             </PageColumn>
           </div>
         </div>
@@ -1139,7 +1164,7 @@ function OpeningDetailsRow({ text }: { text: string }) {
  */
 function AgentSendDelegationRow({ entry }: { entry: TranscriptEntry }) {
   const { i18n } = useLingui()
-  const entries = useStore((s) => s.entries)
+  const entries = useStore((s) => chatOf(s, entry))
   const statuses = useStore((s) => s.delegationStatuses)
   const cancelDelegation = useStore((s) => s.cancelDelegation)
   const meta = (entry.meta ?? {}) as { toAgentName?: unknown; delegationQueued?: { jobId: number; runAt: number } }
@@ -1538,7 +1563,7 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
   // B2: la risposta vuota — «Riprova» (solo se l'avviso porta ciò che serve: le
   // entry salvate prima della fase non ce l'hanno, e il bottone non si mostra)
   // Dopo un errore si riprende da dove il turno si era fermato: quando, lo dice shared/turn-retry
-  const canRetry = useStore((s) => !!entry.meta?.retry && retryMode(s.entries, entry) !== null)
+  const canRetry = useStore((s) => !!entry.meta?.retry && retryMode(chatOf(s, entry), entry) !== null)
   const [retrying, setRetrying] = useState<'sending' | 'busy' | null>(null)
   const emptyReply = uiId === 'notice.modelEmpty' && !!entry.meta?.retry
   const done = Array.isArray(entry.meta?.done) ? entry.meta.done as string[] : []

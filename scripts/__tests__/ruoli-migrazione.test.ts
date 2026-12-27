@@ -153,7 +153,7 @@ describe('M4a — ruoli.json sul repo vero', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:156', 'icona'], ['App.tsx:83', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
       ['guide-model-pills.tsx:23', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:329', 'riga'],
-      ['GuideView.tsx:218', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:918', 'sospesa'],
+      ['GuideView.tsx:218', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:943', 'sospesa'],
       ['DocumentMarkdown.tsx:161', 'codice'], ['components/Sidebar.tsx:522', 'indicatore'], ['components/RightPanel.tsx:530', 'interruttore'],
       ['GuideComputerStep.tsx:105', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
     ]

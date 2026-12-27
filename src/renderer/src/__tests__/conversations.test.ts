@@ -126,3 +126,12 @@ it('the helper opened last keeps its own rows when the first one answers late', 
   await new Promise((r) => setTimeout(r))
   expect(get().subEntries.map((e) => e.agentId)).toEqual(['h2'])
 })
+
+it('a queue that closes marks only the notice of its bot, also beside the open chat', () => {
+  const notice = (agentId: string, id: number): TranscriptEntry => ({ ...row(agentId, id), kind: 'notice', role: 'system', meta: { queueJobId: 9 } })
+  emit({ type: 'entries', agentId: 'a', entries: [notice('a', 50)] })
+  emit({ type: 'entries', agentId: 'b', entries: [notice('b', 51)] })
+  emit({ type: 'queue-closed', agentId: 'b', jobId: 9 })
+  const closed = (id: string) => entriesOf(get(), id).at(-1)?.meta?.queueClosed
+  expect([closed('a'), closed('b')]).toEqual([undefined, true])
+})
