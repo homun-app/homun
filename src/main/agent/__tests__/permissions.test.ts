@@ -17,6 +17,7 @@ const DEFAULT_RULES: PermissionRule[] = [
 ]
 const state = {
   sandboxMode: 'host' as 'host' | 'docker',
+  default: 'needs_approval' as 'needs_approval' | 'blocked',
   rules: DEFAULT_RULES.map((r) => ({ ...r })),
   grants: [] as Array<{ tool: string; target: string; expiresAt?: number | null; agentId?: string | null; routines?: 0 | 1 | null }>,
   routines: [] as Array<{ agent_id: string; id: number; title: string; prompt: string; schedule: string; enabled: number }>,
@@ -28,7 +29,7 @@ const BOX = join(TMP, 'box')
 const OUTSIDE = join(TMP, 'outside')
 
 vi.mock('../../store/db', () => ({
-  getPermissions: () => ({ default: 'needs_approval' as const, rules: state.rules }),
+  getPermissions: () => ({ default: state.default, rules: state.rules }),
   listGrants: () => state.grants.map((g, i) => ({ id: i + 1, tool: g.tool, target: g.target, createdAt: 0, expiresAt: g.expiresAt ?? null, agentId: g.agentId ?? null, routines: g.routines ?? null })),
   addGrant: (tool: string, target: string, scope?: 'readOnly', expiresAt?: number, agentId?: string | null, routines?: boolean) => { state.grants.push({ tool, target, expiresAt, agentId: agentId ?? null, ...(routines === undefined ? {} : { routines: routines ? 1 as const : 0 as const }) }) },
   getRoutine: (id: number) => state.routines.find((r) => r.id === id) ?? null,
@@ -45,7 +46,7 @@ vi.mock('../../sandbox', () => ({
   boxDir: (agentId: string) => join(BOX, 'home', agentId)
 }))
 
-const { blockNow, check, grantStanding, setMcpAnnotationsLookup } = await import('../permissions')
+const { blocksNow, check, grantStanding, setMcpAnnotationsLookup } = await import('../permissions')
 
 beforeAll(() => {
   mkdirSync(BOX, { recursive: true })
@@ -59,6 +60,7 @@ beforeEach(() => {
   state.grants = []
   state.agents = []
   state.sandboxMode = 'host'
+  state.default = 'needs_approval'
   state.rules = DEFAULT_RULES.map((r) => ({ ...r }))
   state.routines = []
 })
@@ -515,10 +517,21 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
 
   it.each(['comando_mac', '*'])('a block on %s stops Mac commands even with a consent, and is seen while a request waits', async (tool) => {
     state.grants = [{ tool: 'comando_mac', target: 'ls', agentId: BOT }, { tool: 'comando_mac', target: 'grep', agentId: BOT }]
-    expect(await blockNow('comando_mac', line)).toBeNull()
+    expect(await blocksNow('comando_mac', line)).toEqual([])
     state.rules = [...state.rules, { tool, pattern: '*', mode: 'blocked' }]
-    expect(await blockNow('comando_mac', line)).toBe('rule')
+    expect(await blocksNow('comando_mac', line)).toHaveLength(1)
     expect((await check('comando_mac', line, BOT, {})).kind).toBe('deny')
+  })
+
+  it('a general block stops Mac commands with a saved consent, and a second block is told apart from the first', async () => {
+    state.grants = [{ tool: 'comando_mac', target: 'ls', agentId: BOT }, { tool: 'comando_mac', target: 'grep', agentId: BOT }]
+    state.default = 'blocked'
+    expect((await check('comando_mac', line, BOT, {})).kind).toBe('deny')
+    state.default = 'needs_approval'
+    state.rules = [...state.rules, { tool: '*', pattern: '*', mode: 'blocked' }]
+    const before = await blocksNow('write-file', { path: '/x' })
+    state.rules = [...state.rules, { tool: 'write-file', pattern: '/x', mode: 'blocked' }]
+    expect((await blocksNow('write-file', { path: '/x' })).filter((b) => !before.includes(b))).toHaveLength(1)
   })
 
   it('`echo x > file` (livello 2) chiede la prima volta con la chiave e offre «Consenti sempre»; la concessione di `echo` lo fa passare (scrive solo dove il profilo permette)', async () => {

@@ -4100,7 +4100,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       let approvedRoutine: import('../delegated-routine').RoutineProposal | undefined
       let verdict: import('../permissions').Verdict
       // Read before the gate decides: whatever changes from here on is a change the person did not see.
-      const blockedBefore = await permissions.blockNow(call.name, input)
+      const blockedBefore = await permissions.blocksNow(call.name, input)
       const routineBefore = call.name === 'update_state' ? routineAsShown(input.id) : ''
       if (call.name === 'read_api' && (forcedOriginAsk || opts.groupTurn || opts.subagent ||
           opts.taskId !== undefined || opts.resume || !ctx.userDelegationTurn ||
@@ -4403,18 +4403,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             paused = true
             continue
           }
-          const blockedAfter = await permissions.blockNow(call.name, input)
-          const routineChanged = !!verdict.routine && routineAsShown(input.id) !== routineBefore
-          if ((blockedAfter && blockedAfter !== blockedBefore) || routineChanged) {
-            const msg = routineChanged
-              ? 'The routine was changed while the request was open, so the user approved a different one: nothing was done. Read it again and, if still needed, make the call again.'
-              : 'The user has blocked this action since the request was made: it did not run.'
-            turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
-            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
-            emit({ type: 'entries', agentId, entries: [res] })
-            setStatus(agentId, 'thinking', emit)
-            continue
-          }
           approvedRead = verdict.readCommit
           approvedZone = verdict.zoneCommit
           approvedModel = verdict.modelCommit
@@ -4423,6 +4411,19 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           setStatus(agentId, 'thinking', emit)
         }
         // turnGranted: esecuzione senza chiedere di nuovo (grant di turno)
+        // However the yes came, from the person or from the reviewer, it is checked again before acting.
+        const blocked = (await permissions.blocksNow(call.name, input)).some((b) => !blockedBefore.includes(b))
+        const routineChanged = !!verdict.routine && routineAsShown(input.id) !== routineBefore
+        if (blocked || routineChanged) {
+          const msg = routineChanged
+            ? 'The routine was changed while the request was open, so the user approved a different one: nothing was done. Read it again and, if still needed, make the call again.'
+            : 'The user has blocked this action since the request was made: it did not run.'
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
+          emit({ type: 'entries', agentId, entries: [res] })
+          setStatus(agentId, 'thinking', emit)
+          continue
+        }
       }
 
       // A2 (fase approvazioni-chiare): la chiamata passata da SOLE (coperta

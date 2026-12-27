@@ -3640,6 +3640,21 @@ describe('fase impostazioni (I4): i tre modi nel gate del turno', () => {
     expect(appr.meta?.autoNever).toBeUndefined()
   })
 
+  it('a block that arrives while the reviewer decides stops the action it lets through', async () => {
+    h.db.settings.set('approvals.mode', 'auto')
+    enableAutoReview()
+    reviewerAllow(AR_RULE)
+    const { toolCalls } = h.llm.reviewer
+    h.llm.reviewer = { get toolCalls() {
+      h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'ls', mode: 'blocked' }] })
+      return toolCalls
+    } }
+    h.llm.queue = [{ toolCalls: [CMD] }, { text: 'ok' }]
+    await runTurn(AGENT, 'elenca i file', emit)
+    expect(h.sandboxMock.exec.calls).toBe(0)
+    expect(h.db.entries.findLast((e) => e.kind === 'tool-result')!.meta).toMatchObject({ notRun: true })
+  })
+
   it('uses the owner override for commands and restores inheritance when revoked', async () => {
     h.db.settings.set('approvals.mode', 'ask')
     h.db.settings.set('approvals.bot.' + AGENT, 'never')
