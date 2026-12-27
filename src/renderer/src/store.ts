@@ -912,7 +912,7 @@ export const useStore = create<Store>((set, get) => ({
   removedUndo: null,
   sidebarWidth: (() => {
     const v = Number(readLS(SIDEBAR_WIDTH_KEY))
-    return Number.isFinite(v) && v >= SIDEBAR_MIN && v <= SIDEBAR_MAX ? v : 264
+    return Number.isFinite(v) && v >= SIDEBAR_MIN && v <= SIDEBAR_MAX ? v : 240
   })(),
   panelTab: 'activity',
   summaryGroupsCollapsed: readSummaryGroups(),
