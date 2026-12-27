@@ -480,3 +480,9 @@ describe('M4: serverReadGrantCovers (pura)', () => {
     expect(mcpServerReadGrantKey('ufficio')).toBe('mcp__ufficio__*')
   })
 })
+
+it('a saved mode nobody recognizes asks, it never lets a command go', async () => {
+  const rules = [{ tool: 'run-command', pattern: 'ls', mode: 'invalid' as never }]
+  expect(runCommandVerdict(await analyzeCommand('ls'), [], rules, 'always_allow').kind).toBe('ask')
+  expect(runCommandVerdict(await analyzeCommand('pwd'), [], [], 'invalid' as never).kind).toBe('ask')
+})

@@ -442,7 +442,8 @@ export function runCommandVerdict(
       continue
     }
     const mode = bestRuleMode(key, rules, 'run-command') ?? fallback
-    if (mode === 'needs_approval' || others.get(key) === 'needs_approval') {
+    // only an explicit yes lets a command go: a saved value nobody recognizes asks
+    if (mode !== 'always_allow' || others.get(key) === 'needs_approval') {
       allCovered = false
       reasons.push(`${key} requires approval`)
       uis.push(ui(UI.approvalRcRequires, { key }))
