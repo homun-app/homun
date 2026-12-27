@@ -2,7 +2,10 @@
 // percorso di eliminazione dura dei bot, la pulizia dei rimossi e il
 // checkpoint del WAL dopo un oblio.
 import { deliveryTransaction } from '../../main/store/delivery'
-import { cancelMissionTurns } from '../../main/store/groups'
+import {
+  addGroupMessage, cancelMissionTurns, ensureGroupCoordinator, groupsOfMember
+} from '../../main/store/groups'
+import { coordinatorNowText } from '../../main/agent/group-turns'
 import { cancelAgentJobs } from '../../main/store/jobs'
 // fase prove-rilascio (A): il checkpoint del WAL con l'esito letto (dopo l'oblio)
 import { checkpointTruncate, type CheckpointResult } from '../../main/store/checkpoint'
@@ -12,6 +15,28 @@ import * as loop from '../../main/agent/loop'
 import type { SandbotEvent } from '../../shared/types'
 
 export type Emitter = (e: SandbotEvent) => void
+
+/** Gives the team an active coordinator if it lost its own, and says so in the team. */
+export function keepCoordinator(groupId: number): boolean {
+  const { changed, coordinatorId } = ensureGroupCoordinator(groupId)
+  if (!changed || !coordinatorId) return false
+  addGroupMessage({
+    groupId, authorKind: 'system', authorId: null, authorName: 'sistema',
+    text: coordinatorNowText(store.getAgent(coordinatorId)?.name ?? coordinatorId)
+  })
+  return true
+}
+
+/** The bot is back: a team that had nobody else to lead it may need it now. */
+export function bringBackAgent(id: string, mode: 'archive' | 'delete', emit: Emitter): void {
+  const changed = deliveryTransaction(db(), () => {
+    if (mode === 'archive') store.setAgentArchived(id, null)
+    else store.setAgentDeleted(id, null)
+    return groupsOfMember(id).map((g) => keepCoordinator(g.id)).includes(true)
+  })
+  if (changed) emit({ type: 'groups' })
+  emit({ type: 'agents' })
+}
 
 // Keep mission outcomes, outstanding work and the reversible agent flag
 // consistent. Interrupting the loop and notifying clients wait for commit.
@@ -24,7 +49,8 @@ export function retireAgent(id: string, mode: 'archive' | 'delete', emit: Emitte
     store.pauseRoutinesOfAgent(id)
     const affected = cancelMissionTurns(database, id, now)
     cancelAgentJobs(database, id)
-    return affected
+    const elected = groupsOfMember(id).map((g) => keepCoordinator(g.id)).includes(true)
+    return affected || elected
   })
   loop.interrupt(id)
   if (changed) emit({ type: 'groups' })
@@ -49,7 +75,6 @@ async function hardDeleteAgent(id: string, emit: (e: import('../../shared/types'
   // ricevono la riga di sistema nel gruppo
   if (elections.length) {
     const groups = await import('../../main/store/groups')
-    const { coordinatorNowText } = await import('../../main/agent/group-turns')
     for (const el of elections) {
       const name = store.getAgent(el.coordinatorId)?.name ?? el.coordinatorId
       groups.addGroupMessage({

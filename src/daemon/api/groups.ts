@@ -3,7 +3,7 @@ import { teamColorOf, teamIconOf } from '../../shared/team-look'
 import { teamWork } from '../../shared/work-cost'
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import type { MissionCommand } from '../../shared/types/groups'
-import { retireAgent } from './support'
+import { keepCoordinator, retireAgent } from './support'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
 import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT, parseMentions, tooManyRecipients } from '../../main/agent/group-turns'
@@ -158,6 +158,8 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         const r = groups.removeGroupMember(gid, id)
         if (r.coordinatorChanged) coordinatorChanged = true
       }
+      // chi entra può trovare la squadra in mano a un bot archiviato
+      if (groups.ensureGroupCoordinator(gid).changed) coordinatorChanged = true
       if (p.coordinatorId !== undefined) {
         const coord = String(p.coordinatorId ?? '')
         if (!coord || !groups.isGroupMember(gid, coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
@@ -251,6 +253,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const gid = Number(groupId)
       if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
       groups.setGroupArchived(gid, null)
+      keepCoordinator(gid)
       emit({ type: 'groups' })
       return { ok: true }
     },
@@ -259,6 +262,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const gid = Number(groupId)
       if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
       groups.setGroupDeleted(gid, null)
+      keepCoordinator(gid)
       emit({ type: 'groups' })
       return { ok: true }
     }

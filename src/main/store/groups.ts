@@ -250,28 +250,47 @@ export function markGroupSeen(id: number, unread: number): boolean {
 }
 
 /**
- * Fase 16b (S1.1): il coordinatore è obbligatorio. Se manca (o non è più
- * membro) si assegna created_by se è ancora membro, altrimenti il primo
- * membro rimasto in ordine di ingresso. Pura scrittura: la riga di sistema
- * la scrive il chiamante (qui non c'è l'emit). Idempotente.
+ * Fase 16b (S1.1): il coordinatore è obbligatorio. Se manca, non è più
+ * membro o è stato archiviato o eliminato, si assegna created_by se è ancora
+ * membro, altrimenti il primo membro rimasto in ordine di ingresso: sempre un
+ * bot attivo, se ce n'è uno. Se non ce ne sono, chi coordina resta lui. La
+ * riga di sistema la scrive il chiamante (qui non c'è l'emit). Idempotente.
  */
 export function ensureGroupCoordinator(groupId: number): { changed: boolean; coordinatorId: string | null } {
   const g = getGroup(groupId)
   if (!g) return { changed: false, coordinatorId: null }
-  const members = groupMemberIds(groupId)
-  if (g.coordinator_id && members.includes(g.coordinator_id)) {
+  const all = groupMemberIds(groupId)
+  const active = all.filter((id) => !agentRemovedForJobs(db(), id))
+  if (g.coordinator_id && (active.length ? active : all).includes(g.coordinator_id)) {
     return { changed: false, coordinatorId: g.coordinator_id }
   }
+  const members = active.length ? active : all
   const next = members.includes(g.created_by) ? g.created_by : members[0] ?? null
   db().prepare('UPDATE groups SET coordinator_id=? WHERE id=?').run(next, groupId)
+  if (g.coordinator_id) endMissionsLedBy(groupId, g.coordinator_id)
   return { changed: true, coordinatorId: next }
 }
 
 /**
- * Fase 16b (S1.1, migrazione): all'avvio, ai gruppi esistenti con
- * coordinator_id nullo (o con un coordinatore che non è più membro) si
- * assegna created_by se è ancora membro, altrimenti il primo membro.
- * Silenziosa e idempotente: niente righe di sistema per la migrazione.
+ * A long job belongs to the bot that opened it, and nobody else can finish it:
+ * when that bot no longer leads, the job shows as cancelled instead of waiting
+ * for ever. A report already delivered stays, the person can still review it.
+ */
+function endMissionsLedBy(groupId: number, coordinatorId: string): void {
+  const open = db().prepare(`SELECT root FROM team_missions m WHERE group_id=? AND coordinator=? AND state IN ('open','paused','planning')
+    AND NOT EXISTS (SELECT 1 FROM group_messages g WHERE g.root_id=m.root AND g.author_id=m.coordinator AND g.summary=1)`).all(groupId, coordinatorId)
+  for (const { root } of open) {
+    db().prepare(`UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE outcome IS NULL AND nonce IN
+      (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?)`).run(Date.now(), root)
+    db().prepare("DELETE FROM jobs WHERE status='queued' AND json_extract(payload_json,'$.missionId')=?").run(root)
+    db().prepare("UPDATE team_missions SET state='cancelled' WHERE root=?").run(root)
+  }
+}
+
+/**
+ * Fase 16b (S1.1, migrazione): all'avvio, ogni gruppo ha un coordinatore
+ * valido (ensureGroupCoordinator). Silenziosa e idempotente: niente righe di
+ * sistema per la migrazione.
  */
 export function migrateGroupCoordinators(): void {
   for (const g of listGroups()) ensureGroupCoordinator(g.id)

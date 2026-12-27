@@ -194,6 +194,6 @@ export async function updateGroupTool(
   if (coord && coord !== group.coordinator_id) {
     groupsMod.updateGroup(groupId, { coordinator_id: coord })
     noteCoordinator()
-  }
+  } else if (groupsMod.ensureGroupCoordinator(groupId).changed) noteCoordinator()
   return { output: `Group "${groupsMod.getGroup(groupId)?.name ?? group.name}" updated.${coordinatorNote}`, meta: { groupChanged: groupId } }
 }
