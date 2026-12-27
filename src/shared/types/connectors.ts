@@ -11,6 +11,8 @@ export interface ConnectorToolInfoShared {
   name: string
   description: string
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }
+  /** the names of its arguments: a trigger finds where the filter goes */
+  inputNames?: string[]
 }
 
 /** Un connettore del catalogo come lo vede la UI (catalogo + stato + tool). */

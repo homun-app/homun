@@ -644,7 +644,7 @@ export function refreshServerClient(id: string): void {
 
 /** Tool completi di un server (nome, descrizione, annotazioni) per la UI "Connetti app". */
 export async function toolsOfServer(id: string): Promise<
-  Array<{ name: string; description: string; annotations?: McpAnnotations }>
+  Array<{ name: string; description: string; annotations?: McpAnnotations; inputNames: string[] }>
 > {
   const cfg = readDraftServers().find((s) => s.id === id)
   if (!cfg) throw new Error('server not found')
@@ -652,7 +652,8 @@ export async function toolsOfServer(id: string): Promise<
   return c.tools.map((t) => ({
     name: t.def.name,
     description: t.def.description,
-    ...(t.annotations ? { annotations: t.annotations } : {})
+    ...(t.annotations ? { annotations: t.annotations } : {}),
+    inputNames: Object.keys((t.def.parameters as { properties?: Record<string, unknown> } | undefined)?.properties ?? {})
   }))
 }
 
