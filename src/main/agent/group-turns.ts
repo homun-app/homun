@@ -62,6 +62,9 @@ export const GROUP_CLOSING_LINE = [
   'The round is over. If there are deliverables, send the user ONE complete summary NOW (send_to_user); if something is missing, tell them what is missing and what you need from them. Do not write in the group.'
 ].join('\n')
 
+/** The user opened this bot beside the team chat. */
+export const GROUP_DIRECT_LINE = 'The user is writing to you alone, beside the team chat: only you must answer, with post_to_group. The coordinator can read this conversation, the other members cannot. To involve another member name it with @name: that message goes to the team chat.'
+
 /** What only the coordinator needs to know: nobody else hears a message without a name. */
 export const GROUP_COORDINATOR_LINE = 'You coordinate: a user message without @name reaches only you. Answer it in the group, or hand the work to the right member with @name. What you write without @name wakes nobody.'
 
@@ -201,6 +204,8 @@ export interface GroupPlanInput {
     depth: number
     /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore — MAI turni */
     summary?: boolean
+    /** the user and this bot are talking beside the team chat */
+    direct?: string | null
   }
   /** the message belongs to a mission, with its own round of drafts and reviews */
   mission?: boolean
@@ -271,6 +276,7 @@ export function planGroupTurns(input: GroupPlanInput): GroupPlanResult {
     return { turns: [], skipped: [], systemNotice: GROUP_CHAIN_CLOSED_TEXT, capNotice: false }
   }
   const candidates = members.filter((m) => m.id !== message.authorId)
+  const direct = message.direct ?? null
   // regola 2: le menzioni restringono il giro (più il coordinatore)
   const mentions = parseMentions(message.text, members)
   // correzione D2: due concetti separati — il gruppo HA un coordinatore (il
@@ -282,7 +288,10 @@ export function planGroupTurns(input: GroupPlanInput): GroupPlanResult {
   const hasCoordinator = group.coordinatorId !== null && members.some((m) => m.id === group.coordinatorId)
   const coordinator = hasCoordinator && message.authorId !== group.coordinatorId ? group.coordinatorId : null
   let targets: string[]
-  if (mentions.all) {
+  if (direct) {
+    // names in the text do not widen it: the user chose who reads
+    targets = message.authorKind === 'user' ? candidates.filter((m) => m.id === direct).map((m) => m.id) : []
+  } else if (mentions.all) {
     targets = candidates.map((m) => m.id)
   } else if (mentions.ids.length) {
     const mentioned = new Set(mentions.ids)
@@ -475,6 +484,8 @@ export interface GroupTurnEvidence {
   windingDown: boolean
   /** correzione C2: è il turno di CHIUSURA del coordinatore (solo riepilogo all'utente) */
   closing?: boolean
+  /** the user is writing to this bot alone, beside the team chat */
+  direct?: boolean
 }
 
 /** A8: quante app al massimo nella riga di un pari (poi «…»). */
@@ -520,6 +531,7 @@ export function buildGroupTurnOpening(ev: GroupTurnEvidence): string {
     `You are @${ev.me.name}: do not mention yourself in your messages.`,
     peers.length ? peers.join('\n') : '- (just you and the user)',
     ev.me.coordinator && peers.length && !ev.closing ? GROUP_COORDINATOR_LINE : '',
+    ev.direct ? GROUP_DIRECT_LINE : '',
     // correzione C6a: le entry dei turni precedenti SONO nella storia del membro
     'NEW MESSAGES to read (these are the messages after your last turn; you have already read the earlier ones):',
     neutralizeClosingTag(msgs.join('\n'), 'turno_di_gruppo'),

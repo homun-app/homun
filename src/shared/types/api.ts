@@ -202,7 +202,8 @@ export interface SandbotApi {
   groupMission(groupId: number, command: import('./groups').MissionCommand): Promise<number>
   chatFiles(): Promise<import('../attachments').ChatFile[]>
   groupAttachment(request: import('../attachments').Transfer): Promise<import('../attachments').TransferResult>
-  groupSendUser(groupId: number, text: string, submission?: import('../attachments').Submission): Promise<void>
+  /** `to`: this bot alone receives it, beside the team chat */
+  groupSendUser(groupId: number, text: string, submission?: import('../attachments').Submission, to?: string): Promise<void>
   /**
    * Fase 16b (S1.3): squadre create e modificate dalla UI. La creazione è
    * dell'UTENTE (created_by 'user', niente card di approvazione); le regole

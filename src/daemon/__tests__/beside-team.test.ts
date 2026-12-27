@@ -1,0 +1,110 @@
+// The user can talk with one bot of a team beside the team chat. That bot alone answers, the
+// coordinator can read it, the other members never see it, and the team chat goes on by itself.
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { TEST_TMP_BASE } from '../../test-tmp'
+
+vi.mock('../../main/agent/loop', () => ({ interrupt: () => undefined }))
+
+const { setDataDir, db, createAgent, setSetting, updateAgent, setAgentArchived } = await import('../../main/store/db')
+const teams = await import('../../main/store/groups')
+const { listJobs } = await import('../../main/store/jobs')
+const { buildApiMethods } = await import('../api')
+const { runGroupTurnJob } = await import('../group-runner')
+import type { JobWorker } from '../worker'
+
+const api = buildApiMethods(() => undefined, { poke: () => undefined } as unknown as JobWorker)
+const dir = mkdtempSync(join(TEST_TMP_BASE, 'beside-team-'))
+beforeAll(() => {
+  setDataDir(dir)
+  db()
+  setSetting('providers', [{ id: 'prov', name: 'Prov', kind: 'openai', baseUrl: 'http://127.0.0.1:9', enabled: true }])
+})
+afterAll(() => { db().close(); rmSync(dir, { recursive: true, force: true }) })
+
+function team() {
+  const [ada, lia, marco] = ['Ada', 'Lia', 'Marco'].map((name) => {
+    const bot = createAgent(name, '')
+    updateAgent(bot.id, { providerId: 'prov', model: 'm1' })
+    return bot.id
+  }) as [string, string, string]
+  const { id } = teams.createGroup('Studio', '', ada, [lia, marco], ada)
+  const send = async (text: string, to?: string) => (await api['groups:send-user']!([id, text, undefined, to]) as { id: number }).id
+  const queued = () => listJobs(db()).filter((j) => j.payload.groupId === id && j.status === 'queued')
+  /** Runs the turn waiting for this bot and gives what it was shown. */
+  const turn = async (bot: string, reply?: string) => {
+    const job = queued().find((j) => j.agent_id === bot)!
+    let shown = '', called: boolean | undefined
+    await runGroupTurnJob(db(), {
+      runTurn: async (_id, text, _e, _i, opts = {}) => {
+        shown = text
+        called = opts.groupTurn?.called
+        const at = opts.groupTurn!
+        if (reply) teams.postGroupMessage({ groupId: id, authorKind: 'agent', authorId: bot, authorName: bot, text: reply, depth: at.readMaxDepth + 1, rootId: at.rootId })
+      },
+      interrupt: () => undefined, now: Date.now, armTimeout: () => () => undefined
+    }, job, () => undefined)
+    db().prepare("UPDATE jobs SET status='done' WHERE id=?").run(job.id)
+    return { shown, called }
+  }
+  return { id, ada, lia, marco, send, turn, waiting: () => queued().map((j) => j.agent_id) }
+}
+
+it('only the chosen bot answers, whoever the text names, and nobody else is woken', async () => {
+  const t = team()
+  await t.send('@Marco costa troppo?', t.lia)
+  expect(t.waiting()).toEqual([t.lia])
+  const lia = await t.turn(t.lia, 'No, sta nel budget')
+  expect(lia.called).toBe(true)
+  expect(lia.shown).toContain('writing to you alone')
+  expect(t.waiting()).toEqual([])
+  const shown = await api['groups:messages']!([t.id]) as { text: string; direct?: string }[]
+  expect(shown.map((m) => m.direct)).toEqual([t.lia, t.lia])
+})
+
+it('the coordinator reads it later without taking it for a request, the others never see it', async () => {
+  const t = team()
+  await t.send('preferisco la mattina', t.lia)
+  await t.turn(t.lia, 'Segno la mattina')
+  await t.send('@Marco @Ada a che punto siamo?')
+  const ada = await t.turn(t.ada)
+  expect(ada.shown).toContain('(only between the user and Lia, for you to know): preferisco la mattina')
+  const marco = await t.turn(t.marco)
+  expect(marco.shown).toContain('a che punto siamo?')
+  expect(marco.shown).not.toContain('mattina')
+})
+
+it('work given in the team chat and a private word do not swallow each other', async () => {
+  const t = team()
+  await t.send('@Lia cerca tre alberghi')
+  await t.turn(t.ada)
+  const beside = await t.send('solo in centro', t.lia)
+  expect(t.waiting()).toEqual([t.lia, t.lia])
+  const first = await t.turn(t.lia, 'Trovati tre alberghi')
+  expect(first.shown).toContain('tre alberghi')
+  expect(first.shown).not.toContain('solo in centro')
+  // the delivery reaches the coordinator even while the other answer is still to come
+  expect(t.waiting()).toContain(t.ada)
+  const second = await t.turn(t.lia, 'Va bene, solo in centro')
+  expect(second.shown).toContain('solo in centro')
+  expect(second.shown).not.toContain('cerca tre alberghi')
+  expect(teams.groupMessages(t.id).at(-1)).toMatchObject({ root_id: beside, direct: t.lia })
+})
+
+it('to the coordinator it is the team chat; a bot that left or is not of the team is refused', async () => {
+  const t = team()
+  await t.send('ciao', t.ada)
+  expect(teams.groupMessages(t.id)[0]!.direct).toBeNull()
+  await expect(t.send('ciao', team().lia)).rejects.toThrow()
+  setAgentArchived(t.marco, Date.now())
+  await expect(t.send('ciao', t.marco)).rejects.toThrow()
+})
+
+it('another member cannot quote it', async () => {
+  const t = team()
+  const said = await t.send('il budget vero è 900', t.lia)
+  expect(teams.publicGroupMessage(t.id, said)).toBeNull()
+  expect(teams.publicGroupMessage(t.id, said, t.marco)).toBeNull()
+  expect(teams.publicGroupMessage(t.id, said, t.lia)?.id).toBe(said)
+})
