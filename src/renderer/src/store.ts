@@ -273,6 +273,34 @@ function mergeEntries(rows: TranscriptEntry[], batch: TranscriptEntry[]): Transc
 
 const conversationLoads = new Map<string, symbol>()
 
+// What arrives while a snapshot is being read is newer than the snapshot, also
+// when it changes a row the snapshot already has.
+const reading = new Map<string, Set<TranscriptEntry[]>>()
+async function readEntries(agentId: string): Promise<TranscriptEntry[]> {
+  const since: TranscriptEntry[] = []
+  const open = reading.get(agentId) ?? new Set()
+  reading.set(agentId, open.add(since))
+  try {
+    const rows = await api.getEntries(agentId)
+    return Array.isArray(rows) && since.length ? mergeEntries(rows, since) : rows
+  } finally {
+    open.delete(since)
+    if (!open.size) reading.delete(agentId)
+  }
+}
+
+let helperLoad = 0
+/** The rows of the helper whose panel is open: only the last request counts. */
+async function loadHelper(set: (partial: Partial<Store>) => void, get: () => Store, id: string): Promise<void> {
+  const load = ++helperLoad
+  const rows = await readEntries(id).catch(() => null)
+  if (rows && load === helperLoad && get().openSubagentId === id) set({ subEntries: rows })
+}
+
+/** Every copy of one row on screen: the open chat and the one beside it hold different objects. */
+const copiesOf = (s: Lists, agentId: string, entryId: number): Set<TranscriptEntry> => new Set(
+  [agentId === s.activeId ? s.entries : [], s.conversations[agentId] ?? []].flatMap((rows) => rows.filter((e) => e.id === entryId)))
+
 interface Store {
   agents: Agent[]
   /**
@@ -959,7 +987,7 @@ export const useStore = create<Store>((set, get) => ({
     const uiLanguage = await api.settingsGet<UiLanguageSetting>('ui.language', 'system').catch(() => 'system' as UiLanguageSetting)
     set({ uiLanguage, activeLanguage: resolveUiLanguage(uiLanguage, navigator.languages) })
     if (activeId) {
-      const entries = await api.getEntries(activeId)
+      const entries = await readEntries(activeId)
       if (get().activeId === activeId) set({ entries: keepClosedEntries(entries, get().entries) })
     }
     // fase 16 (U4): anteprima, turnEnd e happy di ogni bot per la sidebar
@@ -1006,14 +1034,20 @@ export const useStore = create<Store>((set, get) => ({
           // residuo fase 4 (0b): il daemon potrebbe aver aggiunto entry
           // (routine, approvazioni, risposte) mentre eravamo sconnessi —
           // si ricaricano agenti e transcript dell'agente selezionato
-          void api.listAgents().then(async (agents2) => {
+          void api.listAgents().then((agents2) => {
             set({ agents: agents2 })
-            if (s.activeId) {
-              const entries = await api.getEntries(s.activeId)
-              if (get().activeId === s.activeId) set({ entries: keepClosedEntries(entries, get().entries) })
-            }
-            for (const id of Object.keys(get().conversations)) void get().openConversation(id).catch(() => undefined)
-          })
+          }).catch(() => undefined)
+          // Each reading on its own: one that fails must not leave the others behind.
+          // An answer that ended meanwhile sends no more news: a live one comes back whole.
+          set({ liveReply: {} })
+          if (s.activeId) {
+            const id = s.activeId
+            void readEntries(id)
+              .then((entries) => { if (get().activeId === id) set({ entries: keepClosedEntries(entries, get().entries) }) })
+              .catch(() => undefined)
+          }
+          for (const id of Object.keys(s.conversations)) void get().openConversation(id).catch(() => undefined)
+          if (s.openSubagentId !== null) void loadHelper(set, get, s.openSubagentId)
           break
         }
         case 'agents':
@@ -1082,6 +1116,7 @@ export const useStore = create<Store>((set, get) => ({
           // fase 16 (U4/U3): anteprima, turnEnd e happy della sidebar valgono
           // per OGNI agente, non solo per quello aperto
           const batch = e.entries
+          for (const since of reading.get(e.agentId) ?? []) since.push(...batch)
           if (batch.some(en => s.widgetDrafts[en.id] && widgetClosed(en))) {
             const widgetDrafts = { ...s.widgetDrafts }
             for (const en of batch) if (widgetClosed(en)) delete widgetDrafts[en.id]
@@ -1241,7 +1276,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
     let entries: TranscriptEntry[]
     try {
-      entries = await api.getEntries(agentId)
+      entries = await readEntries(agentId)
     } catch (error) {
       if (!jump) throw error
       if (current() && get().entryJump === jump) set({ entryJump: { ...jump, state: 'failed' } })
@@ -1261,7 +1296,7 @@ export const useStore = create<Store>((set, get) => ({
     // questo agente e la sua outbox si consegna subito (finestra bypassata)
     void api.presenceViewing(agentId).catch(() => undefined)
     void api.outboxOpened(agentId)
-      .then(() => api.getEntries(agentId))
+      .then(() => readEntries(agentId))
       .then((entries) => { if (current()) set({ entries: keepClosedEntries(entries, get().entries) }) })
       .catch(() => undefined)
   },
@@ -1270,21 +1305,20 @@ export const useStore = create<Store>((set, get) => ({
     const load = Symbol(agentId)
     conversationLoads.set(agentId, load)
     set((s) => ({ conversations: { ...s.conversations, [agentId]: entriesOf(s, agentId) } }))
-    const rows = await api.getEntries(agentId)
+    const rows = await readEntries(agentId)
     const shown = get().conversations[agentId]
     if (!shown || conversationLoads.get(agentId) !== load) return
-    // What arrived while loading is newer than the snapshot.
-    const last = rows.at(-1)?.id ?? 0
-    const merged = [...keepClosedEntries(rows, shown), ...shown.filter((e) => e.id > last)]
-    set((s) => ({ conversations: { ...s.conversations, [agentId]: merged } }))
+    set((s) => ({ conversations: { ...s.conversations, [agentId]: keepClosedEntries(rows, shown) } }))
   },
 
   closeConversation(agentId) {
     conversationLoads.delete(agentId)
     set((s) => {
-      const conversations = { ...s.conversations }
+      const conversations = { ...s.conversations }, liveReply = { ...s.liveReply }
       delete conversations[agentId]
-      return { conversations }
+      // nobody follows this answer any more: its end would go unseen
+      if (agentId !== s.activeId) delete liveReply[agentId]
+      return { conversations, liveReply }
     })
   },
 
@@ -1352,19 +1386,19 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async draftDiscard(agent, entryId, expected) {
-    const original = entriesOf(get(), agent).find(e => e.id === entryId)
+    const originals = copiesOf(get(), agent, entryId)
     if (!(await api.draftDiscard(agent, entryId, expected)).ok) return false
     // A disconnected subscriber may miss the event. Never overwrite newer data.
-    if (original) set(s => patchEntries(s, agent, rows =>
-      rows.map(e => e === original ? { ...e, meta: { ...e.meta, status: 'discarded' } } : e)))
+    set(s => patchEntries(s, agent, rows =>
+      rows.map(e => originals.has(e) ? { ...e, meta: { ...e.meta, status: 'discarded' } } : e)))
     return true
   },
 
   async draftUpdate(agent, entryId, expected, body) {
-    const original = entriesOf(get(), agent).find(e => e.id === entryId)
+    const originals = copiesOf(get(), agent, entryId)
     if (!(await api.draftUpdate(agent, entryId, body, expected)).ok) return false
-    if (original) set(s => patchEntries(s, agent, rows =>
-      rows.map(e => e === original && e.meta?.message
+    set(s => patchEntries(s, agent, rows =>
+      rows.map(e => originals.has(e) && e.meta?.message
         ? { ...e, meta: { ...e.meta, message: { ...(e.meta.message as Record<string, unknown>), body } } }
         : e)))
     return true
@@ -1624,7 +1658,7 @@ export const useStore = create<Store>((set, get) => ({
   openSubagent(id) {
     set({ openSubagentId: id, subEntries: [] })
     if (id !== null) {
-      void api.getEntries(id).then((subEntries) => { if (get().openSubagentId === id) set({ subEntries }) }).catch(() => undefined)
+      void loadHelper(set, get, id)
     }
   },
 

@@ -101,19 +101,83 @@ it('a proposed rule is accepted for the bot that proposed it', () => {
   expect(decide.mock.calls).toEqual([['b', 7, 'add']])
 })
 
-it('what arrives while a conversation loads is kept, and a closed one does not come back', async () => {
-  let finish!: (e: TranscriptEntry[]) => void
-  stubApiMethod('getEntries', () => new Promise<TranscriptEntry[]>((r) => { finish = r }))
-  const loading = get().openConversation('d')
-  emit({ type: 'entries', agentId: 'd', entries: [row('d', 31)] })
-  finish([row('d', 30)])
-  await loading
-  expect(entriesOf(get(), 'd').map((e) => e.id)).toEqual([30, 31])
-  const again = get().openConversation('d')
+/** Holds every reading of the rows until the test lets it go, in the order it wants. */
+function holdReadings() {
+  const held: Array<{ id: string; finish: (e: TranscriptEntry[]) => void; fail: (e: Error) => void }> = []
+  stubApiMethod('getEntries', (id) => new Promise<TranscriptEntry[]>((finish, fail) => { held.push({ id: id as string, finish, fail }) }))
+  return held
+}
+const settle = () => new Promise((r) => setTimeout(r))
+const words = (id: string) => entriesOf(get(), id).map((e) => e.content)
+
+it('what arrives while the rows are read is kept, also when it changes a row already there', async () => {
+  const held = holdReadings()
+  const beside = get().openConversation('d')
+  emit({ type: 'entries', agentId: 'd', entries: [row('d', 30, 'final'), row('d', 31, 'new')] })
+  held[0]!.finish([row('d', 29, 'old'), row('d', 30, 'draft')])
+  await beside
+  expect(words('d')).toEqual(['old', 'final', 'new'])
+  const open = get().select('c')
+  emit({ type: 'entries', agentId: 'c', entries: [row('c', 40, 'final'), row('c', 41, 'new')] })
+  held[1]!.finish([row('c', 40, 'draft')])
+  await settle()
+  expect(get().entries.map((e) => e.content)).toEqual(['final', 'new'])
+  void open
+})
+
+it('a closed conversation does not come back, and a reopened one ignores the earlier reading', async () => {
+  const held = holdReadings()
+  const first = get().openConversation('d')
   get().closeConversation('d')
-  finish([row('d', 30)])
-  await again
-  expect(entriesOf(get(), 'd')).toEqual([])
+  held[0]!.finish([row('d', 30, 'first')])
+  await first
+  expect(get().conversations.d).toBeUndefined()
+  const second = get().openConversation('d')
+  get().closeConversation('d')
+  const third = get().openConversation('d')
+  held[2]!.finish([row('d', 30, 'latest')])
+  held[1]!.finish([row('d', 30, 'stale')])
+  await Promise.all([second, third])
+  expect(words('d')).toEqual(['latest'])
+})
+
+it('after a disconnection each conversation is read on its own, and a finished live answer goes away', async () => {
+  emit({ type: 'live-reply', agentId: 'b', entryId: 12, text: 'half' })
+  const held = holdReadings()
+  emit({ type: 'reconnected' })
+  held.find((h) => h.id === 'a')!.fail(Error('offline'))
+  held.find((h) => h.id === 'b')!.finish([row('b', 12, 'whole')])
+  await settle()
+  expect(words('b')).toEqual(['whole'])
+  expect(words('a')).toEqual(['a1', 'a3'])
+  expect(get().liveReply).toEqual({})
+})
+
+it('closing a conversation forgets its live answer, not that of the open chat', () => {
+  emit({ type: 'live-reply', agentId: 'a', entryId: 11, text: 'from a' })
+  emit({ type: 'live-reply', agentId: 'b', entryId: 12, text: 'from b' })
+  get().closeConversation('b')
+  expect(Object.keys(get().liveReply)).toEqual(['a'])
+})
+
+it('a discarded draft closes in both places when the same bot is open and beside', async () => {
+  const draft = () => row('b', 60, 'mail', { status: 'pending', message: { type: 'text' } } as TranscriptEntry['meta'])
+  useStore.setState({ activeId: 'b', entries: [draft()], conversations: { b: [draft()] } })
+  stubApiMethod('draftDiscard', () => ({ ok: true }))
+  await get().draftDiscard('b', 60, 'x' as never)
+  expect([get().entries, get().conversations.b!].map((l) => l[0]!.meta?.status)).toEqual(['discarded', 'discarded'])
+})
+
+it('a helper closed and opened again shows the last reading', async () => {
+  const held = holdReadings()
+  get().openSubagent('h')
+  get().openSubagent(null)
+  get().openSubagent('h')
+  held[1]!.finish([row('h', 70, 'latest')])
+  await settle()
+  held[0]!.finish([row('h', 70, 'stale')])
+  await settle()
+  expect(get().subEntries.map((e) => e.content)).toEqual(['latest'])
 })
 
 it('the helper opened last keeps its own rows when the first one answers late', async () => {

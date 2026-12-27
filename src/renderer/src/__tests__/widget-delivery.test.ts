@@ -59,7 +59,7 @@ it('ignores a stale selection after switching A to B to A', async () => {
   const first = get().select('a')
   await get().select('b')
   await get().select('a')
-  finish([card])
+  finish([card, { ...card, id: 7, content: 'stale' }])
   await first
   expect(get().entries).toEqual([settled])
 })
