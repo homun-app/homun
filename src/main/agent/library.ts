@@ -440,12 +440,8 @@ export async function saveFileFromBox(
   const localPath = join(dir, name)
   if (sandboxMode() === 'box') {
     const cp = deps.dockerCp ?? (async (boxPath, dest) => {
-      const { BOX_CONTAINER } = await import('../sandbox/docker-argv')
-      const { execFile } = await import('node:child_process')
-      const engine = requireBoxEngine()
-      await new Promise<void>((resolveP, rejectP) => {
-        execFile(engine.command(), engine.argv.cpFromBox(BOX_CONTAINER, boxPath, dest), { env: engine.childEnv(process.env) }, (err) => (err ? rejectP(err) : resolveP()))
-      })
+      const { takeOutOfBox } = await import('../sandbox')
+      await takeOutOfBox(boxPath, dest)
     })
     try {
       await cp(boxAbs, localPath)

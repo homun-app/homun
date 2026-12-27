@@ -102,7 +102,6 @@ const S: Record<string, { args: unknown[]; sub: string }> = {
   appleWriteB64Argv: { args: ['sandbot-box', '/box/f'], sub: 'exec' },
   appleTestPathArgv: { args: ['sandbot-box', '-f', '/box/f'], sub: 'exec' },
   appleRmDirArgv: { args: ['/plugins/p', 'sandbot-box:abab9640c765', 'sandbot-box'], sub: 'run' },
-  appleCpFromBoxArgv: { args: ['sandbot-box', '/box/f', '/mac/dest'], sub: 'cp' },
   applePluginsVolumeCreateArgv: { args: [], sub: 'volume create' },
   applePluginCopyCreateArgv: { args: ['helper', 'sandbot-box:abab9640c765'], sub: 'run' },
   applePluginsMkdirArgv: { args: ['sandbot-box:abab9640c765', '/plugins/p'], sub: 'run' },

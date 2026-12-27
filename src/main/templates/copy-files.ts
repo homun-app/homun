@@ -5,7 +5,7 @@ import { constants, existsSync } from 'node:fs'
 import { chmod, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, rmdir, stat, statfs } from 'node:fs/promises'
 import { dirname, join, sep } from 'node:path'
 import { dataDir, getAgent, getSetting, setSetting } from '../store/db'
-import { COPY_FILES_DIR, COPY_INTO_BOX_MAX_BYTES, boxRoot, runDockerArgv, runDockerRaw, sandboxMode } from '../sandbox'
+import { COPY_FILES_DIR, COPY_INTO_BOX_MAX_BYTES, boxRoot, runDockerArgv, runDockerRaw, sandboxMode, takeOutOfBox } from '../sandbox'
 import { boxRuntime } from '../sandbox/box-runtime'
 import { requireBoxEngine } from '../sandbox/engine'
 import { BOX_CONTAINER, BOX_MOUNT } from '../sandbox/docker-argv'
@@ -107,8 +107,7 @@ async function inTheBox(roots: string[], tmp: string, tooBig: (path: string) => 
   try {
     const packed = await runDockerArgv(script(PACK, inside, String(COPY_INTO_BOX_MAX_BYTES), ...roots), { timeoutMs: 15 * 60_000 })
     if (packed.exitCode !== 0) return null
-    const out = await runDockerArgv(requireBoxEngine().argv.cpFromBox(BOX_CONTAINER, inside, tmp), { timeoutMs: 15 * 60_000 })
-    if (out.exitCode !== 0) return null
+    await takeOutOfBox(inside, tmp, 15 * 60_000)
     packed.stdout.split('\n').filter(Boolean).forEach(tooBig)
   } catch { return null }
   finally { await runDockerRaw(script('rm -f "$1"', inside), { timeoutMs: 30_000 }).catch(() => undefined) }

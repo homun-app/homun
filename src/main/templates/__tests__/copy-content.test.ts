@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { exportCopy, importCopy, previewCopy } from '../copy'
@@ -231,7 +231,9 @@ function computer() {
     const done = (stdout = '', exitCode = 0, stderr = '') => ({ stdout, stderr, exitCode, signal: null })
     if (!state.on) return done('', 1, 'off')
     if (argv[0] === 'ps') return done(BOX_CONTAINER)
-    if (argv[0] === 'cp') { cpSync(here(argv[1]!.split(':')[1]!), argv[2]!); return done() }
+    // As on Apple's engine: the copy command sees nothing of the bots' volume
+    if (argv[0] === 'cp') return done('', 1, 'copy: path not found')
+    if (argv.includes('cat') && opts?.stdoutFile) { copyFileSync(here(argv.at(-1)!), opts.stdoutFile); return done() }
     const sh = argv.indexOf('sh')
     rmSync(join(bin, 'mv'), { force: true })
     if (state.moves !== Infinity) put(join(bin, 'mv'), `#!/bin/dash\nn=$(cat ${bin}/n 2>/dev/null || echo 0); [ $n -lt ${state.moves} ] || exit 1; echo $((n+1)) > ${bin}/n; exec /bin/mv "$@"\n`, 0o755)
@@ -251,6 +253,11 @@ it('reads the files from the bots\' computer, and lands them there once it is on
   expect(tree(join(made.folder, 'file'))).toEqual([
     `Lea/${'a'.repeat(60)}/${'b'.repeat(60)}.txt`, 'Lea/calcola.sh', 'Lea/foto.bin', 'Lea/preventivi/Rossi è qui.csv', 'cartella comune/comune.md'])
   expect(tree(pc.box).filter(f => f.includes('.homun-'))).toEqual([])
+  // Unreadable now: the chats are saved, and the copy says that the files are not there.
+  pc.state.on = false
+  const without = await exportCopy(target())
+  expect(without.files).toBe(null)
+  expect(readFileSync(join(without.folder, 'LEGGIMI.md'), 'utf8')).toContain('computer')
 
   await profile()
   const other = computer()

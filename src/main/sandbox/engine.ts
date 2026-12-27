@@ -80,8 +80,6 @@ export interface BoxEngineArgv {
   readB64(container: string, path: string): string[]
   testPath(container: string, flag: '-f' | '-e' | '-d', path: string): string[]
   rmDir(boxPath: string, image: string): string[]
-  /** cp box → Mac (BX1: l'argv che prima si assemblava inline). */
-  cpFromBox(container: string, boxPath: string, macPath: string): string[]
 
   // ---- volumi dedicati e plugin ----
   pluginsVolumeCreate(): string[]

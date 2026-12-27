@@ -17,8 +17,8 @@
 // comune, fuori dalla radice rifiutati (realpath: ../ e symlink esterni).
 // Le scritture sono ATOMICHE (file temporaneo nella stessa cartella + rename).
 import { spawn } from 'node:child_process'
-import { mkdirSync, existsSync, writeFileSync, readFileSync, realpathSync as realpathSyncHost } from 'node:fs'
-import { readFile, writeFile, readdir, mkdir, rename, cp, copyFile, stat } from 'node:fs/promises'
+import { mkdirSync, openSync, closeSync, existsSync, writeFileSync, readFileSync, realpathSync as realpathSyncHost } from 'node:fs'
+import { readFile, writeFile, readdir, mkdir, rename, rm, cp, copyFile, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, resolve, dirname, basename } from 'node:path'
@@ -269,6 +269,8 @@ interface SpawnOptions extends ExecOptions {
   input?: string | Buffer
   /** Keep this many characters of stdout whole, for a file that crosses as base64. Without it stdout is cut to what a reader needs. */
   wholeStdout?: number
+  /** Write stdout to this new file, byte for byte, instead of keeping it. */
+  stdoutFile?: string
 }
 
 interface SpawnResult {
@@ -315,11 +317,13 @@ function runProcess(file: string, argv: string[], opts: SpawnOptions): Promise<S
   return new Promise((resolve) => {
     const timeoutMs = opts.timeoutMs ?? 120_000
     const signal = opts.signal ?? new AbortController().signal
+    const fd = opts.stdoutFile === undefined ? null : openSync(opts.stdoutFile, 'wx', 0o600)
     const child = spawn(file, argv, {
       cwd: opts.cwd,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', fd ?? 'pipe', 'pipe']
     })
+    if (fd !== null) closeSync(fd)
     let out = ''
     let err = ''
     const outLines = opts.onStdoutLine ? lineSplitterOf(opts.onStdoutLine) : null
@@ -328,16 +332,16 @@ function runProcess(file: string, argv: string[], opts: SpawnOptions): Promise<S
     signal.addEventListener('abort', onAbort, { once: true })
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
     if (opts.input !== undefined) {
-      child.stdin.on('error', () => undefined) // EPIPE se il processo esce prima
-      child.stdin.end(opts.input)
+      child.stdin!.on('error', () => undefined) // EPIPE se il processo esce prima
+      child.stdin!.end(opts.input)
     } else {
-      child.stdin.end()
+      child.stdin!.end()
     }
-    child.stdout.on('data', (d: Buffer) => {
+    child.stdout?.on('data', (d: Buffer) => {
       if (out.length < (opts.wholeStdout ?? 2_000_000)) out += d.toString()
       outLines?.push(d)
     })
-    child.stderr.on('data', (d: Buffer) => {
+    child.stderr!.on('data', (d: Buffer) => {
       if (err.length < 2_000_000) err += d.toString()
       errLines?.push(d)
     })
@@ -1148,15 +1152,27 @@ export async function copyMacIntoBox(agentId: string, macPath: string, boxAbsPat
 }
 
 /**
+ * A file out of the bots' computer, read from inside it. The copy command of Apple's engine sees only the
+ * disk of the container, never the volume where the bots keep their files. In place only when it is whole.
+ */
+export async function takeOutOfBox(boxAbsPath: string, macPath: string, timeoutMs = 120_000): Promise<void> {
+  await mkdir(dirname(macPath), { recursive: true })
+  const partial = join(dirname(macPath), `.homun-${randomUUID()}.partial`)
+  try {
+    const r = await docker(requireBoxEngine().argv.readFile(BOX_CONTAINER, boxAbsPath), { timeoutMs, stdoutFile: partial })
+    if (r.exitCode !== 0) throw new Error(`read from the box failed: ${r.stderr.slice(0, 300) || `exit ${r.exitCode}`}`)
+    await rename(partial, macPath)
+  } finally { await rm(partial, { force: true }) }
+}
+
+/**
  * Copia un file dal box al Mac (host: fs copyFile; docker: `docker cp`).
  * La destinazione sul Mac la decide il chiamante (già validata dalla policy).
  */
 export async function copyBoxOntoMac(agentId: string, boxAbsPath: string, macPath: string): Promise<void> {
   if (sandboxMode() === 'box') {
-    const engine = await resolveBoxEngine()
-    const r = await runProcess(engine.command(), engine.argv.cpFromBox(BOX_CONTAINER, boxAbsPath, macPath), { timeoutMs: 120_000, env: engine.childEnv(process.env) })
-    if (r.exitCode !== 0) throw new Error(`docker cp fallito: ${r.stderr}`)
-    return
+    await resolveBoxEngine()
+    return takeOutOfBox(boxAbsPath, macPath)
   }
   await mkdir(dirname(macPath), { recursive: true })
   await copyFile(boxAbsPath, macPath)

@@ -27,7 +27,7 @@ export { appleLsJsonIds, appleBoxStateFromLsJson, appleOtherRunningFromLsJson, n
 export type { AppleBoxInspect } from './apple-container-argv/parse'
 export { appleEnsureHomeArgv, appleImageInspectArgv, appleImageSizeArgv, appleBuildArgv, appleVolumeLsArgv } from './apple-container-argv/images'
 export { appleExecArgv, appleExecBackgroundArgv, appleKillGroupArgv, appleStatSizeArgv, appleStdioMcpArgv } from './apple-container-argv/exec'
-export { appleReadFileArgv, appleWriteFileArgv, appleListDirArgv, appleRealpathArgv, appleFindListArgv, appleReadB64Argv, appleWriteB64Argv, appleTestPathArgv, appleRmDirArgv, appleCpFromBoxArgv } from './apple-container-argv/files'
+export { appleReadFileArgv, appleWriteFileArgv, appleListDirArgv, appleRealpathArgv, appleFindListArgv, appleReadB64Argv, appleWriteB64Argv, appleTestPathArgv, appleRmDirArgv } from './apple-container-argv/files'
 export { applePluginsVolumeCreateArgv, applePluginCopyCreateArgv, applePluginsMkdirArgv, applePluginCpArgv, applePluginsChownArgv, applePluginsChmodArgv, applePluginsRmHelperArgv } from './apple-container-argv/plugins'
 export { appleBrowserVolumeCreateArgv, appleBrowserRootArgv, appleBrowserWritableArgv, appleBrowserOldProfileRmArgv, appleBrowserLocksRmArgv, appleBrowserMcpArgv, appleBrowserReadFileArgv, appleBrowserPidBootReadArgv, appleBrowserReadB64Argv, appleBrowserRmFileArgv, appleBrowserStatSizeArgv, appleBrowserPutB64Argv, appleBrowserRmDirArgv } from './apple-container-argv/browser'
 export { appleScreenControlVncArgv, appleScreenControlPidReadArgv, appleScreenSocketReadyArgv, appleScreenDisplayReadArgv, appleScreenBridgeArgv, appleXdotoolArgv, appleScreenCaptureArgv, appleScreenGeometryArgv } from './apple-container-argv/screen'

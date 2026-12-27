@@ -60,7 +60,7 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
       .toEqual(d.dockerStdioMcpArgv({ workdir: '/w', command: 'npx', args: ['-y', 'x@1'], envKeys: ['K'], home: '/h' }))
   })
 
-  it('file del box: read/write/list/realpath/find/b64/test/rmDir/cpFromBox', () => {
+  it('file del box: read/write/list/realpath/find/b64/test/rmDir', () => {
     expect(a.readFile('c', '/box/f')).toEqual(d.dockerReadFileArgv('c', '/box/f'))
     expect(a.writeFile('c', '/box/f')).toEqual(d.dockerWriteFileArgv('c', '/box/f'))
     expect(a.listDir('c', '/box')).toEqual(d.dockerListDirArgv('c', '/box'))
@@ -71,7 +71,6 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
     expect(a.testPath('c', '-f', '/box/f')).toEqual(d.dockerTestPathArgv('c', '-f', '/box/f'))
     expect(a.rmDir('/plugins/p', 'img')).toEqual(d.dockerRmDirArgv('/plugins/p', 'img'))
     expect(a.rmDir('/box/home/x/y', 'img')).toEqual(d.dockerRmDirArgv('/box/home/x/y', 'img'))
-    expect(a.cpFromBox('c', '/box/f', '/mac/dest')).toEqual(d.dockerCpFromBoxArgv('c', '/box/f', '/mac/dest'))
   })
 
   it('plugin e volumi dedicati', () => {
@@ -135,7 +134,7 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
       'containerNetwork',
       'ensureHome', 'imageInspect', 'imageSize', 'build', 'volumeLs',
       'exec', 'execBackground', 'killGroup', 'statSize', 'stdioMcp',
-      'readFile', 'writeFile', 'listDir', 'realpath', 'findList', 'readB64', 'testPath', 'rmDir', 'cpFromBox',
+      'readFile', 'writeFile', 'listDir', 'realpath', 'findList', 'readB64', 'testPath', 'rmDir',
       'pluginsVolumeCreate', 'pluginCopyCreate', 'pluginsMkdir', 'pluginCp', 'pluginsChown', 'pluginsChmod', 'pluginsRmHelper',
       'browserVolumeCreate', 'browserRoot', 'browserWritable', 'browserOldProfileRm', 'browserLocksRm', 'browserMcp', 'browserReadFile',
       'browserReadB64', 'browserWriteB64', 'browserRmFile', 'browserStatSize', 'browserPutB64', 'browserRmDir',

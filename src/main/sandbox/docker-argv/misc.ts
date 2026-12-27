@@ -49,14 +49,9 @@ export function dockerTestPathArgv(container: string, flag: '-f' | '-e' | '-d', 
 }
 
 // ---- fase box-container (BX1/BX3): le operazioni del motore che mancavano —
-// cp box→Mac FORMALIZZATA (prima assemblata inline in due punti), lo STOP del
+// lo STOP del
 // box e lo spazio su disco (df, prune sicura, rimozione immagine/volumi). Le
 // funzioni di PRIMA non cambiano di un byte: il test di BX5 confronta.
-
-/** La copia box → Mac (BX1): l'argv che sandbox e library assemblavano inline. */
-export function dockerCpFromBoxArgv(container: string, boxPath: string, macPath: string): string[] {
-  return ['cp', `${container}:${boxPath}`, macPath]
-}
 
 /** Lo STOP del box (BX3: «Rimuovi» l'immagine ferma prima il box). */
 export function dockerStopArgv(container: string): string[] {

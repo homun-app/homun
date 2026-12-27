@@ -44,8 +44,3 @@ export function appleRmDirArgv(boxPath: string, image: string, container: string
   }
   return ['exec', container, 'rm', '-rf', '--', boxPath]
 }
-
-/** cp box → Mac (stessa forma di Docker). */
-export function appleCpFromBoxArgv(container: string, boxPath: string, macPath: string): string[] {
-  return ['cp', `${container}:${boxPath}`, macPath]
-}

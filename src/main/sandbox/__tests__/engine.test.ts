@@ -187,7 +187,7 @@ describe('BX1: il motore attivo (activeBoxEngine) e i due moduli motore', () => 
     for (const e of [dockerEngine, appleContainerEngine]) {
       expect(typeof e.command()).toBe('string')
       expect(typeof e.childEnv({ PATH: '/x' })).toBe('object')
-      const missing = ['exec', 'boxCreate', 'cpFromBox', 'df', 'pruneSafe', 'removeImage', 'removeVolumes', 'terminal', 'browserMcp', 'screenBridge', 'build', 'volumeLs'].filter(
+      const missing = ['exec', 'boxCreate', 'df', 'pruneSafe', 'removeImage', 'removeVolumes', 'terminal', 'browserMcp', 'screenBridge', 'build', 'volumeLs'].filter(
         (op) => typeof e.argv[op as keyof BoxEngineArgv] !== 'function'
       )
       expect(missing).toEqual([])
