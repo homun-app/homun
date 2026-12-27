@@ -56,18 +56,19 @@ describe('the cost of a job', () => {
     expect(modelUsageSummary().reduce((n, r) => n + r.input, 0)).toBe(1039)
   })
 
-  it('goes on through the answer to a card and the wake-up after helpers', async () => {
+  it('goes on through the answer to a card, an expired request taken up again and the wake-up after helpers', async () => {
     const a = createAgent('Dan', '').id
     queue(a, { text: 'go' })
     await work(() => { spend(a, 10, null); say(a) })
     const key = keyOf(a), card = getEntries(a).at(-1)!.id
     queue(a, { text: 'yes', respondedTo: card })
     queue(a, { text: 'helpers done', initiator: 'SUBAGENTS_DONE', extraMeta: { parentEntryId: card } })
+    queue(a, { text: 'again', initiator: 'APPROVAL_RESUMED', extraMeta: { resumeOf: card } })
     queue(a, { text: 'another request' })
     await work(() => { spend(a, 10, null); say(a) })
-    expect(getEntries(a).filter(e => e.meta?.workKey === key)).toHaveLength(3)
+    expect(getEntries(a).filter(e => e.meta?.workKey === key)).toHaveLength(4)
     expect(keyOf(a)).not.toBe(key)
-    expect(total(key, a)).toEqual({ usd: null, tokens: 30, partial: false })
+    expect(total(key, a)).toEqual({ usd: null, tokens: 40, partial: false })
   })
 
   it('says when a call has no known usage or price', async () => {

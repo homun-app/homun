@@ -1,7 +1,7 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"6428da1b1","data":"2026-12-27T01:58:37.722Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"5beb38575","data":"2026-12-27T02:01:57.665Z"},
   "totale": 2039,
-  "cifre": {"classiVisive":1868,"classiStatiche":1435,"classiDinamiche":433,"tagAMano":171,"inCommento":0,"file":103,"elementi":749,"combinazioni":368,"copertura":{"10":185,"20":308,"40":554},"nonContate":0,"nonViste":230},
+  "cifre": {"classiVisive":1868,"classiStatiche":1435,"classiDinamiche":433,"tagAMano":171,"inCommento":0,"file":104,"elementi":749,"combinazioni":368,"copertura":{"10":185,"20":308,"40":554},"nonContate":0,"nonViste":230},
   "aree": [
     {"nome":"shell","tetto":130,"file":2,"files":[{"file":"App.tsx","tetto":29},{"file":"components/Sidebar.tsx","tetto":101}],"voci":56,"statiche":87,"dinamiche":23,"tagAMano":20},
     {"nome":"squadra","tetto":108,"file":2,"files":[{"file":"components/TeamAutonomySheet.tsx","tetto":29},{"file":"components/TeamChat.tsx","tetto":79}],"voci":38,"statiche":70,"dinamiche":31,"tagAMano":7},

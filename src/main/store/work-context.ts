@@ -14,7 +14,7 @@ const linkedEntry = (payload: Record<string, unknown>): number | undefined => {
   const extra = (payload.extraMeta ?? {}) as Record<string, unknown>
   // A resumed or retried turn, the answer to a card, a correction and the
   // wake-up after helpers all go on with the work of the entry they refer to.
-  return [payload.entryId, payload.respondedTo, extra.retryOf, extra.revisionOf, extra.parentEntryId]
+  return [payload.entryId, payload.respondedTo, extra.retryOf, extra.resumeOf, extra.revisionOf, extra.parentEntryId]
     .find((id): id is number => typeof id === 'number')
 }
 
