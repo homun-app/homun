@@ -125,6 +125,23 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
     } finally { vi.stubGlobal('localStorage', ls) }
   })
 
+  it('fra i membri aperti chi coordina sta in testa, ognuno compare una volta sola, e gli archiviati stanno solo in «Archiviati»', () => {
+    const ls = globalThis.localStorage
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'sandbot:sidebar.membersOpen.1' ? '1' : null), setItem: () => undefined, removeItem: () => undefined })
+    try {
+      const members = [
+        { agentId: 'b1', name: 'Ricerche', coordinator: false },
+        { agentId: 'a1', name: 'Vecchio Lavori', coordinator: false },
+        { agentId: 'b2', name: 'Competitoor', coordinator: true }
+      ]
+      const rows = (over: object): unknown[] => findAll(renderSidebar({ sidebarArchivedOpen: true, ...over }), (n) => n.attrs['data-testid'] === 'row-more' && !!n.attrs['data-agent']).map((n) => n.attrs['data-agent'])
+      // b1 is at work, and would come first by itself
+      expect(rows({ groups: [group(1, 'Fatture marzo', members, 'b2')] })).toEqual(['main', 'b2', 'b1'])
+      const archived = renderSidebar({ sidebarArchivedOpen: true, groups: [group(1, 'Fatture marzo', members, 'a1')] })
+      expect(textOf(archived).split('Vecchio Lavori')).toHaveLength(2)
+    } finally { vi.stubGlobal('localStorage', ls) }
+  })
+
   it('il tasto destro apre lo STESSO menu: onContextMenu sulla riga e menu controllato (guardia sul sorgente)', () => {
     expect(SRC_SIDEBAR).toMatch(/onContextMenu=/)
     expect(SRC_SIDEBAR).toMatch(/openRowMenu|menuOpen/)

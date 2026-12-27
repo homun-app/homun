@@ -188,7 +188,8 @@ export function buildSidebarModel(
   for (const g of liveGroups) {
     const resolved: Agent[] = []
     for (const m of g.members) {
-      const a = bots.find((x) => x.id === m.agentId)
+      // archived and deleted members have their own row in «Archiviati»
+      const a = bots.find((x) => x.id === m.agentId && live(x))
       if (a) resolved.push(a)
     }
     for (const a of resolved) inTeams.add(a.id)
