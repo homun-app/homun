@@ -153,20 +153,27 @@ const PLAIN_NUMBER = /^(?:-?\d+|\$\w+|\$[#?]|\$\{#?\w+\})$/
 const NUMERIC_TEST = new Set(['-eq', '-ne', '-lt', '-le', '-gt', '-ge'])
 const ASSIGNING_BUILTINS = new Set(['alias', 'enable', 'getopts', 'hash', 'let', 'mapfile', 'read', 'readarray', 'set', 'setopt', 'shopt', 'vared', 'wait', 'zparseopts'])
 
-const bare = (text: string): string => text.replace(/[\\'"]/g, '')
+/** The text as the program gets it, short of its variables. */
+const bare = (text: string): string => text.replace(/\\\n|[\\'"]/g, '')
+/** Only `$name`, `${name}`, `${#name}`: no operator that could add a flag of its own. */
+const simpleVariablesOnly = (text: string): boolean => !text.replace(/\$\{#?\w+\}/g, '').includes('${')
 
-/** A flag the shell would build from pieces, so that nobody reading the line sees it. */
-function hidesFlag(arg: SyntaxNode): boolean {
+/** True when the line shows what the program will receive, at least whether it is a flag and which one. */
+function readableArgument(arg: SyntaxNode): boolean {
   const text = arg.text
-  if (/\$['"]/.test(text) && arg.type !== 'string' && arg.type !== 'raw_string') return true
-  if (arg.type === 'string' || arg.type === 'raw_string') return false
-  if (/(?:^|[^$\\])\{[^}]*(?:,|\.\.)/.test(text)) return true
-  return bare(text).startsWith('-') && /^[^=]*[\\'"]/.test(text)
+  if (arg.type === 'raw_string' || arg.type === 'arithmetic_expansion') return true
+  const quoted = arg.type === 'string'
+  // without quotes a variable is also split into words, so its value may be a flag wherever it stands
+  if (!quoted && (/\$['"]/.test(text) || /(?:^|[^$])\{[^]*(?:,|\.\.)/.test(text) || !simpleVariablesOnly(text))) return false
+  const inner = quoted ? text.slice(1, -1) : text
+  const seen = bare(inner)
+  if (seen.startsWith('-')) return !/[\\'"$`{]/.test(inner.split('=')[0]!)
+  return !seen.startsWith('$') || /^\$(?:\w+|\{#?\w+\}|[#?@*])(?:\/|$)/.test(seen)
 }
 
 function plainTest(text: string): boolean {
   const words = bare(text).split(/\s+/)
-  if (/\$['"]/.test(text) || words.includes('-v') || words.includes('-R')) return false
+  if (/\$['"]/.test(text) || !simpleVariablesOnly(text) || words.includes('-v') || words.includes('-R')) return false
   return words.every((w, i) => !NUMERIC_TEST.has(w) || (PLAIN_NUMBER.test(words[i - 1] ?? '') && PLAIN_NUMBER.test(words[i + 1] ?? '')))
 }
 
@@ -185,7 +192,7 @@ function altersEnvironment(node: SyntaxNode): boolean {
   if (node.type !== 'command') return false
   const own = bare(node.childForFieldName('name')?.text ?? '').split('/').pop()!
   const args = node.namedChildren.filter((c) => c.type !== 'command_name' && c.type !== 'variable_assignment' && !c.type.endsWith('redirect'))
-  if (args.some(hidesFlag)) return true
+  if (!args.every(readableArgument)) return true
   if (own === 'test') return !plainTest(node.text)
   // printf reads options only before its format
   if (own === 'printf') return !args[0] || !ARGUMENT_TYPES.has(args[0].type) || /^[-$]/.test(bare(args[0].text))
