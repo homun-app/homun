@@ -1,6 +1,6 @@
 // The whole office in one folder: Markdown a person can read with any program,
 // plus homun.json to open it in another Homun. Permissions, keys, connections,
-// models and chats never travel. What arrives is paused and asks first.
+// models never travel. What arrives is paused and asks first, and what was said is only read.
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -14,16 +14,19 @@ import type { AgentAvatar, RoutineTrigger } from '../../shared/types'
 import type { CopyMade, CopyOpened, CopySeen } from '../../shared/types/copy'
 import { parseCron } from '../../daemon/cron'
 import { deliveryTransaction } from '../store/delivery'
-import { createAgent, createRoutine, db, getSetting, listAgents, listRoutines, setSetting, updateAgent } from '../store/db'
+import { createAgent, createRoutine, db, getSetting, listAgents, listAgentsIncludingRemoved, listRoutines, setSetting, updateAgent } from '../store/db'
 import { createGroup, groupMemberIds, listGroups, updateGroup } from '../store/groups'
 import { allLibraryItems, insertLibraryItem, libraryItemDir, newLibraryId, type LibraryItem } from '../store/library'
 import { DOCUMENT_MAX_BYTES, validateDocumentCharts, validateMermaidSource, validateVegaLiteSpec } from '../agent/charts'
 import { LIBRARY_FILE_MAX_BYTES, chartSourceOf, chartSvgOf, fileOfItem, mimeOf, renderVegaLiteSvg, sanitizeFileName } from '../agent/library'
-import { botCellByUser, listAll, userCell, type EngrammaCell, type EngrammaNoteView } from '../memory/engine'
+import { botCellByUser, enqueueStoryBackfill, listAll, userCell, type EngrammaCell, type EngrammaNoteView } from '../memory/engine'
 import { markEmbedDirtyFor } from '../memory/embed-dirty'
 import { UI } from '../../shared/ui-messages'
 import { uiLanguage, uiText } from '../ui-language'
+import { COPY_INTO_BOX_MAX_BYTES } from '../sandbox'
 import { cleanup, retire, serial, stage } from './personal'
+import { SHARED, dropAbandoned, exportFiles, keepFiles, landNow, plainPath, roomFor, verifiedFile, type CopiedFile } from './copy-files'
+import { chatLines, chatOf, checkedChat, portable, restoreChat, restoreTeamChat, teamChatOf, type Said } from './copy-chats'
 
 type Note = { body: string; tier: 'core' | 'log'; confidence: 'stated' | 'inferred' | 'external'; createdAt: string; validFrom?: string; validTo?: string }
 type Process = { title: string; prompt: string; description: string; schedule: string; timezone: string; trigger?: RoutineTrigger }
@@ -33,11 +36,15 @@ type Doc = {
   title: string; kind: LibraryItem['kind']; chart?: 'vega-lite' | 'mermaid'; name?: string; bot?: string
   file: string; sha256: string; bytes: number; pinned: boolean; archived: boolean; createdAt: number; updatedAt: number
 }
-type Manifest = { format: 'homun-copy'; version: 1; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[] }
+/** `of`: an assistant (b1) or a team (s1, in the order of `squads`). */
+type Chat = { of: string; file: string; sha256: string; bytes: number; messages: number }
+// Version 1 had no chats and no files, and still opens.
+type Manifest = { format: 'homun-copy'; version: 1 | 2; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[]; chats: Chat[]; files: CopiedFile[] }
 
 const MANIFEST = 'homun.json'
 const SOURCE = 'homun:copy-import'
 const MANIFEST_BYTES = 64 * 1024 * 1024
+const CHAT_BYTES = 256 * 1024 * 1024
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 
 const words = () => ({
@@ -54,6 +61,13 @@ const words = () => ({
   left: uiText(UI.copyFileLeft),
   intro: uiText(UI.copyFileIntro),
   back: uiText(UI.copyFileBack),
+  chats: uiText(UI.copyFileChats),
+  files: uiText(UI.copyFileFiles),
+  common: uiText(UI.copyFileCommon),
+  you: uiText(UI.copyFileYou),
+  secret: uiText(UI.copyFileSecret),
+  archived: uiText(UI.copyFileArchived),
+  off: uiText(UI.copyFileOff),
   out: uiText(UI.copyFileOut),
 })
 
@@ -131,11 +145,14 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
     }
     const shared = await keepNotes(await userCell(null), w.shared)
     const squads: Squad[] = []
+    const talks: Array<{ of: string; name: string; said: Said[] }> = agents.map(a => ({ of: keys.get(a.id)!, name: a.name, said: chatOf(a.id) }))
     for (const g of listGroups().filter(g => !g.archived_at && !g.deleted_at)) {
       const members = groupMemberIds(g.id).flatMap(id => keys.get(id) ?? [])
       if (!members.length || !passes(g.name, 200, true) || (g.description && !passes(g.description, 16000))) { left.push(w.team); continue }
       squads.push({ name: g.name, description: g.description, members, coordinator: keys.get(g.coordinator_id ?? '') ?? members[0]! })
+      talks.push({ of: 's' + squads.length, name: g.name, said: teamChatOf(g.id, keys) })
     }
+    for (const a of listAgentsIncludingRemoved()) if (a.archivedAt != null && a.deletedAt == null) left.push(`${a.name}: ${w.archived}`)
 
     await mkdir(join(folder, w.docs), { mode: 0o700 })
     await mkdir(join(folder, w.bots), { mode: 0o700 })
@@ -160,6 +177,31 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
         pinned: item.pinned, archived: item.archived, createdAt: item.createdAt, updatedAt: item.updatedAt })
     }
 
+    const nameOf = (key: string) => bots.find(b => b.key === key)?.name
+    await mkdir(join(folder, w.chats), { mode: 0o700 })
+    const chats: Chat[] = []
+    const chatName = namer()
+    for (const talk of talks) {
+      let hiddenOnes = 0
+      const said = talk.said.map(({ by, ...s }): Said => {
+        const body = portable(s.text)
+        if (body === null) hiddenOnes++
+        return { ...s, text: body ?? w.secret, ...(by && passes(by, 200, true) ? { by: by.trim() } : {}) }
+      })
+      if (hiddenOnes) left.push(`${talk.name}: ${w.chats} (${hiddenOnes})`)
+      if (!said.length) continue
+      const name = chatName(talk.name), file = `${w.chats}/${name}.jsonl`, raw = chatLines(said)
+      if (Buffer.byteLength(raw) > CHAT_BYTES) { left.push(`${talk.name}: ${w.chats}`); continue }
+      await put(`${w.chats}/${name}.md`, `# ${talk.name}\n\n` + said.map(s =>
+        `**${s.who === 'user' ? w.you : s.by ? nameOf(s.by) ?? s.by : talk.name}**, ${new Date(s.at).toLocaleString(uiLanguage())}\n\n${s.text}`).join('\n\n') + '\n')
+      await put(file, raw)
+      chats.push({ of: talk.of, file, sha256: sha(raw), bytes: Buffer.byteLength(raw), messages: said.length })
+    }
+    const folderName = namer()
+    const owners = new Map([...bots.map(b => [b.key, `${w.files}/${folderName(b.name)}`] as const), [SHARED, `${w.files}/${folderName(w.common)}`] as const])
+    const files = await exportFiles(folder, keys, owners, path => { left.push(path) })
+    if (!files) left.unshift(w.off)
+
     const lines = (notes: Note[]) => notes.map(n => `- ${n.body.replace(/\n/g, '\n  ')}`).join('\n')
     const botName = namer()
     const main = keys.get(getSetting('mainAgentId', ''))
@@ -169,17 +211,17 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
         `## ${w.memory}`, lines(b.notes) || '—'].filter(Boolean).join('\n\n') + '\n')
     }
     if (shared.length) await put(`${w.shared}.md`, `# ${w.shared}\n\n${lines(shared)}\n`)
-    const nameOf = (key: string) => bots.find(b => b.key === key)!.name
     await put(`${w.readme}.md`, [`# Homun, ${day}`, w.intro, w.back, w.out,
       squads.length ? `## ${w.team}\n\n` + squads.map(s => `- ${s.name}: ${s.members.map(nameOf).join(', ')} (${w.coordinator} ${nameOf(s.coordinator)})`).join('\n') : '',
       left.length ? `## ${w.left}\n\n` + left.map(l => `- ${l}`).join('\n') : ''].filter(Boolean).join('\n\n') + '\n')
-    const manifest: Manifest = { format: 'homun-copy', version: 1, createdAt: now.toISOString(), bots, shared, squads, documents }
+    const manifest: Manifest = { format: 'homun-copy', version: 2, createdAt: now.toISOString(), bots, shared, squads, documents, chats, files: files ?? [] }
     const raw = JSON.stringify(manifest, null, 2)
     if (Buffer.byteLength(raw) > MANIFEST_BYTES) throw Error('Copy too large')
     // Last on purpose: a copy that stopped halfway cannot be opened as if it were whole.
     await put(MANIFEST, raw)
     return { folder, bots: bots.length, notes: shared.length + bots.reduce((n, b) => n + b.notes.length, 0),
-      routines: bots.reduce((n, b) => n + b.routines.length, 0), squads: squads.length, documents: documents.length, skipped: left.length }
+      routines: bots.reduce((n, b) => n + b.routines.length, 0), squads: squads.length, documents: documents.length,
+      messages: chats.reduce((n, c) => n + c.messages, 0), files: files?.length ?? null, skipped: left.length }
   } catch (e) {
     await rm(folder, { recursive: true, force: true })
     throw e
@@ -200,8 +242,8 @@ const hidden = (body: string) => /[\u200c\u200d\ufe0f]{2}/u.test(body) ||
 
 function checked(raw: string): Manifest {
   const m = JSON.parse(raw) as Manifest
-  fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents'])
-  if (m.format !== 'homun-copy' || m.version !== 1) throw Error('Unsupported copy')
+  fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents', 'chats', 'files'])
+  if (m.format !== 'homun-copy' || (m.version !== 2 && (m.version !== 1 || 'chats' in m || 'files' in m))) throw Error('Unsupported copy')
   const notes = (v: unknown) => list(v, 100000).map(n => {
     fields(n, ['body', 'tier', 'confidence', 'createdAt', 'validFrom', 'validTo'])
     if ((n.tier !== 'core' && n.tier !== 'log') || !['stated', 'inferred', 'external'].includes(n.confidence as string)) throw Error('Invalid note')
@@ -240,7 +282,24 @@ function checked(raw: string): Manifest {
     return { ...v, title: text(v.title, 400, true), pinned: flag(v.pinned), archived: flag(v.archived),
       createdAt: stamp(v.createdAt), updatedAt: stamp(v.updatedAt), ...(v.bot !== undefined ? { bot: known(v.bot) } : {}) } as Doc
   })
-  return { format: 'homun-copy', version: 1, createdAt: when(m.createdAt), bots, shared: notes(m.shared), squads, documents }
+  const hash = (v: unknown) => { if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) throw Error('Invalid fingerprint'); return v }
+  const chats = list(m.version === 1 ? [] : m.chats, 400).map(v => {
+    fields(v, ['of', 'file', 'sha256', 'bytes', 'messages'])
+    const parts = typeof v.file === 'string' ? v.file.split('/') : []
+    if (parts.length !== 2 || !plainPath(v.file)) throw Error('Invalid path')
+    if (!bots.some(b => b.key === v.of) && !squads.some((_, i) => v.of === 's' + (i + 1))) throw Error('Unknown chat')
+    if (stamp(v.bytes) > CHAT_BYTES) throw Error('Invalid chat')
+    return { of: v.of as string, file: v.file, sha256: hash(v.sha256), bytes: v.bytes as number, messages: stamp(v.messages) }
+  })
+  if (new Set(chats.map(c => c.of)).size !== chats.length) throw Error('Repeated chat')
+  const files = list(m.version === 1 ? [] : m.files, 50_000).map(v => {
+    fields(v, ['of', 'path', 'file', 'sha256', 'bytes', 'run'])
+    const top = typeof v.file === 'string' && plainPath(v.path) && v.file.endsWith('/' + v.path) ? v.file.slice(0, -v.path.length - 1).split('/') : []
+    if (top.length !== 2 || top.some(p => !p || p.startsWith('.') || /[\\\p{Cc}]/u.test(p))) throw Error('Invalid path')
+    if (stamp(v.bytes) > COPY_INTO_BOX_MAX_BYTES || (v.run !== undefined && v.run !== true)) throw Error('Invalid file')
+    return { of: v.of === SHARED ? SHARED : known(v.of), path: v.path as string, file: v.file as string, sha256: hash(v.sha256), bytes: v.bytes as number, ...(v.run ? { run: true as const } : {}) }
+  })
+  return { format: 'homun-copy', version: m.version, createdAt: when(m.createdAt), bots, shared: notes(m.shared), squads, documents, chats, files }
 }
 
 // Never follow a link: only regular files that really live in the chosen folder.
@@ -266,19 +325,29 @@ async function read(folder: string) {
     if (d.kind === 'chart' && !(d.chart === 'mermaid' ? validateMermaidSource : validateVegaLiteSpec)(data.toString('utf8')).ok) throw Error('Invalid chart')
     return data
   }
-  return { manifest, digest: sha(raw), document }
+  const chat = async (c: Chat) => {
+    const data = await regular(root, c.file, c.bytes)
+    if (sha(data) !== c.sha256) throw Error('Changed chat')
+    const said = checkedChat(new TextDecoder('utf-8', { fatal: true }).decode(data))
+    if (said.length !== c.messages) throw Error('Changed chat')
+    return said
+  }
+  return { root, manifest, digest: sha(raw), document, chat }
 }
 
 const already = (digest: string, bots: Bot[]) => bots.some(b => db().prepare('SELECT id FROM agents WHERE role_key=?').get(sha(digest + b.key)))
 
 export async function previewCopy(folder: string): Promise<CopySeen> {
-  const { manifest: m, digest, document } = await read(folder)
+  const { root, manifest: m, digest, document, chat } = await read(folder)
   for (const d of m.documents) await document(d)
+  for (const c of m.chats) await chat(c)
+  for (const f of m.files) await verifiedFile(root, f)
   return { digest, createdAt: m.createdAt, existing: already(digest, m.bots), names: m.bots.map(b => b.name),
     // Shown in full: once open they also guide the assistants already here.
     shared: m.shared.filter(n => n.confidence !== 'external').map(n => n.body),
     notes: m.shared.length + m.bots.reduce((n, b) => n + b.notes.length, 0),
-    routines: m.bots.reduce((n, b) => n + b.routines.length, 0), squads: m.squads.length, documents: m.documents.length }
+    routines: m.bots.reduce((n, b) => n + b.routines.length, 0), squads: m.squads.length, documents: m.documents.length,
+    messages: m.chats.reduce((n, c) => n + c.messages, 0), files: m.files.length }
 }
 
 async function install(folder: string, digest: string): Promise<CopyOpened> {
@@ -287,11 +356,13 @@ async function install(folder: string, digest: string): Promise<CopyOpened> {
   const m = copy.manifest
   if (already(digest, m.bots)) return { status: 'existing', waiting: 0 }
   await cleanup()
+  await dropAbandoned()
+  await roomFor([...m.documents, ...m.files, ...m.chats].reduce((n, f) => n + f.bytes, 0))
   // The untouched assistant every Homun starts with is already here. One that a team or a
   // document names is always created anew: a copy never borrows an assistant with its permissions.
   const here = listAgents()
   const own = new Map(m.bots.flatMap(b => {
-    const used = m.squads.some(s => s.members.includes(b.key)) || m.documents.some(d => (d.bot ?? m.bots[0]!.key) === b.key)
+    const used = m.squads.some(s => s.members.includes(b.key)) || m.documents.some(d => (d.bot ?? m.bots[0]!.key) === b.key) || [...m.chats, ...m.files].some(x => x.of === b.key)
     const twin = !used && !b.notes.length && !b.routines.length ? here.find(a => a.name === b.name && a.description.trim() === b.instructions) : undefined
     return twin ? [[b.key, twin.id]] : []
   }))
@@ -306,7 +377,11 @@ async function install(folder: string, digest: string): Promise<CopyOpened> {
   const waiting: Array<{ cell: EngrammaCell; id: string }> = []
   const shared: string[] = []
   const common = await userCell(null)
+  let kept: Awaited<ReturnType<typeof keepFiles>> | undefined
   try {
+    const talks = new Map<string, Said[]>()
+    for (const c of m.chats) talks.set(c.of, await copy.chat(c))
+    kept = await keepFiles(copy.root, m.files, ids, m.createdAt.slice(0, 10))
     for (const b of bots) {
       const id = ids.get(b.key)!
       stage(id)
@@ -352,16 +427,25 @@ async function install(folder: string, digest: string): Promise<CopyOpened> {
         if (db().prepare('UPDATE agents SET role_key=? WHERE id=?').run(sha(digest + b.key), id).changes !== 1) throw Error('Missing role')
         for (const r of b.routines) createRoutine(id, r.title, r.prompt, r.schedule, { enabled: 0, provenance: 'template', description: r.description,
           timezone: r.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, ...(r.trigger ? { trigger: r.trigger } : {}) })
+        const said = talks.get(b.key)
+        if (said) {
+          restoreChat(id, said)
+          enqueueStoryBackfill(db(), id, Date.now(), true)
+        }
         markEmbedDirtyFor(db(), id)
         retire(id)
       }
-      for (const s of m.squads) {
+      const names = new Map(m.bots.map(b => [b.key, b.name]))
+      for (const [i, s] of m.squads.entries()) {
         const team = createGroup(s.name, s.description, 'user', s.members.map(k => ids.get(k)!), ids.get(s.coordinator)!)
         updateGroup(team.id, { autonomy: 'ask' })
+        restoreTeamChat(team.id, talks.get('s' + (i + 1)) ?? [], ids, names)
       }
       for (const item of items) insertLibraryItem(item)
+      kept!.commit()
     })
   } catch (e) {
+    await kept?.drop()
     for (const dir of folders) rmSync(dir, { recursive: true, force: true })
     for (const id of shared) await common.purge(id, 'failed copy import')
     await cleanup()
@@ -370,7 +454,7 @@ async function install(folder: string, digest: string): Promise<CopyOpened> {
   // From here a crash loses nothing: what is left waits in Memory for a confirmation.
   let left = [...m.shared, ...bots.flatMap(b => b.notes)].filter(n => n.confidence === 'external').length
   for (const n of waiting) await n.cell.confirm(n.id).catch(() => { left++ })
-  return { status: 'created', waiting: left }
+  return { status: 'created', waiting: left, ...(await landNow() ? {} : { filesLater: true }) }
 }
 
 export const importCopy = (folder: string, digest: string) => serial(() => install(folder, digest))

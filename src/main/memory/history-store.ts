@@ -182,7 +182,7 @@ export function ensureProvenanceSince(now: () => number = Date.now): number {
 
 /**
  * La provenienza di un messaggio della conversazione (correzioni C3):
- *   - il messaggio dell'utente è sempre pulito;
+ *   - il messaggio dell'utente è pulito, salvo quello aperto da una copia;
  *   - meta.contaminated (C1) decide per le risposte di QUESTA fase;
  *   - una risposta finale senza meta.contaminated scritta prima di
  *     provenanceSince nasce TAINTED: ignoto vuol dire non fidato.
@@ -191,6 +191,8 @@ export function storyTaintedOf(
   entry: { kind: string; role: string; meta?: Record<string, unknown> | null },
   createdAtMs: number
 ): boolean {
+  // The words of a copy come from a file, whoever they say wrote them.
+  if (entry.meta?.imported === true) return true
   if (isConversationEntry(entry) !== 'assistant') return false
   if (entry.meta?.contaminated === true) return true
   if (entry.meta?.contaminated === false) return false

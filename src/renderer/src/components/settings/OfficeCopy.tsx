@@ -10,15 +10,17 @@ import { Text } from '../ui/text'
 import { SettingsGroup } from './SettingsGroup'
 import { SettingsRow } from './SettingsRow'
 
-type Counts = Pick<CopySeen, 'notes' | 'routines' | 'squads' | 'documents'> & { bots: number }
+type Counts = Pick<CopySeen, 'notes' | 'routines' | 'squads' | 'documents' | 'messages'> & { bots: number; files: number | null }
 
-function Contents({ bots, notes, routines, squads, documents }: Counts) {
+function Contents({ bots, notes, routines, squads, documents, messages, files }: Counts) {
   return <>
     <Plural value={bots} one="# assistente" other="# assistenti" />
     {notes > 0 && <>{' · '}<Plural value={notes} one="# ricordo" other="# ricordi" /></>}
     {routines > 0 && <>{' · '}<Plural value={routines} one="# processo" other="# processi" /></>}
     {squads > 0 && <>{' · '}<Plural value={squads} one="# team" other="# team" /></>}
     {documents > 0 && <>{' · '}<Plural value={documents} one="# documento" other="# documenti" /></>}
+    {messages > 0 && <>{' · '}<Plural value={messages} one="# messaggio" other="# messaggi" /></>}
+    {!!files && <>{' · '}<Plural value={files} one="# file" other="# file" /></>}
   </>
 }
 
@@ -28,6 +30,7 @@ export function OfficeCopy() {
   const [seen, setSeen] = useState<CopySeen>()
   const [status, report] = useState<'unsaved' | 'invalid' | 'created' | 'existing' | 'failed'>()
   const [waiting, setWaiting] = useState(0)
+  const [later, setLater] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
 
   async function run(step: 'save' | 'review' | 'open') {
@@ -41,6 +44,7 @@ export function OfficeCopy() {
       else {
         const opened = await api.copyOpen()
         setWaiting(opened.waiting)
+        setLater(!!opened.filesLater)
         report(opened.status)
         setSeen(undefined)
       }
@@ -51,19 +55,20 @@ export function OfficeCopy() {
   const message = status && <Text role="status" size="small" tone={status === 'created' || status === 'existing' ? 'ok' : 'destructive'} data-testid="copy-status">
     {status === 'unsaved' ? <Trans>Copia non salvata. Controlla lo spazio e la cartella, poi riprova.</Trans>
       : status === 'invalid' ? <Trans>Questa cartella non è una copia di Homun, oppure è incompleta o modificata.</Trans>
-      : status === 'created' ? <><Trans>Copia aperta. Trovi gli assistenti nella barra laterale.</Trans>{waiting > 0 && <>{' '}<Plural value={waiting} one="# ricordo attende la tua conferma in Memoria." other="# ricordi attendono la tua conferma in Memoria." /></>}</>
+      : status === 'created' ? <><Trans>Copia aperta. Trovi gli assistenti nella barra laterale.</Trans>{waiting > 0 && <>{' '}<Plural value={waiting} one="# ricordo attende la tua conferma in Memoria." other="# ricordi attendono la tua conferma in Memoria." /></>}{later && <>{' '}<Trans>I file arrivano nel computer degli assistenti appena si accende.</Trans></>}</>
       : status === 'existing' ? <Trans>Questa copia è già stata aperta qui.</Trans>
-      : <Trans>Copia non aperta. Qui non è cambiato niente, riprova.</Trans>}
+      : <Trans>Copia non aperta. Qui non è cambiato niente. Controlla lo spazio e riprova.</Trans>}
   </Text>
 
   return <SettingsGroup label={<Trans>Il tuo Homun, sempre tuo</Trans>}>
     <SettingsRow title={<Trans>Salva tutto in una cartella</Trans>}
-      description={<Trans>Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato.</Trans>}
+      description={<Trans>Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato.</Trans>}
       control={<Button size="sm" variant="secondary" disabled={!!busy} data-testid="copy-save" onClick={() => run('save')}>
         {busy === 'save' ? <Trans>Salvo…</Trans> : <Trans>Scegli dove</Trans>}</Button>} />
     {made && <div role="status" data-testid="copy-made">
       <Text size="small" tone="ok"><Trans>Copia salvata</Trans>{' · '}<Contents {...made} /></Text>
       <Text size="small" tone="muted" className="break-all"><bdi>{made.folder}</bdi></Text>
+      {made.files === null && <Text size="small"><Trans>I file degli assistenti non ci sono: il loro computer non era disponibile. Accendilo e salva di nuovo.</Trans></Text>}
       {made.skipped > 0 && <Text size="small"><Plural value={made.skipped} one="# elemento escluso, indicato nel file LEGGIMI." other="# elementi esclusi, indicati nel file LEGGIMI." /></Text>}
     </div>}
     <SettingsRow title={<Trans>Apri una copia</Trans>}
@@ -83,7 +88,7 @@ export function OfficeCopy() {
           <ReviewList><ul data-testid="copy-shared">{seen.shared.map((note, i) => <li key={i}><Text size="small" className="break-words whitespace-pre-wrap"><bdi>{note}</bdi></Text></li>)}</ul></ReviewList>
         </>}
         <Text size="small"><Trans>Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti.</Trans></Text>
-        <Text size="small" tone="muted"><Trans>I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia.</Trans></Text>
+        <Text size="small" tone="muted"><Trans>I processi arrivano in pausa e ogni assistente chiede prima di agire. Le conversazioni si possono rileggere, ma le vecchie richieste non ripartono. Permessi, chiavi, collegamenti e modelli non fanno parte della copia.</Trans></Text>
         {seen.existing && <Text size="small"><Trans>Questa copia è già stata aperta qui.</Trans></Text>}
         {message}
         <DialogFooter>

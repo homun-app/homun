@@ -1661,11 +1661,23 @@ export function promoteReply(id: number, agent: string, text: string, meta: Reco
   else promote()
 }
 
-export function memoryContextFloor(agent: string, digest: string, managed: boolean): number {
+const contextFloors = () => {
   const store = db()
   store.exec(`CREATE TABLE IF NOT EXISTS memory_context (
     agent TEXT PRIMARY KEY, digest TEXT NOT NULL, floor INTEGER NOT NULL
   )`)
+  return store
+}
+
+/** What the chat holds so far stays readable and searchable, and no turn starts from it as a request. */
+export function raiseHistoryFloor(agent: string): void {
+  // No turn has this digest: the next one takes the floor again, never below this one.
+  if (contextFloors().prepare(`INSERT OR REPLACE INTO memory_context
+    SELECT ?, 'imported', coalesce(max(id),0) FROM entries WHERE agent_id=?`).run(agent, agent).changes !== 1) throw Error('History floor not saved')
+}
+
+export function memoryContextFloor(agent: string, digest: string, managed: boolean): number {
+  const store = contextFloors()
   const prior = store.prepare('SELECT digest, floor FROM memory_context WHERE agent=?').get(agent)
   let floor = Number(prior?.floor ?? 0)
   if (prior?.digest !== digest && (digest !== 'offline' || prior)) {
