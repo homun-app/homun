@@ -175,3 +175,13 @@ it('a colleague named in a private answer is not called and does not see it', as
   expect(t.waiting()).toEqual([])
   expect(teams.groupMessages(t.id).at(-1)).toMatchObject({ root_id: root, direct: t.lia })
 })
+
+it('what was said about a private file stays private in an office copy', async () => {
+  const { teamChatOf } = await import('../../main/templates/copy-chats')
+  const t = team()
+  const root = await t.send('@Ada leggi il contratto')
+  db().prepare("INSERT INTO private_posts(root,group_id,recipient,name,files,status) VALUES(?,?,?,'Ada','[]','done')").run(root, t.id, t.ada)
+  teams.addGroupMessage({ groupId: t.id, authorKind: 'agent', authorId: t.ada, authorName: 'Ada', text: 'Vale 900 euro', depth: 1, rootId: root })
+  expect(teamChatOf(t.id, new Map([[t.ada, 'k1'], [t.lia, 'k2']])).map((s) => s.to)).toEqual(['k1', 'k1'])
+  expect(teamChatOf(t.id, new Map([[t.lia, 'k2']]))).toEqual([])
+})

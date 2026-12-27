@@ -41,11 +41,14 @@ export function chatOf(agentId: string): Said[] {
 }
 
 export function teamChatOf(groupId: number, keys: Map<string, string>): Said[] {
+  // files sent to one bot, and what it answered about them, are between the two of them as well
+  const files = new Map(db().prepare('SELECT root, recipient FROM private_posts WHERE group_id=?').all(groupId).map((r) => [Number(r.root), String(r.recipient)]))
   return groupMessages(groupId).flatMap((m): Said[] => {
     if ((m.author_kind !== 'user' && m.author_kind !== 'agent') || !m.text.trim()) return []
     // said to one bot alone: without that bot in the copy it would come back for the whole team to read
-    const to = m.direct ? keys.get(m.direct) : undefined
-    if (m.direct && !to) return []
+    const only = m.direct ?? files.get(m.root_id ?? m.id)
+    const to = only ? keys.get(only) : undefined
+    if (only && !to) return []
     return [{ who: m.author_kind === 'user' ? 'user' : 'bot', text: m.text, at: m.created_at, ...(to ? { to } : {}),
       ...(m.author_kind === 'agent' ? { by: keys.get(m.author_id ?? '') ?? m.author_name } : {}) }]
   })
