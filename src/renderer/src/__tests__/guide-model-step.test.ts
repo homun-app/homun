@@ -150,6 +150,10 @@ describe('Ollama: «nessun dato esce» vale solo per i modelli che girano sul Ma
     expect(textOf(resa([CLOUD, MAC], 'gpt-oss:120b-cloud'))).toContain('quello che scrivi esce dal Mac')
     expect(textOf(resa([CLOUD, MAC], 'qwen3:8b'))).not.toContain('esce dal Mac')
     expect(textOf(resa([CLOUD], null))).toContain('Scegli un modello')
+    // e l'elenco dei servizi lo promette solo per i modelli sul Mac
+    const riga = textOf(byTestId(renderModel(['cloud', 'ollama']).tree, 'guide-provider-ollama')[0]!)
+    expect(riga).toContain('con i modelli sul tuo Mac i dati non escono')
+    expect(riga).not.toContain('nessun dato esce')
     expect(textOf(resa([SENZA], null))).toContain('Nessuno adatto ai lavori')
   })
 })

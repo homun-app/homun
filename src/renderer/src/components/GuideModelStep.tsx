@@ -409,7 +409,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
     anthropic: { lettera: 'A', nome: 'Anthropic', frase: t`Claude. Il più affidabile nei lavori.`, nota: t`Consigliato` },
     openai: { lettera: 'O', nome: 'OpenAI', frase: t`ChatGPT, con la tua chiave.` },
     openrouter: { lettera: 'R', nome: 'OpenRouter', frase: t`Molti modelli, una chiave.` },
-    ollama: { lettera: 'L', nome: 'Ollama', frase: t`Già sul tuo Mac. Gratis, nessun dato esce.`, nota: t`Trovato` },
+    ollama: { lettera: 'L', nome: 'Ollama', frase: t`Gratis, con i modelli sul tuo Mac i dati non escono.`, nota: t`Trovato` },
     local: { lettera: 'I', nome: t`Integrato`, frase: t`Gira tutto qui, senza costi. Più lento.` },
     others: { lettera: '…', nome: t`Altri`, frase: t`xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI.` }
   }

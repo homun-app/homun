@@ -4406,10 +4406,6 @@ msgstr "Already installed: nothing to download"
 msgid "già presente"
 msgstr "already added"
 
-#: src/renderer/src/components/GuideModelStep.tsx
-msgid "Già sul tuo Mac. Gratis, nessun dato esce."
-msgstr "Already on your Mac. Free, no data leaves it."
-
 #: src/renderer/src/components/Settings.tsx
 msgid "giorni"
 msgstr "days"
@@ -4495,6 +4491,10 @@ msgstr "graph"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Gratis"
 msgstr "Free"
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Gratis, con i modelli sul tuo Mac i dati non escono."
+msgstr "Free. With the models on your Mac, your data stays on it."
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "gratis, nessun dato esce"
