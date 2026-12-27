@@ -182,7 +182,7 @@ describe('migrazione-catalogo M0: il catalogo letto dal sorgente', () => {
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" shrink={false}')!.classi).toEqual([])
     expect(per('Text').prodotti.find((p) => p.etichetta === 'size="inherit" tone="muted" shrink={false}')!.props).toEqual({ size: 'inherit', tone: 'muted', shrink: false })
     expect(per('Tag').prodotti.find((p) => p.etichetta === '')!.classi).toEqual(['inline-flex', 'items-center', 'shrink-0', 'text-body', 'text-muted-foreground'])
-    expect(per('Card').prodotti.map((p) => p.etichetta).sort()).toEqual(['', 'padding="none"'])
+    expect(per('Card').prodotti.map((p) => p.etichetta).sort()).toEqual(['', 'padding="none"', 'soft'])
     // Button compone con cva: un raggio e un respiro soli, l'icona senza respiro e col raggio dei controlli
     const button = per('Button')
     expect(button.stato).toBe('letto')
