@@ -45,7 +45,7 @@ vi.mock('../../sandbox', () => ({
   boxDir: (agentId: string) => join(BOX, 'home', agentId)
 }))
 
-const { check, grantStanding, setMcpAnnotationsLookup } = await import('../permissions')
+const { blockNow, check, grantStanding, setMcpAnnotationsLookup } = await import('../permissions')
 
 beforeAll(() => {
   mkdirSync(BOX, { recursive: true })
@@ -511,6 +511,14 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
   it('una regola blocked di run-command nega anche sul Mac', async () => {
     state.rules = [...state.rules, { tool: 'run-command', pattern: 'grep *', mode: 'blocked' }]
     expect((await check('comando_mac', { command: 'grep -r segreto ~/Projects' }, BOT, {})).kind).toBe('deny')
+  })
+
+  it.each(['comando_mac', '*'])('a block on %s stops Mac commands even with a consent, and is seen while a request waits', async (tool) => {
+    state.grants = [{ tool: 'comando_mac', target: 'ls', agentId: BOT }, { tool: 'comando_mac', target: 'grep', agentId: BOT }]
+    expect(await blockNow('comando_mac', line)).toBeNull()
+    state.rules = [...state.rules, { tool, pattern: '*', mode: 'blocked' }]
+    expect(await blockNow('comando_mac', line)).toBe('rule')
+    expect((await check('comando_mac', line, BOT, {})).kind).toBe('deny')
   })
 
   it('`echo x > file` (livello 2) chiede la prima volta con la chiave e offre «Consenti sempre»; la concessione di `echo` lo fa passare (scrive solo dove il profilo permette)', async () => {

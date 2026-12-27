@@ -206,6 +206,9 @@ export function actionBlocked(tool: string, input: Record<string, unknown>): boo
     (cfg.default === 'blocked' && !matchRuleEntry(tool, target, cfg.rules))
 }
 
+const blockedByRule = (tool: string, input: Record<string, unknown>): boolean =>
+  getPermissions().rules.some((r) => r.mode === 'blocked' && !!matchRuleEntry(tool, targetKey(tool, input), [r]))
+
 /**
  * What blocks this action now, with the keys its own gate uses for a command.
  * Compared before and after a request: only a block that arrived meanwhile
@@ -216,10 +219,10 @@ export async function blockNow(tool: string, input: Record<string, unknown>): Pr
   if (tool === 'comando_mac' || tool === 'run-command') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
     if (analysis.commands.map(commandKey).some((k) => cfg.rules.some((r) => r.tool === 'run-command' && r.mode === 'blocked' && commandRuleMatches(r.pattern, k)))) return 'rule'
-    return tool === 'run-command' && runCommandVerdict(analysis, [], cfg.rules, cfg.default).kind === 'deny' ? 'default' : null
+    if (tool === 'run-command') return runCommandVerdict(analysis, [], cfg.rules, cfg.default).kind === 'deny' ? 'default' : null
   }
-  if (!actionBlocked(tool, input)) return null
-  return cfg.rules.some((r) => r.mode === 'blocked' && !!matchRuleEntry(tool, targetKey(tool, input), [r])) ? 'rule' : 'default'
+  if (blockedByRule(tool, input)) return 'rule'
+  return actionBlocked(tool, input) ? 'default' : null
 }
 
 function matchRule(tool: string, target: string, rules: ReturnType<typeof getPermissions>['rules']): PermissionMode | null {
@@ -352,7 +355,7 @@ export async function check(
   if (tool === 'comando_mac') {
     const analysis = await analyzeCommand(String(input.command ?? ''))
     const keys = [...new Set(analysis.commands.map(commandKey))]
-    if (keys.some((k) => cfg.rules.some((r) => r.tool === 'run-command' && commandRuleMatches(r.pattern, k) && r.mode === 'blocked'))) {
+    if (blockedByRule(tool, input) || keys.some((k) => cfg.rules.some((r) => r.tool === 'run-command' && commandRuleMatches(r.pattern, k) && r.mode === 'blocked'))) {
       return { kind: 'deny', reason: 'Command blocked by permissions configuration' }
     }
     // Q1 (fase squadra): l'insieme FISSO chiede SEMPRE, PRIMA delle concessioni

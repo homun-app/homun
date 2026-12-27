@@ -4099,6 +4099,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       let approvedModel: ModelCommit | undefined
       let approvedRoutine: import('../delegated-routine').RoutineProposal | undefined
       let verdict: import('../permissions').Verdict
+      // Read before the gate decides: whatever changes from here on is a change the person did not see.
+      const blockedBefore = await permissions.blockNow(call.name, input)
+      const routineBefore = call.name === 'update_state' ? routineAsShown(input.id) : ''
       if (call.name === 'read_api' && (forcedOriginAsk || opts.groupTurn || opts.subagent ||
           opts.taskId !== undefined || opts.resume || !ctx.userDelegationTurn ||
           !turnPrep.turnTools.some(t => t.name === 'read_api'))) {
@@ -4291,8 +4294,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             id: randomUUID(), agentId, tool: call.name, input, status: 'pending', createdAt: Date.now()
           }
           ctx.run.approvals.set(approval.id, () => undefined)
-          const blockedBefore = await permissions.blockNow(call.name, input)
-          const routineBefore = verdict.routine ? routineAsShown(input.id) : ''
           const reasonText = verdictReasonText(verdict)
           const approvalEntry = ctx.add({
             agentId, kind: 'approval', role: 'system',
