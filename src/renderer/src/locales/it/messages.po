@@ -223,13 +223,13 @@ msgstr "{0} · Pagina {1}"
 
 #. placeholder {0}: group.name
 #: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "{0} · tutte le richieste del team, in un posto"
-msgstr "{0} · tutte le richieste del team, in un posto"
+msgid "{0} · tutte le richieste della squadra, in un posto"
+msgstr "{0} · tutte le richieste della squadra, in un posto"
 
 #. placeholder {0}: group.name
 #: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "{0} · vale per tutti i bot del team, finché il team esiste"
-msgstr "{0} · vale per tutti i bot del team, finché il team esiste"
+msgid "{0} · vale per tutti i bot della squadra, finché la squadra esiste"
+msgstr "{0} · vale per tutti i bot della squadra, finché la squadra esiste"
 
 #. placeholder {0}: memories === null ? '…' : `${memories} note`
 #. placeholder {0}: skills === null ? '…' : `${skills}`
@@ -406,8 +406,8 @@ msgid "{count, plural, one {# file scritto nel computer} other {# file scritti n
 msgstr "{count, plural, one {# file scritto nel computer} other {# file scritti nel computer}}"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "{count, plural, one {# messaggio tra bot del team} other {# messaggi tra bot del team}}"
-msgstr "{count, plural, one {# messaggio tra bot del team} other {# messaggi tra bot del team}}"
+msgid "{count, plural, one {# messaggio tra bot della squadra} other {# messaggi tra bot della squadra}}"
+msgstr "{count, plural, one {# messaggio tra bot della squadra} other {# messaggi tra bot della squadra}}"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# pagina web letta} other {# pagine web lette}}"
@@ -668,6 +668,10 @@ msgstr "{s} s fa"
 msgid "card.folderAsk"
 msgstr "{scopo, select, cerca {Posso cercare in {cartella}?} leggi {Posso leggere i file in {cartella}?} other {Posso usare la cartella {cartella}?}} ({percorso})"
 
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{squads, plural, one {# squadra} other {# squadre}}"
+msgstr "{squads, plural, one {# squadra} other {# squadre}}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.toolTargetRequires"
@@ -906,8 +910,8 @@ msgid "Adesso · aggiunte sottolineate"
 msgstr "Adesso · aggiunte sottolineate"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Affida una missione al team"
-msgstr "Affida una missione al team"
+msgid "Affida una missione alla squadra"
+msgstr "Affida una missione alla squadra"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "affidabilità:"
@@ -1390,17 +1394,13 @@ msgstr "Apri i membri di {0}"
 msgid "Apri il confronto e controlla le differenze prima di accettare."
 msgstr "Apri il confronto e controlla le differenze prima di accettare."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Apri il team"
-msgstr "Apri il team"
-
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 msgstr "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Apri impostazioni del team"
-msgstr "Apri impostazioni del team"
+msgid "Apri impostazioni della squadra"
+msgstr "Apri impostazioni della squadra"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ComputerPrepRow.tsx
@@ -1431,6 +1431,10 @@ msgstr "Apri la finestra dell'app per autorizzare."
 #: src/shared/ui-messages.ts
 msgid "conn.needsAuthOpenWindow"
 msgstr "Apri la finestra di Homun per autorizzare"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Apri la squadra"
+msgstr "Apri la squadra"
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Apri lo schermo"
@@ -1624,9 +1628,12 @@ msgid "Autonomia"
 msgstr "Autonomia"
 
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Autonomia del team"
 msgstr "Autonomia del team"
+
+#: src/renderer/src/components/TeamAutonomySheet.tsx
+msgid "Autonomia della squadra"
+msgstr "Autonomia della squadra"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Autonomia:"
@@ -1825,10 +1832,6 @@ msgid "Bot che lo usano"
 msgstr "Bot che lo usano"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Bot del team"
-msgstr "Bot del team"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "Bot non disponibile"
 msgstr "Bot non disponibile"
 
@@ -2022,8 +2025,11 @@ msgstr "Cerca"
 msgid "Cerca (Ollama, Anthropic…)"
 msgstr "Cerca (Ollama, Anthropic…)"
 
-#: src/renderer/src/App.tsx
 #: src/renderer/src/components/Sidebar.tsx
+msgid "Cerca bot e squadre"
+msgstr "Cerca bot e squadre"
+
+#: src/renderer/src/App.tsx
 msgid "Cerca bot e team"
 msgstr "Cerca bot e team"
 
@@ -2271,12 +2277,12 @@ msgid "notify.approvalBodyTeam"
 msgstr "chiede un'azione del team"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "chiede un'azione di team"
-msgstr "chiede un'azione di team"
+msgid "chiede un'azione di squadra"
+msgstr "chiede un'azione di squadra"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma."
-msgstr "Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma."
+msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
+msgstr "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "chiedi"
@@ -2964,8 +2970,8 @@ msgid "Consenti sempre su {0}"
 msgstr "Consenti sempre su {0}"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Consenti turni agli altri membri attuali del team"
-msgstr "Consenti turni agli altri membri attuali del team"
+msgid "Consenti turni agli altri membri attuali della squadra"
+msgstr "Consenti turni agli altri membri attuali della squadra"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -3217,8 +3223,8 @@ msgid "Cosa"
 msgstr "Cosa"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Cosa deve correggere il team?"
-msgstr "Cosa deve correggere il team?"
+msgid "Cosa deve correggere la squadra?"
+msgstr "Cosa deve correggere la squadra?"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Cosa deve essere verificato?"
@@ -3855,8 +3861,11 @@ msgstr "Elimina {0}?"
 msgid "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 msgstr "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
+msgid "Elimina anche i bot creati per questa squadra"
+msgstr "Elimina anche i bot creati per questa squadra"
+
+#: src/renderer/src/components/RightPanel.tsx
 msgid "Elimina anche i bot creati per questo team"
 msgstr "Elimina anche i bot creati per questo team"
 
@@ -3878,8 +3887,8 @@ msgstr "Elimina il team"
 
 #. placeholder {0}: target.name
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Elimina il team {0}?"
-msgstr "Elimina il team {0}?"
+msgid "Elimina la squadra {0}?"
+msgstr "Elimina la squadra {0}?"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina sezione (i bot restano)"
@@ -5064,8 +5073,8 @@ msgid "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annull
 msgstr "Il coordinatore non ha prodotto un piano. Scrivi i passaggi oppure annulla la missione."
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni del team."
-msgstr "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni del team."
+msgid "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni della squadra."
+msgstr "Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni della squadra."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Il costo è un minimo: alcuni modelli non hanno un prezzo."
@@ -5114,8 +5123,8 @@ msgid "Il file precedente va nel Cestino: si può ripristinare."
 msgstr "Il file precedente va nel Cestino: si può ripristinare."
 
 #: src/renderer/src/components/MissionDocumentField.tsx
-msgid "Il file resta sul computer. Al team arrivano solo riferimento ed estratto."
-msgstr "Il file resta sul computer. Al team arrivano solo riferimento ed estratto."
+msgid "Il file resta sul computer. Alla squadra arrivano solo riferimento ed estratto."
+msgstr "Il file resta sul computer. Alla squadra arrivano solo riferimento ed estratto."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6525,8 +6534,8 @@ msgid "Mappa"
 msgstr "Mappa"
 
 #: src/renderer/src/components/ui/team-board.tsx
-msgid "Mappa del team"
-msgstr "Mappa del team"
+msgid "Mappa della squadra"
+msgstr "Mappa della squadra"
 
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "Markdown · Sorgente a blocchi"
@@ -6627,6 +6636,10 @@ msgstr "mercoledì"
 msgid "mese"
 msgstr "mese"
 
+#: src/renderer/src/components/ChatProtection.tsx
+msgid "Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente."
+msgstr "Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente."
+
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Messaggio dalla mappa"
 msgstr "Messaggio dalla mappa"
@@ -6708,8 +6721,8 @@ msgid "Modelli"
 msgstr "Modelli"
 
 #: src/renderer/src/components/BotControls.tsx
-msgid "Modelli nei lavori di Team"
-msgstr "Modelli nei lavori di Team"
+msgid "Modelli nei lavori di squadra"
+msgstr "Modelli nei lavori di squadra"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "modello"
@@ -7720,8 +7733,8 @@ msgid "Ogni azione con effetti passa da te."
 msgstr "Ogni azione con effetti passa da te."
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "Ogni azione con effetti passa da te. Per provare un team nuovo."
-msgstr "Ogni azione con effetti passa da te. Per provare un team nuovo."
+msgid "Ogni azione con effetti passa da te. Per provare una squadra nuova."
+msgstr "Ogni azione con effetti passa da te. Per provare una squadra nuova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7777,9 +7790,12 @@ msgid "Operazione non riuscita."
 msgstr "Operazione non riuscita."
 
 #: src/renderer/src/components/TeamChat.tsx
-#: src/renderer/src/components/TeamMission.tsx
 msgid "Operazione non riuscita. Controlla lo stato del team e riprova."
 msgstr "Operazione non riuscita. Controlla lo stato del team e riprova."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Operazione non riuscita. Controlla lo stato della squadra e riprova."
+msgstr "Operazione non riuscita. Controlla lo stato della squadra e riprova."
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Opzioni di lettura"
@@ -7906,8 +7922,8 @@ msgid "Parere del modello locale. Verifica le conclusioni prima di decidere."
 msgstr "Parere del modello locale. Verifica le conclusioni prima di decidere."
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "parlarsi tra bot del team"
-msgstr "parlarsi tra bot del team"
+msgid "parlarsi tra bot della squadra"
+msgstr "parlarsi tra bot della squadra"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "parziale"
@@ -9703,8 +9719,8 @@ msgid "Scrivi al team (@ per un bot)"
 msgstr "Scrivi al team (@ per un bot)"
 
 #: src/renderer/src/components/ui/team-board.tsx
-msgid "Scrivi al team o menziona un bot"
-msgstr "Scrivi al team o menziona un bot"
+msgid "Scrivi alla squadra o menziona un bot"
+msgstr "Scrivi alla squadra o menziona un bot"
 
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Scrivi il nome…"
@@ -10028,8 +10044,8 @@ msgid "Si cancellano la sua chat, la memoria e le routine. I documenti nella Lib
 msgstr "Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Si cancellano la timeline del team e le sue impostazioni. I bot restano."
-msgstr "Si cancellano la timeline del team e le sue impostazioni. I bot restano."
+msgid "Si cancellano la timeline della squadra e le sue impostazioni. I bot restano."
+msgstr "Si cancellano la timeline della squadra e le sue impostazioni. I bot restano."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -10438,23 +10454,6 @@ msgstr "Task {id} annullato: esecuzione saltata."
 msgid "rpc.taskNotFound"
 msgstr "Task non trovato"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "team"
-msgstr "team"
-
-#: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/MessageSearch.tsx
-#: src/renderer/src/components/Sidebar.tsx
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Team"
-msgstr "Team"
-
-#. placeholder {0}: g.rows.length
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "team · {0}"
-msgstr "team · {0}"
-
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Team non più disponibile — chiudi"
 msgstr "Team non più disponibile — chiudi"
@@ -10632,10 +10631,6 @@ msgstr "tool scelto dal connettore: {chosen}"
 msgid "Torna ai plugin"
 msgstr "Torna ai plugin"
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "Torna al team"
-msgstr "Torna al team"
-
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
@@ -10654,6 +10649,10 @@ msgstr "Torna alla libreria"
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "torna alla lista"
 msgstr "torna alla lista"
+
+#: src/renderer/src/components/ApprovalsQueue.tsx
+msgid "Torna alla squadra"
+msgstr "Torna alla squadra"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -10732,8 +10731,8 @@ msgid "Turchese"
 msgstr "Turchese"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Turni di team riservati al coordinatore"
-msgstr "Turni di team riservati al coordinatore"
+msgid "Turni di squadra riservati al coordinatore"
+msgstr "Turni di squadra riservati al coordinatore"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "turno"
@@ -10931,9 +10930,12 @@ msgstr "Un altro server"
 msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 msgstr "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 
-#: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
+msgid "Un consenso di 8 ore per tutta la squadra, solo per questo"
+msgstr "Un consenso di 8 ore per tutta la squadra, solo per questo"
+
+#: src/renderer/src/components/ApprovalCard.tsx
 msgid "Un consenso di 8 ore per tutto il team, solo per questo"
 msgstr "Un consenso di 8 ore per tutto il team, solo per questo"
 
@@ -11434,6 +11436,26 @@ msgstr "Non riesco a leggere le annotazioni."
 #: src/renderer/src/components/DocumentMarkdown.tsx
 msgid "Spunta personale"
 msgstr "Spunta personale"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/ApprovalsQueue.tsx
+msgid "squadra"
+msgstr "squadra"
+
+#: src/renderer/src/components/BotControls.tsx
+#: src/renderer/src/components/MessageSearch.tsx
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Squadra"
+msgstr "Squadra"
+
+#. placeholder {0}: g.rows.length
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "squadra · {0}"
+msgstr "squadra · {0}"
+
+#: src/renderer/src/components/Sidebar.tsx
+msgid "Squadre"
+msgstr "Squadre"
 
 #: src/renderer/src/components/PageView.tsx
 msgid "Esportazione non riuscita. Riprova."
@@ -11937,6 +11959,10 @@ msgstr "Copia personale salvata in chiaro."
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.created"
 msgstr "Bot creato. Trovi la copia nella barra laterale."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Bot della squadra"
+msgstr "Bot della squadra"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -12778,14 +12804,6 @@ msgid "Protezione delle chat"
 msgstr "Protezione delle chat"
 
 #: src/renderer/src/components/ChatProtection.tsx
-msgid "Messaggi personali e dei team cifrati. Conserva la chiave di recupero separatamente."
-msgstr "Messaggi personali e dei team cifrati. Conserva la chiave di recupero separatamente."
-
-#: src/renderer/src/components/ChatProtection.tsx
-msgid "Cifra i messaggi personali e dei team, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
-msgstr "Cifra i messaggi personali e dei team, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
-
-#: src/renderer/src/components/ChatProtection.tsx
 msgid "Allegati, metadati, attività, memoria, registri e copie precedenti possono contenere testo in chiaro."
 msgstr "Allegati, metadati, attività, memoria, registri e copie precedenti possono contenere testo in chiaro."
 
@@ -12866,6 +12884,10 @@ msgstr "Annulla"
 #: src/shared/ui-messages.ts
 msgid "chatKey.enable"
 msgstr "Cifra i messaggi"
+
+#: src/renderer/src/components/ChatProtection.tsx
+msgid "Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
+msgstr "Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
 
 #: src/renderer/src/components/MessageSearch.tsx
 msgid "Alcune chat non sono disponibili. Riprova."
@@ -12997,10 +13019,6 @@ msgstr "{notes, plural, one {# ricordo} other {# ricordi}}"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{routines, plural, one {# processo} other {# processi}}"
 msgstr "{routines, plural, one {# processo} other {# processi}}"
-
-#: src/renderer/src/components/settings/OfficeCopy.tsx
-msgid "{squads, plural, one {# team} other {# team}}"
-msgstr "{squads, plural, one {# team} other {# team}}"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{documents, plural, one {# documento} other {# documenti}}"

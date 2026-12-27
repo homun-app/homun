@@ -56,7 +56,7 @@ export function MessageSearch({ query, close, back }: { query: string; close(): 
     <div className="max-h-72 overflow-y-auto scroll-thin">
       {results?.hits.map(hit => <ListRow key={typeof hit.id + hit.id + ':' + hit.post}
         testId="message-hit" onClick={() => jump(hit)}
-        titolo={typeof hit.id === 'number' ? t`Team` + ' · ' + hit.name : hit.name}
+        titolo={typeof hit.id === 'number' ? t`Squadra` + ' · ' + hit.name : hit.name}
         preview sottotitolo={<span dir="auto">{hit.preview}</span>} />)}
     </div>
   </div>

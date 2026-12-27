@@ -246,9 +246,9 @@ describe('barra: ciò che compare al passaggio', () => {
 describe('barra: i titoli di sezione', () => {
   const title = (tree: ReturnType<typeof parseHtml>, testid: string): HtmlNode => findAll(tree, (n) => n.attrs['data-testid'] === testid)[0]!
 
-  it('«Team», «Bot», le sezioni e «Archiviati»: una riga grigia da 34, senza freccia, che dice se è aperta', () => {
+  it('«Squadre», «Bot», le sezioni e «Archiviati»: una riga grigia da 34, senza freccia, che dice se è aperta', () => {
     const tree = renderSidebar(layoutFull)
-    for (const [testid, nome, open] of [['sidebar-section-teams', 'Team', 'true'], ['sidebar-section-bots', 'Bot', 'true'], ['sidebar-section', 'Editoria', 'true'], ['archived-section', 'Archiviati', 'false']] as const) {
+    for (const [testid, nome, open] of [['sidebar-section-teams', 'Squadre', 'true'], ['sidebar-section-bots', 'Bot', 'true'], ['sidebar-section', 'Editoria', 'true'], ['archived-section', 'Archiviati', 'false']] as const) {
       const button = title(tree, testid)
       expect(textOf(button), testid).toBe(nome)
       expect(button.attrs['aria-expanded']).toBe(open)
@@ -342,7 +342,7 @@ describe('barra: misure e fondo', () => {
 
 describe('DS4 barra: quel che il render statico non apre si legge nel sorgente', () => {
   it('il campo di ricerca: usa Input del catalogo (h-control, rounded-control, text-body, px-3) — uno solo (niente ricerca sospesa della rotaia)', () => {
-    const fields = [...SRC.matchAll(/<Input\b[\s\S]{0,500}?placeholder=\{t`Cerca bot e team`\}/g)]
+    const fields = [...SRC.matchAll(/<Input\b[\s\S]{0,500}?placeholder=\{t`Cerca bot e squadre`\}/g)]
     expect(fields.length, 'un solo campo: nella barra larga (e nel cassetto)').toBe(1)
   })
 

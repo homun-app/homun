@@ -31,7 +31,7 @@ describe('BC2/BC4 — fascia in alto e cassetto al posto della rotaia (guardia s
 
   it('niente più ricerca sospesa a parte: Cerca apre la barra (o il cassetto) con il suo Input', () => {
     expect(APP).toContain('openSidebarFor(layout, true)')
-    expect(SIDEBAR).toContain('placeholder={t`Cerca bot e team`}')
+    expect(SIDEBAR).toContain('placeholder={t`Cerca bot e squadre`}')
   })
 
   it('il nome e le Impostazioni restano in fondo alla barra (aperta e cassetto); la vecchia voce «Allarga la barra» è sparita', () => {

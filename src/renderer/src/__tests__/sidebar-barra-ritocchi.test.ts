@@ -1,7 +1,7 @@
 // Fase barra-ritocchi, tappa 1 — BR2, BR3, BR4 (il piè di pagina) e BR6,
 // sul render VERO della barra (statico, come le altre guardie della barra) e
 // con gli handler VERI catturati dal runtime JSX (come k3-click-team):
-//   - BR2: niente «+» accanto a «Team»; «Nuovo» in cima resta l'unico modo;
+//   - BR2: niente «+» accanto a «Squadre»; «Nuovo» in cima resta l'unico modo;
 //   - BR3: i titoli di gruppo sono bottoni — clic → la sezione si chiude
 //     (aria-expanded=false) e si riapre; lo stato resta ricaricando; chi
 //     aspetta te dentro una sezione chiusa si conta sul titolo;
@@ -151,7 +151,7 @@ beforeEach(() => {
   lsStore.set('sandbot:sidebar.membersOpen.1', '1')
 })
 
-describe('BR2 — niente «+» accanto a «Team»', () => {
+describe('BR2 — niente «+» accanto a «Squadre»', () => {
   it('nella barra con almeno un team nessun bottone «Nuovo bot»; «Nuovo» in cima c’è', () => {
     const tree = renderSidebar()
     expect(rowNames(tree)).toContain('Weekend Torino')
@@ -160,17 +160,17 @@ describe('BR2 — niente «+» accanto a «Team»', () => {
     expect(nuovo).toHaveLength(1)
   })
 
-  it('il Title resta capace di un’azione (l’API non si rompe), ma «Team» non gliene passa nessuna', () => {
+  it('il Title resta capace di un’azione (l’API non si rompe), ma «Squadre» non gliene passa nessuna', () => {
     expect(SRC_SIDEBAR).toMatch(/action\?: React\.ReactNode/)
     expect(SRC_SIDEBAR).toMatch(/\{action\}/)
     expect(SRC_SIDEBAR).not.toMatch(/t`Nuovo bot`/)
   })
 })
 
-describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () => {
+describe('BR3 — «Squadre» e «Bot» si chiudono e si riaprono dal titolo', () => {
   it('i titoli di gruppo sono BOTTONI con aria-expanded, aperti di base (invio e spazio li porta il bottone vero)', () => {
     const tree = renderSidebar()
-    for (const [testid, nome] of [['sidebar-section-teams', 'Team'], ['sidebar-section-bots', 'Bot'], ['sidebar-section', 'Editoria']] as const) {
+    for (const [testid, nome] of [['sidebar-section-teams', 'Squadre'], ['sidebar-section-bots', 'Bot'], ['sidebar-section', 'Editoria']] as const) {
       const [title] = byTestid(tree, testid)
       expect(title, testid).toBeTruthy()
       expect(title!.tag, `${testid}: un bottone`).toBe('button')
@@ -180,7 +180,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
       // SEZIONE («Sezione Bot»), così non si confonde con la riga del bot «Bot»
       expect(title!.attrs['aria-label'], `${testid}: il nome accessibile dice che è una sezione`).toBe(`Sezione ${nome}`)
     }
-    expect(textOf(byTestid(tree, 'sidebar-section-teams')[0])).toBe('Team')
+    expect(textOf(byTestid(tree, 'sidebar-section-teams')[0])).toBe('Squadre')
     expect(textOf(byTestid(tree, 'sidebar-section-bots')[0])).toBe('Bot')
     expect(textOf(byTestid(tree, 'sidebar-section')[0])).toBe('Editoria')
     // aperti: le righe ci sono tutte
@@ -210,7 +210,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(lsStore.get(GROUP_BOTS)).toBe('1')
   })
 
-  it('clic sul titolo «Team» → la squadra (e i suoi membri) sparisce; lo stato si salva come gli altri della barra', () => {
+  it('clic sul titolo «Squadre» → la squadra (e i suoi membri) sparisce; lo stato si salva come gli altri della barra', () => {
     renderSidebar()
     const btn = capturedButton('sidebar-section-teams')
     ;(btn!.props.onClick as () => void)()
@@ -257,7 +257,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(textOf(byTestid(due, 'sidebar-section-bots')[0])).toBe('Bot2')
   })
 
-  it('la squadra che aspetta te conta anche lei sul titolo «Team» chiuso', () => {
+  it('la squadra che aspetta te conta anche lei sul titolo «Squadre» chiuso', () => {
     lsStore.set(GROUP_TEAMS, '0')
     const chiusa = renderSidebar(layoutFull, {
       groups: [group(1, 'Weekend Torino', [
@@ -266,7 +266,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
       ], 'main', NOW - 2 * 60_000)]
     })
     const title = byTestid(chiusa, 'sidebar-section-teams')[0]!
-    expect(textOf(title)).toBe('Team1')
+    expect(textOf(title)).toBe('Squadre1')
     expect(findAll(title, (n) => n.attrs['aria-label'] === '1 ti aspettano')).toHaveLength(1)
   })
 
@@ -278,13 +278,13 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     expect(groupIsShown({ searching: false, toggled: true, saved: '0' })).toBe(true)
   })
 
-  it('il bottone del titolo dice di essere una SEZIONE («Sezione Bot», «Sezione Team»): il testo resta «Bot», e nella barra nessun bottone si chiama come un altro', () => {
+  it('il bottone del titolo dice di essere una SEZIONE («Sezione Bot», «Sezione Squadre»): il testo resta «Bot», e nella barra nessun bottone si chiama come un altro', () => {
     // tappa 3 (R2 della fase linguaggio-ritocchi): il controllo dei duplicati della galleria
     // vedeva «Bot» ×2 — il titolo della sezione e la riga del bot principale
     const tree = renderSidebar()
     expect(textOf(byTestid(tree, 'sidebar-section-bots')[0]!)).toBe('Bot')
     expect(byTestid(tree, 'sidebar-section-bots')[0]!.attrs['aria-label']).toBe('Sezione Bot')
-    expect(byTestid(tree, 'sidebar-section-teams')[0]!.attrs['aria-label']).toBe('Sezione Team')
+    expect(byTestid(tree, 'sidebar-section-teams')[0]!.attrs['aria-label']).toBe('Sezione Squadre')
     expect(byTestid(tree, 'sidebar-section')[0]!.attrs['aria-label']).toBe('Sezione Editoria')
     const aside = findAll(tree, (n) => n.tag === 'aside')[0]!
     // il nome come lo calcola il controllo dei duplicati della galleria (CONTROLLO_DOPPIONI): aria-label, altrimenti title, altrimenti il testo
@@ -292,7 +292,7 @@ describe('BR3 — «Team» e «Bot» si chiudono e si riaprono dal titolo', () =
     const nomi = findAll(aside, (n) => n.tag === 'button').map(nomeAccessibile)
     expect(nomi.length).toBeGreaterThanOrEqual(10)
     // i tre titoli si chiamano «Sezione …» e NESSUN altro bottone della barra porta il loro nome
-    for (const titolo of ['Sezione Team', 'Sezione Bot', 'Sezione Editoria']) expect(nomi.filter((n) => n === titolo), titolo).toHaveLength(1)
+    for (const titolo of ['Sezione Squadre', 'Sezione Bot', 'Sezione Editoria']) expect(nomi.filter((n) => n === titolo), titolo).toHaveLength(1)
     expect(nomi.filter((n) => n.startsWith('Sezione ')).length).toBe(3)
     // (i «⋯» delle righe qui contano tutti, nascosti come sono: a duplicati = 0 pensa la galleria, che non vede l'invisibile)
     // a sezione CHIUSA con chi aspetta te il nome accessibile non perde il conteggio

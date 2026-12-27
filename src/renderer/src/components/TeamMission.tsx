@@ -35,7 +35,7 @@ function useCommand(group: number) {
   const error = failed && <Text tone="destructive" size="small" role="alert">
     {failed === 'route'
       ? <Trans>La configurazione del piano è cambiata o non è verificabile. Ripristina il modello originale e l’indirizzo del servizio oppure annulla e chiedi un nuovo piano.</Trans>
-      : <Trans>Operazione non riuscita. Controlla lo stato del team e riprova.</Trans>}
+      : <Trans>Operazione non riuscita. Controlla lo stato della squadra e riprova.</Trans>}
   </Text>
   return { busy, submit, error }
 }
@@ -94,8 +94,8 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
       </Button>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle><Trans>Affida una missione al team</Trans></DialogTitle>
-          <DialogDescription><Trans>Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni del team.</Trans></DialogDescription>
+          <DialogTitle><Trans>Affida una missione alla squadra</Trans></DialogTitle>
+          <DialogDescription><Trans>Il coordinatore usa il proprio modello. Se è in cloud, obiettivo ed estratti possono essere inviati al provider e generare costi. Restano valide le autorizzazioni della squadra.</Trans></DialogDescription>
         </DialogHeader>
         <Text weight="medium" className="max-h-32 overflow-auto whitespace-pre-wrap wrap-anywhere">{objective}</Text>
         <label className="flex flex-col gap-2">
@@ -163,13 +163,13 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
           }}><Trans>Aggiungi fonte</Trans></Button>}
         {hasSpecialists && (
           <div className="flex items-center justify-between gap-2">
-            <Text size="small"><Trans>Consenti turni agli altri membri attuali del team</Trans></Text>
-            <Switch label={t`Consenti turni agli altri membri attuali del team`} checked={delegate} onChange={setDelegate} disabled={busy} />
+            <Text size="small"><Trans>Consenti turni agli altri membri attuali della squadra</Trans></Text>
+            <Switch label={t`Consenti turni agli altri membri attuali della squadra`} checked={delegate} onChange={setDelegate} disabled={busy} />
           </div>
         )}
         {allowSpecialists && <Text size="caption" tone="muted"><Trans>Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni.</Trans></Text>}
         <PlanField value={plan} change={setPlan} />
-        {!plan.trim() && <Text tone="muted" size="small"><Trans>Chiedere un piano usa il modello del coordinatore e può avere un costo. Il team aspetterà la tua conferma.</Trans></Text>}
+        {!plan.trim() && <Text tone="muted" size="small"><Trans>Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma.</Trans></Text>}
         {invalid && <Text tone="destructive" size="small"><Trans>Massimo 4.000 caratteri per l’obiettivo e 8 criteri da 300 caratteri.</Trans></Text>}
         {error}
         <DialogFooter>
@@ -244,7 +244,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
   const money = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 })
   const sources: Record<string, string> = {
     'mission-plan': t`Piano di lavoro`, 'mission-quality': t`Revisione locale`, 'mission-delegate': t`Specialista`,
-    group: t`Team`, subagent: t`Aiutante`, compaction: t`Sintesi del contesto`, wake: t`Chiusura`, turn: t`Turno`
+    group: t`Squadra`, subagent: t`Aiutante`, compaction: t`Sintesi del contesto`, wake: t`Chiusura`, turn: t`Turno`
   }
   const statuses: Record<string, string> = {
     pending: t`In corso`, delivered: t`Risposta ricevuta`, denied: t`Delega non disponibile. Controlla i modelli del bot, i permessi e la lunghezza del messaggio.`,
@@ -308,7 +308,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
         <span role="status"><Tag tone={state === 'accepted' ? 'ok' : state === 'review' || state === 'incomplete' ? 'waiting' : 'muted'}>{state === 'review' && flagged ? t`Da correggere` : state === 'incomplete' && info.citationMissing ? t`Manca la citazione` : state === 'incomplete' && info.excerptMissing ? t`Estratto da correggere` : labels[state]}</Tag></span>
       </div>
       <Text weight="medium" className="whitespace-pre-wrap">{objective}</Text>
-      {info.specialistCount === 0 && <Text size="caption" tone="muted"><Trans>Turni di team riservati al coordinatore</Trans></Text>}
+      {info.specialistCount === 0 && <Text size="caption" tone="muted"><Trans>Turni di squadra riservati al coordinatore</Trans></Text>}
       {info.previous && <Text size="caption" tone="muted"><Trans>Revisione della missione #{info.previous}</Trans></Text>}
       {state === 'plan-review' && (
         <>
@@ -479,7 +479,7 @@ export function MissionCard({ group, objective, info, owner, memberName }: { gro
             ? t`Criteri da correggere ${selected}/${total}. Le prove mancanti sono sempre incluse.`
             : t`Per una correzione generale, scrivi cosa cambiare.`}</span></Text>}
           <PlanField value={plan} change={setPlan} />
-          <Textarea min="sm" maxLength={1000} aria-label={t`Correzione`} placeholder={selected ? t`Indicazioni aggiuntive (facoltative)` : t`Cosa deve correggere il team?`}
+          <Textarea min="sm" maxLength={1000} aria-label={t`Correzione`} placeholder={selected ? t`Indicazioni aggiuntive (facoltative)` : t`Cosa deve correggere la squadra?`}
             value={feedback} onChange={e => setFeedback(e.target.value)} />
         </>
       )}

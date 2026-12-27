@@ -1,6 +1,6 @@
 // K2 (fase team-bot): il menu della riga per bot e team — «⋯» al passaggio
 // del mouse e lo STESSO menu col tasto destro; voci Rinomina · Archivia ·
-// Elimina (per i team anche «Apri impostazioni del team»); il bot PRINCIPALE
+// Elimina (per i team anche «Apri impostazioni della squadra»); il bot PRINCIPALE
 // dalla fase barra-ordine (BO1) ha il «⋯» per toglierlo dai Fissati, ma senza
 // le tre voci che non ha mai avuto. E la sezione «Archiviati» in fondo, chiusa di default col
 // conteggio, con «Eliminati» dentro e i Ripristina; l'avviso «Eliminato ·
@@ -95,14 +95,14 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
     // il menu del PRINCIPALE non ha mai avuto Rinomina, Archivia ed Elimina: lo prova sidebar-ordine-vista.test.ts
   })
 
-  it('le voci: Rinomina · Archivia · Elimina; il team anche «Apri impostazioni del team»', () => {
+  it('le voci: Rinomina · Archivia · Elimina; il team anche «Apri impostazioni della squadra»', () => {
     const tree = renderSidebar()
     // il menu (mock passante) rende le voci come elementi non-bottone
     const text = textOf(tree)
     expect(text).toContain('Rinomina')
     expect(text).toContain('Archivia')
     expect(text).toContain('Elimina')
-    expect(text).toContain('Apri impostazioni del team')
+    expect(text).toContain('Apri impostazioni della squadra')
   })
 
   it('il tasto destro apre lo STESSO menu: onContextMenu sulla riga e menu controllato (guardia sul sorgente)', () => {

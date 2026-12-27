@@ -659,7 +659,7 @@ function SectionHead(props: {
  * bottone «⋯» (visibile al passaggio del mouse, gruppo `group` sulla riga) e
  * con il TASTO DESTRO sulla riga stessa (onContextMenu del contenitore, che
  * comanda questo stato `open`). Voci: Rinomina · Archivia · Elimina; per i
- * team anche «Apri impostazioni del team» (autonomia e membri). Il bot
+ * team anche «Apri impostazioni della squadra» (autonomia e membri). Il bot
  * PRINCIPALE non lo riceve mai.
  * Il bottone compare al passaggio del mouse e da tastiera, e RESTA quando il
  * menu è aperto — anche quello aperto col tasto destro.
@@ -757,7 +757,7 @@ function RowMenu(props: RowMenuProps) {
         {props.pin && <DropdownMenuSeparator />}
         {props.onSettings && (
           <>
-            <DropdownMenuItem onClick={props.onSettings}><Trans>Apri impostazioni del team</Trans></DropdownMenuItem>
+            <DropdownMenuItem onClick={props.onSettings}><Trans>Apri impostazioni della squadra</Trans></DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
@@ -793,11 +793,11 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
       <DialogContent className="max-w-sm" data-testid="delete-confirm">
         <DialogHeader>
           <DialogTitle>
-            {isTeam ? <Trans>Elimina il team {target.name}?</Trans> : <Trans>Elimina {target.name}?</Trans>}
+            {isTeam ? <Trans>Elimina la squadra {target.name}?</Trans> : <Trans>Elimina {target.name}?</Trans>}
           </DialogTitle>
           <DialogDescription className="text-left text-small">
             {isTeam
-              ? <Trans>Si cancellano la timeline del team e le sue impostazioni. I bot restano.</Trans>
+              ? <Trans>Si cancellano la timeline della squadra e le sue impostazioni. I bot restano.</Trans>
               : <Trans>Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano.</Trans>}
           </DialogDescription>
         </DialogHeader>
@@ -810,7 +810,7 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
               data-testid="delete-confirm-members"
               onChange={(e) => setAlsoMembers(e.target.checked)}
             />
-            <Trans>Elimina anche i bot creati per questo team</Trans>
+            <Trans>Elimina anche i bot creati per questa squadra</Trans>
           </label>
         )}
         <DialogFooter>
@@ -1859,8 +1859,8 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={searchKey}
-            placeholder={t`Cerca bot e team`}
-            aria-label={t`Cerca bot e team`}
+            placeholder={t`Cerca bot e squadre`}
+            aria-label={t`Cerca bot e squadre`}
             className="no-drag"
           />
           {visible && searching && <MessageSearch
@@ -1930,10 +1930,10 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                       open={groupShown('teams')}
                       onToggle={() => toggleGroup('teams')}
                       waiting={teamsWaiting}
-                      label={t(msg`Team`)}
+                      label={t(msg`Squadre`)}
                       testid="sidebar-section-teams"
                       drag={drag}
-                    ><Trans>Team</Trans></SectionHead>
+                    ><Trans>Squadre</Trans></SectionHead>
                     {groupShown('teams') && (
                       <>
                         {teamsCut.visible.map((team) => (

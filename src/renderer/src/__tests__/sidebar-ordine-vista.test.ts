@@ -182,7 +182,7 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     expect(posto(group!)).toBeGreaterThan(posto(findAll(tree, (n) => n.tag === 'button' && textOf(n) === 'Libreria')[0]!))
     const pinnedRows = findAll(tree, (n) => n.tag === 'div' && n.attrs['data-pinned'] === 'true')
     expect(blocksOf(tree)).toEqual(['bots', 's:Editoria'])
-    // la squadra e il bot fissati NON stanno anche nella loro sezione: la squadra era la sola di «Team» (il blocco sparisce), il bot la sola di «Lavoro»
+    // la squadra e il bot fissati NON stanno anche nella loro sezione: la squadra era la sola di «Squadre» (il blocco sparisce), il bot la sola di «Lavoro»
     expect(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-section'] === 'teams')).toEqual([])
     expect(findAll(tree, (n) => n.tag === 'div' && n.attrs['data-section'] === 's:Lavoro')).toEqual([])
     // …ma come FISSATO si vede, eccome
@@ -228,7 +228,7 @@ describe('BO1 vista: il menu della riga — Fissa in alto / Togli dai fissati / 
   })
   it('le squadre: Fissa in alto; da fissate Sposta su, Sposta giù, Togli dai fissati, poi le voci di oggi', () => {
     renderSidebar()
-    expect(labelsOf('data-group', '1')).toEqual(['Fissa in alto', 'Apri impostazioni del team', 'Rinomina', 'Archivia', 'Elimina'])
+    expect(labelsOf('data-group', '1')).toEqual(['Fissa in alto', 'Apri impostazioni della squadra', 'Rinomina', 'Archivia', 'Elimina'])
   })
 
   it('«Fissa in alto» su un bot: sidebar.pins = [a:main, a:bot], l\'intestazione compare e il bot esce dalla sua sezione', async () => {
@@ -244,7 +244,7 @@ describe('BO1 vista: il menu della riga — Fissa in alto / Togli dai fissati / 
 
   it('«Fissa in alto» su una squadra, e la squadra fissata: Sposta su / Sposta giù / Togli dai fissati', async () => {
     renderSidebar(layoutFull, { sidebarPins: ['a:main', 'g:1', 'a:b3'] })
-    expect(labelsOf('data-group', '1').slice(0, 5)).toEqual(['Sposta su', 'Sposta giù', 'Togli dai fissati', 'Apri impostazioni del team', 'Rinomina'])
+    expect(labelsOf('data-group', '1').slice(0, 5)).toEqual(['Sposta su', 'Sposta giù', 'Togli dai fissati', 'Apri impostazioni della squadra', 'Rinomina'])
     await click(item('data-group', '1', 'Sposta su'))
     expect(callsOf('settingsSet').map((c) => c.args)).toEqual([['sidebar.pins', ['g:1', 'a:main', 'a:b3']]])
   })
@@ -278,7 +278,7 @@ describe('BO1 vista: il menu della riga — Fissa in alto / Togli dai fissati / 
 })
 
 describe('BO2 vista: le sezioni in ordine stabile', () => {
-  it('senza sidebar.sectionOrder: Team, Bot, poi le sezioni con nome in ordine ALFABETICO (non per attività, non per arrivo)', () => {
+  it('senza sidebar.sectionOrder: Squadre, Bot, poi le sezioni con nome in ordine ALFABETICO (non per attività, non per arrivo)', () => {
     expect(blocksOf(renderSidebar())).toEqual(['teams', 'bots', 's:Editoria', 's:Lavoro'])
   })
   it('con sidebar.sectionOrder l\'ordine è quello, e non cambia se cambia l\'attività', () => {
@@ -303,7 +303,7 @@ describe('BO2 vista: il menu dell\'intestazione', () => {
     renderSidebar()
     expect(labelsOf('data-section', 's:Editoria')).toEqual(['Sposta su', 'Sposta giù', 'Rinomina', 'Elimina sezione (i bot restano)'])
   })
-  it('«Team» e «Bot»: solo Sposta su e Sposta giù — non si rinominano e non si eliminano', () => {
+  it('«Squadre» e «Bot»: solo Sposta su e Sposta giù — non si rinominano e non si eliminano', () => {
     renderSidebar()
     expect(labelsOf('data-section', 'teams')).toEqual(['Sposta su', 'Sposta giù'])
     expect(labelsOf('data-section', 'bots')).toEqual(['Sposta su', 'Sposta giù'])
