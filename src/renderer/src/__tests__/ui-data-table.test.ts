@@ -55,7 +55,7 @@ const cell = (children: ReactNode, props: Record<string, unknown> = {}): HtmlNod
   return first(root, (n) => n.tag === 'td').children[0]!
 }
 /** Lo slot da 32 del leading: un quadrato griglia al quale si affidano icone e loghi. */
-const SLOT = ['grid', 'size-8', 'shrink-0', 'place-items-center']
+const SLOT = ['grid', 'min-w-6', 'shrink-0', 'place-items-center']
 
 beforeEach(() => { capture.els.length = 0 })
 
@@ -95,18 +95,19 @@ describe('DS2: DataTable — la struttura', () => {
     const head = tag(root, 'tr')[0]!
     expect(head.parent?.tag).toBe('thead')
     expect(has(head, 'border-b')).toBe(true)
-    expect(has(head, 'border-border/50')).toBe(true)
+    expect(has(head, 'border-border')).toBe(true)
     for (const r of righe(root)) {
-      expect(has(r, 'h-row')).toBe(true)
-      expect(has(r, 'border-t')).toBe(true)
-      expect(has(r, 'border-border/50')).toBe(true)
+      expect(has(r, 'border-b')).toBe(true)
+      expect(has(r, 'border-border')).toBe(true)
+      expect(has(r, 'h-row')).toBe(false)
     }
   })
 
   it('le intestazioni: text-caption grigie, in tono normale (font-normal), che non vanno mai a capo — niente maiuscoletto, niente maiuscole', () => {
     for (const th of tag(render(), 'th')) {
       expect(th.attrs.scope).toBe('col')
-      for (const cls of ['text-caption', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap', 'py-2', 'pr-4', 'align-middle']) expect(has(th, cls), cls).toBe(true)
+      for (const cls of ['text-body', 'text-muted-foreground', 'font-normal', 'whitespace-nowrap', 'py-item-pad', 'align-middle', has(th, 'text-right') ? 'pr-0' : 'pr-btn-inset']) expect(has(th, cls), cls).toBe(true)
+      expect(classes(th).filter((c) => /^pr-/.test(c))).toHaveLength(1)
       for (const vietato of [/^uppercase$/, /^tracking-/, /^font-(medium|semibold|bold)$/, /^text-\[/, /^leading-/]) expect(classes(th).some((c) => vietato.test(c)), String(vietato)).toBe(false)
     }
     expect(tag(render(), 'th').map((t) => textOf(t))).toEqual(['Nome', 'Sede', 'Note', 'Costo'])
@@ -114,7 +115,8 @@ describe('DS2: DataTable — la struttura', () => {
 
   it('le celle: il respiro della riga (py-row-pad), aria a destra (pr-4), allineate al centro verticale, senza filetti propri', () => {
     for (const td of tag(render(), 'td')) {
-      for (const cls of ['py-row-pad', 'pr-4', 'align-middle']) expect(has(td, cls), cls).toBe(true)
+      for (const cls of ['py-item-pad', 'align-middle', has(td, 'text-right') ? 'pr-0' : 'pr-btn-inset']) expect(has(td, cls), cls).toBe(true)
+      expect(classes(td).filter((c) => /^pr-/.test(c))).toHaveLength(1)
       expect(classes(td).some((c) => c.startsWith('border'))).toBe(false)
     }
     expect(tag(render(), 'td').map((t) => textOf(t))).toEqual(['Notion', 'Milano', 'NotionMilano', '12,00', 'Slack', 'Roma', 'SlackRoma', '3,50'])
@@ -147,8 +149,8 @@ describe('DS2: DataTable — le righe', () => {
     const row = first(root, (n) => n.attrs['data-testid'] === 'riga-s')
     expect(row.attrs.tabindex).toBe('0')
     expect(has(row, 'cursor-pointer')).toBe(true)
-    expect(has(row, 'transition')).toBe(true)
-    expect(has(row, 'hover:bg-muted/50')).toBe(true)
+    expect(has(row, 'transition-colors')).toBe(true)
+    expect(has(row, 'hover:bg-accent')).toBe(true)
     // l'anello del fuoco, esplicito e verso l'interno: il contenitore scorre e ritaglia ciò che sporge dalla riga
     for (const cls of ['focus-visible:outline-2', 'focus-visible:-outline-offset-2', 'focus-visible:outline-ring']) expect(has(row, cls), cls).toBe(true)
     const captured = capture.els.find((e) => e.type === 'tr' && e.props['data-testid'] === 'riga-s')!

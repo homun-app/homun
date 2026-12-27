@@ -1,12 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* Il font impacchettato (@fontsource-variable): l'app funziona offline e la
-   CSP (default-src 'self') resta invariata. Resta il SOLO Bricolage Grotesque,
-   dei titoli di pagina (font-display). Il testo dell'interfaccia è il
-   CARATTERE DEL SISTEMA (fase chat-carattere: --font-sans), che non si
-   impacchetta: lo porta il sistema. Il pacchetto @fontsource-variable/figtree
-   è ancora in package.json — lo si toglie in un passo suo, a parte. */
-@import "@fontsource-variable/bricolage-grotesque";
+/* Un carattere solo, quello del sistema, titoli compresi: non si impacchetta niente e la CSP
+   (default-src 'self') resta invariata. I pacchetti dei caratteri sono ancora in package.json:
+   si tolgono in un passo a parte. */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -87,7 +83,7 @@
  *   row-nav 36                                                           la voce della BARRA di navigazione (R3 b20-ritocchi:
  *                                                                        i 52 valgono per le liste nelle pagine, non per una barra)
  *   control 36 · control-sm 32                                        controlli: default (bottoni, campi, ricerca) / piccoli (toolbar, menu)
- *   col-head 52                                                        la riga in cima a OGNI colonna: la fascia di trascinamento (DS3)
+ *   col-head 46                                                        la riga in cima a OGNI colonna: la fascia di trascinamento (DS3)
  *
  * RAGGI — tre: rounded-control 8 (bottoni rettangolari, campi, menu, celle
  * selezionate), rounded-surface 14 (schede, bolle della chat, popover,
@@ -124,10 +120,9 @@
 @theme static {
   /* tipografia */
   /* A1 (fase aspetto): il livello label, SOLO per i titoli di sezione (11/16, mono, maiuscolo, 0.06em, 500) */
-  --text-label: 11px;
-  --text-label--line-height: 16px;
-  --text-label--letter-spacing: 0.06em;
-  --text-label--font-weight: 500;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 400;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-small: 13px;
@@ -136,20 +131,20 @@
   --text-body--line-height: 20px;
   /* fase chat-carattere: la chat si legge in tanti messaggi brevi, i documenti in testi lunghi — un px in meno, e due di interlinea */
   --text-chat: 15px;
-  --text-chat--line-height: 24px;
+  --text-chat--line-height: 22px;
   --text-reading: 16px;
   --text-reading--line-height: 26px;
   --text-title: 20px;
   --text-title--line-height: 28px;
-  --text-page: 28px;
-  --text-page--line-height: 34px;
+  --text-page: 24px;
+  --text-page--line-height: 32px;
   /* i pesi sono tre (quelli di fabbrica sono usciti dal tema, qui sopra) */
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   /* distanze con un nome */
-  --spacing-page-margin: 32px;
-  --spacing-page-margin-narrow: 24px;
+  --spacing-page-margin: 28px;
+  --spacing-page-margin-narrow: 28px;
   --spacing-section: 32px;
   --spacing-section-head: 12px;
   --spacing-block: 16px;
@@ -158,26 +153,46 @@
   /* R3 (b20-ritocchi): la voce della barra di navigazione — 36, come le
      barre di Claude, ChatGPT e Linear (32–36); i 52 sono delle righe delle
      LISTE nelle pagine, con icona grande e due righe di testo */
-  --spacing-row-nav: 36px;
-  --spacing-row-pad: 12px;
+  --spacing-row-nav: 34px;
+  --spacing-row-pad: 13px;
   --spacing-row-gap: 12px;
-  --spacing-control: 36px;
+  --spacing-control: 32px;
   --spacing-control-sm: 32px;
-  --spacing-col-head: 52px;
+  --spacing-field: 38px;
+  --spacing-chip: 30px;
+  --spacing-icon: 18px;
+  --spacing-btn-inset: 14px;
+  --spacing-btn-gap: 7px;
+  --spacing-nav-inset: 10px;
+  --spacing-item-pad: 9px;
+  --spacing-menu-pad: 5px;
+  --spacing-seg-pad: 3px;
+  --spacing-card-inset: 18px;
+  --spacing-empty: 96px;
+  --spacing-col-head: 46px;
   /* A1 (fase aspetto): spazi delle colonne laterali (barra e pannello, bordo contenuto a 12 + 8 = 20 px) */
   --spacing-side-pad: 12px;
   --spacing-row-inset: 8px;
-  --spacing-row-side: 32px;
+  --spacing-row-side: 34px;
   --spacing-side-section: 20px;
   --spacing-side-group: 24px;
   /* raggi */
   --radius-control: 8px;
+  --radius-button: 9px;
+  --radius-field: 10px;
+  --radius-segment: 11px;
+  --radius-menu: 12px;
   --radius-surface: 14px;
+  --radius-dialog: 16px;
   /* larghezze del contenuto */
-  --w-reading: 720px;
-  --w-wide: 1120px;
+  --w-reading: 744px;
+  --w-wide: 924px;
+  --w-page: 804px;
+  --w-settings: 664px;
   --container-reading: var(--w-reading);
   --container-wide: var(--w-wide);
+  --container-page: var(--w-page);
+  --container-settings: var(--w-settings);
 }
 
 /*
@@ -192,13 +207,6 @@
   -webkit-app-region: no-drag;
 }
 
-/* A1 (fase aspetto): il livello label, SOLO per i titoli di sezione (11/16, mono, maiuscolo, 0.06em, 500) */
-@layer components {
-  .text-label {
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-  }
-}
 
 /*
  * R2 (b20-ritocchi): il VELO della fascia dei 52 SOSPESA sul contenuto che
@@ -251,7 +259,7 @@
   padding-left: max(1rem, var(--riserva-sinistra, 0px));
 }
 [data-col-head='pagina'] {
-  padding-left: var(--riserva-sinistra, 0px);
+  padding-left: max(1.25rem, var(--riserva-sinistra, 0px));
 }
 [data-col-head='pagina']:has(> [data-page-gutter]) {
   padding-left: 0;
@@ -276,7 +284,7 @@
  */
 
 @theme inline {
-  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --font-display: var(--font-sans);
   /*
    * Il carattere del sistema, la pila di ChatGPT (fase chat-carattere): le
    * famiglie generiche ui-sans-serif e system-ui, e i nomi con cui macOS
@@ -287,6 +295,9 @@
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   --shadow-soft: var(--shadow-soft);
+  --shadow-menu: 0 8px 24px rgb(20 40 40 / 0.14);
+  --shadow-dialog: 0 24px 70px rgb(10 25 25 / 0.3);
+  --color-veil: rgb(15 25 25 / 0.34);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -295,6 +306,10 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  /* il verde delle PAROLE non è quello dei bottoni: in scuro il verde pieno non si legge.
+     Lo spazio --text-color-* vale solo per le utility text-*: text-primary legge questo, bg-primary no */
+  --text-color-primary: var(--primary-text);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -303,6 +318,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
   --color-border: var(--border);
   /* fase 16b (S2/S6): l'ambra dei "ti aspetta" e delle card di rischio */
   --color-waiting: var(--waiting);
@@ -325,6 +341,7 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 }
@@ -339,54 +356,56 @@
   color-scheme: light;
   /* Tema Impresa — chiaro */
   --background: oklch(1 0 0);
-  --card: oklch(0.992 0.001 240);
-  --muted: oklch(0.955 0.003 240);
-  --muted-foreground: oklch(0.46 0.008 240);
-  --foreground: oklch(0.16 0.008 250);
-  --border: oklch(0.905 0.004 240);
-  --card-foreground: oklch(0.16 0.008 250);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.975 0.002 197);
+  --muted-foreground: oklch(0.494 0.009 197);
+  --foreground: oklch(0.224 0.003 197);
+  --border: oklch(0.931 0.003 174);
+  --card-foreground: oklch(0.224 0.003 197);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.16 0.008 250);
-  --primary: oklch(0.48 0.105 176);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.003 240);
-  --secondary-foreground: oklch(0.18 0.008 250);
-  --accent: oklch(0.94 0.004 240);
-  --accent-foreground: oklch(0.16 0.008 250);
-  --destructive: oklch(0.55 0.22 26);
-  --destructive-foreground: oklch(0.99 0 0);
-  --input: oklch(0.885 0.005 240);
-  --ring: oklch(0.48 0.105 176);
+  --popover-foreground: oklch(0.224 0.003 197);
+  --primary: oklch(0.523 0.088 183);
+  --primary-foreground: oklch(1 0 0);
+  --primary-hover: oklch(0.4604 0.0775 183);
+  --primary-text: oklch(0.4602 0.0778 183);
+  --secondary: oklch(0.905 0.007 185);
+  --secondary-foreground: oklch(0.224 0.003 197);
+  --accent: oklch(0.948 0.002 197);
+  --accent-foreground: oklch(0.224 0.003 197);
+  --destructive: oklch(0.501 0.178 28.7);
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-soft: oklch(0.955 0.016 22);
+  --input: oklch(0.88 0.007 185);
+  --ring: oklch(0.523 0.088 183);
   --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --guide-good: oklch(0.48 0.11 175);
+  --chart-2: oklch(0.4602 0.0778 183);
+  --guide-good: oklch(0.4602 0.0778 183);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.968 0.002 240);
-  --sidebar-foreground: oklch(0.16 0.008 250);
-  --sidebar-primary: oklch(0.48 0.105 176);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.925 0.004 240);
-  --sidebar-accent-foreground: oklch(0.16 0.008 250);
-  --sidebar-border: oklch(0.905 0.004 240);
-  --sidebar-ring: oklch(0.48 0.105 176);
+  --sidebar: oklch(0.963 0.002 197);
+  --sidebar-foreground: oklch(0.224 0.003 197);
+  --sidebar-primary: oklch(0.523 0.088 183);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.905 0.007 185);
+  --sidebar-accent-foreground: oklch(0.224 0.003 197);
+  --sidebar-hover: oklch(0.934 0.004 197);
+  --sidebar-border: oklch(0.931 0.003 174);
+  --sidebar-ring: oklch(0.523 0.088 183);
   /* fase 16b (S2/S6): ambra dei "ti aspetta" e delle card di rischio */
-  --waiting: oklch(0.55 0.12 80);
+  --waiting: oklch(0.508 0.108 73.3);
   /* bolla utente — RC1 (fase chat-leggera): un grigio chiaro neutro, come le
      superfici attenuate dell'interfaccia (lo stesso valore di --muted), e il
      colore del testo normale dentro: prima era quasi nera (oklch 0.21) e pesava
      sulla lettura. Il contrasto lo misura user-bubble.test.ts (≥ 4,5:1) */
-  --bubble-user: oklch(0.955 0.003 240);
-  --bubble-user-foreground: oklch(0.16 0.008 250);
+  --bubble-user: oklch(0.954 0.013 179);
+  --bubble-user-foreground: oklch(0.224 0.003 197);
   /* RC3 (fase chat-leggera): il cursore della barra di scorrimento — il colore del
      testo attenuato, semitrasparente; si vede un po' di più sotto il puntatore.
      Derivato: vale in entrambi i temi (il tema cambia --muted-foreground sullo
-     stesso elemento). --scrollbar-thumb è quella che la barra legge: qui vale
-     quella ferma, e la cambiano le tre regole dell'hover (giù, alla barra) */
-  --scrollbar-thumb-rest: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
-  --scrollbar-thumb-hover: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
-  --scrollbar-thumb: var(--scrollbar-thumb-rest);
+     stesso elemento): il tratto fermo e quello sotto il puntatore */
+  --scrollbar-thumb-rest: rgb(20 40 40 / 0.15);
+  --scrollbar-thumb-hover: rgb(20 40 40 / 0.36);
   /* G1 (fase gerarchia-pannello): le DUE LINEE (L e R) del pannello destro — 20 px dal bordo interno */
   --spacing-panel-edge: 20px;
   /* mascotte e ombra */
@@ -417,50 +436,56 @@
   --bot-dot-c5: oklch(0.4 0.16 90);
   --bot-dot-c6: oklch(0.39 0.12 195);
   --bot-dot-c7: oklch(0.25 0.01 80);
-  --shadow-soft: 0 2px 8px -2px oklch(0 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.04);
+  --shadow-soft: 0 2px 10px rgb(20 40 40 / 0.05);
 }
 
 /* Tema Impresa — scuro */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0.004 260);
-  --foreground: oklch(0.96 0.003 250);
-  --card: oklch(0.20 0.005 260);
-  --card-foreground: oklch(0.96 0.003 250);
-  --popover: oklch(0.195 0.005 260);
-  --popover-foreground: oklch(0.96 0.003 250);
-  --primary: oklch(0.54 0.11 176);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.235 0.005 260);
-  --secondary-foreground: oklch(0.96 0.003 250);
-  --muted: oklch(0.225 0.005 260);
-  --muted-foreground: oklch(0.67 0.008 250);
-  --accent: oklch(0.255 0.006 260);
-  --accent-foreground: oklch(0.96 0.003 250);
-  --destructive: oklch(0.68 0.19 24);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.54 0.11 176);
-  --waiting: oklch(0.78 0.11 80);
+  --scrollbar-thumb-rest: rgb(235 245 245 / 0.17);
+  --scrollbar-thumb-hover: rgb(235 245 245 / 0.4);
+  --background: oklch(0.21 0.005 197);
+  --foreground: oklch(0.948 0.002 197);
+  --card: oklch(0.21 0.005 197);
+  --card-foreground: oklch(0.948 0.002 197);
+  --popover: oklch(0.251 0.007 197);
+  --popover-foreground: oklch(0.948 0.002 197);
+  --primary: oklch(0.523 0.088 183);
+  --primary-foreground: oklch(1 0 0);
+  --primary-hover: oklch(0.4604 0.0775 183);
+  --primary-text: oklch(0.803 0.081 186);
+  --secondary: oklch(0.337 0.011 197);
+  --secondary-foreground: oklch(0.948 0.002 197);
+  --muted: oklch(0.251 0.007 197);
+  --muted-foreground: oklch(0.745 0.012 183);
+  --accent: oklch(0.28 0.007 197);
+  --accent-foreground: oklch(0.948 0.002 197);
+  --destructive: oklch(0.764 0.114 25);
+  --destructive-foreground: oklch(0.21 0.005 197);
+  --destructive-soft: oklch(0.285 0.036 25);
+  --border: oklch(0.3 0.007 197);
+  --input: oklch(0.379 0.011 188);
+  --ring: oklch(0.523 0.088 183);
+  --waiting: oklch(0.798 0.114 81);
   /* RC1 (fase chat-leggera): in scuro un grigio appena più chiaro del fondo, come
      le superfici (era oklch 0.26: un blocco che spiccava), col testo chiaro */
-  --bubble-user: oklch(0.21 0.005 260);
-  --bubble-user-foreground: oklch(0.96 0.003 250);
+  --bubble-user: oklch(0.306 0.027 177);
+  --bubble-user-foreground: oklch(0.948 0.002 197);
   --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --guide-good: oklch(0.696 0.17 162.48);
+  --chart-2: oklch(0.803 0.081 186);
+  --guide-good: oklch(0.803 0.081 186);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.118 0.004 260);
-  --sidebar-foreground: oklch(0.96 0.003 250);
-  --sidebar-primary: oklch(0.54 0.11 176);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.21 0.005 260);
-  --sidebar-accent-foreground: oklch(0.96 0.003 250);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.54 0.11 176);
+  --sidebar: oklch(0.239 0.006 197);
+  --sidebar-foreground: oklch(0.948 0.002 197);
+  --sidebar-primary: oklch(0.523 0.088 183);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.337 0.011 197);
+  --sidebar-accent-foreground: oklch(0.948 0.002 197);
+  --sidebar-hover: oklch(0.288 0.007 197);
+  --sidebar-border: oklch(0.3 0.007 197);
+  --sidebar-ring: oklch(0.523 0.088 183);
   /* R5 (b20-ritocchi): i puntini in scuro */
   --bot-dot-c1: oklch(0.76 0.2 45);
   --bot-dot-c2: oklch(0.81 0.24 355);
@@ -469,7 +494,7 @@
   --bot-dot-c5: oklch(0.82 0.16 90);
   --bot-dot-c6: oklch(0.71 0.12 195);
   --bot-dot-c7: oklch(0.67 0.01 80);
-  --shadow-soft: 0 2px 10px -2px oklch(0 0 0 / 0.35), 0 1px 3px oklch(0 0 0 / 0.2);
+  --shadow-soft: 0 2px 10px rgb(20 40 40 / 0.05);
 }
 
 @layer base {
@@ -484,6 +509,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     /*
@@ -521,79 +547,43 @@
 }
 
 /*
- * RC3 (fase chat-leggera): LA BARRA DI SCORRIMENTO, in tutta l'app — una
- * regola globale, non più il contenitore per contenitore (prima: .scroll-thin
- * disegnava la sua, 6 px e scura, e i contenitori senza la classe avevano la
- * barra di fabbrica, 15 px).
- * · 6 PX, lo spessore che l'app disegnava già: è quello che i tre involucri
- *   (PageShell, pannello del bot, chat) riservano per lato ANCHE alle colonne
- *   ferme (px-1.5), così testata e contenuto si allineano a qualunque larghezza.
- *   Lo standard `scrollbar-width: thin` qui riserva 11 px (misurato su
- *   Electron 45: auto 15, thin 11, none 0; i valori in px non sono accettati e
- *   valgono auto): il corpo che scorre partirebbe 5 px più a destra e largo
- *   10 px meno della sua testata, in OGNI pagina a 1280.
- * · In Chromium, se un elemento ha `scrollbar-width` o `scrollbar-color`, le
- *   regole ::-webkit-scrollbar vengono ignorate (e scrollbar-color si
- *   eredita: basta scriverlo una volta perché spenga le regole in tutta la
- *   pagina). L'app gira solo su Electron: restano le pseudo-elementi, e i due
- *   standard non si scrivono da nessuna parte — altrimenti la barra torna
- *   quella di fabbrica e le colonne si spostano.
- * · Il cursore è semitrasparente sul binario trasparente: appena accennata.
- *   Sopra il contenitore (o sopra il cursore stesso, o mentre lo si trascina)
- *   si vede un po' di più.
- * `.scroll-thin` è un ALIAS della regola globale: le stesse dichiarazioni valgono
- * già per ogni elemento, e la classe resta nei sorgenti e nelle sonde come il
- * marcatore del contenitore che scorre (qui dice la stessa cosa — così non è
- * una classe morta per chi legge il CSS compilato).
+ * LA BARRA DI SCORRIMENTO, in tutta l'app: quasi invisibile. Un tratto di 2 px,
+ * alto al massimo 40, in mezzo al suo cursore; 3 px e più scuro quando il
+ * puntatore è sul cursore. Il cursore vero resta largo 6 e alto almeno 44, così
+ * si prende. I 6 px sono lo spazio che gli involucri riservano (scrollbar-gutter).
+ * Mai scrivere `scrollbar-width` o `scrollbar-color`: in Chromium spengono queste
+ * regole e torna la barra di fabbrica. L'unica eccezione è `none`, dove la barra
+ * non ci deve essere. Il tratto non cambia al passaggio sul contenitore.
  */
+.scroll-thin::-webkit-scrollbar,
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
-}
-/* l'alias, con una regola sua (identica: la globale vale già per ogni elemento) */
-.scroll-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  background: transparent;
 }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 3px;
+  min-height: 44px;
+  background: linear-gradient(var(--scrollbar-thumb-rest), var(--scrollbar-thumb-rest)) center / 2px min(60%, 40px) no-repeat;
 }
-/*
- * Sotto il puntatore il cursore si vede un po' di più. Cambia la VARIABILE che
- * la barra legge (--scrollbar-thumb), non il selettore del cursore
- * (:hover::-webkit-scrollbar-thumb): in Chromium la barra è un pezzo a parte, e
- * una regola che cambia solo per l'hover del contenitore la ridisegna quando
- * vuole (letto nella pagina: stile nuovo, pixel vecchi). Una variabile
- * ereditata che cambia la ridisegna subito. Tre regole, in questo ordine:
- *   · :hover          l'elemento sotto il puntatore e chi lo contiene (la
- *                     catena dell'hover) legge quella accesa;
- *   · :hover *        i discendenti che NON sono sotto il puntatore tornano
- *                     a quella ferma (erediterebbero l'accesa dal padre);
- *   · :hover :hover   …tranne quelli che sotto il puntatore ci stanno: la
- *                     loro catena, dentro la catena, si accende di nuovo.
- * Così si accende la barra di CHI contiene il puntatore (la chat, la barra
- * laterale, un codice che scorre quando il puntatore è lì sopra) e non quella
- * di ciò che gli sta accanto. Sul cursore stesso, o mentre lo si trascina,
- * basta la regola diretta.
- */
-:hover {
-  --scrollbar-thumb: var(--scrollbar-thumb-hover);
-}
-:hover * {
-  --scrollbar-thumb: var(--scrollbar-thumb-rest);
-}
-:hover :hover {
-  --scrollbar-thumb: var(--scrollbar-thumb-hover);
+::-webkit-scrollbar-thumb:horizontal {
+  min-width: 44px;
+  background-size: min(60%, 40px) 2px;
 }
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
-  background: var(--scrollbar-thumb-hover);
+  background: linear-gradient(var(--scrollbar-thumb-hover), var(--scrollbar-thumb-hover)) center / 3px min(60%, 40px) no-repeat;
 }
+::-webkit-scrollbar-thumb:horizontal:hover,
+::-webkit-scrollbar-thumb:horizontal:active {
+  background-size: min(60%, 40px) 3px;
+}
+
+/* Le icone hanno un tratto sottile, uguale ovunque. */
+.lucide { stroke-width: 1.6; }
 
 /* A3 keeps the silhouette fixed even while the agent is busy. */
 .bot { position: relative; display: grid; place-items: center; flex-shrink: 0; }

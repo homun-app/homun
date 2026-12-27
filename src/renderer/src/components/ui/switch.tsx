@@ -23,11 +23,10 @@ export function Switch({ checked, onChange, disabled, label, testId, className }
       aria-label={label}
       disabled={disabled}
       {...(testId ? { 'data-testid': testId } : {})}
-      className={cn('relative h-control-sm w-10 shrink-0 rounded-full transition', disabled && 'opacity-40', className)}
+      className={cn('relative h-5.5 w-9 shrink-0 cursor-pointer rounded-full transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', checked ? 'bg-primary' : 'bg-input', disabled && 'pointer-events-none opacity-45', className)}
       onClick={() => onChange(!checked)}
     >
-      <span className={`absolute inset-x-0 inset-y-1 rounded-full transition ${checked ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-      <span className={`absolute top-1.5 size-5 rounded-full bg-card transition-all ${checked ? 'right-0.5' : 'left-0.5'}`} />
+      <span className={`absolute top-seg-pad left-seg-pad size-4 rounded-full bg-primary-foreground transition-transform ${checked ? 'translate-x-3.5' : ''}`} />
     </button>
   )
 }

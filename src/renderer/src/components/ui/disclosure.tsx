@@ -12,7 +12,8 @@
 //                         per il modello: Chat.tsx, AgentSendRow).
 // È solo la vista: che cosa mostrarci lo decide chi la usa.
 import type { ReactNode } from 'react'
-import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
+import { type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { Notice } from './notice'
@@ -51,7 +52,7 @@ export function Disclosure({ segno, testo, metadato, aperto, apribile = false, t
       variant="ghost"
       size="sm"
       className={cn(
-        'w-full justify-start gap-row-gap px-0 text-left font-normal text-small hover:bg-transparent hover:text-primary active:bg-transparent hover:[&>span]:text-primary',
+        'w-full justify-start gap-2 rounded-control px-2 text-left text-small text-muted-foreground',
         className
       )}
       onClick={onClick}
@@ -84,10 +85,10 @@ export function DisclosureSummary({ icon: Icon, children, tone = 'neutral', test
 }): ReactNode {
   return (
     <summary
-      className="flex cursor-pointer items-center select-none transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+      className="flex min-h-control cursor-pointer items-center rounded-control px-2 select-none transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
       {...(testId ? { 'data-testid': testId } : {})}
     >
-      <Notice className="transition-colors hover:text-primary" icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
+      <Notice icon={<Icon className="size-4" />} tone={tone} action={<ChevronDown className="size-4" aria-hidden="true" />}>
         {children}
       </Notice>
     </summary>

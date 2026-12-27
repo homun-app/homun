@@ -167,11 +167,11 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     expect(textOf(box)).toBe(textOf(card))
     expect(box.attrs.class?.split(' ')).toContain('max-w-full')
     expect(box.attrs.class?.split(' ')).not.toContain('max-w-[85%]')
-    expect(card.attrs.class?.split(' ')).toContain('max-w-[85%]')
+    expect(card.attrs.class?.split(' ')).toContain('w-full')
     const actions = findAll(box, (n) => n.tag === 'button' && ['Consenti', 'Rifiuta'].includes(textOf(n)))
     expect(actions.map(textOf)).toEqual(['Consenti', 'Rifiuta'])
     for (const action of actions) {
-      expect(action.attrs.class?.split(' ').filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+      expect(action.attrs.class?.split(' ').filter(c => c.startsWith('rounded-'))).toEqual(['rounded-button'])
     }
   })
 

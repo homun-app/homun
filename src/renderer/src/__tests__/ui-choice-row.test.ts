@@ -16,13 +16,13 @@ const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter
 const ordinate = (n: HtmlNode): string[] => [...cls(n)].sort()
 const stessaLista = (n: HtmlNode, attese: string[]): void => expect(ordinate(n)).toEqual([...attese].sort())
 /** Le classi del campo (FIELD_CLASS) e quelle dell'Input: il contratto che `dashed` non deve toccare. */
-const CAMPO = ['h-control', 'w-full', 'rounded-control', 'text-body', 'outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring/50', 'focus-visible:border-ring']
+const CAMPO = ['h-field', 'w-full', 'rounded-field', 'bg-popover', 'text-body', 'outline-0', 'focus-visible:border-ring', 'aria-invalid:border-destructive', 'aria-invalid:focus-visible:outline-2', 'aria-invalid:focus-visible:outline-ring']
 
 const riga = (props: Record<string, unknown> = {}, figli: ReactNode = 'Preparare le fatture'): HtmlNode =>
   findAll(parseHtml(renderHtml(ce(ChoiceRow, { 'data-testid': 'scelta-prova', ...props }, figli))), (n) => n.tag === 'button')[0]!
 
 describe('K4a: ChoiceRow — la riga-scelta di una domanda in chat', () => {
-  it('è un <button> (type button) a tutta larghezza, alto quanto un controllo, col raggio di controllo, il testo a sinistra su fondo card; la lettera nel quadratino da 20', () => {
+  it('è un <button> (type button) a tutta larghezza, alto quanto un controllo, col bordo e il raggio dei bottoni, il testo a sinistra; la lettera nel quadratino da 20', () => {
     const n = riga({ lettera: 'A' })
     expect(n.tag).toBe('button')
     expect(n.attrs.type).toBe('button')
@@ -30,25 +30,25 @@ describe('K4a: ChoiceRow — la riga-scelta di una domanda in chat', () => {
     expect(n.attrs['data-testid']).toBe('scelta-prova')
     expect(textOf(n.children[0]!)).toBe('A')
     stessaLista(n.children[0]!, ['grid', 'size-5', 'shrink-0', 'place-items-center', 'rounded-control', 'text-caption', 'font-semibold', 'bg-muted'])
-    for (const k of ['flex', 'min-h-control', 'w-full', 'cursor-pointer', 'items-center', 'gap-3', 'rounded-control', 'px-3', 'py-2', 'text-left', 'text-body', 'outline-none', 'disabled:opacity-50', 'focus-visible:ring-2', 'focus-visible:ring-ring', 'focus-visible:ring-offset-2', 'focus-visible:ring-offset-muted', 'bg-card']) {
+    for (const k of ['flex', 'min-h-control', 'w-full', 'cursor-pointer', 'items-center', 'gap-3', 'rounded-button', 'border', 'px-3', 'py-2', 'text-left', 'text-body', 'disabled:opacity-45', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-ring']) {
       expect(cls(n), k).toContain(k)
     }
     // nessun raggio, colore o respiro scritti due volte
-    expect(cls(n).filter((c) => c.startsWith('rounded-'))).toEqual(['rounded-control'])
+    expect(cls(n).filter((c) => c.startsWith('rounded-'))).toEqual(['rounded-button'])
     expect(cls(n).filter((c) => c.startsWith('px-') || c.startsWith('py-'))).toEqual(['px-3', 'py-2'])
   })
 
-  it('normale: al passaggio un filetto leggero; nessun filetto fermo, e niente aria-pressed (non è una scelta multipla)', () => {
+  it('normale: il bordo, e al passaggio il fondo di ogni riga; nessun fondo fermo, e niente aria-pressed (non è una scelta multipla)', () => {
     const n = riga({ lettera: 'A' })
-    for (const k of ['bg-card', 'hover:ring-1', 'hover:ring-foreground/20']) expect(cls(n), k).toContain(k)
-    expect(cls(n)).not.toContain('ring-1')
+    for (const k of ['border-input', 'hover:bg-accent']) expect(cls(n), k).toContain(k)
+    expect(cls(n).filter((c) => c.startsWith('bg-'))).toEqual([])
     expect(n.attrs['aria-pressed']).toBeUndefined()
   })
 
-  it('scelta (le domande a più risposte): il filetto FERMO più marcato, niente filetto al passaggio — e lo dice alla tastiera (aria-pressed)', () => {
+  it('scelta (le domande a più risposte): il fondo della voce scelta, fermo anche al passaggio — e lo dice alla tastiera (aria-pressed)', () => {
     const n = riga({ lettera: 'B', scelta: true })
-    for (const k of ['bg-card', 'ring-1', 'ring-foreground/30']) expect(cls(n), k).toContain(k)
-    expect(cls(n)).not.toContain('hover:ring-1')
+    for (const k of ['border-input', 'bg-secondary']) expect(cls(n), k).toContain(k)
+    expect(cls(n)).not.toContain('hover:bg-accent')
     expect(n.attrs['aria-pressed']).toBe('true')
     expect(riga({ scelta: false }).attrs['aria-pressed']).toBe('false')
     // un tono alla volta: la scelta non è la raccomandata
@@ -56,11 +56,11 @@ describe('K4a: ChoiceRow — la riga-scelta di una domanda in chat', () => {
     expect(cls(n)).not.toContain('bg-primary')
   })
 
-  it('primaria (la risposta che il bot raccomanda, nelle domande a risposta sola): piena, foreground, con la lettera su fondo trasparente', () => {
+  it('primaria (la risposta che il bot raccomanda, nelle domande a risposta sola): piena, verde, con la lettera su fondo trasparente', () => {
     const n = riga({ lettera: 'B', primaria: true })
-    for (const k of ['bg-primary', 'text-primary-foreground', 'hover:opacity-90']) expect(cls(n), k).toContain(k)
-    for (const k of ['bg-card', 'ring-1', 'hover:ring-1']) expect(cls(n)).not.toContain(k)
-    expect(cls(n.children[0]!)).toContain('bg-background/20')
+    for (const k of ['bg-primary', 'text-primary-foreground', 'hover:bg-primary-hover']) expect(cls(n), k).toContain(k)
+    for (const k of ['bg-secondary', 'border-input', 'hover:bg-accent']) expect(cls(n)).not.toContain(k)
+    expect(cls(n.children[0]!)).toContain('bg-primary-foreground/20')
     expect(cls(n.children[0]!)).not.toContain('bg-muted')
   })
 
@@ -70,7 +70,7 @@ describe('K4a: ChoiceRow — la riga-scelta di una domanda in chat', () => {
     expect(n.attrs.title).toBe('Gli chiedo i documenti mancanti')
     const senza = riga({}, 'Ci penso io')
     expect(textOf(senza)).toBe('Ci penso io')
-    expect(cls(senza)).toContain('bg-card')
+    expect(cls(senza)).toContain('border-input')
     expect(findAll(senza, (x) => x.tag === 'span')).toEqual([])
   })
 
@@ -93,10 +93,10 @@ describe('K4a: Input dashed — la risposta libera sotto le scelte', () => {
     const n = campo({ dashed: true, placeholder: 'Scrivi tu…' })
     expect(n.attrs['data-slot']).toBe('input')
     expect(n.attrs.placeholder).toBe('Scrivi tu…')
-    for (const k of [...CAMPO, 'border', 'border-dashed', 'border-border']) expect(cls(n), k).toContain(k)
-    expect(cls(n)).not.toContain('border-input')
+    for (const k of [...CAMPO, 'border', 'border-dashed', 'border-input']) expect(cls(n), k).toContain(k)
+    expect(cls(n)).not.toContain('border-solid')
     // un solo colore del bordo
-    expect(cls(n).filter((c) => /^border-[a-z]/.test(c) && c !== 'border-dashed')).toEqual(['border-border'])
+    expect(cls(n).filter((c) => /^border-[a-z]/.test(c) && c !== 'border-dashed')).toEqual(['border-input'])
   })
 
   it('senza dashed l’Input resta quello di sempre: bordo pieno, border-input', () => {

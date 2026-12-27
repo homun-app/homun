@@ -27,15 +27,20 @@ describe('C1: Segmented — la scelta di un\'impostazione, a 36', () => {
     expect(voci.map((v) => v.attrs['aria-checked'])).toEqual(['false', 'true', 'false'])
   })
 
-  it('ALTO 36 (h-control): è la scelta di un\'impostazione, non un filtro', () => {
-    expect((rootOf({ value: null }).attrs.class ?? '').split(/\s+/)).toContain('h-control')
+  it('ALTO 34 (h-row-side): è la scelta di un\'impostazione, non un filtro', () => {
+    expect((rootOf({ value: null }).attrs.class ?? '').split(/\s+/)).toContain('h-row-side')
   })
 
-  it('la voce attiva è piena (primo piano), le altre grigie; fill divide la larghezza', () => {
+  it('la voce attiva ha il fondo della voce scelta, le altre quello del passaggio; fill divide la larghezza', () => {
     const root = rootOf({ value: 'scuro' })
     const voci = findAll(root, (n) => n.attrs.role === 'radio')
-    expect(voci[2]!.attrs.class).toContain('bg-foreground')
-    expect(voci[0]!.attrs.class).toContain('text-muted-foreground')
+    const k = (i: number): string[] => (voci[i]!.attrs.class ?? '').split(/\s+/)
+    expect(k(2)).toContain('bg-secondary')
+    expect(k(2)).not.toContain('hover:bg-accent')
+    for (const i of [0, 1]) {
+      expect(k(i)).toContain('hover:bg-accent')
+      expect(k(i)).not.toContain('bg-secondary')
+    }
     const pieno = rootOf({ value: null, fill: true })
     expect((pieno.attrs.class ?? '').split(/\s+/)).toContain('w-full')
   })

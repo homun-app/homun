@@ -48,7 +48,7 @@ import { cn } from '../../lib/utils'
  * sola, che non cambia con la scheda). La terza di una volta, page 880, è
  * via: era la larghezza che cambiava da pagina a pagina.
  */
-export type PageWidth = 'reading' | 'wide'
+export type PageWidth = 'reading' | 'settings' | 'page' | 'wide'
 
 /** Il livello della radice: la pagina sta sopra la chat (20), la scheda sopra la pagina (30). */
 const LAYER = { 20: 'z-20', 30: 'z-30' } as const
@@ -181,20 +181,20 @@ export function PageShell({
               barra degli strumenti e contenuto hanno la stessa larghezza
               utile e colonne allineate */}
           {header !== undefined && (
-            <div className="shrink-0 px-1.5" data-page-shell="header">{header}</div>
+            <div className="shrink-0" data-page-shell="header">{header}</div>
           )}
           {/* text-small E colore stanno bene assieme solo se cn() conosce le
               dimensioni di DS1: quello di fabbrica scambiava text-small per un
               colore e lo toglieva (lib/utils.ts; lo fissa un test) */}
           {description !== undefined && (
             <div className="shrink-0 px-1.5" data-page-shell="description">
-              <PageColumn className="pb-3 text-small text-muted-foreground">{description}</PageColumn>
+              <PageColumn className="pt-5 text-small text-muted-foreground">{description}</PageColumn>
             </div>
           )}
           {toolbar !== undefined && (
             <div className="shrink-0 px-1.5" data-page-shell="toolbar">
-              <PageColumn>
-                <div className="flex min-h-10 items-center gap-3">{toolbar}</div>
+              <PageColumn className="pt-5">
+                <div className="flex min-h-control items-center gap-nav-inset">{toolbar}</div>
               </PageColumn>
             </div>
           )}
@@ -212,7 +212,7 @@ export function PageShell({
             data-page-shell="scroll"
             data-testid={scrollTestId}
           >
-            <PageColumn className={contentClassName}>{children}</PageColumn>
+            <PageColumn className={cn('pt-5 pb-10', contentClassName)}>{children}</PageColumn>
           </div>
         </div>
       </HeadNameContext.Provider>

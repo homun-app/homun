@@ -585,7 +585,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
           </Riga>
           <Riga label="empty-state — lo stato vuoto dice cosa fare">
             <div className="w-80 rounded-surface border border-border">
-              <EmptyState icon={CircleHelp} titolo="Nessuna skill" frase="Creane una, importala, o chiedi a un bot di salvarne una." azione={<Button size="sm">Creane una</Button>} />
+              <EmptyState titolo="Nessuna skill" frase="Creane una, importala, o chiedi a un bot di salvarne una." azione={<Button size="sm">Creane una</Button>} />
             </div>
           </Riga>
         </Section>

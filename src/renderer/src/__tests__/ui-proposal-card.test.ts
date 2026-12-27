@@ -25,9 +25,10 @@ const cls = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).
 describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
   it('la forma è della card in chat, e la dà ChatCard: rounded-surface, fondo tenue, respiro 16, l’85% della colonna, il lungo va a capo DENTRO', () => {
     const c = cls(rootOf({ titolo: 'x' }))
-    for (const k of ['rounded-surface', 'bg-muted', 'p-4', 'wrap-anywhere', 'min-w-0', 'max-w-[85%]']) expect(c).toContain(k)
-    // il fondo del guscio si può chiedere: la proposta in attesa
-    expect(cls(rootOf({ titolo: 'x', tone: 'waiting' }))).toContain('bg-waiting/10')
+    for (const k of ['rounded-surface', 'border-input', 'bg-card', 'px-card-inset', 'py-4', 'wrap-anywhere', 'min-w-0', 'w-full']) expect(c).toContain(k)
+    // il tono passa a ChatCard: l'errore si vede; l'attesa ha la forma di ogni card, come nei mockup
+    expect(cls(rootOf({ titolo: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
+    expect(cls(rootOf({ titolo: 'x', tone: 'waiting' }))).toEqual(c)
   })
 
   it('l\'ordine è quello della proposta: avviso · testata · righe · perché · configurazione · stato · azioni', () => {
@@ -62,7 +63,7 @@ describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
     for (const m of ['configurazione', 'stato']) expect(cls(mark(m).parent!), m).toContain('mt-1')
     for (const k of ['flex', 'flex-col', 'gap-2']) expect(cls(mark('configurazione').parent!), k).toContain(k)
     const bottone = findAll(root, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!
-    for (const k of ['mt-2', 'flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(bottone.parent!), k).toContain(k)
+    for (const k of ['flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(bottone.parent!), k).toContain(k)
   })
 
   it('la testata è quella di ChatCard: il segno (l’icona, qui), il titolo in peso medio, la nota contro il bordo destro', () => {
@@ -71,7 +72,7 @@ describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
     expect(textOf(testa)).toBe('Aggiungi server MCP: Mattermosttoken scaduto')
     expect(findAll(testa, (n) => n.tag === 'svg')).toHaveLength(1)
     const titolo = testa.children[1]!.children[0]!
-    for (const k of ['text-body', 'font-medium']) expect(cls(titolo), k).toContain(k)
+    for (const k of ['text-chat', 'font-semibold']) expect(cls(titolo), k).toContain(k)
     expect(cls(testa.children[2]!)[0]).toBe('shrink-0')
   })
 

@@ -6,7 +6,7 @@
 //   · interruttore — la pillola che ACCENDE un filtro («Archiviati»).
 // Sono FILTRI: la scelta di un'impostazione è Segmented.
 import type { ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
  *  · `default` (barra delle pagine): accesa è piena (`primary`), spenta `secondary`, testo caption;
  *  · `quiet` (pannello laterale — Libreria e sotto-schede del Computer, L2): accesa `secondary`, spenta `ghost`, testo body.
  */
-export function FilterChipsScelta({ active, count, variant = 'default', onSelect, children, testId }: {
+export function FilterChipsScelta({ active, count, onSelect, children, testId }: {
   active: boolean
   /** il conteggio accanto all'etichetta («Tutte · 12») */
   count?: number
@@ -26,12 +26,11 @@ export function FilterChipsScelta({ active, count, variant = 'default', onSelect
   children: ReactNode
   testId?: string
 }): ReactNode {
-  const quiet = variant === 'quiet'
   return (
     <Button
-      variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
+      variant="ghost"
       size="sm"
-      className={quiet ? 'h-7 px-row-inset text-small' : 'text-caption'}
+      className={cn('px-nav-inset', active ? 'border-input hover:bg-transparent' : 'text-muted-foreground')}
       aria-pressed={active}
       data-active={active ? 'true' : undefined}
       {...(testId ? { 'data-testid': testId } : {})}
@@ -72,7 +71,7 @@ export function FilterChipsMenu<T extends string>({ label, value, options, onSel
     <DropdownMenu>
       <DropdownMenuTrigger
         {...(testId ? { 'data-testid': testId } : {})}
-        className="inline-flex h-control-sm shrink-0 items-center gap-1 rounded-full bg-muted px-3 text-caption text-foreground transition hover:bg-muted/70 aria-expanded:bg-foreground aria-expanded:font-medium aria-expanded:text-background"
+        className="inline-flex h-control shrink-0 items-center gap-btn-gap rounded-button border border-input bg-popover px-2 text-body text-foreground transition-colors hover:bg-accent aria-expanded:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {label}{scelto ? `: ${scelto.label}` : ''} <ChevronDown className="size-4" aria-hidden="true" />
       </DropdownMenuTrigger>
@@ -98,7 +97,7 @@ export function FilterChipsMenu<T extends string>({ label, value, options, onSel
  * scelta qui accanto (28 px, `small`, accesa `secondary`, spenta `ghost`), così
  * un filtro che sta in quella riga non è un terzo livello di navigazione.
  */
-export function FilterChipsInterruttore({ active, count, onToggle, children, testId, variant = 'default', className }: {
+export function FilterChipsInterruttore({ active, count, onToggle, children, testId, className }: {
   active: boolean
   /** il conteggio accanto all'etichetta («Da sistemare · 2») */
   count?: number
@@ -109,12 +108,11 @@ export function FilterChipsInterruttore({ active, count, onToggle, children, tes
   variant?: 'default' | 'quiet'
   className?: string
 }): ReactNode {
-  const quiet = variant === 'quiet'
   return (
     <Button
-      variant={quiet ? (active ? 'secondary' : 'ghost') : (active ? 'primary' : 'secondary')}
+      variant="ghost"
       size="sm"
-      className={cn(quiet ? 'h-7 px-row-inset text-small' : 'text-caption', className)}
+      className={cn('px-nav-inset', active ? 'border-input hover:bg-transparent' : 'text-muted-foreground', className)}
       aria-pressed={active}
       {...(testId ? { 'data-testid': testId } : {})}
       onClick={onToggle}

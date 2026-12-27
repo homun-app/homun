@@ -145,7 +145,7 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
       expect(classes(c).some((x) => x.startsWith('bg-'))).toBe(false)
     }
     for (const c of td) {
-      for (const cls of ['text-body', 'border-border/50', 'wrap-break-word', 'min-w-[14ch]', 'max-w-[32ch]']) expect(has(c, cls), cls).toBe(true)
+      for (const cls of ['text-body', 'border-border', 'wrap-break-word', 'min-w-[14ch]', 'max-w-[32ch]']) expect(has(c, cls), cls).toBe(true)
     }
   })
 

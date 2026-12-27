@@ -14,6 +14,8 @@ export interface EccezioneSpazio {
   file: string
   classe: string
   perché: string
+  /** quante volte al più, in quel file: l'eccezione vale per quel punto, non per tutto il file */
+  volte?: number
 }
 
 const SCALA = new Set(['0', '1', '2', '3', '4', '5', '6', '8', '10', '12', '16'])
@@ -77,6 +79,16 @@ describe('S4: guardia della scala da 4 px negli spazi del renderer', () => {
       if (!presente) morte.push(`${e.file}::${e.classe}`)
     }
     expect(morte).toEqual([])
+  })
+
+  it('un’eccezione con «volte» copre quel numero di usi e non uno di più', () => {
+    const perFile = new Map(sorgenti.map((s) => [s.rel, s.testo]))
+    const contati = eccezioni.filter((e) => e.volte !== undefined).map((e) => ({
+      dove: `${e.file}::${e.classe}`, volte: e.volte,
+      usi: (perFile.get(e.file) ?? '').split('\n').flatMap(fuoriScalaNellaRiga).filter((c) => c === e.classe).length
+    }))
+    expect(contati.length).toBeGreaterThan(0)
+    for (const { dove, volte, usi } of contati) expect(usi, dove).toBe(volte)
   })
 
   it('riconosce gli usi fuori scala e lascia passare scala, token e misure', () => {

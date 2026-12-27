@@ -342,7 +342,7 @@ describe('DS4 (fase design): la scheda è nel guscio di sistema', () => {
     expect(back.attrs['aria-label']).toBe('Torna ai plugin')
     expect(has(back, 'no-drag')).toBe(true)
     const title = findAll(row(root), (n) => n.tag === 'h1')[0]!
-    expect(has(title, 'text-page')).toBe(true)
+    expect(has(title, 'text-chat')).toBe(true)
     expect(textOf(title)).toBe('ufficio')
   })
 
@@ -368,7 +368,7 @@ describe('DS4 (fase design): la scheda è nel guscio di sistema', () => {
     const trigger = byId(root, 'plugin-card-menu-trigger')[0]!
     expect(trigger.attrs['data-slot']).toBe('button')
     expect(trigger.attrs['aria-label']).toBe('Altre azioni')
-    for (const cls of ['w-control-sm', 'h-control-sm', 'rounded-full', 'no-drag']) expect(has(trigger, cls)).toBe(true)
+    for (const cls of ['w-control-sm', 'h-control-sm', 'rounded-control', 'no-drag']) expect(has(trigger, cls)).toBe(true)
     expect(has(trigger.children[0]!, 'size-4')).toBe(true)
     // l'interruttore (24) in una casa alta 32: le azioni stanno tutte sulla stessa riga
     const toggle = byId(root, 'plugin-card-active')[0]!
@@ -390,7 +390,7 @@ describe('DS4 (fase design): la scheda è nel guscio di sistema', () => {
     const root = parseHtml(html)
     const connetti = byId(root, 'plugin-card-connect-notion')[0]!
     expect(connetti.attrs['data-slot']).toBe('button')
-    expect(has(connetti, 'bg-muted')).toBe(true)
+    expect(has(connetti, 'border-input')).toBe(true)
     expect(has(connetti, 'bg-foreground')).toBe(false)
     expect(has(connetti, 'bg-primary')).toBe(false)
   })
@@ -401,7 +401,7 @@ describe('DS4 (fase design): la scheda è nel guscio di sistema', () => {
     // la tablist dentro il suo involucro (l'involucro è quello che riceve la larghezza)
     const involucre = list.parent!
     expect(has(involucre, 'w-full')).toBe(true)
-    expect(has(involucre, 'border-b')).toBe(true)
+    expect(has(involucre, 'border-b')).toBe(false)
     // e l'involucro sta nello slot della barra degli strumenti, non in quello della testata né nel corpo che scorre
     expect(hasAncestor(involucre, (n) => n.attrs['data-page-shell'] === 'toolbar')).toBe(true)
     expect(hasAncestor(involucre, (n) => n.attrs['data-page-shell'] === 'scroll')).toBe(false)

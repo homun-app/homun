@@ -444,7 +444,7 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
     const th = findAll(table, (n) => n.tag === 'th')
     expect(th.map((x) => textOf(x))).toEqual(['Collegamento', 'Strada', 'Account', 'Stato', 'Permessi', 'Bot', 'Ultimo uso'])
     for (const x of th) {
-      expect(has(x, 'text-caption')).toBe(true)
+      expect(has(x, 'text-body')).toBe(true)
       expect(has(x, 'text-muted-foreground')).toBe(true)
       expect(has(x, 'whitespace-nowrap')).toBe(true)
       expect(x.attrs.class ?? '').not.toContain('uppercase')
@@ -453,12 +453,12 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
     expect(rows.map((r) => r.attrs['data-testid']).sort()).toEqual(['plugin-connected-row-app:notion', 'plugin-connected-row-app:trello', 'plugin-connected-row-server:srv-fake', 'plugin-connected-row-server:srv-mm'])
     for (const r of rows) {
       expect(r.tag).toBe('tr')
-      expect(has(r, 'h-row')).toBe(true)
+      expect(has(r, 'border-b')).toBe(true)
       // apribile da tastiera: il tasto c'è solo alle righe che si aprono
       expect(r.attrs.tabindex).toBe('0')
       // la prima cella: lo slot del logo (la casa da 32) col logo o l'iniziale dentro
       const slot = r.children[0]!.children[0]!.children[0]!
-      expect(has(slot, 'size-8')).toBe(true)
+      expect(has(slot, 'min-w-6')).toBe(true)
       expect(has(slot.children[0]!, 'size-8')).toBe(true)
       expect(has(slot.children[0]!, 'rounded-control')).toBe(true)
     }
@@ -518,7 +518,7 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
     const root = await renderConnected()
     const page = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-page')[0]!
     const columns = findAll(page, (n) => 'data-page-content' in n.attrs)
-    expect(columns.length).toBeGreaterThanOrEqual(3)
+    expect(columns.length).toBeGreaterThanOrEqual(2)
     for (const c of columns) expect(c.attrs.style).toBe('max-width:var(--w-wide)')
     // C3: i filtri per strada stanno nella BARRA (fuori dal segmento), la tabella da sola nel corpo
     const segment = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected')[0]!

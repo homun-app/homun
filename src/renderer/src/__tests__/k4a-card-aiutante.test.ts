@@ -67,7 +67,7 @@ const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter
 const conId = (root: HtmlNode, id: string): HtmlNode | undefined => findAll(root, (n) => n.attrs['data-testid'] === id)[0]
 const nomiBottoni = (root: HtmlNode): string[] => findAll(root, (n) => n.tag === 'button').map(textOf)
 /** Le classi del guscio di ChatCard, come le dà il catalogo alla radice di ogni card. */
-const GUSCIO = ['max-w-[85%]', 'rounded-surface', 'p-4', 'flex', 'flex-col', 'gap-2']
+const GUSCIO = ['w-full', 'rounded-surface', 'border-input', 'px-card-inset', 'py-4', 'flex', 'flex-col', 'gap-nav-inset']
 
 describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
   it('al lavoro: il compito, «Aiutante», il tempo e i passi, lo stato col suo segno, Apri e Ferma', () => {
@@ -109,7 +109,7 @@ describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
     const t = render({ agentStatus: 'paused-for-approval', pendingApprovals: [childApproval] })
     const riquadro = conId(t, 'card-aiutante-aspetta-te')!
     expect(riquadro).toBeTruthy()
-    for (const k of ['rounded-control', 'bg-waiting/10', 'p-3']) expect(cls(riquadro), k).toContain(k)
+    for (const k of ['rounded-menu', 'bg-muted', 'text-waiting', 'px-4', 'py-btn-inset']) expect(cls(riquadro), k).toContain(k)
     expect(textOf(riquadro)).toContain('aspetta te')
     expect(textOf(riquadro)).toContain('Devo elencare i file della cartella Preventivi')
     expect(textOf(conId(riquadro, 'aiutante-decidi')!)).toBe('Decidi')
@@ -121,7 +121,7 @@ describe('K4a: SubagentCard è il GUSCIO di ChatCard', () => {
   it('la superficie, il respiro 16, la colonna dei blocchi a 8 px, fondo tenue', () => {
     const card = conId(render(), 'card-aiutante')!
     for (const k of GUSCIO) expect(cls(card), k).toContain(k)
-    expect(cls(card)).toContain('bg-muted')
+    expect(cls(card)).toContain('bg-card')
   })
 
   it('la testata: il compito è il TITOLO, «Aiutante» la riga grigia sotto, lo stato col segno contro il bordo destro — nella stessa riga', () => {
@@ -129,7 +129,7 @@ describe('K4a: SubagentCard è il GUSCIO di ChatCard', () => {
     const testa = card.children[0]!
     for (const k of ['flex', 'items-center', 'gap-2']) expect(cls(testa), k).toContain(k)
     const titolo = findAll(testa, (n) => n.tag === 'p' && textOf(n) === 'Riepiloga i preventivi 2026')[0]!
-    for (const k of ['text-body', 'font-medium']) expect(cls(titolo), k).toContain(k)
+    for (const k of ['text-chat', 'font-semibold']) expect(cls(titolo), k).toContain(k)
     // il titolo si CLICCA (apre il pannello del figlio)
     expect(cls(titolo.children[0]!)).toContain('cursor-pointer')
     const grigia = findAll(testa, (n) => n.tag === 'p' && n.text === 'Aiutante')[0]!
@@ -145,7 +145,7 @@ describe('K4a: SubagentCard è il GUSCIO di ChatCard', () => {
     const ferma = findAll(card, (n) => n.tag === 'button' && textOf(n) === 'Ferma')[0]!
     const riga = apri.parent!
     expect(riga).toBe(ferma.parent!)
-    for (const k of ['mt-2', 'flex', 'flex-wrap', 'gap-2']) expect(cls(riga), k).toContain(k)
+    for (const k of ['flex', 'flex-wrap', 'gap-2']) expect(cls(riga), k).toContain(k)
     expect(riga.parent).toBe(card)
     expect(card.children[card.children.length - 1]).toBe(riga)
   })

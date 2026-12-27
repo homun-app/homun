@@ -158,7 +158,7 @@ describe('PP1 → DS4: lista, viste e scheda montano PageShell', () => {
       expect(head[0]!.parent!.parent!.parent).toBe(page)
       // e ogni colonna del contenuto è larga quanto la pagina
       const widths = widthsOf(root, 'plugin-page')
-      expect(widths, name).toHaveLength(columns)
+      expect(widths, name).toHaveLength(columns - 1) // la testata non ha più la sua colonna
       for (const w of widths) expect(w, name).toBe('max-width:var(--w-wide)')
     }
   })
@@ -171,7 +171,7 @@ describe('PP1 → DS4: lista, viste e scheda montano PageShell', () => {
     const root = parseHtml(html)
     const widths = widthsOf(root, 'plugin-page')
     // testata · barra degli strumenti · corpo (la descrizione non c'è più, C2)
-    expect(widths).toHaveLength(3)
+    expect(widths).toHaveLength(2)
     for (const w of widths) expect(w).toBe('max-width:var(--w-wide)')
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected-table')).toHaveLength(1)
   })

@@ -21,17 +21,17 @@ describe('C1: ListGroup — titolo di sezione + righe a filo, NIENTE riquadri', 
     expect(textOf(root)).toContain('Mostra tutto')
   })
 
-  it('le righe sono DIVISE DA UN FILETTO: divide-y, mai uno spazio né un riquadro', () => {
+  it('le righe ferme sono divise da un filetto, quelle che si aprono da 4 px: mai un riquadro attorno', () => {
     const root = rootOf({ children: [createElement(ListRow, { key: 'a', titolo: 'una' }), createElement(ListRow, { key: 'b', titolo: 'due' })] })
-    const contenitore = findAll(root, (n) => (n.attrs.class ?? '').includes('divide-y'))[0]!
-    expect(contenitore.attrs.class).toContain('divide-border/50')
+    const contenitore = findAll(root, (n) => (n.attrs.class ?? '').includes(':border-b'))[0]!
+    expect(contenitore.attrs.class!.replace(/&gt;/g, '>').split(' ')).toEqual(['[&>:not([role=button]):not(:last-child)]:border-b', '[&>[role=button]+[role=button]]:mt-1'])
     // nessun fondo né riquadro attorno alle righe: la scheda griglia è VUOTA
     const classi = findAll(root, () => true).flatMap((n) => (n.attrs.class ?? '').split(/\s+/))
     expect(classi.filter((c) => c === 'bg-muted/60' || c === 'rounded-surface')).toEqual([])
   })
 
-  it('dal titolo alle righe: gap-section-head (12); senza titolo il gruppo sono solo le righe', () => {
-    expect((rootOf({ titolo: 'x', children: 'r' }).attrs.class ?? '')).toContain('gap-section-head')
+  it('dal titolo alle righe: gap-1 (4); senza titolo il gruppo sono solo le righe', () => {
+    expect((rootOf({ titolo: 'x', children: 'r' }).attrs.class ?? '').split(/\s+/)).toContain('gap-1')
     const senza = rootOf({ children: 'r' })
     expect(findAll(senza, (n) => n.tag === 'h3')).toHaveLength(0)
   })

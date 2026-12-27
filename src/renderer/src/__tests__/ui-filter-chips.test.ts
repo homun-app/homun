@@ -20,11 +20,18 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
   it('scelta: piena quando è ACCESA, secondaria quando no, col conteggio e aria-pressed', () => {
     const accesa = parseHtml(renderHtml(ce(FilterChipsScelta, { active: true, count: 12, onSelect: () => undefined }, 'Tutte')))
     const bottone = findAll(accesa, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!
-    expect(bottone.attrs.class).toContain('rounded-full')
+    expect(bottone.attrs.class).toContain('rounded-button')
     expect(bottone.attrs['aria-pressed']).toBe('true')
     expect(textOf(bottone)).toContain('· 12')
     const spenta = parseHtml(renderHtml(ce(FilterChipsScelta, { active: false, onSelect: () => undefined }, 'Pagamenti')))
     expect(textAll(spenta)).toContain('Pagamenti')
+    // accesa e spenta non si somigliano mai: bordo e testo pieno (senza fondo, nemmeno al passaggio) contro parola grigia
+    for (const Pezzo of [FilterChipsScelta, FilterChipsInterruttore]) {
+      const k = (active: boolean): string[] => (findAll(parseHtml(renderHtml(ce(Pezzo, { active, onSelect: () => undefined, onToggle: () => undefined }, 'x'))), (n) => n.tag === 'button')[0]!.attrs.class ?? '').split(/\s+/)
+      const FIRME = { true: ['border-input', 'text-foreground', 'hover:bg-transparent'], false: ['border-transparent', 'text-muted-foreground', 'hover:bg-accent'] }
+      for (const c of FIRME.true) { expect(k(true), c).toContain(c); expect(k(false), c).not.toContain(c) }
+      for (const c of FIRME.false) { expect(k(false), c).toContain(c); expect(k(true), c).not.toContain(c) }
+    }
   })
 
   it('menu: la pillola mostra «Filtro: valore ▾» e le voci stanno nel menu (portale)', () => {
@@ -64,18 +71,18 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     const on = findAll(accesa, (n) => n.attrs['data-testid'] === 'err')[0]!
     expect(textOf(on)).toBe('Errori · 1')
     const classiOn = (on.attrs.class ?? '').split(/\s+/)
-    for (const c of ['h-7', 'text-small', 'px-row-inset', 'rounded-full', 'bg-muted']) expect(classiOn, c).toContain(c)
+    for (const c of ['h-control-sm', 'text-body', 'px-nav-inset', 'rounded-button', 'border-input']) expect(classiOn, c).toContain(c)
     expect(classiOn).not.toContain('text-caption')
     expect(on.attrs['aria-pressed']).toBe('true')
     const spenta = parseHtml(renderHtml(ce(FilterChipsInterruttore, { variant: 'quiet', active: false, count: 1, onToggle: () => undefined, testId: 'err' }, 'Errori')))
     const off = findAll(spenta, (n) => n.attrs['data-testid'] === 'err')[0]!
     const classiOff = (off.attrs.class ?? '').split(/\s+/)
     expect(classiOff).not.toContain('bg-muted')
-    expect(classiOff).toContain('hover:bg-muted')
+    expect(classiOff).toContain('hover:bg-accent')
     expect(off.attrs['aria-pressed']).toBe('false')
     // la variante default non cambia: text-caption
     const barra = findAll(parseHtml(renderHtml(ce(FilterChipsInterruttore, { active: false, onToggle: () => undefined, testId: 'bar' }, 'Archiviati'))), (n) => n.attrs['data-testid'] === 'bar')[0]!
-    expect((barra.attrs.class ?? '').split(/\s+/)).toContain('text-caption')
+    expect((barra.attrs.class ?? '').split(/\s+/)).toContain('text-body')
   })
 
   // L2/G2: variante quiet per le pillole del pannello laterale (28 px h-7, text-small/500, px-row-inset; FilterChipsRow con gap-1)
@@ -92,16 +99,16 @@ describe('C1: FilterChips — le tre pillole di filtro', () => {
     expect(contenitore.attrs.class).toContain('-ml-row-inset')
     const bottoni = contenitore.children
     expect(bottoni.map((b) => b.tag)).toEqual(['button', 'button'])
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('bg-muted')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('rounded-full')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('h-7')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('text-small')
-    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('px-row-inset')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('border-input')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('rounded-button')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('h-control-sm')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('text-body')
+    expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).toContain('px-nav-inset')
     expect((bottoni[0]!.attrs.class ?? '').split(/\s+/)).not.toContain('text-caption')
     expect(bottoni[0]!.attrs['aria-pressed']).toBe('true')
     expect(bottoni[0]!.attrs['data-active']).toBe('true')
     expect((bottoni[1]!.attrs.class ?? '').split(/\s+/)).not.toContain('bg-muted')
-    expect((bottoni[1]!.attrs.class ?? '').split(/\s+/)).toContain('hover:bg-muted')
+    expect((bottoni[1]!.attrs.class ?? '').split(/\s+/)).toContain('hover:bg-accent')
     expect(bottoni[1]!.attrs['aria-pressed']).toBe('false')
     expect(bottoni[1]!.attrs['data-active']).toBeUndefined()
   })

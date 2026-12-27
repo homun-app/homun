@@ -26,8 +26,8 @@ const TONE = {
 /** K2 (fase conversione-chat): la riga RIEMPITA del suo tono — la fascia in cima a una card. */
 const FILL = {
   neutral: 'bg-muted',
-  warning: 'bg-waiting/15',
-  destructive: 'bg-destructive/15'
+  warning: 'bg-muted',
+  destructive: 'bg-destructive-soft'
 } as const
 
 /** K3 (fase conversione-chat): la taglia della riga e il peso del testo — piccola (il default: le righe di sistema) · corpo (il riquadro in cima alle chat: un invito a decidere, che si deve vedere). */
@@ -63,7 +63,7 @@ export function Notice({ icon, children, repeat, action, tone = 'neutral', fill 
         SIZE[size],
         WEIGHT[weight],
         TONE[tone],
-        fill && cn('rounded-control px-3 py-2', FILL[tone]),
+        fill && cn('rounded-menu px-4 py-btn-inset', FILL[tone]),
         className
       )}
     >

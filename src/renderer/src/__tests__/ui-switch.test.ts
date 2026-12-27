@@ -19,28 +19,27 @@ describe('C1: Switch — acceso/spento, nient\'altro', () => {
     expect(sw.attrs['aria-label']).toBe('Attivo')
   })
 
-  it('il bersaglio è alto 32 (h-control-sm), la pista 24 dentro (inset-y-1), la pallina 20 (size-5)', () => {
-    const sw = swOf({ checked: false, onChange: () => undefined })
-    expect((sw.attrs.class ?? '').split(/\s+/)).toContain('h-control-sm')
-    const pista = findAll(sw, (n) => (n.attrs.class ?? '').includes('inset-y-1'))[0]!
-    expect(pista).toBeTruthy()
-    const pallina = findAll(sw, (n) => (n.attrs.class ?? '').includes('size-5'))[0]!
-    expect(pallina).toBeTruthy()
+  it('la pista è 36 per 22 e il bersaglio è 40 per 34 (la zona invisibile attorno), la pallina è 16 da spento e da acceso', () => {
+    const k = (swOf({ checked: false, onChange: () => undefined }).attrs.class ?? '').split(/\s+/)
+    for (const c of ['h-5.5', 'w-9', 'relative', 'before:absolute', 'before:-inset-x-0.5', 'before:-inset-y-1.5']) expect(k, c).toContain(c)
+    for (const checked of [false, true]) {
+      const sw = swOf({ checked, onChange: () => undefined })
+      expect(sw.children).toHaveLength(1)
+      for (const c of ['absolute', 'size-4', 'rounded-full']) expect((sw.children[0]!.attrs.class ?? '').split(/\s+/), c).toContain(c)
+    }
   })
 
-  it('spento la pista è grigia tenue, acceso in primo piano', () => {
-    const off = findAll(swOf({ checked: false, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('inset-y-1'))[0]!
-    const on = findAll(swOf({ checked: true, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('inset-y-1'))[0]!
-    expect(off.attrs.class).toContain('bg-muted-foreground/30')
-    expect(on.attrs.class).toContain('bg-primary')
+  it('spento la pista ha il colore dei bordi, acceso il verde', () => {
+    const k = (checked: boolean): string[] => (swOf({ checked, onChange: () => undefined }).attrs.class ?? '').split(/\s+/)
+    expect(k(false)).toContain('bg-input')
+    expect(k(false)).not.toContain('bg-primary')
+    expect(k(true)).toContain('bg-primary')
   })
 
-  it('R1: la pallina (20 px) è centrata verticalmente nella pista (24 px → top-1.5, margine 2 px) con margini laterali simmetrici (left-0.5 / right-0.5)', () => {
-    const offThumb = findAll(swOf({ checked: false, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('size-5'))[0]!
-    const onThumb = findAll(swOf({ checked: true, onChange: () => undefined }), (n) => (n.attrs.class ?? '').includes('size-5'))[0]!
-    expect((offThumb.attrs.class ?? '').split(/\s+/)).toContain('top-1.5')
-    expect((offThumb.attrs.class ?? '').split(/\s+/)).toContain('left-0.5')
-    expect((onThumb.attrs.class ?? '').split(/\s+/)).toContain('top-1.5')
-    expect((onThumb.attrs.class ?? '').split(/\s+/)).toContain('right-0.5')
+  it('la pallina sta a 3 px dai bordi: 22 = 3 + 16 + 3 in altezza, e da accesa si sposta di 14 (36 = 3 + 14 + 16 + 3)', () => {
+    const pallina = (checked: boolean): string[] => (swOf({ checked, onChange: () => undefined }).children[0]!.attrs.class ?? '').split(/\s+/)
+    for (const c of ['top-seg-pad', 'left-seg-pad']) for (const acceso of [false, true]) expect(pallina(acceso), c).toContain(c)
+    expect(pallina(true)).toContain('translate-x-3.5')
+    expect(pallina(false)).not.toContain('translate-x-3.5')
   })
 })

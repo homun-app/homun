@@ -132,14 +132,14 @@ export function stringsOf(source: string): string[] {
 }
 
 /**
- * PURA: le icone lucide (importate da lucide-react e scritte come <Nome … />)
+ * PURA: le icone lucide (importate da lucide-react o da ui/glyphs, e scritte come <Nome … />)
  * di un sorgente che NON portano una delle due misure, con la riga. La
  * dimensione va scritta sempre: senza, lucide fa 24 px.
  */
 export function iconViolations(source: string): Array<{ line: number; name: string; token: string }> {
   const ast = parse(source, { sourceType: 'module', plugins: ['typescript', 'jsx'] })
   const lucide = new Set<string>()
-  for (const m of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)) {
+  for (const m of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](?:lucide-react|(?:\.{1,2}\/)+(?:components\/)?(?:ui\/)?glyphs)['"]/g)) {
     for (const n of m[1]!.split(',')) { const id = n.trim().split(/\s+as\s+/).pop()!.trim(); if (id) lucide.add(id) }
   }
   const out: Array<{ line: number; name: string; token: string }> = []

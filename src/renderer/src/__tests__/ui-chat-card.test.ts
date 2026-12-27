@@ -28,22 +28,23 @@ const colonna = root
 describe('K2: ChatCard — il guscio di ogni card in chat', () => {
   it('la forma della card in chat: raggio di superficie, respiro 16, larga al massimo l’85% della colonna, il lungo va a capo DENTRO; fondo tenue, senza bordo né ombra', () => {
     const c = cls(root({ children: 'x' }))
-    for (const k of ['max-w-[85%]', 'min-w-0', 'rounded-surface', 'p-4', 'wrap-anywhere', 'bg-muted']) expect(c).toContain(k)
-    expect(c.filter((x) => x.startsWith('border') || x.startsWith('shadow'))).toEqual([])
+    for (const k of ['w-full', 'min-w-0', 'rounded-surface', 'px-card-inset', 'py-4', 'wrap-anywhere', 'border-input', 'bg-card']) expect(c).toContain(k)
+    expect(c.filter((x) => x.startsWith('border') || x.startsWith('shadow'))).toEqual(['border', 'border-input'])
   })
 
   it('il testid sta sulla radice', () => {
     expect(root({ children: 'x' }).tag).toBe('div')
   })
 
-  it('i toni sono chiusi: attesa (ambra) ed errore (rosso) cambiano solo il fondo', () => {
-    expect(cls(root({ children: 'x', tone: 'waiting' }))).toContain('bg-waiting/10')
-    expect(cls(root({ children: 'x', tone: 'error' }))).toContain('bg-destructive/10')
+  it('i toni sono chiusi: l’errore cambia fondo; l’attesa NO, per scelta dei mockup: chi aspetta lo dicono il titolo e i bottoni', () => {
+    expect(cls(root({ children: 'x', tone: 'waiting' }))).toEqual(cls(root({ children: 'x' })))
+    expect(cls(root({ children: 'x', tone: 'error' }))).not.toEqual(cls(root({ children: 'x' })))
+    expect(cls(root({ children: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
     for (const tone of ['waiting', 'error']) expect(cls(root({ children: 'x', tone }))).not.toContain('bg-muted')
   })
 
   it('il corpo è UNA colonna: i blocchi a 8 px l’uno dall’altro, e la card si riempie in larghezza', () => {
-    for (const k of ['flex', 'min-w-0', 'flex-col', 'gap-2']) expect(cls(colonna({ children: 'x' })), k).toContain(k)
+    for (const k of ['flex', 'min-w-0', 'flex-col', 'gap-nav-inset']) expect(cls(colonna({ children: 'x' })), k).toContain(k)
   })
 
   it('la testata: il file del logo ai 32, il titolo in peso medio, ciò che completa il titolo per ultimo', () => {
@@ -52,7 +53,7 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     expect(segno!.tag).toBe('img')
     expect(segno!.attrs.src).toBe('/loghi/notion.svg')
     for (const k of ['size-8', 'shrink-0', 'rounded-control', 'object-cover']) expect(cls(segno!)).toContain(k)
-    for (const k of ['text-body', 'font-medium']) expect(cls(titolo!.children[0]!)).toContain(k)
+    for (const k of ['text-chat', 'font-semibold']) expect(cls(titolo!.children[0]!)).toContain(k)
     expect(textOf(nota!)).toBe('token scaduto')
     for (const k of ['flex', 'items-center', 'gap-2', 'flex-wrap']) expect(cls(testa), k).toContain(k)
     expect(cls(nota!)[0]).toBe('shrink-0')
@@ -96,7 +97,9 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     })
     expect(findAll(col, (n) => n.attrs['data-mark'] !== undefined).map((n) => n.attrs['data-mark'])).toEqual(['avviso', 'nota', 'corpo', 'azioni'])
     const azioni = col.children[col.children.length - 1]!
-    for (const k of ['mt-2', 'flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(azioni), k).toContain(k)
+    for (const k of ['flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(azioni), k).toContain(k)
+    // la distanza dalle azioni è quella della colonna (10): nessun margine in più
+    expect(cls(azioni).filter((k) => /^m[tby]?-/.test(k))).toEqual([])
   })
 
   it('senza avviso e senza azioni nessun nodo vuoto: la colonna ha tanti figli quanti ne ha dati chi chiama', () => {
@@ -124,49 +127,53 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
 describe('K3 (fase conversione-chat): ChatCard — la superficie da sola, il titolo grande, l\'incavo, il secondario sulla card', () => {
   const tutto = (n: HtmlNode): string[] => [n, ...findAll(n, () => true)].flatMap(cls)
 
-  it('il titolo GRANDE (titoloGrande) è la frase che si legge prima di decidere: text-title, peso 600, e va a capo da sé (RW4); senza, il titolo resta la riga in peso medio', () => {
+  it('titoloGrande è la frase che si legge prima di decidere: stessa taglia e peso degli altri titoli, ma va a capo da sé (RW4)', () => {
     const grande = findAll(root({ titolo: 'Vuole eseguire un comando', titoloGrande: true }), (n) => n.tag === 'p')[0]!
-    for (const k of ['text-title', 'font-semibold', 'wrap-anywhere']) expect(cls(grande), k).toContain(k)
-    expect(cls(grande)).not.toContain('font-medium')
+    for (const k of ['text-chat', 'font-semibold', 'wrap-anywhere']) expect(cls(grande), k).toContain(k)
     const riga = findAll(root({ titolo: 'Slack' }), (n) => n.tag === 'p')[0]!
-    for (const k of ['text-body', 'font-medium']) expect(cls(riga), k).toContain(k)
-    for (const k of ['text-title', 'font-semibold', 'wrap-anywhere']) expect(cls(riga), k).not.toContain(k)
+    for (const k of ['text-chat', 'font-semibold']) expect(cls(riga), k).toContain(k)
+    expect(cls(riga)).not.toContain('wrap-anywhere')
+    // una taglia e un peso soli
+    for (const t of [grande, riga]) {
+      expect(cls(t).filter((k) => /^text-(label|caption|small|body|chat|reading|title|page)$/.test(k))).toEqual(['text-chat'])
+      expect(cls(t).filter((k) => /^font-/.test(k))).toEqual(['font-semibold'])
+    }
   })
 
   it('ChatSurface è la superficie da sola: le stesse classi della radice di ChatCard (l\'85% della colonna, raggio di superficie, respiro 16, il testo che va a capo DENTRO, il fondo del tono) senza colonna, testata né ritmo', async () => {
     const { ChatSurface } = await import('../components/ui/chat-card')
     const albero = parseHtml(renderHtml(ce(ChatSurface, { testId: 'superficie-prova', tone: 'waiting' }, 'corpo')))
     const n = findAll(albero, (x) => x.attrs['data-testid'] === 'superficie-prova')[0]!
-    for (const k of ['max-w-[85%]', 'min-w-0', 'rounded-surface', 'p-4', 'wrap-anywhere', 'bg-waiting/10']) expect(cls(n), k).toContain(k)
-    for (const k of ['flex', 'flex-col', 'gap-2', 'bg-muted']) expect(cls(n), k).not.toContain(k)
+    for (const k of ['w-full', 'min-w-0', 'rounded-surface', 'px-card-inset', 'py-4', 'wrap-anywhere', 'border-input']) expect(cls(n), k).toContain(k)
+    for (const k of ['flex', 'flex-col', 'gap-2', 'gap-nav-inset', 'bg-muted']) expect(cls(n), k).not.toContain(k)
     expect(textOf(n)).toBe('corpo')
     // ed è DAVVERO la stessa superficie: la radice di ChatCard col suo tono ha tutte le classi della superficie
     for (const k of cls(n)) expect(cls(root({ tone: 'waiting' })), k).toContain(k)
-    expect(cls(root({}))).toContain('bg-muted')
+    expect(cls(root({}))).toContain('bg-card')
     expect('data-testid' in findAll(parseHtml(renderHtml(ce(ChatSurface, {}, 'corpo'))), (x) => x.tag === 'div')[0]!.attrs).toBe(false)
   })
 
   it('CardBlock è l\'incavo dentro la card: raggio di controllo, fondo card, respiro 12 — e nient\'altro (il ritmo lo decide chi lo riempie)', async () => {
     const { CardBlock } = await import('../components/ui/chat-card')
     const n = findAll(parseHtml(renderHtml(ce(CardBlock, { testId: 'blocco-prova' }, 'riga'))), (x) => x.attrs['data-testid'] === 'blocco-prova')[0]!
-    expect(cls(n)).toEqual(['rounded-control', 'bg-card', 'p-3'])
+    expect(cls(n)).toEqual(['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset', 'text-body'])
     expect(textOf(n)).toBe('riga')
     // className del chiamante si aggiunge
-    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { className: 'mt-3 flex flex-col gap-1.5' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-control', 'bg-card', 'p-3', 'mt-3', 'flex', 'flex-col', 'gap-1.5'])
+    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { className: 'mt-3 flex flex-col gap-1.5' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset', 'text-body', 'mt-3', 'flex', 'flex-col', 'gap-1.5'])
   })
 
   it('K4a: CardBlock tone="waiting" è la FASCIA D\'ATTESA dentro una card tenue — lo stesso ambra del tono della card al posto del fondo card; tutto il resto non cambia', async () => {
     const { CardBlock } = await import('../components/ui/chat-card')
-    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { tone: 'waiting' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-control', 'bg-waiting/10', 'p-3'])
+    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { tone: 'waiting' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset', 'text-body', 'text-waiting'])
     // i toni sono chiusi: uno alla volta
-    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { tone: 'card' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-control', 'bg-card', 'p-3'])
+    expect(cls(findAll(parseHtml(renderHtml(ce(CardBlock, { tone: 'card' }, 'x'))), (x) => x.tag === 'div')[0]!)).toEqual(['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset', 'text-body'])
   })
 
   it('K4a: il secondario DENTRO una card in chat è la variante chiusa di Button (surface="card"): fondo card, un passo più chiaro — senza classi aggiunte a mano (le SU_CARD di K3 sono via)', async () => {
     const { Button } = await import('../components/ui/button')
     expect(Object.keys(await import('../components/ui/button'))).not.toContain('SU_CARD')
     const n = findAll(parseHtml(renderHtml(ce(Button, { variant: 'secondary', surface: 'card' }, 'Rifiuta'))), (x) => x.tag === 'button')[0]!
-    for (const k of ['bg-card', 'hover:bg-card/80', 'h-control', 'rounded-full', 'text-foreground', 'font-medium']) expect(cls(n), k).toContain(k)
+    for (const k of ['border-input', 'hover:bg-accent', 'h-control', 'rounded-button', 'text-foreground', 'font-normal']) expect(cls(n), k).toContain(k)
     expect(cls(n)).not.toContain('bg-muted')
   })
 

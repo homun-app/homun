@@ -77,13 +77,9 @@ describe('DS6: la guardia sul sorgente del renderer', () => {
     )
     expect(violations.map((x) => `${x.file}: ${x.token}`).slice(0, 40)).toEqual([])
   })
-  it('styles.css: niente maiuscoletto scritto a mano (salvo il solo token label di A1)', () => {
-    const upper = [...CSS.matchAll(/text-transform:\s*uppercase/g)]
-    expect(upper).toHaveLength(1)
-    expect(CSS).toMatch(/\.text-label\s*\{[^}]*text-transform:\s*uppercase;/)
-    const ls = [...CSS.matchAll(/letter-spacing:/g)]
-    expect(ls).toHaveLength(1)
-    expect(CSS).toMatch(/--text-label--letter-spacing:\s*0\.06em;/)
+  it('styles.css: niente maiuscoletto e nessuna spaziatura delle lettere, nemmeno nei titoli di sezione', () => {
+    expect(CSS).not.toMatch(/text-transform:/)
+    expect(CSS).not.toMatch(/letter-spacing:/)
   })
 
   it('ogni eccezione è VIVA (copre almeno un’occorrenza): un’esenzione morta si toglie', () => {
@@ -142,6 +138,10 @@ describe('DS6: la guardia vede quello che deve vedere', () => {
       { line: 5, name: 'Close', token: '(senza misura)' },
       { line: 7, name: 'Search', token: '(senza misura)' }
     ])
+    // le forme dei mockup (ui/glyphs) sono icone come le altre: stessa regola, da ogni cartella
+    for (const da of ['./glyphs', './ui/glyphs', '../ui/glyphs', '../components/ui/glyphs']) {
+      expect(iconViolations(`import { Search } from '${da}'\nconst a = <Search />`), da).toEqual([{ line: 2, name: 'Search', token: '(senza misura)' }])
+    }
   })
   it('una stringa che NON è una lista di classi non conta (le emoji sì: stanno in qualunque testo)', () => {
     expect(violationsOfString('the rounded corners of the app window', none)).toEqual([])

@@ -32,7 +32,7 @@ export function DetailPage({ titolo, icona, logo, indietro, azione, toolbar, chi
 }): ReactNode {
   return (
     <PageShell
-      width="wide"
+      width="page"
       z={30}
       testId={testId}
       headName={headName}

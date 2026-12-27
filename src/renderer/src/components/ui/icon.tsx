@@ -8,7 +8,7 @@ import { cn } from '../../lib/utils'
 export type IconSize = 'sm' | 'lg'
 
 const SIZE: Record<IconSize, string> = {
-  sm: 'size-4',
+  sm: 'size-icon',
   lg: 'size-5'
 }
 

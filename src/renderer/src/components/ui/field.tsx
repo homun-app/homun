@@ -25,8 +25,8 @@ export function Field({ label, children, aiuto, errore, htmlFor, className, test
   testId?: string
 }): ReactNode {
   return (
-    <div className={cn('flex w-full flex-col gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
-      <label {...(htmlFor ? { htmlFor } : {})} className="text-small text-muted-foreground">{label}</label>
+    <div className={cn('flex w-full flex-col gap-1.5', className)} {...(testId ? { 'data-testid': testId } : {})}>
+      <label {...(htmlFor ? { htmlFor } : {})} className="text-body font-medium">{label}</label>
       {children}
       {aiuto !== undefined && errore === undefined && <p className="text-small text-muted-foreground">{aiuto}</p>}
       {errore !== undefined && (

@@ -17,7 +17,7 @@ describe('C1: Field — etichetta, campo, aiuto, errore', () => {
     const label = findAll(root, (n) => n.tag === 'label')[0]!
     expect(textOf(label)).toBe('Il nome')
     expect(label.attrs.for).toBe('campo-nome')
-    expect(label.attrs.class).toContain('text-small')
+    expect(label.attrs.class).toBe('text-body font-medium')
   })
 
   it('l\'aiuto sta sotto il campo, grigio — finché NON c\'è l\'errore', () => {

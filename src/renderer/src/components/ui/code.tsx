@@ -32,13 +32,13 @@ export function Code({ inline = false, aCapo = false, tone = 'muted', className,
   }
   if (aCapo) {
     return (
-      <pre className={cn('scroll-thin overflow-auto whitespace-pre-wrap wrap-anywhere rounded-control p-3 font-mono text-small', tone === 'card' ? 'bg-card' : 'bg-muted text-muted-foreground', className)} {...extra}>
+      <pre className={cn('scroll-thin overflow-auto whitespace-pre-wrap wrap-anywhere rounded-field border border-input bg-popover px-3 py-item-pad font-mono text-small', className)} {...extra}>
         {children}
       </pre>
     )
   }
   return (
-    <code className={cn('block overflow-x-auto whitespace-pre rounded-control p-3 font-mono text-small', tone === 'card' ? 'bg-card' : 'bg-muted text-muted-foreground', className)} {...extra}>
+    <code className={cn('block overflow-x-auto whitespace-pre rounded-field border border-input bg-popover px-3 py-item-pad font-mono text-small', className)} {...extra}>
       {children}
     </code>
   )

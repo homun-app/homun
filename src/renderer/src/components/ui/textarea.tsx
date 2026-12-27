@@ -2,9 +2,7 @@
 // dell'Input (stesse classi del campo: FIELD_CLASS), che cresce col testo:
 // l'altezza minima è una variante chiusa, il resto lo decide il contenuto.
 // K4a (fase conversione-chat): `surface` dice DOVE sta — sulla pagina (il
-// default) · dentro una card in chat (la bozza in modifica): lì è l'incavo
-// del catalogo (CardBlock: fondo card, nessun bordo visibile) che si fa
-// modificabile, con l'anello del fuoco del sistema.
+// default) · dentro una card in chat (la bozza in modifica): è lo stesso campo.
 import * as React from 'react'
 import { cn } from '../../lib/utils'
 import { FIELD_CLASS } from './input'
@@ -22,13 +20,13 @@ const MIN: Record<TextareaMin, string> = {
 /** Il fondo e il bordo, per dove sta: il campo di fabbrica (bordo input, fondo trasparente) · l'incavo sulla card. */
 const SURFACE: Record<TextareaSurface, string> = {
   page: '',
-  card: 'border-transparent bg-card'
+  card: ''
 }
 
 function Textarea({ min = 'sm', surface = 'page', className, ...props }: React.ComponentProps<'textarea'> & {
   /** l'altezza minima: sm 64 (default) · md 96 · lg 160 — poi cresce col testo */
   min?: TextareaMin
-  /** dove sta: `page` (il default) · `card`, dentro una card in chat — l'incavo (fondo card, nessun bordo) che si fa modificabile */
+  /** dove sta: `page` (il default) · `card`, dentro una card in chat — lo stesso campo */
   surface?: TextareaSurface
 }) {
   return (

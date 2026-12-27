@@ -52,7 +52,7 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, schede
   )
   return (
     <PageShell
-      width="wide"
+      width="page"
       testId={testId}
       z={20}
       headName={headName}

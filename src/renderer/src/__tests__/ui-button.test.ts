@@ -40,20 +40,20 @@ beforeEach(() => { capture.els.length = 0 })
 
 /** Ciò che rende riconoscibile ogni variante: fondo, colore del testo, il passaggio del mouse. */
 const FIRME: Record<string, string[]> = {
-  primary: ['bg-primary', 'text-primary-foreground', 'hover:opacity-90', 'disabled:bg-muted', 'disabled:text-muted-foreground', 'disabled:opacity-100'],
-  secondary: ['bg-muted', 'text-foreground', 'hover:bg-muted/70'],
-  ghost: ['text-muted-foreground', 'hover:bg-muted', 'hover:text-foreground'],
-  destructive: ['bg-destructive', 'text-destructive-foreground', 'hover:opacity-90']
+  primary: ['bg-primary', 'text-primary-foreground', 'hover:bg-primary-hover', 'font-medium', 'border-primary'],
+  secondary: ['border-input', 'text-foreground', 'hover:bg-accent', 'font-normal'],
+  ghost: ['border-transparent', 'text-foreground', 'hover:bg-accent', 'font-normal'],
+  destructive: ['border-input', 'text-destructive', 'hover:bg-accent', 'font-normal']
 }
 const VARIANTI = Object.keys(FIRME)
 
 /** Le classi uguali per tutti i bottoni, qualunque variante, taglia e forma. */
 const BASE = [
-  'inline-flex', 'shrink-0', 'cursor-pointer', 'items-center', 'justify-center', 'gap-2', 'whitespace-nowrap', 'font-medium', 'transition',
-  'disabled:pointer-events-none',
-  // il testo è il default dell'interfaccia (14/20) e le icone 16 px
-  'text-body', '[&_svg]:size-4', '[&_svg]:shrink-0',
-  'outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring', 'focus-visible:ring-offset-2', 'focus-visible:ring-offset-background'
+  'inline-flex', 'shrink-0', 'cursor-pointer', 'items-center', 'justify-center', 'gap-btn-gap', 'whitespace-nowrap', 'border', 'transition-colors',
+  'disabled:pointer-events-none', 'disabled:opacity-45',
+  // il testo è il default dell'interfaccia (14/20) e le icone 18 px
+  'text-body', '[&_svg]:size-icon', '[&_svg]:shrink-0',
+  'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-ring'
 ]
 
 describe('DS2: Button — le varianti', () => {
@@ -68,9 +68,9 @@ describe('DS2: Button — le varianti', () => {
         if (!firma.includes(token)) expect(cls, `${variante} non ha ${token} (è di ${other})`).not.toContain(token)
       }
     }
-    // primary e destructive sono PIENI, secondary ha un fondo; ghost da fermo non ha nessun colore di fondo
+    // solo primary è PIENO: gli altri, da fermi, non hanno nessun colore di fondo
     const fondi = cls.filter((c) => /^bg-/.test(c))
-    expect(fondi.sort()).toEqual((variante === 'ghost' ? [] : [firma[0]!]).sort())
+    expect(fondi.sort()).toEqual(firma === FIRME.primary ? ['bg-primary'] : [])
   })
 
   it('le classi di base sono uguali per tutte le varianti, anche col solo-icona', () => {
@@ -78,6 +78,14 @@ describe('DS2: Button — le varianti', () => {
       for (const icon of [false, true]) {
         const cls = of({ variant, icon, 'aria-label': 'x' }, createElement(X))
         for (const b of BASE) expect(cls, `${variant}${icon ? ' icona' : ''}: ${b}`).toContain(b)
+        // la firma vale in ogni forma, e una sola volta: un colore, un peso, un bordo, un passaggio del mouse
+        const firma = FIRME[variant]!.map((c) => (variant === 'ghost' && icon && c === 'text-foreground' ? 'text-muted-foreground' : c))
+        for (const c of firma) expect(cls, `${variant}${icon ? ' icona' : ''}: ${c}`).toContain(c)
+        expect(cls.filter((c) => /^font-/.test(c)), variant).toEqual([firma[3] === 'font-medium' ? 'font-medium' : 'font-normal'])
+        expect(cls.filter((c) => /^hover:/.test(c)), variant).toEqual([firma[2]])
+        expect(cls.filter((c) => /^border-/.test(c)), variant).toEqual([firma.find((c) => c.startsWith('border-'))])
+        expect(cls.filter((c) => /^text-/.test(c) && c !== 'text-body'), variant).toEqual([firma[1]])
+        expect(cls).not.toContain('outline-none')
       }
     }
   })
@@ -104,18 +112,17 @@ describe('DS2: Button — le varianti', () => {
 })
 
 describe('DS2: Button — taglia e forma', () => {
-  it('due altezze: sm 32 px col respiro laterale di 12 px; md (il default) 36 px con 16 — e nessun respiro verticale: l’altezza è la misura', () => {
+  it('una sola altezza coi suoi due nomi (32 px) e 14 px ai lati — e nessun respiro verticale: l’altezza è la misura', () => {
     const sm = of({ size: 'sm' }, 'x')
     expect(sm).toContain('h-control-sm')
-    expect(sm).toContain('px-3')
+    expect(sm).toContain('px-btn-inset')
     expect(sm).not.toContain('h-control')
-    expect(sm).not.toContain('px-4')
+    for (const cls of [sm, of({}, 'x')]) expect(cls.filter((c) => /^px-/.test(c))).toEqual(['px-btn-inset'])
     for (const props of [{}, { size: 'md' }]) {
       const md = of(props, 'x')
       expect(md).toContain('h-control')
-      expect(md).toContain('px-4')
+      expect(md).toContain('px-btn-inset')
       expect(md).not.toContain('h-control-sm')
-      expect(md).not.toContain('px-3')
     }
     expect(sm.concat(of({}, 'x')).filter((c) => /^py-|^pt-|^pb-/.test(c))).toEqual([])
   })
@@ -125,7 +132,7 @@ describe('DS2: Button — taglia e forma', () => {
       for (const size of ['sm', 'md']) {
         for (const surface of ['page', 'card']) {
           const cls = of({ variant, size, surface }, 'x')
-          expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+          expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-button'])
         }
       }
     }
@@ -134,7 +141,7 @@ describe('DS2: Button — taglia e forma', () => {
   it('il raggio resta identico anche in attesa o con azione disabilitata', () => {
     for (const variant of VARIANTI) {
       const cls = of({ variant, disabled: true, 'aria-busy': true }, 'x')
-      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-button'])
     }
   })
 
@@ -152,10 +159,10 @@ describe('DS2: Button — taglia e forma', () => {
     expect(sm).not.toContain('w-control')
   })
 
-  it('solo icona: ogni ruolo ha lo stesso bordo circolare', () => {
+  it('solo icona: ogni ruolo ha lo stesso raggio, quello dei controlli', () => {
     for (const variant of VARIANTI) {
       const cls = of({ variant, icon: true, 'aria-label': 'Chiudi' }, createElement(X))
-      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-full'])
+      expect(cls.filter(c => c.startsWith('rounded-'))).toEqual(['rounded-control'])
     }
   })
 })
@@ -165,11 +172,11 @@ describe('DS2: Button — fuoco, stato, attributi', () => {
     for (const variant of VARIANTI) {
       const cls = of({ variant }, 'x')
       expect(cls.filter((c) => c.startsWith('focus-visible:')).sort(), variant).toEqual([
-        'focus-visible:ring-2', 'focus-visible:ring-offset-2', 'focus-visible:ring-offset-background', 'focus-visible:ring-ring'
+        'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-ring'
       ])
       expect(cls.filter((c) => c.split(':').includes('focus')), variant).toEqual([])
-      // l'outline nativo è spento: l'anello lo fa il ring, solo da tastiera
-      expect(cls).toContain('outline-none')
+      // l'anello è l'outline stesso: spegnerlo (outline-none) lo toglierebbe
+      expect(cls).not.toContain('outline-none')
     }
   })
 
@@ -213,7 +220,7 @@ describe('DS2: Button — asChild e className', () => {
     expect(link.attrs.href).toBe('/plugin')
     expect(link.attrs.type).toBeUndefined()
     expect(textOf(link)).toBe('Apri')
-    for (const cls of ['bg-primary', 'text-primary-foreground', 'rounded-full', 'h-control', 'text-body', 'mt-2']) {
+    for (const cls of ['bg-primary', 'text-primary-foreground', 'rounded-button', 'h-control', 'text-body', 'mt-2']) {
       expect(has(link, cls), cls).toBe(true)
     }
   })
@@ -224,16 +231,16 @@ describe('DS2: Button — asChild e className', () => {
 
   it('className del chiamante viene DOPO le classi del bottone e vince su ciò che sovrascrive (forma, altezza, respiro, colori): una classe sola per cosa', () => {
     const cls = of({ className: 'rounded-control h-control-sm px-3 bg-destructive text-destructive-foreground mt-2' }, 'x')
-    expect(cls.indexOf('mt-2')).toBeGreaterThan(cls.indexOf('hover:opacity-90'))
+    expect(cls.indexOf('mt-2')).toBeGreaterThan(cls.indexOf('hover:bg-primary-hover'))
     for (const c of ['rounded-control', 'h-control-sm', 'px-3', 'bg-destructive', 'text-destructive-foreground', 'mt-2']) {
       expect(cls, c).toContain(c)
     }
-    for (const c of ['rounded-full', 'h-control', 'px-4', 'bg-primary', 'text-primary-foreground']) {
+    for (const c of ['rounded-button', 'h-control', 'px-btn-inset', 'bg-primary', 'text-primary-foreground']) {
       expect(cls, `non più ${c}`).not.toContain(c)
     }
     // ciò che il chiamante non tocca resta
     expect(cls).toContain('text-body')
-    expect(cls).toContain('hover:opacity-90')
+    expect(cls).toContain('hover:bg-primary-hover')
   })
 
   it('className può cambiare la taglia del testo: text-caption vince su text-body, il colore della variante resta', () => {
@@ -245,10 +252,10 @@ describe('DS2: Button — asChild e className', () => {
 
   it('buttonVariants da solo dà le classi del bottone, con il raggio comune', () => {
     const variantOf = (props: Record<string, unknown>): string[] => (buttonVariants(props as never) ?? '').split(/\s+/)
-    expect(variantOf({ variant: 'primary' })).toContain('rounded-full')
-    expect(variantOf({ variant: 'secondary' })).toContain('rounded-full')
-    expect(variantOf({ variant: 'ghost', icon: true })).toContain('rounded-full')
-    expect(variantOf({ variant: 'destructive', surface: 'card' })).toContain('rounded-full')
+    expect(variantOf({ variant: 'primary' })).toContain('rounded-button')
+    expect(variantOf({ variant: 'secondary' })).toContain('rounded-button')
+    expect(variantOf({ variant: 'ghost', icon: true })).toContain('rounded-control')
+    expect(variantOf({ variant: 'destructive', surface: 'card' })).toContain('rounded-button')
     expect(variantOf({ variant: 'secondary', size: 'sm' })).toContain('h-control-sm')
     expect(variantOf({ className: 'mt-2' })).toContain('mt-2')
   })
@@ -262,9 +269,9 @@ describe('K2 (fase conversione-chat): Button link — il bottone di PAROLE', () 
     expect(cls.filter((c) => /^text-(?:caption|small|body|reading|title|page|xs|sm|base|lg|xl)$/.test(c))).toEqual([])
   })
 
-  it('nel colore dei link, sottolineato al passaggio; mai un fondo', () => {
+  it('del colore del testo intorno, con una riga sotto che si scurisce al passaggio; mai un fondo', () => {
     const cls = of({ variant: 'link' }, 'x')
-    for (const k of ['text-primary', 'underline-offset-2', 'hover:underline']) expect(cls, k).toContain(k)
+    for (const k of ['text-inherit', 'border-b', 'border-muted-foreground', 'hover:border-foreground']) expect(cls, k).toContain(k)
     expect(cls.filter((c) => c.startsWith('bg-'))).toEqual([])
   })
 
@@ -277,7 +284,7 @@ describe('K2 (fase conversione-chat): Button link — il bottone di PAROLE', () 
     expect(buttons(html)).toHaveLength(0)
     const a = first(tree(html), (n) => n.attrs['data-testid'] === 'link')
     expect(a.tag).toBe('a')
-    for (const k of ['text-primary', 'inline', 'h-auto']) expect(classes(a), k).toContain(k)
+    for (const k of ['text-inherit', 'border-b', 'border-muted-foreground', 'hover:border-foreground', 'rounded-none', 'inline', 'h-auto']) expect(classes(a), k).toContain(k)
   })
 
   it('nessuna classe morta', async () => {
@@ -288,29 +295,16 @@ describe('K2 (fase conversione-chat): Button link — il bottone di PAROLE', () 
   })
 })
 
-describe('K4a (fase conversione-chat): Button surface="card" — il secondario DENTRO una card in chat', () => {
-  it('il secondario sulla card è un passo più CHIARO (fondo card), non più quello di fabbrica che ci sparirebbe dentro; il resto del bottone non cambia', () => {
-    const cls = of({ variant: 'secondary', surface: 'card' }, 'Scarta')
-    for (const k of ['bg-card', 'hover:bg-card/80', 'text-foreground', 'h-control', 'rounded-full', 'text-body', 'font-medium']) expect(cls, k).toContain(k)
-    for (const k of ['bg-muted', 'hover:bg-muted/70']) expect(cls, k).not.toContain(k)
-    expect(cls.filter((c) => c.startsWith('bg-'))).toEqual(['bg-card'])
-  })
-
-  it('è la variante chiusa che prende il posto delle classi aggiunte a mano (le SU_CARD di K3): stesse classi, senza className', () => {
-    expect(of({ variant: 'secondary', surface: 'card' }, 'x')).toEqual(of({ variant: 'secondary', className: 'bg-card hover:bg-card/80' }, 'x'))
-  })
-
-  it('senza surface (la pagina, il default) il secondario resta quello di sempre; e surface non tocca le altre varianti', () => {
-    for (const k of ['bg-muted', 'hover:bg-muted/70']) expect(of({ variant: 'secondary' }, 'x'), k).toContain(k)
-    for (const variant of ['primary', 'ghost', 'destructive', 'link']) {
+describe('Button surface — il bottone è lo stesso dentro e fuori da una card', () => {
+  it('surface non cambia nessuna variante', () => {
+    for (const variant of [...VARIANTI, 'link']) {
       expect(of({ variant, surface: 'card' }, 'x'), variant).toEqual(of({ variant }, 'x'))
+      expect(buttonVariants({ variant, surface: 'card' } as never), variant).toBe(buttonVariants({ variant } as never))
     }
-  })
-
-  it('buttonVariants da solo conosce surface (le classi del bottone su una card, senza il pezzo)', () => {
-    const suCard = (buttonVariants({ variant: 'secondary', surface: 'card' }) ?? '').split(/\s+/)
-    for (const k of ['bg-card', 'hover:bg-card/80']) expect(suCard).toContain(k)
-    expect(suCard).not.toContain('bg-muted')
+    // il secondario dentro una card si riconosce dal bordo, senza un fondo
+    const cls = of({ variant: 'secondary', surface: 'card' }, 'Scarta')
+    for (const k of ['border-input', 'text-foreground', 'hover:bg-accent', 'h-control', 'rounded-button', 'text-body', 'font-normal']) expect(cls, k).toContain(k)
+    expect(cls.filter((c) => /^bg-/.test(c))).toEqual([])
   })
 
   it('nessuna classe morta', async () => {

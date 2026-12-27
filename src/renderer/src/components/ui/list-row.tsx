@@ -36,25 +36,25 @@ export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione,
   className?: string
 }): ReactNode {
   const conSegno = segno !== undefined
+  const apribile = Boolean(clickable || onClick)
   const corpo = (
     <>
-      {conSegno && <span className="grid size-8 shrink-0 place-items-center">{segno}</span>}
+      {conSegno && <span className="grid min-w-6 shrink-0 place-items-center">{segno}</span>}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-medium">{titolo}</span>
-        {sottotitolo !== undefined && <span className={preview ? "line-clamp-2 text-caption text-muted-foreground wrap-anywhere" : "block truncate text-small text-muted-foreground"}>{sottotitolo}</span>}
+        <span className={apribile ? 'block truncate text-chat font-medium' : 'block truncate text-chat'}>{titolo}</span>
+        {sottotitolo !== undefined && <span className={cn('text-muted-foreground', apribile ? 'text-body' : 'pt-0.5 text-small', preview ? 'line-clamp-2 wrap-anywhere' : 'block truncate')}>{sottotitolo}</span>}
       </span>
-      {metadato !== undefined && <span className="hidden shrink-0 text-caption text-muted-foreground sm:block">{metadato}</span>}
-      {azione !== undefined && <span className="flex min-w-0 shrink-0 items-center justify-end gap-2">{azione}</span>}
+      {metadato !== undefined && <span className={cn('shrink-0 text-small text-muted-foreground', !apribile && 'ml-2')}>{metadato}</span>}
+      {azione !== undefined && <span className={cn('flex min-w-0 shrink-0 items-center justify-end gap-2', !apribile && metadato === undefined && 'ml-2')}>{azione}</span>}
     </>
   )
   const cls = cn(
-    'flex w-full items-center gap-row-gap py-row-pad',
-    conSegno ? 'min-h-row' : 'min-h-row-text',
-    (clickable || onClick) && 'cursor-pointer transition hover:bg-muted/50',
+    'flex w-full items-center gap-row-gap',
+    apribile ? 'cursor-pointer rounded-field px-3 py-item-pad text-start transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring' : 'py-row-pad',
     className
   )
   const extra = testId ? { 'data-testid': testId } : {}
-  const riga = (clickable || onClick)
+  const riga = apribile
     ? (
         <div
           role="button"
@@ -77,8 +77,8 @@ export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione,
   return (
     <div {...extra}>
       {riga}
-      <div className="flex gap-row-gap pb-3">
-        {conSegno && <span className="size-8 shrink-0" aria-hidden="true" />}
+      <div className={cn('flex gap-row-gap pb-3', apribile && 'px-3')}>
+        {conSegno && <span className="w-6 shrink-0" aria-hidden="true" />}
         <div className="min-w-0 flex-1">{below}</div>
       </div>
     </div>
