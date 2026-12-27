@@ -30,20 +30,28 @@ export function matchingMembers(team: SidebarTeam, query: string): Agent[] {
 
 // A team found through a member is context, not a second destination.
 // The same bot can occur in multiple teams, and as the pinned main bot.
-export function uniqueSidebarMatch(model: SidebarModel, query: string) {
-  if (!query.trim()) return
-  const hits = new Map<string, { agent: string } | { team: number }>()
+/** The bots and teams a search finds by their own name, once each, in the order of the sidebar. Without words, all of them. */
+export function searchPlaces(model: SidebarModel, query: string): Array<{ agent: Agent } | { team: SidebarTeam }> {
+  const hits = new Map<string, { agent: Agent } | { team: SidebarTeam }>()
   const addAgent = (a: Agent) => {
-    if (matchesQuery(a.name, query)) hits.set(agentKey(a.id), { agent: a.id })
+    if (matchesQuery(a.name, query)) hits.set(agentKey(a.id), { agent: a })
   }
   const addTeam = (t: SidebarTeam) => {
-    if (matchesQuery(t.group.name, query)) hits.set(groupKey(t.group.id), { team: t.group.id })
+    if (matchesQuery(t.group.name, query)) hits.set(groupKey(t.group.id), { team: t })
     matchingMembers(t, query).forEach(addAgent)
   }
   for (const pin of model.pins) pin.kind === 'agent' ? addAgent(pin.bot.agent) : addTeam(pin.team)
   model.teams.forEach(addTeam)
   model.bots.forEach(b => addAgent(b.agent))
-  return hits.size === 1 ? hits.values().next().value : undefined
+  return [...hits.values()]
+}
+
+/** What Enter opens: the only place found. With more than one it opens nothing. */
+export function uniqueSidebarMatch(model: SidebarModel, query: string): { agent: string } | { team: number } | undefined {
+  if (!query.trim()) return
+  const [only, ...rest] = searchPlaces(model, query)
+  if (!only || rest.length) return
+  return 'team' in only ? { team: only.team.group.id } : { agent: only.agent.id }
 }
 
 /** La lista dei bot e dei gruppi che passano la ricerca per nome. */

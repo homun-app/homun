@@ -204,7 +204,7 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
   })
 
   it('la ricerca filtra anche i Fissati; il principale resta', () => {
-    // la ricerca vive in uno stato locale: qui si prova il MODELLO (è lui che la vista rende)
+    // il modello filtrato è quello della finestra «Cerca»
     const m = buildSidebarModel([agent('m', 'Bot'), agent('n', 'Novità')], [], 'm', 'nzz', new Set(), { pins: ['a:m', 'a:n'] })
     expect(m.pins.map((p) => p.key)).toEqual(['a:m'])
   })
@@ -350,7 +350,7 @@ describe('BO2 vista: «Sposta in ›» nel menu della riga del bot', () => {
   })
 })
 
-describe('BO3 vista: trascinamento HTML5 nativo (draggable, rilascio, rifiuti, Esc, ricerca)', () => {
+describe('BO3 vista: trascinamento HTML5 nativo (draggable, rilascio, rifiuti, Esc)', () => {
   const dragEl = (attr: string, value: string): El | undefined =>
     capture.els.find((e) => e.type === 'div' && String(e.props[attr]) === value)
   const fakeEvent = (clientY: number, bag: Map<string, string>, type = 'dragover') => {
@@ -428,12 +428,11 @@ describe('BO3 vista: trascinamento HTML5 nativo (draggable, rilascio, rifiuti, E
     expect(callsOf('updateAgent')).toEqual([])
   })
 
-  it('sorgente: linea 2 px bg-primary, sfondo attenuato sull\'intestazione, cursore not-allowed, Esc annulla, ricerca spegne il trascinamento', () => {
+  it('sorgente: linea 2 px bg-primary, sfondo attenuato sull\'intestazione, cursore not-allowed, Esc annulla', () => {
     expect(SRC_SIDEBAR).toContain('h-0.5')
     expect(SRC_SIDEBAR).toContain('bg-primary')
     expect(SRC_SIDEBAR).toContain('cursor-not-allowed')
     expect(SRC_SIDEBAR).toContain("e.key === 'Escape'")
-    expect(SRC_SIDEBAR).toContain('dragEnabled = !searching')
   })
 })
 

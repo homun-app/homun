@@ -341,11 +341,6 @@ describe('barra: misure e fondo', () => {
 })
 
 describe('DS4 barra: quel che il render statico non apre si legge nel sorgente', () => {
-  it('il campo di ricerca: usa Input del catalogo (h-control, rounded-control, text-body, px-3) — uno solo (niente ricerca sospesa della rotaia)', () => {
-    const fields = [...SRC.matchAll(/<Input\b[\s\S]{0,500}?placeholder=\{t`Cerca bot e squadre`\}/g)]
-    expect(fields.length, 'un solo campo: nella barra larga (e nel cassetto)').toBe(1)
-  })
-
   it('la rinomina in linea è un campo da 32 che si vede anche sulla riga attiva (fondo card e bordo, non fondo muted come la riga)', () => {
     expect(SRC).toContain('className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"')
   })

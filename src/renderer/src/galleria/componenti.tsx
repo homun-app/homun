@@ -67,6 +67,7 @@ import { InlineImage } from '../components/ui/inline-image'
 import { ReviewDetails, ReviewDialogContent, ReviewFiles, ReviewHeading, ReviewList } from '../components/ui/review'
 import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
+import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
 import { ProposalCard } from '../components/ui/proposal-card'
@@ -207,6 +208,7 @@ export const SEZIONI = [
   { id: 'superfici', titolo: 'card e empty-state — superfici', componenti: ['card', 'empty-state'] },
   { id: 'schede', titolo: 'underline-tabs', componenti: ['underline-tabs'] },
   { id: 'dialogo', titolo: 'dialog aperto', componenti: ['dialog'] },
+  { id: 'finestra-ricerca', titolo: 'search-window aperta', componenti: ['search-window'] },
   { id: 'menu', titolo: 'dropdown-menu aperto', componenti: ['dropdown-menu'] },
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
@@ -638,6 +640,18 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+          </div>
+        </Section>
+      )}
+
+      {id === 'finestra-ricerca' && (
+        <Section title="search-window — aperta (scena sua: l'overlay copre il resto)" testId="galleria-section-search-window">
+          <div className="h-64 relative">
+            <SearchWindow title="Cerca" placeholder="Cerca bot, squadre e messaggi" value="listini" onChange={() => undefined} onClose={() => undefined}>
+              <SearchGroup title="Bot e squadre"><ListRow onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" /></SearchGroup>
+              <SearchGroup title="Messaggi, 1"><ListRow onClick={() => undefined} titolo="Conti" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" /></SearchGroup>
+              <SearchNote>Alcune chat non sono disponibili. Riprova.</SearchNote>
+            </SearchWindow>
           </div>
         </Section>
       )}

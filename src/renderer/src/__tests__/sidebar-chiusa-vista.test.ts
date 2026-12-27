@@ -125,15 +125,16 @@ describe('BC2 nella vista: bottone sempre abilitato e fascia in alto', () => {
     expect(useStore.getState().sidebarCollapsed).toBe(false)
   })
 
-  it("openSidebarFor(..., true) riapre la barra (o il cassetto) con la ricerca attiva", () => {
+  it("openSidebarFor(..., true) apre la finestra «Cerca» e lascia la barra com'è", () => {
     setStoreStateForRender(useStore, { windowWidth: 1280, sidebarCollapsed: true, sidebarSearchOpen: false, sidebarDrawerOpen: false })
     openSidebarFor(lay({ sidebarCollapsedByUser: true }), true)
-    expect(useStore.getState().sidebarCollapsed).toBe(false)
+    expect(useStore.getState().sidebarCollapsed).toBe(true)
+    expect(useStore.getState().sidebarDrawerOpen).toBe(false)
     expect(useStore.getState().sidebarSearchOpen).toBe(true)
 
     setStoreStateForRender(useStore, { windowWidth: 900, sidebarCollapsed: false, sidebarSearchOpen: false, sidebarDrawerOpen: false })
     openSidebarFor(lay({ windowWidth: 900 }), true)
-    expect(useStore.getState().sidebarDrawerOpen).toBe(true)
+    expect(useStore.getState().sidebarDrawerOpen).toBe(false)
     expect(useStore.getState().sidebarSearchOpen).toBe(true)
   })
 

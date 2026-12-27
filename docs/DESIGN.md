@@ -397,8 +397,12 @@ Both composers keep the writing area above the command row. The model selector c
 The component gallery includes the team-board scene in both themes.
 
 ### search-field
-THE ONLY search of the app: the 16 px lens and the text in a 34 px house with the look of a field (thin border, radius 10), width 72 by default (whoever uses it widens it with className); `compact` fills the width it is given, shrinks with it and keeps the system cross that empties it. The border turns green while you write in it. Enter calls `onEnter` (in the settings it opens the first matching section or bot). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
+THE ONLY search of the app: the 16 px lens and the text in a 34 px house with the look of a field (thin border, radius 10), width 72 by default (whoever uses it widens it with className); `compact` fills the width it is given, shrinks with it and keeps the system cross that empties it; `bare` drops the house where the field is already the header of its container (the Search window: 18 px lens, 15 px text, 32 high). The border turns green while you write in it. Enter calls `onEnter` (in the settings it opens the first matching section or bot). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
 Gallery: ricerca.
+
+### search-window
+The Search window: 600 wide, the field as its header (`SearchField bare` and the ✕, a line below), then the groups of results, which scroll. `SearchGroup` is a grey `text-label` title with its ListRows 4 px apart (16 between groups; `live` reads the title aloud when the count changes); `SearchNote` is the sentence that takes the place of the rows while searching or when nothing is found. The arrows move from the field to the results and back, Esc closes. Do not use it to filter a page (SearchField in its toolbar), nor to search inside an open chat (floating-search).
+Gallery: finestra-ricerca.
 
 ### segmented
 The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”), NOT a filter (those are FilterChips). Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.

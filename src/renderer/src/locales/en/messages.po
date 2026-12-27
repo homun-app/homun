@@ -202,6 +202,11 @@ msgstr "{0, plural, one {# secret} other {# secrets}}"
 msgid "{0, plural, one {+1 prima} other {+# prima}}"
 msgstr "{0, plural, one {+1 earlier} other {+# earlier}}"
 
+#. placeholder {0}: p.team.members.length + (p.team.coordinator ? 1 : 0)
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "{0, plural, one {Squadra, # agente} other {Squadra, # agenti}}"
+msgstr "{0, plural, one {Team, # agent} other {Team, # agents}}"
+
 #. placeholder {0}: skillCategoryLabel(c)
 #. placeholder {0}: tk.status
 #: src/renderer/src/components/PluginPanel.tsx
@@ -1807,6 +1812,7 @@ msgstr "bot"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/PluginPanel.tsx
+#: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamChat.tsx
@@ -2015,6 +2021,7 @@ msgid "Categorie delle skill"
 msgstr "Skill categories"
 
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/search-field.tsx
 #: src/renderer/src/components/ui/sheet-grid.tsx
@@ -2025,13 +2032,13 @@ msgstr "Search"
 msgid "Cerca (Ollama, Anthropic…)"
 msgstr "Search (Ollama, Anthropic…)"
 
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Cerca bot e squadre"
-msgstr "Search bots and teams"
-
 #: src/renderer/src/App.tsx
 msgid "Cerca bot e team"
 msgstr "Search bots and teams"
+
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Cerca bot, squadre e messaggi"
+msgstr "Search bots, teams and messages"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Cerca di nuovo"
@@ -2342,6 +2349,7 @@ msgstr "close"
 #: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/components/ui/dialog.tsx
+#: src/renderer/src/components/ui/search-window.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Chiudi"
@@ -6160,6 +6168,7 @@ msgstr "The skill in the repository is not valid: fix it before updating."
 msgid "skill.err.catalogInvalidSkill"
 msgstr "The skill in the repository is not valid: it cannot be added."
 
+#: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "la tua chat"
 msgstr "your chat"
@@ -6636,9 +6645,21 @@ msgstr "Wednesday"
 msgid "mese"
 msgstr "month"
 
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Messaggi"
+msgstr "Messages"
+
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente."
 msgstr "Personal and team messages are encrypted. Keep your recovery key separately."
+
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Messaggi, {count}"
+msgstr "Messages, {count}"
+
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Messaggi, i {count} più recenti"
+msgstr "Messages, the {count} most recent"
 
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Messaggio dalla mappa"
@@ -7024,6 +7045,10 @@ msgstr "No other authorized specialist has an available model."
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "nessun bot"
 msgstr "no bot"
+
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Nessun bot o squadra con questo nome"
+msgstr "No bot or team with this name"
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "nessun canale di invio collegato"
@@ -11443,7 +11468,6 @@ msgid "squadra"
 msgstr "team"
 
 #: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/MessageSearch.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Squadra"
 msgstr "Team"
@@ -11963,6 +11987,10 @@ msgstr "Bot created. Find the copy in the sidebar."
 #: src/renderer/src/components/Settings.tsx
 msgid "Bot della squadra"
 msgstr "Team bots"
+
+#: src/renderer/src/components/SearchDialog.tsx
+msgid "Bot e squadre"
+msgstr "Bots and teams"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -12889,32 +12917,15 @@ msgstr "Encrypt messages"
 msgid "Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
 msgstr "Encrypt personal and team messages in this profile, including earlier conversations. Search stays on this device."
 
-#: src/renderer/src/components/MessageSearch.tsx
+#: src/renderer/src/components/SearchDialog.tsx
 msgid "Alcune chat non sono disponibili. Riprova."
 msgstr "Some chats are unavailable. Try again."
 
-#: src/renderer/src/components/MessageSearch.tsx
-msgid "Annulla ricerca"
-msgstr "Cancel search"
-
-#: src/renderer/src/components/MessageSearch.tsx
-msgid "Cerca nei messaggi"
-msgstr "Search messages"
-
-#: src/renderer/src/components/MessageSearch.tsx
-msgid "I 25 messaggi più recenti"
-msgstr "25 most recent messages"
-
-#. placeholder {0}: results.hits.length
-#: src/renderer/src/components/MessageSearch.tsx
-msgid "Messaggi trovati · {0}"
-msgstr "Messages found · {0}"
-
-#: src/renderer/src/components/MessageSearch.tsx
+#: src/renderer/src/components/SearchDialog.tsx
 msgid "Nessun messaggio trovato"
 msgstr "No messages found"
 
-#: src/renderer/src/components/MessageSearch.tsx
+#: src/renderer/src/components/SearchDialog.tsx
 msgid "Ricerca in corso…"
 msgstr "Searching…"
 

@@ -19,12 +19,10 @@ import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { LayoutGrid, Users, type LucideIcon } from 'lucide-react'
 import { Settings, Plus, Search, Library as LibraryIcon, ChevronRight, Activity as ActivityIcon, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
-import { sources } from '../lib/message-search'
-import { MessageSearch } from './MessageSearch'
+import { SearchDialog } from './SearchDialog'
 import { useStore, api } from '../store'
-import { Input } from './ui/input'
 import {
-  buildSidebarModel, matchingMembers, uniqueSidebarMatch, attentionSummary, orderRows, cutRows, memberCut,
+  buildSidebarModel, attentionSummary, orderRows, cutRows, memberCut,
   rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
   agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
   type RowState, type SidebarModel, type SidebarTeam, type SidebarBot, type AttentionState,
@@ -96,12 +94,16 @@ export function toggleSidebarFor(layout: LayoutResult): void {
 }
 
 /**
- * BC2/BC3 (fase barra-ordine): apre la barra (o il cassetto) da `top-search`
- * o da `attention-menu-open-sidebar`. Se `withSearch` è vero, attiva la ricerca.
+ * BC2/BC3 (fase barra-ordine): apre la barra (o il cassetto) da
+ * `attention-menu-open-sidebar`. Con `withSearch` (`top-search`) apre la
+ * finestra «Cerca», che non ha bisogno della barra: quella resta com'è.
  */
 export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
   const s = useStore.getState()
-  if (withSearch) s.setSidebarSearchOpen(true)
+  if (withSearch) {
+    s.setSidebarSearchOpen(true)
+    return
+  }
   if (layout.sidebar === 'drawer') {
     s.setSidebarDrawerOpen(true)
     return
@@ -159,12 +161,10 @@ export function SidebarToggleButton({ layout }: { layout: LayoutResult }) {
 
 /** La larghezza sotto cui la barra diventa STRETTA (S2). */
 /**
- * BR3, PURA: un gruppo si mostra APERTO se c'è una ricerca in corso (un
- * risultato che non si vede non è un risultato), se l'utente l'ha appena
- * aperto (`toggled`), o se non l'ha mai chiuso — assente significa aperto.
+ * BR3, PURA: un gruppo si mostra APERTO se l'utente l'ha appena aperto
+ * (`toggled`), o se non l'ha mai chiuso — assente significa aperto.
  */
-export function groupIsShown({ searching, toggled, saved }: { searching: boolean; toggled: boolean | undefined; saved: string | null }): boolean {
-  if (searching) return true
+export function groupIsShown({ toggled, saved }: { toggled: boolean | undefined; saved: string | null }): boolean {
   return toggled ?? saved !== '0'
 }
 
@@ -844,20 +844,15 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
  * aspetto): la riga è SOLO testo — niente robottino — e la freccetta dei
  * membri sta nella casella di sinistra; il tempo sta sempre nella coda.
  */
-function TeamRows({ team, states, lastSendAt, pin = null, drag, query }: { query: string; team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; pin?: Pin | null; drag?: SidebarDrag }) {
+function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; pin?: Pin | null; drag?: SidebarDrag }) {
   const { i18n } = useLingui()
   const openGroupId = useStore((s) => s.openGroupId)
   const openGroup = useStore((s) => s.openGroup)
   // i membri nascono chiusi, e li apre solo la freccia: chi aspetta te si vede già dal punto della squadra
-  const [savedOpen, setOpen] = useState(() => readLS(`${MEMBERS_OPEN_PREFIX}${team.group.id}`) === '1')
+  const [open, setOpen] = useState(() => readLS(`${MEMBERS_OPEN_PREFIX}${team.group.id}`) === '1')
   const [allMembers, setAllMembers] = useState(() => readLS(`${SECTION_OPEN_PREFIX}members.${team.group.id}`) === '1')
-  const matches = matchingMembers(team, query)
-  const [collapsedQuery, collapse] = useState<string>()
-  useEffect(() => { collapse(undefined) }, [query])
-  const searchingMembers = matches.length > 0
-  const open = searchingMembers ? collapsedQuery !== query : savedOpen
   const members = orderRows(
-    (searchingMembers ? matches : team.members).map((m) => ({
+    team.members.map((m) => ({
       // S3 (fase isolamento-suite): nome e id, per l'ordine fisso a parità
       id: m.id,
       name: m.name,
@@ -885,11 +880,10 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag, query }: { query
     }
     restoreRowFocus(true)
   }
-  const cut = memberCut(members, searchingMembers || allMembers)
+  const cut = memberCut(members, allMembers)
   const active = openGroupId === team.group.id
   const d = drag?.item({ kind: 'group', id: team.group.id, pinned: pin !== null }, renaming)
   const toggleMembers = (): void => {
-    if (searchingMembers) return collapse(open ? query : undefined)
     const next = !open
     setOpen(next)
     writeLS(`${MEMBERS_OPEN_PREFIX}${team.group.id}`, next ? '1' : '0')
@@ -957,7 +951,7 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag, query }: { query
           {cut.visible.map(({ member }) => (
             <MemberRow key={member.id} member={member} state={states[member.id] ?? 'idle'} />
           ))}
-          {!searchingMembers && members.length > TEAM_MEMBER_LIMIT && (
+          {members.length > TEAM_MEMBER_LIMIT && (
             <MoreRow hidden={cut.hidden} waiting={members.slice(TEAM_MEMBER_LIMIT).filter((m) => m.waiting).length} expanded={allMembers} onToggle={() => {
               const next = !allMembers
               setAllMembers(next)
@@ -1469,23 +1463,17 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
  */
 function SidebarDrawerSheet({
   onClose,
-  autoFocusSearch,
   children
 }: {
   onClose(): void
-  autoFocusSearch: boolean
   children: React.ReactNode
 }) {
   const { t } = useLingui()
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (autoFocusSearch) {
-      const input = rootRef.current?.querySelector<HTMLElement>('input')
-      if (input) { input.focus(); return }
-    }
     const first = rootRef.current?.querySelector<HTMLElement>('button')
     first?.focus()
-  }, [autoFocusSearch])
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -1571,8 +1559,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const setSearchOpen = useStore((s) => s.setSidebarSearchOpen)
   const newBotOpen = useStore((s) => s.newBotDialogOpen)
   const setNewBotOpen = useStore((s) => s.setNewBotDialogOpen)
-  const [query, setQuery] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   const dragging = useRef(false)
@@ -1583,9 +1569,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     requestSidebarFocusRestore()
   }
 
-  useEffect(() => {
-    if (searchOpen && visible) searchInputRef.current?.focus()
-  }, [searchOpen, visible])
   // R1: le sezioni espanse («Mostra tutti») si ricordano come teamOpen
   const [sectionsOpen, setSectionsOpen] = useState<Record<string, boolean>>({})
   const sectionOpen = (key: string): boolean => sectionsOpen[key] ?? readLS(`${SECTION_OPEN_PREFIX}${key}`) === '1'
@@ -1596,9 +1579,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   }
   // fase barra-ritocchi (BR3): i GRUPPI («Team», «Bot», le sezioni dei bot)
   // si chiudono e si riaprono dal titolo; lo stato si ricorda come le
-  // sezioni (GROUP_OPEN_PREFIX), e sono APERTI di base. Con una ricerca in
-  // corso un gruppo chiuso si MOSTRA aperto: un risultato che non si vede
-  // non è un risultato. Lo stato salvato non si tocca.
+  // sezioni (GROUP_OPEN_PREFIX), e sono APERTI di base.
   const [groupsOpen, setGroupsOpen] = useState<Record<string, boolean>>({})
   const groupOpen = (key: string): boolean => groupsOpen[key] ?? readLS(`${GROUP_OPEN_PREFIX}${key}`) !== '0'
   const toggleGroup = (key: string): void => {
@@ -1607,12 +1588,11 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     writeLS(`${GROUP_OPEN_PREFIX}${key}`, next ? '1' : '0')
   }
   const groupShown = (key: string): boolean =>
-    groupIsShown({ searching: query.trim() !== '', toggled: groupsOpen[key], saved: readLS(`${GROUP_OPEN_PREFIX}${key}`) })
+    groupIsShown({ toggled: groupsOpen[key], saved: readLS(`${GROUP_OPEN_PREFIX}${key}`) })
 
   // fase barra-ordine (BO3): trascinamento HTML5 nativo su righe e intestazioni —
   // `draggedRef` resta sincrono anche per eventi sintetici nello stesso tick;
-  // Esc annulla, la ricerca lo spegne (`draggable=false`).
-  const searching = query.trim() !== ''
+  // Esc annulla.
   const [dragged, setDragged] = useState<SidebarDropItem | null>(null)
   const [over, setOver] = useState<{ target: SidebarDropTarget; side: 'before' | 'after'; effect: SidebarDropEffect | null } | null>(null)
   const draggedRef = useRef<SidebarDropItem | null>(null)
@@ -1634,10 +1614,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  useEffect(() => {
-    if (searching && draggedRef.current) clearDrag()
-  }, [searching])
 
   // ⌘\ apre/chiude la barra (o il cassetto sotto AUTO_HIDE_BELOW)
   useEffect(() => {
@@ -1699,35 +1675,14 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     })
   }
   const lastSendAtMap: Record<string, number> = lastSendAt
-  const model = buildSidebarModel(agents, groups, mainAgentId, query, waitingOnChildren, { states, lastSendAt: lastSendAtMap, pins: sidebarPins })
-  const searchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return
-    if (e.key === 'Enter' && !e.repeat) {
-      const match = uniqueSidebarMatch(model, query)
-      if (!match) return
-      e.preventDefault()
-      e.stopPropagation()
-      const store = useStore.getState()
-      if ('team' in match) store.openGroup(match.team)
-      else {
-        store.openGroup(null)
-        void store.select(match.agent)
-      }
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      setQuery('')
-      setSearchOpen(false)
-    }
-  }
+  const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt: lastSendAtMap, pins: sidebarPins })
   const orderedBots = orderRows(model.bots)
   const looseBots = orderedBots.filter((b) => !b.section)
-  const noSection = cutRows(looseBots, searching || sectionOpen('bots'))
+  const noSection = cutRows(looseBots, sectionOpen('bots'))
   // fase barra-ordine (BO2): le sezioni nell'ordine STABILE — mai più per attività o per arrivo
   const sectionsOrder = visibleSectionOrder(model, sidebarSectionOrder)
   const namedSections = sectionsOrder.map(sectionOfKey).filter((s): s is string => !!s)
-  const teamsCut = cutRows(model.teams, searching || sectionOpen('teams'))
+  const teamsCut = cutRows(model.teams, sectionOpen('teams'))
   // BR3: chi aspetta te DENTRO un gruppo — lo dice il titolo quando il gruppo è chiuso
   const teamsWaiting = model.teams.filter((team) => team.state === 'aspetta-te').length
   const botsWaiting = looseBots.filter((b) => b.waiting).length
@@ -1741,7 +1696,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const pinsHead = model.pins.length > 1 || (firstPin !== undefined && !(firstPin.kind === 'agent' && firstPin.bot.agent.id === model.main?.id))
   // fase barra-ordine (BO3): il controllore del trascinamento HTML5 — usa resolveSidebarDrop sullo stato risolto di adesso
   const currentPins = model.pins.map((p) => p.key)
-  const dragEnabled = !searching
   const activeDrag = dragged && over ? { dragged, target: over.target, side: over.side, effect: over.effect } : null
   const sideOf = (e: React.DragEvent, target: SidebarDropTarget): 'before' | 'after' => {
     if (e.type === 'drop' && e.clientY === 0 && overRef.current && dropTargetId(overRef.current.target) === dropTargetId(target)) {
@@ -1786,11 +1740,11 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   }
   const drag: SidebarDrag = {
     item: (item, editing = false) => ({
-      draggable: dragEnabled && !editing,
+      draggable: !editing,
       dragging: dragged !== null && dropTargetId(dragged) === dropTargetId(item),
       visual: sidebarDropVisual(item, activeDrag),
       onDragStart: (e) => {
-        if (!dragEnabled || editing) { e.preventDefault(); return }
+        if (editing) { e.preventDefault(); return }
         e.stopPropagation()
         draggedRef.current = item
         overRef.current = null
@@ -1841,34 +1795,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
         {/* le voci fisse non scorrono con le chat */}
         <div data-testid="sidebar-nav-fixed" className="flex shrink-0 flex-col gap-1 px-2 pb-1">
           <NavRow icon={Plus} onClick={() => setNewBotOpen(true)}><Trans>Nuovo</Trans></NavRow>
-          <NavRow icon={Search} on={searchOpen} aria-expanded={searchOpen} onClick={() => {
-            const next = !searchOpen
-            setSearchOpen(next)
-            if (!next) setQuery('')
-          }}><Trans>Cerca</Trans></NavRow>
+          <NavRow icon={Search} on={searchOpen} aria-haspopup="dialog" onClick={() => { setDrawerOpen(false); setSearchOpen(true) }}><Trans>Cerca</Trans></NavRow>
           <ApprovalsRow />
           <NavRow icon={LibraryIcon} on={openLibraryId !== null} onClick={() => { openLibraryId === null ? openLibrary('') : openLibrary(null); if (openLibraryId === null) setActivityOpen(false) }}><Trans>Libreria</Trans></NavRow>
           <PluginRow />
           <NavRow icon={ActivityIcon} on={activityOpen} onClick={() => { setActivityOpen(!activityOpen); if (!activityOpen) openLibrary(null) }}><Trans>Attività</Trans></NavRow>
         </div>
-      {searchOpen && (
-        <div className="shrink-0 px-2 pt-2">
-          <Input
-            ref={searchInputRef}
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={searchKey}
-            placeholder={t`Cerca bot e squadre`}
-            aria-label={t`Cerca bot e squadre`}
-            className="no-drag"
-          />
-          {visible && searching && <MessageSearch
-            key={JSON.stringify([query, sources(agents, groups).map(s => s.id).sort()])}
-            query={query.trim()} back={() => searchInputRef.current?.focus()}
-            close={() => { setQuery(''); setSearchOpen(false) }} />}
-        </div>
-      )}
 
         <div data-side-sections className="side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pl-2 pt-4" onDragLeave={(e) => {
           if (overRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -1894,7 +1826,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 >
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows query={query} key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -1904,7 +1836,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 <div className={PINS}>
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows query={query} key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -1937,9 +1869,9 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     {groupShown('teams') && (
                       <>
                         {teamsCut.visible.map((team) => (
-                          <TeamRows query={query} key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(groupKey(team.group.id))} drag={drag} />
+                          <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(groupKey(team.group.id))} drag={drag} />
                         ))}
-                        {!searching && model.teams.length > SIDEBAR_ROW_LIMIT && (
+                        {model.teams.length > SIDEBAR_ROW_LIMIT && (
                           <MoreRow hidden={model.teams.length - SIDEBAR_ROW_LIMIT} waiting={model.teams.slice(SIDEBAR_ROW_LIMIT).filter((team) => team.state === 'aspetta-te').length} expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
                         )}
                       </>
@@ -1964,7 +1896,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     {groupShown('bots') && (
                       <>
                         {noSection.visible.map((b) => botRow(b))}
-                        {!searching && looseBots.length > SIDEBAR_ROW_LIMIT && (
+                        {looseBots.length > SIDEBAR_ROW_LIMIT && (
                           <MoreRow hidden={looseBots.length - SIDEBAR_ROW_LIMIT} waiting={looseBots.slice(SIDEBAR_ROW_LIMIT).filter((b) => b.waiting).length} expanded={sectionOpen('bots')} onToggle={() => toggleSection('bots')} />
                         )}
                       </>
@@ -1976,7 +1908,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               if (sec === null) return null
               const skey = `section.${sec}`
               const rows = orderRows(model.bots.filter((b) => b.section === sec))
-              const cut = cutRows(rows, searching || sectionOpen(skey))
+              const cut = cutRows(rows, sectionOpen(skey))
               return (
                 <div key={key} data-section={key} className={SECTION}>
                   <SectionHead
@@ -1993,7 +1925,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                   {groupShown(skey) && (
                     <>
                       {cut.visible.map((b) => botRow(b))}
-                      {!searching && rows.length > SIDEBAR_ROW_LIMIT && (
+                      {rows.length > SIDEBAR_ROW_LIMIT && (
                         <MoreRow hidden={rows.length - SIDEBAR_ROW_LIMIT} waiting={rows.slice(SIDEBAR_ROW_LIMIT).filter((b) => b.waiting).length} expanded={sectionOpen(skey)} onToggle={() => toggleSection(skey)} />
                       )}
                     </>
@@ -2017,11 +1949,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   return (
     <>
       {!visible ? null : isDrawer ? (
-        <SidebarDrawerSheet onClose={closeDrawer} autoFocusSearch={searchOpen}>
+        <SidebarDrawerSheet onClose={closeDrawer}>
           {aside}
         </SidebarDrawerSheet>
       ) : aside}
       {newBotOpen && <NewBotDialog onClose={() => setNewBotOpen(false)} />}
+      {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
     </>
   )
 }

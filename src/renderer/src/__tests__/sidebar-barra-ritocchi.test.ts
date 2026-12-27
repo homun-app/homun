@@ -270,12 +270,12 @@ describe('BR3 — «Squadre» e «Bot» si chiudono e si riaprono dal titolo', (
     expect(findAll(title, (n) => n.attrs['aria-label'] === '1 ti aspettano')).toHaveLength(1)
   })
 
-  it('con una ricerca in corso un gruppo chiuso si mostra aperto (un risultato che non si vede non è un risultato); lo stato salvato non cambia', () => {
-    expect(groupIsShown({ searching: true, toggled: false, saved: '0' })).toBe(true)
-    expect(groupIsShown({ searching: false, toggled: undefined, saved: '0' })).toBe(false)
-    expect(groupIsShown({ searching: false, toggled: undefined, saved: '1' })).toBe(true)
-    expect(groupIsShown({ searching: false, toggled: undefined, saved: null })).toBe(true)
-    expect(groupIsShown({ searching: false, toggled: true, saved: '0' })).toBe(true)
+  it('un gruppo è aperto se non l\'hai mai chiuso; l\'ultimo clic vale più dello stato salvato', () => {
+    expect(groupIsShown({ toggled: undefined, saved: '0' })).toBe(false)
+    expect(groupIsShown({ toggled: undefined, saved: '1' })).toBe(true)
+    expect(groupIsShown({ toggled: undefined, saved: null })).toBe(true)
+    expect(groupIsShown({ toggled: true, saved: '0' })).toBe(true)
+    expect(groupIsShown({ toggled: false, saved: '1' })).toBe(false)
   })
 
   it('il bottone del titolo dice di essere una SEZIONE («Sezione Bot», «Sezione Squadre»): il testo resta «Bot», e nella barra nessun bottone si chiama come un altro', () => {
