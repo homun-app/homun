@@ -44,6 +44,14 @@ export function fallbackEligible(err: unknown): boolean {
   return /timeout|timed out|etimedout|econnreset|econnrefused|socket hang up|fetch failed|network error|terminated/.test(msg)
 }
 
+/** What to tell the person about a model error, from its status alone when there is one. */
+export function modelErrorKind(err: unknown): 'access' | 'limit' | 'down' | '' {
+  const status = (err as { status?: unknown } | null)?.status
+  if (status === 401 || status === 403) return 'access'
+  if (status === 402 || stopReasonOfError(err) === 'rate-limit') return 'limit'
+  return fallbackEligible(err) ? 'down' : ''
+}
+
 /**
  * K4: il tetto della catena CONFIGURATA (models.fallbackChain): in gira al
  * massimo il numero di voci valide che la UI stessa permette di salvare. Il

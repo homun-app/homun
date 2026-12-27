@@ -5148,7 +5148,7 @@ msgstr "Il modello ha raggiunto il limite di risposta. Il turno si è interrotto
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelError"
-msgstr "Il modello ha restituito un errore."
+msgstr "{kind, select, down {Il servizio del modello non risponde.} access {Il servizio del modello ha rifiutato l’accesso. Controlla il collegamento nelle impostazioni.} limit {Il modello ha raggiunto il suo limite di utilizzo. Riprova più tardi o scegli un altro modello.} other {Il modello ha restituito un errore.}}"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud."
@@ -13028,3 +13028,15 @@ msgstr "Apro…"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Apri la copia"
 msgstr "Apri la copia"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Già fatto: {actions}."
+msgstr "Già fatto: {actions}."
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Già fatto: {actions}. «Riprova» continua da qui."
+msgstr "Già fatto: {actions}. «Riprova» continua da qui."
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Il bot ha altro lavoro in coda. Riprova quando ha finito."
+msgstr "Il bot ha altro lavoro in coda. Riprova quando ha finito."

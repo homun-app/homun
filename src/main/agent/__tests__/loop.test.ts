@@ -300,6 +300,7 @@ vi.mock('../../store/jobs', () => ({
     h.db.jobs.push(job)
     return job
   },
+  listJobs: () => h.db.jobs.map((j) => ({ ...j, agent_id: j.agentId })),
   // M5: il job consumato dalla consegna a metà turno
   consumeQueuedMessage: (_db: unknown, jobId: number) => {
     const j = h.db.jobs.find((x) => x.id === jobId)
@@ -4686,6 +4687,106 @@ describe('fase 9 (punto 0): più messaggi per una sola azione', () => {
     expect(sends.map((s) => s.content)).toEqual(['Routine attivata.'])
     // il doppione NON è consegnato: resta ragionamento nella entry dello stream
     expect(h.db.entries.some((e) => e.kind === 'thinking' && e.content === 'Routine attivata.')).toBe(true)
+  })
+})
+
+// ---- «Riprova» after an error: an error before, during and after an action leads to one result ----
+
+describe('going on after the model fails', () => {
+  const down = (status = 503): Error => Object.assign(new Error(`HTTP ${status}`), { status })
+  const failure = () => h.db.entries.findLast(e => e.kind === 'notice' && (e.meta?.ui as { id?: string } | undefined)?.id === 'notice.modelError')!
+  const task = (id: string): FakeToolCall => ({ id, name: 'create_task', arguments: '{"title":"Report","brief":"Write it"}' })
+  const made = () => h.db.entries.filter(e => (e.meta?.message as { type?: string } | undefined)?.type === 'task')
+
+  /** Presses «Riprova» as the daemon does and runs the job it queued. */
+  async function press(clicks = 1) {
+    const { DatabaseSync } = await import('node:sqlite')
+    const { retryTurn } = await import('../../../daemon/turn-retry')
+    const jobs = new DatabaseSync(':memory:')
+    const before = h.db.jobs.length
+    const notice = failure()
+    const outcomes = Array.from({ length: clicks }, () => retryTurn(jobs, AGENT, h.db.entries.find(e => e.id === notice.id) as never, Date.now(), {
+      entries: h.db.entries as never,
+      updateMeta: (id, meta) => { h.db.entries.find(e => e.id === id)!.meta = meta }
+    }))
+    const queued = h.db.jobs.slice(before)
+    for (const job of queued) {
+      job.status = 'done'
+      await runTurn(AGENT, String(job.payload.text), emit, undefined, { source: 'user', resume: { entryId: job.payload.entryId as number }, extraMeta: { queueJobId: job.id } })
+    }
+    return { outcomes, queued }
+  }
+
+  it('before any action: the same turn goes on, the request is not written twice', async () => {
+    h.llm.queue = [{ error: down() }]
+    await runTurn(AGENT, 'Che ore sono a Tokyo?', emit)
+    expect(failure().meta).toMatchObject({ retry: { kind: 'user-message', payload: { text: 'Che ore sono a Tokyo?' } }, ui: { values: { kind: 'down' } } })
+    expect(failure().meta?.done).toBeUndefined()
+    h.llm.queue = [{ text: 'Le nove di sera.' }]
+    const { outcomes, queued } = await press(2)
+    expect(outcomes.map(o => o.ok)).toEqual([true, false])
+    expect(queued).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.kind === 'message' && e.role === 'user')).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.kind === 'send-message').map(e => e.content)).toEqual(['Le nove di sera.'])
+    expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta!.turnEnd)).toEqual(['FINISHED'])
+  })
+
+  it('after an action: says what was done and does not do it again, even if the model asks', async () => {
+    h.llm.queue = [{ toolCalls: [task('c1')] }, { error: down() }]
+    await runTurn(AGENT, 'Crea il compito Report', emit)
+    expect(made()).toHaveLength(1)
+    expect(failure().meta?.done).toEqual(['create_task'])
+    h.llm.calls.length = 0
+    h.llm.queue = [{ toolCalls: [task('c2')] }, { text: 'Fatto, il compito c’è.' }]
+    await press()
+    expect(made()).toHaveLength(1)
+    // The model goes on from the outcome it already had
+    expect(h.llm.calls[0]!.some(m => m.role === 'tool')).toBe(true)
+    expect(h.llm.calls[1]!.at(-1)!.content).toContain('Already done before the interruption')
+    expect(h.db.entries.filter(e => e.meta?.turnEnd).map(e => e.meta!.turnEnd)).toEqual(['FINISHED'])
+  })
+
+  it('during an action: with no outcome it is not repeated and not called done', async () => {
+    h.db.entries.push(
+      { id: 1, agentId: AGENT, kind: 'message', role: 'user', content: 'Crea il compito Report', meta: null, createdAt: 1 },
+      { id: 2, agentId: AGENT, kind: 'tool-call', role: 'assistant', content: 'create_task', meta: { id: 'c1', name: 'create_task', arguments: task('c1').arguments }, createdAt: 2 })
+    h.db.nextId = 3
+    h.llm.queue = [{ toolCalls: [task('c2')] }, { error: down() }]
+    await runTurn(AGENT, 'Crea il compito Report', emit, undefined, { source: 'user', resume: { entryId: 1 } })
+    expect(made()).toHaveLength(0)
+    expect(h.llm.calls[1]!.at(-1)!.content).toContain('may already have happened')
+    expect(failure().meta?.done).toBeUndefined()
+  })
+
+  it('a change done before is held back once, then it is a choice of the bot', async () => {
+    const note = (id: string): FakeToolCall => ({ id, name: 'update_memory', arguments: '{"content":"Marta preferisce il treno"}' })
+    h.llm.queue = [{ toolCalls: [note('m1')] }, { error: down() }]
+    await runTurn(AGENT, 'Ricorda che preferisco il treno', emit)
+    h.llm.calls.length = 0
+    h.llm.queue = [{ toolCalls: [note('m2')] }, { toolCalls: [note('m3')] }, { text: 'Fatto.' }]
+    await press()
+    const results = h.db.entries.filter(e => e.kind === 'tool-result' && ['m2', 'm3'].includes(String(e.meta?.callId)))
+    expect(results.map(e => !!e.meta?.notRun)).toEqual([true, false])
+  })
+
+  it('failing again offers to go on once more, from the same place', async () => {
+    h.llm.queue = [{ toolCalls: [task('c1')] }, { error: down() }]
+    await runTurn(AGENT, 'Crea il compito Report', emit)
+    const first = failure().id
+    h.llm.queue = [{ error: down(401) }]
+    await press()
+    expect(failure().id).not.toBe(first)
+    expect(failure().meta).toMatchObject({ done: ['create_task'], ui: { values: { kind: 'access' } } })
+    h.llm.queue = [{ text: 'Fatto.' }]
+    await press()
+    expect(made()).toHaveLength(1)
+    expect(h.db.entries.filter(e => e.kind === 'send-message' && e.content === 'Fatto.')).toHaveLength(1)
+  })
+
+  it('does not offer it where the work belongs to someone else', async () => {
+    h.llm.queue = [{ error: down() }]
+    await runTurn(AGENT, 'routine', emit, undefined, { source: 'routine', title: 'News', initiator: 'ROUTINE' })
+    expect(failure().meta?.retry).toBeUndefined()
   })
 })
 

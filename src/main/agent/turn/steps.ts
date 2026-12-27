@@ -48,6 +48,7 @@ import { analyzeCommand } from '../shell-ast'
 import { isNeverAuto, grantActive } from '../permission-rules'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
+import { doneActions, onlyOnce } from '../../../shared/turn-retry'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
 import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
 import { resolveBoxPath, readBoxBytesRel } from '../computer-files'
@@ -61,7 +62,7 @@ import { nextWithDeadline, StreamDeadlineError } from '../stream-deadline'
 import { isWorkTool, documentStillUnread, routineChangeFailed, earlierRoutineReports, routineSkippedSource, toolTypedAsCommand } from '../turn-sends'
 import { coerceToolArgs } from '../tool-args'
 import { isExactNoResponse, isPlaceholderText, couldBecomeNoResponse, stripStrayNoResponse } from '../silent-reply'
-import { nextRoute, fallbackEligible } from '../model-fallback'
+import { nextRoute, fallbackEligible, modelErrorKind } from '../model-fallback'
 import { coolDown, isCooled, markHealthy } from '../route-health'
 import { modelCapabilities, outOfRoom } from '../llm-pi'
 import { requestInput } from '../../../shared/contextUsage'
@@ -164,6 +165,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let goal = work && !signup ? direction(objective) ?? direction(brief) : undefined
   let requestedTime = work && !signup ? requestedMinutes(objective) ?? requestedMinutes(brief) : undefined
   const writes = new Map<string,string>()
+  // Only for a turn that goes on after an interruption. What would exist twice (true) is never
+  // repeated, even when its outcome was lost. Another change is held back once: then the bot has seen it was done, and chooses.
+  let doneBefore = new Map<string, { once: boolean; unknown?: boolean }>()
   let taskClosure: Work | undefined
   let saved: {id:string;version:number} | undefined
   let wrongVersion = false
@@ -180,6 +184,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     requestedTime = requestedMinutes(text) ?? requestedTime
     taskClosure = undefined
     writes.clear()
+    doneBefore.clear()
     saved = undefined
     wrongVersion = false
     checkingDocument = false
@@ -193,6 +198,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           !e.meta?.fromAgentId && e.meta?.revisionOf === work.root.id) revise(e.content,e.createdAt,e.id)
     }
   }
+  // «Riprova» goes on from here: what the turn was, where it began, what it had done.
+  // A routine has its own next run.
+  const retryMeta = () => {
+    const retry = source === 'user' && st.turnEntryId ? turnRetryPayload(opts, userText, images) : null
+    if (!retry) return {}
+    const done = [...new Set(doneActions(turnPrep.scopedEntries(), st.turnEntryId).filter(a => !a.unknown).map(a => a.name))]
+    return { retry, retryFrom: st.turnEntryId, ...(done.length ? { done } : {}) }
+  }
+  doneBefore = new Map(opts.resume ? doneActions(turnPrep.scopedEntries(), st.turnEntryId).filter(a => !a.name.startsWith('browser_')).flatMap(a => {
+    try { return [[refusedCallKey(a.name, JSON.parse(a.arguments)), { once: onlyOnce(a.name), unknown: a.unknown }] as const] } catch { return [] }
+  }) : [])
   let started = false
   const startWork = () => {
     if (!work || started) return
@@ -640,7 +656,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       }
       if (err instanceof StreamDeadlineError) {
         // fase 8 (§3bis L11): il modello non risponde — abort del solo stream
-          ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.modelNotResponding, { why: err.message })) })
+          ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.modelNotResponding, { why: err.message }), retryMeta()) })
         emitLastEntry(agentId, emit)
         // fase 12 (punto 3): il figlio che non risponde chiude failed col motivo
         // (fase 17c correzioni D2: inglese — il summary arriva al PADRE)
@@ -650,7 +666,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         return 'exit'
       }
       const msg = err instanceof Error ? err.message : String(err)
-        ctx.add({ ...uiSystemEntry(agentId, 'notice', err instanceof UiError ? err.uiText : ui(UI.modelError, { message: msg })) })
+        ctx.add({ ...uiSystemEntry(agentId, 'notice', err instanceof UiError ? err.uiText : ui(UI.modelError, { message: msg, kind: modelErrorKind(err) }), ctx.controller.signal.aborted ? {} : retryMeta()) })
       emitLastEntry(agentId, emit)
       // fase 12 (punto 3): errore del modello → il figlio chiude failed col motivo
       // (fase 17c correzioni D2: inglese — il summary arriva al PADRE)
@@ -937,7 +953,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // se si conosce, con ciò che serve a «Riprova» (B2)
         const retry = turnRetryPayload(opts, userText, images)
         const why = emptyReplyWhy({ reasoning: st.lastCallReasoning, outputTokens: st.lastCallOutputTokens })
-        ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.modelEmpty, { why }), retry ? { retry } : {}) })
+        ctx.add({ ...uiSystemEntry(agentId, 'notice', ui(UI.modelEmpty, { why }), { ...(retry ? { retry } : {}), ...retryMeta() }) })
         emitLastEntry(agentId, emit)
         endTurn(agentId, 'STOPPED', emit, opts.taskId, 'model-error')
         setStatus(agentId, 'idle', emit)
@@ -1187,6 +1203,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
       }
 
+      const doneKey = refusedCallKey(call.name, input), before = doneBefore.get(doneKey)
+      if (before) {
+        if (!before.once) doneBefore.delete(doneKey)
+        const content = (before.unknown
+          ? 'This was interrupted and may already have happened. Not repeated. Check with a read if you can, otherwise tell the person it could not be confirmed.'
+          : 'Already done before the interruption, with the outcome shown above. Not repeated. Go on with what is missing.') +
+          (before.once ? '' : ' Call it again only if it really has to happen a second time.')
+        const entry = ctx.add({ agentId, kind: 'tool-call', role: 'assistant', content: call.name,
+          meta: { id: call.id, name: call.name, arguments: call.arguments, ...(facadeOf ? { facade: facadeOf } : {}) } })
+        const result = ctx.add({ agentId, kind: 'tool-result', role: 'system', content, meta: { callId: call.id, notRun: true } })
+        emit({ type: 'entries', agentId, entries: [entry, result] })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content })
+        continue
+      }
       if (screenPath && call.name === 'read-file' && input.path === screenPath) {
         turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content:
           'PNG images cannot be inspected as text. Use computer_observe for a visual check, or browser_snapshot for text. Do not copy or search for the file.' })
@@ -2684,13 +2714,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (decision !== 'allow') {
           const msg = decision === 'deny' ? 'Copy denied by the user.' : 'Approval expired or interrupted: copy not executed.'
             turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
-          const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id } })
+          const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
           emit({ type: 'entries', agentId, entries: [r] })
             setStatus(agentId, 'thinking', emit)
           continue
         }
         setStatus(agentId, 'thinking', emit)
         let out: string
+        let copied = true
         try {
           out = (await getRunFileExchange()(agentId, pre.plan)).output
           // fase 19b (T4.1): la copia È AVVENUTA (approvata dall'utente) →
@@ -2711,6 +2742,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             console.error('[activity] copia non registrata:', recErr)
           }
         } catch (e) {
+          copied = false
           out = `Error in the copy: ${e instanceof Error ? e.message : String(e)}`
           try {
             const { recordComputerAction } = await import('../computer-activity')
@@ -2724,7 +2756,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // il feed è una vista
           }
         }
-        const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: out, meta: { callId: call.id } })
+        const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: out, meta: { callId: call.id, ...(!copied ? { error: true } : {}) } })
         emit({ type: 'entries', agentId, entries: [r] })
         turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: out })
         continue
@@ -2781,7 +2813,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (decision !== 'allow') {
           const msg = decision === 'deny' ? 'Write denied by the user: nothing was written. Do not write it again in this turn unless the user asks.' : 'Approval expired or interrupted: nothing was written.'
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
-          const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id } })
+          const r = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
           emit({ type: 'entries', agentId, entries: [r] })
           setStatus(agentId, 'thinking', emit)
           continue
@@ -3026,7 +3058,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (decision !== 'allow') {
           const msg = decision === 'deny' ? 'Export cancelled by the user.' : 'Approval expired or interrupted: export not executed.'
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
           emit({ type: 'entries', agentId, entries: [res] })
           continue
         }
@@ -3483,7 +3515,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (!opts.subagent) {
           const msg = 'wake_parent is only valid inside a subagent: here you are the parent, the result arrives with the batch message.'
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
           emit({ type: 'entries', agentId, entries: [res] })
           continue
         }
@@ -3750,7 +3782,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 ? 'Delegation denied by the user (untrusted web content in the turn): do not send this message to other bots.'
                 : 'Approval expired or interrupted: the delegation did not start.'
             })
-            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: 'Delegation not started', meta: { callId: call.id } })
+            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: 'Delegation not started', meta: { callId: call.id, notRun: true } })
             emit({ type: 'entries', agentId, entries: [res] })
             setStatus(agentId, 'thinking', emit)
             continue
@@ -4148,7 +4180,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           const res = ctx.add({
             agentId, kind: 'tool-result', role: 'system',
             content: refusedBefore === 'denied' ? 'Refused by the user (already refused in this turn)' : 'Approval expired (already asked in this turn)',
-            meta: { callId: call.id }
+            meta: { callId: call.id, notRun: true }
           })
           emit({ type: 'entries', agentId, entries: [res] })
           continue
@@ -4339,7 +4371,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           if (decision === 'superseded') {
             // fase 3: un nuovo messaggio utente ha sostituito il turno
             turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: 'Superseded by a new user message.' })
-            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: 'Superseded by a new user message', meta: { callId: call.id } })
+            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: 'Superseded by a new user message', meta: { callId: call.id, notRun: true } })
             emit({ type: 'entries', agentId, entries: [res] })
             break
           }
@@ -4370,7 +4402,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const res = ctx.add({
               agentId, kind: 'tool-result', role: 'system',
               content: decision === 'deny' ? 'Refused by the user' : 'Approval expired (the user did not answer)',
-              meta: { callId: call.id }
+              meta: { callId: call.id, notRun: true }
             })
             emit({ type: 'entries', agentId, entries: [res] })
             setStatus(agentId, 'thinking', emit)

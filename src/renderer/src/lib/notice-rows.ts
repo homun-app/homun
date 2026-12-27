@@ -65,6 +65,8 @@ export function groupRepeatedNotices<T extends TranscriptEntry>(entries: readonl
           }
         }
         last.repeat++
+        // each failed turn goes on from its own place: the button belongs to the latest
+        if (typeof next.meta?.retryFrom === 'number') last.entry = next
         i = j
         continue
       }
@@ -272,6 +274,8 @@ function collapseSystemRun<T extends TranscriptEntry>(run: readonly T[]): Collap
           last.leadCount += skippedOpenings
         }
         last.repeat++
+        // each failed turn goes on from its own place: the button belongs to the latest
+        if (typeof next.meta?.retryFrom === 'number') last.entry = next
         i = j
         continue
       }

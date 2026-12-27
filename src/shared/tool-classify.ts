@@ -133,3 +133,10 @@ export function classifyPluginTool(full: string, annotations?: ToolAnnotationsLi
   if (fixedAsk !== null && group === TOOL_GROUP_OTHER) group = 'write'
   return { group, fixedAsk }
 }
+
+/** False only for a connector tool whose name says it reads. Unknown counts as a change. */
+export function mayChange(full: string): boolean {
+  const { group, fixedAsk } = classifyPluginTool(full)
+  if (group !== TOOL_GROUP_OTHER || fixedAsk) return group !== 'read'
+  return !READ_FIRST_VERBS.has(segmentsOf(full.split('__').slice(2).join('__'))[0] ?? '')
+}

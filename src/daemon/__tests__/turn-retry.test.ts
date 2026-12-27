@@ -78,3 +78,42 @@ describe('B2: retryTurn — «Riprova» riaccoda lo stesso turno', () => {
     expect(retryTurn(db, 'bot-1', wake, 1_300)).toEqual({ ok: true, jobId: 2 })
   })
 })
+
+describe('going on with the turn that failed', () => {
+  const stopped = { ui: { id: 'notice.turnEndStopped' }, turnEnd: 'STOPPED', stopReason: 'model-error' }
+  const chat = (): TranscriptEntry[] => [
+    notice(1, { kind: 'message', role: 'user', content: 'x', meta: { queueJobId: 90 } }),
+    notice(2, { kind: 'tool-call', role: 'assistant', meta: { id: 'a', name: 'write-file' } }),
+    notice(3, { meta: { ui: { id: 'notice.modelError' }, retry: { kind: 'user-message', payload: { text: 'x' } }, retryFrom: 1 } }),
+    notice(4, { kind: 'event', meta: stopped })
+  ]
+  const press = (entries: TranscriptEntry[]) => retryTurn(db, 'bot-1', entries.find(e => e.id === 3), 1_000, {
+    entries, updateMeta: (id, meta) => { entries.find(e => e.id === id)!.meta = meta }
+  })
+
+  it('queues the same turn, opens it again and offers the button no more', () => {
+    const entries = chat()
+    expect(press(entries)).toEqual({ ok: true, jobId: 1 })
+    expect(getJobById(db, 1)!.payload).toEqual({ text: 'x', entryId: 1 })
+    expect(entries[3]!.meta).toEqual({ ui: stopped.ui, reopened: 'STOPPED' })
+    expect(entries[0]!.meta?.queueJobId).toBe(1)
+    expect(press(entries)).toEqual({ ok: false, error: 'alreadyQueued' })
+    db.prepare("UPDATE jobs SET status = 'done'").run()
+    expect(press(entries).ok).toBe(false)
+    expect(listJobs(db)).toHaveLength(1)
+  })
+
+  it('waits its turn: other work of the same chat already queued would be mixed with it', () => {
+    enqueueJob(db, { agentId: 'bot-1', kind: 'user-message', payload: { text: 'altro' }, runAt: 1, now: 1 })
+    const entries = chat()
+    expect(press(entries)).toEqual({ ok: false, error: 'busy' })
+    expect(entries).toEqual(chat())
+  })
+
+  it('leaves everything as it was when the chat has moved on', () => {
+    const entries = [...chat(), notice(5, { kind: 'message', role: 'user', content: 'nuovo' })]
+    expect(press(entries)).toEqual({ ok: false, error: 'notRetryable' })
+    expect(entries[3]!.meta).toEqual(stopped)
+    expect(listJobs(db)).toHaveLength(0)
+  })
+})

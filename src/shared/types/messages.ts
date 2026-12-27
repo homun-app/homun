@@ -426,11 +426,11 @@ export interface TurnRetry {
   payload: Record<string, unknown>
 }
 
-/** B2: l'esito del «Riprova» (notRetryable = l'entry non è un avviso di risposta vuota; alreadyQueued = già in coda o in corso; notEnqueued = rifiutato dalla coda). */
+/** B2: l'esito del «Riprova» (notRetryable = l'entry non è un avviso di risposta vuota; alreadyQueued = già in coda o in corso; notEnqueued = rifiutato dalla coda; busy = la stessa chat ha altro lavoro in coda). */
 export interface TurnRetryResult {
   ok: boolean
   jobId?: number
-  error?: 'notRetryable' | 'alreadyQueued' | 'notEnqueued'
+  error?: 'notRetryable' | 'alreadyQueued' | 'notEnqueued' | 'busy'
 }
 
 /**

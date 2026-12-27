@@ -68,10 +68,16 @@ export function permissionsMethods(ctx: ApiContext): Record<string, (params: unk
     // stesso turno, un'altra volta (turn-retry.ts); poi il worker lo prende
     'turn:retry': async ([agentId, entryId]) => {
       const aid = String(agentId ?? '')
-      const entry = store.getEntries(aid).find((e) => e.id === Number(entryId))
       const { retryTurn } = await import('../turn-retry')
-      const r = retryTurn(db(), aid, entry)
-      if (r.ok) worker.poke()
+      const entries = store.getEntries(aid)
+      const changed: number[] = []
+      const r = retryTurn(db(), aid, entries.find((e) => e.id === Number(entryId)), Date.now(), {
+        entries, updateMeta: (id, meta) => { store.updateEntryMeta(id, meta); changed.push(id) }
+      })
+      if (r.ok) {
+        if (changed.length) emit({ type: 'entries', agentId: aid, entries: store.getEntries(aid).filter((e) => changed.includes(e.id)) })
+        worker.poke()
+      }
       return r
     },
     /**

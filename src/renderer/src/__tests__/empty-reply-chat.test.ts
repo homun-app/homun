@@ -165,3 +165,41 @@ describe('B2: l’avviso della risposta vuota in chat — una riga sola col cont
     expect(findAll(root, (n) => n.attrs.class === 'min-w-0 max-w-[85%]')).toHaveLength(1)
   })
 })
+
+describe('an error of the model in chat: what happened, what was done, «Riprova»', () => {
+  const ask = entry(1, { kind: 'message', role: 'user', content: 'Crea il compito' })
+  const failed = (id: number, meta: Record<string, unknown> = {}, kind = 'down'): TranscriptEntry => entry(id, {
+    meta: { ui: { id: 'notice.modelError', values: { message: 'HTTP 503', kind } }, retry: { kind: 'user-message', payload: { text: 'Crea il compito' } }, retryFrom: 1, ...meta }
+  })
+  const has = (html: string, id: string): number => findAll(parseHtml(html), (n) => n.attrs['data-testid'] === id).length
+
+  it('explains, lists what was already done and offers both ways out', () => {
+    const html = renderChat([ask, failed(2, { done: ['create_task'] })])
+    expect(textOf(parseHtml(html))).toContain('Il servizio del modello non risponde.')
+    expect(textOf(parseHtml(html))).toContain('Già fatto: Creare attività. «Riprova» continua da qui.')
+    expect([has(html, 'notice-retry'), has(html, 'notice-choose-model')]).toEqual([1, 1])
+    const button = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'notice-retry')
+    ;(button!.props.onClick as () => void)()
+    expect(fakeApiCalls.filter((c) => c.method === 'turnRetry').map((c) => c.args)).toEqual([['bot-1', 2]])
+  })
+
+  it('an old error keeps its sentence and has no «Riprova»', () => {
+    const html = renderChat([ask, entry(2, { meta: { ui: { id: 'notice.modelError', values: { message: 'x' } } } })])
+    expect(textOf(parseHtml(html))).toContain('Il modello ha restituito un errore.')
+    expect([has(html, 'notice-retry'), has(html, 'notice-choose-model')]).toEqual([0, 1])
+  })
+
+  it('once resumed the error leaves the chat, and a new one has its own button', () => {
+    const resumed = [ask, failed(2, { retried: true }), entry(3, { kind: 'event', content: 'Turno interrotto', meta: { reopened: 'STOPPED' } })]
+    expect(textOf(parseHtml(renderChat(resumed)))).not.toMatch(/non risponde|interrotto/)
+    renderChat([...resumed, failed(4)])
+    const button = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'notice-retry')
+    ;(button!.props.onClick as () => void)()
+    expect(fakeApiCalls.filter((c) => c.method === 'turnRetry').map((c) => c.args)).toEqual([['bot-1', 4]])
+  })
+
+  it('has no «Riprova» where going on would misplace work already done', () => {
+    const moved = [ask, entry(2, { kind: 'tool-call', role: 'assistant', content: 'create_task', meta: { id: 'a', name: 'create_task' } }), failed(3), entry(4, { kind: 'message', role: 'user', content: 'altro' })]
+    expect(has(renderChat(moved), 'notice-retry')).toBe(0)
+  })
+})

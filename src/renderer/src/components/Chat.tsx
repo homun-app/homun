@@ -42,6 +42,8 @@ import { uiTextOf, uiTextOfTools } from '../lib/ui-text'
 // M2 (fase 0.3.1001): l'apertura di un turno con initiator è una riga di sistema
 // B2 (fase b20-bug): le righe invisibili (ragionamento, fine turno) non contano per raccogliere gli avvisi
 import { chatRowHidden, type ChatRowView } from '../lib/chat-rows'
+import { retryMode } from '../../../shared/turn-retry'
+import { toolDisplayName } from '../../../shared/tool-names'
 import { openingRowFor } from '../lib/opening-rows'
 // R1 (fase app — ritocchi): le notice in chat non sono tutte errori
 import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
@@ -1535,8 +1537,11 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
   // un modello» ha la via d'uscita — stesso bottone «Scegli un modello»
   // B2: la risposta vuota — «Riprova» (solo se l'avviso porta ciò che serve: le
   // entry salvate prima della fase non ce l'hanno, e il bottone non si mostra)
-  const retryPayload = (entry.meta as { retry?: unknown } | null)?.retry
-  const emptyReply = uiId === 'notice.modelEmpty' && typeof retryPayload === 'object' && retryPayload !== null
+  // Dopo un errore si riprende da dove il turno si era fermato: quando, lo dice shared/turn-retry
+  const canRetry = useStore((s) => !!entry.meta?.retry && retryMode(s.entries, entry) !== null)
+  const [retrying, setRetrying] = useState<'sending' | 'busy' | null>(null)
+  const emptyReply = uiId === 'notice.modelEmpty' && !!entry.meta?.retry
+  const done = Array.isArray(entry.meta?.done) ? entry.meta.done as string[] : []
   const withAction =
     accessibility || uiId === 'notice.modelError' || uiId === 'notice.modelNotResponding' || uiId === 'notice.configureProviderFirst' || emptyReply
   const fallback = uiId === 'notice.modelFallback' || uiId === 'notice.modelFallbackRoute' || uiId === 'notice.modelRouteCooled'
@@ -1607,23 +1612,26 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
       repeat={volte}
       action={
         <>
-          {withAction && !inGroup && (accessibility ? (
-            <Button variant="ghost" size="sm" onClick={() => { void api.openAccessibilitySettings().catch(() => undefined) }}>
-              <Trans>Apri Accessibilità</Trans>
-            </Button>
-          ) : emptyReply ? (
+          {canRetry && !inGroup && (
             <Button
               variant="ghost"
               size="sm"
               data-testid="notice-retry"
+              disabled={retrying === 'sending'}
               onClick={() => {
-                // B2: lo stesso turno, un'altra volta (un secondo clic non accoda un doppione: lo decide il daemon)
-                void api.turnRetry(entry.agentId, entry.id).catch(() => undefined)
+                // B2: un secondo clic non accoda un doppione: lo decide il daemon
+                setRetrying('sending')
+                void api.turnRetry(entry.agentId, entry.id).then((r) => setRetrying(r?.error === 'busy' ? 'busy' : null)).catch(() => setRetrying(null))
               }}
             >
               <Trans>Riprova</Trans>
             </Button>
-          ) : (
+          )}
+          {withAction && !inGroup && (accessibility ? (
+            <Button variant="ghost" size="sm" onClick={() => { void api.openAccessibilitySettings().catch(() => undefined) }}>
+              <Trans>Apri Accessibilità</Trans>
+            </Button>
+          ) : emptyReply ? null : (
             <Button
               variant="ghost"
               size="sm"
@@ -1647,11 +1655,18 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
       {uiTextOf(entry)}
     </Notice>
   )
-  if (techDetail !== null) {
+  if (techDetail !== null || done.length > 0 || retrying === 'busy') {
+    const actions = [...new Set(done.map((name) => toolDisplayName(name, i18n.locale === 'en' ? 'en' : 'it')))].join(' · ')
     return (
       <div className="flex flex-col gap-1">
         {noticeRow}
-        <TechDetails testo={techDetail} className="ms-6" testId="notice-tech-details" />
+        {done.length > 0 && (
+          <Text size="caption" tone="muted" className="ms-6" testId="notice-done">
+            {canRetry ? t`Già fatto: ${actions}. «Riprova» continua da qui.` : t`Già fatto: ${actions}.`}
+          </Text>
+        )}
+        {retrying === 'busy' && <Text size="caption" tone="muted" className="ms-6" role="status"><Trans>Il bot ha altro lavoro in coda. Riprova quando ha finito.</Trans></Text>}
+        {techDetail !== null && <TechDetails testo={techDetail} className="ms-6" testId="notice-tech-details" />}
       </div>
     )
   }

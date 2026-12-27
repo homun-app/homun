@@ -184,7 +184,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
         agentId, kind: 'tool-result', role: 'system', content: call.meta?.name === 'computer_act' && typeof call.meta.actionReceipt === 'string'
           ? call.meta.actionReceipt + ' Screen report interrupted. Do not repeat actions. Observe again.'
           : INTERRUPTED_TOOL_RESULT,
-        meta: { callId: String(call.meta?.id ?? call.id) }
+        meta: { callId: String(call.meta?.id ?? call.id), interrupted: true }
       })
       emit({ type: 'entries', agentId, entries: [res] })
     }

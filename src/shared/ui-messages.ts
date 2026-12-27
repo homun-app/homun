@@ -83,7 +83,7 @@ export const UI = {
   }),
   modelNotResponding: msg({ id: 'notice.modelNotResponding', message: 'Il modello non ha risposto in tempo e il bot si è fermato.' }),
   outputLimit: msg({ id: 'notice.outputLimit', message: 'Il modello ha raggiunto il limite di risposta. Il turno si è interrotto. Verifica le azioni già svolte prima di continuare.' }),
-  modelError: msg({ id: 'notice.modelError', message: 'Il modello ha restituito un errore.' }),
+  modelError: msg({ id: 'notice.modelError', message: '{kind, select, down {Il servizio del modello non risponde.} access {Il servizio del modello ha rifiutato l’accesso. Controlla il collegamento nelle impostazioni.} limit {Il modello ha raggiunto il suo limite di utilizzo. Riprova più tardi o scegli un altro modello.} other {Il modello ha restituito un errore.}}' }),
   // B2 (fase b20-bug): la riga è corta («Risposta vuota») e porta il MOTIVO
   // quando lo si conosce (select sul codice scritto dal loop: reasoning =
   // solo ragionamento, noOutput = 0 token in uscita); il conteggio delle

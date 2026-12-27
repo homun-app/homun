@@ -34,7 +34,11 @@ export function chatRowHidden(entry: TranscriptEntry, view: ChatRowView): boolea
     case 'event':
       // gli esiti di turno (meta.turnEnd) sono dettaglio interno; gli altri eventi (la riga del riepilogo pubblicato, una routine creata) si vedono
       // meta.turnEnd è l'ESITO del turno ('FINISHED', 'STOPPED', …): basta che ci sia
+      if (entry.meta?.reopened) return !view.debugSteps
       return entry.meta?.turnEnd !== undefined && entry.meta?.turnEnd !== null && entry.meta.turnEnd !== false && !view.showReasoning
+    case 'notice':
+      // the turn went on from here: what counts is how it ended
+      return entry.meta?.retried === true && !view.debugSteps
     case 'send-message':
       // fase 6: trattenuto nell'outbox — invisibile finché non è consegnato
       return (entry.meta as { held?: unknown } | null)?.held === true

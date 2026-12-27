@@ -5148,7 +5148,7 @@ msgstr "The model reached its output limit. The turn stopped. Check any actions 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.modelError"
-msgstr "The model returned an error."
+msgstr "{kind, select, down {The model service is not responding.} access {The model service refused access. Check the connection in Settings.} limit {The model has reached its usage limit. Try again later or choose another model.} other {The model returned an error.}}"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Il modello integrato gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso dei modelli cloud; per lavori affidabili ti consiglio un modello cloud."
@@ -13028,3 +13028,15 @@ msgstr "Opening…"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Apri la copia"
 msgstr "Open the copy"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Già fatto: {actions}."
+msgstr "Already done: {actions}."
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Già fatto: {actions}. «Riprova» continua da qui."
+msgstr "Already done: {actions}. “Retry” continues from here."
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Il bot ha altro lavoro in coda. Riprova quando ha finito."
+msgstr "The bot has other work queued. Retry when it has finished."
