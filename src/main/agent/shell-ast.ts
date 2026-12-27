@@ -26,7 +26,7 @@ export interface ShellCommand {
   /** Primo argomento non-flag, solo per i tool a sottocomandi (git, npm, ...) */
   sub?: string
   argv: string[]
-  /** true se il comando è preceduto da una o più assegnazioni (FOO=x cmd): modifica l'ambiente del comando */
+  /** true se il comando è preceduto da una o più assegnazioni (FOO=x cmd), o se la riga ne contiene (export PATH=x; cmd): modifica l'ambiente del comando */
   hasEnvPrefix?: boolean
 }
 
@@ -137,7 +137,11 @@ interface WalkAcc {
   commands: ShellCommand[]
   hasSubstitution: boolean
   redirectTargets: string[]
+  altersEnvironment: boolean
 }
+
+// Statements the grammar does not call commands: they change what the names after them mean.
+const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command'])
 
 // operatori di redirect che scrivono su file ('>&' con destinazione a parola
 // è comunque una scrittura; con fd numerico è una duplicazione, esclusa sotto)
@@ -159,6 +163,9 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
       }
     }
   }
+  if (ENVIRONMENT_STATEMENTS.has(node.type) || (node.type === 'variable_assignment' && node.parent?.type !== 'command')) {
+    acc.altersEnvironment = true
+  }
   if (node.type === 'command') {
     const nameNode = node.childForFieldName('name')
     const argv = commandArgv(node)
@@ -178,8 +185,9 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
 }
 
 function analyzeTree(tree: Tree, secretRefs: string[]): ShellAnalysis {
-  const acc: WalkAcc = { commands: [], hasSubstitution: false, redirectTargets: [] }
+  const acc: WalkAcc = { commands: [], hasSubstitution: false, redirectTargets: [], altersEnvironment: false }
   walk(tree.rootNode, acc)
+  if (acc.altersEnvironment) for (const c of acc.commands) c.hasEnvPrefix = true
   return {
     commands: acc.commands,
     hasSubstitution: acc.hasSubstitution,

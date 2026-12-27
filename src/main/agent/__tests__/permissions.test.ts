@@ -545,6 +545,13 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect(await blocksNow(tool, input)).toHaveLength(1)
   })
 
+  it.each(['export PATH=/tmp/x; ls', 'PATH=/tmp/x; ls', 'declare -x PATH=/tmp/x && ls', 'unset HOME; ls'])('a consent for a command does not cover a line that changes its environment first (%s)', async (command) => {
+    state.grants = [{ tool: 'run-command', target: 'ls' }, { tool: 'comando_mac', target: 'ls', agentId: BOT }]
+    expect((await check('run-command', { command: 'ls' })).kind).toBe('allow')
+    expect((await check('run-command', { command })).kind).toBe('ask')
+    expect((await check('comando_mac', { command }, BOT, {})).kind).toBe('ask')
+  })
+
   it.each(['curl https://x.example', 'curl $(cat f)', 'if then', 'ls $(curl x)', 'ls; if then'])('a general block denies a command no rule names, at the gate and while a request waits (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: 'ls', mode: 'always_allow' }]
     state.grants = [{ tool: 'run-command', target: 'curl' }]
