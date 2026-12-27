@@ -138,6 +138,20 @@ export function setJobEntryId(db: DatabaseSync, jobId: number, entryId: number):
   if (job.kind === 'routine-run' && result.changes !== 1) throw Error('Routine opening was not linked')
 }
 
+/**
+ * A request that waited for a model may start after other turns have ended.
+ * Remember where the transcript stood, once, so a retry can tell its own end
+ * from theirs.
+ */
+export function markJobHeldUntil(db: DatabaseSync, job: Job): number {
+  if (typeof job.payload.heldUntil === 'number') return job.payload.heldUntil
+  assertAttempt()
+  const last = db.prepare('SELECT MAX(id) AS id FROM entries WHERE agent_id=?').get(job.agent_id) as { id: number | null }
+  const heldUntil = Math.max(Number(job.payload.entryId), last.id ?? 0)
+  db.prepare("UPDATE jobs SET payload_json=json_set(payload_json,'$.heldUntil',?) WHERE id=?").run(heldUntil, job.id)
+  return heldUntil
+}
+
 /** Job in lease (attivo) per un agente: al più UN job attivo per agente. */
 export function activeJobForAgent(db: DatabaseSync, agentId: string): Job | null {
   const r = db.prepare("SELECT * FROM jobs WHERE agent_id = ? AND status = 'leased'").get(agentId) as JobRow | undefined
@@ -417,7 +431,7 @@ export const HELD_FOR_MODEL_MS = 365 * 24 * 3600 * 1000
  */
 export function holdJobForModel(db: DatabaseSync, job: Job, now: number): void {
   db.prepare(`UPDATE jobs SET status='queued', lease_until=NULL, run_at=?,
-    payload_json=json_set(payload_json,'$.waitingModel',json('true'),'$.heldForModel',json('true'))
+    payload_json=json_set(json_remove(payload_json,'$.heldUntil'),'$.waitingModel',json('true'),'$.heldForModel',json('true'))
     WHERE ${owned}`).run(now + HELD_FOR_MODEL_MS, job.id, job.attempts, now)
 }
 
@@ -432,8 +446,8 @@ export function requeueJob(db: DatabaseSync, job: Job, now: number): void {
  * payload: la ripresa del turno è QUIET. Torna quanti ne ha rilanciati:
  * gli altri job in coda non si toccano.
  */
-export function releaseJobsHeldForModel(db: DatabaseSync, now: number): number {
-  const held = listJobs(db).filter((j) => j.status === 'queued' && j.kind === 'user-message' && j.payload.waitingModel === true)
+export function releaseJobsHeldForModel(db: DatabaseSync, now: number, hasModel: (agentId: string) => boolean = () => true): number {
+  const held = listJobs(db).filter((j) => j.status === 'queued' && j.kind === 'user-message' && j.payload.waitingModel === true && hasModel(j.agent_id))
   for (const j of held) {
     const payload = { ...j.payload }
     delete payload.waitingModel

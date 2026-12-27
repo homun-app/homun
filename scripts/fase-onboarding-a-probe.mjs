@@ -640,6 +640,19 @@ check('OAC4.4c la SECONDA attesa ha la SUA riga (due in tutto) col bottone',
   `righe: ${await countText('Per risponderti mi serve un modello')}`)
 await shot('oac-seconda-attesa-1440-chiaro.png')
 check('OAC4.4d il messaggio della seconda attesa NON ha chiamato il modello', callsWith(secondWait) === 0)
+// Two requests waiting, and the model chosen for this assistant only.
+const thirdWait = 'terza attesa del modello'
+await uiSend(thirdWait)
+await waitDom(`document.body.innerText.includes(${JSON.stringify(thirdWait)})`, 10_000)
+await sleep(1_000)
+const callsBeforeOwn = chatRequests.length
+const own1 = (await rpc('listAgents()'))[0].id
+await rpc(`updateAgent(${JSON.stringify(own1)}, ${JSON.stringify({ providerId: main1.providerId, model: main1.model })})`)
+check('INST-5 a model chosen for the assistant itself answers both waiting requests, one turn each',
+  await waitDom(`(document.body.innerText.match(/Ecco fatto: sono qui\./g) ?? []).length >= 4`, 40_000)
+  && chatRequests.slice(callsBeforeOwn).some((c) => { const last = JSON.stringify(c.messages?.at(-1) ?? c); return last.includes('waited until a model') && last.includes(thirdWait) }),
+  `new calls: ${chatRequests.length - callsBeforeOwn}`)
+await shot('inst-due-attese-1440-chiaro.png')
 await stopEverything(DATA1)
 
 /** ---------------- FASE 2: riavvio a metà guida → stesso passo ---------------- */
@@ -663,7 +676,19 @@ await tuStep({ name: 'Bot' })
 await waitDom(`!!document.querySelector('[data-testid="guide-step-model"]')`, 10_000)
 await clickTestid('guide-skip')
 check('G8-3a «Salta per ora» porta ai Permessi', await waitDom(`!!document.querySelector('[data-testid="guide-step-approvals"]')`, 15_000))
-await approvalsToChat()
+await clickTestid('guide-approvals-ask')
+await sleep(300)
+await clickTestid('guide-continue')
+check('INST-1 without a model the last step never says everything is ready',
+  await waitDom(`!!document.querySelector('[data-testid="guide-ready-model"]') && document.body.innerText.includes('Manca solo il modello.')`, 10_000)
+  && !(await visibleText()).includes('Tutto pronto.'))
+await shot('inst-pronto-senza-modello-1440-chiaro.png')
+await clickTestid('guide-ready-model')
+check('INST-2 its button goes back to the model step', await waitDom(`!!document.querySelector('[data-testid="guide-provider-others"]')`, 10_000))
+await clickTestid('guide-skip')
+await waitDom(`!!document.querySelector('[data-testid="guide-step-ready"]')`, 10_000)
+await clickTestid('guide-continue')
+await waitDom(`!!document.querySelector('form textarea')`, 20_000)
 
 // OAC4.2: «Rifai da capo» per chi ha GIÀ scritto
 await uiSend('ciao, ricominciamo')
@@ -744,6 +769,12 @@ const botAfter = (await rpc('listAgents()'))[0]
 check('OAC4.5b la riga «Focus iniziale» nella descrizione UNA volta sola',
   ((botAfter.description ?? '').match(/Focus iniziale:/g) ?? []).length === 1, botAfter.description?.slice(0, 80))
 await shot('oac-doppio-focus-1440-chiaro.png')
+const FIRST_JOB = 'Scrivi un modello di sollecito gentile per una fattura non pagata'
+check('INST-3 the first jobs follow the focus once', (await countText('Vuoi vedermi al lavoro?')) === 1)
+await pageEval(`document.querySelector('[data-testid="widget-option-${FIRST_JOB}"]').click(); return 1`)
+check('INST-4 one click sends the job once and its result arrives',
+  await waitDom(`document.body.innerText.includes('Ecco fatto: sono qui.')`, 40_000) && callsWith(FIRST_JOB) === 1, `calls: ${callsWith(FIRST_JOB)}`)
+await shot('inst-primo-lavoro-1440-chiaro.png')
 await stopEverything(DATA4)
 
 /** ---------- FASE 5: l'adozione della beta 4, e chi ha già scritto ---------- */

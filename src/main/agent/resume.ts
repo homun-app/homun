@@ -59,8 +59,8 @@ export interface ResumePlan {
  * che ha aperto il turno (payload.entryId del job). Il "turno" è tutto ciò che
  segue quella entry.
  */
-export function planResume(entries: TranscriptEntry[], entryId: number): ResumePlan {
-  const turn = entries.filter((e) => e.id > entryId)
+export function planResume(entries: TranscriptEntry[], entryId: number, heldUntil = entryId): ResumePlan {
+  const turn = entries.filter((e) => e.id > Math.max(entryId, heldUntil))
   const last = turn[turn.length - 1]
   // turno concluso: evento di fine turno (fase 3, meta.turnEnd) oppure —
   // transcript pre-fase 3 — messaggio assistant finale con testo e nessuna

@@ -226,10 +226,15 @@ export function boxSetupResumeFrom(persisted: BoxSetupState, appleState: AppleEn
     case 'verifying':
       return boxSetupStartFrom(appleState, hasImage)
     case 'awaiting-installer':
+      return persisted.phase
     case 'starting-service':
     case 'installing-kernel':
     case 'building-image':
-      return persisted.phase
+      // After a restart of the Mac the service is off again: start from what is
+      // missing now. An unreadable state changes nothing.
+      return appleState === 'not-installed' || appleState === 'unsupported'
+        ? persisted.phase
+        : boxSetupStartFrom(appleState, hasImage)
     default:
       return null
   }
@@ -478,7 +483,16 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
   const pkgPath = (): string => join(deps.downloadsDir(), pkgFileNameOf(config().url))
 
   let state: BoxSetupState = readState()
-  let running = false
+  // The one run in progress. Reserved before anything is awaited, so two clicks
+  // can never prepare the same computer twice.
+  let current: Promise<unknown> | null = null
+  let retrying: Promise<BoxSetupState> | null = null
+  let opening: Promise<BoxSetupState> | null = null
+  function exclusive<T>(run: () => Promise<T>): Promise<T> {
+    const work = run().finally(() => { if (current === work) current = null })
+    current = work
+    return work
+  }
   let cancelCtl: AbortController | null = null
 
   function readState(): BoxSetupState {
@@ -535,6 +549,11 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
 
   async function download(): Promise<void> {
     const cfg = config()
+    if (existsSync(pkgPath())) {
+      // Already downloaded, and maybe open in Apple's installer: check it where it is.
+      apply({ type: 'download-done' })
+      return
+    }
     const partPath = `${pkgPath()}.part`
     const downloadCtl = new AbortController()
     cancelCtl = downloadCtl
@@ -587,7 +606,8 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
   /** La verifica, NELL'ORDINE; UNA che fallisce → errore, file cancellato, NESSUN open. */
   async function verify(): Promise<boolean> {
     const cfg = config()
-    const partPath = `${pkgPath()}.part`
+    const downloaded = existsSync(pkgPath())
+    const partPath = downloaded ? pkgPath() : `${pkgPath()}.part`
     const fail = (code: 'size' | 'sha256' | 'signature' | 'gatekeeper', m: UiMessageDescriptor, detail: string): boolean => {
       try { unlinkSync(partPath) } catch { /* già via */ }
       apply({ type: 'verify-fail', code, message: uiText(m) })
@@ -616,14 +636,13 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
       return fail('gatekeeper', UI.boxSetupVerifyGatekeeper, spctl ? `exit ${spctl.exitCode}: ${(spctl.stderr || '').slice(0, 300)}` : 'spawn non riuscito')
     }
     // tutto verificato: il .part diventa il pacchetto
-    renameSync(partPath, pkgPath())
+    if (!downloaded) renameSync(partPath, pkgPath())
     return true
   }
 
-  /** Hands the package back to the download step, so Retry verifies it again instead of fetching it. */
+  /** The package stays where it is: an earlier installer window may still be reading it. */
   function installerOpenFailed(reason: string): void {
     if (state.phase !== 'verifying' && state.phase !== 'awaiting-installer') return
-    try { renameSync(pkgPath(), `${pkgPath()}.part`) } catch { /* gone: Retry downloads it */ }
     apply({ type: 'installer-open-fail', message: uiText(UI.boxSetupInstallerOpenFailed) })
     deps.log(`[box-setup] apertura dell'Installer non riuscita: ${reason}`)
   }
@@ -757,73 +776,79 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
       return boxSetupPlan(appleState, hasImage)
     },
     async start(): Promise<BoxSetupState> {
-      if (running) return state
-      const startFrom = await decideStart()
-      if (!startFrom) return state
-      // MB1 (fase modalita-box): la preparazione che PARTE è la SCELTA del
-      // computer del bot — il daemon la registra scrivendo sandbox.mode =
-      // 'box' (anche nella partenza «già ready»: scegliere di preparare È
-      // scegliere il computer del bot). MAI se l'utente ha scelto esplicita-
-      // mente (sandbox.modeSet): una scelta esplicita non si ribalta. Annulla
-      // o errore NON la cambiano: resta finché l'utente non scelga diversamente
-      if (!deps.getSetting<boolean>('sandbox.modeSet', false)) {
-        deps.setSetting('sandbox.mode', 'box')
-      }
-      if (startFrom === 'ready' && state.phase === 'ready') return state
-      running = true
-      try {
+      if (current) return state
+      return await exclusive(async () => {
+        const startFrom = await decideStart()
+        if (!startFrom) return state
+        // MB1 (fase modalita-box): la preparazione che PARTE è la SCELTA del
+        // computer del bot — il daemon la registra scrivendo sandbox.mode =
+        // 'box' (anche nella partenza «già ready»: scegliere di preparare È
+        // scegliere il computer del bot). MAI se l'utente ha scelto esplicita-
+        // mente (sandbox.modeSet): una scelta esplicita non si ribalta. Annulla
+        // o errore NON la cambiano: resta finché l'utente non scelga diversamente
+        if (!deps.getSetting<boolean>('sandbox.modeSet', false)) {
+          deps.setSetting('sandbox.mode', 'box')
+        }
+        if (startFrom === 'ready' && state.phase === 'ready') return state
+        // The tool is there: a package left by a failed reopening is no longer needed.
+        if (startFrom !== 'checking-space' && startFrom !== 'awaiting-installer') {
+          try { unlinkSync(pkgPath()) } catch { /* none left */ }
+        }
         // OBD2: le righe PRIMA della partenza sono SALTATE, non fatte
         apply({ type: 'started', phase: startFrom, at: deps.now(), skipped: boxSetupSkippedRows(startFrom) })
         return await loop()
-      } finally {
-        running = false
-      }
+      })
     },
     async cancel(): Promise<BoxSetupState> {
       cancelCtl?.abort()
       apply({ type: 'cancel' }) // il riduttore la accetta solo dove ha senso
       // se un ciclo è in corsa gli si lascia il tempo di vederla
-      for (let i = 0; i < 1_000 && running; i++) await sleep(10)
+      for (let i = 0; i < 1_000 && current; i++) await sleep(10)
       return state
     },
     async retry(): Promise<BoxSetupState> {
-      if (state.phase !== 'error' && state.phase !== 'cancelled') return state
-      // The previous run may still be leaving its last wait.
-      for (let i = 0; i < 1_000 && running; i++) await sleep(10)
-      apply({ type: 'retry' })
-      return await this.start()
+      retrying ??= (async () => {
+        // The previous run may still be leaving its last step.
+        await current?.catch(() => undefined)
+        if (state.phase !== 'error' && state.phase !== 'cancelled') return state
+        apply({ type: 'retry' })
+        return await this.start()
+      })().finally(() => { retrying = null })
+      return await retrying
     },
     async openInstallerNow(): Promise<BoxSetupState> {
-      if (state.phase !== 'awaiting-installer') return state
-      if (!existsSync(pkgPath())) {
-        // The waiting loop notices either outcome: tool installed meanwhile, or download again.
-        if (!(await containerInstalled())) apply({ type: 'installer-missing' })
+      opening ??= (async () => {
+        if (state.phase !== 'awaiting-installer') return state
+        const startedAt = state.startedAt
+        if (!existsSync(pkgPath())) {
+          // The waiting loop notices either outcome: tool installed meanwhile, or download again.
+          if (!(await containerInstalled())) apply({ type: 'installer-missing' })
+          return state
+        }
+        const r = await deps.openInstaller(pkgPath())
+        // A late failure must not stop a preparation started after it.
+        if (!r.ok && state.startedAt === startedAt) installerOpenFailed(r.error ?? '')
         return state
-      }
-      const r = await deps.openInstaller(pkgPath())
-      if (!r.ok) installerOpenFailed(r.error ?? '')
-      return state
+      })().finally(() => { opening = null })
+      return await opening
     },
     async resumeAtBoot(): Promise<void> {
-      if (running || state.phase === 'idle') return
-      const [appleState, hasImage] = await Promise.all([
-        deps.engineState().catch(() => 'unsupported' as AppleEngineState),
-        deps.hasBoxImage().catch(() => false)
-      ])
-      const phase = boxSetupResumeFrom(state, appleState, hasImage)
-      if (!phase) return
-      // OBD2: le fasi del DOWNLOAD si RIDECIDONO col motore di adesso — se lo
-      // strumento è comparso mentre l'app era chiusa, le righe prima della
-      // partenza nuova sono SALTATE; le fasi oltre il pacchetto ripartono da
-      // sé e le righe restano quelle della corsa di prima (fatte o saltate)
-      const redecided = ['checking-space', 'downloading', 'verifying'].includes(state.phase)
-      running = true
-      try {
+      if (current || state.phase === 'idle') return
+      await exclusive(async () => {
+        const [appleState, hasImage] = await Promise.all([
+          deps.engineState().catch(() => 'unsupported' as AppleEngineState),
+          deps.hasBoxImage().catch(() => false)
+        ])
+        const phase = boxSetupResumeFrom(state, appleState, hasImage)
+        if (!phase) return
+        // OBD2: le fasi del DOWNLOAD si RIDECIDONO col motore di adesso — se lo
+        // strumento è comparso mentre l'app era chiusa, le righe prima della
+        // partenza nuova sono SALTATE; le fasi oltre il pacchetto ripartono da
+        // sé e le righe restano quelle della corsa di prima (fatte o saltate)
+        const redecided = ['checking-space', 'downloading', 'verifying'].includes(state.phase)
         apply({ type: 'started', phase, at: deps.now(), ...(redecided ? { skipped: boxSetupSkippedRows(phase) } : {}) })
         await loop()
-      } finally {
-        running = false
-      }
+      })
     }
   }
 }

@@ -25,7 +25,7 @@ import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { ChevronLeft, Server } from 'lucide-react'
 import { api } from '../../store'
-import type { ProviderKind, ProviderPublic } from '../../../../shared/types'
+import type { MainModel, ProviderKind, ProviderPublic } from '../../../../shared/types'
 import { providerLogoUrl, providerLogoSvg } from '../../lib/provider-logos'
 import { suggestedNameOf } from '../../lib/use-provider-setup'
 import { CONNECTABLE_KINDS } from '../../lib/model-select'
@@ -149,10 +149,18 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
       : code === 'unreachable' ? t`Il servizio non risponde`
         : t`La prova non è riuscita`
 
+  // What the name field shows, typed or suggested, is what gets saved.
+  const shownName = serverName.trim() || suggestedNameOf(effectiveBaseUrl)
+  const needsModelName = probe.ok === true && probe.models.length === 0
   const connect = async (): Promise<void> => {
     if (!kind) return
-    const id = await setup.save({ name: group === 'server' ? (serverName.trim() || 'Server') : undefined })
-    if (id) onSaved(id)
+    const id = await setup.save({ name: group === 'server' ? shownName || 'Server' : undefined })
+    if (!id) return
+    const model = manualModel.trim()
+    if (needsModelName && model && !(await api.settingsGet<MainModel | null>('models.main', null))) {
+      await api.settingsSet('models.main', { providerId: id, model, thinking: null })
+    }
+    onSaved(id)
   }
 
   const q = query.trim().toLowerCase()
@@ -333,10 +341,10 @@ export function AddProviderSheet({ initialKind, onClose, onSaved }: AddProviderS
             <Text size="small" tone="muted" shrink={false}><Trans>La chiave resta nel Portachiavi del Mac.</Trans></Text>
             <Button
               className="w-full"
-              disabled={busy || !probe.ok || !effectiveBaseUrl.trim() || (group === 'server' && !serverName.trim())}
+              disabled={busy || !probe.ok || !effectiveBaseUrl.trim() || (group === 'server' && !shownName) || (needsModelName && !manualModel.trim())}
               onClick={() => void connect()}
             >
-              <Trans>Collega {group === 'server' ? (serverName.trim() || t`il server`) : (KIND_LABELS[kind] ?? '')}</Trans>
+              <Trans>Collega {group === 'server' ? (shownName || t`il server`) : (KIND_LABELS[kind] ?? '')}</Trans>
             </Button>
           </div>
         )}

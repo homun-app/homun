@@ -254,6 +254,14 @@ describe('OAC3 answerOnboardingFocus: doppia scelta → un solo esito', () => {
     return card.id
   }
 
+  it('an interruption while it looks at the apps leaves the question open, not half answered', async () => {
+    const entryId = seedOpenCard()
+    const before = log.sends.length
+    await expect(answerOnboardingFocus({ ...deps, connectedAppIds: async () => { throw new Error('stopped') } }, entryId, 'posta')).rejects.toThrow('stopped')
+    expect(log.sends).toHaveLength(before)
+    expect(await answerOnboardingFocus(deps, entryId, 'posta')).toBe(true)
+  })
+
   it('doppia scelta sulla stessa card: la SECONDA non fa nulla (false), frasi e card app UNA volta sola', async () => {
     const entryId = seedOpenCard()
     const first = await answerOnboardingFocus(deps, entryId, 'posta')

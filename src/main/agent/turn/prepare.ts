@@ -163,7 +163,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       }
       appendSend(agentId,call,card,emit,{},opts.taskId)
     }
-    const plan = planResume(scopedEntries(), opening)
+    const plan = planResume(scopedEntries(), opening, opts.resume.heldUntil)
     for (const appr of plan.pendingApprovals) {
       setApprovalStatus(agentId, appr.id, 'expired', emit)
     }
@@ -171,7 +171,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       // il turno era già concluso: completa senza chiamare il modello
       // (l'evento di fine c'è già, a meno che il crash non precedesse la fase 3)
       const alreadyEnded = scopedEntries().some(
-        (e) => e.id > opts.resume!.entryId && e.kind === 'event' && e.meta?.turnEnd
+        (e) => e.id > Math.max(opening, opts.resume!.heldUntil ?? 0) && e.kind === 'event' && e.meta?.turnEnd
       )
       if (!alreadyEnded) endTurn(agentId, 'FINISHED', emit, opts.taskId)
       setStatus(agentId, 'idle', emit)
@@ -856,6 +856,13 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   const { messages, opening }: { messages: ChatMessage[]; opening?: ChatMessage } = lookAround
     ? { messages: [{ role: 'system', content: systemText }, { role: 'user', content: stampedUserContent(userText, Date.now(), sentZone, null) }] }
     : buildTurnMessages(systemText, turnEntries, images, { timeZone: sentZone, openingId: st.turnEntryId })
+  // A request that waited for a model can come after the answer to another
+  // one. Without this the conversation would end on that answer.
+  const heldUntil = opts.resume?.heldUntil
+  if (heldUntil !== undefined && turnEntries.some(e => e.id > st.turnEntryId && e.id <= heldUntil && e.meta?.turnEnd)) {
+    const waiting = String(turnEntries.find(e => e.id === st.turnEntryId)?.content ?? '')
+    messages.push({ role: 'user', content: `[System note: this earlier message waited until a model was connected, and this turn is for it. Carry it out now. If a reply above already did, say so in one short sentence and do not repeat any action.]\n\n${waiting}` })
+  }
 
   // fase skill (S7.3): il `/nome` all'inizio del messaggio dell'utente (o
   // del prompt di una routine) porta le istruzioni DENTRO il turno. Il

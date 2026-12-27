@@ -3,6 +3,7 @@ import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
 import * as providers from '../../main/agent/providers'
 import { releaseJobsHeldForModel } from '../../main/store/jobs'
+import { releaseWaitingRequests } from '../model-waiting'
 import type { AutoReviewSettings, MainModel, ProviderKind } from '../../shared/types'
 import { DEFAULT_AUTO_REVIEW } from '../../shared/types'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
@@ -56,13 +57,13 @@ export function providersMethods(ctx: ApiContext): Record<string, (params: unkno
   // startLocalModelDownload (l'unico punto di partenza di OGNI download:
   // Riprendi, Ricomincia e le strade future)
   void import('../local-model').then((lm) => {
-    lm.onLocalModelReady(() => {
-      void ensureLocalModelProvider()
+    lm.onLocalModelReady(async () => {
+      // Save the model first: the last step of the guide reads it.
+      await ensureLocalModelProvider()
       // OA3 (fase onboarding-a): il modello integrato pronto chiude il passo
       // model della guida da solo. OA5: e i messaggi in attesa ripartono
       opts.onboarding?.modelBecameReady()
-      const releasedLm = releaseJobsHeldForModel(db(), Date.now())
-      if (releasedLm > 0) console.log(`[sandbotd] ${releasedLm} messaggi in attesa ripartono col modello integrato`)
+      if (releaseWaitingRequests() > 0) worker.poke()
     })
   }).catch(() => undefined) // senza il modulo locale il demone parte lo stesso
 

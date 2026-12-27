@@ -188,14 +188,16 @@ export function insertFocusCardIfDue(deps: FocusFlowDeps): boolean {
  * risposta deterministica non si esegue due volte.
  */
 export function claimFocusAnswer(deps: FocusFlowDeps, entryId: number, code: FocusCode): boolean {
+  return deps.tx(() => claimInTx(deps, entryId, code))
+}
+
+function claimInTx(deps: FocusFlowDeps, entryId: number, code: FocusCode): boolean {
   const mainId = deps.getSetting<string | null>('mainAgentId', null) ?? ''
-  return deps.tx(() => {
-    const card = deps.getEntries(mainId).find((e) => e.id === entryId)
-    const meta = (card?.meta ?? {}) as { onboardingFocus?: boolean; respondedValue?: unknown; widgetDismissed?: boolean }
-    if (!card || meta.onboardingFocus !== true || meta.respondedValue !== undefined || meta.widgetDismissed) return false
-    deps.markWidgetResponded(mainId, entryId, code)
-    return true
-  })
+  const card = deps.getEntries(mainId).find((e) => e.id === entryId)
+  const meta = (card?.meta ?? {}) as { onboardingFocus?: boolean; respondedValue?: unknown; widgetDismissed?: boolean }
+  if (!card || meta.onboardingFocus !== true || meta.respondedValue !== undefined || meta.widgetDismissed) return false
+  deps.markWidgetResponded(mainId, entryId, code)
+  return true
 }
 
 /**
@@ -209,30 +211,33 @@ export function claimFocusAnswer(deps: FocusFlowDeps, entryId: number, code: Foc
  */
 export async function answerOnboardingFocus(deps: FocusFlowDeps, entryId: number, code: FocusCode): Promise<boolean> {
   const mainId = deps.getSetting<string | null>('mainAgentId', null) ?? ''
-  if (!claimFocusAnswer(deps, entryId, code)) return false
   const l = currentUserLanguage()
   const label = focusLabelOf(code, l)
-  const bot = deps.getAgent(mainId)
-  if (bot) deps.updateAgent(mainId, {
-    description: `${bot.description}\n${formatUi(ui(UI.onboardingFocusDescription, { focus: label }), l)}`.trim()
-  })
-  deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusChosen, { focus: label }), l) })
   const { loadAppCatalog } = await import('../shared/app-catalog')
-  const available = new Set(loadAppCatalog({ staticClientsReady: [] }).map((r) => r.id))
-  const cards = focusAppCards(code, { connected: await deps.connectedAppIds(), available })
-  if (cards.kind === 'cards') {
-    const rows = loadAppCatalog({ staticClientsReady: [] })
-    for (const appId of cards.apps) {
-      const row = rows.find((r) => r.id === appId)
-      if (!row) continue
-      deps.appendSystemSend(mainId, { type: 'connector', connectorId: row.id, name: row.name }, { onboardingApp: true })
+  const rows = loadAppCatalog({ staticClientsReady: [] })
+  const cards = focusAppCards(code, { connected: await deps.connectedAppIds(), available: new Set(rows.map((r) => r.id)) })
+  // The answer and everything that follows it are saved together: a restart in
+  // between would leave an answered card and no first job to choose.
+  return deps.tx(() => {
+    if (!claimInTx(deps, entryId, code)) return false
+    const bot = deps.getAgent(mainId)
+    if (bot) deps.updateAgent(mainId, {
+      description: `${bot.description}\n${formatUi(ui(UI.onboardingFocusDescription, { focus: label }), l)}`.trim()
+    })
+    deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusChosen, { focus: label }), l) })
+    if (cards.kind === 'cards') {
+      for (const appId of cards.apps) {
+        const row = rows.find((r) => r.id === appId)
+        if (!row) continue
+        deps.appendSystemSend(mainId, { type: 'connector', connectorId: row.id, name: row.name }, { onboardingApp: true })
+      }
+      deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusClosing), l) })
+    } else {
+      deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusAskAny), l) })
     }
-    deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusClosing), l) })
-  } else {
-    deps.appendSystemSend(mainId, { type: 'text', text: formatUi(ui(UI.onboardingFocusAskAny), l) })
-  }
-  deps.appendSystemSend(mainId, firstJobCard(code, l))
-  return true
+    deps.appendSystemSend(mainId, firstJobCard(code, l))
+    return true
+  })
 }
 
 /**

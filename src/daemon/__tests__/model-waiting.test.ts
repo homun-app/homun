@@ -7,7 +7,7 @@
 // runTurn senza modello è provato in loop.test.ts).
 import { describe, expect, it, beforeEach } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { JOBS_DDL, enqueueJob, listJobs, holdJobForModel, releaseJobsHeldForModel, HELD_FOR_MODEL_MS } from '../../main/store/jobs'
+import { JOBS_DDL, enqueueJob, listJobs, holdJobForModel, markJobHeldUntil, releaseJobsHeldForModel, HELD_FOR_MODEL_MS } from '../../main/store/jobs'
 import { JobWorker } from '../worker'
 import { makeJobRunner } from '../run-job'
 import { TurnHeldForModel } from '../../main/agent/turn-held'
@@ -18,6 +18,7 @@ let db: DatabaseSync
 beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(JOBS_DDL)
+  db.exec('CREATE TABLE entries (id INTEGER PRIMARY KEY, agent_id TEXT)')
 })
 
 describe('OA5 jobs puri: trattenere e rilasciare il job che aspetta il modello', () => {
@@ -39,6 +40,24 @@ describe('OA5 jobs puri: trattenere e rilasciare il job che aspetta il modello',
     const jobs = listJobs(db)
     expect(jobs.find((j) => j.id === held.id)!.run_at).toBe(2_000)
     expect(jobs.find((j) => j.id === normal.id)!.run_at).toBe(5_000)
+  })
+
+  it('only the assistants that have a model start again', () => {
+    for (const agentId of ['a_1', 'a_2']) enqueueJob(db, { agentId, kind: 'user-message', payload: { text: 'ciao', waitingModel: true }, runAt: 9_000_000_000_000, now: 1_000 })
+    expect(releaseJobsHeldForModel(db, 2_000, (id) => id === 'a_2')).toBe(1)
+    expect(listJobs(db).filter((j) => j.run_at === 2_000).map((j) => j.agent_id)).toEqual(['a_2'])
+  })
+
+  it('remembers where the transcript stood, once per wait', () => {
+    const { id } = enqueueJob(db, { agentId: 'a_1', kind: 'user-message', payload: { text: 'due', entryId: 2, heldForModel: true }, runAt: 1, now: 1 })!
+    const job = () => listJobs(db).find((j) => j.id === id)!
+    db.exec("INSERT INTO entries VALUES (2,'a_1'),(5,'a_1'),(9,'a_2')")
+    expect(markJobHeldUntil(db, job())).toBe(5)
+    db.exec("INSERT INTO entries VALUES (10,'a_1')")
+    expect(markJobHeldUntil(db, job())).toBe(5)
+    db.exec("UPDATE jobs SET status='leased', lease_until=2000")
+    holdJobForModel(db, job(), 1_000)
+    expect(job().payload.heldUntil).toBeUndefined()
   })
 
   it('HELD_FOR_MODEL_MS è lontano (un anno: nessun worker lo prende per caso)', () => {

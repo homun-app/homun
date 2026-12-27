@@ -10,7 +10,7 @@ import { guessEventStart } from '../shared/triggers'
 import { currentMission } from '../main/store/mission-context'
 import { assertAttempt } from '../main/store/attempt'
 import type { DatabaseSync } from 'node:sqlite'
-import { setJobEntryId, type Job, type RoutineTerminalFailure } from '../main/store/jobs'
+import { setJobEntryId, markJobHeldUntil, type Job, type RoutineTerminalFailure } from '../main/store/jobs'
 import { runTurn, interrupt, type RunTurnOptions } from '../main/agent/loop'
 import { runGroupTurnJob, defaultArmTimeout } from './group-runner'
 import { formatTriggerEvent } from '../shared/triggers'
@@ -88,7 +88,7 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // modello è già nel transcript e la riga «serve un modello» pure: la
     // ripresa è QUIET (niente notice di ripresa)
     const opts: RunTurnOptions = typeof job.payload.entryId === 'number'
-      ? { resume: { entryId: job.payload.entryId, ...(job.payload.heldForModel ? { quiet: true } : {}) } }
+      ? { resume: { entryId: job.payload.entryId, ...(job.payload.heldForModel ? { quiet: true, heldUntil: markJobHeldUntil(db, job) } : {}) } }
       : {}
     // al primo tentativo l'id dell'entry utente finisce nel payload del job
     const onTurnEntry = (entryId: number): void => setJobEntryId(db, job.id, entryId)

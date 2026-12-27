@@ -3096,10 +3096,6 @@ msgstr "checks the connected apps…"
 msgid "Controllo che sia autentico"
 msgstr "I check that it is authentic"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Controllo non riuscito"
-msgstr "Check failed"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "coordina"
 msgstr "coordinates"
@@ -13240,3 +13236,7 @@ msgstr "Without a model the bot can't answer you. You can choose one now, or lat
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobPrompt"
 msgstr "Want to see me at work? These need no connections."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Controllo non riuscito. Controlla la connessione, poi riprova."
+msgstr "The check did not work. Check your connection, then try again."

@@ -1798,6 +1798,23 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     expect(first.find((m) => m.role === 'tool')?.content).toContain('interrupted by a restart')
   })
 
+  it('the second request that waited for a model gets its own answer', async () => {
+    h.db.entries.push(
+      mkEntry(1, 'message', 'user', 'prima richiesta'),
+      mkEntry(2, 'message', 'user', 'seconda richiesta'),
+      mkEntry(3, 'message', 'assistant', 'ecco la prima'),
+      mkEntry(4, 'event', 'system', '', { turnEnd: 'FINISHED' })
+    )
+    h.db.nextId = 5
+    h.llm.queue = [{ text: 'ecco la seconda' }]
+    await runTurn(AGENT, 'seconda richiesta', emit, undefined, { resume: { entryId: 2, quiet: true, heldUntil: 4 } })
+    expect(h.llm.calls).toHaveLength(1)
+    const last = h.llm.calls[0]!.at(-1)!
+    expect(last.role).toBe('user')
+    expect(last.content).toContain('seconda richiesta')
+    expect(h.db.entries.some((e) => e.role === 'assistant' && e.content === 'ecco la seconda')).toBe(true)
+  })
+
   it('turno già concluso: la ripresa NON chiama il modello', async () => {
     h.db.entries.push(
       mkEntry(1, 'message', 'user', 'stato?'),

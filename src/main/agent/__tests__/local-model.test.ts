@@ -143,6 +143,15 @@ describe('fase locale (L3.4): download con server finto su 127.0.0.1', () => {
     expect(existsSync(part)).toBe(false)
   })
 
+  it('a download stopped after its last byte is checked and used, with no new request', async () => {
+    rmSync(join(MODELS_DIR, ENTRY.file), { force: true })
+    writeFileSync(join(MODELS_DIR, ENTRY.file + '.part'), GGUF)
+    seenRanges.length = 0
+    const r = await downloadLocalModel({ ...depsOf(), entry: ENTRY })
+    expect(seenRanges).toHaveLength(0)
+    expect(statSync(r.path).size).toBe(GGUF.length)
+  })
+
   it('sha256 SBAGLIATO: il .part si CANCELLA e l\'errore lo dice', async () => {
     serveWrongBytes = true
     // il server serve byte sbagliati SOLO dopo il byte 0: download da zero

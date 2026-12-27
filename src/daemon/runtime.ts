@@ -24,7 +24,8 @@ import {
   listAgents, listRoutines, updateRoutine, appendEntry, updateEntryMeta, updateAgent, listProviders, createAgent,
   setAgentStopperForDaemon as store_setAgentStopper
 } from '../main/store/db'
-import { requeueAllLeased, releaseJobsHeldForModel } from '../main/store/jobs'
+import { requeueAllLeased } from '../main/store/jobs'
+import { releaseWaitingRequests } from './model-waiting'
 import { acquireDaemonLock, releaseDaemonLock, writeDaemonInfo, removeDaemonInfo } from './daemon-files'
 import { startWsServer, generateToken, type WsRpcServer } from './ws-server'
 import { unlockChats, chatProtection, type ChatDialogs } from './chat-keys'
@@ -1269,11 +1270,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   void hasBoxImageNow().catch(() => undefined)
   // OA5 (fase onboarding-a): messaggi rimasti in attesa di un modello che nel
   // frattempo c'è già (per esempio salvato mentre l'app era chiusa): ripartono
-  const bootMain = getSetting<import('../shared/types').MainModel | null>('models.main', null)
-  if (bootMain && listProviders().some((p) => p.id === bootMain.providerId && p.enabled)) {
-    const released = releaseJobsHeldForModel(database, Date.now())
-    if (released > 0) console.log(`[sandbotd] ${released} messaggi in attesa ripartono: il modello c'è`)
-  }
+  releaseWaitingRequests()
 
   // autodiscovery dei provider locali silenziosa al boot (come faceva l'app)
   if (!opts.headlessTransport) {

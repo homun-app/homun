@@ -490,7 +490,7 @@ function GeneralTab() {
                 <>
                   {updateResult === 'current' && <Text as="span" size="inherit" tone="ok" shrink={false}><Trans>Aggiornato</Trans></Text>}
                   {updateResult === 'available' && <span><Trans>Versione nuova disponibile</Trans></span>}
-                  {updateResult === 'error' && <span><Trans>Controllo non riuscito</Trans></span>}
+                  {updateResult === 'error' && <span><Trans>Controllo non riuscito. Controlla la connessione, poi riprova.</Trans></span>}
                   <Button size="sm" disabled={updateBusy} onClick={() => void checkUpdates()}>
                     <Trans>Controlla aggiornamenti</Trans>
                   </Button>

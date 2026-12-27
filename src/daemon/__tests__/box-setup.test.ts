@@ -685,13 +685,35 @@ describe('OB1 createBoxSetup: l\'esecutore, dal download al ready', () => {
     void ctl.start()
     await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
     opens = false
-    expect((await ctl.openInstallerNow()).error).toMatchObject({ code: 'open' })
+    // two clicks, one attempt; the file stays where Apple's window may be reading it
+    const [again] = await Promise.all([ctl.openInstallerNow(), ctl.openInstallerNow()])
+    expect(again.error).toMatchObject({ code: 'open' })
+    expect(existsSync(h.opened[0]!)).toBe(true)
     opens = true
+    void ctl.retry()
     void ctl.retry()
     await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
     expect(downloads).toBe(1)
+    expect(h.opened).toHaveLength(2)
     h.containerAppears()
     await waitForState(ctl, (s) => s.phase === 'ready')
+  })
+
+  it('two clicks on Prepare start one preparation', async () => {
+    const h = harness()
+    const ctl = createBoxSetup(h.deps)
+    void ctl.start()
+    void ctl.start()
+    await waitForState(ctl, (s) => s.phase === 'awaiting-installer')
+    expect(h.events.filter((e) => e.type === 'box-setup' && e.setup.phase === 'checking-space')).toHaveLength(1)
+    expect(h.opened).toHaveLength(1)
+    h.containerAppears()
+    await waitForState(ctl, (s) => s.phase === 'ready')
+  })
+
+  it.each(['installing-kernel', 'building-image'] as const)('after a restart of the Mac during %s the service is turned on first', (phase) => {
+    expect(boxSetupResumeFrom(st({ phase }), 'stopped', false)).toBe('starting-service')
+    expect(boxSetupResumeFrom(st({ phase }), 'unsupported', false)).toBe(phase)
   })
 
   it('la ripresa del riavvio su awaiting-installer: stesso punto, NESSUN open automatico', async () => {

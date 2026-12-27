@@ -60,6 +60,9 @@ export async function downloadLocalModel(opts: {
   const partPath = finalPath + '.part'
   const url = opts.url ?? downloadUrlOf(entry)
   const have = existsSync(partPath) ? statSync(partPath).size : 0
+  // A restart can leave every byte on disk before the check. Asking for more
+  // would fail on every retry.
+  if (have >= entry.sizeBytes) return { path: await verifiedModel(entry, partPath, finalPath) }
   const headers: Record<string, string> = {}
   if (have > 0) headers.range = `bytes=${have}-`
   const res = await opts.fetch(url, { headers, signal: opts.signal })
@@ -101,6 +104,11 @@ export async function downloadLocalModel(opts: {
   }
   await out.close()
   if (opts.signal?.aborted) throw new Error('download cancelled')
+  return { path: await verifiedModel(entry, partPath, finalPath) }
+}
+
+/** Checks size and sha256, then gives the file its final name. A wrong file is deleted. */
+async function verifiedModel(entry: LocalCatalogEntry, partPath: string, finalPath: string): Promise<string> {
   // verifica finale: dimensione e sha256
   if (statSync(partPath).size !== entry.sizeBytes) {
     rmSync(partPath, { force: true })
@@ -112,7 +120,7 @@ export async function downloadLocalModel(opts: {
     throw new Error(`${entry.file}: wrong sha256 — the downloaded file is not the pinned one, .part deleted`)
   }
   renameSync(partPath, finalPath)
-  return { path: finalPath }
+  return finalPath
 }
 
 /** sha256 di un file (a stream: regge i 2,7 GB del GGUF). */

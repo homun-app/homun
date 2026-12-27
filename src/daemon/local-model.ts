@@ -8,7 +8,7 @@
 // Il server del bundle ufficiale si cerca dove l'app lo mette
 // (Resources/vendor/llama, extraResources) e in dev nella vendor/ del repo
 // (scripts/fetch-llama.mjs), come fa il motore Engramma col suo .node.
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, rmSync, statSync } from 'node:fs'
 import { totalmem } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -134,13 +134,19 @@ export async function ensureLocalTurnProvider(p: ProviderConfig): Promise<Provid
   return { ...p, baseUrl, apiKey }
 }
 
+/** What a paused download already keeps on disk. */
+function partialModelBytes(): number {
+  try { return statSync(localModelInstalledPath(localModelCatalogEntry(), localModelsDir()) + '.part').size } catch { return 0 }
+}
+
 // A retry must see space freed since the previous attempt, on the volume
 // where the model will actually be stored.
-export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes: number | null } {
+export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes: number | null; partialBytes: number } {
   return {
     arch: process.arch,
     ramGb: Math.floor(totalmem() / 1024 ** 3),
-    freeDiskBytes: freeDiskBytesOf(dataDir())
+    freeDiskBytes: freeDiskBytesOf(dataDir()),
+    partialBytes: partialModelBytes()
   }
 }
 

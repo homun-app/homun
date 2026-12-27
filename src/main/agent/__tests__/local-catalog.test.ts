@@ -68,6 +68,10 @@ describe('fase locale (L3.3): localEligibility — tutte le combinazioni', () =>
     }
   })
 
+  it('what a paused download already saved needs no room again', () => {
+    expect(localEligibility({ arch: 'arm64', ramGb: 32, freeDiskBytes: 3 * G, partialBytes: size - G }).status).toBe('ok')
+  })
+
   it('disco sconosciuto (null): non è no-space, decide la RAM', () => {
     expect(localEligibility({ arch: 'arm64', ramGb: 16, freeDiskBytes: null })).toEqual({ status: 'ok' })
     expect(localEligibility({ arch: 'arm64', ramGb: 8, freeDiskBytes: null }).status).toBe('discouraged')

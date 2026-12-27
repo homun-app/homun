@@ -29,6 +29,12 @@ describe('planResume (puro)', () => {
     expect(plan.pendingApprovals).toEqual([])
   })
 
+  it('a request that waited for a model is not finished by the turn of another one', () => {
+    const entries = [user, mk(2, 'message', 'user', 'altro'), mk(3, 'message', 'assistant', 'fatto'), mk(4, 'event', 'system', '', { turnEnd: 'FINISHED' })]
+    expect(planResume(entries, 2, 4).alreadyComplete).toBe(false)
+    expect(planResume([...entries, mk(5, 'event', 'system', '', { turnEnd: 'FINISHED' })], 2, 4).alreadyComplete).toBe(true)
+  })
+
   it('assistant vuoto (crash durante lo streaming) → NON concluso', () => {
     expect(planResume([user, mk(2, 'message', 'assistant', '')], 1).alreadyComplete).toBe(false)
   })

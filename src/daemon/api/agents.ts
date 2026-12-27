@@ -4,6 +4,7 @@ import { deliveryTransaction } from '../../main/store/delivery'
 import { approvalsMode } from '../../main/agent/auto-review'
 import { retireAgent } from './support'
 import { importPersonal } from '../../main/templates/personal'
+import { releaseWaitingRequests } from '../model-waiting'
 import { exportCopy, importCopy, previewCopy } from '../../main/templates/copy'
 import { importRole } from '../../main/templates/portable'
 import * as store from '../../main/store/db'
@@ -123,6 +124,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
         if (p.approvalMode === null) store.deleteSetting(key)
         else store.setSetting(key, p.approvalMode)
       }
+      if ((p.model !== undefined || p.providerId !== undefined) && releaseWaitingRequests() > 0) worker.poke()
       emit({ type: 'agents' })
     },
     // K2 (fase team-bot): eliminazione MORBIA — il turno si ferma, i job

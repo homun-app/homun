@@ -3096,10 +3096,6 @@ msgstr "controlla le app collegate…"
 msgid "Controllo che sia autentico"
 msgstr "Controllo che sia autentico"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Controllo non riuscito"
-msgstr "Controllo non riuscito"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "coordina"
 msgstr "coordina"
@@ -13240,3 +13236,7 @@ msgstr "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o 
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobPrompt"
 msgstr "Vuoi vedermi al lavoro? Per questi non serve collegare niente."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Controllo non riuscito. Controlla la connessione, poi riprova."
+msgstr "Controllo non riuscito. Controlla la connessione, poi riprova."

@@ -71,7 +71,7 @@ export type LocalEligibility =
   | { status: 'no-space'; neededGb: number; freeGb: number }
 
 export function localEligibility(
-  facts: { arch: string; ramGb: number; freeDiskBytes: number | null },
+  facts: { arch: string; ramGb: number; freeDiskBytes: number | null; partialBytes?: number },
   entry: LocalCatalogEntry = QWEN_35_4B
 ): LocalEligibility {
   if (facts.arch !== 'arm64') {
@@ -79,10 +79,12 @@ export function localEligibility(
     return { status: 'unsupported' }
   }
   const G = 1024 ** 3
-  if (facts.freeDiskBytes !== null && facts.freeDiskBytes < entry.sizeBytes + 2 * G) {
+  // What a paused download already saved does not need room again.
+  const needed = Math.max(0, entry.sizeBytes - (facts.partialBytes ?? 0)) + 2 * G
+  if (facts.freeDiskBytes !== null && facts.freeDiskBytes < needed) {
     return {
       status: 'no-space',
-      neededGb: Math.round(((entry.sizeBytes + 2 * G) / G) * 10) / 10,
+      neededGb: Math.round((needed / G) * 10) / 10,
       freeGb: Math.round((facts.freeDiskBytes / G) * 10) / 10
     }
   }

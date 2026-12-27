@@ -185,6 +185,8 @@ export interface RunTurnOptions {
     entryId: number
     /** OA5 (fase onboarding-a): ripresa di un job trattenuto per il modello — niente notice di ripresa */
     quiet?: boolean
+    /** The request waited for a model: what precedes this entry belongs to other turns. */
+    heldUntil?: number
   }
   /** Primo tentativo: chiamato con l'id dell'entry utente appena aggiunta, PRIMA del modello. */
   onTurnEntry?: (entryId: number) => void
