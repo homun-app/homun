@@ -621,9 +621,14 @@ try {
       const pillola = [...document.querySelectorAll('main button[aria-expanded]')].find((b) => b.querySelector('span.truncate'))
       const aside = document.querySelector('aside nav')?.closest('aside')
       const testata = document.querySelector('[data-col-head="chat"]')
-      return { finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : 0, testata: testata ? q(testata) : null, pannello: q(document.querySelector('[data-testid="bot-panel"]')), pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')), topSearch: q(document.querySelector('[data-testid="top-search"]')) }`)
+      // the pill is centred in what the floating buttons leave free, not in the whole column
+      const dentro = testata?.firstElementChild
+      const st = dentro ? getComputedStyle(dentro) : null
+      const r = dentro?.getBoundingClientRect()
+      const centro = r ? (r.left + parseFloat(st.paddingLeft) + r.right - parseFloat(st.paddingRight)) / 2 : null
+      return { centro, finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : 0, testata: testata ? q(testata) : null, pannello: q(document.querySelector('[data-testid="bot-panel"]')), pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')), topSearch: q(document.querySelector('[data-testid="top-search"]')) }`)
     const siToccano = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0
-    const alCentro = (m) => !!m.pillola && !!m.testata && m.testata.w > 0 && Math.abs(m.pillola.x + m.pillola.w / 2 - (m.testata.x + m.testata.w / 2)) <= 1
+    const alCentro = (m) => !!m.pillola && m.centro !== null && Math.abs(m.pillola.x + m.pillola.w / 2 - m.centro) <= 1
     const larga = await misuraPillola()
     const vp = await pageEval(`return { w: window.innerWidth, h: window.innerHeight }`)
     await setViewport(900, 640)
@@ -826,7 +831,10 @@ try {
   await openSettings()
   await waitDom(`document.body.textContent.includes('Generali')`, 8000)
   await clickText('Routine', { exact: true, scope: 'document.querySelector(\"[role=dialog]\") || document' })
-  const eliminaOk = await waitDom(`document.body.textContent.includes('Zampillo')`, 8000) && await clickText('elimina', { exact: true }) && await (async () => {
+  const eliminaOk = await waitDom(`document.body.textContent.includes('Zampillo')`, 8000) &&
+    // the actions of a routine are inside its row, closed until the person opens it
+    await pageEval(`const b = [...document.querySelectorAll('[data-testid="routine-row"]')].find((x) => x.textContent.includes('Zampillo'))?.querySelector('button'); b?.click(); return !!b`) &&
+    await clickText('elimina', { exact: true }) && await (async () => {
     for (let i = 0; i < 20; i++) {
       const rs = (await rpc(`listRoutines(${JSON.stringify(bot.id)})`).catch(() => null)) ?? []
       if (!rs.some((r) => r.title === 'Zampillo')) return true

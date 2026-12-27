@@ -532,7 +532,8 @@ try {
           const sws = [...dlg.querySelectorAll('[role="switch"]')].filter((el) => el.getClientRects().length > 0)
           return sws.map((sw) => {
             const spans = [...sw.querySelectorAll('span')].map((sp) => ({ el: sp, r: sp.getBoundingClientRect() }))
-            const track = spans.find((x) => x.r.width > x.r.height + 2)
+            // the catalogue switch: the button is the track, its only span is the thumb
+            const track = { r: sw.getBoundingClientRect() }
             const thumb = spans.find((x) => Math.abs(x.r.width - x.r.height) <= 1.5 && x.r.width >= 10)
             if (!track || !thumb) return { label: sw.getAttribute('aria-label'), missing: true }
             const trackCy = track.r.top + track.r.height / 2
@@ -752,15 +753,15 @@ try {
     await premiTasto(s, 'Escape', 'Escape', 27)
     await sleep(150)
 
-    // S1 (fase spazi): i titoli di gruppo di ModelSelect usano il livello label (11 px, peso 500, mono, maiuscolo; prima caption/semibold 12 px/600)
+    // the group titles use the label level of the catalogue: 14 px, weight 400, no capitals
     const groupsOk = geom.length >= 3
       && geom.every((g) => g.headRole !== 'option' && g.headText && g.groupRole === 'group' && g.ariaLabelledBy && g.ariaLabelledBy === g.headId)
-      && geom.every((g) => g.fontSize !== null && Math.abs(g.fontSize - 11) <= 0.5 && g.fontWeight === 500 && g.mono && g.uppercase)
+      && geom.every((g) => g.fontSize !== null && g.fontSize === 14 && g.fontWeight === 400 && !g.mono && !g.uppercase)
       && geom.slice(1).every((g) => g.gap !== null && g.gap >= 12)
       && !arrowCheck.hitHeader
-    check('R6 gruppi ModelSelect (spazio >=12px, stile label 11px/500/mono/uppercase, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
+    check('R6 gruppi ModelSelect (spazio >=12px, stile label 14px/400, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
   } catch (e) {
-    check('R6 gruppi ModelSelect (spazio >=12px, stile label 11px/500/mono/uppercase, aria-labelledby, frecce)', false, e.message)
+    check('R6 gruppi ModelSelect (spazio >=12px, stile label 14px/400, aria-labelledby, frecce)', false, e.message)
   }
 
   await chiudiImpostazioni(s)
