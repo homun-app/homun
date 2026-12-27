@@ -129,7 +129,7 @@ const statiDeiBot = (ctx) => withDb(s, (db) => {
   db.prepare('UPDATE agents SET status = ?, unread = ? WHERE id = ?').run('idle', 1, 'agent_asp_finito')
 })
 
-/** Le sezioni della scena: «Ricerche» APERTA (con le sue 2 righe), «Team» e «Bot» CHIUSE una sotto l'altra. */
+/** Le sezioni della scena: «Ricerche» APERTA (con le sue 2 righe), «Squadre» e «Bot» CHIUSE una sotto l'altra. */
 const statoSezioni = () => s.eval(`
   localStorage.setItem('sandbot:sidebar.sectionOpen.group.section.Ricerche', '1')
   localStorage.setItem('sandbot:sidebar.sectionOpen.group.teams', '0')
@@ -238,20 +238,24 @@ try {
   await s.puntatoreNeutro()
   await sleep(300)
 
-  // ---- Controllo 1: nessun bot-dot-color, side-robot o pallino colorato davanti alle righe delle chat ----
+  // ---- Controllo 1: davanti a ogni bot c'è il suo volto, 18 px; niente bot-dot-color, side-robot o pallini colorati ----
   const c1 = await s.eval(`
     const nav = document.querySelector('aside nav')
     const dots = nav.querySelectorAll('[data-testid="bot-dot-color"]').length
     const robots = nav.querySelectorAll('.side-robot').length
     const chatRows = [...nav.querySelectorAll('div[data-agent], div[data-group]')]
-    const mascotsInChatRows = chatRows.filter((r) => r.querySelector('.bot-svg')).length
+    const senzaVolto = [...nav.querySelectorAll('div[data-agent]')].filter((r) => {
+      const volto = r.querySelector('button')?.firstElementChild
+      const b = volto?.getBoundingClientRect()
+      return !b || volto.getAttribute('data-testid') === 'row-name' || Math.abs(b.width - 18) > 0.5 || Math.abs(b.height - 18) > 0.5
+    }).map((r) => r.getAttribute('data-agent'))
     const botDotStyles = chatRows.filter((r) => r.querySelector('[style*="--bot-dot-"]')).length
-    const ok = dots === 0 && robots === 0 && mascotsInChatRows === 0 && botDotStyles === 0
-    return { ok, dots, robots, mascotsInChatRows, botDotStyles }
+    const ok = dots === 0 && robots === 0 && senzaVolto.length === 0 && botDotStyles === 0
+    return { ok, dots, robots, senzaVolto, botDotStyles }
   `)
-  check('1. barra senza bot-dot-color, side-robot o pallini colorati nelle righe chat', c1.ok, JSON.stringify(c1))
+  check('1. ogni bot della barra ha il suo volto da 18, senza bot-dot-color, side-robot o pallini colorati', c1.ok, JSON.stringify(c1))
 
-  // ---- Controllo 2: ordine nav fissa sopra la prima chat, 24±1 px di spazio, nessun separator e nessun bordo superiore visibile ----
+  // ---- Controllo 2: ordine nav fissa sopra la prima chat, 20±1 px di spazio, nessun separator e una sola linea: quella sopra il nome, in fondo ----
   const c2 = await s.eval(`
     ${COLOR_HELPERS}
     const aside = document.querySelector('aside')
@@ -260,7 +264,7 @@ try {
       const txt = (b.textContent ?? '').replace(/\\d+$/, '').trim()
       return txt === label
     })
-    const names = ['Nuovo', 'Da approvare', 'Plugin', 'Attività', 'Libreria']
+    const names = ['Nuovo', 'Cerca', 'Da approvare', 'Libreria', 'Plugin', 'Attività']
     const navRects = names.map((n) => {
       const el = findNavBtn(n)
       const r = el?.getBoundingClientRect()
@@ -271,9 +275,9 @@ try {
     const allFound = navRects.every((x) => x.found) && firstChatTop !== null
     const ordered = allFound && navRects.every((x, i) => i === 0 || x.top >= navRects[i - 1].bottom - 0.5)
     const allAbove = allFound && navRects.every((x) => x.bottom <= firstChatTop + 0.5)
-    const libreriaBottom = navRects[navRects.length - 1]?.bottom ?? null
-    const gap = (libreriaBottom !== null && firstChatTop !== null) ? round1(firstChatTop - libreriaBottom) : null
-    const gapOk = gap !== null && Math.abs(gap - 24) <= 1
+    const navBottom = navRects[navRects.length - 1]?.bottom ?? null
+    const gap = (navBottom !== null && firstChatTop !== null) ? round1(firstChatTop - navBottom) : null
+    const gapOk = gap !== null && Math.abs(gap - 20) <= 1
     const separators = aside.querySelectorAll('[role="separator"]').length
     // una LINEA sopra (un divisore): bordo superiore visibile e nessun bordo a sinistra — il bordo intero di un campo o di un cerchio non è una linea
     const visibleTopBorders = [...aside.querySelectorAll('*')].filter((el) => {
@@ -283,81 +287,57 @@ try {
       if (parseFloat(cs.borderLeftWidth) > 0) return false
       const rgba = toRgba(cs.borderTopColor)
       return rgba && rgba[3] > 0
-    }).map((el) => el.tagName + (el.getAttribute('data-testid') ? '[' + el.getAttribute('data-testid') + ']' : '') + '.' + (el.className?.toString?.().slice(0, 40) ?? ''))
+    }).filter((el) => el !== aside.querySelector('[data-testid="account-name"]')?.parentElement).map((el) => el.tagName + (el.getAttribute('data-testid') ? '[' + el.getAttribute('data-testid') + ']' : '') + '.' + (el.className?.toString?.().slice(0, 40) ?? ''))
     const ok = allFound && ordered && allAbove && gapOk && separators === 0 && visibleTopBorders.length === 0
     return { ok, ordered, allAbove, gap, separators, visibleTopBorders, navRects, firstChatTop }
   `)
-  check('2. nav fissa sopra le chat, gap 24±1 px, 0 separator e 0 bordi superiori visibili', c2.ok, JSON.stringify(c2))
+  check('2. nav fissa sopra le chat, gap 20±1 px, 0 separator e nessuna linea oltre a quella sopra il nome', c2.ok, JSON.stringify(c2))
 
-  // ---- Controllo 3: bordo DESTRO del tempo uguale (±0.5 px) in tutte le righe con tempo, incluse lavora e aspetta; lavora HA il tempo ----
+  // ---- Controllo 3: le righe non portano l'ora; i segni di stato sono in colonna, a destra, dove al passaggio compare il «⋯» ----
   const c3 = await s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
-    const workingTime = nav.querySelector('[data-agent="agent_asp_lavora"] [data-testid="row-time"]')
-    const waitingTime = nav.querySelector('[data-agent="agent_asp_aspetta"] [data-testid="row-time"]')
-    const finishedTime = nav.querySelector('[data-agent="agent_asp_finito"] [data-testid="row-time"]')
-    const idleTime = nav.querySelector('[data-agent="agent_asp_sec1"] [data-testid="row-time"]')
-    const mainRow = nav.querySelector('[data-agent="${ctx.mainBot.id}"]')
-    const mainTime = mainRow?.querySelector('[data-testid="row-time"]') ??
-      [...(mainRow?.querySelectorAll('span') ?? [])].find((sp) => (sp.textContent ?? '').trim() === 'la tua chat') ?? null
-    const times = [...nav.querySelectorAll('[data-testid="row-time"]')]
-    if (mainTime && !times.includes(mainTime)) times.push(mainTime)
-    const items = times.map((el) => {
-      const r = el.getBoundingClientRect()
-      const agent = el.closest('[data-agent]')?.getAttribute('data-agent') ?? '?'
-      return { agent, text: (el.textContent ?? '').trim(), right: round1(r.right), rawRight: r.right }
+    const centro = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
+    const ore = nav.querySelectorAll('[data-testid="row-time"]').length
+    const items = [...nav.querySelectorAll('[data-testid="row-state"]:not(.sr-only)')].map((el) => {
+      const riga = el.closest('[data-agent], [data-group]')
+      const more = riga?.querySelector('[data-testid="row-more"]')
+      return { riga: riga?.getAttribute('data-agent') ?? riga?.getAttribute('data-group') ?? '?', cx: round1(centro(el)), dMore: more ? round1(Math.abs(centro(el) - centro(more))) : null }
     })
-    const rights = items.map((x) => x.rawRight)
-    const spread = rights.length > 0 ? Math.round((Math.max(...rights) - Math.min(...rights)) * 100) / 100 : null
-    const hasWorking = !!workingTime && (workingTime.textContent ?? '').trim().length > 0
-    const hasWaiting = !!waitingTime && (waitingTime.textContent ?? '').trim().length > 0
-    const hasFinished = !!finishedTime && (finishedTime.textContent ?? '').trim().length > 0
-    const hasIdle = !!idleTime && (idleTime.textContent ?? '').trim().length > 0
-    const ok = hasWorking && hasWaiting && hasFinished && hasIdle && items.length >= 6 && spread !== null && spread <= 0.5
-    return { ok, hasWorking, hasWaiting, hasFinished, hasIdle, count: items.length, spread, items: items.map(({ agent, text, right }) => ({ agent, text, right })) }
+    const spread = items.length > 0 ? round1(Math.max(...items.map((x) => x.cx)) - Math.min(...items.map((x) => x.cx))) : null
+    const ok = ore === 0 && items.length >= 2 && spread !== null && spread <= 0.5 && items.every((x) => x.dMore !== null && x.dMore <= 0.5)
+    return { ok, ore, spread, items }
   `)
-  check('3. bordo destro del tempo uguale (±0.5 px) ovunque, lavora e aspetta hanno il tempo', c3.ok, JSON.stringify(c3))
+  check('3. nessuna ora nelle righe; i segni di stato in colonna, al centro del «⋯» (±0.5 px)', c3.ok, JSON.stringify(c3))
 
-  // ---- Controllo 4 (chiaro e scuro): segni stato nella casella di sinistra, centro x = centro icone nav (±1), aspetta=6px --primary, finito=6px --muted-foreground, ferma vuota ----
+  // ---- Controllo 4 (chiaro e scuro): segni stato a destra del nome: aspetta=punto 7px --primary, lavora=cerchietto 8px --muted-foreground, finito=nome in evidenza (il segno resta per chi ascolta), ferma=niente ----
   const misuraC4 = () => s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
     const primary = resolveVarRgba('--primary')
     const muted = resolveVarRgba('--muted-foreground')
-    const navBtn = [...nav.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === 'Libreria')
-    const navSvg = navBtn?.querySelector('svg')
-    const navCx = navSvg ? navSvg.getBoundingClientRect().left + navSvg.getBoundingClientRect().width / 2 : null
-
     const inspectSign = (agentId) => {
       const row = nav.querySelector('[data-agent="' + agentId + '"]')
-      // il segno della casella di sinistra (variant="slot" di StateSign); a riposo il bottone Radix porta data-state="closed", che non è uno stato della riga
       const sign = row?.querySelector('[data-testid="row-state"]') ?? null
-      if (!sign) return { found: false }
-      const sr = sign.getBoundingClientRect()
-      const cx = sr.left + sr.width / 2
-      const dot = sign.querySelector('.state-slot-dot')
-      const arc = sign.querySelector('.state-slot-arc')
-      const ring = sign.querySelector('svg')
-      const dr = dot ? dot.getBoundingClientRect() : null
-      // la misura di LAYOUT del cerchio (il riquadro trasformato di un cerchio che gira è più largo di 12)
-      const ringW = ring ? round1(parseFloat(getComputedStyle(ring).width)) : null
-      const ringH = ring ? round1(parseFloat(getComputedStyle(ring).height)) : null
-      const bgCss = dot ? getComputedStyle(dot).backgroundColor : arc ? getComputedStyle(arc).stroke : null
-      const bgRgba = bgCss ? toRgba(bgCss) : null
+      const nome = row?.querySelector('[data-testid="row-name"]') ?? null
+      if (!sign || !nome) return { found: false }
+      const dot = sign.querySelector('.state-slot-dot, .state-slot-work')
+      const dr = dot?.getBoundingClientRect() ?? null
+      const cs = dot ? getComputedStyle(dot) : null
+      const css = cs ? (dot.classList.contains('state-slot-work') ? cs.borderTopColor : cs.backgroundColor) : null
+      const rgba = css ? toRgba(css) : null
       return {
         found: true,
         state: sign.getAttribute('data-state'),
         aria: sign.getAttribute('aria-label'),
-        cx: round1(cx),
-        dx: navCx !== null ? round1(cx - navCx) : null,
-        dotW: dr ? round1(dr.width) : null,
-        dotH: dr ? round1(dr.height) : null,
-        ringW,
-        ringH,
-        bgCss,
-        bgRgba,
-        isPrimary: sameRgb(bgRgba, primary.rgba),
-        isMuted: sameRgb(bgRgba, muted.rgba)
+        soloLetto: sign.classList.contains('sr-only'),
+        aDestra: sign.getBoundingClientRect().left >= nome.getBoundingClientRect().right - 0.5,
+        w: dr ? round1(dr.width) : null,
+        h: dr ? round1(dr.height) : null,
+        peso: getComputedStyle(nome).fontWeight,
+        css,
+        isPrimary: sameRgb(rgba, primary.rgba),
+        isMuted: sameRgb(rgba, muted.rgba)
       }
     }
 
@@ -365,53 +345,48 @@ try {
     const aspetta = inspectSign('agent_asp_aspetta')
     const finito = inspectSign('agent_asp_finito')
 
-    // riga ferma: la casella di sinistra deve essere vuota
+    // riga ferma: solo volto e nome
     const idleRow = nav.querySelector('[data-agent="agent_asp_sec1"]')
-    const idleBtn = idleRow?.querySelector('button')
-    const idleSlot = idleBtn?.firstElementChild ?? null
-    const idleSlotChildren = idleSlot ? idleSlot.children.length : -1
-    const idleSlotText = idleSlot ? (idleSlot.textContent ?? '').trim() : ''
-    const idleEmpty = !!idleSlot && idleSlotChildren === 0 && idleSlotText === '' && !idleRow.querySelector('[data-testid="row-state"], .side-sign, [data-testid="bot-dot-color"]')
+    const idleEmpty = !!idleRow?.querySelector('[data-testid="row-name"]') && !idleRow.querySelector('[data-testid="row-state"], .side-sign, [data-testid="bot-dot-color"]')
 
-    const lavoraOk = lavora.found && lavora.state === 'lavora' && lavora.dx !== null && Math.abs(lavora.dx) <= 1 && lavora.isPrimary && Math.abs(lavora.ringW - 12) <= 0.5 && Math.abs(lavora.ringH - 12) <= 0.5
-    const aspettaOk = aspetta.found && aspetta.state === 'aspetta-te' && aspetta.dx !== null && Math.abs(aspetta.dx) <= 1 && Math.abs(aspetta.dotW - 6) <= 0.5 && Math.abs(aspetta.dotH - 6) <= 0.5 && aspetta.isPrimary
-    const finitoOk = finito.found && finito.state === 'finito' && finito.dx !== null && Math.abs(finito.dx) <= 1 && Math.abs(finito.dotW - 6) <= 0.5 && Math.abs(finito.dotH - 6) <= 0.5 && finito.isMuted
+    const misura = (x, px) => x.w !== null && Math.abs(x.w - px) <= 0.5 && Math.abs(x.h - px) <= 0.5
+    const lavoraOk = lavora.found && lavora.state === 'lavora' && lavora.aDestra && misura(lavora, 8) && lavora.isMuted && lavora.peso === '400'
+    const aspettaOk = aspetta.found && aspetta.state === 'aspetta-te' && aspetta.aDestra && misura(aspetta, 7) && aspetta.isPrimary && aspetta.peso === '400'
+    const finitoOk = finito.found && finito.state === 'finito' && finito.aria === 'finito' && finito.soloLetto && finito.w === null && finito.peso === '600'
     return {
       ok: lavoraOk && aspettaOk && finitoOk && idleEmpty,
-      navCx: navCx !== null ? round1(navCx) : null,
       primaryCss: primary.css,
       mutedCss: muted.css,
       lavoraOk, lavora,
       aspettaOk, aspetta,
       finitoOk, finito,
-      idleEmpty, idleSlotChildren
+      idleEmpty
     }
   `)
   const c4Chiaro = await misuraC4()
   await s.tema('scuro')
   const c4Scuro = await misuraC4()
   await s.tema('chiaro')
-  check('4. segni stato a sinistra (centro=nav ±1, aspetta 6px --primary, finito 6px muted, ferma vuota)', c4Chiaro.ok && c4Scuro.ok, JSON.stringify({ chiaro: c4Chiaro, scuro: c4Scuro }))
+  check('4. segni stato a destra (aspetta 7px --primary, lavora 8px muted, finito col nome in evidenza, ferma senza segno)', c4Chiaro.ok && c4Scuro.ok, JSON.stringify({ chiaro: c4Chiaro, scuro: c4Scuro }))
 
-  // ---- Controllo 5: passaggio del mouse su una riga: tempo visibility:hidden stesso riquadro, nome fermo ±0.5, ⋯ visibile dentro la riga a destra ----
+  // ---- Controllo 5: passaggio del mouse su una riga che lavora: il segno esce, il nome non si sposta, ⋯ visibile dentro la riga a destra ----
   await s.puntatoreNeutro()
   await sleep(150)
   const c5Before = await s.eval(`
     ${COLOR_HELPERS}
-    const row = document.querySelector('aside nav [data-agent="agent_asp_sec1"]')
-    const time = row?.querySelector('[data-testid="row-time"]')
+    const row = document.querySelector('aside nav [data-agent="agent_asp_lavora"]')
+    const segno = row?.querySelector('[data-testid="row-state"]')
     const more = row?.querySelector('[data-testid="row-more"]')
-    const nameEl = [...(row?.querySelectorAll('button span') ?? [])].find((sp) => (sp.textContent ?? '').trim() === 'Concorrenti')
-    if (!row || !time || !more || !nameEl) return { ok: false, motivo: 'elementi mancanti' }
+    const nameEl = row?.querySelector('[data-testid="row-name"]')
+    if (!row || !segno || !more || !nameEl) return { ok: false, motivo: 'elementi mancanti' }
     const rr = row.getBoundingClientRect()
-    const tr = time.getBoundingClientRect()
     const nr = nameEl.getBoundingClientRect()
     return {
       ok: true,
       cx: Math.round(rr.left + rr.width / 2),
       cy: Math.round(rr.top + rr.height / 2),
       row: { left: rr.left, right: rr.right, top: rr.top, bottom: rr.bottom },
-      time: { left: tr.left, top: tr.top, width: tr.width, height: tr.height, vis: getComputedStyle(time).visibility },
+      segnoVisibile: segno.getClientRects().length > 0,
       name: { left: nr.left, top: nr.top, width: nr.width },
       moreOpacityBefore: parseFloat(getComputedStyle(more).opacity)
     }
@@ -422,18 +397,17 @@ try {
     await s.mouse({ type: 'mouseMoved', x: c5Before.cx, y: c5Before.cy, button: 'none', buttons: 0 })
     await sleep(250)
     const c5After = await s.eval(`
-      const row = document.querySelector('aside nav [data-agent="agent_asp_sec1"]')
-      const time = row.querySelector('[data-testid="row-time"]')
+      const row = document.querySelector('aside nav [data-agent="agent_asp_lavora"]')
+      const segno = row.querySelector('[data-testid="row-state"]')
       const more = row.querySelector('[data-testid="row-more"]')
-      const nameEl = [...row.querySelectorAll('button span')].find((sp) => (sp.textContent ?? '').trim() === 'Concorrenti')
+      const nameEl = row.querySelector('[data-testid="row-name"]')
       const rr = row.getBoundingClientRect()
-      const tr = time.getBoundingClientRect()
       const nr = nameEl.getBoundingClientRect()
       const mr = more.getBoundingClientRect()
       const ms = getComputedStyle(more)
       return {
         row: { left: rr.left, right: rr.right, top: rr.top, bottom: rr.bottom },
-        time: { left: tr.left, top: tr.top, width: tr.width, height: tr.height, vis: getComputedStyle(time).visibility },
+        segnoVisibile: segno.getClientRects().length > 0,
         name: { left: nr.left, top: nr.top, width: nr.width },
         more: { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom, opacity: parseFloat(ms.opacity), vis: ms.visibility }
       }
@@ -441,22 +415,23 @@ try {
     await s.puntatoreNeutro()
     await sleep(100)
     const sameBox = (a, b, keys) => keys.every((k) => Math.abs(a[k] - b[k]) <= 0.5)
-    const timeHiddenSame = c5After.time.vis === 'hidden' && sameBox(c5Before.time, c5After.time, ['left', 'top', 'width', 'height'])
-    const nameStill = sameBox(c5Before.name, c5After.name, ['left', 'top', 'width'])
+    const segnoEsce = c5Before.segnoVisibile && c5Before.moreOpacityBefore < 0.1 && !c5After.segnoVisibile
+    // il nome resta dov'è: può solo accorciarsi per far posto al «⋯»
+    const nameStill = sameBox(c5Before.name, c5After.name, ['left', 'top']) && c5After.name.left + c5After.name.width <= c5After.more.left + 0.5
     const moreInsideRight = c5After.more.opacity > 0.9 && c5After.more.vis === 'visible' &&
       c5After.more.left >= c5After.row.left - 0.5 && c5After.more.right <= c5After.row.right + 0.5 &&
       c5After.more.top >= c5After.row.top - 0.5 && c5After.more.bottom <= c5After.row.bottom + 0.5 &&
       c5After.more.left > c5After.name.left
-    c5Ok = timeHiddenSame && nameStill && moreInsideRight
-    c5Detail = { timeHiddenSame, nameStill, moreInsideRight, before: c5Before, after: c5After }
+    c5Ok = segnoEsce && nameStill && moreInsideRight
+    c5Detail = { segnoEsce, nameStill, moreInsideRight, before: c5Before, after: c5After }
   }
-  check('5. hover riga: tempo visibility:hidden stesso riquadro, nome fermo ±0.5, ⋯ visibile a destra dentro la riga', c5Ok, JSON.stringify(c5Detail))
+  check('5. hover riga: il segno esce, nome fermo ±0.5, ⋯ visibile a destra dentro la riga', c5Ok, JSON.stringify(c5Detail))
 
-  // ---- Controllo 6: titoli di sezione (barra e pannello): mono, uppercase, 11px, muted-foreground, freccetta a destra del testo ----
+  // ---- Controllo 6: titoli di sezione: nella barra 13px, muted-foreground, scritti come sono e senza freccetta; nel pannello mono, uppercase, 11px, freccetta a destra ----
   const c6 = await s.eval(`
     ${COLOR_HELPERS}
     const muted = resolveVarRgba('--muted-foreground')
-    const checkHead = (el, requireChevron) => {
+    const checkHead = (el, barra) => {
       // trova l'elemento con il testo del titolo (non il contatore, non il riassunto)
       const labelEl = el.querySelector('[data-testid="section-title-text"], .text-label') ??
         [...el.querySelectorAll('span')].find((sp) => !sp.querySelector('svg') && (sp.textContent ?? '').trim().length > 0) ?? el
@@ -471,11 +446,10 @@ try {
       const txtBox = textBoxOf(labelEl)
       const svg = el.querySelector('svg')
       const svgRect = svg ? svg.getBoundingClientRect() : null
-      const chevronOk = svgRect
-        ? (txtBox ? svgRect.left >= txtBox.right - 1 : false)
-        : !requireChevron
+      const chevronOk = svgRect ? !barra && !!txtBox && svgRect.left >= txtBox.right - 1 : true
+      const stile = barra ? !isMono && cs.textTransform === 'none' && Math.abs(fs - 13) <= 0.5 : isMono && isUpper && is11
       return {
-        ok: isMono && isUpper && is11 && isMuted && chevronOk,
+        ok: stile && isMuted && chevronOk,
         text: (labelEl.textContent ?? '').trim(),
         fontFamily: cs.fontFamily.slice(0, 40),
         textTransform: cs.textTransform,
@@ -496,9 +470,9 @@ try {
 
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sidebar: sideRes, panel: panelRes }
   `)
-  check('6. titoli di sezione (barra e pannello): mono, uppercase, 11px, muted-foreground, freccetta a destra', c6.ok, JSON.stringify(c6))
+  check('6. titoli di sezione: barra 13px muted senza freccetta; pannello mono, uppercase, 11px, muted, freccetta a destra', c6.ok, JSON.stringify(c6))
 
-  // ---- Controllo 7: due sezioni chiuse una sotto l'altra: 32±1 px tra le cime; dopo sezione aperta: 20±1 px di spazio in più ----
+  // ---- Controllo 7: due sezioni chiuse una sotto l'altra: 52±1 px tra le cime (34 + 18); dopo sezione aperta: 18±1 px di spazio ----
   const c7 = await s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
@@ -515,13 +489,13 @@ try {
     const h2Top = head2 ? round1(head2.getBoundingClientRect().top) : null
     const closedStep = (h1Top !== null && h2Top !== null) ? round1(h2Top - h1Top) : null
     const gapAfterOpen = (lastRowBottom !== null && h1Top !== null) ? round1(h1Top - lastRowBottom) : null
-    const closedOk = closedStep !== null && Math.abs(closedStep - 32) <= 1
-    const openGapOk = gapAfterOpen !== null && Math.abs(gapAfterOpen - 20) <= 1
+    const closedOk = closedStep !== null && Math.abs(closedStep - 52) <= 1
+    const openGapOk = gapAfterOpen !== null && Math.abs(gapAfterOpen - 18) <= 1
     return { ok: closedOk && openGapOk, closedStep, gapAfterOpen, closedOk, openGapOk, openRowCount: openRows.length }
   `)
-  check('7. sezioni chiuse consecutive: 32±1 px tra le cime; dopo sezione aperta: 20±1 px di spazio', c7.ok, JSON.stringify(c7))
+  check('7. sezioni chiuse consecutive: 52±1 px tra le cime; dopo sezione aperta: 18±1 px di spazio', c7.ok, JSON.stringify(c7))
 
-  // ---- Controllo 8: ogni riga e ogni titolo di sezione della barra e del pannello è alto 32±1 px ----
+  // ---- Controllo 8: ogni riga e ogni titolo della barra è alto 34±1 px; nel pannello i titoli 32±1 ----
   const c8 = await s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
@@ -535,7 +509,7 @@ try {
       tag: el.getAttribute('data-agent') ?? el.getAttribute('data-section-head') ?? (el.textContent ?? '').trim().slice(0, 20),
       h: round1(el.getBoundingClientRect().height)
     }))
-    const sideBad = sideH.filter((x) => Math.abs(x.h - 32) > 1)
+    const sideBad = sideH.filter((x) => Math.abs(x.h - 34) > 1)
     const sidebarOk = sideH.length >= 10 && sideBad.length === 0
 
     const panel = document.querySelector('[data-testid="bot-panel"]')
@@ -550,16 +524,16 @@ try {
     const panelOk = panelH.length >= 4 && panelBad.length === 0
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sideCount: sideH.length, sideBad, panelCount: panelH.length, panelBad }
   `)
-  check('8. barra 32±1 px · pannello: titoli 32±1 px, righe 36±1 px (G2: prima 32)', c8.ok, JSON.stringify(c8))
+  check('8. barra 34±1 px · pannello: titoli 32±1 px, righe 36±1 px (G2: prima 32)', c8.ok, JSON.stringify(c8))
 
-  // ---- Controllo 9: bordo dei 20 px (barra: icone nav e titoli sezione a 20±1, nomi chat a 44±1; pannello: titoli sezione, testo stato, icona Computer a 20±1) ----
+  // ---- Controllo 9: bordi di sinistra (barra: icone nav e titoli sezione a 18±1, nomi chat a 46±1; pannello: titoli sezione, testo stato, icona Computer a 20±1) ----
   const c9 = await s.eval(`
     ${COLOR_HELPERS}
     const aside = document.querySelector('aside')
     const nav = aside.querySelector('nav')
     const asideLeft = aside.getBoundingClientRect().left
 
-    const navLabels = ['Nuovo', 'Da approvare', 'Plugin', 'Attività', 'Libreria']
+    const navLabels = ['Nuovo', 'Cerca', 'Da approvare', 'Libreria', 'Plugin', 'Attività']
     const navIconXs = navLabels.map((lbl) => {
       const b = [...nav.querySelectorAll('button')].find((x) => (x.textContent ?? '').replace(/\\d+$/, '').trim() === lbl)
       const svg = b?.querySelector('svg')
@@ -574,14 +548,14 @@ try {
     const chatNameXs = [...nav.querySelectorAll('div[data-agent]')].map((row) => {
       const btn = row.querySelector('button')
       const nameSpan = btn?.querySelector('[data-testid="row-name"]') ??
-        [...(btn?.querySelectorAll('span') ?? [])].find((sp) => !sp.querySelector('span, svg') && (sp.textContent ?? '').trim().length > 0 && (sp.textContent ?? '').trim() !== 'la tua chat' && sp.getAttribute('data-testid') !== 'row-time')
+        [...(btn?.querySelectorAll('span') ?? [])].find((sp) => !sp.querySelector('span, svg') && (sp.textContent ?? '').trim().length > 0 && (sp.textContent ?? '').trim() !== 'la tua chat')
       const tb = textBoxOf(nameSpan)
       return { id: row.getAttribute('data-agent'), text: (nameSpan?.textContent ?? '').trim(), x: tb ? round1(tb.left - asideLeft) : null }
     })
 
-    const navIconsOk = navIconXs.every((i) => i.x !== null && Math.abs(i.x - 20) <= 1)
-    const sideTitlesOk = sideTitleXs.length >= 3 && sideTitleXs.every((i) => i.x !== null && Math.abs(i.x - 20) <= 1)
-    const chatNamesOk = chatNameXs.length >= 6 && chatNameXs.every((i) => i.x !== null && Math.abs(i.x - 44) <= 1)
+    const navIconsOk = navIconXs.every((i) => i.x !== null && Math.abs(i.x - 18) <= 1)
+    const sideTitlesOk = sideTitleXs.length >= 3 && sideTitleXs.every((i) => i.x !== null && Math.abs(i.x - 18) <= 1)
+    const chatNamesOk = chatNameXs.length >= 6 && chatNameXs.every((i) => i.x !== null && Math.abs(i.x - 46) <= 1)
     const sidebarOk = navIconsOk && sideTitlesOk && chatNamesOk
 
     const panel = document.querySelector('[data-testid="bot-panel"]')
@@ -612,7 +586,7 @@ try {
       panel: { panelTitlesOk, statusXOk, compXOk, panelTitleXs, statusX, compX }
     }
   `)
-  check('9. bordo dei 20 px (barra: nav/titoli 20±1, nomi chat 44±1; pannello: titoli/stato/Computer 20±1)', c9.ok, JSON.stringify(c9))
+  check('9. bordi di sinistra (barra: nav/titoli 18±1, nomi chat 46±1; pannello: titoli/stato/Computer 20±1)', c9.ok, JSON.stringify(c9))
 
   // ---- Controllo 10: intestazione pannello senza nome del bot; pillola modello non troncata con glm-5.3-flash; mascotte ≤ 16 px ----
   const c10 = await s.eval(`
@@ -705,7 +679,7 @@ try {
   `)
   check('13. sezioni vuote: riassunto sulla riga del titolo, 0 freccette, 0 righe sotto, niente frasi vecchie', c13.ok, JSON.stringify(c13))
 
-  // ---- Controllo 14 (chiaro e scuro): nome riga selezionata e scheda attiva in --primary; scheda attiva senza sottolineatura ----
+  // ---- Controllo 14 (chiaro e scuro): riga selezionata col fondo --sidebar-accent e il nome normale; scheda attiva in --primary; scheda attiva senza sottolineatura ----
   const misuraC14 = () => s.eval(`
     ${COLOR_HELPERS}
     const primary = resolveVarRgba('--primary')
@@ -713,8 +687,8 @@ try {
     const mainName = mainRow?.querySelector('[data-testid="row-name"]') ??
       [...(mainRow?.querySelectorAll('button span') ?? [])].find((sp) => (sp.textContent ?? '').trim() === ${JSON.stringify(ctx.mainName)})
     const mainCs = mainName ? getComputedStyle(mainName) : null
-    const mainRgba = mainCs ? toRgba(mainCs.color) : null
-    const sidebarOk = !!mainCs && sameRgb(mainRgba, primary.rgba) && parseInt(mainCs.fontWeight, 10) >= 500
+    const mainBg = mainRow ? getComputedStyle(mainRow).backgroundColor : null
+    const sidebarOk = !!mainCs && sameRgb(toRgba(mainBg), resolveVarRgba('--sidebar-accent').rgba) && mainCs.fontWeight === '400'
 
     const activeTab = document.querySelector('[data-testid="bot-panel"] [role="tablist"] [role="tab"][aria-selected="true"]')
     const tabCs = activeTab ? getComputedStyle(activeTab) : null
@@ -738,7 +712,7 @@ try {
       ok: sidebarOk && panelOk,
       sidebarOk, panelOk,
       primaryCss: primary.css,
-      mainColor: mainCs?.color ?? null,
+      mainBg,
       mainWeight: mainCs?.fontWeight ?? null,
       tabColor: tabCs?.color ?? null,
       tabBorderW, noBorderBottom, noPseudo
@@ -748,7 +722,7 @@ try {
   await s.tema('scuro')
   const c14Scuro = await misuraC14()
   await s.tema('chiaro')
-  check('14. riga selezionata e scheda attiva in --primary, scheda attiva senza sottolineatura (chiaro e scuro)', c14Chiaro.ok && c14Scuro.ok, JSON.stringify({ chiaro: c14Chiaro, scuro: c14Scuro }))
+  check('14. riga selezionata col fondo --sidebar-accent e nome normale; scheda attiva in --primary, scheda attiva senza sottolineatura (chiaro e scuro)', c14Chiaro.ok && c14Scuro.ok, JSON.stringify({ chiaro: c14Chiaro, scuro: c14Scuro }))
 
   // ---- Controllo 15: contrasto --primary-foreground su --primary ≥ 4.5 (chiaro e scuro) ----
   const misuraC15 = () => s.eval(`

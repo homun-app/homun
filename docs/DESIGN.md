@@ -344,7 +344,7 @@ Gallery: dialogo-nuovo, impostazioni-generali.
 
 ### dropdown-menu
 The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px high in `text-body` with radius 8, 10 px at the sides, 18 px icons and 4 px between one item and the next, so two hovers never touch. Destructive variant (the red word), checkbox and radio with a drawn mark, `text-small` grey group labels, shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it for always-visible actions (button) or for tabs (UnderlineTabs).
-Gallery: menu-account, chat (the «Ragiona» menu — “Reason”).
+Gallery: chat (the «Ragiona» menu — “Reason”).
 
 ### card
 The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). Do not use it for lists (flush rows: ListGroup) or for menus (popover).

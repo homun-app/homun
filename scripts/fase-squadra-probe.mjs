@@ -414,7 +414,7 @@ try {
   // =========== 4. il pannello del team (Q5) e la schermata Autonomia (Q1) ===========
   // B1: idem — anche «Torna alla squadra» deve riportare alla chat della
   // squadra: era un waitDom ignorato, ora è un check
-  check('Q5: «Torna al team» riporta alla chat del team (composer)', await clickTesto('Torna al team', { exact: true }) &&
+  check('Q5: «Torna alla squadra» riporta alla chat del team (composer)', await clickTesto('Torna alla squadra', { exact: true }) &&
     await sonda.attendi(`!!document.querySelector('form textarea')`, { entro: 5_000, motivo: 'il composer del team' }).catch(() => false))
   await waitQuiet()
   // il pannello del team: il bottone PanelRight da chiuso, ALTRIMENTI la

@@ -311,9 +311,9 @@ try {
   // il tasto destro sul TEAM: lo stesso menu, con anche le impostazioni
   await closeMenus()
   check('K2: il tasto destro sulla riga del team apre il menu', await contextMenuOn(moreTeam) &&
-    await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Apri impostazioni del team')`, 5_000))
+    await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Apri impostazioni della squadra')`, 5_000))
   const teamItems = await menuItems()
-  check('K2: il menu del team ha anche «Apri impostazioni del team»', teamItems.includes('Apri impostazioni del team') && teamItems.includes('Archivia'), JSON.stringify(teamItems))
+  check('K2: il menu del team ha anche «Apri impostazioni della squadra»', teamItems.includes('Apri impostazioni della squadra') && teamItems.includes('Archivia'), JSON.stringify(teamItems))
   await closeMenus()
 
   // =========== 2. Rinomina (dal menu): campo in linea, Invio salva ===========
@@ -403,27 +403,26 @@ try {
   if (!(await waitDom(`[...document.querySelectorAll('aside nav button')].some((b) => b.textContent.trim().startsWith('Weekend Torino'))`, 5_000))) {
     check('K3: setup — il team torna in barra per le prove del clic', false, 'team non ripristinato')
   } else {
-    // clic sul NOME di un team NON attivo: apre la chat E mostra i membri
+    // clic sul NOME: apre la chat e basta; i membri li apre e li chiude solo la freccia
     const teamNameBtn = await pageEval(`
-      const rows = [...document.querySelectorAll('aside nav button')]
-      const b = rows.find((x) => x.textContent.trim().startsWith('Weekend Torino'))
+      const b = document.querySelector('[data-group="${group.id}"] [data-testid="row-name"]')
       if (!b) return null
       b.click()
       return true
     `)
-    check('K3: clic sul nome del team non attivo → la chat del team E i membri', teamNameBtn === true &&
+    check('K3: clic sul nome del team non attivo → la chat del team, coi membri ancora chiusi', teamNameBtn === true &&
       await waitDom(`document.querySelector('form textarea') && (document.querySelector('form textarea').placeholder ?? '').includes('Scrivi al team')`, 5_000) &&
-      await waitDom(`[...document.querySelectorAll('aside nav button')].some((b) => (b.getAttribute('aria-label') ?? '').includes('Chiudi i membri di Weekend Torino'))`, 5_000))
-    // secondo clic SULLO STESSO NOME (ora attivo): i membri si chiudono
-    const closed = await pageEval(`
-      const rows = [...document.querySelectorAll('aside nav button')]
-      const b = rows.find((x) => x.textContent.trim().startsWith('Weekend Torino'))
+      await waitDom(`document.querySelector('[data-group="${group.id}"] button[aria-label="Apri i membri di Weekend Torino"]')?.getAttribute('aria-expanded') === 'false'`, 5_000))
+    const freccia = (verbo) => pageEval(`
+      const b = document.querySelector('[data-group="${group.id}"] button[aria-label="${verbo} i membri di Weekend Torino"]')
       if (!b) return null
       b.click()
       return true
     `)
-    check('K3: secondo clic sul nome (team attivo) → i membri si CHIUDONO', closed === true &&
-      await waitDom(`![...document.querySelectorAll('aside nav button')].some((b) => (b.getAttribute('aria-label') ?? '').includes('Chiudi i membri di Weekend Torino'))`, 5_000))
+    check('K3: la freccia apre i membri', await freccia('Apri') === true &&
+      await waitDom(`document.querySelector('[data-group="${group.id}"] button[aria-label="Chiudi i membri di Weekend Torino"]')?.getAttribute('aria-expanded') === 'true'`, 5_000))
+    check('K3: di nuovo la freccia → i membri si CHIUDONO', await freccia('Chiudi') === true &&
+      await waitDom(`!!document.querySelector('[data-group="${group.id}"] button[aria-label="Apri i membri di Weekend Torino"]')`, 5_000))
     // doppio clic: rinomina in linea (Invio salva, Esc annulla)
     const dbl = await pageEval(`
       const rows = [...document.querySelectorAll('aside nav button')]

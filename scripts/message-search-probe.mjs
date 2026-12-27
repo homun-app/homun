@@ -49,9 +49,9 @@ try {
   await s.scrivi('form textarea','Bozza da conservare')
   await sleep(500)
   const lookup = async (term, count) => {
-    await s.eval("document.querySelector('aside button[aria-label=Cerca]').click();return true")
-    await s.scrivi('aside input[aria-label="Cerca bot e team"]', term)
-    await s.clic('search-messages')
+    await s.eval("[...document.querySelectorAll('[data-testid=sidebar-nav-fixed] button')].find(b=>b.textContent.trim()==='Cerca').click();return true")
+    // i messaggi si cercano da soli, quando si smette di scrivere
+    await s.scrivi('[data-testid=search-dialog] [data-testid=search-input]', term)
     await wait("document.querySelectorAll('[data-testid=message-hit]').length===" + count, 'message hits')
   }
   await lookup('fornitore unico', 1)

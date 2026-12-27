@@ -57,7 +57,7 @@ try {
   await s.clicTesto('Fine')
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
-  await s.clicAria('Consenti turni agli altri membri attuali del team')
+  await s.clicAria('Consenti turni agli altri membri attuali della squadra')
   await shot('brief')
   model.requests.length = 0
   answer('Bozza per Alfa. 10 ore × 40 € = 410 €. «10 ore a 40 euro» [Brief A].')

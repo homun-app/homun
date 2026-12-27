@@ -609,12 +609,7 @@ try {
   // ============================ PP2: Cassaforte › Dei plugin ============================
   const openSettings = async () => {
     await sonda.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
-    await clickTestid('account-menu-trigger')
-    await sonda.attendi(`!!document.querySelector('[role="menuitem"]')`, { entro: 5_000, motivo: 'il menu dell\'account' }).catch(() => false)
-    await sonda.eval(`
-      const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Impostazioni')
-      item?.click(); return true
-    `)
+    await clickTestid('sidebar-settings')
     return sonda.attendi(`!!document.querySelector('[role="dialog"] nav button')`, { entro: 5_000, motivo: 'le Impostazioni aperte' }).catch(() => false)
   }
   await trySection('la Cassaforte', async () => {

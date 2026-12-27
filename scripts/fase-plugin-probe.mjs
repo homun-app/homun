@@ -302,13 +302,13 @@ try {
   const seiVoci = ['Importa da altre app', 'Server MCP personalizzato', 'Importa skill', 'Crea una skill', 'Crea con il bot', 'Aggiungi un marketplace'].every((v) => menuText.includes(v))
   check('PL1: il menù Aggiungi ha le SEI voci', seiVoci, menuText.slice(0, 120))
 
-  // il menù dell'account NON ha più le tre voci vecchie
+  // in fondo alla barra non c'è un menù: solo il nome e le Impostazioni
   await clickTestid(cdp, 'plugin-add') // chiude
-  await clickTestid(cdp, 'account-menu-trigger')
-  await waitDom(cdp, `[role="menuitem"]`, 5_000)
-  const menuItems = await pageEval(cdp, `return [...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent.trim())`)
-  check('PL1: il menu dell\'account non ha più Collega app / Skill / Server MCP', !menuItems.some((t) => /Collega app|^Skill$|Server MCP/.test(t)), JSON.stringify(menuItems))
-  await pageEval(cdp, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+  const fondo = await pageEval(cdp, `
+    const riga = document.querySelector('[data-testid="account-name"]')?.parentElement
+    return riga ? [...riga.querySelectorAll('button')].map((b) => ({ testid: b.dataset.testid ?? '', menu: b.hasAttribute('aria-haspopup'), testo: (b.getAttribute('aria-label') ?? '') + ' ' + b.textContent })) : null`)
+  check('PL1: in fondo alla barra ci sono solo le Impostazioni, senza menu né Collega app / Skill / Server MCP',
+    fondo?.length === 1 && fondo[0].testid === 'sidebar-settings' && !fondo[0].menu && !/Collega app|Skill|Server MCP/.test(fondo[0].testo), JSON.stringify(fondo))
 
   // ---- 2. «I tuoi» con la riga grigia (tavola 8) ----
   check('PL1: «I tuoi» elenca il server MCP con la riga grigia «Server MCP · sul Mac»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-row-server:srv-plugin"]')`, 12_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-gray-server:srv-plugin"]')?.textContent === 'Server MCP · sul Mac'`, 12_000))
@@ -501,12 +501,7 @@ try {
     btn?.click(); return true
   `)
   await pageEval(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
-  await clickTestid(cdp, 'account-menu-trigger')
-  await waitDom(cdp, `[role="menuitem"]`, 5_000)
-  await pageEval(cdp, `
-    const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Impostazioni')
-    item?.click(); return true
-  `)
+  await clickTestid(cdp, 'sidebar-settings')
   await waitDom(cdp, `document.querySelector('[role="dialog"] nav button')`, 5_000)
   const hasAppTab = await pageEval(cdp, `
     return [...document.querySelectorAll('[role="dialog"] nav button')].some((b) => /App e skill/.test(b.textContent ?? ''))

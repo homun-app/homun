@@ -753,10 +753,10 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
       const stato = await s.eval(`
         const g = document.elementFromPoint(${hover.x}, ${hover.y})?.closest('.group')
-        const tempo = g?.querySelector('[data-testid="row-time"]')
-        return { hover: !!g && g.matches(':hover'), tempoVisibile: !!tempo && getComputedStyle(tempo).visibility !== 'hidden', menu: g?.querySelector('[data-testid="row-more"]') ? getComputedStyle(g.querySelector('[data-testid="row-more"]')).opacity : null }`)
-      // BR6: al passaggio il tempo si nasconde e il «⋯» compare
-      if (!stato.hover || stato.tempoVisibile || stato.menu !== '1') errori.push(`la riga in hover non è come BR6 vuole: ${JSON.stringify(stato)}`)
+        const segno = g?.querySelector('[data-testid="row-state"]:not(.sr-only)')
+        return { hover: !!g && g.matches(':hover'), segnoVisibile: !!segno && segno.getClientRects().length > 0, menu: g?.querySelector('[data-testid="row-more"]') ? getComputedStyle(g.querySelector('[data-testid="row-more"]')).opacity : null }`)
+      // al passaggio il segno di stato esce e il «⋯» prende il suo posto
+      if (!stato.hover || stato.segnoVisibile || stato.menu !== '1') errori.push(`la riga in hover non è come deve: ${JSON.stringify(stato)}`)
     }
     // fase prove-rilascio (tappa 1d): l'elemento a fuoco si legge per ULTIMO
     // prima dello scatto e per PRIMO dopo — per OGNI scena (le scene che
