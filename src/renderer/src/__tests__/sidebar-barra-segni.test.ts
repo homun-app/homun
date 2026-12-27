@@ -197,10 +197,12 @@ describe('la riga della squadra: la sua icona e la freccia dei membri', () => {
     expect(vista({ capo: 1 })).toEqual(si)
     // il principale ha già la sua riga
     expect(vista({ principale: 1 })).toEqual(no)
-    // coi membri aperti lo dice la riga del membro; chi coordina lì non c'è
+    // e si riconosce anche se nessuno l'ha scelto: è il primo bot
+    expect(vista({ principale: 1 }, { mainAgentId: null })).toEqual(no)
+    // coi membri aperti lo dice la riga di ciascuno, anche di chi coordina
     lsStore.set('sandbot:sidebar.membersOpen.1', '1')
     expect(vista({ membro: 1 })).toEqual(no)
-    expect(vista({ capo: 1 })).toEqual(si)
+    expect(vista({ capo: 1 })).toEqual(no)
     lsStore.clear()
   })
 })

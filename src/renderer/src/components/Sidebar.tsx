@@ -845,15 +845,14 @@ function DeleteConfirmDialog({ target, onClose }: { target: { kind: 'bot'; id: s
  * aspetto): la riga è SOLO testo — niente robottino — e la freccetta dei
  * membri sta nella casella di sinistra; il tempo sta sempre nella coda.
  */
-function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: SidebarTeam; states: Record<string, BotState>; lastSendAt: Record<string, number>; pin?: Pin | null; drag?: SidebarDrag }) {
+function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team: SidebarTeam; mainId?: string; states: Record<string, BotState>; lastSendAt: Record<string, number>; pin?: Pin | null; drag?: SidebarDrag }) {
   const { i18n } = useLingui()
   const openGroupId = useStore((s) => s.openGroupId)
   const openGroup = useStore((s) => s.openGroup)
-  const mainAgentId = useStore((s) => s.mainAgentId)
   // i membri nascono chiusi, e li apre solo la freccia: chi aspetta te si vede già dal punto della squadra
   const [open, setOpen] = useState(() => readLS(`${MEMBERS_OPEN_PREFIX}${team.group.id}`) === '1')
   const [allMembers, setAllMembers] = useState(() => readLS(`${SECTION_OPEN_PREFIX}members.${team.group.id}`) === '1')
-  const members = orderRows(
+  const rows = orderRows(
     team.members.map((m) => ({
       // S3 (fase isolamento-suite): nome e id, per l'ordine fisso a parità
       id: m.id,
@@ -882,11 +881,14 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
     }
     restoreRowFocus(true)
   }
+  // chi coordina sta in testa; il principale no, ha già la sua riga nella barra
+  const lead = team.coordinator && team.coordinator.id !== mainId ? team.coordinator : null
+  const members = lead ? [{ id: lead.id, member: lead, waiting: states[lead.id] === 'waiting' }, ...rows] : rows
   const cut = memberCut(members, allMembers)
   const active = openGroupId === team.group.id
   // la risposta non letta di un bot che sta solo qui: la dice la sua riga quando si vede, altrimenti la squadra
   const shown = open ? cut.visible.map((m) => m.id) : []
-  const inside = [team.coordinator, ...team.members].some((a) => a && a.id !== mainAgentId && a.unread > 0 && !shown.includes(a.id))
+  const inside = members.some(({ member: a }) => a.id !== mainId && a.unread > 0 && !shown.includes(a.id))
   const rs = team.state === 'fermo' && (inside || (!active && !!team.group.unread)) ? 'finito' : team.state
   const d = drag?.item({ kind: 'group', id: team.group.id, pinned: pin !== null }, renaming)
   const toggleMembers = (): void => {
@@ -1832,7 +1834,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 >
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows key={key} mainId={model.main?.id} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -1842,7 +1844,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 <div className={PINS}>
                   {model.pins.map((pin) => {
                     const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
+                    if (pin.kind === 'group') return <TeamRows key={key} mainId={model.main?.id} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
                     return pin.bot.agent.id === model.main?.id
                       ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
                       : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
@@ -1875,7 +1877,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                     {groupShown('teams') && (
                       <>
                         {teamsCut.visible.map((team) => (
-                          <TeamRows key={team.group.id} team={team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(groupKey(team.group.id))} drag={drag} />
+                          <TeamRows key={team.group.id} mainId={model.main?.id} team={team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(groupKey(team.group.id))} drag={drag} />
                         ))}
                         {model.teams.length > SIDEBAR_ROW_LIMIT && (
                           <MoreRow hidden={model.teams.length - SIDEBAR_ROW_LIMIT} waiting={model.teams.slice(SIDEBAR_ROW_LIMIT).filter((team) => team.state === 'aspetta-te').length} expanded={sectionOpen('teams')} onToggle={() => toggleSection('teams')} />
