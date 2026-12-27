@@ -196,12 +196,12 @@ export const browserToolDefs: ToolDef[] = [
   },
   {
     name: 'browser_upload',
-    description: 'Sends one file of your computer to the site: ref of the file field, or of the button that opens the file picker, and the absolute path of the file. The user confirms every time. Clicking a file field does not work.',
+    description: 'Sends a file of your computer to the site: ref of the file field, or of the button that opens its picker, and the path. The user confirms each time. Never click the file field.',
     parameters: {
       type: 'object',
       properties: {
         ref: { type: 'string', description: 'Ref of the file field or of its button from the snapshot' },
-        path: { type: 'string', description: 'Absolute path of the file in your computer' }
+        path: { type: 'string', description: 'Absolute path' }
       },
       required: ['ref', 'path']
     }
@@ -241,7 +241,7 @@ interface BrowserSession {
   loginNoteUrl: string
   /** Downloads the engine reported and the bot has not been told about yet. */
   finished: BrowserDownload[]
-  started: Array<{ name: string; at: number }>
+  started: Array<{ name: string; at: number; told?: boolean }>
   /** Files were handed to this browser: they go when it closes. */
   uploaded?: boolean
 }
@@ -633,7 +633,7 @@ function noteDownloads<T>(session: BrowserSession, res: T): T {
 const DOWNLOAD_WAIT_MS = 4_000
 
 /** What to tell the bot about downloads: only a finished file, moved to its computer, counts as downloaded. */
-async function downloadNotes(agentId: string, session: BrowserSession): Promise<string[]> {
+async function downloadNotes(agentId: string, session: BrowserSession, tool: string): Promise<string[]> {
   // One deadline for all: a page that keeps starting downloads must not hold the turn.
   const until = Date.now() + DOWNLOAD_WAIT_MS
   while (Date.now() < until && session.started.some((s) => Date.now() - s.at < DOWNLOAD_WAIT_MS) && !userControlActive(agentId)) {
@@ -648,6 +648,9 @@ async function downloadNotes(agentId: string, session: BrowserSession): Promise<
       : `Not downloaded: "${got.name}", ${got.error}.`)
   }
   for (const s of session.started) {
+    // The engine never says that a download died: told once, then only to who waits for it.
+    if (s.told && tool !== 'browser_wait') continue
+    s.told = true
     notes.push(`Download not finished: "${safeFileName(s.name)}", started ${Math.round((Date.now() - s.at) / 1000)} s ago. Use browser_wait and check again. If it does not finish, say that the download did not succeed.`)
   }
   session.started = session.started.filter((s) => Date.now() - s.at < 10 * 60_000)
@@ -1439,7 +1442,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
     output = `${output}\n\n${COMBOBOX_CHOOSE_LINE}`
   }
   if (picker) output = PICKER_CLOSED + '\n' + output
-  const files = await downloadNotes(agentId, session)
+  const files = await downloadNotes(agentId, session, tool)
   if (files.length) output = files.join('\n') + '\n' + output
   if (covered) output = 'Not done. Something open on the page covers this element: choose in it or close it first, then repeat. Repeating now would fail the same way.\n' + output
   if (alerts.length) output = `The page reports: ${alerts.map(a => JSON.stringify(a)).join(', ')}. Settle this before repeating the action.\n${output}`
