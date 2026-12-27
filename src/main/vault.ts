@@ -12,7 +12,7 @@
 // Nessuna chiave in chiaro su disco, mai nell'argv di un processo.
 import type { VaultItemInfoUi } from '../shared/types'
 import { randomInt, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
-import { getSetting, setSetting, deleteSetting } from './store/db'
+import { db, getSetting, setSetting, deleteSetting, listGrants, removeGrant } from './store/db'
 import { VAULT_SERVICE, type SecurityRunner } from '../daemon/keychain'
 import { isMasterKeyUnavailableError } from '../daemon/master-keys'
 
@@ -281,6 +281,8 @@ export async function listVaultItems(): Promise<VaultItemInfoUi[]> {
  * un segreto sbagliato faceva lanciare totpCode DURANTE il fill, dopo che
  * utente e password erano già stati scritti. L'errore non contiene mai il
  * valore (va all'utente nel modulo, non al modello).
+ * New credentials under the same id end the "Always for this site" consents: they were given for the
+ * old ones. A new label or address alone leaves them.
  */
 export async function saveLogin(input: {
   id?: string
@@ -310,10 +312,29 @@ export async function saveLogin(input: {
   const now = Date.now()
   const id = input.id ?? newVaultId('login')
   const sealed = seal(key, JSON.stringify({ username: input.username, password: input.password, ...(totp ? { totp } : {}) }))
+  const old = logins().find((l) => l.id === id)
   const list = logins().filter((l) => l.id !== id)
-  list.push({ id, label, origins, sealed, createdAt: logins().find((l) => l.id === id)?.createdAt ?? now, updatedAt: now })
-  setSetting('vault.logins', list)
+  list.push({ id, label, origins, sealed, createdAt: old?.createdAt ?? now, updatedAt: now })
+  const replaced = old !== undefined && !sameCredentials(key, old.sealed, sealed)
+  db().exec('SAVEPOINT save_login')
+  try {
+    if (replaced) for (const g of listGrants()) if (g.tool === 'fill_credential' && g.target.startsWith(`${id}|`)) removeGrant(g.id!)
+    setSetting('vault.logins', list)
+    db().exec('RELEASE save_login')
+  } catch (error) {
+    db().exec('ROLLBACK TO save_login; RELEASE save_login')
+    throw error
+  }
   return id
+}
+
+/** Same user name, password and code secret. An envelope that no longer opens counts as different. */
+function sameCredentials(key: Buffer, a: Sealed, b: Sealed): boolean {
+  try {
+    return unseal(key, a) === unseal(key, b)
+  } catch {
+    return false
+  }
 }
 
 /**

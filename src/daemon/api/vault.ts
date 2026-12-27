@@ -51,6 +51,7 @@ export function vaultMethods(ctx: ApiContext): Record<string, (params: unknown[]
           loginId: loginId ?? g.target,
           label: logins.find((l) => l.id === loginId)?.label ?? loginId ?? '',
           origin: origin ?? '',
+          agentId: g.agentId ?? null,
           createdAt: g.createdAt
         }
       })

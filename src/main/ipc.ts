@@ -139,7 +139,7 @@ export const DAEMON_RPC_CHANNELS = [
   // fase 18b (K3): le capacità di UN modello, senza l'elenco completo
   'models:capabilities',
   // fase 18b (H6): uso e costi aggregati (pagina "Uso e costi")
-  'usage:summary', 'usage:works',
+  'usage:summary', 'usage:works', 'usage:work-count',
   // fase 11: chiave per la ricerca web del provider Ollama (vault sigillato)
   'providers:set-web-search-key', 'providers:web-search-key-set',
   // fase 15: stato dei provider di ricerca (sola lettura, per le Impostazioni)

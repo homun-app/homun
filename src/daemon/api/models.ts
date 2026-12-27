@@ -79,6 +79,8 @@ export function modelsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // facoltativa — solo numeri, mai testo dei messaggi
     'usage:works': ([works]) =>
       store.workCosts(Array.isArray(works) ? works.filter((w): w is string => typeof w === 'string').slice(0, 2000) : []),
+    'usage:work-count': ([fromMs, toMs]) =>
+      store.usageWorkCount(typeof fromMs === 'number' ? fromMs : undefined, typeof toMs === 'number' ? toMs : undefined),
     'usage:summary': ([fromMs, toMs, groupBy]) =>
       store.modelUsageSummary(
         typeof fromMs === 'number' ? fromMs : undefined,

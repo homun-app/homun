@@ -34,6 +34,18 @@ export function toolRuleOf(cfg: PermissionsConfig, tool: string): PermissionMode
   return best?.mode ?? cfg.default
 }
 
+/**
+ * What really happens when a bot uses this tool of a plugin, in the order of the engine: a block
+ * always wins, then a rule for this tool or its plugin, then what the engine makes of the plugin's
+ * own declaration, then the wide rules.
+ */
+export function toolModeInForce(cfg: PermissionsConfig, tool: string, declared?: PermissionMode | null): PermissionMode {
+  const matching = cfg.rules.filter((r) => ruleToolMatchesLite(r.tool, tool))
+  if (matching.some((r) => r.mode === 'blocked')) return 'blocked'
+  const specific = matching.find((r) => r.tool !== '*' && r.tool !== 'mcp__*')
+  return specific?.mode ?? declared ?? toolRuleOf(cfg, tool)
+}
+
 /** One change to the rules: only what it names is touched. */
 export interface PermissionsChange {
   /** `mode: null` takes the rule away. `seen`: what the person was looking at; if it is no longer so, nothing is written. */
@@ -46,9 +58,9 @@ const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approv
 /** What holds today for this exact tool or command: its own rule, or the wider one that covers it. */
 export function ruleInForce(cfg: PermissionsConfig, target: { tool: string; pattern: string }): PermissionMode {
   const of = (...patterns: string[]): PermissionMode | undefined => cfg.rules.find((r) => r.tool === target.tool && patterns.includes(r.pattern))?.mode
-  // «git» and «git *» also cover «git push»
+  // «git» and «git *» also cover «git push»: among them the first written wins, as in the engine
   const name = target.pattern.split(' ')[0]!
-  return of(target.pattern) ?? (target.tool === 'run-command' ? of(name, `${name} *`) : undefined) ?? toolRuleOf(cfg, target.tool)
+  return (target.tool === 'run-command' ? of(target.pattern, name, `${name} *`) : of(target.pattern)) ?? toolRuleOf(cfg, target.tool)
 }
 
 /**

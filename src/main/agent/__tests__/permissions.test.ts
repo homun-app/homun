@@ -583,7 +583,8 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     'env curl x', '/usr/bin/env A=1 curl x', 'env -i curl x', 'sudo -u root curl x', 'nice -n 5 curl x', 'timeout 5 curl x', 'nohup /usr/bin/curl x', 'exec curl x', 'command curl x',
     'ls | xargs -n1 curl', 'find . -exec curl {} \\;', "sh -c 'curl x'", 'bash -lc "ls && /usr/bin/curl x"', "sudo sh -c 'env curl x'", 'eval curl x', "env -S 'curl x'",
     'timeout .5 curl x', 'env a.b=1 curl x', 'chroot /dir curl x', 'script out.txt curl x', 'sudo \\-u root curl x', 'arch -arm64 curl x', 'setsid curl x', 'xcrun curl x', 'busybox curl x',
-    'sudo -uroot curl x', 'env -uFOO_C curl x', 'ls | xargs -Ia curl x', 'ls | xargs -e curl x', 'env -u -u curl x', 'sudo -nu root curl x', 'xcrun --find -r curl x', 'sudo --user root curl x']
+    'sudo -uroot curl x', 'env -uFOO_C curl x', 'ls | xargs -Ia curl x', 'ls | xargs -e curl x', 'env -u -u curl x', 'sudo -nu root curl x', 'xcrun --find -r curl x', 'sudo --user root curl x',
+    'sudo -u $USER curl x', 'sudo --prompt -u -u root curl x', 'nice -n $((1+1)) curl x', "env -u $'A' curl x"]
 
   it.each(REACHES_CURL)('a block on a command holds however the line reaches it (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' }]
@@ -599,7 +600,7 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect((await check('run-command', { command }, BOT, {})).kind).toBe('ask')
   })
 
-  it.each(['git -C /x push', '/usr/bin/git push', 'env git push'])('a block on one part of a command holds too (%s)', async (command) => {
+  it.each(['git -C /x push', 'git -C $HOME push', 'git --namespace -C -C /x push', '/usr/bin/git push', 'env git push'])('a block on one part of a command holds too (%s)', async (command) => {
     state.rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' }, { tool: 'run-command', pattern: 'git push', mode: 'blocked' }]
     expect((await check('run-command', { command }, BOT, {})).kind).toBe('deny')
     expect((await check('run-command', { command: '/usr/bin/git status' }, BOT, {})).kind).toBe('allow')

@@ -6,7 +6,7 @@
 // specifica inutile).
 import { describe, expect, it } from 'vitest'
 import type { PermissionMode, PermissionsConfig } from '../types'
-import { changePermissions, toolRuleOf, DEFAULT_PERMISSIONS_FOR_TEST } from '../permissions-tools'
+import { changePermissions, ruleInForce, toolModeInForce, toolRuleOf, DEFAULT_PERMISSIONS_FOR_TEST } from '../permissions-tools'
 
 const base = DEFAULT_PERMISSIONS_FOR_TEST
 
@@ -69,5 +69,29 @@ describe('PL2: la scelta del selettore scrive la regola', () => {
     expect(() => changePermissions(cfg, { rules: [{ ...run('git status', 'blocked'), seen: 'always_allow' }] })).not.toThrow()
     expect(() => changePermissions({ ...cfg, rules: [run('git *', 'blocked')] }, { rules: [{ ...run('git status', 'blocked'), seen: 'blocked' }] })).not.toThrow()
     expect(changePermissions(cfg, { default: 'blocked' })).toEqual({ ...cfg, default: 'blocked' })
+  })
+})
+
+describe('the rule in force for a command', () => {
+  it('is the first written among those that cover it, as in the engine', () => {
+    const cfg: PermissionsConfig = { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'git', mode: 'blocked' }, { tool: 'run-command', pattern: 'git status', mode: 'needs_approval' }] }
+    expect(ruleInForce(cfg, { tool: 'run-command', pattern: 'git status' })).toBe('blocked')
+    expect(ruleInForce({ ...cfg, rules: [...cfg.rules].reverse() }, { tool: 'run-command', pattern: 'git status' })).toBe('needs_approval')
+  })
+})
+
+describe('toolModeInForce: the card shows what the engine does', () => {
+  const read = 'mcp__shop__list_orders'
+  it('a read-only tool of a catalogue plugin passes without asking, until the person chooses', () => {
+    expect(toolModeInForce(base, read, 'always_allow')).toBe('always_allow')
+    expect(toolModeInForce(withToolRule(base, read, 'needs_approval'), read, 'always_allow')).toBe('needs_approval')
+  })
+  it('a wide block wins over the declaration and over a narrower yes', () => {
+    const cfg: PermissionsConfig = { default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'blocked' }, { tool: read, pattern: '*', mode: 'always_allow' }] }
+    expect(toolModeInForce(cfg, read, 'always_allow')).toBe('blocked')
+  })
+  it('without a declaration the wide rules decide', () => {
+    expect(toolModeInForce(base, read, null)).toBe('needs_approval')
+    expect(toolModeInForce({ default: 'needs_approval', rules: [{ tool: 'mcp__*', pattern: '*', mode: 'always_allow' }] }, read)).toBe('always_allow')
   })
 })

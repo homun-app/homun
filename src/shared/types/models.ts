@@ -172,6 +172,12 @@ export interface FallbackRoute {
   model: string
 }
 
+/** The distinct jobs of a period, and the calls that belong to none. */
+export interface UsageWorkCount {
+  works: number
+  callsOutside: number
+}
+
 /** Fase 18b (H6.1): una riga aggregata di usage:summary. */
 export interface ModelUsageRow {
   calls: number
