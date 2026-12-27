@@ -31,6 +31,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 
 const { Settings } = await import('../components/Settings')
 const { VaultTab } = await import('../components/VaultSettings')
+const { ChatProtection } = await import('../components/ChatProtection')
 const { SettingsGroup } = await import('../components/settings/SettingsGroup')
 const { SettingsRow } = await import('../components/settings/SettingsRow')
 const { SettingsPage } = await import('../components/settings/SettingsPage')
@@ -454,75 +455,82 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     }
   })
 
-  it('«Dei plugin»: le righe sono FlatRow in un FlatList (alte almeno 52, il logo nello slot da 32), coi testid di sempre; «Apri nella scheda ›» è un Button da 32 che apre QUELLA scheda', () => {
+  const LOGIN = { kind: 'login', key: 'login_1', label: 'Portale fornitori', origins: ['https://rossi.example'], hasTotp: true, createdAt: 1 }
+  const inSystem = (root: HtmlNode): void => {
+    expect(textOffSystem(root)).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
+    expect(measureOffSystem(root)).toEqual([])
+    expect(iconsOffSize(root)).toEqual([])
+  }
+
+  it('«Dei plugin»: righe di sola lettura, e «Apri la scheda» porta a QUELLA scheda, su «Account e bot»', () => {
     setStoreStateForRender(useStore, { settingsOpen: true, pluginOpen: false, pluginAt: null })
     capture.els.length = 0
     const root = htmlOf(createElement(VaultTab, { initial: { tab: 'plugins', plugins: PLUGINS } as never }))
-    const pannello = byTestId(root, 'vault-plugins')[0]!
-    const lista = pannello.children.find((c) => has(c, 'divide-y'))!
-    expect(lista, 'l\u2019elenco a filo').toBeTruthy()
-    expect(has(lista, 'divide-y', 'divide-border')).toBe(true)
     const riga = byTestId(root, 'vault-plugin-row-srv-token')[0]!
-    expect(riga.parent).toBe(lista)
-    // a filo: la riga non è un riquadro (niente fondo, niente raggio, niente bordo) — solo il filetto dell'elenco
-    expect(classes(riga).filter((c) => /^(?:bg-|rounded-|border)/.test(c)), 'a filo: niente riquadri intorno alle righe').toEqual([])
-    // sola lettura: la riga NON si apre
     expect(riga.attrs.role).toBeUndefined()
-    expect(riga.attrs.tabindex).toBeUndefined()
-    expect(has(riga, 'flex', 'min-h-row', 'py-row-pad', 'gap-row-gap')).toBe(true)
     expect(textOf(byTestId(riga, 'vault-plugin-name-srv-token')[0]!)).toBe('token')
-    expect(textOf(byTestId(riga, 'vault-plugin-type-srv-token')[0]!)).toBe('token')
-    // il logo di ripiego (nessun file per questo nome): l\u2019iniziale in una piastrella da 32
-    expect(has(byTag(riga, 'span')[0]!, 'min-w-6', 'shrink-0', 'place-items-center')).toBe(true)
-    const apri = byTestId(root, 'vault-plugin-open-srv-token')[0]!
-    expect(riga.children.map((c) => c.tag).includes('span')).toBe(true)
-    expect(hasAncestor(apri, (a) => a === riga)).toBe(true)
-    expect(textOf(apri)).toBe('Apri nella scheda ›')
-    expect(has(apri, 'h-control-sm', 'text-body', 'focus-visible:outline-ring')).toBe(true)
-    expect(byTestId(root, 'vault-plugin-open-srv-h')).toHaveLength(1)
-    // il VERO handler: chiude le Impostazioni e apre la pagina Plugin su quel server, «Account e bot»
-    const choisie = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'vault-plugin-open-srv-h')
-    expect(choisie, 'il bottone della seconda riga').toBeTruthy()
-    ;(choisie!.props.onClick as () => void)()
-    const s = useStore.getState() as unknown as { settingsOpen: boolean; pluginOpen: boolean; pluginAt: unknown }
+    expect(textOf(byTestId(riga, 'vault-plugin-type-srv-token')[0]!)).toBe('Chiave di accesso')
+    const apri = byTestId(riga, 'vault-plugin-open-srv-token')[0]!
+    expect(textOf(apri)).toBe('Apri la scheda')
+    expect(has(apri, 'h-control-sm', 'border-input')).toBe(true)
+    const seconda = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'vault-plugin-open-srv-h')
+    ;(seconda!.props.onClick as () => void)()
+    const s = useStore.getState() as unknown as { settingsOpen: boolean; pluginAt: unknown }
     expect(s.settingsOpen).toBe(false)
     expect(s.pluginAt).toEqual({ kind: 'server', serverId: 'srv-h', tab: 'accounts' })
-    expect(textOffSystem(root)).toEqual([])
-    expect(radiusOffSystem(root)).toEqual([])
-    expect(measureOffSystem(root)).toEqual([])
-    expect(iconsOffSize(root)).toEqual([])
+    inSystem(root)
   })
 
-  it('i segreti: la riga è FlatRow con l\u2019icona lucide KeyRound da 16 al posto dell\u2019emoji; «elimina» è un\u2019azione quieta rossa; i campi sono Input da 36', () => {
-    const root = htmlOf(createElement(VaultTab, {
-      initial: { tab: 'segreti', secrets: [{ kind: 'secret', key: 'API_KEY', label: 'API_KEY', createdAt: 1 }] } as never
-    }))
-    const svg = byTag(root, 'svg').find((n) => classes(n).some((c) => c.includes('key-round')))
-    expect(svg, 'l\u2019icona del segreto').toBeTruthy()
-    expect(has(svg!, 'size-4')).toBe(true)
-    expect(svg!.parent!.parent!.attrs['data-testid'] ?? '').toBe('')
-    expect(textOf(root)).toContain('API_KEY')
-    expect(has(svg!.parent!.parent!, 'min-h-row', 'py-row-pad')).toBe(true)
-    const elimina = byTag(root, 'button').filter((b) => textOf(b) === 'elimina')[0]!
-    // com'era: grigia a riposo, rossa solo al passaggio — e mai un fondo rosso (non è una conferma)
-    expect(has(elimina, 'h-control-sm', 'rounded-button', 'border-transparent', 'text-foreground', 'hover:text-destructive')).toBe(true)
-    expect(has(elimina, 'bg-destructive', 'text-destructive'), 'quieta: non è una conferma').toBe(false)
-    for (const campo of byTag(root, 'input')) expect(has(campo, 'h-control', 'rounded-control', 'text-body'), campo.attrs.placeholder ?? '').toBe(true)
-    const salva = byTag(root, 'button').filter((b) => textOf(b) === 'Salva')[0]!
-    expect(has(salva, 'h-control', 'rounded-button', 'bg-primary')).toBe(true)
-    expect(iconsOffSize(root)).toEqual([])
+  it('un login: il modulo si apre sotto la sua riga, senza rileggere i valori, e dice che la chiave dei codici va riscritta', () => {
+    const root = htmlOf(createElement(VaultTab, { initial: { tab: 'login', items: [LOGIN], editing: 'login_1' } as never }))
+    const riga = byTestId(root, 'vault-item-login_1')[0]!
+    expect(textOf(riga)).toBe('Portale fornitorihttps://rossi.example, con i codici temporaneiSostituisciElimina')
+    const elimina = byTag(riga, 'button')[1]!
+    expect(has(elimina, 'border-input', 'text-destructive')).toBe(true)
+    expect(has(elimina, 'bg-destructive'), 'non è una conferma').toBe(false)
+    const campi = byTag(byTestId(root, 'vault-form')[0]!, 'input')
+    expect(campi.map((c) => [c.attrs.type ?? '', c.attrs.value ?? ''])).toEqual([['', 'Portale fornitori'], ['', 'https://rossi.example'], ['password', ''], ['password', ''], ['password', '']])
+    expect(textOf(root)).toContain('altrimenti si perde')
+    expect(textOf(byTestId(root, 'vault-add-login')[0]!)).toBe('Aggiungi un login')
+    inSystem(root)
   })
 
-  it('le azioni della scheda (Aggiungi, Annulla, Salva) sono Button; i segni + restano nel testo, dove li cercano le sonde', () => {
-    const root = htmlOf(createElement(VaultTab))
-    const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === '+ Aggiungi login')[0]!
-    expect(has(aggiungi, 'h-control', 'rounded-button', 'border-input', 'w-full')).toBe(true)
-    expect(byTag(aggiungi, 'svg')).toEqual([])
-    const contatti = htmlOf(createElement(VaultTab, { initial: { tab: 'contatti' } }))
-    expect(byTag(contatti, 'button').map((b) => textOf(b))).toContain('+ Aggiungi contatto')
-    expect(textOffSystem(root)).toEqual([])
-    expect(radiusOffSystem(root)).toEqual([])
-    expect(measureOffSystem(root)).toEqual([])
+  it('sostituire un login o un contatto rimanda il suo id, così non ne nasce un secondo; aggiungere no', () => {
+    const salva = (initial: object, method: 'vaultSaveLogin' | 'vaultSaveContact'): unknown => {
+      stubApiMethod(method, () => ({ id: 'x' }))
+      capture.els.length = 0
+      htmlOf(createElement(VaultTab, { initial: initial as never }))
+      const prima = callsOf(method).length
+      const bottone = capture.els.filter((e) => e.type === 'button' && e.props.onClick !== undefined && 'disabled' in e.props)
+      const modulo = bottone[bottone.length - 2]!
+      ;(modulo.props.onClick as () => void)()
+      expect(callsOf(method)).toHaveLength(prima + 1)
+      return callsOf(method)[prima]
+    }
+    const contatto = { kind: 'contact', key: 'contact_1', label: 'Ordini Rossi', createdAt: 1 }
+    const dati = { id: 'contact_1', name: 'Ordini Rossi', emails: ['ordini@rossi.example'], phones: [] }
+    expect(JSON.stringify(salva({ tab: 'login', items: [LOGIN], editing: 'login_1' }, 'vaultSaveLogin'))).toContain('"id":"login_1"')
+    expect(JSON.stringify(salva({ tab: 'login', items: [LOGIN], editing: 'new' }, 'vaultSaveLogin'))).not.toContain('"id"')
+    expect(JSON.stringify(salva({ tab: 'contatti', items: [contatto], contacts: { contact_1: dati }, editing: 'contact_1' }, 'vaultSaveContact'))).toContain('"id":"contact_1"')
+  })
+
+  it('un contatto mostra la sua email; una concessione il login, il sito e da quando', () => {
+    const contatto = { kind: 'contact', key: 'c1', label: 'Ordini Rossi', createdAt: 1 }
+    const contatti = htmlOf(createElement(VaultTab, { initial: { tab: 'contatti', items: [contatto], contacts: { c1: { id: 'c1', name: 'Ordini Rossi', emails: ['ordini@rossi.example'], phones: [] } } } as never }))
+    expect(textOf(byTestId(contatti, 'vault-item-c1')[0]!)).toBe('Ordini Rossiordini@rossi.exampleModificaElimina')
+    const concessioni = htmlOf(createElement(VaultTab, { initial: { tab: 'concessioni', grants: [{ id: 1, loginId: 'login_1', label: 'Portale fornitori', origin: 'https://rossi.example', createdAt: new Date(2025, 11, 22).getTime() }] } as never }))
+    expect(textOf(concessioni)).toContain('Portale fornitori su rossi.example')
+    expect(textOf(concessioni)).toMatch(/Dal 22 dicembre 2025\s*Revoca/)
+  })
+
+  it('la protezione delle chat dice che cosa resta in chiaro in ogni stato, e che cosa si perde finché non è attiva', () => {
+    for (const state of ['available', 'active', 'failed'] as const) {
+      const testo = textOf(htmlOf(createElement(ChatProtection, { initial: state as never })))
+      expect(testo, state).toContain('Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro.')
+      expect(testo.includes('perdi le chat'), state).toBe(state !== 'active')
+      expect(testo.includes('Prepara la chiave'), state).toBe(state !== 'active')
+    }
   })
 
   it('nel sorgente della Cassaforte non c\u2019è più nessuna emoji (le icone sono lucide) — e nessuna regola di DS6 è rotta', () => {

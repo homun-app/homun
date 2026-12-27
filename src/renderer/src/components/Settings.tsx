@@ -221,11 +221,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
               {tab === 'dati' && <DataTab />}
               {tab === 'modelli' && <ModelsPage />}
               {tab === 'approvazioni' && <ApprovalsPage />}
-              {tab === 'vault' && (
-                <SettingsPage>
-                  <VaultTab />
-                </SettingsPage>
-              )}
+              {tab === 'vault' && <VaultTab />}
               {tab === 'routine' && <RoutinesTab />}
               {tab === 'uso' && <UsageTab initial={usageInitial} />}
             </PageColumn>

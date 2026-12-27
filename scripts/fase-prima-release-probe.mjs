@@ -457,7 +457,7 @@ const clickText = async (text, { scope = 'document', exact = false, timeoutMs = 
 }
 /** il valore di un input cercato per placeholder (il modulo dei form del vault). */
 const fillByPlaceholder = async (placeholder, value) => pageEval(`
-  const el = [...document.querySelectorAll('input')].find((x) => x.placeholder.includes(${JSON.stringify(placeholder)}))
+  const el = [...document.querySelectorAll('input')].find((x) => x.id === ${JSON.stringify(placeholder)} || x.placeholder.includes(${JSON.stringify(placeholder)}))
   if (!el) return false
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
   setter.call(el, ${JSON.stringify(value)})
@@ -649,14 +649,14 @@ try {
   if (!FAST) {
   check('Cassaforte: le Impostazioni si aprono (⌘, come il Mac)', await openSettings() && await waitDom(`[role="dialog"]`, 10_000))
   check('Cassaforte: la scheda si apre', await clickText('Cassaforte', { scope: 'document', exact: true }))
-  await waitDom(`document.body.textContent.includes('Aggiungi login')`)
+  await waitDom(`document.body.textContent.includes('Aggiungi un login')`)
 
   // — Login: aggiungi (etichetta, origini, utente, password), la password non si vede —
-  check('Login: «+ Aggiungi login» apre il modulo', await clickText('+ Aggiungi login'))
-  await fillByPlaceholder('Etichetta', 'Portale ASPI')
-  await fillByPlaceholder('Origini', 'https://aspi.example')
-  await fillByPlaceholder('Nome utente', 'utente-prova')
-  await fillByPlaceholder('Password', SECRET_VALUE)
+  check('Login: «Aggiungi un login» apre il modulo', await clickText('Aggiungi un login'))
+  await fillByPlaceholder('vault-login-name', 'Portale ASPI')
+  await fillByPlaceholder('vault-login-sites', 'https://aspi.example')
+  await fillByPlaceholder('vault-login-user', 'utente-prova')
+  await fillByPlaceholder('vault-login-password', SECRET_VALUE)
   check('Login: «Salva» crea il login (la PASSWORD mai visibile nel DOM)', await clickText('Salva', { exact: true }) &&
     (await rpc('vaultItems()')).some((i) => i.kind === 'login' && String(i.label).includes('Portale ASPI')) &&
     !(await pageEval(`return document.body.textContent.includes(${JSON.stringify(SECRET_VALUE)})`)))
@@ -664,15 +664,16 @@ try {
   // — sostituisci la password, poi elimina —
   {
     await waitDom(`document.body.textContent.includes('Portale ASPI')`, 8000)
-    check('Login: «sostituisci» riapre il modulo', await clickText('sostituisci', { exact: true }))
-    await fillByPlaceholder('Nome utente', 'utente-prova-2')
-    await fillByPlaceholder('Password', 'sk-seconda-9e8d7c')
+    check('Login: «sostituisci» riapre il modulo', await clickText('Sostituisci', { exact: true }))
+    await fillByPlaceholder('vault-login-user', 'utente-prova-2')
+    await fillByPlaceholder('vault-login-password', 'sk-seconda-9e8d7c')
     await clickText('Salva', { exact: true })
     await sleep(600)
-    check("Login: «elimina» li toglie dall'elenco (il «sostituisci» crea la nuova accanto alla vecchia)", await (async () => {
+    check('Login: «Sostituisci» non ne crea un secondo', (await rpc('vaultItems()')).filter((x) => x.kind === 'login' && String(x.label).includes('Portale ASPI')).length === 1)
+    check("Login: «elimina» li toglie dall'elenco", await (async () => {
       for (let attempt = 0; attempt < 6; attempt++) {
         if (!(await rpc('vaultItems()')).some((x) => x.kind === 'login' && String(x.label).includes('Portale ASPI'))) return true
-        await clickText('elimina', { exact: true })
+        await clickText('Elimina', { exact: true })
         await sleep(1500)
       }
       return !(await rpc('vaultItems()')).some((x) => x.kind === 'login' && String(x.label).includes('Portale ASPI'))
@@ -681,28 +682,29 @@ try {
 
   // — Segreti (SOTTO-SCHEDA): aggiungi API_KEY —
   check('Segreti: la sotto-scheda si apre', await clickText('Segreti', { exact: true }) &&
-    await waitDom(`document.body.textContent.includes('secret:')`, 8000))
-  await fillByPlaceholder('Nome (es. API_KEY)', 'API_KEY')
-  await fillByPlaceholder('Valore (sostituisce)', SECRET_VALUE)
+    await waitDom(`document.body.textContent.includes('Servono ai comandi dei bot')`, 8000))
+  await clickText('Aggiungi un segreto')
+  await fillByPlaceholder('vault-secret-name', 'API_KEY')
+  await fillByPlaceholder('vault-secret-value', SECRET_VALUE)
   check('Segreti: «Salva» mette API_KEY nel vault', await clickText('Salva', { exact: true }) &&
     (await rpc('vaultItems()')).some((i) => i.kind === 'secret' && i.name === 'API_KEY'))
 
   // — Contatti (SOTTO-SCHEDA): aggiungi, modifica, elimina —
   check('Contatti: la sotto-scheda si apre', await clickText('Contatti', { exact: true }) && await sleep(400) === undefined)
-  check('Contatti: «+ Aggiungi contatto» apre il modulo', await clickText('+ Aggiungi contatto'))
-  await fillByPlaceholder('Nome', 'Bianchi Rossi')
-  await fillByPlaceholder('Email', 'bianchi@example.com')
+  check('Contatti: «Aggiungi un contatto» apre il modulo', await clickText('Aggiungi un contatto'))
+  await fillByPlaceholder('vault-contact-name', 'Bianchi Rossi')
+  await fillByPlaceholder('vault-contact-emails', 'bianchi@example.com')
   check('Contatti: «Salva» crea il contatto', await clickText('Salva', { exact: true }) &&
     (await rpc('vaultItems()')).some((i) => i.kind === 'contact'))
   {
-    check('Contatti: «modifica» riapre i campi', await clickText('modifica', { exact: true }))
-    await fillByPlaceholder('Nome', 'Bianchi Rossi Sr.')
+    check('Contatti: «modifica» riapre i campi', await clickText('Modifica', { exact: true }))
+    await fillByPlaceholder('vault-contact-name', 'Bianchi Rossi Sr.')
     await clickText('Salva', { exact: true })
     await sleep(600)
     let contactsGone = false
     for (let attempt = 0; attempt < 4 && !contactsGone; attempt++) {
       contactsGone = !(await rpc('vaultItems()')).some((x) => x.kind === 'contact')
-      if (!contactsGone) { await clickText('elimina', { exact: true }); await sleep(1500) }
+      if (!contactsGone) { await clickText('Elimina', { exact: true }); await sleep(1500) }
     }
     check("Contatti: «elimina» li toglie tutti", contactsGone)
   }
@@ -842,12 +844,12 @@ try {
   await openSettings()
   await waitDom(`[role="dialog"]`)
   await clickText('Cassaforte', { exact: true })
-  await waitDom(`document.body.textContent.includes('Aggiungi login')`)
-  await clickText('+ Aggiungi login')
-  await fillByPlaceholder('Etichetta', 'Portale Posta')
-  await fillByPlaceholder('Origini', 'https://spa.example')
-  await fillByPlaceholder('Nome utente', 'utente-posta')
-  await fillByPlaceholder('Password', 'pwd-posta-4e5f6g')
+  await waitDom(`document.body.textContent.includes('Aggiungi un login')`)
+  await clickText('Aggiungi un login')
+  await fillByPlaceholder('vault-login-name', 'Portale Posta')
+  await fillByPlaceholder('vault-login-sites', 'https://spa.example')
+  await fillByPlaceholder('vault-login-user', 'utente-posta')
+  await fillByPlaceholder('vault-login-password', 'pwd-posta-4e5f6g')
   await clickText('Salva', { exact: true })
   await closeDialog()
   const postaLogin = ((await rpc('vaultItems()')) ?? []).find((x) => x.kind === 'login' && String(x.label).includes('Portale Posta'))
@@ -928,7 +930,7 @@ try {
   const concessioni = (await rpc('fillGrants()')).length
   check('Concessioni: la concessione compare nella Cassaforte', concessioni > 0, `${concessioni} concessioni`)
   if (concessioni <= 0) await diagnoseTurnKo('accedi al portale', 'ko-concessione-manca')
-  const revocaOk = await clickText('revoca', { exact: true }) && await (async () => {
+  const revocaOk = await clickText('Revoca', { exact: true }) && await (async () => {
     for (let i = 0; i < 20; i++) {
       if ((await rpc('fillGrants()')).length === 0) return true
       await sleep(400)

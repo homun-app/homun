@@ -521,6 +521,10 @@ msgstr "{known, select, yes {Invio non riuscito: {app} non può inviare questo m
 msgid "rpc.draftBlocked"
 msgstr "{known, select, yes {Invio non riuscito: bloccato dai permessi di {app}.} other {Invio non riuscito: bloccato dai permessi.}}"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "{label} su {site}"
+msgstr "{label} su {site}"
+
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "{m}, consigliato"
 msgstr "{m}, consigliato"
@@ -679,6 +683,10 @@ msgstr "{s} s fa"
 msgid "card.folderAsk"
 msgstr "{scopo, select, cerca {Posso cercare in {cartella}?} leggi {Posso leggere i file in {cartella}?} other {Posso usare la cartella {cartella}?}} ({percorso})"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "{sites}, con i codici temporanei"
+msgstr "{sites}, con i codici temporanei"
+
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
 msgstr "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
@@ -772,14 +780,6 @@ msgstr "•••• {0}"
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "•••• salvato"
 msgstr "•••• salvato"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "+ Aggiungi contatto"
-msgstr "+ Aggiungi contatto"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "+ Aggiungi login"
-msgstr "+ Aggiungi login"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "+ Aggiungi server MCP"
@@ -1072,6 +1072,14 @@ msgstr "Aggiungi un altro account"
 msgid "Aggiungi un bot"
 msgstr "Aggiungi un bot"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Aggiungi un contatto"
+msgstr "Aggiungi un contatto"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Aggiungi un login"
+msgstr "Aggiungi un login"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Aggiungi un marketplace"
 msgstr "Aggiungi un marketplace"
@@ -1079,6 +1087,10 @@ msgstr "Aggiungi un marketplace"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Aggiungi un modello"
 msgstr "Aggiungi un modello"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Aggiungi un segreto"
+msgstr "Aggiungi un segreto"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -1254,6 +1266,10 @@ msgstr "analizzo…"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "anche in {0}"
 msgstr "anche in {0}"
+
+#: src/renderer/src/components/ChatProtection.tsx
+msgid "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
+msgstr "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 
 #: src/renderer/src/components/Chat.tsx
 msgid "ancora nessun passo"
@@ -1509,6 +1525,10 @@ msgstr "Apri la finestra dell'app per autorizzare."
 msgid "conn.needsAuthOpenWindow"
 msgstr "Apri la finestra di Homun per autorizzare"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Apri la scheda"
+msgstr "Apri la scheda"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Apri la squadra"
 msgstr "Apri la squadra"
@@ -1524,10 +1544,6 @@ msgstr "Apri Memoria"
 #: src/renderer/src/components/Settings.tsx
 msgid "Apri nel pannello del bot"
 msgstr "Apri nel pannello del bot"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Apri nella scheda ›"
-msgstr "Apri nella scheda ›"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Apri Server MCP"
@@ -1640,6 +1656,7 @@ msgstr "Attenzione: con meno di {0} GB di RAM sarà lento e potrebbe bloccare il
 msgid "attiva"
 msgstr "attiva"
 
+#: src/renderer/src/components/ChatProtection.tsx
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/RoutineCreatedRow.tsx
 msgid "Attiva"
@@ -2103,6 +2120,7 @@ msgid "Casa"
 msgstr "Casa"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Cassaforte"
 msgstr "Cassaforte"
 
@@ -2276,6 +2294,14 @@ msgstr "Chiave API (opzionale)"
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "chiave API di Composio"
 msgstr "chiave API di Composio"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Chiave dei codici temporanei, facoltativa"
+msgstr "Chiave dei codici temporanei, facoltativa"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Chiave di accesso"
+msgstr "Chiave di accesso"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Chiave di progetto Composio (sviluppatori)"
@@ -3138,6 +3164,10 @@ msgstr "Consentito sempre su {0}"
 msgid "Consentito una volta"
 msgstr "Consentito una volta"
 
+#: src/renderer/src/components/ChatProtection.tsx
+msgid "Conserva la chiave di recupero in un posto separato."
+msgstr "Conserva la chiave di recupero in un posto separato."
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "consigliata"
 msgstr "consigliata"
@@ -3646,9 +3676,17 @@ msgstr "Da verificare"
 msgid "dal {0}"
 msgstr "dal {0}"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Dal {day}"
+msgstr "Dal {day}"
+
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dal centro"
 msgstr "dal centro"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Dall’{day}"
+msgstr "Dall’{day}"
 
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dalla chat"
@@ -3970,7 +4008,6 @@ msgid "Elenco"
 msgstr "Elenco"
 
 #: src/renderer/src/components/Settings.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "elimina"
 msgstr "elimina"
 
@@ -3978,6 +4015,7 @@ msgstr "elimina"
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Elimina"
 msgstr "Elimina"
 
@@ -4060,8 +4098,8 @@ msgid "Eliminato"
 msgstr "Eliminato"
 
 #: src/renderer/src/components/VaultSettings.tsx
-msgid "Email (separate da virgola)"
-msgstr "Email (separate da virgola)"
+msgid "Email"
+msgstr "Email"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "email in arrivo"
@@ -4166,6 +4204,10 @@ msgstr "Eseguito senza chiedere (Approvazioni: non chiedere)"
 msgid "skill.err.duplicateName"
 msgstr "Esiste già una skill con questo nome."
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Esiste già: salvando la sostituisci."
+msgstr "Esiste già: salvando la sostituisci."
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
 msgid "Esito"
@@ -4206,7 +4248,6 @@ msgid "Estratto trovato"
 msgstr "Estratto trovato"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "Etichetta (es. Portale ASPI)"
 msgstr "Etichetta (es. Portale ASPI)"
 
@@ -4938,6 +4979,10 @@ msgstr "Homun non riesce a leggere le chiavi che proteggono i tuoi segreti. Se m
 msgid "http (URL)"
 msgstr "http (URL)"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "https://rossi.example"
+msgstr "https://rossi.example"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "https://utente.github.io/sandbot/client.json"
 msgstr "https://utente.github.io/sandbot/client.json"
@@ -4945,6 +4990,10 @@ msgstr "https://utente.github.io/sandbot/client.json"
 #: src/renderer/src/components/Settings.tsx
 msgid "I bot li usano quando non c’è un servizio con chiave. Ricevono le ricerche, secondo i loro termini d’uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
 msgstr "I bot li usano quando non c’è un servizio con chiave. Ricevono le ricerche, secondo i loro termini d’uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "I bot li vedono, perché servono a scrivere le bozze. Sul Mac sono cifrati."
+msgstr "I bot li vedono, perché servono a scrivere le bozze. Sul Mac sono cifrati."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "I bot restano attivi anche a finestra chiusa."
@@ -4957,10 +5006,6 @@ msgstr "I comandi accesi continuano da soli nelle routine. Per gli altri la rout
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot."
 msgstr "I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot."
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "I contatti sono dati personali VISIBILI ai bot (servono a scrivere bozze) ma cifrati a riposo."
-msgstr "I contatti sono dati personali VISIBILI ai bot (servono a scrivere bozze) ma cifrati a riposo."
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "I dati restano qui, tranne con i modelli nel cloud."
@@ -5004,17 +5049,9 @@ msgstr "i passaggi del turno"
 msgid "notice.reversedResults"
 msgstr "I risultati mostrano la tratta inversa. Mi sono fermato prima di procedere."
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "I secret servono ai COMANDI dei bot (<0>{SECRET_TEMPLATE}</0>): il valore entra solo nell'env del processo, mai nel transcript."
-msgstr "I secret servono ai COMANDI dei bot (<0>{SECRET_TEMPLATE}</0>): il valore entra solo nell'env del processo, mai nel transcript."
-
 #: src/renderer/src/components/PluginCard.tsx
 msgid "i segreti stanno cifrati sul tuo Mac"
 msgstr "i segreti stanno cifrati sul tuo Mac"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "I token, le intestazioni e le variabili segrete dei plugin si cambiano nella scheda di ciascuno. Qui si vedono solo quali sono, mai i valori."
-msgstr "I token, le intestazioni e le variabili segrete dei plugin si cambiano nella scheda di ciascuno. Qui si vedono solo quali sono, mai i valori."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "I tuoi"
@@ -5080,6 +5117,10 @@ msgstr "Il blocco {lang} non si può rendere: resta il codice."
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
 msgstr "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Il bot compila quel login su quel sito senza chiedere ogni volta."
+msgstr "Il bot compila quel login su quel sito senza chiedere ogni volta."
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Il bot è in attesa: chiudi con «Ho finito» quando hai terminato."
@@ -5656,10 +5697,6 @@ msgstr "il tuo Mac"
 msgid "approval.forcedOrigin"
 msgstr "il turno non è dell’utente — creare bot o gruppi richiede la sua approvazione"
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <0>list-credentials</0> e i login si compilano con <1>fill_credential</1>, sempre col tuo consenso."
-msgstr "Il vault è cifrato a riposo (AES-256-GCM, chiave nel Keychain). I valori non si rileggono mai in chiaro: si possono solo sostituire. I bot vedono i nomi con <0>list-credentials</0> e i login si compilano con <1>fill_credential</1>, sempre col tuo consenso."
-
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Immagine"
 msgstr "Immagine"
@@ -5983,11 +6020,14 @@ msgid "intestazioni"
 msgstr "intestazioni"
 
 #. placeholder {0}: headerNames.length
-#. placeholder {0}: n.headers.length
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "intestazioni: {0}"
 msgstr "intestazioni: {0}"
+
+#. placeholder {0}: n.headers.length
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Intestazioni: {0}"
+msgstr "Intestazioni: {0}"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
@@ -6149,6 +6189,10 @@ msgstr "L’elenco dei bot non è valido."
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "L'indirizzo del servizio"
 msgstr "L'indirizzo del servizio"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "L’indirizzo esatto, con https. Se sono più di uno, separali con una virgola."
+msgstr "L’indirizzo esatto, con https. Se sono più di uno, separali con una virgola."
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "L'indirizzo non risponde: controllalo e riprova."
@@ -6398,10 +6442,6 @@ msgstr "Le azioni su {0} non chiederanno per 10 minuti"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Le cartelle con SKILL.md delle altre app che trovo sul tuo Mac. Si importano SOLO file di testo: nessuno script viene eseguito."
 msgstr "Le cartelle con SKILL.md delle altre app che trovo sul tuo Mac. Si importano SOLO file di testo: nessuno script viene eseguito."
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Le concessioni \"Sempre per questo sito\" del fill dei login: il bot compila QUEL login su QUELL'origine senza chiedere ogni volta. Revocabili una a una; non esistono concessioni generiche."
-msgstr "Le concessioni \"Sempre per questo sito\" del fill dei login: il bot compila QUEL login su QUELL'origine senza chiedere ogni volta. Revocabili una a una; non esistono concessioni generiche."
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -6802,10 +6842,6 @@ msgstr "mese"
 msgid "Messaggi"
 msgstr "Messaggi"
 
-#: src/renderer/src/components/ChatProtection.tsx
-msgid "Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente."
-msgstr "Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente."
-
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Messaggi, {count}"
 msgstr "Messaggi, {count}"
@@ -6968,7 +7004,6 @@ msgstr "modello senza credito"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Settings.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "modifica"
 msgstr "modifica"
 
@@ -6976,6 +7011,7 @@ msgstr "modifica"
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/TeamMission.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Modifica"
 msgstr "Modifica"
 
@@ -7351,8 +7387,8 @@ msgid "Nessuna chiamata nel periodo."
 msgstr "Nessuna chiamata nel periodo."
 
 #: src/renderer/src/components/VaultSettings.tsx
-msgid "Nessuna concessione: ogni fill chiede la card."
-msgstr "Nessuna concessione: ogni fill chiede la card."
+msgid "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
+msgstr "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Nessuna decisione registrata."
@@ -7489,7 +7525,6 @@ msgid "Nome"
 msgstr "Nome"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "Nome (es. API_KEY)"
 msgstr "Nome (es. API_KEY)"
 
@@ -8069,10 +8104,6 @@ msgstr "Origine"
 msgid "Origine https://…"
 msgstr "Origine https://…"
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Origini https://… (separate da virgola)"
-msgstr "Origini https://… (separate da virgola)"
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Orologio"
 msgstr "Orologio"
@@ -8210,6 +8241,10 @@ msgstr "password"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Password"
 msgstr "Password"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Password e chiavi restano cifrate sul tuo Mac. Non si possono rileggere, solo sostituire. I bot vedono i nomi, mai i valori, e per usarli ti chiedono il consenso."
+msgstr "Password e chiavi restano cifrate sul tuo Mac. Non si possono rileggere, solo sostituire. I bot vedono i nomi, mai i valori, e per usarli ti chiedono il consenso."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Password segreti"
@@ -8969,6 +9004,10 @@ msgstr "Questi id non sono bot: {ids}."
 msgid "folders.agentMissing"
 msgstr "Questo bot non esiste più."
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Questo login ne ha una. Scrivila di nuovo, altrimenti si perde."
+msgstr "Questo login ne ha una. Scrivila di nuovo, altrimenti si perde."
+
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Questo mese"
@@ -9127,12 +9166,9 @@ msgstr "Revisione locale in corso…"
 msgid "autoreview.unavailable"
 msgstr "revisore non disponibile: {error}"
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "revoca"
-msgstr "revoca"
-
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Revoca"
 msgstr "Revoca"
 
@@ -9749,6 +9785,10 @@ msgstr "Salva o scarta le istruzioni prima di uscire."
 msgid "salvata"
 msgstr "salvata"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Salvata"
+msgstr "Salvata"
+
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -10066,6 +10106,10 @@ msgstr "Se lo usi già in Cursor o Claude è lo stesso server: si aggiunge con l
 msgid "Se ospiti un documento dei metadati del client (CIMD, es. su GitHub Pages, https e con percorso), incollalo qui; vuoto = registrazione dinamica (DCR)."
 msgstr "Se ospiti un documento dei metadati del client (CIMD, es. su GitHub Pages, https e con percorso), incollalo qui; vuoto = registrazione dinamica (DCR)."
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Se sono più di una, separale con una virgola."
+msgstr "Se sono più di una, separale con una virgola."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Secondo orario facoltativo · cron nello stesso fuso"
 msgstr "Secondo orario facoltativo · cron nello stesso fuso"
@@ -10083,7 +10127,6 @@ msgid "Segreto (salvato cifrato)"
 msgstr "Segreto (salvato cifrato)"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "Segreto TOTP (opzionale)"
 msgstr "Segreto TOTP (opzionale)"
 
@@ -10339,6 +10382,10 @@ msgstr "Si apre l’installazione di Apple, che ti chiede la password del Mac."
 msgid "si apre qui"
 msgstr "si apre qui"
 
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Si cambiano nella scheda di ogni plugin. Qui vedi solo quali sono, mai i valori."
+msgstr "Si cambiano nella scheda di ogni plugin. Qui vedi solo quali sono, mai i valori."
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
 msgstr "Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
@@ -10402,6 +10449,7 @@ msgstr "Sintesi del contesto"
 msgid "Sistema"
 msgstr "Sistema"
 
+#: src/renderer/src/components/VaultSettings.tsx
 #: src/renderer/src/lib/approvals-center.ts
 msgid "Siti"
 msgstr "Siti"
@@ -10515,13 +10563,13 @@ msgstr "Sostituire «{name}»?"
 msgid "Sostituisce il file esistente"
 msgstr "Sostituisce il file esistente"
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "sostituisci"
-msgstr "sostituisci"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "dialog.moveToApplications.replaceYes"
+msgstr "Sostituisci"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Sostituisci"
 msgstr "Sostituisci"
 
 #. js-lingui-explicit-id
@@ -10900,10 +10948,6 @@ msgstr "Toglie container da /usr/local. Ti chiederà la password del Mac. I comp
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Toglierlo chiede la password del Mac e rimuove i computer dei bot."
 msgstr "Toglierlo chiede la password del Mac e rimuove i computer dei bot."
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "token"
-msgstr "token"
 
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "token aziendale"
@@ -11463,12 +11507,9 @@ msgstr "validità: {0} → {1}"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/ui/sheet-grid.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Valore"
 msgstr "Valore"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Valore (sostituisce)"
-msgstr "Valore (sostituisce)"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Valore esatto, senza distinzione tra maiuscole e minuscole"
@@ -11495,11 +11536,14 @@ msgid "Variabili d'ambiente"
 msgstr "Variabili d'ambiente"
 
 #. placeholder {0}: envNames.length
-#. placeholder {0}: n.env.length
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
-#: src/renderer/src/components/VaultSettings.tsx
 msgid "variabili segrete: {0}"
 msgstr "variabili segrete: {0}"
+
+#. placeholder {0}: n.env.length
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Variabili segrete: {0}"
+msgstr "Variabili segrete: {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11882,6 +11926,10 @@ msgstr "Servizio sulla rete locale."
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Servono {neededGb} GB di spazio libero (liberi: {0})."
 msgstr "Servono {neededGb} GB di spazio libero (liberi: {0})."
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Servono ai comandi dei bot. Il valore non compare mai nella chat."
+msgstr "Servono ai comandi dei bot. Il valore non compare mai nella chat."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -13240,14 +13288,6 @@ msgid "Protezione delle chat"
 msgstr "Protezione delle chat"
 
 #: src/renderer/src/components/ChatProtection.tsx
-msgid "Allegati, metadati, attività, memoria, registri e copie precedenti possono contenere testo in chiaro."
-msgstr "Allegati, metadati, attività, memoria, registri e copie precedenti possono contenere testo in chiaro."
-
-#: src/renderer/src/components/ChatProtection.tsx
-msgid "Salva la chiave su un supporto separato e riaprila per verificarla. Se perdi sia la chiave sia l’accesso al dispositivo, perderai le chat."
-msgstr "Salva la chiave su un supporto separato e riaprila per verificarla. Se perdi sia la chiave sia l’accesso al dispositivo, perderai le chat."
-
-#: src/renderer/src/components/ChatProtection.tsx
 msgid "Scegli una posizione esterna al profilo."
 msgstr "Scegli una posizione esterna al profilo."
 
@@ -13290,6 +13330,10 @@ msgstr "Operazione annullata. Il file appena salvato non protegge nessuna chat. 
 msgid "chatKey.save"
 msgstr "Salva la chiave su un supporto separato"
 
+#: src/renderer/src/components/ChatProtection.tsx
+msgid "Salva la chiave su un supporto separato e riaprila per verificarla. <0>Se perdi sia la chiave sia l’accesso al dispositivo, perdi le chat.</0>"
+msgstr "Salva la chiave su un supporto separato e riaprila per verificarla. <0>Se perdi sia la chiave sia l’accesso al dispositivo, perdi le chat.</0>"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "chatKey.unlock"
@@ -13309,6 +13353,10 @@ msgstr "Chiave non valida per queste chat."
 #: src/shared/ui-messages.ts
 msgid "chatKey.confirm"
 msgstr "Chiave verificata. Cifrare anche i messaggi precedenti?"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "CHIAVE_MAGAZZINO"
+msgstr "CHIAVE_MAGAZZINO"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Chiave, se il server la chiede"
@@ -13330,8 +13378,8 @@ msgid "chatKey.enable"
 msgstr "Cifra i messaggi"
 
 #: src/renderer/src/components/ChatProtection.tsx
-msgid "Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
-msgstr "Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo."
+msgid "Cifra i messaggi"
+msgstr "Cifra i messaggi"
 
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Alcune chat non sono disponibili. Riprova."
