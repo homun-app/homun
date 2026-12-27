@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { direction, wrongField, reversedResults, pendingAction, searchLanded } from '../search-intent'
+import { direction, wrongField, reversedResults, pendingAction, searchLanded, isSearchBox } from '../search-intent'
 
 it('matches multi-word locations against labels and results', () => {
   const goal = direction('da Reggio Emilia a Milano intorno alle 8 del mattino')!
@@ -49,4 +49,10 @@ it('recognizes a search from the page it landed on, never a form that sends data
     expect(searchLanded({ role: 'textbox', name }, 'desk', from, 'https://shop.example/r?s=desk')).toBe(true)
   expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?email=a@b.example')).toBe(false)
   expect(searchLanded({ role: 'textbox', name: 'Email' }, 'a@b.example', from, 'https://shop.example/join?q=a@b.example')).toBe(false)
+})
+
+it('takes for a search box only a field that says so whole, and never an address typed in it', () => {
+  for (const f of [{ role: 'textbox', name: 'Cerca' }, { role: 'combobox', name: 'Search products' }, { role: 'searchbox', name: '' }]) expect(isSearchBox(f, 'desk')).toBe(true)
+  for (const f of [null, { role: 'textbox', name: '' }, { role: 'textbox', name: 'Messaggio' }, { role: 'textbox', name: 'Cerca lavoro con noi' }, { role: 'button', name: 'Cerca' }]) expect(isSearchBox(f, 'desk')).toBe(false)
+  for (const text of ['', ' ', 'a@b.example']) expect(isSearchBox({ role: 'searchbox', name: 'Cerca' }, text)).toBe(false)
 })
