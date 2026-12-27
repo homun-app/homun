@@ -240,10 +240,6 @@ describe('R2: SOLO keyframes della mascotte — e il movimento ridotto li ferma 
     expect(CSS).toMatch(/\.side-dot[^}]*animation:\s*bot-dot/)
     expect(CSS).toMatch(/\.side-wait-wave[^}]*animation:\s*bot-wave/)
     expect(CSS).toMatch(/\.side-done[^}]*animation:\s*bot-hop/)
-    // il robottino: durate scalate sul RESPIRO della mascotte, nessun keyframe in più
-    expect(CSS).toMatch(/\.side-robot--lavora \.bot-svg[^}]*animation-duration:\s*2s/)
-    expect(CSS).toMatch(/\.side-robot--fermo \.bot-svg[^}]*animation-duration:\s*4s/)
-    expect(CSS).toMatch(/\.side-robot--finito \.bot-svg[^}]*animation-iteration-count:\s*1/)
     expect(CSS).not.toMatch(/@keyframes side-/)
   })
 
@@ -253,7 +249,6 @@ describe('R2: SOLO keyframes della mascotte — e il movimento ridotto li ferma 
     expect(reduce).toMatch(/\.side-dot[^{]*\{[^}]*animation:\s*none/)
     expect(reduce).toMatch(/\.side-done[^{]*\{[^}]*animation:\s*none/)
     expect(reduce).toMatch(/\.side-wait-wave[^{]*\{[^}]*animation:\s*none/)
-    // e il robottino della squadra respira FERMO (le .bot* sono già coperte)
     expect(CSS.match(/@media \(prefers-reduced-motion: reduce\)/g)?.length).toBeGreaterThanOrEqual(1)
   })
 

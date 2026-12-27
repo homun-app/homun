@@ -346,42 +346,6 @@ function ApprovalsRow() {
 }
 
 /**
- * Il robottino piccolo della squadra nel MENU del gruppo di attenzione
- * (SidebarAttentionGroup: quello non cambia, fase aspetto): famiglia e colore
- * del coordinatore — e lo stato AGGREGATO della squadra (R2): respira ~2 s e
- * ha i tre puntini blu se lavora; occhi più grandi e pallino arancio con
- * l'onda se aspetta te (lo stato waiting del Bot); un saltello solo se
- * finito; respiro lento se fermo. Tutto con i keyframes che la mascotte usa
- * già. Dalla fase aspetto (A2.2) le RIGHE della barra non lo usano più: sono
- * solo testo, con lo stato nella casella di sinistra.
- */
-function TeamRobot({ team, size = 16 }: { team: SidebarTeam; size?: number }) {
-  const { i18n } = useLingui()
-  const coordInfo = useBotInfo(team.coordinator?.id ?? null)
-  if (!coordInfo) {
-    // senza il coordinatore non c'è mascotte: al suo posto un cerchio neutro
-    // con l'iniziale, largo quanto lo slot (20): la lettera è text-caption
-    // (12 px), la misura più piccola che l'interfaccia concede, e in meno
-    // non ci starebbe
-    return <span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-caption font-medium text-muted-foreground">{team.group.name.slice(0, 1)}</span>
-  }
-  const botState: BotState =
-    team.state === 'aspetta-te' ? 'waiting' : team.state === 'finito' ? 'happy' : 'idle'
-  return (
-    <span className={`side-robot side-robot--${team.state}`} role="img" aria-label={i18n.t(rowStateName(team.state))}>
-      <Bot {...coordInfo.avatar} state={botState} size={size} track={false} dimmed={coordInfo.dimmed} />
-      {team.state === 'lavora' && (
-        <span className="side-robot-dots" aria-hidden="true">
-          <span className="side-robot-dot" style={{ animationDelay: '0s' }} />
-          <span className="side-robot-dot" style={{ animationDelay: '.15s' }} />
-          <span className="side-robot-dot" style={{ animationDelay: '.3s' }} />
-        </span>
-      )}
-    </span>
-  )
-}
-
-/**
  * Il posto di una riga fra i FISSATI (fase barra-ordine, BO1): se può salire
  * o scendere, e quanti sono. Le azioni dello store partono dall'ordine
  * risolto, così una riga che nel frattempo è cambiata non sposta niente.
@@ -1437,7 +1401,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
             >
               {v.team ? (
                 <span className="relative grid shrink-0 place-items-center">
-                  <TeamRobot team={v.team} size={16} />
+                  <TeamMark icon={v.team.group.icon} color={v.team.group.color} />
                   <StateSign state={v.status} testid="attention-sign" className="attention-sign absolute -bottom-1 -right-1 rounded-full bg-card ring-2 ring-card" />
                 </span>
               ) : (
