@@ -15,5 +15,7 @@ it('lists the names of the arguments of a tool, and nothing else of its schema',
   mcp.saveServers([{ id: 'srv', name: 'Weather', transport: 'stdio', command: process.execPath, args: [resolve('test-mcp/weather.mjs')], enabled: true, target: 'mac' } as never])
   const [tool] = await mcp.toolsOfServer('srv')
   expect(tool!.inputNames).toEqual(['city'])
+  // a server added by hand is not believed when it says «read only»
+  expect(tool!.declaredMode).toBeNull()
   expect(JSON.stringify(tool)).not.toContain('Nome della città')
 })

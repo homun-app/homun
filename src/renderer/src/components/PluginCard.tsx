@@ -27,11 +27,11 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { Lock, MoreHorizontal } from 'lucide-react'
 import { api, useStore, type PluginCardTab } from '../store'
 import { i18n } from '../lib/i18n'
-import type { McpServerInfo, McpServerSetupSpec, PermissionsConfig, ConnectorInfo } from '../../../shared/types'
+import type { McpServerInfo, McpServerSetupSpec, PermissionMode, PermissionsConfig, ConnectorInfo } from '../../../shared/types'
 import type { CatalogRowView } from '../lib/apps-view'
 import { stateLabelOf, stradaOfServer, stradaLabel, pluginStateOfServer, cardGrayLineOf } from '../lib/plugins-view'
 import { classifyPluginTool, type FixedAskKind, type ToolGroup } from '../../../shared/tool-classify'
-import { changePermissions, toolRuleOf, type PermissionsChange } from '../../../shared/permissions-tools'
+import { changePermissions, toolModeInForce, type PermissionsChange } from '../../../shared/permissions-tools'
 import { serverCommandLine } from '../lib/mcp-row'
 // il prefisso STABILE degli strumenti (mcp__<toolSlug>__…): lo stesso punto che legge il sistema (modulo puro di main/mcp)
 import { toolSlugOf } from '../../../main/mcp/slug'
@@ -70,11 +70,12 @@ interface CardTool {
   description: string
   group: ToolGroup
   fixedAsk: FixedAskKind | null
+  declaredMode?: PermissionMode | null
 }
 
 /** I dati iniziali (per i test senza effect; nel prodotto si caricano dall'api). */
 export interface PluginCardInitial {
-  tools?: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>
+  tools?: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }; declaredMode?: PermissionMode | null }>
   permissions?: PermissionsConfig
   /** the tools whose last choice was not written */
   unsaved?: string[]
@@ -459,7 +460,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
                       <GroupSelect
                         testid={`plugin-tool-select-${tool.name}`}
                         fixed={tool.fixedAsk !== null}
-                        value={perms ? toolRuleOf(perms, tool.full) : 'needs_approval'}
+                        value={perms ? toolModeInForce(perms, tool.full, tool.declaredMode) : 'needs_approval'}
                         onChange={(mode) => setRule(tool.full, mode)}
                       />
                     )}
@@ -613,14 +614,14 @@ function GroupSelect({ testid, fixed, value, onChange }: {
 
 /** Gli strumenti di un server/lista → le righe della scheda (nome completo
  *  mcp__<toolSlug>__<tool>, lo stesso prefisso del sistema). */
-function toolsOf(list: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>, server?: McpServerInfo): CardTool[] {
+function toolsOf(list: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }; declaredMode?: PermissionMode | null }>, server?: McpServerInfo): CardTool[] {
   return list.map((tool) => {
     const full = server && !tool.name.startsWith('mcp__') ? `mcp__${toolSlugOf(server)}__${tool.name}` : tool.name
     const { group, fixedAsk } = classifyPluginTool(full, tool.annotations)
     // A4: nome e descrizione come li vede l'UTENTE (mcpToolPresentation) —
     // senza prefisso mcp__<slug>__ e senza il tag [MCP:<nome>]: restano al modello
     const shown = mcpToolPresentation(full, tool.description)
-    return { full, name: shown.name, description: shown.description, group, fixedAsk }
+    return { full, name: shown.name, description: shown.description, group, fixedAsk, declaredMode: tool.declaredMode }
   })
 }
 
@@ -637,7 +638,7 @@ export const GROUP_VALUE_MIXED = 'mixed'
 /** Il valore del selettore di gruppo: la regola comune, o «Misto» se differiscono. */
 function groupValueOf(perms: PermissionsConfig | null, list: CardTool[]): PermissionsConfig['default'] | typeof GROUP_VALUE_MIXED {
   if (!perms || list.length === 0) return 'needs_approval'
-  const modes = new Set(list.filter((x) => !x.fixedAsk).map((x) => toolRuleOf(perms, x.full)))
+  const modes = new Set(list.filter((x) => !x.fixedAsk).map((x) => toolModeInForce(perms, x.full, x.declaredMode)))
   if (modes.size === 1) return [...modes][0]!
   return GROUP_VALUE_MIXED
 }
