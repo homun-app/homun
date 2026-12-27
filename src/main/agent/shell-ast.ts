@@ -145,7 +145,11 @@ interface WalkAcc {
 const ENVIRONMENT_STATEMENTS = new Set(['declaration_command', 'unset_command', 'c_style_for_statement', 'function_definition'])
 // Loop names that no shell or program gives a meaning.
 const PLAIN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name)$/
-const PLAIN_VALUE = /^(?!-)[\w./*?~:@%+,-]+$/
+// The variables whose value nobody chose on this line or the one before: `$_` and `$IFS` are not among them.
+const KNOWN_VARIABLE = /^(?:[a-z]|dir|file|item|line|name|HOME|PWD|USER|LOGNAME|TMPDIR|LANG|WORKSPACE|[#?@*\d])$/
+// A pattern may match a file named like a flag of these.
+const FLAGS_THAT_ACT = new Set(['file', 'find', 'git', 'rg', 'rsync', 'sort', 'tar', 'test'])
+const PLAIN_VALUE = /^(?![-*?])[\w./*?~:@%+,-]+$/
 const PLAIN_EXPANSION = /^\$\{#?(?:\w+|[@*#?])(?:\[(?:[@*]|\d+)\])?(?::\d+(?::\d+)?|(?::?[-+?]|[#%^,/])[^]*)?\}$/
 const PLAIN_ARITHMETIC = /^(?:\$?\(\(|\$\[)[\w\s$#?+\-*/%()<>!&|:,=\]]*$/
 const ARITHMETIC_ASSIGNMENT = /(?:^|[^=!<>])=(?!=)|<<=|>>=|\+\+|--/
@@ -165,6 +169,7 @@ function readableArgument(arg: SyntaxNode): boolean {
   const quoted = arg.type === 'string'
   // without quotes a variable is also split into words, so its value may be a flag wherever it stands
   if (!quoted && (/\$['"]/.test(text) || /(?:^|[^$])\{[^]*(?:,|\.\.)/.test(text) || !simpleVariablesOnly(text))) return false
+  if (!quoted && /^['"]*-/.test(text) && /[*?[]/.test(text)) return false
   const inner = quoted ? text.slice(1, -1) : text
   const seen = bare(inner)
   if (seen.startsWith('-')) return !/[\\'"$`{]/.test(inner.split('=')[0]!)
@@ -184,6 +189,10 @@ function altersEnvironment(node: SyntaxNode): boolean {
     return !PLAIN_VARIABLE.test(node.childForFieldName('variable')?.text ?? '') ||
       node.childrenForFieldName('value').some((v) => !v || !PLAIN_VALUE.test(unquote(v.text)))
   }
+  if (node.type === 'variable_name' || node.type === 'special_variable_name') {
+    // the name an assignment gives is judged with the assignment
+    return node.parent?.type !== 'variable_assignment' && !KNOWN_VARIABLE.test(node.text)
+  }
   if (node.type === 'expansion') return !PLAIN_EXPANSION.test(node.text)
   if (node.type === 'test_command') return !plainTest(node.text)
   if (/^(?:\$?\(\(|\$\[)/.test(node.text) && node.type !== 'program' && node.type !== 'list' && node.type !== 'string') {
@@ -193,6 +202,7 @@ function altersEnvironment(node: SyntaxNode): boolean {
   const own = bare(node.childForFieldName('name')?.text ?? '').split('/').pop()!
   const args = node.namedChildren.filter((c) => c.type !== 'command_name' && c.type !== 'variable_assignment' && !c.type.endsWith('redirect'))
   if (!args.every(readableArgument)) return true
+  if (FLAGS_THAT_ACT.has(own) && args.some((a) => /^[*?[]/.test(a.text))) return true
   if (own === 'test') return !plainTest(node.text)
   // printf reads options only before its format
   if (own === 'printf') return !args[0] || !ARGUMENT_TYPES.has(args[0].type) || /^[-$]/.test(bare(args[0].text))

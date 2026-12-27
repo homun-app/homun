@@ -545,7 +545,7 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
     expect(await blocksNow(tool, input)).toHaveLength(1)
   })
 
-  it.each(['for f in a b; do ls $f; done', 'for f in *.txt; do ls "$f"; done', '[ -f x ] && ls', '[[ $# -eq 1 ]] && ls', 'test -d src && ls', 'ls "out/${f%.txt}" ${#f}', 'printf "%s\\n" -v; ls', 'ls "a b"/c --sort="size"', 'printf x; ls', 'ls "$HOME/x" $HOME', 'ls --sort="$x"', 'ls $((1 + 2))'])('a consent still covers an ordinary line (%s)', async (command) => {
+  it.each(['for f in a b; do ls $f; done', 'for f in ./*.txt; do ls "$f"; done', '[ -f x ] && ls', '[[ $# -eq 1 ]] && ls', 'test -d src && ls', 'ls "out/${f%.txt}" ${#f}', 'printf "%s\\n" -v; ls', 'ls "a b"/c --sort="size"', 'printf x; ls', 'ls "$HOME/x" $HOME', 'ls --sort="$x"', 'ls $((1 + 2))'])('a consent still covers an ordinary line (%s)', async (command) => {
     state.grants = ['ls', 'test', 'printf'].map((target) => ({ tool: 'run-command', target }))
     expect((await check('run-command', { command })).kind).toBe('allow')
   })
@@ -561,7 +561,7 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
   // The shell runs what sits in an index or in arithmetic, even when the quotes hide it from the parser. Nothing here is executed.
   it.each(["printf -v 'a[$(id)]' x", "read 'a[$(id)]' < f", "test -v 'a[$(id)]'", "[ -v 'a[$(id)]' ]", "[[ -v 'a[$(id)]' ]]", "[[ 'a[$(id)]' -eq 1 ]]; ls", "let 'a[$(id)]=1'",
     "declare 'a[$(id)]=1'", "export 'a[$(id)]=1'", "unset 'a[$(id)]'", "wait -n -p 'a[$(id)]'", "mapfile -C id -c 1 a < f",
-    'for f in "a[\\$(id)]"; do ls $((f)); done', 'ls | while read -r line; do [[ $line -eq 1 ]] && ls; done', '[[ 5 -eq "PATH=5" ]]; ls', 'read -aPATH < f; ls', "printf $'-v' PATH x; ls", 'printf {-v,PATH} x; ls', 'printf "$x" PATH; ls', "find . $'-delete'", 'find . -del"ete"', 'find . {-delete,}', 'find . {${z},-delete}', 'find . {"}",-delete}', 'find . ${z:--delete}', 'find . "${z:--delete}"', 'find . $z-delete', 'find . "$z"-delete', 'find . -$z', 'find . a${z:+ -delete}',
+    'for f in "a[\\$(id)]"; do ls $((f)); done', 'ls | while read -r line; do [[ $line -eq 1 ]] && ls; done', '[[ 5 -eq "PATH=5" ]]; ls', 'read -aPATH < f; ls', "printf $'-v' PATH x; ls", 'printf {-v,PATH} x; ls', 'printf "$x" PATH; ls', "find . $'-delete'", 'find . -del"ete"', 'find . {-delete,}', 'find . {${z},-delete}', 'find . {"}",-delete}', 'find . ${z:--delete}', 'find . "${z:--delete}"', 'find . $z-delete', 'find . "$z"-delete', 'find .$IFS-delete', 'find .${IFS}-delete', 'ls -delete; find . $_', 'ls -delete; find . "${_}"', "ls 'a[$(id)]'; ls $((_))", "ls 'a[$(id)]'; [[ $_ -eq 1 ]]", 'ls $((x[_]))', 'ls $((_+1))', 'find . -del*', 'find *', 'for f in *; do find . $f; done', 'find . -$z', 'find . a${z:+ -delete}',
     'find . "\\\n-delete"', 'find . "-del\\\nete"', 'for f in a-delete; do find . "${f#a}"; done', '[ ${z:--v} x ]; ls', "for f in -delete; do find . $f; done", 'ls() { id; }; ls', 'ls ${x@P}', 'ls ${!x}', 'ls ${a[x]}', 'ls ${a:x}'])('a consent does not cover code hidden in a name or a number (%s)', async (command) => {
     state.grants = ['printf', 'read', 'test', '[', '[[', 'let', 'wait', 'mapfile', 'find', 'id', 'ls'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
     expect((await check('run-command', { command })).kind).toBe('ask')
