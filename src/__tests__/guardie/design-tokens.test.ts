@@ -52,7 +52,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'card-inset': 18,
   empty: 96,
   'side-section': 20,
-  'side-group': 24
+  'side-group': 14
 }
 /** I raggi (px), dal più piccolo; il cerchio è `full`. */
 export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, dialog: 16 }

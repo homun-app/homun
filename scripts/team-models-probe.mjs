@@ -59,7 +59,7 @@ try {
   await s.attendi("!document.querySelector('[role=dialog]')")
 
   await s.clicRigaBarra(ctx.teamName, { team: true })
-  await s.attendi("document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')")
+  await s.attendi("document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')")
   model.mode = 'tools'
   model.script.push({ toolCalls: [{ name: 'post_to_group', args: { text: '@' + member.name + ' verifica il totale di 40 + 2.' } }] }, { toolCalls: [{ name: 'pass', args: {} }] })
   await s.scrivi('form textarea', 'Controlla il totale della proposta.')

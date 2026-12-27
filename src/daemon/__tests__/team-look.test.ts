@@ -50,7 +50,7 @@ it('saves a choice, leaves it alone in every other change, and goes back when as
 
 it('refuses a name that is not in the list before changing anything', async () => {
   for (const patch of [{ icon: 'skull' }, { color: 'green' }, { icon: 'flag', color: 3 }]) {
-    await expect(update(1, { name: 'Altro', ...patch })).rejects.toThrow('icona o colore del team non validi')
+    await expect(update(1, { name: 'Altro', ...patch })).rejects.toThrow('icona o colore della squadra non validi')
   }
   expect(groups.getGroup(1)).toMatchObject({ name: 'Acquisti', icon: null, color: null })
 })

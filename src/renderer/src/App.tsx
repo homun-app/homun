@@ -339,8 +339,8 @@ export function App() {
             icon
             data-testid="top-search"
             className="no-drag"
-            aria-label={t`Cerca bot e team`}
-            title={t`Cerca bot e team`}
+            aria-label={t`Cerca bot e squadre`}
+            title={t`Cerca bot e squadre`}
             onClick={() => openSidebarFor(layout, true)}
           >
             <Search className="size-4" />

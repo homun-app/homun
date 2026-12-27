@@ -160,7 +160,7 @@ try {
       const readTeam = () => s.eval(`
         const row = document.querySelector('[data-group="${gid}"]')
         const btn = row?.querySelector('button[aria-expanded]')
-        const svg = row?.querySelector('.side-chevron svg')
+        const svg = btn?.querySelector('svg')
         const name = row?.querySelector('[data-testid="row-name"]')
         if (!row || !btn || !svg || !name) return { motivo: 'elementi squadra mancanti' }
         const sr = svg.getBoundingClientRect()
@@ -377,15 +377,13 @@ try {
 
     // ---- Controllo 4 (L4): riga utente in fondo alla barra laterale ----
     const l4 = await s.eval(`
-      const trigger = document.querySelector('[data-testid="account-menu-trigger"]')
+      const nameSpan = document.querySelector('[data-testid="account-name"]')
+      const settings = document.querySelector('[data-testid="sidebar-settings"]')
       const nav = document.querySelector('[data-testid="sidebar-nav-fixed"]')
-      if (!trigger || !nav) return { motivo: 'trigger o nav mancanti' }
-      const circle = [...trigger.querySelectorAll('span')].find((sp) => sp.className.includes('rounded-full'))
-      const nameSpan = [...trigger.querySelectorAll('span')].find((sp) => sp.className.includes('truncate'))
+      if (!nameSpan || !settings || !nav) return { motivo: 'nome, impostazioni o nav mancanti' }
       const navBtn = nav.querySelector('button')
       const navIcon = navBtn?.querySelector('svg')
-      const navLabel = [...(navBtn?.querySelectorAll('span') ?? [])].find((sp) => !sp.querySelector('svg') && (sp.textContent ?? '').trim().length > 0)
-      if (!circle || !nameSpan || !navIcon || !navLabel) return { motivo: 'figli account/nav mancanti' }
+      if (!navIcon) return { motivo: 'icona della nav mancante' }
       const textBox = (el) => {
         const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         let n
@@ -398,35 +396,29 @@ try {
         }
         return el.getBoundingClientRect()
       }
-      const cr = circle.getBoundingClientRect()
+      const sr = settings.getBoundingClientRect()
       const nr = nameSpan.getBoundingClientRect()
       const ntr = textBox(nameSpan)
       const ir = navIcon.getBoundingClientRect()
-      const lr = textBox(navLabel)
       return {
         userName: (nameSpan.textContent ?? '').trim(),
-        dy: Math.abs((cr.top + cr.height / 2) - (nr.top + nr.height / 2)),
-        dxCircle: Math.abs((cr.left + cr.width / 2) - (ir.left + ir.width / 2)),
-        dxName: Math.abs(ntr.left - lr.left),
-        circleCx: cr.left + cr.width / 2,
-        navIconCx: ir.left + ir.width / 2,
+        dy: Math.abs((sr.top + sr.height / 2) - (nr.top + nr.height / 2)),
+        dxName: Math.abs(ntr.left - ir.left),
         nameX: ntr.left,
-        navLabelX: lr.left,
-        circleCy: cr.top + cr.height / 2,
-        nameCy: nr.top + nr.height / 2
+        navIconX: ir.left
       }
     `)
     const l4Ok = Boolean(
       !l4.motivo &&
       l4.userName.length > 0 &&
-      l4.dy <= 1 && l4.dxCircle <= 0.5 && l4.dxName <= 0.5
+      l4.dy <= 1 && l4.dxName <= 0.5
     )
     check(
       `4. L4 riga utente in fondo alla barra (${tema})`,
       l4Ok,
       l4.motivo
         ? JSON.stringify(l4)
-        : `«${l4.userName}» Δy=${f1(l4.dy)} (≤1) · ΔxCerchio=${f1(l4.dxCircle)} (≤0.5, ${f1(l4.circleCx)} vs ${f1(l4.navIconCx)}) · ΔxNome=${f1(l4.dxName)} (≤0.5, ${f1(l4.nameX)} vs ${f1(l4.navLabelX)})`
+        : `«${l4.userName}» Δy=${f1(l4.dy)} (≤1) · ΔxNome=${f1(l4.dxName)} (≤0.5, ${f1(l4.nameX)} vs icone ${f1(l4.navIconX)})`
     )
 
     // ---- Controllo 5: zone di trascinamento ----

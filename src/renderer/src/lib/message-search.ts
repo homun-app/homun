@@ -24,6 +24,13 @@ export function visibleText(e: TranscriptEntry): boolean {
   return isBotReplyEntry(e) && (!payload || payload.type === 'text')
 }
 
+/** Looks when the person stops typing. The function it returns drops that look, before it starts or while it runs. */
+export function searchSoon<T>(look: (stale: () => boolean) => Promise<T>, done: (found: T) => void, pause = 250): () => void {
+  let stale = false
+  const timer = setTimeout(() => { void look(() => stale).then((found) => { if (!stale) done(found) }) }, pause)
+  return () => { stale = true; clearTimeout(timer) }
+}
+
 // Read only through the same desktop API as an opened chat. Discard each
 // transcript before fetching the next. No search terms or index on disk.
 export async function searchMessages(api: Pick<SandbotApi, 'groupMessages' | 'getEntries'>,

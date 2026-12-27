@@ -29,13 +29,14 @@ describe('BC2/BC4 — fascia in alto e cassetto al posto della rotaia (guardia s
     expect(APP).toContain('<SidebarAttentionGroup layout={layout} />')
   })
 
-  it('niente più ricerca sospesa a parte: Cerca apre la barra (o il cassetto) con il suo Input', () => {
+  it('niente più ricerca sospesa a parte: Cerca apre la sua finestra, dalla fascia in alto e dalla barra', () => {
     expect(APP).toContain('openSidebarFor(layout, true)')
-    expect(SIDEBAR).toContain('placeholder={t`Cerca bot e team`}')
+    expect(SIDEBAR).toContain('{searchOpen && <SearchDialog')
+    expect(SIDEBAR, 'nella barra non resta nessun campo di ricerca').not.toMatch(/<(Input|SearchField)\b/)
   })
 
-  it('il menu account resta nella barra (aperta e cassetto); la vecchia voce «Allarga la barra» è sparita', () => {
-    expect(SIDEBAR).toContain('<AccountMenu')
+  it('il nome e le Impostazioni restano in fondo alla barra (aperta e cassetto); la vecchia voce «Allarga la barra» è sparita', () => {
+    expect(SIDEBAR).toContain('<AccountRow />')
     expect(SIDEBAR).not.toContain('Allarga la barra')
     expect(SIDEBAR).toContain('export function SidebarToggleButton')
   })

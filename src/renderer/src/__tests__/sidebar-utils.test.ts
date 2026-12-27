@@ -3,7 +3,7 @@
 // E dell'anteprima dell'ultimo messaggio visibile.
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@lingui/core'
-import { uniqueSidebarMatch, matchingMembers, matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, teamOpenState, type SidebarPreview } from '../sidebar-utils'
+import { uniqueSidebarMatch, matchingMembers, matchesQuery, filterSidebar, previewOf, plainPreview, buildSidebarModel, type SidebarPreview } from '../sidebar-utils'
 import type { Agent, GroupInfo, TranscriptEntry } from '../../../shared/types'
 import { itCatalogEntries } from './po-helper'
 
@@ -198,22 +198,6 @@ describe('fase 16b (S2): il modello della barra', () => {
     expect(m.teams[1]!.waiting).toBe(false)
   })
 })
-
-// fase barra-sobria (R1): le squadre sono CHIUSE di default — si aprono da
-// sole solo la squadra attiva o quella che aspetta te; l'utente comanda col
-// suo stato salvato ('1' aperta, '0' chiusa). Prima (fase 16b correzioni P3)
-// erano aperte di default e si ricordava solo la chiusura.
-describe('fase barra-sobria (R1): teamOpenState — chiusa di default, salvo auto o scelta dell\'utente', () => {
-  it('senza stato salvato: aperta SOLO se si apre da sola (attiva o aspetta te)', () => {
-    expect(teamOpenState(null, true)).toBe(true)
-    expect(teamOpenState(null, false)).toBe(false)
-  })
-  it('la scelta dell\'utente vince su tutto: \'1\' aperta, \'0\' chiusa', () => {
-    expect(teamOpenState('1', false)).toBe(true)
-    expect(teamOpenState('0', true)).toBe(false)
-  })
-})
-
 // ---- B3 (fase beta.4): l'anteprima è TESTO SEMPLICE ----
 
 describe('B3: plainPreview — via il markdown dall\'anteprima della barra', () => {

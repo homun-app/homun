@@ -380,16 +380,7 @@ const premiTasto = async (s, key, code, vk) => {
 const apriImpostazioni = async (s) => {
   const already = await s.eval(`return !!(${SETTINGS_ROOT})`)
   if (already) return
-  await s.eval(`
-    const trig = document.querySelector('[data-testid="account-menu-trigger"]')
-    if (!trig) throw new Error('account-menu-trigger non trovato')
-    trig.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 }))
-    trig.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 }))
-    trig.click()
-    return true
-  `)
-  await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => (m.textContent ?? '').trim() === 'Impostazioni')`, { entro: 5_000, motivo: 'menu account aperto con Impostazioni' })
-  await s.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => (e.textContent ?? '').trim() === 'Impostazioni')?.click(); return true`)
+  await s.clic('sidebar-settings')
   await s.attendi(`!!(${SETTINGS_ROOT})`, { entro: 8_000, motivo: 'dialogo Impostazioni aperto' })
 }
 

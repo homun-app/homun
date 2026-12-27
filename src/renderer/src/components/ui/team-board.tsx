@@ -107,7 +107,7 @@ export function TeamBoard({ members, coordinatorId, mission, total, pending, wri
     <div className={cn('@container flex min-w-0 flex-1 flex-col border-t border-border', current && '@max-[620px]:hidden')}
       style={{ backgroundImage: 'radial-gradient(var(--border) 1px, transparent 1px)', backgroundSize: '18px 18px' }}>
       <div className="px-6 pt-4">
-        <h2 className="font-display text-title font-semibold"><Trans>Mappa del team</Trans></h2>
+        <h2 className="font-display text-title font-semibold"><Trans>Mappa della squadra</Trans></h2>
         <div className="flex flex-wrap items-center gap-1 text-small text-muted-foreground">
           {members.length} <Trans>bot</Trans> · <Trans>Missioni</Trans> {total}
           {pending > 0 && <Button variant="ghost" size="sm" className="text-waiting" onClick={() => queue()}>
@@ -157,7 +157,7 @@ export function TeamBoard({ members, coordinatorId, mission, total, pending, wri
             {members.map(m => <DropdownMenuItem key={m.agentId} onSelect={() => change(draft + ' @' + m.name + ' ')}>{m.name}</DropdownMenuItem>)}
           </DropdownMenuContent></DropdownMenu>
           <input ref={field} disabled={busy} value={draft} className="min-w-0 flex-1 bg-transparent py-1 outline-none focus-visible:ring-1"
-            placeholder={t`Scrivi al team o menziona un bot`} aria-label={t`Messaggio dalla mappa`}
+            placeholder={t`Scrivi alla squadra o menziona un bot`} aria-label={t`Messaggio dalla mappa`}
             onChange={e => change(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit() }} />
           <Button icon size="sm" disabled={busy || !draft.trim()} aria-label={t`Invia`} onClick={submit}><ArrowUp className="size-4" /></Button>
         </div>

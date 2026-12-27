@@ -264,23 +264,23 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     }
   })
 
-  it('i gruppi sono Section: titolo text-caption grigio col contatore «team · N» / «bot · N»; «Apri il team» è un bottone ghost da 32, solo per le squadre', () => {
+  it('i gruppi sono Section: titolo text-caption grigio col contatore «squadra · N» / «bot · N»; «Apri la squadra» è un bottone ghost da 32, solo per le squadre', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     const gruppi = withTestid(root, 'approvals-center-group')
     // l'ordine è quello del modello (groupApprovalsRows): le squadre dalla più urgente, poi i bot
     expect(gruppi.map((g) => g.attrs['aria-label'])).toEqual(['Fatture marzo', 'Weekend Torino', 'Ricerche'])
     const titoli = gruppi.map((g) => first(g, (n) => n.tag === 'h2'))
     for (const h of titoli) expectHasAll(h, ['text-label', 'text-muted-foreground'])
-    expect(titoli.map((h) => textOf(h))).toEqual(['Fatture marzo team · 1', 'Weekend Torino team · 2', 'Ricerche bot · 1'])
+    expect(titoli.map((h) => textOf(h))).toEqual(['Fatture marzo squadra · 1', 'Weekend Torino squadra · 2', 'Ricerche bot · 1'])
     for (const g of gruppi) expectHasAll(first(g, (n) => n.tag === 'section'), ['flex', 'flex-col', 'gap-1'])
     const apri = first(gruppi[0]!, (n) => n.tag === 'button')
-    expect(textOf(apri)).toBe('Apri il team')
+    expect(textOf(apri)).toBe('Apri la squadra')
     expectHasAll(apri, ['h-control-sm', 'text-foreground', 'rounded-button', 'border-transparent'])
     expect(has(first(apri, (n) => n.tag === 'svg'), 'size-4')).toBe(true)
     // il gruppo di un bot non ha l'azione: sulla riga del titolo c'è solo il titolo
     expect(first(gruppi[2]!, (n) => n.tag === 'h2').parent!.children).toHaveLength(1)
-    // «Apri il team» apre la squadra e chiude il centro
-    ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Apri il team').onClick as () => void)()
+    // «Apri la squadra» apre la squadra e chiude il centro
+    ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Apri la squadra').onClick as () => void)()
     expect(useStore.getState().approvalsOpen).toBe(false)
   })
 
@@ -351,7 +351,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
       for (const id of ['approval-deny', 'approval-snooze']) expect(withTestid(card, id).length, `${id} nella card`).toBeGreaterThan(0)
     }
     const text = textOf(root)
-    for (const t of ['Tutte · 4', 'I tuoi dati · 2', 'Invii · 1', 'Siti · 1', 'team · 2', 'team · 1', 'bot · 1', 'Apri il team', 'tramite un sottoagente', 'aspetta da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A: amministrazione@rossi.example', 'Oggetto: Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
+    for (const t of ['Tutte · 4', 'I tuoi dati · 2', 'Invii · 1', 'Siti · 1', 'squadra · 2', 'squadra · 1', 'bot · 1', 'Apri la squadra', 'tramite un sottoagente', 'aspetta da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A: amministrazione@rossi.example', 'Oggetto: Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
       expect(text, t).toContain(t)
     }
     for (const b of all(root, (n) => n.tag === 'button')) expect(textOf(b).toLowerCase()).not.toContain('approva tutto')
@@ -481,16 +481,16 @@ function renderCoda(pending: Array<Record<string, unknown>>): HtmlNode {
 }
 
 describe('DS4: la coda «Da approvare» della squadra', () => {
-  it('è il guscio di DS2 (approvals-queue, larghezza unica wide) con la testata: indietro «Torna al team» (approvals-back), l\'icona, il titolo e sotto la descrizione', () => {
+  it('è il guscio di DS2 (approvals-queue, larghezza unica wide) con la testata: indietro «Torna alla squadra» (approvals-back), l\'icona, il titolo e sotto la descrizione', () => {
     const root = renderCoda([])
     expectGuscio(root, 'approvals-queue', 'wide')
     const regione = byTestid(root, 'approvals-queue').parent!
     expect(regione.tag).toBe('section')
     expect(regione.attrs['aria-label']).toBe('Da approvare')
-    const { head } = expectTestata(root, { testid: 'approvals-back', label: 'Torna al team' })
+    const { head } = expectTestata(root, { testid: 'approvals-back', label: 'Torna alla squadra' })
     expect(textOf(first(head, (n) => n.tag === 'h1'))).toBe('Da approvare')
     expect(has(first(head, (n) => (n.attrs.class ?? '').includes('lucide-shield-check')), 'size-5')).toBe(true)
-    expectHasAll(ofText(slot(root, 'header'), 'Weekend Torino · tutte le richieste del team, in un posto'), ['text-small', 'text-muted-foreground'])
+    expectHasAll(ofText(slot(root, 'header'), 'Weekend Torino · tutte le richieste della squadra, in un posto'), ['text-small', 'text-muted-foreground'])
     // indietro chiude la coda
     ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-back').onClick as () => void)()
     expect(useStore.getState().setApprovalsQueueOpen).toHaveBeenCalledWith(false)
@@ -524,7 +524,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     const missione = withTestid(cards[1]!, 'approval-mission')
     expect(missione).toHaveLength(1)
     expectHasAll(missione[0]!, ['h-control', 'rounded-button', 'border-input'])
-    expect(missione[0]!.attrs.title).toBe('Un consenso di 8 ore per tutto il team, solo per questo')
+    expect(missione[0]!.attrs.title).toBe('Un consenso di 8 ore per tutta la squadra, solo per questo')
     // il clic decide con la resolveGroupApproval di oggi
     const sola = renderCoda([pendente()])
     ;(nativeOf(sola, (n) => n.tag === 'button' && textOf(n) === 'Consenti una volta').onClick as () => void)()

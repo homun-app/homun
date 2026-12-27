@@ -28,6 +28,14 @@ vi.mock('../components/ui/dropdown-menu', () => ({
   DropdownMenuRadioItem: () => null
 }))
 
+// il localStorage finto: aperto e chiuso si salvano lì
+const lsStore = new Map<string, string>()
+;(globalThis as unknown as { localStorage: unknown }).localStorage = {
+  getItem: (k: string) => lsStore.get(k) ?? null,
+  setItem: (k: string, v: string) => { lsStore.set(k, v) },
+  removeItem: (k: string) => { lsStore.delete(k) }
+}
+
 i18n.load('it', itCatalogEntries())
 i18n.activate('it')
 
@@ -76,65 +84,54 @@ const rowOf = (tree: ReturnType<typeof parseHtml>, name: string) =>
 const hasCls = (n: { attrs: Record<string, unknown> }, cls: string): boolean =>
   String(n.attrs.class ?? '').split(/\s+/).includes(cls)
 
-describe('A2.3 (fase aspetto): lo stato nella casella di sinistra delle righe dei bot (StateSign variant="slot")', () => {
-  it('lavora → cerchio sottile 12 px che gira (state-slot-spin, arco primary su traccia 25%)', () => {
-    const tree = renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
+describe('lo stato a destra del nome, fermo (StateSign variant="slot")', () => {
+  const signOf = (row: HtmlNode) => findAll(row, (n) => n.attrs['data-testid'] === 'row-state')[0]
+  const nameOf = (row: HtmlNode) => findAll(row, (n) => n.attrs['data-testid'] === 'row-name')[0]!
+
+  it('lavora → un cerchietto fermo dopo il nome; niente gira nella barra', () => {
+    const tree = renderBar(layoutFull)
     const row = rowOf(tree, 'Lavora')!
-    const slot = row.children[0]!
-    expect(hasCls(slot, 'size-4')).toBe(true)
-    const sign = findAll(slot, (n) => n.attrs['data-testid'] === 'row-state')[0]
-    expect(sign?.attrs['data-state']).toBe('lavora')
-    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-spin'))).toHaveLength(1)
-    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-track'))).toHaveLength(1)
-    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-arc'))).toHaveLength(1)
+    const sign = signOf(row)!
+    expect(sign.attrs['data-state']).toBe('lavora')
+    expect(row.children[row.children.length - 1]).toBe(sign)
+    expect(findAll(sign, (n) => hasCls(n, 'state-slot-work'))).toHaveLength(1)
+    expect(findAll(tree, (n) => /(^|\s)(animate-|state-slot-spin|side-dot)/.test(String(n.attrs.class ?? '')))).toEqual([])
   })
 
-  it('aspetta te → punto pieno 6 px in primary (state-slot-dot--waiting)', () => {
+  it('aspetta te → il punto verde, e solo per chi aspetta te', () => {
     const tree = renderBar(layoutFull)
-    const row = rowOf(tree, 'Aspetta')!
-    const slot = row.children[0]!
-    const sign = findAll(slot, (n) => n.attrs['data-testid'] === 'row-state')[0]
-    expect(sign?.attrs['data-state']).toBe('aspetta-te')
-    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-dot--waiting'))).toHaveLength(1)
+    const sign = signOf(rowOf(tree, 'Aspetta')!)!
+    expect(sign.attrs['data-state']).toBe('aspetta-te')
+    const punti = findAll(tree, (n) => hasCls(n, 'state-slot-dot--waiting'))
+    expect(punti).toHaveLength(1)
+    expect(punti[0]!.parent).toBe(sign)
   })
 
-  it('finito (happy o risposta da leggere unread) → punto pieno 6 px in muted-foreground (state-slot-dot--done)', () => {
-    const tree = renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } })
-    const row = rowOf(tree, 'Finito')!
-    const sign = findAll(row.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]
-    expect(sign?.attrs['data-state']).toBe('finito')
-    expect(findAll(sign!, (n) => hasCls(n, 'state-slot-dot--done'))).toHaveLength(1)
-
-    // anche tramite unread > 0 (risposta da leggere)
-    const treeUnread = renderBar(layoutFull, {
-      agents: [
-        agent('main', 'Bot'),
-        agent('d', 'Finito', { status: 'idle', unread: 1 })
-      ]
-    })
-    const signU = findAll(rowOf(treeUnread, 'Finito')!.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]
-    expect(signU?.attrs['data-state']).toBe('finito')
-    expect(findAll(signU!, (n) => hasCls(n, 'state-slot-dot--done'))).toHaveLength(1)
+  it('finito e non ancora guardato → il nome in evidenza, nessun segno a vista; aperto, torna normale', () => {
+    const agents = [agent('main', 'Bot'), agent('d', 'Finito', { status: 'idle', unread: 1 })]
+    const chiuso = rowOf(renderBar(layoutFull, { agents }), 'Finito')!
+    expect(hasCls(nameOf(chiuso), 'font-semibold')).toBe(true)
+    expect(chiuso.attrs.title).toBe('Finito, ha finito')
+    // chi ascolta lo sente lo stesso
+    expect(signOf(chiuso)!.attrs['data-state']).toBe('finito')
+    expect(hasCls(signOf(chiuso)!, 'sr-only')).toBe(true)
+    const aperto = rowOf(renderBar(layoutFull, { agents, activeId: 'd' }), 'Finito')!
+    expect(hasCls(nameOf(aperto), 'font-semibold')).toBe(false)
+    // appena finito il turno vale lo stesso
+    const appena = rowOf(renderBar(layoutFull, { turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } } }), 'Finito')!
+    expect(hasCls(nameOf(appena), 'font-semibold')).toBe(true)
   })
 
-  it('fermo → solo ritratto a sinistra; il tempo resta a destra in TUTTI gli stati', () => {
-    const tree = renderBar(layoutFull)
-    let row: HtmlNode | null | undefined = rowOf(tree, 'Fermo')
-    while (row && !(row.tag === 'div' && (row.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) row = row.parent
-    expect(row).toBeTruthy()
-    expect(findAll(row!, (n) => n.attrs['data-testid'] === 'row-state')).toHaveLength(0)
-    expect(rowOf(tree, 'Fermo')!.children[0]!.children).toHaveLength(1)
-    expect(findAll(rowOf(tree, 'Fermo')!, n => hasCls(n, 'bot-svg'))).toHaveLength(1)
-    expect(textOf(row!)).toMatch(/m$|h$|g$|adesso/)
-    // A2.4: anche la riga che lavora e quella che aspetta hanno il tempo a destra
-    for (const nome of ['Lavora', 'Aspetta']) {
-      let r: HtmlNode | null | undefined = rowOf(tree, nome)
-      while (r && !(r.tag === 'div' && (r.attrs.class ?? '').split(/\s+/).includes('h-row-side'))) r = r.parent
-      expect(findAll(r!, (n) => n.attrs['data-testid'] === 'row-time')).toHaveLength(1)
-    }
+  it('fermo → il ritratto e il nome, nient’altro', () => {
+    const row = rowOf(renderBar(layoutFull), 'Fermo')!
+    expect(signOf(row)).toBeUndefined()
+    expect(row.children).toHaveLength(2)
+    expect(hasCls(row.children[0]!, 'bot-svg') || findAll(row.children[0]!, (n) => hasCls(n, 'bot-svg')).length === 1).toBe(true)
+    expect(hasCls(nameOf(row), 'font-semibold')).toBe(false)
   })
 
-  it('il membro della squadra ha lo STESSO segno nella casella di sinistra e nessun pallino colorato (A2.2–A2.3)', () => {
+  it('il membro di una squadra aperta dalla freccia ha lo stesso segno', () => {
+    lsStore.set('sandbot:sidebar.membersOpen.1', '1')
     const tree = renderBar(layoutFull, {
       openGroupId: 1,
       groups: [group(1, 'Weekend', [
@@ -142,10 +139,8 @@ describe('A2.3 (fase aspetto): lo stato nella casella di sinistra delle righe de
         { agentId: 'l', name: 'Lavora', coordinator: false }
       ], 'main', Date.now())]
     })
-    // la squadra ATTIVA si apre da sola: il membro Lavora si vede rientrato con lo stato nella casella di sinistra
-    const member = rowOf(tree, 'Lavora')!
-    expect(findAll(member.children[0]!, (n) => n.attrs['data-testid'] === 'row-state')[0]?.attrs['data-state']).toBe('lavora')
-    expect(findAll(member, (n) => n.attrs['data-testid'] === 'bot-dot-color')).toHaveLength(0)
+    lsStore.clear()
+    expect(signOf(rowOf(tree, 'Lavora')!)?.attrs['data-state']).toBe('lavora')
   })
 })
 
@@ -162,7 +157,7 @@ describe('R2 + A2.3: l\'aria-label del segno — il nome dello stato, per chi no
   })
 })
 
-describe('A2.2 + A2.8: la riga della squadra è solo testo con la freccetta nella casella di sinistra (niente side-robot)', () => {
+describe('la riga della squadra: la sua icona e la freccia dei membri', () => {
   const teams = (waiting: boolean): GroupInfo[] => [
     group(1, 'Squadra Lavora', [
       { agentId: 'l', name: 'Lavora', coordinator: true },
@@ -174,12 +169,41 @@ describe('A2.2 + A2.8: la riga della squadra è solo testo con la freccetta nell
     ], 'w', Date.now() - 60_000)
   ]
 
-  it('tre ritratti e nessun side-robot nelle righe della barra; la squadra porta la freccetta nella casella di sinistra', () => {
+  it('due ritratti (il principale e l’unico bot fuori squadra), nessun volto sulle squadre, una freccia per squadra', () => {
     const tree = renderBar(layoutFull, { groups: teams(true) })
     expect(findAll(tree, (n) => hasCls(n, 'side-robot'))).toHaveLength(0)
-    expect(findAll(tree, (n) => hasCls(n, 'bot-svg'))).toHaveLength(3)
+    expect(findAll(tree, (n) => hasCls(n, 'bot-svg'))).toHaveLength(2)
     const chevrons = findAll(tree, (n) => n.tag === 'button' && /^(Apri|Chiudi) i membri di /.test(String(n.attrs['aria-label'] ?? '')))
     expect(chevrons.length).toBe(2)
+  })
+
+  it('una risposta da leggere mette in evidenza il nome della squadra, finché non la guardi', () => {
+    const vista = (unread: { squadra?: number; membro?: number; capo?: number; principale?: number }, patch: Record<string, unknown> = {}): [boolean, string | undefined, string] => {
+      const row = rowOf(renderBar(layoutFull, {
+        agents: [agent('main', 'Bot', { unread: unread.principale ?? 0 }), agent('k', 'Capo', { unread: unread.capo ?? 0 }), agent('m', 'Membro', { unread: unread.membro ?? 0 })],
+        groups: [{ ...group(1, 'Weekend', [{ agentId: 'main', name: 'Bot', coordinator: false }, { agentId: 'k', name: 'Capo', coordinator: true }, { agentId: 'm', name: 'Membro', coordinator: false }], 'k', Date.now()), unread: unread.squadra ?? 0 }],
+        ...patch
+      }), 'Weekend')!
+      return [hasCls(findAll(row, (n) => n.attrs['data-testid'] === 'row-name')[0]!, 'font-semibold'), findAll(row, (n) => n.attrs['data-testid'] === 'row-state')[0]?.attrs['data-state'], String(row.attrs.title)]
+    }
+    const si = [true, 'finito', 'Weekend, ha finito']
+    const no = [false, undefined, 'Weekend']
+    expect(vista({})).toEqual(no)
+    expect(vista({ squadra: 1 })).toEqual(si)
+    expect(vista({ squadra: 1 }, { openGroupId: 1 })).toEqual(no)
+    // il bot che sta solo qui: la sua riga è chiusa, e guardare la squadra non è leggere lui
+    expect(vista({ membro: 1 })).toEqual(si)
+    expect(vista({ membro: 1 }, { openGroupId: 1 })).toEqual(si)
+    expect(vista({ capo: 1 })).toEqual(si)
+    // il principale ha già la sua riga
+    expect(vista({ principale: 1 })).toEqual(no)
+    // e si riconosce anche se nessuno l'ha scelto: è il primo bot
+    expect(vista({ principale: 1 }, { mainAgentId: null })).toEqual(no)
+    // coi membri aperti lo dice la riga di ciascuno, anche di chi coordina
+    lsStore.set('sandbot:sidebar.membersOpen.1', '1')
+    expect(vista({ membro: 1 })).toEqual(no)
+    expect(vista({ capo: 1 })).toEqual(no)
+    lsStore.clear()
   })
 })
 
@@ -216,10 +240,6 @@ describe('R2: SOLO keyframes della mascotte — e il movimento ridotto li ferma 
     expect(CSS).toMatch(/\.side-dot[^}]*animation:\s*bot-dot/)
     expect(CSS).toMatch(/\.side-wait-wave[^}]*animation:\s*bot-wave/)
     expect(CSS).toMatch(/\.side-done[^}]*animation:\s*bot-hop/)
-    // il robottino: durate scalate sul RESPIRO della mascotte, nessun keyframe in più
-    expect(CSS).toMatch(/\.side-robot--lavora \.bot-svg[^}]*animation-duration:\s*2s/)
-    expect(CSS).toMatch(/\.side-robot--fermo \.bot-svg[^}]*animation-duration:\s*4s/)
-    expect(CSS).toMatch(/\.side-robot--finito \.bot-svg[^}]*animation-iteration-count:\s*1/)
     expect(CSS).not.toMatch(/@keyframes side-/)
   })
 
@@ -229,7 +249,6 @@ describe('R2: SOLO keyframes della mascotte — e il movimento ridotto li ferma 
     expect(reduce).toMatch(/\.side-dot[^{]*\{[^}]*animation:\s*none/)
     expect(reduce).toMatch(/\.side-done[^{]*\{[^}]*animation:\s*none/)
     expect(reduce).toMatch(/\.side-wait-wave[^{]*\{[^}]*animation:\s*none/)
-    // e il robottino della squadra respira FERMO (le .bot* sono già coperte)
     expect(CSS.match(/@media \(prefers-reduced-motion: reduce\)/g)?.length).toBeGreaterThanOrEqual(1)
   })
 

@@ -116,7 +116,8 @@ describe('BR5 — la pillola del bot al centro, fra due spazi laterali uguali', 
       for (const part of [left!, centre!, right!]) {
         for (const c of ['flex', 'min-w-0', 'flex-1']) expect(has(part, c)).toBe(true)
       }
-      const team = first(left!, n => n.tag === 'button')
+      const [look, team] = findAll(left!, n => n.tag === 'button') as [HtmlNode, HtmlNode]
+      expect(look.attrs['aria-label']).toBe('Icona e colore della squadra')
       expect(team.attrs['aria-expanded']).toBe(String(aperto))
       expect(team.attrs['aria-label'] ?? '').not.toContain('Mostra il pannello')
       for (const c of ['min-w-0', 'max-w-full', 'h-control-sm']) expect(has(team, c)).toBe(true)

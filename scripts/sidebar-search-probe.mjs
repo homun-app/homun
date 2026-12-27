@@ -1,4 +1,4 @@
-// Sidebar search with a disposable profile and a loopback model.
+// The «Cerca» window with a disposable profile and a loopback model.
 import { modelloFinto } from './lib/modello-finto.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ const shot = async name => {
   if (!process.env.HOMUN_BUILD_ROOT) return
   for (const dark of [false, true]) {
     await s.eval(`document.documentElement.classList.toggle('dark', ${dark}); return true`)
-    await s.attendiStabile('aside nav', { entro: 4000 })
+    await s.attendiStabile('[data-testid=search-dialog]', { entro: 4000 })
     await s.eval('await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))); return true')
     await s.cattura(join(process.env.HOMUN_BUILD_ROOT, name + (dark ? '-dark' : '') + '.png'))
   }
@@ -47,46 +47,62 @@ try {
   }
   await wait("!!document.querySelector('aside')", 'sidebar')
   const storage = 'sandbot:sidebar.sectionOpen.group.bots'
-  await s.eval(`localStorage.setItem('${storage}','0');localStorage.setItem('sandbot:sidebar.teamOpen.${team.id}','0');location.reload();return true`)
-  const field = 'aside input[aria-label="Cerca bot e team"]'
-  const rows = "Array.from(document.querySelectorAll('aside [data-testid=row-name]'))"
-  await wait(`${rows}.some(e=>e.textContent==='Acquisti')`, 'closed team')
-  await s.eval("document.querySelector('aside button[aria-label=Cerca]').click();return true")
-  await wait(`!!document.querySelector('${field}')`, 'search')
-  const query = async value => {
-    await s.scrivi(field,value)
-    await wait(`document.querySelector('${field}').value===${JSON.stringify(value)}`, 'query')
-    await s.attendiStabile('aside nav', { entro: 4000 })
-    return s.eval(`return ${rows}.filter(e=>e.textContent.startsWith('${value}')).map(e=>({label:e.textContent, clipped:e.scrollWidth>e.clientWidth, height:e.closest('button').offsetHeight, title:e.closest('button').title}))`)
+  await s.eval(`localStorage.setItem('${storage}','0');location.reload();return true`)
+  const dialog = '[data-testid=search-dialog]'
+  const field = dialog + ' [data-testid=search-input]'
+  const rows = "Array.from(document.querySelectorAll('aside [data-testid=row-name]')).map(e=>e.textContent)"
+  const places = `Array.from(document.querySelectorAll('${dialog} [data-testid=search-place]'))`
+  await wait(`${rows}.includes('Acquisti')`, 'closed team')
+  const before = await s.eval(`return ${rows}`)
+  assert.ok(!before.some(name => /^(Listini|Specialista)/.test(name)))
+  const focused = "document.activeElement?.getAttribute('data-testid')==='search-input'"
+  const openSearch = async () => {
+    await s.eval("[...document.querySelectorAll('[data-testid=sidebar-nav-fixed] button')].find(b=>b.textContent.trim()==='Cerca').click();return true")
+    await wait(focused, 'search field focused')
   }
-  const many = await query('Listini')
-  console.log('Matches',many.length,'truncated',many.filter(r=>r.clipped).length, 'first',many[0])
-  await shot('many')
-  const specialist = await query('Specialista 2')
-  console.log('Member',specialist.length)
-  await shot('specialist')
-  assert.equal(many.length,24)
-  assert.equal(specialist.length,1)
-  assert.ok(many.every(r=>r.height===32 && r.title.includes(r.label)))
+  const query = async (value, count) => {
+    await s.scrivi(field,value)
+    await wait(`document.querySelector('${field}').value===${JSON.stringify(value)} && ${places}.length===${count}`, 'query ' + value)
+    await s.attendiStabile(dialog, { entro: 4000 })
+    return s.eval(`return ${places}.map(e=>({text:e.innerText, inside:e.getBoundingClientRect().right<=document.querySelector('${dialog}').getBoundingClientRect().right}))`)
+  }
   const key = async (key,code,n) => {
     for (const type of ['rawKeyDown','keyUp']) await s.tasto({ type,key,code,windowsVirtualKeyCode:n })
   }
+  await openSearch()
+  const many = await query('Listini', 24)
+  console.log('Matches',many.length,'first',many[0])
+  await shot('many')
+  assert.ok(many.every(r=>r.inside && r.text.includes('Listini fornitori Europa')))
+  // Enter opens nothing while more than one name matches
   await key('Enter','Enter',13)
-  await wait("document.querySelector('main')?.innerText.includes('Specialista 2')", 'selected')
-  await s.eval(`document.querySelector('${field}').focus();return true`)
+  assert.ok(await s.eval(`return !!document.querySelector('${dialog}')`))
+  // arrows walk from the field to the results and back
+  await key('ArrowDown','ArrowDown',40)
+  await wait(`document.activeElement===${places}[0]`, 'first result focused')
+  await key('ArrowUp','ArrowUp',38)
+  await wait(focused, 'back to the field')
+  const specialist = await query('Specialista 2', 1)
+  await shot('specialist')
+  assert.ok(specialist[0].text.includes('Specialista 2'))
+  // the sidebar behind the window stays as it was
+  assert.deepEqual(await s.eval(`return ${rows}`), before)
+  await key('Enter','Enter',13)
+  await wait(`!document.querySelector('${dialog}') && document.querySelector('main')?.innerText.includes('Specialista 2')`, 'selected')
+  await openSearch()
+  await query('Listini', 24)
   await key('Escape','Escape',27)
-  await wait(`!document.querySelector('${field}') && !${rows}.some(e=>e.textContent.startsWith('Listini')||e.textContent.startsWith('Specialista'))`, 'restore')
+  await wait(`!document.querySelector('${dialog}')`, 'closed with Escape')
   assert.equal(await s.eval(`return localStorage.getItem('${storage}')`),'0')
-  assert.equal(await s.eval(`return localStorage.getItem('sandbot:sidebar.teamOpen.${team.id}')`),'0')
+  assert.notEqual(await s.eval(`return localStorage.getItem('sandbot:sidebar.membersOpen.${team.id}')`),'1')
   await s.viewport(920,720,{scala:1})
   await wait("!!document.querySelector('[data-testid=top-search]')", 'search toggle')
   await s.clic('top-search')
-  await wait(`!!document.querySelector('${field}')`, 'drawer field')
-  const coordinator = await query('Specialista 1')
-  assert.equal(coordinator.length,1)
+  await wait(`${focused} && !document.querySelector('[data-testid=sidebar-drawer]')`, 'window without the drawer')
+  await query('Specialista 1', 1)
   await key('Enter','Enter',13)
-  await wait("document.querySelector('main')?.innerText.includes('Specialista 1') && !document.querySelector('[data-testid=sidebar-drawer]')", 'selected coordinator')
-  console.log('Opened member with Enter, restored closed sections, reached coordinator in drawer')
+  await wait(`document.querySelector('main')?.innerText.includes('Specialista 1') && !document.querySelector('${dialog}')`, 'selected coordinator')
+  console.log('Opened a member with Enter, left the sidebar alone, reached the coordinator from the narrow window')
 } catch(error) {
   console.error(error)
   await s.cattura(join(process.env.HOMUN_BUILD_ROOT,'sidebar-failure.png'))

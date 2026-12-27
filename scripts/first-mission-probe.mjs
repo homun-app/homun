@@ -79,7 +79,7 @@ try {
   assert.equal(groups.length, 1)
   await s.clicAria('Apri la barra', { esatto: false })
   await s.clicRigaBarra('Alfa', { team: true })
-  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')`)
+  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', 'Bozza Alfa, 10 ore a 40 euro. Nessun invio.')
   await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro')
