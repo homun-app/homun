@@ -170,6 +170,7 @@ describe('R1 — noticeSeverity: la tabella copre tutti gli id usati come notice
       'notice.boxPreparing',
       'notice.computerAccessibility',
       'notice.configureProviderFirst',
+      'notice.copyChatEnd',
       'notice.deniedByPermissions',
       'notice.draftUnverified',
       'notice.imagesNotSeen',

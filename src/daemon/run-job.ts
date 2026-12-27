@@ -329,9 +329,10 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     if (job.kind === 'memory-story-backfill') {
       const { backfillStory } = await import('../main/memory/history-store')
       const store = await import('../main/store/db')
-      const ids = store.listAgents().map((a) => a.id)
+      const only = job.payload.only === true
+      const ids = only ? [job.agent_id] : store.listAgents().map((a) => a.id)
       const r = await backfillStory(ids, (done, total) => emit({ type: 'memory', phase: 'story-backfill', done, total }))
-      store.setSetting('memory.storyBackfilledAt', Date.now())
+      if (!only) store.setSetting('memory.storyBackfilledAt', Date.now())
       emit({ type: 'memory', phase: 'story-backfill', done: r.indexed, total: r.indexed, finished: true })
       console.log(`[sandbotd] storia delle conversazioni indicizzata: ${r.indexed} messaggi in ${r.durationMs} ms`)
       return

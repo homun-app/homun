@@ -875,8 +875,9 @@ export function enqueueForgetAgent(db: DatabaseSync, agentId: string, now = Date
 }
 
 /** La coda dell'indicizzazione iniziale delle conversazioni esistenti (M5). */
-export function enqueueStoryBackfill(db: DatabaseSync, agentId: string, now = Date.now()): void {
-  enqueueJob(db, { agentId, kind: 'memory-story-backfill', payload: {}, runAt: now, now })
+/** `only`: the chat of this bot alone, for one opened from a copy. */
+export function enqueueStoryBackfill(db: DatabaseSync, agentId: string, now = Date.now(), only = false): void {
+  enqueueJob(db, { agentId, kind: 'memory-story-backfill', payload: only ? { only } : {}, runAt: now, now })
 }
 
 export function enqueueEmbedPending(db: DatabaseSync, agentId: string, now = Date.now()): void {

@@ -1134,10 +1134,19 @@ export const UI = {
   copyFileMain: msg({ id: 'copyFile.main', message: 'assistente principale' }),
   copyFileTeam: msg({ id: 'copyFile.team', message: 'Team' }),
   copyFileCoordinator: msg({ id: 'copyFile.coordinator', message: 'coordina' }),
-  copyFileLeft: msg({ id: 'copyFile.left', message: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande' }),
+  copyFileLeft: msg({ id: 'copyFile.left', message: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario, è troppo grande oppure non si può leggere' }),
   copyFileIntro: msg({ id: 'copyFile.intro', message: 'Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma.' }),
   copyFileBack: msg({ id: 'copyFile.back', message: 'Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali, «Apri una copia». Il file homun.json serve a quello: non modificarlo.' }),
-  copyFileOut: msg({ id: 'copyFile.out', message: 'Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti.' })
+  copyFileOut: msg({ id: 'copyFile.out', message: 'Restano fuori: permessi, chiavi, collegamenti, modelli scelti, immagini e allegati mandati in chat, file nascosti e programmi installati sul computer degli assistenti.' }),
+  copyFileChats: msg({ id: 'copyFile.chats', message: 'conversazioni' }),
+  copyFileFiles: msg({ id: 'copyFile.files', message: 'file' }),
+  copyFileCommon: msg({ id: 'copyFile.common', message: 'cartella comune' }),
+  copyFileYou: msg({ id: 'copyFile.you', message: 'Tu' }),
+  copyFileSecret: msg({ id: 'copyFile.secret', message: '[Messaggio non incluso: sembra contenere una chiave o una password]' }),
+  copyFileArchived: msg({ id: 'copyFile.archived', message: 'assistente archiviato' }),
+  copyFileArchivedTeam: msg({ id: 'copyFile.archivedTeam', message: 'team archiviato' }),
+  copyFileOff: msg({ id: 'copyFile.off', message: 'Tutti i file degli assistenti: il loro computer non era disponibile' }),
+  copyChatEnd: msg({ id: 'notice.copyChatEnd', message: 'Fin qui la conversazione arriva dalla copia. L’assistente può cercarci, ma le richieste di prima non valgono più: scrivigli da qui.' })
 } as const
 
 export type UiMessage = (typeof UI)[keyof typeof UI]

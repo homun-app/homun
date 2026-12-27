@@ -42,7 +42,7 @@ import { findRegistryEntry, fetchRegistryEntries } from '../main/connectors/regi
 import { setConnectorsSearchRunner } from '../main/connectors/search-runtime'
 import { setInstallDeps } from '../main/connectors/install-bridge'
 import { getConnectorsKey } from './keychain'
-import { sandboxMode, boxShellEgressOf } from '../main/sandbox'
+import { sandboxMode, boxShellEgressOf, COPY_FILES_DIR } from '../main/sandbox'
 import { spawn } from 'node:child_process'
 import { createPresence, mainAgentOf } from './presence'
 // fase locale (L2/L3): il modello integrato — fatti macchina e ciclo di vita
@@ -65,6 +65,7 @@ import { createOnboarding, createMainBotEnsurer, computerStepAvailable } from '.
 // OB1 (fase onboarding-b): la preparazione del computer del bot (la guida)
 import { createBoxSetup, boxSetupRunConfig } from './box-setup'
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import type { SandbotEvent } from '../shared/types'
 import { currentUserLanguage } from '../main/agent/user-language'
 // fase rilascio (A6): le chiavi master passano da keys.json/safeStorage
@@ -868,6 +869,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       }
     }
   }
+  // The files of a copy opened just before a stop: on this Mac they land now, in the box when it starts.
+  if (existsSync(join(dataDir(), COPY_FILES_DIR))) void import('../main/templates/copy-files').then(m => m.resumeFiles()).catch(e => console.warn('[copy]', e))
   // fase mcp-setup (M5.3): il gateway può finalmente svegliare il worker
   gatewayWorker = worker
 

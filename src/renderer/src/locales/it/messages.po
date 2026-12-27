@@ -9109,7 +9109,7 @@ msgstr "coordina"
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "copyFile.left"
-msgstr "Non incluso perché sembra contenere una chiave o una password, non si ripete a orario oppure è troppo grande"
+msgstr "Non incluso perché sembra contenere una chiave o una password, non si ripete a orario, è troppo grande oppure non si può leggere"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9124,7 +9124,7 @@ msgstr "Per ritrovare tutto su un altro computer: Homun, Impostazioni, Generali,
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "copyFile.out"
-msgstr "Restano fuori: conversazioni, file sul computer degli assistenti, permessi, chiavi, collegamenti e modelli scelti."
+msgstr "Restano fuori: permessi, chiavi, collegamenti, modelli scelti, immagini e allegati mandati in chat, file nascosti e programmi installati sul computer degli assistenti."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -12989,20 +12989,12 @@ msgid "Questa copia è già stata aperta qui."
 msgstr "Questa copia è già stata aperta qui."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
-msgid "Copia non aperta. Qui non è cambiato niente, riprova."
-msgstr "Copia non aperta. Qui non è cambiato niente, riprova."
-
-#: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Il tuo Homun, sempre tuo"
 msgstr "Il tuo Homun, sempre tuo"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Salva tutto in una cartella"
 msgstr "Salva tutto in una cartella"
-
-#: src/renderer/src/components/settings/OfficeCopy.tsx
-msgid "Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato."
-msgstr "Assistenti, memoria, processi e documenti in testi che apri con qualunque programma. Sono in chiaro: conserva la cartella in un luogo privato."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Salvo…"
@@ -13039,10 +13031,6 @@ msgstr "Apri questa copia?"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti."
 msgstr "Apri solo una copia fatta da te: i suoi ricordi guideranno gli assistenti."
-
-#: src/renderer/src/components/settings/OfficeCopy.tsx
-msgid "I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia."
-msgstr "I processi arrivano in pausa e ogni assistente chiede prima di agire. Permessi, chiavi, collegamenti, modelli e conversazioni non fanno parte della copia."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Apro…"
@@ -13124,3 +13112,76 @@ msgstr "{0} · non eseguita, scaduta da {1}"
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Riprendo la richiesta scaduta"
 msgstr "Riprendo la richiesta scaduta"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.secret"
+msgstr "[Messaggio non incluso: sembra contenere una chiave o una password]"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{files, plural, one {# file} other {# file}}"
+msgstr "{files, plural, one {# file} other {# file}}"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "{messages, plural, one {# messaggio} other {# messaggi}}"
+msgstr "{messages, plural, one {# messaggio} other {# messaggi}}"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.archived"
+msgstr "assistente archiviato"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato."
+msgstr "Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.common"
+msgstr "cartella comune"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.chats"
+msgstr "conversazioni"
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Copia non aperta. Qui non è cambiato niente. Controlla lo spazio e riprova."
+msgstr "Copia non aperta. Qui non è cambiato niente. Controlla lo spazio e riprova."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.files"
+msgstr "file"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.copyChatEnd"
+msgstr "Fin qui la conversazione arriva dalla copia. L’assistente può cercarci, ma le richieste di prima non valgono più: scrivigli da qui."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "I file arrivano nel computer degli assistenti appena si accende."
+msgstr "I file arrivano nel computer degli assistenti appena si accende."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "I file degli assistenti non ci sono: il loro computer non era disponibile. Accendilo e salva di nuovo."
+msgstr "I file degli assistenti non ci sono: il loro computer non era disponibile. Accendilo e salva di nuovo."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "I processi arrivano in pausa e ogni assistente chiede prima di agire. Le conversazioni si possono rileggere, ma le vecchie richieste non ripartono. Permessi, chiavi, collegamenti e modelli non fanno parte della copia."
+msgstr "I processi arrivano in pausa e ogni assistente chiede prima di agire. Le conversazioni si possono rileggere, ma le vecchie richieste non ripartono. Permessi, chiavi, collegamenti e modelli non fanno parte della copia."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.you"
+msgstr "Tu"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.off"
+msgstr "Tutti i file degli assistenti: il loro computer non era disponibile"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "copyFile.archivedTeam"
+msgstr "team archiviato"

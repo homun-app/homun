@@ -708,6 +708,9 @@ export function boxSetupRunningOf(phase: string | null | undefined): boolean {
     phase !== 'idle' && phase !== 'ready' && phase !== 'error' && phase !== 'cancelled'
 }
 
+/** Where the files of an opened copy wait for the bots' computer, in the data folder. */
+export const COPY_FILES_DIR = 'copy-files'
+
 export async function ensureBoxContainer(): Promise<void> {
   await boxNetworkRepairDone()
   try {
@@ -720,6 +723,14 @@ export async function ensureBoxContainer(): Promise<void> {
     // rilettura. L'errore ORIGINALE si propaga COM'È, intatto
     await refreshBoxRuntime().catch(() => undefined)
     throw e
+  }
+  // Files of an opened copy land now. A small copy is there before anyone looks for it, a large one
+  // goes on by itself: the computer never waits for it. Its own commands skip this chain.
+  if (sandboxMode() === 'box' && existsSync(join(dataDir(), COPY_FILES_DIR))) {
+    const { landFiles } = await import('../templates/copy-files')
+    let timer: NodeJS.Timeout | undefined
+    await Promise.race([landFiles(), new Promise(done => { timer = setTimeout(done, 10_000) })])
+    clearTimeout(timer)
   }
 }
 

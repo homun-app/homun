@@ -28,6 +28,7 @@ export const NOTICE_SEVERITY: Readonly<Record<string, NoticeSeverity>> = {
   'notice.boxMigratedFailed': 'info',
   'notice.awayLine': 'info',
   'notice.resume': 'info',
+  'notice.copyChatEnd': 'info',
   'notice.wakeNudge': 'info',
   'notice.taskCancelled': 'info',
   // ---- error: banner con la via d'uscita (fase use-app: Accessibilità) ----

@@ -6,7 +6,7 @@
 // colla che registra, accoda job e scrive le righe di sistema.
 import type { DatabaseSync } from 'node:sqlite'
 import { openChatText } from './chat-protection'
-import { db, getAgent, listAgents, getEntries, addGrant } from './db'
+import { db, getAgent, listAgents, getEntries, addGrant, getSetting, setSetting } from './db'
 import type { TranscriptEntry } from '../../shared/types'
 import { collectPendingApprovals, missionGrantAllowed, squadApprovalCategory, missionGrantTarget, missionGrantKey, squadActivityCounters, MISSION_GRANT_MS, type SquadPendingApproval } from '../agent/squad-approvals'
 import { missionRoot } from './mission-context'
@@ -466,7 +466,7 @@ export function lastGroupMessageAt(groupId: number): number | null {
 
 /** I post di bot del gruppo nell'ultima ora (il tetto orario del planner). */
 export function botPostsLastHour(groupId: number, now: number): number {
-  const r = db().prepare("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND author_kind = 'agent' AND created_at > ?").get(groupId, now - 3_600_000) as { n: number }
+  const r = db().prepare("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND author_kind = 'agent' AND created_at > ? AND id > ?").get(groupId, now - 3_600_000, teamFloor(groupId)) as { n: number }
   return r.n
 }
 
@@ -474,8 +474,12 @@ export function botPostsLastHour(groupId: number, now: number): number {
 
 export function getGroupCursor(groupId: number, agentId: string): number {
   const r = db().prepare('SELECT last_seen FROM group_cursors WHERE group_id = ? AND agent_id = ?').get(groupId, agentId) as { last_seen: number } | undefined
-  return r?.last_seen ?? 0
+  return Math.max(r?.last_seen ?? 0, teamFloor(groupId))
 }
+
+// Up to here the chat came from a copy: history to read, for every member present or future.
+const teamFloor = (groupId: number): number => getSetting<number>(`copy.team.${groupId}`, 0)
+export const raiseTeamFloor = (groupId: number, lastId: number): void => setSetting(`copy.team.${groupId}`, lastId)
 
 export function setGroupCursor(groupId: number, agentId: string, lastSeen: number): void {
   db().prepare(`INSERT INTO group_cursors(group_id, agent_id, last_seen) VALUES(?,?,?)
