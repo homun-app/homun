@@ -314,9 +314,9 @@ export function firstReportBlock(setup: { at: number; text: string }[]): string 
 export function earlierReportsBlock(reports: { at: number; text: string; leftOut?: number }[]): string {
   const leftOut = reports.find(r => r.leftOut)?.leftOut
   return 'This routine already reported the following to the user, oldest first. Use it as the reference for the previous check: ' +
-    'report only what is new or changed. No saved memory is needed for this. ' +
+    'report only what is new or changed, and end there: do not list again, count or sum up what stayed the same, even if an earlier report did. No saved memory is needed for this. ' +
     'The first is the starting picture and the later ones add to it: what any of them already told is not new, unless its latest known value changed. ' +
     (leftOut ? `${leftOut} reports between the first and the next one are not shown: before calling something new that may be in them, look it up with search_history. ` : '') +
     'Pages and results from earlier runs are out of date: read the source again now, before deciding that nothing changed.\n' +
-    evidence(reports)
+    evidence(reports) + '\nEven where a report above goes over what stayed the same, yours does not.'
 }
