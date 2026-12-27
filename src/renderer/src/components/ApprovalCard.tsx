@@ -499,8 +499,10 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
   const activeLang = i18n.locale === 'en' ? 'en' : 'it'
   const agents = useStore((s) => s.agents)
   const activeId = useStore((s) => s.activeId)
-  const botId = useStore((s) => cardBotId(s, entry.agentId))
   const approvalsAll = useStore((s) => s.approvalsAll)
+  const asked = entry.meta?.approvalId
+  // the queue knows the parent of a helper, whichever chat is open
+  const botId = useStore((s) => s.approvalsAll.find((r) => r.approvalId === asked)?.botId ?? cardBotId(s, entry.agentId))
   const approvalsSnoozed = useStore((s) => s.approvalsSnoozed)
   const approvalId = entry.meta?.approvalId as string | undefined
   const status = (entry.meta?.status as string | undefined) ?? 'pending'

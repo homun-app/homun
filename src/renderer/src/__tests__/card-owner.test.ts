@@ -4,7 +4,7 @@ import './render-helper-install'
 import { expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender } from './render-helper'
-import { callsOf } from './render-helper-install'
+import { callsOf, stubApiMethod } from './render-helper-install'
 import type { TranscriptEntry } from '../../../shared/types'
 
 const capture = vi.hoisted(() => ({ els: [] as Array<{ type: unknown; props: Record<string, unknown> }> }))
@@ -25,9 +25,9 @@ const entry = (agentId: string, meta: Record<string, unknown>, kind = 'send-mess
   ({ id: 5, agentId, kind, role: 'system', content: '', createdAt: 1, meta }) as TranscriptEntry
 const approval = (agentId: string) => entry(agentId, { approvalId: 'x', tool: 'run-command', status: 'pending', input: { command: 'ls' } }, 'approval')
 const openChatHasOne = [{ agentId: 'a', botId: 'a', approvalId: 'y', entryId: 1, tool: 'run-command', when: Date.now(), meta: {} }]
-const show = (card: unknown, e: TranscriptEntry) => {
+const show = (card: unknown, e: TranscriptEntry, queue: unknown[] = openChatHasOne) => {
   capture.els.length = 0
-  setStoreStateForRender(useStore, { activeId: 'a', agents: [bot('a', 'Anna'), bot('b', 'Bruno')], approvalsAll: openChatHasOne, approvalsSnoozed: {} })
+  setStoreStateForRender(useStore, { activeId: 'a', agents: [bot('a', 'Anna'), bot('b', 'Bruno')], approvalsAll: queue, approvalsSnoozed: {} })
   return renderHtml(createElement(card as never, { entry: e }))
 }
 
@@ -36,6 +36,24 @@ it('a permission of another bot stays whole, that of the open chat points to the
   expect(show(ApprovalCard, approval('a'))).toContain('approval-compact-row')
   // a helper is not in the list of bots: it belongs to the open chat, as before
   expect(show(ApprovalCard, approval('helper'))).toContain('approval-compact-row')
+})
+
+it('a permission of another bot\'s helper does not point to the field of the open chat', () => {
+  const queue = [...openChatHasOne, { ...openChatHasOne[0], agentId: 'helper', botId: 'b', approvalId: 'x' }]
+  expect(show(ApprovalCard, approval('helper'), queue)).not.toContain('approval-compact-row')
+})
+
+it('the screen that opens is the one of the bot that asked', async () => {
+  stubApiMethod('getEntries', () => [])
+  stubApiMethod('listSubagents', () => [])
+  for (const id of ['b', 'a']) {
+    show(TakeoverCard, entry(id, { message: { type: 'takeover-request', reason: 'login' } }))
+    useStore.setState({ activeId: 'a', computerPanel: { open: false, tab: 'activity', mode: 'view' } as never })
+    const press = capture.els.find((e) => typeof e.props.onClick === 'function')!.props.onClick as () => void
+    press()
+    await vi.waitFor(() => expect(useStore.getState().computerPanel.open).toBe(true))
+    expect([useStore.getState().activeId, useStore.getState().computerPanel.mode]).toEqual([id, 'control'])
+  }
 })
 
 it('a request for the screen names the bot that needs it', () => {

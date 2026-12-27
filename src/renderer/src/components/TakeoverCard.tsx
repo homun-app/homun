@@ -28,6 +28,13 @@ export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
   const agent = agents.find((a) => a.id === botId)
   const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
 
+  // The computer panel shows the bot of the open chat: go to the bot that asked
+  // first, or the person would take over (and sign in on) another one's screen.
+  const openScreen = async (): Promise<void> => {
+    if (botId && botId !== useStore.getState().activeId) await useStore.getState().select(botId)
+    if (useStore.getState().activeId === botId) setComputerPanel(true, 'screen', 'control')
+  }
+
   const content = (
     <>
       <p className="text-title font-semibold text-foreground">
@@ -40,7 +47,7 @@ export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
       {status === 'pending' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {/* il bottone del sistema, tinto col colore del bot: lo sfondo lo decide lo stile in linea */}
-          <Button style={{ background: color }} onClick={() => setComputerPanel(true, 'screen', 'control')}>
+          <Button style={{ background: color }} onClick={() => void openScreen()}>
             <Trans>Apri lo schermo</Trans>
           </Button>
           <Text as="span" size="small" tone="muted" className="flex-1">{t`Il bot è in attesa: chiudi con «Ho finito» quando hai terminato.`}</Text>
