@@ -493,3 +493,10 @@ it.each(['coproc curl x', 'noglob curl x', 'runuser -u ada -- curl x', 'setpriv 
     const rules = [{ tool: 'run-command', pattern: '*', mode: 'always_allow' as const }, { tool: 'run-command', pattern: 'curl', mode: 'blocked' as const }]
     expect(runCommandVerdict(await analyzeCommand(line), [], rules, 'needs_approval').kind).toBe('deny')
   })
+
+it.each(['curl "x', 'echo $(ls)', ''])('with everything blocked by default, a line that hides part of itself is refused also when the rule on every command asks: %s', async (line) => {
+  const { analyzeCommand } = await import('../shell-ast')
+  for (const mode of ['needs_approval', 'always_allow'] as const) {
+    expect(runCommandVerdict(await analyzeCommand(line), [], [{ tool: 'run-command', pattern: '*', mode }], 'blocked').kind).toBe('deny')
+  }
+})
