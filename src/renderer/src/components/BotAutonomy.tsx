@@ -25,7 +25,7 @@ export function BotAutonomy({ value, onChange, disabled, onPending }: {
             setConfirm(next === 'never' && value !== 'never')
             if (next !== 'never') onChange(next)
           }}>
-          <option value="ask"><Trans>Richiedi approvazione</Trans></option>
+          <option value="ask"><Trans>Chiede prima</Trans></option>
           <option value="auto"><Trans>Approva per me</Trans></option>
           <option value="never"><Trans>Accesso completo</Trans></option>
         </Select>
@@ -72,7 +72,7 @@ export function SavedBotAutonomy({ agent, onSaved }: { agent: Agent; onSaved?: (
         return <ChoiceRow key={mode} selected={current} testId={'prompt-mode-' + mode}
           disabled={busy || reset}
           onClick={() => current ? onSaved() : mode === 'never' ? setConfirming(true) : void save(mode)}
-          label={mode === 'ask' ? <Trans>Richiedi approvazione</Trans> : mode === 'auto' ? <Trans>Approva per me</Trans> : <Trans>Accesso completo</Trans>}
+          label={mode === 'ask' ? <Trans>Chiede prima</Trans> : mode === 'auto' ? <Trans>Approva per me</Trans> : <Trans>Accesso completo</Trans>}
           description={mode === 'ask' ? <Trans>Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.</Trans>
                 : mode === 'auto' ? <Trans>Procede quando può verificare la richiesta. Se ha dubbi, chiede.</Trans>
                 : <Trans>Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.</Trans>}

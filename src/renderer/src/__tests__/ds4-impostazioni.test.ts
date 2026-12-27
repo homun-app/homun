@@ -37,7 +37,7 @@ const { SettingsPage } = await import('../components/settings/SettingsPage')
 const { SettingsAdvanced } = await import('../components/settings/SettingsAdvanced')
 const { DiskSpaceSection, PruneFeedback } = await import('../components/settings/DiskSpaceSection')
 const { EngineSection } = await import('../components/settings/EngineSection')
-const { ApprovalsPage, RuleList } = await import('../components/settings/ApprovalsPage')
+const { ApprovalsPage, RuleField } = await import('../components/settings/ApprovalsPage')
 const { ModelsPage } = await import('../components/settings/ModelsPage')
 const { AddProviderSheet, ProviderMark } = await import('../components/settings/AddProviderSheet')
 const { useStore } = await import('../store')
@@ -531,11 +531,11 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
 })
 
 describe('DS4 Impostazioni: Approvazioni', () => {
-  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; saving?: boolean; grants?: unknown; regoleAperte?: boolean }): HtmlNode => {
+  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; saving?: boolean; grants?: unknown; allRules?: boolean; addingRule?: boolean }): HtmlNode => {
     capture.els.length = 0
     setStoreStateForRender(useStore, {
       settingsOpen: true,
-      permissions: { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'ls', mode: 'always_allow' }] }
+      permissions: { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: '*', mode: 'needs_approval' }, { tool: 'run-command', pattern: 'ls', mode: 'always_allow' }, { tool: 'mcp__*', pattern: '*', mode: 'needs_approval' }] }
     } as never)
     return htmlOf(createElement(ApprovalsPage, { initial } as never))
   }
@@ -546,8 +546,11 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(has(byTag(root, 'p')[0]!, 'text-small', 'text-muted-foreground')).toBe(true)
   })
 
+  /** the name of a choice card, without its sentence */
+  const cardName = (card: HtmlNode): string => textOf(byTag(card, 'span')[0]!)
+
   it('un salvataggio o una lettura che falliscono si dicono, e senza lettura nessun modo risulta scelto', () => {
-    const scelti = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'radio' && n.attrs['aria-checked'] === 'true').map(textOf)
+    const scelti = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'radio' && n.attrs['aria-checked'] === 'true').map(cardName)
     const avvisi = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs.role === 'alert').map(textOf)
     const cfg = { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: [] }
     const salva = renderApprovals({ mode: 'auto', cfg, error: 'save', grants: [] })
@@ -567,12 +570,16 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     return { dati, libera: () => libera() }
   }
   const CFG = { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: ['mai pagare'] }
-  const premi = (nome: string): void => (capture.els.find((e) => e.type === 'button' && e.props.role === 'radio' && e.props.children === nome)!.props.onClick as () => void)()
+  const premi = (nome: string): void => {
+    const cards = findAll(pagina!, (n) => n.attrs.role === 'radio').map(cardName)
+    ;(capture.els.filter((e) => e.type === 'button' && e.props.role === 'radio')[cards.indexOf(nome)]!.props.onClick as () => void)()
+  }
+  let pagina: HtmlNode | null = null
 
   it('ogni pulsante salva il SUO modo: conta l’ultima scrittura, perché «chiedi» si scrive sempre per primo', async () => {
-    for (const [nome, da, a] of [['Richiedi approvazione', 'auto', 'ask'], ['Approva per me', 'ask', 'auto']] as const) {
+    for (const [nome, da, a] of [['Chiede prima', 'auto', 'ask'], ['Approva per me', 'ask', 'auto']] as const) {
       const { dati } = memoria({ 'approvals.mode': da, autoReview: { ...CFG, enabled: da === 'auto' } })
-      renderApprovals({ mode: da, cfg: CFG, grants: [] })
+      pagina = renderApprovals({ mode: da, cfg: CFG, grants: [] })
       fakeApiCalls.length = 0
       premi(nome)
       // la pagina rilegge solo a salvataggio finito
@@ -582,79 +589,64 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     }
   })
 
-  it('una regola aggiunta durante un altro salvataggio non sparisce: non parte e non risulta salvata', async () => {
+  it('una regola scritta durante un altro salvataggio non sparisce: non parte e non risulta salvata', async () => {
     const m = memoria({ 'approvals.mode': 'auto', autoReview: CFG }, true)
     renderApprovals({ mode: 'auto', cfg: CFG, grants: [] })
-    const liste = capture.els.filter((e) => e.type === RuleList)
-    expect(liste).toHaveLength(2)
-    const aggiungi = (i: number): Promise<boolean> => (liste[i]!.props.onAdd as () => Promise<boolean>)()
-    const prima = aggiungi(0)
-    expect(await aggiungi(1)).toBe(false)
+    const campi = capture.els.filter((e) => e.type === RuleField)
+    expect(campi).toHaveLength(2)
+    const salva = (i: number): Promise<boolean> => (campi[i]!.props.onSave as (r: string[]) => Promise<boolean>)(['una'])
+    const prima = salva(0)
+    expect(await salva(1)).toBe(false)
     expect(callsOf('settingsSet')).toHaveLength(1)
     m.libera()
     expect(await prima).toBe(true)
     // finito il primo, il secondo passa
-    expect(await aggiungi(1)).toBe(true)
+    expect(await salva(1)).toBe(true)
   })
 
-  it('durante il salvataggio: modi, «Aggiungi» e «Rimuovi» spenti, il campo si legge e basta', () => {
+  it('durante il salvataggio: le scelte spente, i campi si leggono e basta', () => {
     const stato = (saving: boolean) => {
       const root = renderApprovals({ mode: 'auto', cfg: CFG, saving, grants: [] })
-      const spento = (n: HtmlNode): boolean => 'disabled' in n.attrs
       return {
-        modi: findAll(root, (n) => n.attrs.role === 'radio').map(spento),
-        rimuovi: byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Rimuovi').map(spento),
-        liste: capture.els.filter((e) => e.type === RuleList).map((e) => e.props.saving)
+        modi: findAll(root, (n) => n.attrs.role === 'radio').map((n) => 'disabled' in n.attrs),
+        campi: byTag(root, 'textarea').map((n) => 'readOnly' in n.attrs)
       }
     }
-    expect(stato(true)).toEqual({ modi: [true, true, true], rimuovi: [true], liste: [true, true] })
-    expect(stato(false)).toEqual({ modi: [false, false, false], rimuovi: [false], liste: [false, false] })
+    expect(stato(true)).toEqual({ modi: [true, true, true], campi: [true, true] })
+    expect(stato(false)).toEqual({ modi: [false, false, false], campi: [false, false] })
   })
 
-  it('il campo della regola si svuota solo a salvataggio riuscito, col pulsante e con Invio', async () => {
-    const prova = async (come: 'pulsante' | 'invio', esito: boolean, saving = false) => {
+  it('le regole a parole: una per riga; «Salva» solo se cambiano, e la bozza resta se il salvataggio non riesce', async () => {
+    const prova = async (draft: string | null, esito = true, saving = false) => {
       capture.els.length = 0
-      const onAdd = vi.fn(async () => esito), setValue = vi.fn()
-      const root = htmlOf(createElement(RuleList, { title: { id: 'x', message: 'x' }, hint: { id: 'y', message: 'y' }, rules: [], saving, value: 'mai pagare', onAdd, onRemove: () => undefined, setValue }))
-      if (come === 'pulsante') await (capture.els.find((e) => e.type === 'button' && 'onClick' in e.props)!.props.onClick as () => unknown)()
-      else await (capture.els.find((e) => e.type === 'input')!.props.onKeyDown as (e: unknown) => unknown)({ key: 'Enter' })
+      const onSave = vi.fn(async () => esito), setDraft = vi.fn()
+      const root = htmlOf(createElement(RuleField, { label: 'x', placeholder: 'y', help: 'z', rules: ['mai pagare', 'mai\ncancellare'], saving, draft, setDraft, onSave }))
+      const nomi = byTag(root, 'button').map(textOf)
+      if (nomi.length) await (capture.els.find((e) => e.type === 'button' && 'onClick' in e.props)!.props.onClick as () => unknown)()
       await Promise.resolve(); await Promise.resolve()
-      return { partite: onAdd.mock.calls.length, svuotato: setValue.mock.calls, spento: 'disabled' in byTag(root, 'button')[0]!.attrs }
+      return { testo: textOf(byTag(root, 'textarea')[0]!).replace(/\s+/g, ' '), nomi, salvate: onSave.mock.calls, bozza: setDraft.mock.calls }
     }
-    for (const come of ['pulsante', 'invio'] as const) {
-      expect(await prova(come, true), come).toEqual({ partite: 1, svuotato: [['']], spento: false })
-      expect(await prova(come, false), come).toEqual({ partite: 1, svuotato: [], spento: false })
-      expect(await prova(come, true, true), come).toEqual({ partite: 0, svuotato: [], spento: true })
-    }
+    expect(await prova(null)).toEqual({ testo: 'mai pagare mai cancellare', nomi: [], salvate: [], bozza: [] })
+    const nuova = 'mai pagare\n\n  mai scrivere  '
+    expect(await prova(nuova)).toMatchObject({ nomi: ['Salva', 'Annulla'], salvate: [[['mai pagare', 'mai scrivere']]], bozza: [[null]] })
+    expect(await prova(nuova, false)).toMatchObject({ salvate: [[['mai pagare', 'mai scrivere']]], bozza: [] })
+    expect(await prova(nuova, true, true)).toMatchObject({ salvate: [], bozza: [] })
   })
 
-  it('«Quando chiedere»: un segmento largo quanto la scheda (le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', () => {
-    capture.els.length = 0
+  it('«Quanto fanno da soli»: tre schede in un solo radiogroup, ognuna con la sua frase; i due campi solo in «Approva per me»', () => {
     const root = renderApprovals({ mode: 'auto', cfg: { enabled: true, providerId: 'p', model: 'm', allowRules: ['ls e cat'], blockRules: [] }, grants: [] })
     const gruppi = findAll(root, (n) => n.attrs.role === 'radiogroup')
-    // su questa pagina c'è UN solo radiogroup (lo cercano le sonde: «[role="radiogroup"] button», tre)
+    // un solo radiogroup in pagina: le sonde cercano «[role="radiogroup"] button», tre
     expect(gruppi).toHaveLength(1)
-    expect(gruppi[0]!.attrs['aria-label']).toBe('Quando chiedere')
-    expect(has(gruppi[0]!, 'flex', 'w-full')).toBe(true)
+    expect(gruppi[0]!.attrs['aria-label']).toBe('Quanto fanno da soli')
     const voci = byTag(gruppi[0]!, 'button')
-    expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Richiedi approvazione', 'false'], ['Approva per me', 'true'], ['Accesso completo', 'false']])
-    for (const v of voci) expect(has(v, 'h-full', 'flex-1', 'text-body'), textOf(v)).toBe(true)
-
-    // in Automatico: la riga del modello col suo rimando, e le due liste di regole
-    expect(textOf(root)).toContain('Cambia in Modelli ›')
-    expect(textOf(root)).toContain('Continua da solo quando')
-    expect(textOf(root)).toContain('Fermati e chiedimi sempre quando')
-    expect(textOf(root)).toContain('ls e cat')
-    // togliere una regola: un bottone solo-icona da 32, col suo nome accessibile
-    const togli = byTag(root, 'button').filter((b) => b.attrs['aria-label'] === 'Rimuovi')
-    expect(togli).toHaveLength(1)
-    expect(has(togli[0]!, 'h-control-sm', 'w-control-sm', 'rounded-control')).toBe(true)
-    ;(capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Rimuovi')!.props.onClick as () => void)()
-    expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: ['autoReview', { enabled: true, providerId: 'p', model: 'm', allowRules: [], blockRules: [] }] })
-    // «Aggiungi» della regola: secondario, da 32
-    const aggiungi = byTag(root, 'button').filter((b) => textOf(b) === 'Aggiungi')
-    expect(aggiungi).toHaveLength(2)
-    for (const b of aggiungi) expect(has(b, 'h-control-sm', 'rounded-button', 'border-input')).toBe(true)
+    expect(voci.map((v) => [cardName(v), v.attrs['aria-checked']])).toEqual([['Chiede prima', 'false'], ['Approva per me', 'true'], ['Accesso completo', 'false']])
+    for (const v of voci) expect(has(v, 'rounded-choice', 'px-4', 'py-choice-pad'), textOf(v)).toBe(true)
+    expect(has(voci[1]!, 'border-primary', 'inset-ring-1')).toBe(true)
+    expect(textOf(root)).toContain('Cambia in Modelli')
+    expect(byTag(root, 'label').map(textOf)).toEqual(['Continua da solo quando…', 'Fermati e chiedimi sempre quando…'])
+    expect(textOf(byTag(root, 'textarea')[0]!)).toBe('ls e cat')
+    expect(byTag(renderApprovals({ mode: 'ask', cfg: CFG, grants: [] }), 'textarea')).toEqual([])
     const classi = classiSenzaPezzi(root)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
@@ -662,46 +654,56 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(iconsOffSize(root)).toEqual([])
   })
 
-  it('«Consensi salvati»: un gruppo per bot (intestazione grigia in tono normale, col testid), ogni concessione una SettingsRow con «Revoca» quieta', () => {
+  it('«Consensi salvati»: ogni riga dice chi, da quando o fino a quando e su che cosa, e si revoca', () => {
+    const y = new Date().getFullYear()
     const root = renderApprovals({
-      mode: 'ask', cfg: { enabled: false, providerId: null, model: null, allowRules: [], blockRules: [] },
+      mode: 'ask', cfg: CFG,
       grants: [
-        { id: 1, tool: 'run-command', target: 'ls', createdAt: 1, agentId: null },
-        { id: 2, tool: 'use-app', target: 'app:Posta', createdAt: 2, agentId: 'bot-a' }
+        { id: 1, tool: 'run-command', target: 'ls', createdAt: new Date(2020, 11, 20).getTime(), agentId: null },
+        { id: 2, tool: 'use-app', target: 'app:Posta', createdAt: new Date(y, 0, 5).getTime(), agentId: 'bot-a' },
+        { id: 3, tool: 'use-app', target: 'url:rossi.example', createdAt: 1, expiresAt: new Date(y, 0, 5, 14, 30).getTime(), agentId: 'bot-a' }
       ]
     })
-    expect(byTestId(root, 'grants-bot-group')).toHaveLength(2)
-    const tutti = byTestId(root, 'grants-bot-all')[0]!
-    expect(has(tutti, 'text-caption', 'font-medium', 'text-muted-foreground')).toBe(true)
-    expect(classes(tutti)).not.toContain('uppercase')
-    expect(classes(tutti).filter((c) => c.startsWith('tracking-'))).toEqual([])
+    // «Tutti i bot» per ultimo
+    expect(byTestId(root, 'grants-row').map((r) => byTag(r, 'span').filter((x) => has(x, 'text-chat') || has(x, 'max-w-sentence')).map(textOf))).toEqual([
+      ['Usare Posta', 'bot-a, dal 5 gennaio'],
+      ['Aprire rossi.example', 'bot-a, scade alle 14:30'],
+      ['Comandi', 'Tutti i bot, dal 20 dicembre 2020. ls']
+    ])
     const revoca = byTag(root, 'button').filter((b) => textOf(b) === 'Revoca')
-    expect(revoca).toHaveLength(2)
-    for (const b of revoca) {
-      expect(has(b, 'h-control-sm', 'rounded-button', 'border-transparent'), 'quieta: senza bordo finché non ci si passa sopra').toBe(true)
-      expect(has(b, 'hover:text-destructive')).toBe(true)
-    }
-    // i nomi tecnici in monospazio, alla misura dei dettagli (il gruppo «Tutti i bot» viene per ultimo)
-    expect(byTag(root, 'code').map(textOf)).toEqual(['use-app · app:Posta', 'ls'])
-    for (const c of byTag(root, 'code')) expect(has(c, 'font-mono', 'text-caption')).toBe(true)
-    // le righe sono SettingsRow
-    for (const r of revoca) expect(hasAncestor(r, (a) => has(a, 'py-row-pad'))).toBe(true)
+    expect(revoca).toHaveLength(3)
+    for (const b of revoca) expect(has(b, 'h-control-sm', 'rounded-button', 'border-input')).toBe(true)
+    // la frase sulle letture di un server c'è solo se serve
+    expect(textOf(root)).not.toContain('sola lettura')
+    expect(textOf(renderApprovals({ mode: 'ask', cfg: CFG, grants: [{ id: 4, tool: 'mcp__x__*', target: '*', scope: 'readOnly', createdAt: 1, agentId: null }] }))).toContain('sola lettura')
   })
 
-  it('«Regole per strumento» sta chiuso sotto Avanzate (com’era), e il selettore dei modi è una pillola da 32', () => {
-    const root = renderApprovals({ mode: 'ask', cfg: { enabled: false, providerId: null, model: null, allowRules: [], blockRules: [] }, grants: [] })
-    // chiuso: c'\u00e8 il bottone «Regole per strumento», e la scheda non c'\u00e8
-    const bottone = byTag(root, 'button').filter((b) => textOf(b) === 'Regole per strumento')[0]!
-    expect(bottone.attrs['aria-expanded']).toBe('false')
-    expect(byText(root, 'Politica predefinita')).toBe(null)
-    // e il selettore dei modi è un Select a pillola (C0: ModeSelect non è più
-    // esportata — si rende aprendo «Regole per strumento» da initial.regoleAperte)
-    const aperte = renderApprovals({ mode: 'ask', cfg: { enabled: false, providerId: null, model: null, allowRules: [], blockRules: [] }, grants: [], regoleAperte: true })
-    expect(byText(aperte, 'Politica predefinita')).not.toBe(null)
-    const select = byTag(findAll(aperte, (n) => n.attrs['aria-label'] === 'Politica predefinita')[0] ?? aperte, 'select')[0]
-      ?? byTag(aperte, 'select')[0]!
-    expect(has(select, 'h-control-sm', 'rounded-full', 'text-body')).toBe(true)
-    expect(byTag(select, 'option').map(textOf)).toEqual(['Consenti sempre', 'Chiedi approvazione', 'Blocca'])
+  const nomi = (root: HtmlNode): string[] => byTag(root, 'select').map((x) => x.attrs['aria-label'] ?? x.attrs.id ?? '')
+  it('«Regole per strumento»: in vista la regola di un comando e quella di tutti gli altri; il resto dietro un pulsante', () => {
+    const root = renderApprovals({ mode: 'ask', cfg: CFG, grants: [] })
+    expect(nomi(root)).toEqual(['Comando ls', 'Tutti gli altri strumenti'])
+    expect(byTag(byTag(root, 'select')[0]!, 'option').map(textOf)).toEqual(['Consenti sempre', 'Chiedi approvazione', 'Blocca'])
+    expect(byTag(root, 'button').map(textOf)).toEqual(expect.arrayContaining(['Togli', 'Aggiungi una regola', 'Mostra tutte le regole (3)']))
+    const tutte = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], allRules: true })
+    expect(nomi(tutte)).toEqual(['Comandi', 'Comando ls', 'Strumenti delle app collegate', 'Tutti gli altri strumenti'])
+    // si toglie solo la regola di un comando: le altre nascono con Homun
+    expect(byTag(tutte, 'button').filter((b) => textOf(b) === 'Togli')).toHaveLength(1)
+  })
+
+  it('una regola nuova: solo gli strumenti che rispondono a una regola, e si salva senza toccare le altre', async () => {
+    fakeApiCalls.length = 0
+    const root = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], addingRule: true })
+    const modulo = byTestId(root, 'add-rule')[0]!
+    expect(byTag(byTag(modulo, 'select')[0]!, 'option').map(textOf)).toEqual(['Comandi'])
+    expect(byTag(modulo, 'input').map((x) => x.attrs.id)).toEqual(['rule-command'])
+    const aggiungi = capture.els.find((e) => typeof e.props.onAdd === 'function')!.props.onAdd as (r: unknown) => Promise<void>
+    await aggiungi({ tool: 'run-command', pattern: 'curl', mode: 'blocked' })
+    await aggiungi({ tool: 'run-command', pattern: 'ls', mode: 'blocked' })
+    const scritte = callsOf('setPermissions').map((c) => (c.args[0] as { rules: Array<{ pattern: string; mode: string }> }).rules.map((r) => r.pattern + ' ' + r.mode))
+    expect(scritte).toEqual([
+      ['* needs_approval', 'ls always_allow', '* needs_approval', 'curl blocked'],
+      ['* needs_approval', 'ls blocked', '* needs_approval']
+    ])
   })
 })
 

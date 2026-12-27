@@ -105,10 +105,6 @@ msgstr "“{tool}” is a send or a payment: it always asks for your approval, �
 msgid "skill.compatibilityTooLong"
 msgstr "\"compatibility\" must be at most 500 characters (now {n})."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "«Consenti sempre» dati nelle card. Le letture di un server valgono solo per i tool che restano dichiarati in sola lettura."
-msgstr "\"Always allow\" choices made on cards. A server's reads only cover tools that stay declared read-only."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.metadataInvalid"
@@ -122,10 +118,6 @@ msgstr "(command)"
 msgid "(le istruzioni complete le vede il bot col tool skill)"
 msgstr "(the bot sees the full instructions with the skill tool)"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "(nessun consenso salvato)"
-msgstr "(no saved consents)"
-
 #: src/renderer/src/components/DraftCard.tsx
 msgid "(nessun destinatario)"
 msgstr "(no recipient)"
@@ -134,10 +126,6 @@ msgstr "(no recipient)"
 #: src/shared/ui-messages.ts
 msgid "card.noPageOpen"
 msgstr "(no page open)"
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "(nessuna regola)"
-msgstr "(no rules)"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "(nessuna routine)"
@@ -730,6 +718,26 @@ msgstr "{tool}: the turn has read untrusted web content — the action with effe
 msgid "{waiting, plural, one {# ti aspetta} other {# ti aspettano}}"
 msgstr "{waiting, plural, one {# waiting for you} other {# waiting for you}}"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "{who}, dal {day}"
+msgstr "{who}, since {day}"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "{who}, dall’{day}"
+msgstr "{who}, since {day}"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "{who}, scade alle {until}"
+msgstr "{who}, expires at {until}"
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "{who}. Nessuna routine l’ha usato finora."
+msgstr "{who}. No routine has used it so far."
+
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "{who}. Usato da: {used}"
+msgstr "{who}. Used by: {used}"
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "{working, plural, one {# lavora} other {# lavorano}}"
 msgstr "{working, plural, one {# working} other {# working}}"
@@ -989,7 +997,6 @@ msgstr "add"
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Aggiungi"
 msgstr "Add"
 
@@ -1053,6 +1060,10 @@ msgstr "Add a marketplace"
 msgid "Aggiungi un modello"
 msgstr "Add a model"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Aggiungi una regola"
+msgstr "Add a rule"
+
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Aggiungo…"
 msgstr "Adding…"
@@ -1060,6 +1071,10 @@ msgstr "Adding…"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Aggiunta"
 msgstr "Added"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Agisce senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
+msgstr "Acts without confirmation, even when changing data. Blocks and mandatory protections remain."
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "aiutante"
@@ -1955,10 +1970,6 @@ msgstr "Change"
 msgid "Cambia aspetto"
 msgstr "Change appearance"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Cambia in Modelli ›"
-msgstr "Change in Models ›"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Cambia modello"
 msgstr "Change model"
@@ -2299,6 +2310,13 @@ msgstr "asks to use an interactive site"
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Chiede prima"
+msgstr "Asks first"
+
+#: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Chiede prima delle azioni con effetti esterni, salvo i consensi già dati."
 msgstr "Asks before actions with external effects, except where you already gave permission."
 
@@ -2608,6 +2626,11 @@ msgstr "command \"{command}\" not found: use the full path"
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Comando (es. node)"
 msgstr "Command (e.g. node)"
+
+#. placeholder {0}: r.pattern
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Comando {0}"
+msgstr "Command {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3304,6 +3327,7 @@ msgid "Cosa sta facendo {0}"
 msgstr "What {0} is doing"
 
 #: src/renderer/src/components/GuideComputerStep.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Cosa succede"
 msgstr "What happens"
 
@@ -4056,13 +4080,13 @@ msgstr "Error: {0}"
 msgid "Errori"
 msgstr "Errors"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "es. comandi ls e cat dentro la home del bot"
-msgstr "e.g. ls and cat commands inside the bot's home"
-
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "es. Il mio gateway"
 msgstr "e.g. My gateway"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Es. legge pagine o prepara bozze"
+msgstr "E.g. it reads pages or prepares drafts"
 
 #: src/renderer/src/components/guide-model-select.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
@@ -4084,6 +4108,10 @@ msgstr "e.g. price"
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. revision"
 msgstr "e.g. revision"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Es. scrive a un cliente"
+msgstr "E.g. it writes to a customer"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Esci dalla selezione"
@@ -4887,6 +4915,10 @@ msgstr "Bots use them when there is no service with a key. They receive the sear
 msgid "I bot restano attivi anche a finestra chiusa."
 msgstr "Bots stay active even with the window closed."
 
+#: src/renderer/src/components/settings/RoutineConsents.tsx
+msgid "I comandi accesi continuano da soli nelle routine. Per gli altri la routine ti chiede ogni volta. Finché non confermi non cambia niente."
+msgstr "Commands that are on keep running on their own in routines. For the others the routine asks you every time. Nothing changes until you confirm."
+
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot."
 msgstr "Commands run directly on the Mac, with approvals; no bot browser."
@@ -5057,7 +5089,6 @@ msgstr "The main bot can't be archived or deleted."
 
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 msgstr "The bot can act without confirmation, including changing data. Blocks and mandatory safeguards still apply."
 
@@ -6352,6 +6383,10 @@ msgstr "The \"Always for this site\" grants for login fills: the bot fills THAT 
 msgid "Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)"
 msgstr "Reads from this server will not ask again (only tools declared read-only)"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Le letture di un server valgono solo per gli strumenti che restano dichiarati in sola lettura."
+msgstr "Reads of a server cover only the tools that stay declared read-only."
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Le modifiche di automazione chiedono ogni volta"
 msgstr "Automation changes ask every time"
@@ -6359,10 +6394,6 @@ msgstr "Automation changes ask every time"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Le pagine, i grafici e i file di questo bot finiscono qui."
 msgstr "The pages, charts and files of this bot end up here."
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Le regole servono per allargare ciò che passa da solo, non sono necessarie: anche senza, il revisore fa passare quello che serve a ciò che hai chiesto."
-msgstr "Rules widen what passes on its own; they are not required: even without them, the reviewer passes what your request needs."
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Le scelte: Consenti sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
@@ -6514,10 +6545,6 @@ msgstr "Mac language"
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Livello di ragionamento"
 msgstr "Reasoning level"
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Livello generale per i bot senza una scelta individuale."
-msgstr "Default level for bots without an individual setting."
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Lo cambi quando vuoi da Impostazioni, Approvazioni."
@@ -7011,6 +7038,7 @@ msgstr "Show reasoning in chat"
 msgid "mostra meno"
 msgstr "show less"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Mostra meno"
 msgstr "Show less"
@@ -7027,6 +7055,10 @@ msgstr "Show tables"
 #: src/renderer/src/components/MissionDelivery.tsx
 msgid "Mostra testo originale"
 msgstr "Show original text"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Mostra tutte le regole ({count})"
+msgstr "Show all rules ({count})"
 
 #. placeholder {0}: headings.length
 #: src/renderer/src/components/PageView.tsx
@@ -7114,10 +7146,6 @@ msgstr "in the shared computer: {0}"
 msgid "nel computer"
 msgstr "inside the computer"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Nel computer dei bot i comandi girano senza chiedere: è isolato dal Mac."
-msgstr "In the bots computer commands run without asking: it is isolated from the Mac."
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nel computer isolato"
 msgstr "In the sandboxed computer"
@@ -7177,6 +7205,10 @@ msgstr "No color"
 #: src/shared/ui-messages.ts
 msgid "approval.rcNoCommand"
 msgstr "no recognized command"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Nessun consenso salvato."
+msgstr "No saved consents."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Nessun consenso sempre attivo."
@@ -8305,10 +8337,6 @@ msgstr "Plugins in the Claude Code format. Default: <0>anthropics/claude-plugins
 msgid "rpc.pluginNotFoundPlain"
 msgstr "plugin not found"
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Politica predefinita"
-msgstr "Default policy"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "poll di un connettore"
 msgstr "connector poll"
@@ -8651,6 +8679,10 @@ msgstr "You can edit the coordinator’s proposal before starting work."
 msgid "Qualcosa non è andato, te lo dico qui."
 msgstr "Something went wrong, I explain it here."
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Quale comando"
+msgstr "Which command"
+
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Quale modello usa?"
 msgstr "Which model does it use?"
@@ -8676,10 +8708,6 @@ msgstr "When an email arrives matching… (query)"
 #: src/shared/ui-messages.ts
 msgid "trigger.email"
 msgstr "when an email arrives{withQuery, select, yes { matching \"{query}\"} other {}}"
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Quando chiedere"
-msgstr "When to ask"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8720,6 +8748,10 @@ msgstr "when you come back to the computer after an absence"
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Quanto fa da sola"
 msgstr "How much it does on its own"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Quanto fanno da soli"
+msgstr "How much they do on their own"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Quanto posso fare da solo?"
@@ -8841,6 +8873,10 @@ msgstr "This skill has no GitHub origin to update from."
 #: src/shared/ui-messages.ts
 msgid "skill.err.catalogMissing"
 msgstr "This entry is no longer in the catalog."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Queste regole vincono sempre sulle altre. Una regola per riga."
+msgstr "These rules always win over the others. One rule per line."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9073,13 +9109,6 @@ msgstr "Search, filters and sorting apply to the visible block."
 msgid "Ricevi le versioni di prova"
 msgstr "Get pre-release versions"
 
-#: src/renderer/src/components/BotAutonomy.tsx
-#: src/renderer/src/components/BotDialogs.tsx
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Richiedi approvazione"
-msgstr "Ask for approval"
-
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Richiesta nata dopo contenuti letti dal web: controlla che l'origine sia davvero quella del sito."
 msgstr "Request raised after reading web content: check the origin is really the site's."
@@ -9213,7 +9242,6 @@ msgstr "remove"
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Rimuovi"
@@ -9598,6 +9626,7 @@ msgstr "Skipped"
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -9672,11 +9701,6 @@ msgstr "Unpin"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "scade alle {0}"
 msgstr "expires at {0}"
-
-#. placeholder {0}: new Date(g.expiresAt).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Scade: {0}"
-msgstr "Expires: {0}"
 
 #: src/renderer/src/components/FolderAskCard.tsx
 #: src/renderer/src/components/TakeoverCard.tsx
@@ -9913,6 +9937,10 @@ msgstr "Write to the team or mention a bot"
 msgid "Scrivi il nome…"
 msgstr "Type the name…"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Scrivi solo il nome del comando, senza altro."
+msgstr "Write only the name of the command, nothing else."
+
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Scrivi tu…"
 msgstr "Write your own…"
@@ -10041,6 +10069,10 @@ msgstr "Delimiter"
 #: src/shared/ui-messages.ts
 msgid "proposta.loginNecessario"
 msgstr "You need to sign in with your account: do it from the server’s card, in Plugins"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Serve ad allargare ciò che passa da solo. Non è obbligatorio. Una regola per riga."
+msgstr "It widens what goes through on its own. It is optional. One rule per line."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -10748,6 +10780,7 @@ msgstr "Title (e.g. Morning email digest)"
 
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Togli"
 msgstr "Remove"
 
@@ -11014,6 +11047,10 @@ msgstr "All"
 msgid "Tutti gli allegati"
 msgstr "All attachments"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Tutti gli altri strumenti"
+msgstr "All other tools"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
@@ -11185,10 +11222,6 @@ msgstr "A look when you are back"
 msgid "notice.memoryQuarantined"
 msgstr "Something to remember is waiting for your confirmation."
 
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Una di queste regole vince sempre sulle altre: l’azione diventa una card."
-msgstr "One of these rules always wins over the others: the action becomes a card."
-
 #: src/renderer/src/components/Chat.tsx
 msgid "urgente"
 msgstr "urgent"
@@ -11304,10 +11337,6 @@ msgstr "Go to message"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Vai al prossimo criterio"
 msgstr "Go to next criterion"
-
-#: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Vale per gli strumenti senza una regola loro."
-msgstr "Applies to tools without a rule of their own."
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -11727,6 +11756,7 @@ msgid "Sito web"
 msgstr "Website"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Strumento"
 msgstr "Tool"
 
@@ -12304,6 +12334,10 @@ msgstr "Optional private notes · Saved in the new bot’s log"
 msgid "personal.skip"
 msgstr "Incompatible routines and duplicate, time-restricted or additional notes beyond the first 1,000 are excluded."
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Sono i «Consenti sempre» che hai dato nelle richieste."
+msgstr "These are the “Always allow” answers you gave to requests."
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.exclude"
@@ -12457,6 +12491,10 @@ msgstr "Link a folder in the bot settings, then refresh the list."
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. csv"
 msgstr "e.g. csv"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Es. curl"
+msgstr "E.g. curl"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. Report/vendite.csv"
@@ -12625,6 +12663,10 @@ msgstr "Change icon"
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Cambia icona e colore"
 msgstr "Change icon and color"
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Cambia in Modelli"
+msgstr "Change in Models"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -12805,6 +12847,10 @@ msgstr "Shape"
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Lascia vuoto per creare un bot generico."
 msgstr "Leave blank to create a general-purpose bot."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Lascia vuoto per tutti i comandi."
+msgstr "Leave empty for all commands."
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Menta"
@@ -13398,25 +13444,17 @@ msgstr "Before asking, the bot read external content: check that this is really 
 msgid "Vale anche nelle routine"
 msgstr "Also applies in routines"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Vale per chi non ha una regola sua."
+msgstr "Applies to tools without a rule of their own."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Vale per i bot senza una scelta loro. Nel computer dei bot i comandi girano senza chiedere, perché è isolato dal Mac."
+msgstr "Applies to bots without a choice of their own. In the bots’ computer commands run without asking, because it is isolated from the Mac."
+
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Comandi sul Mac nelle routine"
 msgstr "Mac commands in routines"
-
-#: src/renderer/src/components/settings/RoutineConsents.tsx
-msgid "I comandi spuntati continueranno da soli nelle routine. Per gli altri la routine ti chiederà ogni volta. Finché non confermi non cambia niente."
-msgstr "Ticked commands will keep running on their own in routines. For the others, the routine will ask you every time. Nothing changes until you confirm."
-
-#: src/renderer/src/components/settings/RoutineConsents.tsx
-msgid "Usato da: {used}"
-msgstr "Used by: {used}"
-
-#: src/renderer/src/components/settings/RoutineConsents.tsx
-msgid "Nessuna routine l’ha usato finora"
-msgstr "No routine has used it so far"
-
-#: src/renderer/src/components/settings/RoutineConsents.tsx
-msgid "Continueranno nelle routine: {kept} su {total}"
-msgstr "Will keep running in routines: {kept} of {total}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Controlla"

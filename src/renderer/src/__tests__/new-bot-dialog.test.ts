@@ -43,7 +43,7 @@ describe('Nuovo bot', () => {
     expect(SOURCE).toContain('!busy && !!botName && (step !== 3 || !full || confirmed)')
     expect(SOURCE).toContain('api.createConfiguredAgent(botName, role, { family, color }, mode, confirmed)')
     expect(SOURCE).toContain('step === 3 &&')
-    for (const label of ['Autonomia', 'Approva per me', 'Accesso completo', 'Richiedi approvazione']) {
+    for (const label of ['Autonomia', 'Approva per me', 'Accesso completo', 'Chiede prima']) {
       expect(SOURCE).toContain(label)
     }
   })

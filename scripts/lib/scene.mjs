@@ -716,7 +716,7 @@ export const GALLERIA_PAGES = [
     root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: async (s) => {
       await impostazioni('Approvazioni')(s)
       // The grant list arrives over IPC, independently of network idle.
-      await s.attendi(`[...document.querySelectorAll('[role="dialog"] [data-testid="grants-bot-group"] code')].some(el => el.textContent.trim() === 'git')`, { entro: 8_000, motivo: 'il consenso salvato per git sia caricato' })
+      await s.attendi(`[...document.querySelectorAll('[role="dialog"] [data-testid="grants-row"]')].some(el => /: git/.test(el.textContent))`, { entro: 8_000, motivo: 'il consenso salvato per git sia caricato' })
     },
     seed: seminaConcessioni, unseed: pulisciConcessioni, focus: null
   },

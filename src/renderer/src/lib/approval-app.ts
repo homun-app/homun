@@ -582,11 +582,3 @@ export function groupGrantsByBot(grants: GrantLike[]): Array<{ agentId: string |
   return out
 }
 
-/** U7: il tipo in chiaro del consenso («comando», «app», «strumento»). PURA. */
-export function grantKindOf(tool: string): 'comando' | 'app' | 'sito' | 'strumento' {
-  if (tool === 'run-command' || tool === 'comando_mac') return 'comando'
-  if (tool === 'use-app') return 'app'
-  // P3 (fase uso-permessi): il grant di sito «Consenti sempre su <dominio>»
-  if (tool === 'browser-site') return 'sito'
-  return 'strumento'
-}

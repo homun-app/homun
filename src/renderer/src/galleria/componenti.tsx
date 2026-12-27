@@ -60,6 +60,7 @@ import { Field } from '../components/ui/field'
 import { Textarea } from '../components/ui/textarea'
 import { Switch } from '../components/ui/switch'
 import { Segmented } from '../components/ui/segmented'
+import { ChoiceCards } from '../components/ui/choice-cards'
 import { FaceFrame, TeamBoard, TeamViews, SegmentBar } from '../components/ui/team-board'
 import { Checkbox } from '../components/ui/checkbox'
 import { FloatingSearch } from '../components/ui/floating-search'
@@ -192,7 +193,7 @@ export const SEZIONI = [
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
   { id: 'revisione', titolo: 'Revisione del bot', componenti: ['review', 'checkbox'] },
   { id: 'revisione-file', titolo: 'Revisione dei file', componenti: ['review'] },
-  { id: 'modulo', titolo: 'field, textarea, switch e segmented', componenti: ['field', 'textarea', 'switch', 'segmented'] },
+  { id: 'modulo', titolo: 'field, textarea, switch, segmented e choice-cards', componenti: ['field', 'textarea', 'switch', 'segmented', 'choice-cards'] },
   { id: 'avvisi', titolo: 'notice', componenti: ['notice'] },
   { id: 'tabella', titolo: 'data-table', componenti: ['data-table'] },
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
@@ -395,6 +396,14 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 setting — due campioni nella stessa riga non ripetono i nomi
                 delle voci (il controllo dei duplicati li prenderebbe) */}
             <Segmented options={[{ value: 'auto', label: 'Automatico' }, { value: 'manuale', label: 'Manuale' }]} value={null} onChange={() => undefined} label="Modalità" disabled />
+          </Riga>
+          <Riga label="choice cards — una scelta fra poche, ognuna con la sua frase">
+            <div className="w-full">
+              <ChoiceCards label="Quanto fa da sola" value="libera" onChange={() => undefined} options={[
+                { value: 'tutto', label: 'Chiede tutto', description: 'Ogni azione con effetti passa da te.' },
+                { value: 'libera', label: 'Libera nel computer', description: 'Fa da sola ciò che resta nel computer isolato.' }
+              ]} />
+            </div>
           </Riga>
         </Section>
       )}

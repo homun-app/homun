@@ -68,12 +68,11 @@ describe('CM6: la card di comando_mac', () => {
     expect(textOf(c)).toContain('ls richiede approvazione')
   })
 
-  it('il modello puro: il meta vecchio di CM6 non offre scelte (e spenge sempre e turno); la concessione di comando_mac è un «comando»', async () => {
-    const { approvalChoicesOf, approvalOptionFlags, grantKindOf } = await import('../lib/approval-app')
+  it('il modello puro: il meta vecchio di CM6 non offre scelte (e spenge sempre e turno)', async () => {
+    const { approvalChoicesOf, approvalOptionFlags } = await import('../lib/approval-app')
     expect(approvalChoicesOf('comando_mac', { macCommandAlwaysAsk: true, input: { command: 'echo x > file' } })).toEqual([])
     expect(approvalOptionFlags('comando_mac', { macCommandAlwaysAsk: true })).toEqual({ noAlways: true, noTurn: true })
     expect(approvalChoicesOf('comando_mac', { keys: ['ls'] }).map((c) => c.kind)).toEqual(['turn', 'always'])
-    expect(grantKindOf('comando_mac')).toBe('comando')
   })
 })
 

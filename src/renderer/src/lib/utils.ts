@@ -26,7 +26,7 @@ const merge = extendTailwindMerge({
       // i raggi con nome (rounded-full è di fabbrica)
       radius: ['control', 'button', 'field', 'segment', 'menu', 'choice', 'surface', 'dialog'],
       // le distanze con nome, e le larghezze del contenuto (le legge max-w-)
-      spacing: ['page-margin', 'page-margin-narrow', 'section', 'section-head', 'group', 'row', 'row-nav', 'row-text', 'row-pad', 'row-gap', 'control', 'control-sm', 'col-head', 'side-pad', 'row-inset', 'row-side', 'side-section', 'side-group', 'field', 'chip', 'icon', 'btn-inset', 'btn-gap', 'label-gap', 'nav-inset', 'item-pad', 'menu-pad', 'seg-pad', 'card-inset', 'empty', 'reading', 'settings', 'page', 'wide', 'sentence', 'foot']
+      spacing: ['page-margin', 'page-margin-narrow', 'section', 'section-head', 'group', 'row', 'row-nav', 'row-text', 'row-pad', 'row-gap', 'control', 'control-sm', 'col-head', 'side-pad', 'row-inset', 'row-side', 'side-section', 'side-group', 'field', 'chip', 'icon', 'btn-inset', 'btn-gap', 'label-gap', 'nav-inset', 'item-pad', 'choice-pad', 'menu-pad', 'seg-pad', 'card-inset', 'empty', 'reading', 'settings', 'page', 'wide', 'sentence', 'foot']
     }
   }
 })

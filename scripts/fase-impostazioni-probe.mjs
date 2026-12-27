@@ -675,15 +675,15 @@ try {
     // ============================ I4 · i tre modi ============================
     await gotoSection(r, 'Approvazioni')
     await sleep(500)
-    check('I4a la pagina ha il titolo e le tre pillole (Chiedi · Automatico · Non chiedere)',
+    check('I4a la pagina ha il titolo e le tre schede (Chiede prima · Approva per me · Accesso completo)',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"] h2')].some((h) => h.textContent.trim() === 'Approvazioni') &&
         [...document.querySelectorAll('[role="radiogroup"] button')].length === 3`, 8000))
     await r.shot('i4-modalita-chiedi.png')
     // Automatico: riga del modello + liste di regole
     await clickText(r.pageEval, 'Approva per me', '[role="radiogroup"] button')
     await sleep(500)
-    await setInput(r.pageEval, 'input[placeholder*="es. comandi ls"]', 'le letture della home del bot')
-    await clickText(r.pageEval, 'Aggiungi', '[role="dialog"] button')
+    await setInput(r.pageEval, 'textarea[placeholder*="legge pagine"]', 'le letture della home del bot')
+    await clickText(r.pageEval, 'Salva', '[role="dialog"] button')
     await sleep(400)
     check('I4b Automatico mostra la riga del modello delle approvazioni e le regole',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Modello delle approvazioni')) &&
@@ -709,8 +709,8 @@ try {
     await sleep(400)
     const modeAfterCancel = await r.rpc(`settingsGet(${JSON.stringify('approvals.mode')}, ${JSON.stringify('ask')})`)
     check('I4d Annulla NON cambia il modo', modeAfterCancel === 'ask' || modeAfterCancel === 'auto', JSON.stringify(modeAfterCancel))
-    // le regole per strumento sotto «Avanzate», con i nomi umani
-    await clickText(r.pageEval, 'Regole per strumento', 'button')
+    // le regole per strumento, con i nomi umani
+    await clickText(r.pageEval, 'Mostra tutte le regole', 'button')
     await sleep(500)
     check('I4e le regole per strumento mostrano il nome UMANO (Comandi) e il tecnico piccolo sotto (run-command)',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Comandi') && d.textContent.includes('run-command'))`, 8000))
