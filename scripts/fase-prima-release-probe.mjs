@@ -831,7 +831,8 @@ try {
   await openSettings()
   await waitDom(`document.body.textContent.includes('Generali')`, 8000)
   await clickText('Routine', { exact: true, scope: 'document.querySelector(\"[role=dialog]\") || document' })
-  const eliminaOk = await waitDom(`document.body.textContent.includes('Zampillo')`, 8000) &&
+  // the name is in the chat behind too: wait for its row in the list
+  const eliminaOk = await waitDom(`[...document.querySelectorAll('[data-testid="routine-row"]')].some((x) => x.textContent.includes('Zampillo'))`, 8000) &&
     // the actions of a routine are inside its row, closed until the person opens it
     await pageEval(`const b = [...document.querySelectorAll('[data-testid="routine-row"]')].find((x) => x.textContent.includes('Zampillo'))?.querySelector('button'); b?.click(); return !!b`) &&
     await clickText('elimina', { exact: true }) && await (async () => {
