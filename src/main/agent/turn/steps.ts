@@ -2452,7 +2452,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               continue
             }
           }
-          pushResult(formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput + searches.takeNote()), { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
+          const note = searches.takeNote()
+          pushResult(formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput + note.values) + note.request, { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
             ...(observation ? {transientObservation:st.turnEntryId}:{}) })
           continue
         }
