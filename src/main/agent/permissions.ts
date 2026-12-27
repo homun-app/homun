@@ -206,6 +206,22 @@ export function actionBlocked(tool: string, input: Record<string, unknown>): boo
     (cfg.default === 'blocked' && !matchRuleEntry(tool, target, cfg.rules))
 }
 
+/**
+ * What blocks this action now, with the keys its own gate uses for a command.
+ * Compared before and after a request: only a block that arrived meanwhile
+ * stops an action the person has just allowed.
+ */
+export async function blockNow(tool: string, input: Record<string, unknown>): Promise<'rule' | 'default' | null> {
+  const cfg = getPermissions()
+  if (tool === 'comando_mac' || tool === 'run-command') {
+    const analysis = await analyzeCommand(String(input.command ?? ''))
+    if (analysis.commands.map(commandKey).some((k) => cfg.rules.some((r) => r.tool === 'run-command' && r.mode === 'blocked' && commandRuleMatches(r.pattern, k)))) return 'rule'
+    return tool === 'run-command' && runCommandVerdict(analysis, [], cfg.rules, cfg.default).kind === 'deny' ? 'default' : null
+  }
+  if (!actionBlocked(tool, input)) return null
+  return cfg.rules.some((r) => r.mode === 'blocked' && !!matchRuleEntry(tool, targetKey(tool, input), [r])) ? 'rule' : 'default'
+}
+
 function matchRule(tool: string, target: string, rules: ReturnType<typeof getPermissions>['rules']): PermissionMode | null {
   return matchRuleEntry(tool, target, rules)?.mode ?? null
 }

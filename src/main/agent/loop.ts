@@ -35,6 +35,7 @@ export { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, CHANGE_FAILED_NUD
 import type { DatabaseSync } from 'node:sqlite'
 import { afterDeliveryCommit } from '../store/delivery'
 import { getAgent, getEntries, appendEntry, updateEntryMeta, addGrant } from '../store/db'
+import { answerInTime } from './approval-wait'
 // PL3 (fase plugin): l'uso di una skill (/nome) finisce nell'indice tool_use
 // A1 (fase centro-autorizzazioni): l'indice delle richieste pendenti del centro
 // A2 (fase approvazioni-chiare): + il registro delle decisioni
@@ -148,7 +149,7 @@ export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery,
 
 export function awaitingApproval(agentId: string, id: string): boolean {
   const run = running.get(agentId)
-  return !!run && !run.controller.signal.aborted && run.approvals.has(id)
+  return !!run && !run.controller.signal.aborted && run.approvals.has(id) && answerInTime(id)
 }
 
 export function isRunning(agentId: string): boolean {
@@ -464,6 +465,8 @@ export function resolveApproval(
     console.log(`[sandbot] approval ${approvalId.slice(0, 8)} non in attesa (click stantio o già risolta)`)
     return
   }
+  // Too late: the request expires, and no lasting consent is saved.
+  if (decision === 'allow' && !answerInTime(approvalId)) return cb(decision)
   // fase 14: anche le card send-message (fill, modulo sicuro, contatto)
   // registrano approvalId
   const entry = getEntries(agentId).findLast(

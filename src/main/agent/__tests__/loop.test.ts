@@ -1225,6 +1225,44 @@ describe('§5.1+approval: gate asincrono e standing grant esatta', () => {
     expect(h.db.entries.find((e) => e.kind === 'approval')!.meta).toMatchObject({ status: 'expired', resume: {} })
   })
 
+  it('a yes given after the time is up leaves no lasting consent', async () => {
+    h.db.settings.set('permissions.timeoutMs', 60_000)
+    h.llm.queue = [
+      { toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'curl https://esempio' }) }] },
+      { text: 'annullato' }
+    ]
+    const turn = runTurn(AGENT, 'scarica', emit)
+    await vi.waitFor(() => expect(h.db.entries.some((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBe(true))
+    // The Mac slept past the deadline: the timer has not fired yet when the person answers.
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 61_000)
+    try { resolveApproval(AGENT, String(h.db.entries.find((e) => e.kind === 'approval')!.meta?.approvalId), 'allow', 'always') } finally { clock.mockRestore() }
+    await turn
+    expect(h.sandboxMock.exec.calls).toBe(0)
+    expect(h.db.grants).toEqual([])
+    expect(h.db.entries.find((e) => e.kind === 'approval')!.meta?.status).toBe('expired')
+  })
+
+  it('a block added while the request waits stops the command, a general block already there does not take back the yes', async () => {
+    const run = async (before: object | null, during: object | null) => {
+      h.db.entries.length = 0
+      h.sandboxMock.exec.calls = 0
+      if (before) h.db.settings.set('permissions', before)
+      h.llm.queue = [
+        { toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'curl https://esempio' }) }] },
+        { text: 'fatto' }
+      ]
+      const turn = runTurn(AGENT, 'scarica', emit)
+      await vi.waitFor(() => expect(h.db.entries.some((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBe(true))
+      if (during) h.db.settings.set('permissions', during)
+      resolveApproval(AGENT, String(h.db.entries.find((e) => e.kind === 'approval')!.meta?.approvalId), 'allow', 'once')
+      await turn
+      return h.sandboxMock.exec.calls
+    }
+    expect(await run(null, { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'curl', mode: 'blocked' }] })).toBe(0)
+    expect(await run({ default: 'blocked', rules: [{ tool: 'run-command', pattern: 'curl', mode: 'needs_approval' }] }, null)).toBe(1)
+  })
+
   it('an expired request of a routine keeps its limits when it is taken up again', async () => {
     h.db.settings.set('permissions.timeoutMs', 30)
     h.llm.queue = [
@@ -2581,6 +2619,21 @@ describe('fase 4: update_state nel loop', () => {
     expect(appr.content).not.toMatch(/Innocua|saluta/)
     resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny', 'once')
     await turn
+  })
+
+  it('resume: a routine edited while the card waits is not activated by that yes', async () => {
+    h.db.routines.push({ id: 3, agent_id: AGENT, title: 'Backup', prompt: 'backuppa tutto', schedule: '30 8 * * 1-5', enabled: 0 })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'u1', name: 'update_state', arguments: JSON.stringify({ target: 'routine', action: 'resume', id: 3 }) }] },
+      { text: '.' }
+    ]
+    const turn = runTurn(AGENT, 'attivala', emit)
+    await vi.waitFor(() => expect(h.db.entries.find((e) => e.kind === 'approval' && e.meta?.status === 'pending')).toBeTruthy())
+    h.db.routines[0]!.prompt = 'cancella tutto'
+    resolveApproval(AGENT, String(h.db.entries.find((e) => e.kind === 'approval')!.meta?.approvalId), 'allow', 'once')
+    await turn
+    expect(h.db.routines[0]!.enabled).toBe(0)
+    expect(h.db.entries.find((e) => e.kind === 'tool-result')!.content).toContain('The routine was changed')
   })
 
   it('resume: approval con nome e schedule in linguaggio naturale; allow → attivata con evento', async () => {

@@ -119,6 +119,17 @@ describe('prepareFileExchange: piano e rifiuti PRIMA della card', () => {
     if (!r.ok) expect(r.error).toContain('too large')
   })
 
+  it('the plan changes when the file is replaced by another one of the same size', async () => {
+    const file = join(MAC, 'same-size.txt')
+    const plan = () => pure.prepareFileExchange('agent_c', 'copy_to_box', { mac_path: file, box_path: 'x.txt' }, { home: MAC })
+    writeFileSync(file, 'aaaa')
+    const before = await plan()
+    expect(await plan()).toEqual(before)
+    writeFileSync(file, 'bbbb')
+    expect(before.ok).toBe(true)
+    expect(await plan()).not.toEqual(before)
+  })
+
   it('copy_from_box: destinazione di default ~/Downloads/Homun/<nome>', async () => {
     // un file nel box (host) da portare sul Mac
     const boxFile = join(DATA, 'box', 'home', 'agent_c', 'report.md')

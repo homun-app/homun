@@ -3,13 +3,20 @@
 // rimaste senza esito e quali approval vanno fatte scadere. Nessun effetto:
 // chi applica il piano è runTurn.
 import { describe, expect, it } from 'vitest'
-import { planResume, resumedWeb, resumedExternalEvidence } from '../resume'
+import { neverAnswered, planResume, resumedWeb, resumedExternalEvidence } from '../resume'
 import type { TranscriptEntry } from '../../../shared/types'
 
 const mk = (
   id: number, kind: TranscriptEntry['kind'], role: TranscriptEntry['role'],
   content: string, meta: Record<string, unknown> | null = null
 ): TranscriptEntry => ({ id, agentId: 'a', kind, role, content, meta, createdAt: 0 })
+
+it('after a restart a Mac command that was only asking for a folder is not told as never run', () => {
+  const call = mk(2, 'tool-call', 'assistant', 'comando_mac', { id: 'c', name: 'comando_mac' })
+  const card = (extra: Record<string, unknown>) => mk(3, 'approval', 'system', '', { tool: 'comando_mac', status: 'pending', ...extra })
+  expect(neverAnswered(call, [card({})])).toBe(true)
+  expect(neverAnswered(call, [card({ message: { type: 'folder-ask' } })])).toBe(false)
+})
 
 describe('planResume (puro)', () => {
   const user = mk(1, 'message', 'user', 'deploy')

@@ -24,7 +24,7 @@ import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
 import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
-import { getAgent, listAgents, getEntries, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
+import { getAgent, listAgents, getEntries, getRoutine, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
 import { redactComposioSecrets, composioActionOfToolName } from '../../connectors/composio-actions'
 import { batchActions, batchResultData, composioResultError, forceSyncResponseToWorkbenchOff, extractBatchSends, toolBatchOf, composioToolkitOfSlug, manageConnectionsEntries, workbenchSpillOf, appendSearchToolsNote, isProxyReadToolCall, missingAccountOfItems } from '../../connectors/tool-batch'
@@ -50,6 +50,12 @@ import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, 
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
 import { LATE_ANSWER_MS } from '../approval-wait'
+
+/** What the card of a routine shows: a change here means the person approved something else. */
+const routineAsShown = (id: unknown): string => {
+  const r = getRoutine(Number(id))
+  return r ? JSON.stringify([r.title, r.prompt, r.schedule, r.timezone ?? '', r.trigger ?? null]) : ''
+}
 
 const PAGE_CHANGED_WHILE_WAITING = 'The page changed while the user was deciding, so the action did NOT run. Read the page again. If the action still makes sense, make the call again: the user will be asked again.'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
@@ -2611,7 +2617,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               emit({ type: 'approval', agentId, approval })
               emitNeedsInput(agentId, approvalEntry, formatUi(askUi, loopUiLanguage()).slice(0, 80), emit)
               ctx.taskNeedsInput()
-                const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
+                // The actions before this one are done: the whole call cannot be taken up again.
+                const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id, i === 0)
               ctx.taskWorking()
               if (decision !== 'allow') {
                 setStatus(agentId, 'thinking', emit)
@@ -4284,6 +4291,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             id: randomUUID(), agentId, tool: call.name, input, status: 'pending', createdAt: Date.now()
           }
           ctx.run.approvals.set(approval.id, () => undefined)
+          const blockedBefore = await permissions.blockNow(call.name, input)
+          const routineBefore = verdict.routine ? routineAsShown(input.id) : ''
           const reasonText = verdictReasonText(verdict)
           const approvalEntry = ctx.add({
             agentId, kind: 'approval', role: 'system',
@@ -4339,7 +4348,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // fase 8 (§3bis L7): un'approval dentro un task lo mette in needs_input
           ctx.taskNeedsInput()
 
-          const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
+          // These are valid only in the turn the person opened: taken up again they would be refused.
+          const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id,
+            !(verdict.readCommit || verdict.zoneCommit || verdict.modelCommit || verdict.proposal))
           // fase 8: la decisione dell'utente sblocca il task (working)
           ctx.taskWorking()
           if (decision === 'cancelled') {
@@ -4391,8 +4402,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             paused = true
             continue
           }
-          if (permissions.actionBlocked(call.name, input)) {
-            const msg = 'The user has blocked this action since the request was made: it did not run.'
+          const blockedAfter = await permissions.blockNow(call.name, input)
+          const routineChanged = !!verdict.routine && routineAsShown(input.id) !== routineBefore
+          if ((blockedAfter && blockedAfter !== blockedBefore) || routineChanged) {
+            const msg = routineChanged
+              ? 'The routine was changed while the request was open, so the user approved a different one: nothing was done. Read it again and, if still needed, make the call again.'
+              : 'The user has blocked this action since the request was made: it did not run.'
             turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
             const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
             emit({ type: 'entries', agentId, entries: [res] })
@@ -4511,6 +4526,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnInitiator: opts.initiator,
           ...(confined ? { confined: true } : {}),
           ...(ctx.automatic ? { automatic: true } : {}),
+          ...(squad ? { squadId: squad.id } : {}),
           // fase cartelle-mac (CM5): le cartelle concesse per il turno («Solo questa volta»)
           turnFolders: [...ctx.run.turnFolders],
           // fase memoria-engramma (M3): la fonte delle memorie scritte nel
@@ -4526,7 +4542,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             assertAttempt()
             if (st.contaminated || midTurnDeliveries.get(agentId)?.length) throw Error('Changed request')
           }) } : {}),
-          ...(squad ? { squadId: squad.id } : {}),
           ...(approvedZone ? { applyDeliveryZone: (owner: string, args: Record<string, unknown>) => approvedZone!(owner, args, () => {
             assertAttempt()
             ctx.controller.signal.throwIfAborted()

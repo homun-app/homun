@@ -153,7 +153,8 @@ const taskWorking = (): void => {
     approval: Approval,
     entryKind: 'approval' | 'send-message',
     content: string,
-    entryMeta: Record<string, unknown>
+    entryMeta: Record<string, unknown>,
+    resumable = true
   ): Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'> => {
     base.run.approvals.set(approval.id, () => undefined)
     const entry = add({
@@ -165,7 +166,7 @@ const taskWorking = (): void => {
     emitNeedsInput(base.agentId, entry, content.slice(0, 80), base.emit)
     taskNeedsInput()
     setStatus(base.agentId, 'paused-for-approval', base.emit)
-    const decision = await awaitAnswer(approval.id, entry.id)
+    const decision = await awaitAnswer(approval.id, entry.id, resumable)
     taskWorking()
     setStatus(base.agentId, 'thinking', base.emit)
     return decision
@@ -205,7 +206,8 @@ const taskWorking = (): void => {
     const decision = await awaitCard(approval, 'send-message', formatUi(cardUi, loopUiLanguage()), {
       tool: call.name, input, ui: cardUi,
       message: { type: 'folder-ask', purpose, path: proposal.path, name: proposal.name, shortPath: proposal.shortPath, wellKnown: proposal.wellKnown, tool: call.name }
-    })
+      // The command already ran: taking the request up again would run it twice.
+    }, call.name !== 'comando_mac')
     if (decision !== 'allow') {
       base.run.folderAsks.set(proposal.path, decision === 'deny' ? 'no' : 'unanswered')
       return { kind: 'result', output: folderRefusedOutput(proposal.shortPath, purpose, decision === 'deny'), meta: { folderAsk: 'no' } }

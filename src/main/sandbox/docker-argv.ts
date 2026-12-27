@@ -9,7 +9,7 @@
 
 export { CONTAINER_USER, SANDBOT_TEST_BOX_PREFIX_RE, testBoxPrefixState, INVALID_TEST_BOX_PREFIX, invalidTestBoxPrefixError, BOX_CONTAINER, BOX_VOLUME, BOX_IMAGE_REPO, boxImageTag, BOX_MOUNT, boxHomePath, DEFAULT_BOX_LIMITS } from './docker-argv/box'
 export type { TestBoxPrefixState, BoxLimits } from './docker-argv/box'
-export { isSecretEnvKey, dockerClientEnv, dockerEnsureHomeArgv, dockerExecArgv, dockerReadFileArgv, DOCKER_WRITE_SH, dockerWriteFileArgv, dockerListDirArgv, dockerPsArgv, dockerVolumeLsArgv, dockerStartArgv, dockerBoxInitCheckArgv, dockerContainerNetworkArgv, dockerContainerRunningArgv, dockerBoxRmArgv, boxNeedsRecreateForInit, dockerBoxWritableArgv, DOCKER_BG_WRAPPER_SH, dockerExecBackgroundArgv, dockerKillGroupArgv, dockerStatSizeArgv } from './docker-argv/exec'
+export { isSecretEnvKey, dockerClientEnv, dockerEnsureHomeArgv, dockerExecArgv, dockerReadFileArgv, DOCKER_WRITE_SH, dockerWriteFileArgv, dockerListDirArgv, dockerPsArgv, dockerVolumeLsArgv, dockerStartArgv, dockerBoxInitCheckArgv, dockerContainerNetworkArgv, dockerContainerRunningArgv, dockerBoxRmArgv, boxNeedsRecreateForInit, dockerBoxWritableArgv, DOCKER_BG_WRAPPER_SH, dockerExecBackgroundArgv, dockerKillGroupArgv, dockerStatSizeArgv, dockerStatVersionArgv } from './docker-argv/exec'
 export type { DockerExecOptions, DockerKillSignal } from './docker-argv/exec'
 export { boxEnsurePlan, boxCreateCheck, dockerBoxCreateArgv, DOCKER_BOX_INIT_SH, dockerWorkspaceLinkArgv, dockerWorkspaceLinkCheckArgv, dockerBoxChownArgv, DOCKER_BOX_MIGRATE_SH, dockerBoxMigrateArgv, BOX_MIGRATION_MARKER, dockerBoxMarkerCheckArgv, dockerBoxMarkerWriteArgv } from './docker-argv/ensure'
 export type { BoxEnsureFacts, BoxEnsurePlan } from './docker-argv/ensure'

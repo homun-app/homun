@@ -211,3 +211,8 @@ export function dockerKillGroupArgv(container: string, pgid: number, signal: Doc
 export function dockerStatSizeArgv(container: string, path: string): string[] {
   return ['exec', '-i', '-w', BOX_MOUNT, container, 'stat', '-c', '%s', '--', path]
 }
+
+/** Size, then what changes when the file is replaced or rewritten: inode and last change. */
+export function dockerStatVersionArgv(container: string, path: string): string[] {
+  return ['exec', '-i', '-w', BOX_MOUNT, container, 'stat', '-c', '%s %i %z', '--', path]
+}

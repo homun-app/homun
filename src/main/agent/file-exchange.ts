@@ -108,6 +108,8 @@ export interface FileExchangePlan {
   /** path assoloto nel box (host: reale; docker: dentro /box) */
   boxPath: string
   size: number
+  /** Changes when the file is replaced or rewritten, also at the same size. */
+  version?: string
 }
 
 export type FileExchangePrecheck =
@@ -120,6 +122,9 @@ export interface FileExchangeDeps {
   /** dimensione nel box in modalità docker (F6): default stat -c %s con argv PURI; iniettabile per i test */
   dockerStatSize?(agentId: string, boxAbsPath: string): Promise<number | null>
 }
+
+interface FileFacts { size: number; version?: string }
+const sized = (size: number | null): FileFacts | null => size === null ? null : { size }
 
 /** Valida la richiesta e calcola il piano (path, dimensione) per la card. */
 export async function prepareFileExchange(
@@ -134,13 +139,10 @@ export async function prepareFileExchange(
   // così il confronto è tra path reali
   const realHome = resolveMacPath(home, home, realpathSync.native)
   const realDataDir = resolveMacPath(dataDir(), home, realpathSync.native)
-  const size = deps.statSize ?? (async (p) => {
-    try {
-      return (await stat(p)).size
-    } catch {
-      return null
-    }
-  })
+  const versioned = async (p: string): Promise<FileFacts> => {
+    const s = await stat(p, { bigint: true })
+    return { size: Number(s.size), version: `${s.ino} ${s.ctimeNs}` }
+  }
   if (tool === 'copy_to_box') {
     const boxRaw = String(input.box_path ?? '')
     if (!String(input.mac_path ?? '').trim() || !boxRaw.trim()) {
@@ -150,7 +152,8 @@ export async function prepareFileExchange(
     if (!macPathAllowed(macPath, { home: realHome, dataDir: realDataDir })) {
       return { ok: false, error: `Mac path not allowed: "${macPath}" (no sensitive folders nor Homun's data).` }
     }
-    const s = await size(macPath)
+    const facts = deps.statSize ? sized(await deps.statSize(macPath)) : await versioned(macPath).catch(() => null)
+    const s = facts?.size ?? null
     if (s === null) return { ok: false, error: `File not found on the Mac: "${input.mac_path}".` }
     if (s > FILE_EXCHANGE_MAX_BYTES) {
       return { ok: false, error: `File too large (${s} bytes, limit ${FILE_EXCHANGE_MAX_BYTES}): refused.` }
@@ -159,7 +162,7 @@ export async function prepareFileExchange(
     const home1 = sandboxMode() === 'box' ? `/box/home/${agentId}` : boxDir(agentId)
     const resolved = resolveBoxPath(boxRaw, root, home1, sandboxMode() === 'box' ? (p) => p : realpathSync)
     if (!resolved.ok) return { ok: false, error: resolved.reason! }
-    return { ok: true, plan: { direction: 'to_box', macPath, boxPath: resolved.abs!, size: s } }
+    return { ok: true, plan: { direction: 'to_box', macPath, boxPath: resolved.abs!, size: s, ...(facts?.version ? { version: facts.version } : {}) } }
   }
   // copy_from_box
   const boxRaw = String(input.box_path ?? '')
@@ -168,29 +171,29 @@ export async function prepareFileExchange(
   const home1 = sandboxMode() === 'box' ? `/box/home/${agentId}` : boxDir(agentId)
   const resolved = resolveBoxPath(boxRaw, root, home1, sandboxMode() === 'box' ? (p) => p : realpathSync)
   if (!resolved.ok) return { ok: false, error: resolved.reason! }
-  let boxSize = 0
+  let box: FileFacts
   try {
     // la dimensione la si legge dal box (host: stat; docker: stat -c %s via
     // ARGV PURI, F6 — il path del modello mai dentro una shell)
     if (sandboxMode() === 'host') {
-      boxSize = (await stat(resolved.abs!)).size
+      box = await versioned(resolved.abs!)
     } else {
-      const dockerStat = deps.dockerStatSize ?? (async (agent, p) => {
+      const inBox = async (p: string): Promise<FileFacts | null> => {
         const { runDockerArgv } = await import('../sandbox')
-        const { dockerStatSizeArgv, BOX_CONTAINER } = await import('../sandbox/docker-argv')
-        const r = await runDockerArgv(dockerStatSizeArgv(BOX_CONTAINER, p), { timeoutMs: 15_000 })
-        const n = Number(r.stdout.trim())
-        return r.exitCode === 0 && Number.isFinite(n) ? n : null
-      })
-      const s = await dockerStat(agentId, resolved.abs!)
+        const { dockerStatVersionArgv, BOX_CONTAINER } = await import('../sandbox/docker-argv')
+        const r = await runDockerArgv(dockerStatVersionArgv(BOX_CONTAINER, p), { timeoutMs: 15_000 })
+        const m = /^(\d+) (.+)$/.exec(r.stdout.trim())
+        return r.exitCode === 0 && m ? { size: Number(m[1]), version: m[2]! } : null
+      }
+      const s = deps.dockerStatSize ? sized(await deps.dockerStatSize(agentId, resolved.abs!)) : await inBox(resolved.abs!)
       if (s === null) throw new Error('stat fallito')
-      boxSize = s
+      box = s
     }
   } catch {
     return { ok: false, error: `File not found in the box: "${boxRaw}".` }
   }
-  if (boxSize > FILE_EXCHANGE_MAX_BYTES) {
-    return { ok: false, error: `File too large (${boxSize} bytes, limit ${FILE_EXCHANGE_MAX_BYTES}): refused.` }
+  if (box.size > FILE_EXCHANGE_MAX_BYTES) {
+    return { ok: false, error: `File too large (${box.size} bytes, limit ${FILE_EXCHANGE_MAX_BYTES}): refused.` }
   }
   const macTarget = input.mac_path !== undefined && String(input.mac_path).trim()
     ? resolveMacPath(String(input.mac_path), home, realpathSync.native)
@@ -198,7 +201,7 @@ export async function prepareFileExchange(
   if (!macPathAllowed(macTarget, { home: realHome, dataDir: realDataDir })) {
     return { ok: false, error: `Mac path not allowed: "${macTarget}" (no sensitive folders nor Homun's data).` }
   }
-  return { ok: true, plan: { direction: 'from_box', macPath: macTarget, boxPath: resolved.abs!, size: boxSize } }
+  return { ok: true, plan: { direction: 'from_box', macPath: macTarget, boxPath: resolved.abs!, size: box.size, ...(box.version ? { version: box.version } : {}) } }
 }
 
 /** Esegue la copia (dopo il click dell'utente). Sul Mac mai sopra una copia esistente. */
