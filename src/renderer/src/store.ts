@@ -544,6 +544,9 @@ interface Store {
     removeMemberIds?: string[]
     coordinatorId?: string
     autonomy?: GroupAutonomy
+    /** null = back to nothing chosen */
+    icon?: import('../../shared/team-look').TeamIcon | null
+    color?: import('../../shared/team-look').TeamColor | null
   }): Promise<void>
   groupDelete(groupId: number): Promise<void>
   /**

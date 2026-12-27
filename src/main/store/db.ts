@@ -392,6 +392,9 @@ function initializeStore(db: DatabaseSync): void {
   const groupCols = db.prepare("SELECT name FROM pragma_table_info('groups')").all() as Array<{ name: string }>
   if (!groupCols.some((c) => c.name === 'archived_at')) db.exec('ALTER TABLE groups ADD COLUMN archived_at INTEGER')
   if (!groupCols.some((c) => c.name === 'deleted_at')) db.exec('ALTER TABLE groups ADD COLUMN deleted_at INTEGER')
+  // The look of a team: existing teams have chosen nothing
+  if (!groupCols.some((c) => c.name === 'icon')) db.exec('ALTER TABLE groups ADD COLUMN icon TEXT')
+  if (!groupCols.some((c) => c.name === 'color')) db.exec('ALTER TABLE groups ADD COLUMN color TEXT')
   // B4 (fase b20-bug): l'archivio della LIBRERIA — la colonna `archived` di
   // library_items per i DB esistenti (CREATE TABLE IF NOT EXISTS non la
   // aggiunge). Additiva come le altre: SOLO se manca, mai DROP o ricreazioni;

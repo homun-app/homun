@@ -218,6 +218,9 @@ export interface SandbotApi {
     coordinatorId?: string
     /** Q1 (fase squadra): l'autonomia della squadra */
     autonomy?: GroupAutonomy
+    /** null = back to nothing chosen */
+    icon?: import('../team-look').TeamIcon | null
+    color?: import('../team-look').TeamColor | null
   }): Promise<GroupInfo>
   /**
    * K2 (fase team-bot): eliminazione MORBIA del team (recuperabile 30

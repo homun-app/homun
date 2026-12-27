@@ -41,6 +41,9 @@ export interface GroupInfo {
   archivedAt?: number | null
   /** K2 (fase team-bot): quando il team è stato eliminato (null = non eliminato; recuperabile 30 giorni) */
   deletedAt?: number | null
+  /** The icon and color of the team. Missing or null = the people icon, no color */
+  icon?: import('../team-look').TeamIcon | null
+  color?: import('../team-look').TeamColor | null
 }
 
 /**
