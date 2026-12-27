@@ -348,10 +348,11 @@ export async function exportBotFile(agentId: string, path: unknown, macPath: unk
   if (typeof macPath !== 'string' || !macPath.trim()) throw new Error('the Mac destination is required')
   const real = await realPathInside(parsed.rel)
   if (!(await isFile(real))) throw uiError(UI.rpcFilesNotAFile)
-  const size = (await fileSize(real)) ?? 0
+  let size = (await fileSize(real)) ?? 0
   const name = basename(macPath)
   try {
     await copyBoxOntoMac(agentId, real, macPath)
+    size = await stat(macPath).then(s => s.size, () => size)
   } catch (e) {
     recordComputerAction({ agentId, kind: 'download', actor: 'user', target: `${parsed.rel} → ${name}`, bytes: size, error: e instanceof Error ? e.message : String(e) })
     throw e

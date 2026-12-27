@@ -8,7 +8,7 @@
 // richieste (server finto che conta ZERO richieste); Mermaid oltre il tetto.
 // Nessun tool per cancellare (la cancellazione è della UI).
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, symlinkSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
@@ -412,6 +412,9 @@ describe('punto 5: esportazione', () => {
       const second = await lib.runLibraryExport(p1!, { targetDir: dest })
       expect(second.finalPath).toBe(join(dest, 'Esportami (1).html'))
       expect(existsSync(join(dest, 'Esportami.html'))).toBe(true)
+      // Un collegamento che non porta da nessuna parte occupa il nome come un file
+      symlinkSync(join(dest, 'manca'), join(dest, 'Esportami (2).html'))
+      expect((await lib.runLibraryExport(p1!, { targetDir: dest })).finalPath).toBe(join(dest, 'Esportami (3).html'))
     } finally {
       rmSync(dest, { recursive: true, force: true })
     }

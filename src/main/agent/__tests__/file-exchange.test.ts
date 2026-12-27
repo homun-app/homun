@@ -236,4 +236,18 @@ describe('runFileExchange: copia reale su directory temporanee', () => {
     expect(readFileSync(r2.finalMacPath!, 'utf8')).toBe('# report')
     expect(r2.output).toContain('already existed')
   })
+
+  it('two bots bringing a file with the same name together both keep theirs, and a dead link is not written through', async () => {
+    const plans = await Promise.all(['agent_d', 'agent_e'].map(async who => {
+      const own = join(DATA, 'box', 'home', who)
+      mkdirSync(own, { recursive: true }); writeFileSync(join(own, 'conto.pdf'), who)
+      const plan = await pure.prepareFileExchange(who, 'copy_from_box', { box_path: 'conto.pdf' }, { home: MAC })
+      if (!plan.ok) throw new Error(plan.error)
+      return { who, plan: plan.plan }
+    }))
+    symlinkSync(join(TMP, 'via'), plans[0]!.plan.macPath)
+    const done = await Promise.all(plans.map(p => pure.runFileExchange(p.who, p.plan, { home: MAC })))
+    expect(done.map(d => readFileSync(d.finalMacPath!, 'utf8'))).toEqual(['agent_d', 'agent_e'])
+    expect(existsSync(join(TMP, 'via'))).toBe(false)
+  })
 })

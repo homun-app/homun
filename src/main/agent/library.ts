@@ -456,6 +456,8 @@ export async function saveFileFromBox(
       return { ok: false, error: `copy failed: ${e instanceof Error ? e.message : String(e)}` }
     }
   }
+  // The bot may still have been writing it: what counts is what arrived.
+  try { size = statSync(localPath).size } catch { /* the size read before stays */ }
   const sha = await sha256OfFile(localPath).catch(() => '')
   const now = Date.now()
   insertLibraryItem({
@@ -560,7 +562,7 @@ export interface ExportRunDeps {
  */
 export async function runLibraryExport(plan: ExportPlan, deps: ExportRunDeps = {}): Promise<{ output: string; finalPath: string }> {
   const { homedir } = await import('node:os')
-  const { nonConflictingName } = await import('./file-exchange')
+  const { nonConflictingName, somethingAt } = await import('./file-exchange')
   let item = getLibraryItem(plan.id)
   if (!item) throw new Error(`item "${plan.id}" not found`)
   if (item.kind === 'document') {
@@ -572,7 +574,7 @@ export async function runLibraryExport(plan: ExportPlan, deps: ExportRunDeps = {
   const dir = deps.targetDir ?? join(homedir(), 'Downloads', 'Homun')
   const { mkdirSync: mkdirS } = await import('node:fs')
   mkdirS(dir, { recursive: true })
-  const exists = deps.existsSync ?? existsSync
+  const exists = deps.existsSync ?? somethingAt
   let target = nonConflictingName(join(dir, plan.name), exists)
   const save = (data: string | Buffer) => {
     // Another export may have finished while the PDF or HTML was rendering.
@@ -582,7 +584,7 @@ export async function runLibraryExport(plan: ExportPlan, deps: ExportRunDeps = {
         return
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-        target = nonConflictingName(join(dir, plan.name), p => existsSync(p) || exists(p))
+        target = nonConflictingName(join(dir, plan.name), p => somethingAt(p) || exists(p))
       }
     }
   }

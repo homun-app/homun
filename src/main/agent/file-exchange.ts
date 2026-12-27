@@ -19,7 +19,7 @@
 // esecuzione iniettabile: i test non toccano la home reale.
 import { homedir } from 'node:os'
 import { join, resolve, extname, dirname, basename } from 'node:path'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { sandboxMode, boxRoot, boxDir } from '../sandbox'
 import { resolveBoxPath } from '../sandbox/box-paths'
@@ -98,6 +98,15 @@ export function nonConflictingName(target: string, exists: (p: string) => boolea
     if (!exists(candidate)) return candidate
   }
 }
+
+/** Something has this name, even a link that leads nowhere. */
+export function somethingAt(path: string): boolean {
+  try { lstatSync(path); return true } catch { return false }
+}
+
+/** Names of copies still on their way: two bots may bring a file with the same name together. */
+const arriving = new Set<string>()
+const sameName = (path: string): string => path.normalize('NFC').toLowerCase()
 
 // ---- il piano di una copia (prima della card) ----
 
@@ -218,11 +227,14 @@ export async function runFileExchange(
     return { output: `Copied into the box: ${plan.boxPath} (${plan.size} bytes, from the Mac ${plan.macPath}).` }
   }
   // from_box: sul Mac MAI sopra un file esistente — nome alternativo
-  const exists = deps.existsSync ?? existsSync
-  const target = nonConflictingName(plan.macPath, exists)
-  await copyBoxOntoMac(agentId, plan.boxPath, target)
+  const exists = deps.existsSync ?? somethingAt
+  const target = nonConflictingName(plan.macPath, p => arriving.has(sameName(p)) || exists(p))
+  arriving.add(sameName(target))
+  try { await copyBoxOntoMac(agentId, plan.boxPath, target) } finally { arriving.delete(sameName(target)) }
+  // The bot may still have been writing it: what counts is what arrived.
+  const size = await stat(target).then(s => s.size, () => plan.size)
   const note = target !== plan.macPath ? ` (already existed: written as "${basename(target)}")` : ''
-  return { output: `Copied to the Mac: ${target} (${plan.size} bytes, from the box ${plan.boxPath})${note}.`, finalMacPath: target }
+  return { output: `Copied to the Mac: ${target} (${size} bytes, from the box ${plan.boxPath})${note}.`, finalMacPath: target }
 }
 
 // ---- iniezione per i test del loop (nessuna home reale) ----
