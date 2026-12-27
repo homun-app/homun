@@ -828,7 +828,11 @@ try {
   await openSettings()
   await waitDom(`document.body.textContent.includes('Generali')`, 8000)
   await clickText('Routine', { exact: true, scope: 'document.querySelector(\"[role=dialog]\") || document' })
-  const eliminaOk = await waitDom(`document.body.textContent.includes('Zampillo')`, 8000) && await clickText('elimina', { exact: true }) && await (async () => {
+  const eliminaOk = await waitDom(`document.body.textContent.includes('Zampillo')`, 8000) && await pageEval(`
+    const row = [...document.querySelectorAll('[data-testid="routine-row"]')].find((r) => r.textContent.includes('Zampillo'))
+    row?.querySelector('[aria-haspopup="menu"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    return !!row`) && await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Elimina')`, 5000) &&
+    await clickText('Elimina', { exact: true, scope: `document.querySelector('[role="menu"]')` }) && await (async () => {
     for (let i = 0; i < 20; i++) {
       const rs = (await rpc(`listRoutines(${JSON.stringify(bot.id)})`).catch(() => null)) ?? []
       if (!rs.some((r) => r.title === 'Zampillo')) return true

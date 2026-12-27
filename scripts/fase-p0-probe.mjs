@@ -7,6 +7,12 @@ import { impostazioni, preparaDeterministica } from './lib/scene.mjs'
 const s = await avviaSonda({ prefix: 'sandbot-fase-p0', foglioGalleria: true })
 const toggle = '[data-testid="routine-recover"]'
 const checked = () => s.eval(`return document.querySelector('${toggle}').getAttribute('aria-checked')`)
+/** «Modifica» is behind the three dots of the row, a menu that opens on pointer down. */
+const modifica = async () => {
+  await s.attendi(`!!document.querySelector('[data-testid="routine-row"] [aria-haspopup="menu"]')`)
+  await s.eval(`document.querySelector('[data-testid="routine-row"] [aria-haspopup="menu"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); return true`)
+  await s.clicTesto('Modifica')
+}
 const modello = modelloFinto()
 let porta
 try {
@@ -14,12 +20,13 @@ try {
   await preparaDeterministica(s, { providerPort: await modello.avvia() })
   await s.viewport(900, 760)
   await impostazioni('Routine')(s)
-  await s.clicTesto('+ Nuova routine')
+  await s.clicTesto('Nuova routine')
+  await s.clicTesto('Avanzate')
   await s.attendiTestid('routine-recover')
   // On for a new routine: the switch is there to turn the recovery off.
   assert.equal(await checked(), 'true')
-  await s.scrivi('input[placeholder^="Titolo (es."]', 'Riepilogo')
-  await s.scrivi('input[placeholder^="Cosa deve fare"]', 'Prepara una bozza')
+  await s.scrivi('#routine-title', 'Riepilogo')
+  await s.scrivi('#routine-prompt', 'Prepara una bozza')
   await s.eval(`const el = document.querySelector('${toggle}'); el.scrollIntoView({block:'center'}); el.focus(); return true`)
   for (const type of ['keyDown', 'keyUp']) {
     await s.tasto({ type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32 })
@@ -32,13 +39,15 @@ try {
     if (process.env.P0_SHOTS) await s.cattura(join(process.env.P0_SHOTS, theme + '.png'))
   }
   await s.clicTesto('Crea routine')
-  await s.clicTesto('modifica')
+  await modifica()
   await s.attendiTestid('routine-recover')
   assert.equal(await checked(), 'false')
   await s.eval(`document.querySelector('${toggle}').click(); return true`)
   await s.clicTesto('Salva')
   await s.attendi(`!document.querySelector('${toggle}')`)
-  await s.clicTesto('modifica')
+  await modifica()
+  // the recovery is on again, the usual choice: it is behind «Avanzate»
+  await s.clicTesto('Avanzate')
   await s.attendiTestid('routine-recover')
   assert.equal(await checked(), 'true')
   console.log('P0 OK')

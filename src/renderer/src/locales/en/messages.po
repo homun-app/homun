@@ -44,14 +44,22 @@ msgstr " (HTTP {0})"
 msgid " attende la tua risposta"
 msgstr " waiting for your answer"
 
+#. placeholder {0}: times - 1
 #: src/renderer/src/components/Settings.tsx
-msgid "— connettore —"
-msgstr "— connector —"
+msgid " e altre {0}"
+msgstr " and {0} more"
 
 #: src/renderer/src/components/Settings.tsx
+msgid " e più volte"
+msgstr " and more times"
+
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "— modello —"
 msgstr "— model —"
+
+#: src/renderer/src/components/Settings.tsx
+msgid ", controllo"
+msgstr ", check"
 
 #. placeholder {0}: routine.timezone
 #: src/renderer/src/components/ApprovalCard.tsx
@@ -126,10 +134,6 @@ msgstr "(no recipient)"
 #: src/shared/ui-messages.ts
 msgid "card.noPageOpen"
 msgstr "(no page open)"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "(nessuna routine)"
-msgstr "(no routines)"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -364,6 +368,11 @@ msgstr "{0}, suited to jobs"
 msgid "{0}, adatto ai lavori, consigliato"
 msgstr "{0}, suited to jobs, recommended"
 
+#. placeholder {0}: nameOf(id)
+#: src/renderer/src/components/Settings.tsx
+msgid "{0}, da controllare prima di farla partire"
+msgstr "{0}, to check before it starts"
+
 #. placeholder {0}: m.id
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "{0}, gira nel cloud di Ollama"
@@ -554,6 +563,10 @@ msgstr "{n, plural, one {# selected} other {# selected}}"
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "{n, plural, one {# strumento} other {# strumenti}}"
 msgstr "{n, plural, one {# tool} other {# tools}}"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "{n} minuti"
+msgstr "{n} minutes"
 
 #. placeholder {0}: (test.tools ?? []).join(', ')
 #: src/renderer/src/components/plugin/manual-servers.tsx
@@ -785,10 +798,6 @@ msgstr "•••• saved"
 msgid "+ Aggiungi server MCP"
 msgstr "+ Add MCP server"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "+ Nuova routine"
-msgstr "+ New routine"
-
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "+ Variabile"
 msgstr "+ Variable"
@@ -836,6 +845,10 @@ msgid "✓ Installato — il bot ha ricevuto l'esito"
 msgstr "✓ Installed — the bot received the result"
 
 #: src/renderer/src/components/Settings.tsx
+msgid "1 ora"
+msgstr "1 hour"
+
+#: src/renderer/src/components/Settings.tsx
 msgid "30 giorni"
 msgstr "30 days"
 
@@ -854,6 +867,10 @@ msgstr "Wrap lines"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "A pagamento"
 msgstr "Paid"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "A un orario"
+msgstr "At a time"
 
 #. placeholder {0}: draft.to || t`(nessun destinatario)`
 #. placeholder {0}: r.preview.to
@@ -1139,6 +1156,10 @@ msgstr "at least {usd}"
 msgid "Al lavoro: le card di approvazione del figlio compaiono qui."
 msgstr "At work: the child's approval cards appear here."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "al minuto"
+msgstr "at minute"
+
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Al tuo rientro"
 msgstr "When you came back"
@@ -1159,6 +1180,10 @@ msgstr "After saving, copy the URL and token. With a filter, only POST requests 
 #: src/shared/ui-messages.ts
 msgid "kick.10"
 msgstr "At the end send a short message saying you are ready, followed by the questions from the askUserFor field, one per line, in plain text."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "alle"
+msgstr "at"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -1208,6 +1233,11 @@ msgstr "More actions"
 msgid "Altre azioni per {model}"
 msgstr "More actions for {model}"
 
+#. placeholder {0}: r.title
+#: src/renderer/src/components/Settings.tsx
+msgid "Altre azioni su {0}"
+msgstr "More actions on {0}"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Altre scelte ▾"
@@ -1243,8 +1273,13 @@ msgid "altro"
 msgstr "other"
 
 #: src/renderer/src/components/PluginCard.tsx
+#: src/renderer/src/components/Settings.tsx
 msgid "Altro"
 msgstr "Other"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Altro avvio"
+msgstr "Other start"
 
 #: src/renderer/src/components/ApprovalsBanner.tsx
 msgid "altrove"
@@ -1257,10 +1292,6 @@ msgstr "Nature"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Analisi locale in attesa…"
 msgstr "Local analysis pending…"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "analizzo…"
-msgstr "analyzing…"
 
 #. placeholder {0}: r.alsoIn.map(label).join(', ')
 #: src/renderer/src/components/plugin/import-list.tsx
@@ -1368,6 +1399,10 @@ msgstr "Preview unavailable."
 msgid "Anteprima ridotta"
 msgstr "Reduced preview"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Anticipo"
+msgstr "Notice"
+
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Apple container"
 msgstr "Apple container"
@@ -1445,6 +1480,11 @@ msgstr "Open “To approve”"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Apri {0}"
 msgstr "Open {0}"
+
+#. placeholder {0}: r.title
+#: src/renderer/src/components/Settings.tsx
+msgid "Apri {0} nell’elenco"
+msgstr "Open {0} in the list"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "apri a lato"
@@ -1542,8 +1582,8 @@ msgid "Apri Memoria"
 msgstr "Open Memory"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Apri nel pannello del bot"
-msgstr "Open in the bot panel"
+msgid "Apri nel bot"
+msgstr "Open in the bot"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Apri Server MCP"
@@ -1595,6 +1635,10 @@ msgstr "Archived"
 msgid "Argomenti (args) non sono JSON valido"
 msgstr "Arguments (args) are not valid JSON"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Argomenti dello strumento"
+msgstr "Tool arguments"
+
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Argomenti separati per spazio"
 msgstr "Arguments separated by space"
@@ -1602,6 +1646,10 @@ msgstr "Arguments separated by space"
 #: src/renderer/src/components/Settings.tsx
 msgid "args JSON, es. {\"query\":\"x\"}"
 msgstr "args JSON, e.g. {\"query\":\"x\"}"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Arriva un’e-mail"
+msgstr "An email arrives"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Arrivano al comando come variabili d'ambiente. Quelle segrete si salvano cifrate: nell'elenco si vedono solo i nomi."
@@ -1652,7 +1700,6 @@ msgstr "Warning: with less than {0} GB of RAM it will be slow and may freeze you
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "attiva"
 msgstr "active"
 
@@ -1828,8 +1875,8 @@ msgid "Avvio del collegamento…"
 msgstr "Starting the connection…"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "avvisa"
-msgstr "notify"
+msgid "Avvisa"
+msgstr "Notify"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "azione dell'insieme fisso: chiede sempre"
@@ -1944,11 +1991,6 @@ msgstr "Bot unavailable"
 msgid "bozza — si invia solo se confermi"
 msgstr "draft — sent only if you confirm"
 
-#. placeholder {0}: draft.title
-#: src/renderer/src/components/Settings.tsx
-msgid "Bozza dalla chat · {0}"
-msgstr "Chat draft · {0}"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Bozza dalla chat. Controlla istruzioni, strumento e argomenti. Creando la routine avvii i controlli periodici."
 msgstr "Chat draft. Review instructions, tool and arguments. Creating the routine starts periodic checks."
@@ -2030,6 +2072,14 @@ msgstr "Change model"
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "Cambia token"
 msgstr "Change token"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Cambia un file"
+msgstr "A file changes"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Cambia un prezzo"
+msgstr "A price changes"
 
 #. placeholder {0}: fill.fields.map(fieldText).join(', ')
 #: src/renderer/src/components/LibraryCards.tsx
@@ -2138,6 +2188,7 @@ msgstr "Skill categories"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/SearchDialog.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/search-field.tsx
 #: src/renderer/src/components/ui/sheet-grid.tsx
@@ -2239,6 +2290,7 @@ msgid "cerco…"
 msgstr "looking…"
 
 #: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Cerco…"
@@ -2550,8 +2602,8 @@ msgid "Ciò che i bot possono fare senza chiedere. Revoca e la chiamata successi
 msgstr "What bots can do without asking. Revoke it and the next call asks again."
 
 #: src/renderer/src/components/Settings.tsx
-msgid "circa (±15 min)"
-msgstr "around (±15 min)"
+msgid "Circa, 15 minuti"
+msgstr "About, 15 minutes"
 
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Claude Code"
@@ -2865,6 +2917,10 @@ msgstr "Bot computer"
 msgid "Computer del bot"
 msgstr "Bot's computer"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Con il modello"
+msgstr "With the model"
+
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 msgid "con il tuo account"
@@ -3017,6 +3073,10 @@ msgstr "Connecting to the screen…"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Connetti"
 msgstr "Connect"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Connettore"
+msgstr "Connector"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3237,10 +3297,6 @@ msgstr "Continue on your own when…"
 msgid "Controlla aggiornamenti"
 msgstr "Check for updates"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Controlla bozza"
-msgstr "Review draft"
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Controlla che le fonti sostengano le conclusioni."
 msgstr "Check that the sources support the conclusions."
@@ -3307,10 +3363,6 @@ msgstr "Coordinator unavailable"
 #: src/renderer/src/components/Chat.tsx
 msgid "Copia"
 msgstr "Copy"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "copia curl"
-msgstr "copy curl"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Copia il passaggio esatto della bozza"
@@ -3385,8 +3437,8 @@ msgid "Cosa deve essere verificato?"
 msgstr "What needs verification?"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Cosa deve fare il Bot a ogni esecuzione"
-msgstr "What the Bot should do on each run"
+msgid "Cosa deve fare ogni volta"
+msgstr "What to do each time"
 
 #. placeholder {0}: info.agent.name
 #: src/renderer/src/components/Chat.tsx
@@ -3510,10 +3562,6 @@ msgstr "Review criteria"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Criterio modificato. Scegli di nuovo."
 msgstr "Criterion changed. Select it again."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "cron"
-msgstr "cron"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3670,7 +3718,6 @@ msgstr "On my own"
 msgid "Da te"
 msgstr "By you"
 
-#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Da verificare"
 msgstr "Needs review"
@@ -3703,6 +3750,10 @@ msgstr "From the Library"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dalla notifica"
 msgstr "from the notification"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Dalle chat di"
+msgstr "From the chats of"
 
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Data"
@@ -3804,6 +3855,7 @@ msgid "Destinatario · {name}. Gli allegati restano in memoria fino all’invio 
 msgstr "Recipient · {name}. Attachments remain in memory until you send or close the app."
 
 #: src/renderer/src/components/DraftCard.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Dettagli"
 msgstr "Details"
@@ -3963,6 +4015,10 @@ msgstr "Where do I find it?"
 msgid "Dove la trovo? Copia la chiave API dalle impostazioni del tuo progetto su Composio (composio.dev → Settings → API Keys)."
 msgstr "Where do I find it? Copy the API key from your Composio project settings (composio.dev → Settings → API Keys)."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Dove si trova l’ID di ogni elemento"
+msgstr "Where the ID of each item is"
+
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/lib/folder-ask.ts
 msgid "Download"
@@ -4011,12 +4067,9 @@ msgstr "Listing truncated to {0} entries."
 msgid "Elenco"
 msgstr "List"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "elimina"
-msgstr "delete"
-
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -4105,10 +4158,6 @@ msgstr "Deleted"
 msgid "Email"
 msgstr "Email"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "email in arrivo"
-msgstr "incoming email"
-
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "email, messaggi e post verso fuori"
 msgstr "email, messages and posts going out"
@@ -4162,6 +4211,10 @@ msgstr "E.g. My gateway"
 msgid "Es. legge pagine o prepara bozze"
 msgstr "E.g. it reads pages or prepares drafts"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Es. Leggi la posta nuova e dimmi cosa è urgente."
+msgstr "E.g. Read the new mail and tell me what is urgent."
+
 #: src/renderer/src/components/guide-model-select.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "es. llama-3.2-3b-instruct"
@@ -4182,6 +4235,10 @@ msgstr "e.g. price"
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. revision"
 msgstr "e.g. revision"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Es. Riepilogo della posta del mattino"
+msgstr "E.g. Morning mail summary"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Es. scrive a un cliente"
@@ -4256,8 +4313,8 @@ msgid "Etichetta (es. Portale ASPI)"
 msgstr "Label (e.g. ASPI portal)"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "evento del calendario"
-msgstr "calendar event"
+msgid "Evento"
+msgstr "Event"
 
 #. placeholder {0}: item.exitCode
 #: src/renderer/src/components/ComputerActivity.tsx
@@ -4472,8 +4529,8 @@ msgid "Filtri"
 msgstr "Filters"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Filtri e variazioni"
-msgstr "Filters and changes"
+msgid "Filtro"
+msgstr "Filter"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Fine"
@@ -4578,7 +4635,6 @@ msgid "Fuso orario"
 msgstr "Time zone"
 
 #: src/renderer/src/components/routine-tz-ask.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "Fuso orario (es. Europe/Rome)"
 msgstr "Time zone (e.g. Europe/Rome)"
 
@@ -4621,12 +4677,16 @@ msgid "già presente"
 msgstr "already added"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "giorni feriali"
-msgstr "weekdays"
+msgid "Giorni feriali"
+msgstr "Weekdays"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "giorno"
-msgstr "day"
+msgid "Giorno del mese"
+msgstr "Day of the month"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Giorno della settimana"
+msgstr "Day of the week"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "giovedì"
@@ -5104,6 +5164,11 @@ msgstr "Ignore"
 msgid "Ignora il suggerimento"
 msgstr "Dismiss the suggestion"
 
+#. placeholder {0}: i + 1
+#: src/renderer/src/components/Settings.tsx
+msgid "il {0}"
+msgstr "on day {0}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.onDays"
@@ -5179,6 +5244,10 @@ msgstr "The main bot can't be archived or deleted."
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 msgstr "The bot can act without confirmation, including changing data. Blocks and mandatory safeguards still apply."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Il bot rilegge la sua chat con il suo modello e propone le routine."
+msgstr "The bot reads its chat again with its model and suggests routines."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5537,6 +5606,10 @@ msgstr "Permission on {0}"
 msgid "Il prezzo non è noto."
 msgstr "The price is unknown."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Il primo controllo non avvia nulla, serve solo a memorizzare i file."
+msgstr "The first check starts nothing, it only records the files."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.ownModelUnavailable"
@@ -5678,6 +5751,10 @@ msgstr "The assignment text will leave the Mac."
 msgid "Il testo della bozza"
 msgstr "The draft text"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Il testo può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
+msgstr "The text can start with /name of a skill: the bot will load it at every run."
+
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Il testo sparisce del tutto e non si torna indietro. Continuare?"
 msgstr "The text is completely erased and there is no way back. Continue?"
@@ -5765,8 +5842,8 @@ msgid "In attesa"
 msgstr "Idle"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "in attesa del bot"
-msgstr "waiting for the bot"
+msgid "In attesa del bot"
+msgstr "Waiting for the bot"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "In attesa del login nel browser…"
@@ -5824,9 +5901,12 @@ msgid "In Libreria"
 msgstr "In Library"
 
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "in pausa"
 msgstr "paused"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "In pausa"
+msgstr "Paused"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "In pausa — nessun lavoro in corso"
@@ -5837,8 +5917,8 @@ msgid "In pausa dopo i turni attivi"
 msgstr "Paused after active turns"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "in pausa per assenza"
-msgstr "paused for absence"
+msgid "In pausa per assenza"
+msgstr "Paused while you are away"
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta e lascia passare quelli che servono. I dubbi arrivano a te."
@@ -5918,6 +5998,7 @@ msgstr "indexing conversations: {0}/{1}"
 msgid "Indietro"
 msgstr "Back"
 
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -6201,6 +6282,10 @@ msgstr "The exact address, with https. Separate several with a comma."
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "L'indirizzo non risponde: controllalo e riprova."
 msgstr "The address does not answer: check it and try again."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "L’ultimo controllo non è riuscito."
+msgstr "The last check failed."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6704,6 +6789,10 @@ msgstr "Greater than"
 msgid "mai"
 msgstr "never"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Maiuscole e minuscole non contano."
+msgstr "Upper and lower case make no difference."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "memory.error.modelMissing"
@@ -6838,10 +6927,6 @@ msgstr "Mention a bot"
 msgid "mercoledì"
 msgstr "Wednesday"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "mese"
-msgstr "month"
-
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Messaggi"
 msgstr "Messages"
@@ -6864,7 +6949,6 @@ msgid "rpc.unknownMethod"
 msgstr "unknown method: {method}"
 
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "metti in pausa"
 msgstr "pause"
 
@@ -6902,12 +6986,12 @@ msgid "Minore di"
 msgstr "Less than"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "minuti prima dell'evento"
-msgstr "minutes before the event"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "minuti tra i poll (minimo 2)"
 msgstr "minutes between polls (minimum 2)"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Minuto"
+msgstr "Minute"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Missione"
@@ -7007,13 +7091,13 @@ msgid "modello senza credito"
 msgstr "model out of credit"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "modifica"
 msgstr "edit"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Modifica"
@@ -7173,6 +7257,10 @@ msgstr "invalid name: {name}"
 msgid "Nascondi consuntivo"
 msgstr "Hide cost breakdown"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Nascondi i dettagli"
+msgstr "Hide details"
+
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Nascondi i file nascosti"
 msgstr "Hide hidden files"
@@ -7200,10 +7288,6 @@ msgstr "on weekdays"
 #: src/shared/ui-messages.ts
 msgid "cron.weekdayAt"
 msgstr "on weekdays {at}"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "nel bot ›"
-msgstr "in the bot ›"
 
 #. placeholder {0}: [message.runtime.command, ...message.runtime.args].join(' ')
 #. placeholder {0}: sv.runtimeDetail ?? ''
@@ -7366,6 +7450,10 @@ msgstr "No servers found in the other apps."
 msgid "Nessun server trovato."
 msgstr "No server found."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Nessun suggerimento da questa chat."
+msgstr "No suggestions from this chat."
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun task."
 msgstr "No tasks."
@@ -7373,10 +7461,6 @@ msgstr "No tasks."
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Nessun token registrato"
 msgstr "No tokens recorded"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "nessun tool riconosciuto nel connettore: configura tool e idField a mano"
-msgstr "no tool recognized in the connector: set tool and idField by hand"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nessuna app trovata. Prova con un altro nome."
@@ -7444,6 +7528,7 @@ msgid "notice.noRoutinesToResume"
 msgstr "No routines to resume."
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 msgid "Nessuna routine."
 msgstr "No routines."
 
@@ -7521,7 +7606,6 @@ msgstr "name"
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
-#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -7698,6 +7782,10 @@ msgstr "Not now"
 msgid "Non parte"
 msgstr "Not working"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate»."
+msgstr "The right tool of {presetServer} was not recognized. Enter it in “Advanced”."
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Non riesco a cercare nel registro"
 msgstr "Can’t search the registry"
@@ -7848,6 +7936,10 @@ msgstr "Can't be connected"
 msgid "proposta.nonInstallabile"
 msgstr "Can’t be installed here: the package has neither a downloadable source nor an npm package"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova."
+msgstr "This search cannot be passed to Gmail. Leave “Which email” empty: the routine will start for every new email."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "dialog.moveToApplications.daemonNotStopped"
@@ -7916,6 +8008,7 @@ msgid "card.vaultNew"
 msgstr "New account · generate and save password in Vault"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 msgid "Nuova routine"
 msgstr "New routine"
 
@@ -8016,6 +8109,14 @@ msgstr "Every action with side effects goes through you. For trying out a new te
 msgid "Ogni azione del bot compare come riga nella conversazione."
 msgstr "Every action of the bot appears as a line in the conversation."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni controllo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente."
+msgstr "Each check groups additions, changes and deletions into one task. The model receives only the counts and up to 20 relative paths. Contents are not sent automatically."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni giorno"
+msgstr "Every day"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyDayAt"
@@ -8026,20 +8127,40 @@ msgstr "every day {at}"
 msgid "kick.7"
 msgstr "Each memory: write it with update_memory action \"write\" tier \"log\" scope \"agent\", with the template text (the dates cited are part of the rule). Do not invent facts the template does not contain."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni mese"
+msgstr "Every month"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyMinute"
 msgstr "every minute"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni ora"
+msgstr "Every hour"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyHourAt"
 msgstr "every hour at minute {min}"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni quanti minuti"
+msgstr "Every how many minutes"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni quanto"
+msgstr "How often"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "kick.3"
 msgstr "Each routine: create it with update_state target \"routine\" action \"create\" using the template fields (name, description, prompt = content, trigger, provenance \"template\"). The routine is ALWAYS born paused: importing from a template is NOT permission to run it."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni settimana"
+msgstr "Every week"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8049,10 +8170,6 @@ msgstr "every week on {day} {at}"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
 msgstr "Each specialist can reply once per draft within 2 minutes. They receive only the coordinator’s message, up to 4,000 characters, and use the built-in model without tools or external services."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "ogni…"
-msgstr "every…"
 
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
@@ -8092,12 +8209,12 @@ msgid "Opzioni di lettura"
 msgstr "Reading options"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "ora"
-msgstr "hour"
+msgid "Ora"
+msgstr "Time"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "orario"
-msgstr "schedule"
+msgid "Orari di {zone}."
+msgstr "Times in {zone}."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Orario lavorativo"
@@ -8127,6 +8244,10 @@ msgstr "GitHub owner/repo or https git URL"
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Pacco"
 msgstr "Package"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Paese"
+msgstr "Country"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Paese facoltativo · country"
@@ -8287,6 +8408,10 @@ msgstr "thinking…"
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "pensando…"
 msgstr "thinking…"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Per"
+msgstr "For"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Per attivarlo, macOS chiede il tuo via"
@@ -8454,10 +8579,6 @@ msgstr "Plugins in the Claude Code format. Default: <0>anthropics/claude-plugins
 msgid "rpc.pluginNotFoundPlain"
 msgstr "plugin not found"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "poll di un connettore"
-msgstr "connector poll"
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Portafoglio"
 msgstr "Wallet"
@@ -8490,10 +8611,6 @@ msgstr "Mail"
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusMail"
 msgstr "Mail and calendar"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "preciso"
-msgstr "exact"
 
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Predefinito"
@@ -8589,9 +8706,17 @@ msgstr "Price unknown"
 msgid "prezzo uscita $/M"
 msgstr "output price $/M"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "prima"
+msgstr "before"
+
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Prima · rimozioni barrate"
 msgstr "Before · deletions struck through"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Prima collega {presetServer} nella pagina Plugin."
+msgstr "Connect {presetServer} in the Plugins page first."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8682,6 +8807,14 @@ msgstr "next {0}"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Prossimamente"
 msgstr "Coming soon"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Prossimo avvio"
+msgstr "Next start"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Prossimo controllo"
+msgstr "Next check"
 
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Protezione"
@@ -8778,10 +8911,6 @@ msgstr "published on {0}"
 msgid "onboarding.mainBotDescription"
 msgstr "Main point of contact: coordinates the other bots."
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
-msgstr "It can start with a skill's /name: the bot will load it on every run."
-
 #: src/renderer/src/components/GuideView.tsx
 msgid "Puoi già iniziare"
 msgstr "You can already start"
@@ -8798,6 +8927,10 @@ msgstr "Something went wrong, I explain it here."
 msgid "Quale comando"
 msgstr "Which command"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Quale e-mail"
+msgstr "Which email"
+
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Quale modello usa?"
 msgstr "Which model does it use?"
@@ -8811,13 +8944,8 @@ msgid "Qualsiasi servizio compatibile OpenAI."
 msgstr "Any OpenAI-compatible service."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
-#: src/renderer/src/components/Settings.tsx
 msgid "Quando"
 msgstr "When"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Quando arriva un'e-mail che corrisponde a… (query)"
-msgstr "When an email arrives matching… (query)"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8846,19 +8974,23 @@ msgstr "When it finishes or waits for you"
 msgid "trigger.tool"
 msgstr "when the tool {tool} of connector {connector} sees a new item ({field})"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Quando parte"
+msgstr "When it starts"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.webhook"
 msgstr "when it receives a webhook call"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "quando torni al computer"
-msgstr "when you return to the computer"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.presence"
 msgstr "when you come back to the computer after an absence"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Quando torno al computer"
+msgstr "When I return to the computer"
 
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Quanto fa da sola"
@@ -9061,7 +9193,6 @@ msgstr "quick ask"
 msgid "Ragiona"
 msgstr "Reasons"
 
-#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "ragionamento"
 msgstr "reasoning"
@@ -9196,10 +9327,6 @@ msgstr "Reopen"
 #: src/renderer/src/components/DecidedRow.tsx
 msgid "riapri in sola lettura"
 msgstr "reopen read-only"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "riattiva"
-msgstr "resume"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9897,12 +10024,9 @@ msgstr "I download a model that suits this Mac."
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 msgid "Scarta"
 msgstr "Discard"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Scarta bozza"
-msgstr "Discard draft"
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "scartata"
@@ -10072,6 +10196,10 @@ msgstr "Write to the team or mention a bot"
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Scrivi il nome…"
 msgstr "Type the name…"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Scrivi l’espressione cron."
+msgstr "Enter the cron expression."
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Scrivi l’indirizzo"
@@ -10358,10 +10486,6 @@ msgstr "Session closed."
 msgid "conn.sessionExpired"
 msgstr "Session expired: reconnect"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "settimana"
-msgstr "week"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Sezione"
 msgstr "Section"
@@ -10549,10 +10673,6 @@ msgstr "On this Mac only · Restricted access"
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Solo tu puoi decidere"
 msgstr "Only you can decide"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Solo urgenti"
-msgstr "Urgent only"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Solo urgenti · urgent = true"
@@ -10767,8 +10887,8 @@ msgid "suggerimento routine"
 msgstr "routine suggestion"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Suggerisci dal transcript"
-msgstr "Suggest from transcript"
+msgid "Suggerisci dalle chat"
+msgstr "Suggest from chats"
 
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Sul computer del bot"
@@ -10909,6 +11029,10 @@ msgstr "It answers you, works for you and coordinates the other bots. You can ch
 msgid "Tipo"
 msgstr "Type"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Tipo di filtro"
+msgstr "Filter type"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Tipo di fonte"
 msgstr "Kind of source"
@@ -10924,8 +11048,8 @@ msgid "rpc.invalidKind"
 msgstr "invalid type: {kind}"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Titolo (es. Riepilogo email del mattino)"
-msgstr "Title (e.g. Morning email digest)"
+msgid "Titolo"
+msgstr "Title"
 
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -11009,10 +11133,6 @@ msgid "tool (mcp__…__…)"
 msgstr "tool (mcp__…__…)"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "tool scelto dal connettore: {chosen}"
-msgstr "tool chosen from the connector: {chosen}"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "Torna a Homun"
 msgstr "Back to Homun"
 
@@ -11047,6 +11167,10 @@ msgstr "Back to the team"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Torna alle fonti"
 msgstr "Back to the sources"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Torna disponibile un articolo"
+msgstr "An item is back in stock"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11292,10 +11416,9 @@ msgstr "Latest mission"
 msgid "Ultima risposta del coordinatore"
 msgstr "Latest reply from the coordinator"
 
-#. placeholder {0}: formatDate(r.lastSuccess)
 #: src/renderer/src/components/Settings.tsx
-msgid "ultima riuscita: {0}"
-msgstr "last successful run: {0}"
+msgid "Ultima riuscita"
+msgstr "Last success"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Ultimi lavori"
@@ -11332,6 +11455,10 @@ msgstr "Another server"
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 msgstr "A computer of its own, inside your Mac. It works there without touching your files, and you decide what it can see."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Un connettore ha novità"
+msgstr "A connector has news"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -11503,10 +11630,6 @@ msgstr "Applies to the same tool until the end of this turn"
 msgid "Vale per questo bot, in tutte le sue chat."
 msgstr "Applies to this bot, in all its chats."
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Vale solo per i turni di questa routine; il resto del bot non cambia."
-msgstr "It only applies to this routine’s turns; the rest of the bot stays the same."
-
 #: src/renderer/src/components/BotControls.tsx
 msgid "Valgono per ogni conversazione con questo bot. Scrivi le richieste di oggi nella chat."
 msgstr "These apply to every conversation with this bot. Use the chat for today's requests."
@@ -11525,8 +11648,8 @@ msgid "Valore"
 msgstr "Value"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Valore esatto, senza distinzione tra maiuscole e minuscole"
-msgstr "Exact value, case insensitive"
+msgid "Valore esatto"
+msgstr "Exact value"
 
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Valori rimossi o modificati"
@@ -11776,10 +11899,6 @@ msgstr "Empty"
 msgid "wake"
 msgstr "wake"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "webhook"
-msgstr "webhook"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.tokenMissing"
@@ -11862,6 +11981,10 @@ msgstr "Teams"
 msgid "Esportazione non riuscita. Riprova."
 msgstr "Export failed. Try again."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Espressione cron"
+msgstr "Cron expression"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Delega bloccata"
 msgstr "Assignment blocked"
@@ -11882,6 +12005,14 @@ msgstr "Search in chat"
 #: src/renderer/src/components/ChatFind.tsx
 msgid "Precedente"
 msgstr "Previous"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Precisione"
+msgstr "Precision"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Preciso"
+msgstr "Exact"
 
 #: src/renderer/src/components/ChatFind.tsx
 msgid "Successivo"
@@ -11912,6 +12043,7 @@ msgid "Sito web"
 msgstr "Website"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Strumento"
 msgstr "Tool"
@@ -12274,6 +12406,10 @@ msgstr "Open bot"
 msgid "role.review"
 msgstr "Edit this copy before saving it in plain text. Remove private data and secrets. Chats, memory, history, files, connections, models and permissions are excluded."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Modifica routine"
+msgstr "Edit routine"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/RoleTransfer.tsx
 msgid "role.cloud"
@@ -12411,6 +12547,10 @@ msgstr "Bots and teams"
 msgid "personal.existing"
 msgstr "Copy already imported. The bot is unchanged."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Copia il comando curl"
+msgstr "Copy the curl command"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.removed"
@@ -12435,6 +12575,10 @@ msgstr "Export to a local file"
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.bot"
 msgstr "Choose a bot"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Scegli un connettore"
+msgstr "Choose a connector"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -12672,6 +12816,10 @@ msgstr "e.g. csv"
 msgid "Es. curl"
 msgstr "E.g. curl"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Es. da ordini@rossi.example"
+msgstr "E.g. from orders@rossi.example"
+
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Es. http://127.0.0.1:8000/v1"
 msgstr "E.g. http://127.0.0.1:8000/v1"
@@ -12689,20 +12837,12 @@ msgid "Estensione, anche nelle sottocartelle"
 msgstr "Extension, including subfolders"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "File o cartella"
-msgstr "File or folder"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "Il collegamento è cambiato. Scegli di nuovo una cartella."
 msgstr "The link changed. Choose a folder again."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Il collegamento precedente non è più valido. Scegli di nuovo una cartella."
 msgstr "The previous link is no longer valid. Choose a folder again."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Il primo controllo non avvia incarichi. Ogni controllo successivo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente."
-msgstr "The first check starts no work. Each subsequent check groups additions, edits and deletions into one job. The model receives only counts and up to 20 relative file paths. File contents are never sent automatically."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Impossibile leggere le cartelle. Aggiorna l’elenco per riprovare."
@@ -12715,10 +12855,6 @@ msgstr "Enter a relative path up to 512 characters long. Separate folders with /
 #: src/renderer/src/components/Settings.tsx
 msgid "Inserisci un intervallo intero da 5 a 1440 minuti."
 msgstr "Enter a whole number from 5 to 1440 minutes."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Intervallo in minuti"
-msgstr "Interval in minutes"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Lettura delle cartelle collegate…"
@@ -12757,6 +12893,10 @@ msgstr "All files, including subfolders"
 #: src/renderer/src/components/Settings.tsx
 msgid "Un solo file"
 msgstr "One file"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Una chiamata web"
+msgstr "A web call"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Usa da 1 a 16 lettere o cifre, senza punto."
@@ -12882,25 +13022,9 @@ msgid "KiB"
 msgstr "KiB"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Altri avvii nella giornata"
-msgstr "More runs later that day"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Avvii previsti e prossimo controllo"
-msgstr "Scheduled runs and next check"
-
-#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Calendario"
 msgstr "Calendar"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Controllo"
-msgstr "Check"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Crea per"
-msgstr "Create for"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Cronologia"
@@ -12909,14 +13033,6 @@ msgstr "History"
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "In attesa di te"
 msgstr "Waiting for you"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Nessun avvio previsto"
-msgstr "No scheduled runs"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Orario non disponibile"
-msgstr "Time unavailable"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Scegli un bot"
@@ -12929,10 +13045,6 @@ msgstr "Previous week"
 #: src/renderer/src/components/Settings.tsx
 msgid "Settimana successiva"
 msgstr "Next week"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Su evento"
-msgstr "On event"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Contesto dell’ultima richiesta: {used} di {limit} token ({percent}% utilizzato, {remaining}% libero)"
@@ -13028,6 +13140,10 @@ msgstr "Shape"
 msgid "Lascia vuoto per creare un bot generico."
 msgstr "Leave blank to create a general-purpose bot."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Lascia vuoto per tutte."
+msgstr "Leave empty for all."
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Lascia vuoto per tutti i comandi."
 msgstr "Leave empty for all commands."
@@ -13067,10 +13183,6 @@ msgid "Sorprendimi"
 msgstr "Surprise me"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Avvia la routine per"
-msgstr "Run the routine for"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "Campo disponibilità"
 msgstr "Availability field"
 
@@ -13093,24 +13205,12 @@ msgid "trigger.restockInvalid"
 msgstr "Specify an item code, an availability field and two distinct values for out of stock and in stock."
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Nuovi elementi o variazioni"
-msgstr "New items or changes"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Ritorno in disponibilità"
-msgstr "Restocks"
-
-#: src/renderer/src/components/Settings.tsx
 msgid "Valore per esaurito"
 msgstr "Out of stock value"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Valore per disponibile"
 msgstr "In stock value"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Variazioni di prezzo"
-msgstr "Price changes"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Vede le immagini"
@@ -13797,6 +13897,10 @@ msgstr "Prepare the outline of a 10-minute company presentation"
 #: src/shared/ui-messages.ts
 msgid "onboarding.firstJobWeek"
 msgstr "Prepare a checklist to start the week well at the office"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Preparate in chat"
+msgstr "Prepared in chat"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Puoi già iniziare."

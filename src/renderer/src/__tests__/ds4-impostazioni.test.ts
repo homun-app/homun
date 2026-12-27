@@ -333,36 +333,81 @@ describe('DS4 Impostazioni: Generali', () => {
 })
 
 describe('DS4 Impostazioni: Routine', () => {
-  it('senza un bot disponibile il selettore rimane e non si analizza il transcript', () => {
-    setStoreStateForRender(useStore, { agents: [], activeId: null, mainAgentId: null, openGroupId: null })
-    const root = settingsScroller(renderTab('routine'))
-    expect(byTestId(root, 'routine-owner')).toHaveLength(1)
-    expect(textOf(root)).not.toContain('Suggerisci dal transcript')
+  const bot = (id: string, name: string): object => ({ id, name, description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 })
+  const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime()
+  const every = (kind: string, more: object = {}): object => ({ type: 'schedule', kind: 'every', every: kind, at: '09:00', mode: 'at', ...more })
+  const routine = (id: number, agent_id: string, title: string, trigger: object, more: object = {}): object =>
+    ({ id, agent_id, title, prompt: 'Leggi e riassumi.', schedule: '', enabled: 1, last_run: null, created_at: 1, trigger, next_run: null, ...more })
+  const ROWS = [
+    routine(1, 'a_2', 'Novità della settimana', every('week', { weekday: 5 }), { next_run: at(32, 9) }),
+    routine(2, 'a_1', 'Controllo dei listini', every('week', { weekday: 1 }), { next_run: at(28, 9) }),
+    routine(3, 'a_1', 'Riepilogo della posta', every('weekday'), { enabled: 0 })
+  ]
+  const page = (routinesInitial: object, store: object = {}): HtmlNode => {
+    setStoreStateForRender(useStore, { agents: [bot('a_1', 'Bot'), bot('a_2', 'Ricerche')], activeId: 'a_1', mainAgentId: 'a_1', openGroupId: null, connectors: [], settingsTab: 'routine', ...store } as never)
+    capture.els.length = 0
+    return settingsScroller(htmlOf(createElement(Settings, { routinesInitial: { now: at(27, 11), rows: ROWS, ...routinesInitial } } as never)))
+  }
+  /** Presses the button that saves the card (the only primary one that can be off), and waits for what it does. */
+  const save = async (): Promise<void> => {
+    const button = capture.els.find((e) => typeof e.type !== 'string' && typeof e.props.onClick === 'function' && 'disabled' in e.props && e.props.variant === undefined)!
+    ;(button.props.onClick as () => void)()
+    await new Promise((r) => setTimeout(r, 0))
+  }
+
+  it('says whose each routine is, when it starts and if it is paused; a fault is always in view', () => {
+    const root = page({ rows: [...ROWS, routine(4, 'a_2', 'Prezzi', { type: 'connector_poll', connectorId: 'shop', tool: 'x', args: {}, intervalMin: 5, idField: 'items[].id' }, { pollFailures: 5 })] })
+    const rows = byTestId(root, 'routine-row').map(textOf)
+    expect(rows).toContain('Controllo dei listiniBot, ogni settimana il lunedì alle 09:00')
+    expect(rows).toContain('Riepilogo della postaBot, nei giorni feriali alle 09:00. In pausa')
+    expect(rows.find((r) => r.startsWith('Prezzi'))).toContain('5 chiamate fallite')
+    expect(findAll(root, (n) => n.attrs.role === 'switch').map((n) => n.attrs['aria-checked'])).toContain('false')
+    expect(textOffSystem(root)).toEqual([])
+    expect(radiusOffSystem(root)).toEqual([])
+    expect(iconsOffSize(root)).toEqual([])
   })
 
-  it('con un bot selezionato mostra la creazione secondaria e il suggerimento ghost con Sparkles', () => {
-    setStoreStateForRender(useStore, {
-      agents: [{ id: 'a_1', name: 'Bot', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }],
-      activeId: 'a_1', mainAgentId: 'a_1', openGroupId: null
-    } as never)
-    const root = renderTab('routine')
-    const page = settingsScroller(root)
-    const owner = byTestId(page, 'routine-owner')[0]!
-    expect(byTag(owner, 'option').find(n => n.attrs.value === 'a_1')?.attrs).toHaveProperty('selected')
-    const buttons = byTag(page, 'button')
-    const create = buttons.find(b => textOf(b) === '+ Nuova routine')!
-    expect(has(create, 'h-control', 'rounded-button', 'border-input', 'text-foreground')).toBe(true)
-    const bottone = buttons.find(b => textOf(b) === 'Suggerisci dal transcript')
-    expect(bottone).toBeTruthy()
-    expect(has(bottone!, 'h-control', 'rounded-button', 'text-foreground', 'hover:bg-accent')).toBe(true)
-    const svg = byTag(bottone!, 'svg')[0]!
-    expect(has(svg, 'size-4')).toBe(true)
-    expect(classes(svg).some((c) => c.includes('sparkles'))).toBe(true)
-    const classi = classesInsideDialog(root).filter((c) => !DEI_PEZZI_NON_MIGRATI.has(c))
-    expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
+  it('without a bot the choice stays, and nothing reads the chats', () => {
+    const root = page({ form: {}, rows: [] }, { agents: [], activeId: null, mainAgentId: null })
+    expect(byTestId(root, 'routine-owner')).toHaveLength(1)
+    const suggest = byTag(root, 'button').find((b) => textOf(b) === 'Suggerisci dalle chat')!
+    expect(suggest.attrs).toHaveProperty('disabled')
+    expect(byTag(root, 'button').find((b) => textOf(b) === 'Crea routine')!.attrs).toHaveProperty('disabled')
+  })
+
+  it('a new routine is for the bot in use and starts from every day at 9; the list stays in view', () => {
+    const root = page({ form: {} })
+    const chosen = (id: string): string | undefined => byTag(byTestId(root, id)[0]!, 'option').find((n) => 'selected' in n.attrs)?.attrs.value
+    expect(chosen('routine-owner')).toBe('a_1')
+    expect(chosen('routine-every')).toBe('day')
+    expect(byTestId(root, 'routine-at')[0]!.attrs.value).toBe('09:00')
+    expect(byTestId(root, 'routine-row')).toHaveLength(3)
+    expect(textOffSystem(root)).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
-    expect(classi.filter((c) => MEASURE_OFF_SYSTEM.test(c))).toEqual([])
-    expect(iconsOffSize(root)).toEqual([])
+  })
+
+  it('the calendar shows seven days, and the weekend only when something starts in it', () => {
+    const days = (rows: object[]): string[] => findAll(byTestId(page({ view: 'calendar', rows }), 'routine-week')[0]!, (n) => n.tag === 'section').map(textOf)
+    const week = days(ROWS)
+    expect(week).toHaveLength(5)
+    expect(week[0]).toMatch(/28.*9:00.*Controllo dei listini/)
+    expect(week[4]).toMatch(/1.*9:00.*Novità della settimana/)
+    // twenty-four starts in a day are one box
+    const hourly = days([routine(5, 'a_1', 'Giacenze', { ...every('hour'), at: '00:15' }, { next_run: new Date(2026, 11, 27, 11, 15).getTime() })])
+    expect(hourly).toHaveLength(7)
+    expect(hourly[1]).toMatch(/0:15 e altre 23Giacenze/)
+  })
+
+  const MAIL = { type: 'connector_poll', preset: 'email', connectorId: 'gmail', tool: 'mcp__gmail__search', args: { query: 'da rossi', max: 5 }, intervalMin: 7, idField: 'threads[].id' }
+  it('changing a mail or calendar routine keeps the search, the notice and the interval it had', async () => {
+    for (const [trigger, seen] of [[MAIL, 'da rossi'], [{ ...MAIL, preset: 'calendar_event', connectorId: 'gcalendar', args: {}, offsetMinutes: 45 }, '45 minuti']] as const) {
+      fakeApiCalls.length = 0
+      const root = page({ form: { routine: routine(9, 'a_1', 'Ordini', trigger) } })
+      const form = byTestId(root, 'routine-form')[0]!
+      expect(JSON.stringify(byTag(form, 'input').map((n) => n.attrs.value)) + textOf(form)).toContain(seen)
+      await save()
+      expect(callsOf('updateRoutineTrigger').map((c) => (c.args[1] as { trigger: unknown }).trigger)).toEqual([trigger])
+    }
   })
 })
 

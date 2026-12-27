@@ -6,17 +6,17 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { BotFace, BotPreferences, Portrait } from './BotControls'
+import { BotPreferences, Portrait } from './BotControls'
 import { SearchField } from './ui/search-field'
 import { ColumnHead } from './ui/column-head'
-import { ChevronLeft, ChevronRight, Cpu, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
+import { ChevronLeft, ChevronRight, Cpu, Ellipsis, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
 import { Icon } from './ui/icon'
-import { Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api, useStore } from '../store'
 import { formatDate, formatTime } from '../lib/i18n'
 import { SUPPORTED_UI_LANGUAGES, type UiLanguageSetting } from '../../../shared/ui-language'
 import { agenda, dayStart, isCheck } from '../lib/routine-agenda'
+import { withMailSearch } from '../lib/mail-search'
 import { describeTrigger } from '../../../shared/cron-human'
 // fase 17c (C5/C6): lingua attiva per le descrizioni; fiducia e template dai codici
 import { i18n } from '../lib/i18n'
@@ -35,25 +35,28 @@ import { isLocalModel } from '../../../main/agent/live-models'
 // fase 16c correzioni (R5): la valuta nella lingua dell'interfaccia
 import { fmtUsd as fmtUsdIn } from '../lib/fmt'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
-import { Button } from './ui/button'
+import { Button, buttonVariants } from './ui/button'
 import { Segmented } from './ui/segmented'
 import { Switch } from './ui/switch'
 import { Input } from './ui/input'
 import { Select } from './ui/select'
 import { PageColumn } from './ui/page-shell'
 import { DataTable, Cell, type DataTableColumn } from './ui/data-table'
-// fase 18b (H5.3): il ModelPicker resta per il modello della ROUTINE (I1: qui
-// serve ancora un campo a testo libero per un id non ancora in elenco)
-import { ModelPicker, THINKING_LABELS } from './ui/ModelPicker'
 // fase 16c (C4): la vista condivisa con la finestra «Collega app»
 // fase impostazioni (I2/I4/I5): le pagine nuove e i pezzi comuni
 import { ModelsPage } from './settings/ModelsPage'
 import { RoutineConsents } from './settings/RoutineConsents'
 import { ApprovalsPage } from './settings/ApprovalsPage'
 import { SettingsPage } from './settings/SettingsPage'
-import { FlatList, ScheduleLine } from './ui/flat-list'
+import { SettingsAdvanced } from './settings/SettingsAdvanced'
+import { Card } from './ui/card'
+import { Checkbox } from './ui/checkbox'
+import { Field } from './ui/field'
+import { Textarea } from './ui/textarea'
+import { ModelSelect } from './ui/ModelSelect'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { SettingsGroup } from './settings/SettingsGroup'
-import { SettingsRow, FIELD_ROW_CLS, FIELD_PAGE_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './settings/SettingsRow'
+import { SettingsRow, FIELD_ROW_CLS, FOCUS_RING } from './settings/SettingsRow'
 import { OfficeCopy } from './settings/OfficeCopy'
 import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
@@ -81,7 +84,7 @@ function uiLang(): 'it' | 'en' {
 }
 
 /** I dati iniziali della scheda «Uso e costi» (per i test senza effect; nel prodotto si caricano dall'api) — la cucitura sta sul padre, come registroInitial in ApprovalsCenter: UsageTab non è esportato, il test passa da qui. */
-export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = {}) {
+export function Settings({ usageInitial, routinesInitial }: { usageInitial?: UsageTabInitial; routinesInitial?: RoutinesTabInitial } = {}) {
   const { i18n } = useLingui()
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   // OA3 (fase onboarding-a): la guida aspetta il modello — chi arriva qui dal
@@ -222,7 +225,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
               {tab === 'modelli' && <ModelsPage />}
               {tab === 'approvazioni' && <ApprovalsPage />}
               {tab === 'vault' && <VaultTab />}
-              {tab === 'routine' && <RoutinesTab />}
+              {tab === 'routine' && <RoutinesTab initial={routinesInitial} />}
               {tab === 'uso' && <UsageTab initial={usageInitial} />}
             </PageColumn>
           </div>
@@ -945,54 +948,61 @@ function kindOf(t: RoutineTrigger | null | undefined, legacySchedule?: string): 
   return t.type
 }
 
-const KIND_LABEL: Record<TriggerKind, MessageDescriptor> = {
-  schedule: msg`orario`,
-  email: msg`email in arrivo`,
-  calendar_event: msg`evento del calendario`,
-  webhook: msg`webhook`,
-  connector_poll: msg`poll di un connettore`,
-  presence_return: msg`quando torni al computer`,
-  folder_watch: msg`File o cartella`
+type PollDraft = import('../../../shared/types/routines').PollDraft
+type RoutineModel = { providerId?: string | null; model?: string | null; thinking?: ThinkingSetting | null }
+type Owner = { id: string; name: string }
+
+/** What the card on top is for: a routine still to write, one written in chat, or one to change. */
+type RoutineForm = { draft?: { agentId: string; value: PollDraft }; routine?: RoutineInfo }
+
+/** The starting data of «Routine» (the tests run no effect). */
+export interface RoutinesTabInitial {
+  rows?: RoutineInfo[]
+  now?: number
+  view?: 'list' | 'calendar'
+  form?: RoutineForm
+  details?: number
+  drafts?: Record<string, PollDraft>
+  suggesting?: RoutineSuggestion[]
 }
 
-function RoutinesTab() {
-  const { t, i18n } = useLingui()
+const errorText = (e: unknown): string => e instanceof Error ? e.message : String(e)
+
+function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
+  const { t } = useLingui()
   const agents = useStore(s => s.agents)
-  const owners = useMemo(() => {
+  const owners = useMemo<Owner[]>(() => {
     const bots = agents.filter(a => !a.parentId && !a.archivedAt && !a.deletedAt)
     return bots.map(a => {
       const peers = bots.filter(b => b.name === a.name)
       return { id: a.id, name: a.name + (peers.length > 1 ? ' (' + (peers.indexOf(a) + 1) + ')' : '') }
     })
   }, [agents])
-  const [activeId, setActiveId] = useState<string | null>(() => {
+  // the bot whose chat is open, when it is one of them; else the main one
+  const [usual] = useState<string>(() => {
     const s = useStore.getState()
-    const fallback = owners.find(o => o.id === s.mainAgentId) ?? owners.at(0)
-    return (s.openGroupId === null && s.settingsTab === 'routine' ? s.activeId : null) ?? fallback?.id ?? null
+    const ids = [s.openGroupId === null ? s.activeId : null, s.mainAgentId]
+    return owners.find(o => o.id === ids[0])?.id ?? owners.find(o => o.id === ids[1])?.id ?? owners.at(0)?.id ?? ''
   })
-  const currentName = owners.find(a => a.id === activeId)?.name
-  const [creating, setCreating] = useState(false)
-  const [view, setView] = useState<'list' | 'calendar'>('list')
-  const [expanded, expand] = useState('')
-  const [now, setNow] = useState(Date.now)
-  const [offset, setOffset] = useState(0)
+  const [form, setForm] = useState<RoutineForm | null>(initial?.form ?? null)
+  const [suggesting, setSuggesting] = useState(!!initial?.suggesting)
+  const [view, setView] = useState<'list' | 'calendar'>(initial?.view ?? 'list')
+  const [details, setDetails] = useState<number | null>(initial?.details ?? null)
+  const [now, setNow] = useState(() => initial?.now ?? Date.now())
+  const [week, setWeek] = useState(0)
   const revision = useRef(0)
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const connectors = useStore((s) => s.connectors)
   const select = useStore((s) => s.select)
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   const openBotTab = useStore((s) => s.openBotTab)
-  const [rows, setRows] = useState<RoutineInfo[] | null>(null)
+  const [rows, setRows] = useState<RoutineInfo[] | null>(initial?.rows ?? null)
   const [loadError, setLoadError] = useState('')
-  const occurrences = useMemo(() => agenda(
-    (rows ?? []).filter(r => owners.some(o => o.id === r.agent_id)), now,
-    view === 'list' ? null : dayStart(now, offset)
-  ), [rows, owners, now, offset, view])
-  const [editing, setEditing] = useState<RoutineInfo | null>(null)
   const [err, setErr] = useState('')
-  const [suggestions, setSuggestions] = useState<RoutineSuggestion[]>([])
-  const [busy, setBusy] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, PollDraft>>(initial?.drafts ?? {})
   const [manualServers, setManualServers] = useState<McpServerInfo[]>([])
+  const mine = useMemo(() => (rows ?? []).filter(r => owners.some(o => o.id === r.agent_id)), [rows, owners])
+  const nameOf = (id: string): string => owners.find(o => o.id === id)?.name ?? ''
 
   const refresh = async () => {
     const request = ++revision.current
@@ -1003,7 +1013,7 @@ function RoutinesTab() {
       setRows(data)
       setLoadError('')
     } catch (e) {
-      if (request === revision.current) setLoadError(e instanceof Error ? e.message : String(e))
+      if (request === revision.current) setLoadError(errorText(e))
     }
   }
   useEffect(() => {
@@ -1016,278 +1026,237 @@ function RoutinesTab() {
       .then((all) => setManualServers(all.filter((s) => s.enabled && !s.catalogId)))
       .catch(() => undefined)
   }, [])
+  // a routine prepared in chat waits here, whichever bot wrote it
+  const ids = owners.map(o => o.id).join('\n')
+  useEffect(() => {
+    let current = true
+    void Promise.all(ids.split('\n').filter(Boolean).map(async (id) =>
+      [id, await api.settingsGet<PollDraft | null>('routine.draft.' + id, null).catch(() => null)] as const))
+      .then(all => { if (current) setDrafts(Object.fromEntries(all.filter((x): x is [string, PollDraft] => !!x[1]))) })
+    return () => { current = false }
+  }, [ids])
 
-  const openOwner = (id: string) => {
-    void select(id)
-    openBotTab('routines')
-    setSettingsOpen(false)
-  }
-  const stateOf = (r: RoutineInfo) =>
-    r.waitingForBot ? t`in attesa del bot` : r.enabled ? t`attiva` : r.paused_for_away ? t`in pausa per assenza` : t`in pausa`
-
-  const pauseResume = async (r: RoutineInfo): Promise<void> => {
-    // la ripresa dalla UI è un'azione dell'utente: nessuna card di approvazione
-    await api.updateRoutine(r.id, r.enabled ? { enabled: 0 } : { enabled: 1 })
+  /** An action on the list: what goes wrong is said, and the list is read again either way. */
+  const act = async (work: () => Promise<unknown>): Promise<void> => {
+    setErr('')
+    try { await work() } catch (e) { setErr(errorText(e)) }
     await refresh()
   }
+  const discard = async (agentId: string): Promise<void> => {
+    await api.settingsSet('routine.draft.' + agentId, null)
+    setDrafts(({ [agentId]: _gone, ...rest }) => rest)
+  }
+  const open = (next: RoutineForm): void => { setSuggesting(false); setForm(next) }
+  const show = (id: number): void => { setView('list'); setDetails(id) }
 
   return (
     <SettingsPage>
-      {loadError && <div role="alert">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented label={t`Routine`} value={view} onChange={(v: 'list' | 'calendar') => { setView(v); setWeek(0) }}
+          options={[{ value: 'list', label: t`Elenco` }, { value: 'calendar', label: t`Calendario`, testId: 'routine-calendar' }]} />
+        <span className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" aria-expanded={suggesting} disabled={!owners.length || !!form} onClick={() => setSuggesting(!suggesting)}><Trans>Suggerisci dalle chat</Trans></Button>
+          <Button onClick={() => { if (form) document.getElementById('routine-title')?.focus(); else open({}) }}><Trans>Nuova routine</Trans></Button>
+        </span>
+      </div>
+      {form && <TriggerEditor
+        key={form.routine?.id ?? form.draft?.agentId ?? 'new'}
+        owners={owners}
+        agentId={form.routine?.agent_id ?? form.draft?.agentId ?? usual}
+        routine={form.routine}
+        draft={form.draft?.value ?? null}
+        connectors={connectors}
+        manualServers={manualServers}
+        onCancel={() => setForm(null)}
+        onSaved={async (id) => {
+          if (form.draft) await discard(form.draft.agentId).catch(() => undefined)
+          setForm(null)
+          show(id)
+          await refresh()
+        }}
+      />}
+      {suggesting && <RoutineSuggestions owners={owners} usual={usual} initial={initial?.suggesting} onClose={() => setSuggesting(false)} onAdded={refresh} />}
+      {loadError && <div role="alert" className="flex flex-wrap items-center gap-2">
         <Text tone="destructive">{loadError}</Text>
         <Button variant="ghost" size="sm" onClick={() => void refresh()}><Trans>Riprova</Trans></Button>
       </div>}
-      {!rows && !loadError && <Text role="status"><Trans>caricamento…</Trans></Text>}
-      {!editing && !creating && <>
-        <RoutineConsents />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Segmented label={t`Routine`} value={view} onChange={(v: 'list' | 'calendar') => { setView(v); expand('') }}
-            options={[{ value: 'list', label: t`Elenco` }, { value: 'calendar', label: t`Calendario`, testId: 'routine-calendar' }]} />
-          <Text size="caption" tone="muted">{zone}</Text>
-        </div>
-        <div className="flex flex-col gap-3">
-        {view === 'calendar' && <>
-          <div className="flex items-center gap-1">
-            <Button icon variant="ghost" size="sm" disabled={offset < 7} aria-label={t`Settimana precedente`}
-              onClick={() => { setOffset(offset - 7); expand('') }}><ChevronLeft className="size-4" /></Button>
-            <div className="grid min-w-0 flex-1 grid-cols-7 gap-1">
-            {Array.from({ length: 7 }, (_, i) => i + Math.floor(offset / 7) * 7).map(i => <Button key={i} size="sm" type="button" variant="ghost"
-              aria-label={formatDate(dayStart(now, i), { dateStyle: 'full' })}
-              aria-pressed={i === offset} className={cn('h-auto min-w-0 flex-col gap-1 px-1 py-2', i === offset && 'bg-muted')}
-              onClick={() => { setOffset(i); expand('') }}>
-              <Text as="span" size="caption">{formatDate(dayStart(now, i), { weekday: 'short' })}</Text>
-              {formatDate(dayStart(now, i), { day: 'numeric' })}
-            </Button>)}
-            </div>
-            <Button icon variant="ghost" size="sm" aria-label={t`Settimana successiva`}
-              onClick={() => { setOffset(offset + 7); expand('') }}><ChevronRight className="size-4" /></Button>
-          </div>
-          <Text size="small" tone="muted">{formatDate(dayStart(now, offset), { dateStyle: 'full' })} · <Trans>Avvii previsti e prossimo controllo</Trans></Text>
-        </>}
-        {rows && <FlatList className="border-b border-border/50">
-        {occurrences.length > 0 && <ScheduleLine name={t`Nome`} owner={t`Bot`} when={t`Quando`} />}
-        {occurrences.map(({routine: r, at, more}) => {
-          const key = r.id + '/' + (view === 'list' ? '' : at)
-          const state = stateOf(r)
-          const stateColor = r.enabled ? 'text-chart-2' : r.paused_for_away ? 'text-destructive' : 'text-muted-foreground'
-          const owner = owners.find(o => o.id === r.agent_id)!
-          const open = expanded === key
-          const when = !r.enabled || r.waitingForBot ? state : at !== null ? formatTime(at, {
-            hour: '2-digit', minute: '2-digit', ...(at % 60000 ? {second: '2-digit'} : {})
-          }) : r.trigger && r.trigger.type !== 'schedule' ? t`Su evento` : t`Orario non disponibile`
-          return (
-            <div key={key} data-testid="routine-row">
-              <ScheduleLine expanded={open} toggle={() => expand(open ? '' : key)}
-                name={<>
-                  <Text as="span" weight="medium">{r.title}</Text>
-                  {isCheck(r) && <Text as="span" size="caption" tone="muted" className="block"><Trans>Controllo</Trans></Text>}
-                  {more && <Text as="span" size="caption" tone="muted" className="block"><Trans>Altri avvii nella giornata</Trans></Text>}
-                  {!!(r.priceIssues || r.pollFailures) && <Text as="span" size="caption" tone="destructive" className="block"><Trans>Da verificare</Trans></Text>}
-                </>}
-                owner={<><BotFace id={owner.id} size={20} /><Text as="span" size="small">{owner.name}</Text></>}
-                when={<>
-                  {at !== null && view === 'list' && <Text as="span" size="small" tone="muted">{formatDate(at, { weekday:'short', day:'numeric', month:'short' })}</Text>}
-                  {at !== null && !r.waitingForBot
-                    ? <Text as="span" weight="medium">{when}</Text>
-                    : <Text as="span" size="small" tone="muted">{when}</Text>}
-                </>}
-              />
-              {open && <div className="px-2 pb-3">
-                <Text size="caption" tone="muted">{i18n.t(KIND_LABEL[kindOf(r.trigger)])}{r.timezone ? ' · ' + r.timezone : ''}</Text>
-                <Text size="small" tone="muted" shrink={false} className="mt-1">{describeTrigger(r.trigger ?? null, r.schedule, uiLang())}</Text>
-                {(r.trigger?.type === 'connector_poll' || r.trigger?.type === 'webhook') && r.trigger.onlyWhen &&
-                  <Text size="small">{r.trigger.onlyWhen.field} = {r.trigger.onlyWhen.equals}</Text>}
-                {r.trigger?.type === 'folder_watch' && !!r.pollFailures &&
-                  <Text size="small" tone="destructive"><Trans>Controllo non riuscito. Verifica la cartella e i permessi del bot.</Trans></Text>}
-                {r.trigger?.type === 'connector_poll' && <>
-                  {r.pollFailures === 5 && <Text size="small" tone="destructive"><Trans>5 chiamate fallite. Controlla il connettore prima di riattivare la routine.</Trans></Text>}
-                </>}
-                {r.trigger?.type === 'connector_poll' && r.trigger.priceWatch && <>
-                  <Text size="small" tone="muted">{r.trigger.priceWatch.country || t`Tutti i paesi`}{r.trigger.priceWatch.urgentOnly && t` · Solo urgenti`}</Text>
-                  {!!r.priceIssues && <Text size="small" tone="destructive"><Trans>Ultima lettura con dati mancanti, discordanti o oltre il limite. Verifica il listino.</Trans></Text>}
-                </>}
-                <Text as="div" size="caption" tone="muted" shrink={false} className="mt-1 flex flex-wrap items-center gap-3">
-                  <span className={stateColor}>{state}</span>
-                  {r.lastSuccess != null && <span>{t`ultima riuscita: ${formatDate(r.lastSuccess)}`} · {formatTime(r.lastSuccess)}</span>}
-                </Text>
-                {r.webhook_url && (
-                  <div className="mt-2 flex items-center gap-2 rounded-control bg-card px-3 py-2">
-                    <code className="min-w-0 flex-1 truncate font-mono text-small text-muted-foreground">{r.webhook_url}</code>
-                    <Button variant="link" className="shrink-0"
-                      onClick={() => void navigator.clipboard?.writeText(
-                        r.trigger?.type === 'webhook' && r.trigger.githubSigned ? r.trigger.token :
-                        `curl -X POST ${r.webhook_url} -H "Authorization: Bearer ${r.trigger?.type === 'webhook' ? r.trigger.token : ''}" -d '{"test":1}'`
-                      )}
-                    >
-                      {r.trigger?.type === 'webhook' && r.trigger.githubSigned ? <Trans>Copia token locale</Trans> : <Trans>copia curl</Trans>}
-                    </Button>
-                  </div>
-                )}
-                {/* -ml-3: il respiro del primo bottone, così le azioni cominciano sotto il nome */}
-                <div className="-ml-3 mt-2 flex flex-wrap items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    title={t`Apri nel pannello del bot`}
-                    onClick={() => openOwner(r.agent_id)}
-                  >
-                    <Trans>nel bot ›</Trans>
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(r)}><Trans>modifica</Trans></Button>
-                  <Button variant="ghost" size="sm" onClick={() => void pauseResume(r)}>
-                    {r.enabled ? <Trans>metti in pausa</Trans> : <Trans>riattiva</Trans>}
-                  </Button>
-                  <Button variant="ghost" size="sm" className={ROSSA_AL_PASSAGGIO} onClick={async () => { await api.deleteRoutine(r.id); await refresh() }}>
-                    <Trans>elimina</Trans>
-                  </Button>
-                </div>
-              </div>}
-            </div>
-          )
-        })}
-        {occurrences.length === 0 && (
-          <Text tone="muted" className="flex min-h-row items-center">
-            {view === 'calendar' ? <Trans>Nessun avvio previsto</Trans> : <Trans>(nessuna routine)</Trans>}
-          </Text>
-        )}
-        </FlatList>}
-        </div>
-      </>}
-      {editing ? (
-        <>
-        <Text weight="medium">{owners.find(o => o.id === editing.agent_id)?.name}</Text>
-        <TriggerEditor
-          agentId={editing.agent_id}
-          key={editing.id}
-          routine={editing}
-          connectors={connectors}
-          manualServers={manualServers}
-          onCancel={() => setEditing(null)}
-          onSaved={async () => { expand(editing.id + '/'); setView('list'); setEditing(null); await refresh() }}
-        />
-        </>
-      ) : (
-        <div className={cn('flex gap-2', creating ? 'flex-col' : 'flex-wrap items-center')}>
-          <label className="flex min-w-0 flex-1 items-center gap-2 text-small">
-            <Trans>Crea per</Trans>
-            <Select className="min-w-0 max-w-full flex-1" data-testid="routine-owner" value={currentName ? activeId! : ''}
-              disabled={busy || creating} onChange={e => { setActiveId(e.target.value || null); setSuggestions([]); setErr('') }}>
-              <option value="">{t`Scegli un bot`}</option>
-              {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </Select>
-          </label>
-          {currentName && <NewRoutinePicker
-            onEditing={setCreating}
-            key={activeId}
-            agentId={activeId}
-            connectors={connectors}
-            manualServers={manualServers}
-            onCreate={async (title, prompt, trigger, timezone, model) => {
-              setErr('')
-              const created = await api.createRoutineTrigger(activeId!, title, prompt, trigger, timezone || undefined, model)
-              setView('list')
-              expand(created.id + '/')
-              await refresh()
-            }}
-            err={err}
-          />}
-          {currentName && !creating && <>
-            {/* fase design: l'emoji ✨ diventa l'icona lucide (fuori dal testo: il testo resta «Suggerisci dal transcript») */}
-            <Button
-              variant="ghost"
-              disabled={busy || !activeId}
-              onClick={async () => {
-                setBusy(true); setErr(''); setSuggestions([])
-                try { setSuggestions(await api.suggestRoutines(activeId!)) }
-                catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
-                setBusy(false)
-              }}
-            >
-              {busy ? t`analizzo…` : (
-                <>
-                  <Sparkles className="size-4" />
-                  <Trans>Suggerisci dal transcript</Trans>
-                </>
-              )}
-            </Button>
-            {suggestions.map((s, i) => (
-              <div key={i} className="rounded-surface bg-muted/60 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Text as="span" weight="medium" truncate className="flex-1">{s.title}</Text>
-                  <code className="shrink-0 rounded-full bg-card px-2 py-1 font-mono text-caption text-muted-foreground">{s.schedule}</code>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await api.createRoutine(activeId!, s.title, s.description, s.schedule)
-                      setSuggestions(suggestions.filter((_, j) => j !== i))
-                      await refresh()
-                    }}
-                  >
-                    <Trans>Aggiungi</Trans>
-                  </Button>
-                </div>
-                <Text size="small" tone="muted" shrink={false} className="mt-1">{s.description}</Text>
-              </div>
-            ))}
-          </>}
-        </div>
-      )}
+      {err && <Text role="alert" size="small" tone="destructive" shrink={false}>{err}</Text>}
+      {Object.keys(drafts).length > 0 && <SettingsGroup label={<Trans>Preparate in chat</Trans>}>
+        {Object.entries(drafts).filter(([id]) => id !== form?.draft?.agentId).map(([id, value]) => (
+          <SettingsRow key={id} title={value.title} description={<Trans>{nameOf(id)}, da controllare prima di farla partire</Trans>} control={<>
+            <Button variant="secondary" size="sm" disabled={!!form} onClick={() => open({ draft: { agentId: id, value } })}><Trans>Controlla</Trans></Button>
+            <Button variant="destructive" size="sm" onClick={() => void act(() => discard(id))}><Trans>Scarta</Trans></Button>
+          </>} />
+        ))}
+      </SettingsGroup>}
+      {!rows && !loadError && <Text role="status" size="small" tone="muted"><Trans>caricamento…</Trans></Text>}
+      {rows && view === 'list' && (mine.length === 0 ? <Text tone="muted"><Trans>Nessuna routine.</Trans></Text> : <SettingsGroup>
+        {agenda(mine, now, null).map(({ routine: r }) => <RoutineRow key={r.id} routine={r} owner={nameOf(r.agent_id)}
+          open={details === r.id}
+          onToggle={() => setDetails(details === r.id ? null : r.id)}
+          // resuming from here is the person's own choice: no approval card
+          onEnabled={(on) => void act(() => api.updateRoutine(r.id, { enabled: on ? 1 : 0 }))}
+          onEdit={() => open({ routine: r })}
+          onDelete={() => void act(async () => { await api.deleteRoutine(r.id); if (form?.routine?.id === r.id) setForm(null) })}
+          onOpenBot={() => { void select(r.agent_id); openBotTab('routines'); setSettingsOpen(false) }}
+        />)}
+      </SettingsGroup>)}
+      {rows && view === 'calendar' && <RoutineCalendar rows={mine} now={now} week={week} onOpen={show} />}
+      <div className="flex min-h-control items-center justify-between gap-2">
+        <Text size="small" tone="muted"><Trans>Orari di {zone}.</Trans></Text>
+        {view === 'calendar' && <span className="flex items-center gap-1">
+          <Button icon variant="ghost" size="sm" disabled={week === 0} aria-label={t`Settimana precedente`} onClick={() => setWeek(week - 1)}><Icon icon={ChevronLeft} /></Button>
+          <Button icon variant="ghost" size="sm" aria-label={t`Settimana successiva`} onClick={() => setWeek(week + 1)}><Icon icon={ChevronRight} /></Button>
+        </span>}
+      </div>
+      <RoutineConsents />
     </SettingsPage>
   )
 }
 
-/** Bottone "+ routine" che apre l'editor con il tipo di trigger da scegliere. */
-function NewRoutinePicker(props: {
-  onEditing(editing: boolean): void
-  agentId: string | null
-  connectors: ConnectorInfo[]
-  manualServers: McpServerInfo[]
-  onCreate(title: string, prompt: string, trigger: RoutineTrigger, timezone: string, model?: { providerId?: string | null; model?: string | null; thinking?: ThinkingSetting | null }): Promise<void>
-  err: string
+/** One routine: whose it is and when it starts, on or off, and the rest behind the three dots. What needs a look is always in view. */
+function RoutineRow({ routine: r, owner, open, onToggle, onEnabled, onEdit, onDelete, onOpenBot }: {
+  routine: RoutineInfo
+  owner: string
+  open: boolean
+  onToggle(): void
+  onEnabled(on: boolean): void
+  onEdit(): void
+  onDelete(): void
+  onOpenBot(): void
 }) {
-  const [kind, setKind] = useState<TriggerKind | null>(null)
   const { t } = useLingui()
-  const [draft, setDraft] = useState<PollDraft | null>(null)
-  const [review, setReview] = useState(false)
-  const key = 'routine.draft.' + props.agentId
-  useEffect(() => {
-    let current = true
-    if (props.agentId) void api.settingsGet<PollDraft | null>(key, null)
-      .then(value => { if (current) setDraft(value) }).catch(() => undefined)
-    return () => { current = false }
-  }, [key, props.agentId])
-  const discard = async () => {
-    await api.settingsSet(key, null)
-    setDraft(null)
-  }
-  if (!kind) {
-    return (
-      <div className={cn('flex gap-2', draft || props.err ? 'w-full flex-wrap items-center' : '')}>
-        {draft && <>
-          <Text size="small">{t`Bozza dalla chat · ${draft.title}`}</Text>
-          <Button variant="secondary" onClick={() => { props.onEditing(true); setReview(true); setKind('connector_poll') }}><Trans>Controlla bozza</Trans></Button>
-          <Button variant="ghost" onClick={() => void discard()}><Trans>Scarta bozza</Trans></Button>
+  const when = describeTrigger(r.trigger ?? null, r.schedule, uiLang())
+  const state = r.waitingForBot ? t`In attesa del bot` : r.enabled ? '' : r.paused_for_away ? t`In pausa per assenza` : t`In pausa`
+  const wrong = r.priceIssues ? t`Ultima lettura con dati mancanti, discordanti o oltre il limite. Verifica il listino.`
+    : !r.pollFailures ? ''
+    : r.trigger?.type === 'folder_watch' ? t`Controllo non riuscito. Verifica la cartella e i permessi del bot.`
+    : r.pollFailures >= 5 ? t`5 chiamate fallite. Controlla il connettore prima di riattivare la routine.`
+    : t`L’ultimo controllo non è riuscito.`
+  const hook = r.trigger?.type === 'webhook' ? r.trigger : null
+  const watch = r.trigger?.type === 'connector_poll' ? r.trigger : null
+  const only = (hook ?? watch)?.onlyWhen
+  const moment = (at: number): string => `${formatDate(at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatTime(at)}`
+  const facts: Array<[string, string]> = [
+    ...(r.next_run && r.enabled && !r.waitingForBot ? [[isCheck(r) ? t`Prossimo controllo` : t`Prossimo avvio`, moment(r.next_run)] as [string, string]] : []),
+    ...(r.lastSuccess != null ? [[t`Ultima riuscita`, moment(r.lastSuccess)] as [string, string]] : []),
+    ...(r.timezone ? [[t`Fuso orario`, r.timezone] as [string, string]] : []),
+    ...(only ? [[t`Filtro`, `${only.field} = ${only.equals}`] as [string, string]] : []),
+    ...(watch?.priceWatch ? [[t`Paese`, (watch.priceWatch.country || t`Tutti i paesi`) + (watch.priceWatch.urgentOnly ? t` · Solo urgenti` : '')] as [string, string]] : []),
+    ...(r.webhook_url ? [[t`Indirizzo`, r.webhook_url] as [string, string]] : [])
+  ]
+  return (
+    <div data-testid="routine-row">
+      <SettingsRow
+        title={r.title}
+        description={<>
+          {owner}, {when}{state && `. ${state}`}
+          {wrong && <Text as="span" size="small" tone="destructive" shrink={false} className="block">{wrong}</Text>}
         </>}
-        {/* il testo comincia con «+»: è così che lo cercano le sonde, e resta identico */}
-        <Button variant="secondary" onClick={() => { props.onEditing(true); setKind('schedule') }}>
-          <Trans>+ Nuova routine</Trans>
-        </Button>
-        {props.err && <Text size="small" tone="destructive" shrink={false}>{props.err}</Text>}
-      </div>
-    )
+        control={<>
+          <Switch label={r.title} checked={!!r.enabled} onChange={onEnabled} />
+          <DropdownMenu>
+            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm', icon: true })} aria-label={t`Altre azioni su ${r.title}`}>
+              <Icon icon={Ellipsis} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onEdit}><Trans>Modifica</Trans></DropdownMenuItem>
+              <DropdownMenuItem onClick={onToggle}>{open ? <Trans>Nascondi i dettagli</Trans> : <Trans>Dettagli</Trans>}</DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenBot}><Trans>Apri nel bot</Trans></DropdownMenuItem>
+              {hook && r.webhook_url && <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(hook.githubSigned
+                ? hook.token
+                : `curl -X POST ${r.webhook_url} -H "Authorization: Bearer ${hook.token}" -d '{"test":1}'`)}>
+                {hook.githubSigned ? <Trans>Copia token locale</Trans> : <Trans>Copia il comando curl</Trans>}
+              </DropdownMenuItem>}
+              <DropdownMenuItem variant="destructive" onClick={onDelete}><Trans>Elimina</Trans></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>}
+      />
+      {open && facts.length > 0 && <Text as="div" size="small" tone="muted" shrink={false} className="flex flex-col gap-1 pb-row-pad" testId="routine-details">
+        {facts.map(([name, value]) => <span key={name} className="wrap-anywhere">{name}: {value}</span>)}
+      </Text>}
+    </div>
+  )
+}
+
+/** Seven days, each with what starts in it. Saturday and Sunday appear only when they have something. */
+function RoutineCalendar({ rows, now, week, onOpen }: { rows: RoutineInfo[]; now: number; week: number; onOpen(id: number): void }) {
+  const { t } = useLingui()
+  const days = Array.from({ length: 7 }, (_, i) => dayStart(now, week * 7 + i)).map((day) => {
+    const starts = new Map<number, { routine: RoutineInfo; at: number; times: number; more: boolean }>()
+    for (const { routine, at, more } of agenda(rows, now, day)) {
+      if (at === null) continue
+      const known = starts.get(routine.id)
+      starts.set(routine.id, { routine, at: known?.at ?? at, times: (known?.times ?? 0) + 1, more: !!more || !!known?.more })
+    }
+    return { day, starts: [...starts.values()] }
+  }).filter(({ day, starts }) => starts.length > 0 || ![0, 6].includes(new Date(day).getDay()))
+  // with the weekend in view the columns are narrower: the words keep the room
+  const tight = days.length > 5
+  return (
+    <div className="flex divide-x divide-border overflow-x-auto rounded-menu border border-input" data-testid="routine-week">
+      {days.map(({ day, starts }) => (
+        <section key={day} aria-label={formatDate(day, { dateStyle: 'full' })} className={cn('flex min-h-48 min-w-22 flex-1 flex-col gap-nav-inset py-nav-inset', tight ? 'px-1' : 'px-nav-inset')}>
+          <Text size="small" tone="muted" className={cn('first-letter:uppercase', tight && 'px-2')}>{formatDate(day, { weekday: 'short', day: 'numeric' })}</Text>
+          {starts.map(({ routine: r, at, times, more }) => (
+            <button key={r.id} type="button" title={t`Apri ${r.title} nell’elenco`} onClick={() => onOpen(r.id)}
+              className={cn('rounded-menu bg-muted py-2 text-left text-small hover:bg-accent', tight ? 'px-2' : 'px-nav-inset', FOCUS_RING)}>
+              <span className="block text-muted-foreground">
+                {formatTime(at, { hour: 'numeric', minute: '2-digit' })}{more ? t` e più volte` : times > 1 ? t` e altre ${times - 1}` : isCheck(r) ? t`, controllo` : ''}
+              </span>
+              <span className="block wrap-anywhere">{r.title}</span>
+            </button>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** Routines the bot finds in its own chat: one bot at a time, because reading costs. */
+function RoutineSuggestions({ owners, usual, initial, onClose, onAdded }: {
+  owners: Owner[]
+  usual: string
+  initial?: RoutineSuggestion[]
+  onClose(): void
+  onAdded(): Promise<void>
+}) {
+  const { t } = useLingui()
+  const [agentId, setAgentId] = useState(usual)
+  const [found, setFound] = useState<RoutineSuggestion[] | null>(initial ?? null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const during = async (work: () => Promise<void>): Promise<void> => {
+    setBusy(true)
+    setErr('')
+    try { await work() } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
   }
   return (
-    <TriggerEditor
-      agentId={props.agentId}
-      connectors={props.connectors}
-      manualServers={props.manualServers}
-      initialKind={kind}
-      draft={review ? draft : null}
-      onCancel={() => { props.onEditing(false); setReview(false); setKind(null) }}
-      onSaved={() => { if (review) void discard(); props.onEditing(false); setReview(false); setKind(null) }}
-      onCreate={props.onCreate}
-    />
+    <Card testId="routine-suggestions" className="flex flex-col gap-block">
+      <Field label={<Trans>Dalle chat di</Trans>} htmlFor="routine-suggest-bot" aiuto={<Trans>Il bot rilegge la sua chat con il suo modello e propone le routine.</Trans>}>
+        <span className="flex flex-wrap items-center gap-2">
+          <Select id="routine-suggest-bot" autoFocus className="w-auto max-w-full" value={agentId} disabled={busy} onChange={(e) => { setAgentId(e.target.value); setFound(null); setErr('') }}>
+            {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </Select>
+          <Button variant="secondary" disabled={busy || !agentId} onClick={() => void during(async () => setFound(await api.suggestRoutines(agentId)))}>
+            {busy ? t`Cerco…` : <Trans>Cerca</Trans>}
+          </Button>
+          <Button variant="ghost" onClick={onClose}><Trans>Chiudi</Trans></Button>
+        </span>
+      </Field>
+      {err && <Text role="alert" size="small" tone="destructive" shrink={false}>{err}</Text>}
+      {found?.length === 0 && <Text role="status" size="small" tone="muted"><Trans>Nessun suggerimento da questa chat.</Trans></Text>}
+      {!!found?.length && <SettingsGroup>
+        {found.map((s) => <SettingsRow key={s.title + s.schedule} title={s.title}
+          description={<>{describeTrigger(null, s.schedule, uiLang())}. {s.description}</>}
+          control={<Button variant="secondary" size="sm" disabled={busy} onClick={() => void during(async () => {
+            await api.createRoutine(agentId, s.title, s.description, s.schedule)
+            setFound(found.filter(x => x !== s))
+            await onAdded()
+          })}><Trans>Aggiungi</Trans></Button>} />)}
+      </SettingsGroup>}
+    </Card>
   )
 }
 
@@ -1299,40 +1268,34 @@ const webhookFilters = [
   { field: GITHUB_REVIEW_FIELD, label: 'GitHub Review', example: 'owner/repo#42:approved' }
 ] as const
 
-type PollDraft = import('../../../shared/types/routines').PollDraft
-
-/** L'editor dei trigger: campi comuni (titolo/prompt) + campi per tipo. */
+/** The card of a routine: what it does, for whom, when it starts; the rest under «Avanzate». */
 function TriggerEditor(props: {
-  agentId: string | null
+  owners: Owner[]
+  /** the bot it starts from */
+  agentId: string
   routine?: RoutineInfo
   draft?: PollDraft | null
-  initialKind?: TriggerKind
   connectors: ConnectorInfo[]
   manualServers: McpServerInfo[]
   onCancel(): void
-  onSaved(): void
-  onCreate?(title: string, prompt: string, trigger: RoutineTrigger, timezone: string, model?: { providerId?: string | null; model?: string | null; thinking?: ThinkingSetting | null }): Promise<void>
+  onSaved(id: number): Promise<void>
 }) {
   const { t, i18n } = useLingui()
-  const providers = useStore((s) => s.providers)
   const r = props.routine
-  const [kind, setKind] = useState<TriggerKind>(props.initialKind ?? kindOf(r?.trigger, r?.schedule))
+  const [kind, setKind] = useState<TriggerKind>(props.draft ? 'connector_poll' : kindOf(r?.trigger, r?.schedule))
+  const [owner, setOwner] = useState(props.agentId)
   const [title, setTitle] = useState(r?.title ?? props.draft?.title ?? '')
   const [prompt, setPrompt] = useState(r?.prompt ?? props.draft?.prompt ?? '')
-  const [timezone, setTimezone] = useState(r?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const macZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const [timezone, setTimezone] = useState(r?.timezone || macZone)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   // fase 18b (H7): il modello PROPRIo della routine (null = quello del bot)
   const [modelProvider, setModelProvider] = useState(r?.providerId ?? '')
   const [modelId, setModelId] = useState(r?.model ?? '')
   const [modelThinking, setModelThinking] = useState<ThinkingSetting>((r?.thinking as ThinkingSetting) ?? 'default')
-  const [routineModels, setRoutineModels] = useState<import('../../../shared/types').ModelInfo[]>([])
-  useEffect(() => {
-    if (modelProvider) api.listModels(modelProvider).then(setRoutineModels).catch(() => setRoutineModels([]))
-    else setRoutineModels([])
-  }, [modelProvider])
   /** il modello della routine per la RPC (null = quello del bot) */
-  const modelPatch = modelProvider
+  const modelPatch: RoutineModel = modelProvider
     ? { providerId: modelProvider, model: modelId, thinking: modelThinking !== 'default' ? modelThinking : null }
     : { providerId: null, model: null, thinking: null }
 
@@ -1341,11 +1304,10 @@ function TriggerEditor(props: {
   const recoversByDefault = !r || r.catch_up_since != null, initialEvery = initialSchedule?.kind === 'every' ? initialSchedule : null
   const [secondCron, setSecondCron] = useState(initialSchedule?.secondCron ?? '')
   const [recover, setRecover] = useState(initialSchedule?.recoverWhenBusy ?? recoversByDefault)
-  const [cron, setCron] = useState(
-    r?.trigger?.type === 'schedule'
-      ? (r.trigger.kind === 'cron' ? r.trigger.cron : '')
-      : (r?.schedule && kindOf(r.trigger) === 'schedule' ? r.schedule : r?.trigger ? '' : '0 9 * * *')
-  )
+  // a routine of before kept its cron in `schedule`; a new one starts from every day at 9
+  const savedCron = initialSchedule ? (initialSchedule.kind === 'cron' ? initialSchedule.cron : '') : r && !r.trigger ? r.schedule : ''
+  const [useCron, setUseCron] = useState(savedCron !== '')
+  const [cron, setCron] = useState(savedCron)
   const [every, setEvery] = useState<'day' | 'weekday' | 'week' | 'month' | 'hour'>(
     r?.trigger?.type === 'schedule' && r.trigger.kind === 'every' ? r.trigger.every : 'day'
   )
@@ -1354,7 +1316,7 @@ function TriggerEditor(props: {
   const [monthDay, setMonthDay] = useState(initialEvery?.monthDay ?? 1)
   const [mode, setMode] = useState<'at' | 'around'>(initialEvery?.mode ?? 'at')
   // poll (email/calendar/generico)
-  const poll = r?.trigger?.type === 'connector_poll' && !r.trigger.preset ? r.trigger : props.draft?.trigger
+  const poll = r?.trigger?.type === 'connector_poll' ? r.trigger : props.draft?.trigger
   const [connectorId, setConnectorId] = useState(poll?.connectorId ?? '')
   const [tool, setTool] = useState(poll?.tool ?? '')
   const [idField, setIdField] = useState(poll?.idField ?? '')
@@ -1394,14 +1356,16 @@ function TriggerEditor(props: {
   const [priceField, setPriceField] = useState(poll?.priceWatch?.field ?? 'price')
   const [country, setCountry] = useState(poll?.priceWatch?.country ?? '')
   const [urgent, setUrgent] = useState(!!poll?.priceWatch?.urgentOnly)
-  const [offsetMinutes, setOffsetMinutes] = useState(10)
-  const [query, setQuery] = useState('')
+  const [offsetMinutes, setOffsetMinutes] = useState(poll?.offsetMinutes ?? 15)
+  /** the name under which the saved search of the mail travels */
+  const savedQueryArg = poll?.preset === 'email' ? chooseQueryArgName({ name: '', description: '', inputProperties: poll.args ?? {} }) : null
+  const [query, setQuery] = useState(savedQueryArg ? String(poll?.args?.[savedQueryArg] ?? '') : '')
   const [argsJson, setArgsJson] = useState(JSON.stringify(poll?.args ?? {}))
   const [confirmReadOnly, setConfirmReadOnly] = useState(r?.trigger?.type === 'connector_poll' ? !!r.trigger.userConfirmedReadOnly : false)
 
   // The folder grant is identified by both path and timestamp. A new
   // grant at the same path requires a fresh choice, even during editing.
-  const watchOwner = r?.agent_id ?? props.agentId
+  const watchOwner = owner
   const initialWatch = r?.trigger?.type === 'folder_watch' ? r.trigger : null
   const [folderGrant, setFolderGrant] = useState<{ path: string; addedAt: number } | null>(
     initialWatch ? { path: initialWatch.root, addedAt: initialWatch.addedAt } : null
@@ -1470,12 +1434,12 @@ function TriggerEditor(props: {
       }
     }
     if (kind === 'schedule') {
-      // il toggle "ogni…" svuota il cron: i due modi di dire l'orario
       const policy = {
         ...(recover !== recoversByDefault ? { recoverWhenBusy: recover } : {}),
         ...(secondCron.trim() ? { secondCron: secondCron.trim() } : {})
       }
-      return cron.trim()
+      if (useCron && !cron.trim()) throw new Error(t`Scrivi l’espressione cron.`)
+      return useCron
         ? { type: 'schedule', ...policy, kind: 'cron', cron: cron.trim() }
         : { type: 'schedule', ...policy, kind: 'every', every, at, mode, ...(every === 'week' ? { weekday } : {}), ...(every === 'month' ? { monthDay } : {}) }
     }
@@ -1497,9 +1461,10 @@ function TriggerEditor(props: {
     } catch {
       return null // args non validi: il salvataggio lo segnala
     }
-    if (kind === 'email' && query.trim()) {
-      const { argName } = autoTool('email', cid)
-      if (argName) args = { ...args, [argName]: query.trim() }
+    if (kind === 'email') {
+      const searched = withMailSearch(args, query, autoTool('email', cid).argName ?? savedQueryArg)
+      if (!searched) throw new Error(t`Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova.`)
+      args = searched
     }
     return {
       type: 'connector_poll',
@@ -1546,9 +1511,10 @@ function TriggerEditor(props: {
           throw new Error(t`Il collegamento è cambiato. Scegli di nuovo una cartella.`)
         }
       }
-      if (props.onCreate) await props.onCreate(title.trim(), prompt.trim(), trigger, timezone.trim(), modelPatch)
-      else await api.updateRoutineTrigger(r!.id, { title: title.trim(), prompt: prompt.trim(), trigger, timezone: timezone.trim(), ...modelPatch })
-      props.onSaved()
+      let id = r?.id
+      if (id === undefined) id = (await api.createRoutineTrigger(owner, title.trim(), prompt.trim(), trigger, timezone.trim() || undefined, modelPatch)).id
+      else await api.updateRoutineTrigger(id, { title: title.trim(), prompt: prompt.trim(), trigger, timezone: timezone.trim(), ...modelPatch })
+      await props.onSaved(id)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
@@ -1556,408 +1522,307 @@ function TriggerEditor(props: {
     }
   }
 
-  // precompilazione dei preset alla scelta del tipo
+  // the mail and the calendar know their tool by themselves; one already chosen stays
   useEffect(() => {
-    if (kind === 'email') {
-      const { tool: t, argName } = autoTool('email', connectorId)
-      if (t) setTool(t)
-      setIdField((v) => v || 'messages[].id')
-      void argName
-    } else if (kind === 'calendar_event') {
-      const { tool: t } = autoTool('calendar_event', connectorId)
-      if (t) setTool(t)
-      setIdField((v) => v || 'events[].id')
-    }
+    if (kind !== 'email' && kind !== 'calendar_event') return
+    const { tool: found } = autoTool(kind, connectorId)
+    if (found) setTool((v) => v || found)
+    setIdField((v) => v || (kind === 'email' ? 'messages[].id' : 'events[].id'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, connectorId])
+  }, [kind, connectorId, props.connectors])
 
-  // fase design: i campi dell'editor sono il campo di components/ui alla misura dei controlli di una pagina (36)
-  const presetHint = (preset: 'email' | 'calendar_event'): string => {
-    const { tool: chosen } = autoTool(preset, connectorId)
-    return chosen
-      ? t`tool scelto dal connettore: ${chosen}`
-      : t`nessun tool riconosciuto nel connettore: configura tool e idField a mano`
+  /** something chosen here that is not the usual: it must be in view */
+  const optionsUsed = !!secondCron || recover !== recoversByDefault || timezone !== macZone || (kind === 'connector_poll' && !!(poll?.onlyWhen || poll?.stableField || poll?.pauseOnErrors)) || !!props.draft
+
+  const preset = kind === 'email' || kind === 'calendar_event' ? kind : null
+  const presetServer = kind === 'email' ? 'Gmail' : 'Google Calendar'
+  const presetMissing = preset === null ? null
+    : !presetConnectors.some((c) => c.id === (connectorId || (preset === 'email' ? 'gmail' : 'gcalendar'))) ? 'connector'
+    : !tool && !autoTool(preset, connectorId).tool ? 'tool' : null
+  const other = kind === 'connector_poll' ? monitor : kind
+  /** Another way of starting: the fields of a connector do not pass from the mail to the calendar. */
+  const choose = (next: string): void => {
+    const poll = next === 'items' || next === 'price' || next === 'stock'
+    const to = (poll ? 'connector_poll' : next) as TriggerKind
+    if (poll) setMonitor(next)
+    if (to === kind) return
+    setErr('')
+    setKind(to)
+    setConnectorId(''); setTool(''); setIdField(''); setArgsJson('{}'); setQuery('')
   }
+  const times: Array<[typeof every | 'cron', string]> = [
+    ['day', t`Ogni giorno`], ['weekday', t`Giorni feriali`], ['week', t`Ogni settimana`], ['month', t`Ogni mese`], ['hour', t`Ogni ora`], ['cron', t`Espressione cron`]
+  ]
 
   const filterInputs = <>
-    <Text as="label" size="small" shrink={false}>
-      <Trans>Campo da filtrare</Trans>
-      <Input data-testid="routine-filter" value={filterField} placeholder={t`Es. order.status`} onChange={e => setFilterField(e.target.value)} />
-    </Text>
-    <Text as="label" size="small" shrink={false}>
-      {kind === 'webhook' && filterField.trim() === GITHUB_PUSH_FIELD
+    <Field label={<Trans>Campo da filtrare</Trans>} htmlFor="routine-filter">
+      <Input id="routine-filter" data-testid="routine-filter" value={filterField} placeholder={t`Es. order.status`} onChange={e => setFilterField(e.target.value)} />
+    </Field>
+    <Field label={<Trans>Valore esatto</Trans>} htmlFor="routine-equals"
+      aiuto={kind === 'webhook' && filterField.trim() === GITHUB_PUSH_FIELD
         ? <Trans>GitHub Push · <code>owner/repo:Branch</code> (Main ≠ main)</Trans>
         : kind === 'webhook' && reviewFilter
           ? <Trans>Repository, numero della PR e stato in minuscolo</Trans>
-          : <Trans>Valore esatto, senza distinzione tra maiuscole e minuscole</Trans>}
-      <Input data-testid="routine-equals" value={equals} placeholder={(kind === 'webhook' && selectedHook.example) || t`Es. paid`} onChange={e => setEquals(e.target.value)} />
-    </Text>
+          : <Trans>Maiuscole e minuscole non contano.</Trans>}>
+      <Input id="routine-equals" data-testid="routine-equals" value={equals} placeholder={(kind === 'webhook' && selectedHook.example) || t`Es. paid`} onChange={e => setEquals(e.target.value)} />
+    </Field>
   </>
+  const toolFields = <>
+    <Field label={<Trans>Strumento</Trans>} htmlFor="routine-tool">
+      <Input id="routine-tool" className="font-mono" placeholder={t`tool (mcp__…__…)`} value={tool} onChange={(e) => setTool(e.target.value)} />
+    </Field>
+    <Field label={<Trans>Dove si trova l’ID di ogni elemento</Trans>} htmlFor="routine-id-field">
+      <Input id="routine-id-field" className="font-mono" placeholder={watch ? t`ID articolo (items[].id)` : t`idField (es. "messages[].id")`} value={idField} onChange={(e) => setIdField(e.target.value)} />
+    </Field>
+  </>
+  const isPoll = preset !== null || kind === 'connector_poll'
 
   return (
-    <div className="flex flex-col gap-2 rounded-surface bg-muted/60 p-4">
-      {props.draft && <Text size="small"><Trans>Bozza dalla chat. Controlla istruzioni, strumento e argomenti. Creando la routine avvii i controlli periodici.</Trans></Text>}
-      {/* il tipo di trigger: voci coi nomi lunghi — vanno a capo. Non sono un segmento
-          (che sta in una riga sola): sono tasti di scelta, e quello attivo è pieno */}
-      <div className="flex flex-wrap items-center gap-1">
-        {(Object.keys(KIND_LABEL) as TriggerKind[]).map((k) => (
-          <Chip key={k} testId={k === 'folder_watch' ? 'routine-folder-watch' : undefined} active={kind === k} onClick={() => setKind(k)}>{i18n.t(KIND_LABEL[k])}</Chip>
-        ))}
+    <Card testId="routine-form" className="flex flex-col gap-block">
+      <Text as="h3" weight="semibold">{r ? <Trans>Modifica routine</Trans> : <Trans>Nuova routine</Trans>}</Text>
+      {props.draft && <Text size="small" shrink={false}><Trans>Bozza dalla chat. Controlla istruzioni, strumento e argomenti. Creando la routine avvii i controlli periodici.</Trans></Text>}
+      <Field label={<Trans>Titolo</Trans>} htmlFor="routine-title">
+        <Input id="routine-title" autoFocus placeholder={t`Es. Riepilogo della posta del mattino`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label={<Trans>Cosa deve fare ogni volta</Trans>} htmlFor="routine-prompt">
+        <Textarea id="routine-prompt" rows={3} placeholder={t`Es. Leggi la posta nuova e dimmi cosa è urgente.`} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      </Field>
+      <div className="flex flex-wrap gap-3">
+        <Field className="w-auto min-w-0" label={<Trans>Per</Trans>} htmlFor="routine-owner">
+          <Select id="routine-owner" data-testid="routine-owner" className="w-auto max-w-full" value={owner} disabled={busy || !!r || !!props.draft}
+            onChange={(e) => { setOwner(e.target.value); setFolderGrant(null) }}>
+            {!props.owners.some(o => o.id === owner) && <option value="">{t`Scegli un bot`}</option>}
+            {props.owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </Select>
+        </Field>
+        <Field className="w-auto min-w-0" label={<Trans>Con il modello</Trans>}>
+          <ModelSelect className="w-52" allowNone noneLabel={t`Quello del bot`} ariaLabel={t`Con il modello`}
+            value={modelProvider && modelId ? { providerId: modelProvider, model: modelId } : null}
+            onChange={(route) => { setModelProvider(route?.providerId ?? ''); setModelId(route?.model ?? ''); setModelThinking('default') }}
+            thinking={modelThinking} onThinking={setModelThinking} />
+        </Field>
       </div>
-      <Input className={cn(FIELD_PAGE_CLS, 'w-full')} placeholder={t`Titolo (es. Riepilogo email del mattino)`} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <Input className={cn(FIELD_PAGE_CLS, 'w-full')} placeholder={t`Cosa deve fare il Bot a ogni esecuzione`} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-      {/* fase skill (S7.4): il prompt può COMINCIARE con /nome — la skill si
-          carica al momento dell'esecuzione, come nel compositore */}
-      <Text size="small" tone="muted" shrink={false}><Trans>Può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione.</Trans></Text>
-
-      {kind === 'folder_watch' && (
-        <fieldset className="flex min-w-0 flex-col gap-2" disabled={busy} data-testid="routine-folder-fields">
-          <div className="flex flex-wrap items-end gap-2">
-            <Text as="label" size="small" shrink={false} className="min-w-0 flex-1">
-              <Trans>Cartella collegata al bot</Trans>
-              <Select
-                data-testid="routine-folder-root"
-                className={cn(FIELD_PAGE_CLS, 'w-full')}
-                value={selectedFolder?.path ?? ''}
-                disabled={!folders.length}
-                onChange={event => {
-                  const folder = folders.find(f => f.path === event.target.value)
-                  setFolderGrant(folder ? { path: folder.path, addedAt: folder.addedAt } : null)
-                  setErr('')
-                }}
-              >
-                <option value="" disabled>{t`Scegli una cartella`}</option>
-                {folders.map(f => <option key={f.path} value={f.path}>{f.shortPath || f.path}</option>)}
-              </Select>
-            </Text>
-            <Button variant="ghost" data-testid="routine-folder-refresh" disabled={folderList === 'loading'}
-              onClick={() => { setErr(''); setFolderRevision(n => n + 1) }}>
-              <Trans>Aggiorna elenco</Trans>
-            </Button>
-          </div>
-          <div aria-live="polite">
-            {folderList === 'loading' && <Text size="small"><Trans>Lettura delle cartelle collegate…</Trans></Text>}
-            {folderList === 'error' && <Text size="small" tone="destructive"><Trans>Impossibile leggere le cartelle. Aggiorna l’elenco per riprovare.</Trans></Text>}
-            {Array.isArray(folderList) && folderGrant && !selectedFolder && (
-              <Text size="small" tone="destructive"><Trans>Il collegamento precedente non è più valido. Scegli di nuovo una cartella.</Trans></Text>
-            )}
-            {!watchOwner && <Text size="small" tone="muted"><Trans>Seleziona un bot per vedere le cartelle collegate.</Trans></Text>}
-            {watchOwner && Array.isArray(folderList) && !folders.length && (
-              <Text size="small" tone="muted"><Trans>Collega una cartella nelle impostazioni del bot, poi aggiorna l’elenco.</Trans></Text>
-            )}
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <Text as="label" size="small" shrink={false} className="flex-1">
-              <Trans>Che cosa controllare</Trans>
-              <Select data-testid="routine-folder-scope" className={cn(FIELD_PAGE_CLS, 'w-full')} value={folderScope}
-                onChange={event => setFolderScope(event.target.value as typeof folderScope)}>
-                <option value="all">{t`Tutti i file, anche nelle sottocartelle`}</option>
-                <option value="extension">{t`Estensione, anche nelle sottocartelle`}</option>
-                <option value="file">{t`Un solo file`}</option>
-              </Select>
-            </Text>
-            <Text as="label" size="small" shrink={false}>
-              <Trans>Intervallo in minuti</Trans>
-              <Input type="number" min={5} max={1440} step={1} className={cn(FIELD_PAGE_CLS, 'w-full')}
-                data-testid="routine-folder-minutes" value={watchMinutes} onChange={event => setWatchMinutes(event.target.value)} />
-            </Text>
-          </div>
-          {folderScope === 'file' && (
-            <Text as="label" size="small" shrink={false}>
-              <Trans>Percorso relativo alla cartella</Trans>
-              <Input data-testid="routine-folder-file" className={cn(FIELD_PAGE_CLS, 'w-full')}
-                placeholder={t`Es. Report/vendite.csv`} value={watchFile} onChange={event => setWatchFile(event.target.value)} />
-            </Text>
-          )}
-          {folderScope === 'extension' && (
-            <Text as="label" size="small" shrink={false}>
-              <Trans>Estensione senza punto</Trans>
-              <Input data-testid="routine-folder-extension" className={cn(FIELD_PAGE_CLS, 'w-full')}
-                placeholder={t`Es. csv`} value={watchExtension} onChange={event => setWatchExtension(event.target.value)} />
-            </Text>
-          )}
-          {folderProblem && <Text role="alert" size="small" tone="destructive">{folderProblem}</Text>}
-          <Text size="small" tone="muted" shrink={false}>
-            <Trans>Il primo controllo non avvia incarichi. Ogni controllo successivo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente.</Trans>
-          </Text>
-        </fieldset>
-      )}
-
-      {kind === 'schedule' && (
-        <div className="flex flex-col gap-2">
-          <Text as="div" size="small" tone="muted" shrink={false} className="flex flex-wrap items-center gap-2">
-            <Chip active={cron !== ''} onClick={() => { setCron('0 9 * * *') }}>{t`cron`}</Chip>
-            <Chip active={cron === ''} onClick={() => setCron('')}>{t`ogni…`}</Chip>
-            {cron === '' && (
-              <>
-                <Select className={FIELD_PAGE_CLS} value={every} onChange={(e) => setEvery(e.target.value as typeof every)}>
-                  <option value="day">{t`giorno`}</option>
-                  <option value="weekday">{t`giorni feriali`}</option>
-                  <option value="week">{t`settimana`}</option>
-                  <option value="month">{t`mese`}</option>
-                  <option value="hour">{t`ora`}</option>
-                </Select>
-                {every === 'week' && (
-                  <Select className={FIELD_PAGE_CLS} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
-                    {[msg`domenica`, msg`lunedì`, msg`martedì`, msg`mercoledì`, msg`giovedì`, msg`venerdì`, msg`sabato`].map((d, i) => (
-                      <option key={i} value={i}>{i18n.t(d)}</option>
-                    ))}
-                  </Select>
-                )}
-                {every === 'month' && (
-                  <Input className={cn(FIELD_PAGE_CLS, 'w-16')} type="number" min={1} max={31} value={monthDay} onChange={(e) => setMonthDay(Number(e.target.value))} />
-                )}
-                <Input className={cn(FIELD_PAGE_CLS, 'w-20')} placeholder="HH:MM" value={at} onChange={(e) => setAt(e.target.value)} />
-                <Select className={FIELD_PAGE_CLS} value={mode} onChange={(e) => setMode(e.target.value as 'at' | 'around')}>
-                  <option value="at">{t`preciso`}</option>
-                  <option value="around">{t`circa (±15 min)`}</option>
-                </Select>
-              </>
-            )}
-            {cron !== '' && <Input className={cn(FIELD_PAGE_CLS, 'min-w-0 flex-1 font-mono')} value={cron} onChange={(e) => setCron(e.target.value)} />}
-          </Text>
-          <Text as="label" size="small" shrink={false}>
-            <Trans>Secondo orario facoltativo · cron nello stesso fuso</Trans>
-            <Input data-testid="routine-second" value={secondCron} placeholder="30 17 * * 1-5" onChange={e => setSecondCron(e.target.value)} />
-          </Text>
-          <div className="flex items-center justify-between gap-2">
-            <Text size="small"><Trans>Se il bot è occupato, recupera una sola esecuzione appena si libera.</Trans></Text>
-            <Switch label={t`Se il bot è occupato, recupera una sola esecuzione appena si libera.`} checked={recover} onChange={setRecover} testId="routine-recover" />
-          </div>
+      <div className="flex flex-col gap-nav-inset">
+        <Text weight="medium"><Trans>Quando parte</Trans></Text>
+        <div className="max-w-full overflow-x-auto">
+          <Segmented label={t`Quando parte`} disabled={busy}
+            value={['schedule', 'email', 'calendar_event', 'folder_watch'].includes(kind) ? kind : 'other'}
+            onChange={(v: string) => choose(v === 'other' ? 'presence_return' : v)}
+            options={[
+              { value: 'schedule', label: t`A un orario` }, { value: 'email', label: t`Arriva un’e-mail` }, { value: 'calendar_event', label: t`Evento` },
+              { value: 'folder_watch', label: t`Cambia un file`, testId: 'routine-folder-watch' }, { value: 'other', label: t`Altro`, testId: 'routine-other' }
+            ]} />
         </div>
-      )}
 
-      {(kind === 'email' || kind === 'calendar_event' || kind === 'connector_poll') && (
-        <div className="flex flex-col gap-2">
-          {kind === 'connector_poll' && (
-            <>
-              <Select className={cn(FIELD_PAGE_CLS, 'w-full')} value={connectorId} onChange={(e) => { setConnectorId(e.target.value); setConfirmReadOnly(false) }}>
-                <option value="">{t`— connettore —`}</option>
+        {kind === 'schedule' && <div className="flex flex-wrap items-center gap-2">
+          <Select className="w-auto" aria-label={t`Ogni quanto`} data-testid="routine-every" value={useCron ? 'cron' : every}
+            onChange={(e) => { setUseCron(e.target.value === 'cron'); if (e.target.value !== 'cron') setEvery(e.target.value as typeof every) }}>
+            {times.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </Select>
+          {useCron ? <Input className="h-control w-48 font-mono" aria-label={t`Espressione cron`} data-testid="routine-cron" placeholder="0 9 * * *" value={cron} onChange={(e) => setCron(e.target.value)} /> : <>
+            {every === 'week' && <Select className="w-auto" aria-label={t`Giorno della settimana`} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+              {[msg`domenica`, msg`lunedì`, msg`martedì`, msg`mercoledì`, msg`giovedì`, msg`venerdì`, msg`sabato`].map((d, i) => <option key={i} value={i}>{i18n.t(d)}</option>)}
+            </Select>}
+            {every === 'month' && <Select className="w-auto" aria-label={t`Giorno del mese`} value={monthDay} onChange={(e) => setMonthDay(Number(e.target.value))}>
+              {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{t`il ${i + 1}`}</option>)}
+            </Select>}
+            <Text as="span" tone="muted">{every === 'hour' ? <Trans>al minuto</Trans> : <Trans>alle</Trans>}</Text>
+            {every === 'hour'
+              ? <Input className="h-control w-20" type="number" min={0} max={59} aria-label={t`Minuto`} value={Number(at.split(':')[1] ?? 0)}
+                  onChange={(e) => setAt('00:' + String(Math.min(59, Math.max(0, Number(e.target.value) || 0))).padStart(2, '0'))} />
+              : <Input className="h-control w-28" type="time" aria-label={t`Ora`} data-testid="routine-at" value={at} onChange={(e) => setAt(e.target.value)} />}
+            <Select className="w-auto" aria-label={t`Precisione`} value={mode} onChange={(e) => setMode(e.target.value as 'at' | 'around')}>
+              <option value="at">{t`Preciso`}</option>
+              <option value="around">{t`Circa, 15 minuti`}</option>
+            </Select>
+          </>}
+        </div>}
+
+        {preset && presetMissing === 'connector' && <Text role="status" size="small" tone="waiting" shrink={false}><Trans>Prima collega {presetServer} nella pagina Plugin.</Trans></Text>}
+        {preset && presetMissing === 'tool' && <Text role="status" size="small" tone="waiting" shrink={false}><Trans>Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate».</Trans></Text>}
+        {kind === 'email' && <Field label={<Trans>Quale e-mail</Trans>} htmlFor="routine-query" aiuto={<Trans>Lascia vuoto per tutte.</Trans>}>
+          <Input id="routine-query" placeholder={t`Es. da ordini@rossi.example`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </Field>}
+        {kind === 'calendar_event' && <div className="flex flex-wrap items-center gap-2">
+          <Text as="span"><Trans>Avvisa</Trans></Text>
+          <Select className="w-auto" aria-label={t`Anticipo`} value={offsetMinutes} onChange={(e) => setOffsetMinutes(Number(e.target.value))}>
+            {[...new Set([0, 5, 10, 15, 30, 60, offsetMinutes])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n === 60 ? t`1 ora` : t`${n} minuti`}</option>)}
+          </Select>
+          <Text as="span"><Trans>prima</Trans></Text>
+        </div>}
+
+        {kind === 'folder_watch' && (
+          <fieldset className="flex min-w-0 flex-col gap-block" disabled={busy} data-testid="routine-folder-fields">
+            <Field label={<Trans>Cartella collegata al bot</Trans>} htmlFor="routine-folder-root" aiuto={<Trans>Il primo controllo non avvia nulla, serve solo a memorizzare i file.</Trans>}>
+              <span className="flex items-center gap-2">
+                <Select id="routine-folder-root" data-testid="routine-folder-root" value={selectedFolder?.path ?? ''} disabled={!folders.length}
+                  onChange={event => {
+                    const folder = folders.find(f => f.path === event.target.value)
+                    setFolderGrant(folder ? { path: folder.path, addedAt: folder.addedAt } : null)
+                    setErr('')
+                  }}>
+                  <option value="" disabled>{t`Scegli una cartella`}</option>
+                  {folders.map(f => <option key={f.path} value={f.path}>{f.shortPath || f.path}</option>)}
+                </Select>
+                <Button variant="ghost" className="shrink-0" data-testid="routine-folder-refresh" disabled={folderList === 'loading'}
+                  onClick={() => { setErr(''); setFolderRevision(n => n + 1) }}><Trans>Aggiorna elenco</Trans></Button>
+              </span>
+            </Field>
+            <div aria-live="polite">
+              {folderList === 'loading' && <Text size="small"><Trans>Lettura delle cartelle collegate…</Trans></Text>}
+              {folderList === 'error' && <Text size="small" tone="destructive"><Trans>Impossibile leggere le cartelle. Aggiorna l’elenco per riprovare.</Trans></Text>}
+              {Array.isArray(folderList) && folderGrant && !selectedFolder && <Text size="small" tone="destructive"><Trans>Il collegamento precedente non è più valido. Scegli di nuovo una cartella.</Trans></Text>}
+              {!watchOwner && <Text size="small" tone="muted"><Trans>Seleziona un bot per vedere le cartelle collegate.</Trans></Text>}
+              {watchOwner && Array.isArray(folderList) && !folders.length && <Text size="small" tone="muted"><Trans>Collega una cartella nelle impostazioni del bot, poi aggiorna l’elenco.</Trans></Text>}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Field className="w-auto min-w-0" label={<Trans>Che cosa controllare</Trans>} htmlFor="routine-folder-scope">
+                <Select id="routine-folder-scope" data-testid="routine-folder-scope" className="w-auto max-w-full" value={folderScope} onChange={event => setFolderScope(event.target.value as typeof folderScope)}>
+                  <option value="all">{t`Tutti i file, anche nelle sottocartelle`}</option>
+                  <option value="extension">{t`Estensione, anche nelle sottocartelle`}</option>
+                  <option value="file">{t`Un solo file`}</option>
+                </Select>
+              </Field>
+              <Field className="w-auto" label={<Trans>Ogni quanti minuti</Trans>} htmlFor="routine-folder-minutes">
+                <Input id="routine-folder-minutes" type="number" min={5} max={1440} step={1} className="h-control w-28" data-testid="routine-folder-minutes" value={watchMinutes} onChange={event => setWatchMinutes(event.target.value)} />
+              </Field>
+            </div>
+            {folderScope === 'file' && <Field label={<Trans>Percorso relativo alla cartella</Trans>} htmlFor="routine-folder-file">
+              <Input id="routine-folder-file" data-testid="routine-folder-file" placeholder={t`Es. Report/vendite.csv`} value={watchFile} onChange={event => setWatchFile(event.target.value)} />
+            </Field>}
+            {folderScope === 'extension' && <Field label={<Trans>Estensione senza punto</Trans>} htmlFor="routine-folder-extension">
+              <Input id="routine-folder-extension" data-testid="routine-folder-extension" placeholder={t`Es. csv`} value={watchExtension} onChange={event => setWatchExtension(event.target.value)} />
+            </Field>}
+            {folderProblem && <Text role="alert" size="small" tone="destructive">{folderProblem}</Text>}
+          </fieldset>
+        )}
+
+        {(kind === 'connector_poll' || kind === 'webhook' || kind === 'presence_return') && <div className="flex flex-col gap-block">
+          <Select className="w-auto max-w-full self-start" aria-label={t`Altro avvio`} data-testid="routine-monitor" value={other} onChange={(e) => choose(e.target.value)}>
+            <option value="presence_return">{t`Quando torno al computer`}</option>
+            <option value="webhook">{t`Una chiamata web`}</option>
+            <option value="items">{t`Un connettore ha novità`}</option>
+            <option value="price">{t`Cambia un prezzo`}</option>
+            <option value="stock">{t`Torna disponibile un articolo`}</option>
+          </Select>
+          {kind === 'presence_return' && <Text size="small" tone="muted" shrink={false}><Trans>La routine gira quando torni al computer dopo un'assenza lunga.</Trans></Text>}
+          {kind === 'connector_poll' && <>
+            <Field label={<Trans>Connettore</Trans>} htmlFor="routine-connector">
+              <Select id="routine-connector" value={connectorId} onChange={(e) => { setConnectorId(e.target.value); setConfirmReadOnly(false) }}>
+                <option value="">{t`Scegli un connettore`}</option>
                 {presetConnectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 {props.manualServers.map((s) => <option key={s.id} value={s.id}>{s.name} {t`(server manuale)`}</option>)}
+                {/* a connector no longer connected keeps its place: another one is never shown instead */}
+                {connectorId && ![...presetConnectors, ...props.manualServers].some(c => c.id === connectorId) && <option value={connectorId}>{connectorId}</option>}
               </Select>
-              {props.manualServers.some((s) => s.id === connectorId) && (
-                // fase 7 (residuo 0a): readOnlyHint di un server manuale è
-                // autodichiarato — serve la spunta esplicita dell'utente
-                <label className="flex items-start gap-2 rounded-surface bg-destructive/10 px-3 py-2 text-small text-destructive">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={confirmReadOnly}
-                    onChange={(e) => setConfirmReadOnly(e.target.checked)}
-                  />
-                  <Trans>Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)</Trans>
-                </label>
-              )}
-            </>
-          )}
-          {(kind === 'email' || kind === 'calendar_event') && <Text size="small" tone="muted" shrink={false}>{presetHint(kind)}</Text>}
-          {kind === 'email' && (
-            <Input className={cn(FIELD_PAGE_CLS, 'w-full')} placeholder={t`Quando arriva un'e-mail che corrisponde a… (query)`} value={query} onChange={(e) => setQuery(e.target.value)} />
-          )}
-          {kind === 'calendar_event' && (
-            <Text as="label" size="small" tone="muted" shrink={false} className="flex items-center gap-2">
-              <Trans>avvisa</Trans>
-              <Input className={cn(FIELD_PAGE_CLS, 'w-16')} type="number" min={0} value={offsetMinutes} onChange={(e) => setOffsetMinutes(Number(e.target.value))} />
-              <Trans>minuti prima dell'evento</Trans>
-            </Text>
-          )}
-          {kind === 'connector_poll' && <>
-            <Text as="label" size="small" shrink={false}>
-              <Trans>Avvia la routine per</Trans>
-              <Select data-testid="routine-monitor" className={cn(FIELD_PAGE_CLS, 'w-full')} value={monitor} onChange={e => setMonitor(e.target.value)}>
-                <option value="items">{t`Nuovi elementi o variazioni`}</option>
-                <option value="price">{t`Variazioni di prezzo`}</option>
-                <option value="stock">{t`Ritorno in disponibilità`}</option>
-              </Select>
-            </Text>
-            {monitor === 'stock' && <div className="flex flex-col gap-3 py-2" data-testid="routine-restock">
+            </Field>
+            {/* a server added by hand declares by itself that a tool only reads: the person confirms it */}
+            {props.manualServers.some((s) => s.id === connectorId) && <Text as="label" size="small" tone="waiting" shrink={false} className="flex items-start gap-2">
+              <Checkbox className="mt-1" checked={confirmReadOnly} onChange={(e) => setConfirmReadOnly(e.target.checked)} />
+              <span><Trans>Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)</Trans></span>
+            </Text>}
+            {toolFields}
+            {monitor === 'stock' && <div className="flex flex-col gap-3" data-testid="routine-restock">
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
-                <Text as="label" size="small" shrink={false}>
-                  <Trans>Codice articolo esatto</Trans>
-                  <Input value={sku} placeholder={t`Es. BLU-42`} maxLength={256} onChange={e => setSku(e.target.value)} />
-                </Text>
-                <Text as="label" size="small" shrink={false}>
-                  <Trans>Campo disponibilità</Trans>
-                  <Input value={stockField} placeholder={t`Es. available`} onChange={e => setStockField(e.target.value)} />
-                </Text>
-                <Text as="label" size="small" shrink={false}>
-                  <Trans>Valore per esaurito</Trans>
-                  <Input value={unavailable} maxLength={256} onChange={e => setUnavailable(e.target.value)} />
-                </Text>
-                <Text as="label" size="small" shrink={false}>
-                  <Trans>Valore per disponibile</Trans>
-                  <Input value={available} maxLength={256} onChange={e => setAvailable(e.target.value)} />
-                </Text>
+                <Field label={<Trans>Codice articolo esatto</Trans>} htmlFor="routine-sku"><Input id="routine-sku" value={sku} placeholder={t`Es. BLU-42`} maxLength={256} onChange={e => setSku(e.target.value)} /></Field>
+                <Field label={<Trans>Campo disponibilità</Trans>} htmlFor="routine-stock-field"><Input id="routine-stock-field" value={stockField} placeholder={t`Es. available`} onChange={e => setStockField(e.target.value)} /></Field>
+                <Field label={<Trans>Valore per esaurito</Trans>} htmlFor="routine-unavailable"><Input id="routine-unavailable" value={unavailable} maxLength={256} onChange={e => setUnavailable(e.target.value)} /></Field>
+                <Field label={<Trans>Valore per disponibile</Trans>} htmlFor="routine-available"><Input id="routine-available" value={available} maxLength={256} onChange={e => setAvailable(e.target.value)} /></Field>
               </div>
-              <Text size="small" tone="muted"><Trans>Usa il percorso ID della variante, ad esempio items[].sku. Il primo controllo è silenzioso. Ogni cambio richiede due letture consecutive. Il bot parte solo quando l’articolo torna disponibile.</Trans></Text>
+              <Text size="small" tone="muted" shrink={false}><Trans>Usa il percorso ID della variante, ad esempio items[].sku. Il primo controllo è silenzioso. Ogni cambio richiede due letture consecutive. Il bot parte solo quando l’articolo torna disponibile.</Trans></Text>
             </div>}
-            {monitor === 'items' && <details open={!!poll?.onlyWhen || !!poll?.stableField}>
-              <summary><Trans>Filtri e variazioni</Trans></summary>
-              {filterInputs}
-              <Text as="label" size="small" shrink={false}>
-                <Trans>Campo da osservare al posto dei nuovi ID</Trans>
-                <Input data-testid="routine-stable" value={stableField} placeholder={t`Es. revision`} onChange={e => setStableField(e.target.value)} />
-              </Text>
-              <Text size="small" tone="muted"><Trans>La prima lettura di ogni ID resta silenziosa. Una modifica deve comparire in due letture consecutive. Il bot riceve solo ID e nome del campo. Limite di 10.000 ID.</Trans></Text>
-            </details>}
             {watch && <>
-              <Text size="small" tone="muted" shrink={false}>
-                <Trans>La prima lettura di ogni articolo salva il prezzo senza avvisare. Se i prezzi sono discordanti, resta valido l’ultimo dato affidabile.</Trans>
-              </Text>
-              <Text as="label" size="small" shrink={false}>
-                <Trans>Campo prezzo</Trans>
-                <Input value={priceField} placeholder={t`Es. price`} onChange={e => setPriceField(e.target.value)} />
-              </Text>
-              <Text as="label" size="small" shrink={false}>
-                <Trans>Paese facoltativo · country</Trans>
-                <Input value={country} placeholder={t`Tutti i paesi (es. IT per l’Italia)`} onChange={e => setCountry(e.target.value)} />
-              </Text>
-              <div className="flex items-center justify-between gap-2">
-                <Text size="small"><Trans>Solo urgenti · urgent = true</Trans></Text>
-                <Switch testId="routine-urgent" label={t`Solo urgenti`} checked={urgent} onChange={setUrgent} />
-              </div>
-              <Text size="small" tone="muted" shrink={false}><Trans>Indica il codice articolo nel campo ID, ad esempio items[].id. Usa una valuta per articolo. Massimo 10.000 articoli per routine.</Trans></Text>
+              <Field label={<Trans>Campo prezzo</Trans>} htmlFor="routine-price" aiuto={<Trans>La prima lettura di ogni articolo salva il prezzo senza avvisare. Se i prezzi sono discordanti, resta valido l’ultimo dato affidabile.</Trans>}>
+                <Input id="routine-price" value={priceField} placeholder={t`Es. price`} onChange={e => setPriceField(e.target.value)} />
+              </Field>
+              <Field label={<Trans>Paese facoltativo · country</Trans>} htmlFor="routine-country" aiuto={<Trans>Indica il codice articolo nel campo ID, ad esempio items[].id. Usa una valuta per articolo. Massimo 10.000 articoli per routine.</Trans>}>
+                <Input id="routine-country" value={country} placeholder={t`Tutti i paesi (es. IT per l’Italia)`} onChange={e => setCountry(e.target.value)} />
+              </Field>
+              <SwitchLine label={t`Solo urgenti · urgent = true`} checked={urgent} onChange={setUrgent} testId="routine-urgent" />
             </>}
-            <div className="flex items-center justify-between gap-2">
-              <Text size="small"><Trans>Metti in pausa dopo 5 chiamate consecutive fallite</Trans></Text>
-              <Switch testId="routine-failures" label={t`Metti in pausa dopo 5 chiamate consecutive fallite`} checked={pauseOnErrors} onChange={setPauseOnErrors} />
-            </div>
           </>}
-          <div className="grid grid-cols-2 gap-2">
-            <Input className={cn(FIELD_PAGE_CLS, 'font-mono')} placeholder={t`tool (mcp__…__…)`} value={tool} onChange={(e) => setTool(e.target.value)} />
-            <Input className={cn(FIELD_PAGE_CLS, 'font-mono')} placeholder={kind === 'connector_poll' && watch ? t`ID articolo (items[].id)` : t`idField (es. "messages[].id")`} value={idField} onChange={(e) => setIdField(e.target.value)} />
-            <Input className={FIELD_PAGE_CLS} type="number" min={2} title={t`minuti tra i poll (minimo 2)`} value={intervalMin} onChange={(e) => setIntervalMin(Number(e.target.value))} />
-            {kind === 'connector_poll' && (
-              <Input className={cn(FIELD_PAGE_CLS, 'font-mono')} placeholder={t`args JSON, es. {"query":"x"}`} value={argsJson} onChange={(e) => setArgsJson(e.target.value)} />
-            )}
-          </div>
-        </div>
-      )}
-
-      {kind === 'webhook' && <>
-        <Text size="small" tone="muted" shrink={false}>
-          <Trans>Dopo il salvataggio puoi copiare URL e token. Con il filtro attivo, solo i POST con un campo JSON corrispondente avviano la routine.</Trans>
-        </Text>
-        <details open={!!hook?.onlyWhen}>
-          <summary><Trans>Filtro facoltativo</Trans></summary>
-          <div className="my-2 flex flex-wrap gap-1">
-            {webhookFilters.map(item => (
-              <Chip key={item.label} active={selectedHook.field === item.field} onClick={() => chooseHook(item.field)}>
-                {item.label}
-              </Chip>
-            ))}
-          </div>
-          {filterInputs}
-          {selectedHook.example && (
+          {kind === 'webhook' && <>
             <Text size="small" tone="muted" shrink={false}>
-              <code>{selectedHook.example}</code>
-              {reviewFilter && <> · <Trans>Una singola revisione con stato approved o changes_requested. Firma obbligatoria.</Trans></>}
-              {selectedHook.field === GITHUB_PR_FIELD && ' (opened / closed / merged)'}
+              <Trans>Dopo il salvataggio puoi copiare URL e token. Con il filtro attivo, solo i POST con un campo JSON corrispondente avviano la routine.</Trans>
             </Text>
-          )}
-          {!!selectedHook.field && <div className="my-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <Text><Trans>Richiedi firma GitHub</Trans></Text>
-              <Switch testId="github-signed" label={t`Richiedi firma GitHub`} checked={requireSignature}
-                disabled={reviewFilter || !!hook?.githubSigned} onChange={setGithubSigned} />
-            </div>
-            {requireSignature && <>
-              <Text as="label" size="small">
-                {hook?.githubSigned ? t`Nuovo segreto GitHub (facoltativo)` : t`Segreto del webhook GitHub`}
-                <Input type="password" autoComplete="new-password" data-testid="github-secret" ref={githubInput} maxLength={128} />
-              </Text>
-              <Text size="small" tone="muted"><Trans>Serve un inoltro locale con token e firma originale. Usa un segreto distinto di 32–128 caratteri. Cambiarlo rinnova il token locale.</Trans></Text>
-            </>}
-          </div>}
-        </details>
-      </>}
-      {kind === 'presence_return' && (
-        <Text size="small" tone="muted" shrink={false}><Trans>La routine gira quando torni al computer dopo un'assenza lunga.</Trans></Text>
-      )}
-
-      {/* fase 18b (H7): il modello della routine — «Quello del bot» (default)
-          oppure provider + ModelPicker + ragionamento, come per i bot (H3) */}
-      <div className="flex flex-col gap-2 rounded-surface bg-card/60 px-3 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Text as="span" size="small" tone="muted" shrink={false}>{t`modello`}</Text>
-          <Select
-            className={FIELD_PAGE_CLS}
-            value={modelProvider}
-            onChange={(e) => { setModelProvider(e.target.value); setModelId(''); setModelThinking('default') }}
-          >
-            <option value="">{t`Quello del bot`}</option>
-            {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Select>
-          {modelProvider && (
-            <ModelPicker
-              className="min-w-44 flex-1"
-              models={routineModels}
-              value={modelId || null}
-              placeholder={t`— modello —`}
-              onChange={(m) => setModelId(m ?? '')}
-            />
-          )}
-        </div>
-        {(() => {
-          // il ragionamento del modello della routine (come in H3)
-          const chosen = routineModels.find((m) => m.id === modelId)
-          const levels = chosen?.thinkingLevels ?? []
-          if (levels.length === 0) return null
-          const savedLevel = levels.includes(modelThinking) ? modelThinking : 'default'
-          return (
-            <div className="flex flex-wrap items-center gap-2">
-              <Text as="span" size="small" tone="muted" shrink={false}>{t`ragionamento`}</Text>
-              <Select
-                className={FIELD_PAGE_CLS}
-                value={savedLevel}
-                onChange={(e) => setModelThinking(e.target.value as ThinkingSetting)}
-              >
-                {(['default', ...levels] as ThinkingSetting[]).map((l) => (
-                  <option key={l} value={l}>{i18n.t(THINKING_LABELS[l]!)}</option>
-                ))}
-              </Select>
-            </div>
-          )
-        })()}
-        <Text size="small" tone="muted" shrink={false}>
-          <Trans>Vale solo per i turni di questa routine; il resto del bot non cambia.</Trans>
-        </Text>
+            {/* always mounted: the secret typed here lives only in its field */}
+            <details open={!!hook?.onlyWhen}>
+              <summary className="cursor-pointer text-small text-muted-foreground"><Trans>Filtro facoltativo</Trans></summary>
+              <div className="flex flex-col gap-3 pt-3">
+                <Select className="w-auto self-start" aria-label={t`Tipo di filtro`} value={selectedHook.field} onChange={(e) => chooseHook(e.target.value)}>
+                  {webhookFilters.map(item => <option key={item.label} value={item.field}>{item.label}</option>)}
+                </Select>
+                {filterInputs}
+                {selectedHook.example && <Text size="small" tone="muted" shrink={false}>
+                  <code>{selectedHook.example}</code>
+                  {reviewFilter && <> · <Trans>Una singola revisione con stato approved o changes_requested. Firma obbligatoria.</Trans></>}
+                  {selectedHook.field === GITHUB_PR_FIELD && ' (opened / closed / merged)'}
+                </Text>}
+                {!!selectedHook.field && <>
+                  <SwitchLine label={t`Richiedi firma GitHub`} checked={requireSignature} disabled={reviewFilter || !!hook?.githubSigned} onChange={setGithubSigned} testId="github-signed" />
+                  {requireSignature && <Field label={hook?.githubSigned ? t`Nuovo segreto GitHub (facoltativo)` : t`Segreto del webhook GitHub`} htmlFor="github-secret"
+                    aiuto={<Trans>Serve un inoltro locale con token e firma originale. Usa un segreto distinto di 32–128 caratteri. Cambiarlo rinnova il token locale.</Trans>}>
+                    <Input id="github-secret" type="password" autoComplete="new-password" data-testid="github-secret" ref={githubInput} maxLength={128} />
+                  </Field>}
+                </>}
+              </div>
+            </details>
+          </>}
+        </div>}
       </div>
 
-      <Input className={cn(FIELD_PAGE_CLS, 'w-full')} placeholder={t`Fuso orario (es. Europe/Rome)`} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-      {err && <Text size="small" tone="destructive" shrink={false}>{err}</Text>}
-      <div className="flex justify-end gap-2 pt-1">
+      <SettingsAdvanced defaultOpen={optionsUsed}>
+        {kind === 'schedule' && <>
+          <SwitchLine label={t`Se il bot è occupato, recupera una sola esecuzione appena si libera.`} checked={recover} onChange={setRecover} testId="routine-recover" />
+          <Field label={<Trans>Secondo orario facoltativo · cron nello stesso fuso</Trans>} htmlFor="routine-second">
+            <Input id="routine-second" data-testid="routine-second" className="font-mono" value={secondCron} placeholder="30 17 * * 1-5" onChange={e => setSecondCron(e.target.value)} />
+          </Field>
+        </>}
+        {preset && toolFields}
+        {kind === 'connector_poll' && <>
+          {monitor === 'items' && <>
+            {filterInputs}
+            <Field label={<Trans>Campo da osservare al posto dei nuovi ID</Trans>} htmlFor="routine-stable" aiuto={<Trans>La prima lettura di ogni ID resta silenziosa. Una modifica deve comparire in due letture consecutive. Il bot riceve solo ID e nome del campo. Limite di 10.000 ID.</Trans>}>
+              <Input id="routine-stable" data-testid="routine-stable" value={stableField} placeholder={t`Es. revision`} onChange={e => setStableField(e.target.value)} />
+            </Field>
+          </>}
+          <Field label={<Trans>Argomenti dello strumento</Trans>} htmlFor="routine-args">
+            <Input id="routine-args" className="font-mono" placeholder={t`args JSON, es. {"query":"x"}`} value={argsJson} onChange={(e) => setArgsJson(e.target.value)} />
+          </Field>
+          <SwitchLine label={t`Metti in pausa dopo 5 chiamate consecutive fallite`} checked={pauseOnErrors} onChange={setPauseOnErrors} testId="routine-failures" />
+        </>}
+        {isPoll && <Field className="w-auto self-start" label={<Trans>Ogni quanti minuti</Trans>} htmlFor="routine-minutes">
+          <Input id="routine-minutes" className="h-control w-28" type="number" min={2} title={t`minuti tra i poll (minimo 2)`} value={intervalMin} onChange={(e) => setIntervalMin(Number(e.target.value))} />
+        </Field>}
+        <Field label={<Trans>Fuso orario</Trans>} htmlFor="routine-zone">
+          <Select id="routine-zone" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+            {[macZone, ...zones(timezone)].map(z => <option key={z} value={z}>{z}</option>)}
+          </Select>
+        </Field>
+        {kind === 'folder_watch' && <Text size="small" tone="muted" shrink={false}><Trans>Ogni controllo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente.</Trans></Text>}
+        <Text size="small" tone="muted" shrink={false}><Trans>Il testo può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione.</Trans></Text>
+      </SettingsAdvanced>
+
+      {err && <Text role="alert" size="small" tone="destructive" shrink={false}>{err}</Text>}
+      <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={props.onCancel}><Trans>Annulla</Trans></Button>
         <Button
-          disabled={busy || (kind === 'webhook' && !!selectedHook.field && !equals.trim()) || (kind === 'folder_watch' && (!selectedFolder || !!folderProblem)) || (!!props.draft && kind === 'connector_poll' && ![...presetConnectors, ...props.manualServers].some(s => s.id === connectorId)) || !title.trim() || !prompt.trim() || !props.agentId || (!!modelProvider && !modelId.trim())}
+          disabled={busy || (kind === 'webhook' && !!selectedHook.field && !equals.trim()) || (kind === 'folder_watch' && (!selectedFolder || !!folderProblem)) || (!!props.draft && kind === 'connector_poll' && ![...presetConnectors, ...props.manualServers].some(s => s.id === connectorId)) || !title.trim() || !prompt.trim() || !owner}
           onClick={() => void save()}
         >
           {r ? <Trans>Salva</Trans> : <Trans>Crea routine</Trans>}
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }
 
-/**
- * Un tasto di scelta che può RIPETERSI e ANDARE A CAPO — i tipi di trigger
- * di una routine, con i loro nomi lunghi («quando torni al computer»), e la
- * coppia «cron · ogni…». Non è un segmento: quelli stanno in una riga sola
- * (Segmented). La voce attiva è piena, come la voce attiva dei segmenti;
- * l'altezza è quella dei controlli di una pagina (36), perché stanno in mezzo
- * ai campi dell'editor.
- */
-function Chip({ active, onClick, children, testId }: { testId?: string; active: boolean; onClick(): void; children: ReactNode }) {
+/** A yes or no inside the card of a routine. */
+function SwitchLine({ label, checked, disabled, onChange, testId }: { label: string; checked: boolean; disabled?: boolean; onChange(on: boolean): void; testId: string }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      data-testid={testId}
-      className={cn('h-control shrink-0 rounded-full px-3 text-body transition', FOCUS_RING, 'disabled:pointer-events-none disabled:opacity-50', active ? 'bg-foreground font-medium text-background' : 'bg-muted text-muted-foreground hover:text-foreground')}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+    <div className="flex items-center justify-between gap-3">
+      <Text size="small">{label}</Text>
+      <Switch testId={testId} label={label} checked={checked} disabled={disabled} onChange={onChange} />
+    </div>
   )
 }

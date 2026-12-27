@@ -36,13 +36,6 @@ export const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-
  */
 export const ROSSA_QUIETA = 'text-destructive hover:text-destructive'
 
-/**
- * Come ROSSA_QUIETA, ma GRIGIA finché non ci si passa sopra (elimina, revoca):
- * sta in mezzo ad altre azioni grigie, e a riposo non deve pesare più di loro.
- * Il rosso resta nel testo, mai nel fondo.
- */
-export const ROSSA_AL_PASSAGGIO = 'hover:text-destructive'
-
 /** A sentence between two rows of a group (progress, an outcome, an error), or at its foot. */
 export function SettingsNote({ children, tone = 'muted', foot, className, testId }: {
   children: ReactNode
