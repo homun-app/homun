@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
 
-const { ApprovalsQueue, missionOffered, pendingWantsLine } = await import('../components/ApprovalsQueue')
+const { ApprovalsQueue, missionOffered } = await import('../components/ApprovalsQueue')
 const { useStore } = await import('../store')
 const { i18n } = await import('../lib/i18n')
 
@@ -105,11 +105,6 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
     expect(missionOffered('squadra', 'create_group')).toBe(false)
     // gli altri tool di squadra restano
     expect(missionOffered('squadra', 'update_group')).toBe(true)
-  })
-
-  it('la riga breve della barra: «Turismo vuole compilare un modulo con i tuoi dati»', () => {
-    expect(pendingWantsLine(row({}) as never, i18n)).toContain('Turismo vuole compilare un modulo con i tuoi dati')
-    expect(pendingWantsLine(row({ category: 'sito-interattivo' }) as never, i18n)).toContain('vuole aprire un sito')
   })
 })
 

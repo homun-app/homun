@@ -859,11 +859,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
       <footer className="@container shrink-0 pb-5" style={layout?.panel === 'overlay' ? { '--covered': layout.panelWidth + 'px' } as React.CSSProperties : undefined}>
         <div className="px-1.5">
           <PageColumn width="reading" className="flex flex-col">
-            {/* A3 (fase approvazioni-chiare): la richiesta in attesa di QUESTO
-                bot, agganciata in basso sopra il campo (come i permessi degli
-                strumenti per sviluppatori): resta visibile scorrendo e il campo
-                resta usabile */}
-            <ComposerApproval botId={agent.id} />
             {/* fase skill (S7.1): l'elenco delle skill quando il messaggio comincia con / */}
             {slashOpen && slashOptions.length > 0 && (
               <div className="mb-2 overflow-hidden rounded-surface bg-card p-2 shadow-soft" data-testid="slash-picker">
@@ -889,6 +884,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
               </p>
             )}
             <ComposerFrame
+              request={<ComposerApproval botId={agent.id} />}
               onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
               onDrop={e => {
                 if (!e.dataTransfer.files.length) return

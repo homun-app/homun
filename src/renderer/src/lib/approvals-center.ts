@@ -28,6 +28,11 @@ export function byUrgency(rows: ApprovalsCenterRow[]): ApprovalsCenterRow[] {
   })
 }
 
+/** The requests of the open chat, the most urgent first: those attached to its writing field. */
+export function requestsOfChat(rows: ApprovalsCenterRow[], chat: { botId: string | null; groupId: number | null }): ApprovalsCenterRow[] {
+  return byUrgency(rows.filter((r) => chat.groupId !== null ? r.squad?.id === chat.groupId : r.botId === chat.botId))
+}
+
 /** un gruppo del centro: una squadra o un bot singolo. */
 export interface ApprovalsGroup {
   kind: 'squad' | 'bot'

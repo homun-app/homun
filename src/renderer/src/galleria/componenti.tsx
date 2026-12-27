@@ -71,7 +71,7 @@ import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
 import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
-import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
+import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerRequest, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
 import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
@@ -1080,7 +1080,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'campo-scrittura' && (
         <Section title="composer — a riposo, con testo e allegato, mentre il bot lavora" testId="galleria-section-composer">
           <div className="@container flex max-w-reading flex-col gap-4">
-            <ComposerFrame onSend={() => undefined}>
+            <ComposerFrame onSend={() => undefined} request={<ComposerRequest portrait={<Avatar family="h-creature" color="c3" size="sm" />} title="Scrittura vuole salvare un file sul tuo Mac" actions={<><Button>Consenti</Button><Button variant="secondary">Rifiuta</Button></>} />}>
               <ComposerField aria-label="Messaggio a riposo" placeholder="Scrivi a Bot" />
               <ComposerBar end={<><Button variant="ghost" size="sm" icon aria-label="Spazio, 38% usato"><ContextRing percent={38} /></Button><ComposerSend aria-label="Invia, spento" disabled /></>}>
                 <ComposerPill aria-label="Permesso">Chiede prima</ComposerPill>

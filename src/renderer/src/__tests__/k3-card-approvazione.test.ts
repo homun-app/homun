@@ -45,7 +45,7 @@ describe('K3 (e): «Rifiuta» è UNA regola sola, quella del catalogo (Button de
   const fondi = (root: HtmlNode): string[][] => findAll(root, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta')
     .map((b) => classes(b).filter((c) => c === 'text-destructive' || c === 'text-foreground' || c.startsWith('bg-')))
 
-  it('nella card dei messaggi, nel riquadro sopra il campo e nella coda della squadra «Rifiuta» è lo STESSO bottone: la parola rossa, mai secondario', () => {
+  it('nella card dei messaggi, nel riquadro sopra il campo e nella coda della squadra «Rifiuta» è lo STESSO bottone, secondario', () => {
     const card = fondi(albero(ApprovalCard, { entry: COMANDO() }))
     const riquadro = fondi(albero(ApprovalRequestContent, { entry: COMANDO(), agentName: 'Nora' }))
     setStoreStateForRender(useStore, {
@@ -59,7 +59,7 @@ describe('K3 (e): «Rifiuta» è UNA regola sola, quella del catalogo (Button de
     expect(riquadro).toHaveLength(1)
     expect(coda).toHaveLength(1)
     for (const [dove, f] of [['card', card], ['riquadro', riquadro], ['coda', coda]] as const) {
-      expect(f[0], dove).toEqual(['text-destructive'])
+      expect(f[0], dove).toEqual(['text-foreground'])
     }
   })
 })

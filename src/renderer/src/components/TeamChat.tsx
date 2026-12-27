@@ -45,7 +45,8 @@ import { groupSystemText } from './Chat'
 // Q1 (fase squadra): la pillola dell'autonomia nella fascia alta (tavola 1)
 import { autonomyShortLabel, TeamAccess } from './TeamAutonomySheet'
 // Q2 (fase squadra): la barra delle azioni in attesa e la coda (tavole 1 e 2)
-import { pendingWantsLine } from './ApprovalsQueue'
+import { CompactApprovalRow, useDocked } from './ApprovalCard'
+import { ComposerApproval } from './ComposerApproval'
 // A3 (fase centro-autorizzazioni): il riquadro globale ridotto sopra la barra di Q2
 import { ApprovalsBannerElsewhere } from './ApprovalsBanner'
 // Q6 (fase squadra): la pagina si apre a lato anche dentro la chat di squadra
@@ -56,6 +57,7 @@ import { PageView } from './PageView'
 import { ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend } from './ui/composer'
 import { ShieldCheck, Users } from './ui/glyphs'
 import { Icon } from './ui/icon'
+import { ChatCard } from './ui/chat-card'
 import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'; import { JobCost, JobCosts } from './JobCost'; import { teamSpots } from '../lib/work-spots'
@@ -177,27 +179,26 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
   )
 }
 
-/** Q2/Q4: la card di approvazione dentro la timeline, nel punto in cui è nata. */
-function TimelineApprovalCard({ c, compact }: { compact?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
+/** A request born in a turn of the team, where it was born. `beside` the map there is no writing field: it is decided here. */
+function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
+  const docked = useDocked(c.approvalId)
   return (
-    // K3, difetto (f): la card è una VOCE della lista della timeline (role="listitem" — riga per R2)
-    <div role="listitem" className={cn('rounded-surface px-4 py-3 shadow-soft', compact ? 'bg-muted wrap-anywhere' : 'w-fit max-w-[85%] bg-waiting/10')} data-testid="timeline-approval">
-      <Text size="caption" tone="muted" shrink={false}>
-        {c.agentName} · <Trans>chiede a te</Trans>{c.fixed ? <> · <Trans>sempre a te</Trans></> : null}
-      </Text>
-      <Text size="reading" shrink={false} className="mt-1">{markHiddenCharacters(c.phrase)}</Text>
-      {c.command !== undefined && <Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(c.command)}</Code>}
-      {c.pending ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'allow', 'once')}>
-            <Trans>Consenti una volta</Trans>
-          </Button>
-          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'deny', 'once')}>
-            <Trans>Rifiuta</Trans>
-          </Button>
-        </div>
-      ) : null}
+    <div role="listitem" data-testid="timeline-approval">
+      {c.pending && docked && !beside ? <CompactApprovalRow approvalId={c.approvalId} /> : (
+        <ChatCard
+          tone="waiting"
+          titolo={<Trans>{c.agentName} chiede a te</Trans>}
+          azioni={c.pending ? <>
+            <Button onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'allow', 'once')}><Trans>Consenti una volta</Trans></Button>
+            <Button variant="secondary" onClick={() => resolveGroupApproval(c.agentId, c.approvalId, 'deny', 'once')}><Trans>Rifiuta</Trans></Button>
+          </> : undefined}
+        >
+          {c.fixed && <Text size="small" tone="waiting"><Trans>sempre a te</Trans></Text>}
+          <Text>{markHiddenCharacters(c.phrase)}</Text>
+          {c.command !== undefined && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(c.command)}</Code>}
+        </ChatCard>
+      )}
     </div>
   )
 }
@@ -233,7 +234,6 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const agents = useStore((s) => s.agents)
   const sendGroupMessage = useStore((s) => s.sendGroupMessage)
   // Q2 (fase squadra): le azioni in attesa e la coda
-  const groupPending = useStore((s) => s.groupPending)
   const overview = useStore((s) => s.groupOverview)
   const groupCards = useStore((s) => s.groupCards)
   const setApprovalsQueueOpen = useStore((s) => s.setApprovalsQueueOpen)
@@ -540,7 +540,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
       {!mapOpen && !browser && !sheets.panel && <ChatFind key={openGroupId} bar={findBarRef} view={scrollRef} composer={taRef} />}
       {mapOpen ? <TeamMap group={group} write={write} back={() => { readingPosition.current = null; showMap(false) }} draft={mapDraft}
         change={value => root.setState({ mapText: value })}
-        approval={request => <TimelineApprovalCard key={request.approvalId} compact
+        approval={request => <TimelineApprovalCard key={request.approvalId} beside
           c={{ ...request, pending: true, fixed: request.why === 'fisso' }} />} /> : <>
       {/* Fase design (DS4): LA COLONNA DI LETTURA, come nella chat (fatta a
           mano come fa PageShell: qui la testata è sospesa sul transcript). Il
@@ -565,19 +565,6 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               gap-6 (CC3, fase chat-carattere): 24 px fra le righe, come la chat uno-a-uno
               (RC2 di chat-leggera; prima 12 qui come lì) — la stessa colonna di lettura, lo stesso ritmo */}
           <PageColumn width="reading" className="flex flex-col gap-6 pb-4 pt-16">
-            {/* Q2 (fase squadra): la barra in cima — quante azioni aspettano te e
-                chi le chiede, con «Rivedi tutte» (tavola 1) */}
-            {groupPending.length > 0 && (
-              <div className="rounded-surface bg-card px-4 py-3 shadow-soft" data-testid="team-pending-bar">
-                <Text shrink={false}>
-                  <Text as="span" size="inherit" weight="semibold" shrink={false}><Trans>{groupPending.length} azioni aspettano te</Trans></Text>
-                  <Text as="span" size="inherit" tone="muted" shrink={false}> · {groupPending.slice(0, 3).map((r) => pendingWantsLine(r, i18n)).join(' · ')}{groupPending.length > 3 ? ' · …' : ''}</Text>
-                </Text>
-                <Button variant="ghost" size="sm" className="mt-1" onClick={() => setApprovalsQueueOpen(true)}>
-                  <Trans>Rivedi tutte</Trans>
-                </Button>
-              </div>
-            )}
             {groupMessages.length === 0 && (
               <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nella squadra.</Trans></Text>
             )}
@@ -675,7 +662,9 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               )}
               {target && !everyone && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione.</Trans></Text>}
               {conflict && <Text role="alert" size="small" tone="destructive">{overLimit ? i18n._('rpc.groupRecipients') : <Trans>Controlla il destinatario e le menzioni prima di inviare.</Trans>}</Text>}
-              <ComposerFrame onSend={sendNow} top={sheets.tray}>
+              <ComposerFrame onSend={sendNow} top={sheets.tray} request={<ComposerApproval groupId={group.id} more={
+                <Button variant="ghost" size="sm" data-testid="team-approvals-all" onClick={() => setApprovalsQueueOpen(true)}><Trans>Rivedi tutte</Trans></Button>
+              } />}>
                 <ComposerField dir={readingDirection(text)}
                   aria-label={t`Messaggio`}
                   disabled={sheets.busy}

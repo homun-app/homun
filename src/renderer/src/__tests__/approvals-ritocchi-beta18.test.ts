@@ -165,8 +165,8 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     const card = findAll(treeCard, (n) => n.attrs['data-testid'] === 'card-approvazione')[0]
     expect(card).toBeTruthy()
     expect(textOf(box)).toBe(textOf(card))
-    expect(box.attrs.class?.split(' ')).toContain('max-w-full')
-    expect(box.attrs.class?.split(' ')).not.toContain('max-w-[85%]')
+    // attached to the field, outside its form: no button of a request can send the message
+    for (let up: typeof box | null = box; up; up = up.parent) expect(up.tag).not.toBe('form')
     expect(card.attrs.class?.split(' ')).toContain('w-full')
     const actions = findAll(box, (n) => n.tag === 'button' && ['Consenti', 'Rifiuta'].includes(textOf(n)))
     expect(actions.map(textOf)).toEqual(['Consenti', 'Rifiuta'])

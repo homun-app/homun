@@ -19,6 +19,7 @@ import {
 import { useDraftActions } from '../lib/use-draft-actions'
 import { api, useStore } from '../store'
 import { ResumeRequest } from './ApprovalCard'
+import { FileRequest, fileFacts } from './FileRequest'
 import { DraftConnection } from './DraftConnection'
 import { SettingsGroup } from './settings/SettingsGroup'
 import { SettingsNote, SettingsRow } from './settings/SettingsRow'
@@ -30,8 +31,6 @@ import { Code } from './ui/code'
 import { DataTable, type DataTableColumn } from './ui/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { EmptyState } from './ui/empty-state'
-import { File } from './ui/glyphs'
-import { Icon } from './ui/icon'
 import { ListGroup } from './ui/list-group'
 import { ListRow } from './ui/list-row'
 import { PageHeader } from './ui/page-header'
@@ -72,34 +71,6 @@ function timeAgo(when: number, now: number): MessageDescriptor {
 }
 
 type ApprovalsView = 'richieste' | 'registro'
-
-function FileDetails({ r }: { r: ApprovalsCenterRow }) {
-  const { t } = useLingui()
-  const file = r.meta?.fileWrite as { shortPath?: string; replacing?: boolean; size?: number } | undefined
-  const path = file?.shortPath && markHiddenCharacters(file.shortPath)
-  const name = path?.split('/').pop()
-  const folder = path && name ? path.slice(0, -name.length - 1).replaceAll('/', ' › ') : undefined
-  // Only replace the standard summary if all its facts are available.
-  const standard = (r.meta?.ui as { id?: string } | undefined)?.id === 'card.fileWrite'
-  if (!path || !folder || !name || file?.replacing == null || file.size == null) {
-    return <Text>{markHiddenCharacters(r.phrase)}</Text>
-  }
-  return (
-    <Row gap="none" align="start" className="gap-nav-inset">
-      <Icon icon={File} className="mt-px shrink-0 text-muted-foreground" />
-      <div>
-        <Text className="text-chat" title={path}>{name}</Text>
-        <Text size="small" tone={file.replacing ? 'waiting' : 'muted'}>
-          {file.replacing
-            ? t`Sostituisce il file esistente nella cartella ${folder}. Il file precedente va nel Cestino.`
-            : t`File nuovo, nella cartella ${folder}`}
-          {' '}<Trans>({file.size} byte)</Trans>
-        </Text>
-        {!standard && r.phrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
-      </div>
-    </Row>
-  )
-}
 
 function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; count: string }) {
   const { i18n, t } = useLingui()
@@ -191,7 +162,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
           {r.why && <Text as="span" size="small" tone="waiting">{i18n.t(WHY_LABEL[r.why]!)}</Text>}
           {r.fromSubagent && <Text as="span" size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
         </Row>}
-        {r.tool === 'scrivi_file' ? <FileDetails r={r} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
+        {fileFacts(r.meta) ? <FileRequest meta={r.meta} phrase={(r.meta?.ui as { id?: string } | undefined)?.id === 'card.fileWrite' ? undefined : r.phrase} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
         {typeof input?.command === 'string' && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(input.command)}</Code>}
         {r.preview && (
           <div>

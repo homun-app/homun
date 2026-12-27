@@ -492,7 +492,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     expect(textOf(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')))).toBe('2 min · sempre a te')
     expectHasAll(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')), ['text-small', 'text-muted-foreground'])
     expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Consenti una volta'), ['h-control', 'rounded-button', 'bg-primary'])
-    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta'), ['h-control', 'rounded-button', 'text-destructive'])
+    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
     expect(withTestid(card, 'approval-mission')).toHaveLength(0)
     // la seconda: sito interattivo → la missione c'è, secondaria, col suo titolo
     const missione = withTestid(cards[1]!, 'approval-mission')

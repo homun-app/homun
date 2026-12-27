@@ -50,7 +50,10 @@ describe('CM4: la card di scrivi_file', () => {
     // non esiste un «Mac collegato»: è il Mac dell'utente
     expect(t).toContain('vuole scrivere un file sul tuo Mac')
     expect(t).not.toContain('Mac collegato')
-    expect(t).toContain('~/Fatture/nota.md')
+    // the name first, then where it goes; the whole path at the pointer
+    expect(t).toContain('nota.md')
+    expect(t).toContain('~ › Fatture')
+    expect(byTestid(card, 'file-write-path')[0]!.attrs.title).toBe('~/Fatture/nota.md')
     // la riga tecnica dell'entry (nome interno, percorso e dimensione ripetuti, il trattino appeso) NON sta nella card
     expect(t).not.toContain('scrivi_file')
     expect(t).not.toMatch(/—/)

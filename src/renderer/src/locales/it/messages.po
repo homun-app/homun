@@ -119,7 +119,7 @@ msgid "skill.metadataInvalid"
 msgstr "«metadata» dev'essere una mappa di stringhe (ogni valore una stringa)."
 
 #. placeholder {0}: file.size
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/FileRequest.tsx
 msgid "({0} byte)"
 msgstr "({0} byte)"
 
@@ -276,21 +276,16 @@ msgstr "{0} ›"
 msgid "{0} / {1} per M"
 msgstr "{0} / {1} per M"
 
-#. placeholder {0}: groupPending.length
+#. placeholder {0}: c.agentName
 #: src/renderer/src/components/TeamChat.tsx
-msgid "{0} azioni aspettano te"
-msgstr "{0} azioni aspettano te"
-
-#. placeholder {0}: fileWrite.size ?? 0
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "{0} byte"
-msgstr "{0} byte"
+msgid "{0} chiede a te"
+msgstr "{0} chiede a te"
 
 #. placeholder {0}: fmtBytes(p.bytes)
 #. placeholder {0}: fmtBytes(row.bytes)
 #. placeholder {0}: i + 1
-#. placeholder {1}: ordered.length
 #. placeholder {1}: progress.total
+#. placeholder {1}: rows.length
 #. placeholder {1}: totalOf(p.bytes, p.total)
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ComposerApproval.tsx
@@ -2539,10 +2534,6 @@ msgstr "chiave per la ricerca web di Ollama"
 msgid "chiave salvata (nel vault)"
 msgstr "chiave salvata (nel vault)"
 
-#: src/renderer/src/components/TeamChat.tsx
-msgid "chiede a te"
-msgstr "chiede a te"
-
 #: src/renderer/src/lib/activity.ts
 msgid "chiede a un aiutante…"
 msgstr "chiede a un aiutante…"
@@ -2608,18 +2599,10 @@ msgstr "chiede un pagamento o un acquisto"
 msgid "notify.approvalBodyOther"
 msgstr "chiede un'altra azione"
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "chiede un'azione"
-msgstr "chiede un'azione"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notify.approvalBodyTeam"
 msgstr "chiede un'azione della squadra"
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "chiede un'azione di squadra"
-msgstr "chiede un'azione di squadra"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
@@ -4698,13 +4681,10 @@ msgstr "File non leggibile. Controlla il formato e la protezione del documento."
 msgid "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
 msgstr "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
 
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "File nuovo"
-msgstr "File nuovo"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "File nuovo, nella cartella {folder}"
-msgstr "File nuovo, nella cartella {folder}"
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
+msgid "File nuovo, nella cartella {0}"
+msgstr "File nuovo, nella cartella {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5666,10 +5646,6 @@ msgstr "Il file è diverso. Seleziona la versione originale."
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Il file è vuoto."
 msgstr "Il file è vuoto."
-
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "Il file precedente va nel Cestino: si può ripristinare."
-msgstr "Il file precedente va nel Cestino: si può ripristinare."
 
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Il file resta sul computer. Alla squadra arrivano solo riferimento ed estratto."
@@ -11130,13 +11106,10 @@ msgstr "sorgente non valida: usa owner/repo di GitHub oppure un URL git https"
 msgid "Sostituire «{name}»?"
 msgstr "Sostituire «{name}»?"
 
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "Sostituisce il file esistente"
-msgstr "Sostituisce il file esistente"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Sostituisce il file esistente nella cartella {folder}. Il file precedente va nel Cestino."
-msgstr "Sostituisce il file esistente nella cartella {folder}. Il file precedente va nel Cestino."
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
+msgid "Sostituisce il file esistente nella cartella {0}. Il file precedente va nel Cestino."
+msgstr "Sostituisce il file esistente nella cartella {0}. Il file precedente va nel Cestino."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -12312,10 +12285,6 @@ msgstr "VS Code"
 msgid "approval.useAppUrl"
 msgstr "Vuole aprire {host} nel tuo browser."
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole aprire un sito"
-msgstr "vuole aprire un sito"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.composioProxy"
@@ -12325,10 +12294,6 @@ msgstr "Vuole chiamare direttamente l’API di un’app collegata (richiesta HTT
 #: src/shared/ui-messages.ts
 msgid "approval.composioConnect"
 msgstr "Vuole collegare o cambiare le app connesse tramite Composio"
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole compilare un modulo con i tuoi dati"
-msgstr "vuole compilare un modulo con i tuoi dati"
 
 #: src/renderer/src/lib/approval-app.ts
 msgid "Vuole fare azioni che non si possono annullare su {apps}."
@@ -12344,27 +12309,15 @@ msgstr "Vuole fare questa azione su {0}."
 msgid "Vuole fare un'azione che non si può annullare su {0}."
 msgstr "Vuole fare un'azione che non si può annullare su {0}."
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole inviare verso fuori"
-msgstr "vuole inviare verso fuori"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.composioTrust"
 msgstr "Vuole leggere da un’app di Composio che questo turno non ha ancora usato, dopo che c’è entrato contenuto non fidato"
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole pagare"
-msgstr "vuole pagare"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.useApp"
 msgstr "Vuole usare {app} sul tuo Mac."
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole usare il tuo Mac"
-msgstr "vuole usare il tuo Mac"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Vuota"

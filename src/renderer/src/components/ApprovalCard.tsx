@@ -32,7 +32,7 @@
 // quello del guscio: i blocchi a 8 px, le azioni a 16. Stesse RPC, stessi
 // testi, stessi testid.
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowDown } from 'lucide-react'
@@ -48,12 +48,14 @@ import { approvalAppOf, approvalTitleOf, approvalReasonPhrase, approvalTechnical
 import { accountLabelOf } from '../lib/apps-view'
 import { toolDisplayName } from '../../../shared/tool-names'
 import type { TranscriptEntry } from '../../../shared/types'
-import { visibleApprovalsRows } from '../lib/approvals-center'
+import { requestsOfChat, visibleApprovalsRows } from '../lib/approvals-center'
 import { DecidedRow } from './DecidedRow'
+import { FileRequest, fileFacts } from './FileRequest'
 import { Button, buttonVariants } from './ui/button'
 // K3 (fase conversione-chat): la card è LOGICA sopra il guscio (ChatCard) e i pezzi del catalogo
 import { ChatCard, CardBlock } from './ui/chat-card'
 import { Code } from './ui/code'
+import { ComposerRequest } from './ui/composer'
 import { Tag } from './ui/tag'
 import { Disclosure } from './ui/disclosure'
 import { TechDetails } from './ui/tech-details'
@@ -108,7 +110,7 @@ export function ApprovalRequestContent({
   fromSubagent = false,
   readOnly = false,
   squad = false,
-  docked = false,
+  docked,
   testId
 }: {
   entry: TranscriptEntry
@@ -119,7 +121,8 @@ export function ApprovalRequestContent({
   /** il riquadro lo sa dalla riga del centro (r.squad): vale come meta.squadId
    *  per le scelte del modello unico (la missione) */
   squad?: boolean
-  docked?: boolean
+  /** attached to the writing field: who asks and, with more than one, which one of them */
+  docked?: { portrait: ReactNode; step?: ReactNode }
   /** K3: il testid del guscio (la card dei messaggi: «card-approvazione»; il riquadro: «composer-approval-card») */
   testId?: string
 }) {
@@ -267,16 +270,10 @@ export function ApprovalRequestContent({
   // R1: le BOZZE si decidono col campo della bozza (come il centro): qui il
   // rinvio, mai Consenti/Rifiuta che non saprebbero cosa fare
   const isDraft = ((entry.meta?.message as { type?: string } | null)?.type) === 'draft'
-  // fase cartelle-mac (CM4): la card di scrivi_file — percorso, dimensione,
-  // prime righe e «file nuovo»/«sostituisce» dal meta; solo Consenti e Rifiuta
-  const fileWrite = entry.meta?.fileWrite as { shortPath?: string; size?: number; preview?: string[]; replacing?: boolean } | undefined
+  // a file on the Mac offers only yes and no
+  const fileWrite = entry.meta?.fileWrite !== undefined
 
-  return (
-    <ChatCard
-      tone="waiting"
-      className={docked ? 'max-w-full' : undefined}
-      titoloGrande
-      titolo={tool === 'screen_read' ? <Trans id="screen.title">Schermo del bot</Trans> : tool === 'update_state' && st?.target === 'delivery_zone'
+  const titolo = tool === 'screen_read' ? <Trans id="screen.title">Schermo del bot</Trans> : tool === 'update_state' && st?.target === 'delivery_zone'
         ? <Trans id="delivery.title">Fuso di consegna</Trans>
         : tool === 'update_state' && st?.target === 'member_model'
         ? <Trans id="team.modelProposal">{agentName} propone un cambio di modello</Trans>
@@ -285,9 +282,8 @@ export function ApprovalRequestContent({
         ? <Trans>Aprire <b>{markHiddenCharacters(useApp.host)}</b> nel tuo browser</Trans>
         : useApp?.kind === 'app' && useApp.app
           ? <Trans>{agentName} vuole usare {useApp.app} sul tuo Mac</Trans>
-          : (resolvedTitle ?? i18n.t(approvalAskTitle(tool, entry.meta, agentName, activeLang)))}
-      testId={testId}
-      azioni={!readOnly && status === 'pending'
+          : (resolvedTitle ?? i18n.t(approvalAskTitle(tool, entry.meta, agentName, activeLang)))
+  const azioni = !readOnly && status === 'pending'
         ? (isDraft
             // le bozze si decidono col campo della bozza: qui il rinvio al centro
             ? (
@@ -303,9 +299,8 @@ export function ApprovalRequestContent({
                   >
                     {tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans> : tool === 'update_state' && st?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans> : tool === 'update_state' && st?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans> : isRoutine && st?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti</Trans>}
                   </Button>
-                  {/* K3, difetto (e): una regola sola, quella del catalogo — «Rifiuta» è destructive (Button), come nel centro «Da approvare» e nella coda della squadra */}
                   <Button
-                    variant="destructive"
+                    variant="secondary"
                     onClick={() => { resolve(entry.agentId, approvalId!, 'deny', 'once', 'chat'); refreshSquadData({ forceBadges: true }) }}
                   >
                     <Trans>Rifiuta</Trans>
@@ -354,22 +349,10 @@ export function ApprovalRequestContent({
                   )}
                 </>
               ))
-        : undefined}
-    >
-      {fileWrite && (
-        // fase cartelle-mac (CM4): il corpo della card di scrivi_file — pezzi del catalogo soli
-        <CardBlock testId="file-write" className="flex flex-col gap-2">
-          <Tag tone={fileWrite.replacing ? 'waiting' : 'ok'}>{fileWrite.replacing ? <Trans>Sostituisce il file esistente</Trans> : <Trans>File nuovo</Trans>}</Tag>
-          <Code testId="file-write-path">{markHiddenCharacters(fileWrite.shortPath ?? '')}</Code>
-          <Text size="small" tone="muted"><Trans>{fileWrite.size ?? 0} byte</Trans></Text>
-          {Array.isArray(fileWrite.preview) && fileWrite.preview.length > 0 && (
-            <Code aCapo tone="card" testId="file-write-preview" className="max-h-40">{markHiddenCharacters(fileWrite.preview.join('\n'))}</Code>
-          )}
-          {fileWrite.replacing && (
-            <Text size="small" tone="muted"><Trans>Il file precedente va nel Cestino: si può ripristinare.</Trans></Text>
-          )}
-        </CardBlock>
-      )}
+        : undefined
+  const corpo = (
+    <>
+      <FileRequest meta={entry.meta} preview />
       {(fromSubagent || composioAction || composioBatch) && (
         <div className="flex flex-col gap-1">
           {fromSubagent && <Text size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
@@ -429,7 +412,7 @@ export function ApprovalRequestContent({
           fase cartelle-mac (CM4): la card di scrivi_file NON ha la riga del
           motivo — è il testo dell'entry (card.fileWrite: nome interno,
           percorso e dimensione che il corpo già mostra, il trattino appeso) */}
-      {!fileWrite && (composioBatch && composioBatch.reason === 'trust' && reasonText && reasonText !== tool ? (
+      {!fileFacts(entry.meta) && (composioBatch && composioBatch.reason === 'trust' && reasonText && reasonText !== tool ? (
         <Text tone="muted">{reasonText}</Text>
       ) : humanReason ? (
         <Text tone="muted">{i18n.t(humanReason)}</Text>
@@ -465,31 +448,38 @@ export function ApprovalRequestContent({
       {secretRefs.length > 0 && (
         <Text size="small" tone="muted"><Trans>Credenziali usate: {secretRefs.join(', ')}</Trans></Text>
       )}
-    </ChatCard>
+    </>
   )
+  if (docked) return <ComposerRequest {...docked} title={titolo} actions={azioni} testId={testId}>{corpo}</ComposerRequest>
+  return <ChatCard tone="waiting" titoloGrande titolo={titolo} azioni={azioni} testId={testId}>{corpo}</ChatCard>
 }
 
-/**
- * R1 (fase ritocchi-beta18): porta il fuoco sul riquadro della richiesta
- * sopra il campo di scrittura — il clic sulla riga compatta nei messaggi.
- */
-export function focusComposerApproval(): void {
+/** Brings that request up in the writing field, with the focus. */
+function showRequest(approvalId: string): void {
   if (typeof document === 'undefined') return
+  const s = useStore.getState()
+  const index = requestsOfChat(visibleApprovalsRows(s.approvalsAll, s.approvalsSnoozed, Date.now()), { botId: s.activeId, groupId: s.openGroupId })
+    .findIndex((r) => r.approvalId === approvalId)
+  if (index >= 0) s.setComposerApprovalIndex(index)
   const el = document.querySelector('[data-testid="composer-approval"]') as HTMLElement | null
   el?.scrollIntoView({ block: 'center' })
   el?.focus()
 }
 
-/** La riga compatta che prende il posto della card nei messaggi finché la richiesta è in attesa (R1). */
-function CompactApprovalRow() {
+/** Is this request attached to the writing field of the open chat? Then it is decided there, and only there. */
+export function useDocked(approvalId: string | undefined): boolean {
+  return useStore((s) => requestsOfChat(visibleApprovalsRows(s.approvalsAll, s.approvalsSnoozed, Date.now()), { botId: s.activeId, groupId: s.openGroupId })
+    .some((r) => r.approvalId === approvalId))
+}
+
+/** What stays in the messages while the request waits in the writing field. */
+export function CompactApprovalRow({ approvalId }: { approvalId: string }) {
   return (
-    // DS4: la riga di sistema che apre — il bottone del sistema, ghost, 32, col
-    // testo di una riga di sistema — la stessa delle righe decise (K3: Disclosure)
     <Disclosure
       segno={<ArrowDown className="size-4" aria-hidden="true" />}
       testo={<Trans>In attesa della tua scelta · qui sotto</Trans>}
       testId="approval-compact-row"
-      onClick={focusComposerApproval}
+      onClick={() => showRequest(approvalId)}
     />
   )
 }
@@ -498,12 +488,10 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
   // fase 17c (C6): la schedule in linguaggio naturale nella lingua attiva
   const activeLang = i18n.locale === 'en' ? 'en' : 'it'
   const agents = useStore((s) => s.agents)
-  const activeId = useStore((s) => s.activeId)
-  const approvalsAll = useStore((s) => s.approvalsAll)
   const asked = entry.meta?.approvalId
   // the queue knows the parent of a helper, whichever chat is open
   const botId = useStore((s) => s.approvalsAll.find((r) => r.approvalId === asked)?.botId ?? cardBotId(s, entry.agentId))
-  const approvalsSnoozed = useStore((s) => s.approvalsSnoozed)
+  const docked = useDocked(asked as string | undefined)
   const approvalId = entry.meta?.approvalId as string | undefined
   const status = (entry.meta?.status as string | undefined) ?? 'pending'
   // AH2 (fase aiutanti): la card del figlio nella chat del padre porta il
@@ -543,16 +531,7 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
 
   if (!approvalId) return null
 
-  // R1 (fase ritocchi-beta18): finché la richiesta è in attesa e il riquadro
-  // sopra il campo c'è (il bot aperto ha richieste visibili — le sue o dei
-  // suoi sottoagenti), la card nei messaggi è UNA RIGA COMPATTA: si decide
-  // dal riquadro, un «Consenti» solo
-  // The box above the field belongs to the open chat: a card shown beside it stays whole.
-  const composerVisible = botId === activeId && visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now())
-    .some((r) => r.botId === activeId)
-  if (status === 'pending' && !readOnly && composerVisible) {
-    return <CompactApprovalRow />
-  }
+  if (status === 'pending' && !readOnly && docked) return <CompactApprovalRow approvalId={approvalId} />
 
   const body = (
     <ApprovalRequestContent

@@ -108,7 +108,7 @@ export const OVERLAYS = {
       await s.eval(`document.querySelector('[data-testid="approvals-back"]')?.click(); return true`)
       await s.attendi(`!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 4_000, motivo: 'la coda «Da approvare» si chiuda' })
     }
-    await s.clicTesto('Rivedi tutte', `document.querySelector('[data-testid="team-pending-bar"]')`)
+    await s.clicTesto('Rivedi tutte', `document.querySelector('[data-testid="composer-approval"]')`)
     await s.attendi(`!!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 6_000, motivo: 'la coda «Da approvare» si apra con «Rivedi tutte»' })
   },
   'pannello-libreria': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-library'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
