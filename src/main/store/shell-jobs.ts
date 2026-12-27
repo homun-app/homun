@@ -55,12 +55,14 @@ export interface ShellJob {
   notified: boolean
   /** started when nobody was watching: the wake-up inherits it. Rows from before this was kept count as such */
   automatic: boolean
+  /** the team whose turn started it: the wake-up keeps the team's rules */
+  squad_id?: number | null
 }
 
 interface ShellJobRow {
   id: string; agent_id: string; command: string; description?: string | null; secret_names: string; mode: string
   pid: number | null; log_path: string; started_at: number; status: string
-  exit_code: number | null; finished_at: number | null; awaited: number; notified: number; automatic?: number | null
+  exit_code: number | null; finished_at: number | null; awaited: number; notified: number; automatic?: number | null; squad_id?: number | null
 }
 
 export const SHELL_JOBS_DDL = `
@@ -79,7 +81,8 @@ export const SHELL_JOBS_DDL = `
       awaited INTEGER NOT NULL DEFAULT 0,
       notified INTEGER NOT NULL DEFAULT 0,
       description TEXT,
-      automatic INTEGER
+      automatic INTEGER,
+      squad_id INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_shell_jobs_agent ON shell_jobs(agent_id, status);
   `
@@ -92,21 +95,22 @@ function rowToJob(r: ShellJobRow): ShellJob {
     mode: r.mode === 'host' ? 'host' : 'box', pid: r.pid, log_path: r.log_path,
     started_at: r.started_at, status: r.status as ShellJobStatus,
     exit_code: r.exit_code, finished_at: r.finished_at,
-    awaited: r.awaited === 1, notified: r.notified === 1, automatic: r.automatic !== 0
+    awaited: r.awaited === 1, notified: r.notified === 1, automatic: r.automatic !== 0, squad_id: r.squad_id ?? null
   }
 }
 
-export type NewShellJob = Omit<ShellJob, 'status' | 'exit_code' | 'finished_at' | 'awaited' | 'notified' | 'description' | 'automatic'> & {
+export type NewShellJob = Omit<ShellJob, 'status' | 'exit_code' | 'finished_at' | 'awaited' | 'notified' | 'description' | 'automatic' | 'squad_id'> & {
   description?: string | null
   automatic?: boolean
+  squad_id?: number | null
 }
 
 export function createShellJob(db: DatabaseSync, job: NewShellJob): ShellJob {
   const description = cleanShellDescription(job.description)
   db.prepare(`
-    INSERT INTO shell_jobs(id, agent_id, command, secret_names, mode, pid, log_path, started_at, status, description, automatic)
-    VALUES(?,?,?,?,?,?,?,?, 'running', ?, ?)
-  `).run(job.id, job.agent_id, job.command, JSON.stringify(job.secret_names), job.mode, job.pid, job.log_path, job.started_at, description, job.automatic ? 1 : 0)
+    INSERT INTO shell_jobs(id, agent_id, command, secret_names, mode, pid, log_path, started_at, status, description, automatic, squad_id)
+    VALUES(?,?,?,?,?,?,?,?, 'running', ?, ?, ?)
+  `).run(job.id, job.agent_id, job.command, JSON.stringify(job.secret_names), job.mode, job.pid, job.log_path, job.started_at, description, job.automatic ? 1 : 0, job.squad_id ?? null)
   return getShellJob(db, job.id)!
 }
 

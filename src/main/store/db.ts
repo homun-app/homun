@@ -403,6 +403,7 @@ function initializeStore(db: DatabaseSync): void {
   const shellJobCols = db.prepare("SELECT name FROM pragma_table_info('shell_jobs')").all() as Array<{ name: string }>
   if (!shellJobCols.some((c) => c.name === 'description')) db.exec('ALTER TABLE shell_jobs ADD COLUMN description TEXT')
   if (!shellJobCols.some((c) => c.name === 'automatic')) db.exec('ALTER TABLE shell_jobs ADD COLUMN automatic INTEGER')
+  if (!shellJobCols.some((c) => c.name === 'squad_id')) db.exec('ALTER TABLE shell_jobs ADD COLUMN squad_id INTEGER')
   // Q1 (fase squadra): l'autonomia della squadra — le squadre esistenti (e i
   // valori NULL dei DB appena migrati) valgono 'box', il default della spec
   migrateGroupAutonomy(db)

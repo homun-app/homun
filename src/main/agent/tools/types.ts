@@ -23,6 +23,8 @@ export interface ToolTurnContext {
   confined?: boolean
   /** nobody is watching this turn (a routine, or work it started) */
   automatic?: boolean
+  /** the team this turn belongs to, when it does */
+  squadId?: number
   /** fase cartelle-mac (CM5): le cartelle concesse per questo turno («Solo questa volta»), in memoria: cerca_file e leggi_file le vedono come collegate */
   turnFolders?: string[]
   /** fase memoria-engramma (M3): l'id dell'entry che apre il turno (source homun:chat/<bot>/<entry>) */

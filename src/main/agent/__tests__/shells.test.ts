@@ -175,6 +175,18 @@ describe('notifica SHELL_DONE e riconciliazione al riavvio', () => {
     expect(note.text).toContain('or reply to the user with your final reply text; if there is nothing to report, reply with exactly NO_RESPONSE')
   })
 
+  it('the wake-up belongs to the team whose turn started the command', async () => {
+    const t = testDeps()
+    const squads: unknown[] = []
+    const deps = { ...t.deps, enqueue: (_a: string, _t: string, _m: Record<string, unknown>, _u: boolean, squadId?: number | null) => { squads.push(squadId) } }
+    const started = await startBackgroundShell(AGENT, 'echo ok', {}, [], deps, { squadId: 7 })
+    if (!started.ok) throw new Error('start failed')
+    const exitPath = join(TMP, 'box', 'home', AGENT, '.sandbot/shells', `${started.shellId}.exit`)
+    await vi.waitFor(() => expect(readFileSync(exitPath, 'utf8').trim()).toBe('0'), { timeout: 10_000, interval: 50 })
+    await tickShellJobs(deps)
+    expect(squads).toEqual([7])
+  })
+
   it('the wake-up remembers whether anybody was there when the command started', async () => {
     for (const automatic of [true, false]) {
       const t = testDeps()

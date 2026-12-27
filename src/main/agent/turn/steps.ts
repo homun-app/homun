@@ -4526,6 +4526,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             assertAttempt()
             if (st.contaminated || midTurnDeliveries.get(agentId)?.length) throw Error('Changed request')
           }) } : {}),
+          ...(squad ? { squadId: squad.id } : {}),
           ...(approvedZone ? { applyDeliveryZone: (owner: string, args: Record<string, unknown>) => approvedZone!(owner, args, () => {
             assertAttempt()
             ctx.controller.signal.throwIfAborted()
