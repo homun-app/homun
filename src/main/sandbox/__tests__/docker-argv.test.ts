@@ -302,7 +302,8 @@ describe('il launcher del browser: argv PURI con TUTTI i flag obbligatori e NESS
     expect(child).toContain('--headless')
     expect(child).toContain('--isolated')
     expect(child[child.indexOf('--viewport-size') + 1]).toBe('1280x800')
-    expect(child[child.indexOf('--idle-timeout') + 1]).toBe('600000')
+    // a helper can wait 30 minutes for the person too: the daemon still closes it after 10 idle minutes
+    expect(child[child.indexOf('--idle-timeout') + 1]).toBe('3600000')
     expect(child[child.indexOf('--output-dir') + 1]).toBe('/browser/agent_x/output-sub_x')
   })
 

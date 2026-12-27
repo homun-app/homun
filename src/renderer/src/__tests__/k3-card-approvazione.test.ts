@@ -26,8 +26,8 @@ const classes = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s
 const rigaDecisa = (status: string): string => textOf(findAll(albero(ApprovalCard, { entry: COMANDO(status) }), (n) => n.tag === 'button')[0]!)
 
 describe('K3 (c): la card scaduta dice una frase del catalogo, mai lo stato grezzo', () => {
-  it('scaduta: «Scaduta: il bot non aspetta più» — la stessa frase della presa di controllo scaduta — e mai «expired»', () => {
-    expect(rigaDecisa('expired')).toContain('Scaduta: il bot non aspetta più')
+  it('scaduta: dice che nessuno ha risposto e che non è partita, mai «expired»', () => {
+    expect(rigaDecisa('expired')).toContain('Scaduta senza risposta, non eseguita')
     expect(rigaDecisa('expired')).not.toContain('expired')
   })
 

@@ -156,6 +156,37 @@ describe('esiti e cursore', () => {
     expect(GROUP_TURN_TIMEOUT_MS).toBe(5 * 60_000)
   })
 
+  it('the time spent waiting for the person does not count for the turn', async () => {
+    const { waitForAnswer } = await import('../../main/agent/approval-wait')
+    const { bot, g, u1 } = fixture()
+    const job = jobFor(bot.id, g, u1.id)
+    const interrupts: string[] = []
+    const armed: number[] = []
+    let fire = (): void => undefined
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now')
+    const approvals = new Map<string, (d: 'allow' | 'deny' | 'superseded' | 'cancelled') => void>()
+    await runGroupTurnJob(db(), {
+      ...deps([]),
+      interrupt: (id) => interrupts.push(id),
+      armTimeout: (cb, ms) => { armed.push(ms); fire = cb; return () => undefined },
+      runTurn: async () => {
+        clock.mockReturnValue(now + 60_000)
+        const answer = waitForAnswer(bot.id, approvals, 'a1')
+        clock.mockReturnValue(now + 5 * 60_000)
+        fire()
+        expect(interrupts).toEqual([])
+        approvals.get('a1')!('allow')
+        await answer
+        clock.mockReturnValue(now + 9 * 60_000)
+        fire()
+      }
+    }, job, emit)
+    clock.mockRestore()
+    expect(armed).toEqual([5 * 60_000, 4 * 60_000])
+    expect(interrupts).toEqual([bot.id])
+  })
+
   it('SKIPPED: gruppo sparito, membro non più dentro, niente messaggi nuovi', async () => {
     const { bot, coord, g, u1 } = fixture()
     const gone = jobFor(bot.id, { id: 99999 }, u1.id)

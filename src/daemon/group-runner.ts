@@ -1,3 +1,4 @@
+import { answerWaitMs } from '../main/agent/approval-wait'
 import { formatUi, uiLanguage } from '../main/ui-language'
 import { UI } from '../shared/ui-messages'
 import { ui } from '../shared/ui-text'
@@ -400,10 +401,23 @@ export async function runGroupTurnJob(
 
   // scadenza del turno: 5 minuti, poi si interrompe il membro e vale TIMEOUT
   let timedOut = false
-  const cancelTimer = deps.armTimeout(() => {
-    timedOut = true
-    deps.interrupt(p.memberId)
-  }, assignment ? ASSIGNMENT_TIMEOUT_MS : GROUP_TURN_TIMEOUT_MS)
+  // The time spent waiting for the person is given back.
+  let waited = answerWaitMs(p.memberId)
+  let disarm: () => void = () => undefined
+  const arm = (ms: number): void => {
+    disarm = deps.armTimeout(() => {
+      const more = answerWaitMs(p.memberId) - waited
+      if (more > 0) {
+        waited += more
+        arm(more)
+        return
+      }
+      timedOut = true
+      deps.interrupt(p.memberId)
+    }, ms)
+  }
+  arm(assignment ? ASSIGNMENT_TIMEOUT_MS : GROUP_TURN_TIMEOUT_MS)
+  const cancelTimer = (): void => disarm()
 
   const postsBefore = win.lastId
   // Once its message is out the coordinator only closes the turn, and the outcome is already SENT:

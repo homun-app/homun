@@ -32,6 +32,7 @@
 // quello del guscio: i blocchi a 8 px, le azioni a 16. Stesse RPC, stessi
 // testi, stessi testid.
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowDown } from 'lucide-react'
@@ -580,13 +581,13 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
             ? i18n.t(msg`Annullato (interrupt)`)
             : status === 'expired'
               // K3, difetto (c): la richiesta è scaduta senza risposta — la frase del catalogo (la stessa della presa di controllo scaduta)
-              ? i18n.t(msg`Scaduta: il bot non aspetta più`)
+              ? i18n.t(msg`Scaduta senza risposta, non eseguita`)
               // uno stato che il catalogo non conosce non si mostra com'è: la richiesta è chiusa
               : i18n.t(msg`Chiusa`)
     // R6 (use-app · ritocchi): la riga decisa dice l'APP o l'HOST, col modello
     // puro della card — «Consentito una volta · Safari», non «· Computer e schermo»
     const useAppSummary = tool === 'use-app' ? useAppDecidedSummary(input) : null
-    return (
+    const row = (
       <DecidedRow
         ok={status === 'allowed'}
         label={rowLabel}
@@ -598,9 +599,31 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
         {body}
       </DecidedRow>
     )
+    if (readOnly || status !== 'expired' || !entry.meta?.resume || entry.meta.resumed) return row
+    return <>{row}<ResumeRequest agentId={entry.agentId} entryId={entry.id} /></>
   }
 
   return body
+}
+
+/** «Riprendi» an expired request: the bot starts again and asks again. A second click does nothing: the daemon decides. */
+export function ResumeRequest({ agentId, entryId, onDone }: { agentId: string; entryId: number; onDone?: () => void }) {
+  const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
+  return (
+    <div className="flex items-center gap-2">
+      <Button
+        variant="secondary" size="sm" data-testid="approval-resume" disabled={state === 'sending'}
+        onClick={() => {
+          setState('sending')
+          void api.turnRetry(agentId, entryId).then((r) => {
+            setState(r?.ok ? 'idle' : 'failed')
+            if (r?.ok) onDone?.()
+          }).catch(() => setState('failed'))
+        }}
+      ><Trans>Riprendi</Trans></Button>
+      {state === 'failed' && <Text size="caption" tone="destructive" role="alert"><Trans>Operazione non riuscita.</Trans></Text>}
+    </div>
+  )
 }
 
 /** R1: il dominio del grant di sito per la riga decisa (senza importare il modello della card). */

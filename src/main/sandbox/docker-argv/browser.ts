@@ -390,7 +390,7 @@ export function browserMcpFlags(agentId: string, proxyPort: number, opts: { chil
     // fase 19a (V2): col desktop aperto la chiusura la decide il daemon (il
     // timer nostro è SOSPESO con vista/controllo in corso): il server del
     // principale sale a 60 minuti di rete di sicurezza; i figli restano a 10
-    '--idle-timeout', String(opts.child ? BROWSER_IDLE_MS : BROWSER_SERVER_IDLE_MS),
+    '--idle-timeout', String(BROWSER_SERVER_IDLE_MS),
     '--config', PLAYWRIGHT_MCP_CONFIG
   ]
 }

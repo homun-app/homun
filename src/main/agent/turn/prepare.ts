@@ -20,7 +20,7 @@ import * as permissions from '../permissions'
 import { listProviders } from '../providers'
 import { buildTurnMessages, historyScope, stampedUserContent, visibleReplyEntries } from '../history'
 import { firstReportBlock, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
-import { resumedExternalEvidence, pendingDocuments, planResume, INTERRUPTED_TOOL_RESULT } from '../resume'
+import { resumedExternalEvidence, pendingDocuments, planResume, neverAnswered, INTERRUPTED_TOOL_RESULT, UNANSWERED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
 import { buildMemorySection } from '../../memory/memory-store'
@@ -180,11 +180,12 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       return 'exit'
     }
     for (const call of plan.interruptedToolCalls) {
+      const unanswered = neverAnswered(call, plan.pendingApprovals)
       const res = ctx.add({
         agentId, kind: 'tool-result', role: 'system', content: call.meta?.name === 'computer_act' && typeof call.meta.actionReceipt === 'string'
           ? call.meta.actionReceipt + ' Screen report interrupted. Do not repeat actions. Observe again.'
-          : INTERRUPTED_TOOL_RESULT,
-        meta: { callId: String(call.meta?.id ?? call.id), interrupted: true }
+          : unanswered ? UNANSWERED_TOOL_RESULT : INTERRUPTED_TOOL_RESULT,
+        meta: { callId: String(call.meta?.id ?? call.id), ...(unanswered ? { notRun: true } : { interrupted: true }) }
       })
       emit({ type: 'entries', agentId, entries: [res] })
     }

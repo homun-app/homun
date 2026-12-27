@@ -1,10 +1,11 @@
 // Le chiusure del turno: scrittura del transcript (add/addBase), card in
 // attesa (awaitCard, askFolderAccess) e consegne all'utente (sendToUser,
 // deliverSend, deliverMessageUser, deliverFinalText). Erano dentro runTurn.
-import { promoteReply, appendEntry, db, updateTask, getSetting, getEntries, type AppendEntry } from '../../store/db'
+import { promoteReply, appendEntry, db, updateTask, updateEntryMeta, getSetting, getEntries, type AppendEntry } from '../../store/db'
 import { deliveryWindowOf, type DeliveryWindowConfig } from '../../../shared/delivery-window'
 import { recordPendingApproval } from '../../store/approvals-center'
 import { noteSeenUrls } from '../seen-urls'
+import { waitForAnswer, type Answer } from '../approval-wait'
 import { toolResultFingerprint, trackToolStreak } from '../loop-guard'
 import { closeSubagent } from '../../store/subagents'
 import { onSubagentTerminal } from '../../../daemon/subagent-ops'
@@ -122,6 +123,26 @@ const taskWorking = (): void => {
   }
 
 /**
+   * Waits for the person and closes the card. A request that expires keeps what is needed to
+   * take it up again, where the bot answers to the person alone: helpers and teams tell who started them.
+   */
+  const awaitAnswer = async (approvalId: string, entryId: number, resumable = true): Promise<Answer> => {
+    const decision = await waitForAnswer(base.agentId, base.run.approvals, approvalId)
+    const { groupTurn, subagent, squadId, agentMessage, taskId } = base.opts
+    if (decision === 'timeout' && resumable && !groupTurn && !subagent && squadId === undefined && !agentMessage) {
+      const meta = getEntries(base.agentId).find((e) => e.id === entryId)?.meta ?? {}
+      updateEntryMeta(entryId, { ...meta, resume: {
+        ...(base.automatic ? { automatic: true } : {}), ...(st.contaminated ? { contaminated: true } : {}), ...(taskId !== undefined ? { taskId } : {})
+      } })
+    }
+    // V2: il meta si RILEGGE e cambia SOLO status — l'RPC può aver già scritto
+    // resolutionMode o esiti (secureinput:submit salva savedOutcome prima di
+    // risolvere) e non vanno persi
+    setApprovalStatus(base.agentId, entryId, approvalStatusOfDecision(decision), base.emit)
+    return decision
+  }
+
+/**
    * Fase 14: una card che ASPETTA la decisione dell'utente (fill, modulo
    * sicuro, contatto, export): crea l'Approval, l'entry che la UI renderizza
    * con la sua forma (kind 'approval' o send-message), attende la decisione
@@ -144,15 +165,7 @@ const taskWorking = (): void => {
     emitNeedsInput(base.agentId, entry, content.slice(0, 80), base.emit)
     taskNeedsInput()
     setStatus(base.agentId, 'paused-for-approval', base.emit)
-    const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-      base.run.approvals.set(approval.id, (d) => resolve(d))
-      setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-    })
-    base.run.approvals.delete(approval.id)
-    // V2: il meta si RILEGGE e cambia SOLO status — l'RPC può aver già scritto
-    // resolutionMode o esiti (secureinput:submit salva savedOutcome prima di
-    // risolvere) e non vanno persi
-    setApprovalStatus(base.agentId, entry.id, approvalStatusOfDecision(decision), base.emit)
+    const decision = await awaitAnswer(approval.id, entry.id)
     taskWorking()
     setStatus(base.agentId, 'thinking', base.emit)
     return decision
@@ -433,5 +446,5 @@ const taskWorking = (): void => {
     })
     base.emit({ type: 'groups' })
   }
-  return { addTimelineRow, addBase, add, failSubagent, taskNeedsInput, taskWorking, awaitCard, askFolderAccess, sendToUser, deliverSend, deliverMessageUser, deliverFinalText }
+  return { addTimelineRow, addBase, add, failSubagent, taskNeedsInput, taskWorking, awaitAnswer, awaitCard, askFolderAccess, sendToUser, deliverSend, deliverMessageUser, deliverFinalText }
 }

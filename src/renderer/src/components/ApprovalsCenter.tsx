@@ -31,9 +31,11 @@ import type { MessageDescriptor } from '@lingui/core'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { api, useStore } from '../store'
 import { DraftConnection } from './DraftConnection'
+import { ResumeRequest } from './ApprovalCard'
+import { toolDisplayName } from '../../../shared/tool-names'
 import { useDraftActions } from '../lib/use-draft-actions'
 import type { SendMessagePayload, ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
-import { visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, registroModel, groupRegistroByDay, REGISTRO_FILTERS, type ApprovalsGroup, type RegistroRow } from '../lib/approvals-center'
+import { visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, registroModel, groupRegistroByDay, REGISTRO_FILTERS, expiredToResume, type ApprovalsGroup, type RegistroRow } from '../lib/approvals-center'
 // A1 (fase approvazioni-chiare): il modello UNICO delle scelte, come la card
 import { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, type ApprovalChoice } from '../lib/approval-app'
 // A2: i nomi dei consensi e il raggruppamento per bot (come Impostazioni › Approvazioni)
@@ -44,6 +46,8 @@ import { FilterChipsScelta } from './ui/filter-chips'
 import { DataTable, Cell, CellStack, type DataTableColumn } from './ui/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { FlatList, FlatRow } from './ui/flat-list'
+import { ListGroup } from './ui/list-group'
+import { ListRow } from './ui/list-row'
 import { PageHeader } from './ui/page-header'
 import { PageShell } from './ui/page-shell'
 import { Section } from './ui/section'
@@ -382,9 +386,10 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
     })
   }
   useEffect(() => {
-    if (approvalsView === 'registro' && !registroInitial) reloadRegistro()
+    // The expired requests of the first tab come from the same log.
+    if (!registroInitial) reloadRegistro()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [approvalsView])
+  }, [approvalsView, approvalsAll])
   const now = Date.now()
   const rows = visibleApprovalsRows(approvalsAll, approvalsSnoozed, now)
   const counts = approvalsFilterCounts(rows)
@@ -392,6 +397,7 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const grouped = groupApprovalsRows(filtered)
   const bots = new Set(rows.map((r) => r.botId)).size
   const registro = approvalsView === 'registro'
+  const expired = expiredToResume(log ?? [], now)
 
   // aperto su UNA richiesta (dal riquadro o dalla notifica): la card entra e
   // si evidenzia una volta sola
@@ -472,6 +478,18 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
         ) : (
           <>
             {grouped.map((g) => <GroupSection key={g.kind === 'squad' ? `s${g.squad!.id}` : `b${g.bot!.botId}`} g={g} now={now} />)}
+            {expired.length > 0 && (
+              <ListGroup titolo={<Trans>Scadute senza risposta</Trans>}>
+                {expired.map((r) => (
+                  <ListRow
+                    key={r.key}
+                    titolo={r.resume!.what ? `${toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}: ${markHiddenCharacters(r.resume!.what)}` : markHiddenCharacters(r.phrase)}
+                    sottotitolo={<Trans>{r.botName} · non eseguita, scaduta da {timeAgo(r.at, now)}</Trans>}
+                    azione={<ResumeRequest agentId={r.agentId} entryId={r.resume!.entryId} onDone={reloadRegistro} />}
+                  />
+                ))}
+              </ListGroup>
+            )}
             {/* la rassicurazione in fondo all'elenco: l'azione «Registro di oggi» sta in testata */}
             <div className="flex items-center gap-3 rounded-surface bg-muted/50 p-4">
               <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />

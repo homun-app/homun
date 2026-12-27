@@ -99,6 +99,14 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
     const e = r.prepare('SELECT agent_id,content FROM entries WHERE id = ?').get(entryId) as { agent_id:string, content: string } | undefined
     return e ? openChatText(r, 'entries', e.agent_id, entryId, e.content) : ''
   }
+  const resumeOf = (entryId: number | null): Pick<ApprovalLogRow, 'resume'> => {
+    if (entryId == null) return {}
+    const e = r.prepare('SELECT agent_id,meta FROM entries WHERE id = ?').get(entryId) as { agent_id: string; meta: string | null } | undefined
+    const meta = e?.meta ? JSON.parse(openChatMeta(r, e.agent_id, entryId, e.meta)) as { resume?: unknown; resumed?: unknown; keys?: string[]; input?: { command?: unknown } } : null
+    if (!meta?.resume || meta.resumed) return {}
+    const command = meta.input?.command
+    return { resume: { entryId, what: typeof command === 'string' ? command : (meta.keys ?? []).join(', ') } }
+  }
   const out: ApprovalLogRow[] = []
   for (const row of decided) {
     out.push({
@@ -114,6 +122,7 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
       via: row.decided_via,
       allowedBy: null,
       at: Number(row.at),
+      ...(row.decision === 'expired' ? resumeOf(row.entry_id) : {}),
       legacy: row.decision == null
     })
   }

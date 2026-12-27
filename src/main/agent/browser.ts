@@ -57,6 +57,7 @@ import { parseBrowserPidFile, parsePidBootRead } from './shells'
 // importa browser.ts SOLO dinamicamente: nessun ciclo statico.
 // fase 19a (correzioni 3, M5.3): userControlActive — mai la nota del login
 // mentre l'utente sta accedendo lui sullo schermo del bot.
+import { waitingForAnswer } from './approval-wait'
 import { browserHoldMs, screenBrowserClosed, screenBrowserOpened, userControlActive } from './screen'
 import { randomUUID } from 'node:crypto'
 
@@ -306,7 +307,7 @@ function touchSession(agentId: string, s: BrowserSession): void {
 function armCloseTimer(agentId: string, s: BrowserSession): void {
   clearTimeout(s.closeTimer)
   s.closeTimer = setTimeout(() => {
-    const hold = browserHoldMs(agentId, Date.now())
+    const hold = browserHoldMs(agentId, Date.now()) ?? (waitingForAnswer(agentId) ? 60_000 : null)
     if (hold !== null) {
       // sospeso: ci si riprova entro il resto della sospensione (o un minuto)
       s.closeTimer = setTimeout(() => armCloseTimer(agentId, s), Math.min(hold, 60_000))
@@ -1512,6 +1513,25 @@ export async function searchForm(agentId: string, ref: string, page: string): Pr
     const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { function: formFactsProbe, target: ref } })
     const facts = result.isError || s.url !== page || userControlActive(agentId) ? null : parseEvaluateJson(mcpText(result))
     return Array.isArray(facts) && facts.length > 1 && facts.every(f => Array.isArray(f) && f.every(t => typeof t === 'string')) ? formLines(agentId, facts) : null
+  } catch { return null }
+}
+
+/** The page as the person was asked about it: address, text, fields, position, and the element. Null when it cannot be read. */
+export const PAGE_MARK_FN = `(el) => {
+  const fields = Array.from(document.querySelectorAll('input,select,textarea')).map(f => /^(?:checkbox|radio)$/.test(f.type) ? f.checked : f.value)
+  const target = el ? [el.textContent, el.getAttribute('aria-label'), el.value, el.disabled, el.getAttribute('href')] : null
+  const s = JSON.stringify([location.href, document.body && document.body.innerText, fields, scrollX, scrollY, target])
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677) }
+  return (a >>> 0) + ':' + (b >>> 0) + ':' + s.length
+}`
+export async function pageMark(agentId: string, ref?: string): Promise<string | null> {
+  const s = sessions.get(agentId)
+  if (!s || userControlActive(agentId)) return null
+  try {
+    const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { function: PAGE_MARK_FN, ...(ref ? { target: ref } : {}) } })
+    const mark = result.isError ? null : parseEvaluateJson(mcpText(result))
+    return typeof mark === 'string' ? mark : null
   } catch { return null }
 }
 

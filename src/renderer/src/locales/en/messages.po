@@ -13097,3 +13097,21 @@ msgstr "No routine has used it so far"
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "Continueranno nelle routine: {kept} su {total}"
 msgstr "Will keep running in routines: {kept} of {total}"
+
+#: src/renderer/src/components/ApprovalCard.tsx
+msgid "Scaduta senza risposta, non eseguita"
+msgstr "Expired without an answer, not run"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Scadute senza risposta"
+msgstr "Expired without an answer"
+
+#. placeholder {0}: r.botName
+#. placeholder {1}: timeAgo(r.at, now)
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "{0} · non eseguita, scaduta da {1}"
+msgstr "{0} · not run, expired {1} ago"
+
+#: src/renderer/src/lib/opening-rows.ts
+msgid "Riprendo la richiesta scaduta"
+msgstr "Going on with the expired request"

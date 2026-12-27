@@ -32,6 +32,14 @@ export function resumedPage(entries: TranscriptEntry[], opening: number, root: n
   return page
 }
 
+/** The app closed while the person had not answered yet: it certainly did not run. */
+export const UNANSWERED_TOOL_RESULT =
+  'interrupted by a restart while waiting for the user\'s answer: this action was NOT run. If it is still needed, check the current state and make the call again: the user will be asked again.'
+
+/** A screen call may have done its first actions before asking: its outcome stays unknown. */
+export const neverAnswered = (call: TranscriptEntry, pending: readonly TranscriptEntry[]): boolean =>
+  call.meta?.name !== 'computer_act' && pending.some(a => a.id > call.id && a.meta?.tool === call.meta?.name)
+
 /** Result sintetico per una tool-call il cui esito è andato perso con l'interruzione. */
 export const INTERRUPTED_TOOL_RESULT =
   'interrupted by a restart: the outcome is unknown. Check the state before repeating actions with external effects.'

@@ -189,3 +189,7 @@ export function groupRegistroByDay(rows: readonly RegistroRow[], now = Date.now(
   }
   return days
 }
+
+/** Requests nobody answered in the last day, that can still be taken up again. */
+export const expiredToResume = (rows: readonly ApprovalLogRow[], now: number): ApprovalLogRow[] =>
+  rows.filter((r) => r.resume !== undefined && now - r.at < 24 * 3_600_000)

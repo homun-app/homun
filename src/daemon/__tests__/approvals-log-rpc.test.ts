@@ -13,7 +13,7 @@ import { performance } from 'node:perf_hooks'
 const TMP_ROOT = TEST_TMP_BASE + '/'
 
 const {
-  setDataDir, dataDir, db, createAgent, appendEntry, getEntries
+  setDataDir, dataDir, db, createAgent, appendEntry, getEntries, updateEntryMeta
 } = await import('../../main/store/db')
 const {
   recordPendingApproval, approvalLog, recordAutoAllow
@@ -115,6 +115,18 @@ describe('A2: il registro delle approvazioni (tabella approvals)', () => {
       { decision: string; decided_via: string }
     expect(row.decision).toBe('expired')
     expect(row.decided_via).toBe('expired')
+  })
+
+  it('tells which expired requests can still be taken up again, and what they were about', () => {
+    const a = createAgent('Riprende', '')
+    const entryId = pendingCard(a.id, 'ap-riprende')
+    const row = () => approvalLog(100).find((r) => r.approvalId === 'ap-riprende')
+    const meta = { approvalId: 'ap-riprende', tool: 'comando_mac', input: { command: 'git push' }, resume: {} }
+    updateEntryMeta(entryId, meta)
+    setApprovalStatus(a.id, entryId, 'expired', emit)
+    expect(row()?.resume).toEqual({ entryId, what: 'git push' })
+    updateEntryMeta(entryId, { ...meta, status: 'expired', resumed: true })
+    expect(row()?.resume).toBeUndefined()
   })
 
   it('le righe VECCHIE restano coi campi vuoti: il registro le marca «precedenti»', () => {

@@ -768,7 +768,9 @@ const browserState = vi.hoisted(() => ({
    */
   fieldProbe: null as boolean | null,
   /** S1 (fase squadra-sicurezza): l'ultima URL della pagina (default quella di sempre) */
-  lastUrl: null as string | null
+  lastUrl: null as string | null,
+  /** what the page looks like, before and after the answer */
+  mark: 'same' as string | null
 }))
 vi.mock('../browser', async (importOriginal) => {
   const real = await importOriginal<typeof import('../browser')>()
@@ -792,6 +794,7 @@ vi.mock('../browser', async (importOriginal) => {
         : null,
     // fase 12 (0a): il probe interno del tipo di campo, guidato dal test
     fieldIsCredentialRef: async () => browserState.fieldProbe,
+    pageMark: async () => browserState.mark,
     callBrowserTool: async (_agentId: string, tool: string, input: Record<string, unknown>) => {
       browserState.calls.push({ tool, input })
       return {
@@ -1218,6 +1221,44 @@ describe('§5.1+approval: gate asincrono e standing grant esatta', () => {
     // scrive più «Refused by the user»
     expect(res.content).not.toContain('Refused by the user')
     expect(res.content).toContain('Approval expired')
+    // what is left pending can be taken up again from the card
+    expect(h.db.entries.find((e) => e.kind === 'approval')!.meta).toMatchObject({ status: 'expired', resume: {} })
+  })
+
+  it('an expired request of a routine keeps its limits when it is taken up again', async () => {
+    h.db.settings.set('permissions.timeoutMs', 30)
+    h.llm.queue = [
+      { toolCalls: [{ id: 'c1', name: 'run-command', arguments: JSON.stringify({ command: 'curl https://esempio' }) }] },
+      { text: 'annullato' }
+    ]
+    await runTurn(AGENT, 'scarica', emit, undefined, { source: 'routine', title: 'Mattino' })
+    expect(h.db.entries.find((e) => e.kind === 'approval')!.meta).toMatchObject({ status: 'expired', resume: { automatic: true } })
+  })
+
+  it('a late yes on a click counts only if the page is still the same', async () => {
+    browserState.available = true
+    const now = Date.now()
+    for (const [after, clicks] of [['same', 1], ['changed', 0]] as const) {
+      browserState.calls = []
+      browserState.mark = 'same'
+      h.llm.queue = [
+        { toolCalls: [{ id: `p-${after}`, name: 'browser_click', arguments: JSON.stringify({ ref: 'e7', element: 'Paga ora' }) }] },
+        { text: 'fatto' }
+      ]
+      const turn = runTurn(AGENT, 'paga', emit)
+      const card = await vi.waitFor(() => {
+        const e = h.db.entries.find((x) => x.kind === 'approval' && x.meta?.status === 'pending')
+        if (!e) throw new Error('no card yet')
+        return e
+      })
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 20 * 60_000)
+      browserState.mark = after
+      resolveApproval(AGENT, String(card.meta?.approvalId), 'allow', 'once')
+      await turn
+      clock.mockRestore()
+      expect(browserState.calls.filter((c) => c.tool === 'browser_click')).toHaveLength(clicks)
+      if (!clicks) expect(h.db.entries.findLast((e) => e.kind === 'tool-result')!.meta).toMatchObject({ notRun: true })
+    }
   })
 
   it('AH4: scaduta una approval, la STESSA chiamata non riapre una card (risposta in parole) — una DIVERSA sì', async () => {
@@ -1694,8 +1735,9 @@ describe('R1: ripresa del turno dopo crash/retry (payload.entryId)', () => {
     // la tool-call orfana ha ricevuto un tool-result PERSISTITO
     const res = h.db.entries.find((e) => e.kind === 'tool-result')!
     expect(res.content).toContain('interrupted by a restart')
-    expect(res.content).toContain('the outcome is unknown')
-    expect(res.meta?.callId).toBe('c1')
+    // nobody had answered: it certainly did not run, and it can be asked again
+    expect(res.content).toContain('was NOT run')
+    expect(res.meta).toMatchObject({ callId: 'c1', notRun: true })
     // l'approval pending è scaduta e c'è la notice di ripresa
     expect(h.db.entries.find((e) => e.kind === 'approval')!.meta?.status).toBe('expired')
     expect(h.db.entries.some((e) => e.kind === 'notice' && e.content.includes('Turno ripreso dopo un'))).toBe(true)

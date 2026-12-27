@@ -49,6 +49,9 @@ import { isNeverAuto, grantActive } from '../permission-rules'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
+import { LATE_ANSWER_MS } from '../approval-wait'
+
+const PAGE_CHANGED_WHILE_WAITING = 'The page changed while the user was deciding, so the action did NOT run. Read the page again. If the action still makes sense, make the call again: the user will be asked again.'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
 import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
 import { resolveBoxPath, readBoxBytesRel } from '../computer-files'
@@ -90,7 +93,7 @@ import { onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-o
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
 import { keepEnds, TOOL_RESULT_MAX_CHARS } from '../../../shared/keep-ends'
 import { UI } from '../../../shared/ui-messages'
-import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setApprovalStatus, approvalStatusOfDecision, setStatus, emitLastEntry, endTurn, appendSend, emitNeedsInput } from './shared'
+import { midTurnDeliveries, loopUiLanguage, uiSystemEntry, setStatus, emitLastEntry, endTurn, appendSend, emitNeedsInput } from './shared'
 
 function forcedOriginApproval(tool: string): Extract<permissions.Verdict, { kind: 'ask' }> {
   return {
@@ -405,17 +408,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const card = ctx.add({ agentId, kind: 'approval', role: 'system', content: formatUi(message, loopUiLanguage()),
       meta: { approvalId: approval.id, tool: approval.tool, input: approval.input, status: 'pending', ui: message,
         screenRoute: choice.route, screenTurn: st.turnEntryId, requestRoot: effectRoot, revision, squadAlwaysAsk: true } })
-    const answer = new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>(resolve => {
-      const timer = setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 300000))
-      ctx.run.approvals.set(approval.id, d => { clearTimeout(timer); resolve(d) })
-    })
     setStatus(agentId, 'paused-for-approval', emit)
     emit({ type: 'entries', agentId, entries: [card] })
     emit({ type: 'approval', agentId, approval })
     emitNeedsInput(agentId, card, card.content.slice(0, 80), emit)
-    const decision = await answer
-    ctx.run.approvals.delete(approval.id)
-    setApprovalStatus(agentId, card.id, approvalStatusOfDecision(decision), emit)
+    const decision = await ctx.awaitAnswer(approval.id, card.id, false)
     setStatus(agentId, 'thinking', emit)
     if (decision !== 'allow') return 'denied'
     reader = choice
@@ -2165,6 +2162,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             // bersaglio e motivo), content nella lingua dell'interfaccia
             const url = browser.lastUrlOf(agentId) ?? formatUi(ui(UI.cardNoPageOpen), loopUiLanguage())
             const info = browser.refInfoOf(agentId, String(input.ref ?? ''))
+            const mark = await browser.pageMark(agentId, info ? String(input.ref) : undefined)
             // il nome accessibile, o il testo in linea quando manca (generic)
             const elem = info ? `${info.role} "${info.name || info.text}"` : `ref ${String(input.ref ?? '?')}`
             const askUi = ui(UI.cardBrowserAsk, {
@@ -2210,12 +2208,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             emit({ type: 'approval', agentId, approval })
             emitNeedsInput(agentId, approvalEntry, formatUi(askUi, loopUiLanguage()).slice(0, 80), emit)
             ctx.taskNeedsInput()
-            const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-              ctx.run.approvals.set(approval.id, (d) => resolve(d))
-              setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-            })
-            ctx.run.approvals.delete(approval.id)
-            setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+            const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
               ctx.taskWorking()
               if (decision !== 'allow') {
               setStatus(agentId, 'thinking', emit)
@@ -2223,6 +2216,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 decision === 'deny' ? 'Browser action cancelled by the user: do not retry it without their ok.' : 'Approval expired or interrupted: browser action not executed.',
                 { browserAsk: 'denied' }
               )
+              continue
+            }
+            if (Date.now() - approval.createdAt > LATE_ANSWER_MS && (mark === null || mark !== await browser.pageMark(agentId, info ? String(input.ref) : undefined))) {
+              setStatus(agentId, 'thinking', emit)
+              pushResult(PAGE_CHANGED_WHILE_WAITING, { browserError: true, notRun: true })
               continue
             }
             approvedByPerson = true
@@ -2600,6 +2598,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 ...(action.kind === 'type' ? { text: action.text.slice(0, 80) } : {}),
                 ...(risk.ask ? riskAskValues(risk.ask) : { reasonKind: 'other', reason: risk.reason })
               })
+              const mark = await browser.pageMark(agentId)
               const approval: Approval = { id: randomUUID(), agentId, tool: call.name, input, status: 'pending', createdAt: Date.now() }
               ctx.run.approvals.set(approval.id, () => undefined)
               const approvalEntry = ctx.add({
@@ -2612,16 +2611,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               emit({ type: 'approval', agentId, approval })
               emitNeedsInput(agentId, approvalEntry, formatUi(askUi, loopUiLanguage()).slice(0, 80), emit)
               ctx.taskNeedsInput()
-                const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-                  ctx.run.approvals.set(approval.id, (d) => resolve(d))
-                setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-              })
-              ctx.run.approvals.delete(approval.id)
-              setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+                const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
               ctx.taskWorking()
               if (decision !== 'allow') {
                 setStatus(agentId, 'thinking', emit)
                 refused = { index: i, kind: action.kind, reason: decision === 'deny' ? 'cancelled by the user' : 'approval expired or interrupted' }
+                break
+              }
+              if (Date.now() - approval.createdAt > LATE_ANSWER_MS && (mark === null || mark !== await browser.pageMark(agentId))) {
+                refused = { index: i, kind: action.kind, reason: PAGE_CHANGED_WHILE_WAITING }
                 break
               }
               setStatus(agentId, 'thinking', emit)
@@ -2704,12 +2702,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         emit({ type: 'approval', agentId, approval })
         emitNeedsInput(agentId, approvalEntry, formatUi(exchangeUi, loopUiLanguage()).slice(0, 80), emit)
         ctx.taskNeedsInput()
-        const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-          ctx.run.approvals.set(approval.id, (d) => resolve(d))
-          setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-        })
-        ctx.run.approvals.delete(approval.id)
-        setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+        const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
         ctx.taskWorking()
         if (decision !== 'allow') {
           const msg = decision === 'deny' ? 'Copy denied by the user.' : 'Approval expired or interrupted: copy not executed.'
@@ -2723,6 +2716,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let out: string
         let copied = true
         try {
+          const now = await getPrepareFileExchange()(agentId, call.name, input)
+          if (!now.ok || JSON.stringify(now.plan) !== JSON.stringify(pre.plan)) throw Error('The files changed while waiting for the answer. Nothing was copied. Ask again if still needed.')
           out = (await getRunFileExchange()(agentId, pre.plan)).output
           // fase 19b (T4.1): la copia È AVVENUTA (approvata dall'utente) →
           // riga nel feed «Attività». La regola di Rakazo vale anche qui:
@@ -2803,12 +2798,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         emit({ type: 'approval', agentId, approval })
         emitNeedsInput(agentId, approvalEntry, formatUi(writeUi, loopUiLanguage()).slice(0, 80), emit)
         ctx.taskNeedsInput()
-        const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-          ctx.run.approvals.set(approval.id, (d) => resolve(d))
-            setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-        })
-        ctx.run.approvals.delete(approval.id)
-        setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+        const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
         ctx.taskWorking()
         if (decision !== 'allow') {
           const msg = decision === 'deny' ? 'Write denied by the user: nothing was written. Do not write it again in this turn unless the user asks.' : 'Approval expired or interrupted: nothing was written.'
@@ -3768,12 +3758,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           emit({ type: 'approval', agentId, approval })
           emitNeedsInput(agentId, approvalEntry, formatUi(ui(UI.cardUntrustedDelegationPreview, { name: dest.name }), loopUiLanguage()), emit)
           ctx.taskNeedsInput()
-          const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-            ctx.run.approvals.set(approval.id, (d) => resolve(d))
-            setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-          })
-          ctx.run.approvals.delete(approval.id)
-            setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+          const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
           ctx.taskWorking()
           if (decision !== 'allow') {
             turnPrep.messages.push({
@@ -4354,12 +4339,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // fase 8 (§3bis L7): un'approval dentro un task lo mette in needs_input
           ctx.taskNeedsInput()
 
-          const decision = await new Promise<'allow' | 'deny' | 'timeout' | 'superseded' | 'cancelled'>((resolve) => {
-            ctx.run.approvals.set(approval.id, (d) => resolve(d))
-            setTimeout(() => resolve('timeout'), getSetting<number>('permissions.timeoutMs', 5 * 60_000))
-          })
-          ctx.run.approvals.delete(approval.id)
-          setApprovalStatus(agentId, approvalEntry.id, approvalStatusOfDecision(decision), emit)
+          const decision = await ctx.awaitAnswer(approval.id, approvalEntry.id)
           // fase 8: la decisione dell'utente sblocca il task (working)
           ctx.taskWorking()
           if (decision === 'cancelled') {
@@ -4409,6 +4389,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             emit({ type: 'entries', agentId, entries: [res] })
             setStatus(agentId, 'thinking', emit)
             paused = true
+            continue
+          }
+          if (permissions.actionBlocked(call.name, input)) {
+            const msg = 'The user has blocked this action since the request was made: it did not run.'
+            turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: msg })
+            const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: msg, meta: { callId: call.id, notRun: true } })
+            emit({ type: 'entries', agentId, entries: [res] })
+            setStatus(agentId, 'thinking', emit)
             continue
           }
           approvedRead = verdict.readCommit

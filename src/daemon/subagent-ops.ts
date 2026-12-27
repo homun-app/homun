@@ -15,6 +15,7 @@ import {
 } from '../main/store/subagents'
 import { formatSubagentsDone } from '../shared/agent-message'
 import { expiredSummary } from '../main/agent/subagents'
+import { answerWaitMs } from '../main/agent/approval-wait'
 import { getEntries } from '../main/store/db'
 import type { SandbotEvent } from '../shared/types'
 
@@ -176,7 +177,8 @@ export function wakeDueBatchesAtBoot(db: DatabaseSync, emit: Emitter): number {
  * Torna i figli scaduti.
  */
 export function tickSubagentDeadlines(db: DatabaseSync, deps: SubagentOpsDeps, emit: Emitter): SubagentRow[] {
-  const due = expiredSubagents(db, deps.now())
+  // The time spent waiting for the person is given back.
+  const due = expiredSubagents(db, deps.now()).filter(row => (row.deadline_at ?? 0) + answerWaitMs(row.id) <= deps.now())
   for (const row of due) {
     deps.interrupt(row.id)
     const minutes = Math.max(1, Math.round((deps.now() - row.created_at) / 60_000))

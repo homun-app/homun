@@ -87,6 +87,8 @@ export function openingRowFor(entry: Pick<TranscriptEntry, 'role' | 'meta'>): Op
     // scheda offer_enable_plugin — il bot ripete l'operazione chiesta
     case 'PLUGIN_ENABLED_RESUME':
       return { kind: 'system', icon: Zap, label: msg`Plugin attivato — riprendo` }
+    case 'APPROVAL_RESUMED':
+      return { kind: 'system', icon: RotateCcw, label: msg`Riprendo la richiesta scaduta` }
     // B2 (fase beta.4): il prompt della presentazione NON compare in chat
     // (né bolla, né riga, né dettagli): la domanda che segue è la card ask_user
     case 'BOT_INTRO':

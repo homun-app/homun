@@ -132,6 +132,8 @@ export interface ApprovalLogRow {
   /** grant <id> | rule <tool> — solo le passate da sole */
   allowedBy: string | null
   at: number
+  /** an expired request that can still be taken up again: its card, and what it was about */
+  resume?: { entryId: number; what: string }
   /** riga di PRIMA del registro: la UI dice «decisione precedente al registro» */
   legacy: boolean
 }

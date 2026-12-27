@@ -117,3 +117,30 @@ describe('going on with the turn that failed', () => {
     expect(listJobs(db)).toHaveLength(0)
   })
 })
+
+describe('an expired request is taken up again', () => {
+  const card = (meta: Record<string, unknown> = {}) => notice(30, {
+    kind: 'approval', content: 'Comando sul Mac',
+    meta: { approvalId: 'a1', tool: 'comando_mac', input: { command: 'git push' }, status: 'expired', resume: { automatic: true, contaminated: true }, ...meta }
+  })
+  const chat = (e: TranscriptEntry) => ({ entries: [e], updateMeta: (_: number, meta: Record<string, unknown>) => { e.meta = meta } })
+
+  it('starts the work again with the limits of the request, once, and never as an approval', () => {
+    const e = card()
+    expect(retryTurn(db, 'bot-1', e, 1_000, chat(e))).toEqual({ ok: true, jobId: 1 })
+    const { payload } = getJobById(db, 1)!
+    expect(payload).toMatchObject({ initiator: 'APPROVAL_RESUMED', automatic: true, contaminated: true, untrusted: true, extraMeta: { resumeOf: 30 } })
+    expect(payload.text).toContain('git push')
+    expect(payload.text).toContain('This is not an approval')
+    expect(e.meta).toMatchObject({ status: 'expired', resumed: true })
+    expect(retryTurn(db, 'bot-1', e, 2_000, chat(e))).toEqual({ ok: false, error: 'notRetryable' })
+    expect(listJobs(db)).toHaveLength(1)
+  })
+
+  it('leaves alone a request that was answered, or that belongs to other work', () => {
+    for (const e of [card({ status: 'denied' }), card({ status: 'allowed' }), card({ status: 'pending' }), card({ resume: undefined })]) {
+      expect(retryTurn(db, 'bot-1', e, 1_000, chat(e))).toEqual({ ok: false, error: 'notRetryable' })
+    }
+    expect(listJobs(db)).toHaveLength(0)
+  })
+})

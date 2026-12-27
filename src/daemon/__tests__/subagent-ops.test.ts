@@ -4,7 +4,7 @@
 // bandiere untrusted/automatic/contaminated, la scadenza al tick e il recupero
 // dei lotti al boot. Store reale su directory temporanea, interrupt e orologio
 // finti: niente loop, niente modello.
-import { describe, expect, it, afterAll } from 'vitest'
+import { describe, expect, it, afterAll, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../test-tmp'
 import { join } from 'node:path'
@@ -132,6 +132,24 @@ describe('fase 12 (punto 5): il risveglio del padre, UNO per lotto', () => {
 })
 
 describe('fase 12 (punto 4): la scadenza al tick', () => {
+  it('gives a helper back the time it spent waiting for the person', async () => {
+    const { waitForAnswer } = await import('../../main/agent/approval-wait')
+    seed({ id: 'sub_wait', batchId: 'bwait', createdAt: 1000, deadlineAt: 61_000 })
+    const approvals = new Map<string, (d: 'allow' | 'deny' | 'superseded' | 'cancelled') => void>()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(30_000)
+    const answer = waitForAnswer('sub_wait', approvals, 'a1', 1_800_000)
+    const tick = (now: number) => {
+      clock.mockReturnValue(now)
+      return tickSubagentDeadlines(store.db(), { interrupt: () => undefined, now: () => now }, emit).map(r => r.id)
+    }
+    expect(tick(630_000)).toEqual([])
+    approvals.get('a1')!('allow')
+    await answer
+    expect(tick(660_000)).toEqual([])
+    expect(tick(661_000)).toEqual(['sub_wait'])
+    clock.mockRestore()
+  })
+
   it('il figlio oltre deadline_at: interrupt, expired, summary con i minuti, lotto svegliato', () => {
     const interrupted: string[] = []
     seed({ id: 'sub_e1', batchId: 'be1', createdAt: 1000, deadlineAt: 61_000 })
