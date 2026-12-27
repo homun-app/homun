@@ -380,7 +380,7 @@ const premiTasto = async (s, key, code, vk) => {
 const apriImpostazioni = async (s) => {
   const already = await s.eval(`return !!(${SETTINGS_ROOT})`)
   if (already) return
-  await s.clic('sidebar-settings')
+  await s.eval(`document.querySelector('[data-testid="sidebar-settings"]').click(); return true`)
   await s.attendi(`!!(${SETTINGS_ROOT})`, { entro: 8_000, motivo: 'dialogo Impostazioni aperto' })
 }
 
