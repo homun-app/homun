@@ -33,6 +33,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { ShieldCheck } from 'lucide-react'
 import { api, useStore } from '../store'
 import type { SquadPendingApprovalInfo } from '../../../shared/types'
+import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
 import { Button } from './ui/button'
 import { ListGroup } from './ui/list-group'
 import { ListRow } from './ui/list-row'
@@ -43,12 +44,12 @@ import { Stack } from './ui/stack'
 import { Tag } from './ui/tag'
 import { Text } from './ui/text'
 
-/** Le etichette dei chip di categoria (tavola 2: «i tuoi dati», «sito nuovo, interattivo»…). */
+/** Le etichette dei chip di categoria (tavola 2: «i tuoi dati», «azione su un sito»…). */
 const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescriptor> = {
   'dati-tuoi': msg`i tuoi dati`,
   pagamento: msg`pagamento`,
   invio: msg`invio verso fuori`,
-  'sito-interattivo': msg`sito nuovo, interattivo`,
+  'sito-interattivo': msg`azione su un sito`,
   mac: msg`il tuo Mac`,
   squadra: msg`squadra`,
   altro: msg`altro`
@@ -113,6 +114,7 @@ export function ApprovalsQueue() {
   const groups = useStore((s) => s.groups)
   const openGroupId = useStore((s) => s.openGroupId)
   const groupPending = useStore((s) => s.groupPending)
+  const approvalsAll = useStore((s) => s.approvalsAll)
   const groupActivity = useStore((s) => s.groupActivity)
   const groupReviewerPassed = useStore((s) => s.groupReviewerPassed)
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
@@ -146,6 +148,8 @@ export function ApprovalsQueue() {
               <Text size="small" tone="muted"><Trans>Nessuna richiesta in attesa.</Trans></Text>
             )}
             {groupPending.map((r) => {
+              const row = approvalsAll.find((x) => x.approvalId === r.approvalId)
+              const own = row && isOwnRequest(row.meta) ? row : null
               // la riga grigia sotto il nome: quando, da chi (un aiutante) e perché arriva a te
               const note = [timeAgo(r.when, now), r.fromSubagent ? i18n.t(msg`aiutante`) : null, r.why ? i18n.t(WHY_LABEL[r.why]) : null].filter((x): x is string => x !== null)
               return (
@@ -154,11 +158,11 @@ export function ApprovalsQueue() {
                   tone="waiting"
                   className="max-w-full"
                   testId="approval-row"
-                  titolo={r.agentName}
+                  titolo={own ? <OwnRequestTitle meta={own.meta} bot={r.agentName} /> : r.agentName}
                   nota={<Tag>{i18n.t(CATEGORY_LABEL[r.category])}</Tag>}
                   righe={<Text size="small" tone="muted">{note.join(' · ')}</Text>}
-                  perché={r.command === undefined ? markHiddenCharacters(r.phrase) : <>{markHiddenCharacters(r.phrase)}<Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(r.command)}</Code></>}
-                  azioni={
+                  perché={own ? <OwnRequestBody meta={own.meta} phrase={r.phrase} /> : r.command === undefined ? markHiddenCharacters(r.phrase) : <>{markHiddenCharacters(r.phrase)}<Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(r.command)}</Code></>}
+                  azioni={own ? <OwnRequestActions meta={own.meta} agentId={r.agentId} botId={own.botId} approvalId={r.approvalId} via="chat" /> :
                     <>
                       <Button
                         onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'allow', 'once')}

@@ -517,11 +517,11 @@ try {
       groups.some(([label, count]) => label === 'Ricerche' && count === 'bot · 1'),
     JSON.stringify(groups))
   check('i filtri con i conteggi e il totale nelle richieste',
-    text.includes('Richieste, 5') && text.includes('I tuoi dati · 2') && text.includes('Invii verso fuori · 1') && text.includes('Siti nuovi · 2'))
+    text.includes('Richieste, 5') && text.includes('I tuoi dati · 2') && text.includes('Invii verso fuori · 1') && text.includes('Siti web · 2'))
   check('la bozza ha i bottoni di oggi: Invia, Modifica, Rifiuta',
     (await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-card"]')].filter((c) => c.textContent.includes('sollecito') || c.textContent.includes('Fattura 214')).map((c) => [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join('|')).join(' ; ')`)).includes('Invia'))
   await shot('4-da-approvare-centro.png')
-  check('il filtro «Siti nuovi · 2» lascia solo i siti', await selectType('sito-interattivo') &&
+  check('il filtro «Siti web · 2» lascia solo i siti', await selectType('sito-interattivo') &&
     await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 2`, { entro: 5_000, motivo: 'solo le 2 card dei siti' }).catch(() => false))
   check('«Tutti i tipi» torna tutto', await selectType('all') &&
     await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 5`, { entro: 5_000, motivo: 'tutte le 5 card' }).catch(() => false))

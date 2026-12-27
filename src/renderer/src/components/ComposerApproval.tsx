@@ -18,7 +18,7 @@ import { useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useStore } from '../store'
-import { visibleApprovalsRows, byUrgency } from '../lib/approvals-center'
+import { answeredInMessages, visibleApprovalsRows, byUrgency } from '../lib/approvals-center'
 import { Button } from './ui/button'
 // R1: il pezzo unico della richiesta — lo stesso della card nei messaggi
 import { ApprovalRequestContent } from './ApprovalCard'
@@ -33,7 +33,7 @@ export function ComposerApproval({ botId }: { botId: string }): React.ReactNode 
   const approvalsSnoozed = useStore((s) => s.approvalsSnoozed)
   const index = useStore((s) => s.composerApprovalIndex)
   const setIndex = useStore((s) => s.setComposerApprovalIndex)
-  const rows = visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now()).filter((r) => r.botId === botId)
+  const rows = visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now()).filter((r) => r.botId === botId && !answeredInMessages(r))
   if (rows.length === 0) return null
   // la più urgente prima (l'insieme fisso, poi la più vecchia — byUrgency);
   // l'indice scelto segue le richieste che restano (decisa la prima, si mostra
@@ -93,7 +93,7 @@ export function ComposerApproval({ botId }: { botId: string }): React.ReactNode 
           </Button>
         </div>
       )}
-      <ApprovalRequestContent docked entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} squad={r.squad !== null} testId="composer-approval-card" />
+      <ApprovalRequestContent docked entry={entry} agentName={r.botName} fromSubagent={r.fromSubagent} testId="composer-approval-card" />
     </div>
   )
 }

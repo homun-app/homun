@@ -244,7 +244,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     expect(select.parent!.children[0]).toBe(byTestid(toolbar, 'approvals-center-tabs').parent)
     expect(select.children.map((o) => [o.attrs.value, textOf(o), 'selected' in o.attrs])).toEqual([
       ['all', 'Tutti i tipi', true], ['dati-tuoi', 'I tuoi dati · 2', false],
-      ['invio', 'Invii verso fuori · 1', false], ['sito-interattivo', 'Siti nuovi · 1', false]
+      ['invio', 'Invii verso fuori · 1', false], ['sito-interattivo', 'Siti web · 1', false]
     ])
   })
 
@@ -333,7 +333,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
       for (const id of ['approval-deny', 'approval-snooze']) expect(withTestid(card, id).length, `${id} nella card`).toBeGreaterThan(0)
     }
     const text = textOf(root)
-    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti nuovi · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
+    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
       expect(text, t).toContain(t)
     }
     for (const b of all(root, (n) => n.tag === 'button')) expect(textOf(b).toLowerCase()).not.toContain('approva tutto')

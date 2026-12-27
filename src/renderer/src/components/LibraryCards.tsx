@@ -21,7 +21,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { BarChart3, FileText, KeyRound, TriangleAlert, UserRound } from 'lucide-react'
-import { api, useStore } from '../store'
+import { api, useStore, cardBotId } from '../store'
 import { fillFieldLabel } from '../lib/fill-fields'
 import { i18n } from '../lib/i18n'
 // fase pagine (G1): l'anteprima della card è la funzione pura della pagina
@@ -128,6 +128,7 @@ export function FillCard({ entry }: { entry: TranscriptEntry }) {
   const { i18n } = useLingui()
   const activeId = useStore((s) => s.activeId)
   const resolveApproval = useStore((s) => s.resolveApproval)
+  const name = useStore((s) => s.agents.find((a) => a.id === cardBotId(s, entry.agentId))?.name ?? '')
   const m = metaOf(entry)
   const fill = m.message as Extract<SendMessagePayload, { type: 'fill' }> | undefined
   if (!fill || !activeId) return null
@@ -152,10 +153,11 @@ export function FillCard({ entry }: { entry: TranscriptEntry }) {
           </Button>
           {fill.id !== 'new' && (
             <Button
+              data-testid="fill-always"
               variant="secondary"
               onClick={() => resolveApproval(entry.agentId, m.approvalId!, 'allow', 'always')}
             >
-              <Trans>Sempre per questo sito</Trans>
+              <Trans>Sempre su questo sito a {name}</Trans>
             </Button>
           )}
           <Button

@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { useLingui, Trans } from '@lingui/react/macro'
+import { useLingui, Plural, Trans } from '@lingui/react/macro'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { defaultAvatar } from '../../../shared/avatar'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
@@ -16,10 +16,12 @@ import {
   registroModel, registroWhen, registroGrant, matchesRegistroFilter, REGISTRO_FILTERS, expiredToResume,
   type ApprovalType, type ApprovalsGroup, type RegistroFilter, type RegistroRow
 } from '../lib/approvals-center'
+import { useAnswer } from '../lib/use-answer'
 import { useDraftActions } from '../lib/use-draft-actions'
 import { api, useStore } from '../store'
 import { ResumeRequest } from './ApprovalCard'
 import { DraftConnection } from './DraftConnection'
+import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
 import { SettingsGroup } from './settings/SettingsGroup'
 import { SettingsNote, SettingsRow } from './settings/SettingsRow'
 import { Avatar } from './ui/avatar'
@@ -49,7 +51,7 @@ const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescri
   'dati-tuoi': msg`i tuoi dati`,
   pagamento: msg`pagamento`,
   invio: msg`invio verso fuori`,
-  'sito-interattivo': msg`sito nuovo, interattivo`,
+  'sito-interattivo': msg`azione su un sito`,
   mac: msg`il tuo Mac`,
   squadra: msg`squadra`,
   altro: msg`altro`
@@ -131,13 +133,13 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
   const choices = approvalChoicesOf(
     r.tool,
     { ...(r.meta ?? {}), ...(r.why === 'fisso' ? { squadAlwaysAsk: true } : {}) },
-    { isDraft: r.isDraft, squad: r.squad !== null, category: r.category }
+    { isDraft: r.isDraft, category: r.category }
   )
   const choiceLabelOf = (c: ApprovalChoice): string => {
     switch (c.kind) {
       case 'turn': return t`Per questo turno`
       case 'minutes10': return t`Consenti per 10 minuti a ${c.app ?? ''}`
-      case 'always': return c.scope === 'all-routines' ? t`Consenti sempre a tutti i bot, anche nelle routine` : c.scope === 'bot-routines' ? t`Consenti sempre a ${r.botName}, anche nelle routine` : c.scope === 'all' ? t`Consenti sempre a tutti i bot` : t`Consenti sempre a ${r.botName}`
+      case 'always': return c.scope === 'all-routines' ? t`Consenti sempre a tutti i bot, anche nelle routine` : c.scope === 'bot-routines' ? t`Consenti sempre a ${r.botName}, anche nelle routine` : c.scope === 'all' ? t`Consenti sempre a tutti i bot` : r.tool === 'fill_credential' ? t`Consenti sempre su questo sito a ${r.botName}` : t`Consenti sempre a ${r.botName}`
       case 'server-reads': return t`Consenti sempre le letture di ${c.name ?? c.slug ?? ''}`
       case 'site': return t`Consenti sempre su ${c.domain ?? ''}`
       case 'mission': return t`Consenti per questa missione`
@@ -156,16 +158,21 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
   }
   const notificationFocus = useStore((s) => s.approvalsNotificationFocus)
   const clearNotificationFocus = useStore((s) => s.clearApprovalsNotificationFocus)
+  const via = notificationFocus === r.approvalId ? 'notification' : 'center'
   const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: import('../../../shared/types').GrantScope): void => {
-    const via = notificationFocus === r.approvalId ? 'notification' : 'center'
     if (notificationFocus === r.approvalId) clearNotificationFocus()
     resolveApproval(r.agentId, r.approvalId, decision, mode, via, scope)
     refreshSquadData({ forceBadges: true })
   }
+  const { busy: saving, error, answer } = useAnswer()
+  const own = isOwnRequest(r.meta)
   const decideChoice = (c: ApprovalChoice): void => {
     if (c.kind === 'server-reads') {
-      void api.grantServerReads(c.slug!).catch(() => undefined)
-      resolve('allow', 'server-reads')
+      // the consent first: the request goes on only when it is really saved
+      void answer(async () => {
+        await api.grantServerReads(c.slug!)
+        resolve('allow', 'server-reads')
+      })
       return
     }
     resolve('allow', c.kind, c.scope)
@@ -175,7 +182,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
       <Card testId="approvals-center-card" data-approval-id={r.approvalId} className="flex flex-col gap-nav-inset wrap-anywhere">
         <Row gap="tight">
           <Avatar family={avatar.family} color={avatar.color} size="sm" />
-          <Text as="h2" weight="semibold" className="flex-1 text-chat" title={count}>{markHiddenCharacters(title)}</Text>
+          <Text as="h2" weight="semibold" className="flex-1 text-chat" title={count}>{own ? <OwnRequestTitle meta={r.meta} bot={r.botName} /> : markHiddenCharacters(title)}</Text>
           <Text as="span" size="small" tone="muted" className="max-w-1/2 text-right">
             {r.squad ? (
               <Button variant="link" title={t`Apri la squadra`} aria-label={t`Apri la squadra ${r.squad.name}`}
@@ -191,8 +198,8 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
           {r.why && <Text as="span" size="small" tone="waiting">{i18n.t(WHY_LABEL[r.why]!)}</Text>}
           {r.fromSubagent && <Text as="span" size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
         </Row>}
-        {r.tool === 'scrivi_file' ? <FileDetails r={r} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
-        {typeof input?.command === 'string' && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(input.command)}</Code>}
+        {own ? <OwnRequestBody meta={r.meta} phrase={r.phrase} /> : r.tool === 'scrivi_file' ? <FileDetails r={r} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
+        {!own && typeof input?.command === 'string' && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(input.command)}</Code>}
         {r.preview && (
           <div>
             {r.preview.to && <Text><Text as="span" tone="muted"><Trans>A</Trans></Text><Text as="span">{' '}{markHiddenCharacters(r.preview.to)}</Text></Text>}
@@ -208,6 +215,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
         )}
         {r.meta?.readExternal === true && <Text tone="waiting" testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
         {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
+        {error !== null && <Text role="alert" tone="destructive">{error}</Text>}
         {actions.failed && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
         {editing && (
           <Stack gap="tight">
@@ -229,7 +237,10 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
         )}
         {!editing && (
           <Row gap="tight" wrap>
-            {r.isDraft ? (
+            {own ? (
+              <OwnRequestActions meta={r.meta} agentId={r.agentId} botId={r.botId} approvalId={r.approvalId} via={via}
+                onDone={() => { if (via === 'notification') clearNotificationFocus() }} />
+            ) : r.isDraft ? (
               <>
                 <Button
                   data-testid="approval-draft-send"
@@ -259,6 +270,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
               <>
                 <Button
                   data-testid="approval-allow-once"
+                  disabled={saving}
                   onClick={() => resolve('allow', 'once')}
                 >
                   {r.tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans>
@@ -271,6 +283,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       data-testid="approval-altre-scelte"
+                      disabled={saving}
                       className={buttonVariants({ variant: 'secondary' })}
                     >
                       <Trans>Altre scelte ▾</Trans>
@@ -293,6 +306,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
                 <Button
                   variant="secondary"
                   data-testid="approval-deny"
+                  disabled={saving}
                   onClick={() => resolve('deny', 'once')}
                 >
                   <Trans>Rifiuta</Trans>
@@ -371,6 +385,7 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const approvalsView = useStore((s) => s.approvalsView)
   const setApprovalsView = useStore((s) => s.setApprovalsView)
+  const unsnooze = useStore((s) => s.approvalsUnsnooze)
   const [filter, setFilter] = useState<'all' | ApprovalType>('all')
   const [registroFilter, setRegistroFilter] = useState<RegistroFilter>('all')
   const [log, setLog] = useState<ApprovalLogRow[] | null>(registroInitial?.log ?? null)
@@ -400,7 +415,8 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const grouped = groupApprovalsRows(filtered)
   const registro = approvalsView === 'registro'
   const expired = expiredToResume(log ?? [], now)
-  const empty = !registro && !rows.length && !expired.length
+  const putOff = approvalsAll.length - rows.length
+  const empty = !registro && !approvalsAll.length && !expired.length
   const selected = registro ? registroFilter : filter
   const options = registro
     ? REGISTRO_FILTERS.map((f) => ({ ...f, count: log?.filter((r) => matchesRegistroFilter(r, f.id)).length ?? 0 }))
@@ -480,6 +496,12 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
                 {grouped.map((g) => <GroupSection key={g.kind === 'squad' ? `s${g.squad!.id}` : `b${g.bot!.botId}`} g={g} now={now} />)}
                 {!filtered.length && <Text tone="muted"><Trans>Nessuna richiesta di questo tipo.</Trans></Text>}
               </Stack>
+            )}
+            {putOff > 0 && (
+              <Row gap="tight" wrap>
+                <Text tone="muted"><Plural value={putOff} one="# richiesta rimandata è ancora in attesa." other="# richieste rimandate sono ancora in attesa." /></Text>
+                <Button variant="ghost" size="sm" data-testid="approvals-unsnooze" onClick={unsnooze}><Trans>Mostra ora</Trans></Button>
+              </Row>
             )}
             {expired.length > 0 && (
               <ListGroup titolo={<Trans>Scadute senza risposta</Trans>}>

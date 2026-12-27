@@ -487,6 +487,18 @@ msgstr "{bot} · {action}"
 msgid "{bot} può aprire {host}"
 msgstr "{bot} can open {host}"
 
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "{bot} ti chiede un dato riservato"
+msgstr "{bot} asks you for something private"
+
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "{bot} vuole cercare in {folder}"
+msgstr "{bot} wants to search in {folder}"
+
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "{bot} vuole leggere i file in {folder}"
+msgstr "{bot} wants to read the files in {folder}"
+
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# comando nel computer, senza rete} other {# comandi nel computer, senza rete}}"
 msgstr "{count, plural, one {# command on the computer, no network} other {# commands on the computer, no network}}"
@@ -1648,6 +1660,10 @@ msgstr "Open the comparison and review the differences before accepting."
 msgid "Apri il menu"
 msgstr "Open the menu"
 
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "Apri il modulo"
+msgstr "Open the form"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 msgstr "Open Settings → Auto-review with a prefilled rule"
@@ -2028,6 +2044,11 @@ msgstr "Notify"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "azione dell'insieme fisso: chiede sempre"
 msgstr "fixed-set action: always asks"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/ApprovalsQueue.tsx
+msgid "azione su un sito"
+msgstr "action on a website"
 
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Azioni sul tuo Mac"
@@ -2812,6 +2833,7 @@ msgid "collega {app}…"
 msgstr "connects {app}…"
 
 #: src/renderer/src/components/FolderAskCard.tsx
+#: src/renderer/src/components/OwnRequest.tsx
 msgid "Collega a questo bot"
 msgstr "Link to this bot"
 
@@ -3329,6 +3351,15 @@ msgstr "Always allow reads from {0}"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Consenti sempre su {0}"
 msgstr "Always allow on {0}"
+
+#. placeholder {0}: r.botName
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Consenti sempre su questo sito a {0}"
+msgstr "Always allow {0} on this website"
+
+#: src/renderer/src/components/ApprovalCard.tsx
+msgid "Consenti sempre su questo sito a {agentName}"
+msgstr "Always allow {agentName} on this website"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Consenti turni agli altri membri attuali della squadra"
@@ -7485,6 +7516,10 @@ msgstr "Show less"
 msgid "Mostra nel Finder"
 msgstr "Reveal in Finder"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Mostra ora"
+msgstr "Show now"
+
 #: src/renderer/src/components/MissionDelivery.tsx
 msgid "Mostra tabelle"
 msgstr "Show tables"
@@ -9406,6 +9441,7 @@ msgid "Questa build non riceve aggiornamenti"
 msgstr "This build does not receive updates"
 
 #: src/renderer/src/components/FolderAskCard.tsx
+#: src/renderer/src/components/OwnRequest.tsx
 msgid "Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura."
 msgstr "This folder is not linked to the bot. \"Just this once\" lasts until the end of this turn; \"Link to this bot\" adds it as read-only."
 
@@ -9823,6 +9859,7 @@ msgstr "Required reference"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ApprovalsQueue.tsx
 #: src/renderer/src/components/LibraryCards.tsx
+#: src/renderer/src/components/OwnRequest.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rifiuta"
 msgstr "Deny"
@@ -10727,13 +10764,13 @@ msgstr "All time"
 msgid "sempre a te"
 msgstr "always yours"
 
-#: src/renderer/src/components/LibraryCards.tsx
-msgid "Sempre per questo sito"
-msgstr "Always for this site"
-
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Sempre presenti"
 msgstr "Always at hand"
+
+#: src/renderer/src/components/LibraryCards.tsx
+msgid "Sempre su questo sito a {name}"
+msgstr "Always allow {name} on this website"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11000,6 +11037,10 @@ msgstr "They are saved encrypted on your Mac when you press Connect."
 msgid "screen.backupHelp"
 msgstr "It is chosen before the confirmation."
 
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "Si scrive nel modulo sicuro, nella chat del bot. Non passa dai messaggi."
+msgstr "You write it in the secure form, in the bot’s chat. It does not go through the messages."
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Si unirà alla sezione {name}"
 msgstr "It will merge with section {name}"
@@ -11025,13 +11066,8 @@ msgid "Siti"
 msgstr "Sites"
 
 #: src/renderer/src/lib/approvals-center.ts
-msgid "Siti nuovi"
-msgstr "New websites"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "sito nuovo, interattivo"
-msgstr "new site, interactive"
+msgid "Siti web"
+msgstr "Websites"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -11101,6 +11137,7 @@ msgid "Solo per domande al volo, non per i bot. OpenAI riceve il testo che invii
 msgstr "Only for quick questions, not for the bots. OpenAI receives the text you send, and your plan’s limits apply."
 
 #: src/renderer/src/components/FolderAskCard.tsx
+#: src/renderer/src/components/OwnRequest.tsx
 msgid "Solo questa volta"
 msgstr "Just this once"
 
@@ -13363,6 +13400,10 @@ msgstr "The link changed. Choose a folder again."
 msgid "Il collegamento precedente non è più valido. Scegli di nuovo una cartella."
 msgstr "The previous link is no longer valid. Choose a folder again."
 
+#: src/renderer/src/components/OwnRequest.tsx
+msgid "Il comando che l’ha trovata, già eseguito:"
+msgstr "The command that found it, already run:"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Impossibile leggere le cartelle. Aggiorna l’elenco per riprovare."
 msgstr "Could not read the folders. Refresh the list to try again."
@@ -14138,6 +14179,10 @@ msgstr "{percent}% of the space used"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "{percent}% usato"
 msgstr "{percent}% used"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "{putOff, plural, one {# richiesta rimandata è ancora in attesa.} other {# richieste rimandate sono ancora in attesa.}}"
+msgstr "{putOff, plural, one {# request you put off is still waiting.} other {# requests you put off are still waiting.}}"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{routines, plural, one {# processo} other {# processi}}"
