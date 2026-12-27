@@ -29,3 +29,10 @@ export function guideProviderCards(f: GuideProviderCardsFacts): readonly GuidePr
 export const GUIDE_OTHER_KINDS: readonly ['xai', 'mistral', 'deepseek', 'groq', 'zai', 'openai-compatible'] = [
   'xai', 'mistral', 'deepseek', 'groq', 'zai', 'openai-compatible'
 ]
+
+/**
+ * Il modello di Ollama già scelto: il primo che gira sul Mac e usa gli strumenti. Mai uno del
+ * cloud di Ollama, che manda fuori i dati e si paga: quello lo sceglie la persona.
+ */
+export const suggestedOllamaModel = (models: ReadonlyArray<{ id: string; tools: boolean | null; local: boolean }>): string | null =>
+  models.find((m) => m.local && m.tools !== false)?.id ?? null

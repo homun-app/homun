@@ -12,12 +12,12 @@ import { Check, ChevronRight } from 'lucide-react'
 import { api, useStore } from '../store'
 import type { ModelInfo, OnboardingProviderPath, ProviderKind, ProviderPublic } from '../../../shared/types'
 import { KIND_LABELS, useProviderSetup, probeButtonDisabled, suggestedNameOf } from '../lib/use-provider-setup'
-import { guideProviderCards, GUIDE_OTHER_KINDS, type GuideProviderCardId } from '../lib/guide-provider-cards'
+import { guideProviderCards, suggestedOllamaModel, GUIDE_OTHER_KINDS, type GuideProviderCardId } from '../lib/guide-provider-cards'
 import { providerKeyUrl } from '../lib/provider-key-urls'
 import { recommendedModel } from '../lib/recommended-model'
 import { openAiCompatBase } from '../../../main/agent/live-models'
 import { runLocalModelPolling, type LocalModelUiState } from '../lib/guide-local-model'
-import { GuideModelSelect } from './guide-model-select'
+import { GuideModelSelect, GuideOllamaSelect } from './guide-model-select'
 import { GuideStep, ServiceMark } from './ui/step-row'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
@@ -25,7 +25,6 @@ import { Field } from './ui/field'
 import { Icon } from './ui/icon'
 import { Input } from './ui/input'
 import { ListRow } from './ui/list-row'
-import { Select } from './ui/select'
 
 /** I fatti del passo modello per la scena (umore e nuvoletta). */
 export interface ModelStepFacts {
@@ -166,11 +165,10 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
     return () => { alive = false }
   }, [panel])
 
-  // il consigliato di Ollama: il primo che usa i tool
+  // il consigliato di Ollama: il primo sul Mac che usa i tool. Uno del suo cloud non si sceglie mai da solo
   useEffect(() => {
     if (panel !== 'ollama' || !ollamaModels) return
-    const firstWithTools = ollamaModels.find((m) => m.tools !== false)
-    setOllamaModel(firstWithTools ? firstWithTools.id : null)
+    setOllamaModel(suggestedOllamaModel(ollamaModels))
   }, [panel, ollamaModels])
 
   const ollamaContinue = useCallback(async (): Promise<boolean> => {
@@ -353,7 +351,6 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
 
   // ---- il pannello di Ollama ----
   if (panel === 'ollama') {
-    const firstWithTools = ollamaModels?.find((m) => m.tools !== false)?.id
     return (
       <ModelPanelFrame key="ollama" onBack={() => { setPanel('grid'); setOllamaModels(null); setOllamaModel(null) }}>
         {!ollamaModels?.length ? (
@@ -361,17 +358,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
             {ollamaModels === null ? t`Cerco…` : t`Ollama non ha ancora modelli. Scaricane uno da Ollama, oppure torna indietro e scegli un’altra strada.`}
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
-            <label htmlFor="guide-ollama" className="flex h-5.5 items-center text-body font-medium">{t`Quale modello usa?`}</label>
-            <Select id="guide-ollama" data-testid="guide-ollama-list" value={ollamaModel ?? ''} onChange={(e) => setOllamaModel(e.target.value)}>
-              {!ollamaModel && <option value="" disabled>{t`Nessuno adatto ai lavori`}</option>}
-              {ollamaModels.map((m) => (
-                <option key={m.id} value={m.id} disabled={m.tools === false}>
-                  {m.tools === false ? t`${m.id}, non adatto ai lavori` : m.id === firstWithTools ? t`${m.id}, adatto ai lavori, consigliato` : t`${m.id}, adatto ai lavori`}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <GuideOllamaSelect models={ollamaModels} selected={ollamaModel} onSelect={setOllamaModel} />
         )}
       </ModelPanelFrame>
     )

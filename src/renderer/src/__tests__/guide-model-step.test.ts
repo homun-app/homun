@@ -32,6 +32,8 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 })
 
 const { GuideView } = await import('../components/GuideView')
+const { GuideOllamaSelect } = await import('../components/guide-model-select')
+const { suggestedOllamaModel } = await import('../lib/guide-provider-cards')
 const { AddProviderSheet } = await import('../components/settings/AddProviderSheet')
 const { useStore } = await import('../store')
 
@@ -126,6 +128,29 @@ describe('l\'elenco dei servizi, nell\'ordine e con i segni dei mockup', () => {
       expect(row.attrs['role']).toBe('button')
       expect(row.attrs['tabIndex'] ?? row.attrs['tabindex']).toBe('0')
     })
+  })
+})
+
+describe('Ollama: «nessun dato esce» vale solo per i modelli che girano sul Mac', () => {
+  const m = (id: string, local: boolean, tools = true) => ({ id, source: 'live' as const, vision: false, tools, thinkingLevels: [], cost: null, costSource: null, local })
+  const CLOUD = m('gpt-oss:120b-cloud', false)
+  const SENZA = m('gemma:2b', true, false)
+  const MAC = m('qwen3:8b', true)
+  const resa = (models: unknown[], selected: string | null) => parseHtml(renderHtml(createElement(GuideOllamaSelect, { models, selected, onSelect: () => undefined } as never)))
+
+  it('si sceglie da solo il primo che gira sul Mac con gli strumenti; uno del cloud mai, neanche se è l’unico', () => {
+    expect(suggestedOllamaModel([CLOUD, SENZA, MAC])).toBe('qwen3:8b')
+    expect(suggestedOllamaModel([CLOUD])).toBeNull()
+    expect(suggestedOllamaModel([SENZA])).toBeNull()
+  })
+
+  it('quello del cloud lo dice nella tendina e, da scelto, in una riga sotto; con uno del Mac la riga non c’è', () => {
+    const voci = findAll(resa([CLOUD, MAC], 'qwen3:8b'), (n) => n.tag === 'option').map(textOf)
+    expect(voci).toEqual(['gpt-oss:120b-cloud, gira nel cloud di Ollama', 'qwen3:8b, adatto ai lavori, consigliato'])
+    expect(textOf(resa([CLOUD, MAC], 'gpt-oss:120b-cloud'))).toContain('quello che scrivi esce dal Mac')
+    expect(textOf(resa([CLOUD, MAC], 'qwen3:8b'))).not.toContain('esce dal Mac')
+    expect(textOf(resa([CLOUD], null))).toContain('Scegli un modello')
+    expect(textOf(resa([SENZA], null))).toContain('Nessuno adatto ai lavori')
   })
 })
 

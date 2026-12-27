@@ -348,17 +348,22 @@ msgid "{0} trascorsi · {1} {2}{3}"
 msgstr "{0} elapsed · {1} {2}{3}"
 
 #. placeholder {0}: m.id
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "{0}, adatto ai lavori"
 msgstr "{0}, suited to jobs"
 
 #. placeholder {0}: m.id
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "{0}, adatto ai lavori, consigliato"
 msgstr "{0}, suited to jobs, recommended"
 
 #. placeholder {0}: m.id
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "{0}, gira nel cloud di Ollama"
+msgstr "{0}, runs in Ollama's cloud"
+
+#. placeholder {0}: m.id
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "{0}, non adatto ai lavori"
 msgstr "{0}, not suited to jobs"
 
@@ -7213,7 +7218,7 @@ msgstr "No previous versions."
 msgid "Nessuno"
 msgstr "None"
 
-#: src/renderer/src/components/GuideModelStep.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "Nessuno adatto ai lavori"
 msgstr "None suited to jobs"
 
@@ -8455,7 +8460,6 @@ msgid "Qualcosa non è andato, te lo dico qui."
 msgstr "Something went wrong, I explain it here."
 
 #: src/renderer/src/components/guide-model-select.tsx
-#: src/renderer/src/components/GuideModelStep.tsx
 msgid "Quale modello usa?"
 msgstr "Which model does it use?"
 
@@ -8660,6 +8664,10 @@ msgstr "This month"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Questo modello è già nell’elenco."
 msgstr "This model is already in the list."
+
+#: src/renderer/src/components/guide-model-select.tsx
+msgid "Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo."
+msgstr "This model runs in Ollama's cloud: what you write leaves the Mac and may cost money."
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Questo modello non vede le immagini"
@@ -9533,6 +9541,7 @@ msgid "rpc.groupCoordinatorRequired"
 msgstr "Pick the coordinator: they must be one of the members."
 
 #: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/guide-model-select.tsx
 msgid "Scegli un modello"
 msgstr "Choose a model"
 

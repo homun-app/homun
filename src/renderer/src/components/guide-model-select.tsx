@@ -9,6 +9,7 @@ import { Select } from './ui/select'
 import { Text } from './ui/text'
 import { guideModelPills } from '../lib/guide-model-pills'
 import { recommendedModel } from '../lib/recommended-model'
+import { suggestedOllamaModel } from '../lib/guide-provider-cards'
 import type { ModelInfo } from '../../../shared/types'
 
 const CERCA = '\u0000cerca'
@@ -73,6 +74,36 @@ export function GuideModelSelect({ kind, models, selected, onSelect }: {
           onChange={(e) => onSelect(e.target.value.trim() || null)}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * I modelli di Ollama. Quelli del suo cloud passano dallo stesso servizio locale ma girano fuori:
+ * la riga dell'elenco promette che nessun dato esce, quindi qui si dice quali non la mantengono.
+ */
+export function GuideOllamaSelect({ models, selected, onSelect }: {
+  models: readonly ModelInfo[]
+  selected: string | null
+  onSelect(id: string): void
+}) {
+  const { t } = useLingui()
+  const consigliato = suggestedOllamaModel(models)
+  const fuori = models.some((m) => m.id === selected && !m.local)
+  return (
+    <div className="flex flex-col gap-2">
+      <Text as="label" weight="medium" className="flex h-5.5 items-center" htmlFor="guide-ollama">{t`Quale modello usa?`}</Text>
+      <Select id="guide-ollama" data-testid="guide-ollama-list" value={selected ?? ''} onChange={(e) => onSelect(e.target.value)}>
+        {!selected && <option value="" disabled>{models.some((m) => m.tools !== false) ? t`Scegli un modello` : t`Nessuno adatto ai lavori`}</option>}
+        {models.map((m) => (
+          <option key={m.id} value={m.id} disabled={m.tools === false}>
+            {m.tools === false ? t`${m.id}, non adatto ai lavori`
+              : !m.local ? t`${m.id}, gira nel cloud di Ollama`
+                : m.id === consigliato ? t`${m.id}, adatto ai lavori, consigliato` : t`${m.id}, adatto ai lavori`}
+          </option>
+        ))}
+      </Select>
+      {fuori && <Text as="p" size="small" tone="muted" shrink={false} className="m-0" role="status">{t`Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo.`}</Text>}
     </div>
   )
 }
