@@ -508,7 +508,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' })
     // Snapshot the route and effective window before a possible fallback.
     const requestModel = turnPrep.activeRoute.model
-    const measurePrompt = ctx.replyTurn && !ctx.automatic && !opts.taskId && !ctx.run.lookAround && !currentMission()
+    const measurePrompt = (ctx.replyTurn || opts.groupTurn !== undefined) && !ctx.automatic && !opts.taskId && !ctx.run.lookAround && !currentMission()
+    // which chat the numbers are of: the private one, the team's, or the one with this bot beside it
+    const measured = opts.groupTurn && { groupId: opts.groupTurn.groupId,
+      ...(measurePrompt && opts.groupTurn.rootId && getGroupMessage(opts.groupTurn.rootId)?.direct ? { direct: true } : {}) }
     const windowLimit = measurePrompt ? (() => {
       const caps = modelCapabilities(callProvider, requestModel)
       const limits = getSetting<unknown>(limitsKey(callProvider.id, requestModel), null)
@@ -588,7 +591,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         st.lastCallOutputTokens = finalUsage?.output
         if (measurePrompt && !ctx.controller.signal.aborted) {
           emit({ type: 'prompt-context', agentId, providerId: callProvider.id, model: requestModel,
-            input: requestInput(finalUsage), limit: windowLimit })
+            input: requestInput(finalUsage), limit: windowLimit, ...measured })
         }
         // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
         markHealthy(turnPrep.activeRoute)

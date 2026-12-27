@@ -1,6 +1,6 @@
 // contextUsage.test.ts
 import { describe, expect, it } from 'vitest';
-import { contextUsage, requestInput } from '../contextUsage';
+import { contextKey, contextUsage, requestInput } from '../contextUsage';
 
 describe('contextUsage', () => {
   it('returns null when either value is missing', () => {
@@ -141,4 +141,10 @@ it('only measures known input, including cached tokens once', () => {
   expect(requestInput({ input: 0 })).toBeNull()
   expect(requestInput({ input: 1, cacheRead: -1 })).toBeNull()
   expect(requestInput()).toBeNull()
+})
+
+it('a private chat, a team and the chat beside it never share a count', () => {
+  const keys = [{ agentId: 'a' }, { agentId: 'a', groupId: 1 }, { agentId: 'a', groupId: 1, direct: true }, { agentId: 'b', groupId: 1, direct: true }, { agentId: 'a', groupId: 2 }].map(contextKey)
+  expect(new Set(keys).size).toBe(5)
+  expect(contextKey({ agentId: 'b', groupId: 1 })).toBe(keys[1])
 })

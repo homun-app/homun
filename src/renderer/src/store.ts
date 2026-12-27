@@ -38,6 +38,7 @@ export type PluginPoint =
 import type { UiTheme } from './theme'
 import { applyTheme, publishTheme, watchSystemTheme } from './theme'
 import { previewOf, type SidebarPreview } from './sidebar-utils'
+import { contextKey } from '../../shared/contextUsage'
 import { collectDelegationJobs } from './lib/delegation-status'
 import { activateUiLanguage } from './lib/i18n'
 import { resolveUiLanguage, type UiLanguageSetting, type UiLanguage } from '../../shared/ui-language'
@@ -343,6 +344,7 @@ interface Store {
   conversations: Record<string, TranscriptEntry[]>
   openConversation(agentId: string): Promise<void>
   closeConversation(agentId: string): void
+  /** by `contextKey`: the private chat of a bot and its teams never share a count */
   promptContexts: Record<string, Extract<SandbotEvent, { type: 'prompt-context' }>>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate — jobId →
    * queued/delivered/gone — per la riga di stato in chat (una chiamata per
@@ -1126,7 +1128,7 @@ export const useStore = create<Store>((set, get) => ({
           break
         }
         case 'prompt-context':
-          set({ promptContexts: { ...s.promptContexts, [e.agentId]: e } })
+          set({ promptContexts: { ...s.promptContexts, [contextKey(e)]: e } })
           break
         case 'entries': {
           // fase 16 (U4/U3): anteprima, turnEnd e happy della sidebar valgono

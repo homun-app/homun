@@ -13,3 +13,7 @@ export function requestInput(usage?: { input: number; cacheRead?: number; cacheW
   const total = counts.reduce((a, b) => a + b, 0)
   return total && Number.isSafeInteger(total) ? total : null
 }
+
+/** The chat a count belongs to: the private one of a bot, a team's, or the one with a bot beside its team. */
+export const contextKey = (e: { agentId: string; groupId?: number; direct?: boolean }): string =>
+  e.groupId === undefined ? e.agentId : e.direct ? `team:${e.groupId}:${e.agentId}` : `team:${e.groupId}`
