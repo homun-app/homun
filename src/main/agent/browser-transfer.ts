@@ -9,15 +9,15 @@ import { requireBoxEngine } from '../sandbox/engine'
 import { BOX_CONTAINER, boxHomePath, browserStateDir } from '../sandbox/docker-argv'
 import { noteExternalFiles } from './external-files'
 import { isRunnable, safeFileName, type BrowserDownload } from './browser-files'
-import { readBoxFile, resolveBoxPath } from './computer-files'
+import { readBoxFile, resolveBoxPath, WHOLE_FILE_B64 } from './computer-files'
 
 /** The engine keeps at most 50 MB of downloads, and a file crosses in memory. */
 export const BROWSER_FILE_MAX_BYTES = 25 * 1024 * 1024
 
 export type Taken = { ok: true; name: string; path: string; size: number } | { ok: false; name: string; error: string }
 
-const run = async (argv: string[], input?: string) => {
-  const r = await runDockerArgv(argv, { timeoutMs: 60_000, ...(input === undefined ? {} : { input }) })
+const run = async (argv: string[], input?: string, wholeStdout?: number) => {
+  const r = await runDockerArgv(argv, { timeoutMs: 60_000, ...(wholeStdout ? { wholeStdout } : {}), ...(input === undefined ? {} : { input }) })
   return { ...r, ok: r.exitCode === 0 && !r.trimmed }
 }
 
@@ -45,7 +45,7 @@ async function take(owner: string, file: BrowserDownload): Promise<Taken> {
     await discard()
     return { ok: false, name, error: `too large (${size} bytes, limit ${BROWSER_FILE_MAX_BYTES})` }
   }
-  const read = await run(engine.browserReadB64(BOX_CONTAINER, from))
+  const read = await run(engine.browserReadB64(BOX_CONTAINER, from), undefined, WHOLE_FILE_B64)
   if (!read.ok || Buffer.from(read.stdout, 'base64').length !== size) return { ok: false, name, error: 'it could not be read whole' }
   for (let n = 1; n <= 200; n++) {
     const path = `${boxHomePath(owner)}/Downloads/${n === 1 ? name : numbered(name, n)}`
@@ -56,6 +56,8 @@ async function take(owner: string, file: BrowserDownload): Promise<Taken> {
     // Known as external before it is there: a stop in between must not leave it unmarked.
     noteExternalFiles([posix.basename(path)])
     const wrote = await run(engine.browserWriteB64(BOX_CONTAINER, path), read.stdout)
+    // Taken a moment ago by somebody else: the next number
+    if (!wrote.ok && (await run(engine.testPath(BOX_CONTAINER, '-e', path))).exitCode === 0) continue
     if (!wrote.ok) break
     await discard()
     return { ok: true, name: posix.basename(path), path, size }
@@ -73,7 +75,7 @@ export function takeDownload(owner: string, file: BrowserDownload): Promise<Take
 }
 
 /** A file as it was when the person was asked: these bytes are what leaves, whatever happens to the original. */
-export interface Outgoing { name: string; path: string; size: number; bytes: Buffer }
+export interface Outgoing { name: string; path: string; size: number; bytes: Buffer; /** The control and its destination as the person saw them. */ mark?: string }
 
 export async function prepareUpload(agentId: string, path: unknown): Promise<{ ok: true; file: Outgoing } | { ok: false; error: string }> {
   const place = await resolveBoxPath(agentId, path)

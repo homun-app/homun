@@ -271,9 +271,12 @@ async function fileSize(abs: string): Promise<number | null> {
 }
 
 /** I byte di un file del box (docker: base64 nel canale testuale, poi Buffer). */
+/** 25 MB as base64, the largest file any reader here accepts, with some room. */
+export const WHOLE_FILE_B64 = 36_000_000
+
 async function readBytes(abs: string): Promise<Buffer | null> {
   if (sandboxMode() === 'box') {
-    const r = await runDockerArgv(dockerBoxReadB64Argv(BOX_CONTAINER, abs), { timeoutMs: 60_000 })
+    const r = await runDockerArgv(dockerBoxReadB64Argv(BOX_CONTAINER, abs), { timeoutMs: 60_000, wholeStdout: WHOLE_FILE_B64 })
     if (r.exitCode !== 0) return null
     return Buffer.from(r.stdout.replace(/\s+/g, ''), 'base64')
   }

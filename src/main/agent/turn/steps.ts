@@ -2079,7 +2079,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             pushResult('Not sent. This is not a control that only chooses a file: take a fresh browser_snapshot and use the ref of the file field.', { browserDeny: true })
             continue
           }
-          outgoing = prepared.file
+          outgoing = { ...prepared.file, mark: target0.mark }
         }
         // Q1/S1 (fase squadra-sicurezza): PRIMA l'insieme FISSO (i pagamenti
         // E le ask di tipo probe/credenziale/campo personale della guardia):
@@ -2193,7 +2193,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             const elem = info ? `${info.role} "${info.name || info.text}"` : `ref ${String(input.ref ?? '?')}`
             const shown = (value: string): string => markHiddenCharacters(value).slice(0, 200)
             const askUi = outgoing && target0 ? ui(UI.cardBrowserUpload, {
-              name: shown(outgoing.name), size: String(Math.max(1, Math.round(outgoing.size / 1024))), path: shown(outgoing.path),
+              name: markHiddenCharacters(outgoing.name), size: String(Math.max(1, Math.round(outgoing.size / 1024))), path: markHiddenCharacters(outgoing.path),
               site: target0.site, other: target0.to && target0.to !== target0.site ? 'yes' : 'no', to: target0.to,
               element: shown(info?.name || info?.text || info?.role || '?')
             }) : ui(UI.cardBrowserAsk, {
@@ -2430,7 +2430,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
           const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
             !bMeta.challenge && !bMeta.selection && !bMeta.formState && !bMeta.loginForm && !submitted
-          const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.error && !bMeta.actionFailed && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
+          const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.downloads && !bMeta.error && !bMeta.actionFailed && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
             !bMeta.browserRestarted && (bMeta.selection === undefined || bMeta.selection === 'verified') && !submitted && !reversed && !sentForm &&
             String(bMeta.url ?? '') === page
           if (asPlanned) {

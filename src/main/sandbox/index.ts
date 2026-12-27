@@ -267,6 +267,8 @@ interface SpawnOptions extends ExecOptions {
    * binari passa da qui, byte per byte).
    */
   input?: string | Buffer
+  /** Keep this many characters of stdout whole, for a file that crosses as base64. Without it stdout is cut to what a reader needs. */
+  wholeStdout?: number
 }
 
 interface SpawnResult {
@@ -332,7 +334,7 @@ function runProcess(file: string, argv: string[], opts: SpawnOptions): Promise<S
       child.stdin.end()
     }
     child.stdout.on('data', (d: Buffer) => {
-      if (out.length < 2_000_000) out += d.toString()
+      if (out.length < (opts.wholeStdout ?? 2_000_000)) out += d.toString()
       outLines?.push(d)
     })
     child.stderr.on('data', (d: Buffer) => {
@@ -494,9 +496,9 @@ async function execDockerOnce(agentId: string, command: string, opts: ExecOption
  * Fase 19b (T0): `input` può essere un BUFFER — byte binari identici, nessuna
  * conversione di codifica (dockerWriteFileArgv li scrive nel box).
  */
-export async function runDockerArgv(argv: string[], opts: ExecOptions & { input?: string | Buffer } = {}): Promise<ExecResult> {
+export async function runDockerArgv(argv: string[], opts: ExecOptions & { input?: string | Buffer; wholeStdout?: number } = {}): Promise<ExecResult> {
   const r = await docker(argv, opts)
-  const o = capOutput(r.stdout)
+  const o = opts.wholeStdout ? { text: r.stdout, trimmed: false } : capOutput(r.stdout)
   const e = capOutput(r.stderr)
   return { stdout: o.text, stderr: e.text, exitCode: r.exitCode, signal: r.signal, trimmed: o.trimmed || e.trimmed }
 }

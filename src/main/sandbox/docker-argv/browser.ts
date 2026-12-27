@@ -494,8 +494,14 @@ export function dockerBrowserReadB64Argv(container: string, path: string): strin
  */
 export const DOCKER_WRITE_B64_SH = 'mkdir -p "$(dirname "$1")" && base64 -d >"$1.sandbot-tmp" && mv -f "$1.sandbot-tmp" "$1"'
 
+/**
+ * A new file in the home of the bot, never over another one: a temporary with a name nobody can guess,
+ * then a link, which fails when the name is taken. A Downloads that points elsewhere is refused.
+ */
+export const DOCKER_NEW_B64_SH = 'd="$(dirname "$1")"; mkdir -p "$d" && [ ! -L "$d" ] && t="$(mktemp "$d/.in-XXXXXXXX")" || exit 1; base64 -d >"$t" && chmod 644 "$t" && ln -T "$t" "$1"; r=$?; rm -f "$t"; exit $r'
+
 export function dockerBrowserWriteB64Argv(container: string, path: string): string[] {
-  return ['exec', '-i', '-u', CONTAINER_USER, '-w', BOX_MOUNT, container, 'sh', '-c', DOCKER_WRITE_B64_SH, 'sh', path]
+  return ['exec', '-i', '-u', CONTAINER_USER, '-w', BOX_MOUNT, container, 'sh', '-c', DOCKER_NEW_B64_SH, 'sh', path]
 }
 
 /** The size of a file in the private space of the browser. */

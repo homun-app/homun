@@ -1,7 +1,7 @@
 // Sandbox — i file del box: lettura, scrittura, elenco, realpath, find, base64, test di un percorso, rimozione e copia.
 // apple-container-argv.ts riesporta i nomi pubblici di tutti i moduli.
 
-import { CONTAINER_USER, BOX_MOUNT, PLUGINS_VOLUME, PLUGINS_MOUNT, DOCKER_WRITE_SH, DOCKER_WRITE_B64_SH, FIND_LIST_PRINTF } from '../docker-argv'
+import { CONTAINER_USER, BOX_MOUNT, PLUGINS_VOLUME, PLUGINS_MOUNT, DOCKER_WRITE_SH, DOCKER_NEW_B64_SH, FIND_LIST_PRINTF } from '../docker-argv'
 
 // ---- file del box: stessa forma di Docker (sh -c COSTANTI, argv posizionali) ----
 
@@ -30,7 +30,7 @@ export function appleReadB64Argv(container: string, path: string): string[] {
 }
 
 export function appleWriteB64Argv(container: string, path: string): string[] {
-  return ['exec', '-i', '-u', CONTAINER_USER, '-w', BOX_MOUNT, container, 'sh', '-c', DOCKER_WRITE_B64_SH, 'sh', path]
+  return ['exec', '-i', '-u', CONTAINER_USER, '-w', BOX_MOUNT, container, 'sh', '-c', DOCKER_NEW_B64_SH, 'sh', path]
 }
 
 export function appleTestPathArgv(container: string, flag: '-f' | '-e' | '-d', path: string): string[] {

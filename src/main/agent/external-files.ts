@@ -17,17 +17,19 @@ export function noteExternalFiles(names: string[]): void {
 const plain = (text: string): string => text.replace(/[\\'"]/g, '').normalize('NFC')
 function names(text: string, name: string): boolean {
   const wanted = plain(name)
+  // Nothing left to look for, like a file called with a quote: it could be any.
+  if (!wanted) return true
   for (let i = text.indexOf(wanted); i >= 0; i = text.indexOf(wanted, i + 1)) {
     if (!/[\p{L}\p{N}_-]/u.test(text[i - 1] ?? ' ') && !/[\p{L}\p{N}_-]/u.test(text[i + wanted.length] ?? ' ')) return true
   }
   return false
 }
 /** A line that may read files without naming them: patterns, whole folders, lists made by another command. */
-const READS_UNNAMED = /[*?[`]|\$\(|(?:^|\s)\.{1,2}\/?(?=\s|$)|\b(?:rg|find|xargs)\b|\bgrep\b[^|;&]*\s-\w*[rR]/
+const READS_UNNAMED = /[*?[`$]|(?:^|\s)\.{1,2}\/?(?=\s|$)|\b(?:rg|find|xargs)\b|\bgrep\b[^|;&]*\s-\w*[rR]/
 
 /**
  * Does this step read one of those files? `asked` is the command or the path, `answer` what came back.
- * A file made by a program that does not name it on the line, like the contents of an archive, is not followed.
+ * A file read by a program that does not name it on the line, like a script written earlier, is not seen.
  */
 export function readsExternalFile(asked: string, answer: string): boolean {
   const known = getSetting<string[]>(KEY, [])
@@ -42,10 +44,10 @@ const FOLDERS = /^(?:\.{1,2}|~|\/dev\/null|\/(?:workspace|tmp|box|box\/home|box\
 /** The line gave one of those files another name or place: whatever it names counts from now on. */
 export function followExternalFile(line: string): void {
   if (!MOVES.test(line)) return
-  // A name the shell works out cannot be written down.
-  if (/[$`]/.test(line)) return noteExternalFiles([ALL])
+  // A name the shell works out, or one with separators inside, cannot be written down.
+  if (/[$`{*?[]|<<|\\[^ ]|(['"])(?:(?!\1).)*[;|&()<>\n]/.test(line)) return noteExternalFiles([ALL])
   const found: string[] = []
-  for (const part of line.replace(/\d*>&\d/g, ' ').replace(/\d+(?=>)/g, '').split(/[;|&()\n]+/)) {
+  for (const part of line.replace(/\d*>&\d/g, ' ').replace(/\d+(?=>)/g, '').replace(/>[&|]/g, '>').split(/[;|&()\n]+/)) {
     const words = part.match(/(?:'[^']*'|"[^"]*"|\\.|[^\s<>='"\\])+/g) ?? []
     // The first word is the program, unless the line starts by writing somewhere.
     for (const word of /^\s*[<>]/.test(part) ? words : words.slice(1)) {

@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The computer as a table of files: only the commands of the transfer exist here.
-const h = vi.hoisted(() => ({ files: new Map<string, Buffer>(), short: false }))
+const h = vi.hoisted(() => ({ files: new Map<string, Buffer>(), short: false, taken: false }))
 const ok = (stdout = '') => ({ exitCode: 0, stdout, stderr: '', trimmed: false })
 const no = { exitCode: 1, stdout: '', stderr: '', trimmed: false }
 vi.mock('../../sandbox', () => ({
   boxOwnerOf: (id: string) => id,
   runDockerRaw: async () => ok(),
-  runDockerArgv: async ([verb, path]: [string, string], opts: { input?: string }) => {
+  runDockerArgv: async ([verb, path]: [string, string], opts: { input?: string; wholeStdout?: number }) => {
     const file = h.files.get(path)
+    // Like the real one: a name taken in the meantime is not written over
+    if (verb === 'write' && h.taken) { h.files.set(path, Buffer.from('theirs')); h.taken = false; return no }
     if (verb === 'write' || verb === 'put') { h.files.set(path, Buffer.from(opts.input ?? '', 'base64')); return ok() }
     if (verb === 'rm') { h.files.delete(path); return ok() }
     if (!file) return no
-    if (verb === 'read') return ok((h.short ? file.subarray(1) : file).toString('base64'))
+    if (verb === 'read') return ok((h.short ? file.subarray(1) : file).toString('base64').slice(0, opts.wholeStdout ?? 2_000_000))
     return ok(verb === 'stat' ? String(file.length) : '')
   }
 }))
@@ -24,6 +26,7 @@ vi.mock('../../sandbox/engine', () => ({ requireBoxEngine: () => ({ argv: {
 const noted = vi.hoisted(() => [] as string[])
 vi.mock('../external-files', () => ({ noteExternalFiles: (names: string[]) => { noted.push(...names) } }))
 vi.mock('../computer-files', () => ({
+  WHOLE_FILE_B64: 36_000_000,
   resolveBoxPath: async (_a: string, path: string) => path.startsWith('/box/') ? { ok: true, rel: path } : { ok: false, error: 'show_images paths must be in the computer' },
   readBoxFile: async (rel: string, max: number) => { const f = h.files.get(rel); return !f ? null : f.length > max ? 'too-large' : Buffer.from(f) }
 }))
@@ -45,6 +48,14 @@ describe('files from a site', () => {
     expect(h.files.get(saved('listino (2).pdf'))).toEqual(Buffer.from([0, 255, 10]))
     expect(h.files.has(from('a'))).toBe(false)
     expect(noted).toEqual(['listino (2).pdf', 'listino (3).pdf'])
+  })
+
+  it('moves a file of many megabytes whole, and goes to the next number when the name is taken meanwhile', async () => {
+    const big = Buffer.alloc(6_000_000, 7)
+    h.files.set(from('a'), big); h.taken = true
+    expect(await takeDownload('bot', { name: 'foto.zip', path: 'output/a', done: true })).toMatchObject({ ok: true, path: saved('foto (2).zip'), size: big.length })
+    expect(h.files.get(saved('foto (2).zip'))!.equals(big)).toBe(true)
+    expect(h.files.get(saved('foto.zip'))!.toString()).toBe('theirs')
   })
 
   it.each([

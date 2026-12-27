@@ -70,7 +70,7 @@ import {
   BROWSER_USER, BROWSER_VOLUME, BROWSER_MOUNT, browserStateDir, browserProfilePath, browserPidFile,
   dockerBrowserVolumeCreateArgv, dockerBrowserRootArgv, DOCKER_BROWSER_ROOT_SH, dockerBrowserWritableArgv,
   dockerBrowserOldProfileRmArgv, dockerBrowserReadFileArgv,
-  dockerBrowserReadB64Argv, dockerBrowserWriteB64Argv, DOCKER_WRITE_B64_SH, dockerBrowserRmFileArgv,
+  dockerBrowserReadB64Argv, dockerBrowserWriteB64Argv, DOCKER_NEW_B64_SH, dockerBrowserRmFileArgv,
   boxHasBrowserMountRw
 } from '../docker-argv'
 // fase 19a: il desktop del bot (wrapper, x11vnc di controllo, ponte, xdotool)
@@ -1009,10 +1009,11 @@ describe('fase 14 7a + P2: il browser gira come pwuser (1001:1001) con lo stato 
     // scrittura: la STESSA forma atomica di DOCKER_WRITE_SH ma con base64 -d
     // sullo stdin, COME 1000, nella home del bot
     expect(dockerBrowserWriteB64Argv('sandbot-box', '/box/home/agent_x/.browser/screens/ab12cd34.png')).toEqual([
-      'exec', '-i', '-u', '1000:1000', '-w', '/box', 'sandbot-box', 'sh', '-c', DOCKER_WRITE_B64_SH,
+      'exec', '-i', '-u', '1000:1000', '-w', '/box', 'sandbot-box', 'sh', '-c', DOCKER_NEW_B64_SH,
       'sh', '/box/home/agent_x/.browser/screens/ab12cd34.png'
     ])
-    expect(DOCKER_WRITE_B64_SH).toBe('mkdir -p "$(dirname "$1")" && base64 -d >"$1.sandbot-tmp" && mv -f "$1.sandbot-tmp" "$1"')
+// Never over another file, nor through a temporary name that can be guessed
+    expect(DOCKER_NEW_B64_SH).not.toMatch(/mv -f|sandbot-tmp/)
     // cancellazione dell'originale nel volume privato, come 1001
     expect(dockerBrowserRmFileArgv('sandbot-box', '/browser/agent_x/screenshot-ab12cd34.png')).toEqual([
       'exec', '-u', '1001:1001', 'sandbot-box', 'rm', '-f', '--', '/browser/agent_x/screenshot-ab12cd34.png'

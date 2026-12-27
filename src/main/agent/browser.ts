@@ -593,6 +593,8 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     clearTimeout(session.closeTimer)
     if (sessions.get(agentId) === session) {
       sessions.delete(agentId)
+      // Closed by itself: the files handed to it still go, before a new browser starts.
+      if (session.uploaded) void retire(agentId, client, true)
       screenBrowserClosed(agentId)
     }
   }
@@ -632,7 +634,9 @@ const DOWNLOAD_WAIT_MS = 4_000
 
 /** What to tell the bot about downloads: only a finished file, moved to its computer, counts as downloaded. */
 async function downloadNotes(agentId: string, session: BrowserSession): Promise<string[]> {
-  while (session.started.some((s) => Date.now() - s.at < DOWNLOAD_WAIT_MS) && !userControlActive(agentId)) {
+  // One deadline for all: a page that keeps starting downloads must not hold the turn.
+  const until = Date.now() + DOWNLOAD_WAIT_MS
+  while (Date.now() < until && session.started.some((s) => Date.now() - s.at < DOWNLOAD_WAIT_MS) && !userControlActive(agentId)) {
     await interruptible(() => new Promise<void>((resolve) => setTimeout(resolve, 300)))
     await browserCall(agentId, session, { name: 'browser_network_requests', arguments: {} })
   }
@@ -1285,13 +1289,18 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
       if (!file) return { output: 'No file to send.', meta: { browserError: true } }
       session.uploaded = true
       const staged = await stageUpload(agentId, file)
+      // Asked again at the last moment. The question fails while a picker is open, so the one that opens next is of this control.
+      if (!file.mark || (await uploadTarget(agentId, ref))?.mark !== file.mark) {
+        return { output: 'Not sent: the page or its destination changed. Take a fresh browser_snapshot and ask again.', meta: { browserError: true, actionFailed: true } }
+      }
       const click = { name: 'browser_click', arguments: { target: ref } }
       let opened = mcpText(await browserCall(agentId, session, click))
       for (let i = 0; i < 4 && !pickerOpen(opened) && !errorSection(opened); i++) {
         await interruptible(() => new Promise<void>((resolve) => setTimeout(resolve, 500)))
         opened = mcpText(await browserCall(agentId, session, { name: 'browser_snapshot', arguments: {} }))
       }
-      if (!pickerOpen(opened)) {
+      if (errorSection(opened) || !pickerOpen(opened)) {
+        if (pickerOpen(opened)) await browserCall(agentId, session, { name: 'browser_file_upload', arguments: {} })
         return { output: 'Not sent: this control did not open a file picker. Take a fresh browser_snapshot and choose the file field.', meta: { browserError: true, actionFailed: true } }
       }
       mcpName = 'browser_file_upload'
@@ -1462,6 +1471,7 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   return {
     output,
     meta: {
+      ...(files.length ? { downloads: files.length } : {}),
       browserPage: true,
       url: session.url,
       ...(filtered !== undefined ? { snapshotFiltered: true } : {}),
@@ -1626,10 +1636,12 @@ export async function pageMark(agentId: string, ref?: string): Promise<string | 
 export interface UploadTarget { site: string; to: string; field: boolean; mark: string }
 export const UPLOAD_TARGET_FN = `(el) => {
   const form = el.form || el.closest('form')
-  let to = ''
-  try { to = form ? new URL(form.getAttribute('action') || location.href, location.href).host : '' } catch { to = '?' }
+  const at = a => { try { return new URL(a || location.href, a ? document.baseURI : location.href) } catch { return { host: '?', href: String(a) } } }
+  // A button may send the form somewhere else than the form says.
+  const ends = form ? [at(form.getAttribute('action')), ...Array.from(document.querySelectorAll('[formaction]')).filter(b => b.form === form).map(b => at(b.getAttribute('formaction')))] : []
+  const to = Array.from(new Set(ends.map(u => u.host))).filter(h => h !== location.host).join(', ') || (form ? location.host : '')
   return { site: location.host, to, field: el.tagName === 'INPUT' && el.type === 'file',
-    mark: JSON.stringify([location.origin + location.pathname, to, el.tagName, el.type || '', el.name || '', el.id || '', el.getAttribute('aria-label') || '', (el.innerText || '').slice(0, 200)]) }
+    mark: JSON.stringify([location.href, ends.map(u => u.href), el.tagName, el.type || '', el.name || '', el.id || '', el.getAttribute('aria-label') || '', (el.innerText || '').slice(0, 200)]) }
 }`
 export async function uploadTarget(agentId: string, ref: string): Promise<UploadTarget | null> {
   const s = sessions.get(agentId)
