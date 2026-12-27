@@ -34,7 +34,8 @@ export { KIND_LABELS }
  */
 const MISURA = {
   md: 'size-10 rounded-surface text-title',
-  sm: 'size-8 rounded-control text-reading'
+  sm: 'size-8 rounded-control text-reading',
+  xs: 'size-5 rounded-control text-caption'
 } as const
 
 /**
@@ -47,12 +48,12 @@ const MISURA = {
 export function ProviderMark({ kind, name, size = 'md', tile }: {
   kind: ProviderKind | string
   name: string
-  size?: 'sm' | 'md'
+  size?: 'xs' | 'sm' | 'md'
   /** on a quiet tile, as in the list of the sources: marks of any shape line up */
   tile?: boolean
 }) {
   const url = providerLogoUrl(kind as ProviderKind)
-  const dim = cn(MISURA[size], tile && 'border bg-muted')
+  const dim = cn(MISURA[size], tile && 'bg-muted', tile && size !== 'xs' && 'border')
   const mono = providerLogoSvg(kind as ProviderKind)
   // U6: il compatibile e il custom non sono un'azienda: icona GENERICA Server, monocroma.
   // La misura dell'icona è scritta FISSA in ciascun ramo (la guarda la guardia: un'espressione no)

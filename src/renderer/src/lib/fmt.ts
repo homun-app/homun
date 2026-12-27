@@ -24,3 +24,11 @@ export function fmtUsd(n: number, locale: string): string {
     .trim()
   return `${minus}${symbol}${number}`
 }
+
+/** A list price as people write it: «5 $», «2,50 $», «0,075 $»; «$5» in English. */
+export function fmtPrice(n: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 3
+  }).format(n)
+}

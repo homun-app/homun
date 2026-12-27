@@ -105,7 +105,8 @@ export function BotPreferences({ agent, team, dirty }: {
     </section>
     <section className="space-y-4">
       <strong><Trans>Modello e ragionamento</Trans></strong>
-      <BotModelSelect agentId={agent.id} popoverClassName="bottom-full top-auto mb-2 max-h-64 max-w-full" />
+      {/* how much it reasons is right below: not in the menu too */}
+      <BotModelSelect agentId={agent.id} separateThinking popoverClassName="bottom-full top-auto mb-2 max-h-64 max-w-full" />
       <ReasoningControl agent={agent} expanded />
     </section>
     <section className="space-y-3">

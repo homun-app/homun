@@ -13,10 +13,9 @@ import type {
 } from '../../../../shared/types'
 import { DEFAULT_AUTO_REVIEW, approvalsModeOf } from '../../../../shared/types'
 import type { QuickReply } from '../../../../shared/codex-quick'
-import { providerPlace } from '../../../../shared/network-host'
-import { isLocalModel } from '../../../../main/agent/live-models'
 import { nextModelProbe, EMPTY_MODEL_PROBE, type ModelProbeState } from '../../lib/model-probe'
 import { moveFallback, removeFallback, reviewerMissing, localModelCardActions } from '../../lib/models-page'
+import { providerPlaceLineSpec } from '../../lib/model-select'
 import { cn } from '../../lib/utils'
 import { ModelSelect } from '../ui/ModelSelect'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
@@ -49,34 +48,6 @@ export interface ModelsPageInitial {
   tests?: Record<string, { ok: boolean; models?: ModelInfo[] }>
   local?: LocalModelStatusRpc
   subscription?: QuickReply
-}
-
-/**
- * R12 (fase ritocchi-beta31): variante della mezza riga del provider (PURA).
- * Un provider Ollama sul Mac con almeno un modello cloud (`:cloud`/`-cloud`,
- * tramite `isLocalModel` di R7) non è «gratis e privato» ma «alcuni nel cloud
- * di Ollama, a consumo».
- */
-export type ProviderPlaceLineSpec =
-  | { kind: 'mac-local'; count: number | undefined }
-  | { kind: 'mac-ollama-cloud'; count: number; cloud: number }
-  | { kind: 'network'; count: number | undefined }
-  | { kind: 'api-key'; count: number | undefined }
-  | { kind: 'external'; count: number | undefined }
-
-export function providerPlaceLineSpec(
-  p: Pick<ProviderPublic, 'kind' | 'baseUrl' | 'discovered' | 'hasKey'>,
-  models?: ReadonlyArray<Pick<ModelInfo, 'id'>>
-): ProviderPlaceLineSpec {
-  const count = models?.length
-  const place = providerPlace(p)
-  if (place === 'mac') {
-    const cloud = p.kind === 'ollama' ? (models ?? []).filter((m) => !isLocalModel(p.kind, m.id)).length : 0
-    if (cloud > 0) return { kind: 'mac-ollama-cloud', count: count!, cloud }
-    return { kind: 'mac-local', count }
-  }
-  if (place === 'rete') return { kind: 'network', count }
-  return { kind: p.hasKey ? 'api-key' : 'external', count }
 }
 
 export function ModelsPage({ initial }: { initial?: ModelsPageInitial }) {

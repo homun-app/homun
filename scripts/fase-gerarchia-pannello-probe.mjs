@@ -800,7 +800,7 @@ try {
       const labels = [...menu.querySelectorAll(isPopover ? '[role="group"] > p' : '[data-slot="dropdown-menu-label"]')]
       const labelOk = labels.length >= 1 && labels.every((l) => {
         const lcs = getComputedStyle(l)
-        return Math.abs(parseFloat(lcs.fontSize) - 11) <= 0.5 && lcs.textTransform === 'uppercase'
+        return Math.abs(parseFloat(lcs.fontSize) - 13) <= 0.5 && lcs.textTransform === 'none'
       })
       return {
         isDropdown: !isPopover,
@@ -829,7 +829,7 @@ try {
       g4Modello.dLeft <= 1 &&
       vicino(g4Modello.dy, 4, 1) &&
       vicino(g4Modello.padL, 8, 1) && vicino(g4Modello.padR, 8, 1) &&
-      g4Modello.itemHs.length >= 2 && g4Modello.itemHs.every((v) => vicino(v, 32, 1)) &&
+      g4Modello.itemHs.length >= 2 && g4Modello.itemHs.every((v) => vicino(v, 36, 1)) &&
       g4Modello.labelOk
     )
     check(
@@ -849,7 +849,7 @@ try {
       const p = document.querySelector('[data-testid="bot-panel"]')
       const pill = document.querySelector('[data-testid="bot-model-pill"]')
       if (!p || !pill) return { motivo: 'pillola mancante' }
-      const search = [...document.querySelectorAll('input[role="combobox"]')].find((i) => i.placeholder === 'Cerca un modello o un provider' && i.getClientRects().length > 0) ?? null
+      const search = [...document.querySelectorAll('input[role="combobox"]')].find((i) => i.placeholder === 'Cerca in tutte le fonti' && i.getClientRects().length > 0) ?? null
       const pop = document.querySelector('[data-slot="model-select-popover"]')
       const oldMenu = [...document.querySelectorAll('[data-testid="bot-model-menu"]')].find((el) => el.getClientRects().length > 0) ?? null
       const pr = pill.getBoundingClientRect()
@@ -874,13 +874,9 @@ try {
       await sleep(250)
       g71b = await s.eval(`
         const pop = document.querySelector('[data-slot="model-select-popover"]')
-        // i MODELLI sono le voci dentro i gruppi dei provider; «Come gli altri» (e «Nessuno») sono
-        // le opzioni d'uso e restano SEMPRE in cima, anche durante la ricerca (I1.3): si contano a parte
-        const options = [...(pop?.querySelectorAll('[role="group"] [role="option"]') ?? [])].map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
-        const useOptions = [...(pop?.querySelectorAll('[role="option"]') ?? [])].filter((o) => !o.closest('[role="group"]')).map((o) => (o.textContent ?? '').replace(/\\s+/g, ' ').trim())
-        const groups = [...(pop?.querySelectorAll('[role="group"] > p') ?? [])].map((g) => (g.textContent ?? '').trim())
-        const connects = [...(pop?.querySelectorAll('[data-testid^="connect-row-"]') ?? [])].length
-        return { options, useOptions, groups, connects }
+        // con una ricerca in corso le voci sono solo i modelli trovati, in tutte le fonti
+        const options = [...(pop?.querySelectorAll('[role="option"]') ?? [])].map((o) => o.title)
+        return { options }
       `)
     }
     await closeOverlays(s)
@@ -888,7 +884,7 @@ try {
       !g71a.motivo && g71a.hasSearch && g71a.searchInPanel &&
       g71a.listsInPanel + g71a.oldMenus === 1 && !g71a.hasDialog &&
       g71a.dLeft !== null && g71a.dLeft <= 1 && vicino(g71a.dy, 4, 1) &&
-      Array.isArray(g71b.options) && g71b.options.length === 1 && g71b.options[0] === 'prova:piccolo (1B)'
+      Array.isArray(g71b.options) && g71b.options.length === 1 && g71b.options[0] === 'prova:piccolo'
     )
     check(
       `9. G7.1 pillola → STESSO ModelSelect, ricerca, un elenco, ancorato (${tag})`,

@@ -194,7 +194,7 @@ try {
     )
     await closeOverlays(s)
 
-    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G7.1: il popover dello STESSO ModelSelect — ricerca, gruppi, «Collega» — al posto del DropdownMenu della tappa 1 e del foglio di prima). Le misure NON cambiano: voci 32, inset 8, titoli di gruppo label (24), 12 tra i gruppi ----
+    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G7.1: il popover dello STESSO ModelSelect — ricerca, gruppi, «Collega» — al posto del DropdownMenu della tappa 1 e del foglio di prima). Misure dei mockup approvati il 27 dicembre 2026: voci 36, inset 8, titoli di gruppo 13 px alti 28, 4 tra un gruppo e l'altro ----
     await OVERLAYS['pannello'](s)
     await clicVero('[data-testid="bot-model-pill"]')
     await s.attendi(`(() => { const m = document.querySelector('[data-slot="model-select-popover"]'); return !!m && m.querySelectorAll('[role="group"]').length >= 2 && m.querySelectorAll('[role="group"] [role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il menu del modello aperto con due gruppi caricati' })
@@ -215,7 +215,7 @@ try {
     const t0 = teste[0]
     check(
       `1. titoli dei gruppi del selettore (${tema})`,
-      teste.length >= 2 && teste.every((t) => t.mono && t.maiuscolo && vicino(t.px, 11, 0.5) && t.colore === muted),
+      teste.length >= 2 && teste.every((t) => !t.mono && !t.maiuscolo && vicino(t.px, 13, 0.5) && t.colore === muted),
       t0
         ? `n=${teste.length} («${teste.map((t) => t.testo).join('», «')}») mono=${t0.mono} maiuscolo=${t0.maiuscolo} px=${t0.px} peso=${t0.peso} colore=${t0.colore} (muted ${muted})`
         : 'titoli dei gruppi non trovati'
@@ -226,11 +226,11 @@ try {
     }
     check(
       `2. misure dei gruppi del selettore (${tema})`,
-      vicino(traGruppi, 12, 1) && teste.length >= 2 && teste.every((t) => vicino(t.h, 24, 1)) &&
-        vociSel.length >= 4 && vociSel.every((v) => vicino(v.h, 32, 1)) &&
+      vicino(traGruppi, 4, 1) && teste.length >= 2 && teste.every((t) => vicino(t.h, 28, 1)) &&
+        vociSel.length >= 4 && vociSel.every((v) => vicino(v.h, 36, 1)) &&
         sel.gruppi.every((g) => g.voci.length > 0 && Math.abs(g.voci[0].x - g.testa.x) <= 1) &&
         vicino(sel.padSx, 8, 1) && vicino(sel.padDx, 8, 1),
-      `traGruppi=${f1(traGruppi)} (12±1) · titoloH=[${teste.map((t) => f1(t.h)).join(',')}] (24±1) · voceH=[${vociSel.map((v) => f1(v.h)).join(',')}] (32±1) · x titolo−voce=[${(sel?.gruppi ?? []).map((g) => (g.voci[0] ? f1(g.testa.x - g.voci[0].x) : '?')).join(',')}] (±1) · inset riquadro=${f1(sel?.padSx)}/${f1(sel?.padDx)} (8±1)`
+      `traGruppi=${f1(traGruppi)} (4±1) · titoloH=[${teste.map((t) => f1(t.h)).join(',')}] (28±1) · voceH=[${vociSel.map((v) => f1(v.h)).join(',')}] (36±1) · x titolo−voce=[${(sel?.gruppi ?? []).map((g) => (g.voci[0] ? f1(g.testa.x - g.voci[0].x) : '?')).join(',')}] (±1) · inset riquadro=${f1(sel?.padSx)}/${f1(sel?.padDx)} (8±1)`
     )
     await closeOverlays(s)
 

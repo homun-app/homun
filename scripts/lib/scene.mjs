@@ -1222,8 +1222,8 @@ export const GERARCHIA_FAKE_LOG = [
 export const seminaGerarchiaPannello = async (s, ctx, { urlOllama } = {}) => {
   const { mkdirSync, writeFileSync: wf } = await import('node:fs')
   // G7.1 (controllo 9): un secondo provider FINTO — Ollama sul servizio locale finto
-  // (sempre 127.0.0.1) — così il selettore del modello ha due gruppi e la ricerca
-  // «piccolo» lascia solo «prova:piccolo (1B)»
+  // (sempre 127.0.0.1) — così il selettore del modello ha due fonti e la ricerca
+  // «piccolo» lascia solo «prova:piccolo»
   if (urlOllama) {
     await s.rpc(`saveProvider(${JSON.stringify({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: urlOllama, apiKey: '', enabled: true })})`).catch(() => undefined)
   }

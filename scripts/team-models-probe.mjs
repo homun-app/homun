@@ -46,9 +46,10 @@ try {
   await shot('empty', '[data-testid=bot-team-models]')
   await s.clic('bot-team-add')
   const option = "Array.from(document.querySelectorAll('[role=option]')).find(e=>e.textContent.includes('advanced:cloud'))"
+  await s.scrivi('[data-slot=model-select-popover] input', 'advanced')
   await s.attendi('!!' + option)
   await shot('picker', '[data-testid=bot-team-models]')
-  await s.eval(`${option}.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return true`)
+  await s.eval(`${option}.click();return true`)
   await s.attendiTestid('bot-team-model')
   assert.deepEqual(await saved(), { routes: [{ providerId: 'nuvola', model: 'advanced:cloud' }], cap: 0.2 })
   const row = await s.eval("return document.querySelector('[data-testid=bot-team-model]').innerText")

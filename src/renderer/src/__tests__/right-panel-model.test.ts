@@ -143,7 +143,7 @@ describe('RV4/CD1: la pillola del modello sulla testata del pannello destro del 
     expect(s.rightPanel).toBe(true)
   })
 
-  it('G7.1: col menu aperto la pillola apre il popover di ModelSelect — ricerca (combobox «Cerca un modello o un provider»), UN elenco, ancorato alla pillola (left-0, 4 sotto), niente secondo elenco né dialogo', () => {
+  it('G7.1: col menu aperto la pillola apre il popover di ModelSelect — ricerca (combobox «Cerca in tutte le fonti»), UN elenco, ancorato alla pillola (left-0, 4 sotto), niente secondo elenco né dialogo', () => {
     renderPanel({ agents: [agent({ providerId: 'p1', model: 'claude-4-5' })] })
     // il clic del test precedente ha acceso lo stato VIVO; per il RENDER serve
     // anche nello stato iniziale (il server di React legge getInitialState)
@@ -161,7 +161,7 @@ describe('RV4/CD1: la pillola del modello sulla testata del pannello destro del 
     // il popover è quello di ModelSelect: la ricerca in cima (combobox col segnaposto di oggi) e UN elenco
     const comboboxes = findAll(tree, (n) => n.attrs.role === 'combobox')
     expect(comboboxes).toHaveLength(1)
-    expect(comboboxes[0]!.attrs.placeholder).toBe('Cerca un modello o un provider')
+    expect(comboboxes[0]!.attrs.placeholder).toBe('Cerca in tutte le fonti')
     expect(findAll(tree, (n) => n.attrs.role === 'listbox'), 'UN solo elenco di modelli').toHaveLength(1)
     expect(textOf(tree)).toContain('Collega')
     // niente l’elenco duplicato della tappa 1, niente foglio (dialogo) intorno

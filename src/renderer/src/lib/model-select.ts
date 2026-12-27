@@ -2,7 +2,9 @@
 // per provider, filtro della ricerca, i tipi ancora da collegare e il primo
 // modello «adatto» dopo un collegamento. Nessun componente qui: si testano
 // senza montare niente.
-import type { ModelInfo, ProviderKind, ProviderPublic } from '../../../shared/types'
+import type { Agent, FallbackRoute, ModelInfo, ProviderKind, ProviderPublic } from '../../../shared/types'
+import { providerPlace } from '../../../shared/network-host'
+import { isLocalModel } from '../../../main/agent/live-models'
 
 /** Una voce del popover: provider + modello, con la chiave stabile `pid::mid`. */
 export interface ModelEntry {
@@ -52,14 +54,78 @@ export const CONNECTABLE_KINDS: ReadonlyArray<{ kind: ProviderKind; group: 'mac'
 ]
 
 /**
- * I tipi NON ancora collegati (I1.2): una riga per tipo assente — la lista
- * che il popover mostra sotto i modelli pronti, e da cui parte «Collega».
+ * R12 (fase ritocchi-beta31): variante della mezza riga del provider (PURA).
+ * Un provider Ollama sul Mac con almeno un modello cloud (`:cloud`/`-cloud`,
+ * tramite `isLocalModel` di R7) non è «gratis e privato» ma «alcuni nel cloud
+ * di Ollama, a consumo».
  */
-export function connectableKinds(
-  connected: ReadonlyArray<{ kind: ProviderKind }>
-): ReadonlyArray<{ kind: ProviderKind; group: 'mac' | 'key' | 'server' }> {
-  const present = new Set(connected.map((p) => p.kind))
-  return CONNECTABLE_KINDS.filter((c) => !present.has(c.kind))
+export type ProviderPlaceLineSpec =
+  | { kind: 'mac-local'; count: number | undefined }
+  | { kind: 'mac-ollama-cloud'; count: number; cloud: number }
+  | { kind: 'network'; count: number | undefined }
+  | { kind: 'api-key'; count: number | undefined }
+  | { kind: 'external'; count: number | undefined }
+
+export function providerPlaceLineSpec(
+  p: Pick<ProviderPublic, 'kind' | 'baseUrl' | 'discovered' | 'hasKey'>,
+  models?: ReadonlyArray<Pick<ModelInfo, 'id'>>
+): ProviderPlaceLineSpec {
+  const count = models?.length
+  const place = providerPlace(p)
+  if (place === 'mac') {
+    const cloud = p.kind === 'ollama' ? (models ?? []).filter((m) => !isLocalModel(p.kind, m.id)).length : 0
+    if (cloud > 0) return { kind: 'mac-ollama-cloud', count: count!, cloud }
+    return { kind: 'mac-local', count }
+  }
+  if (place === 'rete') return { kind: 'network', count }
+  return { kind: p.hasKey ? 'api-key' : 'external', count }
+}
+
+/**
+ * What a model costs and where it runs, only as far as the data tells: a server on
+ * this Mac or on the network that is not Ollama or LM Studio may pass the text on.
+ */
+export type ModelCostSpec =
+  | { kind: 'free-local' }
+  | { kind: 'ollama-cloud' }
+  | { kind: 'price'; input: number; output: number }
+  | { kind: 'mac' | 'network' | 'unknown' }
+
+export function modelCostSpec(
+  p: Pick<ProviderPublic, 'kind' | 'baseUrl' | 'discovered'>,
+  m: Pick<ModelInfo, 'id' | 'cost'>
+): ModelCostSpec {
+  if (p.kind === 'ollama' && !isLocalModel(p.kind, m.id)) return { kind: 'ollama-cloud' }
+  const place = providerPlace(p)
+  if (place === 'mac' && (p.kind === 'ollama' || p.kind === 'lmstudio')) return { kind: 'free-local' }
+  if (m.cost) return { kind: 'price', input: m.cost.input, output: m.cost.output }
+  return { kind: place === 'mac' ? 'mac' : place === 'rete' ? 'network' : 'unknown' }
+}
+
+const sameRoute = (a: FallbackRoute, b: FallbackRoute): boolean => a.providerId === b.providerId && a.model === b.model
+
+/** The models already in use, once each: the chosen one, the main one, then those of the bots. */
+export function usedRoutes(
+  chosen: FallbackRoute | null,
+  main: FallbackRoute | null | undefined,
+  agents: ReadonlyArray<Pick<Agent, 'providerId' | 'model'>>,
+  max = 5
+): FallbackRoute[] {
+  const out: FallbackRoute[] = []
+  for (const r of [chosen, main, ...agents]) {
+    if (!r?.providerId || !r.model) continue
+    const route = { providerId: r.providerId, model: r.model }
+    if (!out.some((x) => sameRoute(x, route))) out.push(route)
+  }
+  return out.slice(0, max)
+}
+
+/** The rows shown of a long list: the first ones, and always the one to keep in sight. */
+export function shownEntries(entries: ModelEntry[], keep: string | null, max = 50): ModelEntry[] {
+  if (entries.length <= max) return entries
+  const head = entries.slice(0, max)
+  const kept = keep ? entries.find((e) => e.key === keep) : undefined
+  return kept && !head.includes(kept) ? [kept, ...head.slice(0, max - 1)] : head
 }
 
 /**

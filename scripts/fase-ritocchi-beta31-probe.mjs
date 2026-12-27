@@ -678,7 +678,7 @@ try {
   }
 
   // =========================================================================
-  // R6 — Gruppi del selettore del modello (almeno 3 gruppi: Ollama, DeepSeek, Z.ai)
+  // R6 — Gruppi del selettore del modello: «Li usi già» e «Tutte le fonti» (mockup del 27 dicembre 2026)
   // =========================================================================
   s.scena('R6-gruppi-modelli')
   try {
@@ -696,8 +696,8 @@ try {
       const lb = dlg?.querySelector('[role="listbox"]')
       if (!lb) return false
       const opts = lb.querySelectorAll('[role="option"]')
-      return opts.length >= 6
-    })()`, { entro: 12_000, motivo: 'ModelSelect aperto con 3 gruppi di modelli caricati' })
+      return opts.length >= 4 && lb.querySelectorAll('[role="group"]').length >= 2
+    })()`, { entro: 12_000, motivo: 'ModelSelect aperto con i modelli in uso e le fonti' })
     await sleep(150)
 
     const geom = await s.eval(`
@@ -752,11 +752,11 @@ try {
     await premiTasto(s, 'Escape', 'Escape', 27)
     await sleep(150)
 
-    // S1 (fase spazi): i titoli di gruppo di ModelSelect usano il livello label (11 px, peso 500, mono, maiuscolo; prima caption/semibold 12 px/600)
-    const groupsOk = geom.length >= 3
+    // i titoli di gruppo sono 13 px, grigi, senza maiuscole; 4 px sopra il titolo del gruppo dopo
+    const groupsOk = geom.length >= 2
       && geom.every((g) => g.headRole !== 'option' && g.headText && g.groupRole === 'group' && g.ariaLabelledBy && g.ariaLabelledBy === g.headId)
-      && geom.every((g) => g.fontSize !== null && Math.abs(g.fontSize - 11) <= 0.5 && g.fontWeight === 500 && g.mono && g.uppercase)
-      && geom.slice(1).every((g) => g.gap !== null && g.gap >= 12)
+      && geom.every((g) => g.fontSize !== null && Math.abs(g.fontSize - 13) <= 0.5 && g.fontWeight === 400 && !g.mono && !g.uppercase)
+      && geom.slice(1).every((g) => g.gap !== null && g.gap >= 4)
       && !arrowCheck.hitHeader
     check('R6 gruppi ModelSelect (spazio >=12px, stile label 11px/500/mono/uppercase, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
   } catch (e) {

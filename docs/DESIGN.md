@@ -347,11 +347,11 @@ The layout grid: children in equal columns (2 by default, or 3 · 4 · 6) at the
 Gallery: impaginazione.
 
 ### ModelPicker
-The combobox with search for picking a model by hand: each row shows id, context window, the vision/reasoning/no-tools labels and the $/M price; you can type a free id and confirm with Enter; `pillTrigger` reduces it to a pill that opens the list. Do not use it where models come from providers still to connect (that is ModelSelect, which offers “Connect”), nor as a generic text field.
+The combobox with search for picking a model by hand: each row shows id, context window, the vision/reasoning/no-tools labels and the $/M price; you can type a free id and confirm with Enter; `pillTrigger` reduces it to a pill that opens the list. Do not use it where models come from providers still to connect (that is ModelSelect, which offers “Connect another source”), nor as a generic text field.
 Gallery: impostazioni-routine.
 
 ### ModelSelect
-The model selector per provider: a closed row with the name and the grey provider, a popover with search on top (`px-row-inset` 8 px inner horizontal padding), models grouped by provider (`text-label` 24 px group titles aligned to the item text edge, 12 px space between groups, 0 above the first group and from title to first item, 34 px `--spacing-row-side` items) with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
+The model selector: a closed row that looks like a Select (32 px, the 20 px mark of the source and the name of the model) and a menu 380 px wide with ONE list of rows, 36 px each. The first view has what “no model” means there, “Already in use”, “All sources” with where each one is, and “Connect another source”; a source opens its models on two lines (name, then price, images, reasoning, tools, each only as far as the data tells); the search on top looks in every source and says where each model comes from. Arrows and Enter move and choose, → enters a source, ← goes back, Esc closes. At the foot “How much it reasons”: a Segmented up to four words, a Select beyond. In a narrow place pass `popoverClassName` with the width: names stay whole and the place shortens first. `noneLabel` names the empty choice. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
 Gallery: impostazioni-modelli, chat-pannello.
 
 ### button

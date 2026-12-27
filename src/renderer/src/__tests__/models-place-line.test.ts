@@ -4,7 +4,7 @@
 // quanti stanno nel cloud di Ollama, a consumo.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
-import * as ModelsPageMod from '../components/settings/ModelsPage'
+import * as ModelSelectLib from '../lib/model-select'
 
 const ollamaMac = {
   kind: 'ollama' as const,
@@ -13,8 +13,8 @@ const ollamaMac = {
   hasKey: false
 }
 
-describe('R12: providerPlaceLineSpec (ModelsPage)', () => {
-  const fn = (ModelsPageMod as Record<string, unknown>).providerPlaceLineSpec as (
+describe('R12: providerPlaceLineSpec (lib/model-select)', () => {
+  const fn = (ModelSelectLib as Record<string, unknown>).providerPlaceLineSpec as (
     p: { kind: string; baseUrl?: string | null; discovered?: boolean; hasKey: boolean },
     models?: ReadonlyArray<{ id: string }>
   ) => unknown

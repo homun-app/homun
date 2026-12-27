@@ -181,6 +181,11 @@ msgstr "{0, plural, one {# byte} other {# byte}}"
 msgid "{0, plural, one {# passo} other {# passaggi}}"
 msgstr "{0, plural, one {# passo} other {# passaggi}}"
 
+#. placeholder {0}: found.length
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "{0, plural, one {# risultato} other {# risultati}}"
+msgstr "{0, plural, one {# risultato} other {# risultati}}"
+
 #. placeholder {0}: r.secretCount
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "{0, plural, one {# segreto} other {# segreti}}"
@@ -267,6 +272,12 @@ msgstr "{0} byte"
 #: src/renderer/src/components/ComposerApproval.tsx
 msgid "{0} di {1}"
 msgstr "{0} di {1}"
+
+#. placeholder {0}: fmtPrice(spec.input, i18n.locale)
+#. placeholder {1}: fmtPrice(spec.output, i18n.locale)
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "{0} e {1} per milione"
+msgstr "{0} e {1} per milione"
 
 #. placeholder {0}: overview.counts.deleted
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -510,10 +521,6 @@ msgstr "{known, select, yes {Invio non riuscito: {app} non può inviare questo m
 msgid "rpc.draftBlocked"
 msgstr "{known, select, yes {Invio non riuscito: bloccato dai permessi di {app}.} other {Invio non riuscito: bloccato dai permessi.}}"
 
-#: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "{l}"
-msgstr "{l}"
-
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "{m}, consigliato"
 msgstr "{m}, consigliato"
@@ -675,6 +682,10 @@ msgstr "{scopo, select, cerca {Posso cercare in {cartella}?} leggi {Posso legger
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
 msgstr "{size} GB. Gira sul tuo Mac: niente costi e i dati restano qui. È più lento e sbaglia più spesso."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "{sources, plural, one {da # fonte} other {da # fonti}}"
+msgstr "{sources, plural, one {da # fonte} other {da # fonti}}"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{squads, plural, one {# squadra} other {# squadre}}"
@@ -1198,6 +1209,10 @@ msgstr "Altri"
 msgid "Altri {hidden}"
 msgstr "Altri {hidden}"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Altri {rest}. Cerca per nome."
+msgstr "Altri {rest}. Cerca per nome."
+
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Altri modelli…"
 msgstr "Altri modelli…"
@@ -1671,6 +1686,10 @@ msgstr "Attivo"
 msgid "Attivo · {0} strumenti"
 msgstr "Attivo · {0} strumenti"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Auto"
+msgstr "Auto"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "autoreview.disabled"
@@ -2059,6 +2078,10 @@ msgstr "Caricati da me"
 msgid "Caricato: {0}"
 msgstr "Caricato: {0}"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Carico i modelli…"
+msgstr "Carico i modelli…"
+
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Cartella"
 msgstr "Cartella"
@@ -2119,6 +2142,15 @@ msgstr "Cerca icone"
 msgid "Cerca impostazioni"
 msgstr "Cerca impostazioni"
 
+#. placeholder {0}: providerGroupLabel(entered)
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Cerca in {0}"
+msgstr "Cerca in {0}"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Cerca in tutte le fonti"
+msgstr "Cerca in tutte le fonti"
+
 #: src/renderer/src/lib/activity.ts
 msgid "cerca lo strumento giusto…"
 msgstr "cerca lo strumento giusto…"
@@ -2175,10 +2207,6 @@ msgstr "Cerca tra plugin e skill"
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Cerca un modello"
 msgstr "Cerca un modello"
-
-#: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "Cerca un modello o un provider"
-msgstr "Cerca un modello o un provider"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Cerco nel registro…"
@@ -2533,7 +2561,6 @@ msgstr "codice TOTP"
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/ServerSetup.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
-#: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Collega"
 msgstr "Collega"
 
@@ -2562,6 +2589,10 @@ msgstr "Collega documento"
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Collega un modello"
 msgstr "Collega un modello"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Collega un’altra fonte"
+msgstr "Collega un’altra fonte"
 
 #: src/renderer/src/components/BotFolders.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -2651,7 +2682,6 @@ msgid "Comando sul Mac: {0}"
 msgstr "Comando sul Mac: {0}"
 
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Come gli altri"
 msgstr "Come gli altri"
 
@@ -2660,10 +2690,14 @@ msgstr "Come gli altri"
 msgid "Come gli altri · {0}"
 msgstr "Come gli altri · {0}"
 
-#. placeholder {0}: mainModel.model
 #: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "Come gli altri ({0})"
-msgstr "Come gli altri ({0})"
+msgid "Come gli altri bot"
+msgstr "Come gli altri bot"
+
+#. placeholder {0}: nameOf(mainModel)
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Come gli altri bot, {0}"
+msgstr "Come gli altri bot, {0}"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Come si chiama?"
@@ -4640,6 +4674,10 @@ msgstr "Gratis, con i modelli sul tuo Mac i dati non escono."
 msgid "Gratis, i dati non escono dal tuo Mac"
 msgstr "Gratis, i dati non escono dal tuo Mac"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Gratis, resta sul Mac"
+msgstr "Gratis, resta sul Mac"
+
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Grigio"
 msgstr "Grigio"
@@ -4923,6 +4961,14 @@ msgstr "I comandi girano direttamente sul Mac, con le approvazioni; niente brows
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "I contatti sono dati personali VISIBILI ai bot (servono a scrivere bozze) ma cifrati a riposo."
 msgstr "I contatti sono dati personali VISIBILI ai bot (servono a scrivere bozze) ma cifrati a riposo."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "I dati restano qui, tranne con i modelli nel cloud."
+msgstr "I dati restano qui, tranne con i modelli nel cloud."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "I dati restano qui."
+msgstr "I dati restano qui."
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "i dati vanno a {host}"
@@ -5566,6 +5612,14 @@ msgstr "Il terminale non risponde."
 #: src/shared/ui-messages.ts
 msgid "rpc.terminalUnavailable"
 msgstr "Il terminale richiede la modalità docker (Impostazioni → Sandbox): non è disponibile qui."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Il testo che invii esce dal Mac."
+msgstr "Il testo che invii esce dal Mac."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Il testo che invii va a questo server."
+msgstr "Il testo che invii va a questo server."
 
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Il testo dell’incarico esce dal Mac"
@@ -6425,6 +6479,10 @@ msgstr "Lettura interrotta dopo 30 secondi."
 msgid "Letture del server consentite"
 msgstr "Letture del server consentite"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Li usi già"
+msgstr "Li usi già"
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Libera nel computer"
 msgstr "Libera nel computer"
@@ -7113,6 +7171,10 @@ msgstr "nel bot ›"
 msgid "nel box: {0}"
 msgstr "nel box: {0}"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Nel cloud di Ollama, a consumo"
+msgstr "Nel cloud di Ollama, a consumo"
+
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "nel computer"
 msgstr "nel computer"
@@ -7218,6 +7280,10 @@ msgstr "Nessun messaggio nella squadra."
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun modello"
 msgstr "Nessun modello"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Nessun modello che vede le immagini."
+msgstr "Nessun modello che vede le immagini."
 
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "nessun modello in elenco: scrivi l'id e premi Invio"
@@ -7760,6 +7826,10 @@ msgstr "Non trovato nel catalogo: controlla l’indirizzo esatto"
 msgid "boxUninstall.noScript"
 msgstr "Non trovo lo script di disinstallazione di Apple: non rimuovo nulla."
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Non usa strumenti: può solo rispondere"
+msgstr "Non usa strumenti: può solo rispondere"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Non usarlo"
 msgstr "Non usarlo"
@@ -7942,8 +8012,13 @@ msgid "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 msgstr "Oltre questa cifra, o se il prezzo non è noto, il bot chiede prima."
 
 #: src/renderer/src/bot/bot-state.ts
+#: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Online"
 msgstr "Online"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Online, a consumo"
+msgstr "Online, a consumo"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Online, a consumo{count}"
@@ -8459,6 +8534,10 @@ msgstr "Prezzi personalizzati"
 msgid "prezzo ingresso $/M"
 msgstr "prezzo ingresso $/M"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Prezzo non noto"
+msgstr "Prezzo non noto"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "prezzo uscita $/M"
 msgstr "prezzo uscita $/M"
@@ -8750,6 +8829,10 @@ msgstr "Quanto posso fare da solo?"
 msgid "Quanto posso fare senza chiederti?"
 msgstr "Quanto posso fare senza chiederti?"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Quanto ragiona"
+msgstr "Quanto ragiona"
+
 #: src/renderer/src/components/MemoryEngineNotice.tsx
 msgid "Quasi dimenticato: alcuni byte restano nel registro delle scritture e vengono rimossi alla prossima scrittura del motore."
 msgstr "Quasi dimenticato: alcuni byte restano nel registro delle scritture e vengono rimossi alla prossima scrittura del motore."
@@ -8899,6 +8982,10 @@ msgstr "Questo modello è già nell’elenco."
 msgid "Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo."
 msgstr "Questo modello gira nel cloud di Ollama: quello che scrivi esce dal Mac e può avere un costo."
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Questo modello non ha livelli di ragionamento."
+msgstr "Questo modello non ha livelli di ragionamento."
+
 #: src/renderer/src/components/Chat.tsx
 msgid "Questo modello non vede le immagini"
 msgstr "Questo modello non vede le immagini"
@@ -8920,8 +9007,8 @@ msgid "quick ask"
 msgstr "quick ask"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "ragiona"
-msgstr "ragiona"
+msgid "Ragiona"
+msgstr "Ragiona"
 
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/ModelPicker.tsx
@@ -8930,17 +9017,12 @@ msgstr "ragionamento"
 
 #: src/renderer/src/components/BotControls.tsx
 #: src/renderer/src/components/Chat.tsx
-#: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Ragionamento"
 msgstr "Ragionamento"
 
 #: src/renderer/src/components/BotControls.tsx
 msgid "Ragionamento non disponibile"
 msgstr "Ragionamento non disponibile"
-
-#: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "Ragionamento: Predefinito"
-msgstr "Ragionamento: Predefinito"
 
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Regalo"
@@ -10636,8 +10718,17 @@ msgid "Sul Mac"
 msgstr "Sul Mac"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Sul tuo Mac"
 msgstr "Sul tuo Mac"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Sul tuo Mac e nel cloud"
+msgstr "Sul tuo Mac e nel cloud"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Sul tuo Mac, gratis"
+msgstr "Sul tuo Mac, gratis"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sul tuo Mac{count}"
@@ -10646,6 +10737,10 @@ msgstr "Sul tuo Mac{count}"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sul tuo Mac{count}."
 msgstr "Sul tuo Mac{count}."
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Sulla tua rete"
+msgstr "Sulla tua rete"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Sulla tua rete{count}"
@@ -10892,6 +10987,10 @@ msgstr "torna alla lista"
 msgid "Torna alla squadra"
 msgstr "Torna alla squadra"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Torna alle fonti"
+msgstr "Torna alle fonti"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "totp.unsupported"
@@ -11035,6 +11134,10 @@ msgstr "tutte"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Tutte"
 msgstr "Tutte"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Tutte le fonti"
+msgstr "Tutte le fonti"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -11339,6 +11442,10 @@ msgstr "Vai al prossimo criterio"
 msgid "Vale per lo stesso tool fino alla fine di questo turno"
 msgstr "Vale per lo stesso tool fino alla fine di questo turno"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Vale per questo bot, in tutte le sue chat."
+msgstr "Vale per questo bot, in tutte le sue chat."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Vale solo per i turni di questa routine; il resto del bot non cambia."
 msgstr "Vale solo per i turni di questa routine; il resto del bot non cambia."
@@ -11398,10 +11505,6 @@ msgstr "variabili segrete: {0}"
 #: src/shared/ui-messages.ts
 msgid "trigger.price"
 msgstr "Variazione di prezzo · {connector} · {field} · {price}"
-
-#: src/renderer/src/components/ui/ModelSelect.tsx
-msgid "vede (immagini)"
-msgstr "vede (immagini)"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Vedi"
@@ -11984,6 +12087,14 @@ msgstr "Immagine non disponibile."
 msgid "Immagini"
 msgstr "Immagini"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Immagini: non noto"
+msgstr "Immagini: non noto"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Immagini: non noto, ragiona"
+msgstr "Immagini: non noto, ragiona"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "instructions.history"
@@ -12488,6 +12599,10 @@ msgstr "Che cosa controllare"
 msgid "Collega una cartella nelle impostazioni del bot, poi aggiorna l’elenco."
 msgstr "Collega una cartella nelle impostazioni del bot, poi aggiorna l’elenco."
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Collega una fonte"
+msgstr "Collega una fonte"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. csv"
 msgstr "Es. csv"
@@ -12936,6 +13051,14 @@ msgstr "Valore per disponibile"
 msgid "Variazioni di prezzo"
 msgstr "Variazioni di prezzo"
 
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Vede le immagini"
+msgstr "Vede le immagini"
+
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "Vede le immagini, ragiona"
+msgstr "Vede le immagini, ragiona"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Usa il percorso ID della variante, ad esempio items[].sku. Il primo controllo è silenzioso. Ogni cambio richiede due letture consecutive. Il bot parte solo quando l’articolo torna disponibile."
 msgstr "Usa il percorso ID della variante, ad esempio items[].sku. Il primo controllo è silenzioso. Ogni cambio richiede due letture consecutive. Il bot parte solo quando l’articolo torna disponibile."
@@ -13332,6 +13455,11 @@ msgstr "{documents, plural, one {# documento} other {# documenti}}"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
 msgstr "{0, plural, one {# elemento escluso, indicato nel file LEGGIMI.} other {# elementi esclusi, indicati nel file LEGGIMI.}}"
+
+#. placeholder {0}: pool.length
+#: src/renderer/src/components/ui/ModelSelect.tsx
+msgid "{0, plural, one {# modello} other {# modelli}}"
+msgstr "{0, plural, one {# modello} other {# modelli}}"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Copia non salvata. Controlla lo spazio e la cartella, poi riprova."

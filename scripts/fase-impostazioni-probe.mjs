@@ -532,7 +532,7 @@ try {
     // il controllo chiuso mostra il modello e il provider, senza dimensioni
     const closed = await r.pageEval(`return (() => {
       const combo = document.querySelector('[role="dialog"] button[role="combobox"]')
-      return combo ? combo.textContent.trim() : null
+      return combo ? combo.textContent.trim() + ' | ' + combo.title : null
     })()`)
     check('I1a la riga chiusa mostra modello e provider (niente dimensioni né «vede · ragiona»)',
       !!closed && closed.includes('kimi-f3-finto') && closed.includes('Ollama') && !closed.includes('vede') && !closed.includes('ragiona') && !/\(\d/.test(closed),
@@ -540,7 +540,7 @@ try {
     // apertura popover: ricerca in cima col fuoco
     await r.pageEval(`document.querySelector('[role="dialog"] button[role="combobox"]')?.click()`)
     check('I1b il popover si apre con la ricerca (fuoco automatico)',
-      await r.waitDom(`!![...document.querySelectorAll('[role="dialog"] input')].find((i) => i.placeholder.includes('Cerca un modello'))`, 6000))
+      await r.waitDom(`!![...document.querySelectorAll('[role="dialog"] input')].find((i) => i.placeholder.includes('Cerca in tutte le fonti'))`, 6000))
     // Il popover si trova per RUOLO, mai per classe di stile — fase barra-ritocchi
     // (chiusura): la sonda cercava il contenitore con «div[class*="rounded-2xl"]», ma
     // «rounded-2xl» è uscita dal catalogo ui/ il 23/11 (a221e8d7f, DS4: i raggi dai token;
@@ -548,28 +548,27 @@ try {
     // (input[role="combobox"]) comanda con aria-controls la lista [role="listbox"], e il
     // popover è l'elemento che tiene entrambe. Le misure sono quelle di sempre.
     const popover = await r.pageEval(`return (() => {
-      const input = [...document.querySelectorAll('input')].find((i) => i.placeholder.includes('Cerca un modello'))
+      const input = [...document.querySelectorAll('input')].find((i) => i.placeholder.includes('Cerca in tutte le fonti'))
       const listbox = input?.getAttribute('aria-controls') ? document.getElementById(input.getAttribute('aria-controls')) : null
       const list = listbox && input && listbox.parentElement?.contains(input) ? listbox.parentElement : null
       if (!list || listbox.getAttribute('role') !== 'listbox') return null
       return {
         focus: document.activeElement === input,
         gruppi: [...list.querySelectorAll('[role="listbox"] p')].map((p) => p.textContent.trim()).filter(Boolean),
-        voci: [...list.querySelectorAll('[role="option"]')].length,
-        collega: [...list.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Collega').length
+        fonti: [...list.querySelectorAll('[data-testid="model-source"]')].map((b) => b.textContent.trim()),
+        collega: !!list.querySelector('[data-testid="connect-source"]')
       }
     })()`)
-    check('I1c i modelli sono raggruppati per provider (titoletti = nome del provider)',
-      popover?.gruppi?.includes('Ollama (finto)') && popover?.voci >= 3, JSON.stringify(popover?.gruppi))
-    check('I1d sotto il separatore i provider da collegare con «Collega»',
-      (popover?.collega ?? 0) >= 5, `voci Collega: ${popover?.collega}`)
+    check('I1c la prima vista: i modelli già in uso e tutte le fonti, col loro posto',
+      popover?.gruppi?.includes('Li usi già') && popover?.gruppi?.includes('Tutte le fonti') && popover?.fonti?.some((f) => f.includes('Ollama (finto)') && f.includes('Sul tuo Mac')), JSON.stringify(popover))
+    check('I1d in fondo «Collega un’altra fonte»', popover?.collega === true)
     await r.shot('i1-popover-chiaro.png')
     // la ricerca filtra
-    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca un modello"]', 'gemma')
+    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca in tutte le fonti"]', 'gemma')
     await sleep(300)
     const filtered = await r.pageEval(`return [...document.querySelectorAll('[role="dialog"] [role="option"]')].map((o) => o.textContent.trim())`)
     check('I1e la ricerca filtra (gemma → solo gemma3-finta)', filtered.length === 1 && filtered[0]?.includes('gemma3-finta'), JSON.stringify(filtered))
-    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca un modello"]', '')
+    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca in tutte le fonti"]', '')
     await sleep(300)
     await setDark(r.pageEval, true)
     await r.shot('i1-popover-scuro.png')
@@ -594,6 +593,7 @@ try {
       await sleep(400)
     }
     const chooseOption = async (name) => {
+      await setInput(r.pageEval, '[data-slot="model-select-popover"] input[role="combobox"]', name)
       check(`I2 scelta ${name}`, await r.waitDom(
         `[...document.querySelectorAll('[role="dialog"] [role="option"]')].some((o) => o.textContent.includes(${JSON.stringify(name)}))`, 6000))
       await clickText(r.pageEval, name, '[role="dialog"] [role="option"]')
@@ -738,6 +738,8 @@ try {
     // un modello di un ALTRO provider
     await r.pageEval(`[...document.querySelectorAll('button[role="combobox"]')].find((b) => b.textContent.includes('Come gli altri'))?.click()`)
     await sleep(400)
+    await setInput(r.pageEval, '[data-slot="model-select-popover"] input[role="combobox"]', 'GPT Finto')
+    await sleep(300)
     await clickText(r.pageEval, 'GPT Finto', '[role="option"]')
     await sleep(500)
     const agentOwn = (await r.rpc('listAgents()'))[0]
