@@ -290,9 +290,13 @@ function endMissionsLedBy(groupId: number, coordinatorId: string): void {
 /**
  * Fase 16b (S1.1, migrazione): all'avvio, ogni gruppo ha un coordinatore
  * valido (ensureGroupCoordinator). Silenziosa e idempotente: niente righe di
- * sistema per la migrazione.
+ * sistema per la migrazione. Si chiudono anche i turni in attesa il cui
+ * lavoro non c'è più: terrebbero la squadra occupata per sempre.
  */
 export function migrateGroupCoordinators(): void {
+  db().prepare(`UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE outcome IS NULL AND started_at IS NULL AND nonce NOT IN
+    (SELECT json_extract(payload_json,'$.nonce') FROM jobs WHERE kind='group-turn' AND status IN ('queued','leased')
+      AND json_extract(payload_json,'$.nonce') IS NOT NULL)`).run(Date.now())
   for (const g of listGroups()) ensureGroupCoordinator(g.id)
 }
 
@@ -1124,6 +1128,8 @@ export function cancelGroupJobs(dbs: DatabaseSync, groupId: number): number {
   dbs.prepare(`DELETE FROM jobs WHERE status='queued'
     AND json_extract(payload_json,'$.missionId') IN (SELECT root FROM team_missions WHERE group_id=?)`).run(groupId)
   dbs.prepare("UPDATE team_missions SET state='cancelled' WHERE group_id=? AND state IN ('open','paused','planning')").run(groupId)
+  // a turn left open would swallow the next messages once the team is back
+  dbs.prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE group_id=? AND started_at IS NULL AND outcome IS NULL").run(Date.now(), groupId)
   const r = dbs.prepare(`
     DELETE FROM jobs
     WHERE kind = 'group-turn' AND status IN ('queued','leased')
@@ -1184,6 +1190,13 @@ export function closeIfReady(
       })
     }
   }
+}
+
+/** Ends the ordinary team turns a bot had not started, and returns the messages they were for. */
+export function cancelWaitingTurns(member: string, now: number): GroupMessage[] {
+  const waiting = db().prepare('SELECT nonce, source_message_id AS source FROM group_turns WHERE member_id=? AND started_at IS NULL AND outcome IS NULL').all(member)
+  for (const t of waiting) db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(now, t.nonce)
+  return waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null)
 }
 
 // Called inside the retirement or membership transaction, before outstanding jobs

@@ -1,4 +1,5 @@
-// A team must never stay in the hands of a bot that was archived or deleted.
+// A team must never stay in the hands of a bot that was archived or deleted, and a turn that was
+// waiting for that bot must not keep the team busy for ever.
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -112,6 +113,15 @@ it('gives the lead to a bot that joins a team left with a retired one', async ()
   expect(t.lines()).toEqual([coordinatorNowText('Fresh')])
 })
 
+it('frees at startup the turns whose job is gone, and only those', () => {
+  const t = team(2)
+  t.ask()
+  db().prepare('DELETE FROM jobs WHERE agent_id=?').run(t.bots[1]!)
+  teams.migrateGroupCoordinators()
+  expect(t.turns().map((r) => r.outcome)).toEqual([null, 'CANCELLED'])
+  expect(t.ask().to).toEqual([t.bots[1]])
+})
+
 it.each(['archive', 'startup'])('shows as cancelled the long jobs of who led, and keeps a report already delivered (%s)', async (how) => {
   const t = team(2)
   const start = () => missionCommand(t.id, { action: 'start', objective: 'Brief', criteria: ['Check'] })
@@ -132,4 +142,35 @@ it.each(['archive', 'startup'])('shows as cancelled the long jobs of who led, an
   expect(state(delivered)).toBe('review')
   expect(t.jobs()).toEqual([])
   expect(t.turns().find((r) => r.bot === t.bots[1])).toEqual({ bot: t.bots[1], outcome: 'CANCELLED' })
+})
+
+it('ends the waiting turn of an archived bot: the team closes its work, and the bot works again once back', async () => {
+  const t = team(3)
+  const { message } = t.ask()
+  t.answered(t.bots[0]!, message.id)
+  t.answered(t.bots[1]!, message.id)
+  await call('agents:archive', t.bots[2])
+  expect(t.turns().find((r) => r.bot === t.bots[2])!.outcome).toBe('CANCELLED')
+  expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing, root: j.payload.rootId })))
+    .toEqual([{ bot: t.bots[0], closing: true, root: message.id }])
+  await call('agents:unarchive', t.bots[2])
+  expect(t.ask().to).toContain(t.bots[2])
+})
+
+it('lets the new coordinator close the work the old one was about to close', async () => {
+  const t = team(3)
+  const { message } = t.ask()
+  t.answered(t.bots[1]!, message.id)
+  t.answered(t.bots[2]!, message.id)
+  await call('agents:archive', t.bots[0])
+  expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing }))).toEqual([{ bot: t.bots[1], closing: true }])
+})
+
+it('wakes every member of a team archived with turns waiting, once it is back', async () => {
+  const t = team(3)
+  t.ask()
+  await call('groups:archive', t.id)
+  expect(t.jobs()).toEqual([])
+  await call('groups:unarchive', t.id)
+  expect(t.ask().to.sort()).toEqual([...t.bots].sort())
 })
