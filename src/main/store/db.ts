@@ -810,8 +810,8 @@ export function appendEntry(e: AppendEntry): TranscriptEntry {
 // What the person reads, and the mark that says there is something to read: both or neither.
 function saveReply<T extends Pick<TranscriptEntry, 'id' | 'agentId' | 'createdAt'>>(meta: Record<string, unknown> | null | undefined, write: () => T): T {
   if (meta?.held === true) return saveHeld(write)
-  // written to another bot, not to the person
-  if (meta?.agentSend) return write()
+  // written to another bot, or already in the chat of the team, which has its own mark
+  if (meta?.agentSend || meta?.inTeam) return write()
   const persist = () => {
     const row = write()
     markAgentUnread(row.agentId)

@@ -427,6 +427,8 @@ export interface NewGroupMessage {
   automatic?: boolean
   /** fase 16b (S1.2): il riepilogo di chiusura del coordinatore */
   summary?: boolean
+  /** something to look at, even if it is not a bot that writes: a document, not every file */
+  news?: boolean
 }
 
 export function addGroupMessage(m: NewGroupMessage): GroupMessage {
@@ -436,7 +438,7 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
     .run(m.groupId, m.authorKind, m.authorId, m.authorName, m.text, m.replyTo ?? null, m.rootId ?? null, m.depth ?? 0, m.automatic ? 1 : 0, m.summary ? 1 : 0, Date.now())
   const id = Number(r.lastInsertRowid)
   // The team row stays marked until the person looks. While somebody works, the row says that instead.
-  if (m.authorKind === 'agent') db().prepare('UPDATE groups SET unread = unread + 1 WHERE id = ?').run(m.groupId)
+  if (m.authorKind === 'agent' || m.news) db().prepare('UPDATE groups SET unread = unread + 1 WHERE id = ?').run(m.groupId)
   // catena: un messaggio a depth 0 SENZA root apre una catena ed è root di sé
   if ((m.depth ?? 0) === 0 && (m.rootId ?? null) === null) {
     db().prepare('UPDATE group_messages SET root_id = ? WHERE id = ?').run(id, id)

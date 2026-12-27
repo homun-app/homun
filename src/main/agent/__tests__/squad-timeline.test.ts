@@ -151,6 +151,36 @@ describe('Q4: i documenti e i file della squadra entrano come CARD che si aprono
   })
 })
 
+describe('what is left to read after a team turn', () => {
+  const turn = async (...steps: typeof queue): Promise<{ bot: number; team: number; cards: number }> => {
+    const bot = makeAgent('Conti')
+    const { createGroup, getGroup } = await import('../../store/groups')
+    const g = createGroup('Acquisti', '', bot, [makeAgent('Ricerche')], bot)
+    queue = [...steps, { text: 'fatto' }]
+    await runTurn(bot, 'lavora', emit, undefined, { squadId: g.id, groupTurn: { groupId: g.id, readMaxDepth: 0, rootId: null } })
+    const cards = store.getEntries(bot).filter((e) => (e.meta?.message as { type?: string } | undefined)?.type === 'document').length
+    return { bot: store.getAgent(bot)!.unread, team: Number(getGroup(g.id)!.unread), cards }
+  }
+
+  const document = { tool: { name: 'write_document', args: { title: 'Listini', content: '# Listini' } } }
+  const message = { tool: { name: 'send_to_user', args: { text: 'Mi serve il listino di Verdi.' } } }
+
+  it('a document is in the team: it is to read there, and not also in the private chat', async () => {
+    expect(await turn(document)).toEqual({ bot: 0, team: 1, cards: 1 })
+    // a message only for the person, in the same turn, stays to read in private
+    expect(await turn(message, document)).toEqual({ bot: 1, team: 1, cards: 1 })
+  })
+
+  it('a question or a message that is only in the private chat stays to read there', async () => {
+    expect(await turn({ tool: { name: 'ask_user', args: { question: 'Quale fornitore?', options: ['Rossi', 'Bianchi'] } } })).toEqual({ bot: 1, team: 0, cards: 0 })
+    expect(await turn(message)).toEqual({ bot: 1, team: 0, cards: 0 })
+  })
+
+  it('a file in the shared folder is not news by itself', async () => {
+    expect(await turn({ tool: { name: 'write-file', args: { path: '/workspace/bozza.md', content: 'x' } } })).toEqual({ bot: 0, team: 0, cards: 0 })
+  })
+})
+
 describe('Q4: le card di approvazione dei turni della squadra tornano con la timeline', () => {
   it('squadApprovalCardsForGroup: le approval dei turni con meta.squadId, non le altre', async () => {
     const capo = makeAgent('Capo card')

@@ -4913,9 +4913,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // squadra entra nella timeline come card che si apre
           const lib = meta.libraryCard as { type?: string; id?: string; title?: string }
           if (opts.squadId !== undefined && lib.id) {
-            ctx.addTimelineRow('artifact', JSON.stringify({ kind: 'document', id: lib.id, title: lib.title ?? lib.id }))
+            ctx.addTimelineRow('artifact', JSON.stringify({ kind: 'document', id: lib.id, title: lib.title ?? lib.id }), true)
           }
-          appendSend(agentId, call, meta.libraryCard as SendMessagePayload, emit, {}, opts.taskId)
+          appendSend(agentId, call, meta.libraryCard as SendMessagePayload, emit, opts.squadId !== undefined && lib.id ? { inTeam: opts.squadId } : {}, opts.taskId)
         }
         // fase 5: il tool MCP ha rifiutato perché il connettore ha il token
         // scaduto → card "Riconnetti" in chat (il click dell'utente riavvia l'OAuth)
