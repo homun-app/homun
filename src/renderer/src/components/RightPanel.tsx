@@ -73,6 +73,7 @@ import { ComputerPrepRow } from './ComputerPrepRow'
 import { SavedBotAutonomy } from './BotAutonomy'
 import { BotFolders } from './BotFolders'
 // Q1 (fase squadra): la schermata Autonomia della squadra (tavola 3 del disegno)
+import { TeamLook } from './TeamLook'
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
@@ -1723,6 +1724,9 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </PanelSection>
           {/* le azioni di sotto (autonomia, archivia, elimina): un blocco solo, 20 px sotto la sezione che lo precede */}
           <div data-side-block="open" className="flex flex-col gap-4">
+            <TeamLook group={group} align="end">
+              <Button variant="secondary" className="w-full"><Trans>Cambia icona</Trans></Button>
+            </TeamLook>
             {/* Q1 (fase squadra): il riquadro Autonomia del disegno (tavola 1) —
                 apre la schermata 3 */}
             <button

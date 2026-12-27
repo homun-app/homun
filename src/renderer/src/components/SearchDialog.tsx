@@ -5,15 +5,14 @@
 // niente indice e niente parole cercate salvate (lib/message-search).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { Users } from 'lucide-react'
 import { api, useStore } from '../store'
 import { buildSidebarModel, searchPlaces, uniqueSidebarMatch } from '../sidebar-utils'
 import { searchMessages, sources, type Hit } from '../lib/message-search'
 import { formatDate, formatTime } from '../lib/i18n'
 import { Portrait } from './BotControls'
-import { Icon } from './ui/icon'
 import { ListRow } from './ui/list-row'
 import { SearchGroup, SearchNote, SearchWindow } from './ui/search-window'
+import { TeamMark } from './ui/team-look'
 
 /** Una lettera sola combacia con quasi tutto: i messaggi si cercano da due. */
 export const MESSAGE_SEARCH_FROM = 2
@@ -28,12 +27,12 @@ export function hitTime(at: number, now = Date.now()): string {
 }
 
 type Found = Awaited<ReturnType<typeof searchMessages>>
-const team = <Icon icon={Users} strokeWidth={1.7} />
 
 /** I messaggi trovati, con quello che manca detto a parole. */
 export function MessageResults({ found, onOpen }: { found: Found | undefined; onOpen(hit: Hit): void }) {
   const { t } = useLingui()
   const agents = useStore((s) => s.agents)
+  const groups = useStore((s) => s.groups)
   const count = found?.hits.length ?? 0
   return (
     <SearchGroup live title={!found || !count ? <Trans>Messaggi</Trans> : found.more ? <Trans>Messaggi, i {count} più recenti</Trans> : <Trans>Messaggi, {count}</Trans>}>
@@ -41,9 +40,10 @@ export function MessageResults({ found, onOpen }: { found: Found | undefined; on
       {found && !count && !found.incomplete && <SearchNote><Trans>Nessun messaggio trovato</Trans></SearchNote>}
       {found?.hits.map((hit) => {
         const agent = agents.find((a) => a.id === hit.id)
+        const team = groups.find((g) => g.id === hit.id)
         return (
           <ListRow key={`${typeof hit.id}${hit.id}:${hit.post}`} testId="message-hit" onClick={() => onOpen(hit)}
-            segno={agent ? <Portrait agent={agent} size={22} /> : team}
+            segno={agent ? <Portrait agent={agent} size={22} /> : <TeamMark icon={team?.icon} color={team?.color} />}
             titolo={hit.name} sottotitolo={<span dir="auto">{hit.preview}</span>} metadato={hitTime(hit.time)} />
         )
       })}
@@ -104,7 +104,7 @@ export function SearchDialog({ onClose, initialQuery = '' }: { onClose(): void; 
       <SearchGroup title={<Trans>Bot e squadre</Trans>}>
         {places.length === 0 && <SearchNote><Trans>Nessun bot o squadra con questo nome</Trans></SearchNote>}
         {places.map((p) => 'team' in p
-          ? <ListRow key={`g${p.team.group.id}`} testId="search-place" onClick={() => open(p.team.group.id)} segno={team} titolo={p.team.group.name}
+          ? <ListRow key={`g${p.team.group.id}`} testId="search-place" onClick={() => open(p.team.group.id)} segno={<TeamMark icon={p.team.group.icon} color={p.team.group.color} />} titolo={p.team.group.name}
               sottotitolo={<Plural value={p.team.members.length + (p.team.coordinator ? 1 : 0)} one="Squadra, # agente" other="Squadra, # agenti" />} />
           : <ListRow key={p.agent.id} testId="search-place" onClick={() => open(p.agent.id)} segno={<Portrait agent={p.agent} size={22} />} titolo={p.agent.name}
               sottotitolo={p.agent.id === model.main?.id ? <Trans>la tua chat</Trans> : p.agent.description || <Trans>Bot</Trans>} />)}

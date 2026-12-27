@@ -68,6 +68,8 @@ import { ReviewDetails, ReviewDialogContent, ReviewFiles, ReviewHeading, ReviewL
 import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
+import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
+import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
 import { ProposalCard } from '../components/ui/proposal-card'
@@ -184,6 +186,7 @@ export const SEZIONI = [
   { id: 'impaginazione', titolo: 'stack, row e grid — impaginare', componenti: ['stack', 'row', 'grid'] },
   { id: 'testo', titolo: 'text e icon — testo e icone', componenti: ['text', 'icon'] },
   { id: 'identita', titolo: 'app-logo, bot-dot e avatar — identità', componenti: ['app-logo', 'bot-dot', 'avatar'] },
+  { id: 'squadra', titolo: 'team-look — icona e colore di una squadra', componenti: ['team-look'] },
   { id: 'bottoni', titolo: 'button', componenti: ['button'] },
   { id: 'campi', titolo: 'input e select', componenti: ['input', 'select'] },
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
@@ -1051,6 +1054,18 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 </div>
               ))}
             </div>
+          </Riga>
+        </Section>
+      )}
+
+      {id === 'squadra' && (
+        <Section title="team-look — il segno e il pannello aperto (scena sua)" testId="galleria-section-team-look">
+          <Riga label="nella barra: chi non ha scelto, e tutti i colori">
+            <TeamMark />
+            {TEAM_COLORS.map((c, i) => <TeamMark key={c} icon={TEAM_ICONS[i + 1]} color={c} />)}
+          </Riga>
+          <Riga label="accanto al nome, col pannello aperto">
+            <TeamLookPicker icon="shopping-cart" color="blue" onChange={() => undefined} defaultOpen><TeamLookButton icon="shopping-cart" color="blue" /></TeamLookPicker>
           </Riga>
         </Section>
       )}

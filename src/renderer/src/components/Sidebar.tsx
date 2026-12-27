@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { LayoutGrid, Users, type LucideIcon } from 'lucide-react'
+import { LayoutGrid, type LucideIcon } from 'lucide-react'
 import { Settings, Plus, Search, Library as LibraryIcon, ChevronRight, Activity as ActivityIcon, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
 import { SearchDialog } from './SearchDialog'
 import { useStore, api } from '../store'
@@ -34,7 +34,7 @@ import { StateSign, rowStateName, rowStateTip } from './StateSign'
 import { sidebarMaxFor, SIDEBAR_MIN, layoutFor, type LayoutResult } from '../layout'
 // fase design (DS3): la cornice — lo spazio dei semafori (SIDEBAR_HEAD_PAD) e l'altezza della riga in cima alla colonna (h-col-head)
 import { SIDEBAR_HEAD_PAD } from '../../../shared/window-frame'
-import type { Agent } from '../../../shared/types'
+import type { Agent, GroupInfo } from '../../../shared/types'
 import { Bot } from '../bot/Bot'
 import { Portrait } from './BotControls'
 import { useBotInfo } from '../bot/use-bot'
@@ -51,6 +51,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger
 } from './ui/dropdown-menu'
+import { TeamMark } from './ui/team-look'
 import { Text } from './ui/text'
 
 /**
@@ -905,7 +906,7 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
         {d?.visual.line && <DropLine side={d.visual.line} />}
         {renaming ? (
           <span className={ROW_BODY}>
-            <Icon icon={Users} strokeWidth={1.7} className="shrink-0" />
+            <TeamMark icon={team.group.icon} color={team.group.color} />
             <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
           </span>
         ) : (
@@ -915,8 +916,8 @@ function TeamRows({ team, states, lastSendAt, pin = null, drag }: { team: Sideba
             onClick={() => openGroup(team.group.id)}
             title={i18n.t(rowStateTip(team.group.name, team.state))}
           >
-            {/* la squadra è un gruppo: ha l'icona delle persone, non il volto del coordinatore */}
-            <Icon icon={Users} strokeWidth={1.7} className={cn('shrink-0', members.length > 0 && 'group-hover:invisible group-has-focus-visible:invisible')} />
+            {/* la squadra è un gruppo: ha un segno suo, non il volto del coordinatore */}
+            <TeamMark icon={team.group.icon} color={team.group.color} className={cn(members.length > 0 && 'group-hover:invisible group-has-focus-visible:invisible')} />
             <RowName name={team.group.name} onRename={() => setRenaming(true)} />
             <RowSign state={team.state} hidden={menuOpen} />
           </button>
@@ -1159,7 +1160,7 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
       </Button>
     </div>
   )
-  const team = <Icon icon={Users} strokeWidth={1.7} className="shrink-0" />
+  const team = (g: GroupInfo): React.ReactNode => <TeamMark icon={g.icon} color={g.color} />
   return (
     <div className={SECTION}>
       <Title open={open} onToggle={() => setOpen(!open)} testid="archived-section">
@@ -1180,12 +1181,12 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
               <Trans id="archive.reload">Aggiorna elenco</Trans>
             </Button>}
           </div>}
-          {r.archivedTeams.map((g) => restoreRow('group', g.id, g.name, false, team))}
+          {r.archivedTeams.map((g) => restoreRow('group', g.id, g.name, false, team(g)))}
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false, <Portrait agent={a} size={18} />))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
             <div className={SECTION}>
               <Text size="small" tone="muted" className="flex h-row-side shrink-0 items-center px-nav-inset"><Trans>Eliminati, ancora 30 giorni</Trans></Text>
-              {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team))}
+              {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team(g)))}
               {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true, <Portrait agent={a} size={18} />))}
             </div>
           )}

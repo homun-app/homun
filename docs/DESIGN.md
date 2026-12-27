@@ -147,6 +147,14 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--color-chart-3` | var(--chart-3) | the third chart color |
 | `--color-chart-4` | var(--chart-4) | the fourth chart color |
 | `--color-chart-5` | var(--chart-5) | the fifth chart color |
+| `--color-team-gray` | var(--team-gray) | the gray a team can have |
+| `--color-team-red` | var(--team-red) | the red a team can have |
+| `--color-team-orange` | var(--team-orange) | the orange a team can have |
+| `--color-team-ochre` | var(--team-ochre) | the ochre a team can have |
+| `--color-team-sky` | var(--team-sky) | the sky a team can have |
+| `--color-team-blue` | var(--team-blue) | the blue a team can have |
+| `--color-team-violet` | var(--team-violet) | the violet a team can have |
+| `--color-team-pink` | var(--team-pink) | the pink a team can have |
 | `--color-sidebar` | var(--sidebar) | the background of the left sidebar |
 | `--color-sidebar-foreground` | var(--sidebar-foreground) | the text of the sidebar |
 | `--color-sidebar-primary` | var(--sidebar-primary) | the primary color inside the sidebar |
@@ -228,6 +236,14 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--bot-dot-c5` | oklch(0.4 0.16 90) | bot status dots |
 | `--bot-dot-c6` | oklch(0.39 0.12 195) | bot status dots |
 | `--bot-dot-c7` | oklch(0.25 0.01 80) | bot status dots |
+| `--team-gray` | #69716f | the color of a team |
+| `--team-red` | #c4372c | the color of a team |
+| `--team-orange` | #b9531a | the color of a team |
+| `--team-ochre` | #8d6708 | the color of a team |
+| `--team-sky` | #1f7ba6 | the color of a team |
+| `--team-blue` | #2f66d0 | the color of a team |
+| `--team-violet` | #7650c9 | the color of a team |
+| `--team-pink` | #b83a78 | the color of a team |
 | `--shadow-soft` | 0 2px 10px rgb(20 40 40 / 0.05) | the soft shadow |
 
 **Colors — dark theme (`.dark`)** — the same names as the light theme, with the values the `.dark` block redefines.
@@ -283,6 +299,14 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--bot-dot-c5` | oklch(0.82 0.16 90) | dots in dark |
 | `--bot-dot-c6` | oklch(0.71 0.12 195) | dots in dark |
 | `--bot-dot-c7` | oklch(0.67 0.01 80) | dots in dark (c7 used to be black on black) |
+| `--team-gray` | #9aa4a2 | the color of a team in dark |
+| `--team-red` | #f0857b | the color of a team in dark |
+| `--team-orange` | #eb9560 | the color of a team in dark |
+| `--team-ochre` | #d8ad48 | the color of a team in dark |
+| `--team-sky` | #6bbbe0 | the color of a team in dark |
+| `--team-blue` | #86aaf5 | the color of a team in dark |
+| `--team-violet` | #b59af0 | the color of a team in dark |
+| `--team-pink` | #ec8bb7 | the color of a team in dark |
 
 ## Components
 
@@ -399,6 +423,10 @@ The component gallery includes the team-board scene in both themes.
 ### search-field
 THE ONLY search of the app: the 16 px lens and the text in a 34 px house with the look of a field (thin border, radius 10), width 72 by default (whoever uses it widens it with className); `compact` fills the width it is given, shrinks with it and keeps the system cross that empties it; `bare` drops the house where the field is already the header of its container (the Search window: 18 px lens, 15 px text, 32 high). The border turns green while you write in it. Enter calls `onEnter` (in the settings it opens the first matching section or bot). The value is controlled; the testid goes on the FIELD (the probes look for it); the placeholder and the accessible name are brought by whoever uses it. Writing a search field outside here is forbidden (C4 guard).
 Gallery: ricerca.
+
+### team-look
+The icon and color of a team, its own and not the coordinator's face. `TeamMark` is the sign: an 18 px lucide icon with a 1.7 stroke in the color of the team (`--team-*`), the people icon in the text color when nothing was chosen; `boxed` puts it in a 28 px square tinted 12% of the same color. `TeamLookButton` is the boxed sign you click, 32 px, next to the name of the team. `TeamLookPicker` is the panel it opens, 316 wide: search, 48 icons in rows of eight, no color plus eight, and the way back to nothing chosen. Every click saves at once and the panel stays open; arrows move among icons and colors, Esc closes. No green among the colors: in the sidebar green means that something waits for you. Do not use it for bots, which keep their portrait.
+Gallery: squadra.
 
 ### search-window
 The Search window: 600 wide, the field as its header (`SearchField bare` and the ✕, a line below), then the groups of results, which scroll. `SearchGroup` is a grey `text-label` title with its ListRows 4 px apart (16 between groups; `live` reads the title aloud when the count changes); `SearchNote` is the sentence that takes the place of the rows while searching or when nothing is found. The arrows move from the field to the results and back, Esc closes. Do not use it to filter a page (SearchField in its toolbar), nor to search inside an open chat (floating-search).
@@ -542,7 +570,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
 **SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `settings` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
-**Sidebar** (approved mockups of 27 December 2026): one row for everything, 34 px (`h-row-side`), `px-nav-inset` and `gap-nav-inset` 10, icon or portrait 18, name in `text-body` 400, 4 px between rows. New, Search, To approve, Library, Plugins and Activity stay put; only the chats below scroll. The open row has `--sidebar-accent` and nothing else, the row under the pointer `--sidebar-hover`. To the right of a name only a sign, never a time or a count: a green 7 px dot when it waits for you, a still grey 8 px ring while it works, and a semibold name with no sign when it has finished and you have not looked. Nothing moves in the sidebar. On hover and from the keyboard the ⋯ takes the place of the sign, and on a team the arrow that opens its members takes the place of its icon; the row never shifts. Section titles are grey `text-small` rows that close and reopen, 14 px (`pt-side-group`) below what comes before; closed, they say how many wait for you. Past five rows the rest sits behind one grey “N more” row. At the bottom, under a hairline, your name and Settings.
+**Sidebar** (approved mockups of 27 December 2026): one row for everything, 34 px (`h-row-side`), `px-nav-inset` and `gap-nav-inset` 10, portrait 18 or `TeamMark`, name in `text-body` 400, 4 px between rows. New, Search, To approve, Library, Plugins and Activity stay put; only the chats below scroll. The open row has `--sidebar-accent` and nothing else, the row under the pointer `--sidebar-hover`. To the right of a name only a sign, never a time or a count: a green 7 px dot when it waits for you, a still grey 8 px ring while it works, and a semibold name with no sign when it has finished and you have not looked. Nothing moves in the sidebar. On hover and from the keyboard the ⋯ takes the place of the sign, and on a team the arrow that opens its members takes the place of its icon; the row never shifts. Section titles are grey `text-small` rows that close and reopen, 14 px (`pt-side-group`) below what comes before; closed, they say how many wait for you. Past five rows the rest sits behind one grey “N more” row. At the bottom, under a hairline, your name and Settings.
 
 **ChatColumn** and the chat cards: today's measures — left sidebar (see above) · `reading` 744 centered reading column (`text-chat` messages, 15/22 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — mint with the normal text color, cards as wide as the column), rows 24 px apart (`gap-6`, one-to-one and team) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 46 (the right panel is still at 48), fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
 

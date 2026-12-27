@@ -897,6 +897,10 @@ msgstr "Account"
 msgid "Account e bot"
 msgstr "Accounts and bots"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Acquisti"
+msgstr "Shopping"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ad esempio, Brief A, pagina 2"
 msgstr "For example, Brief A, page 2"
@@ -1185,6 +1189,10 @@ msgstr "Other"
 msgid "altrove"
 msgstr "elsewhere"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Ambiente"
+msgstr "Nature"
+
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Analisi locale in attesa…"
 msgstr "Local analysis pending…"
@@ -1268,6 +1276,10 @@ msgstr "Cancelled"
 msgid "Annullato (interrupt)"
 msgstr "Cancelled (interrupt)"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Annunci"
+msgstr "Announcements"
+
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "anteprima"
 msgstr "preview"
@@ -1335,6 +1347,10 @@ msgstr "Approvals"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Approvazioni ›"
 msgstr "Approvals ›"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Appunti"
+msgstr "Clipboard"
 
 #: src/renderer/src/lib/activity.ts
 msgid "apre {host}…"
@@ -1772,6 +1788,10 @@ msgstr "Low"
 msgid "Bearer token (opzionale — salvato cifrato)"
 msgstr "Bearer token (optional — stored encrypted)"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Bilancia"
+msgstr "Scales"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "blocca"
 msgstr "block"
@@ -1799,6 +1819,10 @@ msgstr "Previous block"
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "Blocco successivo"
 msgstr "Next block"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Blu"
+msgstr "Blue"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -1901,6 +1925,10 @@ msgstr "browser not available without the Homun window"
 msgid "cache"
 msgstr "cache"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Caffè"
+msgstr "Coffee"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.offsetMissing"
@@ -1953,6 +1981,10 @@ msgstr "Field to watch instead of new IDs"
 msgid "Campo prezzo"
 msgstr "Price field"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cantiere"
+msgstr "Building work"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "totp.badChar"
@@ -1996,6 +2028,10 @@ msgstr "Uploaded by me"
 msgid "Caricato: {0}"
 msgstr "Uploaded: {0}"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cartella"
+msgstr "Folder"
+
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Cartella collegata"
 msgstr "Folder linked"
@@ -2007,6 +2043,10 @@ msgstr "Empty folder."
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Cartelle"
 msgstr "Folders"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Casa"
+msgstr "House"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Cassaforte"
@@ -2043,6 +2083,10 @@ msgstr "Search bots, teams and messages"
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Cerca di nuovo"
 msgstr "Search again"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cerca icone"
+msgstr "Search icons"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Cerca impostazioni"
@@ -2164,6 +2208,10 @@ msgstr "Light"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "chiave"
 msgstr "key"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Chiave"
+msgstr "Key"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Chiave (facoltativa)"
@@ -2920,6 +2968,10 @@ msgstr "Coordinator delivery"
 msgid "Consegnato"
 msgstr "Delivered"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Consegne"
+msgstr "Deliveries"
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Consensi salvati"
 msgstr "Saved consents"
@@ -3610,6 +3662,10 @@ msgstr "Assignment failed"
 msgid "Delega sul messaggio #{0}"
 msgstr "Assignment for message #{0}"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Denaro"
+msgstr "Money"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Descrivi cosa fa questo bot"
 msgstr "Describe what this bot does"
@@ -3724,6 +3780,10 @@ msgstr "docker.com"
 #: src/renderer/src/lib/folder-ask.ts
 msgid "Documenti"
 msgstr "Documents"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Documento"
+msgstr "Document"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Documento non disponibile"
@@ -3845,6 +3905,7 @@ msgstr "Listing truncated to {0} entries."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Elenco"
 msgstr "List"
 
@@ -3955,6 +4016,10 @@ msgstr "incoming email"
 #: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "email, messaggi e post verso fuori"
 msgstr "email, messages and posts going out"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Energia"
+msgstr "Energy"
 
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Era già acceso"
@@ -4104,6 +4169,10 @@ msgstr "Does on its own"
 #: src/renderer/src/lib/activity.ts
 msgid "fa un grafico…"
 msgstr "makes a chart…"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Fabbrica"
+msgstr "Factory"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Faccio da solo ciò che serve alla tua richiesta."
@@ -4374,6 +4443,14 @@ msgstr "unrecognized format"
 msgid "Formato non supportato."
 msgstr "Unsupported format."
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Formazione"
+msgstr "Training"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Fotografia"
+msgstr "Photography"
+
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Funziona! Sento già i pensieri."
 msgstr "It works! I can feel the thoughts already."
@@ -4484,12 +4561,17 @@ msgstr "Finding disputed"
 msgid "Giudizio iniziale"
 msgstr "Original finding"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Grafica"
+msgstr "Design"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "grafico"
 msgstr "chart"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Grafico"
 msgstr "Chart"
 
@@ -4526,6 +4608,10 @@ msgstr "Free. With the models on your Mac, your data stays on it."
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "gratis, nessun dato esce"
 msgstr "free, no data leaves your Mac"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Grigio"
+msgstr "Gray"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Griglia"
@@ -4866,9 +4952,21 @@ msgstr "your data"
 msgid "I tuoi dati"
 msgstr "Your data"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Icona"
+msgstr "Icon"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Icona e colore della squadra"
+msgstr "Team icon and color"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "ID articolo (items[].id)"
 msgstr "Item ID (items[].id)"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Idee"
+msgstr "Ideas"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "idField (es. \"messages[].id\")"
@@ -5881,6 +5979,10 @@ msgstr "Sent automatically: {0}"
 msgid "Invii"
 msgstr "Sends"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Invio"
+msgstr "Sending"
+
 #: src/renderer/src/components/DraftCard.tsx
 msgid "invio esterno"
 msgstr "external send"
@@ -6216,6 +6318,10 @@ msgstr "working…"
 msgid "Lavori di oggi"
 msgstr "Today's work"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Lavoro"
+msgstr "Work"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusWork"
@@ -6374,6 +6480,10 @@ msgstr "Library unavailable."
 msgid "Libreria: {0} GB — oltre i 2 GB consigliati. Valuta cosa cancellare dalla vista Libreria (nessun blocco automatico)."
 msgstr "Library: {0} GB — above the recommended 2 GB. Consider deleting something from the Library view (no automatic blocking)."
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Libro"
+msgstr "Book"
+
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Licenza"
@@ -6493,6 +6603,10 @@ msgstr "Mon–Fri"
 #: src/renderer/src/components/Settings.tsx
 msgid "lunedì"
 msgstr "Monday"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Luogo"
+msgstr "Place"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -6885,6 +6999,10 @@ msgstr "Many models, one key."
 msgid "Molto alto"
 msgstr "Very high"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Mondo"
+msgstr "World"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Mostra altro"
 msgstr "Show more"
@@ -6988,6 +7106,10 @@ msgstr "browsing…"
 msgid "Navigare, aprire link e cliccare controlli non di conferma su {0} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni."
 msgstr "Navigating, opening links and clicking non-confirm controls on {0} will not ask again; confirmations, payments and your data still will. Revocable in Settings › Approvals."
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Negozio"
+msgstr "Shop"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.weekdays"
@@ -7062,6 +7184,10 @@ msgstr "no OAuth client saved for this server and the silent connection does not
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nessun collegamento con questi filtri."
 msgstr "No connections with these filters."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Nessun colore"
+msgstr "No color"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7182,6 +7308,10 @@ msgstr "No decisions recorded."
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessuna descrizione."
 msgstr "No description."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Nessuna icona con questo nome"
+msgstr "No icon with this name"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "nessuna in programma"
@@ -7519,6 +7649,7 @@ msgid "Non riesco a raggiungere {providerLabel}. Controlla la connessione e ripr
 msgstr "I can’t reach {providerLabel}. Check the connection and try again."
 
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/TeamLook.tsx
 msgid "Non riesco a salvare la scelta. Riprova."
 msgstr "I can't save your choice. Try again."
 
@@ -7713,6 +7844,10 @@ msgstr "New value — replaces the saved one"
 msgid "OAuth"
 msgstr "OAuth"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Obiettivo"
+msgstr "Target"
+
 #: src/renderer/src/bot/bot-state.ts
 msgid "Offline"
 msgstr "Offline"
@@ -7731,6 +7866,10 @@ msgstr "busy"
 #: src/renderer/src/components/TeamMap.tsx
 msgid "Occupato"
 msgstr "Busy"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Ocra"
+msgstr "Ochre"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "oggi"
@@ -7863,9 +8002,17 @@ msgstr "Origin https://…"
 msgid "Origini https://… (separate da virgola)"
 msgstr "Origins https://… (comma separated)"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Orologio"
+msgstr "Clock"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "owner/repo di GitHub oppure URL git https"
 msgstr "GitHub owner/repo or https git URL"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Pacco"
+msgstr "Package"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Paese facoltativo · country"
@@ -8122,6 +8269,10 @@ msgstr "Permission not saved. Try again."
 msgid "perso"
 msgstr "lost"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Persone"
+msgstr "People"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Piano da confermare"
 msgstr "Review plan"
@@ -8189,6 +8340,10 @@ msgstr "Default policy"
 msgid "poll di un connettore"
 msgstr "connector poll"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Portafoglio"
+msgstr "Wallet"
+
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Posizione"
 msgstr "Position"
@@ -8208,6 +8363,10 @@ msgstr "May I read the files in <0>{folder}</0>?"
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Posso pensare tutto qui sul Mac."
 msgstr "I can think right here on the Mac."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Posta"
+msgstr "Mail"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8286,6 +8445,10 @@ msgstr "Screen takeover: {reason}"
 #: src/shared/ui-messages.ts
 msgid "kick.1"
 msgstr "Introduce yourself to the user with a short message via send_to_user (who you are, what you can do for them), then set yourself up."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Presentazione"
+msgstr "Presentation"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8400,6 +8563,10 @@ msgstr "next {0}"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Prossimamente"
 msgstr "Coming soon"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Protezione"
+msgstr "Protection"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
@@ -8768,6 +8935,10 @@ msgstr "Reasoning unavailable"
 msgid "Ragionamento: Predefinito"
 msgstr "Reasoning: Default"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Regalo"
+msgstr "Gift"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Registra decisione"
 msgstr "Record decision"
@@ -9133,6 +9304,10 @@ msgstr "Restore"
 msgid "Ripristina accesso completo generale"
 msgstr "Restore the full access default"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Ripristina icona e colore"
+msgstr "Reset icon and color"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Ripristina v{version} come nuova versione"
 msgstr "Restore v{version} as a new version"
@@ -9314,8 +9489,13 @@ msgstr "Capsule"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Rosa"
 msgstr "Pink"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Rosso"
+msgstr "Red"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "routine"
@@ -9662,6 +9842,7 @@ msgid "trigger.modeInvalid"
 msgstr "schedule: invalid mode (\"{value}\")"
 
 #: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Schermo"
 msgstr "Screen"
 
@@ -9687,6 +9868,10 @@ msgstr "Really disconnect"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Scollegare {0}? I bot che lo usano vanno spostati."
 msgstr "Disconnect {0}? Bots using it need to be moved."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Scontrino"
+msgstr "Receipt"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Scrittura"
@@ -10170,6 +10355,10 @@ msgstr "Read-only — the bot cannot see your cursor"
 msgid "soldi, messaggi a persone nuove, cancellazioni, cose fuori richiesta"
 msgstr "money, messages to new people, deletions, things outside your request"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Sole"
+msgstr "Sun"
+
 #. placeholder {0}: row.bots.names.join(', ')
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Solo {0}"
@@ -10374,6 +10563,10 @@ msgstr "Status unavailable"
 msgid "stdio (comando locale)"
 msgstr "stdio (local command)"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Stella"
+msgstr "Star"
+
 #: src/renderer/src/App.tsx
 msgid "Sto avviando il motore di Homun…"
 msgstr "Starting Homun's engine…"
@@ -10491,6 +10684,10 @@ msgstr "Wave"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Telefoni"
 msgstr "Phones"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Telefono"
+msgstr "Phone"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Tema"
@@ -11302,6 +11499,10 @@ msgstr "around {time} (±15 min)"
 msgid "Viene dal plugin {0}: si aggiorna aggiornando il plugin."
 msgstr "It comes from plugin {0}: it updates when the plugin updates."
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Viola"
+msgstr "Purple"
+
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "visione"
 msgstr "vision"
@@ -11754,6 +11955,10 @@ msgstr "Loading…"
 msgid "remote.failed"
 msgstr "Image unavailable."
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Immagini"
+msgstr "Pictures"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "instructions.history"
@@ -11768,6 +11973,14 @@ msgstr "The last 20 versions stay on this device even if you clear the field. Re
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "instructions.failed"
 msgstr "History unavailable. Close and reopen to retry."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cucina"
+msgstr "Kitchen"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cuore"
+msgstr "Heart"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/InstructionEditor.tsx
@@ -12402,6 +12615,14 @@ msgstr "Open link in browser?"
 msgid "delivery.change"
 msgstr "Change time zone"
 
+#: src/renderer/src/components/RightPanel.tsx
+msgid "Cambia icona"
+msgstr "Change icon"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Cambia icona e colore"
+msgstr "Change icon and color"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "delivery.zone"
@@ -12444,6 +12665,7 @@ msgid "Avvii previsti e prossimo controllo"
 msgstr "Scheduled runs and next check"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Calendario"
 msgstr "Calendar"
 
@@ -12524,8 +12746,17 @@ msgstr "Open bot"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Azzurro"
 msgstr "Sky blue"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Banca"
+msgstr "Bank"
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Bandiera"
+msgstr "Flag"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Bot generico"
@@ -12536,6 +12767,7 @@ msgid "Che aspetto avrà?"
 msgstr "What should it look like?"
 
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/ui/team-look.tsx
 msgid "Colore"
 msgstr "Color"
 
@@ -13116,6 +13348,10 @@ msgstr "Only open a copy you made: its memories will guide the assistants."
 msgid "Apro…"
 msgstr "Opening…"
 
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Arancio"
+msgstr "Orange"
+
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Apri la copia"
 msgstr "Open the copy"
@@ -13214,6 +13450,10 @@ msgstr "archived assistant"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato."
 msgstr "Assistants, conversations, memory, processes, documents and files, to open with any program. They are not encrypted, even if you protected your chats: keep the folder in a private place."
+
+#: src/renderer/src/components/ui/team-look.tsx
+msgid "Assistenza"
+msgstr "Support"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

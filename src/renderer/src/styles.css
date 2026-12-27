@@ -340,6 +340,14 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-team-gray: var(--team-gray);
+  --color-team-red: var(--team-red);
+  --color-team-orange: var(--team-orange);
+  --color-team-ochre: var(--team-ochre);
+  --color-team-sky: var(--team-sky);
+  --color-team-blue: var(--team-blue);
+  --color-team-violet: var(--team-violet);
+  --color-team-pink: var(--team-pink);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -441,6 +449,15 @@
   --bot-dot-c5: oklch(0.4 0.16 90);
   --bot-dot-c6: oklch(0.39 0.12 195);
   --bot-dot-c7: oklch(0.25 0.01 80);
+  /* i colori delle squadre: niente verde, che nella barra dice chi aspetta te */
+  --team-gray: #69716f;
+  --team-red: #c4372c;
+  --team-orange: #b9531a;
+  --team-ochre: #8d6708;
+  --team-sky: #1f7ba6;
+  --team-blue: #2f66d0;
+  --team-violet: #7650c9;
+  --team-pink: #b83a78;
   --shadow-soft: 0 2px 10px rgb(20 40 40 / 0.05);
 }
 
@@ -499,6 +516,14 @@
   --bot-dot-c5: oklch(0.82 0.16 90);
   --bot-dot-c6: oklch(0.71 0.12 195);
   --bot-dot-c7: oklch(0.67 0.01 80);
+  --team-gray: #9aa4a2;
+  --team-red: #f0857b;
+  --team-orange: #eb9560;
+  --team-ochre: #d8ad48;
+  --team-sky: #6bbbe0;
+  --team-blue: #86aaf5;
+  --team-violet: #b59af0;
+  --team-pink: #ec8bb7;
   --shadow-soft: 0 2px 10px rgb(20 40 40 / 0.05);
 }
 
