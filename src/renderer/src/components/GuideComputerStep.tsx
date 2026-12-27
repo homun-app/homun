@@ -7,7 +7,7 @@
 // PIANO (RPC box:setup-plan — stessa funzione pura della partenza): con lo
 // strumento già installato niente righe di GitHub, password o kernel, e la
 // riga in più «non serve la password del Mac»; i GB sono del piano.
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { api, useStore } from '../store'
@@ -15,7 +15,7 @@ import type { BoxSetupState } from '../../../shared/types'
 import { boxSetupPlanBytes, type BoxSetupRowId } from '../../../shared/box-setup-plan'
 import { BoxSetupProgress } from './BoxSetupProgress'
 import { boxSetupActive } from '../lib/box-setup-rows'
-import { GuideStep } from './ui/step-row'
+import { GuideStep, StepAlert } from './ui/step-row'
 import { Button } from './ui/button'
 
 export function GuideComputerStep() {
@@ -26,6 +26,14 @@ export function GuideComputerStep() {
   const boxSetupRetry = useStore((s) => s.boxSetupRetry)
   const boxSetupOpenInstaller = useStore((s) => s.boxSetupOpenInstaller)
 
+  const [planFailed, setPlanFailed] = useState(false)
+  const readPlan = useCallback((): void => {
+    setPlanFailed(false)
+    void api.boxSetupPlan().then((p) => {
+      useStore.setState({ boxSetupPlan: p.steps })
+    }).catch(() => setPlanFailed(true))
+  }, [])
+
   // lo stato e il PIANO arrivano dal daemon (RPC + evento box-setup): li si
   // chiede appena il passo si monta, poi lo stato lo tiene aggiornato
   // l'evento — senza ricaricare
@@ -33,10 +41,8 @@ export function GuideComputerStep() {
     void api.boxSetupState().then((s) => {
       if (s) useStore.setState({ boxSetup: s })
     }).catch(() => undefined)
-    void api.boxSetupPlan().then((p) => {
-      useStore.setState({ boxSetupPlan: p.steps })
-    }).catch(() => undefined)
-  }, [])
+    readPlan()
+  }, [readPlan])
 
   const state: BoxSetupState | null = boxSetup
   const phase = state?.phase ?? 'idle'
@@ -68,19 +74,23 @@ export function GuideComputerStep() {
               {planKnown && !inPlan('installer') && <li className="py-1">{i18n.t(msg`Non serve la password del Mac.`)}</li>}
             </ul>
           </div>
-          {phase === 'cancelled' ? (
-            <div><Button data-testid="guide-computer-retry" onClick={() => { void boxSetupRetry() }}><Trans>Riprova</Trans></Button></div>
+          {/* chi non sa ancora che cosa succede non può dire di sì */}
+          {planFailed && !planKnown ? (
+            <StepAlert testId="guide-computer-plan-error" azione={<Button variant="secondary" onClick={readPlan}>{i18n.t(msg`Riprova`)}</Button>}>
+              {i18n.t(msg`Non riesco a leggere che cosa serve su questo Mac.`)}
+            </StepAlert>
+          ) : phase === 'cancelled' ? (
+            <div><Button data-testid="guide-computer-retry" disabled={!planKnown} onClick={() => { void boxSetupRetry() }}><Trans>Riprova</Trans></Button></div>
           ) : (
-            <div><Button data-testid="guide-computer-prepare" onClick={() => { void boxSetupStart() }}>{i18n.t(msg`Prepara il computer`)}</Button></div>
+            <div><Button data-testid="guide-computer-prepare" disabled={!planKnown} onClick={() => { void boxSetupStart() }}>{i18n.t(msg`Prepara il computer`)}</Button></div>
           )}
         </>
       )}
 
       {phase === 'error' && state?.error && (
-        <div role="alert" className="flex items-center gap-4 rounded-menu bg-destructive-soft px-4 py-btn-inset" data-testid="guide-computer-error">
-          <span className="min-w-0 flex-1 text-destructive">{state.error.message}</span>
-          <Button variant="secondary" data-testid="guide-computer-retry" onClick={() => { void boxSetupRetry() }}>{i18n.t(msg`Riprova`)}</Button>
-        </div>
+        <StepAlert testId="guide-computer-error" azione={<Button variant="secondary" data-testid="guide-computer-retry" onClick={() => { void boxSetupRetry() }}>{i18n.t(msg`Riprova`)}</Button>}>
+          {state.error.message}
+        </StepAlert>
       )}
 
       {(running || phase === 'ready' || phase === 'error') && state && (

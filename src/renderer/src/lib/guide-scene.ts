@@ -20,6 +20,8 @@ export interface GuideFacts {
   probe: 'idle' | 'testing' | 'ok' | 'bad'
   /** un modello di Ollama è già stato scelto */
   ollamaChosen: boolean
+  /** il modello di Ollama scelto gira nel suo cloud, non sul Mac */
+  ollamaCloud: boolean
   /** il download del modello integrato */
   download: 'idle' | 'running' | 'done'
   /** c'è un modello pronto (il passo si chiude da solo) */
@@ -34,7 +36,7 @@ export interface GuideFacts {
 }
 
 export const EMPTY_GUIDE_FACTS: GuideFacts = {
-  name: '', providerPath: null, probe: 'idle', ollamaChosen: false,
+  name: '', providerPath: null, probe: 'idle', ollamaChosen: false, ollamaCloud: false,
   download: 'idle', modelReady: false, flashHappy: false, boxSetup: null
 }
 
@@ -106,6 +108,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
         return msg`Incolla la chiave: la provo subito.`
       }
       if (f.providerPath === 'ollama') {
+        if (ready && f.ollamaCloud) return msg`Va bene, uso quello nel cloud di Ollama.`
         return ready ? msg`Perfetto, uso quello sul Mac.` : msg`Hai già Ollama: scegli un modello.`
       }
       // Integrato

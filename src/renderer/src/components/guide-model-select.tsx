@@ -80,7 +80,7 @@ export function GuideModelSelect({ kind, models, selected, onSelect }: {
 
 /**
  * I modelli di Ollama. Quelli del suo cloud passano dallo stesso servizio locale ma girano fuori:
- * la riga dell'elenco promette che nessun dato esce, quindi qui si dice quali non la mantengono.
+ * la riga dell'elenco promette solo per quelli sul Mac, quindi qui si dice quali non lo sono.
  */
 export function GuideOllamaSelect({ models, selected, onSelect }: {
   models: readonly ModelInfo[]
@@ -99,7 +99,8 @@ export function GuideOllamaSelect({ models, selected, onSelect }: {
           <option key={m.id} value={m.id} disabled={m.tools === false}>
             {m.tools === false ? t`${m.id}, non adatto ai lavori`
               : !m.local ? t`${m.id}, gira nel cloud di Ollama`
-                : m.id === consigliato ? t`${m.id}, adatto ai lavori, consigliato` : t`${m.id}, adatto ai lavori`}
+                : m.tools === null ? m.id
+                  : m.id === consigliato ? t`${m.id}, adatto ai lavori, consigliato` : t`${m.id}, adatto ai lavori`}
           </option>
         ))}
       </Select>

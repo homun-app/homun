@@ -8,7 +8,7 @@
 // La chiave non si logga mai e non torna alla UI.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { api, useStore } from '../store'
+import { api } from '../store'
 import type { ModelInfo, OnboardingProviderPath, ProviderKind, ProviderPublic } from '../../../shared/types'
 import { KIND_LABELS, useProviderSetup, probeButtonDisabled, suggestedNameOf } from '../lib/use-provider-setup'
 import { guideProviderCards, suggestedOllamaModel, GUIDE_OTHER_KINDS, type GuideProviderCardId } from '../lib/guide-provider-cards'
@@ -17,7 +17,7 @@ import { recommendedModel } from '../lib/recommended-model'
 import { openAiCompatBase } from '../../../main/agent/live-models'
 import { runLocalModelPolling, type LocalModelUiState } from '../lib/guide-local-model'
 import { GuideModelSelect, GuideOllamaSelect } from './guide-model-select'
-import { GuideStep, ServiceMark } from './ui/step-row'
+import { GuideStep, ServiceMark, StepAlert } from './ui/step-row'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Field } from './ui/field'
@@ -31,6 +31,7 @@ export interface ModelStepFacts {
   providerPath: 'cloud' | 'ollama' | 'local' | null
   probe: 'idle' | 'testing' | 'ok' | 'bad'
   ollamaChosen: boolean
+  ollamaCloud: boolean
   download: 'idle' | 'running' | 'done'
 }
 
@@ -80,7 +81,6 @@ function ModelPanelFrame({ onBack, children }: { onBack?(): void; children: Reac
 
 export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerContinue }: GuideModelStepProps) {
   const { t } = useLingui()
-  const providers = useStore((s) => s.providers)
   // che pannello è aperto: la griglia, l'elenco «Altri…», il pannello Integrato
   // ('local', che NON è un kind: il kind del provider integrato è homun-local),
   // Ollama, o un tipo con chiave
@@ -91,6 +91,7 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
   // Ollama: il provider scoperto e i suoi modelli (con i tool)
   const [ollamaModels, setOllamaModels] = useState<ModelInfo[] | null>(null)
+  const [ollamaProvider, setOllamaProvider] = useState<ProviderPublic | null>(null)
   const [ollamaModel, setOllamaModel] = useState<string | null>(null)
   // Integrato: lo stato VERO del download (poll come la scheda Impostazioni)
   const [localState, setLocalState] = useState<LocalModelUiState>('idle')
@@ -123,8 +124,9 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
     providerPath: panel === 'grid' || panel === 'others' ? null : panel === 'ollama' ? 'ollama' : panel === 'local' ? 'local' : 'cloud',
     probe: setup.probe.probing ? 'testing' : setup.probe.ok === true ? 'ok' : setup.probe.ok === false ? 'bad' : 'idle',
     ollamaChosen: ollamaModel !== null,
+    ollamaCloud: ollamaModels?.some((m) => m.id === ollamaModel && !m.local) ?? false,
     download: localState === 'downloading' ? 'running' : localState === 'ready' ? 'done' : 'idle'
-  }), [panel, setup.probe.probing, setup.probe.ok, ollamaModel, localState])
+  }), [panel, setup.probe.probing, setup.probe.ok, ollamaModel, ollamaModels, localState])
   useEffect(() => { onFactsChange(facts) }, [facts, onFactsChange])
 
   // quando la prova riesce, il consigliato è GIÀ scelto (recommendedModel)
@@ -156,10 +158,12 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
     let alive = true
     void api.discoverProviders()
       .then(async (list) => {
-        const disc = list.find((p) => p.kind === 'ollama')
-        if (!disc || !alive) return
-        const models = await api.listModels(disc.id)
-        if (alive) setOllamaModels(models)
+        const trovati = list.filter((p) => p.kind === 'ollama')
+        const disc = trovati.find((p) => p.enabled) ?? trovati[0]
+        const models = disc ? await api.listModels(disc.id) : []
+        if (!alive) return
+        setOllamaProvider(disc ?? null)
+        setOllamaModels(models)
       })
       .catch(() => { if (alive) setOllamaModels([]) })
     return () => { alive = false }
@@ -172,20 +176,18 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
   }, [panel, ollamaModels])
 
   const ollamaContinue = useCallback(async (): Promise<boolean> => {
-    if (!ollamaModel || continueBusy.current) return false
+    if (!ollamaModel || !ollamaProvider || continueBusy.current) return false
     continueBusy.current = true
     try {
-      // il provider scoperto si salva SOLO se non c'è già
-      if (!providers.some((p) => p.kind === 'ollama' && p.enabled)) {
-        await api.saveProvider({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: 'http://localhost:11434', enabled: true })
-      }
-      const providerId = providers.find((p) => p.kind === 'ollama' && p.enabled)?.id ?? 'ollama'
-      await api.settingsSet('models.main', { providerId, model: ollamaModel, thinking: null })
+      // si usa il servizio di cui si sono visti i modelli, col suo indirizzo: la scoperta l'ha già salvato
+      const { id, name, kind: tipo, baseUrl, enabled } = ollamaProvider
+      if (!enabled) await api.saveProvider({ id, name, kind: tipo, baseUrl, enabled: true })
+      await api.settingsSet('models.main', { providerId: id, model: ollamaModel, thinking: null })
       return true
     } finally {
       continueBusy.current = false
     }
-  }, [ollamaModel, providers])
+  }, [ollamaModel, ollamaProvider])
 
   // OBV4: la Continua del pannello Integrato col modello PRONTO — dal vivo
   // non faceva nulla (continueFn nullo) e il passo era un vicolo cieco. La
@@ -335,15 +337,13 @@ export function GuideModelStep({ paths, onFactsChange, onReadyChange, registerCo
           <>
             <div role="status" className="flex gap-2 text-primary" data-testid="guide-probe-ok">
               <Icon icon={Check} size="sm" className="shrink-0" />
-              <Trans>Funziona. La chiave resta nel Portachiavi del Mac.</Trans>
+              {setup.apiKey.trim() ? <Trans>Funziona. La chiave resta nel Portachiavi del Mac.</Trans> : <Trans>Funziona.</Trans>}
             </div>
             <GuideModelSelect kind={kind!} models={setup.probe.models} selected={selectedModel} onSelect={setSelectedModel} />
           </>
         )}
         {setup.probe.ok === false && (
-          <div role="alert" className="rounded-menu bg-destructive-soft px-4 py-btn-inset text-destructive" data-testid="guide-probe-error">
-            {probeErrorText}
-          </div>
+          <StepAlert testId="guide-probe-error">{probeErrorText}</StepAlert>
         )}
       </ModelPanelFrame>
     )

@@ -32,7 +32,8 @@ export const GUIDE_OTHER_KINDS: readonly ['xai', 'mistral', 'deepseek', 'groq', 
 
 /**
  * Il modello di Ollama già scelto: il primo che gira sul Mac e usa gli strumenti. Mai uno del
- * cloud di Ollama, che manda fuori i dati e si paga: quello lo sceglie la persona.
+ * cloud di Ollama, che manda fuori i dati e si paga, né uno di cui non si sa se usa gli
+ * strumenti: quelli li sceglie la persona.
  */
 export const suggestedOllamaModel = (models: ReadonlyArray<{ id: string; tools: boolean | null; local: boolean }>): string | null =>
-  models.find((m) => m.local && m.tools !== false)?.id ?? null
+  models.find((m) => m.local && m.tools === true)?.id ?? null

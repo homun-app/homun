@@ -82,7 +82,7 @@ describe('OB2: il pannello del passo Computer', () => {
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
     expect(consent).not.toContain('GitHub')
     expect(consent).not.toContain('170 MB')
-    expect(consent).not.toContain('chiede la password')
+    expect(consent).not.toMatch(/chied\S* la password|kernel/i)
     expect(consent).not.toContain('sistema Linux')
     // la riga in più che dice la verità: niente password stavolta
     expect(consent).toContain('Non serve la password del Mac.')
@@ -95,9 +95,18 @@ describe('OB2: il pannello del passo Computer', () => {
     const { tree } = renderComputer(setupState({}), ['download', 'verify', 'installer', 'service', 'kernel', 'image'])
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
     expect(consent).toContain('ti chiede la password del Mac')
-    expect(consent).not.toContain('Non serve la password')
+    expect(consent).not.toMatch(/non serve la password/i)
     // e i GB sono della stima intera (2,84 GB → 3)
     expect(consent).toContain('3 GB')
+  })
+
+  it('senza sapere che cosa succede non si può dire di sì: il bottone è spento finché il piano non c\'è', () => {
+    const spento = (plan: null | undefined, patch: Partial<BoxSetupState>, id: string): boolean =>
+      'disabled' in byTestId(renderComputer(setupState(patch), plan).tree, id)[0]!.attrs
+    expect(spento(null, {}, 'guide-computer-prepare')).toBe(true)
+    expect(spento(null, { phase: 'cancelled' }, 'guide-computer-retry')).toBe(true)
+    expect(spento(undefined, {}, 'guide-computer-prepare')).toBe(false)
+    expect(spento(undefined, { phase: 'cancelled' }, 'guide-computer-retry')).toBe(false)
   })
 
   it('la nuvoletta e l\'umore: «Mi preparo un computer tutto mio?» e thinking', () => {
@@ -190,7 +199,8 @@ describe('OB2: il pannello del passo Computer', () => {
       const row = byTestId(tree, `box-setup-row-${id}`)[0]!
       expect(row.attrs['data-status']).toBe('skipped')
       expect(textOf(row)).toContain(text)
-      expect(textOf(row)).not.toContain('✓')
+      expect(findAll(row, (n) => n.tag === 'svg'), 'nessun disegno: né spunta né puntini').toHaveLength(0)
+      expect(textOf(row)).toContain('Saltato')
     }
     // la riga dell'immagine corre (non è saltata)
     expect(byTestId(tree, 'box-setup-row-image')[0]!.attrs['data-status']).toBe('running')
@@ -218,9 +228,14 @@ describe('OBR4: nell\'errore UN solo bottone — «Riprova»', () => {
 
   it('l\'errore sta SOPRA le righe: si vede che cosa era già fatto e quale passo si è fermato', () => {
     const { html, tree } = renderComputer(errorState())
+    expect(html).toContain('data-testid="guide-computer-error"')
     expect(html.indexOf('data-testid="guide-computer-error"')).toBeLessThan(html.indexOf('data-testid="box-setup-progress"'))
     expect(byTestId(tree, 'box-setup-row-download')[0]!.attrs['data-status']).toBe('done')
     expect(byTestId(tree, 'box-setup-row-verify')[0]!.attrs['data-status']).toBe('error')
+    // lo stato si sente anche: il disegno da solo non lo dice a chi ascolta lo schermo
+    expect(textOf(byTestId(tree, 'box-setup-row-download')[0]!)).toContain('Fatto')
+    expect(textOf(byTestId(tree, 'box-setup-row-verify')[0]!)).toContain('Non riuscito')
+    expect(textOf(byTestId(tree, 'box-setup-row-image')[0]!)).toContain('Da fare')
     // il consenso (che cosa succederà) lascia il posto alle righe: mai i due insieme
     expect(byTestId(tree, 'guide-computer-consent').length).toBe(0)
   })

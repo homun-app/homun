@@ -132,16 +132,21 @@ describe('l\'elenco dei servizi, nell\'ordine e con i segni dei mockup', () => {
 })
 
 describe('Ollama: «nessun dato esce» vale solo per i modelli che girano sul Mac', () => {
-  const m = (id: string, local: boolean, tools = true) => ({ id, source: 'live' as const, vision: false, tools, thinkingLevels: [], cost: null, costSource: null, local })
+  const m = (id: string, local: boolean, tools: boolean | null = true) => ({ id, source: 'live' as const, vision: false, tools, thinkingLevels: [], cost: null, costSource: null, local })
   const CLOUD = m('gpt-oss:120b-cloud', false)
   const SENZA = m('gemma:2b', true, false)
   const MAC = m('qwen3:8b', true)
+  const IGNOTO = m('nuovo:1b', true, null)
   const resa = (models: unknown[], selected: string | null) => parseHtml(renderHtml(createElement(GuideOllamaSelect, { models, selected, onSelect: () => undefined } as never)))
 
   it('si sceglie da solo il primo che gira sul Mac con gli strumenti; uno del cloud mai, neanche se è l’unico', () => {
     expect(suggestedOllamaModel([CLOUD, SENZA, MAC])).toBe('qwen3:8b')
     expect(suggestedOllamaModel([CLOUD])).toBeNull()
     expect(suggestedOllamaModel([SENZA])).toBeNull()
+    // non si sa se usa gli strumenti: non lo si consiglia e non si dice che è adatto
+    expect(suggestedOllamaModel([IGNOTO, MAC])).toBe('qwen3:8b')
+    expect(suggestedOllamaModel([IGNOTO])).toBeNull()
+    expect(findAll(resa([IGNOTO], 'nuovo:1b'), (n) => n.tag === 'option').map(textOf)).toEqual(['nuovo:1b'])
   })
 
   it('quello del cloud lo dice nella tendina e, da scelto, in una riga sotto; con uno del Mac la riga non c’è', () => {
@@ -155,6 +160,15 @@ describe('Ollama: «nessun dato esce» vale solo per i modelli che girano sul Ma
     expect(riga).toContain('con i modelli sul tuo Mac i dati non escono')
     expect(riga).not.toContain('nessun dato esce')
     expect(textOf(resa([SENZA], null))).toContain('Nessuno adatto ai lavori')
+  })
+})
+
+describe('Ollama: si salva il servizio di cui si sono visti i modelli', () => {
+  it('niente indirizzo scritto a mano, e il modello va al servizio trovato', () => {
+    expect(MODEL_SRC).not.toMatch(/baseUrl: ['"`]/)
+    expect(MODEL_SRC).toContain('api.listModels(disc.id)')
+    expect(MODEL_SRC).toContain('setOllamaProvider(disc ?? null)')
+    expect(MODEL_SRC).toContain("api.settingsSet('models.main', { providerId: id, model: ollamaModel, thinking: null })")
   })
 })
 
@@ -198,6 +212,8 @@ describe('la tendina dei modelli del pannello con chiave', () => {
     const v = voci(await render(['uno', 'claude-sonnet-4-5', 'due', 'tre', 'quattro'], 'claude-sonnet-4-5'))
     expect(v[0]).toBe('claude-sonnet-4-5, consigliato')
     expect(v.filter((x) => x.includes('consigliato'))).toHaveLength(1)
+    // il modello scelto c'è una volta sola, ed è lui quello selezionato
+    expect(v.filter((x) => x.startsWith('claude-sonnet-4-5'))).toHaveLength(1)
     // quattro modelli al massimo: gli altri si cercano, nessuno si perde
     expect(v).toHaveLength(6)
     expect(v.slice(-2)).toEqual(['Altri modelli…', 'Scrivi il nome…'])
@@ -211,6 +227,8 @@ describe('la tendina dei modelli del pannello con chiave', () => {
   it('un modello scelto con la ricerca entra nella tendina, al posto dell\'ultimo', async () => {
     const v = voci(await render(['claude-sonnet-4-5', 'b', 'c', 'd', 'e', 'f'], 'f'))
     expect(v.slice(0, 4)).toEqual(['claude-sonnet-4-5, consigliato', 'b', 'c', 'f'])
+    const lista = byTestId(await render(['claude-sonnet-4-5', 'b', 'c', 'd', 'e', 'f'], 'f'), 'guide-model-list')[0]!
+    expect(findAll(lista, (n) => n.tag === 'option' && 'selected' in n.attrs).map(textOf)).toEqual(['f'])
   })
 
   it('il servizio non elenca niente: solo il campo per scrivere il nome', async () => {

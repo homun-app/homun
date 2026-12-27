@@ -3436,6 +3436,10 @@ msgstr "to authorize (Settings → Installed → Connect)"
 msgid "da compilare"
 msgstr "to fill in"
 
+#: src/renderer/src/components/ui/step-row.tsx
+msgid "Da completare"
+msgstr "To complete"
+
 #. placeholder {0}: message.settings.map((st) => st.key).join(', ')
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "da configurare: {0} (Impostazioni)"
@@ -3457,6 +3461,10 @@ msgstr "Revise"
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusAskAny"
 msgstr "Where do you want to start?"
+
+#: src/renderer/src/components/ui/step-row.tsx
+msgid "Da fare"
+msgstr "To do"
 
 #: src/renderer/src/lib/engine-status.ts
 msgid "Da installare: serve macOS 26 o successivo"
@@ -4109,6 +4117,7 @@ msgstr "Facts and rules the bot remembers across turns, on the Engramma engine. 
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
+#: src/renderer/src/components/ui/step-row.tsx
 msgid "Fatto"
 msgstr "Done"
 
@@ -4354,6 +4363,10 @@ msgstr "Unsupported format."
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Funziona! Sento già i pensieri."
 msgstr "It works! I can feel the thoughts already."
+
+#: src/renderer/src/components/GuideModelStep.tsx
+msgid "Funziona."
+msgstr "It works."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Funziona. La chiave resta nel Portachiavi del Mac."
@@ -5581,6 +5594,7 @@ msgstr "in progress"
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/components/TeamMission.tsx
+#: src/renderer/src/components/ui/step-row.tsx
 msgid "In corso"
 msgstr "In progress"
 
@@ -7456,6 +7470,10 @@ msgstr "Can’t search your Mac: try again."
 msgid "Non riesco a collegarmi: riprova."
 msgstr "Cannot connect: try again."
 
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Non riesco a leggere che cosa serve su questo Mac."
+msgstr "I can't read what this Mac needs."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.kernelFailed"
@@ -7477,6 +7495,10 @@ msgstr "I can't prepare the bot's computer. Check the connection and the free sp
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Non riesco a raggiungere {providerLabel}. Controlla la connessione e riprova."
 msgstr "I can’t reach {providerLabel}. Check the connection and try again."
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Non riesco a salvare la scelta. Riprova."
+msgstr "I can't save your choice. Try again."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7510,6 +7532,7 @@ msgstr "failed"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
+#: src/renderer/src/components/ui/step-row.tsx
 #: src/renderer/src/lib/ui-text.ts
 msgid "Non riuscito"
 msgstr "Didn't work"
@@ -9366,6 +9389,10 @@ msgstr "Saturday"
 msgid "Salta per ora"
 msgstr "Skip for now"
 
+#: src/renderer/src/components/ui/step-row.tsx
+msgid "Saltato"
+msgstr "Skipped"
+
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/DraftCard.tsx
@@ -11045,6 +11072,10 @@ msgstr "Usage & costs"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Uso e costi: {0} questo mese"
 msgstr "Usage and costs: {0} this month"
+
+#: src/renderer/src/lib/guide-scene.ts
+msgid "Va bene, uso quello nel cloud di Ollama."
+msgstr "All right, I'll use the one in Ollama's cloud."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

@@ -2,6 +2,7 @@
 // approvati: il titolo con la sua frase, la riga con il segno di stato (il
 // riepilogo e la preparazione del computer) e il segno di un servizio.
 import type { ReactNode } from 'react'
+import { useLingui } from '@lingui/react/macro'
 import { Check, Ellipsis } from './glyphs'
 import { cn } from '../../lib/utils'
 import { Icon } from './icon'
@@ -47,13 +48,28 @@ export function StepRow({ stato, titolo, children, testId }: {
   children?: ReactNode
   testId: string
 }): ReactNode {
+  const { t } = useLingui()
+  // il segno è un disegno: a chi ascolta lo schermo lo stato lo dice questa parola
+  const detto: Record<StepMark, string> = {
+    done: t`Fatto`, missing: t`Da completare`, todo: t`Da fare`, running: t`In corso`, skipped: t`Saltato`, error: t`Non riuscito`
+  }
   return (
     <div className="flex items-start gap-3 py-2 text-chat" data-testid={testId} data-status={stato}>
       <span aria-hidden className="grid h-5.5 w-5 shrink-0 place-items-center"><Mark stato={stato} /></span>
       <div className="min-w-0 flex-1">
-        <div className={cn((stato === 'todo' || stato === 'error') && 'text-muted-foreground')}>{titolo}</div>
+        <div className={cn((stato === 'todo' || stato === 'error') && 'text-muted-foreground')}>{titolo}<span className="sr-only">, {detto[stato]}</span></div>
         {children !== undefined && children !== null && <div className="text-small text-muted-foreground">{children}</div>}
       </div>
+    </div>
+  )
+}
+
+/** L'avviso di qualcosa che non è riuscito: il testo e, a destra, il comando che lo risolve. */
+export function StepAlert({ azione, testId, children }: { azione?: ReactNode; testId?: string; children: ReactNode }): ReactNode {
+  return (
+    <div role="alert" className="flex items-center gap-4 rounded-menu bg-destructive-soft px-4 py-btn-inset" data-testid={testId}>
+      <span className="min-w-0 flex-1 text-destructive">{children}</span>
+      {azione}
     </div>
   )
 }

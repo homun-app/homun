@@ -121,6 +121,7 @@ export function ModelPicker({ models, value, onChange, placeholder, disabled, cl
               e.preventDefault()
               setHi((i) => Math.max(i - 1, 0))
             } else if (e.key === 'Escape') {
+              if (open) e.preventDefault()
               setOpen(false)
               setQuery(null)
             }
@@ -161,6 +162,7 @@ export function ModelPicker({ models, value, onChange, placeholder, disabled, cl
             // ancora nel catalogo): si può scrivere e confermare
             commit(filtered[hi]?.id ?? text.trim())
           } else if (e.key === 'Escape') {
+            if (open) e.preventDefault()
             setOpen(false)
             setQuery(null)
           }

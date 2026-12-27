@@ -97,14 +97,16 @@ describe('G2 guideBubble (pura): le frasi della nuvoletta, in it e en', () => {
   it('passo Modello Ollama: l\'invito a scegliere, e il modello scelto', () => {
     expect(phrase('it', 'model', facts({ providerPath: 'ollama' }))).toBe('Hai già Ollama: scegli un modello.')
     expect(phrase('it', 'model', facts({ providerPath: 'ollama', ollamaChosen: true }))).toBe('Perfetto, uso quello sul Mac.')
+    // un modello del cloud di Ollama non gira sul Mac: il bot non deve dirlo
+    expect(phrase('it', 'model', facts({ providerPath: 'ollama', ollamaChosen: true, ollamaCloud: true }))).toBe('Va bene, uso quello nel cloud di Ollama.')
     expect(phrase('en', 'model', facts({ providerPath: 'ollama' }))).toBe('You already have Ollama: pick a model.')
   })
 
   it('passo Modello Integrato: invito, download, pronto', () => {
     expect(phrase('it', 'model', facts({ providerPath: 'local' }))).toBe('Posso pensare tutto qui sul Mac.')
-    expect(phrase('it', 'model', facts({ providerPath: 'local', download: 'running' }))).toBe('Scarico… ci vuole qualche minuto.')
+    expect(phrase('it', 'model', facts({ providerPath: 'local', download: 'running' }))).toBe('Sto scaricando il mio cervello.')
     expect(phrase('it', 'model', facts({ providerPath: 'local', download: 'done' }))).toBe('Scaricato: penso da qui.')
-    expect(phrase('en', 'model', facts({ providerPath: 'local', download: 'running' }))).toBe('Downloading… it takes a few minutes.')
+    expect(phrase('en', 'model', facts({ providerPath: 'local', download: 'running' }))).toBe('I am downloading my brain.')
   })
 
   it('passo Permessi e Pronto', () => {
@@ -150,9 +152,9 @@ describe('OB2: guideBubble del passo Computer (pura) — le frasi del mockup', (
     expect(phrase('en', 'computer', facts({ boxSetup: { phase: 'awaiting-installer', hasError: false } }))).toBe('I need your Mac password to install the Apple tool.')
   })
 
-  it('con un errore: «Qualcosa non è andato: te lo dico qui sotto.»', () => {
-    expect(phrase('it', 'computer', facts({ boxSetup: { phase: 'error', hasError: true } }))).toBe('Qualcosa non è andato: te lo dico qui sotto.')
-    expect(phrase('en', 'computer', facts({ boxSetup: { phase: 'error', hasError: true } }))).toBe("Something didn't go well: I'll tell you below.")
+  it('con un errore: «Qualcosa non è andato, te lo dico qui.»', () => {
+    expect(phrase('it', 'computer', facts({ boxSetup: { phase: 'error', hasError: true } }))).toBe('Qualcosa non è andato, te lo dico qui.')
+    expect(phrase('en', 'computer', facts({ boxSetup: { phase: 'error', hasError: true } }))).toBe('Something went wrong, I explain it here.')
   })
 
   it('a fine preparazione: «Ho il mio computer!»', () => {

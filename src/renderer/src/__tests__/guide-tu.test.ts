@@ -130,8 +130,14 @@ describe('G3: il pannello del passo «Tu»', () => {
     expect(GUIDE_SRC).toContain('api.updateAgent(mainAgentId, { name: guideNameOf(draftName), avatar: { family: avatar.family, color: avatar.color } })')
   })
 
+  it('Invio su un comando è di quel comando: solo fuori da ogni comando vale «Continua»', () => {
+    const own = GUIDE_SRC.match(/closest\('([^']+)'\)/)?.[1]?.split(', ') ?? []
+    expect(own).toEqual(['button', 'a[href]', 'input', 'textarea', 'select', '[role=button]', '[role=combobox]'])
+    expect(GUIDE_SRC).toContain('if (!own && !e.repeat && !nextDisabled && continueRef.current)')
+  })
+
   it('Invio nel campo nome conferma (onConfirm: la stessa strada di «Continua»)', () => {
-    expect(GUIDE_SRC).toContain("if (e.key === 'Enter') { e.preventDefault(); onConfirm() }")
+    expect(GUIDE_SRC).toContain("if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onConfirm() }")
   })
 })
 

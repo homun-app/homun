@@ -1,5 +1,5 @@
 {
-  "__totale": 1765,
+  "__totale": 1755,
   "src/renderer/src/App.tsx": 29,
   "src/renderer/src/components/ActivityPanel.tsx": 10,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
@@ -22,8 +22,8 @@
   "src/renderer/src/components/DecidedRow.tsx": 0,
   "src/renderer/src/components/DocumentMarkdown.tsx": 56,
   "src/renderer/src/components/DraftCard.tsx": 0,
-  "src/renderer/src/components/GuideComputerStep.tsx": 18,
-  "src/renderer/src/components/GuideModelStep.tsx": 21,
+  "src/renderer/src/components/GuideComputerStep.tsx": 13,
+  "src/renderer/src/components/GuideModelStep.tsx": 16,
   "src/renderer/src/components/GuideView.tsx": 52,
   "src/renderer/src/components/ImageGalleryCard.tsx": 13,
   "src/renderer/src/components/LibraryCards.tsx": 28,

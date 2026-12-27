@@ -63,9 +63,9 @@ describe('G4 guideProviderCards: le schede visibili della griglia', () => {
   })
 
   it('Ollama SOLO se la scoperta lo trova; Integrato SOLO se la macchina lo consente', () => {
-    expect(guideProviderCards({ ollamaFound: true, localAllowed: false })).toEqual(['anthropic', 'openai', 'openrouter', 'others', 'ollama'])
-    expect(guideProviderCards({ ollamaFound: false, localAllowed: true })).toEqual(['anthropic', 'openai', 'openrouter', 'others', 'local'])
-    expect(guideProviderCards({ ollamaFound: true, localAllowed: true })).toEqual(['anthropic', 'openai', 'openrouter', 'others', 'ollama', 'local'])
+    expect(guideProviderCards({ ollamaFound: true, localAllowed: false })).toEqual(['anthropic', 'openai', 'openrouter', 'ollama', 'others'])
+    expect(guideProviderCards({ ollamaFound: false, localAllowed: true })).toEqual(['anthropic', 'openai', 'openrouter', 'local', 'others'])
+    expect(guideProviderCards({ ollamaFound: true, localAllowed: true })).toEqual(['anthropic', 'openai', 'openrouter', 'ollama', 'local', 'others'])
   })
 
   it('Google non c\'è mai: non abbiamo il kind, niente scheda finta', () => {

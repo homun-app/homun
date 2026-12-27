@@ -31,7 +31,7 @@ import { GuideComputerStep } from './GuideComputerStep'
 // G6: l'arrivo in chat — la mascotte vola dalla scena al pannello del bot
 import { stashMascotFlight } from '../lib/guide-arrival'
 import { cn } from '../lib/utils'
-import { GuideStep, StepRow } from './ui/step-row'
+import { GuideStep, StepRow, StepAlert } from './ui/step-row'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
 import { Input } from './ui/input'
@@ -137,7 +137,7 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
           maxLength={GUIDE_NAME_MAX}
           value={name}
           onChange={(e) => onName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onConfirm() } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onConfirm() } }}
         />
       </Field>
       <div className="flex flex-col gap-nav-inset">
@@ -185,9 +185,10 @@ function WelcomeStep({ name, onName, family, color, onPickFamily, onPickColor, o
  * «Fai quello che ti chiedo» senza modello resta spenta, con la riga che
  * dice perché.
  */
-function ApprovalsStep({ modelReady, chosen, onChoose }: {
+function ApprovalsStep({ modelReady, chosen, failed, onChoose }: {
   modelReady: boolean
   chosen: 'ask' | 'auto' | null
+  failed: boolean
   onChoose(mode: 'ask' | 'auto'): void
 }) {
   const { t } = useLingui()
@@ -244,6 +245,7 @@ function ApprovalsStep({ modelReady, chosen, onChoose }: {
           )
         })}
       </div>
+      {failed && <StepAlert>{t`Non riesco a salvare la scelta. Riprova.`}</StepAlert>}
     </GuideStep>
   )
 }
@@ -333,6 +335,8 @@ export function GuideView() {
   // torna mai indietro (si avanfa soltanto); Continua riporta al passo vero
   const [backTo, setBackTo] = useState<GuideUiStep | null>(null)
   const [chosenApprovals, setChosenApprovals] = useState<'ask' | 'auto' | null>(null)
+  const [approvalsFailed, setApprovalsFailed] = useState(false)
+  const approvalsBusy = useRef(false)
   // G6: il passo Pronto (solo UI) — raggiunto dopo la scelta dei permessi;
   // la chiave è startedAt, così un «Rifai da capo» lo azzera da solo
   const guideReadyAt = useStore((st) => st.guideReadyAt)
@@ -348,7 +352,7 @@ export function GuideView() {
   // il lampo felice (~1 s) dopo la scelta di una faccia o un colore
   const [flashHappy, setFlashHappy] = useState(false)
   // G4: i fatti del passo Modello per la scena, la sua Continua e il pronto
-  const [modelFacts, setModelFacts] = useState<ModelStepFacts>({ providerPath: null, probe: 'idle', ollamaChosen: false, download: 'idle' })
+  const [modelFacts, setModelFacts] = useState<ModelStepFacts>({ providerPath: null, probe: 'idle', ollamaChosen: false, ollamaCloud: false, download: 'idle' })
   const [modelLocalReady, setModelLocalReady] = useState(false)
   const modelContinueRef = useRef<(() => Promise<boolean>) | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -404,6 +408,7 @@ export function GuideView() {
     providerPath: modelFacts.providerPath,
     probe: modelFacts.probe,
     ollamaChosen: modelFacts.ollamaChosen,
+    ollamaCloud: modelFacts.ollamaCloud,
     download: modelFacts.download
   }
   const mood = guideMood(uiStep, facts)
@@ -508,11 +513,10 @@ export function GuideView() {
       if (e.defaultPrevented) return
       if (e.key === 'Escape' && canBack) { e.preventDefault(); onBack() }
       if (e.key === 'Enter') {
-        const el = e.target as HTMLElement | null
-        const inField = !!el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
-        // On the last step Enter on another button must not open the chat.
-        const ownButton = uiStep === 'ready' && el?.tagName === 'BUTTON'
-        if (!inField && !ownButton && !nextDisabled && continueRef.current) {
+        // Enter on a control belongs to that control: a color, a link or Back must never move the guide forward.
+        const el = e.target instanceof Element ? e.target : null
+        const own = el?.closest('button, a[href], input, textarea, select, [role=button], [role=combobox]')
+        if (!own && !e.repeat && !nextDisabled && continueRef.current) {
           e.preventDefault()
           continueRef.current.click()
         }
@@ -534,11 +538,22 @@ export function GuideView() {
   // OA3: la scelta del passo autorizzazioni scrive approvals.mode (e il
   // derivato enabled dell'auto-revisione, come la pagina Approvazioni)
   const chooseApprovals = async (mode: 'ask' | 'auto'): Promise<void> => {
-    const cfg = await api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW)
-    await api.settingsSet('approvals.mode', mode)
-    await api.settingsSet('approvals.modeSet', true)
-    await api.settingsSet('autoReview', { ...cfg, enabled: mode === 'auto' })
-    setChosenApprovals(mode)
+    if (approvalsBusy.current) return
+    approvalsBusy.current = true
+    setApprovalsFailed(false)
+    // finché non è tutto scritto non c'è una scelta: Continua resta spento
+    setChosenApprovals(null)
+    try {
+      const cfg = await api.settingsGet<AutoReviewSettings>('autoReview', DEFAULT_AUTO_REVIEW)
+      await api.settingsSet('approvals.mode', mode)
+      await api.settingsSet('approvals.modeSet', true)
+      await api.settingsSet('autoReview', { ...cfg, enabled: mode === 'auto' })
+      setChosenApprovals(mode)
+    } catch {
+      setApprovalsFailed(true)
+    } finally {
+      approvalsBusy.current = false
+    }
   }
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-chat text-foreground" data-testid="guide-view">
@@ -586,7 +601,7 @@ export function GuideView() {
             />
           )}
           {uiStep === 'approvals' && (
-            <ApprovalsStep modelReady={modelReady} chosen={chosenApprovals} onChoose={(mode) => { void chooseApprovals(mode) }} />
+            <ApprovalsStep modelReady={modelReady} chosen={chosenApprovals} failed={approvalsFailed} onChoose={(mode) => { void chooseApprovals(mode) }} />
           )}
           {uiStep === 'ready' && (
             <ReadyStep
