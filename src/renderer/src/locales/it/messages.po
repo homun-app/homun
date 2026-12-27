@@ -7898,6 +7898,14 @@ msgstr "oggi"
 msgid "Oggi"
 msgstr "Oggi"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Oggi chiede prima. Con questa regola non chiederà più."
+msgstr "Oggi chiede prima. Con questa regola non chiederà più."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Oggi è bloccato. Con questa regola non lo sarà più."
+msgstr "Oggi è bloccato. Con questa regola non lo sarà più."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyNMinutes"

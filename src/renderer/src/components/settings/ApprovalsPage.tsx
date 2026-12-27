@@ -14,6 +14,7 @@ import { toolDisplayName } from '../../../../shared/tool-names'
 // fase use-app (U3): i consensi di use-app si chiamano per APP o per HOST
 import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../../lib/approval-app'
 import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
+import { loosens, modeNow, sameRule, withRule, withoutRule } from '../../lib/permission-edit'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { ChoiceCards } from '../ui/choice-cards'
@@ -57,7 +58,9 @@ export interface ApprovalsPageInitial {
   /** all the rules in view from the start */
   allRules?: boolean
   /** the form of a new rule open from the start */
-  addingRule?: boolean
+  addingRule?: boolean | PermissionRule
+  /** the last change to a rule was not written */
+  ruleFailed?: boolean
 }
 
 const SETTINGS = { get: (k: string, d: unknown) => api.settingsGet(k, d), set: (k: string, v: unknown) => api.settingsSet(k, v) }
@@ -91,6 +94,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
   }
   useEffect(() => {
     void loadGrants()
+    void refreshPermissions().catch(() => undefined)
     return () => { request.current++ }
   }, [])
   useEffect(() => {
@@ -215,9 +219,9 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
       <ToolRules
         permissions={permissions}
         initial={initial}
-        onSave={async (next) => {
-          await api.setPermissions(next)
-          await refreshPermissions()
+        onChange={async (change) => {
+          // the rules can change elsewhere (a plugin's card): the change goes on the ones in force now
+          try { await api.setPermissions(change(await api.getPermissions())) } finally { await refreshPermissions().catch(() => undefined) }
         }}
       />
 
@@ -282,26 +286,26 @@ function ModeSelect({ value, label, disabled, onChange }: { value: PermissionMod
   )
 }
 
-const sameRule = (a: PermissionRule, b: { tool: string; pattern: string }): boolean => a.tool === b.tool && a.pattern === b.pattern
 /** A rule on one command can only come from the person: it is always in view, and it can be taken away. */
 const onOneCommand = (r: PermissionRule): boolean => r.tool === 'run-command' && r.pattern !== '*'
 
 /** The rules of the tools. The ones Homun starts with stay behind a button: they are many and rarely change. */
-function ToolRules({ permissions, initial, onSave }: {
+function ToolRules({ permissions, initial, onChange }: {
   permissions: PermissionsConfig
   initial?: ApprovalsPageInitial
-  onSave(next: PermissionsConfig): Promise<void>
+  /** rejects when nothing was written */
+  onChange(change: (now: PermissionsConfig) => PermissionsConfig): Promise<void>
 }) {
   const { t, i18n } = useLingui()
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   const [all, setAll] = useState(initial?.allRules ?? false)
-  const [adding, setAdding] = useState(initial?.addingRule ?? false)
+  const [adding, setAdding] = useState(!!initial?.addingRule)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const save = async (next: PermissionsConfig): Promise<boolean> => {
+  const [failed, setFailed] = useState(initial?.ruleFailed ?? false)
+  const save = async (change: (now: PermissionsConfig) => PermissionsConfig): Promise<boolean> => {
     setBusy(true)
     setFailed(false)
-    const saved = await onSave(next).then(() => true, () => false)
+    const saved = await onChange(change).then(() => true, () => false)
     setFailed(!saved)
     setBusy(false)
     return saved
@@ -328,9 +332,9 @@ function ToolRules({ permissions, initial, onSave }: {
             description={onOneCommand(r) ? undefined : <code className="font-mono text-caption">{r.tool}{r.pattern !== '*' ? ` · ${r.pattern}` : ''}</code>}
             control={<>
               <ModeSelect label={name} value={r.mode} disabled={busy}
-                onChange={(mode) => void save({ ...permissions, rules: rules.map((x) => sameRule(x, r) ? { ...x, mode } : x) })} />
+                onChange={(mode) => void save((now) => withRule(now, { ...r, mode }, r.mode))} />
               {onOneCommand(r) && <Button variant="destructive" size="sm" disabled={busy}
-                onClick={() => void save({ ...permissions, rules: rules.filter((x) => !sameRule(x, r)) })}><Trans>Togli</Trans></Button>}
+                onClick={() => void save((now) => withoutRule(now, r))}><Trans>Togli</Trans></Button>}
             </>}
           />
         )
@@ -338,13 +342,14 @@ function ToolRules({ permissions, initial, onSave }: {
       <SettingsRow
         title={<Trans>Tutti gli altri strumenti</Trans>}
         description={<Trans>Vale per chi non ha una regola sua.</Trans>}
-        control={<ModeSelect label={t`Tutti gli altri strumenti`} value={permissions.default} disabled={busy} onChange={(mode) => void save({ ...permissions, default: mode })} />}
+        control={<ModeSelect label={t`Tutti gli altri strumenti`} value={permissions.default} disabled={busy} onChange={(mode) => void save((now) => ({ ...now, default: mode }))} />}
       />
       {failed && <SettingsNote tone="destructive"><span role="alert"><Trans>Scelta non salvata. Riprova.</Trans></span></SettingsNote>}
-      {adding && <AddRule rules={rules} busy={busy} onClose={() => setAdding(false)}
+      {adding && <AddRule permissions={permissions} initial={typeof initial?.addingRule === 'object' ? initial.addingRule : undefined}
+        busy={busy} onClose={() => setAdding(false)}
         onAdd={async (rule) => {
-          const known = rules.some((x) => sameRule(x, rule))
-          if (!await save({ ...permissions, rules: known ? rules.map((x) => sameRule(x, rule) ? rule : x) : [...rules, rule] })) return
+          const seen = modeNow(permissions, rule)
+          if (!await save((now) => withRule(now, rule, seen))) return
           setAdding(false)
           if (!onOneCommand(rule)) setAll(true)
         }} />}
@@ -355,21 +360,24 @@ function ToolRules({ permissions, initial, onSave }: {
 /** The engine reads a command by its name alone: a rule on «ls -la» would never apply, so it is refused here. */
 const COMMAND_NAME = /^[\w.+-]+$/
 
-function AddRule({ rules, busy, onAdd, onClose }: {
-  rules: PermissionRule[]
+function AddRule({ permissions, initial, busy, onAdd, onClose }: {
+  permissions: PermissionsConfig
+  initial?: PermissionRule
   busy: boolean
   onAdd(rule: PermissionRule): Promise<void>
   onClose(): void
 }) {
   const { t, i18n } = useLingui()
   // only the tools that already answer to a rule: on the others it would do nothing
-  const tools = rules.filter((r) => r.pattern === '*' && !r.tool.endsWith('*')).map((r) => r.tool)
-  const [tool, setTool] = useState(tools.includes('run-command') ? 'run-command' : tools[0] ?? '')
-  const [command, setCommand] = useState('')
-  const [chosen, setChosen] = useState<PermissionMode | null>(null)
+  const tools = permissions.rules.filter((r) => r.pattern === '*' && !r.tool.endsWith('*')).map((r) => r.tool)
+  const [tool, setTool] = useState(initial?.tool ?? (tools.includes('run-command') ? 'run-command' : tools[0] ?? ''))
+  const [command, setCommand] = useState(initial && onOneCommand(initial) ? initial.pattern : '')
+  const [chosen, setChosen] = useState<PermissionMode | null>(initial?.mode ?? null)
   const pattern = tool === 'run-command' && command.trim() ? command.trim() : '*'
   const wrong = pattern !== '*' && !COMMAND_NAME.test(pattern)
-  const mode = chosen ?? rules.find((r) => sameRule(r, { tool, pattern }))?.mode ?? 'needs_approval'
+  // it starts from what happens today, never from something looser
+  const now = modeNow(permissions, { tool, pattern })
+  const mode = chosen ?? now
   return (
     <div className="flex flex-col gap-3 py-row-pad" data-testid="add-rule">
       <Field label={<Trans>Strumento</Trans>} htmlFor="rule-tool">
@@ -383,6 +391,11 @@ function AddRule({ rules, busy, onAdd, onClose }: {
           errore={wrong ? <Trans>Scrivi solo il nome del comando, senza altro.</Trans> : undefined}>
           <Input id="rule-command" placeholder={t`Es. curl`} value={command} aria-invalid={wrong} onChange={(e) => setCommand(e.target.value)} />
         </Field>
+      )}
+      {!wrong && loosens(permissions, { tool, pattern, mode }) && (
+        <Text size="small" tone="waiting" role="status">
+          {now === 'blocked' ? <Trans>Oggi è bloccato. Con questa regola non lo sarà più.</Trans> : <Trans>Oggi chiede prima. Con questa regola non chiederà più.</Trans>}
+        </Text>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <ModeSelect label={t`Cosa succede`} value={mode} disabled={busy} onChange={setChosen} />
