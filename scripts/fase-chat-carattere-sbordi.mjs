@@ -196,14 +196,14 @@ const leggiScena = async (s, page, ctx, tema, errori) => {
       await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
     }
   }
-  if (page.id === 'impostazioni-generali') {
+  if (page.id === 'impostazioni-dati') {
     await s.attendi(`(() => {
       const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
       if (!d) return false
       const t = d.textContent ?? ''
       if (t.includes('Sto guardando')) return false
       return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
-    })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali siano caricate' }).catch(() => undefined)
+    })()`, { entro: 10_000, motivo: 'le sezioni asincrone di «Dati e computer» siano caricate' }).catch(() => undefined)
   }
   if (page.id === 'plugin-autorizzazioni') {
     await s.attendi(`!!document.querySelector('[data-testid="plugin-permissions"] [data-testid^="plugin-group-"]')`, { entro: 15_000, motivo: 'gli strumenti del plugin siano arrivati' }).catch(() => undefined)

@@ -1,29 +1,7 @@
-// Fase box-container (BX4) + OB3 (fase onboarding-b): la riga «Computer dei
-// bot» nelle Impostazioni › Generali: il motore in uso (o quello che
-// l'Automatico ha scelto), lo stato in parole semplici — «Pronto (Apple
-// container)», «Spento — Accendi», «Manca il kernel di Linux» — e il
-// selettore Automatico / Apple container / Docker. «Accendi» usa
-// `container system start --disable-kernel-install` (il kernel NON si
-// scarica mai di nascosto); il kernel si installa SOLO col consenso
-// esplicito. OB3: con `not-installed` il bottone «Installa» avvia la
-// STESSA preparazione della guida (box:setup-start) e mostra la STESSA
-// lista d'avanzamento (BoxSetupProgress, il componente condiviso); il
-// link alle release resta come «Dettagli»; con la preparazione in corso
-// o in errore, la stessa lista con Riprova o Annulla.
-//
-// Fase design (DS4, Impostazioni): la sezione era fatta a mano — etichetta in
-// MAIUSCOLETTO, scheda bordata col respiro di 4, pillole da 12 px — con le
-// sue regole. Ora è un gruppo come gli altri di Generali (SettingsGroup), le
-// sue righe hanno la misura delle righe di DS1, le azioni sono Button da 32 e
-// le due scelte («Dove girano i comandi», «Motore») sono i segmenti unici
-// (SettingsSegments: un radiogroup — prima bottoni senza nome, con
-// aria-pressed). Testid e testi non cambiano: è ciò che leggono le sonde di
-// box-container e di modalita-box. `initial` è lo stato di partenza, per i
-// test senza effect (nel prodotto si carica dall'api, come prima).
-// Fase avviso-motore (AM1): le parole dello stato del motore (engineStatusText)
-// e l'azione che la riga mostra (engineRowAction) vivono in
-// lib/engine-status.ts — le stesse parole, scese in lib/ perché le legge
-// anche l'avviso del pannello del bot (lib/computer-notice.ts).
+// «Computer dei bot» in «Dati e computer»: the state of the engine with its one action, where the
+// commands run, which engine, and how to remove the tool of Apple. «Installa» starts the same
+// preparation as the guide, and its progress shows here. Commands run on the Mac only if the person
+// chooses it; choosing the computer of the bot starts the preparation when it is missing.
 import { useEffect, useState } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -32,10 +10,11 @@ import { api, useStore } from '../../store'
 import type { EngineStatusInfo } from '../../../../shared/types'
 import { BoxSetupProgress } from '../BoxSetupProgress'
 import { boxSetupActive } from '../../lib/box-setup-rows'
-import { engineRowAction, engineStatusText } from '../../lib/engine-status'
+import { engineRowAction, engineStateKind, engineStatusText } from '../../lib/engine-status'
 import { Button } from '../ui/button'
 import { SettingsGroup } from './SettingsGroup'
-import { CARD_ROW_CLS, CARD_NOTE_CLS as NOTE_CLS, ROSSA_QUIETA, SettingsNote, SettingsSegments } from './SettingsRow'
+import { FIELD_ROW_CLS, SettingsNote, SettingsRow } from './SettingsRow'
+import { Select } from '../ui/select'
 import { Text } from '../ui/text'
 
 export const APPLE_CONTAINER_RELEASES_URL = 'https://github.com/apple/container/releases'
@@ -67,7 +46,7 @@ export function modeChoiceLabel(id: 'box' | 'host'): MessageDescriptor {
 /** Il consiglio sotto la scelta (pura): cosa significa la voce selezionata. */
 export function modeChoiceHint(mode: 'box' | 'host'): MessageDescriptor {
   return mode === 'box'
-    ? msg`Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac.`
+    ? msg`Consigliato: nel computer del bot, non sul Mac.`
     : msg`I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot.`
 }
 
@@ -152,6 +131,12 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
   }
 
   const status = st ? engineStatusText(st) : null
+  const kind = st ? engineStateKind(st) : null
+  const ready = kind === 'ready-docker' || kind === 'ready-apple'
+  const engine = kind === 'ready-docker' ? 'Docker' : 'Apple container'
+  const stateLine = !status ? i18n._(msg`Sto guardando…`)
+    : !ready ? i18n._(status.text)
+      : st?.setting === 'auto' ? i18n._(msg`Motore scelto in automatico: ${engine}`) : engine
   // OBR4: l'azione che la riga mostra passa da qui — con la preparazione in
   // errore «Installa» sparisce (resta solo «Riprova», nel riquadro dell'errore)
   const rowAction = engineRowAction(status?.action ?? null, boxSetup?.phase ?? null)
@@ -163,49 +148,41 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
     // box-container legge lo stato, i bottoni e i testid dei SUOI discendenti
     <div data-testid="engine-section">
       <SettingsGroup label={i18n._(msg`Computer dei bot`)}>
-        <div className={CARD_ROW_CLS}>
-          <div className="min-w-0" data-testid="engine-status-text">
-            <Text weight="medium" truncate shrink={false}>
-              {status ? i18n._(status.text) : i18n._(msg`Sto guardando…`)}
-            </Text>
-            {st?.setting === 'auto' && (
-              <Text size="small" tone="muted" shrink={false}>
-                {i18n._(msg`Motore scelto in automatico`)}
-              </Text>
+        <SettingsRow
+          testId="engine-status-text"
+          title={i18n._(msg`Stato`)}
+          description={stateLine}
+          control={<>
+            {ready && <Text as="span" tone="ok" shrink={false}>{i18n._(msg`Acceso`)}</Text>}
+            {rowAction === 'start' && (
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => runEngine('start')}>
+                {i18n._(msg`Accendi`)}
+              </Button>
             )}
-          </div>
-          {rowAction === 'start' && (
-            <Button size="sm" disabled={busy} onClick={() => runEngine('start')}>
-              {i18n._(msg`Accendi`)}
-            </Button>
-          )}
-          {rowAction === 'kernel' && (
-            <Button size="sm" disabled={busy} onClick={() => runEngine('kernel')}>
-              {i18n._(msg`Installa il sistema`)}
-            </Button>
-          )}
-          {/* OB3: «Installa» avvia la STESSA preparazione della guida.
-              OBR4: con la preparazione in errore non c'è (rowAction) */}
-          {rowAction === 'install' && (
-            <Button size="sm" disabled={busy} data-testid="engine-install" onClick={() => { void boxSetupStart() }}>
-              {i18n._(msg`Installa`)}
-            </Button>
-          )}
-        </div>
+            {rowAction === 'kernel' && (
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => runEngine('kernel')}>
+                {i18n._(msg`Installa il sistema`)}
+              </Button>
+            )}
+            {rowAction === 'install' && (
+              <Button variant="secondary" size="sm" disabled={busy} data-testid="engine-install" onClick={() => { void boxSetupStart() }}>
+                {i18n._(msg`Installa`)}
+              </Button>
+            )}
+          </>}
+        />
         {st?.appleState === 'not-installed' && (
-          // resta un <div> col suo <p>: il link «Dettagli» accanto al testo non deve entrare nel messaggio
-          <div className={`${NOTE_CLS} text-small text-muted-foreground`} data-testid="engine-install-hint">
-            <p>
-              {i18n._(msg`Il computer dei bot senza Docker usa Apple container: lo installa Apple col suo pacchetto firmato (chiede la password del Mac).`)}{' '}
-              <a className="underline" href={APPLE_CONTAINER_RELEASES_URL} target="_blank" rel="noreferrer">
-                {i18n._(msg`Dettagli`)}
-              </a>
-            </p>
-          </div>
+          // the link stays outside the message
+          <SettingsNote testId="engine-install-hint">
+            {i18n._(msg`Il computer dei bot senza Docker usa Apple container: lo installa Apple col suo pacchetto firmato (chiede la password del Mac).`)}{' '}
+            <a className="underline" href={APPLE_CONTAINER_RELEASES_URL} target="_blank" rel="noreferrer">
+              {i18n._(msg`Dettagli`)}
+            </a>
+          </SettingsNote>
         )}
         {/* OB3: la lista d'avanzamento della preparazione, la STESSA della guida */}
         {showProgress && boxSetup && (
-          <div className="border-b border-border/40 px-4 py-3">
+          <div className="py-3">
             <BoxSetupProgress
               state={boxSetup}
               onOpenInstaller={() => { void boxSetupOpenInstaller() }}
@@ -214,61 +191,45 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
             {boxSetup.phase === 'error' && boxSetup.error && (
               <div className="mt-2 flex items-center justify-between gap-3">
                 <Text size="small" tone="destructive" className="m-0" data-testid="engine-setup-error">{boxSetup.error.message}</Text>
-                <Button size="sm" data-testid="engine-setup-retry" onClick={() => { void boxSetupRetry() }}>
+                <Button variant="secondary" size="sm" data-testid="engine-setup-retry" onClick={() => { void boxSetupRetry() }}>
                   {i18n._(msg`Riprova`)}
                 </Button>
               </div>
             )}
           </div>
         )}
+        <SettingsRow
+          title={i18n._(msg`Dove girano i comandi`)}
+          description={mode !== null ? <span data-testid="sandbox-mode-hint">{i18n._(modeChoiceHint(mode))}</span> : undefined}
+          control={
+            <Select className={FIELD_ROW_CLS} aria-label={i18n._(msg`Dove girano i comandi`)} data-testid="sandbox-mode-choice" disabled={busy || mode === null}
+              value={mode ?? ''} onChange={(e) => chooseMode(e.target.value as 'box' | 'host')}>
+              {mode === null && <option value="" />}
+              {(['box', 'host'] as const).map((id) => <option key={id} value={id} data-testid={`sandbox-mode-${id}`}>{i18n._(modeChoiceLabel(id))}</option>)}
+            </Select>
+          }
+        />
+        <SettingsRow
+          title={i18n._(msg`Motore`)}
+          control={
+            <Select className={FIELD_ROW_CLS} aria-label={i18n._(msg`Motore`)} data-testid="engine-choice" disabled={busy}
+              value={st?.setting ?? 'auto'} onChange={(e) => choose(e.target.value as 'auto' | 'apple-container' | 'docker')}>
+              {(['auto', 'apple-container', 'docker'] as const).map((id) => <option key={id} value={id}>{i18n._(engineChoiceLabel(id))}</option>)}
+            </Select>
+          }
+        />
         {containerInstalled && (
-          <div className={CARD_ROW_CLS}>
-            <Text size="small" tone="muted" data-testid="engine-uninstall-hint">
-              {i18n._(msg`Lo strumento di Apple si può togliere: chiede la password del Mac e rimuove i computer dei bot.`)}
-            </Text>
-            {/* quieta, rossa solo nel testo: la conferma la chiede LEI (window.confirm) */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className={ROSSA_QUIETA}
-              disabled={uninstalling}
-              data-testid="engine-uninstall"
-              onClick={() => runUninstall()}
-            >
-              {i18n._(msg`Disinstalla lo strumento di Apple`)}
-            </Button>
-          </div>
-        )}
-        {/* MB3 (fase modalita-box): la SCELTA dell'utente — dove girano i comandi
-            del bot. «Sul computer del bot» senza preparazione avvia la STESSA
-            preparazione della guida (sandboxModeSet → boxSetupStart), con il
-            consenso del clic esplicito come «Installa» di OB3 qui accanto */}
-        <div className={CARD_ROW_CLS}>
-          <Text >{i18n._(msg`Dove girano i comandi`)}</Text>
-          <SettingsSegments<'box' | 'host'>
-            label={i18n._(msg`Dove girano i comandi`)}
-            testId="sandbox-mode-choice"
-            disabled={busy}
-            value={mode}
-            onChange={chooseMode}
-            options={(['box', 'host'] as const).map((id) => ({ value: id, label: i18n._(modeChoiceLabel(id)), testId: `sandbox-mode-${id}` }))}
+          <SettingsRow
+            title={i18n._(msg`Strumento di Apple`)}
+            description={<span data-testid="engine-uninstall-hint">{i18n._(msg`Toglierlo chiede la password del Mac e rimuove i computer dei bot.`)}</span>}
+            control={
+              // window.confirm asks before anything is removed
+              <Button variant="destructive" size="sm" disabled={uninstalling} data-testid="engine-uninstall" aria-label={i18n._(msg`Disinstalla lo strumento di Apple`)} onClick={() => runUninstall()}>
+                {i18n._(msg`Disinstalla`)}
+              </Button>
+            }
           />
-        </div>
-        {mode !== null && (
-          <SettingsNote testId="sandbox-mode-hint">
-            {i18n._(modeChoiceHint(mode))}
-          </SettingsNote>
         )}
-        <div className={CARD_ROW_CLS}>
-          <Text >{i18n._(msg`Motore`)}</Text>
-          <SettingsSegments<'auto' | 'apple-container' | 'docker'>
-            label={i18n._(msg`Motore`)}
-            disabled={busy}
-            value={st?.setting ?? 'auto'}
-            onChange={choose}
-            options={(['auto', 'apple-container', 'docker'] as const).map((id) => ({ value: id, label: i18n._(engineChoiceLabel(id)) }))}
-          />
-        </div>
         {error && (
           <SettingsNote tone="destructive" testId="engine-error">
             {/* OBR2: il messaggio dell'uninstall manuale porta il comando di Apple

@@ -149,6 +149,7 @@
   --spacing-page-margin: 28px;
   --spacing-page-margin-narrow: 28px;
   --spacing-section: 32px;
+  --spacing-group: 30px;
   --spacing-section-head: 12px;
   --spacing-block: 16px;
   --spacing-row: 52px;
@@ -198,6 +199,8 @@
   --container-wide: var(--w-wide);
   --container-page: var(--w-page);
   --container-settings: var(--w-settings);
+  --container-sentence: 62ch;
+  --container-foot: 68ch;
 }
 
 /*

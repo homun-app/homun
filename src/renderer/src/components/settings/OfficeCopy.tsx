@@ -62,15 +62,15 @@ export function OfficeCopy() {
 
   return <SettingsGroup label={<Trans>Il tuo Homun, sempre tuo</Trans>}>
     <SettingsRow title={<Trans>Salva tutto in una cartella</Trans>}
-      description={<Trans>Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato.</Trans>}
+      description={<Trans>Bot, conversazioni, memoria, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella al sicuro.</Trans>}
       control={<Button size="sm" variant="secondary" disabled={!!busy} data-testid="copy-save" onClick={() => run('save')}>
         {busy === 'save' ? <Trans>Salvo…</Trans> : <Trans>Scegli dove</Trans>}</Button>} />
-    {made && <div role="status" data-testid="copy-made">
-      <Text size="small" tone="ok"><Trans>Copia salvata</Trans>{' · '}<Contents {...made} /></Text>
-      <Text size="small" tone="muted" className="break-all"><bdi>{made.folder}</bdi></Text>
-      {made.files === null && <Text size="small"><Trans>I file degli assistenti non ci sono: il loro computer non era disponibile. Accendilo e salva di nuovo.</Trans></Text>}
-      {made.skipped > 0 && <Text size="small"><Plural value={made.skipped} one="# elemento escluso, indicato nel file LEGGIMI." other="# elementi esclusi, indicati nel file LEGGIMI." /></Text>}
-    </div>}
+    {made && <SettingsRow testId="copy-made" title={<Text as="span" tone="ok" role="status"><Trans>Copia salvata</Trans>{' · '}<Contents {...made} /></Text>}
+      description={<>
+        <bdi className="break-all">{made.folder}</bdi>
+        {made.files === null && <>. <Trans>I file degli assistenti non ci sono: il loro computer non era disponibile. Accendilo e salva di nuovo.</Trans></>}
+        {made.skipped > 0 && <>. <Plural value={made.skipped} one="# elemento escluso, indicato nel file LEGGIMI." other="# elementi esclusi, indicati nel file LEGGIMI." /></>}
+      </>} />}
     <SettingsRow title={<Trans>Apri una copia</Trans>}
       description={<Trans>Ritrova qui il lavoro fatto su un altro computer. Si aggiunge a quello che c’è già.</Trans>}
       control={<Button size="sm" variant="secondary" ref={trigger} disabled={!!busy} data-testid="copy-review" onClick={() => run('review')}>

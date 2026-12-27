@@ -297,7 +297,7 @@ const SELETTORI_CARATTERE = {
   },
   impostazioni: {
     interfaccia: '[role="dialog"] nav',
-    titoloSezione: '[role="dialog"] h2.font-display',
+    titoloSezione: '#sandbot-settings-title',
     rigaNavigazione: '[role="dialog"] nav button'
   }
 }
@@ -600,15 +600,15 @@ try {
     if (SCENE.has('impostazioni') && impostazioni) {
       await s.scena(`impostazioni 1280/${tema}`)
       await openOverlay(s, impostazioni)
-      // le sezioni ASINCRONE (Spazio su disco, il motore del computer dei bot) si riempiono da una RPC che non passa per la rete del renderer:
+      // la pagina si riempie da RPC che non passano per la rete del renderer:
       // si aspetta la CONDIZIONE, come la galleria
       await s.attendi(`(() => {
         const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
         if (!d) return false
         const t = d.textContent ?? ''
         if (t.includes('Sto guardando')) return false
-        return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
-      })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali (spazio su disco, motore) siano caricate' }).catch(() => log('ATTENZIONE: le sezioni asincrone delle Impostazioni non sono arrivate — la cattura le mostra com\'erano'))
+        return t.includes('Fuso orario')
+      })()`, { entro: 10_000, motivo: 'la pagina Generali sia in vista' }).catch(() => log('ATTENZIONE: le sezioni asincrone delle Impostazioni non sono arrivate — la cattura le mostra com\'erano'))
       await s.attendiStabile('[role="dialog"]', { entro: 4_000 }).catch(() => undefined)
       await misuraCarattere('impostazioni', tema)
       await scatto(`impostazioni-1280x800-${tema}`)

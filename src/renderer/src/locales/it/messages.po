@@ -122,10 +122,6 @@ msgstr "(comando)"
 msgid "(le istruzioni complete le vede il bot col tool skill)"
 msgstr "(le istruzioni complete le vede il bot col tool skill)"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "(nessun bot)"
-msgstr "(nessun bot)"
-
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "(nessun consenso salvato)"
 msgstr "(nessun consenso salvato)"
@@ -537,6 +533,14 @@ msgstr "{minutes} minuti prima di ogni evento del calendario"
 msgid "notice.modelRouteCooled"
 msgstr "{model} su {provider} è in pausa fino alle {until} (limite o errore recente): il turno parte da {fallback} su {fallbackProvider}."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "{n, plural, one {# giorno} other {# giorni}}"
+msgstr "{n, plural, one {# giorno} other {# giorni}}"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "{n, plural, one {# ora} other {# ore}}"
+msgstr "{n, plural, one {# ora} other {# ore}}"
+
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "{n, plural, one {# selezionato} other {# selezionati}}"
 msgstr "{n, plural, one {# selezionato} other {# selezionati}}"
@@ -851,6 +855,7 @@ msgstr "Accendi"
 msgid "Accendo il servizio"
 msgstr "Accendo il servizio"
 
+#: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/lib/computer-card.ts
 msgid "Acceso"
 msgstr "Acceso"
@@ -1415,6 +1420,10 @@ msgstr "Apri i membri di {0}"
 msgid "Apri il confronto e controlla le differenze prima di accettare."
 msgstr "Apri il confronto e controlla le differenze prima di accettare."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Apri il menu"
+msgstr "Apri il menu"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 msgstr "Apri Impostazioni → Approvazione automatica con una regola precompilata"
@@ -1703,6 +1712,7 @@ msgid "Avanzamento"
 msgstr "Avanzamento"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/settings/SettingsAdvanced.tsx
@@ -2760,17 +2770,10 @@ msgstr "Computer"
 msgid "computer + revisore"
 msgstr "computer + revisore"
 
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Computer dei bot"
 msgstr "Computer dei bot"
-
-#: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Computer dei bot: file dei bot"
-msgstr "Computer dei bot: file dei bot"
-
-#: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Computer dei bot: immagine"
-msgstr "Computer dei bot: immagine"
 
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Computer del bot"
@@ -3092,8 +3095,8 @@ msgid "Consigliato"
 msgstr "Consigliato"
 
 #: src/renderer/src/components/settings/EngineSection.tsx
-msgid "Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac."
-msgstr "Consigliato: i comandi e il browser del bot girano nel loro computer, non sul Mac."
+msgid "Consigliato: nel computer del bot, non sul Mac."
+msgstr "Consigliato: nel computer del bot, non sul Mac."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Consumi prezzi"
@@ -3234,6 +3237,10 @@ msgstr "Copia nella libreria di Homun"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Copia privata"
 msgstr "Copia privata"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Copia salva esporta importa computer motore spazio disco passaggi pausa"
+msgstr "Copia salva esporta importa computer motore spazio disco passaggi pausa"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Copiato"
@@ -3610,6 +3617,10 @@ msgstr "Dati"
 msgid "Dati del foglio"
 msgstr "Dati del foglio"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Dati e computer"
+msgstr "Dati e computer"
+
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "dati letti da una fonte esterna"
 msgstr "dati letti da una fonte esterna"
@@ -3745,8 +3756,8 @@ msgid "Disattiva la chiave e collega"
 msgstr "Disattiva la chiave e collega"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "disattivate"
-msgstr "disattivate"
+msgid "Disattivate"
+msgstr "Disattivate"
 
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Disinstalla lo strumento di Apple"
@@ -3913,6 +3924,7 @@ msgstr "elimina"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina"
 msgstr "Elimina"
@@ -3935,10 +3947,6 @@ msgstr "Elimina anche i bot creati per questa squadra"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Elimina bot"
 msgstr "Elimina bot"
-
-#: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Elimina i file dei bot"
-msgstr "Elimina i file dei bot"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Elimina il server"
@@ -4276,6 +4284,10 @@ msgstr "File cambiati: {0}"
 msgid "File che entrano"
 msgstr "File che entrano"
 
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
+msgid "File dei bot"
+msgstr "File dei bot"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
@@ -4371,10 +4383,6 @@ msgstr "Fine foglio"
 #: src/shared/ui-messages.ts
 msgid "conn.windowClosed"
 msgstr "finestra chiusa: autorizzazione rinviata"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Finestra di consegna"
-msgstr "Finestra di consegna"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/StateSign.tsx
@@ -4503,10 +4511,6 @@ msgstr "Già installato: niente da scaricare"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "già presente"
 msgstr "già presente"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "giorni"
-msgstr "giorni"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "giorni feriali"
@@ -4876,6 +4880,10 @@ msgid "https://utente.github.io/sandbot/client.json"
 msgstr "https://utente.github.io/sandbot/client.json"
 
 #: src/renderer/src/components/Settings.tsx
+msgid "I bot li usano quando non c’è un servizio con chiave. Ricevono le ricerche, secondo i loro termini d’uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
+msgstr "I bot li usano quando non c’è un servizio con chiave. Ricevono le ricerche, secondo i loro termini d’uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
+
+#: src/renderer/src/components/Settings.tsx
 msgid "I bot restano attivi anche a finestra chiusa."
 msgstr "I bot restano attivi anche a finestra chiusa."
 
@@ -4909,8 +4917,8 @@ msgid "i login e le azioni passano dai server di Composio"
 msgstr "i login e le azioni passano dai server di Composio"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "Se scegli una finestra, i messaggi non urgenti delle routine la aspettano."
-msgstr "Se scegli una finestra, i messaggi non urgenti delle routine la aspettano."
+msgid "I messaggi non urgenti delle routine aspettano questa finestra."
+msgstr "I messaggi non urgenti delle routine aspettano questa finestra."
 
 #: src/renderer/src/components/Chat.tsx
 msgid "i passaggi del turno"
@@ -6335,10 +6343,6 @@ msgstr "Le azioni su {0} non chiederanno per 10 minuti"
 msgid "Le cartelle con SKILL.md delle altre app che trovo sul tuo Mac. Si importano SOLO file di testo: nessuno script viene eseguito."
 msgstr "Le cartelle con SKILL.md delle altre app che trovo sul tuo Mac. Si importano SOLO file di testo: nessuno script viene eseguito."
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Le chiamate e i risultati dei tool tornano come righe nella conversazione (per il debug)."
-msgstr "Le chiamate e i risultati dei tool tornano come righe nella conversazione (per il debug)."
-
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Le concessioni \"Sempre per questo sito\" del fill dei login: il bot compila QUEL login su QUELL'origine senza chiedere ogni volta. Revocabili una a una; non esistono concessioni generiche."
 msgstr "Le concessioni \"Sempre per questo sito\" del fill dei login: il bot compila QUEL login su QUELL'origine senza chiedere ogni volta. Revocabili una a una; non esistono concessioni generiche."
@@ -6359,10 +6363,6 @@ msgstr "Le pagine, i grafici e i file di questo bot finiscono qui."
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Le regole servono per allargare ciò che passa da solo, non sono necessarie: anche senza, il revisore fa passare quello che serve a ciò che hai chiesto."
 msgstr "Le regole servono per allargare ciò che passa da solo, non sono necessarie: anche senza, il revisore fa passare quello che serve a ciò che hai chiesto."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Le ricerche dei bot vengono inviate a questi servizi, secondo i loro termini d'uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
-msgstr "Le ricerche dei bot vengono inviate a questi servizi, secondo i loro termini d'uso: <0>You.com</0> · <1>Exa</1> · <2>Tavily</2>"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Le scelte: Consenti sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
@@ -6506,6 +6506,7 @@ msgid "Lingua"
 msgstr "Lingua"
 
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/Settings.tsx
 msgid "Lingua del Mac"
 msgstr "Lingua del Mac"
 
@@ -6555,10 +6556,6 @@ msgstr "Lo script di disinstallazione di Apple non è come me lo aspetto: per si
 msgid "boxSetup.appleNotReady"
 msgstr "Lo strumento di Apple è installato ma non risponde ancora: riprova fra poco."
 
-#: src/renderer/src/components/settings/EngineSection.tsx
-msgid "Lo strumento di Apple si può togliere: chiede la password del Mac e rimuove i computer dei bot."
-msgstr "Lo strumento di Apple si può togliere: chiede la password del Mac e rimuove i computer dei bot."
-
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "locale"
@@ -6581,14 +6578,6 @@ msgstr "login con il tuo account"
 #: src/shared/ui-messages.ts
 msgid "composio.loginTimeout"
 msgstr "Login non completato entro 5 minuti: riprova a collegare l’app."
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Look-around al rientro"
-msgstr "Look-around al rientro"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Look-around al rientro dopo (ore di assenza)"
-msgstr "Look-around al rientro dopo (ore di assenza)"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "lun–ven"
@@ -6704,8 +6693,8 @@ msgid "Massimo 8 file non vuoti, 5 MB ciascuno e 10 MB in totale."
 msgstr "Massimo 8 file non vuoti, 5 MB ciascuno e 10 MB in totale."
 
 #: src/renderer/src/components/Settings.tsx
-msgid "mattina"
-msgstr "mattina"
+msgid "Mattina"
+msgstr "Mattina"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "MCP diretto"
@@ -6905,6 +6894,7 @@ msgid "Modello e ragionamento"
 msgstr "Modello e ragionamento"
 
 #: src/renderer/src/components/BotTeamModels.tsx
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Modello integrato"
 msgstr "Modello integrato"
 
@@ -6915,10 +6905,6 @@ msgstr "modello integrato · più lento"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
 msgstr "Modello integrato assente o disattivato. Controllo limitato alle moltiplicazioni esplicite con numeri interi ed estratto."
-
-#: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Modello locale"
-msgstr "Modello locale"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "modello senza credito"
@@ -7069,8 +7055,8 @@ msgid "Motore della memoria non disponibile: le memorie non si leggono né si sc
 msgstr "Motore della memoria non disponibile: le memorie non si leggono né si scrivono finché non torna."
 
 #: src/renderer/src/components/settings/EngineSection.tsx
-msgid "Motore scelto in automatico"
-msgstr "Motore scelto in automatico"
+msgid "Motore scelto in automatico: {engine}"
+msgstr "Motore scelto in automatico: {engine}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7165,6 +7151,10 @@ msgstr "nessun bot"
 #: src/renderer/src/components/SearchDialog.tsx
 msgid "Nessun bot o squadra con questo nome"
 msgstr "Nessun bot o squadra con questo nome"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Nessun bot."
+msgstr "Nessun bot."
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "nessun canale di invio collegato"
@@ -7894,6 +7884,10 @@ msgstr "Ogni azione con effetti passa da te."
 msgid "Ogni azione con effetti passa da te. Per provare una squadra nuova."
 msgstr "Ogni azione con effetti passa da te. Per provare una squadra nuova."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Ogni azione del bot compare come riga nella conversazione."
+msgstr "Ogni azione del bot compare come riga nella conversazione."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyDayAt"
@@ -7965,16 +7959,8 @@ msgid "orario"
 msgstr "orario"
 
 #: src/renderer/src/components/Settings.tsx
-msgid "subito"
-msgstr "subito"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "orario lavorativo"
-msgstr "orario lavorativo"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "ore"
-msgstr "ore"
+msgid "Orario lavorativo"
+msgstr "Orario lavorativo"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "origine"
@@ -8138,10 +8124,6 @@ msgstr "Password segreti"
 #: src/renderer/src/components/Settings.tsx
 msgid "Pausa delle routine"
 msgstr "Pausa delle routine"
-
-#: src/renderer/src/components/Settings.tsx
-msgid "Pausa delle routine dopo (giorni di assenza)"
-msgstr "Pausa delle routine dopo (giorni di assenza)"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Pausa dopo il turno"
@@ -8705,12 +8687,16 @@ msgid "onboarding.focusClosing"
 msgstr "Quando colleghi un’app, la sua card qui sopra diventa «Collegata»."
 
 #: src/renderer/src/components/Settings.tsx
-msgid "quando finisce o mi aspetta"
-msgstr "quando finisce o mi aspetta"
+msgid "Quando consegnare"
+msgstr "Quando consegnare"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Quando finisce o mi aspetta"
 msgstr "Quando finisce o mi aspetta"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Quando finisce o ti aspetta"
+msgstr "Quando finisce o ti aspetta"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9215,8 +9201,8 @@ msgid "Rimuovere il modello e liberare {0} GB?"
 msgstr "Rimuovere il modello e liberare {0} GB?"
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Rimuovere il modello locale ({size})? Potrai riscaricarlo quando vuoi."
-msgstr "Rimuovere il modello locale ({size})? Potrai riscaricarlo quando vuoi."
+msgid "Rimuovere il modello integrato ({size})? Potrai riscaricarlo quando vuoi."
+msgstr "Rimuovere il modello integrato ({size})? Potrai riscaricarlo quando vuoi."
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "rimuovi"
@@ -10266,6 +10252,10 @@ msgstr "Si può collegare con un server MCP"
 msgid "rpc.filesNotAFile"
 msgstr "Si può scaricare solo un file, non una cartella."
 
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
+msgid "Si ricostruisce quando serve."
+msgstr "Si ricostruisce quando serve."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Si riprendono solo i passi saltati. Rifarla da capo non tocca bot né dati."
 msgstr "Si riprendono solo i passi saltati. Rifarla da capo non tocca bot né dati."
@@ -10389,10 +10379,6 @@ msgstr "Solo urgenti"
 msgid "Solo urgenti · urgent = true"
 msgstr "Solo urgenti · urgent = true"
 
-#: src/renderer/src/components/Settings.tsx
-msgid "Sono versioni da far provare prima del rilascio: possono avere difetti."
-msgstr "Sono versioni da far provare prima del rilascio: possono avere difetti."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "mp.badSource"
@@ -10448,8 +10434,8 @@ msgstr "Sparisce da qui per un'ora; resta in attesa nel bot"
 
 #. placeholder {0}: fmtBytes(free)
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
-msgid "Spazio libero sul Mac: {0} — prima di costruire o scaricare ne restano sempre 5 GB."
-msgstr "Spazio libero sul Mac: {0} — prima di costruire o scaricare ne restano sempre 5 GB."
+msgid "Spazio libero sul Mac: {0}. Prima di scaricare ne restano sempre 5."
+msgstr "Spazio libero sul Mac: {0}. Prima di scaricare ne restano sempre 5."
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Spazio recuperabile"
@@ -10543,6 +10529,7 @@ msgid "Stai controllando lo schermo di {0}"
 msgstr "Stai controllando lo schermo di {0}"
 
 #: src/renderer/src/components/PluginPanel.tsx
+#: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Stato"
 msgstr "Stato"
 
@@ -10591,6 +10578,10 @@ msgstr "Su cosa vuoi che ti aiuti per primo?"
 #: src/shared/ui-messages.ts
 msgid "notice.boxEngineUnavailable"
 msgstr "Su questo Mac il computer dei bot non è disponibile"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Subito"
+msgstr "Subito"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "suggerimento routine"
@@ -10781,6 +10772,10 @@ msgstr "Togli la variabile"
 msgid "Toglie container da /usr/local. Ti chiederà la password del Mac. I computer dei bot vengono rimossi."
 msgstr "Toglie container da /usr/local. Ti chiederà la password del Mac. I computer dei bot vengono rimossi."
 
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Toglierlo chiede la password del Mac e rimuove i computer dei bot."
+msgstr "Toglierlo chiede la password del Mac e rimuove i computer dei bot."
+
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "token"
 msgstr "token"
@@ -10834,6 +10829,10 @@ msgstr "tool (mcp__…__…)"
 #: src/renderer/src/components/Settings.tsx
 msgid "tool scelto dal connettore: {chosen}"
 msgstr "tool scelto dal connettore: {chosen}"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Torna a Homun"
+msgstr "Torna a Homun"
 
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -11172,6 +11171,14 @@ msgstr "Un po’ di tutto"
 #: src/shared/ui-messages.ts
 msgid "rpc.groupMembersRange"
 msgstr "Una squadra ha da 1 a 10 bot."
+
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
+msgid "Una volta eliminati non si recuperano."
+msgstr "Una volta eliminati non si recuperano."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Uno sguardo al rientro"
+msgstr "Uno sguardo al rientro"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11723,6 +11730,10 @@ msgstr "Sito web"
 msgid "Strumento"
 msgstr "Strumento"
 
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Strumento di Apple"
+msgstr "Strumento di Apple"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "team.memberModel"
@@ -12161,6 +12172,10 @@ msgstr "Aggiorna elenco"
 msgid "personal.load"
 msgstr "Bot o memoria non disponibili. Riprova."
 
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Bot, conversazioni, memoria, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella al sicuro."
+msgstr "Bot, conversazioni, memoria, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella al sicuro."
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.invalid"
@@ -12293,6 +12308,10 @@ msgstr "Sono escluse routine non compatibili o note duplicate, con limiti di val
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.exclude"
 msgstr "Esclusi chat, file, cartelle, memoria condivisa, chiavi, connessioni, modelli e permessi. Nessun incarico partirà ora."
+
+#: src/renderer/src/components/Settings.tsx
+msgid "Escono prima del rilascio e possono avere difetti."
+msgstr "Escono prima del rilascio e possono avere difetti."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -12906,6 +12925,10 @@ msgstr "Collegato fino alla chiusura di Homun. In chat premi ⌘K e scegli Codex
 msgid "Disconnetti"
 msgstr "Disconnetti"
 
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Disinstalla"
+msgstr "Disinstalla"
+
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Domanda a Codex"
 msgstr "Domanda a Codex"
@@ -13395,6 +13418,10 @@ msgstr "Nessuna routine l’ha usato finora"
 msgid "Continueranno nelle routine: {kept} su {total}"
 msgstr "Continueranno nelle routine: {kept} su {total}"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Controlla"
+msgstr "Controlla"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Scaduta senza risposta, non eseguita"
 msgstr "Scaduta senza risposta, non eseguita"
@@ -13430,10 +13457,6 @@ msgstr "{messages, plural, one {# messaggio} other {# messaggi}}"
 #: src/shared/ui-messages.ts
 msgid "copyFile.archived"
 msgstr "assistente archiviato"
-
-#: src/renderer/src/components/settings/OfficeCopy.tsx
-msgid "Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato."
-msgstr "Assistenti, conversazioni, memoria, processi, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella in un luogo privato."
 
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Assistenza"
@@ -13568,6 +13591,10 @@ msgstr "Scrivi un modello di sollecito gentile per una fattura non pagata"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat."
 msgstr "Senza un modello il bot non può risponderti. Puoi sceglierlo adesso, o più tardi dalla chat."
+
+#: src/renderer/src/components/settings/DiskSpaceSection.tsx
+msgid "Senza, la memoria cerca solo per testo."
+msgstr "Senza, la memoria cerca solo per testo."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

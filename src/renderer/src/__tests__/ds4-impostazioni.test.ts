@@ -32,7 +32,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { Settings } = await import('../components/Settings')
 const { VaultTab } = await import('../components/VaultSettings')
 const { SettingsGroup } = await import('../components/settings/SettingsGroup')
-const { SettingsRow, SettingsSegments } = await import('../components/settings/SettingsRow')
+const { SettingsRow } = await import('../components/settings/SettingsRow')
 const { SettingsPage } = await import('../components/settings/SettingsPage')
 const { SettingsAdvanced } = await import('../components/settings/SettingsAdvanced')
 const { DiskSpaceSection, PruneFeedback } = await import('../components/settings/DiskSpaceSection')
@@ -74,12 +74,12 @@ const radiusOffSystem = (root: HtmlNode): string[] =>
 const MEASURE_OFF_SYSTEM = /^(?:[\w-]+:)*!?(?:h|w|max-w|min-h|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-\[[^\]]*\]$|^(?:[\w-]+:)*!?leading-/
 const measureOffSystem = (root: HtmlNode): string[] =>
   findAll(root, () => true).flatMap((n) => classes(n).filter((c) => MEASURE_OFF_SYSTEM.test(c)))
-/** Ogni icona lucide (svg) con una misura diversa da 16 o 20 px — o senza misura scritta qui. */
+/** Ogni icona lucide (svg) con una misura fuori dal catalogo (16, 18 di `size-icon`, 20) — o senza misura scritta qui. */
 const iconsOffSize = (root: HtmlNode): string[] =>
   byTag(root, 'svg')
     .filter((n) => (n.attrs.class ?? '').includes('lucide-'))
     .map((n) => `${n.attrs.class}: ${classes(n).filter((c) => /^(?:size-|-?[wh]-)/.test(c)).join(' ') || '(senza misura)'}`)
-    .filter((c) => !/(?:^| )size-[45](?: |$)/.test(c))
+    .filter((c) => !/(?:^| )size-(?:4|5|icon)(?: |$)/.test(c))
 /** Le classi di tutto ciò che c'è in un albero. */
 const everyClass = (root: HtmlNode): string[] => findAll(root, () => true).flatMap(classes)
 
@@ -100,44 +100,24 @@ function renderTab(tab: string): HtmlNode {
 }
 
 describe('DS4 Impostazioni: i pezzi — SettingsGroup, SettingsRow, SettingsPage, SettingsAdvanced', () => {
-  it('SettingsGroup: etichetta text-caption grigia 500 (niente 13 px, niente maiuscoletto), righe A FILO (C3: niente scheda grigia), footer text-small, distanze di Section', () => {
-    const root = htmlOf(createElement(SettingsGroup, { label: 'Aspetto', footer: 'una frase', children: createElement('div', null, 'riga') }))
-    const section = byTag(root, 'section')[0]!
-    expect(has(section, 'flex', 'flex-col', 'gap-section-head')).toBe(true)
-    const [label, , footer] = section.children
-    expect(label!.tag).toBe('h3')
-    expect(has(label!, 'text-caption', 'font-medium', 'text-muted-foreground')).toBe(true)
-    expect(textOf(label!)).toBe('Aspetto')
-    const card = section.children[1]!
-    expect(has(card, 'divide-y', 'divide-border/50'), 'C3: righe a filo, NESSUNA scheda grigia').toBe(true)
-    expect(card.attrs.class).not.toContain('rounded-2xl')
-    expect(has(footer!, 'text-small', 'text-muted-foreground')).toBe(true)
+  it('SettingsGroup: a quiet title, flush rows with a hairline between them, the sentence at the foot', () => {
+    const root = htmlOf(createElement(SettingsGroup, { label: 'Aspetto', footer: 'una frase', children: createElement(SettingsRow, { title: 'Tema' }) }))
+    const title = byTag(root, 'h3')[0]!
+    expect(textOf(title)).toBe('Aspetto')
+    expect(has(title, 'text-label', 'text-muted-foreground')).toBe(true)
+    expect(findAll(root, (n) => has(n, '[&>:not([role=button]):not(:last-child)]:border-b'))).toHaveLength(1)
+    expect(has(byTag(root, 'p')[0]!, 'max-w-foot', 'text-small', 'text-muted-foreground')).toBe(true)
+    expect(everyClass(root).filter((c) => c.startsWith('bg-') || c.startsWith('rounded-'))).toEqual([])
     expect(textOffSystem(root)).toEqual([])
   })
 
-  it('SettingsGroup senza etichetta e senza footer: solo la scheda', () => {
-    const section = byTag(htmlOf(createElement(SettingsGroup, { children: createElement('div', null, 'x') })), 'section')[0]!
-    expect(section.children.map((c) => c.tag)).toEqual(['div'])
-  })
-
-  it('SettingsRow: alta almeno 52 col respiro di 12, nome text-body 500, descrizione text-small grigia, filetto dalla seconda', () => {
-    const root = htmlOf(createElement('div', null,
-      createElement(SettingsRow, { title: 'Tema', description: 'una descrizione', control: createElement('span', null, 'ctrl') }),
-      createElement(SettingsRow, { title: 'Lingua' })
-    ))
-    const rows = byTag(root, 'div').filter((n) => has(n, 'min-h-row'))
-    expect(rows).toHaveLength(2)
-    for (const row of rows) {
-      expect(has(row, 'min-h-row', 'py-row-pad', 'flex', 'flex-col', 'gap-2')).toBe(true)
-      expect(has(row, '@[420px]:flex-row', '@[420px]:items-center')).toBe(true)
-      // C3: il filetto lo porta il GRUPPO (divide-y), non la riga
-      expect(row.attrs.class).not.toContain('border-t')
-    }
-    const name = byText(root, 'Tema')!
-    expect(has(name, 'block', 'text-body', 'font-medium', 'truncate')).toBe(true)
-    const desc = byText(root, 'una descrizione')!
-    expect(has(desc, 'block', 'text-small', 'text-muted-foreground')).toBe(true)
-    expect(desc.attrs.class).not.toContain('leading-')
+  it('SettingsRow: the name in the text of the page, the sentence small and grey, the control on the right when there is room', () => {
+    const root = htmlOf(createElement(SettingsRow, { title: 'Tema', description: 'una descrizione', control: createElement('span', null, 'ctrl') }))
+    const row = byTag(root, 'div')[0]!
+    expect(has(row, 'py-row-pad', 'flex-col', '@[420px]:flex-row', '@[420px]:items-center')).toBe(true)
+    expect(has(byText(root, 'Tema')!, 'block', 'text-chat')).toBe(true)
+    expect(classes(byText(root, 'Tema')!)).not.toContain('font-medium')
+    expect(has(byText(root, 'una descrizione')!, 'block', 'max-w-sentence', 'text-small', 'text-muted-foreground')).toBe(true)
     expect(textOffSystem(root)).toEqual([])
   })
 
@@ -148,60 +128,9 @@ describe('DS4 Impostazioni: i pezzi — SettingsGroup, SettingsRow, SettingsPage
     expect(byText(root, 'Variabili d\u2019ambiente')!.attrs.class).not.toContain('truncate')
   })
 
-  it('SettingsSegments: un radiogroup di bottoni, la voce attiva piena e la sola aria-checked, 32 px di default', () => {
-    capture.els.length = 0
-    const onChange = vi.fn()
-    const root = htmlOf(createElement(SettingsSegments, {
-      label: 'Tema',
-      value: 'dark',
-      onChange,
-      options: [
-        { value: 'system', label: 'Sistema', testId: 'theme-system' },
-        { value: 'light', label: 'Chiaro' },
-        { value: 'dark', label: 'Scuro' }
-      ]
-    }))
-    const group = findAll(root, (n) => n.attrs.role === 'radiogroup')[0]!
-    expect(group.attrs['aria-label']).toBe('Tema')
-    expect(has(group, 'inline-flex', 'items-center', 'gap-1', 'rounded-full', 'border-border', 'bg-card', 'p-1')).toBe(true)
-    expect(group.attrs.class).not.toContain('flex-wrap')
-    const radios = findAll(group, (n) => n.tag === 'button')
-    expect(radios.map((r) => [r.attrs.role, r.attrs['aria-checked'], textOf(r)])).toEqual([
-      ['radio', 'false', 'Sistema'], ['radio', 'false', 'Chiaro'], ['radio', 'true', 'Scuro']
-    ])
-    for (const r of radios) {
-      expect(has(r, 'h-control-sm', 'rounded-full', 'px-3', 'text-body', 'outline-none', 'focus-visible:ring-2')).toBe(true)
-      expect(r.attrs.class).not.toMatch(/(?:^|\s)focus:/)
-    }
-    expect(radios.filter((r) => has(r, 'bg-foreground', 'text-background', 'font-medium')).map((r) => textOf(r))).toEqual(['Scuro'])
-    expect(findAll(group, (n) => n.attrs['data-testid'] === 'theme-system')).toHaveLength(1)
-
-    // il VERO handler: scegliere una voce chiama onChange col suo valore
-    const scelta = capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'theme-system')!
-    ;(scelta.props.onClick as () => void)()
-    expect(onChange).toHaveBeenCalledWith('system')
-  })
-
-  it('SettingsSegments `size="md"` e `fill`: 36 px e le voci si dividono la larghezza; `disabled` spegne tutte le voci', () => {
-    const root = htmlOf(createElement(SettingsSegments<string>, {
-      size: 'md', fill: true, disabled: true, value: 'a', onChange: () => undefined,
-      options: [{ value: 'a', label: 'Uno' }, { value: 'b', label: 'Due' }]
-    }))
-    const group = findAll(root, (n) => n.attrs.role === 'radiogroup')[0]!
-    expect(has(group, 'flex', 'w-full')).toBe(true)
-    const radios = findAll(group, (n) => n.tag === 'button')
-    expect(radios).toHaveLength(2)
-    for (const r of radios) {
-      expect(has(r, 'h-control', 'flex-1')).toBe(true)
-      expect(r.attrs.class).not.toContain('h-control-sm')
-      // nel markup statico un attributo booleano è vuoto: c'è, e vale
-      expect(r.attrs.disabled).toBe('')
-    }
-  })
-
-  it('SettingsPage: soltanto il ritmo (gap-section) — niente titolo, niente pr-12, niente max-w-3xl scritto a mano', () => {
+  it('SettingsPage: soltanto il ritmo (gap-group) — niente titolo, niente pr-12, niente max-w-3xl scritto a mano', () => {
     const html = renderHtml(createElement(SettingsPage, { children: createElement('p', null, 'x') }))
-    expect(html).toBe('<div class="flex flex-col gap-section"><p>x</p></div>')
+    expect(html).toBe('<div class="flex flex-col gap-group"><p>x</p></div>')
   })
 
   it('SettingsAdvanced: il bottone text-small con l\u2019icona da 16, e la freccia che gira quando è aperto', () => {
@@ -235,130 +164,88 @@ const classesInsideDialog = (root: HtmlNode): string[] => {
   return findAll(frame, () => true).filter((n) => n !== frame).flatMap(classes)
 }
 
-// C2 (fase linguaggio): UNA larghezza sola (wide) per ogni scheda delle Impostazioni
 const TABS = [
-  ['generale', 'Generali', 'wide'],
-  ['modelli', 'Modelli', 'wide'],
-  ['approvazioni', 'Approvazioni', 'wide'],
-  ['vault', 'Cassaforte', 'wide'],
-  ['routine', 'Routine', 'wide'],
-  ['uso', 'Uso e costi', 'wide']
+  ['generale', 'Generali'],
+  ['dati', 'Dati e computer'],
+  ['modelli', 'Modelli'],
+  ['approvazioni', 'Approvazioni'],
+  ['vault', 'Cassaforte'],
+  ['routine', 'Routine'],
+  ['uso', 'Uso e costi']
 ] as const
 
-describe('DS4 Impostazioni: il guscio del dialogo', () => {
-  it('la navigazione: sei voci alte 40 con l\u2019icona da 16 e testo text-body; l\u2019attiva è una voce rounded-control (non più una pillola)', () => {
-    const root = renderTab('generale')
-    const nav = byTag(root, 'nav')[0]!
-    const voci = nav.children.filter((c) => c.tag === 'button')
-    expect(voci.map((v) => textOf(v))).toEqual(['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi'])
-    for (const v of voci) {
-      expect(has(v, 'h-row-text', 'gap-row-gap', 'rounded-control', 'text-body', 'text-left', 'outline-none', 'focus-visible:ring-2')).toBe(true)
-      expect(v.attrs.class).not.toContain('rounded-full')
-      expect(v.attrs.class).not.toMatch(/(?:^|\s)focus:/)
-      const svg = byTag(v, 'svg')[0]!
-      expect(has(svg, 'size-4')).toBe(true)
-    }
-    expect(voci.filter((v) => has(v, 'bg-sidebar-accent', 'font-medium', 'text-sidebar-accent-foreground')).map((v) => textOf(v))).toEqual(['Generali'])
-    expect(voci.filter((v) => has(v, 'text-muted-foreground'))).toHaveLength(5)
-    expect(iconsOffSize(nav)).toEqual([])
-  })
+describe('Settings fill the window', () => {
+  const nav = (root: HtmlNode): HtmlNode => byTag(root, 'nav')[0]!
+  const column = (root: HtmlNode): HtmlNode => nav(root).parent!
 
-  it('il titolo «Impostazioni» della colonna è da 20 px (text-title), non nel font dei titoli di pagina, e resta il bersaglio del fuoco all\u2019apertura', () => {
-    const nav = byTag(renderTab('generale'), 'nav')[0]!
-    const titolo = nav.children[0]!
-    expect(titolo.tag).toBe('strong')
-    expect(titolo.attrs.id).toBe('sandbot-settings-title')
-    expect(titolo.attrs.tabindex).toBe('-1')
-    expect(has(titolo, 'text-title', 'font-semibold', 'outline-none')).toBe(true)
-    expect(classes(titolo)).not.toContain('font-display')
-    expect(textOf(titolo)).toBe('Impostazioni')
-  })
-
-  it('il titolo della sezione è un h2 text-page in font-display, nella riga FERMA sopra lo scorrimento — in ogni scheda, una volta sola', () => {
-    for (const [tab, titolo] of TABS) {
+  it('the left column: the way back, the search, the seven sections, and the one you are in', () => {
+    for (const [tab, name] of TABS) {
       const root = renderTab(tab)
-      const h2 = byTag(root, 'h2').filter((n) => textOf(n) === titolo)
-      expect(h2, tab).toHaveLength(1)
-      expect(has(h2[0]!, 'min-w-0', 'truncate', 'font-display', 'font-semibold', 'text-page'), tab).toBe(true)
-      // se non ci sta, il nome intero si legge al passaggio (come il titolo di PageHeader)
-      expect(h2[0]!.attrs.title, tab).toBe(titolo)
-      expect(hasAncestor(h2[0]!, (a) => has(a, 'h-col-head', 'items-center')), tab).toBe(true)
-      expect(hasAncestor(h2[0]!, (a) => has(a, 'shrink-0', 'px-1.5')), tab).toBe(true)
-      expect(hasAncestor(h2[0]!, (a) => has(a, 'overflow-y-auto')), tab).toBe(false)
+      expect(byTag(column(root), 'button').map((b) => textOf(b)).slice(0, 8), tab).toEqual(['Torna a Homun', ...TABS.map(([, n]) => n)])
+      expect(findAll(nav(root), (n) => n.attrs['aria-current'] === 'page').map(textOf), tab).toEqual([name])
+      expect(iconsOffSize(column(root)), tab).toEqual([])
     }
+    expect(byTag(column(renderTab('generale')), 'input')[0]!.attrs['aria-label']).toBe('Cerca impostazioni')
   })
 
-  it('la ✕ è un bottone da 32 (h-control-sm, prima 36) con l\u2019icona da 16, nella riga ferma: una sola, in ogni scheda, e chiude davvero', () => {
-    for (const [tab] of TABS) {
+  it('«Torna a Homun» closes', () => {
+    renderTab('generale')
+    ;(capture.els.find((e) => e.type === 'button' && e.props['data-testid'] === 'settings-back')!.props.onClick as () => void)()
+    expect(useStore.getState().settingsOpen).toBe(false)
+  })
+
+  it('the head: the title once and one ✕ that closes, both outside what scrolls', () => {
+    for (const [tab, name] of TABS) {
       const root = renderTab(tab)
-      const chiudi = byTag(root, 'button').filter((b) => accessibleName(b) === 'Chiudi')
-      expect(chiudi, tab).toHaveLength(1)
-      const x = chiudi[0]!
-      expect(has(x, 'h-control-sm', 'w-control-sm', 'rounded-control', 'focus-visible:outline-2', 'focus-visible:outline-ring'), tab).toBe(true)
-      expect(classes(x), tab).not.toContain('size-9')
-      expect(has(byTag(x, 'svg')[0]!, 'size-4'), tab).toBe(true)
-      expect(hasAncestor(x, (a) => has(a, 'h-col-head')), tab).toBe(true)
-      expect(hasAncestor(x, (a) => has(a, 'overflow-y-auto')), tab).toBe(false)
-      expect(classes(x), tab).not.toContain('absolute')
+      const title = findAll(root, (n) => n.attrs.id === 'sandbot-settings-title')
+      expect(title.map(textOf), tab).toEqual([name])
+      expect(title[0]!.attrs.tabindex, tab).toBe('-1')
+      const close = byTag(root, 'button').filter((b) => accessibleName(b) === 'Chiudi')
+      expect(close, tab).toHaveLength(1)
+      for (const n of [title[0]!, close[0]!]) {
+        expect(hasAncestor(n, (a) => has(a, 'h-col-head')), tab).toBe(true)
+        expect(hasAncestor(n, (a) => has(a, 'overflow-y-auto')), tab).toBe(false)
+      }
     }
-    setStoreStateForRender(useStore, { settingsOpen: true })
     renderTab('generale')
     ;(capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Chiudi')!.props.onClick as () => void)()
     expect(useStore.getState().settingsOpen).toBe(false)
   })
 
-  it('il corpo che scorre: figlio diretto della colonna (arriva al bordo destro), barra riservata su tutti e due i lati, dentro un contenitore @container; dentro, la PageColumn', () => {
-    for (const [tab, , width] of TABS) {
-      const root = renderTab(tab)
-      const scroller = settingsScroller(root)
+  it('only the page scrolls, up to the edge of the window, with the content in the settings width', () => {
+    for (const [tab] of TABS) {
+      const scroller = settingsScroller(renderTab(tab))
       expect(has(scroller, 'min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden', 'scroll-thin', '[scrollbar-gutter:stable_both-edges]'), tab).toBe(true)
-      // niente padding intorno allo scorrimento: la barra sta sul bordo del dialogo
-      const colonna = scroller.parent!
-      expect(has(colonna, '@container', 'min-w-0', 'flex-1', 'flex-col'), tab).toBe(true)
-      expect(classes(colonna).filter((c) => /^(?:p|px|py|pr)-/.test(c)), tab).toEqual([])
-      expect(colonna.parent!.attrs['data-mock'], tab).toBe('dialog-content')
-      // la colonna: il gutter col margine della pagina (32, 24 sotto i 900 px di AREA) e il contenuto centrato
-      const gutter = scroller.children[0]!
-      expect(gutter.attrs['data-page-gutter'], tab).toBe('true')
-      expect(has(gutter, 'w-full', 'min-w-0', 'px-page-margin', '@max-[900px]:px-page-margin-narrow'), tab).toBe(true)
-      const content = gutter.children[0]!
+      expect(has(scroller.parent!, '@container', 'min-w-0', 'flex-1', 'flex-col'), tab).toBe(true)
+      expect(classes(scroller.parent!).filter((c) => /^(?:p|px|py|pr)-/.test(c)), tab).toEqual([])
+      const content = scroller.children[0]!.children[0]!
       expect(content.attrs['data-page-content'], tab).toBe('true')
-      expect(has(content, 'mx-auto', 'w-full', 'py-6'), tab).toBe(true)
-      // «Uso e costi» ha le tabelle: la colonna larga (DS1)
-      expect(content.attrs.style, tab).toBe(`max-width:var(--w-${width})`)
+      expect(content.attrs.style, tab).toBe('max-width:var(--w-settings)')
     }
   })
 
-  it('la riga ferma è larga quanto l\u2019area, col contenuto alla stessa larghezza dello scorrimento (px-1.5: i 6 px della barra, come PageShell)', () => {
-    for (const [tab, , width] of TABS) {
-      const root = renderTab(tab)
-      const h2 = byTag(root, 'h2')[0]!
-      expect(hasAncestor(h2, (a) => has(a, 'px-1.5', 'shrink-0')), tab).toBe(true)
-      const gutter = h2.parent!.parent!.parent!
-      expect(gutter.attrs['data-page-gutter'], tab).toBe('true')
-      expect(has(gutter, 'px-page-margin', '@max-[900px]:px-page-margin-narrow'), tab).toBe(true)
-      expect(gutter.children[0]!.attrs.style, tab).toBe(`max-width:var(--w-${width})`)
-      expect(hasAncestor(h2, (a) => has(a, 'overflow-y-auto')), tab).toBe(false)
-    }
+  it('under 1000 px the left column hides behind a button', () => {
+    const root = renderTab('generale')
+    expect(has(column(root), 'max-[999px]:hidden')).toBe(true)
+    const open = byTag(root, 'button').find((b) => accessibleName(b) === 'Apri il menu')!
+    expect(has(open, 'min-[1000px]:hidden')).toBe(true)
+    expect(open.attrs['aria-expanded']).toBe('false')
   })
 
-  it('«Torna alla guida» (la guida aspetta il modello) sta fra le azioni della riga ferma — non più un bottone assoluto sopra il titolo', () => {
+  it('every bot has its settings in the left column', () => {
+    setStoreStateForRender(useStore, { agents: [{ id: 'a_1', name: 'Conti', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }], activeId: 'a_1', mainAgentId: 'a_1', openGroupId: null } as never)
+    const bot = byTag(nav(renderTab('generale')), 'button').at(-1)!
+    expect([textOf(bot), accessibleName(bot)]).toEqual(['Conti', 'Impostazioni del bot · Conti'])
+  })
+
+  it('«Torna alla guida» sits in the head only while the guide waits for a model', () => {
     setStoreStateForRender(useStore, {
       settingsOpen: true, settingsTab: null,
       onboarding: { needed: true, state: { step: 'model', done: ['welcome'], skipped: [], startedAt: 1 }, sequence: ['welcome', 'model', 'approvals', 'ready'], modelReady: false, guideOpen: false }
     } as never)
-    const root = htmlOf(createElement(Settings))
-    const [torna] = byTestId(root, 'settings-back-to-guide')
-    expect(torna, 'il bottone dev\u2019esserci quando la guida aspetta il modello').toBeTruthy()
-    expect(textOf(torna!)).toBe('Torna alla guida')
-    expect(has(torna!, 'h-control-sm', 'border-input', 'text-foreground'), 'un\u2019azione secondaria da 32').toBe(true)
-    expect(hasAncestor(torna!, (a) => has(a, 'h-col-head'))).toBe(true)
-    expect(hasAncestor(torna!, (a) => has(a, 'overflow-y-auto'))).toBe(false)
-    // e sta dopo il titolo, con la ✕ (le azioni a destra)
-    const azioni = torna!.parent!
-    expect(azioni.children.map((c) => c.tag)).toEqual(['button', 'button'])
-    expect(accessibleName(azioni.children[1]!)).toBe('Chiudi')
-    // senza la guida in attesa non c'è
+    const back = byTestId(htmlOf(createElement(Settings)), 'settings-back-to-guide')
+    expect(back.map(textOf)).toEqual(['Torna alla guida'])
+    expect(hasAncestor(back[0]!, (a) => has(a, 'h-col-head'))).toBe(true)
     setStoreStateForRender(useStore, { onboarding: null })
     expect(byTestId(renderTab('generale'), 'settings-back-to-guide')).toHaveLength(0)
   })
@@ -381,14 +268,13 @@ describe('DS4 Impostazioni: Generali', () => {
     expect(findAll(group!, (n) => n.tag === 'button').map((b) => [textOf(b), b.attrs['aria-checked']])).toEqual([
       ['Sistema', 'true'], ['Chiaro', 'false'], ['Scuro', 'false']
     ])
-    expect(findAll(group!, (n) => n.tag === 'button' && has(n, 'bg-foreground'))).toHaveLength(1)
   })
 
   it('i campi delle righe sono Input e Select alti 32 (accanto ai bottoni), in text-body; il testid della lingua resta', () => {
     const root = renderGenerale()
     // la ricerca in cima alla barra è SearchField: la casa è la sua etichetta, provata in ui-search-field
     const campi = [...byTag(root, 'input').filter((n) => n.attrs.type !== 'search'), ...byTag(root, 'select')]
-    expect(campi.length).toBeGreaterThanOrEqual(4)
+    expect(campi.length).toBeGreaterThanOrEqual(3)
     for (const el of campi) {
       expect(has(el, 'h-control-sm', 'rounded-control', 'text-body'), `${el.tag} ${el.attrs['aria-label'] ?? el.attrs.placeholder ?? ''}`).toBe(true)
       expect(el.attrs['data-slot'], el.tag).toBe(el.tag === 'input' ? 'input' : 'select')
@@ -397,26 +283,27 @@ describe('DS4 Impostazioni: Generali', () => {
     expect(campi.map((c) => c.attrs.class).join(' ')).not.toMatch(/rounded-\[|h-9(?: |$)/)
   })
 
-  it('le azioni delle righe sono Button da 32: «Controlla aggiornamenti» la pillola piena, «Rifai da capo» secondaria; «Riprendi» resta nella riga della guida', () => {
+  it('le azioni delle righe sono Button da 32: «Controlla» e «Rifai da capo» secondarie; «Riprendi» resta nella riga della guida', () => {
     const root = renderGenerale()
     const dentro = (nome: string): HtmlNode => byTag(settingsScroller(root), 'button').filter((b) => textOf(b) === nome)[0]!
-    const controlla = dentro('Controlla aggiornamenti')
-    expect(has(controlla, 'h-control-sm', 'rounded-button', 'bg-primary', 'text-primary-foreground')).toBe(true)
+    const controlla = dentro('Controlla')
+    expect(accessibleName(controlla)).toBe('Controlla aggiornamenti')
+    expect(has(controlla, 'h-control-sm', 'rounded-button', 'border-input', 'text-foreground')).toBe(true)
     const rifai = dentro('Rifai da capo')
     expect(has(rifai, 'h-control-sm', 'rounded-button', 'border-input', 'text-foreground')).toBe(true)
     const riprendi = dentro('Riprendi')
-    expect(has(riprendi, 'h-control-sm', 'rounded-button', 'bg-primary')).toBe(true)
+    expect(has(riprendi, 'h-control-sm', 'rounded-button', 'border-input')).toBe(true)
     // la riga della versione porta LEI il testid (prima un div intorno: la riga era il primo figlio di quel div, e sopra non c'era il filetto)
     const versione = byTestId(root, 'settings-update-row')[0]!
-    expect(has(versione, 'min-h-row')).toBe(true)
-    expect(has(versione.parent!, 'divide-y'), 'figlia diretta delle righe a filo').toBe(true)
+    expect(has(versione, 'py-row-pad')).toBe(true)
+    expect(has(versione.parent!, '[&>:not([role=button]):not(:last-child)]:border-b'), 'figlia diretta delle righe a filo').toBe(true)
     // i due della guida stanno nella riga con il testid di sempre
     const [rigaGuida] = byTestId(root, 'settings-guide-row')
     expect(rigaGuida!.children.map((c) => textOf(c))).toEqual(['Riprendi', 'Rifai da capo'])
     // OGNI controllo del contenuto è alto 32 (h-control-sm): niente più pillole scritte a mano
-    // (l'interruttore no: è un interruttore, alto 24)
+    // (l'interruttore e le voci del segmento no: la loro misura è nel catalogo)
     for (const b of findAll(settingsScroller(root), (n) => n.tag === 'button')) {
-      if (b.attrs.role === 'switch') continue
+      if (b.attrs.role === 'switch' || b.attrs.role === 'radio') continue
       expect(has(b, 'h-control-sm'), `${textOf(b)} (${b.attrs['aria-label'] ?? ''})`).toBe(true)
     }
   })
@@ -434,21 +321,13 @@ describe('DS4 Impostazioni: Generali', () => {
     expect(classi).not.toContain('max-w-3xl')
   })
 
-  it('«Spazio su disco» e «Computer dei bot» sono gruppi come gli altri: etichetta text-caption grigia 500 (prima in maiuscoletto), righe a filo senza riquadro', () => {
-    const root = renderGenerale()
-    for (const id of ['disk-space-section', 'engine-section']) {
-      const [sezione] = byTestId(root, id)
-      expect(sezione, id).toBeTruthy()
-      const gruppo = sezione!.children[0]!
-      expect(gruppo.tag, id).toBe('section')
-      const etichetta = gruppo.children[0]!
-      expect(has(etichetta, 'text-caption', 'font-medium', 'text-muted-foreground'), id).toBe(true)
-      const scheda = gruppo.children[1]!
-      expect(has(scheda, 'divide-y', 'divide-border/50'), id).toBe(true)
-      expect(classes(scheda), id).not.toContain('border')
+  it('the choices of «Dati e computer» are saved, and a value typed in the past stays among them', () => {
+    renderTab('dati')
+    for (const [name, key, value] of [['Uno sguardo al rientro', 'minAwayHours', 24], ['Pausa delle routine', 'awayPauseDays', 14]] as const) {
+      const select = capture.els.find((e) => e.type === 'select' && e.props['aria-label'] === name)!
+      ;(select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: String(value) } })
+      expect(callsOf('settingsSet')).toContainEqual({ method: 'settingsSet', args: [key, value] })
     }
-    expect(byText(root, 'Spazio su disco')).not.toBe(null)
-    expect(byText(root, 'Computer dei bot')).not.toBe(null)
   })
 })
 
@@ -486,45 +365,22 @@ describe('DS4 Impostazioni: Routine', () => {
   })
 })
 
-describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Generali', () => {
-  it('«Spazio su disco»: un gruppo come gli altri; ogni riga ha nome e misura (i due <p> che legge la sonda di box-container) e un Button da 32; i testid restano', () => {
+describe('«Spazio su disco» e «Computer dei bot» in «Dati e computer»', () => {
+  it('«Spazio su disco»: each row says the size and what removing means; without a size its button is off', () => {
     const root = htmlOf(createElement(DiskSpaceSection, {
       initial: {
         engine: 'apple', freeBytes: 5_000_000_000, marginBytes: 1,
-        rows: [{ id: 'model', bytes: 2_500_000_000, destructive: true }, { id: 'reclaimable', bytes: null, destructive: false }]
+        rows: [{ id: 'box-files', bytes: 640_000_000, destructive: true }, { id: 'model', bytes: 2_500_000_000, destructive: true }, { id: 'reclaimable', bytes: null, destructive: false }]
       } as never
     }))
-    const sezione = byTestId(root, 'disk-space-section')[0]!
-    const gruppo = sezione.children[0]!
-    expect(gruppo.tag).toBe('section')
-    expect(has(gruppo, 'flex', 'flex-col', 'gap-section-head')).toBe(true)
-    expect(has(gruppo.children[0]!, 'text-caption', 'font-medium', 'text-muted-foreground')).toBe(true)
-    expect(textOf(gruppo.children[0]!)).toBe('Spazio su disco')
-    const scheda = gruppo.children[1]!
-    // niente più la scheda bordata col respiro di 4: la scheda tenue di ogni gruppo
-    expect(has(scheda, 'divide-y', 'divide-border/50')).toBe(true)
-    expect(classes(scheda)).not.toContain('border')
-    expect(classes(scheda)).not.toContain('p-1')
-
-    const modello = byTestId(root, 'disk-space-model')[0]!
-    expect(byTag(modello, 'p').map(textOf), 'il nome e la misura: due <p>, in quest\u2019ordine').toEqual(['Modello locale', '2.5 GB'])
-    expect(has(modello, 'min-h-row', 'py-row-pad')).toBe(true)
-    const bottone = byTag(modello, 'button')[0]!
-    expect(textOf(bottone)).toBe('Rimuovi')
-    expect(has(bottone, 'h-control-sm', 'rounded-button', 'bg-primary', 'text-primary-foreground', 'text-body')).toBe(true)
-
-    // la riga senza misura: il bottone c\u2019è lo stesso, spento
-    const recuperabile = byTestId(root, 'disk-space-reclaimable')[0]!
-    const libera = byTag(recuperabile, 'button')[0]!
-    expect(textOf(libera)).toBe('Libera spazio')
-    expect(libera.attrs.disabled).toBe('')
-
-    // il filetto sta TRA le righe (mai sotto l\u2019ultima)
-    expect(has(modello, '[&:not(:last-child)]:border-b', '[&:not(:last-child)]:border-border/40')).toBe(true)
-    expect(has(recuperabile, '[&:not(:last-child)]:border-b')).toBe(true)
-    // la frase sullo spazio libero è il footer del gruppo (sotto la scheda, grigio)
-    expect(has(gruppo.children[2]!, 'text-small', 'text-muted-foreground')).toBe(true)
-    expect(textOf(gruppo.children[2]!)).toBe('Spazio libero sul Mac: 5.0 GB — prima di costruire o scaricare ne restano sempre 5 GB.')
+    const row = (id: string): HtmlNode => byTestId(root, `disk-space-${id}`)[0]!
+    expect(textOf(row('box-files'))).toBe('File dei bot640 MB. Una volta eliminati non si recuperano.Elimina')
+    expect(has(byTag(row('box-files'), 'button')[0]!, 'text-destructive')).toBe(true)
+    expect(textOf(row('model'))).toBe('Modello integrato2,5 GBRimuovi')
+    expect(byTag(row('model'), 'button')[0]!.attrs.disabled).toBeUndefined()
+    expect(textOf(byTag(row('reclaimable'), 'button')[0]!)).toBe('Libera spazio')
+    expect(byTag(row('reclaimable'), 'button')[0]!.attrs.disabled).toBe('')
+    expect(textOf(root)).toContain('Spazio libero sul Mac: 5 GB. Prima di scaricare ne restano sempre 5.')
     expect(textOffSystem(root)).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
@@ -540,57 +396,40 @@ describe('DS4 Impostazioni: «Spazio su disco» e «Computer dei bot» in Genera
     expect(findAll(root, (n) => n !== sezione && (n.attrs['data-testid'] ?? '').startsWith('disk-space-'))).toEqual([])
     expect(byTag(root, 'button')).toEqual([])
     // nessun footer finché non si conosce lo spazio libero
-    expect(sezione.children[0]!.children).toHaveLength(2)
+    expect(textOf(sezione)).toBe('Spazio su disco')
   })
 
-  it('«Computer dei bot»: lo stato in parole, l\u2019azione un Button da 32 (col testid engine-install), le due scelte sono segmenti con i testid di sempre', () => {
-    const root = htmlOf(createElement(EngineSection, {
-      initial: { setting: 'auto', chosen: 'apple', appleState: 'not-installed', dockerRunning: false, testPrefixInvalid: false }
-    }))
-    const gruppo = byTestId(root, 'engine-section')[0]!.children[0]!
-    expect(gruppo.tag).toBe('section')
-    expect(has(gruppo.children[0]!, 'text-caption', 'font-medium', 'text-muted-foreground')).toBe(true)
-    expect(textOf(gruppo.children[0]!)).toBe('Computer dei bot')
-    expect(has(gruppo.children[1]!, 'divide-y')).toBe(true)
+  const engine = (initial: object): HtmlNode => htmlOf(createElement(EngineSection, { initial: { setting: 'auto', chosen: 'apple-container', appleState: 'ready', dockerRunning: false, testPrefixInvalid: false, ...initial } as never }))
 
-    // lo stato: la riga di stato è la stessa di sempre (testid), il testo in primo piano
-    const stato = byTestId(root, 'engine-status-text')[0]!
-    expect(textOf(byTag(stato, 'p')[0]!)).toBe('Da installare: serve macOS 26 o successivo')
-    expect(has(byTag(stato, 'p')[0]!, 'text-body', 'font-medium', 'truncate')).toBe(true)
-    const installa = byTestId(root, 'engine-install')[0]!
-    expect(textOf(installa)).toBe('Installa')
-    expect(has(installa, 'h-control-sm', 'rounded-button', 'bg-primary')).toBe(true)
+  it('«Computer dei bot»: when the engine is missing the row says so and has one action', () => {
+    const root = engine({ chosen: null, appleState: 'not-installed' })
+    expect(textOf(byTestId(root, 'engine-status-text')[0]!)).toBe('StatoDa installare: serve macOS 26 o successivoInstalla')
+    expect(byTestId(root, 'engine-install')).toHaveLength(1)
     expect(textOf(byTestId(root, 'engine-install-hint')[0]!)).toContain('Dettagli')
+    expect(byTestId(root, 'engine-uninstall')).toHaveLength(0)
+  })
 
-    // «Dove girano i comandi»: un radiogroup, le due voci coi testid di sempre; finché non si è letto il valore nessuna è scelta
-    const scelta = byTestId(root, 'sandbox-mode-choice')[0]!
-    expect(scelta.attrs.role).toBe('radiogroup')
-    expect(scelta.attrs['aria-label']).toBe('Dove girano i comandi')
-    const voci = byTag(scelta, 'button')
-    expect(voci.map((v) => v.attrs['data-testid'])).toEqual(['sandbox-mode-box', 'sandbox-mode-host'])
-    expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Sul computer del bot', 'false'], ['Direttamente sul Mac', 'false']])
-    // il motore: tre voci, «Automatico» attiva (lo legge la sonda di box-container dai bottoni della sezione)
-    const motori = findAll(root, (n) => n.attrs.role === 'radiogroup' && n.attrs['aria-label'] === 'Motore')
-    expect(motori).toHaveLength(1)
-    expect(byTag(motori[0]!, 'button').map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([
-      ['Automatico', 'true'], ['Apple container', 'false'], ['Docker', 'false']
-    ])
-    // i bottoni della sezione: «Installa», «Sul computer del bot», «Direttamente sul Mac», «Automatico», «Apple container», «Docker» — tutti da 32
-    for (const b of byTag(byTestId(root, 'engine-section')[0]!, 'button')) expect(has(b, 'h-control-sm'), textOf(b)).toBe(true)
+  it('«Computer dei bot»: running, it says which engine and who chose it', () => {
+    const line = (initial: object): string => textOf(byTestId(engine(initial), 'engine-status-text')[0]!)
+    expect(line({})).toBe('StatoMotore scelto in automatico: Apple containerAcceso')
+    expect(line({ setting: 'docker', chosen: 'docker', dockerRunning: true })).toBe('StatoDockerAcceso')
+    expect(line({ setting: 'docker', chosen: 'docker', dockerRunning: false })).toBe('StatoDocker non risponde: aprilo e riprova')
+    expect(line({ appleState: 'stopped' })).toBe('StatoSpentoAccendi')
+  })
+
+  it('«Computer dei bot»: two menus, and the place of the commands stays empty until it is known', () => {
+    const root = engine({})
+    const menu = (name: string): HtmlNode => findAll(root, (n) => n.tag === 'select' && n.attrs['aria-label'] === name)[0]!
+    expect(menu('Dove girano i comandi').attrs.disabled).toBe('')
+    expect(byTag(menu('Dove girano i comandi'), 'option').map(textOf)).toEqual(['', 'Sul computer del bot', 'Direttamente sul Mac'])
+    expect(byTag(menu('Motore'), 'option').map(textOf)).toEqual(['Automatico', 'Apple container', 'Docker'])
+    const remove = byTestId(root, 'engine-uninstall')[0]!
+    expect(accessibleName(remove)).toBe('Disinstalla lo strumento di Apple')
+    expect(has(remove, 'text-destructive')).toBe(true)
+    expect(has(remove, 'bg-destructive'), 'quiet: it is not the confirmation').toBe(false)
     expect(textOffSystem(root)).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])
     expect(iconsOffSize(root)).toEqual([])
-  })
-
-  it('«Computer dei bot» installato e acceso: nessuna azione sulla riga, «Disinstalla lo strumento di Apple» è un\u2019azione distruttiva quieta', () => {
-    const root = htmlOf(createElement(EngineSection, {
-      initial: { setting: 'docker', chosen: 'docker', appleState: 'ready', dockerRunning: true, testPrefixInvalid: false }
-    }))
-    expect(textOf(byTag(byTestId(root, 'engine-status-text')[0]!, 'p')[0]!)).toBe('Pronto (Docker)')
-    expect(byTestId(root, 'engine-install')).toHaveLength(0)
-    const disinstalla = byTestId(root, 'engine-uninstall')[0]!
-    expect(has(disinstalla, 'h-control-sm', 'text-destructive')).toBe(true)
-    expect(has(disinstalla, 'bg-destructive'), 'quieta: non è la conferma').toBe(false)
   })
 })
 
@@ -789,7 +628,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     }
   })
 
-  it('«Quando chiedere»: un segmento largo quanto la scheda (36 px, le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', () => {
+  it('«Quando chiedere»: un segmento largo quanto la scheda (le voci si dividono lo spazio) — radiogroup, tre voci, aria-checked', () => {
     capture.els.length = 0
     const root = renderApprovals({ mode: 'auto', cfg: { enabled: true, providerId: 'p', model: 'm', allowRules: ['ls e cat'], blockRules: [] }, grants: [] })
     const gruppi = findAll(root, (n) => n.attrs.role === 'radiogroup')
@@ -799,7 +638,7 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(has(gruppi[0]!, 'flex', 'w-full')).toBe(true)
     const voci = byTag(gruppi[0]!, 'button')
     expect(voci.map((v) => [textOf(v), v.attrs['aria-checked']])).toEqual([['Richiedi approvazione', 'false'], ['Approva per me', 'true'], ['Accesso completo', 'false']])
-    for (const v of voci) expect(has(v, 'h-control', 'flex-1', 'text-body'), textOf(v)).toBe(true)
+    for (const v of voci) expect(has(v, 'h-full', 'flex-1', 'text-body'), textOf(v)).toBe(true)
 
     // in Automatico: la riga del modello col suo rimando, e le due liste di regole
     expect(textOf(root)).toContain('Cambia in Modelli ›')
@@ -845,8 +684,8 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     // i nomi tecnici in monospazio, alla misura dei dettagli (il gruppo «Tutti i bot» viene per ultimo)
     expect(byTag(root, 'code').map(textOf)).toEqual(['use-app · app:Posta', 'ls'])
     for (const c of byTag(root, 'code')) expect(has(c, 'font-mono', 'text-caption')).toBe(true)
-    // le righe sono SettingsRow (alte almeno 52)
-    for (const r of revoca) expect(hasAncestor(r, (a) => has(a, 'min-h-row', 'py-row-pad'))).toBe(true)
+    // le righe sono SettingsRow
+    for (const r of revoca) expect(hasAncestor(r, (a) => has(a, 'py-row-pad'))).toBe(true)
   })
 
   it('«Regole per strumento» sta chiuso sotto Avanzate (com’era), e il selettore dei modi è una pillola da 32', () => {
@@ -915,7 +754,7 @@ describe('DS4 Impostazioni: Modelli', () => {
     expect(bottoni).not.toContain('Aggiungi riserva')
     // la scheda dei provider: tutto ai token (dentro c'\u00e8 solo ciò che è di questa pagina)
     const scheda = righe[0]!.parent!.parent!
-    expect(has(scheda, 'divide-y', 'divide-border/50')).toBe(true)
+    expect(hasAncestor(righe[0]!, (a) => has(a, '[&>:not([role=button]):not(:last-child)]:border-b'))).toBe(true)
     const classi = findAll(scheda, () => true).flatMap(classes)
     expect(classi.filter((c) => OFF_SYSTEM_SIZE.test(c))).toEqual([])
     expect(radiusOffSystem(root)).toEqual([])

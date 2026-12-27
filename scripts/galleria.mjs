@@ -555,20 +555,20 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       return dialog?.innerText.includes('Museo Egizio') && dialog.innerText.includes('https://spa.example')
     })()`, { entro: 10_000, motivo: 'synthetic login visible in Vault settings' })
   }
-  // le sezioni ASINCRONE delle Impostazioni › Generali (Spazio su disco, il
+  // le sezioni ASINCRONE di Impostazioni › Dati e computer (Spazio su disco, il
   // motore del computer dei bot) si riempiono da RPC che NON passano dalla
   // rete del renderer: la cattura poteva cadere a metà (righe e filetta
   // assenti, e la colonna che da corta diventava lunga faceva apparire e
   // sparire la barra di scorrimento — il rettangolo 6×17 che differiva tra
   // due corse). Si aspetta la CONDIZIONE, non un tempo
-  if (page.id === 'impostazioni-generali') {
+  if (page.id === 'impostazioni-dati') {
     await s.attendi(`(() => {
       const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
       if (!d) return false
       const t = d.textContent ?? ''
       if (t.includes('Sto guardando')) return false
       return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
-    })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali (spazio su disco, motore) siano caricate' })
+    })()`, { entro: 10_000, motivo: 'le sezioni asincrone di «Dati e computer» (spazio su disco, motore) siano caricate' })
   }
   // la scheda del plugin › Autorizzazioni: gli strumenti del server arrivano
   // da una RPC (mcpTools) che NON passa dalla rete del renderer. Sotto carico

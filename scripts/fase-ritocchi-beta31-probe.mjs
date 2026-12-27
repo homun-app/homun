@@ -601,7 +601,7 @@ try {
   }
 
   // =========================================================================
-  // R2 — Orari della «Finestra di consegna» non tagliati (tutti e 4 i campi con «23:59»)
+  // R2 — Orari della «Quando consegnare» non tagliati (tutti e 4 i campi con «23:59»)
   // =========================================================================
   s.scena('R2-orari')
   try {
@@ -609,9 +609,9 @@ try {
     const misuraOrari = async (mode) => {
       await s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
         const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
-        if (!row) throw new Error('riga Finestra di consegna non trovata')
+        if (!row) throw new Error('riga Quando consegnare non trovata')
         const sel = row.querySelector('select')
         Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(mode)})
         sel.dispatchEvent(new Event('change', { bubbles: true }))
@@ -620,7 +620,7 @@ try {
       await sleep(150)
       return s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
         const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
         const inputs = [...row.querySelectorAll('input')]
         const out = []
@@ -661,7 +661,7 @@ try {
     // ripristina morning
     await s.eval(`
       const dlg = ${SETTINGS_ROOT}
-      const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+      const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
       const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
       const sel = row?.querySelector('select')
       if (sel) {
@@ -672,9 +672,9 @@ try {
     `)
     const all4 = [...rMorning, ...rWorking]
     const ok = all4.length === 4 && all4.every((x) => x.ok)
-    check('R2 orari Finestra di consegna (4 campi con «23:59»)', ok, JSON.stringify(all4))
+    check('R2 orari Quando consegnare (4 campi con «23:59»)', ok, JSON.stringify(all4))
   } catch (e) {
-    check('R2 orari Finestra di consegna (4 campi con «23:59»)', false, e.message)
+    check('R2 orari Quando consegnare (4 campi con «23:59»)', false, e.message)
   }
 
   // =========================================================================

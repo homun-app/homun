@@ -1,41 +1,17 @@
-// Impostazioni — fase impostazioni (I5): UNO stile per tutte le pagine. La
-// colonna di sezioni a sinistra prende le ICONE (lucide), il dialogo non
-// dà il fuoco al primo bottone all'apertura (niente anello arancione: il
-// fuoco va al titolo; con la tastiera l'anello resta, via :focus-visible),
-// e ogni pagina usa gli stessi pezzi di components/settings/: gruppo a
-// scheda (SettingsGroup), riga nome/controllo (SettingsRow), «Avanzate»
-// chiuso (SettingsAdvanced). Modelli e Approvazioni vivono nei loro file
-// (I2/I4). PP3 (fase plugin-pulita): la vecchia sezione delle app e delle
-// skill non c'è più — connettori, server MCP e skill stanno nella pagina
-// «Plugin»; chi ne chiede ancora la scheda arriva lì (store: setSettingsTab).
-//
-// Fase design (DS4, Impostazioni): il dialogo passa al sistema. Lo schema è
-// quello di PageShell (components/ui/page-shell), dentro un dialogo:
-//   - IL CORPO CHE SCORRE È LARGO QUANTO L'AREA (la parte dei contenuti, a
-//     destra della navigazione). Prima stava dentro un padding di 24: la barra
-//     di scorrimento nasceva 24 px dentro il bordo destro, e la colonna del
-//     contenuto non era centrata (48 px vuoti per la ✕, 768 px scritti a
-//     mano). Ora la barra sta sul bordo del dialogo, riservata su tutti e due
-//     i lati (scrollbar-gutter: stable both-edges — la barra di scroll-thin
-//     occupa 6 px — così il contenuto resta centrato), e DENTRO il corpo il
-//     contenuto è centrato con PageColumn: alla larghezza delle impostazioni
-//     (880), larga (1120) in «Uso e costi», che ha le tabelle.
-//   - LA RIGA FERMA: il titolo della sezione e la ✕. Prima stavano nel
-//     contenuto che scorreva (la ✕ assoluta, il titolo in testa alla pagina,
-//     e «Torna alla guida» sopra il titolo): ora sono una riga alta 52 SOPRA
-//     lo scorrimento, larga quanto l'area, col contenuto alla stessa larghezza
-//     dello scorrimento (px-1.5: i 6 px della barra, come le righe ferme di
-//     PageShell). Il titolo non lo fa più la pagina: lo fa il dialogo, dal
-//     nome della sezione — le sei pagine ripetevano la voce della navigazione.
-//   - la colonna dei contenuti è un contenitore (@container): il margine
-//     della colonna si decide sull'AREA (24 sotto i 900 px), non sulla finestra.
+// Settings fill the window (mockups approved on 27 December 2026): on the left the way back to Homun, the
+// search and the sections; on the right the head of the section, and under it the only part that
+// scrolls, 664 px wide. Under 1000 px the left column hides behind a button. It is still a dialog:
+// Esc closes, the keyboard stays inside, and the first focus goes to the sections.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
+import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { BotFace, BotPreferences } from './BotControls'
+import { BotFace, BotPreferences, Portrait } from './BotControls'
 import { SearchField } from './ui/search-field'
-import { ChevronLeft, ChevronRight, Cpu, Gauge, KeyRound, Repeat, Settings as SettingsIcon, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ColumnHead } from './ui/column-head'
+import { ChevronLeft, ChevronRight, Cpu, Gauge, Key, Monitor, PanelLeft, RefreshCw, Settings as SettingsIcon, ShieldCheck, X } from './ui/glyphs'
+import { Icon } from './ui/icon'
+import { Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api, useStore } from '../store'
 import { formatDate, formatTime } from '../lib/i18n'
@@ -60,10 +36,11 @@ import { isLocalModel } from '../../../main/agent/live-models'
 import { fmtUsd as fmtUsdIn } from '../lib/fmt'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 import { Button } from './ui/button'
+import { Segmented } from './ui/segmented'
 import { Switch } from './ui/switch'
 import { Input } from './ui/input'
 import { Select } from './ui/select'
-import { PageColumn, type PageWidth } from './ui/page-shell'
+import { PageColumn } from './ui/page-shell'
 import { DataTable, Cell, type DataTableColumn } from './ui/data-table'
 // fase 18b (H5.3): il ModelPicker resta per il modello della ROUTINE (I1: qui
 // serve ancora un campo a testo libero per un id non ancora in elenco)
@@ -76,9 +53,7 @@ import { ApprovalsPage } from './settings/ApprovalsPage'
 import { SettingsPage } from './settings/SettingsPage'
 import { FlatList, ScheduleLine } from './ui/flat-list'
 import { SettingsGroup } from './settings/SettingsGroup'
-import { SettingsRow, SettingsSegments, FIELD_ROW_CLS, FIELD_PAGE_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './settings/SettingsRow'
-import { SettingsAdvanced } from './settings/SettingsAdvanced'
-// fase box-container (BX3/BX4): «Spazio su disco» e il motore in Generali
+import { SettingsRow, FIELD_ROW_CLS, FIELD_PAGE_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './settings/SettingsRow'
 import { OfficeCopy } from './settings/OfficeCopy'
 import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
@@ -89,14 +64,15 @@ import { DEFAULT_DELIVERY_WINDOW, deliveryWindowOf, type DeliveryWindowConfig } 
 /** Le sezioni con i nomi e le icone per la UI (I5.4). */
 const SECTIONS: Record<string, { label: MessageDescriptor; icon: LucideIcon }> = {
   generale: { label: msg`Generali`, icon: SettingsIcon },
+  dati: { label: msg`Dati e computer`, icon: Monitor },
   modelli: { label: msg`Modelli`, icon: Cpu },
   approvazioni: { label: msg`Approvazioni`, icon: ShieldCheck },
-  vault: { label: msg`Cassaforte`, icon: KeyRound },
-  routine: { label: msg`Routine`, icon: Repeat },
+  vault: { label: msg`Cassaforte`, icon: Key },
+  routine: { label: msg`Routine`, icon: RefreshCw },
   uso: { label: msg`Uso e costi`, icon: Gauge }
 }
 
-/** L'ora della «Finestra di consegna»: il campo da 32 delle righe, largo quanto basta per «23:59» senza tagliare e senza restringersi in flex (R2). */
+/** L'ora della riga «Quando consegnare»: il campo da 32 delle righe, largo quanto basta per «23:59» senza tagliare e senza restringersi in flex (R2). */
 const ORA_CLS = cn(FIELD_ROW_CLS, 'w-20 shrink-0 px-2 text-center tabular-nums')
 
 /** La lingua attiva come UiLanguage (fase 17c, C6). */
@@ -135,6 +111,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
       return
     }
     setBlocked(false)
+    setMenu(false)
     if (next) setTab(next)
     else setSettingsOpen(false)
   }
@@ -142,6 +119,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
   const matches = (text: string) => text.toLocaleLowerCase().includes(term)
   const keywords: Record<string, MessageDescriptor> = {
     generale: msg`Tema lingua avvio aggiornamenti aspetto notifiche orario ricerca web`,
+    dati: msg`Copia salva esporta importa computer motore spazio disco passaggi pausa`,
     modelli: msg`Provider modello collegamenti`,
     approvazioni: msg`Permessi autonomia sicurezza`,
     vault: msg`Password segreti`, routine: msg`Automazioni`, uso: msg`Consumi prezzi`
@@ -165,18 +143,17 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
     }
   }, [pendingTab, setSettingsTab])
 
-  // «Uso e costi» ha le tabelle: la colonna LARGA di DS1 (come «Collegati»); le altre pagine quella delle impostazioni
-  // C2 (fase linguaggio): UNA larghezza sola (wide), che non cambia con la scheda
-  const width: PageWidth = 'wide'
+  // under 1000 px the left column opens over the page
+  const [menu, setMenu] = useState(false)
   // il titolo della sezione è la voce della navigazione (stesso msgid): una sola verità
   const selected = bots.find(a => tab === 'bot:' + a.id)
   const title = selected?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : i18n._(msg`Bot non disponibile`))
 
+  const row = 'flex h-row-side w-full shrink-0 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
   function navItem(key: string, label: string, icon: ReactNode, accessibleName?: string) {
-    return <button key={key} aria-label={accessibleName} onClick={() => navigate(key)} aria-current={tab === key ? 'page' : undefined}
-      className={cn('flex h-row-text w-full items-center gap-row-gap rounded-control px-3 text-left text-body transition',
-        FOCUS_RING, tab === key ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-muted-foreground hover:text-foreground')}>
-      <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">{icon}</span>
+    return <button key={key} type="button" aria-label={accessibleName} onClick={() => navigate(key)} aria-current={tab === key ? 'page' : undefined}
+      className={cn(row, tab === key ? 'bg-sidebar-accent' : 'hover:bg-sidebar-hover')}>
+      {icon}
       <span className="truncate">{label}</span>
     </button>
   }
@@ -184,84 +161,64 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
   return (
     <Dialog open onOpenChange={(o) => !o && navigate()}>
       <DialogContent
-        // overflow-hidden: il dialogo NON è lui a scorrere (di fabbrica lo è: overflow-y-auto) — scorre il corpo della
-        // colonna dei contenuti, e la sua barra sta sul bordo destro del dialogo. Così la navigazione resta ferma
-        className="flex h-[min(760px,calc(100vh-48px))] w-[min(1080px,calc(100vw-48px))] max-w-[min(1080px,calc(100vw-48px))] gap-0 overflow-hidden p-0"
+        full
         showCloseButton={false}
-        // I5.5: niente anello arancione all'apertura — il fuoco automatico del
-        // dialogo va al primo bottone («Generali») e l'anello si vede anche col
-        // mouse; lo si previene e il fuoco passa al titolo della colonna
-        onOpenAutoFocus={(e) => { e.preventDefault(); document.getElementById('sandbot-settings-title')?.focus() }}
+        onOpenAutoFocus={(e) => {
+          // the sections, so the next Tab is the first of them; the title when they are hidden
+          e.preventDefault()
+          const nav = document.getElementById('sandbot-settings-nav')
+          ;(nav?.offsetParent ? nav : document.getElementById('sandbot-settings-title'))?.focus()
+        }}
+        onEscapeKeyDown={(e) => { if (menu) { e.preventDefault(); setMenu(false) } }}
       >
         <DialogTitle className="sr-only"><Trans>Impostazioni</Trans></DialogTitle>
-        {/* fase 16c (C2) → I5.4: colonna di sezioni con ICONE, selezione su
-            bg-muted, NESSUN bordo; l'anello del fuoco SOLO da tastiera
-            (:focus-visible), mai al clic col mouse */}
-        <nav className="w-56 shrink-0 space-y-1 overflow-y-auto scroll-thin border-r border-sidebar-border bg-sidebar p-3">
-          {/* il titolo del dialogo, in cima alla colonna, ed è il bersaglio del fuoco
-              all'apertura. 12 (il respiro del nav) + 28 (la riga del testo) + 12:
-              le voci cominciano dove finisce, a destra, la riga ferma del titolo */}
-          <strong id="sandbot-settings-title" tabIndex={-1} className="block px-3 pb-3 text-title font-semibold outline-none">
-            {i18n._(msg`Impostazioni`)}
-          </strong>
-          <SearchField compact value={query} onChange={search} placeholder={i18n._(msg`Cerca impostazioni`)}
-            ariaLabel={i18n._(msg`Cerca impostazioni`)} onEnter={() => {
-              if (visible.length || results.length) navigate(visible[0] ?? 'bot:' + results[0]!.id)
-            }} />
-          {!visible.length && !results.length && <Text role="status" size="small"><Trans>Nessun risultato</Trans></Text>}
-          {!!visible.length && <Text size="caption" weight="medium" tone="muted" className="mt-4 ml-3">Homun</Text>}
-          {visible.map(key => {
-            const Icon = SECTIONS[key]!.icon
-            return navItem(key, i18n._(SECTIONS[key]!.label), <Icon className="size-4" />)
-          })}
-          {!!results.length && <Text size="caption" weight="medium" tone="muted" className="mt-4 ml-3">
-            {team ? <Trans>Bot della squadra</Trans> : <Trans>Bot</Trans>}
-          </Text>}
-          {results.map(a => {
-            const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
-            return navItem('bot:' + a.id, a.name, <BotFace id={a.id} />, label)
-          })}
-        </nav>
-        {/* la colonna dei contenuti, larga quanto l'area che resta. È un contenitore: il margine della colonna
-            (PageColumn) lo decide l'AREA — 24 sotto i 900 px — e in questo dialogo lo è sempre */}
-        <div className="@container flex min-w-0 flex-1 flex-col">
-          {/* LA RIGA FERMA (52): il titolo della sezione · le azioni (la ✕, e «Torna alla guida»
-              quando la guida aspetta il modello). RV2 (fase beta.2): la ✕ resta visibile a
-              qualunque scorrimento, in OGNI scheda — sta sopra lo scorrimento, non dentro, e
-              mai sopra la barra. px-1.5: la barra di scroll-thin occupa 6 px, che il corpo
-              riserva su tutti e due i lati — così titolo, ✕ e contenuto hanno la stessa larghezza */}
-          <div className="shrink-0 px-1.5">
-            <PageColumn width={width}>
-              <div className="flex h-col-head items-center gap-3">
-                {/* le stesse classi del titolo di PageHeader: cede lo spazio alle azioni e tronca; se non ci
-                    sta, il nome intero si legge al passaggio */}
-                <h2 className="min-w-0 truncate font-display font-semibold text-page" title={title}>{title}</h2>
-                <span className="flex-1" />
-                <div className="flex shrink-0 items-center gap-2">
-                  {/* OA3: «Torna alla guida» quando il passo model l'ha aperta — un'azione della riga,
-                      accanto alla ✕ (prima era un bottone assoluto sopra il titolo) */}
-                  {guideWaitingModel && (
-                    <Button variant="secondary" size="sm" data-testid="settings-back-to-guide" onClick={() => navigate()}>
-                      <Trans>Torna alla guida</Trans>
-                    </Button>
-                  )}
-                  {/* la ✕ (Esc chiude, come sempre nel Dialog): un bottone da 32 */}
-                  <Button variant="ghost" icon size="sm" aria-label={i18n._(msg`Chiudi`)} onClick={() => navigate()}>
-                    <X className="size-4" />
-                  </Button>
-                </div>
-              </div>
-            </PageColumn>
+        <div className={cn('flex w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar', menu ? 'max-[999px]:absolute max-[999px]:inset-y-0 max-[999px]:left-0 max-[999px]:z-10 max-[999px]:shadow-dialog' : 'max-[999px]:hidden')}>
+          <ColumnHead name="barra" />
+          <div className="flex shrink-0 flex-col px-2">
+            <button type="button" data-testid="settings-back" className={cn(row, 'hover:bg-sidebar-hover')} onClick={() => navigate()}>
+              <Icon icon={ChevronLeft} />
+              <span className="truncate"><Trans>Torna a Homun</Trans></span>
+            </button>
+            <SearchField compact className="mt-3 mb-4" value={query} onChange={search} placeholder={i18n._(msg`Cerca impostazioni`)}
+              ariaLabel={i18n._(msg`Cerca impostazioni`)} onEnter={() => {
+                if (visible.length || results.length) navigate(visible[0] ?? 'bot:' + results[0]!.id)
+              }} />
           </div>
-          {/* IL CORPO CHE SCORRE: figlio diretto della colonna (min-h-0 flex-1: la sua altezza è
-              quella che resta, il di più scorre — lo schema di PageShell), largo quanto l'area:
-              la barra sta sul bordo destro del dialogo. overflow-x-hidden: se una pagina è più
-              larga la taglia fuori (le tabelle larghe scorrono dentro se stesse) */}
-          <div key={tab} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
-            <PageColumn width={width} className="py-6">
+          <nav id="sandbot-settings-nav" tabIndex={-1} aria-label={i18n._(msg`Impostazioni`)} className="outline-none side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pl-2">
+            {!visible.length && !results.length && <Text role="status" size="small" tone="muted" className="px-nav-inset"><Trans>Nessun risultato</Trans></Text>}
+            {visible.map(key => navItem(key, i18n._(SECTIONS[key]!.label), <Icon icon={SECTIONS[key]!.icon} />))}
+            {!!results.length && <Text size="small" tone="muted" shrink={false} className="min-h-9 px-nav-inset pt-4">
+              {team ? <Trans>Bot della squadra</Trans> : <Trans>Bot</Trans>}
+            </Text>}
+            {results.map(a => {
+              const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
+              return navItem('bot:' + a.id, a.name, <Portrait agent={bots.find(b => b.id === a.id)!} size={18} />, label)
+            })}
+          </nav>
+        </div>
+        <div className="@container flex min-w-0 flex-1 flex-col">
+          <ColumnHead name="impostazioni" className="gap-2 border-b pr-3 pl-5">
+            {/* past the window buttons, which sit here when the left column is hidden */}
+            <Button variant="ghost" icon size="sm" className="no-drag ml-16 min-[1000px]:hidden" aria-label={i18n._(msg`Apri il menu`)} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <Icon icon={PanelLeft} />
+            </Button>
+            <h2 id="sandbot-settings-title" tabIndex={-1} className="min-w-0 flex-1 truncate text-chat font-medium outline-none" title={title}>{title}</h2>
+            {/* the guide waits for a model: back to its step */}
+            {guideWaitingModel && (
+              <Button variant="secondary" size="sm" className="no-drag" data-testid="settings-back-to-guide" onClick={() => navigate()}>
+                <Trans>Torna alla guida</Trans>
+              </Button>
+            )}
+            <Button variant="ghost" icon size="sm" className="no-drag" aria-label={i18n._(msg`Chiudi`)} onClick={() => navigate()}>
+              <Icon icon={X} />
+            </Button>
+          </ColumnHead>
+          <div key={tab} onPointerDown={() => setMenu(false)} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
+            <PageColumn width="settings" className="pt-6 pb-12">
               {blocked && dirty && <Text tone="destructive" role="alert"><Trans>Salva o scarta le istruzioni prima di uscire.</Trans></Text>}
               {selected && <BotPreferences agent={selected} team={team?.name} dirty={setDirty} />}
               {tab === 'generale' && <GeneralTab />}
+              {tab === 'dati' && <DataTab />}
               {tab === 'modelli' && <ModelsPage />}
               {tab === 'approvazioni' && <ApprovalsPage />}
               {tab === 'vault' && (
@@ -291,36 +248,37 @@ export function Toggle({ checked, onChange, disabled, label, testId }: {
   return <Switch checked={checked} onChange={onChange} disabled={disabled} label={label} testId={testId} />
 }
 
-/** I5.3: il campo numerico (look-around, pausa) — un campo VERO, non testo: il campo di components/ui, alla misura dei controlli in riga. */
-function NumberField({ value, onChange, min, width, ariaLabel }: {
-  value: number
-  onChange(v: number): void
-  min?: number
-  width?: string
-  ariaLabel: string
+/** After how long away. A value saved before, when any number could be typed, stays among the choices. */
+function AwaySelect({ setting, usual, choices, label, name }: {
+  setting: 'minAwayHours' | 'awayPauseDays'
+  usual: number
+  choices: number[]
+  label: string
+  name(n: number): string
 }) {
+  const [value, setValue] = useState(usual)
+  useEffect(() => { void api.settingsGet(setting, usual).then((v) => setValue(Number(v) || usual)) }, [setting, usual])
   return (
-    <Input
-      type="number"
-      min={min}
-      aria-label={ariaLabel}
-      className={cn(FIELD_ROW_CLS, 'tabular-nums', width ?? 'w-20')}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-    />
+    <Select className={FIELD_ROW_CLS} aria-label={label} value={value} onChange={(e) => {
+      setValue(Number(e.target.value))
+      void api.settingsSet(setting, Number(e.target.value))
+    }}>
+      {[...new Set([...choices, value])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{name(n)}</option>)}
+    </Select>
   )
 }
 
-// ---- fase 6 → I5.6: Generali riordinata — Aspetto · All'avvio · Consegna ·
-// Notifiche, e le cose da sviluppatore dietro «Avanzate» ----
+/** The time zones to choose from. Empty is the one of the Mac, and follows it when it changes. */
+function zones(saved: string): string[] {
+  const mac = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return [...new Set([...Intl.supportedValuesOf('timeZone'), saved])].filter((z) => z !== '' && z !== mac).sort()
+}
 
 function GeneralTab() {
   const { t, i18n } = useLingui()
   const agents = useStore((s) => s.agents)
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
-  const debugSteps = useStore((s) => s.debugSteps)
-  const setDebugSteps = useStore((s) => s.setDebugSteps)
   const uiLanguage = useStore((s) => s.uiLanguage)
   const setUiLanguage = useStore((s) => s.setUiLanguage)
   // OA2 (fase onboarding-a): la riga «Guida iniziale» — c'è solo se la guida
@@ -343,9 +301,8 @@ function GeneralTab() {
   const [updateBusy, setUpdateBusy] = useState(false)
   const [updateResult, setUpdateResult] = useState<'none' | 'available' | 'current' | 'error'>('none')
   const [tz, setTz] = useState('')
+  const macZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const [win, setWin] = useState(DEFAULT_DELIVERY_WINDOW)
-  const [minAwayHours, setMinAwayHours] = useState(12)
-  const [awayPauseDays, setAwayPauseDays] = useState(7)
   const [disabledNotifications, setDisabledNotifications] = useState<string[]>([])
   const [libStats, setLibStats] = useState<{ bytes: number; warn: boolean } | null>(null)
 
@@ -355,8 +312,6 @@ function GeneralTab() {
     void api.settingsGet('userTimeZone', '').then(setTz)
     void api.settingsGet('deliveryWindow', DEFAULT_DELIVERY_WINDOW)
       .then((w) => setWin(deliveryWindowOf(w as Partial<DeliveryWindowConfig>)))
-    void api.settingsGet('minAwayHours', 12).then((v) => setMinAwayHours(Number(v) || 12))
-    void api.settingsGet('awayPauseDays', 7).then((v) => setAwayPauseDays(Number(v) || 7))
     void api.settingsGet('notifications.disabledAgents', []).then((v) => setDisabledNotifications(Array.isArray(v) ? (v as string[]) : []))
   }, [])
 
@@ -411,8 +366,7 @@ function GeneralTab() {
         <SettingsRow
           title={<Trans>Tema</Trans>}
           control={
-            // il segmento unico (SettingsSegments): «Sistema · Chiaro · Scuro» in una pillola, l'attiva piena
-            <SettingsSegments
+            <Segmented
               label={t`Tema`}
               value={theme}
               onChange={(v) => setTheme(v)}
@@ -425,7 +379,7 @@ function GeneralTab() {
           }
         />
         {/* RV3 (fase beta.2): una select (le pillole vanno bene per 2–3 voci,
-            le lingue cresceranno) — la STESSA della «Finestra di consegna».
+            le lingue cresceranno) — la STESSA della riga «Quando consegnare».
             Le voci dall'elenco unico SUPPORTED_UI_LANGUAGES, scritte col
             ENDONIMO: gli endonimi non si traducono */}
         <SettingsRow
@@ -438,7 +392,7 @@ function GeneralTab() {
               value={uiLanguage}
               onChange={(e) => setUiLanguage(e.target.value as UiLanguageSetting)}
             >
-              <option value="system">{t`Sistema`}</option>
+              <option value="system">{t`Lingua del Mac`}</option>
               {SUPPORTED_UI_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>{l.endonym}</option>
               ))}
@@ -459,7 +413,7 @@ function GeneralTab() {
             title={<Trans>Per attivarlo, macOS chiede il tuo via</Trans>}
             description={<Trans>Apri Elementi login e attiva Homun.</Trans>}
             control={
-              <Button size="sm" onClick={() => void api.openLoginItemsSettings()}>
+              <Button variant="secondary" size="sm" onClick={() => void api.openLoginItemsSettings()}>
                 <Trans>Apri Elementi login</Trans>
               </Button>
             }
@@ -470,9 +424,9 @@ function GeneralTab() {
         <SettingsRow
           testId="settings-update-row"
           title={<Trans>Versione e aggiornamenti</Trans>}
-          description={<span className="font-mono text-foreground">{appVersion || '—'}</span>}
+          description={appVersion || '—'}
           control={
-            <Text as="span" size="small" tone="muted" shrink={false} className="flex shrink-0 items-center gap-2">
+            <Text as="span" tone="muted" shrink={false} className="flex flex-wrap items-center gap-3">
               {!canUpdate ? (
                 <Trans>Questa build non riceve aggiornamenti</Trans>
               ) : updater.needsMove ? (
@@ -482,7 +436,7 @@ function GeneralTab() {
                 // funzionare: il main risponde comunque needsMove, mai silenzio)
                 <>
                   <Text as="span" size="inherit" tone="waiting" shrink={false}><Trans>Per gli aggiornamenti sposta Homun in Applicazioni</Trans></Text>
-                  <Button size="sm" data-testid="move-to-applications" onClick={() => { void api.moveToApplications() }}>
+                  <Button variant="secondary" size="sm" data-testid="move-to-applications" onClick={() => { void api.moveToApplications() }}>
                     <Trans>Sposta in Applicazioni</Trans>
                   </Button>
                 </>
@@ -491,8 +445,8 @@ function GeneralTab() {
                   {updateResult === 'current' && <Text as="span" size="inherit" tone="ok" shrink={false}><Trans>Aggiornato</Trans></Text>}
                   {updateResult === 'available' && <span><Trans>Versione nuova disponibile</Trans></span>}
                   {updateResult === 'error' && <span><Trans>Controllo non riuscito. Controlla la connessione, poi riprova.</Trans></span>}
-                  <Button size="sm" disabled={updateBusy} onClick={() => void checkUpdates()}>
-                    <Trans>Controlla aggiornamenti</Trans>
+                  <Button variant="secondary" size="sm" disabled={updateBusy} aria-label={t`Controlla aggiornamenti`} onClick={() => void checkUpdates()}>
+                    <Trans>Controlla</Trans>
                   </Button>
                 </>
               )}
@@ -503,21 +457,17 @@ function GeneralTab() {
             «Controlla aggiornamenti» — le prerelease le vede solo chi le chiede */}
         <SettingsRow
           title={<Trans>Ricevi le versioni di prova</Trans>}
-          description={<Trans>Sono versioni da far provare prima del rilascio: possono avere difetti.</Trans>}
+          description={<Trans>Escono prima del rilascio e possono avere difetti.</Trans>}
           control={<Toggle label={t`Ricevi le versioni di prova`} checked={betaChannel} onChange={(v) => void toggleBetaChannel(v)} />}
         />
-      </SettingsGroup>
-
-      {/* ---- OA2 (fase onboarding-a): la guida iniziale ---- */}
-      {guideState && (
-        <SettingsGroup label={<Trans>Guida iniziale</Trans>}>
+        {guideState && (
           <SettingsRow
             title={<Trans>Guida iniziale</Trans>}
             description={<Trans>Si riprendono solo i passi saltati. Rifarla da capo non tocca bot né dati.</Trans>}
             control={
               <span className="flex shrink-0 items-center gap-2" data-testid="settings-guide-row">
-                {/* «Riprendi» è l'azione della riga: la pillola piena; «Rifai da capo» viene dopo: secondaria */}
                 <Button
+                  variant="secondary"
                   size="sm"
                   disabled={skippedSteps.length === 0}
                   title={skippedSteps.length === 0 ? t`Nessun passo saltato da riprendere` : undefined}
@@ -531,37 +481,39 @@ function GeneralTab() {
               </span>
             }
           />
-        </SettingsGroup>
-      )}
+        )}
+      </SettingsGroup>
 
       {/* ---- Consegna ---- */}
       <SettingsGroup label={<Trans>Consegna</Trans>}>
         <SettingsRow
           title={<Trans>Fuso orario</Trans>}
           control={
-            <Input
-              className={cn(FIELD_ROW_CLS, 'w-44')}
-              placeholder={Intl.DateTimeFormat().resolvedOptions().timeZone}
-              value={tz}
-              onChange={(e) => setTz(e.target.value)}
-              onBlur={() => void api.settingsSet('userTimeZone', tz.trim())}
-            />
+            <Select
+              className={cn(FIELD_ROW_CLS, 'w-36')}
+              aria-label={t`Fuso orario`}
+              value={tz === macZone ? '' : tz}
+              onChange={(e) => { setTz(e.target.value); void api.settingsSet('userTimeZone', e.target.value) }}
+            >
+              <option value="">{macZone}</option>
+              {zones(tz).map((z) => <option key={z} value={z}>{z}</option>)}
+            </Select>
           }
         />
         <SettingsRow
-          title={<Trans>Finestra di consegna</Trans>}
-          description={<Trans>Se scegli una finestra, i messaggi non urgenti delle routine la aspettano.</Trans>}
+          title={<Trans>Quando consegnare</Trans>}
+          description={<Trans>I messaggi non urgenti delle routine aspettano questa finestra.</Trans>}
           control={
             <span className="flex shrink-0 items-center gap-2">
               <Select
-                aria-label={t`Finestra di consegna`}
+                aria-label={t`Quando consegnare`}
                 className={FIELD_ROW_CLS}
                 value={win.mode}
                 onChange={(e) => void saveWindow({ ...win, mode: e.target.value as DeliveryWindowConfig['mode'] })}
               >
-                <option value="now">{t`subito`}</option>
-                <option value="morning">{t`mattina`}</option>
-                <option value="working">{t`orario lavorativo`}</option>
+                <option value="now">{t`Subito`}</option>
+                <option value="morning">{t`Mattina`}</option>
+                <option value="working">{t`Orario lavorativo`}</option>
               </Select>
               {win.mode === 'now' ? null : win.mode === 'morning' ? (
                 <>
@@ -589,13 +541,13 @@ function GeneralTab() {
           return (
             <SettingsRow
               key={a.id}
-              title={a.name}
-              description={off ? t`disattivate` : t`quando finisce o mi aspetta`}
+              title={<span className="inline-flex max-w-full items-center gap-2"><Portrait agent={a} size={18} /><span className="min-w-0 truncate">{a.name}</span></span>}
+              description={off ? t`Disattivate` : t`Quando finisce o ti aspetta`}
               control={<Toggle label={a.name} checked={!off} onChange={(v) => void toggleAgentNotification(a.id, !v)} />}
             />
           )
         })}
-        {agents.length === 0 && <div className="flex min-h-row items-center px-4 text-body text-muted-foreground"><Trans>(nessun bot)</Trans></div>}
+        {agents.length === 0 && <Text tone="muted" className="py-row-pad"><Trans>Nessun bot.</Trans></Text>}
       </SettingsGroup>
 
       {/* fase 14 (punto 1): l'avviso della Libreria resta, in fondo */}
@@ -605,56 +557,39 @@ function GeneralTab() {
         </p>
       )}
 
-      {/* ---- Avanzate (I5.6): le cose da sviluppatore, chiuse ---- */}
-      <SettingsAdvanced>
-        <SettingsGroup>
-          <SettingsRow
-            title={<Trans>Mostra i passaggi in chat</Trans>}
-            description={<Trans>Le chiamate e i risultati dei tool tornano come righe nella conversazione (per il debug).</Trans>}
-            control={<Toggle label={t`Mostra i passaggi in chat`} checked={debugSteps} onChange={setDebugSteps} />}
-          />
-          <SettingsRow
-            title={<Trans>Look-around al rientro</Trans>}
-            description={<Trans>Dopo queste ore di assenza, il bot guarda cosa è cambiato.</Trans>}
-            control={
-              <span className="flex items-center gap-2">
-                <NumberField ariaLabel={t`Look-around al rientro dopo (ore di assenza)`} min={1} value={minAwayHours}
-                  onChange={(v) => {
-                    // fase skill (S10.1): il valore si SALVA, non resta solo nello stato locale
-                    setMinAwayHours(v)
-                    void api.settingsSet('minAwayHours', v)
-                  }} />
-                <Text as="span" size="small" tone="muted" shrink={false}><Trans>ore</Trans></Text>
-              </span>
-            }
-          />
-          <SettingsRow
-            title={<Trans>Pausa delle routine</Trans>}
-            description={<Trans>Dopo questi giorni di assenza, le routine si fermano.</Trans>}
-            control={
-              <span className="flex items-center gap-2">
-                <NumberField ariaLabel={t`Pausa delle routine dopo (giorni di assenza)`} min={1} value={awayPauseDays}
-                  onChange={(v) => {
-                    // fase skill (S10.1): il valore si SALVA, non resta solo nello stato locale
-                    setAwayPauseDays(v)
-                    void api.settingsSet('awayPauseDays', v)
-                  }} />
-                <Text as="span" size="small" tone="muted" shrink={false}><Trans>giorni</Trans></Text>
-              </span>
-            }
-          />
-        </SettingsGroup>
-        <WebSearchSection />
-      </SettingsAdvanced>
-      {/* fase box-container (BX4): il motore del computer dei bot (Apple
-          container o Docker, o l'Automatico che sceglie) */}
+      <WebSearchSection />
+    </SettingsPage>
+  )
+}
+
+/** Your data, the computer of the bots, the space they take, and the few things almost nobody changes. */
+function DataTab() {
+  const { t } = useLingui()
+  const debugSteps = useStore((s) => s.debugSteps)
+  const setDebugSteps = useStore((s) => s.setDebugSteps)
+  return (
+    <SettingsPage>
       <OfficeCopy />
       <PersonalTransfer />
       <EngineSection />
-      {/* fase box-container (BX3): quanto occupa ogni cosa, e l'azione per
-          toglierla — l'ultima sezione di Generali, fuori da «Avanzate»
-          perché lo spazio è una cosa di tutti i giorni */}
       <DiskSpaceSection />
+      <SettingsGroup label={<Trans>Avanzate</Trans>}>
+        <SettingsRow
+          title={<Trans>Mostra i passaggi in chat</Trans>}
+          description={<Trans>Ogni azione del bot compare come riga nella conversazione.</Trans>}
+          control={<Toggle label={t`Mostra i passaggi in chat`} checked={debugSteps} onChange={setDebugSteps} />}
+        />
+        <SettingsRow
+          title={<Trans>Uno sguardo al rientro</Trans>}
+          description={<Trans>Dopo queste ore di assenza, il bot guarda cosa è cambiato.</Trans>}
+          control={<AwaySelect setting="minAwayHours" usual={12} choices={[8, 12, 24]} label={t`Uno sguardo al rientro`} name={(n) => plural(n, { one: '# ora', other: '# ore' })} />}
+        />
+        <SettingsRow
+          title={<Trans>Pausa delle routine</Trans>}
+          description={<Trans>Dopo questi giorni di assenza, le routine si fermano.</Trans>}
+          control={<AwaySelect setting="awayPauseDays" usual={7} choices={[7, 14, 30]} label={t`Pausa delle routine`} name={(n) => plural(n, { one: '# giorno', other: '# giorni' })} />}
+        />
+      </SettingsGroup>
     </SettingsPage>
   )
 }
@@ -697,7 +632,7 @@ function WebSearchSection() {
         title={<Trans>Servizi di ricerca gratuiti</Trans>}
         description={
           <Trans>
-            Le ricerche dei bot vengono inviate a questi servizi, secondo i loro termini d&apos;uso:{' '}
+            I bot li usano quando non c’è un servizio con chiave. Ricevono le ricerche, secondo i loro termini d’uso:{' '}
             <a className="text-primary hover:underline" href="https://you.com/acceptable-use-policy-may-2026" target="_blank" rel="noreferrer">You.com</a>
             {' · '}<a className="text-primary hover:underline" href="https://exa.ai/terms" target="_blank" rel="noreferrer">Exa</a>
             {' · '}<a className="text-primary hover:underline" href="https://docs.tavily.com/documentation/keyless" target="_blank" rel="noreferrer">Tavily</a>
@@ -706,7 +641,7 @@ function WebSearchSection() {
         control={<Toggle label={t`Servizi di ricerca gratuiti`} checked={keyless ?? true} disabled={keyless === null} onChange={(v) => void toggle(v)} />}
       />
       {(status?.providers ?? []).length > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/40 px-4 py-2">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 py-3">
           {(status?.providers ?? []).map((p) => (
             <span key={p.name} className={`text-small ${stateOf(p).cls}`}>
               {p.label}: {stateOf(p).text}
@@ -721,7 +656,7 @@ function WebSearchSection() {
 // ---- fase 18b (H6.2) → I5.7: Uso e costi — i quattro numeri in riquadri
 // separati, col costo in evidenza; le viste restano ----
 //
-// Fase design (DS4): il periodo e la vista sono segmenti (SettingsSegments),
+// Fase design (DS4): il periodo e la vista sono segmenti (Segmented),
 // i numeri sono text-title (i numeri grandi di DS1) e la tabella è LA tabella
 // unica (DataTable): intestazioni text-caption grigie in tono normale (prima
 // in maiuscoletto), i numeri allineati a destra (align="right"), le celle che
@@ -859,7 +794,7 @@ function UsageTab({ initial }: { initial?: UsageTabInitial }) {
       <div className="flex flex-col gap-block">
         {/* il periodo, come oggi */}
         <div>
-          <SettingsSegments<UsagePeriod>
+          <Segmented<UsagePeriod>
             value={period}
             onChange={setPeriod}
             options={(Object.keys(PERIOD_LABELS) as UsagePeriod[]).map((p) => ({ value: p, label: i18n.t(PERIOD_LABELS[p]!) }))}
@@ -879,7 +814,7 @@ function UsageTab({ initial }: { initial?: UsageTabInitial }) {
 
         {/* le tre viste, come oggi */}
         <div>
-          <SettingsSegments<UsageView>
+          <Segmented<UsageView>
             value={view}
             onChange={setView}
             options={[
@@ -1110,7 +1045,7 @@ function RoutinesTab() {
       {!editing && !creating && <>
         <RoutineConsents />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SettingsSegments label={t`Routine`} value={view} onChange={(v: 'list' | 'calendar') => { setView(v); expand('') }}
+          <Segmented label={t`Routine`} value={view} onChange={(v: 'list' | 'calendar') => { setView(v); expand('') }}
             options={[{ value: 'list', label: t`Elenco` }, { value: 'calendar', label: t`Calendario`, testId: 'routine-calendar' }]} />
           <Text size="caption" tone="muted">{zone}</Text>
         </div>
@@ -2013,7 +1948,7 @@ function TriggerEditor(props: {
  * Un tasto di scelta che può RIPETERSI e ANDARE A CAPO — i tipi di trigger
  * di una routine, con i loro nomi lunghi («quando torni al computer»), e la
  * coppia «cron · ogni…». Non è un segmento: quelli stanno in una riga sola
- * (SettingsSegments). La voce attiva è piena, come la voce attiva dei segmenti;
+ * (Segmented). La voce attiva è piena, come la voce attiva dei segmenti;
  * l'altezza è quella dei controlli di una pagina (36), perché stanno in mezzo
  * ai campi dell'editor.
  */

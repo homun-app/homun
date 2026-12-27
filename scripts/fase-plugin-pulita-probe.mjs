@@ -618,7 +618,7 @@ try {
     // PP3: la colonna delle sezioni — niente «App e skill»
     const sezioni = await sonda.eval(`return [...document.querySelectorAll('[role="dialog"] nav button')].map((b) => (b.textContent ?? '').trim())`)
     check('PP3: la colonna delle Impostazioni NON ha «App e skill»', Array.isArray(sezioni) && sezioni.length > 0 && !sezioni.includes('App e skill'), JSON.stringify(sezioni))
-    check('PP3: le sezioni sono Generali · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni) === JSON.stringify(['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
+    check('PP3: le sezioni sono Generali · Dati e computer · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni) === JSON.stringify(['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
     check('Cassaforte: la sezione si apre', await clickText('Cassaforte', { scope: 'document.querySelector(\'[role="dialog"] nav\')' }) && await sonda.attendi(`document.querySelector('[role="dialog"]')?.textContent?.includes('Concessioni')`, { entro: 5_000, motivo: 'la sezione Cassaforte' }).catch(() => false))
     check('PP2: la Cassaforte ha la scheda «Dei plugin»', await clickText('Dei plugin', { scope: 'document.querySelector(\'[role="dialog"]\')' }) && await sonda.attendi(`!!document.querySelector('[data-testid="vault-plugins"]')`, { entro: 5_000, motivo: 'la scheda «Dei plugin»' }).catch(() => false))
     // le righe: nome e tipo letti separatamente (il logo di ripiego porta l'iniziale del nome)

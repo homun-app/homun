@@ -1,24 +1,9 @@
-// Fase box-container (BX3): la sezione «Spazio su disco» delle Impostazioni ›
-// Generali. Ogni riga dice QUANTO occupa una cosa e dà l'azione per toglierla:
-// l'immagine del computer dei bot (si ricostruisce), i file dei bot
-// (IRREVERSIBILE: la conferma dice la dimensione e la frase esatta), lo
-// spazio recuperabile (cache di build e immagini vecchie: «Libera spazio»
-// SENZA conferma, non toglie nulla di insostituibile), il modello locale (si
-// riscarica) e il modello della memoria (la memoria torna alla ricerca per
-// testo). Le azioni distruttive chiedono SEMPRE la conferma; i testi stanno
-// nei cataloghi it/en.
-//
-// Fase design (DS4, Impostazioni): la sezione era fatta a mano — etichetta in
-// MAIUSCOLETTO, scheda bordata col respiro di 4, pillole da 12 px — con le
-// sue regole. Ora è un gruppo come gli altri di Generali (SettingsGroup:
-// etichetta text-caption grigia 500, scheda tenue rounded-surface), le righe
-// hanno la misura delle righe di DS1 (alte almeno 52) e l'azione è Button da
-// 32. Ciò che le sonde e i test leggono non cambia: il testid della sezione e
-// quello di ogni riga, i due <p> (il nome, la misura) e UN bottone per riga.
-// `initial` sono i dati di partenza, per i test senza effect (nel prodotto si
-// carica dall'api, come prima).
+// «Spazio su disco»: what each thing takes and the button that frees it, only when asked and after a
+// confirmation for what would be lost. After «Libera spazio» the line says how much came back,
+// measured on the disk.
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { i18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Loader2 } from 'lucide-react'
@@ -26,13 +11,13 @@ import { api } from '../../store'
 import type { DiskSpaceInfo } from '../../../../shared/types'
 import { Button } from '../ui/button'
 import { SettingsGroup } from './SettingsGroup'
-import { CARD_ROW_CLS, SettingsNote } from './SettingsRow'
+import { SettingsNote, SettingsRow } from './SettingsRow'
 import { Text } from '../ui/text'
 
 /** I byte in parole: GB quando ci stanno, MB sotto. */
 export function fmtBytes(bytes: number | null): string {
   if (bytes === null) return '—'
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`
+  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toLocaleString(i18n.locale || 'it', { maximumFractionDigits: 1 })} GB`
   if (bytes >= 1_000_000) return `${Math.round(bytes / 1_000_000)} MB`
   return `${Math.round(bytes / 1_000)} kB`
 }
@@ -42,11 +27,21 @@ type RowId = DiskSpaceInfo['rows'][number]['id']
 /** L'etichetta della riga (id → testo del catalogo). */
 function rowLabel(id: RowId): MessageDescriptor {
   switch (id) {
-    case 'box-image': return msg`Computer dei bot: immagine`
-    case 'box-files': return msg`Computer dei bot: file dei bot`
+    case 'box-image': return msg`Computer dei bot`
+    case 'box-files': return msg`File dei bot`
     case 'reclaimable': return msg`Spazio recuperabile`
-    case 'model': return msg`Modello locale`
+    case 'model': return msg`Modello integrato`
     case 'memory-model': return msg`Modello della memoria`
+  }
+}
+
+/** What removing it means, next to the size. */
+function rowHint(id: RowId): MessageDescriptor | null {
+  switch (id) {
+    case 'box-image': return msg`Si ricostruisce quando serve.`
+    case 'box-files': return msg`Una volta eliminati non si recuperano.`
+    case 'memory-model': return msg`Senza, la memoria cerca solo per testo.`
+    default: return null
   }
 }
 
@@ -57,14 +52,14 @@ function rowAction(id: RowId, size: string): { label: MessageDescriptor; confirm
       return { label: msg`Rimuovi`, confirm: msg`Ferma il computer dei bot ed elimina la sua immagine (${size}). L'immagine si ricostruisce quando serve.` }
     case 'box-files':
       return {
-        label: msg`Elimina i file dei bot`,
+        label: msg`Elimina`,
         confirm: msg`Eliminare ${size}? Verranno cancellati per sempre i file che i bot hanno creato nel loro computer. Questa azione non si può annullare.`
       }
     case 'reclaimable':
       // non toglie nulla di insostituibile: nessuna conferma
       return { label: msg`Libera spazio`, confirm: null }
     case 'model':
-      return { label: msg`Rimuovi`, confirm: msg`Rimuovere il modello locale (${size})? Potrai riscaricarlo quando vuoi.` }
+      return { label: msg`Rimuovi`, confirm: msg`Rimuovere il modello integrato (${size})? Potrai riscaricarlo quando vuoi.` }
     case 'memory-model':
       return { label: msg`Rimuovi`, confirm: msg`Rimuovere il modello della memoria (${size})? La memoria torna alla ricerca per testo.` }
   }
@@ -165,22 +160,24 @@ export function DiskSpaceSection({ initial }: { initial?: DiskSpaceInfo | null }
       <SettingsGroup
         label={i18n._(msg`Spazio su disco`)}
         // la frase sullo spazio libero sta SOTTO la scheda: è il footer del gruppo
-        footer={free !== null ? <Trans>Spazio libero sul Mac: {fmtBytes(free)} — prima di costruire o scaricare ne restano sempre 5 GB.</Trans> : undefined}
+        footer={free !== null ? <Trans>Spazio libero sul Mac: {fmtBytes(free)}. Prima di scaricare ne restano sempre 5.</Trans> : undefined}
       >
         {(info?.rows ?? []).map((row) => {
           const size = fmtBytes(row.bytes)
           const action = rowAction(row.id, size)
+          const hint = rowHint(row.id)
           return (
-            // DUE <p> (il nome, la misura) e UN bottone: è così che la sonda di box-container legge la riga
-            <div key={row.id} className={CARD_ROW_CLS} data-testid={`disk-space-${row.id}`}>
-              <div className="min-w-0">
-                <Text weight="medium" truncate shrink={false}>{i18n._(rowLabel(row.id))}</Text>
-                <Text size="small" tone="muted" shrink={false}>{size}</Text>
-              </div>
-              <Button size="sm" disabled={busy !== null || row.bytes === null} onClick={() => runAction(row.id, row.destructive, size)}>
-                {busy === 'reclaimable' && row.id === 'reclaimable' ? i18n._(msg`Libero spazio…`) : i18n._(action.label)}
-              </Button>
-            </div>
+            <SettingsRow
+              key={row.id}
+              testId={`disk-space-${row.id}`}
+              title={i18n._(rowLabel(row.id))}
+              description={row.bytes !== null && hint ? `${size}. ${i18n._(hint)}` : size}
+              control={
+                <Button variant={row.id === 'box-files' ? 'destructive' : 'secondary'} size="sm" disabled={busy !== null || row.bytes === null} onClick={() => runAction(row.id, row.destructive, size)}>
+                  {busy === 'reclaimable' && row.id === 'reclaimable' ? i18n._(msg`Libero spazio…`) : i18n._(action.label)}
+                </Button>
+              }
+            />
           )
         })}
         <PruneFeedback working={prune.working} outcome={prune.outcome} />

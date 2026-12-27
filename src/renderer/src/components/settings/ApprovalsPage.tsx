@@ -7,7 +7,7 @@
 // testa, nome tecnico piccolo sotto; message_user nei default).
 //
 // Fase design (DS4, Impostazioni): la pagina passa al sistema. I tre modi sono
-// il segmento unico (SettingsSegments: largo quanto la scheda, un radiogroup —
+// il segmento unico (Segmented: largo quanto la scheda, un radiogroup —
 // lo era già, ma con tre pillole scritte a mano); le azioni sono Button (chi
 // toglie una regola è un bottone solo-icona con un nome accessibile: prima un
 // «✕» senza nome); i campi sono Input; le intestazioni dei gruppi di consensi
@@ -33,11 +33,12 @@ import { grantDisplayName, groupGrantsByBot, grantKindOf, type GrantLike } from 
 import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
+import { Segmented } from '../ui/segmented'
 import { Input } from '../ui/input'
 import { Select } from '../ui/select'
 import { SettingsPage } from './SettingsPage'
 import { SettingsGroup } from './SettingsGroup'
-import { SettingsRow, SettingsSegments, FIELD_ROW_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './SettingsRow'
+import { SettingsRow, FIELD_ROW_CLS, FOCUS_RING, ROSSA_AL_PASSAGGIO } from './SettingsRow'
 import { SettingsAdvanced } from './SettingsAdvanced'
 import { Switch } from '../ui/switch'
 import { RoutineConsents } from './RoutineConsents'
@@ -171,8 +172,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
           {/* il segmento dei tre modi: largo quanto la scheda, alto 36 (sta in una pagina, non in una riga).
               «Non chiedere» non si salva al clic: chiede la conferma (qui sotto) */}
           <Text size="caption" tone="muted" shrink={false} className="mb-2"><Trans>Livello generale per i bot senza una scelta individuale.</Trans></Text>
-          <SettingsSegments<ApprovalsMode>
-            size="md"
+          <Segmented<ApprovalsMode>
             fill
             label={t`Quando chiedere`}
             value={mode}
