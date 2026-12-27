@@ -610,6 +610,8 @@ const PAGE_LOADING_WAIT_MS = 3_000
 const NEW_PAGE_WAIT_MS = 10_000
 /** Quiet readings in a row that end the wait on a new page: between an answer and the next request there is a gap. */
 const NEW_PAGE_QUIET = 4
+/** The same requests open for this long on a drawn page are a channel that never closes, not an answer on its way. */
+const NEW_PAGE_STUCK_MS = 5_000
 const PAGE_LOADING_POLL_MS = 300
 const STILL_LOADING_NOTE = 'Part of this page is still loading: nothing can be concluded from what is missing. Use browser_wait, then read it again. If it never loads, tell the user that the check could not be done.'
 
@@ -1208,17 +1210,21 @@ async function runBrowserTool(agentId: string, tool: string, input: Record<strin
   if (SNAPSHOT_AFTER_ACTIONS.has(tool)) {
     // A page read before its content arrives looks empty or signed out, and "nothing new" would be a guess.
     const address = browserPageUrl(raw) ?? String(mcpArgs.url ?? session.url)
-    const arrived = address.split('?')[0] !== previousUrl.split('?')[0]
+    const arrived = address !== previousUrl
     const until = Date.now() + (arrived ? NEW_PAGE_WAIT_MS : PAGE_LOADING_WAIT_MS)
     const pause = (): Promise<void> => interruptible(() => new Promise<void>(resolve => setTimeout(resolve, PAGE_LOADING_POLL_MS)))
     let quiet = 0
     let waited = false
+    let seen = '', since = Date.now()
     while (Date.now() < until && !userControlActive(agentId)) {
       const requests = await browserCall(agentId, session, { name: 'browser_network_requests', arguments: {} })
         .catch((e: unknown) => { if (isConnectionError(e)) throw e; return null })
       const pending = !!requests && !requests.isError && siteRequestsPending(mcpText(requests), address)
       // One quiet reading after a wait: an answer often starts the next request
       quiet = pending ? 0 : quiet + 1
+      const open = requests ? mcpText(requests) : ''
+      if (open !== seen) { seen = open; since = Date.now() }
+      else if (pending && Date.now() - since > NEW_PAGE_STUCK_MS) break
       if (!pending && (arrived ? quiet >= NEW_PAGE_QUIET : !waited || quiet >= 2)) break
       waited ||= pending
       await pause()
