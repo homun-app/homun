@@ -304,7 +304,7 @@ try {
   // the main bot can be pinned or moved from its menu, never renamed, archived or deleted
   const mainOpen = await openRowMenu(`[data-testid="row-more"][data-agent="${mainId}"]`)
   const mainItems = await pageEval(`return [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim())`)
-  check('K2: il menu del PRINCIPALE non ha Rinomina, Archivia né Elimina', mainOpen && mainItems.includes('Fissa in alto') &&
+  check('K2: il menu del PRINCIPALE non ha Rinomina, Archivia né Elimina', mainOpen && mainItems.some((x) => x === 'Fissa in alto' || x === 'Togli dai fissati') &&
     !['Rinomina', 'Archivia', 'Elimina'].some((x) => mainItems.includes(x)), JSON.stringify(mainItems))
   await pageEval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true`)
   check('K2: il menu del PRINCIPALE si chiude', await waitDom(`document.querySelectorAll('[role="menuitem"]').length === 0`, 3_000))
