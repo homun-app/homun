@@ -180,7 +180,7 @@ function LoginForm({ item, ...rest }: FormProps) {
       <Field label={<Trans>Nome utente</Trans>} htmlFor="vault-login-user">
         <Input id="vault-login-user" type="password" autoComplete="off" autoFocus={!!item} value={username} onChange={(e) => setUsername(e.target.value)} />
       </Field>
-      <Field label={<Trans>Password</Trans>} htmlFor="vault-login-password">
+      <Field label={<Trans>Password</Trans>} htmlFor="vault-login-password" aiuto={item ? <Trans>Se cambiano, i bot tornano a chiedere anche dove avevi scelto «sempre».</Trans> : undefined}>
         <Input id="vault-login-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <Field
@@ -247,7 +247,8 @@ function ContactForm({ item, contact, ...rest }: FormProps & { contact?: Contact
 
 /** The "always on this site" consents: one login on one site, revoked one by one. */
 function GrantsScheda({ initial }: { initial?: FillGrantInfo[] }) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
+  const agents = useStore((s) => s.agents)
   const [grants, setGrants] = useState<FillGrantInfo[] | null>(initial ?? null)
   const [error, setError] = useState('')
   const refresh = async (): Promise<void> => {
@@ -267,13 +268,14 @@ function GrantsScheda({ initial }: { initial?: FillGrantInfo[] }) {
         {grants?.map((g) => {
           const { label } = g
           const site = g.origin.replace(/^https:\/\//, '')
+          const who = g.agentId === null ? t`Tutti i bot` : agents.find((a) => a.id === g.agentId)?.name ?? t`Un bot eliminato`
           const since = new Date(g.createdAt)
           const day = since.toLocaleDateString(i18n.locale, { day: 'numeric', month: 'long', ...(since.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
           return (
             <SettingsRow
               key={g.id}
               title={<Trans>{label} su {site}</Trans>}
-              description={/^(8|11) /.test(day) ? <Trans>Dall’{day}</Trans> : <Trans>Dal {day}</Trans>}
+              description={/^(8|11) /.test(day) ? <Trans>{who}, dall’{day}</Trans> : <Trans>{who}, dal {day}</Trans>}
               control={<Button variant="secondary" size="sm" onClick={() => void revoke(g.id)}><Trans>Revoca</Trans></Button>}
             />
           )

@@ -765,10 +765,12 @@ msgid "{waiting, plural, one {# ti aspetta} other {# ti aspettano}}"
 msgstr "{waiting, plural, one {# ti aspetta} other {# ti aspettano}}"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "{who}, dal {day}"
 msgstr "{who}, dal {day}"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "{who}, dall’{day}"
 msgstr "{who}, dall’{day}"
 
@@ -3808,17 +3810,9 @@ msgstr "Da verificare"
 msgid "dal {0}"
 msgstr "dal {0}"
 
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Dal {day}"
-msgstr "Dal {day}"
-
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dal centro"
 msgstr "dal centro"
-
-#: src/renderer/src/components/VaultSettings.tsx
-msgid "Dall’{day}"
-msgstr "Dall’{day}"
 
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dalla chat"
@@ -6643,6 +6637,10 @@ msgstr "Lavora in {helps}"
 msgid "lavora…"
 msgstr "lavora…"
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Lavori"
+msgstr "Lavori"
+
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Lavori di oggi"
 msgstr "Lavori di oggi"
@@ -7241,6 +7239,11 @@ msgstr "modifica"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Modifica"
 msgstr "Modifica"
+
+#. placeholder {0}: r.title
+#: src/renderer/src/components/Settings.tsx
+msgid "Modifica {0}"
+msgstr "Modifica {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -9355,6 +9358,10 @@ msgstr "Questi id non sono bot: {ids}."
 msgid "folders.agentMissing"
 msgstr "Questo bot non esiste più."
 
+#: src/renderer/src/components/Settings.tsx
+msgid "Questo collegamento a Gmail non permette di scegliere: la routine parte per ogni e-mail nuova."
+msgstr "Questo collegamento a Gmail non permette di scegliere: la routine parte per ogni e-mail nuova."
+
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Questo login ne ha una. Scrivila di nuovo, altrimenti si perde."
 msgstr "Questo login ne ha una. Scrivila di nuovo, altrimenti si perde."
@@ -9588,6 +9595,11 @@ msgstr "Richieste"
 #: src/renderer/src/components/Settings.tsx
 msgid "Richieste ai modelli"
 msgstr "Richieste ai modelli"
+
+#. placeholder {0}: data.works.callsOutside.toLocaleString(locale)
+#: src/renderer/src/components/Settings.tsx
+msgid "Richieste ai modelli fuori da un lavoro: {0}"
+msgstr "Richieste ai modelli fuori da un lavoro: {0}"
 
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
@@ -10447,6 +10459,10 @@ msgstr "scrivi_file: {path} ({size} byte) — {esito, select, nuovo {file nuovo}
 #: src/renderer/src/components/Settings.tsx
 msgid "Scuro"
 msgstr "Scuro"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Se cambiano, i bot tornano a chiedere anche dove avevi scelto «sempre»."
+msgstr "Se cambiano, i bot tornano a chiedere anche dove avevi scelto «sempre»."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Se il bot è occupato, recupera una sola esecuzione appena si libera."
@@ -11595,6 +11611,7 @@ msgstr "Tutti gli altri strumenti"
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/RoutineConsents.tsx
+#: src/renderer/src/components/VaultSettings.tsx
 msgid "Tutti i bot"
 msgstr "Tutti i bot"
 
@@ -11705,6 +11722,10 @@ msgstr "Ultimo uso"
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Un altro server"
 msgstr "Un altro server"
+
+#: src/renderer/src/components/VaultSettings.tsx
+msgid "Un bot eliminato"
+msgstr "Un bot eliminato"
 
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
@@ -13905,6 +13926,10 @@ msgstr "{notes, plural, one {# ricordo} other {# ricordi}}"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "{origin}, vale per tutti i bot"
 msgstr "{origin}, vale per tutti i bot"
+
+#: src/renderer/src/components/Settings.tsx
+msgid "{owner}. Parte per ogni e-mail nuova, senza filtro"
+msgstr "{owner}. Parte per ogni e-mail nuova, senza filtro"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{routines, plural, one {# processo} other {# processi}}"

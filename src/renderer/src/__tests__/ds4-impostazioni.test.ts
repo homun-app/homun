@@ -409,6 +409,32 @@ describe('DS4 Impostazioni: Routine', () => {
       expect(callsOf('updateRoutineTrigger').map((c) => (c.args[1] as { trigger: unknown }).trigger)).toEqual([trigger])
     }
   })
+
+  const gmail = (inputNames: string[]): object => ({ connectors: [{ id: 'gmail', name: 'Gmail', state: { status: 'connected' }, tools: [{ name: 'mcp__gmail__search', description: 'Search mail messages', inputNames }] }] })
+  it('the search of a mail routine travels under the name its tool gives it; when the tool takes none the field says so', async () => {
+    const field = (form: HtmlNode): HtmlNode => byTag(form, 'input').find((n) => n.attrs.id === 'routine-query')!
+    const trigger = { ...MAIL, args: { q: 'da rossi', max: 5 } }
+    fakeApiCalls.length = 0
+    const free = byTestId(page({ form: { routine: routine(9, 'a_1', 'Ordini', trigger) } }, gmail(['q', 'max'])), 'routine-form')[0]!
+    expect(field(free).attrs).toMatchObject({ value: 'da rossi' })
+    expect(textOf(free)).toContain('Lascia vuoto per tutte.')
+    await save()
+    expect(callsOf('updateRoutineTrigger').map((c) => (c.args[1] as { trigger: unknown }).trigger)).toEqual([trigger])
+
+    const none = byTestId(page({ form: { routine: routine(9, 'a_1', 'Ordini', { ...MAIL, args: { max: 5 } }) } }, gmail(['max'])), 'routine-form')[0]!
+    expect(field(none).attrs.disabled).toBe('')
+    expect(textOf(none)).toContain('non permette di scegliere: la routine parte per ogni e-mail nuova')
+  })
+
+  it('a mail routine without a filter says it starts for every message, with «Modifica» beside it; it is not changed', () => {
+    fakeApiCalls.length = 0
+    const says = (args: object): string => textOf(byTestId(page({ rows: [routine(4, 'a_2', 'Posta', { ...MAIL, args })] }), 'routine-row')[0]!)
+    expect(says({ max: 5 })).toBe('PostaRicerche. Parte per ogni e-mail nuova, senza filtroModifica')
+    expect(says({ query: 'da rossi' })).not.toContain('senza filtro')
+    // words under another name may be a filter written by hand
+    expect(says({ labelIds: ['INBOX'] })).not.toContain('senza filtro')
+    expect(callsOf('updateRoutineTrigger')).toEqual([])
+  })
 })
 
 describe('«Spazio su disco» e «Computer dei bot» in «Dati e computer»', () => {
@@ -564,9 +590,10 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
     const contatto = { kind: 'contact', key: 'c1', label: 'Ordini Rossi', createdAt: 1 }
     const contatti = htmlOf(createElement(VaultTab, { initial: { tab: 'contatti', items: [contatto], contacts: { c1: { id: 'c1', name: 'Ordini Rossi', emails: ['ordini@rossi.example'], phones: [] } } } as never }))
     expect(textOf(byTestId(contatti, 'vault-item-c1')[0]!)).toBe('Ordini Rossiordini@rossi.exampleModificaElimina')
-    const concessioni = htmlOf(createElement(VaultTab, { initial: { tab: 'concessioni', grants: [{ id: 1, loginId: 'login_1', label: 'Portale fornitori', origin: 'https://rossi.example', createdAt: new Date(2025, 11, 22).getTime() }] } as never }))
+    const concessioni = htmlOf(createElement(VaultTab, { initial: { tab: 'concessioni', grants: [{ id: 1, loginId: 'login_1', label: 'Portale fornitori', origin: 'https://rossi.example', agentId: 'a_1', createdAt: new Date(2025, 11, 22).getTime() }, { id: 2, loginId: 'login_2', label: 'Banca', origin: 'https://banca.example', agentId: null, createdAt: new Date(2025, 11, 8).getTime() }] } as never }))
     expect(textOf(concessioni)).toContain('Portale fornitori su rossi.example')
-    expect(textOf(concessioni)).toMatch(/Dal 22 dicembre 2025\s*Revoca/)
+    expect(textOf(concessioni)).toMatch(/, dal 22 dicembre 2025\s*Revoca/)
+    expect(textOf(concessioni)).toMatch(/Tutti i bot, dall’8 dicembre 2025\s*Revoca/)
   })
 
   it('la protezione delle chat dice che cosa resta in chiaro in ogni stato, e che cosa si perde finché non è attiva', () => {
@@ -931,13 +958,14 @@ describe('DS4 Impostazioni: «Uso e costi»', () => {
   const totals = (root: HtmlNode): string[] => byTag(root, 'dd').map((n) => textOf(n).replace(/\u00a0/g, ' '))
 
   it('the cost is the large number, with the requests beside it; a local model does not make it a minimum', () => {
-    const root = renderUse({ rows: [PAID, LOCAL] })
+    const root = renderUse({ rows: [PAID, LOCAL], works: { works: 37, callsOutside: 4 } })
     expect(findAll(root, (n) => n.attrs.role === 'radiogroup').map((g) => byTag(g, 'button').map(textOf))).toEqual([
       ['Oggi', '7 giorni', '30 giorni', 'Questo mese'], ['Per modello', 'Per bot', 'Per origine']
     ])
-    expect(byTag(root, 'dt').map(textOf)).toEqual(['Costo degli ultimi 7 giorni', 'Richieste ai modelli'])
-    expect(totals(root)).toEqual(['3,90 $', '72'])
-    expect(byTag(root, 'dd').map((n) => has(n, 'text-figure', 'font-semibold'))).toEqual([true, false])
+    expect(byTag(root, 'dt').map(textOf)).toEqual(['Costo degli ultimi 7 giorni', 'Lavori', 'Richieste ai modelli'])
+    expect(totals(root)).toEqual(['3,90 $', '37', '72'])
+    expect(findAll(root, (n) => n.attrs.title === 'Richieste ai modelli fuori da un lavoro: 4')).toHaveLength(1)
+    expect(byTag(root, 'dd').map((n) => has(n, 'text-figure', 'font-semibold'))).toEqual([true, false, false])
     const inside = settingsScroller(root)
     for (const check of [textOffSystem, radiusOffSystem, measureOffSystem]) expect(check(inside)).toEqual([])
   })

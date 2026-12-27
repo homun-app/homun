@@ -31,7 +31,7 @@ import { GITHUB_REVIEW_FIELD } from '../../../shared/github-review'
 import { GITHUB_PR_FIELD } from '../../../shared/github-pr'
 import { GITHUB_PUSH_FIELD } from '../../../shared/github-push'
 import { choosePollTool, chooseQueryArgName } from '../../../shared/triggers'
-import type { AgentFolderInfo, RoutineInfo, RoutineSuggestion, ConnectorInfo, McpServerInfo, RoutineTrigger, ThinkingSetting, WebSearchStatusRpc, WebSearchProviderStatusRpc, ModelUsageRow, ModelPrice, ModelPriceMap } from '../../../shared/types'
+import type { AgentFolderInfo, RoutineInfo, RoutineSuggestion, ConnectorInfo, McpServerInfo, RoutineTrigger, ThinkingSetting, WebSearchStatusRpc, WebSearchProviderStatusRpc, ModelUsageRow, ModelPrice, ModelPriceMap, UsageWorkCount } from '../../../shared/types'
 // fase 18b (K2): la selezione delle righe dell'editor dei prezzi (funzione pura)
 import { isLocalProvider } from '../../../shared/network-host'
 import { priceEditorRows, readPrice, withPrice } from '../lib/price-editor'
@@ -729,6 +729,7 @@ interface UsageData {
   view: UsageView
   rows: ModelUsageRow[]
   modelRows: ModelUsageRow[]
+  works: UsageWorkCount
   prices: ModelPriceMap
 }
 
@@ -744,7 +745,7 @@ function UsageTab({ initial }: { initial?: UsageInitial }) {
   const providers = useStore((s) => s.providers)
   const [period, setPeriod] = useState<UsagePeriod>(initial?.period ?? '7d')
   const [view, setView] = useState<UsageView>(initial?.view ?? 'model')
-  const [data, setData] = useState<UsageData | null>(initial?.rows ? { period, view, rows: initial.rows, modelRows: initial.modelRows ?? initial.rows, prices: initial.prices ?? {} } : null)
+  const [data, setData] = useState<UsageData | null>(initial?.rows ? { period, view, rows: initial.rows, modelRows: initial.modelRows ?? initial.rows, works: initial.works ?? { works: 0, callsOutside: 0 }, prices: initial.prices ?? {} } : null)
   const [failed, setFailed] = useState(initial?.failed ?? false)
   const [round, setRound] = useState(0)
   const refresh = (): void => setRound((n) => n + 1)
@@ -757,9 +758,10 @@ function UsageTab({ initial }: { initial?: UsageInitial }) {
     Promise.all([
       view === 'model' ? byModel : api.usageSummary(from, undefined, view),
       byModel,
+      api.usageWorkCount(from),
       api.settingsGet<ModelPriceMap>('providers.modelPrices', {})
-    ]).then(([rows, modelRows, prices]) => {
-      if (live) setData({ period, view, rows, modelRows, prices })
+    ]).then(([rows, modelRows, works, prices]) => {
+      if (live) setData({ period, view, rows, modelRows, works, prices })
     }, () => {
       if (live) { setData(null); setFailed(true) }
     })
@@ -840,6 +842,8 @@ function UsageTab({ initial }: { initial?: UsageInitial }) {
         <>
           <dl className="flex flex-wrap items-end gap-10" data-testid="usage-total">
             <UsageNumber main name={i18n.t(COST_LABELS[data.period])} value={(unknown ? '≥ ' : '') + fmtCost(total, locale)} />
+            <UsageNumber name={<Trans>Lavori</Trans>} value={data.works.works.toLocaleString(locale)}
+              title={data.works.callsOutside > 0 ? t`Richieste ai modelli fuori da un lavoro: ${data.works.callsOutside.toLocaleString(locale)}` : undefined} />
             <UsageNumber name={<Trans>Richieste ai modelli</Trans>} value={calls.toLocaleString(locale)} />
           </dl>
 
@@ -874,9 +878,9 @@ function UsageTab({ initial }: { initial?: UsageInitial }) {
 }
 
 /** A number of the period with its name above it; the cost is the large one. */
-function UsageNumber({ name, value, main }: { name: ReactNode; value: string; main?: boolean }) {
+function UsageNumber({ name, value, main, title }: { name: ReactNode; value: string; main?: boolean; title?: string }) {
   return (
-    <div>
+    <div title={title}>
       <dt className="text-small text-muted-foreground">{name}</dt>
       <dd className={main ? 'text-figure font-semibold' : 'text-title'}>{value}</dd>
     </div>
@@ -1145,6 +1149,16 @@ function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
   )
 }
 
+/** The argument that carries the search of a mail tool, from the names it takes. */
+const queryArgOf = (names: string[]): string | null =>
+  chooseQueryArgName({ name: '', description: '', inputProperties: Object.fromEntries(names.map((n) => [n, {}])) })
+
+/** A mail routine that starts for every message. An argument with words in it may be a filter written by hand: of that nothing is said. */
+export function startsForEveryMail(trigger: RoutineTrigger | null | undefined): boolean {
+  return trigger?.type === 'connector_poll' && trigger.preset === 'email' && !trigger.onlyWhen &&
+    Object.values(trigger.args ?? {}).every((v) => v === null || typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && !v.trim()))
+}
+
 /** One routine: whose it is and when it starts, on or off, and the rest behind the three dots. What needs a look is always in view. */
 function RoutineRow({ routine: r, owner, open, onToggle, onEnabled, onEdit, onDelete, onOpenBot }: {
   routine: RoutineInfo
@@ -1157,6 +1171,7 @@ function RoutineRow({ routine: r, owner, open, onToggle, onEnabled, onEdit, onDe
   onOpenBot(): void
 }) {
   const { t } = useLingui()
+  const everyMail = startsForEveryMail(r.trigger)
   const when = describeTrigger(r.trigger ?? null, r.schedule, uiLang())
   const state = r.waitingForBot ? t`In attesa del bot` : r.enabled ? '' : r.paused_for_away ? t`In pausa per assenza` : t`In pausa`
   const wrong = r.priceIssues ? t`Ultima lettura con dati mancanti, discordanti o oltre il limite. Verifica il listino.`
@@ -1181,10 +1196,11 @@ function RoutineRow({ routine: r, owner, open, onToggle, onEnabled, onEdit, onDe
       <SettingsRow
         title={r.title}
         description={<>
-          {owner}, {when}{state && `. ${state}`}
+          {everyMail ? <Trans>{owner}. Parte per ogni e-mail nuova, senza filtro</Trans> : <>{owner}, {when}</>}{state && `. ${state}`}
           {wrong && <Text as="span" size="small" tone="destructive" shrink={false} className="block">{wrong}</Text>}
         </>}
         control={<>
+          {everyMail && <Button variant="secondary" size="sm" aria-label={t`Modifica ${r.title}`} onClick={onEdit}><Trans>Modifica</Trans></Button>}
           <Switch label={r.title} checked={!!r.enabled} onChange={onEnabled} />
           <DropdownMenu>
             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm', icon: true })} aria-label={t`Altre azioni su ${r.title}`}>
@@ -1389,7 +1405,7 @@ function TriggerEditor(props: {
   const [urgent, setUrgent] = useState(!!poll?.priceWatch?.urgentOnly)
   const [offsetMinutes, setOffsetMinutes] = useState(poll?.offsetMinutes ?? 15)
   /** the name under which the saved search of the mail travels */
-  const savedQueryArg = poll?.preset === 'email' ? chooseQueryArgName({ name: '', description: '', inputProperties: poll.args ?? {} }) : null
+  const savedQueryArg = poll?.preset === 'email' ? queryArgOf(Object.keys(poll.args ?? {})) : null
   const [query, setQuery] = useState(savedQueryArg ? String(poll?.args?.[savedQueryArg] ?? '') : '')
   const [argsJson, setArgsJson] = useState(JSON.stringify(poll?.args ?? {}))
   const [confirmReadOnly, setConfirmReadOnly] = useState(r?.trigger?.type === 'connector_poll' ? !!r.trigger.userConfirmedReadOnly : false)
@@ -1438,20 +1454,20 @@ function TriggerEditor(props: {
 
   // preset: il tool lo sceglie l'euristica dai tool del connettore connesso
   const presetConnectors = props.connectors.filter((c) => c.state.status === 'connected' && c.tools.length > 0)
-  const autoTool = (preset: 'email' | 'calendar_event', cid: string): { tool: string | null; argName: string | null } => {
+  const autoTool = (preset: 'email' | 'calendar_event', cid: string): { tool: string | null; argName: string | null; noSearch?: boolean } => {
     const conn = presetConnectors.find((c) => c.id === (cid || (preset === 'email' ? 'gmail' : 'gcalendar')))
     if (!conn) return { tool: null, argName: null }
     const chosen = choosePollTool(
       conn.tools.map((t) => ({
         name: t.name,
         description: t.description,
-        annotations: t.annotations,
-        inputProperties: undefined
+        annotations: t.annotations
       })),
       preset
     )
-    const full = conn.tools.find((t) => t.name === chosen) ?? null
-    return { tool: chosen, argName: chooseQueryArgName(full ? { name: full.name, description: full.description, annotations: full.annotations } : null) }
+    // the search goes to the tool the routine really calls, which may be another one written by hand
+    const called = conn.tools.find((t) => t.name === (tool.trim() || chosen))
+    return { tool: chosen, argName: queryArgOf(called?.inputNames ?? []), noSearch: !!called?.inputNames && !queryArgOf(called.inputNames) }
   }
 
   const buildTrigger = (): RoutineTrigger | null => {
@@ -1570,6 +1586,8 @@ function TriggerEditor(props: {
   const presetMissing = preset === null ? null
     : !presetConnectors.some((c) => c.id === (connectorId || (preset === 'email' ? 'gmail' : 'gcalendar'))) ? 'connector'
     : !tool && !autoTool(preset, connectorId).tool ? 'tool' : null
+  /** the connector is there, and says that its tool takes no search */
+  const noSearch = kind === 'email' && presetMissing === null && !!autoTool('email', connectorId).noSearch && !savedQueryArg
   const other = kind === 'connector_poll' ? monitor : kind
   /** Another way of starting: the fields of a connector do not pass from the mail to the calendar. */
   const choose = (next: string): void => {
@@ -1671,8 +1689,10 @@ function TriggerEditor(props: {
 
         {preset && presetMissing === 'connector' && <Text role="status" size="small" tone="waiting" shrink={false}><Trans>Prima collega {presetServer} nella pagina Plugin.</Trans></Text>}
         {preset && presetMissing === 'tool' && <Text role="status" size="small" tone="waiting" shrink={false}><Trans>Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate».</Trans></Text>}
-        {kind === 'email' && <Field label={<Trans>Quale e-mail</Trans>} htmlFor="routine-query" aiuto={<Trans>Lascia vuoto per tutte.</Trans>}>
-          <Input id="routine-query" placeholder={t`Es. da ordini@rossi.example`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {kind === 'email' && <Field label={<Trans>Quale e-mail</Trans>} htmlFor="routine-query" aiuto={noSearch
+          ? <Trans>Questo collegamento a Gmail non permette di scegliere: la routine parte per ogni e-mail nuova.</Trans>
+          : <Trans>Lascia vuoto per tutte.</Trans>}>
+          <Input id="routine-query" disabled={noSearch && !query} placeholder={t`Es. da ordini@rossi.example`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </Field>}
         {kind === 'calendar_event' && <div className="flex flex-wrap items-center gap-2">
           <Text as="span"><Trans>Avvisa</Trans></Text>
