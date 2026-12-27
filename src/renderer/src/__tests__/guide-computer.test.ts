@@ -128,7 +128,7 @@ describe('OB2: il pannello del passo Computer', () => {
   it('sull\'attesa dell\'Installer la riga dice chi chiede la password e porta il bottone «Apri l\'installazione»', () => {
     const { tree, html } = renderComputer(setupState({ phase: 'awaiting-installer' }))
     expect(byTestId(tree, 'box-setup-open-installer').length).toBe(1)
-    expect(html).toContain('Mi serve la tua password del Mac per installare lo strumento di Apple.')
+    expect(html).toContain('Apple ti chiede la password del Mac per installare il suo strumento.')
     const row = byTestId(tree, 'box-setup-row-installer')[0]!
     expect(row.attrs['data-status']).toBe('action')
     expect(textOf(row)).toContain('La password la chiede Apple, Homun non la vede.')

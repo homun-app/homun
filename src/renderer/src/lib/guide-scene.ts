@@ -121,7 +121,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
       // l'errore rimandato alla lista qui sotto, la gioia finale
       const phase = f.boxSetup?.phase ?? 'idle'
       if (phase === 'ready') return msg`Ho il mio computer!`
-      if (phase === 'awaiting-installer') return msg`Mi serve la tua password del Mac per installare lo strumento di Apple.`
+      if (phase === 'awaiting-installer') return msg`Apple ti chiede la password del Mac per installare il suo strumento.`
       if (phase === 'error') return msg`Qualcosa non è andato, te lo dico qui.`
       if (phase === 'idle' || phase === 'cancelled') return msg`Mi preparo un computer tutto mio?`
       return msg`Sto sistemando la scrivania…`

@@ -202,7 +202,7 @@ function ApprovalsStep({ modelReady, chosen, failed, onChoose }: {
     {
       id: 'ask',
       title: t`Chiedimi prima`,
-      desc: t`Leggo e cerco da solo. Prima di cambiare qualcosa, ti chiedo.`,
+      desc: t`Leggo, cerco e lavoro nel mio computer da solo. Prima di agire fuori, ti chiedo.`,
       alone: t`leggere la posta, cercare sul web, preparare bozze`,
       ask: t`inviare, scrivere, cancellare, pagare`
     },

@@ -886,7 +886,7 @@ log('FASE OB: il passo Computer della guida, con clic veri…')
   check('OB-4 la verifica passa e si aspetta l\'utente: «Apri l\'installazione»',
     await waitDom(`!!document.querySelector('[data-testid="box-setup-open-installer"]')`, 30_000))
   check('OB-4b la nuvoletta chiede la password del Mac',
-    (await visibleText()).includes('Mi serve la tua password del Mac per installare lo strumento di Apple.'))
+    (await visibleText()).includes('Apple ti chiede la password del Mac per installare il suo strumento.'))
   check('OB-4c «Continua» è SPENTO sull\'attesa (serve l\'utente) ma «Salta per ora» c\'è',
     (await pageEval(`return document.querySelector('[data-testid="guide-continue"]')?.disabled === true`))
     && !!(await pageEval(`return !!document.querySelector('[data-testid="guide-skip"]')`)))

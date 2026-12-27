@@ -42,7 +42,7 @@ describe('G5: il passo «Permessi» — titolo, riga e le due schede del mockup'
     const card = byTestId(tree, 'guide-approvals-ask')[0]!
     const text = findAll(card, () => true).map((n) => n.text ?? '').join(' ')
     expect(text).toContain('Chiedimi prima')
-    expect(text).toContain('Leggo e cerco da solo. Prima di cambiare qualcosa, ti chiedo.')
+    expect(text).toContain('Leggo, cerco e lavoro nel mio computer da solo. Prima di agire fuori, ti chiedo.')
     expect(text).toContain('Da solo')
     expect(text).toContain('leggere la posta, cercare sul web, preparare bozze')
     expect(text).toContain('Ti chiedo')

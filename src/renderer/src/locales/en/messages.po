@@ -1293,6 +1293,10 @@ msgstr "Reduced preview"
 msgid "Apple container"
 msgstr "Apple container"
 
+#: src/renderer/src/lib/guide-scene.ts
+msgid "Apple ti chiede la password del Mac per installare il suo strumento."
+msgstr "Apple asks for your Mac password to install its tool."
+
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -6290,10 +6294,6 @@ msgstr "read and search web pages"
 msgid "leggere la posta, cercare sul web, preparare bozze"
 msgstr "reading mail, searching the web, drafting"
 
-#: src/renderer/src/components/GuideView.tsx
-msgid "Leggo e cerco da solo. Prima di cambiare qualcosa, ti chiedo."
-msgstr "I read and search on my own. Before changing anything, I ask you."
-
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Lettura e scrittura"
 msgstr "Read and write"
@@ -6660,10 +6660,6 @@ msgstr "Pause after 5 consecutive failed calls"
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Mi preparo un computer tutto mio?"
 msgstr "Shall I get a computer of my own ready?"
-
-#: src/renderer/src/lib/guide-scene.ts
-msgid "Mi serve la tua password del Mac per installare lo strumento di Apple."
-msgstr "I need your Mac password to install the Apple tool."
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Mi serve un cervello. Con cosa penso?"
@@ -9127,6 +9123,10 @@ msgstr "shared memory"
 #: src/shared/ui-messages.ts
 msgid "copyFile.readme"
 msgstr "README"
+
+#: src/renderer/src/components/GuideView.tsx
+msgid "Leggo, cerco e lavoro nel mio computer da solo. Prima di agire fuori, ti chiedo."
+msgstr "I read, search and work in my own computer by myself. Before acting outside it, I ask you."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

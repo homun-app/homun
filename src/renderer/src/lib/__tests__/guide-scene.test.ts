@@ -148,8 +148,8 @@ describe('OB2: guideBubble del passo Computer (pura) — le frasi del mockup', (
   })
 
   it('in attesa dell\'Installer: la password del Mac', () => {
-    expect(phrase('it', 'computer', facts({ boxSetup: { phase: 'awaiting-installer', hasError: false } }))).toBe('Mi serve la tua password del Mac per installare lo strumento di Apple.')
-    expect(phrase('en', 'computer', facts({ boxSetup: { phase: 'awaiting-installer', hasError: false } }))).toBe('I need your Mac password to install the Apple tool.')
+    expect(phrase('it', 'computer', facts({ boxSetup: { phase: 'awaiting-installer', hasError: false } }))).toBe('Apple ti chiede la password del Mac per installare il suo strumento.')
+    expect(phrase('en', 'computer', facts({ boxSetup: { phase: 'awaiting-installer', hasError: false } }))).toBe('Apple asks for your Mac password to install its tool.')
   })
 
   it('con un errore: «Qualcosa non è andato, te lo dico qui.»', () => {
