@@ -468,9 +468,7 @@ export function ApprovalRequestContent({
 function showRequest(approvalId: string): void {
   if (typeof document === 'undefined') return
   const s = useStore.getState()
-  const index = requestsOfChat(visibleApprovalsRows(s.approvalsAll, s.approvalsSnoozed, Date.now()), { botId: s.activeId, groupId: s.openGroupId })
-    .findIndex((r) => r.approvalId === approvalId)
-  if (index >= 0) s.setComposerApprovalIndex(index)
+  s.setComposerApprovalId(approvalId)
   const el = document.querySelector('[data-testid="composer-approval"]') as HTMLElement | null
   el?.scrollIntoView({ block: 'center' })
   el?.focus()
