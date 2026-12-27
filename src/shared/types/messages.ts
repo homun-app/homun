@@ -252,6 +252,10 @@ export type SendMessagePayload =
       id: string
       title: string
       version: number
+      /** parts asked for that the saved version does not hold */
+      missing?: string[]
+      /** the saved version could not be read back */
+      unread?: boolean
     }
   | {
       /** fase 14 (punto 3): card del grafico salvato in libreria */

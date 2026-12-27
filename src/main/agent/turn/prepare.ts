@@ -816,7 +816,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +
       (connectionsNow ? `\n${connectionsNow}` : '') +
-      (currentMission() ? '' : await buildMemorySection(agentId))
+      await buildMemorySection(agentId, currentMission() !== undefined)
   }
 
   if (directory) systemText += '\n' + directory

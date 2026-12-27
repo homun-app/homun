@@ -17,6 +17,36 @@ export const WRITE_DOCUMENT_REPLY_RULE =
 export const EDIT_DOCUMENT_REPLY_RULE =
   'Saved: the user sees the document card. Reply with one or two sentences; do not repeat or summarize what you changed.'
 
+const partsParam = {
+  type: 'array',
+  description: 'Every part the user asked for: Homun looks for each in the saved document. Always give them all',
+  items: {
+    type: 'object',
+    properties: {
+      asked: { type: 'string', description: 'The part, in a few words of the user' },
+      at: { type: 'string', description: 'Its heading, or a few exact words of it. Leave it out if you could not do the part' }
+    },
+    required: ['asked']
+  }
+}
+
+/** The card shows what is missing even when the reply does not say it. */
+async function savedDocument(value: import('../library').DocumentWriteResult, parts: unknown, rule: string): Promise<ToolExecResult> {
+  const { documentResultText } = await import('../library')
+  const { checkSavedDocument, documentCheckText } = await import('../document-check')
+  const check = checkSavedDocument(value, parts)
+  return {
+    output: `${documentResultText(value)}\n${documentCheckText(check, rule)}`,
+    meta: {
+      libraryCard: {
+        type: 'document', id: value.id, title: value.title, version: value.version,
+        ...(check.missing.length ? { missing: check.missing.map(p => p.asked) } : {}),
+        ...(check.read ? {} : { unread: true })
+      }
+    }
+  }
+}
+
 export const documentsDefs: ToolDef[] = [
   {
     name: 'write_document',
@@ -26,7 +56,8 @@ export const documentsDefs: ToolDef[] = [
       properties: {
         title: { type: 'string', description: 'Document title' },
         content: { type: 'string', description: 'The complete GFM Markdown' },
-        id: { type: 'string', description: 'Existing document id (lib_…) for a new version (optional)' }
+        id: { type: 'string', description: 'Existing document id (lib_…) for a new version (optional)' },
+        parts: partsParam
       },
       required: ['title', 'content']
     }
@@ -49,7 +80,8 @@ export const documentsDefs: ToolDef[] = [
             },
             required: ['old', 'new']
           }
-        }
+        },
+        parts: partsParam
       },
       required: ['id', 'edits']
     }
@@ -126,15 +158,12 @@ export async function writeDocumentTool(
 ): Promise<ToolExecResult> {
   // fase 14 (punto 2): crea o aggiorna il documento; la card la appende il
   // loop da meta.libraryCard (segue la destinazione dei messaggi del turno)
-  const { writeDocument, documentResultText } = await import('../library')
+  const { writeDocument } = await import('../library')
   const save = () => writeDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn, readingPage: ctx.readingPage })
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not saved: ${r.error}`, meta: { error: true } }
-  return {
-    // R8.1: il result riuscito chiude con la regola del messaggio breve
-    output: `${documentResultText(r.value)}\n${WRITE_DOCUMENT_REPLY_RULE}`,
-    meta: { libraryCard: { type: 'document', id: r.value.id, title: r.value.title, version: r.value.version } }
-  }
+  // R8.1: il result riuscito chiude con la regola del messaggio breve
+  return savedDocument(r.value, input.parts, WRITE_DOCUMENT_REPLY_RULE)
 }
 
 export async function editDocumentTool(
@@ -143,15 +172,12 @@ export async function editDocumentTool(
   input: Record<string, unknown>,
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
-  const { editDocument, documentResultText } = await import('../library')
+  const { editDocument } = await import('../library')
   const save = () => editDocument(agentId, input, { contaminated: ctx.contaminated, userTurn: ctx.userTurn, readingPage: ctx.readingPage })
   const r = ctx.saveDocument ? ctx.saveDocument(save) : save()
   if (!r.ok) return { output: `Document not modified: ${r.error}`, meta: { error: true } }
-  return {
-    // R8.1: come write, con «what you changed» al posto di «the content»
-    output: `${documentResultText(r.value)}\n${EDIT_DOCUMENT_REPLY_RULE}`,
-    meta: { libraryCard: { type: 'document', id: r.value.id, title: r.value.title, version: r.value.version } }
-  }
+  // R8.1: il result riuscito chiude con la regola del messaggio breve
+  return savedDocument(r.value, input.parts, EDIT_DOCUMENT_REPLY_RULE)
 }
 
 export async function readDocumentTool(

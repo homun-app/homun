@@ -3776,6 +3776,35 @@ function reviewerAllow(rule: string): void {
 }
 
 describe('mission privacy', () => {
+  it('brings a correction from the chat to the next team job, and no other note', async () => {
+    const { inMission } = await import('../../store/mission-context')
+    const save = (id: string, content: string, extra = {}) =>
+      ({ id, name: 'update_memory', arguments: JSON.stringify({ action: 'write', tier: 'core', content, ...extra }) })
+    h.llm.queue = [
+      { toolCalls: [save('rule', 'Totali sempre con IVA', { correction: true }), save('note', 'Il figlio si chiama Leo')] },
+      { text: 'Fatto' }
+    ]
+    await runTurn(AGENT, 'Hai sbagliato i totali: vanno sempre con IVA', emit)
+    h.llm.calls.length = 0
+    h.llm.queue = [{ text: 'Fatto' }]
+    await inMission(47, () => runTurn(AGENT, 'Synthetic brief', emit))
+    const prompt = String(h.llm.calls[0]![0]!.content)
+    expect(prompt).toContain('Totali sempre con IVA')
+    expect(prompt).not.toContain('Leo')
+  })
+
+  it('a document with a missing part is not finished, whatever the reply says', async () => {
+    h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'write_document', pattern: '*', mode: 'always_allow' }] })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'w', name: 'write_document', arguments: JSON.stringify({ title: 'Offerta', content: '## Costi\n\n100 euro\n\n## Tempi\n', parts: [{ asked: 'i costi', at: 'Costi' }, { asked: 'i tempi', at: 'Tempi' }] }) }] },
+      { text: 'Il documento è pronto e completo.' }
+    ]
+    await runTurn(AGENT, 'Scrivi un documento con i costi e i tempi', emit)
+    const card = h.db.entries.find(e => (e.meta?.message as { type?: string } | undefined)?.type === 'document')
+    expect(card?.meta?.message).toMatchObject({ missing: ['i tempi'] })
+    expect(h.db.entries.find(e => e.kind === 'message' && e.role === 'user')?.meta?.work).toMatchObject({ phase: 'unverified' })
+  })
+
   it('keeps its own routines out of a team mission', async () => {
     const { inMission } = await import('../../store/mission-context')
     h.db.routines.push({ id: 3, agent_id: AGENT, title: 'Riservata', prompt: 'x', schedule: '0 9 * * 1', enabled: 0 })

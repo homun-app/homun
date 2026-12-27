@@ -156,7 +156,9 @@ export function verifyWork(request:string, reply:string, trail:Entry[], root:num
   const results=trail.filter(e=>e.kind==='tool-result')
   const last=results.at(-1)
   if (!last || !last.meta || last.meta.error || last.meta.browserError || last.meta.denied || last.meta.browserDeny || last.meta.webError || last.meta.challenge) return work
-  const card=results.findLast(e=>e.meta?.libraryCard)?.meta?.libraryCard as {id?:unknown;version?:unknown}|undefined
+  const card=results.findLast(e=>e.meta?.libraryCard)?.meta?.libraryCard as {id?:unknown;version?:unknown;missing?:unknown[];unread?:unknown}|undefined
+  // Reading a document back does not finish it when a part asked for is not there
+  if (card?.missing?.length || card?.unread) return work
   const notes:Lesson[]=[]
   if (last.meta.fileReadBack===true && /\b(crea\w*|scrivi\w*|salva\w*|write|create|save)\b/i.test(request)) {
     notes.push('file')

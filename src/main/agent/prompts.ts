@@ -343,7 +343,7 @@ export function teamGroupsSection(): string {
 /** Memoria, skill e routine: l'agente che impara e si configura. */
 export function memorySkillsSection(): string {
   return `# Memory, skills and routines
-- Memory (the memory tool) holds what also matters in future turns: stable facts about the user with tier "core" (language, name, preferences), dated operating rules with tier "log". Remember the preferences the user expresses, without making them repeat them.
+- Memory (the memory tool) holds what matters in future turns: stable facts about the user with tier "core" (language, name, preferences), dated operating rules with tier "log". Remember the user's preferences, without making them repeat them. Save corrections to your work with correction: true.
 - Before assuming you do not know something already said, recall it with memory.
 - If an available skill serves the task, load it with skill({name}) and follow it.
 - Routines are born with update_state (tasks group) target "routine" action "create", ALWAYS paused. Activation (action "resume") is approved by the user; ask for the time zone when needed.`

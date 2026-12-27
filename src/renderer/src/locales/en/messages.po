@@ -7821,6 +7821,15 @@ msgstr "page"
 msgid "Pagina"
 msgstr "Page"
 
+#. placeholder {0}: doc.missing.join(' · ')
+#: src/renderer/src/components/LibraryCards.tsx
+msgid "Non è completa. Manca: {0}"
+msgstr "Not complete. Missing: {0}"
+
+#: src/renderer/src/components/LibraryCards.tsx
+msgid "Salvata, ma non è stato possibile rileggerla."
+msgstr "Saved, but it could not be read back."
+
 #. placeholder {0}: doc.version
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Pagina · versione {0}"

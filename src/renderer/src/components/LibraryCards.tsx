@@ -89,7 +89,7 @@ export function DocumentCard({ entry }: { entry: TranscriptEntry }) {
             ? <Trans>Pagina · versione {doc.version}</Trans>
             : <Trans>Pagina</Trans>}
         </span>
-      </button>
+      </button><ReadBack doc={doc} />
     </div>
   )
 }
@@ -338,4 +338,16 @@ export function ContactCard({ entry }: { entry: TranscriptEntry }) {
     )
   }
   return <CardShell>{content}</CardShell>
+}
+
+/** What the read-back found lacking in a saved page: the app says it, whatever the reply says. */
+function ReadBack({ doc }: { doc: Extract<SendMessagePayload, { type: 'document' }> }) {
+  if (!doc.missing?.length && !doc.unread) return null
+  return (
+    <Notice tone="warning" icon={<TriangleAlert className="size-4" aria-hidden="true" />} testId="page-card-missing" className="mt-2">
+      {doc.missing?.length && !doc.unread
+        ? <Trans>Non è completa. Manca: {doc.missing.join(' · ')}</Trans>
+        : <Trans>Salvata, ma non è stato possibile rileggerla.</Trans>}
+    </Notice>
+  )
 }

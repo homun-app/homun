@@ -29,7 +29,7 @@ import {
   botCell, botCellByUser, userCell, memoryEngine, USER_CELL, botCellName,
   enqueueEmbedPending, listAll, MemoryUnavailableError, type EngrammaCell
 } from './engine'
-import { isSafeMemoryId, memorySectionPrompt, estimateTokensOf, type MemoryRecord, type MemoryTier, type MemoryScope } from '../agent/memory'
+import { isSafeMemoryId, memorySectionPrompt, correctionsPrompt, estimateTokensOf, type MemoryRecord, type MemoryTier, type MemoryScope } from '../agent/memory'
 
 export type { MemoryTier, MemoryScope }
 import { db } from '../store/db'
@@ -45,6 +45,8 @@ export interface WriteMemoryNoteInput {
   contaminated?: boolean
   /** turno aperto da un messaggio diretto dell'utente, pulito: stated */
   userTurn?: boolean
+  /** the user corrected how the bot works; kept only with their own clean message */
+  correction?: boolean
 }
 
 export interface UpdateMemoryNoteInput {
@@ -96,7 +98,7 @@ export async function writeMemoryNote(agentId: string, input: WriteMemoryNoteInp
     tags: [input.tier],
     source: input.source,
     confidence,
-    extensions: { 'x-homun': { tier: input.tier, scope } }
+    extensions: { 'x-homun': { tier: input.tier, scope, ...(input.correction && confidence === 'stated' ? { correction: true } : {}) } }
   })
   // l'incorporazione semantica gira in fondo alla coda (solo se c'è il
   // modello); D4 (fase deleghe): la scrittura SPORCA la bandiera, così il
@@ -190,7 +192,7 @@ export function deletedMemoryText(id: string): string {
  * Tappa 4 (correzione): dall'INTERFACCIA la mano dell'utente vale già come
  * conferma — la nota resta attiva col testo nuovo (confirmedByUsersHand).
  */
-export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteInput & { contaminated?: boolean }, opts: WriterOpts = {}): Promise<EngrammaNoteView> {
+export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteInput & { contaminated?: boolean; userTurn?: boolean; correction?: boolean }, opts: WriterOpts = {}): Promise<EngrammaNoteView> {
   const id = String(input.id ?? '')
   const found = await locateMemoryNote(agentId, id, opts)
   if (!found) throw new MemoryNoteError(`Memory "${id}" not found.`, 'NOT_FOUND')
@@ -201,6 +203,14 @@ export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteI
   const scope = found.scope
   const tier: MemoryTier = input.tier === 'core' || input.tier === 'log' ? input.tier : (note.tags.includes('core') ? 'core' : 'log')
   const nextScope: MemoryScope = input.scope === 'agent' || input.scope === 'user' ? input.scope : scope
+
+  // Only the user's own clean message, or their hand in the Memory section, can
+  // make a correction or reword one: otherwise the note goes on as an ordinary one
+  const { correction: was, ...x } = (note.extensions['x-homun'] as Record<string, unknown> | undefined) ?? {}
+  const byOwner = opts.byUser === true || (input.userTurn === true && !input.contaminated)
+  const correction = note.confidence !== 'external' && (byOwner
+    ? was === true || input.correction === true
+    : was === true && input.content === undefined) ? { correction: true } : {}
 
   // cambio di cella: la nota rinasce nell'altra cella, la vecchia diventa
   // lapide (lo scope NON è della nota: è DOVE la nota vive). Una nota in
@@ -213,7 +223,7 @@ export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteI
       tags: [tier],
       source: note.source,
       confidence: input.contaminated ? 'external' : (note.confidence as 'stated' | 'inferred' | 'external'),
-      extensions: { 'x-homun': { ...((note.extensions['x-homun'] as object | undefined) ?? {}), tier, scope: nextScope } }
+      extensions: { 'x-homun': { ...x, tier, scope: nextScope, ...correction } }
     })
     await (await cellFor(agentId, scope, opts.byUser)).delete(found.id)
     born = await confirmedByUsersHand(dst, born, found.state, opts)
@@ -224,14 +234,13 @@ export async function updateMemoryNote(agentId: string, input: UpdateMemoryNoteI
     return born
   }
 
-  const xhomun = (note.extensions['x-homun'] as Record<string, unknown> | undefined) ?? {}
   try {
     const cell = await cellFor(agentId, scope, opts.byUser)
     const patched = await cell.patch(found.id, {
       ...(input.content !== undefined ? { body: String(input.content) } : {}),
       ...(input.tier !== undefined ? { tags: [tier] } : {}),
       ...(input.contaminated || note.confidence === 'external' ? { confidence: 'external' as const } : {}),
-      extensions: { 'x-homun': { ...xhomun, tier, scope: nextScope } }
+      extensions: { 'x-homun': { ...x, tier, scope: nextScope, ...correction } }
     })
     const updated = await confirmedByUsersHand(cell, patched, found.state, opts)
     try {
@@ -327,7 +336,7 @@ export async function memoryScopeOf(agentId: string, id: string): Promise<Memory
 
 /** Una nota ATTIVA come record di Homun (tier dai tag, scope dalla cella). */
 function toRecord(n: EngrammaNoteView, scope: MemoryScope): MemoryRecord {
-  const x = (n.extensions['x-homun'] as { source?: string } | undefined) ?? {}
+  const x = (n.extensions['x-homun'] as { source?: string; correction?: unknown } | undefined) ?? {}
   return {
     id: n.id,
     content: n.body,
@@ -335,7 +344,8 @@ function toRecord(n: EngrammaNoteView, scope: MemoryScope): MemoryRecord {
     scope,
     source: x.source === 'user' || x.source === 'template' ? x.source : 'agent',
     createdAt: Date.parse(n.createdAt),
-    updatedAt: Date.parse(n.updatedAt)
+    updatedAt: Date.parse(n.updatedAt),
+    ...(x.correction === true && n.confidence !== 'external' ? { correction: true } : {})
   }
 }
 
@@ -363,11 +373,13 @@ export async function listActiveMemoryRecords(agentId: string): Promise<MemoryRe
  * ogni altro errore lascia la sezione vuota (la memoria non deve mai rompere
  * il turno).
  */
-export async function buildMemorySection(agentId: string): Promise<string> {
+export async function buildMemorySection(agentId: string, mission = false): Promise<string> {
   try {
+    // A team job sees how the user wants the work done, never the other notes
+    if (mission) return correctionsPrompt(await listActiveMemoryRecords(agentId))
     return memorySectionPrompt(await listActiveMemoryRecords(agentId))
   } catch (e) {
-    if (e instanceof MemoryUnavailableError) return MEMORY_UNAVAILABLE_SECTION
+    if (!mission && e instanceof MemoryUnavailableError) return MEMORY_UNAVAILABLE_SECTION
     return ''
   }
 }

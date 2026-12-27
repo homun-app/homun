@@ -62,7 +62,8 @@ export const memoryDefs: ToolDef[] = [
         id: { type: 'string', description: 'Memory id (for update/delete)' },
         content: { type: 'string', description: 'The memory content (for write/update)' },
         tier: { type: 'string', enum: ['core', 'log'], description: "core = stable fact, log = operating rule" },
-        scope: { type: 'string', enum: ['agent', 'user'], description: "agent = this bot only (default), user = all bots" }
+        scope: { type: 'string', enum: ['agent', 'user'], description: "agent = this bot only (default), user = all bots" },
+        correction: { type: 'boolean', description: 'true if the user corrected your work: a rule for later jobs, team ones too. No personal details' }
       },
       required: ['action', 'content', 'tier']
     }
@@ -112,7 +113,9 @@ export const memoryDefs: ToolDef[] = [
 export /** Azione su una memoria (update_memory e update_state target 'memory'). */
 async function runMemoryAction(agentId: string, input: Record<string, unknown>, ctx: ToolTurnContext = {}): Promise<ToolExecResult> {
   const action = String(input.action ?? 'write')
-  const tier: MemoryTier = input.tier === 'core' ? 'core' : 'log'
+  const correction = input.correction === true && ctx.userTurn === true
+  // A correction must be there every time, not only when the words match
+  const tier: MemoryTier = input.tier === 'core' || correction ? 'core' : 'log'
   const scope: MemoryScope | undefined = input.scope === 'user' ? 'user' : input.scope === 'agent' ? 'agent' : undefined
   try {
     if (action === 'write') {
@@ -125,7 +128,8 @@ async function runMemoryAction(agentId: string, input: Record<string, unknown>, 
         ...(scope ? { scope } : {}),
         source,
         contaminated: ctx.contaminated === true,
-        userTurn: ctx.userTurn === true
+        userTurn: ctx.userTurn === true,
+        ...(correction ? { correction } : {})
       })
       // fase memoria-engramma: ciò che il bot scrive in un turno contaminato
       // nasce in quarantena e NON esce nei richiami finché l'utente non
@@ -136,15 +140,17 @@ async function runMemoryAction(agentId: string, input: Record<string, unknown>, 
           meta: { memoryId: note.id, quarantined: true }
         }
       }
-      return { output: `Memory created (id ${note.id.slice(-8)}, tier ${tier}, scope ${scope ?? 'agent'}).`, meta: { memoryId: note.id } }
+      return { output: `Memory created (id ${note.id.slice(-8)}, tier ${tier}, scope ${scope ?? 'agent'}).${correction ? ' It holds from your next job on.' : ''}`, meta: { memoryId: note.id } }
     }
     if (action === 'update') {
       const note = await updateMemoryNote(agentId, {
         id: String(input.id ?? ''),
         ...(input.content !== undefined ? { content: String(input.content) } : {}),
-        ...(input.tier === 'core' || input.tier === 'log' ? { tier: input.tier as MemoryTier } : {}),
+        ...(input.tier === 'core' || input.tier === 'log' || correction ? { tier } : {}),
         ...(scope ? { scope } : {}),
-        ...(ctx.contaminated ? { contaminated: true } : {})
+        ...(ctx.contaminated ? { contaminated: true } : {}),
+        ...(ctx.userTurn ? { userTurn: true } : {}),
+        ...(correction ? { correction } : {})
       })
       // regola del motore: la riscrittura CONSERVA lo stato — una nota in
       // quarantena resta in attesa dell'utente, e il result lo dice. Dal

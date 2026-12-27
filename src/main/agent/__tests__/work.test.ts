@@ -50,6 +50,9 @@ it('learns fixed strategies only once, without any raw page text, and keeps nati
     observation(4,'',{libraryRead:5,libraryReadVersion:2})],1,new Set()).phase).toBe('verified')
   expect(verifyWork('Crea un documento','Salvato',[observation(3,'',{libraryCard:{id:5,version:2}}),
     observation(4,'',{libraryRead:5,libraryReadVersion:1})],1,new Set()).phase).toBe('unverified')
+  // Read back, but a part asked for is not there
+  expect(verifyWork('Crea un documento','Salvato',[observation(3,'',{libraryCard:{id:5,version:2,missing:['i costi']}}),
+    observation(4,'',{libraryRead:5,libraryReadVersion:2})],1,new Set()).phase).toBe('unverified')
   expect(verifyWork('Scrivi il file','Salvato',[observation(3,'',{fileReadBack:true})],1,new Set()).phase).toBe('verified')
 })
 
