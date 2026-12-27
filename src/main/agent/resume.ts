@@ -188,7 +188,7 @@ export function resumedExternalEvidence(entries: TranscriptEntry[], opening: num
     }
     if (e.kind !== 'tool-result' || e.role !== 'system') continue
     const skill = typeof m.callId === 'string' && skills.delete(m.callId)
-    if (m.mcpEvidence === true || m.libraryTainted) return true
+    if (m.mcpEvidence === true || m.libraryTainted || m.externalData === true) return true
     if (m.webEvidence === true &&
         (skill || m.thirdParty === true || m.browserPage === true || m.webContent === true)) return true
   }

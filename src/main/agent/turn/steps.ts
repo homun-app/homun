@@ -4782,6 +4782,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             readsExternalFile(String(input.command ?? input.path ?? ''), output)) {
           if (call.name === 'run-command') followExternalFile(String(input.command ?? ''))
           finalOutput = formatExternalDataEvidence('file', finalOutput)
+          meta.externalData = true
           if (!st.contaminated) {
             for (const tk of [...ctx.run.turnAllows]) if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)
             ctx.run.turnGrantEpoch++
@@ -4794,6 +4795,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // report, non diventa "fidata" quando un altro bot legge il report
         if (call.name === 'read_api') {
           finalOutput = formatExternalDataEvidence('read_api', finalOutput)
+          meta.externalData = true
           ctx.run.turnAllows.clear()
           ctx.run.turnGrantEpoch++
           st.contaminated = true

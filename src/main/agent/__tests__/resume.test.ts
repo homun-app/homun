@@ -139,6 +139,8 @@ describe('resuming external evidence', () => {
     expect(resumed([start, call('web_search'), evidence])).toBe(false)
     expect(resumed([start, call('read_document'), { ...result, meta: { libraryRead: 'doc-1' } }])).toBe(false)
     expect(resumed([start, { ...result, meta: { webEvidence: true, webContent: true } }])).toBe(true)
+    // A file from a site, read before the interruption
+    expect(resumed([start, { ...result, meta: { callId: 'b', externalData: true } }])).toBe(true)
   })
 
   it('cannot borrow another task, mission, agent, job or a result below the access floor', () => {
