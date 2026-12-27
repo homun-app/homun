@@ -83,6 +83,10 @@ it.runIf(process.env.HOMUN_REPLAY)('lets Confirm go without asking only on a cou
       <input type="password" value="segreto"><input type="hidden" value="x"><button id="it">Cerca</button></form>`))
       .toEqual(['Da: Milano', 'A: empty', 'Orario: Seleziona orario 0:00', 'Persone: 2 persone', 'Solo diretti: on'])
     expect(await facts('<div><div><select aria-label="Ora"><option>19:00</option></select><input aria-label="Dove" value="Napoli"></div><button id="it">Andiamo</button></div>')).toEqual(['Ora: 19:00', 'Dove: Napoli'])
+    // A date and the travellers can be buttons that open a panel: what they hold is their value
+    expect(await facts(`<form><input aria-label="Da" value="Milano"><label for="d">Andata</label><input type="button" role="combobox" id="d" value="04 Gen 2027">
+      <label for="p">Passeggeri</label><input type="button" role="combobox" id="p" value="1 Giovane"><label for="r">Ritorno</label><input type="button" role="combobox" id="r" value="">
+      <input type="button" value="Azzera"><button id="it">Cerca</button></form>`)).toEqual(['Da: Milano', 'Andata: 04 Gen 2027', 'Passeggeri: 1 Giovane', 'Ritorno: empty'])
     expect(await facts('<main><button id="it">Cerca</button></main>')).toBeNull()
   } finally {
     if (child.connected) child.send('quit')

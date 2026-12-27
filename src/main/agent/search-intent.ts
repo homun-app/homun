@@ -134,7 +134,7 @@ export const formFactsProbe = String.raw`el => {
   const seen = x => x.getClientRects().length > 0
   const flat = s => (s || '').replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim()
   const controls = box => [...box.querySelectorAll('input,select,textarea,button,[role=combobox],[role=button],[role=checkbox],[role=radio],[role=switch]')]
-  const field = x => x.matches('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')
+  const field = x => x.matches('input:not([type=hidden]):not([type=submit]):not([type=button]),input[role=combobox],select,textarea')
   let box = el.form || el.closest('form,[role=search]')
   for (let up = el.parentElement, i = 0; !box && up && up !== document.body && i < 8; i++, up = up.parentElement) if (controls(up).filter(x => field(x) && seen(x)).length > 1) box = up
   if (!box) return null
