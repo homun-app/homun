@@ -7,3 +7,6 @@ export type CopySeen = { digest: string; createdAt: string; existing: boolean; n
 export type CopyOpened = { status: 'created' | 'existing'; waiting: number
   /** The files are safe here and reach the bots' computer when it is on. */
   filesLater?: true }
+
+/** In the message of the error for a copy made by a later Homun, whose content this one does not know. */
+export const NEWER_COPY = 'COPY_FROM_NEWER_HOMUN'

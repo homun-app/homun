@@ -207,6 +207,21 @@ it('still opens a copy of the first version, and says which archived assistants 
   expect(await importCopy(folder, seen.digest)).toEqual({ status: 'created', waiting: 0 })
 })
 
+it('a copy of a later version says so, and one with words said to one bot of a team is not of the second version', async () => {
+  await office()
+  const plain = await exportCopy(target())
+  const file = join(plain.folder, 'homun.json'), made = JSON.parse(readFileSync(file, 'utf8'))
+  expect(made.version).toBe(2)
+  writeFileSync(file, JSON.stringify({ ...made, version: 4, more: true }))
+  await expect(previewCopy(plain.folder)).rejects.toThrow('COPY_FROM_NEWER_HOMUN')
+  const group = listGroups()[0]!, ugo = listAgents().find(a => a.name === 'Ugo')!
+  addGroupMessage({ groupId: group.id, authorKind: 'user', authorId: null, authorName: 'x', text: 'Solo per te', depth: 0, to: ugo.id })
+  const { folder } = await exportCopy(target())
+  expect(JSON.parse(readFileSync(join(folder, 'homun.json'), 'utf8')).version).toBe(3)
+  await profile()
+  expect(await previewCopy(folder)).toMatchObject({ squads: 1 })
+})
+
 it('recognises keys and passwords as people and programs write them', () => {
   for (const yes of ['-----BEGIN PGP PRIVATE KEY BLOCK-----', 'AKIAABCDEFGHIJKLMNOP', 'DB_PASSWORD=x1', 'AWS_SECRET_ACCESS_KEY=x1', '{"password": "x1"}', 'pwd: x1']) expect(looksSecret(yes)).toBe(true)
   for (const no of ['Ho cambiato la password ieri.', 'Il token scade a marzo', '-----BEGIN PGP PUBLIC KEY BLOCK-----']) expect(looksSecret(no)).toBe(false)

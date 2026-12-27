@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { Plural, Trans } from '@lingui/react/macro'
 import type { CopyMade, CopySeen } from '../../../../shared/types'
+import { NEWER_COPY } from '../../../../shared/types/copy'
 import { api } from '../../store'
 import { Button } from '../ui/button'
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog'
@@ -28,7 +29,7 @@ export function OfficeCopy() {
   const [busy, setBusy] = useState<'save' | 'review' | 'open'>()
   const [made, setMade] = useState<CopyMade>()
   const [seen, setSeen] = useState<CopySeen>()
-  const [status, report] = useState<'unsaved' | 'invalid' | 'created' | 'existing' | 'failed'>()
+  const [status, report] = useState<'unsaved' | 'invalid' | 'newer' | 'created' | 'existing' | 'failed'>()
   const [waiting, setWaiting] = useState(0)
   const [later, setLater] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -48,13 +49,14 @@ export function OfficeCopy() {
         report(opened.status)
         setSeen(undefined)
       }
-    } catch { report(step === 'save' ? 'unsaved' : step === 'review' ? 'invalid' : 'failed') }
+    } catch (e) { report(step === 'save' ? 'unsaved' : String(e).includes(NEWER_COPY) ? 'newer' : step === 'review' ? 'invalid' : 'failed') }
     finally { setBusy(undefined) }
   }
 
   const message = status && <Text role="status" size="small" tone={status === 'created' || status === 'existing' ? 'ok' : 'destructive'} data-testid="copy-status">
     {status === 'unsaved' ? <Trans>Copia non salvata. Controlla lo spazio e la cartella, poi riprova.</Trans>
       : status === 'invalid' ? <Trans>Questa cartella non è una copia di Homun, oppure è incompleta o modificata.</Trans>
+      : status === 'newer' ? <Trans>Questa copia è stata fatta con una versione più recente di Homun. Aggiorna Homun e riprova.</Trans>
       : status === 'created' ? <><Trans>Copia aperta. Trovi gli assistenti nella barra laterale.</Trans>{waiting > 0 && <>{' '}<Plural value={waiting} one="# ricordo attende la tua conferma in Memoria." other="# ricordi attendono la tua conferma in Memoria." /></>}{later && <>{' '}<Trans>I file arrivano nel computer degli assistenti appena si accende.</Trans></>}</>
       : status === 'existing' ? <Trans>Questa copia è già stata aperta qui.</Trans>
       : <Trans>Copia non aperta. Qui non è cambiato niente. Controlla lo spazio e riprova.</Trans>}
