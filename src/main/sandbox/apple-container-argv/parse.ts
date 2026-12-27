@@ -42,6 +42,11 @@ export function appleBoxStateFromLsJson(stdout: string, container: string): 'run
   return 'missing'
 }
 
+/** Names of the running containers other than ours, from the same list; null when it cannot be read. */
+export function appleOtherRunningFromLsJson(stdout: string, container: string): string[] | null {
+  return appleLsJsonIds(stdout)?.filter(id => id !== container && appleBoxStateFromLsJson(stdout, id) === 'running') ?? null
+}
+
 /** Il riferimento dell'immagine NORMALIZZATO (PURO): via il prefisso docker.io/library/. */
 export function normalizeAppleImageRef(ref: string): string {
   return ref.startsWith('docker.io/library/') ? ref.slice('docker.io/library/'.length) : ref

@@ -205,6 +205,17 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       return engineStatus()
     },
     /**
+     * «Ripristina»: answers at once, the outcome arrives with the `box` event.
+     * The names are the containers the person saw and agreed to stop.
+     */
+    'box:network-repair': async ([names]) => {
+      const { repairBoxNetwork } = await import('../../main/sandbox/box-network')
+      const consented = Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : undefined
+      void repairBoxNetwork({ manual: true, ...(consented ? { consented } : {}) })
+        .catch((e) => console.error('[box-network] repair:', e))
+      return { ok: true }
+    },
+    /**
      * «Accendi» il servizio del motore Apple: `container system start
      * --disable-kernel-install` — il kernel NON si scarica mai di nascosto.
      */

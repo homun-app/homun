@@ -45,7 +45,9 @@ import {
 } from '../sandbox'
 import { boxNetworkGateway, boxNetworkSubnet, ensureAppleBoxNetwork } from '../sandbox/apple-container-engine'
 import { uiError, UI } from '../ui-language'
-import { ensureBrowserProxy, ensureBrowserProxyGateway } from './browser-proxy'
+import { ui, UiError } from '../../shared/ui-text'
+import { boxNetworkMissing, repairBoxNetwork } from '../sandbox/box-network'
+import { ensureBrowserProxy, ensureBrowserProxyGateway, BROWSER_PROXY_GATEWAY_FAILED_MESSAGE } from './browser-proxy'
 // BRB1 (fase browser-riavvio-box): i parse puri del pid file col boot_id e
 // dell'uscita della lettura pid+boot (un solo exec)
 import { parseBrowserPidFile, parsePidBootRead } from './shells'
@@ -284,6 +286,10 @@ export async function closeBrowser(agentId: string): Promise<void> {
   await retire(agentId, s.client)
 }
 
+export async function closeAllBrowsers(): Promise<void> {
+  await Promise.all([...sessions.keys()].map(closeBrowser))
+}
+
 function touchSession(agentId: string, s: BrowserSession): void {
   s.lastActionAt = Date.now()
   armCloseTimer(agentId, s)
@@ -414,6 +420,32 @@ export async function killBrowserOrphans(agentIds: ReadonlyArray<string>): Promi
  */
 const sessionFlights = new Map<string, Promise<BrowserSession>>()
 
+/**
+ * The way out for the browsers. If the bots' network fell, repair it once and
+ * try again; otherwise say why the browser cannot start. Only a bot asking
+ * from its own turn is left out of "somebody is working": a person opening
+ * the screen must not stop what that same bot is doing.
+ */
+async function openGateway(agentId: string, address: () => Promise<{ gw: string; subnet: string }>): Promise<number> {
+  const listen = async (): Promise<number> => {
+    const { gw, subnet } = await address()
+    return (await ensureBrowserProxyGateway(gw, subnet)).port
+  }
+  try {
+    return await listen()
+  } catch (e) {
+    if (!(e instanceof Error) || e.message !== BROWSER_PROXY_GATEWAY_FAILED_MESSAGE || !boxNetworkMissing()) throw e
+    const result = await repairBoxNetwork(toolSignal.getStore() ? { requester: agentId } : {})
+    if (result === 'ok') return await listen()
+    const [reason, text] = result === 'waiting'
+      ? ['The bots\' network is down. Homun will restore it as soon as the other work on the computer ends.', UI.boxNetworkWaiting]
+      : result === 'consent'
+        ? ['The bots\' network is down. The user must agree to the repair in the Computer panel, Screen tab.', UI.boxNetworkConsent]
+        : ['The bots\' network is down and the automatic repair did not work. The user can retry in the Computer panel, Screen tab.', UI.boxNetworkFailed]
+    throw new UiError(`${BROWSER_PROXY_GATEWAY_FAILED_MESSAGE}. ${reason}`, ui(text))
+  }
+}
+
 async function startBrowserSession(agentId: string): Promise<BrowserSession> {
   if (sessions.size >= BROWSERS_PER_BOX_MAX) {
     throw new Error(`Limit reached: at most ${BROWSERS_PER_BOX_MAX} browsers at the same time per computer (Chromium is heavy and the computer has shared memory). Close one with browser_close or try again later.`)
@@ -490,19 +522,20 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     // MAI un browser avviato verso un proxy irraggiungibile (il difetto dal
     // vivo: warn e via, il bot vedeva «No internet» e non capiva)
     if (requireBoxEngine().id === 'apple-container' && sandboxNetwork() === 'bridge') {
-      let gw = boxNetworkGateway()
-      let subnet = boxNetworkSubnet()
-      if (!gw || !subnet) {
-        await ensureAppleBoxNetwork(runDockerRaw, 'bridge')
-        gw = boxNetworkGateway()
-        subnet = boxNetworkSubnet()
-      }
-      if (!gw || !subnet) {
-        console.error(`[browser] gateway o sottorete di homun-box non noti nemmeno dopo la rilettura (gateway=${boxNetworkGateway()} sottorete=${boxNetworkSubnet()}): il browser del box resterebbe senza proxy, non parte`)
-        throw uiError(UI.browserBoxNetwork)
-      }
-      const listen = await ensureBrowserProxyGateway(gw, subnet)
-      proxyPort = listen.port
+      proxyPort = await openGateway(agentId, async () => {
+        let gw = boxNetworkGateway()
+        let subnet = boxNetworkSubnet()
+        if (!gw || !subnet) {
+          await ensureAppleBoxNetwork(runDockerRaw, 'bridge')
+          gw = boxNetworkGateway()
+          subnet = boxNetworkSubnet()
+        }
+        if (!gw || !subnet) {
+          console.error(`[browser] gateway o sottorete di homun-box non noti nemmeno dopo la rilettura (gateway=${boxNetworkGateway()} sottorete=${boxNetworkSubnet()}): il browser del box resterebbe senza proxy, non parte`)
+          throw uiError(UI.browserBoxNetwork)
+        }
+        return { gw, subnet }
+      })
     }
     const w = await runDockerRaw(requireBoxEngine().argv.browserWritable(BOX_CONTAINER), { timeoutMs: 15_000 })
     if (w.exitCode !== 0) {
@@ -733,6 +766,7 @@ export async function fieldIsCredentialRef(agentId: string, ref: string): Promis
  * gate del modello: la fa il daemon, come i probe).
  */
 export async function ensureBrowserForScreen(agentId: string): Promise<void> {
+  if (boxNetworkMissing()) await closeBrowser(agentId)
   const session = await getBrowserSession(agentId)
   if (session.url) return
   try {
@@ -961,6 +995,8 @@ return { element: { role: roleOf(el), name: nameOf(el), text: cut(el.innerText |
  * azioni ricevono il result che dice di riaprire la pagina.
  */
 export async function callBrowserTool(agentId: string, tool: string, input: Record<string, unknown>): Promise<BrowserToolResult> {
+  // A browser left open from before the network fell reaches nothing: start over
+  if (tool === 'browser_open' && boxNetworkMissing()) await closeBrowser(agentId)
   try {
     return await runBrowserTool(agentId, tool, input)
   } catch (e) {

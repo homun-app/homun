@@ -629,6 +629,11 @@ export function disconnectServer(id: string): void {
   refreshServerClient(id)
 }
 
+/** The computer is about to restart: its connector processes die with it, so drop their clients first. */
+export function closeBoxServers(): void {
+  for (const [id, hit] of cache) if (hit.config.box) refreshServerClient(id)
+}
+
 export function refreshServerClient(id: string): void {
   pendingDiscovery.get(id)?.clear()
   pendingDiscovery.delete(id)

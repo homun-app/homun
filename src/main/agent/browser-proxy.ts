@@ -20,6 +20,7 @@ import * as http from 'node:http'
 import * as net from 'node:net'
 import { lookup } from 'node:dns/promises'
 import ipaddr from 'ipaddr.js'
+import { hostHasAddress } from '../sandbox/box-network'
 import { isForbiddenIp, literalHostIp, loopbackAllowedForTests } from './web-guard'
 
 export type ProxyDecision =
@@ -335,11 +336,20 @@ function tryListen(server: http.Server, host: string, port: number): Promise<{ o
   })
 }
 
+/** The connections of the second listener: on a fallen network they never close by themselves. */
+const gatewaySockets = new Set<net.Socket>()
+
+/** The bots' computer is about to restart: the listener reopens with the next browser. */
+export async function closeBrowserProxyGateway(): Promise<void> {
+  await closeGatewayListen()
+}
+
 /** BR2: chiude il secondo ascolto (cambio gateway o reset dei test). */
 async function closeGatewayListen(): Promise<void> {
   const s = gatewayServer
   gatewayServer = null
   gatewayListen = null
+  for (const socket of gatewaySockets) socket.destroy()
   if (s) await new Promise<void>((resolve) => s.close(() => resolve()))
 }
 
@@ -362,12 +372,14 @@ async function closeGatewayListen(): Promise<void> {
 export async function ensureBrowserProxyGateway(
   host: string,
   subnet: string,
-  opts: { attempts?: number; baseDelayMs?: number } = {}
+  opts: { attempts?: number; baseDelayMs?: number; hasAddress?: (ip: string) => boolean } = {}
 ): Promise<GatewayProxyListen> {
   const attempts = opts.attempts ?? 4
   const baseDelayMs = opts.baseDelayMs ?? 250
-  // già aperto su questo gateway con questa sottorete: tutto a posto
-  if (gatewayServer && gatewayListen && gatewayListen.host === host && gatewayListen.subnet === subnet) {
+  // già aperto su questo gateway con questa sottorete: tutto a posto, purché
+  // l'indirizzo sia ANCORA sul Mac (the listener outlives a fallen network)
+  if (gatewayServer && gatewayListen && gatewayListen.host === host && gatewayListen.subnet === subnet &&
+    (opts.hasAddress ?? hostHasAddress)(host)) {
     return gatewayListen
   }
   // gateway o sottorete cambiate (rete ricreata): il vecchio ascolto si chiude
@@ -377,6 +389,8 @@ export async function ensureBrowserProxyGateway(
   // il filtro d'ingresso: SOLO la sottorete del box, chiusura subito (il log
   // non porta dati della richiesta: solo l'esito)
   server.on('connection', (socket: net.Socket) => {
+    gatewaySockets.add(socket)
+    socket.once('close', () => gatewaySockets.delete(socket))
     if (!gatewayClientAllowed(socket.remoteAddress, subnet)) {
       console.log('[browser-proxy] connessione al secondo ascolto chiusa: indirizzo fuori dalla rete del box')
       socket.destroy()

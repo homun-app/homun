@@ -4928,6 +4928,34 @@ msgstr "The box did not start, the terminal is unavailable: try again."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.boxNetworkWaiting"
+msgstr "The bots’ network went down. Something is still running on their computer: I will restore it as soon as that ends."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkRepairing"
+msgstr "The bots’ network went down: I am restoring it."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkConsent"
+msgstr "The bots’ network went down. To restore it I also have to stop other programs: you decide in the bot’s Screen tab."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkFailed"
+msgstr "The bots’ network went down and I could not restore it. You can try again, or restart your Mac."
+
+#: src/renderer/src/components/BoxNetworkNotice.tsx
+msgid "Ferma e ripristina"
+msgstr "Stop them and restore"
+
+#: src/renderer/src/components/BoxNetworkNotice.tsx
+msgid "La rete dei bot è caduta. Per ripristinarla devo fermare anche: {names}."
+msgstr "The bots’ network went down. To restore it I also have to stop: {names}."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.browserBoxNetwork"
 msgstr "The bot computer’s browser cannot reach Homun’s network"
 

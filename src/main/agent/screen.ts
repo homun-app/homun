@@ -581,6 +581,9 @@ export function userControlActive(agentId: string): boolean {
   return [...conns].some((c) => c.agentId === agentId && c.mode === 'control')
 }
 
+/** Somebody is at a bot's screen, or a bot is waiting for them there. */
+export const screenInUse = (): boolean => takeovers.size > 0 || [...conns].some(c => c.mode === 'control')
+
 // ---- il tick (scadenze): lo chiama lo scheduler del daemon ogni 30 s ----
 
 /**

@@ -41,6 +41,10 @@ const { callBrowserTool, resetBrowserForTests } = await import('../browser')
 const { resetBrowserProxyForTests } = await import('../browser-proxy')
 const { formatUi, ui } = await import('../../../shared/ui-text')
 const { UI } = await import('../../../shared/ui-messages')
+const { initBoxNetwork, resetBoxNetworkForTests } = await import('../../sandbox/box-network')
+const { ensureBoxContainer } = await import('../../sandbox/index')
+const { BrowserFailures } = await import('../work')
+const { UiError } = await import('../../../shared/ui-text')
 
 /** L'uscita di un network inspect nella FORMA VERA, col gateway scelto. */
 const netJson = (gateway: string | null, subnet: string | null): string =>
@@ -135,5 +139,41 @@ describe('BRV4: gateway assente col motore Apple in bridge — rilettura, poi pa
     expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('homun-box'))
     errSpy.mockRestore()
     warnSpy.mockRestore()
+  }, 60_000)
+})
+
+describe('the network fell while the computer was on', () => {
+  afterEach(() => resetBoxNetworkForTests())
+  // 192.0.51.1 is not an address of this machine, exactly like a fallen gateway
+  const fallen = (busy: boolean) => {
+    const calls: string[][] = []
+    let healed = false
+    setDockerRunnerForTests(runner(join(TMP, `cli-fallen-${++seq}.jsonl`), () =>
+      healed ? netJson('127.0.0.1', '127.0.0.0/8') : netJson('192.0.51.1', '192.0.51.0/24'), calls))
+    initBoxNetwork({
+      applies: () => true, gateway: boxNetworkGateway, hasAddress: ip => ip === '127.0.0.1', boxRunning: async () => true,
+      busy: () => busy, otherContainers: async () => [], closeIdle: async () => undefined,
+      stopBox: async () => { calls.push(['stop']); healed = true; setBoxNetworkGateway(null) },
+      startBox: ensureBoxContainer, restartEngine: async () => undefined, sleep: async () => undefined
+    })
+    return calls
+  }
+
+  it('the browser that was asked for starts after the repair', async () => {
+    const calls = fallen(false)
+    await callBrowserTool('agent_fallen_a', 'browser_open', { url: 'https://example.com/' }).catch(() => undefined)
+    const stop = calls.findIndex(a => a[0] === 'stop')
+    expect(stop).toBeGreaterThan(-1)
+    expect(calls.findIndex(isBrowserWritable)).toBeGreaterThan(stop)
+  }, 60_000)
+
+  it('with other work going on it stops nothing and says it is waiting', async () => {
+    const calls = fallen(true)
+    const err = await callBrowserTool('agent_fallen_b', 'browser_open', { url: 'https://example.com/' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(UiError)
+    expect(formatUi((err as InstanceType<typeof UiError>).uiText, 'it')).toBe(formatUi(ui(UI.boxNetworkWaiting), 'it'))
+    expect(calls.some(a => a[0] === 'stop')).toBe(false)
+    // another site would fail the same way: the bot stops trying addresses
+    expect(new BrowserFailures().observe(err, false)).toBe(true)
   }, 60_000)
 })

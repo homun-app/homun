@@ -361,6 +361,7 @@ const api: SandbotApi = {
   boxSpacePrune: () => ipcRenderer.invoke('box:space-prune'),
   /** CC2 (fase computer-card): lo stato del box (la RPC RILEGGE e risponde) */
   boxRuntime: () => ipcRenderer.invoke('box:runtime'),
+  boxNetworkRepair: (consented) => ipcRenderer.invoke('box:network-repair', consented),
   memoryModelRemove: () => ipcRenderer.invoke('memory:model-remove'),
   // fase box-container (BX4): il motore nelle Impostazioni
   boxEngineStatus: () => ipcRenderer.invoke('box:engine-status'),

@@ -568,6 +568,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       run: (argv, opts) => runDockerRaw(argv, opts),
       boxMode: () => sandboxMode() === 'box'
     })
+    const { wireBoxNetwork } = await import('./box-network')
+    wireBoxNetwork(database)
     void boxRuntimeMod.refreshBoxRuntime().catch((e) => console.error('[sandbotd] lettura dello stato del box:', e))
   }
 
@@ -1141,6 +1143,9 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       try {
         const boxRuntimeMod = await import('../main/sandbox/box-runtime')
         await boxRuntimeMod.tickBoxRuntime(Date.now(), server.hasUi())
+        // not awaited: a repair can take minutes and routines must keep their time
+        const { tickBoxNetwork } = await import('../main/sandbox/box-network')
+        void tickBoxNetwork().catch((e) => console.error('[sandbotd] rete del box:', e))
       } catch (e) {
         console.error('[sandbotd] stato del box:', e)
       }

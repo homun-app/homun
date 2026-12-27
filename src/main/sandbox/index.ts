@@ -32,6 +32,7 @@ import { activeBoxEngine, requireBoxEngine, resolveBoxEngine, ensureAppleService
 import { boxShellEgress } from './box-egress'
 // CC2 (fase computer-card): lo stato del box in memoria (evento `box` alla UI)
 import { setBoxRuntime, refreshBoxRuntime } from './box-runtime'
+import { boxNetworkRepairDone } from './box-network'
 // OBD3 (fase onboarding-b-dettagli): il parse PURO dell'avanzamento del build
 import { parseBuildProgress } from './build-progress'
 import { keepEndLines } from '../../shared/keep-ends'
@@ -698,6 +699,9 @@ async function isolationFailClosed(cause: unknown): Promise<never> {
  */
 export const BOX_PREPARING_MESSAGE = 'Il computer del bot si sta ancora preparando.'
 
+/** An image build is running: it lives in the same engine as the computer. */
+export const boxImageBuilding = (): boolean => boxImageBuild !== null
+
 /** OB4: la fase della preparazione (setting box.setup) CORRE adesso? (pura) */
 export function boxSetupRunningOf(phase: string | null | undefined): boolean {
   return phase !== null && phase !== undefined &&
@@ -705,6 +709,7 @@ export function boxSetupRunningOf(phase: string | null | undefined): boolean {
 }
 
 export async function ensureBoxContainer(): Promise<void> {
+  await boxNetworkRepairDone()
   try {
     await ensureBoxContainerUnchecked()
   } catch (e) {

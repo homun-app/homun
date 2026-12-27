@@ -542,6 +542,8 @@ export interface SandbotApi {
   boxSpacePrune(): Promise<{ ok: boolean; error?: string; freedBytes?: number | null }>
   /** CC2 (fase computer-card): lo stato del box (la RPC rilegge e risponde). */
   boxRuntime(): Promise<BoxRuntime>
+  /** Restore the bots' network; `consented` names the other containers the person agreed to stop. */
+  boxNetworkRepair(consented?: string[]): Promise<{ ok: boolean }>
   memoryModelRemove(): Promise<{ freedBytes: number }>
   // fase box-container (BX4): il motore del computer dei bot
   boxEngineStatus(): Promise<EngineStatusInfo>

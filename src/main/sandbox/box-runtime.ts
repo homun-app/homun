@@ -19,7 +19,7 @@
 // indovina: stato unknown, alla prossima lettura si vede com'è davvero.
 import { activeBoxEngine } from './engine'
 import { BOX_CONTAINER, dockerContainerRunningArgv } from './docker-argv'
-import type { BoxRuntime, SandbotEvent } from '../../shared/types'
+import type { BoxNetworkIssue, BoxRuntime, SandbotEvent } from '../../shared/types'
 
 /** La rilettura periodica dello stato (solo con la UI connessa). */
 export const BOX_RUNTIME_REFRESH_MS = 60_000
@@ -71,7 +71,15 @@ export function boxRuntime(): BoxRuntime {
  */
 export function setBoxRuntime(state: BoxRuntime['state']): void {
   if (runtime.state === state) return
-  runtime = { state, since: deps.now() }
+  runtime = { ...runtime, state, since: deps.now() }
+  deps.emit({ type: 'box', runtime })
+}
+
+/** The bots' network trouble, null when it is fine. Like the state, the event leaves only on a change. */
+export function setBoxNetwork(network: BoxNetworkIssue | null): void {
+  if (JSON.stringify(runtime.network ?? null) === JSON.stringify(network)) return
+  const { network: _old, ...rest } = runtime
+  runtime = network ? { ...rest, network } : rest
   deps.emit({ type: 'box', runtime })
 }
 

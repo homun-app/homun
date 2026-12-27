@@ -4928,6 +4928,34 @@ msgstr "Il box non è partito, il terminale non è disponibile: riprova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.boxNetworkWaiting"
+msgstr "La rete dei bot è caduta. C'è un lavoro in corso sul loro computer: la ripristino appena finisce."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkRepairing"
+msgstr "La rete dei bot è caduta: la sto ripristinando."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkConsent"
+msgstr "La rete dei bot è caduta. Per ripristinarla devo fermare anche altri programmi: scegli tu nella scheda Schermo del bot."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "notice.boxNetworkFailed"
+msgstr "La rete dei bot è caduta e non sono riuscito a ripristinarla. Puoi riprovare, oppure riavviare il Mac."
+
+#: src/renderer/src/components/BoxNetworkNotice.tsx
+msgid "Ferma e ripristina"
+msgstr "Ferma e ripristina"
+
+#: src/renderer/src/components/BoxNetworkNotice.tsx
+msgid "La rete dei bot è caduta. Per ripristinarla devo fermare anche: {names}."
+msgstr "La rete dei bot è caduta. Per ripristinarla devo fermare anche: {names}."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.browserBoxNetwork"
 msgstr "Il browser del computer del bot non riesce a raggiungere la rete di Homun"
 

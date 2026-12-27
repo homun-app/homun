@@ -23,7 +23,7 @@ export { APPLE_BOX_NETWORK, APPLE_BOX_ISOLATED_NETWORK, appleNetworkOf, appleNet
 export { appleSystemStartArgv, appleKernelSetRecommendedArgv, appleVersionArgv, appleSystemStatusArgv, appleSystemStatusJsonArgv, parseSystemStatusJson, parseSystemStatusTable, parseSystemStatus } from './apple-container-argv/system'
 export type { SystemStatusParsed } from './apple-container-argv/system'
 export { applePsArgv, appleStartArgv, appleStopArgv, appleBoxRunArgv, appleBoxRmArgv, APPLE_ISOLATE_LINK_DOWN_SH, appleIsolateLinkDownArgv, APPLE_ISOLATION_CHECK_SH, appleIsolationCheckArgv, appleBoxInspectArgv, appleBoxWritableArgv } from './apple-container-argv/box'
-export { appleLsJsonIds, appleBoxStateFromLsJson, normalizeAppleImageRef, parseAppleBoxInspect, appleVolumeNamesFromLsJson, appleImageSizeBytesFromInspect } from './apple-container-argv/parse'
+export { appleLsJsonIds, appleBoxStateFromLsJson, appleOtherRunningFromLsJson, normalizeAppleImageRef, parseAppleBoxInspect, appleVolumeNamesFromLsJson, appleImageSizeBytesFromInspect } from './apple-container-argv/parse'
 export type { AppleBoxInspect } from './apple-container-argv/parse'
 export { appleEnsureHomeArgv, appleImageInspectArgv, appleImageSizeArgv, appleBuildArgv, appleVolumeLsArgv } from './apple-container-argv/images'
 export { appleExecArgv, appleExecBackgroundArgv, appleKillGroupArgv, appleStatSizeArgv, appleStdioMcpArgv } from './apple-container-argv/exec'

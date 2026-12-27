@@ -31,7 +31,18 @@ export interface BoxRuntime {
   state: 'running' | 'stopped' | 'missing' | 'unknown'
   /** quando è entrato in questo stato (ms dall'epoch). */
   since: number
+  /** The bots' network fell while the computer was on. Absent when all is well. */
+  network?: BoxNetworkIssue
 }
+
+/** Why the bots' network is down and what Homun is doing about it. */
+export type BoxNetworkIssue =
+  /** somebody is working: nothing gets stopped, the repair starts afterwards */
+  | { kind: 'waiting' }
+  | { kind: 'repairing' }
+  /** the repair would also stop these containers: the person decides */
+  | { kind: 'consent'; others: string[] }
+  | { kind: 'failed' }
 
 // ---- fase 19b (T3/T4): i file e l'attività del computer del bot ----
 

@@ -30,6 +30,7 @@ import { cn } from '../lib/utils'
 import type RFB from '@novnc/novnc'
 import type { ScreenStatus } from '../../../shared/types'
 import { Text } from './ui/text'
+import { BoxNetworkNotice } from './BoxNetworkNotice'
 
 /** I 15 s entro cui deve arrivare `connect`, o si mostra l'errore. */
 const CONNECT_TIMEOUT_MS = 15_000
@@ -102,6 +103,9 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
   const pipForMe = useStore((s) => s.pipAgentId === agentId)
   const [phase, setPhase] = useState<'idle' | 'opening' | 'connecting' | 'connected' | 'error'>('idle')
   const [error, setError] = useState('')
+  // the screen could not even open: the reason must show, not «nessuno schermo»
+  const [refused, setRefused] = useState(false)
+  const network = useStore((s) => s.boxRuntime?.network)
   const [status, setStatus] = useState<ScreenStatus | null>(null)
   const [note, setNote] = useState('')
   const holder = useRef<HTMLDivElement | null>(null)
@@ -127,6 +131,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     opening.current = true
     destroy()
     setError('')
+    setRefused(false)
     setPhase('opening')
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
@@ -178,6 +183,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
       setPhase('error')
       // fase 19b (T8.2): niente prefisso grezzo «Error invoking remote method…»
       setError(ipcErrorMessage(e))
+      setRefused(true)
     } finally {
       opening.current = false
     }
@@ -201,6 +207,16 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     })
     return off
   }, [agentId])
+
+  // the bots' network came back: the screen returns by itself
+  const hadIssue = useRef(false)
+  useEffect(() => {
+    if (network) { hadIssue.current = true; return }
+    if (!hadIssue.current) return
+    hadIssue.current = false
+    if (phaseRef.current === 'idle' || phaseRef.current === 'error') void open('view')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [network])
 
   // SV5: la PiP di questo bot si apre → la vista grande si SCOLLEGA (la
   // stessa cosa in grande basta una volta); si chiude → la vista torna. La
@@ -239,7 +255,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
     mode,
     busy
   })
-  const noScreen = phase === 'idle' || (phase === 'error' && status?.browser === 'stopped')
+  const noScreen = phase === 'idle' || (phase === 'error' && status?.browser === 'stopped' && !refused)
   // G7.2: nel pannello del bot le linee L e R (panel-edge); fuori, il respiro suo di sempre
   const pad = inPanel ? 'panel-edge' : 'px-4'
 
@@ -332,6 +348,8 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
         </div>
       </header>
 
+      <BoxNetworkNotice />
+
       {/* il canvas di noVNC vive qui — SPARISCE mentre lo schermo è nella PiP */}
       {pipForMe ? (
         <div className="flex min-h-80 flex-1 flex-col items-center justify-center gap-3 bg-black/40 px-6 text-center">
@@ -369,12 +387,12 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
         </footer>
       )}
 
-      {(phase === 'opening' || phase === 'connecting') && (
+      {!network && (phase === 'opening' || phase === 'connecting') && (
         <p className={cn('border-t border-border py-3 text-center text-caption text-muted-foreground', pad)}>
           <Trans>Connessione allo schermo…</Trans>
         </p>
       )}
-      {noScreen && (
+      {!network && noScreen && (
         <div className={cn('border-t border-border py-6 text-center', pad)}>
           <Text tone="muted" shrink={false}><Trans>Il bot non ha uno schermo aperto.</Trans></Text>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => void open('view')}>
@@ -382,7 +400,7 @@ export function BotScreen({ agentId, onClose, inPanel = false }: { agentId: stri
           </Button>
         </div>
       )}
-      {phase === 'error' && status?.browser !== 'stopped' && (
+      {!network && phase === 'error' && !noScreen && (
         <div className={cn('border-t border-border py-6 text-center', pad)}>
           <p className="text-body text-destructive/90">{error || t`Errore di connessione.`}</p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => void open(mode)}>

@@ -130,6 +130,23 @@ export const UI = {
     id: 'notice.browserBoxNetwork',
     message: 'Il browser del computer del bot non riesce a raggiungere la rete di Homun'
   }),
+  /** the bots' network fell while their computer was on */
+  boxNetworkWaiting: msg({
+    id: 'notice.boxNetworkWaiting',
+    message: 'La rete dei bot è caduta. C\'è un lavoro in corso sul loro computer: la ripristino appena finisce.'
+  }),
+  boxNetworkRepairing: msg({
+    id: 'notice.boxNetworkRepairing',
+    message: 'La rete dei bot è caduta: la sto ripristinando.'
+  }),
+  boxNetworkConsent: msg({
+    id: 'notice.boxNetworkConsent',
+    message: 'La rete dei bot è caduta. Per ripristinarla devo fermare anche altri programmi: scegli tu nella scheda Schermo del bot.'
+  }),
+  boxNetworkFailed: msg({
+    id: 'notice.boxNetworkFailed',
+    message: 'La rete dei bot è caduta e non sono riuscito a ripristinarla. Puoi riprovare, oppure riavviare il Mac.'
+  }),
   boxMigrated: msg({
     id: 'notice.boxMigrated',
     message:

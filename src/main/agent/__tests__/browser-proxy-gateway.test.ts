@@ -186,6 +186,13 @@ describe('BR2: ensureBrowserProxyGateway — il secondo ascolto sul gateway', ()
     expect(vecchioChiuso).toBe(true)
   })
 
+  it('a gateway that left the Mac is noticed even with the listener already open', async () => {
+    const primo = await ensureBrowserProxyGateway('127.0.0.1', '127.0.0.0/8')
+    expect(await ensureBrowserProxyGateway('127.0.0.1', '127.0.0.0/8')).toBe(primo)
+    const dopo = await ensureBrowserProxyGateway('127.0.0.1', '127.0.0.0/8', { hasAddress: () => false })
+    expect(dopo).not.toBe(primo)
+  })
+
   it('EADDRNOTAVAIL (il gateway non c\'è ancora): poche prove con pausa crescente, poi il log e l\'errore in parole', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {

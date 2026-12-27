@@ -18,7 +18,7 @@ export type { OnboardingStepId, OnboardingState, OnboardingProviderPath, Onboard
 export type { ApprovalsMode, Approval, AutoReviewSettings } from './types/approvals'
 export { DEFAULT_AUTO_REVIEW, approvalsModeOf } from './types/approvals'
 export type { SandbotEvent } from './types/events'
-export type { ScreenStatus, BoxRuntime, FileEntry, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, ReadingPageMeta, ReadingPageRef, DiskSpaceRow, EngineStatusInfo, BoxSetupPhase, BoxSetupError, BoxSetupState, DiskSpaceInfo } from './types/box'
+export type { ScreenStatus, BoxRuntime, BoxNetworkIssue, FileEntry, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, ReadingPageMeta, ReadingPageRef, DiskSpaceRow, EngineStatusInfo, BoxSetupPhase, BoxSetupError, BoxSetupState, DiskSpaceInfo } from './types/box'
 export type { SandbotApi } from './types/api'
 export type { RoutineInfo, RoutineCard, RoutineModelPatch, EveryScheduleSpec, ScheduleTrigger, FolderWatchTrigger, ConnectorPollTrigger, WebhookTrigger, PresenceReturnTrigger, RoutineTrigger, TriggerEventPayload, RoutineSuggestion } from './types/routines'
 export type { MemoryNoteInfo, MemoryVersionInfo, MemoryNoteDetail, MemoryHitExplain, MemorySearchHitInfo, MemoryOverview, MemoryPurgeResult } from './types/memory'
