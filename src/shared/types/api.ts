@@ -248,7 +248,7 @@ export interface SandbotApi {
     members: Array<{
       agentId: string
       name: string
-      state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'
+      state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'
       role: string
       coordinator: boolean
       pagesRead: number

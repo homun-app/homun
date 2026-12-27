@@ -18,6 +18,10 @@ export interface WorkCost { usd: number | null; tokens: number; partial: boolean
 
 export const teamWork = (group: number, root: number): string => `team:${group}:${root}`
 
+/** The mark every row, card and job of a team's work carries, helpers, tasks and resumed turns included. */
+export const bornInTeam = (mark: { squadId?: unknown; workKey?: unknown } | null | undefined, group: number): boolean =>
+  mark?.squadId === group || (typeof mark?.workKey === 'string' && mark.workKey.startsWith(`team:${group}:`))
+
 /** The bot that opened the work sees all of it, a bot that helped sees its own part. */
 export function workCost(rows: readonly WorkCostRow[], work: string, agentId?: string): WorkCost | null {
   const whole = agentId === undefined || work.slice(work.indexOf(':') + 1) === agentId

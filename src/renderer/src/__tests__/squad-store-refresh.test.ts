@@ -46,6 +46,21 @@ describe('C3: il refresh della squadra coalesce gli eventi', () => {
     await useStore.getState().init()
   })
 
+  it('a bot that changes status refreshes the open team, and only when one is open', async () => {
+    const { useStore } = await import('../store')
+    const onEvent = callsOf('onEvent')[0]!.args[0] as (e: SandbotEvent) => void
+    const after = async (openGroupId: number | null) => {
+      await sleep(500)
+      useStore.setState({ openGroupId })
+      const before = callsOf('groupOverview').length
+      onEvent({ type: 'status', agentId: 'a1', status: 'running' })
+      await sleep(500)
+      return callsOf('groupOverview').length - before
+    }
+    expect(await after(null)).toBe(0)
+    expect(await after(7)).toBe(1)
+  })
+
   it('50 eventi groups/agents in 100 ms → UNA chiamata per tipo di RPC e NESSUN set a dato identico', async () => {
     const { useStore } = await import('../store')
     // la squadra è aperta: openGroup carica subito e il suo refresh coalescente

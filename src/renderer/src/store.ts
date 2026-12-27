@@ -321,7 +321,7 @@ interface Store {
   groupCards: Array<{ id: number; agentId: string; agentName: string; approvalId: string; tool: string; phrase: string; command?: string; status: string; pending: boolean; fixed: boolean; when: number }>
   /** Q5 (fase squadra): la vista del team del pannello destro */
   groupOverview: {
-    members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>
+    members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>
     produced: Array<{ kind: 'document' | 'file'; id?: string; title: string; path?: string; authorName: string; when: number }>
   }
   /** Q2 (fase squadra): il numero di card pendenti per OGNI squadra (badge barra) */
@@ -747,7 +747,7 @@ export const useStore = create<Store>((set, get) => ({
   groupCards: [],
   /** Q5 (fase squadra): la vista del team del pannello destro */
   groupOverview: { members: [], produced: [] } as {
-    members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>
+    members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>
     produced: Array<{ kind: 'document' | 'file'; id?: string; title: string; path?: string; authorName: string; when: number }>
   },
   groupPendingCount: {},
@@ -1023,6 +1023,8 @@ export const useStore = create<Store>((set, get) => ({
         }
         case 'status': {
           set({ agents: s.agents.map((a) => (a.id === e.agentId ? { ...a, status: e.status } : a)) })
+          // the open team shows who works for it: a bot that starts elsewhere is not one of them
+          if (s.openGroupId !== null) s.refreshSquadData()
           break
         }
         case 'queue-closed': {

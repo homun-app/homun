@@ -67,3 +67,19 @@ describe('Q6: il documento si apre a lato anche con la squadra aperta', () => {
     expect(html).toContain('Nessun messaggio nel team')
   })
 })
+
+describe('the line of who is working', () => {
+  it('tells what a member does for this team, never what it does elsewhere', () => {
+    const show = (state: string) => {
+      renderTeamChatWithPage(false)
+      setStoreStateForRender(useStore, {
+        agents: [{ id: 'a1', name: 'Capo', description: '', providerId: null, model: null, status: 'running', unread: 0, createdAt: 1 }],
+        activity: { a1: { tool: 'web_fetch', target: 'https://privato.example/x' } },
+        groupOverview: { members: [{ agentId: 'a1', name: 'Capo', state, role: '', coordinator: true, pagesRead: 0, filesWritten: 0, subagents: 0 }], produced: [] }
+      })
+      return renderHtml(createElement(TeamChat))
+    }
+    expect(show('lavora')).toContain('privato.example')
+    expect(show('altrove')).not.toContain('privato.example')
+  })
+})

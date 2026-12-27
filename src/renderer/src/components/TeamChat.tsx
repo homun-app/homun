@@ -228,6 +228,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const sendGroupMessage = useStore((s) => s.sendGroupMessage)
   // Q2 (fase squadra): le azioni in attesa e la coda
   const groupPending = useStore((s) => s.groupPending)
+  const overview = useStore((s) => s.groupOverview)
   const groupCards = useStore((s) => s.groupCards)
   const setApprovalsQueueOpen = useStore((s) => s.setApprovalsQueueOpen)
   const membersRequested = useStore((s) => s.rightPanel)
@@ -446,10 +447,11 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     : sheets.count > 0 && (mentions.all || mentions.ids.some(id => id !== group.coordinatorId)))
   const explicit = !target && (mentions.all || mentions.ids.length > 1)
   const responding = conflict ? recipient : explicit ? undefined : mentions.ids.length ? memberAgent(mentions.ids[0]!) : recipient
-  // chi lavora adesso: i membri in turno (max 3, uno per mascotte)
+  // chi lavora adesso PER QUESTA squadra (max 3, uno per mascotte): che cosa fa un membro altrove non si dice
+  const here = new Set(overview.members.filter((m) => m.state === 'lavora').map((m) => m.agentId))
   const working = group.members
     .map((m) => memberAgent(m.agentId))
-    .filter((a): a is Agent => !!a && (a.status === 'thinking' || a.status === 'running'))
+    .filter((a): a is Agent => !!a && (a.status === 'thinking' || a.status === 'running') && here.has(a.id))
     .slice(0, 3)
   const placeholder = coordinator
     ? i18n.t(msg`Scrivi al team · risponde ${coordinator.name} (@ per un altro)`)

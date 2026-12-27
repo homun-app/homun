@@ -152,14 +152,16 @@ export interface SquadPendingApproval {
 export function collectPendingApprovals(
   members: ReadonlyArray<{ agentId: string; name: string }>,
   entriesOf: (agentId: string) => TranscriptEntry[],
-  childAgentsOf: (memberId: string) => Array<{ id: string; name: string }>
+  childAgentsOf: (memberId: string) => Array<{ id: string; name: string }>,
+  /** false for a request born elsewhere: its text belongs to that chat alone */
+  ours: (meta: Record<string, unknown>) => boolean = () => true
 ): SquadPendingApproval[] {
   const out: SquadPendingApproval[] = []
   const push = (agentId: string, agentName: string, fromSubagent: boolean): void => {
     for (const e of entriesOf(agentId)) {
       if (e.kind !== 'approval' && e.kind !== 'send-message') continue
       const meta = (e.meta ?? {}) as Record<string, unknown>
-      if (meta.status !== 'pending' || typeof meta.approvalId !== 'string') continue
+      if (meta.status !== 'pending' || typeof meta.approvalId !== 'string' || !ours(meta)) continue
       out.push({
         agentId,
         agentName,
