@@ -5313,6 +5313,10 @@ msgid "Il blocco {lang} non si può rendere: resta il codice."
 msgstr "Il blocco {lang} non si può rendere: resta il codice."
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Il blocco vale anche con il percorso davanti, ma non ferma una copia con un altro nome, uno script salvato o codice in un altro linguaggio."
+msgstr "Il blocco vale anche con il percorso davanti, ma non ferma una copia con un altro nome, uno script salvato o codice in un altro linguaggio."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
 msgstr "Il bot agirà senza chiederti niente, anche per inviare o cancellare. Restano solo le protezioni fisse: le azioni bloccate restano bloccate e le bozze verso l’esterno restano da confermare."
 

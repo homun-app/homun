@@ -418,6 +418,9 @@ function AddRule({ permissions, initial, busy, onAdd, onClose }: {
             : now !== 'blocked' && <Trans>Oggi chiede prima. Con questa regola può non chiedere più.</Trans>}
         </Text>
       )}
+      {!wrong && mode === 'blocked' && tool === 'run-command' && pattern !== '*' && (
+        <Text size="small" tone="muted" shrink={false} testId="block-limit"><Trans>Il blocco vale anche con il percorso davanti, ma non ferma una copia con un altro nome, uno script salvato o codice in un altro linguaggio.</Trans></Text>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <ModeSelect label={t`Cosa succede`} value={mode} disabled={busy} onChange={setChosen} />
         <Button variant="secondary" disabled={busy || wrong || !tool} onClick={() => void onAdd({ tool, pattern, mode })}><Trans>Salva</Trans></Button>

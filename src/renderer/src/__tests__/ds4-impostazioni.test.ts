@@ -798,6 +798,9 @@ describe('DS4 Impostazioni: Approvazioni', () => {
 
   it('una regola che lascia passare più di oggi lo dice prima del salvataggio; un salvataggio fallito si vede', () => {
     const modulo = (mode: string, pattern = 'curl'): string => textOf(byTestId(renderApprovals({ mode: 'ask', cfg: CFG, grants: [], addingRule: { tool: 'run-command', pattern, mode } }), 'add-rule')[0]!)
+    // what a block does not stop is said only where a block on one command is chosen
+    expect(modulo('blocked')).toContain('non ferma una copia con un altro nome')
+    expect(modulo('needs_approval')).not.toContain('non ferma una copia')
     expect(modulo('always_allow')).toContain('Oggi chiede prima. Con questa regola può non chiedere più.')
     // sudo e simili: «Consenti sempre» non basta, e la pagina non lo promette
     expect(modulo('always_allow', 'sudo')).toContain('chiederà comunque ogni volta')
