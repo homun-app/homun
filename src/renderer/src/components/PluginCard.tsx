@@ -146,7 +146,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   useEffect(() => {
     let alive = true
     if (initial?.tools || initial?.permissions) return
-    void api.getPermissions().then((p) => { if (alive && !lastChange.current) { confirmed.current = p; setPerms(p) } }).catch(() => undefined)
+    void api.getPermissions().then((p) => { if (alive) { confirmed.current ??= p; setPerms((now) => now ?? p) } }).catch(() => undefined)
     if (isServer) {
       void api.mcpTools(server.id)
         .then((list) => { if (alive) setTools(toolsOf(list, server)) })
@@ -185,6 +185,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
     }, async () => {
       setUnsaved((all) => [...all, ...names.filter((n) => lastOfTool.current.get(n) === mine)])
       const now = await api.getPermissions().catch(() => confirmed.current)
+      confirmed.current = now
       if (mine === lastChange.current) setPerms(now)
     })
   }

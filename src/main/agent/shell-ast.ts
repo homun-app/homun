@@ -209,7 +209,7 @@ function firstWords(name: string, args: string[]): number[] {
     const known = letters !== undefined && /^-[^-]/.test(before)
     if (known && letters.includes(before.at(-1)!)) continue
     found.push(i)
-    if ((known || !before.startsWith('-')) && own-- <= 0) break
+    if ((known || before === '--' || !before.startsWith('-')) && own-- <= 0) break
   }
   return found
 }

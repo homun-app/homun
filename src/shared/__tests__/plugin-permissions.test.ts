@@ -67,6 +67,7 @@ describe('PL2: la scelta del selettore scrive la regola', () => {
     expect(changePermissions(next, { rules: [{ ...run('git push', 'blocked'), mode: null }] }).rules).toHaveLength(3)
     expect(() => changePermissions(cfg, { rules: [{ ...run('rm', 'always_allow'), seen: 'needs_approval' }] })).toThrow()
     expect(() => changePermissions(cfg, { rules: [{ ...run('git status', 'blocked'), seen: 'always_allow' }] })).not.toThrow()
+    expect(() => changePermissions({ ...cfg, rules: [run('git *', 'blocked')] }, { rules: [{ ...run('git status', 'blocked'), seen: 'blocked' }] })).not.toThrow()
     expect(changePermissions(cfg, { default: 'blocked' })).toEqual({ ...cfg, default: 'blocked' })
   })
 })
