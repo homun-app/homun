@@ -17,6 +17,14 @@ function dates(text:string) {
     return [{day,month,year,raw:m[0],index:m.index}]
   })
 }
+const WEEKDAYS = ['domenica lunedì martedì mercoledì giovedì venerdì sabato', 'sunday monday tuesday wednesday thursday friday saturday'].map(l=>l.split(' '))
+/** The weekday written right before a date, with where it starts. */
+function weekdayBefore(text:string, index:number) {
+  const m=/([\p{L}]+)(?:,)?\s+$/u.exec(text.slice(0,index))
+  const names=m && WEEKDAYS.find(l=>l.includes(m[1]!.toLowerCase()))
+  return names && {names,word:m[1]!,at:m.index}
+}
+
 export function dateIn(text:string) {
   const d=dates(text)[0]
   if (d) return [d.day,d.month,d.year]
@@ -33,7 +41,22 @@ export function lookupDate(text:string, stamp:number, timeZone?:string) {
   if (new Date(Date.UTC(year,d.month,0)).getUTCDate()<d.day) return
   const label=[String(d.day).padStart(2,'0'),String(d.month).padStart(2,'0'),year].join('/')
   const replace=(s:string,m:typeof d)=>s.slice(0,m.index)+label+s.slice(m.index+m.raw.length)
-  return {label,request:replace(text,d),query(s:string) {
+  const weekday=new Date(Date.UTC(year,d.month-1,d.day)).getUTCDay()
+  const own=weekdayBefore(text,d.index)
+  return {label,weekday:WEEKDAYS[1]![weekday]!.replace(/^./,c=>c.toUpperCase()),
+  /** The calendar proves a wrong weekday: only that word changes. Not when the person wrote one, which the answer may discuss. */
+  fixWeekday(s:string) {
+    if (own) return s
+    for (const m of dates(s).reverse()) {
+      if (m.day!==d.day || m.month!==d.month || (m.year && m.year!==year)) continue
+      const said=weekdayBefore(s,m.index)
+      const right=said?.names[weekday]
+      if (said && right && said.word.toLowerCase()!==right)
+        s=s.slice(0,said.at)+(/^\p{Lu}/u.test(said.word) ? right[0]!.toUpperCase()+right.slice(1) : right)+s.slice(said.at+said.word.length)
+    }
+    return s
+  },
+  request:replace(text,d),query(s:string) {
     const matches=dates(s)
     const m=matches[0]
     if (!m) return /\b20\d\d\b/.test(s) ? s : s+' '+label

@@ -6956,6 +6956,53 @@ describe('fase 11b: il browser del bot nel loop', () => {
     } finally {for(const spy of spies) spy.mockRestore()}
   })
 
+  it('tells what each search held, right beside its results', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'searchForm').mockResolvedValue(['Dove: Roma','Ospiti: 1 adulto']),
+      vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'button',name:'Cerca',text:''})
+    ]
+    try {
+      h.llm.queue = [
+        {toolCalls:[{id:'n0', name:'browser_snapshot',arguments:'{}'}]},
+        {toolCalls:[{id:'n1', name:'browser_click',arguments:'{"ref":"e9"}'}]},
+        {toolCalls:[{id:'n2', name:'browser_click',arguments:'{"ref":"e9"}'}]},
+        {text:'Fatto'}
+      ]
+      await runTurn(AGENT,'Cerca un hotel a Roma',emit)
+      const results = h.db.entries.filter(e=>e.kind === 'tool-result')
+      expect(results.at(-1)!.content).toMatch(/<pagina_web[\s\S]*Searches sent in this turn[\s\S]*Dove: Roma \| Ospiti: 1 adulto/)
+      expect(results.find(e=>e.meta?.formCompared)!.content).not.toContain('Searches sent in this turn')
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
+  it('goes back to a search it never started, and says so if it still does not', async () => {
+    const browser = await import('../browser')
+    browserState.available = true
+    const spies = [
+      vi.spyOn(browser,'refInfoOf').mockReturnValue({role:'textbox',name:'Da',text:''}),
+      vi.spyOn(browser,'fieldIsCredentialRef').mockResolvedValue(false),
+      vi.spyOn(browser,'lastUrlOf').mockReturnValue('https://www.trains.example/it'),
+      vi.spyOn(browser,'lastSnapshotOf').mockReturnValue('- textbox "Da" [ref=e1]\n- button "Cerca" [ref=e9]')
+    ]
+    try {
+      const gaveUp = 'Le vendite per quella data non sono ancora aperte.'
+      h.llm.queue = [
+        {toolCalls:[{id:'u0', name:'browser_snapshot',arguments:'{}'}]},
+        {toolCalls:[{id:'u1', name:'browser_type',arguments:'{"ref":"e1","text":"Milano"}'}]},
+        {text:gaveUp}, {text:gaveUp}, {text:gaveUp}
+      ]
+      await runTurn(AGENT,'Trovami i treni da Milano a Napoli per il 4 gennaio',emit)
+      const asked = JSON.stringify(h.llm.calls)
+      expect(asked).toContain('never started it')
+      expect(asked).toContain('trains.example')
+      const answer = h.db.entries.filter(e=>e.kind === 'send-message').at(-1)!.content
+      expect(answer).toContain('la ricerca non è partita')
+      expect(answer).toContain('trains.example')
+    } finally {for(const spy of spies) spy.mockRestore()}
+  })
+
   it('resolves a nested picker, rejects a reversed entry and verifies only the matching result', async () => {
     const browser = await import('../browser')
     browserState.available = true

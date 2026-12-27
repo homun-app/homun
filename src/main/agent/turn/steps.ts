@@ -5,6 +5,7 @@ import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
 import { CalendarContext, lookupDate } from '../lookup-date'
+import { SearchLog } from '../search-log'
 import { interruptible } from './cancellation'
 import { makeRoom } from './stale-pages'
 import { activeCorrection, reviseGoal, supportsSearch, BrowserFailures, missingComparison, needsLookup, anotherDay, checkOffer, confirmedByPages, contradictsPage, plainSigns, figuresIn, showableDraft, taskNumbers, workContext, verifyWork, operationalClaim, type Work } from '../work'
@@ -267,7 +268,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     turnPrep.messages.push(...asked)
     return true
   }
-  const dateHint = () => calendar ? ' Requested date (DD/MM/YYYY): '+calendar.label+'. Use this year in queries and check the selected day on the results page.' : ''
+  const dateHint = () => calendar ? ' Requested date (DD/MM/YYYY): '+calendar.label+', a '+calendar.weekday+'. Use this year in queries and check the selected day on the results page.' : ''
   if (calendar && turnPrep.messages[0]?.role==='system') turnPrep.messages[0].content+=dateHint()
   // The time goes with the route: left out, a form kept its default and listed the trains from midnight
   const reminder = () => goal ? ' Requested origin: '+goal.from+'; destination: '+goal.to+
@@ -297,6 +298,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   // Every page the browser showed in this turn: a comparison spans more than one site
   const shownPages = new Set<string>()
   const comparedForms = new Set<string>()
+  const searches = new SearchLog()
+  // Only for a dated or routed lookup: elsewhere a search box beside a form means nothing
+  const unfinishedSearches = (): string[] => calendar || goal ? searches.unfinished() : []
   // The model ran out of room all the same: halve what was read and go on, instead of stopping
   let roomRetries = 0
   const recoverRoom = (): boolean => {
@@ -307,7 +311,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     return freed.length > 0
   }
   const readFigures = (): Set<string> => figuresIn(removedPages.concat(turnPrep.messages.filter(m => m.role !== 'assistant').map(m => typeof m.content === 'string' ? m.content : ''), observedPage).join('\n'))
-  const checkedText = (text: string) => {
+  const checkedText = (text: string): string => {
+    const answer = supportedText(calendar?.fixWeekday(text) ?? text)
+    const sites = unfinishedSearches()
+    const note = sites.length ? formatUi(ui(UI.searchUnfinished, { sites: sites.join(', ') }), loopUiLanguage()) : ''
+    return note && answer.trim() && !answer.includes(note) ? answer + '\n\n' + note : answer
+  }
+  const supportedText = (text: string): string => {
     if (wrongVersion) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (receipt === 'uncertain' && formState === 'unknown' && !supportsSearch(target,text,observedPage)) return formatUi(ui(UI.actionUnverified),loopUiLanguage())
     if (signup && canLink && unsupportedAccountClaim(text,formState))
@@ -745,12 +755,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     // flusso di sempre lo tratta come risposta vuota (recupero R5 o del
     // gruppo, come oggi).
     let text = plainSigns(hasRawToolCallBlocks(final.text) ? stripTextToolCallBlocks(final.text) : final.text)
+    if (calendar) text = calendar.fixWeekday(text)
     // An empty reply claims nothing: the request to go on, further down, is for it
     if (!final.toolCalls?.length && text.trim() && work && !signup && ctx.replyTurn && (sawBrowser || sawWeb || wrongVersion)) {
       const issue=checkReport(text)
       const pending=sawBrowser && pendingAction(text)
       const incomplete=!issue && needsLookup(target,text,observedPage)
-      const gap=reversed ? 'direction' : issue ?? (pending ? 'pending' : incomplete ? (missingComparison(target,text) ? 'comparison' : 'evidence') : '')
+      const unfinished=unfinishedSearches()
+      const gap=reversed ? 'direction' : unfinished.length ? 'unfinished' : issue ?? (pending ? 'pending' : incomplete ? (missingComparison(target,text) ? 'comparison' : 'evidence') : '')
       // A failed check is feedback for the current turn, not a new task or grant.
       // No new observation after the same feedback means there is no progress.
       const key=wrongVersion ? 'version:'+saved?.id+':'+saved?.version : 'observation:'+observedPage
@@ -762,6 +774,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const hint = {
           version:'The read version differs from the saved document. Check '+saved?.id+' version '+saved?.version+' without editing or resaving.',
           direction:'The results are reversed. Return to search and correct the fields.',
+          unfinished:'On '+unfinished.join(', ')+' you filled in the search but never started it. Go back, complete what is missing and press its search button. If the site stops you, say that the search there was not finished and give only a reason you read on the page. Never guess one.',
           pending:'You described a next step. Inspect the current state and perform the requested step if still needed and allowed.',
           outcome:'Inspect an existing receipt or status only. Do not retry the operation.',
           comparison:'Compare at least two matching options in the same currency. If only starting prices are visible, label them as such without claiming an absolute minimum.',
@@ -1902,12 +1915,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           picker = true
           risk = { kind: 'free' }
         }
+        let searchFacts: string[] | null = null
         // Once per page: the form as it stands beside the request, before the search leaves with a default in it
         const place = page.replace(/\?[^#]*/g, '')
         if (work && !signup && !submitted && !registration && call.name === 'browser_click' && risk.kind === 'free' && !picker && ref?.role === 'button' &&
-            startsSearch(label) && !comparedForms.has(place) && !permissions.actionBlocked('browser_snapshot', {})) {
+            startsSearch(label) && !permissions.actionBlocked('browser_snapshot', {})) {
           const facts = await browser.searchForm(agentId, String(input.ref), page)
-          if (facts) {
+          searchFacts = facts
+          if (facts && !comparedForms.has(place)) {
             comparedForms.add(place)
             const now = await browser.callBrowserTool(agentId, 'browser_snapshot', {}).catch(() => null)
             if (now?.meta.browserPage && !now.meta.browserError && !now.meta.error && !now.meta.challenge && !ctx.controller.signal.aborted) {
@@ -2236,6 +2251,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }
           }
           bMeta = verifiedClick ? { ...r.meta, signupPolicy: formSubmit ? 'free' : 'open' } : r.meta
+          if (work && !signup && page && SERIES_ACTIONS.has(call.name) && !r.meta?.error && !r.meta?.browserError && !r.meta?.actionFailed) {
+            // The page that refuses a search says why: that search has not left
+            if (call.name === 'browser_click' && ref?.role === 'button' && startsSearch(label)) {
+              if (!r.meta?.challenge && !r.output.startsWith('The page reports: ')) {
+                searches.sent(page, searchFacts)
+              }
+            } else if (call.name === 'browser_type' || call.name === 'browser_select') searches.filled(page, browser.lastSnapshotOf(agentId) ?? '')
+            searches.moved(page, browser.lastUrlOf(agentId) ?? '')
+          }
           // T5: la pagina APERTA è vista (anche l'indirizzo richiesto, prima
           // dei redirect: i suoi link arrivano dal result)
           if (call.name === 'browser_open' && typeof input.url === 'string') noteSeenUrl(ctx.run.seenUrls, input.url)
@@ -2335,7 +2359,6 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             if (openedPage) bOutput = 'This page took the place of the one opened before, whose refs no longer work. Finish on one site, note what you found, then open the next.\n' + bOutput
             openedPage = true
           }
-          const evidence = formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput)
           const observation = work && ['browser_snapshot','browser_wait'].includes(call.name) && !bMeta.webError &&
             !bMeta.challenge && !bMeta.selection && !bMeta.formState && !bMeta.loginForm && !submitted
           const asPlanned = SERIES_ACTIONS.has(call.name) && !bMeta.error && !bMeta.actionFailed && !bMeta.challenge && !bMeta.webError && !bMeta.loginForm && !bMeta.formState &&
@@ -2348,7 +2371,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               continue
             }
           }
-          pushResult(evidence, { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
+          pushResult(formatWebBrowserEvidence(String(bMeta.url ?? ''), bOutput + searches.takeNote()), { ...bMeta, webEvidence: true, ...(child ? {nestedField:true}:{}),
             ...(observation ? {transientObservation:st.turnEntryId}:{}) })
           continue
         }

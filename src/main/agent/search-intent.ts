@@ -159,7 +159,7 @@ export const formFactsProbe = String.raw`el => {
  */
 export const compareForm = (request: string) => `Search not pressed yet. Compare the request with what the form holds now.
 The person asked: ${JSON.stringify(request.slice(0, 1000).replace(/</g, ' '))}
-Fix what differs from the request or was left at a default that does not fit it: places, dates, time, number of people. Count the people in the form: remove anyone the person did not mention. A fare, a budget or a preference adds no person and belongs to no other field: check it in the results. When the form agrees, press the search again without opening anything.`
+Fix what differs from the request or was left at a default that does not fit it: places, dates, time, number of people. Count the people in the form: remove anyone the person did not mention, and with neither number nor age in the request search for one adult. A fare, a budget or a preference adds no person and belongs to no other field: check it in the results. When the form agrees, press the search again without opening anything.`
 
 // A clickable wrapper and the actual field can have different references.
 // Only resolve a unique editable descendant. Never guess between two fields.
