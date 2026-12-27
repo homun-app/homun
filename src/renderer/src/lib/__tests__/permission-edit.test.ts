@@ -1,10 +1,10 @@
 // The rules written from Settings, judged by the engine's own gate for commands.
 import { describe, expect, it } from 'vitest'
-import type { PermissionMode, PermissionsConfig } from '../../../../shared/types'
+import type { PermissionMode, PermissionRule, PermissionsConfig } from '../../../../shared/types'
 import { analyzeCommand } from '../../../../main/agent/shell-ast'
 import { runCommandVerdict } from '../../../../main/agent/permission-rules'
-import { toolRuleOf } from '../../../../shared/permissions-tools'
-import { loosens, modeNow, withRule, withoutRule } from '../permission-edit'
+import { changePermissions, ruleInForce, toolRuleOf } from '../../../../shared/permissions-tools'
+import { alwaysAsks, changeRules, loosens } from '../permission-edit'
 
 const config = (all: PermissionMode, ...rules: Array<[string, PermissionMode]>): PermissionsConfig => ({
   default: 'needs_approval',
@@ -14,6 +14,8 @@ const config = (all: PermissionMode, ...rules: Array<[string, PermissionMode]>):
 const command = (pattern: string, mode: PermissionMode) => ({ tool: 'run-command', pattern, mode })
 const verdict = async (line: string, cfg: PermissionsConfig): Promise<string> =>
   runCommandVerdict(await analyzeCommand(line), [], cfg.rules, cfg.default).kind
+
+const withRule = (cfg: PermissionsConfig, rule: PermissionRule, seen: PermissionMode): PermissionsConfig => changePermissions(cfg, { rules: [{ ...rule, seen }] })
 
 describe('a rule added in Settings', () => {
   it('holds for the exact command and for no other one', async () => {
@@ -33,7 +35,7 @@ describe('a rule added in Settings', () => {
   })
 
   it('says when it lets through more than today, also against the wider rule', () => {
-    expect(modeNow(config('blocked'), command('curl', 'blocked'))).toBe('blocked')
+    expect(ruleInForce(config('blocked'), command('curl', 'blocked'))).toBe('blocked')
     expect(loosens(config('blocked'), command('curl', 'needs_approval'))).toBe(true)
     expect(loosens(config('needs_approval', ['curl', 'blocked']), command('curl', 'always_allow'))).toBe(true)
     expect(loosens(config('always_allow'), command('curl', 'blocked'))).toBe(false)
@@ -50,6 +52,25 @@ describe('a rule added in Settings', () => {
   it('is refused when what was in force changed meanwhile, and taking one away touches only that one', () => {
     expect(() => withRule(config('blocked'), command('curl', 'needs_approval'), 'needs_approval')).toThrow()
     const cfg = config('needs_approval', ['curl', 'blocked'], ['rm', 'blocked'])
-    expect(withoutRule(cfg, command('curl', 'blocked'))).toEqual(config('needs_approval', ['rm', 'blocked']))
+    const away = (seen: PermissionMode) => changePermissions(cfg, { rules: [{ tool: 'run-command', pattern: 'curl', mode: null, seen }] })
+    expect(away('blocked')).toEqual(config('needs_approval', ['rm', 'blocked']))
+    expect(() => away('always_allow')).toThrow()
+  })
+
+  it('knows the programs for which «always allow» still asks, as the engine does', async () => {
+    for (const name of ['sudo', 'env', 'xargs']) {
+      expect(alwaysAsks(command(name, 'always_allow')), name).toBe(true)
+      expect(await verdict(`${name} ls`, withRule(config('needs_approval'), command(name, 'always_allow'), 'needs_approval')), name).toBe('ask')
+    }
+    expect(alwaysAsks(command('cat', 'always_allow'))).toBe(false)
+    expect(alwaysAsks(command('sudo', 'blocked'))).toBe(false)
+  })
+
+  it('shows what the engine answered, or says that the choice was not saved, or that the rules are unknown', async () => {
+    const before = config('needs_approval'), after = config('blocked')
+    const no = () => Promise.reject(new Error('no'))
+    expect(await changeRules(async () => after, no)).toEqual({ rules: after, error: null })
+    expect(await changeRules(no, async () => before)).toEqual({ rules: before, error: 'save' })
+    expect(await changeRules(no, no)).toEqual({ rules: null, error: 'unknown' })
   })
 })

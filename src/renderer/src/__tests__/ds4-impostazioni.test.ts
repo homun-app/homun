@@ -539,7 +539,7 @@ describe('DS4 Impostazioni: la Cassaforte', () => {
 })
 
 describe('DS4 Impostazioni: Approvazioni', () => {
-  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; saving?: boolean; grants?: unknown; allRules?: boolean; addingRule?: unknown; ruleFailed?: boolean }): HtmlNode => {
+  const renderApprovals = (initial?: { mode?: unknown; cfg?: unknown; error?: 'save' | 'load'; saving?: boolean; grants?: unknown; allRules?: boolean; addingRule?: unknown; ruleError?: 'save' | 'unknown' }): HtmlNode => {
     capture.els.length = 0
     setStoreStateForRender(useStore, {
       settingsOpen: true,
@@ -704,24 +704,39 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     const modulo = byTestId(root, 'add-rule')[0]!
     expect(byTag(byTag(modulo, 'select')[0]!, 'option').map(textOf)).toEqual(['Comandi'])
     expect(byTag(modulo, 'input').map((x) => x.attrs.id)).toEqual(['rule-command'])
-    // le regole in vigore non sono più quelle della pagina: «rm» è stato bloccato altrove
-    const inVigore = { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: '*', mode: 'needs_approval' }, { tool: 'run-command', pattern: 'rm', mode: 'blocked' }] }
-    stubApiMethod('getPermissions', () => inVigore)
+    const regole = { default: 'needs_approval', rules: [{ tool: 'run-command', pattern: 'curl', mode: 'blocked' }] }
+    stubApiMethod('changePermissions', () => regole)
     const aggiungi = capture.els.find((e) => typeof e.props.onAdd === 'function')!.props.onAdd as (r: unknown) => Promise<void>
     await aggiungi({ tool: 'run-command', pattern: 'curl', mode: 'blocked' })
-    // questa invece allenterebbe un blocco che la pagina non mostrava: non si scrive
-    await aggiungi({ tool: 'run-command', pattern: 'rm', mode: 'always_allow' })
-    const scritte = callsOf('setPermissions').map((c) => (c.args[0] as { rules: Array<{ pattern: string; mode: string }> }).rules.map((r) => r.pattern + ' ' + r.mode))
-    expect(scritte).toEqual([['* needs_approval', 'rm blocked', 'curl blocked']])
+    // parte solo la scelta fatta, con ciò che la persona vedeva: se nel frattempo è cambiata, il motore la rifiuta
+    expect(callsOf('changePermissions').map((c) => c.args[0])).toEqual([{ rules: [{ tool: 'run-command', pattern: 'curl', mode: 'blocked', seen: 'needs_approval' }] }])
+    expect(callsOf('setPermissions')).toEqual([])
+    // sullo schermo va la risposta del motore
+    expect((useStore.getState() as unknown as { permissions: unknown }).permissions).toEqual(regole)
+  })
+
+  it('«Togli» manda anche il modo che si vedeva, e solo quella regola', async () => {
+    fakeApiCalls.length = 0
+    renderApprovals({ mode: 'ask', cfg: CFG, grants: [] })
+    stubApiMethod('changePermissions', () => ({ default: 'needs_approval', rules: [] }))
+    const togli = capture.els.find((e) => e.props.variant === 'destructive' && e.props.size === 'sm')!
+    ;(togli.props.onClick as () => void)()
+    expect(callsOf('changePermissions').map((c) => c.args[0])).toEqual([{ rules: [{ tool: 'run-command', pattern: 'ls', mode: null, seen: 'always_allow' }] }])
   })
 
   it('una regola che lascia passare più di oggi lo dice prima del salvataggio; un salvataggio fallito si vede', () => {
-    const modulo = (mode: string): string => textOf(byTestId(renderApprovals({ mode: 'ask', cfg: CFG, grants: [], addingRule: { tool: 'run-command', pattern: 'curl', mode } }), 'add-rule')[0]!)
-    expect(modulo('always_allow')).toContain('Oggi chiede prima. Con questa regola non chiederà più.')
+    const modulo = (mode: string, pattern = 'curl'): string => textOf(byTestId(renderApprovals({ mode: 'ask', cfg: CFG, grants: [], addingRule: { tool: 'run-command', pattern, mode } }), 'add-rule')[0]!)
+    expect(modulo('always_allow')).toContain('Oggi chiede prima. Con questa regola può non chiedere più.')
+    // sudo e simili: «Consenti sempre» non basta, e la pagina non lo promette
+    expect(modulo('always_allow', 'sudo')).toContain('chiederà comunque ogni volta')
+    expect(modulo('always_allow', 'sudo')).not.toContain('può non chiedere più')
     expect(modulo('needs_approval')).not.toContain('Oggi')
     expect(modulo('blocked')).not.toContain('Oggi')
-    const fallita = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], ruleFailed: true })
+    const fallita = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], ruleError: 'save' })
     expect(findAll(fallita, (n) => n.attrs.role === 'alert').map(textOf)).toContain('Scelta non salvata. Riprova.')
+    const ignote = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], ruleError: 'unknown' })
+    expect(findAll(ignote, (n) => n.attrs.role === 'alert').map(textOf)).toContain('Non riesco a leggere le regole in vigore. Quelle qui sopra possono essere vecchie.')
+    expect(byTestId(ignote, 'rules-retry')).toHaveLength(1)
   })
 })
 

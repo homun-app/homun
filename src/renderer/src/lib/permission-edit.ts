@@ -1,38 +1,34 @@
-// The changes that Settings › Approvals makes to the permission rules, as pure functions: each one
-// is applied to the rules just read from the daemon, never to the copy the page is showing.
+// What Settings › Approvals says about a permission rule before it is saved. The change itself is
+// applied by the engine (`permissions:change`), one at a time, on the rules in force.
 import type { PermissionMode, PermissionRule, PermissionsConfig } from '../../../shared/types'
-import { toolRuleOf } from '../../../shared/permissions-tools'
+import { ruleInForce } from '../../../shared/permissions-tools'
+import { LAUNCHERS } from '../../../main/agent/launchers'
 
-type Target = Pick<PermissionRule, 'tool' | 'pattern'>
 const SEVERITY: Record<PermissionMode, number> = { always_allow: 0, needs_approval: 1, blocked: 2 }
-
-export const sameRule = (a: Target, b: Target): boolean => a.tool === b.tool && a.pattern === b.pattern
-
-/** What happens today to this exact tool or command: its own rule, or the wider one that covers it. */
-export function modeNow(cfg: PermissionsConfig, target: Target): PermissionMode {
-  return cfg.rules.find((r) => sameRule(r, target))?.mode ?? toolRuleOf(cfg, target.tool)
-}
 
 /** Would this rule let through more than today? */
 export const loosens = (cfg: PermissionsConfig, rule: PermissionRule): boolean =>
-  SEVERITY[rule.mode] < SEVERITY[modeNow(cfg, rule)]
+  SEVERITY[rule.mode] < SEVERITY[ruleInForce(cfg, rule)]
 
-/**
- * Adds or replaces one rule. For the engine «git» and «git push» are equally precise and the first
- * wins: the rules of one command are written strictest first, so a block is never undone by the order.
- * Throws when the rule in force is no longer the one the person was looking at.
- */
-export function withRule(cfg: PermissionsConfig, rule: PermissionRule, seen: PermissionMode): PermissionsConfig {
-  if (modeNow(cfg, rule) !== seen) throw new Error('the rule changed meanwhile')
-  if (rule.tool !== 'run-command' || rule.pattern === '*') {
-    const known = cfg.rules.some((r) => sameRule(r, rule))
-    return { ...cfg, rules: known ? cfg.rules.map((r) => sameRule(r, rule) ? rule : r) : [...cfg.rules, rule] }
-  }
-  const name = rule.pattern.split(' ')[0]
-  const ofCommand = (r: PermissionRule): boolean => r.tool === rule.tool && r.pattern.split(' ')[0] === name
-  const own = [...cfg.rules.filter((r) => ofCommand(r) && !sameRule(r, rule)), rule].sort((a, b) => SEVERITY[b.mode] - SEVERITY[a.mode])
-  return { ...cfg, rules: [...cfg.rules.filter((r) => !ofCommand(r)), ...own] }
+/** `sudo` and the like start other programs: on the computer of the bots the engine asks for them whatever the rule says. */
+export const alwaysAsks = (rule: PermissionRule): boolean =>
+  rule.tool === 'run-command' && rule.mode === 'always_allow' && LAUNCHERS.has(rule.pattern.toLowerCase())
+
+export interface RulesOutcome {
+  /** the rules to show; null when nobody could read them */
+  rules: PermissionsConfig | null
+  /** not written · nobody knows what is in force now */
+  error: 'save' | 'unknown' | null
 }
 
-export const withoutRule = (cfg: PermissionsConfig, target: Target): PermissionsConfig =>
-  ({ ...cfg, rules: cfg.rules.filter((r) => !sameRule(r, target)) })
+/**
+ * Sends one change and tells what to show. The engine answers with the rules after it, so a saved choice
+ * needs no second reading. When it refuses, or does not answer, the rules in force are read again.
+ */
+export async function changeRules(
+  send: () => Promise<PermissionsConfig>, read: () => Promise<PermissionsConfig>
+): Promise<RulesOutcome> {
+  try { return { rules: await send(), error: null } } catch {
+    try { return { rules: await read(), error: 'save' } } catch { return { rules: null, error: 'unknown' } }
+  }
+}

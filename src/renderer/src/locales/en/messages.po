@@ -1811,6 +1811,10 @@ msgstr "invalid avatar: family \"{family}\" (the 5 possible: {families})"
 msgid "Avvia all’accesso"
 msgstr "Start at login"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Avvia altri programmi: nel computer dei bot chiederà comunque ogni volta."
+msgstr "It starts other programs: on the computer of the bots it will still ask every time."
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Avvia missione"
 msgstr "Start mission"
@@ -7727,6 +7731,14 @@ msgstr "I can't read the current choice. Reopen Settings."
 msgid "Non riesco a leggere le attività"
 msgstr "Can’t read the activity"
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Non riesco a leggere le regole in vigore."
+msgstr "The rules in force cannot be read."
+
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Non riesco a leggere le regole in vigore. Quelle qui sopra possono essere vecchie."
+msgstr "The rules in force cannot be read. The ones above may be out of date."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.imageFailed"
@@ -7975,8 +7987,8 @@ msgid "Oggi"
 msgstr "Today"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
-msgid "Oggi chiede prima. Con questa regola non chiederà più."
-msgstr "Today it asks first. With this rule it no longer will."
+msgid "Oggi chiede prima. Con questa regola può non chiedere più."
+msgstr "Today it asks first. With this rule it may no longer ask."
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Oggi è bloccato. Con questa regola non lo sarà più."
@@ -9533,6 +9545,7 @@ msgstr "Could not verify linked folders."
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
