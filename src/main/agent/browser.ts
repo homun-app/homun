@@ -1464,6 +1464,10 @@ export async function inspectRegistrationForm(agentId: string, page: string, ref
   } catch { return null }
 }
 
+/** One line per control. The secrets filled from the vault go first, on the whole text, and only then is it shortened. */
+export const formLines = (agentId: string, pairs: string[][]): string[] =>
+  pairs.map(p => p.map(t => redactBrowserSecrets(agentId, t).replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).join(': ')).filter(Boolean)
+
 /** What the form around a search button holds. Null when it cannot be read: the search then goes on as usual. */
 export async function searchForm(agentId: string, ref: string, page: string): Promise<string[] | null> {
   const s = sessions.get(agentId)
@@ -1471,7 +1475,7 @@ export async function searchForm(agentId: string, ref: string, page: string): Pr
   try {
     const result = await browserCall(agentId, s, { name: 'browser_evaluate', arguments: { function: formFactsProbe, target: ref } })
     const facts = result.isError || s.url !== page || userControlActive(agentId) ? null : parseEvaluateJson(mcpText(result))
-    return Array.isArray(facts) && facts.length > 1 && facts.every(f => typeof f === 'string') ? facts.slice(0, 30).map(f => f.slice(0, 170)) : null
+    return Array.isArray(facts) && facts.length > 1 && facts.every(f => Array.isArray(f) && f.every(t => typeof t === 'string')) ? formLines(agentId, facts) : null
   } catch { return null }
 }
 

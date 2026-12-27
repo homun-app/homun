@@ -126,10 +126,13 @@ export function pickerProbe(page: string) {
 /** The button that starts a search, by its label. It only decides whether the form is read first. */
 export const startsSearch = (label: string) => label.length <= 40 && /^(cerca|search|trova|find|andiamo|let.?s go|verifica (la )?disponibilit|check availability|mostra (i )?risultati|show results)/i.test(label.trim())
 
-/** What the form of a search button holds now, one line per control. Null when it is not a form with several fields. */
+/**
+ * What the form of a search button holds now, a label and a value per control. Null when it
+ * is not a form with several fields. Values leave whole: a cut one would escape the redaction.
+ */
 export const formFactsProbe = String.raw`el => {
   const seen = x => x.getClientRects().length > 0
-  const flat = s => (s || '').replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const flat = s => (s || '').replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim()
   const controls = box => [...box.querySelectorAll('input,select,textarea,button,[role=combobox],[role=button],[role=checkbox],[role=radio],[role=switch]')]
   const field = x => x.matches('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')
   let box = el.form || el.closest('form,[role=search]')
@@ -139,12 +142,12 @@ export const formFactsProbe = String.raw`el => {
   const out = []
   for (const x of controls(box)) {
     if (x === el || !seen(x) || x.type === 'password' || /^cc-/.test(x.autocomplete || '')) continue
-    let line = ''
-    if (x.matches('select')) line = name(x) + ': ' + flat(x.selectedOptions[0]?.innerText)
-    else if (x.matches('input[type=checkbox],input[type=radio],[role=checkbox],[role=radio],[role=switch]')) { if (x.checked || x.getAttribute('aria-checked') === 'true') line = name(x) + ': on' }
-    else if (field(x)) line = name(x) + ': ' + (flat(x.value) || 'empty')
-    else { const t = flat(x.innerText), n = name(x); if (t) line = n && n !== t ? n + ': ' + t : t }
-    if (line && !out.includes(line)) out.push(line)
+    let line
+    if (x.matches('select')) line = [name(x), flat(x.selectedOptions[0]?.innerText)]
+    else if (x.matches('input[type=checkbox],input[type=radio],[role=checkbox],[role=radio],[role=switch]')) { if (x.checked || x.getAttribute('aria-checked') === 'true') line = [name(x), 'on'] }
+    else if (field(x)) line = [name(x), !x.value.trim() ? 'empty' : x.value.length > 2000 ? 'long text' : x.value]
+    else { const t = flat(x.innerText), n = name(x); if (t) line = [n === t ? '' : n, t] }
+    if (line && !out.some(o => o[0] === line[0] && o[1] === line[1])) out.push(line)
   }
   return out.slice(0, 30)
 }`

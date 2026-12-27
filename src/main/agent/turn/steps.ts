@@ -1903,7 +1903,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           risk = { kind: 'free' }
         }
         // Once per page: the form as it stands beside the request, before the search leaves with a default in it
-        const place = page.split(/[?#]/)[0]!
+        const place = page.replace(/\?[^#]*/g, '')
         if (work && !signup && !submitted && !registration && call.name === 'browser_click' && risk.kind === 'free' && !picker && ref?.role === 'button' &&
             startsSearch(label) && !comparedForms.has(place) && !permissions.actionBlocked('browser_snapshot', {})) {
           const facts = await browser.searchForm(agentId, String(input.ref), page)

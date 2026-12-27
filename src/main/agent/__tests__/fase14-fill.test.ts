@@ -306,6 +306,10 @@ describe('7d: il flusso completo di fill_credential col MCP finto', () => {
     await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://app.example.test/login' })
     await runFillCredential({ id: LOGIN.id, username_ref: 'e2', password_ref: 'e3' }, depsOf({ decision: 'allow-turn', asked: 0 }))
     const snap = await browser.callBrowserTool(AGENT, 'browser_snapshot', {})
+    // Also when a form is read control by control and the secret falls across the point where a text is cut
+    const lines = browser.formLines(AGENT, [['Da', 'Milano'], ['Mostrata', LOGIN.password], ['Lunga', 'x'.repeat(76) + LOGIN.password]])
+    expect(lines.slice(0, 2)).toEqual(['Da: Milano', 'Mostrata: [redacted:credential]'])
+    expect(lines[2]).not.toContain(LOGIN.password.slice(0, 4))
     expect(snap.output).toContain('[redacted:credential]')
     expect(snap.output).not.toContain(LOGIN.username)
     expect(snap.output).not.toContain(LOGIN.password)

@@ -76,7 +76,7 @@ it.runIf(process.env.HOMUN_REPLAY)('lets Confirm go without asking only on a cou
     const facts = async (html: string) => {
       const response = receive()
       child.send({ url: HOME, html, probe: formFactsProbe })
-      return (await response).proven
+      return (await response).proven?.map((f: string[]) => f.filter(Boolean).join(': ')) ?? null
     }
     expect(await facts(`<form><input aria-label="Da" value="Milano"><input aria-label="A"><button type="button" aria-label="Orario">Seleziona orario 0:00</button>
       <select aria-label="Persone"><option>1</option><option selected>2 persone</option></select><label><input type="checkbox" checked>Solo diretti</label><label><input type="checkbox">Bici</label>
