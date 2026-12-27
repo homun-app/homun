@@ -69,10 +69,6 @@ msgstr "…and an unnamed entry: it always asks for approval"
 msgid "…grafico…"
 msgstr "…chart…"
 
-#: src/renderer/src/components/TeamChat.tsx
-msgid "· coordinatore"
-msgstr "· coordinator"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "folders.isProtectedRoot"
@@ -298,6 +294,16 @@ msgstr "{0} h ago"
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "{0} ha bisogno di te sullo schermo"
 msgstr "{0} needs you on their screen"
+
+#. placeholder {0}: Math.round(n / 1000)
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{0} mila"
+msgstr "{0}k"
+
+#. placeholder {0}: (n / 1_000_000).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{0} milioni di"
+msgstr "{0} million"
 
 #. placeholder {0}: Math.round(s / 60)
 #: src/renderer/src/components/SubagentCard.tsx
@@ -528,6 +534,10 @@ msgstr "{known, select, yes {Send failed: blocked by the permissions of {app}.} 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "{label} su {site}"
 msgstr "{label} on {site}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{limit} token"
+msgstr "{limit} tokens"
 
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "{m}, consigliato"
@@ -760,6 +770,18 @@ msgstr "{tool}: {direction, select, toBox {Mac {macPath} → box {boxPath}} from
 msgid "approval.contaminated"
 msgstr "{tool}: the turn has read untrusted web content — the action with effects goes back to the user"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{used} token"
+msgstr "{used} tokens"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{used} token nell’ultima richiesta"
+msgstr "{used} tokens in the last request"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{used} token nell’ultima richiesta."
+msgstr "{used} tokens in the last request."
+
 #: src/renderer/src/components/Sidebar.tsx
 msgid "{waiting, plural, one {# ti aspetta} other {# ti aspettano}}"
 msgstr "{waiting, plural, one {# waiting for you} other {# waiting for you}}"
@@ -868,6 +890,10 @@ msgstr "7 days"
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "A capo"
 msgstr "Wrap lines"
+
+#: src/renderer/src/components/TeamChat.tsx
+msgid "A chi scrivi"
+msgstr "Who you are writing to"
 
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "A pagamento"
@@ -978,9 +1004,17 @@ msgstr "Homun’s adaptations"
 msgid "Adesso · aggiunte sottolineate"
 msgstr "Now · additions underlined"
 
+#: src/renderer/src/components/TeamChat.tsx
+msgid "Affida una missione"
+msgstr "Assign a mission"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Affida una missione alla squadra"
 msgstr "Assign a mission to the team"
+
+#: src/renderer/src/components/TeamChat.tsx
+msgid "Affida una missione: prima scrivi"
+msgstr "Assign a mission: write first"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -1032,21 +1066,18 @@ msgstr "Updating Homun's engine to the new version…"
 msgid "aggiungi"
 msgstr "add"
 
+#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/ConnectorCards13.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Aggiungi"
 msgstr "Add"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Aggiungi condizione"
 msgstr "Add condition"
-
-#: src/renderer/src/components/Chat.tsx
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Aggiungi file o immagini"
-msgstr "Add files or images"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Aggiungi fonte"
@@ -1193,10 +1224,6 @@ msgstr "at {time}"
 #: src/shared/ui-messages.ts
 msgid "cron.atTimes"
 msgstr "at {times}{extra, select, yes { (+{more} times)} other {}}"
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Allega dalla Libreria"
-msgstr "Attach from Library"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Allegati"
@@ -1523,10 +1550,6 @@ msgstr "Open Login Items"
 #: src/renderer/src/components/Settings.tsx
 msgid "Apri Elementi login e attiva Homun."
 msgstr "Open Login Items and enable Homun."
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Apri file locali"
-msgstr "Open local files"
 
 #. placeholder {0}: team.group.name
 #: src/renderer/src/components/Sidebar.tsx
@@ -2137,6 +2160,10 @@ msgstr "Price field"
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Cantiere"
 msgstr "Building work"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Capienza di {model}"
+msgstr "Capacity of {model}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -2766,7 +2793,6 @@ msgstr "Color {col}"
 
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
-#: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Comandi"
 msgstr "Commands"
 
@@ -3379,6 +3405,7 @@ msgid "Controllo dei permessi"
 msgstr "Permission checks"
 
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/TeamChat.tsx
 msgid "coordina"
 msgstr "coordinates"
 
@@ -3537,6 +3564,10 @@ msgstr "Cost of the last 30 days"
 #: src/renderer/src/components/Settings.tsx
 msgid "Costo degli ultimi 7 giorni"
 msgstr "Cost of the last 7 days"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Costo dell’ultimo lavoro"
+msgstr "Cost of the last job"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Costo di oggi"
@@ -3915,10 +3946,6 @@ msgstr "Description (what it does and when to use it)"
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "Descrizione / ruolo del bot (va nel system prompt)"
 msgstr "Bot description / role (goes in the system prompt)"
-
-#: src/renderer/src/components/TeamChat.tsx
-msgid "Destinatario"
-msgstr "Recipient"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Destinatario · {name}. Gli allegati restano in memoria fino all’invio o alla chiusura."
@@ -4442,6 +4469,7 @@ msgid "Fa da sola"
 msgstr "Does on its own"
 
 #: src/renderer/src/components/settings/TeamPage.tsx
+#: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Fa da sola ciò che resta nel computer isolato. Fuori dal computer chiede."
 msgstr "Does alone what stays in the isolated computer. Outside it, it asks."
 
@@ -4482,8 +4510,8 @@ msgstr "Done"
 msgid "Fatto da soli, senza chiederti"
 msgstr "Done on their own, without asking you"
 
-#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/components/ui/composer.tsx
 msgid "Ferma"
 msgstr "Stop"
 
@@ -4591,6 +4619,10 @@ msgstr "New file"
 #: src/shared/ui-messages.ts
 msgid "rpc.filesNotFound"
 msgstr "File or folder not found."
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "File o immagini"
+msgstr "Files or images"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File salvati. Analisi locale non completata."
@@ -6057,13 +6089,13 @@ msgstr "Paused after active turns"
 msgid "In pausa per assenza"
 msgstr "Paused while you are away"
 
-#: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta e lascia passare quelli che servono. I dubbi arrivano a te."
-msgstr "In addition, a reviewer checks every click on websites against your request and lets through the ones that serve it. Doubts come to you."
-
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta. I dubbi arrivano a te."
 msgstr "Also, a reviewer checks every click on websites against your request. Doubts come to you."
+
+#: src/renderer/src/components/TeamAutonomySheet.tsx
+msgid "In più, un revisore controlla ogni clic sui siti. I dubbi arrivano a te."
+msgstr "In addition, a reviewer checks every click on websites. Doubts come to you."
 
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/lib/computer-card.ts
@@ -6768,10 +6800,6 @@ msgstr "Already in use"
 msgid "Libera nel computer"
 msgstr "Free inside the computer"
 
-#: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "Libera nel computer + revisore"
-msgstr "Free inside the computer + reviewer"
-
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Libera nel computer, consigliata"
 msgstr "Free in the computer, recommended"
@@ -6781,6 +6809,7 @@ msgid "Libera spazio"
 msgstr "Free up space"
 
 #: src/renderer/src/components/settings/TeamPage.tsx
+#: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Libera, con un revisore"
 msgstr "Free, with a reviewer"
 
@@ -6858,11 +6887,6 @@ msgstr "Language"
 #: src/renderer/src/components/Settings.tsx
 msgid "Lingua del Mac"
 msgstr "Mac language"
-
-#: src/renderer/src/components/Chat.tsx
-#: src/renderer/src/components/ui/ModelPicker.tsx
-msgid "Livello di ragionamento"
-msgstr "Reasoning level"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Lo cambi quando vuoi da Impostazioni, Approvazioni."
@@ -7095,6 +7119,11 @@ msgstr "Messages, {count}"
 msgid "Messaggi, i {count} più recenti"
 msgstr "Messages, the {count} most recent"
 
+#: src/renderer/src/components/Chat.tsx
+#: src/renderer/src/components/TeamChat.tsx
+msgid "Messaggio"
+msgstr "Message"
+
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Messaggio dalla mappa"
 msgstr "Message from the map"
@@ -7144,10 +7173,6 @@ msgstr "minutes between polls (minimum 2)"
 #: src/renderer/src/components/Settings.tsx
 msgid "Minuto"
 msgstr "Minute"
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Missione"
-msgstr "Mission"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Missione #{root}"
@@ -7214,9 +7239,6 @@ msgid "Modello delle approvazioni"
 msgstr "Approvals model"
 
 #: src/renderer/src/components/BotControls.tsx
-msgid "Modello di {name}"
-msgstr "Model for {name}"
-
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Modello e ragionamento"
 msgstr "Model and reasoning"
@@ -7426,6 +7448,10 @@ msgstr "Hide details"
 msgid "Nascondi i file nascosti"
 msgstr "Hide hidden files"
 
+#: src/renderer/src/components/Chat.tsx
+msgid "Nascondi il ragionamento in chat"
+msgstr "Hide reasoning in chat"
+
 #: src/renderer/src/lib/activity.ts
 msgid "naviga…"
 msgstr "browsing…"
@@ -7569,7 +7595,6 @@ msgid "Nessun messaggio nella squadra."
 msgstr "No messages in the team."
 
 #: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun modello"
 msgstr "No model"
@@ -8713,6 +8738,7 @@ msgid "Permessi autonomia sicurezza"
 msgstr "Permissions autonomy security"
 
 #: src/renderer/src/components/BotAutonomy.tsx
+#: src/renderer/src/components/TeamAutonomySheet.tsx
 msgid "Permesso non salvato. Riprova."
 msgstr "Permission not saved. Try again."
 
@@ -9191,6 +9217,10 @@ msgstr "When it finishes or waits for you"
 msgid "trigger.tool"
 msgstr "when the tool {tool} of connector {connector} sees a new item ({field})"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Quando la chat si allunga, il bot riassume da solo le parti vecchie. Qui i messaggi restano tutti."
+msgstr "When the chat grows long, the bot summarizes the old parts by itself. All the messages stay here."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Quando parte"
 msgstr "When it starts"
@@ -9225,6 +9255,10 @@ msgstr "How much can I do on my own?"
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Quanto posso fare senza chiederti?"
 msgstr "How much can I do without asking you?"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Quanto può fare da solo: {label}"
+msgstr "How much it can do alone: {label}"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Quanto ragiona"
@@ -9726,7 +9760,6 @@ msgid "Rimuovi"
 msgstr "Remove"
 
 #. placeholder {0}: d.name
-#. placeholder {0}: f.name
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Rimuovi {0}"
 msgstr "Remove {0}"
@@ -10283,6 +10316,7 @@ msgstr "Choose what bots can do on their own. The rules apply to every bot that 
 msgid "rpc.groupCoordinatorRequired"
 msgstr "Pick the coordinator: they must be one of the members."
 
+#: src/renderer/src/components/BotControls.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Scegli un modello"
@@ -10419,6 +10453,10 @@ msgid "Scrivi a {name}"
 msgstr "Write to {name}"
 
 #: src/renderer/src/components/TeamChat.tsx
+msgid "Scrivi a tutti"
+msgstr "Write to everyone"
+
+#: src/renderer/src/components/TeamChat.tsx
 msgid "Scrivi alla squadra"
 msgstr "Write to the team"
 
@@ -10434,6 +10472,10 @@ msgstr "Write to the team (@ for a bot)"
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Scrivi alla squadra o menziona un bot"
 msgstr "Write to the team or mention a bot"
+
+#: src/renderer/src/components/Chat.tsx
+msgid "Scrivi ancora, lo legge al prossimo passaggio"
+msgstr "Write more, it is read at the next step"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Scrivi i due prezzi in dollari, per esempio 0,50."
@@ -11003,6 +11045,18 @@ msgstr "subagents"
 msgid "Sparisce da qui per un'ora; resta in attesa nel bot"
 msgstr "It disappears from here for one hour; it stays pending in the bot"
 
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Spazio della conversazione"
+msgstr "Conversation space"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Spazio della conversazione, {percent}% usato"
+msgstr "Conversation space, {percent}% used"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Spazio della conversazione, capienza non nota"
+msgstr "Conversation space, capacity unknown"
+
 #. placeholder {0}: fmtBytes(free)
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Spazio libero sul Mac: {0}. Prima di scaricare ne restano sempre 5."
@@ -11341,6 +11395,7 @@ msgid "Togli {0} dalla squadra"
 msgstr "Remove {0} from the team"
 
 #: src/renderer/src/components/BotFolders.tsx
+#: src/renderer/src/components/ui/composer.tsx
 msgid "Togli {name}"
 msgstr "Remove {name}"
 
@@ -11600,6 +11655,7 @@ msgstr "All sources"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/TeamChat.tsx
 msgid "Tutti"
 msgstr "All"
 
@@ -11657,10 +11713,6 @@ msgstr "All"
 msgid "Tutto pronto"
 msgstr "All set"
 
-#: src/renderer/src/components/TeamAutonomySheet.tsx
-msgid "Tutto quello che resta nel computer isolato lo fa da sola. Fuori dal computer chiede."
-msgstr "Everything that stays inside the isolated computer it does on its own. Outside the computer, it asks."
-
 #: src/renderer/src/components/GuideView.tsx
 msgid "tutto quello che serve a ciò che mi hai chiesto"
 msgstr "everything your request needs"
@@ -11690,6 +11742,10 @@ msgstr "Some data was missing, conflicting or over the limit in the last reading
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Ultima missione"
 msgstr "Latest mission"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Ultima richiesta"
+msgstr "Last request"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Ultima risposta del coordinatore"
@@ -11861,6 +11917,10 @@ msgstr "Use a name without square brackets or control characters."
 #: src/renderer/src/lib/activity.ts
 msgid "usa un’app…"
 msgstr "uses an app…"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Usa una skill"
+msgstr "Use a skill"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "usato da tutti i bot"
@@ -13371,24 +13431,6 @@ msgstr "Previous week"
 msgid "Settimana successiva"
 msgstr "Next week"
 
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Contesto dell’ultima richiesta: {used} di {limit} token ({percent}% utilizzato, {remaining}% libero)"
-msgstr "Last request context: {used} of {limit} tokens ({percent}% used, {remaining}% free)"
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Modifica autorizzazioni"
-msgstr "Edit permissions"
-
-#: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/Chat.tsx
-#: src/renderer/src/components/ui/ModelPicker.tsx
-msgid "Seleziona modello"
-msgstr "Select model"
-
-#: src/renderer/src/components/ui/draft-sheets.tsx
-msgid "Ultima richiesta: {used} token in ingresso. Capacità non disponibile."
-msgstr "Last request: {used} input tokens. Capacity unavailable."
-
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "(facoltativa)"
 msgstr "(optional)"
@@ -13527,6 +13569,10 @@ msgstr "Of this bot"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Di questo bot, {day}"
 msgstr "Of this bot, {day}"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "Di questo modello non conosco la capienza. Puoi indicarla in Impostazioni, Modelli."
+msgstr "I do not know the capacity of this model. You can set it in Settings, Models."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. BLU-42"
@@ -13938,6 +13984,14 @@ msgstr "{origin}, applies to all bots"
 #: src/renderer/src/components/Settings.tsx
 msgid "{owner}. Parte per ogni e-mail nuova, senza filtro"
 msgstr "{owner}. Starts for every new email, with no filter"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{percent}% dello spazio usato"
+msgstr "{percent}% of the space used"
+
+#: src/renderer/src/components/ui/draft-sheets.tsx
+msgid "{percent}% usato"
+msgstr "{percent}% used"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{routines, plural, one {# processo} other {# processi}}"

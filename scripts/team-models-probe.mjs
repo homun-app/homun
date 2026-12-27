@@ -65,7 +65,7 @@ try {
   model.mode = 'tools'
   model.script.push({ toolCalls: [{ name: 'post_to_group', args: { text: '@' + member.name + ' verifica il totale di 40 + 2.' } }] }, { toolCalls: [{ name: 'pass', args: {} }] })
   await s.scrivi('form textarea', 'Controlla il totale della proposta.')
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il totale')
   await s.clicTesto('Avvia missione')
   const mission = async () => (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission

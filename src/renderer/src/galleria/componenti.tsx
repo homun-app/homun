@@ -71,6 +71,7 @@ import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
 import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
+import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
 import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
@@ -189,6 +190,7 @@ export const SEZIONI = [
   { id: 'testo', titolo: 'text e icon — testo e icone', componenti: ['text', 'icon'] },
   { id: 'identita', titolo: 'app-logo, bot-dot e avatar — identità', componenti: ['app-logo', 'bot-dot', 'avatar'] },
   { id: 'squadra', titolo: 'team-look — icona e colore di una squadra', componenti: ['team-look'] },
+  { id: 'campo-scrittura', titolo: 'composer — il campo di scrittura', componenti: ['composer'] },
   { id: 'bottoni', titolo: 'button', componenti: ['button'] },
   { id: 'campi', titolo: 'input e select', componenti: ['input', 'select'] },
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
@@ -321,7 +323,7 @@ function Anteprime() {
   return (
     <div className="grid grid-cols-2 gap-4">
       <div className="flex flex-col gap-2">
-        <div className="flex items-center">{draft.picker}{draft.tray}</div>
+        <div className="flex items-center">{draft.picker()}{draft.tray}</div>
         <Tools state={view} change={(patch) => update({...view, ...patch})} />
         <div className="font-mono text-small">
           <Source start={501} color block={{lines:['function scorte(n) {', '  return n > 0', '}'], more:true, partial:true}} />
@@ -1072,6 +1074,25 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               ))}
             </div>
           </Riga>
+        </Section>
+      )}
+
+      {id === 'campo-scrittura' && (
+        <Section title="composer — a riposo, con testo e allegato, mentre il bot lavora" testId="galleria-section-composer">
+          <div className="@container flex max-w-reading flex-col gap-4">
+            <ComposerFrame onSend={() => undefined}>
+              <ComposerField aria-label="Messaggio a riposo" placeholder="Scrivi a Bot" />
+              <ComposerBar end={<><Button variant="ghost" size="sm" icon aria-label="Spazio, 38% usato"><ContextRing percent={38} /></Button><ComposerSend aria-label="Invia, spento" disabled /></>}>
+                <ComposerPill aria-label="Permesso">Chiede prima</ComposerPill>
+              </ComposerBar>
+            </ComposerFrame>
+            <ComposerFrame onSend={() => undefined} top={<ComposerAttachment name="Listino Rossi.pdf" detail="PDF" onRemove={() => undefined} />}>
+              <ComposerField aria-label="Messaggio con allegato" defaultValue="Quale conviene?" />
+              <ComposerBar end={<><Button variant="ghost" size="sm" icon aria-label="Spazio, 88% usato"><ContextRing percent={88} /></Button><Button variant="ghost" size="sm" icon aria-label="Spazio, capienza non nota"><ContextRing /></Button><ComposerStop onClick={() => undefined} /><ComposerSend aria-label="Invia" /></>}>
+                <ComposerPill aria-label="Destinatario">Ricerche</ComposerPill>
+              </ComposerBar>
+            </ComposerFrame>
+          </div>
         </Section>
       )}
 

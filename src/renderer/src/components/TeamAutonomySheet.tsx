@@ -14,6 +14,8 @@ import { useStore } from '../store'
 import type { GroupAutonomy, GroupInfo } from '../../../shared/types'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from './ui/dialog'
 import { Text } from './ui/text'
+import { ChoiceRow } from './ui/flat-list'
+import { PermissionPill } from './ui/draft-sheets'
 
 const btn = 'rounded-full px-4 py-2 text-body transition'
 
@@ -36,14 +38,14 @@ export const AUTONOMY_CHOICES: ReadonlyArray<{
     value: 'box',
     title: msg`Libera nel computer`,
     short: msg`nel computer`,
-    description: msg`Tutto quello che resta nel computer isolato lo fa da sola. Fuori dal computer chiede.`,
+    description: msg`Fa da sola ciò che resta nel computer isolato. Fuori dal computer chiede.`,
     recommended: true
   },
   {
     value: 'box_review',
-    title: msg`Libera nel computer + revisore`,
+    title: msg`Libera, con un revisore`,
     short: msg`computer + revisore`,
-    description: msg`In più, un revisore controlla ogni clic sui siti rispetto alla tua richiesta e lascia passare quelli che servono. I dubbi arrivano a te.`
+    description: msg`In più, un revisore controlla ogni clic sui siti. I dubbi arrivano a te.`
   }
 ]
 
@@ -167,5 +169,34 @@ export function TeamAutonomySheet({ group, onClose }: { group: GroupInfo; onClos
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The same choice from the row under the text. */
+export function TeamAccess({ group }: { group: GroupInfo }) {
+  const { i18n } = useLingui()
+  const groupUpdate = useStore((s) => s.groupUpdate)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, fail] = useState(false)
+  const current = AUTONOMY_CHOICES.find((c) => c.value === group.autonomy) ?? AUTONOMY_CHOICES[1]!
+  const save = async (autonomy: GroupAutonomy): Promise<void> => {
+    if (autonomy === group.autonomy) return setOpen(false)
+    setBusy(true)
+    fail(false)
+    try { await groupUpdate(group.id, { autonomy }); setOpen(false) }
+    catch { fail(true) }
+    finally { setBusy(false) }
+  }
+  return (
+    <PermissionPill label={i18n.t(current.title)} open={open} setOpen={setOpen}>
+      <div className="flex flex-col gap-1">
+        {AUTONOMY_CHOICES.map((c) => (
+          <ChoiceRow key={c.value} selected={c.value === group.autonomy} disabled={busy} testId={'team-mode-' + c.value}
+            label={i18n.t(c.title)} description={i18n.t(c.description)} onClick={() => void save(c.value)} />
+        ))}
+      </div>
+      {failed && <Text role="alert" size="small" tone="destructive"><Trans>Permesso non salvato. Riprova.</Trans></Text>}
+    </PermissionPill>
   )
 }

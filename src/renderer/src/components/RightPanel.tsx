@@ -377,8 +377,11 @@ function RoutinesTab() {
  * stesso popover ancorato alla pillola). Nessun secondo selettore, nessuna
  * logica di patch duplicata, nessun elenco di modelli scritto qui.
  */
-export function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, popoverClassName, separateThinking }: {
+export function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChange, className, popoverClassName, foot, separateThinking }: {
+  /** the reasoning has a row of its own beside this one */
   separateThinking?: boolean
+  className?: string
+  foot?: ModelSelectProps['foot']
   agentId: string
   defaultOpen?: boolean
   trigger?: ModelSelectProps['trigger']
@@ -416,7 +419,9 @@ export function BotModelSelect({ agentId, defaultOpen, trigger, open, onOpenChan
       trigger={trigger}
       open={open}
       onOpenChange={onOpenChange}
+      className={className}
       popoverClassName={popoverClassName}
+      foot={foot}
     />
     {failed && <Text size="caption" role="alert" tone="destructive"><Trans>Salvataggio non riuscito. Riprova.</Trans></Text>}
   </>

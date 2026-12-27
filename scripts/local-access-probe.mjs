@@ -99,7 +99,7 @@ try {
   await wait("document.body.innerText.includes('nessun consenso salvato')", 'empty after reopen')
   await escape()
   const folders = async () => {
-    await s.eval("const b=document.querySelector('main button[aria-label=\"Aggiungi file o immagini\"]');b.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true,pointerType:'mouse'}));return true")
+    await s.eval("const b=document.querySelector('main [data-testid=composer-add]');b.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true,pointerType:'mouse'}));return true")
     await s.clicTesto('Collega una cartella')
     await wait("document.querySelector('[data-testid=bot-folder-add]')?.disabled===false", 'folder sheet')
   }

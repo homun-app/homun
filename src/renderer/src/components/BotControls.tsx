@@ -7,9 +7,10 @@ import type { Agent, ThinkingSetting } from '../../../shared/types'
 import { api, useStore, useResolvedModel } from '../store'
 import { appearance, useBotInfo } from '../bot/use-bot'
 import { Bot } from '../bot/Bot'
-import { Button } from './ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu'
-import { THINKING_LABELS, PromptLevels } from './ui/ModelPicker'
+import { ComposerPill, PillText } from './ui/composer'
+import { THINKING_LABELS } from './ui/ModelPicker'
+import { providerGroupLabel } from './ui/ModelSelect'
+import { ProviderMark } from './settings/AddProviderSheet'
 import { BotModelSelect, shortModelName } from './RightPanel'
 import { SettingsRow, FIELD_ROW_CLS } from './settings/SettingsRow'
 import { Select } from './ui/select'
@@ -38,12 +39,12 @@ export function BotFace({ id, size = 22 }: { id: string; size?: number }) {
   </FaceFrame>
 }
 
-export function ReasoningControl({ agent, expanded = false }: { agent: Agent; expanded?: boolean }) {
+/** How much a bot reasons, as a row of its page in Settings. */
+export function ReasoningControl({ agent }: { agent: Agent }) {
   const { t, i18n } = useLingui()
   const resolved = useResolvedModel(agent.id)
   const [levels, setLevels] = useState<ThinkingSetting[]>()
   const [error, failed] = useState(false)
-  const [choosing, choose] = useState(false)
   const provider = resolved?.providerId
   const model = resolved?.model
   useEffect(() => {
@@ -61,43 +62,30 @@ export function ReasoningControl({ agent, expanded = false }: { agent: Agent; ex
     failed(false)
     void api.updateAgent(agent.id, { thinking }).catch(() => failed(true))
   }
-  if (!resolved && expanded) return null
+  if (!resolved) return null
   const caption = t`Ragionamento`
-  const label = THINKING_LABELS[active] ? i18n._(THINKING_LABELS[active]) : active
-  const name = agent.name
-  const modelLabel = model ? shortModelName(model) : t`Nessun modello`
-  const content = <><span className="truncate">{modelLabel}</span>
-    {active !== 'default' && <span className="shrink-0 @max-pill:hidden">{label}</span>}</>
-  if (expanded) return <SettingsRow title={caption}
+  return <SettingsRow title={caption}
     description={error ? <Text as="span" size="small" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text> : undefined}
     control={<Select className={FIELD_ROW_CLS} aria-label={caption} value={active} data-testid="bot-reasoning" onChange={e => apply(e.target.value as ThinkingSetting)}>
       {[...new Set([...choices, active])].map(l => <option key={l} value={l}>{THINKING_LABELS[l] ? i18n._(THINKING_LABELS[l]) : l}</option>)}
     </Select>} />
-  if (choosing) return <PromptPicker agent={agent} close={() => choose(false)}>{content}</PromptPicker>
-  return <>
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost" className="prompt-model" data-prompt-hint={t`Seleziona modello`} aria-label={t`Modello di ${name}` + ' · ' + modelLabel + ' · ' + label}>
-          {content}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" sideOffset={8}>
-        <PromptLevels model={modelLabel} selectModel={() => choose(true)} options={choices} value={active} apply={apply} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-    {error && <Text as="span" size="caption" tone="destructive" role="alert"><Trans>Ragionamento non disponibile</Trans></Text>}
-  </>
 }
 
-export function PromptPicker({ agent, close, children }: {
-  agent: Agent
-  close: () => void
-  children: React.ReactNode
-}) {
-  const { t } = useLingui()
-  return <BotModelSelect agentId={agent.id} defaultOpen separateThinking
-    onOpenChange={open => { if (!open) close() }}
-    popoverClassName="top-auto right-0 bottom-full left-auto mb-2 w-[min(22rem,72cqw)] max-h-[min(20rem,50vh)] translate-x-8"
-    trigger={({ open, ...props }) => <Button variant="ghost" size="sm" className="prompt-model"
-      aria-label={t`Seleziona modello`} {...props}>{children}</Button>} />
+/** The model of a bot in the row under the text: one panel, the same as everywhere, reasoning included. */
+export function PromptModel({ agent, foot }: { agent: Agent; foot?: React.ReactNode }) {
+  const { t, i18n } = useLingui()
+  const resolved = useResolvedModel(agent.id)
+  const provider = useStore(s => s.providers.find(p => p.id === resolved?.providerId))
+  const level = agent.thinking && agent.thinking !== 'default' && THINKING_LABELS[agent.thinking]
+  const model = resolved?.model ? shortModelName(resolved.model) : ''
+  // the panel is placed on the whole field, not on this button
+  return <BotModelSelect agentId={agent.id} className="static" popoverClassName="composer-panel" foot={foot}
+    trigger={({ open, ...props }) => <ComposerPill {...props} data-testid="prompt-model" title={provider && `${resolved!.model}, ${providerGroupLabel(provider)}`}
+      aria-label={[t`Modello e ragionamento`, model || t`Nessun modello`, level && i18n._(level)].filter(Boolean).join(', ')}>
+      {model ? <>
+        {provider && <span aria-hidden="true"><ProviderMark kind={provider.kind} name={providerGroupLabel(provider)} size="xs" tile /></span>}
+        <PillText first>{model}</PillText>
+        {level && <PillText>{i18n._(level)}</PillText>}
+      </> : <PillText waiting>{t`Scegli un modello`}</PillText>}
+    </ComposerPill>} />
 }

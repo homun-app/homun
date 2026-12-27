@@ -92,6 +92,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--radius-menu` | 12px | menus, soft boxes, chat bubbles |
 | `--radius-choice` | 13px | the large choice cards of the guide |
 | `--radius-surface` | 14px | cards |
+| `--radius-composer` | 18px | the writing field |
 | `--radius-dialog` | 16px | dialogs |
 
 **Content widths** — four, one per kind of page (approved mockups, 27 December 2026). They are the target: Activity, To approve and Plugins still ask for `wide` and move to their own width when their screens are redrawn. Below that width the content takes the area minus the margins.
@@ -424,7 +425,7 @@ Gallery: ricerca.
 
 The team header centres the Chat and Map switch between two flexible columns. The team name takes priority over secondary information. The map shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
 
-Both composers keep the writing area above the command row. The model selector changes the bot’s saved model. A specialist selection starts a separate draft and adds a mention on send. The conversation remains visible to the team. Local attachments stay in the coordinator draft. Leaving a team still discards remote copies.
+Both composers are the composer piece. The model panel changes the bot’s saved model. A specialist selection starts a separate draft and adds a mention on send. The conversation remains visible to the team. Local attachments stay in the coordinator draft. Leaving a team still discards remote copies.
 
 The component gallery includes the team-board scene in both themes.
 
@@ -435,6 +436,10 @@ Gallery: ricerca.
 ### team-look
 The icon and color of a team, its own and not the coordinator's face. `TeamMark` is the sign: an 18 px lucide icon with a 1.7 stroke in the color of the team (`--team-*`), the people icon in the text color when nothing was chosen; `boxed` puts it in a 28 px square tinted 12% of the same color. `TeamLookButton` is the boxed sign you click, 32 px, next to the name of the team. `TeamLookPicker` is the panel it opens, 316 wide: search, 48 icons in rows of eight, no color plus eight, and the way back to nothing chosen. Every click saves at once and the panel stays open; arrows move among icons and colors, Esc closes. No green among the colors: in the sidebar green means that something waits for you. Do not use it for bots, which keep their portrait.
 Gallery: squadra.
+
+### composer
+The writing field of a chat and of a team. `ComposerFrame` is the surface (radius 18, thin border, darker while you write), with the attachments in `top`; `ComposerField` is the text, alone on its line, growing up to eight lines; `ComposerBar` is the one row of commands, with what sits on the right in `end`. In the row: `ComposerPill` for a choice that opens a menu (who, how free, which model), `ContextRing` for the space of the conversation (amber from 85%, only a dot when the capacity is unknown, nothing before the first answer), `ComposerSend` (grey until there is text) and `ComposerStop` (in place of Send while the bot works; both when something is written). Under 540 px the pills keep the icon and lose the words. The model panel opens with the `composer-panel` class, against the right edge of the field and never under a floating column.
+Gallery: campo-scrittura.
 
 ### search-window
 The Search window: 600 wide, the field as its header (`SearchField bare` and the ✕, a line below), then the groups of results, which scroll. `SearchGroup` is a grey `text-label` title with its ListRows 4 px apart (16 between groups; `live` reads the title aloud when the count changes); `SearchNote` is the sentence that takes the place of the rows while searching or when nothing is found. The arrows move from the field to the results and back, Esc closes. Do not use it to filter a page (SearchField in its toolbar), nor to search inside an open chat (floating-search).

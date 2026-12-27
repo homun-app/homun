@@ -153,9 +153,9 @@ describe('M4a — ruoli.json sul repo vero', () => {
   it('i 14 casi di controllo letti dal revisore', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:149', 'icona'], ['App.tsx:83', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
-      ['GuideView.tsx:163', 'scelta'], ['components/RightPanel.tsx:1753', 'scelta'], ['components/PluginCard.tsx:347', 'riga'],
-      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:938', 'sospesa'],
-      ['DocumentMarkdown.tsx:161', 'codice'], ['components/LibraryPanel.tsx:274', 'indicatore'], ['components/RightPanel.tsx:532', 'interruttore'],
+      ['GuideView.tsx:163', 'scelta'], ['components/RightPanel.tsx:1758', 'scelta'], ['components/PluginCard.tsx:347', 'riga'],
+      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:869', 'sospesa'],
+      ['DocumentMarkdown.tsx:161', 'codice'], ['components/LibraryPanel.tsx:274', 'indicatore'], ['components/RightPanel.tsx:537', 'interruttore'],
       ['MemoryEngineNotice.tsx:40', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
     ]
     for (const [dove, ruolo] of casi) {

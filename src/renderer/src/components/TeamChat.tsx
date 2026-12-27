@@ -1,7 +1,7 @@
 import { ChatFind } from './ChatFind'
 import { useStore as useComposer } from 'zustand'
 import { parseMentions, tooManyRecipients } from '../../../main/agent/group-turns'
-import { Reply, BotFace, ReasoningControl } from './BotControls'
+import { Reply, BotFace, PromptModel } from './BotControls'
 import { TeamLook } from './TeamLook'
 import { TeamMap, openPreferences } from './TeamMap'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
@@ -43,7 +43,7 @@ import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { Code } from './ui/code'
 import { groupSystemText } from './Chat'
 // Q1 (fase squadra): la pillola dell'autonomia nella fascia alta (tavola 1)
-import { autonomyShortLabel } from './TeamAutonomySheet'
+import { autonomyShortLabel, TeamAccess } from './TeamAutonomySheet'
 // Q2 (fase squadra): la barra delle azioni in attesa e la coda (tavole 1 e 2)
 import { pendingWantsLine } from './ApprovalsQueue'
 // A3 (fase centro-autorizzazioni): il riquadro globale ridotto sopra la barra di Q2
@@ -53,7 +53,9 @@ import { PageView } from './PageView'
 // fase design (DS4): il campo di scrittura è una superficie a una riga come a
 // dieci (niente più il raggio dinamico di M1: i raggi sono tre); resta il
 // LAYOUT a più righe, con la MISURA del textarea
-import { composerMultiFromMeasure, composerLayout, TEAM_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
+import { ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend } from './ui/composer'
+import { ShieldCheck, Users } from './ui/glyphs'
+import { Icon } from './ui/icon'
 import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'; import { JobCost, JobCosts } from './JobCost'; import { teamSpots } from '../lib/work-spots'
@@ -220,6 +222,9 @@ function MemberActivity({ agentId }: { agentId: string }) {
   )
 }
 
+/** The recipient that is the whole team: it is sent as «@tutti». */
+const EVERYONE = '*'
+
 export function TeamChat({ onPreview, composer }: { composer?: Composer; onPreview: (group: number | null) => void }) {
   const { t, i18n } = useLingui()
   const groups = useStore((s) => s.groups)
@@ -245,26 +250,11 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const root = composer ?? fallback
   const [target, setTarget] = useState<string | null>(null)
   const [mapOpen, showMap] = useState(false)
+  const [mission, setMission] = useState(false)
   const mapDraft = useComposer(root, s => s.mapText)
   const session = addressedDraft(root, target)
   const text = useComposer(session, state => state.text)
   const setText = (value: string) => session.setState({ text: value, error: '' })
-  // Keep the command row stable while the writing area grows with wrapped text.
-  const layoutCls = composerLayout(true)
-  useLayoutEffect(() => {
-    const field = taRef.current
-    if (!field) return
-    const resize = () => {
-      field.style.height = 'auto'
-      const height = field.scrollHeight
-      if (composerMultiFromMeasure(height, TEAM_COMPOSER_SINGLE_ROW_PX)) field.style.height = height + 'px'
-    }
-    resize()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(resize)
-    observer.observe(field)
-    return () => observer.disconnect()
-  }, [text, mapOpen, target])
   const [mentionIdx, setMentionIdx] = useState(0)
   const [dismissed, dismiss] = useState<string>()
   const findBarRef = useRef<HTMLDivElement>(null)
@@ -432,7 +422,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   }
 
   const coordinator = memberAgent(group.coordinatorId ?? '')
-  const recipient = target ? memberAgent(target) : coordinator
+  const everyone = target === EVERYONE
+  const recipient = everyone ? undefined : target ? memberAgent(target) : coordinator
   const write = (id: string) => {
     if (sheets.busy) return
     readingPosition.current = null
@@ -441,12 +432,13 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     showMap(false)
     requestAnimationFrame(() => taRef.current?.focus())
   }
-  const addressed = target && recipient ? '@' + recipient.name.trim() + ' ' + text : text
+  const addressed = everyone ? '@tutti ' + text : target && recipient ? '@' + recipient.name.trim() + ' ' + text : text
   const mentions = parseMentions(addressed, group.members.map(m => ({ id: m.agentId, name: m.name })))
   const overLimit = tooManyRecipients(group.members.length, group.coordinatorId, mentions)
-  const conflict = overLimit || (target ? (!recipient || mentions.all || mentions.ids.length !== 1 || mentions.ids[0] !== target)
+  const conflict = overLimit || (everyone ? false : target ? (!recipient || mentions.all || mentions.ids.length !== 1 || mentions.ids[0] !== target)
     : sheets.count > 0 && (mentions.all || mentions.ids.some(id => id !== group.coordinatorId)))
-  const explicit = !target && (mentions.all || mentions.ids.length > 1)
+  const canAskAll = group.members.length > 1 && !tooManyRecipients(group.members.length, group.coordinatorId, { all: true, ids: [] })
+  const explicit = (!target || everyone) && (mentions.all || mentions.ids.length > 1)
   const responding = conflict ? recipient : explicit ? undefined : mentions.ids.length ? memberAgent(mentions.ids[0]!) : recipient
   // chi lavora adesso PER QUESTA squadra (max 3, uno per mascotte): che cosa fa un membro altrove non si dice
   const here = new Set(overview.members.filter((m) => m.state === 'lavora').map((m) => m.agentId))
@@ -663,7 +655,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           perché il corpo che scorre riserva 6 px di barra per lato. Il campo è
           una superficie (rounded-surface) a una riga come a dieci, i controlli
           di Button (Invia da 36, come il campo) */}
-      <footer className="@container shrink-0 pb-4">
+      <footer className="@container shrink-0 pb-5">
         <div className="px-1.5">
           <PageColumn width="reading" className="flex flex-col">
             <div className="relative">
@@ -681,34 +673,15 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   ))}
                 </div>
               )}
-              {target && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione.</Trans></Text>}
+              {target && !everyone && <Text className="mb-1" size="caption" tone="muted"><Trans>Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione.</Trans></Text>}
               {conflict && <Text role="alert" size="small" tone="destructive">{overLimit ? i18n._('rpc.groupRecipients') : <Trans>Controlla il destinatario e le menzioni prima di inviare.</Trans>}</Text>}
-              <form
-                className={cn('chat-composer flex items-end gap-1 rounded-surface border border-border bg-card p-3 shadow-soft', layoutCls.form)}
-                onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) sendNow() }}
-              >
-                <div className="order-first min-w-0 basis-full empty:hidden">{sheets.tray}</div>
-                {!target && sheets.picker}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button disabled={sheets.busy} variant="ghost" size="sm" className="max-w-36 gap-1 @max-pill:max-w-24" aria-label={t`Destinatario`}>
-                      {responding && <BotFace id={responding.id} />}
-                      <span className="truncate">{responding?.name ?? group.name}</span><ChevronDown className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent side="top" onCloseAutoFocus={e => { e.preventDefault(); taRef.current?.focus() }}>
-                    {group.members.map(m => <DropdownMenuItem key={m.agentId} onSelect={() => write(m.agentId)}>
-                      <BotFace id={m.agentId} /> {m.name} {m.coordinator && <Trans>· coordinatore</Trans>}
-                    </DropdownMenuItem>)}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <textarea dir={readingDirection(text)}
+              <ComposerFrame onSend={sendNow} top={sheets.tray}>
+                <ComposerField dir={readingDirection(text)}
+                  aria-label={t`Messaggio`}
                   disabled={sheets.busy}
                   onPaste={target ? undefined : sheets.onPaste}
                   ref={taRef}
-                  className={cn('max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground', layoutCls.field)}
-                  placeholder={target && recipient ? t`Scrivi a ${recipient.name}` : sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi alla squadra` : placeholder}
-                  rows={1}
+                  placeholder={everyone ? t`Scrivi a tutti` : target && recipient ? t`Scrivi a ${recipient.name}` : sheets.count && coordinator ? t`Scrivi a ${coordinator.name}` : sheets.panel ? t`Scrivi alla squadra` : placeholder}
                   value={text}
                   onChange={(e) => { dismiss(undefined); setMentionIdx(0); setText(e.target.value) }}
                   onKeyDown={(e) => {
@@ -725,19 +698,34 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                     }
                   }}
                 />
-                {!target && !sheets.count && !sheets.busy && text.trim() && coordinator && <StartMission key={group.id} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
-                <span className={layoutCls.push} />
-                {responding && <ReasoningControl key={'reason-' + responding.id} agent={responding} />}
-                <Button
-                  type="submit"
-                  aria-label={sheets.sendLabel}
-                  title={sheets.sendLabel}
-                  disabled={!text.trim() || !!conflict || sheets.disabled}
-                  icon
-                >
-                  <ArrowUp className="size-4" />
-                </Button>
-              </form>
+                <ComposerBar end={<>
+                  {responding && <PromptModel key={'model-' + responding.id} agent={responding} />}
+                  <ComposerSend aria-label={sheets.sendLabel} title={sheets.sendLabel} disabled={!text.trim() || !!conflict || sheets.disabled} />
+                </>}>
+                  {!target && sheets.picker(coordinator && !sheets.count && (
+                    <DropdownMenuItem data-testid="mission-start" disabled={!text.trim()} onSelect={() => setMission(true)}>
+                      <Icon icon={ShieldCheck} />{text.trim() ? <Trans>Affida una missione</Trans> : <Trans>Affida una missione: prima scrivi</Trans>}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <ComposerPill disabled={sheets.busy} aria-label={t`A chi scrivi`} title={everyone ? t`Tutti` : responding?.name ?? group.name}>
+                        {responding ? <BotFace id={responding.id} size={18} /> : <Icon icon={Users} />}
+                        <span className="max-w-32 truncate @max-[410px]:hidden">{everyone ? <Trans>Tutti</Trans> : responding?.name ?? group.name}</span>
+                      </ComposerPill>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-57.5" onCloseAutoFocus={e => { e.preventDefault(); taRef.current?.focus() }}>
+                      {group.members.map(m => <DropdownMenuItem key={m.agentId} onSelect={() => write(m.agentId)}>
+                        <BotFace id={m.agentId} size={18} /><span className="min-w-0 flex-1 truncate">{m.name}</span>
+                        {m.coordinator && <Text as="span" size="small" tone="muted" shrink={false}><Trans>coordina</Trans></Text>}
+                      </DropdownMenuItem>)}
+                      {canAskAll && <DropdownMenuItem onSelect={() => write(EVERYONE)}><Icon icon={Users} /><Trans>Tutti</Trans></DropdownMenuItem>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <TeamAccess group={group} />
+                </ComposerBar>
+              </ComposerFrame>
+              {coordinator && <StartMission key={group.id} open={mission} setOpen={setMission} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
             </div>
           </PageColumn>
         </div>

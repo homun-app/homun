@@ -93,7 +93,7 @@ describe('A3: la richiesta del bot aperto sta SOPRA il campo di scrittura', () =
     expect(box).toBeTruthy()
     // sta nel FOOTER (agganciato in basso), non nel contenitore che scorre
     expect(hasScrollingAncestor(box)).toBe(false)
-    const footer = findAll(tree, (n) => (n.attrs.class ?? '').includes('pb-4') && (n.attrs.class ?? '').includes('@container'))[0]
+    const footer = findAll(tree, (n) => (n.attrs.class ?? '').includes('pb-5') && (n.attrs.class ?? '').includes('@container'))[0]
     expect(footer).toBeTruthy()
     expect(textOf(footer!)).toContain('Eseguire un comando sul Mac.')
     // la frase e le scelte di A1 (Consenti, Rifiuta, Altre scelte col modello unico)
