@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Parser, Language, type Node as SyntaxNode, type Tree } from 'web-tree-sitter'
 import { SECRET_REF } from './secrets'
-import { LAUNCHERS, LAUNCHERS_WITH_ARGUMENT } from './launchers'
+import { LAUNCHERS, LAUNCHERS_WITH_ARGUMENT, VALUE_FLAGS } from './launchers'
 
 export interface ShellCommand {
   name: string
@@ -129,12 +129,12 @@ function unquote(text: string): string {
   return text
 }
 
-function commandArgv(node: SyntaxNode): string[] {
+function commandArgv(node: SyntaxNode, numbers = true): string[] {
   const argv: string[] = []
   for (const child of node.namedChildren) {
     // command_name è il primo argomento; variable_assignment (FOO=bar cmd) e
     // i redirect non sono argomenti posizionali
-    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type)) {
+    if (child.type === 'command_name' || ARGUMENT_TYPES.has(child.type) || (numbers && child.type === 'number')) {
       argv.push(unquote(child.text))
     }
   }
@@ -196,18 +196,20 @@ const FIND_LAUNCHES = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 /** Launchers inside launchers: deeper than this nobody writes by hand. */
 const MAX_NESTING = 4
 
-/**
- * The words that may be the first real argument: one that follows a flag could also be its value.
- * `own`: how many arguments the program keeps for itself before it.
- */
-function firstWords(args: string[], own = 0): number[] {
+/** The words that may be the program, or the subcommand, that `name` is given. */
+function firstWords(name: string, args: string[]): number[] {
   const found: number[] = []
   const plain = args.map(bare)
+  const letters = VALUE_FLAGS[LAUNCHERS.has(name) ? name.replace(/^g/, '') : name]
+  let own = LAUNCHERS_WITH_ARGUMENT.has(name) ? 1 : 0
   for (const [i, a] of plain.entries()) {
     // flags, assignments, durations and priorities
-    if (a.startsWith('-') || a.includes('=') || /^[\d.]+[a-z]*$/i.test(a)) continue
+    if (a.startsWith('-') || a.includes('=') || /^(?:\d+\.?\d*|\.\d+)(?:[smhd]|ms)?$/i.test(a)) continue
+    const before = plain[i - 1] ?? ''
+    const known = letters !== undefined && /^-[^-]/.test(before)
+    if (known && letters.includes(before.at(-1)!)) continue
     found.push(i)
-    if (!plain[i - 1]?.startsWith('-') && own-- <= 0) break
+    if ((known || !before.startsWith('-')) && own-- <= 0) break
   }
   return found
 }
@@ -217,13 +219,13 @@ interface OtherNames { names: Set<string>; hidden: boolean }
 /** Collects every name a command answers to, in lower case: the disk of a Mac does not tell CURL from curl. */
 function collectNames(argv: string[], nested: (line: string) => ShellCommand[], found: OtherNames, depth = 0): void {
   const word = argv[0] ?? ''
-  // the shell decides the name only when it runs the line ({} is a placeholder of xargs and find)
-  if (/[$`*?{]|\[.*\]/.test(word) && word !== '{}') found.hidden = true
+  // the shell, or xargs and find with their {}, decide the name only when the line runs
+  if (/[$`*?{]|\[.*\]/.test(word)) found.hidden = true
   const own = bare(word).split('/').pop()!.toLowerCase()
   const args = argv.slice(1)
   if (!own) return
   found.names.add(own)
-  if (SUBCOMMAND_TOOLS.has(own)) for (const i of firstWords(args)) found.names.add(`${own} ${bare(args[i]!).toLowerCase()}`)
+  if (SUBCOMMAND_TOOLS.has(own)) for (const i of firstWords(own, args)) found.names.add(`${own} ${bare(args[i]!).toLowerCase()}`)
   const inside = (line: string): void => {
     if (depth >= MAX_NESTING) found.hidden = true
     else for (const c of nested(line)) collectNames(c.argv, nested, found, depth + 1)
@@ -243,9 +245,9 @@ function collectNames(argv: string[], nested: (line: string) => ShellCommand[], 
     const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/i.test(bare(a)))
     const line = flag < 0 ? undefined : args.slice(flag + 1).find((a) => !a.startsWith('-'))
     if (line) inside(line)
-  // `command -v curl` only looks where curl is
-  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? '')))) {
-    for (const i of firstWords(args, LAUNCHERS_WITH_ARGUMENT.has(own) ? 1 : 0)) start(i)
+  // `command -v curl` and `xcrun --find curl` only look where curl is
+  } else if (LAUNCHERS.has(own) && !(own === 'command' && /^-[a-z]*v/i.test(bare(args[0] ?? ''))) && !(own === 'xcrun' && /^--?f(?:ind)?$/.test(bare(args[0] ?? '')))) {
+    for (const i of firstWords(own, args)) start(i)
     // `env -S'curl x'`, `env --split-string='curl x'`
     if (own === 'env' || own === 'genv') for (const a of args) {
       const line = /^(?:-S|--split-string=)([^]+)$/.exec(a)?.[1]
@@ -311,7 +313,7 @@ function walk(node: SyntaxNode, acc: WalkAcc): void {
       const name = unquote(nameNode.text)
       let sub: string | undefined
       if (SUBCOMMAND_TOOLS.has(name)) {
-        const arg = argv.slice(1).find((a) => !a.startsWith('-'))
+        const arg = commandArgv(node, false).slice(1).find((a) => !a.startsWith('-'))
         if (arg) sub = arg
       }
       acc.commands.push({ name, sub, argv, hasEnvPrefix })

@@ -372,6 +372,12 @@ export async function check(
     // A consent from the chat does not speak for the moments nobody is there.
     const cmdGrants = turn.unattended ? given.filter((g) => g.routines !== 0) : given
     const d = macCommandVerdict(analysis, cmdGrants.map((g) => g.target))
+    if (hidesRuledCommand(cfg.rules, analysis.commands)) {
+      return {
+        kind: 'ask', reason: `${tool}: the line does not show which command runs, and some commands have a rule`,
+        ui: ui(UI.approvalToolRequires, { tool }), keys: [], macAlways: { offered: false, readOnly: false, reason: 'neverAuto' }
+      }
+    }
     if (d.kind === 'allow') {
       // F8 (come run-command): nel turno che ha letto contenuti web non
       // fidati una riga che NON è di sola lettura non passa per concessione —

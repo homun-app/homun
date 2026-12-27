@@ -7,3 +7,11 @@ export const LAUNCHERS: ReadonlySet<string> = new Set([
 ])
 /** These take one argument of their own before the program. */
 export const LAUNCHERS_WITH_ARGUMENT: ReadonlySet<string> = new Set(['chroot', 'script', 'flock', 'taskset'])
+/**
+ * The one-letter options of each that take the next word as their value. Without an entry, and for the
+ * long options, the word after an option may be its value or the program: both are looked at.
+ */
+export const VALUE_FLAGS: Readonly<Record<string, string>> = {
+  env: 'uCP', sudo: 'ugpCrtTUDRh', doas: 'uC', nohup: '', nice: 'n', ionice: 'cnpPu', timeout: 'sk', time: 'fo', watch: 'nq', command: '', builtin: '', exec: 'a',
+  xargs: 'IJLnPRSsEad', stdbuf: 'ioe', caffeinate: 'tw', setsid: '', busybox: '', git: 'Cc'
+}

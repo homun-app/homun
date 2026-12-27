@@ -76,8 +76,8 @@ interface CardTool {
 export interface PluginCardInitial {
   tools?: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>
   permissions?: PermissionsConfig
-  /** the last choice was not written */
-  ruleFailed?: boolean
+  /** the tools whose last choice was not written */
+  unsaved?: string[]
   /** PP2: i NOMI dei segreti dei server (mcp:secret-names), per id */
   secretNames?: Record<string, ServerSecretNames>
   /** PP2: lo stato di partenza dell'editor del segreto (per rendere il campo aperto nei test) */
@@ -118,8 +118,12 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   const [tab, setTab] = useState<PluginCardTab>(initialTab ?? initial?.tab ?? (server && pluginStateOfServer(server) === 'setup' ? 'accounts' : 'overview')) // PL7: «da completare» si apre dove si completa («Account e bot»)
   const [tools, setTools] = useState<CardTool[] | null>(initial?.tools ? toolsOf(initial.tools, server) : null)
   const [perms, setPerms] = useState<PermissionsConfig | null>(initial?.permissions ?? null)
-  const [ruleFailed, setRuleFailed] = useState(initial?.ruleFailed ?? false)
+  /** the tools whose last choice was not written */
+  const [unsaved, setUnsaved] = useState<string[]>(initial?.unsaved ?? [])
   const lastChange = useRef(0)
+  const lastOfTool = useRef(new Map<string, number>())
+  /** the rules as the engine last gave them */
+  const confirmed = useRef<PermissionsConfig | null>(initial?.permissions ?? null)
   const [confirmRemove, setConfirmRemove] = useState(initial?.confirmRemove ?? false)
   // PP2: l'editor del segreto (reducer puro: il valore non resta dopo il salvataggio) e i NOMI dei segreti salvati
   const [secretEdit, dispatchSecret] = useReducer(secretEditReducer, initial?.secretEdit ?? SECRET_EDIT_INITIAL)
@@ -142,7 +146,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   useEffect(() => {
     let alive = true
     if (initial?.tools || initial?.permissions) return
-    void api.getPermissions().then((p) => { if (alive) setPerms(p) }).catch(() => undefined)
+    void api.getPermissions().then((p) => { if (alive && !lastChange.current) { confirmed.current = p; setPerms(p) } }).catch(() => undefined)
     if (isServer) {
       void api.mcpTools(server.id)
         .then((list) => { if (alive) setTools(toolsOf(list, server)) })
@@ -170,15 +174,18 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   const change = (rules: NonNullable<PermissionsChange['rules']>): void => {
     if (!rules.length) return
     const mine = ++lastChange.current
-    setRuleFailed(false)
+    const names = rules.map((r) => r.tool)
+    for (const n of names) lastOfTool.current.set(n, mine)
+    setUnsaved((all) => all.filter((n) => !names.includes(n)))
     setPerms((now) => now && changePermissions(now, { rules }))
     void api.changePermissions({ rules }).then((next) => {
+      confirmed.current = next
       if (mine === lastChange.current) setPerms(next)
       onChanged()
-    }).catch(async () => {
-      setRuleFailed(true)
-      const now = await api.getPermissions().catch(() => null)
-      if (now && mine === lastChange.current) setPerms(now)
+    }, async () => {
+      setUnsaved((all) => [...all, ...names.filter((n) => lastOfTool.current.get(n) === mine)])
+      const now = await api.getPermissions().catch(() => confirmed.current)
+      if (mine === lastChange.current) setPerms(now)
     })
   }
   const setRule = (full: string, mode: PermissionsConfig['default']): void => change([{ tool: full, pattern: '*', mode }])
@@ -411,7 +418,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
         {tools !== null && tools.length === 0 && (
           <Text size="small" tone="muted"><Trans>Nessuno strumento elencato.</Trans></Text>
         )}
-        {ruleFailed && <Text role="alert" size="small" tone="destructive"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
+        {unsaved.length > 0 && <Text role="alert" size="small" tone="destructive"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
         {(['read', 'write', 'other'] as const).map((g) => {
           const list = groups[g]
           if (list.length === 0) return null

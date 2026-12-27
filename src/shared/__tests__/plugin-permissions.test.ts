@@ -62,10 +62,11 @@ describe('PL2: la scelta del selettore scrive la regola', () => {
   it('puts the strictest rule of a command first, takes one away alone, and refuses a rule that changed meanwhile', () => {
     const run = (pattern: string, mode: PermissionMode) => ({ tool: 'run-command', pattern, mode })
     const cfg: PermissionsConfig = { default: 'needs_approval', rules: [run('*', 'needs_approval'), run('git', 'always_allow'), run('rm', 'blocked')] }
-    const next = changePermissions(cfg, { rules: [{ ...run('git push', 'blocked'), seen: 'needs_approval' }] })
+    const next = changePermissions(cfg, { rules: [{ ...run('git push', 'blocked'), seen: 'always_allow' }] })
     expect(next.rules.map((r) => r.pattern)).toEqual(['*', 'git push', 'rm', 'git'])
     expect(changePermissions(next, { rules: [{ ...run('git push', 'blocked'), mode: null }] }).rules).toHaveLength(3)
     expect(() => changePermissions(cfg, { rules: [{ ...run('rm', 'always_allow'), seen: 'needs_approval' }] })).toThrow()
+    expect(() => changePermissions(cfg, { rules: [{ ...run('git status', 'blocked'), seen: 'always_allow' }] })).not.toThrow()
     expect(changePermissions(cfg, { default: 'blocked' })).toEqual({ ...cfg, default: 'blocked' })
   })
 })

@@ -133,7 +133,7 @@ describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
   })
 
   it('una scelta non salvata si vede', () => {
-    const root = parseHtml(renderHtml(createElement(PluginCard, { server: SERVER, initial: { tools: TOOLS, permissions: PERMS, ruleFailed: true }, onClose: () => undefined, onChanged: () => undefined })))
+    const root = parseHtml(renderHtml(createElement(PluginCard, { server: SERVER, initial: { tools: TOOLS, permissions: PERMS, unsaved: ['mcp__ufficio__search_emails'] }, onClose: () => undefined, onChanged: () => undefined })))
     expect(findAll(root, (n) => n.attrs.role === 'alert').map(textOf)).toContain('Scelta non salvata. Riprova.')
   })
 

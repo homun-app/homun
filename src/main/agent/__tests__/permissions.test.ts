@@ -618,10 +618,10 @@ describe('fase cartelle-mac (CM6): il gate di comando_mac — due livelli di app
 
   it.each(['$c x', '/usr/bin/cur? x', '{curl,x}', 'env $c x', "sh -c '$c x'", 'env env env env env env curl x'])('a line that hides what it starts asks when a command has a rule, whatever was allowed (%s)', async (command) => {
     const all = { tool: 'run-command', pattern: '*', mode: 'always_allow' as const }
-    state.grants = ['$c', '/usr/bin/cur?', '{curl,x}'].map((target) => ({ tool: 'run-command', target }))
+    state.grants = ['$c', '/usr/bin/cur?', '{curl,x}'].flatMap((target) => [{ tool: 'run-command', target }, { tool: 'comando_mac', target, agentId: BOT }])
     for (const mode of ['blocked', 'needs_approval'] as const) {
       state.rules = [all, { tool: 'run-command', pattern: 'curl', mode }]
-      expect((await check('run-command', { command }, BOT, {})).kind).toBe('ask')
+      for (const tool of ['run-command', 'comando_mac']) expect((await check(tool, { command }, BOT, {})).kind).toBe('ask')
     }
   })
 
