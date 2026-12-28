@@ -1000,54 +1000,47 @@ try {
     const panelThere = await waitDom(`!!document.querySelector('[data-testid="bot-panel"]')`, 8_000)
     if (!panelThere) return { ok: false, note: 'pannello non aperto' }
     await sleep(500)
-    // apre il menu «Ragiona» del compositore
+    // apre il pannello del modello, nella riga sotto il testo
     await pageEval(`
-      const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? '') === 'Livello di ragionamento' && x.offsetParent !== null)
-      if (!b) throw new Error('selettore Ragiona non trovato')
-      b.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+      const b = document.querySelector('[data-testid="prompt-model"]')
+      if (!b) throw new Error('pulsante del modello non trovato')
       b.click()
       return 'menu aperto'
     `)
-    const menuThere = await waitDom(`!!document.querySelector('[role="menu"]')`, 8_000)
+    const menuThere = await waitDom(`!!document.querySelector('.composer-panel')`, 8_000)
     if (!menuThere) return { ok: false, note: 'menu non aperto' }
     await sleep(400)
     return pageEval(`
-      const menu = document.querySelector('[role="menu"]')
+      const menu = document.querySelector('.composer-panel')
       const panel = document.querySelector('[data-testid="bot-panel"]')
-      const sentinel = document.querySelector('main > div[aria-hidden]')
-      const s2 = sentinel ? sentinel.getBoundingClientRect() : null
       const m = menu.getBoundingClientRect()
       const p = panel.getBoundingClientRect()
       const overlap = !(m.right <= p.left || m.left >= p.right || m.bottom <= p.top || m.top >= p.bottom)
       return {
         ok: !overlap,
         note: 'menu ' + JSON.stringify({ l: Math.round(m.left), r: Math.round(m.right), t: Math.round(m.top), b: Math.round(m.bottom) }) +
-          ' sentinella ' + JSON.stringify(s2 ? { l: Math.round(s2.left), r: Math.round(s2.right) } : null) +
           ' pannello ' + JSON.stringify({ l: Math.round(p.left), r: Math.round(p.right), t: Math.round(p.top), b: Math.round(p.bottom) }) +
           (overlap ? ' → SI intersecano' : ' → nessuna intersezione')
       }
     `)
   }
   const p6a = await panelMenuCheck(900)
-  check('P6a a 900 px col pannello aperto il menu «Ragiona» NON interseca il pannello', p6a.ok, p6a.note)
+  check('P6a a 900 px col pannello aperto il pannello del modello NON interseca il pannello', p6a.ok, p6a.note)
   await shot('ragiona-900-pannello-chiaro.png')
   await setDark(true)
   await shot('ragiona-900-pannello-scuro.png')
   await setDark(false)
-  // i menu Radix NON si chiudono con body.click(): Escape sul menu, poi si
-  // aspetta che sparisca (altrimenti P6b misura il menu vecchio che si smonta)
-  await pageEval(`
-    const m = document.querySelector('[role="menu"]')
-    ;(m ?? document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    return 'menu chiuso'
-  `)
-  await waitDom(`!document.querySelector('[role="menu"]')`, 5_000)
+  const chiudiModello = async () => {
+    await pageEval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return 'menu chiuso'`)
+    await waitDom(`!document.querySelector('.composer-panel')`, 5_000)
+  }
+  await chiudiModello()
   await sleep(400)
   const p6b = await panelMenuCheck(1100)
-  check('P6b a 1100 px col pannello aperto il menu «Ragiona» NON interseca il pannello', p6b.ok, p6b.note)
+  check('P6b a 1100 px col pannello aperto il pannello del modello NON interseca il pannello', p6b.ok, p6b.note)
   await shot('ragiona-1100-pannello-chiaro.png')
   // il menu resta aperto dopo la misura: Escape e si aspetta che sparisca
-  await closeRadixMenu()
+  await chiudiModello()
 
   // ============ U4: l'ora di invio su OGNI messaggio utente, stabile ============
   const SENT = /^\[Sent: [A-Z][a-z]+day, \d{4}-\d{2}-\d{2} \d{2}:\d{2} \([^)]+\)\]\n\n/

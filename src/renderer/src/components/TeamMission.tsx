@@ -56,9 +56,11 @@ function emptySource(id: number) {
   return { id, source: '', quote: '', target: null as { index: number; text: string } | null }
 }
 
-export function StartMission({ group, objective, done, hasSpecialists }: { group: number; hasSpecialists: boolean; objective: string; done(): void }) {
+/** The form of a mission. What is written in the field is its objective; the menu «Aggiungi» opens it. */
+export function StartMission({ group, objective, done, hasSpecialists, open, setOpen }: {
+  group: number; hasSpecialists: boolean; objective: string; done(): void; open: boolean; setOpen(open: boolean): void
+}) {
   const { t } = useLingui()
-  const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState('')
   const [delegate, setDelegate] = useState(true)
   const allowSpecialists = hasSpecialists && delegate
@@ -89,9 +91,6 @@ export function StartMission({ group, objective, done, hasSpecialists }: { group
   }))
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)} data-testid="mission-start">
-        <Trans>Missione</Trans>
-      </Button>
       <DialogContent>
         <DialogHeader>
           <DialogTitle><Trans>Affida una missione alla squadra</Trans></DialogTitle>

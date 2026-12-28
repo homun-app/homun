@@ -1,9 +1,3 @@
-// A2 (fase approvazioni-chiare): il segmento REGISTRO del centro «Da
-// approvare» — accanto alle richieste in attesa. Per giorno: richiesta, bot,
-// scelta, da dove e quando; filtri Approvate / Rifiutate / Scadute / «Passate
-// da sole»; le righe vecchie dicono «decisione precedente al registro»; il
-// link «Registro di oggi» porta QUI (non più ad Attività). E la sezione
-// «Consentiti sempre»: le grant attive, con Revoca.
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
@@ -38,10 +32,9 @@ const clickRendered = (renderFn: () => unknown, match: (props: Record<string, un
 
 const { ApprovalsCenter } = await import('../components/ApprovalsCenter')
 const { useStore } = await import('../store')
-const { registroModel, groupRegistroByDay, REGISTRO_FILTERS } = await import('../lib/approvals-center')
+const { registroModel, registroWhen, REGISTRO_FILTERS } = await import('../lib/approvals-center')
 const { grantDisplayName } = await import('../lib/approval-app')
 
-/** una riga del registro come arriva da approvals:log */
 /** una riga del registro come arriva da approvals:log (Partial sul ritorno) */
 const logRow = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   kind: 'decision',
@@ -115,21 +108,22 @@ describe('A2: il modello del registro (registroModel, pura)', () => {
     }
   })
 
-  it('il raggruppamento per giorno: oggi, ieri, poi le date', () => {
+  it('Quando mostra l’ora di oggi, Ieri e la data in ordine decrescente', () => {
     const now = new Date(2026, 11, 16, 12).getTime()
-    const days = groupRegistroByDay(registroModel(ROWS(now) as never[], 'all'), now)
-    expect(days[0]!.label).toMatch(/oggi/i)
-    expect(days.length).toBeGreaterThanOrEqual(2)
-    // l'ordine è dal più recente
-    expect(days[0]!.rows[0]!.key).toBe('auto-write-file')
+    const rows = registroModel(ROWS(now) as never[])
+    expect(rows[0]!.key).toBe('auto-write-file')
+    expect(rows.map((r) => {
+      const when = registroWhen(r, now, 'it')
+      return typeof when === 'string' ? when : when.message
+    })).toEqual(['11:56', '11:00', '10:00', 'Ieri', new Date(1000).toLocaleDateString('it-IT')])
   })
 
   it('keeps the previous calendar date just after midnight, including a short Sunday', () => {
     for (const month of [2, 11]) {
       const now = new Date(2026, month, month === 2 ? 30 : 16, 0, 1).getTime()
-      const days = groupRegistroByDay(registroModel(ROWS(now) as never[], 'all'), now)
-      expect(days[0]!.label).toBe('ieri')
-      expect(days[0]!.rows[0]!.key).toBe('auto-write-file')
+      const rows = registroModel(ROWS(now) as never[])
+      expect(rows[0]!.key).toBe('auto-write-file')
+      expect(registroWhen(rows[0]!, now, 'it')).toMatchObject({ message: 'Ieri' })
     }
   })
 })
@@ -138,19 +132,22 @@ describe('A2: il modello del registro (registroModel, pura)', () => {
 
 describe('A2: il segmento Registro nel centro', () => {
   it('le due schede «Richieste» e «Registro»', () => {
-    const text = textOf(renderCenter())
-    expect(text).toContain('Richieste')
+    const text = textOf(renderCenter({ approvalsView: 'registro' }))
+    expect(text).toContain('Richieste, 0')
     expect(text).toContain('Registro')
   })
 
-  it('la vista Registro: per giorno con frase, bot, scelta, da dove e quando; i filtri; la riga vecchia', () => {
-    const text = textOf(renderCenter({ approvalsView: 'registro' }, { log: ROWS(), grants: [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })] }))
+  it('la vista Registro: con frase, bot, scelta, da dove e quando; i filtri; la riga vecchia', () => {
+    const tree = renderCenter({ approvalsView: 'registro' }, { log: ROWS(), grants: [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })] })
+    const text = textOf(tree)
+    // where it came from is read over «Chi ha deciso»
+    const over = findAll(tree, (n) => n.tag === 'span' && !!n.attrs.title).map((n) => n.attrs.title)
     expect(text).toContain('Mandare il sollecito a Rossi Srl.')
     expect(text).toContain('Consentito sempre')
-    expect(text).toContain('dalla chat')
+    expect(over).toContain('dalla chat')
     expect(text).toContain('Rifiutato')
-    expect(text).toContain('dal centro')
-    expect(text).toContain('Scaduto')
+    expect(over).toContain('dal centro')
+    expect(text).toContain('Scaduta, non eseguita')
     expect(text).toContain('decisione precedente al registro')
     expect(text).toContain('Approvate')
     expect(text).toContain('Rifiutate')
@@ -159,12 +156,53 @@ describe('A2: il segmento Registro nel centro', () => {
   })
 
   it('la «passata da sola» compare con la grant che l\'ha coperta', () => {
-    const text = textOf(renderCenter({ approvalsView: 'registro' }, { log: ROWS(), grants: [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })] }))
+    const tree = renderCenter({ approvalsView: 'registro' }, { log: ROWS(), grants: [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })] })
+    const text = textOf(tree)
+    // where it came from is read over «Chi ha deciso»
+    const over = findAll(tree, (n) => n.tag === 'span' && !!n.attrs.title).map((n) => n.attrs.title)
     expect(text).toContain('write-file')
-    expect(text).toContain('grant 12')
+    expect(over).toContain('grant 12')
   })
 
-  it('«Registro di oggi» apre il Registro, NON Attività', () => {
+  it('distingue il consenso per la bozza dall’esito del servizio e non attribuisce una revoca a un bot', () => {
+    const at = new Date().setHours(10, 0, 0, 0)
+    const log = ['manual', 'rule', 'request', 'unknown'].map((basis, i) => logRow({
+      key: `draft-${i}`, kind: 'draft', via: null, decision: null, at: at - i,
+      draft: { entryId: 20 + i, requestRoot: 8, basis, confirmedAt: i === 0 ? at - 60000 : null,
+        outcome: ['uncertain', 'confirmed', 'refused', 'uncertain'][i], settledAt: i === 1 ? at + 60000 : null }
+    }))
+    expect(registroModel(log as never[], 'auto').map((r) => r.key)).toEqual(['draft-1', 'draft-2'])
+    expect(registroModel(log as never[], 'approve').map((r) => r.key)).toEqual(['draft-0'])
+    log.push(logRow({ kind: 'revocation', key: 'revoked', decision: 'revoked', via: null, agentId: '', tool: 'read', at: at - 4 }))
+    const tree = renderCenter({ approvalsView: 'registro' }, { log, grants: [] })
+    const rows = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-registro-row').map((r) => r.children.map(textOf))
+    expect(rows[0]).toEqual(['10:00Tentativo', 'Solleciti', 'Bozza #20 · Richiesta #8', 'TuConsenso manuale · 09:59', 'Esito incerto'])
+    expect(rows[1]!.slice(3)).toEqual(['Automatica da regola', 'Confermato dal servizio10:01'])
+    expect(rows[2]!.slice(3)).toEqual(['Automatica da richiesta', 'Rifiutato dal servizio'])
+    expect(rows[3]!.slice(3)).toEqual(['Origine del consenso ignota', 'Esito incerto'])
+    expect(rows[4]!.slice(1)).toEqual(['Tutti i bot', 'Sola lettura', 'Non registrato', 'Consenso revocato'])
+  })
+
+  it('senza richieste in attesa permette ancora di riprendere le scadute recenti', () => {
+    const resume = { entryId: 7, what: 'ls ~/Ordini' }
+    const log = [logRow({ decision: 'expired', via: 'expired', tool: 'run-command', resume })]
+    const tree = renderCenter({}, { log, grants: [] })
+    expect(textOf(tree)).toContain('Scadute senza risposta')
+    expect(textOf(tree)).toContain(resume.what)
+    expect(textOf(tree)).not.toContain('Niente da approvare')
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-resume')).toHaveLength(1)
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-tab-registro')).toHaveLength(1)
+  })
+
+  it('un consenso per un sito mostra a chi si applica, da quando e quando scade', () => {
+    const since = new Date(new Date().getFullYear(), 11, 22, 10)
+    const grants = [grant({ tool: 'use-app', target: 'url:rossi.example', agentId: 'a-bot',
+      createdAt: since.getTime(), expiresAt: since.getTime() + 600000 })]
+    const tree = renderCenter({ approvalsView: 'registro', agents: [{ id: 'a-bot', name: 'Ricerche' }] }, { log: [], grants })
+    expect(textOf(tree)).toContain('Ricerche può aprire rossi.exampleDal 22 dicembre · scade alle 10:10')
+  })
+
+  it('«Guarda il registro» apre il Registro, NON Attività', () => {
     expect(clickRendered(() => renderCenter(), (props) => (props['data-testid'] ?? '') === 'approvals-open-registro')).toBe(true)
     expect(useStore.getState().activityOpen).toBe(false)
     expect(useStore.getState().approvalsView).toBe('registro')

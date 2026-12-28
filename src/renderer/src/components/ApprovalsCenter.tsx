@@ -1,66 +1,57 @@
-// A2 (fase centro-autorizzazioni): la tavola 4 del disegno — «Da approvare:
-// il centro per tutti i bot e le squadre». Tutte le richieste che spettano
-// all'utente, in un posto: i gruppi (squadre con «Apri la squadra», poi i
-// bot singoli), i filtri per tipo con i conteggi, le card con categoria,
-// bot («tramite un sottoagente»), da quanto aspetta e il perché, i bottoni
-// di OGGI per quel tipo di card. Il centro è una VISTA: ogni decisione
-// passa dalla resolveApproval di oggi (o dai bottoni della bozza), deciso
-// qui la card si chiude anche dove è nata — e viceversa. «Rimanda» nasconde
-// per un'ora SOLO nella vista. Nessun «approva tutto», nessuna azione di
-// gruppo. Più di 3 richieste dello stesso tipo nello stesso gruppo: «+N …
-// Vedi» (tavola 4). I contatori di «Fatto da soli» sommati su tutti i bot
-// costerebbero una passata su tutti i transcript a ogni refresh: resta il
-// link al registro (Attività).
-//
-// Fase design (DS4): la pagina è fatta coi PEZZI di DS2, non più con classi
-// scritte a mano. Il guscio è PageShell — il corpo che scorre è largo quanto
-// l'area, e solo DENTRO il contenuto è centrato: 880 con le richieste, 1120
-// col Registro, che è una tabella (PageShell ha una larghezza sola: la decide
-// la vista). La testata è PageHeader: indietro, l'icona, il titolo, a destra
-// «Registro di oggi», sotto la descrizione («N richieste da N bot»). Le
-// schede «Richieste | Registro» stanno nel toolbar, FERME sopra il corpo. I
-// gruppi sono Section, le decisioni del Registro una DataTable, i consensi
-// righe a filo (FlatRow), i bottoni Button. Testid, nomi accessibili e testi
-// restano quelli di oggi: li cercano le sonde delle fasi centro e
-// uso-permessi (e li tiene ds4-approvazioni.test.ts).
-import { Code } from './ui/code'
-import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { ChevronRight, ShieldCheck } from 'lucide-react'
-import { api, useStore } from '../store'
-import { DraftConnection } from './DraftConnection'
-import { ResumeRequest } from './ApprovalCard'
+import { msg } from '@lingui/core/macro'
+import { useLingui, Plural, Trans } from '@lingui/react/macro'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { defaultAvatar } from '../../../shared/avatar'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { toolDisplayName } from '../../../shared/tool-names'
-import { useDraftActions } from '../lib/use-draft-actions'
 import type { SendMessagePayload, ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
-import { visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, registroModel, groupRegistroByDay, REGISTRO_FILTERS, expiredToResume, type ApprovalsGroup, type RegistroRow } from '../lib/approvals-center'
-// A1 (fase approvazioni-chiare): il modello UNICO delle scelte, come la card
-import { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, type ApprovalChoice } from '../lib/approval-app'
-// A2: i nomi dei consensi e il raggruppamento per bot (come Impostazioni › Approvazioni)
-import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../lib/approval-app'
+import { useBotInfo } from '../bot/use-bot'
+import {
+  approvalAskTitle, approvalChoicesOf, approvalChoiceId, approvalChoiceReason, type ApprovalChoice,
+  groupGrantsByBot, type GrantLike
+} from '../lib/approval-app'
+import {
+  visibleApprovalsRows, groupApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS,
+  registroModel, registroWhen, registroGrant, matchesRegistroFilter, REGISTRO_FILTERS, expiredToResume,
+  type ApprovalType, type ApprovalsGroup, type RegistroFilter, type RegistroRow
+} from '../lib/approvals-center'
+import { useAnswer } from '../lib/use-answer'
+import { useDraftActions } from '../lib/use-draft-actions'
+import { api, useStore } from '../store'
+import { ResumeRequest } from './ApprovalCard'
+import { DraftConnection } from './DraftConnection'
+import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
+import { SettingsGroup } from './settings/SettingsGroup'
+import { SettingsNote, SettingsRow } from './settings/SettingsRow'
+import { Avatar } from './ui/avatar'
 import { Button, buttonVariants } from './ui/button'
-// C3 (fase linguaggio): i filtri passano dal corpo alla BARRA, col pezzo del catalogo
-import { FilterChipsScelta } from './ui/filter-chips'
-import { DataTable, Cell, CellStack, type DataTableColumn } from './ui/data-table'
+import { Card } from './ui/card'
+import { CardBlock } from './ui/chat-card'
+import { Code } from './ui/code'
+import { DataTable, type DataTableColumn } from './ui/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
-import { FlatList, FlatRow } from './ui/flat-list'
+import { EmptyState } from './ui/empty-state'
+import { File } from './ui/glyphs'
+import { Icon } from './ui/icon'
 import { ListGroup } from './ui/list-group'
 import { ListRow } from './ui/list-row'
 import { PageHeader } from './ui/page-header'
-import { PageShell } from './ui/page-shell'
-import { Section } from './ui/section'
-import { UnderlineTabs } from './ui/underline-tabs'
+import { PageShell, type PageWidth } from './ui/page-shell'
+import { Row } from './ui/row'
+import { Select } from './ui/select'
+import { Stack } from './ui/stack'
 import { Text } from './ui/text'
+import { Textarea } from './ui/textarea'
+import { UnderlineTabs } from './ui/underline-tabs'
 
-/** Le etichette dei chip di categoria (come la coda della squadra, tavola 2). */
+const CENTER_WIDTH: PageWidth = 'page'
+
 const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescriptor> = {
   'dati-tuoi': msg`i tuoi dati`,
   pagamento: msg`pagamento`,
   invio: msg`invio verso fuori`,
-  'sito-interattivo': msg`sito nuovo, interattivo`,
+  'sito-interattivo': msg`azione su un sito`,
   mac: msg`il tuo Mac`,
   squadra: msg`squadra`,
   altro: msg`altro`
@@ -72,26 +63,52 @@ const WHY_LABEL: Record<string, MessageDescriptor> = {
   fisso: msg`sempre a te`
 }
 
-/** «2 min»: il tempo relativo dell'attesa (come la coda della squadra). */
-function timeAgo(when: number, now: number): string {
+function timeAgo(when: number, now: number): MessageDescriptor {
   const s = Math.max(0, Math.round((now - when) / 1000))
-  if (s < 60) return `${s} s`
+  if (s < 60) return msg`${s} s`
   const m = Math.round(s / 60)
-  if (m < 60) return `${m} min`
+  if (m < 60) return msg`${m} min`
   const h = Math.round(m / 60)
-  if (h < 24) return `${h} h`
-  return `${Math.round(h / 24)} g`
+  if (h < 24) return msg`${h} h`
+  return msg`${Math.round(h / 24)} g`
 }
 
-/** «Consenti per questa missione» dove Q2 lo permette GIÀ: la regola vive nel
- *  modello unico A1 (approvalChoicesOf) — il centro e la card leggono quello. */
-
-/** Le due viste del centro: le richieste in attesa e il Registro. */
 type ApprovalsView = 'richieste' | 'registro'
 
-/** Una card del centro. */
-function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
-  const { i18n } = useLingui()
+function FileDetails({ r }: { r: ApprovalsCenterRow }) {
+  const { t } = useLingui()
+  const file = r.meta?.fileWrite as { shortPath?: string; replacing?: boolean; size?: number } | undefined
+  const path = file?.shortPath && markHiddenCharacters(file.shortPath)
+  const name = path?.split('/').pop()
+  const folder = path && name ? path.slice(0, -name.length - 1).replaceAll('/', ' › ') : undefined
+  // Only replace the standard summary if all its facts are available.
+  const standard = (r.meta?.ui as { id?: string } | undefined)?.id === 'card.fileWrite'
+  if (!path || !folder || !name || file?.replacing == null || file.size == null) {
+    return <Text>{markHiddenCharacters(r.phrase)}</Text>
+  }
+  return (
+    <Row gap="none" align="start" className="gap-nav-inset">
+      <Icon icon={File} className="mt-px shrink-0 text-muted-foreground" />
+      <div>
+        <Text className="text-chat" title={path}>{name}</Text>
+        <Text size="small" tone={file.replacing ? 'waiting' : 'muted'}>
+          {file.replacing
+            ? t`Sostituisce il file esistente nella cartella ${folder}. Il file precedente va nel Cestino.`
+            : t`File nuovo, nella cartella ${folder}`}
+          {' '}<Trans>({file.size} byte)</Trans>
+        </Text>
+        {!standard && r.phrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
+      </div>
+    </Row>
+  )
+}
+
+function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; count: string }) {
+  const { i18n, t } = useLingui()
+  const elapsed = i18n.t(timeAgo(r.when, now))
+  const avatar = useBotInfo(r.botId)?.avatar ?? defaultAvatar(r.botId, false)
+  const openGroup = useStore((s) => s.openGroup)
+  const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const resolveApproval = useStore((s) => s.resolveApproval)
   const refreshSquadData = useStore((s) => s.refreshSquadData)
   const snooze = useStore((s) => s.approvalsSnooze)
@@ -99,20 +116,30 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
   const draft = message?.type === 'draft' ? message : undefined
   const actions = useDraftActions(r.agentId, r.entryId, draft?.body ?? '')
   const { editing, body, setBody, busy } = actions
-  // A1 (fase approvazioni-chiare): le scelte dal modello UNICO della card —
-  // il difetto del 22/11 era «In Da approvare ho sempre e solo una volta».
-  // Il why 'fisso' della riga vale come il marcatore del meta (stessa fonte)
+  const input = r.meta?.input as { command?: unknown; target?: string; action?: string } | undefined
+  const change = r.tool === 'update_state' ? input : undefined
+  const title = draft?.channel === 'email' ? t`${r.botName} vuole inviare un’e-mail`
+    : draft ? t`${r.botName} vuole inviare un messaggio`
+    : r.tool === 'scrivi_file' ? t`${r.botName} vuole salvare un file sul tuo Mac`
+    : r.tool === 'screen_read' ? t`${r.botName} · Schermo del bot`
+    : change?.target === 'delivery_zone' ? t`${r.botName} propone un cambio del fuso di consegna`
+    : change?.target === 'member_model' ? t`${r.botName} propone un cambio di modello`
+    : change?.action === 'delegate' ? t`${r.botName} propone di creare e attivare una routine`
+    : i18n.t(approvalAskTitle(r.tool, r.meta, r.botName, i18n.locale === 'en' ? 'en' : 'it'))
+  // «on your Mac», «send an email»: the title already says what is at stake.
+  const categoryInTitle = (r.tool === 'scrivi_file' && r.category === 'mac') || (!!draft && r.category === 'invio')
+  // Draft entries usually repeat the subject or the recipient.
+  const showPhrase = r.phrase && r.phrase !== title && r.phrase !== r.preview?.subject && r.phrase !== r.preview?.to
   const choices = approvalChoicesOf(
     r.tool,
     { ...(r.meta ?? {}), ...(r.why === 'fisso' ? { squadAlwaysAsk: true } : {}) },
-    { isDraft: r.isDraft, squad: r.squad !== null, category: r.category }
+    { isDraft: r.isDraft, category: r.category }
   )
-  const { t } = useLingui()
   const choiceLabelOf = (c: ApprovalChoice): string => {
     switch (c.kind) {
       case 'turn': return t`Per questo turno`
       case 'minutes10': return t`Consenti per 10 minuti a ${c.app ?? ''}`
-      case 'always': return c.scope === 'all-routines' ? t`Consenti sempre a tutti i bot, anche nelle routine` : c.scope === 'bot-routines' ? t`Consenti sempre a ${r.botName}, anche nelle routine` : c.scope === 'all' ? t`Consenti sempre a tutti i bot` : t`Consenti sempre a ${r.botName}` // fase comandi-mac (CM-B): l'ambito «tutti i bot»
+      case 'always': return c.scope === 'all-routines' ? t`Consenti sempre a tutti i bot, anche nelle routine` : c.scope === 'bot-routines' ? t`Consenti sempre a ${r.botName}, anche nelle routine` : c.scope === 'all' ? t`Consenti sempre a tutti i bot` : r.tool === 'fill_credential' ? t`Consenti sempre su questo sito a ${r.botName}` : t`Consenti sempre a ${r.botName}`
       case 'server-reads': return t`Consenti sempre le letture di ${c.name ?? c.slug ?? ''}`
       case 'site': return t`Consenti sempre su ${c.domain ?? ''}`
       case 'mission': return t`Consenti per questa missione`
@@ -122,182 +149,188 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
     switch (c.kind) {
       case 'turn': return c.disabled ? t`Questa azione chiede sempre l'approvazione` : t`Vale per lo stesso tool fino alla fine di questo turno`
       case 'minutes10': return t`Le azioni su ${c.app ?? ''} non chiederanno per 10 minuti`
-      case 'always': return approvalChoiceReason(c) ?? (c.disabled ? t`Questa azione chiede sempre l'approvazione` : undefined) // fase comandi-mac (CM-B): la voce spenta dice il suo motivo
+      case 'always': return approvalChoiceReason(c) ?? (c.disabled ? t`Questa azione chiede sempre l'approvazione` : undefined)
       case 'server-reads': return t`Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)`
       case 'site':
         return t`Navigare, aprire link e cliccare controlli non di conferma su ${c.domain ?? ''} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni.`
       case 'mission': return t`Un consenso di 8 ore per tutta la squadra, solo per questo`
     }
   }
-  // la decisione passa dai percorsi di oggi: resolveApproval per le card,
-  // i bottoni della bozza per gli invii (con l'agente DELLA card); per le
-  // letture del server la grant dedicata + once, come la card in chat (fase comandi-mac, CM-B: con «Consenti sempre» anche l'ambito 'bot' | 'all', fino al preload)
   const notificationFocus = useStore((s) => s.approvalsNotificationFocus)
   const clearNotificationFocus = useStore((s) => s.clearApprovalsNotificationFocus)
+  const via = notificationFocus === r.approvalId ? 'notification' : 'center'
   const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: import('../../../shared/types').GrantScope): void => {
-    // A2: la richiesta su cui ha portato il clic della notifica, decisa qui,
-    // si registra con via 'notification'; le altre del centro con 'center'
-    const via = notificationFocus === r.approvalId ? 'notification' : 'center'
     if (notificationFocus === r.approvalId) clearNotificationFocus()
     resolveApproval(r.agentId, r.approvalId, decision, mode, via, scope)
     refreshSquadData({ forceBadges: true })
   }
+  const { busy: saving, error, answer } = useAnswer()
+  const own = isOwnRequest(r.meta)
   const decideChoice = (c: ApprovalChoice): void => {
     if (c.kind === 'server-reads') {
-      void api.grantServerReads(c.slug!).catch(() => undefined)
-      // A2: mode 'server-reads' — la chiamata passa, il registro ricorda il modo
-      resolve('allow', 'server-reads')
+      // the consent first: the request goes on only when it is really saved
+      void answer(async () => {
+        await api.grantServerReads(c.slug!)
+        resolve('allow', 'server-reads')
+      })
       return
     }
     resolve('allow', c.kind, c.scope)
   }
   return (
-    // la scheda delle superfici (rounded-surface), col bordo e senza ombra: si stacca dal fondo come le altre schede del sistema
-    <article
-      className="rounded-surface border border-border bg-card p-4"
-      data-testid="approvals-center-card"
-      data-approval-id={r.approvalId}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-muted px-2 py-1 text-caption">{i18n.t(CATEGORY_LABEL[r.category])}</span>
-        {r.why && <Text as="span" size="caption" tone="muted" shrink={false}>{i18n.t(WHY_LABEL[r.why]!)}</Text>}
-      </div>
-      {/* il titolo della card è il nome del bot (text-body, peso medio); il resto della riga (il sottoagente, l'attesa) è grigio, in text-small */}
-      <Text shrink={false} className="mt-2">
-        <Text as="span" size="inherit" weight="medium" shrink={false}>{r.botName}</Text>
-        {r.fromSubagent && <Text as="span" size="small" tone="muted" shrink={false}> · <Trans>tramite un sottoagente</Trans></Text>}
-        <Text as="span" size="small" tone="muted" shrink={false}> · <Trans>aspetta da {timeAgo(r.when, now)}</Trans></Text>
-      </Text>
-      <Text shrink={false} className="mt-1">{markHiddenCharacters(r.phrase)}</Text>
-      {typeof (r.meta?.input as { command?: unknown } | undefined)?.command === 'string' && <Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters((r.meta!.input as { command: string }).command)}</Code>}
-      {r.meta?.readExternal === true && <Text size="small" tone="muted" shrink={false} testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
-      {r.preview && (
-        <Text size="small" tone="muted" shrink={false} className="mt-1">
-          {r.preview.to && <Trans>A: {r.preview.to}</Trans>}
-          {r.preview.to && r.preview.subject ? ' · ' : ''}
-          {r.preview.subject && <Trans>Oggetto: {r.preview.subject}</Trans>}
-          {r.preview.url && markHiddenCharacters(r.preview.url.replace(/^https?:\/\//, ''))}
-          {r.preview.origin && r.preview.origin.replace(/^https?:\/\//, '')}
-        </Text>
-      )}
-      {draft && !editing && !draft.bodyLocked && (
-        <Text as="div" className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words">{draft.body}</Text>
-      )}
-      {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
-      {actions.failed && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
-      {editing && (
-        <div className="mt-3">
-          <textarea
-            className="min-h-24 w-full rounded-control bg-muted px-3 py-2 text-body outline-none"
-            disabled={busy}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            aria-label={i18n.t(msg`Il testo della bozza`)}
-          />
-          <div className="mt-2 flex gap-2">
-            <Button disabled={busy || !body.trim()} onClick={actions.save}>
-              <Trans>Salva</Trans>
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={actions.cancel}>
-              <Trans>Annulla</Trans>
-            </Button>
+    <article>
+      <Card testId="approvals-center-card" data-approval-id={r.approvalId} className="flex flex-col gap-nav-inset wrap-anywhere">
+        <Row gap="tight">
+          <Avatar family={avatar.family} color={avatar.color} size="sm" />
+          <Text as="h2" weight="semibold" className="flex-1 text-chat" title={count}>{own ? <OwnRequestTitle meta={r.meta} bot={r.botName} /> : markHiddenCharacters(title)}</Text>
+          <Text as="span" size="small" tone="muted" className="max-w-1/2 text-right">
+            {r.squad ? (
+              <Button variant="link" title={t`Apri la squadra`} aria-label={t`Apri la squadra ${r.squad.name}`}
+                onClick={() => { openGroup(r.squad!.id); setApprovalsOpen(false) }}>
+                {r.squad.name}
+              </Button>
+            ) : <Text as="span" size="inherit"><Trans>La tua chat</Trans></Text>}
+            <Text as="span" size="inherit"><Trans>, da {elapsed}</Trans></Text>
+          </Text>
+        </Row>
+        {(!categoryInTitle || r.why || r.fromSubagent) && <Row gap="tight" wrap>
+          {!categoryInTitle && <Text as="span" size="small">{i18n.t(CATEGORY_LABEL[r.category])}</Text>}
+          {r.why && <Text as="span" size="small" tone="waiting">{i18n.t(WHY_LABEL[r.why]!)}</Text>}
+          {r.fromSubagent && <Text as="span" size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
+        </Row>}
+        {own ? <OwnRequestBody meta={r.meta} phrase={r.phrase} /> : r.tool === 'scrivi_file' ? <FileDetails r={r} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
+        {!own && typeof input?.command === 'string' && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(input.command)}</Code>}
+        {r.preview && (
+          <div>
+            {r.preview.to && <Text><Text as="span" tone="muted"><Trans>A</Trans></Text><Text as="span">{' '}{markHiddenCharacters(r.preview.to)}</Text></Text>}
+            {r.preview.subject && <Text><Text as="span" tone="muted"><Trans>Oggetto</Trans></Text><Text as="span">{' '}{markHiddenCharacters(r.preview.subject)}</Text></Text>}
+            {r.preview.url && <Text>{markHiddenCharacters(r.preview.url.replace(/^https?:\/\//, ''))}</Text>}
+            {r.preview.origin && <Text>{markHiddenCharacters(r.preview.origin.replace(/^https?:\/\//, ''))}</Text>}
           </div>
-        </div>
-      )}
-      {!editing && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {r.isDraft ? (
-            <>
-              <Button
-                data-testid="approval-draft-send"
-                disabled={!!actions.connection || busy || !draft?.via}
-                onClick={actions.send}
-              >
-                <Trans>Invia</Trans>
+        )}
+        {draft && !editing && !draft.bodyLocked && (
+          <CardBlock>
+            <Text className="max-h-48 overflow-auto whitespace-pre-wrap">{draft.body}</Text>
+          </CardBlock>
+        )}
+        {r.meta?.readExternal === true && <Text tone="waiting" testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
+        {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
+        {error !== null && <Text role="alert" tone="destructive">{error}</Text>}
+        {actions.failed && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
+        {editing && (
+          <Stack gap="tight">
+            <Textarea min="md" surface="card"
+              disabled={busy}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              aria-label={i18n.t(msg`Il testo della bozza`)}
+            />
+            <Row gap="tight">
+              <Button disabled={busy || !body.trim()} onClick={actions.save}>
+                <Trans>Salva</Trans>
               </Button>
-              <Button
-                variant="secondary"
-                data-testid="approval-draft-edit"
-                disabled={busy || !draft || draft.bodyLocked}
-                onClick={actions.startEdit}
-              >
-                <Trans>Modifica</Trans>
+              <Button variant="ghost" disabled={busy} onClick={actions.cancel}>
+                <Trans>Annulla</Trans>
               </Button>
-              <Button
-                variant="destructive"
-                data-testid="approval-deny"
-                disabled={busy}
-                onClick={actions.discard}
-              >
-                <Trans>Rifiuta</Trans>
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                data-testid="approval-allow-once"
-                onClick={() => resolve('allow', 'once')}
-              >
-                {r.tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans> : r.tool === 'update_state' && (r.meta?.input as { target?: string })?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans> : r.tool === 'update_state' && (r.meta?.input as { target?: string })?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans> : r.tool === 'update_state' && (r.meta?.input as { action?: string })?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti una volta</Trans>}
-              </Button>
-              {/* A1: le altre scelte nel menu «Altre scelte ▾» — le STESSE
-                  della card in chat, dal modello unico approvalChoicesOf.
-                  Il bottone lo disegna il pezzo (buttonVariants: le classi di
-                  Button) sul trigger del menu, che resta il suo <button> vero */}
-              {choices.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    data-testid="approval-altre-scelte"
-                    className={buttonVariants({ variant: 'secondary' })}
-                  >
-                    <Trans>Altre scelte ▾</Trans>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    {choices.map((c) => (
-                      <DropdownMenuItem
-                        key={approvalChoiceId(c)}
-                        data-testid={`approval-choice-${approvalChoiceId(c)}`}
-                        disabled={c.disabled === true}
-                        title={choiceTitleOf(c)}
-                        onClick={() => decideChoice(c)}
-                      >
-                        {voceDiMenu(c, choiceLabelOf(c))}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              <Button
-                variant="destructive"
-                data-testid="approval-deny"
-                onClick={() => resolve('deny', 'once')}
-              >
-                <Trans>Rifiuta</Trans>
-              </Button>
-            </>
-          )}
-          <Button
-            variant="ghost"
-            data-testid="approval-snooze"
-            title={i18n.t(msg`Sparisce da qui per un'ora; resta in attesa nel bot`)}
-            onClick={() => snooze(r.approvalId)}
-          >
-            <Trans>Rimanda</Trans>
-          </Button>
-        </div>
-      )}
+            </Row>
+          </Stack>
+        )}
+        {!editing && (
+          <Row gap="tight" wrap>
+            {own ? (
+              <OwnRequestActions meta={r.meta} agentId={r.agentId} botId={r.botId} approvalId={r.approvalId} via={via}
+                onDone={() => { if (via === 'notification') clearNotificationFocus() }} />
+            ) : r.isDraft ? (
+              <>
+                <Button
+                  data-testid="approval-draft-send"
+                  disabled={!!actions.connection || busy || !draft?.via}
+                  onClick={actions.send}
+                >
+                  <Trans>Invia</Trans>
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-testid="approval-draft-edit"
+                  disabled={busy || !draft || draft.bodyLocked}
+                  onClick={actions.startEdit}
+                >
+                  <Trans>Modifica</Trans>
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-testid="approval-deny"
+                  disabled={busy}
+                  onClick={actions.discard}
+                >
+                  <Trans>Rifiuta</Trans>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  data-testid="approval-allow-once"
+                  disabled={saving}
+                  onClick={() => resolve('allow', 'once')}
+                >
+                  {r.tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans>
+                    : change?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans>
+                    : change?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans>
+                    : change?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans>
+                    : <Trans>Consenti una volta</Trans>}
+                </Button>
+                {choices.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      data-testid="approval-altre-scelte"
+                      disabled={saving}
+                      className={buttonVariants({ variant: 'secondary' })}
+                    >
+                      <Trans>Altre scelte ▾</Trans>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {choices.map((c) => (
+                        <DropdownMenuItem
+                          key={approvalChoiceId(c)}
+                          data-testid={`approval-choice-${approvalChoiceId(c)}`}
+                          disabled={c.disabled === true}
+                          title={choiceTitleOf(c)}
+                          onClick={() => decideChoice(c)}
+                        >
+                          {voceDiMenu(c, choiceLabelOf(c))}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                <Button
+                  variant="secondary"
+                  data-testid="approval-deny"
+                  disabled={saving}
+                  onClick={() => resolve('deny', 'once')}
+                >
+                  <Trans>Rifiuta</Trans>
+                </Button>
+              </>
+            )}
+            <Button
+              variant="ghost"
+              data-testid="approval-snooze"
+              title={t`Sparisce da qui per un’ora e resta in attesa nel bot`}
+              onClick={() => snooze(r.approvalId)}
+            >
+              <Trans>Rimanda</Trans>
+            </Button>
+          </Row>
+        )}
+      </Card>
     </article>
   )
 }
 
-/** il gruppo con il collasso «+N … Vedi» per tipo (tavola 4: più di 3 dello
- *  stesso tipo → le altre in una riga che si espande). */
 function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
   const { i18n } = useLingui()
-  const openGroup = useStore((s) => s.openGroup)
-  const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  // per tipo, nel gruppo: le prime 3 e le altre collassate
   const byCategory = new Map<string, ApprovalsCenterRow[]>()
   for (const r of g.rows) {
     const list = byCategory.get(r.category) ?? []
@@ -316,41 +349,29 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
   }
   const count = g.kind === 'squad' ? i18n.t(msg`squadra · ${g.rows.length}`) : i18n.t(msg`bot · ${g.rows.length}`)
   return (
-    // la regione col nome del gruppo (il nome accessibile di oggi) avvolge la
-    // sezione: Section non prende un'aria-label, e il gruppo resta una regione con un nome
-    <div
+    <Stack
+      gap="none"
+      className="gap-btn-inset"
       role="region"
       aria-label={g.kind === 'squad' ? g.squad!.name : g.bot!.botName}
-      data-testid="approvals-center-group"
+      aria-description={count}
+      testId="approvals-center-group"
     >
-      <Section
-        // lo spazio vero ({' '}) prima del contatore: il nome del gruppo e il conteggio si leggono come due parole, anche allo screen reader
-        title={<>{g.kind === 'squad' ? g.squad!.name : g.bot!.botName}{' '}<span className="ml-2">{count}</span></>}
-        action={g.kind === 'squad' ? (
-          <Button variant="ghost" size="sm" onClick={() => { openGroup(g.squad!.id); setApprovalsOpen(false) }}>
-            <Trans>Apri la squadra</Trans>
-            <ChevronRight className="size-4" />
+      {shown.map((r) => <CenterCard key={`${r.agentId}:${r.approvalId}`} r={r} now={now} count={count} />)}
+      {hidden.map((h) => (
+        <Row key={h.category} className="justify-between">
+          <Text as="span" tone="muted" truncate className="flex-1">
+            +{h.rows.length} {h.rows[0]!.phrase.replace(/\.$/, '').slice(0, 60)}{h.rows[0]!.phrase.length > 60 ? '…' : ''}, <Trans>di {h.rows[0]!.botName}</Trans>
+          </Text>
+          <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, [h.category]: true }))}>
+            <Trans>Vedi</Trans>
           </Button>
-        ) : undefined}
-      >
-        {shown.map((r) => <CenterCard key={`${r.agentId}:${r.approvalId}`} r={r} now={now} />)}
-        {hidden.map((h) => (
-          // la riga quieta delle altre: alta 40 (come le righe di solo testo), col bottone «Vedi» dentro
-          <div key={h.category} className="flex items-center justify-between gap-3 rounded-surface bg-muted/50 py-1 pl-4 pr-1">
-            <Text as="span" tone="muted" truncate className="flex-1">
-              +{h.rows.length} {h.rows[0]!.phrase.replace(/\.$/, '').slice(0, 60)}{h.rows[0]!.phrase.length > 60 ? '…' : ''}, <Trans>di {h.rows[0]!.botName}</Trans>
-            </Text>
-            <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, [h.category]: true }))}>
-              <Trans>Vedi</Trans>
-            </Button>
-          </div>
-        ))}
-      </Section>
-    </div>
+        </Row>
+      ))}
+    </Stack>
   )
 }
 
-/** i dati iniziali del Registro (nei test senza effect; nel prodotto si caricano dall'api) */
 export interface RegistroInitial {
   log?: ApprovalLogRow[]
   grants?: GrantLike[]
@@ -362,18 +383,13 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const approvalsSnoozed = useStore((s) => s.approvalsSnoozed)
   const approvalsFocusId = useStore((s) => s.approvalsFocusId)
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
-  // A2 (fase approvazioni-chiare): le due schede del centro — le richieste in
-  // attesa e il REGISTRO delle decisioni (con «Consentiti sempre»)
   const approvalsView = useStore((s) => s.approvalsView)
   const setApprovalsView = useStore((s) => s.setApprovalsView)
-  const [filter, setFilter] = useState<'all' | 'dati-tuoi' | 'invio' | 'sito-interattivo'>('all')
-  // C3 (fase linguaggio): lo stato del REGISTRO sta QUI (i filtri stanno nella
-  // barra, che è del centro): il log e i consensi si caricano pigri, quando
-  // la vista registro apre — come prima, che li caricava la vista sua
-  const [registroFilter, setRegistroFilter] = useState<'all' | 'approve' | 'deny' | 'expired' | 'auto'>('all')
+  const unsnooze = useStore((s) => s.approvalsUnsnooze)
+  const [filter, setFilter] = useState<'all' | ApprovalType>('all')
+  const [registroFilter, setRegistroFilter] = useState<RegistroFilter>('all')
   const [log, setLog] = useState<ApprovalLogRow[] | null>(registroInitial?.log ?? null)
   const [grants, setGrants] = useState<GrantLike[] | null>(registroInitial?.grants ?? null)
-  const registroCounts = (id: 'all' | 'approve' | 'deny' | 'expired' | 'auto'): number => registroModel(log ?? [], id).length
   const revision = useRef(0)
   const [loadFailed, setLoadFailed] = useState(false)
   const reloadRegistro = (): void => {
@@ -397,12 +413,15 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const counts = approvalsFilterCounts(rows)
   const filtered = filter === 'all' ? rows : rows.filter((r) => r.category === filter)
   const grouped = groupApprovalsRows(filtered)
-  const bots = new Set(rows.map((r) => r.botId)).size
   const registro = approvalsView === 'registro'
   const expired = expiredToResume(log ?? [], now)
+  const putOff = approvalsAll.length - rows.length
+  const empty = !registro && !approvalsAll.length && !expired.length
+  const selected = registro ? registroFilter : filter
+  const options = registro
+    ? REGISTRO_FILTERS.map((f) => ({ ...f, count: log?.filter((r) => matchesRegistroFilter(r, f.id)).length ?? 0 }))
+    : APPROVALS_FILTERS.map((f) => ({ ...f, count: counts[f.id] }))
 
-  // aperto su UNA richiesta (dal riquadro o dalla notifica): la card entra e
-  // si evidenzia una volta sola
   useEffect(() => {
     if (!approvalsFocusId) return
     const el = document.querySelector(`[data-approval-id="${CSS.escape(approvalsFocusId)}"]`)
@@ -413,90 +432,90 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   }, [approvalsFocusId, grouped])
 
   return (
-    // la regione «Da approvare» (il nome accessibile di oggi) avvolge il guscio
-    <section aria-label={i18n.t(msg`Da approvare`)}>
+    <section aria-label={t`Da approvare`}>
       <PageShell
-        // le richieste stanno in una pagina (880); il Registro è una tabella: wide (1120)
-        width="wide"
+        width={CENTER_WIDTH}
         z={20}
         testId="approvals-center"
         header={
           <PageHeader
-            title={i18n.t(msg`Da approvare`)}
-            icon={<ShieldCheck className="size-5" />}
+            title={t`Da approvare`}
             back={{ onClick: () => setApprovalsOpen(false), label: t`Chiudi`, testId: 'approvals-center-close' }}
-            // C2: NIENTE descrizione sotto il titolo (ListPage): la frase sta
-            // nella rassicurazione in fondo al corpo, che c'è già
-            actions={registro ? undefined : (
-              // A2: «Registro di oggi» porta al REGISTRO del centro (prima ad
-              // Attività, che delle approvazioni non sapeva nulla).
-              // no-drag: sta nella fascia di trascinamento della testata
-              <Button variant="secondary" size="sm" className="no-drag" data-testid="approvals-open-registro" onClick={() => setApprovalsView('registro')}>
-                <Trans>Registro di oggi</Trans>
-              </Button>
-            )}
           />
         }
-        toolbar={
+        toolbar={empty ? undefined : (
           <>
-            {/* A2: le due schede del centro */}
             <UnderlineTabs<ApprovalsView>
-              tabs={[['richieste', i18n.t(msg`Richieste`)], ['registro', i18n.t(msg`Registro`)]]}
+              tabs={[['richieste', t`Richieste, ${rows.length}`], ['registro', t`Registro`]]}
               value={approvalsView}
               onChange={setApprovalsView}
               testId="approvals-center-tabs"
               tabTestId={(id) => `approvals-tab-${id}`}
               className="min-w-0 flex-1"
             />
-            {/* C3: i filtri dal corpo alla BARRA (richieste per tipo, registro per esito) */}
-            <div className="flex min-w-0 items-center gap-2 pl-3" role="group" aria-label={registro ? i18n.t(msg`Filtra il registro`) : i18n.t(msg`Filtra per tipo`)} data-testid="approvals-filters">
-              {registro ? (
-                <>
-                  <FilterChipsScelta active={registroFilter === 'all'} onSelect={() => setRegistroFilter('all')}><Trans>Tutte</Trans></FilterChipsScelta>
-                  {REGISTRO_FILTERS.map((f) => registroCounts(f.id) > 0 && (
-                    <FilterChipsScelta key={f.id} active={registroFilter === f.id} count={registroCounts(f.id)} onSelect={() => setRegistroFilter(f.id)}>{i18n.t(f.label)}</FilterChipsScelta>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <FilterChipsScelta active={filter === 'all'} count={rows.length} onSelect={() => setFilter('all')}><Trans>Tutte</Trans></FilterChipsScelta>
-                  {APPROVALS_FILTERS.map((f) => counts[f.id] > 0 && (
-                    <FilterChipsScelta key={f.id} active={filter === f.id} count={counts[f.id]} onSelect={() => setFilter(f.id)}>{i18n.t(f.label)}</FilterChipsScelta>
-                  ))}
-                </>
-              )}
-            </div>
+            <Select
+              data-testid="approvals-filters"
+              aria-label={registro ? t`Filtra per esito` : t`Filtra per tipo`}
+              className="w-auto max-w-1/2"
+              value={selected}
+              onChange={(e) => {
+                if (registro) setRegistroFilter(e.target.value as RegistroFilter)
+                else setFilter(e.target.value as typeof filter)
+              }}
+            >
+              <option value="all">{registro ? t`Tutti gli esiti` : t`Tutti i tipi`}</option>
+              {options.map(({ id, label, count }) => (count > 0 || selected === id) && (
+                <option key={id} value={id}>{t`${i18n.t(label)} · ${count}`}</option>
+              ))}
+            </Select>
           </>
-        }
-        contentClassName="flex flex-col gap-section pt-4 pb-6"
+        )}
+        contentClassName="flex flex-col gap-5"
       >
-        {registro ? (
+        {empty ? (
+          <EmptyState
+            titolo={<Trans>Niente da approvare</Trans>}
+            frase={<Trans>Quando un bot avrà bisogno del tuo sì, lo trovi qui.</Trans>}
+            azione={
+              <Button variant="secondary" className="mt-label-gap" data-testid="approvals-open-registro" onClick={() => setApprovalsView('registro')}>
+                <Trans>Guarda il registro</Trans>
+              </Button>
+            }
+          />
+        ) : registro ? (
           loadFailed ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2">
+            <Row role="alert" wrap gap="tight">
               <Trans>Impossibile caricare il registro e i consensi attivi.</Trans>
               <Button variant="secondary" size="sm" onClick={reloadRegistro}><Trans>Riprova</Trans></Button>
-            </div>
+            </Row>
           ) : <RegistroView log={log} grants={grants} filter={registroFilter} reload={reloadRegistro} />
         ) : (
           <>
-            {grouped.map((g) => <GroupSection key={g.kind === 'squad' ? `s${g.squad!.id}` : `b${g.bot!.botId}`} g={g} now={now} />)}
+            {rows.length > 0 && (
+              <Stack gap="none" className="gap-btn-inset">
+                {grouped.map((g) => <GroupSection key={g.kind === 'squad' ? `s${g.squad!.id}` : `b${g.bot!.botId}`} g={g} now={now} />)}
+                {!filtered.length && <Text tone="muted"><Trans>Nessuna richiesta di questo tipo.</Trans></Text>}
+              </Stack>
+            )}
+            {putOff > 0 && (
+              <Row gap="tight" wrap>
+                <Text tone="muted"><Plural value={putOff} one="# richiesta rimandata è ancora in attesa." other="# richieste rimandate sono ancora in attesa." /></Text>
+                <Button variant="ghost" size="sm" data-testid="approvals-unsnooze" onClick={unsnooze}><Trans>Mostra ora</Trans></Button>
+              </Row>
+            )}
             {expired.length > 0 && (
               <ListGroup titolo={<Trans>Scadute senza risposta</Trans>}>
                 {expired.map((r) => (
                   <ListRow
                     key={r.key}
-                    titolo={r.resume!.what ? `${toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}: ${markHiddenCharacters(r.resume!.what)}` : markHiddenCharacters(r.phrase)}
-                    sottotitolo={<Trans>{r.botName} · non eseguita, scaduta da {timeAgo(r.at, now)}</Trans>}
+                    titolo={r.resume!.what ? t`${toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}: ${markHiddenCharacters(r.resume!.what)}` : markHiddenCharacters(r.phrase)}
+                    sottotitolo={<Trans>{r.botName} · non eseguita, scaduta da {i18n.t(timeAgo(r.at, now))}</Trans>}
                     azione={<ResumeRequest agentId={r.agentId} entryId={r.resume!.entryId} onDone={reloadRegistro} />}
                   />
                 ))}
               </ListGroup>
             )}
-            {/* la rassicurazione in fondo all'elenco: l'azione «Registro di oggi» sta in testata */}
-            <div className="flex items-center gap-3 rounded-surface bg-muted/50 p-4">
-              <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
-              <Text size="small" tone="muted" shrink={false}><Trans>Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.</Trans></Text>
-            </div>
+            <Text size="small" tone="muted"><Trans>Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.</Trans></Text>
           </>
         )}
       </PageShell>
@@ -504,13 +523,10 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   )
 }
 
-// ---- A2: il Registro — le decisioni, le passate da sole, i consentiti sempre ----
-
-/** il registro: le righe per giorno e «Consentiti sempre» con Revoca. Lo stato (log, filtri) sta nel centro: i filtri stanno nella SUA barra. */
 function RegistroView({ log, grants, filter, reload }: {
   log: ApprovalLogRow[] | null
   grants: GrantLike[] | null
-  filter: 'all' | 'approve' | 'deny' | 'expired' | 'auto'
+  filter: RegistroFilter
   reload(): void
 }): ReactNode {
   const { i18n, t } = useLingui()
@@ -539,8 +555,7 @@ function RegistroView({ log, grants, filter, reload }: {
       default: return t`Strumento`
     }
   }
-  // The day header refers to the attempt. Consent and resolution can fall
-  // on a different day, so include the date then.
+  // Consent and resolution may be on different days from the attempt.
   const draftTime = (at: number, attempt: number): string => {
     const date = new Date(at)
     const sameDay = date.toDateString() === new Date(attempt).toDateString()
@@ -549,135 +564,125 @@ function RegistroView({ log, grants, filter, reload }: {
       timeStyle: 'short', hour12: false
     })
   }
-  const draftBasis = (draft: NonNullable<RegistroRow['draft']>, at: number): string => {
-    switch (draft.basis) {
-      case 'manual': return draft.confirmedAt == null
-        ? t`Consenso manuale`
-        : t`Consenso manuale · ${draftTime(draft.confirmedAt, at)}`
-      case 'rule': return t`Automatica da regola`
-      case 'request': return t`Automatica da richiesta`
-      default: return t`Origine del consenso ignota`
-    }
-  }
   const rows = registroModel(log ?? [], filter)
-  const days = groupRegistroByDay(rows, Date.now(), lang)
+  const now = Date.now()
+  const decider = (r: RegistroRow): ReactNode => {
+    // A revocation can also follow a credential change. Its author isn't logged.
+    if (r.legacy || r.kind === 'revocation') return <RegistroCell primary={t`Non registrato`} />
+    if (r.kind === 'draft') {
+      const d = r.draft
+      switch (d?.basis) {
+        case 'manual': return <RegistroCell primary={t`Tu`} secondary={d.confirmedAt == null
+          ? t`Consenso manuale`
+          : t`Consenso manuale · ${draftTime(d.confirmedAt, r.at)}`} />
+        case 'rule': return <RegistroCell primary={t`Automatica da regola`} />
+        case 'request': return <RegistroCell primary={t`Automatica da richiesta`} />
+        default: return <RegistroCell primary={t`Origine del consenso ignota`} />
+      }
+    }
+    if (r.kind === 'auto') {
+      const source = r.allowedBy?.startsWith('rule ') ? t`Regola`
+        : r.allowedBy?.startsWith('grant ') ? t`Consenso` : t`Automatica`
+      return <RegistroCell primary={source} title={r.allowedBy ?? undefined} />
+    }
+    const via = r.viaLabel ? i18n.t(r.viaLabel) : undefined
+    if (r.decision === 'expired') return <RegistroCell primary={t`Nessuno`} title={via} />
+    return <RegistroCell primary={via ? t`Tu` : t`Non registrato`} title={via} />
+  }
 
-  // Fase design (DS4): la tabella unica (DataTable). QUANDO l'ora e da dove
-  // è arrivata la decisione (due righe: l'ora, sotto il «da dove»), BOT e COSA
-  // su una riga, troncate col testo intero al passaggio, ESITO la scelta e
-  // sotto il suo dominio (la grant, il sito). COSA ed ESITO crescono e si
-  // dividono lo spazio che resta: alla finestra più stretta (900 px: 776 di
-  // contenuto) le due fisse e i due minimi ci stanno — 128 + 160 + 160 + 160 —
-  // e sotto quella misura la tabella scorre dentro se stessa.
   const columns: ReadonlyArray<DataTableColumn<RegistroRow>> = [
     {
-      id: 'quando', header: <Trans>Quando</Trans>,
-      cell: (r) => <CellStack primary={r.time} secondary={r.kind === 'draft'
-        ? t`Tentativo`
-        : r.legacy || r.viaLabel === null ? undefined : i18n.t(r.viaLabel)} />
+      id: 'quando', width: 96, header: <Trans>Quando</Trans>,
+      cell: (r) => {
+        const when = registroWhen(r, now, lang)
+        const label = typeof when === 'string' ? when : i18n.t(when)
+        const attempt = label === r.time ? t`Tentativo` : t`Tentativo · ${r.time}`
+        return <RegistroCell primary={label} secondary={r.kind === 'draft' ? attempt : undefined}
+          title={new Date(r.at).toLocaleString(lang)} />
+      }
     },
     {
-      id: 'bot', header: <Trans>Bot</Trans>, width: 160,
-      cell: (r) => <Cell>{r.kind === 'revocation' && !r.agentId ? t`Tutti i bot` : r.botName}</Cell>
+      id: 'bot', width: 112, header: <Trans>Bot</Trans>,
+      cell: (r) => <RegistroCell primary={r.kind === 'revocation' && !r.agentId ? t`Tutti i bot` : r.botName} />
     },
     {
       id: 'cosa', header: <Trans>Cosa</Trans>, grow: true,
       cell: (r) => {
-        if (r.kind !== 'draft') return <Cell>{r.kind === 'revocation' ? category(r.tool) : r.phrase || r.tool}</Cell>
+        if (r.kind === 'revocation') return <RegistroCell primary={category(r.tool)} />
+        if (r.kind !== 'draft') return <RegistroCell primary={markHiddenCharacters(r.phrase || r.tool)} />
         const d = r.draft
-        if (!d) return <Cell><Trans>Bozza</Trans></Cell>
-        return <DraftCell
-          primary={d.requestRoot == null ? t`Bozza #${d.entryId}` : t`Bozza #${d.entryId} · Richiesta #${d.requestRoot}`}
-          secondary={draftBasis(d, r.at)}
-        />
+        if (!d) return <RegistroCell primary={t`Bozza`} />
+        return <RegistroCell primary={d.requestRoot == null ? t`Bozza #${d.entryId}` : t`Bozza #${d.entryId} · Richiesta #${d.requestRoot}`} />
       }
     },
+    { id: 'chi', width: 144, header: <Trans>Chi ha deciso</Trans>, cell: decider },
     {
-      id: 'esito',
-      header: <Trans>Esito</Trans>,
-      grow: true,
-      // il rifiutato e lo scaduto sono grigi: non sono scelte che valgono
+      id: 'esito', header: <Trans>Esito</Trans>, grow: true,
       cell: (r) => {
         if (r.kind === 'draft') {
           const d = r.draft
-          if (!d || d.outcome === 'uncertain') return <Cell><Trans>Esito incerto</Trans></Cell>
-          return <DraftCell
+          if (!d || d.outcome === 'uncertain') return <RegistroCell primary={t`Esito incerto`} />
+          return <RegistroCell
             primary={d.outcome === 'confirmed' ? t`Confermato dal servizio` : t`Rifiutato dal servizio`}
             secondary={d.settledAt == null ? undefined : draftTime(d.settledAt, r.at)}
           />
         }
-        const esito = (
-          <CellStack
-            primary={r.legacy ? <Trans>decisione precedente al registro</Trans> : r.choice ? i18n.t(r.choice) : r.tool}
-            secondary={r.choiceDomain ?? undefined}
-          />
-        )
-        return r.decision === 'deny' || r.decision === 'expired' ? <Text as="span" size="inherit" tone="muted" shrink={false}>{esito}</Text> : esito
+        return <RegistroCell
+          primary={r.legacy ? t`decisione precedente al registro` : r.choice ? i18n.t(r.choice) : t`Esito incerto`}
+          muted={r.decision === 'deny' || r.decision === 'expired'}
+        />
       }
     }
   ]
 
   return (
-    <div className="flex flex-col gap-section" data-testid="approvals-registro">
-      {log === null && <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>}
-      {log !== null && rows.length === 0 && (
-        <Text size="small" tone="muted" shrink={false}><Trans>Nessuna decisione registrata.</Trans></Text>
+    <Stack gap="none" className="gap-5" testId="approvals-registro">
+      {log === null ? (
+        <Text size="small" tone="muted"><Trans>caricamento…</Trans></Text>
+      ) : (
+        <DataTable columns={columns} rows={rows} rowKey={(r) => r.key} rowTestId={() => 'approvals-registro-row'}
+          empty={<Text size="small" tone="muted"><Trans>Nessuna decisione registrata.</Trans></Text>}
+        />
       )}
-      {days.map((d) => (
-        // il giorno è l'indice della tabella: «oggi», «ieri», la data (l'iniziale in maiuscolo la mette capitalize)
-        <Section key={d.label} size="body" testId="approvals-registro-day" title={<span className="capitalize">{d.label}</span>}>
-          <DataTable columns={columns} rows={d.rows} rowKey={(r) => r.key} rowTestId={() => 'approvals-registro-row'} />
-        </Section>
-      ))}
-      {/* «Consentiti sempre»: le grant attive, ciascuna con Revoca */}
-      <Section size="body" testId="approvals-registro-grants" title={<Trans>Consentiti sempre</Trans>}>
-        <Text size="small" tone="muted" shrink={false}><Trans>Ciò che i bot possono fare senza chiedere. Revoca e la chiamata successiva torna a chiedere.</Trans></Text>
-        {grants !== null && grants.length === 0 && (
-          <Text size="small" tone="muted" shrink={false}><Trans>Nessun consenso sempre attivo.</Trans></Text>
-        )}
-        {groupGrantsByBot(grants ?? []).map((group) => (
-          // un'etichetta per bot (U7: il gruppo del bot, «Tutti i bot» per ultimo), sotto le sue concessioni a filo
-          <div key={group.agentId ?? 'tutti'}>
-            <Text as="h3" size="caption" tone="muted" weight="medium" shrink={false}>
-              {group.agentId === null
-                ? <Trans>Tutti i bot</Trans>
-                : agents.find((a) => a.id === group.agentId)?.name ?? group.agentId}
-            </Text>
-            <FlatList>
-              {group.grants.map((g) => (
-                <FlatRow
+      <div className="@container" data-testid="approvals-registro-grants">
+        <SettingsGroup label={<Trans>Consentiti sempre</Trans>}
+          footer={<Trans>Se revochi, la volta dopo il bot torna a chiedere.</Trans>}>
+          {grants?.length === 0 && <SettingsNote><Trans>Nessun consenso sempre attivo.</Trans></SettingsNote>}
+          {groupGrantsByBot(grants ?? []).flatMap((group) => {
+            const who = group.agentId === null ? null : agents.find((a) => a.id === group.agentId)?.name ?? group.agentId
+            return group.grants.map((g) => {
+              const since = new Date(g.createdAt)
+              const day = since.toLocaleDateString(lang, {
+                day: 'numeric', month: 'long', ...(since.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' })
+              })
+              const { title, target } = registroGrant(g, who, lang)
+              return (
+                <SettingsRow
                   key={g.id}
-                  title={<>{grantDisplayName(g, lang)}{g.tool === 'run-command' && <code className="ml-2 rounded-control bg-muted px-2 py-0 font-mono text-caption">{g.target}</code>}</>}
-                  subtitle={failedGrant === g.id
-                    ? <Text as="span" role="alert" size="small" tone="destructive"><Trans>Revoca non confermata. Riprova.</Trans></Text>
-                    : <>
-                      {t`dal ${new Date(g.createdAt).toLocaleDateString()}`}
-                      {g.expiresAt != null ? <> · {t`scade alle ${new Date(g.expiresAt).toLocaleTimeString()}`}</> : null}
-                    </>
-                  }
-                  trailing={
-                    <Button variant="ghost" size="sm" data-testid="grant-revoke" onClick={() => { void revoke(g.id) }}>
+                  title={<>{i18n.t(title)}{target && <> <Code inline>{markHiddenCharacters(target)}</Code></>}</>}
+                  description={<>
+                    {/^(8|11) /.test(day) ? t`Dall’${day}` : t`Dal ${day}`}
+                    {g.expiresAt != null && t` · scade alle ${new Date(g.expiresAt).toLocaleTimeString(lang)}`}
+                    {failedGrant === g.id && (
+                      <Text as="span" className="block" role="alert" size="small" tone="destructive"><Trans>Revoca non confermata. Riprova.</Trans></Text>
+                    )}
+                  </>}
+                  control={
+                    <Button variant="secondary" data-testid="grant-revoke" onClick={() => { void revoke(g.id) }}>
                       <Trans>Revoca</Trans>
                     </Button>
                   }
                 />
-              ))}
-            </FlatList>
-          </div>
-        ))}
-      </Section>
-    </div>
+              )
+            })
+          })}
+        </SettingsGroup>
+      </div>
+    </Stack>
   )
 }
 
-/**
- * fase comandi-mac (CM-B): ciò che una voce del menu mostra — il nome e,
- * SOTTO, il motivo quando la voce è spenta e il modello lo porta (una riga
- * di comando_mac che parla con un servizio del Mac, un comando che ne
- * esegue altri): il title di una voce spenta non si vede al passaggio, così
- * la voce stessa dice perché. Sta in fondo al file perché docs/migrazione
- * (mappa.json, ruoli.json) pinna i numeri di riga delle voci del centro.
- */
+// Disabled menu items cannot rely on a hover tooltip.
 function voceDiMenu(c: ApprovalChoice, nome: string): ReactNode {
   const motivo = c.disabled === true ? approvalChoiceReason(c) : null
   if (!motivo) return nome
@@ -689,10 +694,16 @@ function voceDiMenu(c: ApprovalChoice, nome: string): ReactNode {
   )
 }
 
-/** Approval references and outcomes must remain readable at narrow widths. */
-function DraftCell({ primary, secondary }: { primary: string; secondary?: string }) {
-  return <span className="block whitespace-normal wrap-anywhere">
-    <Text as="span" className="block" weight="medium" title={primary}>{primary}</Text>
-    {secondary !== undefined && <Text as="span" size="small" tone="muted" className="block" title={secondary}>{secondary}</Text>}
-  </span>
+function RegistroCell({ primary, secondary, title, muted }: {
+  primary: string
+  secondary?: string
+  title?: string
+  muted?: boolean
+}) {
+  return (
+    <Text as="span" className="block wrap-anywhere" tone={muted ? 'muted' : 'normal'} title={title ?? primary}>
+      {primary}
+      {secondary !== undefined && <Text as="span" size="small" tone="muted" className="block">{secondary}</Text>}
+    </Text>
+  )
 }

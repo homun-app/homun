@@ -1,19 +1,3 @@
-// Fase design (DS4): «Da approvare» con il suo «Registro», la coda «Da
-// approvare» della squadra, «Attività» e il riquadro «+N altrove» delle chat
-// PASSANO AL SISTEMA: il guscio di DS2 (PageShell: il corpo che scorre è largo
-// quanto l'area, il contenuto centrato alla larghezza scelta), la testata
-// (PageHeader, la riga dei 52), le schede (UnderlineTabs), le sezioni
-// (Section), le righe (FlatList / FlatRow), la tabella (DataTable), i bottoni
-// (Button) e l'avviso (Notice).
-//
-// Le misure vive le fa la sonda di misura (DS6) sull'app vera; qui le pagine
-// si rendono in node (render-helper) e si controlla ciò che da fuori non si
-// vede: che la pagina sia fatta coi PEZZI e non con classi scritte a mano, che
-// i testid e i nomi accessibili delle sonde delle altre fasi (centro, squadra,
-// uso-permessi, design) ci siano TUTTI e dove le sonde li cercano, che le
-// azioni in testata siano no-drag, e che ogni classe scritta in questi file
-// generi davvero la sua regola nel CSS compilato (una classe sbagliata tace:
-// lo dice solo l'output).
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
@@ -186,37 +170,36 @@ const renderRegistro = (grants: unknown[] = concessioni()): HtmlNode =>
   renderCenter({ approvalsView: 'registro', agents: [agente('a-bot', 'Alloggio')] }, { log: REGISTRO(), grants })
 
 describe('DS4: «Da approvare» — il guscio e la testata', () => {
-  it('è il guscio di DS2: radice approvals-center, il corpo che scorre largo quanto l\'area e DENTRO una colonna sola, larga al più quanto l\'unica larghezza degli elenchi (wide, 1120: C2)', () => {
+  it('le richieste scorrono in una colonna di larghezza page', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
-    expectGuscio(root, 'approvals-center', 'wide')
+    expectGuscio(root, 'approvals-center', 'page')
     // la radice resta dentro la regione «Da approvare» (il nome accessibile di oggi)
     const regione = byTestid(root, 'approvals-center').parent!
     expect(regione.tag).toBe('section')
     expect(regione.attrs['aria-label']).toBe('Da approvare')
   })
 
-  it('la testata: indietro «Chiudi» (approvals-center-close), l\'icona di 20, il titolo di pagina, la descrizione sotto la riga, a destra l\'azione «Registro di oggi»', () => {
+  it('in testata solo Chiudi e il titolo della pagina', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     const { head } = expectTestata(root, { testid: 'approvals-center-close', label: 'Chiudi' })
     const h1 = first(head, (n) => n.tag === 'h1')
     expectHasAll(h1, ['text-chat', 'font-medium'])
     expect(textOf(h1)).toBe('Da approvare')
-    // l'icona è 20 px, e la misura è scritta
-    const icona = first(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-shield-check'))
-    expect(has(icona, 'size-5')).toBe(true)
-    // l'azione a destra: secondaria, da 32, no-drag (sta nella fascia), col testid che le sonde cercano
-    const azione = byTestid(head, 'approvals-open-registro')
-    expect(textOf(azione)).toBe('Registro di oggi')
-    expectHasAll(azione, ['border-input', 'no-drag', 'h-control-sm'])
-    // C2: NIENTE descrizione sotto il titolo (ListPage) — la barra sta a y=52 come ogni pagina
-    expect(findAll(slot(root, 'header'), (n) => textOf(n).includes('4 richieste da 4 bot'))).toHaveLength(0)
+    expect(all(head, (n) => n.tag === 'button')).toHaveLength(1)
+    expect(all(head, (n) => n.tag === 'svg')).toHaveLength(1)
+    expect(withTestid(root, 'approvals-open-registro')).toHaveLength(0)
+    expect(all(slot(root, 'header'), isContent)).toHaveLength(0)
   })
 
-  it('indietro chiude il centro; l\'azione «Registro di oggi» porta al Registro senza chiuderlo', () => {
+  it('indietro chiude il centro, Guarda il registro lo lascia aperto', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-center-close').onClick as () => void)()
     expect(useStore.getState().approvalsOpen).toBe(false)
-    const root2 = renderCenter({ approvalsAll: RIGHE() })
+    const root2 = renderCenter()
+    const azione = byTestid(root2, 'approvals-open-registro')
+    expect(textOf(azione)).toBe('Guarda il registro')
+    expectHasAll(azione, ['border-input', 'h-control'])
+    expect(hasAncestor(azione, (n) => has(n, 'py-empty'))).toBe(true)
     ;(nativeOf(root2, (n) => n.attrs['data-testid'] === 'approvals-open-registro').onClick as () => void)()
     expect(useStore.getState().approvalsView).toBe('registro')
     expect(useStore.getState().approvalsOpen).toBe(true)
@@ -230,20 +213,19 @@ describe('DS4: «Da approvare» — il guscio e la testata', () => {
     expectHasAll(list, ['flex-nowrap', 'overflow-x-auto'])
     const tabs = all(list, (n) => n.attrs.role === 'tab')
     expect(tabs.map((t) => t.attrs['data-testid'])).toEqual(['approvals-tab-richieste', 'approvals-tab-registro'])
-    expect(tabs.map((t) => textOf(t))).toEqual(['Richieste', 'Registro'])
+    expect(tabs.map((t) => textOf(t))).toEqual(['Richieste, 4', 'Registro'])
     expect(tabs.map((t) => t.attrs['aria-selected'])).toEqual(['true', 'false'])
     expectHasAll(tabs[0]!, ['shrink-0', 'whitespace-nowrap', 'text-body'])
-    // l'involucro delle schede riempie la riga: il filetto di base va da un bordo all'altro del contenuto
     expectHasAll(list.parent!, ['flex-1', 'min-w-0'])
     expect(has(list.parent!, 'border-b')).toBe(false)
   })
 
-  it('il clic sulla scheda «Registro» cambia la vista; nella vista Registro il guscio è largo wide (1120), senza azione né descrizione', () => {
+  it('il clic sulla scheda «Registro» cambia la vista; nella vista Registro la larghezza resta page, senza azione né descrizione', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     ;(nativeOf(root, (n) => n.attrs.role === 'tab' && n.attrs['data-testid'] === 'approvals-tab-registro').onClick as () => void)()
     expect(useStore.getState().approvalsView).toBe('registro')
     const registro = renderRegistro()
-    expectGuscio(registro, 'approvals-center', 'wide')
+    expectGuscio(registro, 'approvals-center', 'page')
     expect(withTestid(registro, 'approvals-open-registro')).toHaveLength(0)
     expect(all(slot(registro, 'header'), isContent)).toHaveLength(0)
     expect(all(registro, (n) => n.attrs.role === 'tab').map((t) => t.attrs['aria-selected'])).toEqual(['false', 'true'])
@@ -251,77 +233,78 @@ describe('DS4: «Da approvare» — il guscio e la testata', () => {
 })
 
 describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema', () => {
-  it('i filtri per tipo sono pillole (Button): l\'attiva in primo piano, le altre col fondo tenue, tutte della STESSA forma, in text-caption; aria-pressed resta', () => {
+  it('un solo filtro per tipo dopo le linguette, con i conteggi', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
-    const gruppo = first(root, (n) => n.attrs.role === 'group' && n.attrs['aria-label'] === 'Filtra per tipo')
-    const pills = all(gruppo, (n) => n.tag === 'button')
-    expect(pills.map((p) => textOf(p))).toEqual(['Tutte · 4', 'I tuoi dati · 2', 'Invii · 1', 'Siti · 1'])
-    for (const [i, p] of pills.entries()) {
-      expectHasAll(p, ['rounded-button', 'h-control-sm', 'text-body', 'font-normal'])
-      expect(p.attrs['aria-pressed']).toBe(i === 0 ? 'true' : 'false')
-      if (i === 0) expectHasAll(p, ['border-input'])
-      else { expectHasAll(p, ['border-transparent', 'text-muted-foreground']); expect(has(p, 'border-input')).toBe(false) }
-    }
+    const toolbar = slot(root, 'toolbar')
+    const filters = all(toolbar, (n) => n.tag === 'select')
+    expect(filters).toHaveLength(1)
+    const select = filters[0]!
+    expect(select.attrs['aria-label']).toBe('Filtra per tipo')
+    expectHasAll(select, ['rounded-button', 'border-input', 'h-control', 'text-body'])
+    expect(select.parent!.children[0]).toBe(byTestid(toolbar, 'approvals-center-tabs').parent)
+    expect(select.children.map((o) => [o.attrs.value, textOf(o), 'selected' in o.attrs])).toEqual([
+      ['all', 'Tutti i tipi', true], ['dati-tuoi', 'I tuoi dati · 2', false],
+      ['invio', 'Invii verso fuori · 1', false], ['sito-interattivo', 'Siti web · 1', false]
+    ])
   })
 
-  it('i gruppi sono Section: titolo text-caption grigio col contatore «squadra · N» / «bot · N»; «Apri la squadra» è un bottone ghost da 32, solo per le squadre', () => {
+  it('le squadre precedono i bot, il nome nella scheda apre la squadra', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     const gruppi = withTestid(root, 'approvals-center-group')
     // l'ordine è quello del modello (groupApprovalsRows): le squadre dalla più urgente, poi i bot
     expect(gruppi.map((g) => g.attrs['aria-label'])).toEqual(['Fatture marzo', 'Weekend Torino', 'Ricerche'])
-    const titoli = gruppi.map((g) => first(g, (n) => n.tag === 'h2'))
-    for (const h of titoli) expectHasAll(h, ['text-label', 'text-muted-foreground'])
-    expect(titoli.map((h) => textOf(h))).toEqual(['Fatture marzo squadra · 1', 'Weekend Torino squadra · 2', 'Ricerche bot · 1'])
-    for (const g of gruppi) expectHasAll(first(g, (n) => n.tag === 'section'), ['flex', 'flex-col', 'gap-1'])
+    expect(gruppi.map((g) => g.attrs['aria-description'])).toEqual(['squadra · 1', 'squadra · 2', 'bot · 1'])
+    expectHasAll(gruppi[0]!.parent!, ['flex', 'flex-col', 'gap-btn-inset'])
+    for (const g of gruppi) expectHasAll(g, ['flex', 'flex-col', 'gap-btn-inset'])
     const apri = first(gruppi[0]!, (n) => n.tag === 'button')
-    expect(textOf(apri)).toBe('Apri la squadra')
-    expectHasAll(apri, ['h-control-sm', 'text-foreground', 'rounded-button', 'border-transparent'])
-    expect(has(first(apri, (n) => n.tag === 'svg'), 'size-4')).toBe(true)
-    // il gruppo di un bot non ha l'azione: sulla riga del titolo c'è solo il titolo
-    expect(first(gruppi[2]!, (n) => n.tag === 'h2').parent!.children).toHaveLength(1)
-    // «Apri la squadra» apre la squadra e chiude il centro
-    ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Apri la squadra').onClick as () => void)()
+    expect(textOf(apri)).toBe('Fatture marzo')
+    expect(apri.attrs['aria-label']).toBe('Apri la squadra Fatture marzo')
+    expectHasAll(apri, ['text-inherit', 'border-b', 'h-auto'])
+    expect(all(gruppi[2]!, (n) => n.attrs.title === 'Apri la squadra')).toHaveLength(0)
+    ;(nativeOf(root, (n) => n === apri).onClick as () => void)()
     expect(useStore.getState().approvalsOpen).toBe(false)
+    expect(useStore.getState().openGroupId).toBe(2)
   })
 
-  it('la card di una richiesta: una scheda (rounded-surface, bordo, p-4), il titolo text-body medium, le azioni sono Button — Consenti primary a pillola, Altre scelte secondary, Rifiuta destructive, Rimanda ghost', () => {
+  it('la scheda mostra volto, titolo, rischio, frase e azioni in fondo', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
     const cards = withTestid(root, 'approvals-center-card')
     expect(cards).toHaveLength(4)
     for (const card of cards) {
-      expect(card.tag).toBe('article')
-      expectHasAll(card, ['rounded-surface', 'border', 'border-border', 'bg-card', 'p-4'])
+      expect(card.parent!.tag).toBe('article')
+      expectHasAll(card, ['rounded-surface', 'border', 'border-input', 'bg-card', 'px-card-inset', 'py-4', 'gap-nav-inset'])
     }
     // la card della richiesta di Turismo (insieme fisso: solo «Consenti una volta»), quella di Alloggio (ha le altre scelte) e la bozza di Solleciti
     const card = cards.find((c) => textOf(c).includes('Museo Egizio'))!
     const conScelte = cards.find((c) => withTestid(c, 'approval-altre-scelte').length > 0)!
     const bozza = cards.find((c) => withTestid(c, 'approval-draft-send').length > 0)!
-    // il chip di categoria e il perché: badge in text-caption
-    expectHasAll(ofText(card, 'i tuoi dati'), ['rounded-full', 'bg-muted', 'text-caption'])
-    expectHasAll(ofText(card, 'sempre a te'), ['text-caption', 'text-muted-foreground'])
-    // il titolo: il nome del bot, text-body in peso medio; sotto la frase della richiesta in text-body
-    const nome = ofText(card, 'Turismo')
-    expectHasAll(nome, ['font-medium'])
-    expectHasAll(nome.parent!, ['text-body'])
+    expectHasAll(ofText(card, 'i tuoi dati'), ['text-small'])
+    expectHasAll(ofText(card, 'sempre a te'), ['text-small', 'text-waiting'])
+    const title = first(card, (n) => n.tag === 'h2')
+    expect(textOf(title)).toContain('Turismo')
+    expectHasAll(title, ['font-semibold', 'text-chat'])
+    expect(first(title.parent!, (n) => n.tag === 'svg').attrs.width).toBe('20')
+    expectHasAll(title.parent!, ['items-center', 'gap-2'])
+    expect(textOf(title.parent!.children.at(-1)!)).toBe('Weekend Torino, da 2 min')
     expectHasAll(ofText(card, 'Compilare il modulo del Museo Egizio con nome ed email.'), ['text-body'])
     // le azioni, in una riga flex gap-2
     const allow = byTestid(card, 'approval-allow-once')
     expect(textOf(allow)).toBe('Consenti una volta')
     expectHasAll(allow, ['h-control', 'rounded-button', 'bg-primary', 'text-body', 'font-medium'])
     expectHasAll(allow.parent!, ['flex', 'gap-2'])
+    expect(allow.parent).toBe(card.children.at(-1))
     // l'insieme fisso non offre altre scelte (il modello unico A1): il menu sta nella card che le ha
     expect(withTestid(card, 'approval-altre-scelte')).toHaveLength(0)
     const altre = byTestid(conScelte, 'approval-altre-scelte')
     expect(textOf(altre)).toBe('Altre scelte ▾')
     expectHasAll(altre, ['h-control', 'rounded-button', 'border-input', 'font-normal'])
-    expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-destructive'])
+    expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
     const snooze = byTestid(card, 'approval-snooze')
     expectHasAll(snooze, ['h-control', 'rounded-button', 'text-foreground', 'border-transparent'])
     expect(snooze.attrs.title).toContain('Sparisce da qui')
-    // la bozza: Invia primary, Modifica secondary, Rifiuta destructive
     expectHasAll(byTestid(bozza, 'approval-draft-send'), ['rounded-button', 'bg-primary'])
     expectHasAll(byTestid(bozza, 'approval-draft-edit'), ['border-input'])
-    expectHasAll(byTestid(bozza, 'approval-deny'), ['text-destructive'])
+    expectHasAll(byTestid(bozza, 'approval-deny'), ['border-input', 'text-foreground'])
   })
 
   it('più di 3 richieste dello stesso tipo nel gruppo: le altre in una riga quieta con «Vedi» (bottone ghost); le card mostrate restano 3', () => {
@@ -333,16 +316,15 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     expect(withTestid(root, 'approvals-center-card')).toHaveLength(3)
     const riga = first(root, (n) => textOf(n).startsWith('+2'))
     expect(textOf(riga)).toContain('Vedi')
-    expectHasAll(riga, ['rounded-surface', 'bg-muted/50'])
+    expectHasAll(riga, ['flex', 'items-center', 'justify-between'])
     expectHasAll(first(riga, (n) => n.tag === 'button'), ['h-control-sm', 'text-foreground', 'border-transparent'])
   })
 
   it('i testid e i testi delle sonde delle altre fasi (centro, uso-permessi, design): ci sono tutti e sono dove le sonde li cercano', () => {
-    // C2: la descrizione sotto il titolo non c'è più — il conteggio delle richieste lo dicono le pillole («Tutte · 4»)
     const root = renderCenter({ approvalsAll: RIGHE() })
     const ids = new Set(testidsOf(root))
     for (const id of [
-      'approvals-center', 'approvals-center-close', 'approvals-open-registro', 'approvals-center-tabs', 'approvals-tab-richieste', 'approvals-tab-registro',
+      'approvals-center', 'approvals-center-close', 'approvals-filters', 'approvals-center-tabs', 'approvals-tab-richieste', 'approvals-tab-registro',
       'approvals-center-group', 'approvals-center-card', 'approval-allow-once', 'approval-deny', 'approval-snooze', 'approval-altre-scelte',
       'approval-draft-send', 'approval-draft-edit', 'approval-choice-turn', 'approval-choice-always'
     ]) expect(ids.has(id), id).toBe(true)
@@ -351,26 +333,25 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
       for (const id of ['approval-deny', 'approval-snooze']) expect(withTestid(card, id).length, `${id} nella card`).toBeGreaterThan(0)
     }
     const text = textOf(root)
-    for (const t of ['Tutte · 4', 'I tuoi dati · 2', 'Invii · 1', 'Siti · 1', 'squadra · 2', 'squadra · 1', 'bot · 1', 'Apri la squadra', 'tramite un sottoagente', 'aspetta da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A: amministrazione@rossi.example', 'Oggetto: Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
+    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
       expect(text, t).toContain(t)
     }
     for (const b of all(root, (n) => n.tag === 'button')) expect(textOf(b).toLowerCase()).not.toContain('approva tutto')
   })
 })
 
-describe('DS4: il Registro — la tabella unica, per giorno', () => {
-  /** Le quattro celle di una riga, come si leggono. */
+describe('DS4: il Registro — la tabella unica', () => {
   const celle = (r: HtmlNode): string[] => r.children.filter((c) => c.tag === 'td').map((c) => textOf(c))
 
-  it('le decisioni sono una DataTable: intestazioni Quando · Bot · Cosa · Esito (text-caption, che non vanno a capo), righe da 52 col testid approvals-registro-row, celle che troncano col titolo intero', () => {
+  it('una sola DataTable anche su più date, con cinque colonne e testo a capo', () => {
     const root = renderRegistro()
     const registro = byTestid(root, 'approvals-registro')
     const tables = all(registro, (n) => n.tag === 'table')
-    expect(tables).toHaveLength(2)
+    expect(tables).toHaveLength(1)
     for (const table of tables) {
       expectHasAll(table, ['table-fixed', 'w-full'])
       const th = all(table, (n) => n.tag === 'th')
-      expect(th.map((t) => textOf(t))).toEqual(['Quando', 'Bot', 'Cosa', 'Esito'])
+      expect(th.map((t) => textOf(t))).toEqual(['Quando', 'Bot', 'Cosa', 'Chi ha deciso', 'Esito'])
       for (const t of th) expectHasAll(t, ['text-body', 'whitespace-nowrap', 'font-normal'])
     }
     const righe = withTestid(registro, 'approvals-registro-row')
@@ -378,12 +359,12 @@ describe('DS4: il Registro — la tabella unica, per giorno', () => {
     for (const r of righe) {
       expectHasAll(r, ['border-b', 'border-border'])
       const td = r.children.filter((c) => c.tag === 'td')
-      expect(td).toHaveLength(4)
-      // ogni pezzo di testo della cella sta su UNA riga (tronca): niente a capo
+      expect(td).toHaveLength(5)
       for (const c of td) {
-        const pezzi = all(c, (n) => n.children.length === 0)
-        expect(pezzi.length, 'la cella ha del testo').toBeGreaterThan(0)
-        for (const p of pezzi) expect(has(p, 'truncate'), `«${textOf(p)}» tronca`).toBe(true)
+        expect(textOf(c).length).toBeGreaterThan(0)
+        expectHasAll(c, ['py-item-pad', 'pr-btn-inset'])
+        expectHasAll(c.children[0]!, ['wrap-anywhere'])
+        expect(all(c, (n) => has(n, 'truncate'))).toHaveLength(0)
       }
     }
     // il testo intero al passaggio, sulle celle lunghe
@@ -392,57 +373,50 @@ describe('DS4: il Registro — la tabella unica, per giorno', () => {
 
   it('ogni riga dice quando e da dove, chi, cosa e con quale esito — dal più recente; le righe vecchie lo dicono', () => {
     const righe = withTestid(byTestid(renderRegistro(), 'approvals-registro'), 'approvals-registro-row')
-    expect(celle(righe[0]!)).toEqual(['12:00da sola · grant 12', 'Ricerche', 'write-file', 'Passata da solagrant 12'])
-    expect(celle(righe[1]!)).toEqual(['11:00senza risposta', 'Turismo', 'Compilare il modulo.', 'Scaduto'])
-    expect(celle(righe[2]!)).toEqual(['10:00dal centro', 'Archivio', 'Cliccare «Verifica».', 'Rifiutato'])
-    expect(celle(righe[3]!)).toEqual(['09:00dalla chat', 'Solleciti', 'Mandare il sollecito a Rossi Srl.', 'Consentito sempre'])
-    // la riga vecchia: l'ora c'è, il «da dove» no (non lo sapeva il registro di allora)
-    expect(celle(righe[4]!).slice(1)).toEqual(['Vecchio', 'Clic vecchio.', 'decisione precedente al registro'])
-    expect(celle(righe[4]!)[0]).toMatch(/^\d\d:\d\d$/)
-    // il rifiutato e lo scaduto sono grigi; il consentito e la passata da sola in primo piano
-    const esito = (r: HtmlNode): HtmlNode => r.children[3]!.children[0]!
+    expect(celle(righe[0]!)).toEqual(['12:00', 'Ricerche', 'write-file', 'Consenso', 'Consentito'])
+    expect(celle(righe[1]!)).toEqual(['11:00', 'Turismo', 'Compilare il modulo.', 'Nessuno', 'Scaduta, non eseguita'])
+    expect(celle(righe[2]!)).toEqual(['10:00', 'Archivio', 'Cliccare «Verifica».', 'Tu', 'Rifiutato'])
+    expect(celle(righe[3]!)).toEqual(['9:00', 'Solleciti', 'Mandare il sollecito a Rossi Srl.', 'Tu', 'Consentito sempre'])
+    expect(celle(righe[4]!)).toEqual([new Date(1000).toLocaleDateString('it-IT'), 'Vecchio', 'Clic vecchio.', 'Non registrato', 'decisione precedente al registro'])
+    const daDove = righe.map((r) => r.children[3]!.children[0]!.attrs.title)
+    expect(daDove).toEqual(['grant 12', 'senza risposta', 'dal centro', 'dalla chat', 'Non registrato'])
+    const esito = (r: HtmlNode): HtmlNode => r.children[4]!.children[0]!
     expect(has(esito(righe[2]!), 'text-muted-foreground')).toBe(true)
     expect(has(esito(righe[1]!), 'text-muted-foreground')).toBe(true)
     expect(has(esito(righe[3]!), 'text-muted-foreground')).toBe(false)
     expect(has(esito(righe[0]!), 'text-muted-foreground')).toBe(false)
   })
 
-  it('per giorno una Section (approvals-registro-day) col nome del giorno; i filtri del registro sono pillole come quelle delle richieste', () => {
+  it('il filtro per esito occupa lo stesso posto di quello per tipo', () => {
     const root = renderRegistro()
-    const giorni = withTestid(root, 'approvals-registro-day')
-    expect(giorni.map((g) => g.tag)).toEqual(['section', 'section'])
-    for (const g of giorni) expectHasAll(first(g, (n) => n.tag === 'h2'), ['text-label', 'text-muted-foreground'])
-    // «oggi» resta «oggi» nel testo (è l'etichetta del modello) ed esce come «Oggi»: la maiuscola la mette capitalize
-    const titolo = first(giorni[0]!, (n) => n.tag === 'h2')
-    expect(textOf(titolo)).toBe('oggi')
-    expect(has(titolo.children[0]!, 'capitalize')).toBe(true)
-    // C3: i filtri stanno nella BARRA del centro (approvals-filters), non più nel corpo
-        // findAll non guarda la radice: il gruppo si cerca dall'albero intero
-    const gruppo = first(root, (n) => n.attrs['data-testid'] === 'approvals-filters' && n.attrs.role === 'group' && n.attrs['aria-label'] === 'Filtra il registro')
-    const pills = all(gruppo, (n) => n.tag === 'button')
-    expect(pills.map((b) => textOf(b))).toEqual(['Tutte', 'Approvate · 1', 'Rifiutate · 1', 'Scadute · 1', 'Passate da sole · 1'])
-    for (const p of pills) expectHasAll(p, ['rounded-button', 'h-control-sm', 'text-body'])
+    expect(withTestid(root, 'approvals-registro-day')).toHaveLength(0)
+    const toolbar = slot(root, 'toolbar')
+    const select = byTestid(toolbar, 'approvals-filters')
+    expect(all(toolbar, (n) => n.tag === 'select')).toHaveLength(1)
+    expect(select.tag).toBe('select')
+    expect(select.parent!.children[0]).toBe(byTestid(toolbar, 'approvals-center-tabs').parent)
+    expect(select.attrs['aria-label']).toBe('Filtra per esito')
+    expect(select.children.map(textOf)).toEqual(['Tutti gli esiti', 'Approvate · 1', 'Rifiutate · 1', 'Scadute · 1', 'Passate da sole · 1'])
+    expectHasAll(select, ['rounded-button', 'h-control', 'text-body'])
   })
 
-  it('«Consentiti sempre» (approvals-registro-grants): la spiegazione, un\'etichetta per bot (il bot prima, «Tutti i bot» per ultimo), le concessioni come righe a filo con Revoca — un bottone ghost (grant-revoke)', async () => {
+  it('Consentiti sempre sotto la tabella, una riga per consenso con Revoca e la spiegazione in fondo', async () => {
     const root = renderRegistro()
     const sezione = byTestid(root, 'approvals-registro-grants')
-    expect(sezione.tag).toBe('section')
-    expect(textOf(first(sezione, (n) => n.tag === 'h2'))).toBe('Consentiti sempre')
-    expect(ofText(sezione, 'Ciò che i bot possono fare senza chiedere. Revoca e la chiamata successiva torna a chiedere.')).toBeTruthy()
-    const etichette = all(sezione, (n) => n.tag === 'h3')
-    expect(etichette.map((e) => textOf(e))).toEqual(['Alloggio', 'Tutti i bot'])
-    for (const e of etichette) expectHasAll(e, ['text-caption', 'font-medium', 'text-muted-foreground'])
+    expect(sezione).toBe(byTestid(root, 'approvals-registro').children.at(-1))
+    expect(textOf(first(sezione, (n) => n.tag === 'h3'))).toBe('Consentiti sempre')
+    expect(textOf(sezione)).toMatch(/Se revochi, la volta dopo il bot torna a chiedere\.$/)
     const righe = all(sezione, (n) => has(n, 'py-row-pad'))
     expect(righe).toHaveLength(2)
-    for (const r of righe) expectHasAll(r, ['flex', 'w-full', 'items-center', 'gap-row-gap', 'py-row-pad'])
-    expect(textOf(first(righe[0]!, (n) => has(n, 'truncate')))).toBe('Letture di notion')
+    for (const r of righe) expectHasAll(r, ['flex', 'w-full', '@[420px]:items-center', '@[420px]:gap-5', 'py-row-pad'])
+    expect(textOf(righe[0]!)).toContain('Alloggio · Letture di notion')
+    expect(textOf(righe[1]!)).toContain('Tutti i bot')
     // il comando: il nome del consenso e, in monospazio, il suo testo
     expect(has(first(sezione, (n) => n.tag === 'code'), 'font-mono')).toBe(true)
     expect(textOf(sezione)).toContain('git status')
     const revoche = withTestid(sezione, 'grant-revoke')
     expect(revoche.map((b) => textOf(b))).toEqual(['Revoca', 'Revoca'])
-    for (const b of revoche) expectHasAll(b, ['h-control-sm', 'text-foreground', 'rounded-button', 'border-transparent'])
+    for (const b of revoche) expectHasAll(b, ['h-control', 'text-foreground', 'rounded-button', 'border-input'])
     // il gruppo del bot viene prima: la prima Revoca è la sua; poi il registro si ricarica
     ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Revoca').onClick as () => void)()
     expect(callsOf('grantRevoke').slice(-1)[0]!.args).toEqual([8])
@@ -697,7 +671,11 @@ describe('DS4: il riquadro «+N altrove» in cima alle chat', () => {
 // ==================== le classi: nessuna muta ====================
 
 describe('DS4: le classi scritte nei file di queste pagine', () => {
-  const FILES = ['components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 'components/ActivityPanel.tsx']
+  // Include the surfaces and controls that now own the page styles.
+  const FILES = [
+    'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 'components/ActivityPanel.tsx',
+    'components/ui/card.tsx', 'components/ui/select.tsx', 'components/ui/empty-state.tsx', 'components/settings/SettingsRow.tsx'
+  ]
 
   it('nessuna classe morta: ogni classe genera la sua regola nel CSS compilato da styles.css (in node un nome sbagliato tace)', async () => {
     const tokens = new Set<string>()

@@ -1,10 +1,3 @@
-// A2 (fase centro-autorizzazioni): il centro «Da approvare» (tavola 4) —
-// tutte le richieste che spettano all'utente, in un posto. Gruppi (squadre
-// poi bot singoli), filtri per tipo con i conteggi, card con categoria, bot
-// («tramite un sottoagente»), attesa e perché, i bottoni di OGGI per quel
-// tipo di card («Consenti per questa missione» solo dove Q2 lo permette,
-// bozze con Invia/Modifica/Rifiuta), «Rimanda» per un'ora (solo vista), più
-// di 3 per tipo nel gruppo → «+N … Vedi». MAI un «approva tutto».
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
@@ -98,37 +91,33 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
   it('testata, filtri con conteggi, gruppi con «Apri la squadra» e card complete', () => {
     const rows = [
       row(),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', fromSubagent: true, parentId: 'a-capo', parentName: 'Capo', agentName: 'Figlio', approvalId: 'ap-2', tool: 'browser_click', phrase: 'Cliccare «Verifica disponibilità».', category: 'sito-interattivo', why: 'revisore', when: Date.now() - 240_000, preview: { url: 'https://booking.example' } }),
+      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', fromSubagent: true, parentId: 'a-capo', parentName: 'Capo', agentName: 'Figlio', approvalId: 'ap-2', tool: 'browser_click', phrase: 'Cliccare «Verifica disponibilità».', category: 'sito-interattivo', why: 'revisore', when: Date.now() - 240_000, preview: { url: 'https://booking.example' }, meta: { squadId: 1 } }),
       row({ agentId: 'a-solleciti', agentName: 'Solleciti', botId: 'a-solleciti', botName: 'Solleciti', squad: { id: 2, name: 'Fatture marzo' }, approvalId: 'ap-3', tool: 'draft_external', phrase: 'Mandare il sollecito a Rossi Srl.', category: 'invio', why: null, when: Date.now() - 720_000, isDraft: true, preview: { to: 'amministrazione@rossi.example', subject: 'Fattura 214' } }),
       row({ agentId: 'a-ricerche', agentName: 'Ricerche', botId: 'a-ricerche', botName: 'Ricerche', squad: null, approvalId: 'ap-4', tool: 'fill_credential', phrase: 'Accedere a LinkedIn.', category: 'dati-tuoi', why: null, when: Date.now() - 3_600_000 })
     ]
     const tree = renderCenter(rows)
     const text = textOf(tree)
     expect(text).toContain('Da approvare')
-    // C2: la descrizione sotto il titolo non c'è più — il conteggio lo dice la pillola «Tutte · 4»
-    expect(text).toContain('Tutte · 4')
-    // i filtri per tipo con i conteggi
-    expect(text).toContain('Tutte · 4')
-    expect(text).toContain('I tuoi dati · 2')
-    expect(text).toContain('Invii · 1')
-    expect(text).toContain('Siti · 1')
-    // i gruppi: le squadre, poi i bot singoli
-    expect(text).toContain('Weekend Torino')
-    expect(text).toContain('squadra · 2')
-    expect(text).toContain('Apri la squadra')
-    expect(text).toContain('Fatture marzo')
-    expect(text).toContain('squadra · 1')
-    expect(text).toContain('Ricerche')
-    expect(text).toContain('bot · 1')
+    expect(text).toContain('Richieste, 4')
+    const filters = findAll(tree, (n) => n.tag === 'select')
+    expect(filters.map((n) => n.attrs['aria-label'])).toEqual(['Filtra per tipo'])
+    expect(filters[0]!.children.map(textOf)).toEqual(['Tutti i tipi', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1'])
+    const groups = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-group')
+    expect(groups.map((g) => [g.attrs['aria-label'], g.attrs['aria-description']])).toEqual([
+      ['Fatture marzo', 'squadra · 1'], ['Weekend Torino', 'squadra · 2'], ['Ricerche', 'bot · 1']
+    ])
+    expect(text).toContain('Weekend Torino, da 2 min')
+    expect(text).toContain('Fatture marzo, da 12 min')
+    expect(text).toContain('La tua chat, da 1 h')
+    expect(findAll(tree, (n) => n.attrs.title === 'Apri la squadra').map(textOf)).toEqual(['Fatture marzo', 'Weekend Torino', 'Weekend Torino'])
     // la card del sottoagente mostra il padre
     expect(text).toContain('tramite un sottoagente')
-    expect(text).toContain('aspetta da 2 min')
     // il perché della card di oggi
     expect(text).toContain('sempre a te')
     expect(text).toContain('il revisore non è sicuro')
     // l'anteprima già nella card: destinatario e oggetto della bozza
-    expect(text).toContain('A: amministrazione@rossi.example')
-    expect(text).toContain('Oggetto: Fattura 214')
+    expect(text).toContain('A amministrazione@rossi.example')
+    expect(text).toContain('Oggetto Fattura 214')
     // i bottoni di oggi: «Consenti una volta» resta il principale; le altre
     // scelte stanno nel menu «Altre scelte ▾» del modello unico A1 (il trigger
     // si rende anche a menu chiuso; l'insieme fisso e le bozze non ce l'hanno)
@@ -138,6 +127,39 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(buttonsWithTestid('approval-draft-send').length).toBe(1)
     expect(buttonsWithTestid('approval-draft-edit').length).toBe(1)
     expect(buttonsWithTestid('approval-snooze').length).toBe(rows.length)
+  })
+
+  it('distingue un file nuovo da una sostituzione sul Mac e mantiene l’avviso sul Cestino', () => {
+    const file = (replacing: boolean) => renderCenter([row({
+      tool: 'scrivi_file', category: 'mac', phrase: 'scrivi_file: ~/Ordini/nota.md (21 byte)',
+      meta: { ui: { id: 'card.fileWrite' }, fileWrite: { shortPath: '~/Ordini/nota.md', size: 21, replacing } }
+    })])
+    const created = textOf(file(false))
+    expect(created).toContain('Turismo vuole salvare un file sul tuo Mac')
+    expect(created).toContain('nota.mdFile nuovo, nella cartella ~ › Ordini (21 byte)')
+    expect(created).not.toContain('Cestino')
+    const replaced = file(true)
+    const warning = findAll(replaced, (n) => n.text.includes('Cestino'))[0]!
+    expect(textOf(warning)).toContain('Sostituisce il file esistente nella cartella ~ › Ordini. Il file precedente va nel Cestino.')
+    expect(warning.attrs.class).toContain('text-waiting')
+    expect(textOf(replaced)).not.toContain('File nuovo')
+    expect(findAll(replaced, (n) => n.attrs['data-testid'] === 'approval-altre-scelte')).toHaveLength(0)
+  })
+
+  it('mostra destinatario, oggetto, corpo e avviso prima dei comandi e lascia bloccato l’invio senza collegamento', () => {
+    const message = { type: 'draft', channel: 'email', to: 'ordini@example.org', subject: 'Farina', body: 'Dodici sacchi' }
+    const tree = renderCenter([row({
+      isDraft: true, tool: 'draft_external', category: 'invio', phrase: message.subject,
+      preview: { to: message.to, subject: message.subject }, meta: { message, readExternal: true }
+    })])
+    const card = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-card')[0]!
+    expect(textOf(card)).toMatch(/Turismo vuole inviare un’e-mail.*A ordini@example.orgOggetto FarinaDodici sacchiPrima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi\.InviaModificaRifiutaRimanda/)
+    const body = findAll(card, (n) => n.text === message.body)[0]!
+    expect(body.parent!.attrs.class).toContain('rounded-menu')
+    expect(body.parent!.attrs.class).toContain('bg-muted')
+    const send = findAll(card, (n) => n.attrs['data-testid'] === 'approval-draft-send')[0]!
+    expect(send.attrs.disabled).toBeDefined()
+    expect(findAll(card, (n) => n.attrs['data-testid'] === 'approval-allow-once')).toHaveLength(0)
   })
 
   it('NESSUN bottone «approva tutto» nel DOM', () => {
@@ -229,7 +251,10 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
   it('0 richieste: il messaggio vuoto, nessun gruppo', () => {
     const tree = renderCenter([])
     const text = textOf(tree)
-    expect(text).toContain('Tutte · 0')
+    expect(text).toContain('Niente da approvare')
+    expect(text).toContain('Quando un bot avrà bisogno del tuo sì, lo trovi qui.')
+    expect(text).toContain('Guarda il registro')
+    expect(findAll(tree, (n) => n.attrs.role === 'tablist' || n.tag === 'select' || n.attrs.role === 'region')).toHaveLength(0)
     expect(text).not.toContain('Apri la squadra')
   })
 })

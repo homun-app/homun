@@ -2,7 +2,14 @@ import { deliverDirect, newDirectDraft, type DirectDraft } from '../../lib/direc
 export { newDirectDraft, type DirectDraft }
 import { contextUsage } from '../../../../shared/contextUsage'
 import { Popover } from 'radix-ui'
-import { Paperclip, FolderPlus, Puzzle, Slash, ShieldCheck } from 'lucide-react'
+import { Paperclip } from 'lucide-react'
+import { File as FileGlyph, Folder, Library as LibraryGlyph, List, Plug, ShieldCheck } from './glyphs'
+import { ComposerAttachment, ComposerPill, PillText, ContextRing, CONTEXT_FULL } from './composer'
+import { CostText, useLastCost } from '../JobCost'
+import { shortModelName } from '../RightPanel'
+import { Text } from './text'
+import { Icon } from './icon'
+import { cn } from '../../lib/utils'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 import { splitDraft, draftExtensions, pictures, fitsDraft, maxText } from '../../../../shared/chat-draft'
 import { readDraft } from '../../lib/direct-draft'
@@ -12,8 +19,8 @@ import type { Agent, LibraryItemInfo, ReadingPageRef } from '../../../../shared/
 
 import { useStore as useComposer } from 'zustand'
 import { newComposer, type Composer } from '../../lib/team-drafts'
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
-import { useLingui } from '@lingui/react/macro'
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react'
+import { useLingui, Trans } from '@lingui/react/macro'
 import {
   ChevronLeft,
   ChevronRight,
@@ -753,7 +760,7 @@ export function useDraftSheets(
         setPaste(plain)
       }
     },
-    picker: (
+    picker: (more?: ReactNode) => (
       <>
         <input
           type="file"
@@ -768,13 +775,14 @@ export function useDraftSheets(
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button disabled={busy} ref={trigger} type="button" variant="ghost" size="sm" icon aria-label={t`Aggiungi file o immagini`} title={t`Aggiungi file o immagini`}>
+            <Button disabled={busy} ref={trigger} type="button" variant="ghost" size="sm" icon className="rounded-field aria-expanded:bg-secondary" aria-label={t`Aggiungi`} title={t`Aggiungi`} data-testid="composer-add">
               <Plus className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start">
-            <DropdownMenuItem onSelect={() => input.current?.click()}><Paperclip className="size-4" />{t`Apri file locali`}</DropdownMenuItem>
-            {recipient && <DropdownMenuItem onSelect={() => browse('library')}><Library className="size-4" />{t`Allega dalla Libreria`}</DropdownMenuItem>}
+          <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-59">
+            <DropdownMenuItem onSelect={() => input.current?.click()}><Icon icon={FileGlyph} />{t`File o immagini`}</DropdownMenuItem>
+            {recipient && <DropdownMenuItem onSelect={() => browse('library')}><Icon icon={LibraryGlyph} />{t`Dalla Libreria`}</DropdownMenuItem>}
+            {more}
           </DropdownMenuContent>
         </DropdownMenu>
       </>
@@ -897,26 +905,31 @@ export function PromptAccess({ agent }: { agent: Agent }) {
   const mode = agent.approvalMode ?? agent.defaultApprovalMode ?? 'ask'
   const label = mode === 'ask' ? t`Chiede prima` : mode === 'auto' ? t`Approva per me` : t`Accesso completo`
   const [open, setOpen] = useState(false)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [offset, setOffset] = useState(10)
-  return <Popover.Root open={open} onOpenChange={next => {
-    const button = trigger.current
-    const form = button?.closest('form')
-    if (next && button && form) {
-      const top = form.getBoundingClientRect().top
-      setOffset(top > 320 ? button.getBoundingClientRect().top - top + 8 : 10)
-    }
-    setOpen(next)
-  }}>
+  return <PermissionPill label={label} full={mode === 'never'} open={open} setOpen={setOpen}>
+    <SavedBotAutonomy key={agent.id} agent={agent} onSaved={() => setOpen(false)} />
+  </PermissionPill>
+}
+
+/** How much a bot, or a team, may do alone: always in sight, the choices one click away. */
+export function PermissionPill({ label, full, open, setOpen, children }: {
+  label: string
+  /** full access is the one state that stands out */
+  full?: boolean
+  open: boolean
+  setOpen(open: boolean): void
+  children: ReactNode
+}) {
+  const { t } = useLingui()
+  return <Popover.Root open={open} onOpenChange={setOpen}>
     <Popover.Trigger asChild>
-      <Button ref={trigger} variant="ghost" size="sm" data-prompt-hint={t`Modifica autorizzazioni`} aria-label={label} data-access={mode} className="min-w-0 max-w-44 gap-1 px-2">
-        <ShieldCheck className="hidden size-4 shrink-0 @max-pill:block" /><span className="truncate @max-pill:hidden">{label}</span>
-      </Button>
+      <ComposerPill aria-label={t`Quanto può fare da solo: ${label}`} title={label} data-testid="prompt-access" className={full ? 'text-destructive hover:text-destructive' : undefined}>
+        <Icon icon={ShieldCheck} /><PillText>{label}</PillText>
+      </ComposerPill>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content side="top" align="start" sideOffset={offset} collisionPadding={12}
-        className="z-50 w-[min(30rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-surface border border-border bg-card p-2 shadow-soft">
-        <SavedBotAutonomy key={agent.id} agent={agent} onSaved={() => setOpen(false)} />
+      <Popover.Content side="top" align="start" sideOffset={8} collisionPadding={12}
+        className="z-50 max-h-(--radix-popover-content-available-height) w-85 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-menu border border-input bg-popover p-menu-pad text-popover-foreground shadow-menu">
+        {children}
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>
@@ -988,20 +1001,18 @@ export function useDirectDraft(id: string | null, drafts?: Map<string, DirectDra
     text, setText: edit, busy, add, deliver, count: files.length,
     input: <input ref={input} hidden type="file" multiple accept={[...pictures, ...draftExtensions].map(e => '.' + e).join(',')}
       onChange={e => { void add(Array.from(e.target.files ?? [])); e.target.value = '' }} />,
-    menu: (command?: () => void) => <DropdownMenuContent side="top" align="start" className="w-72">
-      <DropdownMenuItem onSelect={() => input.current?.click()}><Paperclip className="size-4" />{t`Aggiungi file o immagini`}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={browse}><Library className="size-4" />{t`Dalla Libreria`}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => useStore.getState().openBotSheet('folders')}><FolderPlus className="size-4" />{t`Collega una cartella`}</DropdownMenuItem>
-      {command && <DropdownMenuItem onSelect={command}><Slash className="size-4" />{t`Comandi`}</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={() => useStore.getState().openPlugin()}><Puzzle className="size-4" />{t`Plugin`}</DropdownMenuItem>
+    menu: (command?: () => void) => <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-59">
+      <DropdownMenuItem onSelect={() => input.current?.click()}><Icon icon={FileGlyph} />{t`File o immagini`}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={browse}><Icon icon={LibraryGlyph} />{t`Dalla Libreria`}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => useStore.getState().openBotSheet('folders')}><Icon icon={Folder} />{t`Collega una cartella`}</DropdownMenuItem>
+      {command && <DropdownMenuItem onSelect={command}><Icon icon={List} />{t`Usa una skill`}</DropdownMenuItem>}
+      <DropdownMenuItem onSelect={() => useStore.getState().openPlugin()}><Icon icon={Plug} />{t`Plugin`}</DropdownMenuItem>
     </DropdownMenuContent>,
     tray: (prompt: string, confirm: () => void) => <>
-      {(files.length > 0 || busy || issue) && <div className="order-first flex min-w-0 basis-full flex-wrap items-center gap-2">
-        {files.map((f, i) => <Button key={i} size="sm" disabled={busy} variant="secondary" className="max-w-48"
-          title={f.name} aria-label={t`Rimuovi ${f.name}`} onClick={() => session.getState().replaceFiles(files.filter((_, n) => n !== i))}>
-          {'image' in f ? <img alt="" className="size-6 rounded-control object-cover" src={'data:image/png;base64,' + f.image} /> : <Paperclip className="size-4" />}
-          <span className="truncate">{f.name}</span><X className="size-4 shrink-0" />
-        </Button>)}
+      {(files.length > 0 || busy || issue) && <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {files.map((f, i) => <ComposerAttachment key={i} name={f.name} detail={extension(f.name).toUpperCase()} disabled={busy}
+          image={'image' in f ? 'data:image/png;base64,' + f.image : undefined}
+          onRemove={() => session.getState().replaceFiles(files.filter((_, n) => n !== i))} />)}
         {!!files.length && <span className="basis-full text-caption text-muted-foreground">{t`Destinatario · ${name}. Gli allegati restano in memoria fino all’invio o alla chiusura.`}</span>}
         {busy && <span role="status">{t`Attendi…`}</span>}
         {issue && <span role="alert" className="break-all text-small text-destructive">{issue}</span>}
@@ -1044,25 +1055,54 @@ export function SentDocuments({ value }: { value: NonNullable<ReturnType<typeof 
   </details>)}</div>
 }
 
+/** The space of the conversation: how much of the model's window the last request used. */
 export function PromptContext({ agentId }: { agentId: string }) {
   const { t, i18n } = useLingui()
   const model = useResolvedModel(agentId)
   const last = useStore(s => s.promptContexts[agentId])
+  // nothing before the first answer, nor after a change of model: that count is of another conversation
   if (!last?.input || last.model !== model?.model || last.providerId !== model.providerId) return null
-  const usage = contextUsage(last.input, last.limit)
-  const used = last.input.toLocaleString(i18n.locale)
-  const limit = last.limit?.toLocaleString(i18n.locale)
-  const percent = usage?.percent
-  const remaining = usage?.remainingPercent
-  const label = usage
-    ? t`Contesto dell’ultima richiesta: ${used} di ${limit} token (${percent}% utilizzato, ${remaining}% libero)`
-    : t`Ultima richiesta: ${used} token in ingresso. Capacità non disponibile.`
-  return <button type="button" aria-label={label} data-testid="prompt-context" data-prompt-hint={label}
-    className="grid size-control-sm shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-    <svg viewBox="0 0 20 20" className="size-4 -rotate-90" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-      <circle cx="10" cy="10" r="7" opacity=".3" />
-      {usage ? <circle cx="10" cy="10" r="7" pathLength={100} strokeDasharray={usage.percent + ' 100'} />
-        : <circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" />}
-    </svg>
-  </button>
+  const percent = contextUsage(last.input, last.limit)?.percent
+  const amount = (n: number) => n < 1000 ? n.toLocaleString(i18n.locale)
+    : n < 1_000_000 ? t`${Math.round(n / 1000)} mila` : t`${(n / 1_000_000).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })} milioni di`
+  const used = amount(last.input)
+  const label = percent === undefined ? t`Spazio della conversazione, capienza non nota` : t`Spazio della conversazione, ${percent}% usato`
+  return <Popover.Root>
+    <Popover.Trigger asChild>
+      <Button variant="ghost" size="sm" icon className="rounded-field aria-expanded:bg-secondary" aria-label={label} data-testid="prompt-context"
+        title={percent === undefined ? t`${used} token nell’ultima richiesta` : t`${percent}% dello spazio usato`}>
+        <ContextRing percent={percent} />
+      </Button>
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content side="top" align="end" sideOffset={8} collisionPadding={12} aria-label={t`Spazio della conversazione`}
+        className="z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-surface border border-input bg-popover p-4 text-body text-popover-foreground shadow-menu">
+        <ContextDetails agentId={agentId} percent={percent} used={used} limit={last.limit ? amount(last.limit) : undefined} model={shortModelName(last.model)} />
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>
+}
+
+export function ContextDetails({ agentId, percent, used, limit, model }: {
+  agentId: string; percent?: number; used: string; limit?: string; model: string
+}) {
+  const title = <Text as="span" weight="medium" className="flex-1"><Trans>Spazio della conversazione</Trans></Text>
+  const cost = useLastCost(agentId)
+  if (percent === undefined) return <>
+    {title}
+    <span><Trans>{used} token nell’ultima richiesta.</Trans></span>
+    <Text as="span" size="small" tone="muted"><Trans>Di questo modello non conosco la capienza. Puoi indicarla in Impostazioni, Modelli.</Trans></Text>
+  </>
+  return <>
+    <span className="flex items-baseline gap-2">{title}<span><Trans>{percent}% usato</Trans></span></span>
+    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-border">
+      <span className={cn('block h-full rounded-full', percent >= CONTEXT_FULL ? 'bg-waiting' : 'bg-primary')} style={{ width: percent + '%' }} />
+    </span>
+    <span className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
+      <Text as="span" tone="muted"><Trans>Ultima richiesta</Trans></Text><span><Trans>{used} token</Trans></span>
+      <Text as="span" tone="muted" truncate><Trans>Capienza di {model}</Trans></Text><span><Trans>{limit} token</Trans></span>
+      {cost && <><Text as="span" tone="muted"><Trans>Costo dell’ultimo lavoro</Trans></Text><CostText cost={cost} className="text-body text-foreground tabular-nums" /></>}
+    </span>
+    <Text as="span" size="small" tone="muted"><Trans>Quando la chat si allunga, il bot riassume da solo le parti vecchie. Qui i messaggi restano tutti.</Trans></Text>
+  </>
 }

@@ -56,7 +56,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'side-group': 14
 }
 /** I raggi (px), dal più piccolo; il cerchio è `full`. */
-export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, dialog: 16 }
+export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, composer: 18, dialog: 16 }
 /** Le larghezze del contenuto (px). */
 export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, usage: 704, page: 804, wide: 924 }
 

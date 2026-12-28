@@ -86,6 +86,8 @@ export interface ModelSelectProps {
   onOpenChange?(open: boolean): void
   /** classi in più sul popover: la larghezza, quando il posto è stretto (di sotto: 380 px) */
   popoverClassName?: string
+  /** a last line of the panel, for a choice that belongs beside the model */
+  foot?: ReactNode
   /** where the menu starts, for scenes and tests: null models = the source does not answer */
   initial?: { models?: Record<string, ModelInfo[] | null>; source?: string; query?: string }
 }
@@ -161,7 +163,7 @@ function useModelWords(): {
 
 export function ModelSelect({
   value, onChange, visionOnly, allowNone, noneLabel, allowFollowMain, thinking, onThinking, followModel,
-  placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName, initial
+  placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName, foot, initial
 }: ModelSelectProps) {
   const { t, i18n } = useLingui()
   const words = useModelWords()
@@ -555,6 +557,7 @@ export function ModelSelect({
                   </>
                 : <span className="text-muted-foreground"><Trans>Questo modello non ha livelli di ragionamento.</Trans></span>)}
               {allowFollowMain && <span className="text-muted-foreground"><Trans>Vale per questo bot, in tutte le sue chat.</Trans></span>}
+              {foot}
             </div>
           )}
         </div>

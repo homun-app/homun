@@ -10,7 +10,7 @@ import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll } from './render-helper'
-import { callsOf } from './render-helper-install'
+import { callsOf, stubApiMethod } from './render-helper-install'
 import type { ApprovalsCenterRow, TranscriptEntry } from '../../../shared/types'
 
 // le props degli elementi resi (per «cliccare» le voci del menu: l'HTML
@@ -53,18 +53,18 @@ const { ApprovalsCenter } = await import('../components/ApprovalsCenter')
 const { useStore } = await import('../store')
 
 /** le categorie della prova: (nome, tool, meta, opzioni) — le STESSE per modello, card e centro */
-const CASES: Array<{ name: string; tool: string; meta: Record<string, unknown>; opts: { isDraft?: boolean; squad?: boolean; category?: ApprovalsCenterRow['category'] }; kinds: string[] }> = [
+const CASES: Array<{ name: string; tool: string; meta: Record<string, unknown>; opts: { isDraft?: boolean; category?: ApprovalsCenterRow['category'] }; kinds: string[] }> = [
   { name: 'comando', tool: 'run-command', meta: { tool: 'run-command', input: { command: 'ls' } }, opts: {}, kinds: ['turn', 'always'] },
   { name: 'sito interattivo', tool: 'browser_type', meta: { tool: 'browser_type', input: { ref: 'e4', text: 'x', submit: true }, siteGrant: { domain: 'lefrecce.it' } }, opts: {}, kinds: ['site'] },
   { name: 'MCP in lettura', tool: 'mcp__ufficio__get_calendario', meta: { tool: 'mcp__ufficio__get_calendario', mcpServerRead: { slug: 'ufficio', name: 'Ufficio' } }, opts: {}, kinds: ['turn', 'always', 'server-reads'] },
   { name: 'invio (bozza)', tool: 'draft_external', meta: { message: { type: 'draft', to: 'a@b.example' } }, opts: { isDraft: true }, kinds: [] },
   { name: 'eliminazione bot', tool: 'delete_agent', meta: { tool: 'delete_agent', squadAlwaysAsk: true, input: { agentId: 'agent_review' } }, opts: {}, kinds: [] },
   { name: 'insieme fisso', tool: 'fill_credential', meta: { tool: 'fill_credential', squadAlwaysAsk: true, input: { origin: 'https://spa.example' } }, opts: { category: 'dati-tuoi' }, kinds: [] },
-  { name: 'squadra', tool: 'send_to_agent', meta: { tool: 'send_to_agent', squadId: 3, input: { to: 'Turismo' } }, opts: { squad: true, category: 'squadra' }, kinds: ['turn', 'always', 'mission'] }
+  { name: 'squadra', tool: 'send_to_agent', meta: { tool: 'send_to_agent', squadId: 3, input: { to: 'Turismo' } }, opts: { category: 'squadra' }, kinds: ['turn', 'always', 'mission'] }
 ]
 
 /** il modello puro: l'elenco dei kind delle scelte */
-const kindsOf = (tool: string, meta: Record<string, unknown>, opts: { isDraft?: boolean; squad?: boolean; category?: ApprovalsCenterRow['category'] }): string[] =>
+const kindsOf = (tool: string, meta: Record<string, unknown>, opts: { isDraft?: boolean; category?: ApprovalsCenterRow['category'] }): string[] =>
   approvalChoicesOf(tool, meta, opts).map((c) => c.kind)
 
 // ---- 1. il modello: le scelte giuste per ogni categoria ----
@@ -96,18 +96,18 @@ describe('A1: il modello unico delle scelte (approvalChoicesOf)', () => {
 
   it('l\'insieme fisso non offre mai «sempre» (nemmeno il turno, nemmeno la missione)', () => {
     for (const meta of [{ squadAlwaysAsk: true }, { squadAlwaysAsk: true, siteGrant: { domain: 'x.it' } }, { squadAlwaysAsk: true, mcpServerRead: { slug: 's', name: 'S' } }]) {
-      expect(approvalChoicesOf('browser_type', { tool: 'browser_type', ...meta }, { squad: true, category: 'sito-interattivo' })).toEqual([])
+      expect(approvalChoicesOf('browser_type', { tool: 'browser_type', ...meta }, { category: 'sito-interattivo' })).toEqual([])
     }
   })
 
   it('la missione solo dove Q2 la permette: squadra o sito, mai insieme fisso né bozze né create_*', () => {
-    expect(kindsOf('send_to_agent', { tool: 'send_to_agent', squadId: 1 }, { squad: true, category: 'squadra' })).toContain('mission')
-    expect(kindsOf('browser_click', { tool: 'browser_click', squadId: 1 }, { squad: true, category: 'sito-interattivo' })).toContain('mission')
+    expect(kindsOf('send_to_agent', { tool: 'send_to_agent', squadId: 1 }, { category: 'squadra' })).toContain('mission')
+    expect(kindsOf('browser_click', { tool: 'browser_click', squadId: 1 }, { category: 'sito-interattivo' })).toContain('mission')
     // niente squadra: niente missione
-    expect(kindsOf('browser_click', { tool: 'browser_click' }, { squad: false, category: 'sito-interattivo' })).not.toContain('mission')
+    expect(kindsOf('browser_click', { tool: 'browser_click' }, { category: 'sito-interattivo' })).not.toContain('mission')
     // create_agent / create_group mai
-    expect(kindsOf('create_agent', { tool: 'create_agent', squadId: 1 }, { squad: true, category: 'squadra' })).not.toContain('mission')
-    expect(kindsOf('create_group', { tool: 'create_group', squadId: 1 }, { squad: true, category: 'squadra' })).not.toContain('mission')
+    expect(kindsOf('create_agent', { tool: 'create_agent', squadId: 1 }, { category: 'squadra' })).not.toContain('mission')
+    expect(kindsOf('create_group', { tool: 'create_group', squadId: 1 }, { category: 'squadra' })).not.toContain('mission')
   })
 })
 
@@ -193,17 +193,34 @@ describe('A1: le decisioni del centro passano dalle RPC che esistono già', () =
     expect(calls[calls.length - 1]!.args).toEqual(['a-bot', 'ap-1', 'allow', 'site', 'center'])
   })
 
-  it('«Consenti sempre le letture di <server>» dal centro: la grant delle letture + resolve server-reads (come la card)', () => {
+  it('«Consenti sempre le letture di <server>» dal centro: la grant delle letture + resolve server-reads (come la card)', async () => {
     const meta = { tool: 'mcp__ufficio__get_calendario', mcpServerRead: { slug: 'ufficio', name: 'Ufficio' } }
     expect(clickChoice(() => renderCenter(rowOf('mcp__ufficio__get_calendario', meta, {})), 'approval-choice-server-reads')).toBe(true)
     expect(callsOf('grantServerReads').slice(-1)[0]!.args).toEqual(['ufficio'])
+    await new Promise((done) => setTimeout(done))
     const calls = callsOf('resolveApproval')
     expect(calls[calls.length - 1]!.args).toEqual(['a-bot', 'ap-1', 'allow', 'server-reads', 'center'])
   })
 
+  it.each(['centro', 'card'])('%s: se le letture non si salvano, la richiesta resta in attesa', async (place) => {
+    stubApiMethod('grantServerReads', () => Promise.reject(new Error('disco pieno')))
+    const before = callsOf('resolveApproval').length
+    const meta = { tool: 'mcp__ufficio__get_calendario', mcpServerRead: { slug: 'ufficio', name: 'Ufficio' } }
+    const render = () => place === 'centro' ? renderCenter(rowOf('mcp__ufficio__get_calendario', meta, {})) : renderCard(entryOf('mcp__ufficio__get_calendario', meta, 9))
+    expect(clickChoice(render, 'approval-choice-server-reads')).toBe(true)
+    await new Promise((done) => setTimeout(done))
+    expect(callsOf('resolveApproval')).toHaveLength(before)
+    stubApiMethod('grantServerReads', () => undefined)
+  })
+
+  it('un bot di una squadra che chiede nella sua chat: niente missione, il motore non la salverebbe', () => {
+    const html = renderCenter(rowOf('browser_click', { tool: 'browser_click' }, { squad: true, category: 'sito-interattivo' }))
+    expect(renderedChoiceKinds(html)).not.toContain('mission')
+  })
+
   it('«Consenti per questa missione» dal centro: resolveApproval allow/mission (la RPC di Q2)', () => {
     const meta = { tool: 'send_to_agent', squadId: 3, input: { to: 'Turismo' } }
-    expect(clickChoice(() => renderCenter(rowOf('send_to_agent', meta, { squad: true, category: 'squadra' })), 'approval-choice-mission')).toBe(true)
+    expect(clickChoice(() => renderCenter(rowOf('send_to_agent', meta, { category: 'squadra' })), 'approval-choice-mission')).toBe(true)
     const calls = callsOf('resolveApproval')
     expect(calls[calls.length - 1]!.args).toEqual(['a-bot', 'ap-1', 'allow', 'mission', 'center'])
   })

@@ -126,8 +126,9 @@ describe('fase aspetto (A4): i due ritocchi minimi della colonna chat', () => {
   })
 
   it('il pulsante di invio è già come la spec: primary quando c\'è testo, neutro a campo vuoto (disabled) — Chat non lo tocca', () => {
-    // nessuna variante scritta: è il default di Button (primary)
-    expect(source('../components/Chat.tsx')).toMatch(/<Button type="submit" icon aria-label=\{t`Invia`\} title=\{t`Invia`\} disabled=\{!text\.trim\(\) \|\| draft\.busy\}>/)
+    // il bottone è uno solo per chat e squadra: il default di Button (primary), grigio finché non c'è testo
+    expect(source('../components/Chat.tsx')).toMatch(/<ComposerSend [^>]*disabled=\{!text\.trim\(\) \|\| draft\.busy\}/)
+    expect(source('../components/ui/composer.tsx')).toMatch(/<Button \{\.\.\.props\} type="submit" size="sm" icon/)
     // e il primary ha il suo verde anche al passaggio
     expect(source('../components/ui/button.tsx')).toMatch(/primary:\s*'border-primary bg-primary text-primary-foreground hover:bg-primary-hover/)
     // spento è lo stesso bottone al 45%; mentre lavora resta pieno

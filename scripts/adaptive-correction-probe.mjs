@@ -37,7 +37,7 @@ try {
   await s.clicRigaBarra(ctx.teamName, { team: true })
   await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', brief)
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Cliente e importo')
   await s.clicTesto('Avvia missione')
   const rows = async () => (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).map(m => m.mission)

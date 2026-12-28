@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useLingui } from '@lingui/react/macro'
 import { workCost, type WorkCost, type WorkCosts } from '../../../shared/work-cost'
 import { fmtUsd } from '../lib/fmt'
-import { api, useStore } from '../store'
+import { workSpots } from '../lib/work-spots'
+import { api, entriesOf, useStore } from '../store'
 import { Text } from './ui/text'
 
 const RUNNING_REFRESH_MS = 3000
@@ -38,6 +39,21 @@ export function JobCost({ id, agentId, className }: { id: number; agentId?: stri
   const work = spots.get(id)
   const cost = work === undefined || costs.running.includes(work) ? null : workCost(costs.rows, work, agentId)
   return cost && <CostText cost={cost} className={className} />
+}
+
+/** What the last finished job of a bot's chat cost, read when someone asks for it. */
+export function useLastCost(agentId: string): WorkCost | null {
+  const work = useStore(s => [...workSpots(entriesOf(s, agentId), s.agents.some(a => a.id === agentId && a.status !== 'idle')).values()].at(-1))
+  const [cost, setCost] = useState<WorkCost | null>(null)
+  useEffect(() => {
+    let live = true
+    setCost(null)
+    if (work) void api.workCosts([work]).then(c => {
+      if (live && !c.running.includes(work)) setCost(workCost(c.rows, work, agentId))
+    }, () => undefined)
+    return () => { live = false }
+  }, [work, agentId])
+  return cost
 }
 
 // A tenth of a cent is the last digit shown elsewhere: a smaller price must not read as zero.
