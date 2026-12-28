@@ -40,9 +40,9 @@ try {
       await s.rpc(`onboardingAdvance('${step}', 'skipped')`).catch(() => undefined)
       await s.attendiRete({ quieta: 250, entro: 3000 }).catch(() => undefined)
     }
-    if (await s.eval("return !!document.querySelector('aside')")) break
+    if (await s.eval("return !!document.querySelector('[data-testid=sidebar-approvals]')")) break
   }
-  await wait("!!document.querySelector('aside')", 'sidebar')
+  await wait("!!document.querySelector('[data-testid=sidebar-approvals]')", 'sidebar')
   await s.rpc("grantServerReads('esempio')")
   await open()
   await wait("!!document.querySelector('[data-testid=grant-revoke]')", 'active grant')
