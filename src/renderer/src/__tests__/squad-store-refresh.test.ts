@@ -46,6 +46,11 @@ describe('C3: il refresh della squadra coalesce gli eventi', () => {
     await useStore.getState().init()
   })
 
+  it('a window that opens reads the requests already waiting, before any news arrives', async () => {
+    await sleep(50)
+    expect(callsOf('approvalsPendingAll').length).toBeGreaterThan(0)
+  })
+
   it('a bot that changes status refreshes the open team, and only when one is open', async () => {
     const { useStore } = await import('../store')
     const onEvent = callsOf('onEvent')[0]!.args[0] as (e: SandbotEvent) => void

@@ -1274,6 +1274,8 @@ export const useStore = create<Store>((set, get) => ({
         }
       }
     })
+    // the requests already waiting: no news will come for them until something else happens
+    get().refreshSquadData({ forceBadges: true })
   },
 
   async select(agentId, entryId) {
