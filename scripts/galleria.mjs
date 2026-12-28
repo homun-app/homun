@@ -276,8 +276,8 @@ const CONTROLLO_TAGLI = `return (() => {
       const c = clipX.n.getBoundingClientRect()
       // la striscia degli artefatti scorre di lato (mockup del 27 dicembre 2026), ma solo se
       // accanto ha il pulsante che la fa scorrere; ciò che ne esce non è tagliato
-      if (clipX.n.matches('[data-strip]') && [...clipX.n.parentElement.children].some((b) => b.matches('button') && visibile(b))) continue
-      if (fuori(r.left, c.left, c.right) || fuori(r.right, c.left, c.right)) {
+      const striscia = clipX.n.matches('[data-strip]') && [...clipX.n.parentElement.children].some((b) => b.matches('button') && visibile(b))
+      if (!striscia && (fuori(r.left, c.left, c.right) || fuori(r.right, c.left, c.right))) {
         problemi.push(descrizione(el) + ' tagliato in orizzontale dal contenitore (left ' + Math.round(r.left) + ', right ' + Math.round(r.right) + ' su ' + Math.round(c.left) + '–' + Math.round(c.right) + ')')
         continue
       }
