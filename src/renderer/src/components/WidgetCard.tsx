@@ -11,6 +11,7 @@ import { ChatCard } from './ui/chat-card'
 import { ChoiceRow } from './ui/choice-row'
 import { Notice } from './ui/notice'
 import { Input } from './ui/input'
+import { Stack } from './ui/stack'
 import { Text } from './ui/text'
 
 type Widget = Extract<SendMessagePayload, { type: 'widget' }>
@@ -58,53 +59,8 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
 
   const letterOf = (value: string): string => LETTERS[widget.options.findIndex((o) => o.value === value)] ?? '·'
 
-  const body = (
-    <ChatCard
-      // DS4: la domanda è il titolo grande della card
-      titoloGrande
-      titolo={widget.prompt}
-      nota={focus && !responded && !dismissed
-        ? (
-            // OA4: il focus si può CHIUDERE senza scegliere — un bottone
-            // secondario, su fondo card perché la card è già muted
-            <Button variant="secondary" size="sm" surface="card" data-testid="focus-dismiss" onClick={() => { void api.onboardingFocusDismiss(entry.id) }}>
-              <Trans>Chiudi</Trans>
-            </Button>
-          )
-        : undefined}
-      azioni={!closed && widget.multiSelect && selected.length > 0 && !confirming
-        ? (
-            <div ref={actions}>
-              <Button onClick={() => send(selected)}>
-                <Trans>Conferma ({selected.length})</Trans>
-              </Button>
-            </div>
-          )
-        : undefined}
-    >
-      {widget.helpText && <Text size="small" tone="muted">{widget.helpText}</Text>}
-      {widget.options.map((o) => {
-        const chosen = closed ? saved.includes(o.value) : selected.includes(o.value)
-        // la risposta raccomandata dal bot è piena solo nelle domande a risposta sola
-        const primaria = !closed && o.style === 'primary' && !widget.multiSelect
-        return (
-          // una riga-scelta (ChoiceRow): alta quanto un controllo, raggio di
-          // controllo, su fondo card; nelle domande a più risposte la scelta
-          // fatta si vede dal filetto fermo
-          <ChoiceRow
-            key={o.value}
-            lettera={letterOf(o.value)}
-            data-testid={`widget-option-${o.value}`}
-            disabled={closed || confirming}
-            title={o.description}
-            primaria={primaria}
-            scelta={closed || widget.multiSelect ? chosen : undefined}
-            onClick={() => (widget.multiSelect ? toggle(o.value) : send(o.value))}
-          >
-            {o.label}
-          </ChoiceRow>
-        )
-      })}
+  const reply = (
+    <>
       {widget.allowCustom && !closed && (
         <div className="flex gap-2">
           {/* «Scrivi tu…» è tratteggiato: un campo che non è una delle scelte */}
@@ -138,6 +94,83 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
           </Notice>
         </div>
       )}
+    </>
+  )
+
+  if (focus && !closed) {
+    // The topic codes determine which apps the bot offers to connect.
+    const examples = new Map([
+      ['posta', t`Riassumere la posta e preparare gli appuntamenti`],
+      ['lavoro', t`Scrivere un sollecito gentile per una fattura non pagata`],
+      ['ricerca', t`Confrontare fornitori, prezzi o offerte`],
+      ['tutto', t`Organizzare la settimana e preparare una riunione`]
+    ])
+    const order = [...examples.keys()]
+    const rank = (value: string) => examples.has(value) ? order.indexOf(value) : order.length
+    return (
+      <Stack className="gap-6">
+        <Stack gap="tight" role="group" aria-label={widget.prompt}>
+          {widget.helpText && <Text size="small" tone="muted">{widget.helpText}</Text>}
+          {[...widget.options].sort((a, b) => rank(a.value) - rank(b.value)).map(o => (
+            <ChoiceRow key={o.value} data-testid={`widget-option-${o.value}`} disabled={confirming}
+              example={o.description || examples.get(o.value)} onClick={() => send(o.value)}>
+              {o.label}
+            </ChoiceRow>
+          ))}
+        </Stack>
+        <Stack gap="tight">
+          <div className="flex items-center justify-between gap-2">
+            <Text size="chat" tone="muted"><Trans>Oppure scrivi qui sotto quello che ti serve.</Trans></Text>
+            {/* OA4: il focus si può CHIUDERE senza scegliere */}
+            <Button variant="ghost" data-testid="focus-dismiss" onClick={() => { void api.onboardingFocusDismiss(entry.id) }}>
+              <Trans>Chiudi</Trans>
+            </Button>
+          </div>
+          {reply}
+        </Stack>
+      </Stack>
+    )
+  }
+
+  const body = (
+    <ChatCard
+      // DS4: la domanda è il titolo grande della card
+      titoloGrande
+      titolo={widget.prompt}
+      azioni={!closed && widget.multiSelect && selected.length > 0 && !confirming
+        ? (
+            <div ref={actions}>
+              <Button onClick={() => send(selected)}>
+                <Trans>Conferma ({selected.length})</Trans>
+              </Button>
+            </div>
+          )
+        : undefined}
+    >
+      {widget.helpText && <Text size="small" tone="muted">{widget.helpText}</Text>}
+      {widget.options.map((o) => {
+        const chosen = closed ? saved.includes(o.value) : selected.includes(o.value)
+        // la risposta raccomandata dal bot è piena solo nelle domande a risposta sola
+        const primaria = !closed && o.style === 'primary' && !widget.multiSelect
+        return (
+          // una riga-scelta (ChoiceRow): alta quanto un controllo, raggio di
+          // controllo, su fondo card; nelle domande a più risposte la scelta
+          // fatta si vede dal filetto fermo
+          <ChoiceRow
+            key={o.value}
+            lettera={letterOf(o.value)}
+            data-testid={`widget-option-${o.value}`}
+            disabled={closed || confirming}
+            title={o.description}
+            primaria={primaria}
+            scelta={closed || widget.multiSelect ? chosen : undefined}
+            onClick={() => (widget.multiSelect ? toggle(o.value) : send(o.value))}
+          >
+            {o.label}
+          </ChoiceRow>
+        )
+      })}
+      {reply}
     </ChatCard>
   )
 

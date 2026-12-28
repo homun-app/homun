@@ -94,7 +94,7 @@ export function RoleTransfer({ agent, close, disabled }: { agent?: Agent; close?
           e.target.value = ''
           if (file) void prepare(file)
         }} />
-      <Button variant="link" size="sm" data-testid="import-role" disabled={busy || disabled}
+      <Button variant="secondary" size="sm" data-testid="import-role" disabled={busy || disabled}
         onClick={() => document.getElementById('role-file')?.click()}>
         <Trans id="role.import">Importa ruolo da file</Trans>
       </Button>

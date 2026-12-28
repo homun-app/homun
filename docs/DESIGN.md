@@ -443,6 +443,8 @@ Gallery: card-corpo.
 
 ### choice-row
 THE CHOICE ROW of a question in chat (the question card): one possible answer, at least 32 high (`min-h-control`; 38 with one line of text), with the border and radius of a button, the LETTER (or the mark) in the 20 square in front. Three closed states: normal (the hover of every row) · `scelta` (multiple-answer questions: the background of a selected row, and `aria-pressed` says so to the keyboard) · `primaria` (the answer the bot recommends: solid green — only in single-answer questions). It is a `<button>`: the focus ring only from the keyboard, the system one. It is not ListRow (the row that opens), Segmented (the choice in a pill) or Button (an action). The FREE answer below the choices is Input `dashed` with a Button secondary `surface="card"` next to it, and the rows sit in the ChatCard column 8 px apart.
+
+In the first chat, `example` puts a muted example below the topic and a chevron on the right. The row uses 12 px of vertical padding, 16 px on each side and the field radius. The gallery shows it in `prima-chat`.
 Gallery: scelta.
 
 ### page-toolbar
@@ -483,6 +485,8 @@ Gallery: modulo.
 
 ### choice-cards
 One choice among a few that need a sentence each: how much the bots do alone, the autonomy of a team. Cards 8 px apart, radius `rounded-choice`, 16 px at the sides and 11 above and below, the name in `text-chat` 500 and its sentence in `text-small` grey. The chosen one has the green border, 2 px drawn inside, so nothing moves. A radiogroup with a name. Without a sentence it is a Segmented.
+
+In the new bot dialog, `radioName` groups native radio inputs so Tab enters the group once and the arrow keys change the choice. Each label has 10 px of vertical padding and 14 px on each side.
 Gallery: modulo.
 
 ### switch
@@ -511,6 +515,8 @@ Gallery: elenchi.
 
 ### list-row
 THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot, in a house at least 24 wide) · `titolo` (`text-chat`, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in `text-small`, on the right) · `azione` (Button secondary, or Switch only for on/off) · `below` (what sits below, at the title's abscissa). `clickable` makes the row a button: radius 10, 12 px at the sides, 9 above and below, title 500, hover on the whole row. A still row is a settings row: title 400, 13 px above and below, 20 px before what sits on the right, no hover.
+
+Search uses `naturalSign` to leave a 12 px gap after the actual mark, 18 px wide for a team and 22 px for a bot.
 Gallery: elenchi.
 
 ### step-row
@@ -606,6 +612,8 @@ Respect the width of the document. Use a white background for diagrams and prese
 ### review
 
 Use a labelled dialog for transfer previews. Keep the heading focusable, show source and destination together and allow keyboard access to each file. Display file contents as plain text.
+
+In the bot summary, `lines="dialog"` uses 15 px text and 9 px of vertical padding. Each label occupies 112 px. When the user supplies a description, the task row lets them edit the instructions that will be saved.
 
 ### settings-block
 

@@ -1303,6 +1303,7 @@ msgstr "Aggiunta"
 msgid "Aggiunto da te"
 msgstr "Aggiunto da te"
 
+#: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Agisce senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 msgstr "Agisce senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
@@ -2821,6 +2822,11 @@ msgstr "Ci sta mettendo più del solito"
 msgid "kick.greeting"
 msgstr "Ciao {name}. Crea le tue routine, collega le app del template e scrivi le tue memorie, seguendo le istruzioni qui sotto."
 
+#. placeholder {0}: agent.name
+#: src/renderer/src/components/Chat.tsx
+msgid "Ciao! Sono {0}. Dimmi da dove partiamo."
+msgstr "Ciao! Sono {0}. Dimmi da dove partiamo."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusGreeting"
@@ -2965,10 +2971,6 @@ msgstr "Colonna"
 msgid "Colonna a destra"
 msgstr "Colonna a destra"
 
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "Colore {col}"
-msgstr "Colore {col}"
-
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Comandi"
 msgstr "Comandi"
@@ -3058,6 +3060,10 @@ msgstr "Compilo il login «{0}» su <0>{1}</0>?"
 #: src/shared/ui-messages.ts
 msgid "card.fillAsk"
 msgstr "Compilo il login «{label}» su {origin}?"
+
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Compito"
+msgstr "Compito"
 
 #: src/renderer/src/components/BriefCard.tsx
 msgid "Compito affidato"
@@ -3260,6 +3266,10 @@ msgstr "Conferma invio"
 msgid "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
 msgstr "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
 
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Confermo l’accesso completo"
+msgstr "Confermo l’accesso completo"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "conn.staticClient"
@@ -3291,6 +3301,10 @@ msgstr "Confronta originale"
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Confronta versioni"
 msgstr "Confronta versioni"
+
+#: src/renderer/src/components/WidgetCard.tsx
+msgid "Confrontare fornitori, prezzi o offerte"
+msgstr "Confrontare fornitori, prezzi o offerte"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3568,6 +3582,10 @@ msgstr "Controlla che le fonti sostengano le conclusioni."
 #: src/renderer/src/galleria/componenti.tsx
 msgid "Controlla che sia quello che volevi."
 msgstr "Controlla che sia quello che volevi."
+
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Controlla e crea."
+msgstr "Controlla e crea."
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Controlla il destinatario e le menzioni prima di inviare."
@@ -4154,7 +4172,6 @@ msgstr "Descrivi cosa fa questo bot"
 msgid "event.selfProfileField.description"
 msgstr "descrizione"
 
-#: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Descrizione"
 msgstr "Descrizione"
@@ -4162,6 +4179,10 @@ msgstr "Descrizione"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Descrizione (cosa fa e quando usarla)"
 msgstr "Descrizione (cosa fa e quando usarla)"
+
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Descrizione, facoltativa"
+msgstr "Descrizione, facoltativa"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Destinatario · {name}. Gli allegati restano in memoria fino all’invio o alla chiusura."
@@ -5634,7 +5655,6 @@ msgid "rpc.agentIsMain"
 msgstr "Il bot principale non si archivia né si elimina."
 
 #: src/renderer/src/components/BotAutonomy.tsx
-#: src/renderer/src/components/BotDialogs.tsx
 msgid "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 msgstr "Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie."
 
@@ -7197,6 +7217,10 @@ msgstr "Lingua del Mac"
 msgid "Lo cambi quando vuoi da Impostazioni, Approvazioni."
 msgstr "Lo cambi quando vuoi da Impostazioni, Approvazioni."
 
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Lo cambi quando vuoi."
+msgstr "Lo cambi quando vuoi."
+
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Lo legge appena finisce il lavoro in corso."
 msgstr "Lo legge appena finisce il lavoro in corso."
@@ -7313,11 +7337,6 @@ msgstr "Manca la consegna"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Manca solo il modello"
 msgstr "Manca solo il modello"
-
-#. placeholder {0}: agent.name
-#: src/renderer/src/components/Chat.tsx
-msgid "Manda un messaggio a {0} per iniziare."
-msgstr "Manda un messaggio a {0} per iniziare."
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Mantieni"
@@ -8598,6 +8617,10 @@ msgstr "Nuova sezione…"
 msgid "Nuovo"
 msgstr "Nuovo"
 
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Nuovo bot, {step} di 3"
+msgstr "Nuovo bot, {step} di 3"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Nuovo titolo"
 msgstr "Nuovo titolo"
@@ -8793,6 +8816,10 @@ msgstr "Orari di {zone}."
 #: src/renderer/src/components/Settings.tsx
 msgid "Orario lavorativo"
 msgstr "Orario lavorativo"
+
+#: src/renderer/src/components/WidgetCard.tsx
+msgid "Organizzare la settimana e preparare una riunione"
+msgstr "Organizzare la settimana e preparare una riunione"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
@@ -9634,6 +9661,10 @@ msgstr "Quanto posso fare senza chiederti?"
 msgid "Quanto può fare da solo: {label}"
 msgstr "Quanto può fare da solo: {label}"
 
+#: src/renderer/src/components/BotDialogs.tsx
+msgid "Quanto può fare da solo?"
+msgstr "Quanto può fare da solo?"
+
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Quanto ragiona"
 msgstr "Quanto ragiona"
@@ -10069,10 +10100,6 @@ msgstr "Riduci nel pannello"
 #: src/renderer/src/components/ui/preview-tools.tsx
 msgid "Riduci zoom"
 msgstr "Riduci zoom"
-
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "Riepilogo"
-msgstr "Riepilogo"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Riepilogo turni precedenti"
@@ -10852,6 +10879,10 @@ msgstr "scrive un file…"
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Scrivere documenti in Libreria"
 msgstr "Scrivere documenti in Libreria"
+
+#: src/renderer/src/components/WidgetCard.tsx
+msgid "Scrivere un sollecito gentile per una fattura non pagata"
+msgstr "Scrivere un sollecito gentile per una fattura non pagata"
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: coordinator.name
@@ -12458,6 +12489,7 @@ msgstr "Vedi perché"
 msgid "venerdì"
 msgstr "venerdì"
 
+#: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Verde"
 msgstr "Verde"
@@ -12559,6 +12591,7 @@ msgstr "verso le {time} (±15 min)"
 msgid "Viene dal plugin {0}: si aggiorna aggiornando il plugin."
 msgstr "Viene dal plugin {0}: si aggiorna aggiornando il plugin."
 
+#: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Viola"
 msgstr "Viola"
@@ -12756,6 +12789,10 @@ msgstr "Il nuovo specialista riceverà solo il messaggio #{0}. Le fonti restano 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riassegna a {name}"
 msgstr "Riassegna a {name}"
+
+#: src/renderer/src/components/WidgetCard.tsx
+msgid "Riassumere la posta e preparare gli appuntamenti"
+msgstr "Riassumere la posta e preparare gli appuntamenti"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Riassunto delle chat lunghe"
@@ -13929,14 +13966,6 @@ msgstr "Settimana precedente"
 msgid "Settimana successiva"
 msgstr "Settimana successiva"
 
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "(facoltativa)"
-msgstr "(facoltativa)"
-
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "{step} di 3"
-msgstr "{step} di 3"
-
 #: src/renderer/src/components/JobCost.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "{tokens} token"
@@ -13986,16 +14015,8 @@ msgid "Crea bot"
 msgstr "Crea bot"
 
 #: src/renderer/src/components/BotDialogs.tsx
-msgid "Crea con accesso completo"
-msgstr "Crea con accesso completo"
-
-#: src/renderer/src/components/BotDialogs.tsx
 msgid "Es. Confronta i listini dei fornitori e segnalami gli aumenti di prezzo."
 msgstr "Es. Confronta i listini dei fornitori e segnalami gli aumenti di prezzo."
-
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "Es. Viola"
-msgstr "Es. Viola"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Forma"
@@ -14021,10 +14042,6 @@ msgstr "Menta"
 #: src/renderer/src/components/GuideView.tsx
 msgid "Miele"
 msgstr "Miele"
-
-#: src/renderer/src/components/BotDialogs.tsx
-msgid "Nuovo bot"
-msgstr "Nuovo bot"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Per iniziare basta il nome."
@@ -14225,6 +14242,10 @@ msgstr "Operazione non riuscita. Riprova."
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Operazioni disponibili"
 msgstr "Operazioni disponibili"
+
+#: src/renderer/src/components/WidgetCard.tsx
+msgid "Oppure scrivi qui sotto quello che ti serve."
+msgstr "Oppure scrivi qui sotto quello che ti serve."
 
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Scegli il bot"

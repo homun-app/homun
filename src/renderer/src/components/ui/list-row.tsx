@@ -16,9 +16,11 @@ import { cn } from '../../lib/utils'
  * alla stessa ascissa del titolo (il motivo per esteso di un collegamento
 // che non è partito, il conflitto da decidere).
  */
-export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione, below, onClick, clickable, testId, className }: {
+export function ListRow({ segno, naturalSign, titolo, sottotitolo, preview, metadato, azione, below, onClick, clickable, testId, className }: {
   /** il segno che precede il titolo: un'icona, un logo, un puntino, la mascotte */
   segno?: ReactNode
+  /** Search leaves exactly one row gap after the mark. */
+  naturalSign?: boolean
   titolo: ReactNode
   /** la riga grigia sotto il titolo */
   sottotitolo?: ReactNode
@@ -39,7 +41,7 @@ export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione,
   const apribile = Boolean(clickable || onClick)
   const corpo = (
     <>
-      {conSegno && <span className="grid min-w-6 shrink-0 place-items-center">{segno}</span>}
+      {conSegno && <span className={cn('grid shrink-0 place-items-center', !naturalSign && 'min-w-6')}>{segno}</span>}
       <span className="min-w-0 flex-1">
         <span className={apribile ? 'block truncate text-chat font-medium' : 'block truncate text-chat'}>{titolo}</span>
         {sottotitolo !== undefined && <span className={cn('text-muted-foreground', apribile ? 'text-body' : 'pt-0.5 text-small', preview ? 'line-clamp-2 wrap-anywhere' : 'block truncate')}>{sottotitolo}</span>}

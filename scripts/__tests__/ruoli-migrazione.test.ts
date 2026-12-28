@@ -153,10 +153,10 @@ describe('M4a — ruoli.json sul repo vero', () => {
   it('i 14 casi di controllo letti dal revisore', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:147', 'icona'], ['App.tsx:84', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
-      ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:772', 'scelta'], ['components/plugin/skill-editor.tsx:275', 'riga'],
-      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
-      ['DocumentMarkdown.tsx:161', 'codice'], ['BotDialogs.tsx:180', 'indicatore'], ['BotDialogs.tsx:277', 'azione-secondaria'],
-      ['plugin/skill-editor.tsx:419', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
+      ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:774', 'scelta'], ['components/plugin/skill-editor.tsx:275', 'riga'],
+      ['GuideView.tsx:147', 'tessera'], ['GuideView.tsx:172', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
+      ['DocumentMarkdown.tsx:161', 'codice'], ['GuideModelStep.tsx:448', 'indicatore'], ['components/Sidebar.tsx:1203', 'azione-secondaria'],
+      ['plugin/skill-editor.tsx:419', 'avviso'], ['App.tsx:427', 'azione-principale']
     ]
     for (const [dove, ruolo] of casi) {
       const v = dati.voci.find((x) => `${x.file}:${x.riga}`.endsWith(dove) || `${x.file}:${x.riga}` === dove)

@@ -767,9 +767,9 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                 BotMarkdown (16 px) */}
             <PageColumn inset="chat" className="flex flex-col gap-chat-gap pb-chat-gap pt-chat-top">
               {entries.length === 0 && (
-                <p className="mt-16 text-center text-small text-muted-foreground">
-                  <Trans>Manda un messaggio a {agent.name} per iniziare.</Trans>
-                </p>
+                <Text size="chat">
+                  <Trans>Ciao! Sono {agent.name}. Dimmi da dove partiamo.</Trans>
+                </Text>
               )}
               {/*
                 fase 8/10: solo le entry senza meta.taskId e senza meta.groupId.

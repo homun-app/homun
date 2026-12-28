@@ -90,7 +90,18 @@ export const OVERLAYS = {
   'dialogo-nuovo': async (s) => {
     // barra larga: la voce «Nuovo»; barra chiusa/cassetto: top-new nella fascia in alto
     await s.eval(`const b = document.querySelector('[data-testid="top-new"]') ?? [...document.querySelectorAll('aside button')].find((x) => (x.textContent ?? '').trim() === 'Nuovo' || ['Nuovo', 'Crea'].includes(x.getAttribute('aria-label') ?? '')); b?.click(); return !!b`)
-    await s.attendi(`!!document.querySelector('[role="dialog"]')`, { entro: 6_000, motivo: 'il dialogo «Nuovo bot» si apra' })
+    await s.attendi(`!!document.querySelector('[data-testid="new-bot"] #sandbot-new-bot-name')`, { entro: 6_000, motivo: 'il dialogo «Nuovo bot» si apra' })
+  },
+  'dialogo-aspetto': async (s) => {
+    await OVERLAYS['dialogo-nuovo'](s)
+    await s.scrivi('#sandbot-new-bot-name', 'Viola')
+    await s.clic('bot-next')
+    await s.attendiTestid('shuffle-look')
+  },
+  'dialogo-permessi': async (s) => {
+    await OVERLAYS['dialogo-aspetto'](s)
+    await s.clic('bot-next')
+    await s.attendiTestid('bot-autonomy')
   },
   'chiedi': async (s) => {
     // ⌘K è un interruttore e Esc non la chiude: se la finestra è già aperta si lascia com'è
@@ -319,6 +330,8 @@ export const PAGES = [
   { id: 'barra', label: 'Barra di sinistra', group: 'Barra', root: `document.querySelector('aside') ?? document.querySelector('[data-testid="sidebar-toggle"]')?.closest('[data-col-head]') ?? document.querySelector('[data-testid="sidebar-toggle"]')`, sizes: 'all', withSidebar: true, focus: `document.querySelector('aside button[title], [data-testid="sidebar-toggle"]')` },
   { id: 'finestra-cerca', label: 'Finestra «Cerca»', group: 'Dialoghi', root: `document.querySelector('[data-testid="search-dialog"]')`, sizes: 'all', overlay: 'finestra-cerca', focus: null },
   { id: 'dialogo-nuovo', label: 'Dialogo «Nuovo bot»', group: 'Dialoghi', root: `[...document.querySelectorAll('[role="dialog"]')].find((d) => d.getClientRects().length > 0) ?? null`, sizes: 'all', overlay: 'dialogo-nuovo', focus: `[...document.querySelectorAll('[role="dialog"] input')].find((i) => i.getClientRects().length > 0) ?? null` },
+  { id: 'dialogo-aspetto', label: 'Nuovo bot, aspetto', group: 'Dialoghi', root: `document.querySelector('[data-testid="new-bot"]:has([data-testid="shuffle-look"])')`, sizes: 'all', overlay: 'dialogo-aspetto', focus: `document.querySelector('[data-testid="shuffle-look"]')` },
+  { id: 'dialogo-permessi', label: 'Nuovo bot, permessi', group: 'Dialoghi', root: `document.querySelector('[data-testid="new-bot"]:has([data-testid="bot-autonomy"])')`, sizes: 'all', overlay: 'dialogo-permessi', focus: `document.querySelector('[data-testid="bot-next"]')` },
   { id: 'plugin-lista', label: 'Plugin › lista', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin', focus: `document.querySelector('[data-testid="plugin-add"]')` },
   { id: 'plugin-connettori', label: 'Plugin › Connettori', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-connettori', focus: `document.querySelector('[data-testid="plugin-connectors"] button')` },
   { id: 'plugin-skill', label: 'Plugin › Skill', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-skill', focus: `document.querySelector('[data-testid="plugin-skills"] button')` },

@@ -20,11 +20,11 @@ export function ReviewList({ children }: { children: ReactNode }) {
 }
 
 /** `lines`: one fact per line, with a hairline below, as in the right column of a page. */
-export function ReviewDetails({ rows, lines }: { rows: { label: ReactNode; value: string }[]; lines?: boolean }) {
-  if (lines) return <dl>
-    {rows.map(({ label, value }, i) => <div key={i} className="flex gap-4 border-b border-border py-nav-inset">
+export function ReviewDetails({ rows, lines }: { rows: { label: ReactNode; value: ReactNode }[]; lines?: boolean | 'dialog' }) {
+  if (lines) return <dl className={lines === 'dialog' ? 'text-chat' : undefined}>
+    {rows.map(({ label, value }, i) => <div key={i} className={`flex gap-4 border-b border-border ${lines === 'dialog' ? 'py-item-pad' : 'py-nav-inset'}`}>
       <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
-      <dd dir="auto" className="min-w-0 wrap-anywhere">{value}</dd>
+      <dd dir="auto" className={lines === 'dialog' ? 'min-w-0 flex-1 wrap-anywhere' : 'min-w-0 wrap-anywhere'}>{value}</dd>
     </div>)}
   </dl>
   return <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">

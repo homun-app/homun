@@ -247,18 +247,21 @@ describe('barra: ciò che compare al passaggio', () => {
 describe('barra: i titoli di sezione', () => {
   const title = (tree: ReturnType<typeof parseHtml>, testid: string): HtmlNode => findAll(tree, (n) => n.attrs['data-testid'] === testid)[0]!
 
-  it('«Squadre», «Bot», le sezioni e «Archiviati»: una riga grigia da 34, senza freccia, che dice se è aperta', () => {
+  it('i titoli grigi delle sezioni e di «Archiviati» indicano lo stato di apertura senza freccia', () => {
     const tree = renderSidebar(layoutFull)
     for (const [testid, nome, open] of [['sidebar-section-teams', 'Squadre', 'true'], ['sidebar-section-bots', 'Bot', 'true'], ['sidebar-section', 'Editoria', 'true'], ['archived-section', 'Archiviati', 'false']] as const) {
       const button = title(tree, testid)
       expect(textOf(button), testid).toBe(nome)
       expect(button.attrs['aria-expanded']).toBe(open)
-      expect(has(button.parent!, 'h-row-side')).toBe(true)
+      const archive = testid === 'archived-section'
+      if (archive) expect(has(button, 'h-control')).toBe(true)
+      else expect(has(button.parent!, 'h-row-side')).toBe(true)
       const label = findAll(button, (n) => n.attrs['data-testid'] === 'section-title-text')[0]!
       for (const c of ['text-small', 'text-muted-foreground']) expect(has(label, c), `${nome}: ${c}`).toBe(true)
       expect(findAll(button, (n) => n.tag === 'svg')).toEqual([])
       // lo spazio sopra è della sezione, uguale per tutte
-      expect(has(button.parent!.parent!, 'pt-side-group') && has(button.parent!.parent!, 'gap-1'), nome).toBe(true)
+      const section = archive ? button.parent! : button.parent!.parent!
+      expect(has(section, 'pt-side-group') && has(section, 'gap-1'), nome).toBe(true)
     }
   })
 

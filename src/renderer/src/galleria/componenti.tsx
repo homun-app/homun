@@ -57,6 +57,8 @@ import { StepLine } from '../components/ui/step-line'
 import { UserBubble } from '../components/ui/user-bubble'
 import { ListGroup } from '../components/ui/list-group'
 import { Trans } from '@lingui/react/macro'
+import { Bot } from '../bot/Bot'
+import { WidgetCard } from '../components/WidgetCard'
 import { ChatHead } from '../components/ui/chat-head'
 import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
@@ -222,6 +224,7 @@ export const SEZIONI = [
   { id: 'card-corpo', titolo: 'chat-card, disclosure, code, tech-details — il corpo di una card in chat', componenti: ['chat-card', 'disclosure', 'code', 'tech-details'] },
   // K4a (fase conversione-chat): la riga-scelta della domanda (ChoiceRow) con la risposta libera (Input dashed), la fascia d'attesa (CardBlock tone waiting) e la bozza in modifica (Textarea surface card)
   { id: 'scelta', titolo: 'choice-row — la domanda con le scelte e i pezzi del corpo delle card', componenti: ['choice-row'] },
+  { id: 'prima-chat', titolo: 'La prima chat — le scelte con un esempio', componenti: ['choice-row'] },
   { id: 'superfici', titolo: 'card e empty-state — superfici', componenti: ['card', 'empty-state'] },
   { id: 'schede', titolo: 'underline-tabs', componenti: ['underline-tabs'] },
   { id: 'dialogo', titolo: 'dialog aperto', componenti: ['dialog'] },
@@ -781,8 +784,15 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         <Section title="search-window — aperta (scena sua: l'overlay copre il resto)" testId="galleria-section-search-window">
           <div className="h-64 relative">
             <SearchWindow title="Cerca" placeholder="Cerca bot, squadre e messaggi" value="listini" onChange={() => undefined} onClose={() => undefined}>
-              <SearchGroup title="Bot e squadre"><ListRow onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" /></SearchGroup>
-              <SearchGroup title="Messaggi, 1"><ListRow onClick={() => undefined} titolo="Conti" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" /></SearchGroup>
+              <SearchGroup title="Bot e squadre">
+                <ListRow naturalSign segno={<TeamMark icon="shopping-cart" color="blue" />} onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" />
+              </SearchGroup>
+              <SearchGroup title="Messaggi, 2">
+                <ListRow naturalSign segno={<Bot family="h-robo" color="c5" still state="idle" size={22} />} onClick={() => undefined}
+                  titolo="Confronto listini" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" />
+                <ListRow naturalSign segno={<Bot family="h-creature" color="c3" primary still state="idle" size={22} />} onClick={() => undefined}
+                  titolo="Bot" sottotitolo="Ho salvato i listini di novembre in Libreria" metadato="28 nov" />
+              </SearchGroup>
               <SearchNote>Alcune chat non sono disponibili. Riprova.</SearchNote>
             </SearchWindow>
           </div>
@@ -1127,6 +1137,24 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             </Riga>
           </div>
         </Section>
+      )}
+
+      {id === 'prima-chat' && (
+        <Stack className="mx-auto max-w-chat gap-chat-gap">
+          <Text size="chat">Ciao! Sono Bot. Dimmi da dove partiamo.</Text>
+          <WidgetCard entry={{
+            id: 9100, agentId: 'gall-nora', kind: 'send-message', role: 'assistant', content: '', createdAt: 1,
+            meta: { onboardingFocus: true, message: {
+              type: 'widget', prompt: 'Su cosa vuoi che ti aiuti per primo?', allowCustom: true,
+              options: [
+                { label: 'Lavoro di tutti i giorni', value: 'lavoro' },
+                { label: 'Posta e calendario', value: 'posta' },
+                { label: 'Ricerca e scrittura', value: 'ricerca' },
+                { label: 'Un po’ di tutto', value: 'tutto' }
+              ]
+            } }
+          }} />
+        </Stack>
       )}
 
       {id === 'scelta' && (

@@ -82,6 +82,31 @@ describe('K4a: WidgetCard — la domanda con le scelte: stessi dati, testi, azio
     expect(conId(domanda('Con chi preparo il preventivo?', {}, { ...focus, widgetDismissed: true }), 'focus-dismiss')).toBeUndefined()
   })
 
+  it('la prima chat mostra le quattro scelte reali con gli esempi, poi la risposta libera', () => {
+    const root = domanda('Su cosa vuoi che ti aiuti per primo?', {
+      allowCustom: true,
+      options: [
+        { value: 'lavoro', label: 'Lavoro di tutti i giorni' },
+        { value: 'posta', label: 'Posta e calendario' },
+        { value: 'ricerca', label: 'Ricerca e scrittura' },
+        { value: 'tutto', label: 'Un po’ di tutto' }
+      ]
+    }, { onboardingFocus: true })
+    const rows = findAll(root, n => n.attrs['data-slot'] === 'choice-row')
+    expect(rows.map(n => n.attrs['data-testid'])).toEqual(['widget-option-posta', 'widget-option-lavoro', 'widget-option-ricerca', 'widget-option-tutto'])
+    expect(textOf(rows[0]!)).toBe('Posta e calendarioRiassumere la posta e preparare gli appuntamenti')
+    expect(textOf(rows[1]!)).toContain('Scrivere un sollecito gentile per una fattura non pagata')
+    expect(textOf(rows[2]!)).toContain('Confrontare fornitori, prezzi o offerte')
+    for (const row of rows) {
+      expect(cls(row)).toEqual(expect.arrayContaining(['rounded-field', 'py-3', 'px-4']))
+      expect(findAll(row, n => n.tag === 'svg')).toHaveLength(1)
+    }
+    expect(suConClasse(rows[0]!, 'rounded-surface')).toBeUndefined()
+    expect(textOf(root)).toContain('Oppure scrivi qui sotto quello che ti serve.')
+    expect(precede(root, n => n === rows[3], n => n === conId(root, 'widget-custom-input'))).toBe(true)
+    expect(bottone(root, 'Invia')!.attrs.disabled).toBe('')
+  })
+
   it('dopo: UNA riga («Hai scelto: …» / «domanda scavalcata…»), riapribile; la scavalcata non ha più il campo libero', () => {
     // l'esito sta nel meta della riga (respondedValue, widgetDismissed), come lo scrive il daemon
     const scelta = domanda('Con chi preparo il preventivo?', {}, { respondedValue: 'commercialista' })
