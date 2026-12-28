@@ -92,8 +92,9 @@ try {
   try {await exportPage(s,'html',true);await sleep(350);await shot(s,'failed')}
   finally {renameSync(join(dir,'hold.md'),join(dir,'v1.md'))}
   await exportPage(s,'html')
+  await s.attendi("!document.querySelector('[role=menu]')",{entro:4000,motivo:'export menu closed'})
   for (const type of ['rawKeyDown', 'keyUp']) await s.tasto({ type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-  await s.attendi(`!document.querySelector('[data-testid=page-view]') && document.activeElement?.dataset.testid === 'library-open-${id}'`, { entro: 5000, motivo: 'Esc riporta il fuoco alla scheda' })
+  await s.attendi(`!document.querySelector('[data-testid=page-view]') && document.activeElement?.dataset.testid === 'library-open-${id}'`, { entro: 5000, motivo: 'Esc riporta il fuoco alla scheda' }).catch(async e => { console.log('focus', await s.eval(`const a=document.activeElement;return [a?.tagName,a?.dataset.testid,a?.getAttribute('aria-label'),!!document.querySelector('[data-testid=page-view]'),!!document.querySelector('[data-testid=library-open-${id}]')]`)); throw e })
   await s.clic('library-open-'+id)
   await s.attendi(`!!document.querySelector('${text}') && document.body.innerText.includes('BETA')`,{entro:6000,motivo:'revision 2'})
   assert.equal(await s.eval(`return document.querySelector('${text}').value`),'')

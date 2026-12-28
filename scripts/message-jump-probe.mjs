@@ -85,6 +85,8 @@ try {
   await sleep(400)
   await focused(old)
   // the files of the team are in its column, «Artefatti»
+  await s.eval(`if(!document.querySelector('[data-testid="team-overview"]'))document.querySelector('button[aria-label="Mostra il pannello della squadra"]')?.click();return true`)
+  await wait("!!document.querySelector('[data-testid=\"team-produced\"] button')",'files of the team in its column')
   await s.eval(`document.querySelector('[data-testid="team-produced"] button').click();return true`)
   await wait("!!document.querySelector('[data-testid=team-artifacts]')",'team artifacts')
   await action(0,'Altre azioni su Ordini.txt')
