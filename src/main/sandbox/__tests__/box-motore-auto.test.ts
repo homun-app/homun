@@ -315,6 +315,32 @@ describe('difetto della tappa 1: chi serve il box aspetta la sonda dell\'auto', 
     setActiveEngineForTests('apple-container')
   }, 20_000)
 
+  it('the browser waits for the engine check too, instead of saying that there is no computer', async () => {
+    resetAutoEngineForTests()
+    serviceRunning = true
+    let release!: () => void
+    statusGate = new Promise<void>((r) => { release = r })
+    const probing = refreshAutoEngine()
+    const { ensureBrowserForScreen } = await import('../../agent/browser')
+    // The computer then fails on purpose: the browser gets that far and nothing is launched.
+    boxDown = true
+    try {
+      let settled = false
+      const outcome = ensureBrowserForScreen('agent_x').then(() => null, (e: unknown) => e).finally(() => { settled = true })
+      await new Promise((r) => setTimeout(r, 200))
+      expect(settled).toBe(false)
+      release()
+      statusGate = null
+      await probing
+      expect(await outcome).toMatchObject({ code: 'BOX_ENGINE_FAILED' })
+    } finally {
+      release()
+      statusGate = null
+      boxDown = false
+      setActiveEngineForTests('apple-container')
+    }
+  }, 20_000)
+
   it('auto MAI sondato, nessuna sonda in corso → la lancia e aspetta quella', async () => {
     resetAutoEngineForTests()
     serviceRunning = true

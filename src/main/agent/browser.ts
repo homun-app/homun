@@ -24,7 +24,7 @@ import { signupProbe, formStateProbe, formStates, type FormState, type SignupChe
 // con `node <path>` (verifica d'integrazione, non esiste in produzione).
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 // fase rilascio (A7): docker fuori dal PATH del Terminale
-import { requireBoxEngine } from '../sandbox/engine'
+import { requireBoxEngine, resolveBoxEngine } from '../sandbox/engine'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { ToolDef } from './llm'
 import { checkUrl } from './web-guard'
@@ -474,8 +474,7 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
     throw new Error(`Limit reached: at most ${BROWSERS_PER_BOX_MAX} browsers at the same time per computer (Chromium is heavy and the computer has shared memory). Close one with browser_close or try again later.`)
   }
   let proxyPort = await ensureBrowserProxy()
-  // fase rilascio (A7): il PERCORSO risolto, non il nome semplice
-  let command = requireBoxEngine().command()
+  let command: string
   let args: string[]
   let env: Record<string, string> | undefined
   const fakeMcp = fakeBrowserMcpPath()
@@ -510,6 +509,9 @@ async function startBrowserSession(agentId: string): Promise<BrowserSession> {
       env = { ...env, SANDBOT_TEST_FAKE_BROWSER_MCP_EXIT_FILE: exitFile }
     }
   } else {
+    // At launch the engine may still be under check: wait for it, as commands and files do.
+    // fase rilascio (A7): il PERCORSO risolto, non il nome semplice
+    command = (await resolveBoxEngine()).command()
     await ensureBoxContainer()
     toolSignal.getStore()?.throwIfAborted()
     await ensureBotHome(agentId) // la home del proprietario serve ai file del BOT
