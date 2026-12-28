@@ -47,6 +47,7 @@ try {
   await open()
   await wait("!!document.querySelector('[data-testid=grant-revoke]')", 'active grant')
   const db = new DatabaseSync(join(s.data, 'data', 'sandbot.db'))
+  db.exec('PRAGMA busy_timeout = 5000')
   try {
     db.exec("CREATE TRIGGER fail_delete BEFORE DELETE ON grants BEGIN SELECT RAISE(ABORT, 'synthetic'); END")
     await s.clic('grant-revoke')
