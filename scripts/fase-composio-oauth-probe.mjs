@@ -614,6 +614,17 @@ try {
     !offered.includes(PREFIX + 'COMPOSIO_SEARCH_SKILLS'),
     offered.filter((n) => n.startsWith(PREFIX)).join(', '))
 
+  // ============ C3b: with many tools the bot looks an app up by name ============
+  await rpc(`settingsSet('connectors.maxInlineTools', 1)`)
+  pushTool('find_tools', { query: 'hubspot' })
+  pushText('Trovata.')
+  await uiSend('Che cosa puoi fare con HubSpot?')
+  await waitDom(`[...document.querySelectorAll('div')].some((d) => d.textContent.trim() === 'Trovata.')`, 30_000)
+  const found = (chatRequests.at(-1)?.messages ?? []).filter((m) => m.role === 'tool').at(-1)?.content ?? ''
+  check('C3b the name of a linked app finds the tools of the signed-in Composio',
+    JSON.stringify(found).includes(PREFIX + 'COMPOSIO_MULTI_EXECUTE_TOOL'), JSON.stringify(found).slice(0, 240))
+  await rpc(`settingsSet('connectors.maxInlineTools', 30)`)
+
   // ============ C2: blocco di sole letture → NESSUNA card ============
   pushTool(BATCH, { tools: [{ tool_slug: 'GMAIL_LIST_THREADS', arguments: { max: 5 } }], thought: 'elenca', sync_response_to_workbench: true })
   pushText('Fatto: 5 conversazioni.')
