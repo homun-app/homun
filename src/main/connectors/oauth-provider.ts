@@ -253,6 +253,9 @@ export async function authorizeWithLoopback(
         throw new Error(`issuer mismatch: the redirect declares ${iss}, the discovered authorization server is ${expected}`)
       }
       result = await auth(provider, { serverUrl, authorizationCode: code })
+      // Sealed again now that the new account is in place: a draft written during the sign-in
+      // saw the new verifier with the old tokens (see credentialRevision)
+      await provider.saveCodeVerifier(await provider.codeVerifier())
     }
     if (result !== 'AUTHORIZED') throw new Error(`authentication not completed (${String(result)})`)
   } finally {

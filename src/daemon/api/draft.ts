@@ -125,7 +125,8 @@ export function draftMethods(ctx: ApiContext): Record<string, (params: unknown[]
       }
       if (draftRoute) {
         if (!draftRoute(via.tool)) return { ok: false }
-        if (token !== undefined || !isDeepStrictEqual(meta.draftBinding, route.draftBinding)) {
+        // Without a token it arrives as null: the first click, on the connection the draft was written with, sends
+        if (token != null || !isDeepStrictEqual(meta.draftBinding, route.draftBinding)) {
           const scope = createHash('sha256').update(JSON.stringify([aid, entry.id, reviewed, message, route, connection])).digest('hex')
           if (!challenges.consume(token, scope)) {
             return { ok: false, review: { connection, token: challenges.issue(scope) } }

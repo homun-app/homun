@@ -242,6 +242,17 @@ describe('fase 14 0a: authorizeWithLoopback RI-REGISTRA il client col redirect d
     expect(as.authorizeRequests[0]!.searchParams.get('client_id')).toBe('client_dyn_1')
   })
 
+  // credentialRevision ignores the tokens and reads the sealed verifier: the last thing a
+  // sign-in writes must be the verifier, or a draft written halfway would miss the new account.
+  it('a completed sign-in seals the verifier again after the tokens', async () => {
+    const { store } = makeEnv()
+    const written: string[] = []
+    const spy: ConnectorsSecretStore = { ...store, write: async (id, field, value) => { written.push(field); await store.write(id, field, value) } }
+    await authorizeWithLoopback(as.url, (redirectUrl, stateFactory) =>
+      createOAuthProvider({ serverId: 'srv_v', redirectUrl, openExternal: fakeBrowser, store: spy, stateFactory }))
+    expect(written.filter(f => f === 'oauth.verifier' || f === 'oauth.tokens')).toEqual(['oauth.verifier', 'oauth.tokens', 'oauth.verifier'])
+  })
+
   it('client salvato col redirect GIUSTO → nessuna ri-registrazione inutile', async () => {
     const { store } = makeEnv()
     // prima il flusso vero, che salva il client col redirect del suo callback

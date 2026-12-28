@@ -52,8 +52,14 @@ function destination(cfg: McpServerConfig) {
 }
 
 // Only ciphertext is fingerprinted. Never store a digest of a raw credential.
+// An OAuth access renews itself every hour or so, for the same account: its tokens do not count.
+// A new sign-in does, because each one seals a new verifier. Without a verifier everything counts.
 export function credentialRevision(id: string): string {
-  const row = getSetting<Record<string, unknown>>('connectors.secrets', {})[id]
+  let row = getSetting<Record<string, Record<string, unknown>>>('connectors.secrets', {})[id]
+  if (row?.['oauth.verifier']) {
+    const { 'oauth.tokens': _renewed, ...rest } = row
+    row = rest
+  }
   return createHash('sha256').update(JSON.stringify(row ?? null)).digest('hex')
 }
 

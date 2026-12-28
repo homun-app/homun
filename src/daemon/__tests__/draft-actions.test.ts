@@ -521,6 +521,38 @@ it.each([true, false])('requires fresh confirmation after a change or for legacy
   expect(h.tools.calls).toHaveLength(1)
 })
 
+// The window's parameters cross to the daemon as JSON: a missing token arrives as null.
+const click = async (entry: number) =>
+  await api['draft:send']!(JSON.parse(JSON.stringify([AGENT, entry, undefined, 'corpo originale', undefined])) as unknown[]) as { ok: boolean; review?: { connection: string } }
+
+it('one click sends when the connection is the one the draft was written with', async () => {
+  expect(await click(mkDraft().id)).toEqual({ ok: true })
+  expect(h.tools.calls).toHaveLength(1)
+  const other = mkDraft()
+  setSetting('mcp.servers', [{ id: 'gmail', name: 'Gmail', enabled: true, transport: 'http', url: 'https://example.invalid', draftRevision: 'B' }])
+  expect(await click(other.id)).toMatchObject({ ok: false, review: { connection: 'Gmail' } })
+  expect(await click(mkDraft(true).id)).toMatchObject({ ok: false, review: { connection: 'Gmail' } })
+  expect(h.tools.calls).toHaveLength(1)
+})
+
+const signedIn = { 'oauth.verifier': 'v1', 'oauth.tokens': 'old' }
+it.each<[string, Record<string, string>, Record<string, string>, boolean]>([
+  ['an access renewed for the same account', signedIn, { ...signedIn, 'oauth.tokens': 'new' }, true],
+  ['a new sign-in', signedIn, { 'oauth.verifier': 'v2', 'oauth.tokens': 'new' }, false],
+  ['another client', signedIn, { ...signedIn, 'oauth.client': 'c' }, false],
+  ['tokens of unknown origin', { 'oauth.tokens': 'old' }, { 'oauth.tokens': 'new' }, false]
+])('after %s', async (_what, before, sealed, sends) => {
+  setSetting('connectors.secrets', { gmail: before })
+  try {
+    const d = mkDraft()
+    setSetting('connectors.secrets', { gmail: sealed })
+    const r = await click(d.id)
+    expect(r.ok).toBe(sends)
+    expect(!!r.review).toBe(!sends)
+    expect(h.tools.calls).toHaveLength(sends ? 1 : 0)
+  } finally { setSetting('connectors.secrets', {}) }
+})
+
 it.each(['mcp.servers','connectors.secrets'])('requires the dedicated writer for %s', key => {
   expect(() => api['settings:set']!([key, {}])).toThrow()
 })
