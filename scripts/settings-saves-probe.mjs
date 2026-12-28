@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { avviaSonda } from './lib/sonda.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -12,7 +13,7 @@ const s = await avviaSonda({ prefix: 'sandbot-settings-saves', foglioGalleria: t
 const model = modelloFinto()
 const shots = resolve(import.meta.dirname, '..', 'docs', 'catture', 'settings-saves')
 mkdirSync(shots, { recursive: true })
-let porta
+let porta, cloud
 let failures = 0
 const dialog = `document.querySelector('[role="dialog"]')`
 const check = async (name, run) => {
@@ -35,6 +36,16 @@ try {
   ;({ porta } = await s.avvia())
   const { ctx } = await preparaDeterministica(s, { providerPort: await model.avvia() })
   const [, bot] = ctx.others
+  // An Ollama on loopback whose only model runs in its cloud and reasons: it has a price and more than one level.
+  cloud = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify(req.url.endsWith('/show') ? { capabilities: ['tools', 'thinking'], thinking: { values: ['low', 'high', false], default: 'low' } } : { models: [{ name: 'advanced:cloud', digest: 'synthetic' }] }))
+  })
+  await new Promise((done) => cloud.listen(0, '127.0.0.1', done))
+  await s.rpc(`saveProvider(${JSON.stringify({ id: 'nuvola', name: 'Nuvola', kind: 'ollama', baseUrl: `http://127.0.0.1:${cloud.address().port}`, enabled: true })})`)
+  await s.rpc(`settingsSet('providers.modelPrices', {nuvola:{'advanced:cloud':{input:10,output:40}}})`)
+  await s.rpc('listModels("nuvola")')
+  await s.rpc(`updateAgent('${bot.id}', {model:'advanced:cloud',providerId:'nuvola'})`)
   const db = new DatabaseSync(join(s.data, 'data', 'sandbot.db'))
   db.exec('PRAGMA busy_timeout = 5000')
   db.prepare("INSERT INTO grants(tool, target, created_at, agent_id, routines) VALUES('comando_mac', 'git status', ?, ?, 0)").run(Date.now(), bot.id)
@@ -120,6 +131,7 @@ try {
   console.log(failures ? `CONTROLLI FALLITI: ${failures}` : 'tutti i controlli verdi')
 } finally {
   model.chiudi()
+  cloud?.close()
   await s.fine({ porta })
 }
 process.exit(failures ? 1 : 0)
