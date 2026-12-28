@@ -26,15 +26,18 @@ Most AI assistants are one chat with one model on someone else's server. Homun i
 - **Your models, your data, your bill.** Run fully local with Ollama or LM Studio, or plug in any OpenAI-compatible API or Anthropic. Mix them per bot: a small local model for private or simple work, a big cloud model only where it pays off.
 - **A team, not a chatbot.** Create bots with their own role, put them in a team with a coordinator, and watch them split the work, ask each other for help and hand you finished documents.
 - **A shared computer for your bots.** In sandbox mode, bots work in one Linux container with files, a shell, a browser and controlled network access.
-- **You stay in charge.** Every action that matters asks first. Allow it once, always, for a site or for one mission; payments and messages sent on your behalf always ask. Every decision lands in a log you can review and revoke.
+- **You stay in charge.** By default every action that matters asks first. Allow it once, for a turn, for a site, for one mission or always. A request nobody answers in 30 minutes counts as a no. Every decision lands in a log, and saved consents can be revoked.
 
 ## What you can do
 
 **Bots and teams**
-- Give each bot a name, a role and a model.
+- Give each bot a name, a look, a job and a model. Write while it works and it reads you at the next step.
+- When a model or the connection fails, the bot says what it had already done and **Retry** continues from there.
 - Group bots into a **team**: a coordinator plans, members execute, and the team chat tells the story of the work.
+- Assign a team a **mission**: the coordinator proposes a plan, the work starts when you confirm it, and you check the delivery against your own criteria.
+- For work between bots the built-in model always goes first. You can add up to three models after it, with a spending limit per job ($0.20 at the start).
 - Bots delegate to each other honestly: when one is busy, the message is queued with a visible start time you can cancel.
-- **Routines**: recurring jobs on a schedule, plus suggestions based on what you keep asking for.
+- **Routines**: jobs that start at a set time, or when an email arrives, a calendar event is near, a file changes, a price moves, an item is back in stock, a connector has news, a webhook is called or you return to the computer. Homun can also suggest routines from your chats.
   - In the optional webhook filter, choose JSON, GitHub CI, GitHub Push, GitHub PR or GitHub Review. The GitHub buttons fill the field name. Enter your own value using the example. Switching buttons keeps each draft while the editor is open. Only the displayed pair is saved.
   - For a local webhook receiving GitHub CI payloads, open the optional filter. Enter `github:ci` as the field and e.g. `owner/repo#42:success` as the value. This requires a completed check run, check suite or workflow run for pull request 42 in that repository. A check run can also reference the pull request through its suite. Other supported conclusions are `failure`, `cancelled`, `timed_out`, `skipped`, `neutral`, `action_required`, `stale` and `startup_failure`.
   - For a branch push, use `github:push` with `owner/repo:Feature/Intro`. Repository names ignore case. Branch names match exactly, so `Main` and `main` are distinct. Use letters and digits from ASCII or `._/+@-` in the branch name, without wildcards. The filter requires the full branch ref, a nonzero commit ID in `after` and `deleted: false`. Branch creation can match. Tags and deletions are excluded.
@@ -46,15 +49,20 @@ Most AI assistants are one chat with one model on someone else's server. Homun i
 - One **Plugins** page for everything that gives bots new abilities: app connectors, MCP servers and skills.
 - Preview a local OpenAPI or GraphQL JSON file without contacting the service. Check the bot, exact HTTPS destination and operation before enabling a read. Only enter a Bearer token for a service you trust. Homun discards its authorization after ten minutes or one request attempt, whichever comes first. The service may still accept the token elsewhere. Each request requires approval. Response data may reach a cloud model and remain in chat history.
 - Connect apps directly over MCP or through Composio's catalog; import the MCP servers and skills you already use in other apps.
+- For each service Homun prefers the vendor's own server, then a verified server in the sandboxed computer, and Composio only when neither exists.
 - Per-plugin permissions by group (read / write / other), per-bot access, and a live status that tells you *why* something is off.
 
 **The bot's computer**
 - Bots share one container and `/workspace`. Each top-level bot has a working directory that its subagents also use.
 - Recreating the container reuses the current data volume. Unarchiving a bot leaves files as they are. Neither operation recovers an older file or a lost volume. Keep a separate backup of important files.
 - A real browser the bot can drive, with a live view of its screen in a separate window.
+- Files a site offers land in the bot's `Downloads` (up to 25 MB, no programs). Sending a file to a site always asks, showing name, size and site.
+- If the bots' network goes down, Homun restores it by itself when no bot is working.
+- Folders of your Mac are linked per bot, read-only or read and write. Without one, a bot neither searches nor reads your files.
 - Optional control of the apps on your Mac (screenshots, clicks, typing), each action approved by you.
 
 **Safety by design**
+- Three levels, for all bots or for one: **Ask for approval**, **Approve for me** (a model checks each action against your request and asks when in doubt) and **Full access**. Blocks and mandatory protections remain at every level.
 - Approvals in one place, wherever you are: right above the message box, in "To approve", on the Dock badge and in notifications.
 - **Taint tracking**: after a bot reads untrusted content (a web page, an email), its write actions ask again — even the ones you had allowed. A first line of defense against prompt injection.
 - The **vault** encrypts logins, secrets and contacts with AES-256-GCM. On macOS, Homun stores the key in `keys.json`, protected by `safeStorage` and Keychain. Bots see names and metadata when listing credentials. When looking up a contact for a draft, they can read contact details and notes.
@@ -62,9 +70,10 @@ Most AI assistants are one chat with one model on someone else's server. Homun i
 - Attachments, Library documents, metadata, work records, logs, memory and older copies may still contain readable text. Anyone with a bot’s personal export file can read it. Keep the file private.
 
 **Your work, kept**
-- A **Library** of the documents your bots produce, with previews.
+- A **Library** of the documents your bots produce, with previews and versions you can restore.
+- **Your Homun, always yours**: save bots, teams, conversations, memory, documents, files and routines to a folder, in plain files, and open it on another Mac. Nothing there is replaced, routines arrive paused, and permissions, keys, connections and models stay out. The folder is not encrypted.
 - Long-term memory powered by **[Engramma](https://github.com/homun-app/engramma)**, our open-source memory engine written in Rust. It also works on its own, shared by Claude, Cursor, Codex and other MCP clients.
-- Usage and cost per model, so you always know what you are spending.
+- The cost of each job next to its result, and usage by model, bot or origin.
 
 ## How it works
 
@@ -79,7 +88,7 @@ flowchart LR
 
 - The **daemon** keeps your bots working in the background, even with the window closed.
 - Every tool call goes through the **permission gate**: shell commands are parsed with tree-sitter, so allowing `git status` never silently allows `git push`.
-- Conversations are **event-sourced** in a local SQLite database. Nothing leaves your Mac except the requests to the model providers and apps you configure.
+- Conversations are **event-sourced** in a local SQLite database. What leaves your Mac: requests to the models and apps you configure, the pages bots open, web searches (free services are on by default and can be turned off), update checks and the downloads you start.
 
 ## Install
 
@@ -87,7 +96,7 @@ flowchart LR
 2. Drag Homun to Applications and open it. The app is signed and notarized.
 3. The setup guide helps you pick a model, local or cloud, and create your first bot.
 
-Homun updates itself; choose the stable or the beta channel in Settings.
+Homun checks for updates and installs them when you say so. Pre-release versions can be turned on in Settings. The [guide](https://homun.app/docs/) covers everyday use.
 
 ### Build from source
 
@@ -105,8 +114,8 @@ Run the checks with `npm run typecheck` and `npm test`.
 ## Roadmap
 
 - **Windows and Linux** — the same sandbox design (WSL2 on Windows, Podman on Linux).
-- **A local model that fits your machine**, bundled and chosen for your hardware.
-- **Smart routing** between local and cloud models, with a spending cap and a clear "why it went there".
+- **More local models**, chosen for your hardware. Today there is one, Qwen3.5 4B, good for simple questions rather than long jobs.
+- **Smart routing** between local and cloud models in every chat, with a clear "why it went there". Today it covers work between bots.
 - **Homun for the office** — a Homun on every computer, sharing memory and tasks peer-to-peer, with no central server holding your data.
 
 ## Community
