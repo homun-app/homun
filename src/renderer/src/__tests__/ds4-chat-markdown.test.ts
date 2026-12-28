@@ -145,8 +145,12 @@ describe('DS4: il markdown reso — le regole di DS1 su ogni elemento', () => {
       expect(classes(c).some((x) => x.startsWith('bg-'))).toBe(false)
     }
     for (const c of td) {
-      for (const cls of ['text-body', 'border-border', 'wrap-break-word', 'min-w-[14ch]', 'max-w-[32ch]']) expect(has(c, cls), cls).toBe(true)
+      for (const cls of ['text-body', 'border-border', 'whitespace-nowrap']) expect(has(c, cls), cls).toBe(true)
+      expect(has(c, 'min-w-[14ch]')).toBe(false)
     }
+    // a sentence keeps a readable width, also when it is in bold
+    const long = first(render('| Nota |\n|---|\n| **Consegna solo il martedì** |'), (n) => n.tag === 'td')
+    for (const cls of ['wrap-break-word', 'min-w-[14ch]', 'max-w-[32ch]']) expect(has(long, cls), cls).toBe(true)
   })
 
   it('link sottolineati, citazione col filetto a sinistra, grassetto in semibold (i pesi sono tre), riga e immagine nei raggi', () => {

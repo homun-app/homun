@@ -360,7 +360,7 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
   }
   const Icon = copied ? Check : Copy
   return (
-    <div className="flex items-center gap-1 self-end">
+    <div className="-mb-3 flex h-control items-center gap-1">
       <Button className={shown} variant="ghost" size="sm" icon data-testid="message-copy" title={copied ? t`Copiato` : t`Copia`} aria-label={copied ? t`Copiato` : t`Copia`} onClick={onCopy}>
         <Icon className="size-4" />
       </Button>
@@ -373,7 +373,7 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
   )
 }
 
-/** A bot answer with its actions and the cost of its job. The other cards show the cost underneath. */
+/** A bot answer, as wide as the chat, with its actions and the cost of its job underneath. */
 function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: ReactNode }) {
   const [cost, setCost] = useState<TurnCost | null>(null)
   const load = () => {
@@ -381,7 +381,7 @@ function AnswerRow({ entry, children }: { entry: TranscriptEntry; children: Reac
     if (window) void api.usageSummary(window[0], window[1], 'agent').then(rows => setCost(turnCost(rows, entry.agentId)), () => undefined)
   }
   return (
-    <div className="group flex items-end gap-2" onMouseEnter={load} onFocus={load}>
+    <div className="group" onMouseEnter={load} onFocus={load}>
       {children}
       <MessageActions entry={entry} cost={cost} />
     </div>

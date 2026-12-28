@@ -32,7 +32,7 @@
 // Dove stanno insieme una dimensione di testo e un colore si usa clsx, che
 // concatena e basta: qui non c'è nulla da fondere. (cn, in lib/utils, conosce
 // i token di DS1 dal commit 626750e2: il motivo era un cn che non li conosceva.)
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { isValidElement, useState, useRef, useEffect, type ReactNode } from 'react'
 import { Maximize2 } from './glyphs'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Dialog, DialogTrigger, DialogContent, DialogTitle } from './dialog'
@@ -247,8 +247,15 @@ export function ReadingTable({ children, ...props }: React.ComponentPropsWithout
   </div>
 }
 
+/** The words of a cell, whatever wraps them. */
+const words = (node: ReactNode): string => Array.isArray(node) ? node.map(words).join('')
+  : isValidElement<{ children?: ReactNode }>(node) ? words(node.props.children)
+  : typeof node === 'string' || typeof node === 'number' ? String(node) : ''
+
+/** A time or a price stays on one line and takes only its own room, a sentence never less than 14 characters. */
 export function ReadingCell(p: React.ComponentPropsWithoutRef<'td'>) {
+  const short = words(p.children).length <= 14
   return (
-    <td {...p} className="border-b border-border px-3 py-item-pad text-start align-top text-body first:ps-0 min-w-[14ch] max-w-[32ch] wrap-break-word" />
+    <td {...p} className={clsx(short ? 'whitespace-nowrap' : 'min-w-[14ch] max-w-[32ch] wrap-break-word', 'border-b border-border px-3 py-item-pad text-start align-top text-body first:ps-0')} />
   )
 }
