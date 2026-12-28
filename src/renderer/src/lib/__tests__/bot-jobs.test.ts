@@ -1,7 +1,7 @@
 // The jobs of a bot come from what is written: nothing invented, nothing lost, the one in its hands on top.
 import { describe, expect, it } from 'vitest'
 import type { GlobalActivityData, SubagentInfo, TaskInfo, TranscriptEntry } from '../../../../shared/types'
-import { botJobs, jobTalk, jobTitle, jobWork } from '../bot-jobs'
+import { botJobs, jobTalk, jobTitle, jobWork, pageBefore } from '../bot-jobs'
 
 let id = 0
 const entry = (kind: string, role: string, content: string, meta: object = {}): TranscriptEntry =>
@@ -84,6 +84,8 @@ describe('inside a job', () => {
       ...call('d', 'browser_click', { ref: 'e40' }), ...call('e', 'browser_click', { ref: 'e41' })], false).steps
     expect(steps.map((s) => s.label)).toEqual([undefined, undefined, 'Partenza', 'Cerca', undefined])
     expect(JSON.stringify(steps)).not.toContain('segreto')
+    const next = [you('Ancora'), ...call('f', 'browser_click', { ref: 'e40' })]
+    expect(jobWork('k', next, false, pageBefore([...call('g', 'browser_snapshot', {}, page).map((e) => ({ ...e, id: 0 })), ...next], next)).steps[0]!.label).toBe('Cerca')
   })
   it('gives a request a short name', () => {
     expect(jobTitle('Cerca i prezzi\ndi gennaio')).toBe('Cerca i prezzi')

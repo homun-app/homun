@@ -178,7 +178,7 @@ export function PanelBack({ name, mark, onBack, children }: { name: string; mark
 /** Things done, one line each, with their time on the right. */
 export function PanelTimes({ label, rows }: { label: string; rows: ReadonlyArray<{ text: string; when: string }> }): ReactNode {
   return (
-    <ul aria-label={label} data-testid="screen-steps" className="panel-edge flex flex-col gap-1.5 pb-5">
+    <ul aria-label={label} data-testid="screen-steps" className="panel-edge flex flex-col gap-2 pb-5">
       {rows.map((r, i) => <li key={i} className="flex items-baseline gap-row-gap">
         <Text as="span" truncate title={r.text} className="flex-1">{r.text}</Text>
         <Text as="span" size="small" tone="muted" shrink={false}>{r.when}</Text>

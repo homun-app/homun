@@ -137,6 +137,14 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
   ]
 }
 
+const isPage = (e: TranscriptEntry): boolean => e.kind === 'tool-result' && e.content.includes('[ref=')
+
+/** The page the browser was left on when a job began: a request that goes on with the one before starts from there. */
+export function pageBefore(all: readonly TranscriptEntry[], job: readonly TranscriptEntry[]): string | null {
+  const first = job[0]
+  return first ? all.findLast((e) => e.id < first.id && isPage(e))?.content ?? null : null
+}
+
 const LABEL_MAX = 40
 
 function labelOf(tool: string, input: string | undefined, page: string | null): string {
@@ -151,11 +159,11 @@ function labelOf(tool: string, input: string | undefined, page: string | null): 
 }
 
 /** The steps really taken, in the shape the column already draws. */
-export function jobWork(key: string, entries: readonly TranscriptEntry[], running: boolean): MemberWork {
+export function jobWork(key: string, entries: readonly TranscriptEntry[], running: boolean, before: string | null = null): MemberWork {
   const calls = new Map<unknown, MemberWorkStep>()
   const steps: MemberWorkStep[] = []
   // the last page it read: an action names an element by its mark there
-  let page: string | null = null
+  let page = before
   for (const e of entries) {
     const meta = e.meta ?? {}
     if (e.kind === 'tool-call' && !NOT_STEPS.has(e.content)) {
@@ -168,7 +176,7 @@ export function jobWork(key: string, entries: readonly TranscriptEntry[], runnin
       if (meta.id !== undefined) calls.set(meta.id, step)
     } else if (e.kind === 'tool-result') {
       const step = calls.get(meta.callId)
-      if (step?.tool.startsWith('browser_') && e.content.includes('[ref=')) page = e.content
+      if (step?.tool.startsWith('browser_') && isPage(e)) page = e.content
       if (step) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
     }
   }

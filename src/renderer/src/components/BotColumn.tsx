@@ -10,7 +10,7 @@ import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, Tr
 import type { LayoutResult } from '../layout'
 import { activityPhrase } from '../lib/activity'
 import { activityOutcome } from '../lib/activity-rows'
-import { botJobs, jobTalk, jobWork, type BotJob, type JobGroup } from '../lib/bot-jobs'
+import { botJobs, jobTalk, jobWork, pageBefore, type BotJob, type JobGroup } from '../lib/bot-jobs'
 import { computerCardState } from '../lib/computer-card'
 import { previewLines } from '../lib/page-view'
 import { requestText } from '../lib/ui-text'
@@ -247,7 +247,8 @@ function InsideJob({ job, agentId, show, initial }: { job: BotJob; agentId: stri
   }, [open])
   const elapsed = useElapsed()
   const talk = jobTalk(entries)
-  const work = jobWork(job.key, entries, open)
+  const all = useStore((s) => s.entries)
+  const work = jobWork(job.key, entries, open, helper ? null : pageBefore(all, entries))
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   const opening = talk[0]?.role === 'user' ? talk[0] : undefined
   const ask = routine?.prompt ?? (opening ? parseSubagentBrief(opening.content)?.body ?? modelEnvelopeDisplay(opening.content) : job.title)

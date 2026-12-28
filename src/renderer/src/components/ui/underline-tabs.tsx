@@ -252,7 +252,7 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, onClose
       <div
         role="tablist"
         ref={scroller}
-        className={clsx('flex flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', onClose ? 'gap-0.5' : 'gap-1')}
+        className={clsx('flex flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', !onClose && 'gap-1')}
         {...(label ? { 'aria-label': label } : {})}
         {...(testId ? { 'data-testid': testId } : {})}
       >
