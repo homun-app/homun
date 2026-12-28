@@ -53,8 +53,9 @@ describe('DS2: Notice — la riga di sistema compatta della chat', () => {
 
   it('repeat: dopo il testo, attaccato con uno spazio, «· 4 volte»; sta su una riga sola e non si restringe (il testo è quello che cede)', () => {
     const row = noticeOf(render({ children: 'Risposta vuota', repeat: 4 }))
-    expect(row.children.map((c) => c.tag)).toEqual(['span', 'span'])
-    const mark = row.children[1]!
+    // inside the text, not a column of its own: in a wide row it would end up at the far edge
+    expect(row.children.map((c) => c.tag)).toEqual(['span'])
+    const mark = row.children[0]!.children[0]!
     expect(has(mark, 'shrink-0')).toBe(true)
     expect(has(mark, 'whitespace-nowrap')).toBe(true)
     expect(mark.text).toBe(' · 4 volte')
@@ -102,7 +103,7 @@ describe('DS2: Notice — la riga di sistema compatta della chat', () => {
       repeat: 3,
       action: createElement('button', { type: 'button' }, 'Riprova')
     }))
-    expect(row.children.map((c) => textOf(c).trim())).toEqual(['', 'Risposta vuota', '· 3 volte', 'Riprova'])
+    expect(row.children.map((c) => textOf(c).trim())).toEqual(['', 'Risposta vuota · 3 volte', 'Riprova'])
   })
 
   it('i toni cambiano solo il colore: neutral grigio (il default), warning ambra, destructive rosso — e la taglia resta text-small', () => {

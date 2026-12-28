@@ -34,7 +34,7 @@ function shellState(patch: Record<string, unknown> = {}): Record<string, unknown
     groups, groupMessages: [], openGroupId: null, activityOpen: false, openLibraryId: null,
     approvalsAll: [], approvalsSnoozed: {}, approvalsOpen: false, approvalsFocusId: null,
     approvalsQueueOpen: false, approvalsBannerCollapsed: false,
-    settingsOpen: false, appsOpen: false, skillsOpen: false, rightPanel: false,
+    settingsOpen: false, appsOpen: false, skillsOpen: false, pluginOpen: false, rightPanel: false,
     ...patch
   }
 }
@@ -63,6 +63,20 @@ describe('B1: il centro «Da approvare» si disegna solo quando è aperto', () =
   it('approvalsOpen true → il centro c\'è (e copre l\'area centrale)', () => {
     setStoreStateForRender(useStore, shellState({ approvalsOpen: true }))
     expect(centerIn(renderApp())).toHaveLength(1)
+  })
+
+  it('under a page that covers it the chat stays, with its text, but nobody can reach it', () => {
+    const reachable = (patch: Record<string, unknown>): boolean => {
+      setStoreStateForRender(useStore, shellState(patch))
+      const area = findAll(renderApp(), (n) => n.attrs['data-testid'] === 'chat-area')[0]!
+      expect(findAll(area, (n) => n.tag === 'textarea').length, JSON.stringify(patch)).toBeGreaterThan(0)
+      return area.attrs.inert === undefined
+    }
+    expect(reachable({})).toBe(true)
+    for (const patch of [{ approvalsOpen: true }, { activityOpen: true }, { openLibraryId: '' }, { pluginOpen: true }, { openGroupId: 1, approvalsQueueOpen: true }]) expect(reachable(patch), JSON.stringify(patch)).toBe(false)
+    // the page of a team, left open, covers nothing once you are in the chat of a bot
+    expect(reachable({ approvalsQueueOpen: true })).toBe(true)
+    setStoreStateForRender(useStore, shellState())
   })
 
   it('dal centro aperto, select(altro bot) → il centro sparisce e c\'è la chat di quel bot', async () => {

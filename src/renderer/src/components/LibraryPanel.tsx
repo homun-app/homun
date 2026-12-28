@@ -15,7 +15,7 @@ import { api, useStore } from '../store'
 import { DocumentBody, InlineChart, svgDataUrl } from './DocumentMarkdown'
 import { PageReader } from './PageReader'
 import { Button } from './ui/button'
-import { Card } from './ui/card'
+import { ComposerLine } from './ui/composer'
 import { FileRows } from './ui/chat-files'
 import { Checkbox } from './ui/checkbox'
 import { DetailColumn } from './ui/detail-column'
@@ -25,7 +25,7 @@ import {
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
 } from './ui/dropdown-menu'
 import { EmptyState } from './ui/empty-state'
-import { ArrowDownToLine, ArrowUp, Ellipsis, X } from './ui/glyphs'
+import { ArrowDownToLine, Ellipsis, X } from './ui/glyphs'
 import { Grid } from './ui/grid'
 import { Icon } from './ui/icon'
 import { Input } from './ui/input'
@@ -38,7 +38,6 @@ import { Segmented } from './ui/segmented'
 import { Select } from './ui/select'
 import { Stack } from './ui/stack'
 import { Text } from './ui/text'
-import { Textarea } from './ui/textarea'
 
 const LIBRARY_VIEW_KEY = 'sandbot:library.view'
 type LibraryView = 'grid' | 'list'
@@ -990,22 +989,11 @@ function AskBot({ item, version }: { item: LibraryItemInfo; version: number }) {
           <Button variant="ghost" onClick={() => void select(bot.id)}><Trans>Apri la chat</Trans></Button>
         </Row>
       )}
-      <Card padding="none" className="flex items-center gap-2 bg-popover p-2 pl-4 focus-within:border-ring">
-        <Textarea rows={1} aria-label={t`Chiedi a ${bot.name}`} placeholder={t`Chiedi a ${bot.name} di cambiarlo`}
-          className="min-h-0 flex-1 resize-none border-0 p-0" value={text} disabled={state === 'sending'}
-          data-testid="library-request"
-          onChange={(e) => { setText(e.target.value); setState('idle') }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              void submit()
-            }
-          }}
-        />
-        <Button icon disabled={state === 'sending'} aria-label={t`Invia`} data-testid="library-send" onClick={() => void submit()}>
-          <Icon icon={ArrowUp} />
-        </Button>
-      </Card>
+      <ComposerLine aria-label={t`Chiedi a ${bot.name}`} placeholder={t`Chiedi a ${bot.name} di cambiarlo`}
+        value={text} disabled={state === 'sending'} data-testid="library-request"
+        onChange={(e) => { setText(e.target.value); setState('idle') }}
+        onSend={() => void submit()}
+        send={{ label: t`Invia`, disabled: state === 'sending' || !text.trim(), testId: 'library-send' }} />
     </Stack>
   )
 }

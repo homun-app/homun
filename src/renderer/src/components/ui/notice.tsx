@@ -75,8 +75,7 @@ export function Notice({ icon, children, description, repeat, action, tone = 'ne
       ) : (
         <>
           {symbol}
-          <span className="min-w-0 flex-1">{children}</span>
-          {count}
+          <span className="min-w-0 flex-1">{children}{count}</span>
         </>
       )}
       {action && (
