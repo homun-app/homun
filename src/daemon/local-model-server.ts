@@ -13,13 +13,15 @@
 //   keep_alive di Ollama: libera ~4 GB) e SEMPRE con il daemon (stop);
 // - crash: UN solo riavvio, poi un errore chiaro all'utente («memoria?»),
 //   mai un loop di riavvii. Log in <data>/logs/llama-server.log a rotazione;
+// - if the daemon dies without closing (crash, forced quit), a guard process sees
+//   its pipe close and stops the model: nobody else would until the next start;
 // - all'avvio del daemon uccide l'eventuale orfano del pidfile, SOLO se quel
 //   pid è davvero un nostro llama-server (percorso dell'eseguibile), mai per
 //   esempio l'llama-server di Homebrew.
 //
 // L2.5 (cache del prefisso): con --parallel 1 il KV del prefisso stabile si
 // riusa da sé fra i passi dello stesso turno; nessun --slot-save-path.
-import { spawn as nodeSpawn } from 'node:child_process'
+import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -167,6 +169,7 @@ export function createLocalModelServer(opts: {
   let crashCount = 0
   let fatal: string | null = null
   let deliberateKill = false
+  let orphanCheck: Promise<boolean> | null = null
 
   const writePidFile = (p: number): void => {
     try { deps.writeFileText(pidFile, JSON.stringify({ pid: child?.pid ?? null, port: p })) } catch { /* best effort */ }
@@ -185,6 +188,8 @@ export function createLocalModelServer(opts: {
     if (starting) return starting
     starting = (async () => {
       if (fatal) throw new Error(fatal)
+      // the check clears the pidfile when it ends: not the one of this start
+      await orphanCheck?.catch(() => false)
       const p = await deps.findFreePort()
       const key = deps.newApiKey()
       const args = [
@@ -207,6 +212,8 @@ export function createLocalModelServer(opts: {
       })
       child = c
       deliberateKill = false
+      // before the model is loaded: a daemon that dies meanwhile must find it at its next start
+      writePidFile(p)
       c.on('exit', (code) => {
         writeLog(`[local-model] process exited (code ${code})`)
         if (child === c) {
@@ -251,10 +258,39 @@ export function createLocalModelServer(opts: {
       apiKey = key
       startedAt = deps.now()
       lastRequestAt = deps.now()
-      writePidFile(p)
       return { baseUrl, apiKey }
     })().finally(() => { starting = null })
     return starting
+  }
+
+  const stopOrphan = async (): Promise<boolean> => {
+    const raw = deps.readFileText(pidFile)
+    if (!raw) return false
+    let pid = 0
+    try {
+      const j = JSON.parse(raw) as { pid?: unknown }
+      if (typeof j.pid !== 'number') return false
+      pid = j.pid
+    } catch {
+      clearPidFile()
+      return false
+    }
+    const path = await deps.processPathOf(pid)
+    if (path === null) {
+      // processo morto: resta solo il pidfile da togliere
+      clearPidFile()
+      return false
+    }
+    // SOLO se l'eseguibile di quel pid è un NOSTRO llama-server (percorso
+    // del bundle), mai l'llama-server di Homebrew o altro processo
+    if (!/(^|\/)vendor\/llama\/llama-server$/.test(path.trim())) {
+      writeLog(`[local-model] pid ${pid} in the pidfile is not our llama-server (${path}): leaving it alone`)
+      return false
+    }
+    writeLog(`[local-model] orphan ${pid} (${path}): shutting it down`)
+    deps.killPid(pid)
+    clearPidFile()
+    return true
   }
 
   return {
@@ -297,34 +333,8 @@ export function createLocalModelServer(opts: {
       fatal = null
       crashCount = 0
     },
-    async killOrphanIfOurs() {
-      const raw = deps.readFileText(pidFile)
-      if (!raw) return false
-      let pid = 0
-      try {
-        const j = JSON.parse(raw) as { pid?: unknown }
-        if (typeof j.pid !== 'number') return false
-        pid = j.pid
-      } catch {
-        clearPidFile()
-        return false
-      }
-      const path = await deps.processPathOf(pid)
-      if (path === null) {
-        // processo morto: resta solo il pidfile da togliere
-        clearPidFile()
-        return false
-      }
-      // SOLO se l'eseguibile di quel pid è un NOSTRO llama-server (percorso
-      // del bundle), mai l'llama-server di Homebrew o altro processo
-      if (!/(^|\/)vendor\/llama\/llama-server$/.test(path.trim())) {
-        writeLog(`[local-model] pid ${pid} in the pidfile is not our llama-server (${path}): leaving it alone`)
-        return false
-      }
-      writeLog(`[local-model] orphan ${pid} (${path}): shutting it down`)
-      deps.killPid(pid)
-      clearPidFile()
-      return true
+    killOrphanIfOurs() {
+      return orphanCheck = stopOrphan()
     }
   }
 }
@@ -339,6 +349,23 @@ export async function processPathOfProd(pid: number): Promise<string | null> {
   })
 }
 
+/**
+ * Stops the model when the daemon is gone, however it ended. The daemon holds the other end of the
+ * guard's input and never writes to it: the read returns only when that end closes. The path is
+ * checked first, so a pid given to another program meanwhile is left alone.
+ */
+const GUARD = 'read -r _; [ "$(/bin/ps -p "$1" -o comm=)" = "$2" ] && kill -TERM "$1"'
+
+function guardModel(model: ChildProcess, cmd: string): void {
+  if (!model.pid) return
+  const guard = nodeSpawn('/bin/sh', ['-c', GUARD, 'homun-model-guard', String(model.pid), cmd], { env: {}, stdio: ['pipe', 'ignore', 'ignore'] })
+  // without a guard the model still works, and the pidfile remains
+  guard.on('error', () => undefined)
+  guard.stdin?.on('error', () => undefined)
+  guard.unref()
+  model.on('exit', () => guard.kill('SIGKILL'))
+}
+
 /** Le dipendenze di produzione: file VERO nel data dir, log rotato, rete SOLO su 127.0.0.1. */
 export function prodDeps(dataDir: string, logsDir: string): LocalModelServerDeps {
   const logPath = `${logsDir}/llama-server.log`
@@ -348,6 +375,7 @@ export function prodDeps(dataDir: string, logsDir: string): LocalModelServerDeps
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     spawn: (cmd, args, opts) => {
       const c = nodeSpawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], detached: false })
+      guardModel(c, cmd)
       return c as unknown as SpawnedChild
     },
     fetch: (url, init) => fetch(url, init) as Promise<Response> as Promise<{ ok: boolean; status: number }>,

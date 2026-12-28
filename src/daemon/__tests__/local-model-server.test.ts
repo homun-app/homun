@@ -3,10 +3,12 @@
 // concorrenti, attesa di /health, spegnimento dopo 10 minuti di inattività,
 // UN SOLO riavvio dopo un crash, pidfile orfano ucciso solo se è nostro.
 // Nessun processo vero, nessuna porta aperta, nessun file fuori da mkdtemp.
-import { describe, expect, it, afterAll } from 'vitest'
+import { describe, expect, it, afterAll, vi } from 'vitest'
+import { spawn } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../test-tmp'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   createLocalModelServer, childEnvFor, LOCAL_MODEL_CRASHED_ERROR, IDLE_SHUTDOWN_MS, HEALTH_TIMEOUT_MS,
   type LocalModelServerDeps, type LocalModelServer
@@ -256,6 +258,42 @@ describe('fase locale (L2.3): pidfile orfano all\'avvio del daemon', () => {
     expect(await s.killOrphanIfOurs()).toBe(false)
     expect(d.killedPids).toEqual([])
   })
+})
+
+describe('a daemon that dies without closing', () => {
+  it('while the model loads, the next start finds it', async () => {
+    const d = makeDeps()
+    let ticket: string | undefined
+    d.deps.fetch = async () => { ticket ??= d.files.get(PID_FILE); return { ok: true, status: 200 } }
+    await makeServer(d).ensureRunning()
+    expect(JSON.parse(ticket ?? 'null')).toEqual({ pid: d.spawned[0]!.pid, port: 8431 })
+  })
+
+  it('the check of the old model never removes the pidfile of the new one', async () => {
+    const d = makeDeps()
+    d.files.set(PID_FILE, JSON.stringify({ pid: 4242, port: 1 }))
+    d.deps.processPathOf = async () => { await new Promise((r) => setTimeout(r, 20)); return '/x/vendor/llama/llama-server' }
+    const s = makeServer(d)
+    void s.killOrphanIfOurs()
+    await s.ensureRunning()
+    expect(d.killedPids).toEqual([4242])
+    expect(JSON.parse(d.files.get(PID_FILE) ?? 'null')).toMatchObject({ pid: d.spawned[0]!.pid })
+  })
+
+  // Real processes, none of them a model: node stands in for it.
+  it('killed: the model stops too', async () => {
+    const daemon = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', `
+      const { prodDeps } = await import(${JSON.stringify(pathToFileURL(resolve('src/daemon/local-model-server.ts')).href)})
+      const c = prodDeps(${JSON.stringify(ROOT)}, ${JSON.stringify(ROOT)}).spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {})
+      console.log(c.pid); setInterval(() => {}, 1000)`], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const model = await new Promise<number>((r) => daemon.stdout!.once('data', (b: Buffer) => r(parseInt(String(b), 10))))
+    const alive = (): boolean => { try { process.kill(model, 0); return true } catch { return false } }
+    try {
+      expect(alive()).toBe(true)
+      daemon.kill('SIGKILL')
+      await vi.waitFor(() => expect(alive()).toBe(false), { timeout: 10_000, interval: 50 })
+    } finally { daemon.kill('SIGKILL'); if (alive()) process.kill(model, 'SIGKILL') }
+  }, 20_000)
 })
 
 describe('fase locale (L2.4): log con rotazione', () => {
