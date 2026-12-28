@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"101fac7eb","data":"2026-12-28T04:22:47.756Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"a6d470456","data":"2026-12-28T07:48:11.711Z"},
   "totale": 908,
   "cifre": {"classiVisive":847,"classiStatiche":691,"classiDinamiche":156,"tagAMano":61,"inCommento":0,"file":113,"elementi":422,"combinazioni":222,"copertura":{"10":102,"20":156,"40":306},"nonContate":0,"nonViste":107},
   "aree": [
@@ -609,7 +609,7 @@
     {"file":"components/plugin/developers-content.tsx","tipo":"elemento","riga":263,"tag":"input","tagAMano":true,"statico":false,"forma":"template con espressioni","visive":[],"disposizione":["flex-1"],"altre":[],"peso":0},
     {"file":"components/plugin/developers-content.tsx","tipo":"elemento","riga":298,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["bg-card","p-3","rounded-surface","text-body"],"disposizione":[],"altre":["mt-3"],"peso":4},
     {"file":"components/plugin/developers-content.tsx","tipo":"elemento","riga":387,"tag":"a","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-primary","text-small"],"disposizione":["shrink-0"],"altre":["hover:underline"],"peso":2},
-    {"file":"components/plugin/developers-content.tsx","tipo":"elemento","riga":416,"tag":"Button","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-destructive"],"disposizione":[],"altre":["hover:bg-destructive/10","hover:text-destructive"],"peso":1,"righe":[418]},
+    {"file":"components/plugin/developers-content.tsx","tipo":"elemento","riga":417,"tag":"Button","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-destructive"],"disposizione":[],"altre":["hover:bg-destructive/10","hover:text-destructive"],"peso":1,"righe":[419]},
     {"file":"components/plugin/gateway-accounts.tsx","tipo":"elemento","riga":174,"tag":"Icon","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-muted-foreground"],"disposizione":[],"altre":[],"peso":1},
     {"file":"components/plugin/import-list.tsx","tipo":"elemento","riga":51,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["bg-muted","p-4","rounded-surface"],"disposizione":["flex","flex-col","gap-3"],"altre":[],"peso":3},
     {"file":"components/plugin/import-list.tsx","tipo":"elemento","riga":55,"tag":"header","tagAMano":false,"statico":true,"forma":"stringa","visive":["py-1"],"disposizione":["flex","gap-row-gap","items-center"],"altre":[],"peso":1},

@@ -407,7 +407,8 @@ function ComposioKeySection() {
   const composio = useStore((s) => s.composio)
   const refreshComposio = useStore((s) => s.refreshComposio)
   const [open, setOpen] = useState(false)
-  if (composio?.active) {
+  // The key turns active while the sheet is still open: the sheet stays until the person closes it, so they read the outcome.
+  if (composio?.active && !open) {
     return (
       <Section size="body" title={<Trans>Chiave di progetto Composio (sviluppatori)</Trans>}>
         <Text size="small" tone="muted" shrink={false}><Trans>Attiva con la chiave ak_ del tuo progetto.</Trans></Text>
